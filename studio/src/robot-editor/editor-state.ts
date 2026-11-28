@@ -5,7 +5,7 @@ import * as z from 'zod';
 import { createId } from '@/lib/random-id';
 import { type DraftRobot, editConfig } from '@/robot-editor/config-edits';
 import { projectSchema, type RobotJson } from '@/three/project-schema';
-import { projectFileReader, type RobotProject, writeRobotConfig } from '@/three/robot-projects';
+import { projectFileReader, reloadProjectFolder, type RobotProject, writeRobotConfig } from '@/three/robot-projects';
 
 type ConfigFile = 'doglog.jsonc' | 'doglog.json';
 
@@ -21,6 +21,8 @@ export type EditorSession = {
 	readonly future: readonly (readonly DraftRobot[])[];
 	/** The key of the robot being edited */
 	readonly robot: string;
+	/** A robot whose model was just picked, whose mount is guessed once its model loads, see `guessMount()` */
+	readonly orient?: string | undefined;
 };
 
 export const sessionAtom = createAtom<EditorSession | undefined>(undefined);
@@ -103,6 +105,39 @@ export function selectRobot(key: string): void {
 	hoverAtom.set(undefined);
 }
 
+/** Change the edited robot as part of the last step, ex. guessing a new robot's mount once its model loads */
+export function amendRobot(update: (robot: RobotJson) => RobotJson): void {
+	const session = sessionAtom.get()!;
+	const { key } = editedRobot(session);
+	sessionAtom.set({
+		...session,
+		draft: session.draft.map((robot) => (robot.key === key ? { key, json: update(robot.json) } : robot)),
+		orient: undefined,
+	});
+}
+
+/** Add a robot with a model, whose mount is guessed once the model loads */
+export function addRobot(name: string, model: string): void {
+	const key = createId();
+	change([...sessionAtom.get()!.draft, { key, json: { name, model } }]);
+	selectRobot(key);
+	sessionAtom.set({ ...sessionAtom.get()!, orient: key });
+}
+
+/** Pick another model for the edited robot, guessing its mount again once it loads */
+export function changeModel(model: string): void {
+	const session = sessionAtom.get()!;
+	editRobot((json) => ({ ...json, model, mount: undefined }));
+	sessionAtom.set({ ...sessionAtom.get()!, orient: editedRobot(session).key });
+}
+
+export function deleteRobot(): void {
+	const session = sessionAtom.get()!;
+	const { key } = editedRobot(session);
+	change(session.draft.filter((robot) => robot.key !== key));
+	selectRobot(sessionAtom.get()!.draft[0]!.key);
+}
+
 export function undo(): void {
 	const session = sessionAtom.get();
 	const previous = session?.past.at(-1);
@@ -147,5 +182,7 @@ export async function saveEditor(replace = false): Promise<boolean> {
 	const text = editConfig(base, saved, session.draft);
 	await writeRobotConfig(session.project, session.file, text);
 	sessionAtom.set({ ...sessionAtom.get()!, text, saved: session.draft });
+	// Robots renamed, added, or deleted are saved as the project's robots, and widgets load the changes
+	await reloadProjectFolder(session.project);
 	return true;
 }

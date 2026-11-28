@@ -5,7 +5,7 @@ import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
 import type { BvhRequest, BvhResponse } from '@/robot-editor/bvh-worker';
 import { type EditorModel, editorModel } from '@/robot-editor/editor-model';
 import { loadModelFile } from '@/three/robot-loading';
-import type { RobotProject } from '@/three/robot-projects';
+import { listModelFiles, type RobotProject } from '@/three/robot-projects';
 
 export type EditorModelState =
 	| { readonly status: 'loading' }
@@ -128,4 +128,23 @@ export function useMergedMeshes(
 		};
 	}, [model, key]);
 	return { meshes: merged?.meshes, pointable: merged !== undefined && merged.key === key && merged.pointable, error };
+}
+
+/** The project's `.glb` models, `undefined` while they're listed */
+export function useModelFiles(project: RobotProject): readonly string[] | undefined {
+	const [files, setFiles] = useState<{ project: RobotProject; files: readonly string[] }>();
+	useEffect(() => {
+		let cancelled = false;
+		const list = async () => {
+			const found = await listModelFiles(project);
+			if (!cancelled) {
+				setFiles({ project, files: found });
+			}
+		};
+		void list();
+		return () => {
+			cancelled = true;
+		};
+	}, [project]);
+	return files?.project === project ? files.files : undefined;
 }

@@ -47,7 +47,7 @@ The Robot editor SHALL show the model's node tree on one side, the robot in 3D i
 
 ### Requirement: One robot at a time
 
-The Robot editor SHALL edit one robot of a project at a time, with a picker for the project's robots. It MUST offer "New robot", which asks for its name and its model from the project folder's `.glb` files, and "Delete robot", which asks first. A robot's name MUST be different from the project's other robots.
+The Robot editor SHALL edit one robot of a project at a time, with a picker for the project's robots. It MUST offer "New robot", which asks for its name and its model from the project folder's `.glb` files, and "Delete robot", which asks first and removes the robot when the project is saved. "Delete robot" MUST be unavailable for a project's only robot. A robot's name MUST be different from the project's other robots.
 
 #### Scenario: Practice robot
 
@@ -67,12 +67,12 @@ The Robot editor SHALL edit a robot's `name`, `model`, `mount`, `dimensions`, an
 
 ### Requirement: Orient a new robot's model
 
-When a robot's model is picked, the Robot editor SHALL ask which way is up, from the model's six axes, preselecting the axis the model is shortest along, then which way is the robot's front, from the four that are left. It SHALL then set `mount` so the drivebase is centered on the robot's origin in X and Y, and the model rests on the floor. The drivebase MUST be found from the parts touching the floor, ex. wheels, so mechanisms that stick out, like a deployed intake, don't move the origin.
+When a robot's model is picked, the Robot editor SHALL guess its `mount` once the model loads: up is the axis the model is shortest along, and the front is the first of the four axes left. The inspector SHALL show the guess as "Up", from the model's six axes, with the shortest one labeled, and "Front", from the four that are left, and a new robot MUST be marked to check them. Picking either SHALL guess the `mount` again. Each guess SHALL set `mount` so the drivebase is centered on the robot's origin in X and Y, and the model rests on the floor. The drivebase MUST be found from the meshes touching the floor, within 1 cm of the model's lowest point, ex. wheels, and centered on the middle of their centers, so mechanisms that stick out, like a deployed intake, don't move the origin.
 
 #### Scenario: Z-up CAD export
 
 - **GIVEN** a CAD export with +Z up, its origin at a corner of the frame
-- **WHEN** the user picks it as a new robot's model, keeps +Z as up, and picks its -Y side as the front
+- **WHEN** the user picks it as a new robot's model, keeps +Z as up, and picks -Y as the front
 - **THEN** the robot is drawn with its front facing +X, centered on the grid, resting on the floor
 
 #### Scenario: Deployed intake
@@ -218,13 +218,13 @@ When a robot's model looks flattened, with only one or two nodes holding meshes,
 
 ### Requirement: Nodes missing from the model
 
-Parts whose nodes [aren't in the model](../widget-robot/spec.md#requirement-nodes-missing-from-a-model) SHALL be marked in the inspector, which MUST offer to pick their nodes again.
+Parts whose nodes [aren't in the model](../widget-robot/spec.md#requirement-nodes-missing-from-a-model) SHALL be marked in the inspector, which MUST offer to remove them from the part, so its new nodes can be selected and added to it.
 
 #### Scenario: Subassembly inserted again
 
 - **GIVEN** a part "Intake" claiming "Intake <1>", which was deleted and inserted again in the CAD, so a new export has "Intake <2>" with a new ID
 - **WHEN** the user opens the Robot editor
-- **THEN** "Intake" is marked as missing its node, with a button to pick it again
+- **THEN** "Intake" is marked as missing "Intake <1>", with a button to remove it, after which the user selects "Intake <2>" and adds it to "Intake"
 
 ### Requirement: Undo
 

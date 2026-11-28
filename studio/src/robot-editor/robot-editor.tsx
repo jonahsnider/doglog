@@ -4,6 +4,7 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import { useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import Redo2Icon from 'lucide-react/icons/redo-2';
 import Undo2Icon from 'lucide-react/icons/undo-2';
@@ -12,9 +13,10 @@ import type { Matrix4 } from 'three';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import { dragRegion } from '@/desktop/title-bar';
 import { type Claims, claimsOf } from '@/robot-editor/editor-model';
-import { type EditorModelState, useEditorModel, useMergedMeshes } from '@/robot-editor/editor-meshes';
+import { type EditorModelState, useEditorModel, useMergedMeshes, useModelFiles } from '@/robot-editor/editor-meshes';
 import { EditorRobot } from '@/robot-editor/editor-scene';
 import {
+	amendRobot,
 	closeEditor,
 	editedRobot,
 	hasUnsavedChanges,
@@ -26,6 +28,9 @@ import {
 } from '@/robot-editor/editor-state';
 import { editorHistory } from '@/robot-editor/history';
 import { Inspector } from '@/robot-editor/inspector';
+import { frontChoices, guessMount, guessUp } from '@/robot-editor/orient';
+import { RobotMenu } from '@/robot-editor/robot-menu';
+import { StageToolbar } from '@/robot-editor/stage-toolbar';
 import { NodeTree } from '@/robot-editor/node-tree';
 import { LeaveDialog, SaveButton } from '@/robot-editor/save-controls';
 import type { RobotJson } from '@/three/project-schema';
@@ -136,6 +141,7 @@ function Stage({
 					placements={(robot.parts ?? []).map(() => mount)}
 				/>
 			</Scene3d>
+			<StageToolbar model={modelState.model} />
 			{modelState.model.flattened && (
 				<div {...stylex.props(styles.banner)}>
 					This model has no nodes to pick parts from, its meshes were merged into one or two. Export it from CAD again,
@@ -160,6 +166,23 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 		claims?.owner.map((owner) => owner + 1),
 	);
 	const mount = transformMatrix(robot?.json.mount);
+	const models = useModelFiles(project);
+	// The URL names the edited robot, so reloading opens it
+	const navigate = useNavigate();
+	const robotName = robot?.json.name;
+	useEffect(() => {
+		if (robotName !== undefined) {
+			void navigate({ to: '/robot-editor', search: { robot: robotName }, replace: true });
+		}
+	}, [navigate, robotName]);
+	// A robot whose model was just picked is placed by guessing once its model loads
+	const orient = session?.orient !== undefined && session.orient === robot?.key;
+	useEffect(() => {
+		if (orient && model) {
+			const up = guessUp(model);
+			amendRobot((json) => ({ ...json, mount: guessMount(model, up, frontChoices(up)[0]!) }));
+		}
+	}, [orient, model]);
 
 	if (error !== undefined) {
 		return <div {...stylex.props(styles.centered, styles.status)}>{error}</div>;
@@ -188,6 +211,7 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 						}
 					}}
 				/>
+				<RobotMenu models={models} />
 				{merged.meshes !== undefined && !merged.pointable && (
 					<span {...stylex.props(styles.status)}>Preparing to highlight nodes…</span>
 				)}
@@ -232,6 +256,8 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 							robot={robot.json}
 							otherNames={session.draft.filter(({ key }) => key !== robot.key).map(({ json }) => json.name)}
 							mount={mount}
+							isNew={!session.saved.some(({ key }) => key === robot.key)}
+							models={models}
 						/>
 					</div>
 				</Panel>

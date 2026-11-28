@@ -7,13 +7,8 @@ import { useSelector } from '@tanstack/react-store';
 import { type Matrix4, Vector3 } from 'three';
 import { boundsOf, type Claims, type EditorModel } from '@/robot-editor/editor-model';
 import { editRobot, type Selection, selectionAtom } from '@/robot-editor/editor-state';
-import {
-	CommitTextInput,
-	FieldPair,
-	InspectorNote,
-	InspectorSection,
-	TransformFields,
-} from '@/robot-editor/inspector-fields';
+import { CommitTextInput, FieldPair, InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields';
+import { MountSection } from '@/robot-editor/mount-section';
 import { round } from '@/robot-editor/part-edits';
 import { NodesInspector, PartInspector } from '@/robot-editor/part-inspector';
 import { defaultRobotDimensions, type RobotJson } from '@/three/project-schema';
@@ -67,12 +62,18 @@ function RobotInspector({
 	robot,
 	otherNames,
 	mount,
+	isNew,
+	models,
 }: {
 	model: EditorModel | undefined;
 	claims: Claims | undefined;
 	robot: RobotJson;
 	otherNames: readonly string[];
 	mount: Matrix4;
+	/** Added since the editor opened */
+	isNew: boolean;
+	/** The project's models, `undefined` while they're listed */
+	models: readonly string[] | undefined;
 }) {
 	const dimensions =
 		typeof robot.dimensions === 'number'
@@ -91,12 +92,8 @@ function RobotInspector({
 					}
 					onCommit={(name) => editRobot((json) => ({ ...json, name }))}
 				/>
-				<InspectorNote>Model: {robot.model ?? 'none, the swerve drivebase is drawn'}</InspectorNote>
 			</InspectorSection>
-			<InspectorSection title="Mount">
-				<InspectorNote>Moves the model from the CAD&apos;s coordinates to the robot&apos;s.</InspectorNote>
-				<TransformFields value={robot.mount} onChange={(value) => editRobot((json) => ({ ...json, mount: value }))} />
-			</InspectorSection>
+			<MountSection model={model} robot={robot} isNew={isNew} models={models} />
 			<InspectorSection title="Dimensions">
 				<FieldPair>
 					<NumberInput
@@ -162,12 +159,18 @@ export function Inspector({
 	robot,
 	otherNames,
 	mount,
+	isNew,
+	models,
 }: {
 	model: EditorModel | undefined;
 	claims: Claims | undefined;
 	robot: RobotJson;
 	otherNames: readonly string[];
 	mount: Matrix4;
+	/** Added since the editor opened */
+	isNew: boolean;
+	/** The project's models, `undefined` while they're listed */
+	models: readonly string[] | undefined;
 }) {
 	const selection = useSelector(selectionAtom);
 	const part = selectedPart(robot, claims, selection);
@@ -202,7 +205,17 @@ export function Inspector({
 			</>
 		);
 	} else {
-		contents = <RobotInspector model={model} claims={claims} robot={robot} otherNames={otherNames} mount={mount} />;
+		contents = (
+			<RobotInspector
+				model={model}
+				claims={claims}
+				robot={robot}
+				otherNames={otherNames}
+				mount={mount}
+				isNew={isNew}
+				models={models}
+			/>
+		);
 	}
 	return (
 		<aside aria-label="Inspector" {...stylex.props(styles.inspector)}>

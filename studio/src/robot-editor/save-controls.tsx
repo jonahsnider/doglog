@@ -9,7 +9,8 @@ import { hasUnsavedChanges, saveEditor, sessionAtom } from '@/robot-editor/edito
 /** Ask before leaving with unsaved changes, see "Save" in the spec */
 export function LeaveDialog() {
 	const blocker = useBlocker({
-		shouldBlockFn: () => hasUnsavedChanges(sessionAtom.get()),
+		// The editor keeps its URL on the edited robot
+		shouldBlockFn: ({ next }) => next.pathname !== '/robot-editor' && hasUnsavedChanges(sessionAtom.get()),
 		enableBeforeUnload: () => hasUnsavedChanges(sessionAtom.get()),
 		withResolver: true,
 	});

@@ -432,7 +432,7 @@ export async function offerRobotConfig(project: Omit<RobotProject, 'name'>): Pro
  * before. The first robot is remembered for new robot widgets. Returns the robots' names, or `undefined` when the folder
  * has no config but has AdvantageScope robots, and Studio offered to create one, see `offerRobotConfig()`.
  */
-async function addProjectFolder(project: Omit<RobotProject, 'name'>): Promise<string[] | undefined> {
+async function addProjectFolder(project: Omit<RobotProject, 'name'>, remember = true): Promise<string[] | undefined> {
 	const { RobotConfigError, readRobotConfigs } = await import('@/three/robot-config');
 	let configs;
 	try {
@@ -448,9 +448,61 @@ async function addProjectFolder(project: Omit<RobotProject, 'name'>): Promise<st
 	// Removed first so a project added again is a new object, and its models load again with any changes
 	await saveProjects(others);
 	await saveProjects([...others, ...names.map((name) => ({ name, ...project }))]);
-	rememberRobot(names[0]!);
+	if (remember) {
+		rememberRobot(names[0]!);
+	}
 	await refreshRobotConfigs();
 	return names;
+}
+
+/** Add a project's folder again after its config changed, ex. renaming a robot, so robots reload with the changes */
+export async function reloadProjectFolder({ path, handle }: RobotProject): Promise<void> {
+	await addProjectFolder(path === undefined ? { handle } : { path }, false);
+}
+
+/** Folders that hold build output or dependencies, not a robot's models */
+const skippedFolders = new Set(['node_modules', 'build', 'bin', 'out', 'target', 'vendordeps']);
+
+/** The `.glb` models in a project's folder and the folders a few levels into it, by their paths in the folder */
+export async function listModelFiles(project: RobotProject): Promise<string[]> {
+	const lister = projectFolderLister(project);
+	const filesIn = async (folder: string): Promise<string[]> => {
+		if (STUDIO_DESKTOP && project.path !== undefined) {
+			const full = folder === '' ? project.path : `${project.path}/${folder}`;
+			const files = await invoke<string[]>('folder_files', { path: full }).catch((): string[] => []);
+			return files.map((file) => file.split(/[/\\]/u).at(-1)!);
+		}
+		const names: string[] = [];
+		try {
+			let current = project.handle;
+			for (const segment of folder === '' ? [] : folder.split('/')) {
+				// oxlint-disable-next-line no-await-in-loop -- Each folder is found inside the one before it
+				current = await current?.getDirectoryHandle(segment);
+			}
+			for await (const child of current?.values() ?? []) {
+				if (child instanceof FileSystemFileHandle) {
+					names.push(child.name);
+				}
+			}
+		} catch {
+			// Folders that can't be read have no models
+		}
+		return names;
+	};
+	const visit = async (folder: string, depth: number): Promise<string[]> => {
+		const prefix = folder === '' ? '' : `${folder}/`;
+		const [files, folders] = await Promise.all([filesIn(folder), depth < 4 ? lister(folder) : Promise.resolve([])]);
+		const nested = await Promise.all(
+			folders
+				.filter((name) => !name.startsWith('.') && !skippedFolders.has(name))
+				.map((name) => visit(`${prefix}${name}`, depth + 1)),
+		);
+		return [
+			...files.filter((name) => name.toLowerCase().endsWith('.glb')).map((name) => `${prefix}${name}`),
+			...nested.flat(),
+		];
+	};
+	return (await visit('', 0)).toSorted();
 }
 
 /**
