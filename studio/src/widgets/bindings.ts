@@ -4,7 +4,14 @@ import type { Entry } from '@/data/data-store';
 import { createId } from '@/lib/random-id';
 import { findPane, type PaneNode, setPaneWidget, type Widget } from '@/panes/layout';
 import type { PartEntry, RobotParts } from '@/three/robot-parts';
-import { configBindings } from '@/widgets/config-bindings';
+import {
+	configBindings,
+	isListedBinding,
+	isStrayPart,
+	listedOwner,
+	widgetParts,
+	withoutStrayParts,
+} from '@/widgets/config-bindings';
 import { initialOptions, withInitialOptions } from '@/widgets/options';
 import {
 	acceptsEntry,
@@ -58,17 +65,22 @@ function createBinding(name: string): Binding {
 	return { id: createId(), name };
 }
 
-/** A widget's config bindings, changed ones as they were saved, before the bindings the user added */
+/**
+ * A widget's saved bindings, then the config bindings in their config's order, as the user changed them, so they don't
+ * change which roles the user's bindings infer, ex. the field's first pose being a robot
+ */
 function withConfigBindings(
 	saved: readonly Binding[],
 	listed: readonly Binding[],
 	removed: readonly string[],
 ): Binding[] {
 	const savedById = new Map(saved.map((binding) => [binding.id, binding]));
+	const listedIds = new Set(listed.map(({ id }) => id));
 	const removedIds = new Set(removed);
-	const shown = listed.filter(({ id }) => !removedIds.has(id)).map((binding) => savedById.get(binding.id) ?? binding);
-	const shownIds = new Set(shown.map(({ id }) => id));
-	return [...shown, ...saved.filter(({ id }) => !shownIds.has(id))];
+	return [
+		...saved.filter(({ id }) => !listedIds.has(id)),
+		...listed.filter(({ id }) => !removedIds.has(id)).map((binding) => savedById.get(binding.id) ?? binding),
+	];
 }
 
 /**
@@ -77,13 +89,24 @@ function withConfigBindings(
  */
 export function widgetBindings(widget: Widget | undefined, robotParts?: RobotParts): Binding[] {
 	const { bindings, removed } = configSchema.parse(widget?.config);
-	return withConfigBindings(bindings, configBindings(widget, robotParts), removed);
+	return withConfigBindings(bindings, configBindings(widget, bindings, robotParts), removed);
 }
 
-/** The widget's bindings, and the ones listed from its robot's config that the user removed, to restore them */
-export function restorableBindings(widget: Widget | undefined): Binding[] {
-	const removed = new Set(configSchema.parse(widget?.config).removed);
-	return [...widgetBindings(widget), ...configBindings(widget).filter(({ id }) => removed.has(id))];
+/**
+ * The widget's bindings, and the ones listed from its robots' configs that the user removed, to restore them. Field
+ * parts are only listed for robots, which are found in the widget's `resolved` bindings, see `isStrayPart()`.
+ */
+export function restorableBindings(widget: Widget | undefined, resolved: readonly WidgetBinding[]): Binding[] {
+	const { bindings, removed } = configSchema.parse(widget?.config);
+	const ids = new Set(removed);
+	return [...widgetBindings(widget), ...configBindings(widget, bindings).filter(({ id }) => ids.has(id))].filter(
+		({ id }) => !isStrayPart(id, resolved),
+	);
+}
+
+/** How many entries count toward a widget's limit: the ones the user bound, not the ones listed from robot configs */
+export function boundEntryCount(bindings: readonly Pick<Binding, 'id'>[]): number {
+	return bindings.filter(({ id }) => !isListedBinding(id)).length;
 }
 
 const sortedJson = (binding: Binding) =>
@@ -121,16 +144,24 @@ function updateBindings(
 	}
 
 	const { bindings: saved, removed } = configSchema.parse(widget.config);
-	const listed = configBindings(widget);
+	const listed = configBindings(widget, saved);
 	const bindings = withConfigBindings(saved, listed, removed);
-	const next = update(bindings);
-	if (next === bindings) {
+	const updated = update(bindings);
+	if (updated === bindings) {
 		return layout;
 	}
 	// Existing widgets over the limit can still be edited, just not enlarged.
-	if (next.length > maxWidgetEntries && next.length > bindings.length) {
+	const count = boundEntryCount(updated);
+	if (count > maxWidgetEntries && count > boundEntryCount(bindings)) {
 		throw new WidgetEntryLimitError();
 	}
+	// A field robot's parts are removed with it
+	const ownIds = new Set(updated.map(({ id }) => id));
+	const isOrphan = (id: string) => {
+		const owner = listedOwner(id);
+		return owner !== undefined && !ownIds.has(owner);
+	};
+	const next = updated.filter(({ id }) => !isOrphan(id));
 	// Only what the user changed about config bindings is saved, and the ones they removed
 	const listedById = new Map(listed.map((binding) => [binding.id, binding]));
 	const nextIds = new Set(next.map(({ id }) => id));
@@ -139,8 +170,8 @@ function updateBindings(
 		return original === undefined || sortedJson(binding) !== sortedJson(original);
 	});
 	const nextRemoved = [
-		...removed.filter((id) => !nextIds.has(id)),
-		...bindings.flatMap(({ id }) => (listedById.has(id) && !nextIds.has(id) ? [id] : [])),
+		...removed.filter((id) => !nextIds.has(id) && !isOrphan(id)),
+		...bindings.flatMap(({ id }) => (listedById.has(id) && !nextIds.has(id) && !isOrphan(id) ? [id] : [])),
 	];
 	return setPaneWidget(layout, paneId, {
 		...widget,
@@ -150,6 +181,23 @@ function updateBindings(
 			...(nextRemoved.length > 0 && { removed: nextRemoved }),
 		},
 	});
+}
+
+/**
+ * The bindings a widget shows, see `resolveBindings()`, with the parts of its robots, without parts listed for field
+ * bindings that aren't robots, see `withoutStrayParts()`
+ */
+export function resolveWidgetBindings(
+	type: WidgetType,
+	widget: Widget | undefined,
+	bindings: readonly Binding[],
+	entryOf: (name: string) => Entry | undefined,
+	sources?: readonly BindingSource[],
+	robotParts?: RobotParts,
+): WidgetBinding[] {
+	return withoutStrayParts(
+		resolveBindings(type, bindings, entryOf, sources, widgetParts(widget, bindings, robotParts)),
+	);
 }
 
 /** Connections to bindings that were removed or moved to another widget are removed with them */

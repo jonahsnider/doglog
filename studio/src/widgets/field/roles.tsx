@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import type { Entry } from '@/data/data-store';
 import type { Value } from '@/data/samples';
+import type { PartEntry } from '@/three/robot-parts';
+import { partOf, partRoleOptions } from '@/widgets/config-bindings';
 import { readPose } from '@/widgets/field/data';
 import { fieldRobot } from '@/widgets/field/robots';
 import { bindingColor } from '@/widgets/series-color';
@@ -33,9 +35,14 @@ const roles = [
 
 type FieldRoleId = keyof typeof field;
 
-/** Roles only drawn in 3D, on a robot */
-export const attachedRoles: ReadonlySet<string> = new Set(['parts', 'side', 'front', 'top'] satisfies FieldRoleId[]);
-export const roles3d: ReadonlySet<string> = new Set([...attachedRoles, 'camera']);
+const attachedRoles: ReadonlySet<string> = new Set(['parts', 'side', 'front', 'top'] satisfies FieldRoleId[]);
+
+/** Whether a role is only drawn in 3D, on a robot, ex. a mechanism plane or a part role */
+export const isAttachedRole = (id: string | undefined) =>
+	id !== undefined && (attachedRoles.has(id) || partOf(id) !== undefined);
+
+/** Whether a role is only drawn in 3D */
+export const is3dRole = (id: string | undefined) => id === 'camera' || isAttachedRole(id);
 
 /** Every layer, later ones are drawn on top. Connections are drawn from the bindings connected to another, not by a role. */
 const drawOrder = ['shape', 'path', 'connections', 'points', 'point', 'ghost', 'robot'] as const satisfies readonly (
@@ -68,8 +75,11 @@ const typeRoles: Partial<Record<string, readonly FieldRoleId[]>> = {
 	'struct:Ellipse2d[]': shape,
 };
 
-/** Roles an entry can take on the field, the inferred one first. None if the field doesn't accept it. */
-export function fieldRoles(entry: Entry): RoleOption[] {
+/**
+ * Roles an entry can take on the field, the inferred one first, with roles for `parts` of the widget's robots for single
+ * `Pose3d` entries. None if the field doesn't accept it.
+ */
+export function fieldRoles(entry: Entry, parts: readonly PartEntry[] = []): RoleOption[] {
 	let ids = entry.kind === 'mechanism2d' ? mechanism : (typeRoles[entry.type] ?? []);
 	const lastName = entry.name.slice(entry.name.lastIndexOf('/') + 1);
 	// Arrays named like AdvantageKit's `Components` place a robot's parts, and like PathPlanner's `activePath` or
@@ -79,7 +89,8 @@ export function fieldRoles(entry: Entry): RoleOption[] {
 	if (inferred !== undefined) {
 		ids = [inferred, ...ids.filter((id) => id !== inferred)];
 	}
-	return ids.map((id) => ({ id, label: field[id].label }));
+	const options = ids.map((id) => ({ id, label: field[id].label }));
+	return entry.type === 'struct:Pose3d' ? [...options, ...partRoleOptions(parts)] : options;
 }
 
 /** The first pose is drawn as a robot, and later ones as ghosts, ex. a setpoint added after the robot's pose */
@@ -111,7 +122,7 @@ const connects: Partial<Record<string, Connects>> = {
  * mechanisms are attached to robots and ghosts
  */
 export function fieldConnects(binding: WidgetBinding): Connects | undefined {
-	return binding.role && connects[binding.role.id];
+	return partOf(binding.role?.id) === undefined ? binding.role && connects[binding.role.id] : 'attached';
 }
 
 /**

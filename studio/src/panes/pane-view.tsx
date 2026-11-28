@@ -14,7 +14,7 @@ import { layoutMenuItems } from '@/panes/split-menu';
 import { PaneDropIndicator } from '@/panes/pane-drop-indicator';
 import { WidgetView } from '@/panes/widget-view';
 import { useBindingSources } from '@/widgets/source-entries';
-import { useRobotParts, widgetParts } from '@/widgets/config-bindings';
+import { useRobotParts } from '@/widgets/config-bindings';
 import { shortcuts } from '@/commands/commands';
 import { allowedActions, closeDashboardPane, splitDashboardPane, toggleZoom, updateLayout } from '@/dashboards/panes';
 import { focusPane } from '@/dashboards/pane-state';
@@ -29,7 +29,7 @@ import {
 	createWidget,
 	type Binding,
 	removeBinding,
-	resolveBindings,
+	resolveWidgetBindings,
 	restorableBindings,
 	restoreBinding,
 	widgetBindings,
@@ -115,12 +115,12 @@ export function PaneView({
 	const savedBindings = useMemo(() => widgetBindings(widget, robotParts), [widget, robotParts]);
 	const sources = useBindingSources(savedBindings);
 	const bindings = useMemo(
-		() => (type ? resolveBindings(type, savedBindings, () => undefined, sources, widgetParts(widget, robotParts)) : []),
+		() => (type ? resolveWidgetBindings(type, widget, savedBindings, () => undefined, sources, robotParts) : []),
 		[sources, type, savedBindings, widget, robotParts],
 	);
 	/** The bindings when the menu opened, so the ones removed from it stay listed and can be restored */
 	const [menuBindings, setMenuBindings] = useState<Binding[]>();
-	const onMenuOpenChange = (open: boolean) => setMenuBindings(open ? restorableBindings(widget) : undefined);
+	const onMenuOpenChange = (open: boolean) => setMenuBindings(open ? restorableBindings(widget, bindings) : undefined);
 	const header = usePaneSwipeArea();
 	const options = useMemo(
 		() => (type ? optionValues(type, widget, bindings, mobile) : {}),
@@ -150,8 +150,8 @@ export function PaneView({
 		const targetId = bindingIdAt(target);
 		const targetBinding = bindings.find((binding) => binding.id === targetId);
 		const captureTarget = STUDIO_DESKTOP && canCapture && widget ? target.closest('[data-pane-id]') : null;
-		const listed = menuBindings ?? restorableBindings(widget);
-		const listedLabels = type ? resolveBindings(type, listed, getEntry).map((binding) => bindingLabel(binding)) : [];
+		const listed = menuBindings ?? restorableBindings(widget, bindings);
+		const listedLabels = type ? resolveWidgetBindings(type, widget, listed, getEntry).map((b) => bindingLabel(b)) : [];
 		const boundIds = new Set(bindings.map((binding) => binding.id));
 		const { actions = [], contextual = [] } = widgetMenuItems(pane.id, targetBinding, target, point);
 		return [

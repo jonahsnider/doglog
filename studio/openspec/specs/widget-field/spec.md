@@ -46,7 +46,7 @@ The field widget SHALL offer these roles, the inferred one first: single poses a
 
 ### Requirement: 3D roles
 
-Single `Pose3d` entries SHALL also offer a Camera role, and [part roles](../widget-robot/spec.md#requirement-part-roles) for their connected robot. `Pose3d` arrays SHALL offer a parts role, inferred instead of points or a path when the last part of their name contains "component" (ignoring case). Mechanisms SHALL offer the robot widget's plane roles, XZ plane first. Cameras, parts, and mechanisms MUST only be drawn in 3D, and the legend MUST mark them "3D only" in 2D.
+Single `Pose3d` entries SHALL also offer a Camera role, and [part roles](../widget-robot/spec.md#requirement-part-roles) for the widget's robots' parts. `Pose3d` arrays SHALL offer a parts role, inferred instead of points or a path when the last part of their name contains "component" (ignoring case). Mechanisms SHALL offer the robot widget's plane roles, XZ plane first. Cameras, parts, and mechanisms MUST only be drawn in 3D, and the legend MUST mark them "3D only" in 2D.
 
 #### Scenario: Component poses
 

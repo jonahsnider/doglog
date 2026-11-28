@@ -11,7 +11,7 @@ import {
 	projectSchema,
 	type RobotDimensions,
 } from '@/three/project-schema';
-import { transformMatrix } from '@/three/poses';
+import { poseMatrix, transformMatrix } from '@/three/poses';
 
 /** A moving part of a robot, and how it's placed */
 type RobotPart = {
@@ -72,6 +72,22 @@ export function placeRobotParts(parts: readonly RobotPart[], poses: readonly (Ma
 		return pivot;
 	};
 	return parts.map((part, index) => pivotOf(index).clone().multiply(part.zero));
+}
+
+/**
+ * Each part's pose, by its own entry's value from `partValue`, by part name, or from the `Pose3d[]` value `array` at its
+ * index
+ */
+export function partPoses(
+	parts: readonly RobotPart[],
+	array: unknown,
+	partValue: (part: string) => unknown,
+): (Matrix4 | undefined)[] {
+	const indexed: readonly unknown[] = Array.isArray(array) ? array : [];
+	return parts.map((part, index) => {
+		const value = partValue(part.name) ?? indexed[index];
+		return value === undefined ? undefined : poseMatrix(value);
+	});
 }
 
 export type RobotConfig = {

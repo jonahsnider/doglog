@@ -67,6 +67,8 @@ export type LegendItem = {
 	robot?: string;
 	/** How the camera follows the binding's robot, picked after its robot, see `FollowPicker` */
 	follow?: string;
+	/** Listed under the row before it, ex. a field robot's parts */
+	nested?: boolean;
 	/** Has no value at the cursor */
 	dimmed: boolean;
 	error?: string;
