@@ -188,7 +188,7 @@ Studio SHALL provide shortcuts for the sidebar's pages: Logs (⌘L, or Alt+L), S
 
 ### Requirement: Sidebar shortcut hints
 
-While the user holds the modifier for switching dashboards (⌘ in the desktop app, Alt on the web) for 300 ms, Logs and each of the first nine dashboards in the sidebar SHALL show their shortcut on the right of their row. Settings SHALL show its shortcut in its tooltip, like Command palette and Keyboard shortcuts.
+While the user holds the modifier for switching dashboards (⌘ in the desktop app, Alt on the web) for 300 ms, Logs and each of the first nine dashboards in the sidebar SHALL show their shortcut on the right of their row. Switch to dashboard 1-9 MUST count only the dashboards shown in the sidebar, skipping ones in collapsed folders, so every shortcut has a hint. Settings SHALL show its shortcut in its tooltip, like Command palette and Keyboard shortcuts.
 
 #### Scenario: Hold the modifier
 
@@ -197,6 +197,12 @@ While the user holds the modifier for switching dashboards (⌘ in the desktop a
 - **THEN** Logs shows Alt+L
 - **AND** the dashboards show Alt+1, Alt+2, and Alt+3 in sidebar order
 - **AND** the hints disappear when Alt is released
+
+#### Scenario: Collapsed folder
+
+- **GIVEN** the first dashboard in the sidebar is followed by a collapsed folder, then a second dashboard
+- **WHEN** the user presses Alt+2
+- **THEN** the second dashboard opens, and the folder stays collapsed
 
 ### Requirement: Inline shortcut hints on phones
 
