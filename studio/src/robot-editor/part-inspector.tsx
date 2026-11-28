@@ -7,6 +7,7 @@ import { type Matrix4, Vector3 } from 'three';
 import { boundsOf, type Claims, type EditorModel, referenceOf } from '@/robot-editor/editor-model';
 import { editRobot, selectionAtom } from '@/robot-editor/editor-state';
 import { CommitTextInput, InspectorNote, InspectorSection, TransformFields } from '@/robot-editor/inspector-fields';
+import { EntryField } from '@/robot-editor/entry-field';
 import { LimitsSection } from '@/robot-editor/limits-section';
 import {
 	addPart,
@@ -132,12 +133,7 @@ export function PartInspector({
 						selectionAtom.set({ nodes: selection, part: text });
 					}}
 				/>
-				<CommitTextInput
-					label="Entry"
-					value={part.entry ?? ''}
-					placeholder="None, moved by its index"
-					onCommit={(text) => update((json) => ({ ...json, entry: text.trim() === '' ? undefined : text.trim() }))}
-				/>
+				<EntryField value={part.entry} onChange={(entry) => update((json) => ({ ...json, entry }))} />
 				<Selector
 					label="Rides on"
 					size="sm"

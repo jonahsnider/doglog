@@ -169,12 +169,12 @@ A new part's `origin` SHALL default to the center of its nodes' combined bounds,
 
 ### Requirement: Part entry and parent
 
-The inspector SHALL let the user set a part's `entry`, completing names of `Pose3d` entries in the shown source, or by dropping a `Pose3d` entry from the entry browser on it. It SHALL also let the user set the part's `parent` from the robot's other parts, without making a cycle, and its `min` and `max`.
+The inspector SHALL let the user set a part's `entry`, completing names of `Pose3d` entries in the shown source, and accepting a name that isn't in it, ex. an entry the robot code doesn't log yet. Matching entries MUST be listed before the typed name. It SHALL also let the user set the part's `parent` from the robot's other parts, without making a cycle.
 
-#### Scenario: Drop an entry
+#### Scenario: Complete an entry
 
-- **GIVEN** the part "Intake" is selected
-- **WHEN** the user drags `/Robot/Intake/Pose` from the entry browser onto the entry field
+- **GIVEN** the part "Intake" is selected, and the shown source has `/Robot/Intake/Pose`
+- **WHEN** the user types "intake" in the entry field and presses Enter
 - **THEN** the part's `entry` is `/Robot/Intake/Pose`
 
 ### Requirement: Parts from separate models
