@@ -1,44 +1,50 @@
 // Changes the Robot editor makes to a robot's parts, keeping their parents and names consistent
 import type { NodeReference, PartJson, RobotJson } from '@/three/project-schema';
 
-function withParts(robot: RobotJson, parts: PartJson[]): RobotJson {
+type Parts = Record<string, PartJson>;
+
+function withParts(robot: RobotJson, parts: Parts): RobotJson {
 	const { parts: _, ...rest } = robot;
-	return parts.length === 0 ? rest : { ...rest, parts };
+	return Object.keys(parts).length === 0 ? rest : { ...rest, parts };
 }
 
-export function addPart(robot: RobotJson, part: PartJson): RobotJson {
-	return withParts(robot, [...(robot.parts ?? []), part]);
+/** Each part's name and its JSON changed by `change`, in the config's order */
+function mapParts(robot: RobotJson, change: (name: string, part: PartJson) => [string, PartJson] | undefined): Parts {
+	return Object.fromEntries(
+		Object.entries(robot.parts ?? {}).flatMap(([name, part]) => {
+			const changed = change(name, part);
+			return changed === undefined ? [] : [changed];
+		}),
+	);
+}
+
+export function addPart(robot: RobotJson, name: string, part: PartJson): RobotJson {
+	return withParts(robot, { ...robot.parts, [name]: part });
 }
 
 export function updatePart(robot: RobotJson, name: string, update: (part: PartJson) => PartJson): RobotJson {
 	return withParts(
 		robot,
-		(robot.parts ?? []).map((part) => (part.name === name ? update(part) : part)),
+		mapParts(robot, (key, part) => [key, key === name ? update(part) : part]),
 	);
 }
 
-/** Rename a part, and the `parent` of the parts riding on it */
+/** Rename a part, keeping its place in the config, and the `parent` of the parts riding on it */
 export function renamePart(robot: RobotJson, name: string, to: string): RobotJson {
 	return withParts(
 		robot,
-		// oxlint-disable-next-line oxc/no-map-spread -- Configs are immutable, each change is a new object for undo
-		(robot.parts ?? []).map((part) => ({
-			...part,
-			name: part.name === name ? to : part.name,
-			parent: part.parent === name ? to : part.parent,
-		})),
+		mapParts(robot, (key, part) => [key === name ? to : key, part.parent === name ? { ...part, parent: to } : part]),
 	);
 }
 
 /** Delete a part, the parts riding on it ride on its parent instead */
 export function deletePart(robot: RobotJson, name: string): RobotJson {
-	const parent = robot.parts?.find((part) => part.name === name)?.parent;
+	const parent = robot.parts?.[name]?.parent;
 	return withParts(
 		robot,
-		(robot.parts ?? [])
-			.filter((part) => part.name !== name)
-			// oxlint-disable-next-line oxc/no-map-spread -- Configs are immutable, each change is a new object for undo
-			.map((part) => (part.parent === name ? { ...part, parent } : part)),
+		mapParts(robot, (key, part) =>
+			key === name ? undefined : [key, part.parent === name ? { ...part, parent } : part],
+		),
 	);
 }
 
@@ -57,22 +63,21 @@ export function movePivot(robot: RobotJson, name: string, { x, y, z }: { x: numb
 
 /** The parts a part can ride on: the others that don't ride on it */
 export function parentChoices(robot: RobotJson, name: string): string[] {
-	const parts = robot.parts ?? [];
-	const parents = new Map(parts.map((part) => [part.name, part.parent]));
+	const parts = robot.parts ?? {};
 	const ridesOn = (part: string, on: string): boolean => {
-		for (let next: string | undefined = part; next !== undefined; next = parents.get(next)) {
+		for (let next: string | undefined = part; next !== undefined; next = parts[next]?.parent) {
 			if (next === on) {
 				return true;
 			}
 		}
 		return false;
 	};
-	return parts.filter((part) => !ridesOn(part.name, name)).map((part) => part.name);
+	return Object.keys(parts).filter((part) => !ridesOn(part, name));
 }
 
 /** A part name that isn't taken, ex. `Part 2` */
 export function newPartName(robot: RobotJson): string {
-	const names = new Set((robot.parts ?? []).map(({ name }) => name));
+	const names = new Set(Object.keys(robot.parts ?? {}));
 	let number = names.size + 1;
 	while (names.has(`Part ${number}`)) {
 		number++;

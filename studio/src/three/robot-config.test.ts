@@ -37,7 +37,7 @@ const doglog = `{
 			"name": "581 2026",
 			"model": "cad/robot.glb",
 			"mount": { "z": 0.05 },
-			"parts": [{ "name": "Arm", "model": "cad/arm.glb", "origin": { "x": 0.1, "z": 0.9 }, "min": { "x": -0.15, "z": 0.25 }, "max": { "z": 1.2 } }],
+			"parts": { "Arm": { "model": "cad/arm.glb", "origin": { "x": 0.1, "z": 0.9 }, "min": { "x": -0.15, "z": 0.25 }, "max": { "z": 1.2 } } },
 		},
 		{ "name": "581 2026 Practice", "model": "cad/practice.glb" },
 	],
@@ -118,9 +118,9 @@ test.each([
 	[10, [0, 1, 0]],
 	[-60, [0, -1, 0]],
 ])('turns a turret limited to -270° to -90° to yaw %s° the short way', async (yaw, front) => {
-	const turret = { name: 'Turret', model: 'turret.glb', min: { yaw: -270 }, max: { yaw: -90 } };
+	const turret = { model: 'turret.glb', min: { yaw: -270 }, max: { yaw: -90 } };
 	const files = folder({
-		'doglog.jsonc': JSON.stringify({ robots: [{ name: 'A', model: 'body.glb', parts: [turret] }] }),
+		'doglog.jsonc': JSON.stringify({ robots: [{ name: 'A', model: 'body.glb', parts: { Turret: turret } }] }),
 	});
 	const [robot] = await readRobotConfigs(files);
 	const [matrix] = placeRobotParts(robot!.parts, [transformMatrix({ yaw })]);
@@ -131,11 +131,11 @@ test.each([0.4, 0.5])('rejects a maximum not above the minimum on the same axis:
 	const project = {
 		name: 'A',
 		model: 'body.glb',
-		parts: [{ name: 'Part', model: 'part.glb', min: { z: 0.5 }, max: { z } }],
+		parts: { Part: { model: 'part.glb', min: { z: 0.5 }, max: { z } } },
 	};
 	const files = folder({ 'doglog.jsonc': JSON.stringify({ robots: [project] }) });
 	await expect(readRobotConfigs(files)).rejects.toThrow(
-		'robots.0.parts.0.min.z in doglog.jsonc: must be less than max.z',
+		'robots.0.parts.Part.min.z in doglog.jsonc: must be less than max.z',
 	);
 });
 

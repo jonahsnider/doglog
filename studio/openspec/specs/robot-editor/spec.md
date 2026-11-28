@@ -57,13 +57,19 @@ The Robot editor SHALL edit one robot of a project at a time, with a picker for 
 
 ### Requirement: What the editor edits
 
-The Robot editor SHALL edit a robot's `name`, `model`, `mount`, `dimensions`, and `parts`. It MUST keep the robot's `devices` and every other key, comment, and formatting in the file it doesn't change.
+The Robot editor SHALL edit a robot's `name`, `model`, `mount`, `dimensions`, and `parts`. It MUST keep the robot's `devices` and every other key, comment, and formatting in the file it doesn't change. A renamed part MUST keep its place and comments in `parts`.
 
 #### Scenario: Hand-written devices
 
 - **GIVEN** a robot whose `devices` have a comment above them
 - **WHEN** the user moves a part's pivot and saves
 - **THEN** `devices` and the comment are unchanged in `doglog.jsonc`
+
+#### Scenario: Rename a part
+
+- **GIVEN** a robot whose part "Arm" has a comment after it, and the part "Wrist" rides on it
+- **WHEN** the user renames "Arm" to "Shoulder" and saves
+- **THEN** "Shoulder" is where "Arm" was with its comment, and "Wrist" rides on "Shoulder"
 
 ### Requirement: Orient a new robot's model
 

@@ -338,7 +338,7 @@ A robot project whose files aren't valid SHALL NOT be drawn, and the widget MUST
 
 ### Requirement: Robot config
 
-Each of a project's robots SHALL have a `name`, an optional glTF binary `model` of the robot, drawing the swerve drivebase without one, an optional `mount`, an optional list of `parts`, and optional `dimensions`. Model paths MUST be relative to the project's folder. `mount` MUST move every model from the CAD's coordinates into the robot's. Each of its `parts` follows the [part config](#requirement-part-config).
+Each of a project's robots SHALL have a `name`, an optional glTF binary `model` of the robot, drawing the swerve drivebase without one, an optional `mount`, optional `parts` by name, and optional `dimensions`. Model paths MUST be relative to the project's folder. `mount` MUST move every model from the CAD's coordinates into the robot's. Each of its `parts` follows the [part config](#requirement-part-config).
 
 ```jsonc
 {
@@ -348,23 +348,21 @@ Each of a project's robots SHALL have a `name`, an optional glTF binary `model` 
 			"name": "581 2026",
 			"model": "cad/robot.glb",
 			"mount": { "z": 0.05, "roll": 90 },
-			"parts": [
-				{
-					"name": "Elevator",
+			"parts": {
+				"Elevator": {
 					"nodes": [{ "path": ["Main Assembly", "Elevator <1>"], "id": ["MwpvYCXyM1r6B45i/"] }],
 					"entry": "/Robot/Elevator/Pose",
 					"origin": { "x": 0.1, "z": 0.2 },
 					"min": { "z": 0.2 },
 					"max": { "z": 1.3 },
 				},
-				{
-					"name": "Arm",
+				"Arm": {
 					"nodes": [{ "path": ["Main Assembly", "Elevator <1>", "Arm <1>"] }],
 					"entry": "/Robot/Arm/Pose",
 					"parent": "Elevator",
 					"origin": { "x": 0.1, "z": 0.9 },
 				},
-			],
+			},
 		},
 	],
 }
@@ -377,12 +375,12 @@ Each of a project's robots SHALL have a `name`, an optional glTF binary `model` 
 
 ### Requirement: Part config
 
-Each part SHALL have a `name`, different from the robot's other parts, and exactly one of `nodes`, [nodes of the robot's model](#requirement-part-nodes), or `model`, a model of its own. It SHALL have an `origin`, the pose of its pivot in the robot's coordinates where the CAD placed it, and MAY have an `entry`, a `parent`, and [limits](#requirement-part-limits), `min` and `max`. The robot's body SHALL be the nodes of its model that no part claims.
+Each part SHALL be named by its key in `parts`, which `parent` refers to and widgets show, and SHALL have exactly one of `nodes`, [nodes of the robot's model](#requirement-part-nodes), or `model`, a model of its own. It SHALL have an `origin`, the pose of its pivot in the robot's coordinates where the CAD placed it, and MAY have an `entry`, a `parent`, and [limits](#requirement-part-limits), `min` and `max`. The robot's body SHALL be the nodes of its model that no part claims.
 
-#### Scenario: Same part name twice
+#### Scenario: Part that rides on itself
 
-- **GIVEN** a robot with two parts named `Arm`
-- **THEN** the robot project is invalid, and says `robots.0.parts` in `doglog.jsonc` names two parts `Arm`
+- **GIVEN** a robot whose part `Arm` rides on `Wrist`, which rides on `Arm`
+- **THEN** the robot project is invalid, and says `robots.0.parts.Arm.parent` in `doglog.jsonc` makes a cycle
 
 ### Requirement: Part nodes
 
@@ -558,7 +556,7 @@ A part with a `parent` SHALL be placed relative to its parent: its pose MUST pla
 
 ### Requirement: Robot parts by index
 
-The first `Pose3d[]` entry that isn't hidden SHALL move the robot's parts that don't have a pose from a part role: the pose at each index MUST place the pivot of the part at the same index, as AdvantageScope's component poses do. Parts without a pose MUST be drawn where the CAD placed them, and poses without a part MUST be ignored. The legend MUST mark the widget's other `Pose3d[]` entries "Unused".
+The first `Pose3d[]` entry that isn't hidden SHALL move the robot's parts that don't have a pose from a part role: the pose at each index MUST place the pivot of the part at the same place in `parts`, as AdvantageScope's component poses do. Parts without a pose MUST be drawn where the CAD placed them, and poses without a part MUST be ignored. The legend MUST mark the widget's other `Pose3d[]` entries "Unused".
 
 #### Scenario: Component poses
 

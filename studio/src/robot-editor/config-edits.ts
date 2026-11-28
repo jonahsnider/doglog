@@ -32,8 +32,8 @@ function removedIndex(before: readonly unknown[], after: readonly unknown[]): nu
 }
 
 /**
- * Remove an array's item with its comma, and its lines when it's on lines of its own, without formatting the items
- * after it like `modify()` does
+ * Remove an array's item, or an object's property, with its comma, and its lines when it's on lines of its own, without
+ * formatting the items after it like `modify()` does
  */
 function removeItem(text: string, path: JSONPath, index: number): string {
 	const items = findNodeAtLocation(parseTree(text)!, path)!.children!;
@@ -57,10 +57,10 @@ function removeItem(text: string, path: JSONPath, index: number): string {
 }
 
 /**
- * Add an item at the end of an array, indented like its last item, without formatting the items before it like
- * `modify()` does. A comment after the last item stays with it.
+ * Add an item at the end of an array, or a property at the end of an object when `key` is given, indented like its
+ * last item, without formatting the items before it like `modify()` does. A comment after the last item stays with it.
  */
-function appendItem(text: string, path: JSONPath, value: unknown, formatting: FormattingOptions): string {
+function appendItem(text: string, path: JSONPath, value: unknown, formatting: FormattingOptions, key?: string): string {
 	const items = findNodeAtLocation(parseTree(text)!, path)?.children ?? [];
 	const last = items.at(-1);
 	const lineStart = last === undefined ? 0 : text.lastIndexOf('\n', last.offset - 1) + 1;
@@ -68,11 +68,14 @@ function appendItem(text: string, path: JSONPath, value: unknown, formatting: Fo
 	if (last === undefined || indent === undefined) {
 		return applyEdits(
 			text,
-			modify(text, [...path, items.length], value, { formattingOptions: formatting, isArrayInsertion: true }),
+			modify(text, [...path, key ?? items.length], value, {
+				formattingOptions: formatting,
+				isArrayInsertion: key === undefined,
+			}),
 		);
 	}
 	const unit = formatting.insertSpaces === true ? ' '.repeat(formatting.tabSize ?? 2) : '\t';
-	const json = JSON.stringify(value, undefined, unit).replaceAll('\n', `${formatting.eol}${indent}`);
+	const json = `${key === undefined ? '' : `${JSON.stringify(key)}: `}${JSON.stringify(value, undefined, unit).replaceAll('\n', `${formatting.eol}${indent}`)}`;
 	const end = last.offset + last.length;
 	const comma = /^[ \t]*,/u.exec(text.slice(end));
 	const afterComma = end + (comma?.[0].length ?? 0);
@@ -83,6 +86,54 @@ function appendItem(text: string, path: JSONPath, value: unknown, formatting: Fo
 		: `${text.slice(0, lineEnd)}${added}${text.slice(lineEnd)}`;
 }
 
+/** The index of an object's property in the text */
+function propertyIndex(text: string, path: JSONPath, key: string): number {
+	return findNodeAtLocation(parseTree(text)!, path)!.children!.findIndex(({ children }) => children![0]!.value === key);
+}
+
+/** The keys of an object that have values */
+const keysOf = (record: Record<string, unknown>) => Object.keys(record).filter((key) => record[key] !== undefined);
+
+/**
+ * Edit an object's properties from `before` to `after`. When one key is replaced by another, it's renamed in place,
+ * keeping its place and comments, ex. a renamed part.
+ */
+function editRecord(
+	text: string,
+	path: JSONPath,
+	before: Record<string, unknown>,
+	after: Record<string, unknown>,
+	formatting: FormattingOptions,
+): string {
+	const beforeKeys = new Set(keysOf(before));
+	const afterKeys = new Set(keysOf(after));
+	const removed = [...beforeKeys].filter((key) => !afterKeys.has(key));
+	const added = new Set([...afterKeys].filter((key) => !beforeKeys.has(key)));
+	const [to] = added;
+	const [from] = removed;
+	if (removed.length === 1 && added.size === 1 && from !== undefined && to !== undefined) {
+		const name = findNodeAtLocation(parseTree(text)!, [...path, from])!.parent!.children![0]!;
+		const renamed = text.slice(0, name.offset) + JSON.stringify(to) + text.slice(name.offset + name.length);
+		return editRecord(
+			renamed,
+			path,
+			Object.fromEntries(Object.entries(before).map(([key, value]) => [key === from ? to : key, value])),
+			after,
+			formatting,
+		);
+	}
+	let current = text;
+	for (const key of removed) {
+		current = removeItem(current, path, propertyIndex(current, path, key));
+	}
+	for (const key of afterKeys) {
+		current = added.has(key)
+			? appendItem(current, path, after[key], formatting, key)
+			: edit(current, [...path, key], before[key], after[key], formatting);
+	}
+	return current;
+}
+
 /** Edit the text from `before` to `after` at `path`, changing only the values that differ */
 function edit(text: string, path: JSONPath, before: unknown, after: unknown, formatting: FormattingOptions): string {
 	const change = (current: string, at: JSONPath, value: unknown) =>
@@ -91,11 +142,7 @@ function edit(text: string, path: JSONPath, before: unknown, after: unknown, for
 		return text;
 	}
 	if (isRecord(before) && isRecord(after)) {
-		let current = text;
-		for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
-			current = edit(current, [...path, key], before[key], after[key], formatting);
-		}
-		return current;
+		return editRecord(text, path, before, after, formatting);
 	}
 	if (Array.isArray(before) && Array.isArray(after)) {
 		const removed = removedIndex(before, after);

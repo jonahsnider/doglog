@@ -26,7 +26,13 @@ import {
 	setPartNodes,
 	updatePart,
 } from '@/robot-editor/part-edits';
-import type { NodeReference, PartJson, RobotJson } from '@/three/project-schema';
+import {
+	type NamedPartJson,
+	namedParts,
+	type NodeReference,
+	type PartJson,
+	type RobotJson,
+} from '@/three/project-schema';
 
 /** The center of nodes' bounds in robot coordinates, a new part's pivot */
 function centerOf(model: EditorModel, nodes: readonly number[], mount: Matrix4) {
@@ -38,9 +44,7 @@ function partNameError(robot: RobotJson, name: string, current?: string): string
 	if (name.trim() === '') {
 		return 'Needs a name';
 	}
-	return name !== current && robot.parts?.some((part) => part.name === name) === true
-		? 'Another part has this name'
-		: undefined;
+	return name !== current && Object.hasOwn(robot.parts ?? {}, name) ? 'Another part has this name' : undefined;
 }
 
 /** The nodes a part moves, with buttons to remove ones that are selected or missing from the model */
@@ -52,7 +56,7 @@ function PartNodes({
 	selection,
 }: {
 	model: EditorModel | undefined;
-	part: PartJson;
+	part: NamedPartJson;
 	claimed: readonly number[];
 	missing: readonly NodeReference[];
 	selection: readonly number[];
@@ -120,11 +124,11 @@ export function PartInspector({
 	selection: readonly number[];
 	mount: Matrix4;
 }) {
-	const part = robot.parts![index]!;
+	const part = namedParts(robot.parts)[index]!;
 	const { name } = part;
 	const claimed = claims?.claimed[index] ?? [];
 	const missing = claims?.missing[index] ?? [];
-	const update = (change: (json: typeof part) => typeof part) => editRobot((json) => updatePart(json, name, change));
+	const update = (change: (json: PartJson) => PartJson) => editRobot((json) => updatePart(json, name, change));
 	const snapping = useSelector(snapAtom);
 	return (
 		<>
@@ -170,7 +174,7 @@ export function PartInspector({
 					/>
 				</FieldPair>
 			</InspectorSection>
-			<LimitsSection parts={robot.parts!} part={part} onChange={update} />
+			<LimitsSection parts={robot.parts} part={part} onChange={update} />
 			<PartNodes model={model} part={part} claimed={claimed} missing={missing} selection={selection} />
 			<InspectorSection title="Delete">
 				<Button
@@ -197,7 +201,7 @@ function claimProblem(model: EditorModel, claims: Claims, robot: RobotJson, node
 	const claimed = nodes.find((node) => claims.claimer[node] !== -1);
 	return claimed === undefined
 		? undefined
-		: `${model.nodes[claimed]!.name} is already ${robot.parts![claims.claimer[claimed]!]!.name}'s.`;
+		: `${model.nodes[claimed]!.name} is already ${namedParts(robot.parts)[claims.claimer[claimed]!]!.name}'s.`;
 }
 
 export function NodesInspector({
@@ -220,7 +224,7 @@ export function NodesInspector({
 	// Nodes inside one part's ride on it, see "Create a part" in the spec
 	const owners = new Set(nodes.map((node) => claims.owner[node]!));
 	const [owner] = owners;
-	const parent = owners.size === 1 && owner !== -1 ? robot.parts?.[owner!]?.name : undefined;
+	const parent = owners.size === 1 && owner !== -1 ? namedParts(robot.parts)[owner!]?.name : undefined;
 	const references = nodes.map((node) => referenceOf(model.nodes[node]!));
 	const label = nodes.length === 1 ? model.nodes[nodes[0]!]!.name : `${nodes.length} nodes`;
 	const them = nodes.length === 1 ? 'it' : 'them';
@@ -246,14 +250,7 @@ export function NodesInspector({
 					isDisabled={problem !== undefined || nameError !== undefined}
 					onClick={() => {
 						const origin = centerOf(model, nodes, mount);
-						editRobot((json) =>
-							addPart(json, {
-								name: partName,
-								nodes: references,
-								parent,
-								origin,
-							}),
-						);
+						editRobot((json) => addPart(json, partName, { nodes: references, parent, origin }));
 						selectionAtom.set({ nodes, part: partName });
 						setName('');
 					}}
@@ -274,7 +271,7 @@ function AddToPart({
 	references: readonly NodeReference[];
 	disabled: boolean;
 }) {
-	const parts = (robot.parts ?? []).filter((part) => part.nodes !== undefined);
+	const parts = namedParts(robot.parts).filter((part) => part.nodes !== undefined);
 	return (
 		parts.length > 0 && (
 			<InspectorSection title="Add to a part">

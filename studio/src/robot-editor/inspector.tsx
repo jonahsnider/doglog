@@ -12,7 +12,7 @@ import { MountSection } from '@/robot-editor/mount-section';
 import { placedMeshBounds, recenter } from '@/robot-editor/orient';
 import { round } from '@/robot-editor/part-edits';
 import { NodesInspector, PartInspector } from '@/robot-editor/part-inspector';
-import { defaultRobotDimensions, type RobotJson } from '@/three/project-schema';
+import { defaultRobotDimensions, namedParts, type RobotJson } from '@/three/project-schema';
 
 const styles = stylex.create({
 	inspector: { height: '100%', overflowY: 'auto' },
@@ -115,11 +115,11 @@ function RobotInspector({
 				)}
 			</InspectorSection>
 			<InspectorSection title="Parts">
-				{(robot.parts ?? []).length === 0 ? (
+				{namedParts(robot.parts).length === 0 ? (
 					<InspectorNote>Select nodes of the model, then make them a part to move them by an entry.</InspectorNote>
 				) : (
 					<ul {...stylex.props(styles.parts)}>
-						{(robot.parts ?? []).map((part, index) => (
+						{namedParts(robot.parts).map((part, index) => (
 							<li key={part.name}>
 								<button
 									type="button"

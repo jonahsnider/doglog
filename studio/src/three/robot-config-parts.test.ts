@@ -20,10 +20,10 @@ test('parts ride on their parents, placed by poses relative to the parent or whe
 	const [config] = await readRobotConfigs(
 		project({
 			mount: { z: 0.05 },
-			parts: [
-				{ name: 'Wrist', parent: 'Arm', nodes: [{ path: ['Wrist <1>'] }], origin: { x: 0.6, z: 0.9 } },
-				{ name: 'Arm', nodes: [{ path: ['Arm <1>'] }], origin: { x: 0.1, z: 0.9 } },
-			],
+			parts: {
+				Wrist: { parent: 'Arm', nodes: [{ path: ['Wrist <1>'] }], origin: { x: 0.6, z: 0.9 } },
+				Arm: { nodes: [{ path: ['Arm <1>'] }], origin: { x: 0.1, z: 0.9 } },
+			},
 		}),
 	);
 	const { parts } = config!;
@@ -37,32 +37,20 @@ test('parts ride on their parents, placed by poses relative to the parent or whe
 
 test.each([
 	[
-		[
-			{ name: 'Arm', model: 'a.glb' },
-			{ name: 'Arm', model: 'b.glb' },
-		],
-		'robots.0.parts in doglog.jsonc: names two parts Arm',
+		{ Arm: { parent: 'Wrist', model: 'a.glb' }, Wrist: { parent: 'Arm', model: 'b.glb' } },
+		'robots.0.parts.Arm.parent in doglog.jsonc: makes a cycle',
 	],
+	[{ Arm: { parent: 'Elevator', model: 'a.glb' } }, "robots.0.parts.Arm.parent in doglog.jsonc: Elevator isn't"],
 	[
-		[
-			{ name: 'Arm', parent: 'Wrist', model: 'a.glb' },
-			{ name: 'Wrist', parent: 'Arm', model: 'b.glb' },
-		],
-		'robots.0.parts.0.parent in doglog.jsonc: makes a cycle',
+		{ Arm: { nodes: [{ path: ['Arm <1>'] }] }, Wrist: { nodes: [{ path: ['Wrist <1>'] }, { path: ['Arm <1>'] }] } },
+		'robots.0.parts.Wrist.nodes in doglog.jsonc: claims a node Arm already claims',
 	],
-	[[{ name: 'Arm', parent: 'Elevator', model: 'a.glb' }], "robots.0.parts.0.parent in doglog.jsonc: Elevator isn't"],
+	[{ Arm: {} }, 'robots.0.parts.Arm in doglog.jsonc: needs either nodes or a model'],
 	[
-		[
-			{ name: 'Arm', nodes: [{ path: ['Arm <1>'] }] },
-			{ name: 'Wrist', nodes: [{ path: ['Wrist <1>'] }, { path: ['Arm <1>'] }] },
-		],
-		'robots.0.parts.1.nodes in doglog.jsonc: claims a node Arm already claims',
+		{ Arm: { model: 'a.glb', nodes: [{ path: ['Arm <1>'] }] } },
+		'robots.0.parts.Arm in doglog.jsonc: needs either nodes or a model',
 	],
-	[[{ name: 'Arm' }], 'robots.0.parts.0 in doglog.jsonc: needs either nodes or a model'],
-	[
-		[{ name: 'Arm', model: 'a.glb', nodes: [{ path: ['Arm <1>'] }] }],
-		'robots.0.parts.0 in doglog.jsonc: needs either nodes or a model',
-	],
+	[{ '': { model: 'a.glb' } }, 'robots.0.parts'],
 ])('explains invalid parts: %o', async (parts, message) => {
 	await expect(readRobotConfigs(project({ parts }))).rejects.toThrow(message);
 });

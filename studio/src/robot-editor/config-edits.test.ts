@@ -2,6 +2,7 @@ import { parse } from 'jsonc-parser';
 import { expect, test } from 'vite-plus/test';
 import * as z from 'zod';
 import { editConfig } from '@/robot-editor/config-edits';
+import { renamePart } from '@/robot-editor/part-edits';
 import type { RobotJson } from '@/three/project-schema';
 
 const text = `{
@@ -10,11 +11,11 @@ const text = `{
 		{
 			"name": "Comp",
 			"model": "robot.glb",
-			"parts": [
-				{ "name": "Arm", "nodes": [{ "path": ["Arm <1>"] }] }, // Pivots at the shoulder
-				{ "name": "Wrist", "nodes": [{ "path": ["Arm <1>", "Wrist <1>"] }], "parent": "Arm" },
-				{ "name": "Intake", "nodes": [{ "path": ["Intake <1>"] }] },
-			],
+			"parts": {
+				"Arm": { "nodes": [{ "path": ["Arm <1>"] }] }, // Pivots at the shoulder
+				"Wrist": { "nodes": [{ "path": ["Arm <1>", "Wrist <1>"] }], "parent": "Arm" },
+				"Intake": { "nodes": [{ "path": ["Intake <1>"] }] },
+			},
 			// Named by the electrical team
 			"devices": { "rio": { "TalonFX-11": "Arm" } },
 		},
@@ -27,14 +28,14 @@ const robots = (source: string): RobotJson[] =>
 	z.object({ robots: z.array(z.custom<RobotJson>()) }).parse(parse(source)).robots;
 const comp = robots(text)[0]!;
 const practice = robots(text)[1]!;
-const [arm, wrist, intake] = comp.parts!;
+const { Arm: arm, Wrist: wrist, Intake: intake } = comp.parts!;
 const original = [
 	{ key: 'comp', json: comp },
 	{ key: 'practice', json: practice },
 ];
 
 test('changes only the values that changed, keeping comments around them', () => {
-	const moved = { ...comp, parts: [arm!, { ...wrist!, origin: { x: 0.25 } }, intake!] };
+	const moved = { ...comp, parts: { ...comp.parts, Wrist: { ...wrist!, origin: { x: 0.25 } } } };
 	const edited = editConfig(text, original, [
 		{ key: 'comp', json: moved },
 		{ key: 'practice', json: practice },
@@ -48,12 +49,24 @@ test('changes only the values that changed, keeping comments around them', () =>
 
 test('removes a part from the middle without rewriting the parts after it', () => {
 	const edited = editConfig(text, original, [
-		{ key: 'comp', json: { ...comp, parts: [arm!, intake!] } },
+		{ key: 'comp', json: { ...comp, parts: { Arm: arm!, Intake: intake! } } },
 		{ key: 'practice', json: practice },
 	]);
-	expect(robots(edited)[0]!.parts!.map(({ name }) => name)).toEqual(['Arm', 'Intake']);
+	expect(Object.keys(robots(edited)[0]!.parts!)).toEqual(['Arm', 'Intake']);
 	expect(edited).toContain(
-		'\t\t\t\t{ "name": "Arm", "nodes": [{ "path": ["Arm <1>"] }] }, // Pivots at the shoulder\n\t\t\t\t{ "name": "Intake", "nodes": [{ "path": ["Intake <1>"] }] },\n\t\t\t],',
+		'\t\t\t\t"Arm": { "nodes": [{ "path": ["Arm <1>"] }] }, // Pivots at the shoulder\n\t\t\t\t"Intake": { "nodes": [{ "path": ["Intake <1>"] }] },\n\t\t\t},',
+	);
+});
+
+test('renames a part in place, keeping its comment and the parts riding on it', () => {
+	const renamed = renamePart(comp, 'Arm', 'Shoulder');
+	const edited = editConfig(text, original, [
+		{ key: 'comp', json: renamed },
+		{ key: 'practice', json: practice },
+	]);
+	expect(robots(edited)).toEqual([renamed, practice]);
+	expect(edited).toContain(
+		'\t\t\t\t"Shoulder": { "nodes": [{ "path": ["Arm <1>"] }] }, // Pivots at the shoulder\n\t\t\t\t"Wrist": { "nodes": [{ "path": ["Arm <1>", "Wrist <1>"] }], "parent": "Shoulder" },',
 	);
 });
 
@@ -81,27 +94,22 @@ test('indents what it adds like the file', () => {
 });
 
 test('removes the last part with the comma before it', () => {
-	const strict =
-		'{\n\t"robots": [\n\t\t{ "name": "Comp", "parts": [{ "name": "Arm" }, { "name": "Intake" }] }\n\t]\n}\n';
+	const strict = '{\n\t"robots": [\n\t\t{ "name": "Comp", "parts": { "Arm": {}, "Intake": {} } }\n\t]\n}\n';
 	const robot = robots(strict)[0]!;
 	const edited = editConfig(
 		strict,
 		[{ key: 'comp', json: robot }],
-		[{ key: 'comp', json: { ...robot, parts: [robot.parts![0]!] } }],
+		[{ key: 'comp', json: { ...robot, parts: { Arm: {} } } }],
 	);
-	expect(edited).toBe('{\n\t"robots": [\n\t\t{ "name": "Comp", "parts": [{ "name": "Arm" }] }\n\t]\n}\n');
+	expect(edited).toBe('{\n\t"robots": [\n\t\t{ "name": "Comp", "parts": { "Arm": {} } }\n\t]\n}\n');
 });
 
 test('adds a part after the last one without reformatting it, keeping its comment with it', () => {
 	const commented = text.replace('"Intake <1>"] }] },', '"Intake <1>"] }] }, // Deploys');
-	const hopper = { name: 'Hopper', nodes: [{ path: ['Hopper <1>'] }] };
-	const edited = editConfig(
-		commented,
-		[{ key: 'comp', json: comp }],
-		[{ key: 'comp', json: { ...comp, parts: [arm!, wrist!, intake!, hopper] } }],
-	);
-	expect(robots(edited)[0]!.parts).toEqual([arm, wrist, intake, hopper]);
+	const parts = { ...comp.parts, Hopper: { nodes: [{ path: ['Hopper <1>'] }] } };
+	const edited = editConfig(commented, [{ key: 'comp', json: comp }], [{ key: 'comp', json: { ...comp, parts } }]);
+	expect(robots(edited)[0]!.parts).toEqual(parts);
 	expect(edited).toContain(
-		'\t\t\t\t{ "name": "Intake", "nodes": [{ "path": ["Intake <1>"] }] }, // Deploys\n\t\t\t\t{\n\t\t\t\t\t"name": "Hopper",',
+		'\t\t\t\t"Intake": { "nodes": [{ "path": ["Intake <1>"] }] }, // Deploys\n\t\t\t\t"Hopper": {\n\t\t\t\t\t"nodes": [',
 	);
 });

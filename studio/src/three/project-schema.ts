@@ -106,7 +106,6 @@ export type NodeReference = z.infer<typeof nodeReference>;
 
 const part = z
 	.strictObject({
-		name: z.string().min(1).describe("Different from the robot's other parts, used by `parent` and shown in widgets"),
 		nodes: z
 			.array(nodeReference)
 			.min(1)
@@ -149,45 +148,37 @@ const part = z
 		}
 	});
 
-/** Parts need different names, parents among the robot's parts without cycles, and nodes no other part claims */
-function checkParts(parts: readonly z.infer<typeof part>[], context: z.core.$RefinementCtx): void {
-	const names = new Set<string>();
-	for (const { name } of parts) {
-		if (names.has(name)) {
-			context.addIssue({ code: 'custom', message: `names two parts ${name}` });
-			return;
-		}
-		names.add(name);
-	}
-	const byName = new Map(parts.map((other) => [other.name, other]));
-	for (const [index, { parent }] of parts.entries()) {
+/** Parts need parents among the robot's parts without cycles, and nodes no other part claims */
+function checkParts(parts: Record<string, z.infer<typeof part>>, context: z.core.$RefinementCtx): void {
+	const byName = new Map(Object.entries(parts));
+	for (const [name, { parent }] of byName) {
 		if (parent === undefined) {
 			continue;
 		}
 		if (!byName.has(parent)) {
 			context.addIssue({
 				code: 'custom',
-				path: [index, 'parent'],
+				path: [name, 'parent'],
 				message: `${parent} isn't one of the robot's parts`,
 			});
 			return;
 		}
-		const seen = new Set([parts[index]!.name]);
+		const seen = new Set([name]);
 		for (let next: string | undefined = parent; next !== undefined; next = byName.get(next)?.parent) {
 			if (seen.has(next)) {
-				context.addIssue({ code: 'custom', path: [index, 'parent'], message: 'makes a cycle' });
+				context.addIssue({ code: 'custom', path: [name, 'parent'], message: 'makes a cycle' });
 				return;
 			}
 			seen.add(next);
 		}
 	}
 	const claimed = new Map<string, string>();
-	for (const [index, { name, nodes }] of parts.entries()) {
+	for (const [name, { nodes }] of byName) {
 		for (const node of nodes ?? []) {
 			const key = JSON.stringify(node.id ?? node.path);
 			const other = claimed.get(key);
 			if (other !== undefined) {
-				context.addIssue({ code: 'custom', path: [index, 'nodes'], message: `claims a node ${other} already claims` });
+				context.addIssue({ code: 'custom', path: [name, 'nodes'], message: `claims a node ${other} already claims` });
 				return;
 			}
 			claimed.set(key, name);
@@ -210,11 +201,11 @@ const robot = z
 			.optional()
 			.describe("Moves every model from the CAD's coordinates to the robot's, whose origin is its center on the floor"),
 		parts: z
-			.array(part)
+			.record(z.string().min(1).describe('Used by `parent` and shown in widgets'), part)
 			.superRefine((parts, context) => checkParts(parts, context))
 			.optional()
 			.describe(
-				'Parts moved by their entries, or by a Pose3d[] entry whose pose at each index places the part at the same index',
+				'Parts by name, moved by their entries, or by a Pose3d[] entry whose pose at each index places the part in the same place in this list',
 			),
 		dimensions: dimensions.optional(),
 		devices: devices.optional(),
@@ -228,6 +219,14 @@ const robot = z
 /** A robot as it's written in the config, see `RobotConfig` for what it means */
 export type RobotJson = z.input<typeof robot>;
 export type PartJson = z.input<typeof part>;
+/** A part with its name, which is its key in its robot's `parts` */
+export type NamedPartJson = PartJson & { readonly name: string };
+
+/** A robot's parts in the order the config lists them, with their names */
+export function namedParts(parts: RobotJson['parts']): NamedPartJson[] {
+	// oxlint-disable-next-line oxc/no-map-spread -- The config's parts are kept as they're written
+	return Object.entries(parts ?? {}).map(([name, json]) => ({ ...json, name }));
+}
 
 /** A robot's names for its CAN devices, by CAN bus, then by model and ID, ex. `{ rio: { 'TalonFX-11': 'Shooter/Left' } }` */
 export type DeviceNames = z.infer<typeof devices>;

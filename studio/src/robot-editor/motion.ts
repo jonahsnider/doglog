@@ -1,6 +1,6 @@
 // A robot's parts swept through their limits, see "Preview range of motion" in the Robot editor's spec
 import { Euler, type Matrix4, Vector3 } from 'three';
-import { type PartJson, type RobotJson, transformAxes } from '@/three/project-schema';
+import { namedParts, type PartJson, type RobotJson, transformAxes } from '@/three/project-schema';
 import { transformMatrix } from '@/three/poses';
 
 type Axis = (typeof transformAxes)[number];
@@ -12,8 +12,8 @@ const sweepSeconds = 4;
 const degrees = (radians: number) => (radians * 180) / Math.PI;
 
 /** A part's pivot where the CAD placed it, as a logged pose would place it: in its parent's pivot frame if it has one */
-export function cadPose(parts: readonly PartJson[], part: PartJson): Pose {
-	const parent = parts.find(({ name }) => name === part.parent);
+export function cadPose(parts: RobotJson['parts'], part: PartJson): Pose {
+	const parent = part.parent === undefined ? undefined : parts?.[part.parent];
 	const local = transformMatrix(part.origin);
 	if (parent) {
 		local.premultiply(transformMatrix(parent.origin).invert());
@@ -40,14 +40,13 @@ export function sweptAxes(part: PartJson): Axis[] {
  * starting at the lower ones, `undefined` for parts that don't move
  */
 export function sweptPoses(robot: RobotJson, seconds: number): (Matrix4 | undefined)[] {
-	const parts = robot.parts ?? [];
 	const along = (1 - Math.cos((2 * Math.PI * seconds) / sweepSeconds)) / 2;
-	return parts.map((part) => {
+	return namedParts(robot.parts).map((part) => {
 		const axes = sweptAxes(part);
 		if (axes.length === 0) {
 			return undefined;
 		}
-		const pose = cadPose(parts, part);
+		const pose = cadPose(robot.parts, part);
 		for (const axis of axes) {
 			const lower = part.min![axis]!;
 			pose[axis] = lower + (part.max![axis]! - lower) * along;

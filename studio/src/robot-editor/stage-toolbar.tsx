@@ -59,7 +59,7 @@ export function StageToolbar({ robot }: { robot: RobotJson }) {
 	const snapping = useSelector(snapAtom);
 	const box = useSelector(boxAtom);
 	const playing = useSelector(playingAtom);
-	const moves = (robot.parts ?? []).some((part) => sweptAxes(part).length > 0);
+	const moves = Object.values(robot.parts ?? {}).some((part) => sweptAxes(part).length > 0);
 	useHotkey('V', () => toolAtom.set('select'));
 	useHotkey('B', () => toolAtom.set('box'));
 	useHotkey('G', () => toolAtom.set('translate'));

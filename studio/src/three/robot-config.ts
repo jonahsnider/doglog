@@ -7,7 +7,8 @@ import {
 	type DeviceNames,
 	defaultRobotDimensions,
 	type NodeReference,
-	type PartJson,
+	namedParts,
+	type NamedPartJson,
 	projectSchema,
 	type RobotDimensions,
 	transformAxes,
@@ -74,7 +75,7 @@ function clampPose({ min, max }: RobotPart, pose: Matrix4): Matrix4 {
 }
 
 /** A robot's parts as its config writes them, placed by its `mount` */
-export function robotParts(parts: readonly PartJson[], mount: Matrix4): RobotPart[] {
+export function robotParts(parts: readonly NamedPartJson[], mount: Matrix4): RobotPart[] {
 	return parts.map((part) => {
 		const origin = transformMatrix(part.origin);
 		return {
@@ -194,11 +195,10 @@ function readDogLogConfig(text: string, file: string): RobotConfig[] {
 
 	return result.data.robots.map((robot) => {
 		const mount = transformMatrix(robot.mount);
-		const parts = robot.parts ?? [];
 		return {
 			name: robot.name,
 			body: robot.model === undefined ? undefined : { file: robot.model, transform: mount },
-			parts: robotParts(parts, mount),
+			parts: robotParts(namedParts(robot.parts), mount),
 			devices: robot.devices ?? {},
 			dimensions: robot.dimensions ?? defaultRobotDimensions,
 		};
@@ -389,9 +389,8 @@ export function doglogConfigFromAdvantageScope(robots: readonly AdvantageScopeRo
 			// AdvantageScope's zeroed transform is `origin⁻¹ × mount`, see `readDogLogConfig()`
 			const zero = advantageScopeMatrix(component.zeroedRotations, component.zeroedPosition);
 			const origin = matrixTransform(mount.clone().multiply(zero.invert()));
-			return jsoncObject(
+			const part = jsoncObject(
 				[
-					[undefined, 'name', JSON.stringify(`Part ${index}`)],
 					[undefined, 'model', JSON.stringify(`${folder}/model_${index}.glb`)],
 					Object.keys(origin).length > 0 && [
 						'The pivot location in robot-relative coordinates',
@@ -401,6 +400,7 @@ export function doglogConfigFromAdvantageScope(robots: readonly AdvantageScopeRo
 				],
 				'\t\t\t\t',
 			);
+			return [undefined, `Part ${index}`, part] satisfies JsoncField;
 		});
 		return jsoncObject(
 			[
@@ -411,7 +411,7 @@ export function doglogConfigFromAdvantageScope(robots: readonly AdvantageScopeRo
 					'mount',
 					inlineTransform(transform),
 				],
-				parts.length > 0 && ['Mechanisms and moving parts on the robot', 'parts', jsoncArray(parts, '\t\t\t')],
+				parts.length > 0 && ['Mechanisms and moving parts on the robot', 'parts', jsoncObject(parts, '\t\t\t')],
 			],
 			'\t\t',
 		);

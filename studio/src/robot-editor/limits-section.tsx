@@ -6,7 +6,7 @@ import * as stylex from '@stylexjs/stylex';
 import { InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields';
 import { cadPose, sweptAxes } from '@/robot-editor/motion';
 import { round } from '@/robot-editor/part-edits';
-import { type PartJson, transformAxes } from '@/three/project-schema';
+import { type PartJson, type RobotJson, transformAxes } from '@/three/project-schema';
 import type { Transform } from '@/three/poses';
 
 const styles = stylex.create({
@@ -44,7 +44,7 @@ export function LimitsSection({
 	part,
 	onChange,
 }: {
-	parts: readonly PartJson[];
+	parts: RobotJson['parts'];
 	part: PartJson;
 	onChange: (update: (json: PartJson) => PartJson) => void;
 }) {

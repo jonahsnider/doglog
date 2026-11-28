@@ -18,7 +18,7 @@ import { frontChoices, guessMount, guessUp } from '@/robot-editor/orient';
 import { StageToolbar } from '@/robot-editor/stage-toolbar';
 import { NodeTree } from '@/robot-editor/node-tree';
 import { LeaveDialog } from '@/robot-editor/save-controls';
-import type { RobotJson } from '@/three/project-schema';
+import { namedParts, type RobotJson } from '@/three/project-schema';
 import { transformMatrix } from '@/three/poses';
 import type { RobotProject } from '@/three/robot-projects';
 import { Scene3d } from '@/three/scene';
@@ -115,7 +115,7 @@ function Stage({
 					pointable={merged.pointable}
 					mount={mount}
 					// Where the CAD placed them, see `placeRobotParts()`
-					placements={(robot.parts ?? []).map(() => mount)}
+					placements={Object.keys(robot.parts ?? {}).map(() => mount)}
 				/>
 			</Scene3d>
 			<StageToolbar robot={robot} />
@@ -133,7 +133,7 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 	const error = useEditorSession(project);
 	const session = useSelector(sessionAtom);
 	const robot = session && editedRobot(session);
-	const parts = robot?.json.parts ?? [];
+	const parts = namedParts(robot?.json.parts);
 	// Parts with their own models aren't edited, see "Robots made from one model" in the spec
 	const split = parts.some((part) => part.model !== undefined);
 	const modelState = useEditorModel(project, split ? undefined : robot?.json.model);

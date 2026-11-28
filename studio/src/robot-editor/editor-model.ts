@@ -166,9 +166,8 @@ export function selectedPart(
 	claims: Claims | undefined,
 	{ nodes, part }: Selection,
 ): number | undefined {
-	const parts = robot.parts ?? [];
 	if (part !== undefined) {
-		const index = parts.findIndex(({ name }) => name === part);
+		const index = Object.keys(robot.parts ?? {}).indexOf(part);
 		return index === -1 ? undefined : index;
 	}
 	const index =

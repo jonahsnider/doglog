@@ -7,7 +7,7 @@ import { type Claims, selectedPart } from '@/robot-editor/editor-model';
 import { amendRobot, editRobot, selectionAtom, toolAtom } from '@/robot-editor/editor-state';
 import { transformOf } from '@/robot-editor/orient';
 import { updatePart } from '@/robot-editor/part-edits';
-import type { RobotJson } from '@/three/project-schema';
+import { namedParts, type RobotJson } from '@/three/project-schema';
 import { type Transform, transformMatrix } from '@/three/poses';
 
 function place(target: Object3D, transform: Transform | undefined): void {
@@ -31,7 +31,7 @@ export function EditorGizmo({
 	const tool = useSelector(toolAtom);
 	const selection = useSelector(selectionAtom);
 	const index = selectedPart(robot, claims, selection);
-	const part = index === undefined ? undefined : robot.parts?.[index];
+	const part = index === undefined ? undefined : namedParts(robot.parts)[index];
 	const [target] = useState(() => new Object3D());
 	/** The mount when the drag started, and whether it moved yet, `undefined` while not dragging */
 	const drag = useRef<{ mount: Matrix4; moved: boolean }>(undefined);
