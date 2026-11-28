@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Box3, FrontSide, type Material, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
 import { gltfLoader } from '@/three/gltf-loader';
+import { mergeModel } from '@/three/merge-model';
 import { RobotConfigError, type RobotConfig, readRobotConfigs } from '@/three/robot-config';
 import { ProjectAccessError, projectFileReader, type RobotProject } from '@/three/robot-projects';
 
@@ -79,11 +80,13 @@ async function loadRobot(project: RobotProject): Promise<LoadedRobot | undefined
 		if (contents === undefined) {
 			throw new RobotConfigError(`${project.name}'s folder doesn't have ${file}`);
 		}
+		let model;
 		try {
-			return prepare((await gltfLoader.parseAsync(contents, '')).scene);
+			model = prepare((await gltfLoader.parseAsync(contents, '')).scene);
 		} catch (error) {
 			throw new RobotConfigError(`${file} isn't a glTF binary model it can read: ${String(error)}`);
 		}
+		return mergeModel(model);
 	};
 	if (config.body === undefined) {
 		return undefined;
