@@ -6,30 +6,33 @@ import * as z from 'zod';
 import {
 	type DeviceNames,
 	defaultRobotDimensions,
+	type NodeReference,
 	type PartPosition,
 	projectSchema,
 	type RobotDimensions,
 } from '@/three/project-schema';
 import { transformMatrix } from '@/three/poses';
 
-/** A model file of a robot, and how it's placed */
+/** A moving part of a robot, and how it's placed */
 type RobotPart = {
-	/** Path in the project folder */
-	readonly file: string;
-	/** Where the model is drawn without a pose, where the CAD placed it */
-	readonly rest: Matrix4;
+	readonly name: string;
+	/** A `Pose3d` entry that places the part */
+	readonly entry: string | undefined;
+	/** The index of the part it rides on */
+	readonly parent: number | undefined;
+	/** A model file of its own, by its path in the project folder, or nodes of the body's model */
+	readonly source: { readonly file: string } | { readonly nodes: readonly NodeReference[] };
+	/** Its pivot in the robot's coordinates, where the CAD placed it */
+	readonly origin: Matrix4;
 	/** Moves the model to its pivot's frame, a logged pose then places that frame in the robot's coordinates */
 	readonly zero: Matrix4;
-	/** Bounds for the logged pivot position, per axis in robot coordinates */
+	/** Bounds for the logged pivot position, per axis in robot coordinates, or its parent's pivot frame */
 	readonly min?: PartPosition | undefined;
 	readonly max?: PartPosition | undefined;
 };
 
-/** Place a part without changing the logged pose, clamping its pivot before applying the CAD offset. */
-export function placeRobotPart({ rest, zero, min, max }: RobotPart, pose: Matrix4 | undefined): Matrix4 {
-	if (pose === undefined) {
-		return rest;
-	}
+/** A logged pose with its pivot clamped to the part's bounds, its rotation unchanged */
+function clampPose({ min, max }: RobotPart, pose: Matrix4): Matrix4 {
 	const matrix = pose.clone();
 	if (min !== undefined || max !== undefined) {
 		const pivot = new Vector3().setFromMatrixPosition(pose);
@@ -40,14 +43,42 @@ export function placeRobotPart({ rest, zero, min, max }: RobotPart, pose: Matrix
 		}
 		matrix.setPosition(pivot);
 	}
-	return matrix.multiply(zero);
+	return matrix;
+}
+
+/**
+ * Place each part by its pose at the same index, without changing the logged poses. A part's pose places its pivot
+ * in the robot's coordinates, or its parent's pivot frame. Parts without a pose stay where the CAD placed them,
+ * relative to their parent.
+ */
+export function placeRobotParts(parts: readonly RobotPart[], poses: readonly (Matrix4 | undefined)[]): Matrix4[] {
+	const pivots = new Map<number, Matrix4>();
+	const pivotOf = (index: number): Matrix4 => {
+		const known = pivots.get(index);
+		if (known !== undefined) {
+			return known;
+		}
+		const part = parts[index]!;
+		const pose = poses[index];
+		const parentOrigin = part.parent === undefined ? undefined : parts[part.parent]!.origin;
+		const local =
+			pose === undefined
+				? parentOrigin === undefined
+					? part.origin
+					: parentOrigin.clone().invert().multiply(part.origin)
+				: clampPose(part, pose);
+		const pivot = part.parent === undefined ? local : pivotOf(part.parent).clone().multiply(local);
+		pivots.set(index, pivot);
+		return pivot;
+	};
+	return parts.map((part, index) => pivotOf(index).clone().multiply(part.zero));
 }
 
 export type RobotConfig = {
 	readonly name: string;
 	/** The robot's body, which doesn't move. Without one, the swerve drivebase is drawn. */
 	readonly body: { readonly file: string; readonly transform: Matrix4 } | undefined;
-	/** Parts moved by a `Pose3d[]` entry, in its order */
+	/** Parts moved by their entries, or a `Pose3d[]` entry in their order */
 	readonly parts: readonly RobotPart[];
 	/** Names for the robot's CAN devices in HOOT logs */
 	readonly devices: DeviceNames;
@@ -102,16 +133,24 @@ function readDogLogConfig(text: string, file: string): RobotConfig[] {
 
 	return result.data.robots.map((robot) => {
 		const mount = transformMatrix(robot.mount);
+		const parts = robot.parts ?? [];
 		return {
 			name: robot.name,
 			body: robot.model === undefined ? undefined : { file: robot.model, transform: mount },
-			parts: (robot.parts ?? []).map((part) => ({
-				file: part.model,
-				rest: mount,
-				zero: transformMatrix(part.origin).invert().multiply(mount),
-				min: part.min,
-				max: part.max,
-			})),
+			parts: parts.map((part) => {
+				const origin = transformMatrix(part.origin);
+				return {
+					name: part.name,
+					entry: part.entry,
+					parent: part.parent === undefined ? undefined : parts.findIndex(({ name }) => name === part.parent),
+					// The schema allows exactly one of them
+					source: part.model === undefined ? { nodes: part.nodes! } : { file: part.model },
+					origin,
+					zero: origin.clone().invert().multiply(mount),
+					min: part.min,
+					max: part.max,
+				};
+			}),
 			devices: robot.devices ?? {},
 			dimensions: robot.dimensions ?? defaultRobotDimensions,
 		};
@@ -163,11 +202,18 @@ function readAdvantageScopeConfig(text: string): RobotConfig[] {
 		{
 			name: config.name,
 			body: { file: 'model.glb', transform: base },
-			parts: config.components.map((component, index) => ({
-				file: `model_${index}.glb`,
-				rest: base,
-				zero: advantageScopeMatrix(component.zeroedRotations, component.zeroedPosition),
-			})),
+			parts: config.components.map((component, index) => {
+				const zero = advantageScopeMatrix(component.zeroedRotations, component.zeroedPosition);
+				return {
+					name: `Part ${index}`,
+					entry: undefined,
+					parent: undefined,
+					source: { file: `model_${index}.glb` },
+					// The zeroed transform is `origin⁻¹ × mount`, see `readDogLogConfig()`
+					origin: base.clone().multiply(zero.clone().invert()),
+					zero,
+				};
+			}),
 			devices: {},
 			dimensions: defaultRobotDimensions,
 		},
@@ -297,6 +343,7 @@ export function doglogConfigFromAdvantageScope(robots: readonly AdvantageScopeRo
 			const origin = matrixTransform(mount.clone().multiply(zero.invert()));
 			return jsoncObject(
 				[
+					[undefined, 'name', JSON.stringify(`Part ${index}`)],
 					[undefined, 'model', JSON.stringify(`${folder}/model_${index}.glb`)],
 					Object.keys(origin).length > 0 && [
 						'The pivot location in robot-relative coordinates',

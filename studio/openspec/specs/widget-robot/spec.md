@@ -488,7 +488,7 @@ Transforms in robot configs (`mount` and `origin`) SHALL be written as `x`, `y`,
 
 ### Requirement: Part roles
 
-Single `Pose3d` entries SHALL offer a role for each of the robot's parts, ex. "Intake part", which moves that part: the pose MUST place the part's pivot, in the robot's coordinates, or in its [parent's](#requirement-parent-parts). A bound `Pose3d` entry MUST infer the role of the part whose `entry` it is, and otherwise has no role and MUST be marked "Unused" in the legend. When several bindings move the same part, the first that isn't hidden MUST be used, and the others marked "Unused".
+Single `Pose3d` entries SHALL offer a role for each of the robot's parts, ex. "Intake part", which moves that part: the pose MUST place the part's pivot, in the robot's coordinates, or in its [parent's](#requirement-parent-parts). A bound `Pose3d` entry MUST infer the role of the part whose `entry` it is, and otherwise infers "No part" and MUST be marked "Unused" in the legend. When several bindings move the same part, the first that isn't hidden MUST be used, and the others marked "Unused".
 
 #### Scenario: Raise the arm
 
@@ -514,14 +514,14 @@ A robot widget SHALL list each of its robot's parts with an `entry` in the legen
 
 ### Requirement: Remove part bindings
 
-Removing a binding listed from the robot's config SHALL keep it removed from that widget, also after the robot's config changes, and the legend menu MUST offer to restore the robot's removed bindings.
+Removing a binding listed from the robot's config SHALL keep it removed from that widget, also after the robot's config changes, and the legend menu's Entries list MUST list the robot's removed bindings unchecked, to restore them.
 
 #### Scenario: Remove a part's binding
 
 - **GIVEN** a robot widget listing `/Robot/Intake/Pose` from its robot's config
 - **WHEN** the user removes it from the legend
 - **THEN** the intake is drawn where the CAD placed it, also after the dashboard is opened again
-- **WHEN** the user restores the robot's removed bindings from the legend menu
+- **WHEN** the user checks it in the legend menu's Entries list
 - **THEN** `/Robot/Intake/Pose` is listed again
 
 ### Requirement: Change a widget's robot

@@ -14,6 +14,7 @@ import { createPersistedAtom } from '@/lib/persisted-store';
 import type { ListProjectFolders, ReadProjectFile } from '@/three/robot-config';
 import { type DeviceNames, defaultRobotDimensions, type RobotDimensions } from '@/three/project-schema';
 import { loadRobotDevices, robotDevicesStore, saveRobotDevices } from '@/three/robot-devices';
+import { type PartEntry, robotPartsStore } from '@/three/robot-parts';
 import { widgetOptions } from '@/widgets/widget-info';
 
 /** A robot in a project the user added, a project with several robots has an entry for each */
@@ -102,10 +103,10 @@ async function loadProjects(): Promise<void> {
 }
 
 /**
- * Read the device names of the added robots from their projects' configs again, keeping the saved names of projects
- * whose folders can't be read, see `robotDevicesStore`
+ * Read the device names and parts of the added robots from their projects' configs again, keeping the saved ones of
+ * projects whose folders can't be read, see `robotDevicesStore` and `robotPartsStore`
  */
-export async function refreshRobotDevices(): Promise<void> {
+async function refreshRobotConfigs(): Promise<void> {
 	const [{ readRobotConfigs }] = await Promise.all([
 		import('@/three/robot-config'),
 		loadRobotDevices(),
@@ -113,20 +114,32 @@ export async function refreshRobotDevices(): Promise<void> {
 	]);
 	const saved = new Map(robotDevicesStore.get()?.map(({ robot, devices }) => [robot, devices]));
 	const read = new Map<string, DeviceNames | undefined>();
+	const savedParts = robotPartsStore.get();
+	const parts: Record<string, PartEntry[]> = {};
 	await Promise.all(
 		(foldersStore.get() ?? []).map(async (folder) => {
+			for (const { name } of folder) {
+				if (savedParts[name] !== undefined) {
+					parts[name] = savedParts[name];
+				}
+			}
 			try {
 				const configs = new Map(
-					(await readRobotConfigs(projectFileReader(folder[0]))).map(({ name, devices }) => [name, devices]),
+					(await readRobotConfigs(projectFileReader(folder[0]))).map((config) => [config.name, config]),
 				);
 				for (const { name } of folder) {
-					read.set(name, configs.get(name));
+					const config = configs.get(name);
+					read.set(name, config?.devices);
+					parts[name] = config?.parts.map(({ name: part, entry }) => ({ name: part, entry })) ?? [];
 				}
 			} catch {
 				// Saved names are kept for a folder that can't be read, or whose config isn't valid while it's edited
 			}
 		}),
 	);
+	if (JSON.stringify(parts) !== JSON.stringify(savedParts)) {
+		robotPartsStore.set(parts);
+	}
 	await saveRobotDevices(
 		(projectsStore.get() ?? []).flatMap(({ name }) => {
 			const devices = read.has(name) ? read.get(name) : saved.get(name);
@@ -137,12 +150,15 @@ export async function refreshRobotDevices(): Promise<void> {
 
 let loading = false;
 
-/** Load the projects the first time they're used, and again when other windows may have added or removed some */
-function startLoading(): void {
+/**
+ * Load the projects and read their configs the first time they're used, and again when the window is focused, since
+ * other windows may have added or removed some and configs may have changed
+ */
+export function watchRobotProjects(): void {
 	if (!loading) {
 		loading = true;
-		void loadProjects();
-		window.addEventListener('focus', () => void loadProjects());
+		void refreshRobotConfigs();
+		window.addEventListener('focus', () => void refreshRobotConfigs());
 	}
 }
 
@@ -158,19 +174,19 @@ export function getRobotProjects(): readonly RobotProject[] {
 
 /** The projects the user added, `undefined` while they load */
 export function useRobotProjects(): readonly RobotProject[] | undefined {
-	useEffect(startLoading, []);
+	useEffect(watchRobotProjects, []);
 	return useSelector(projectsStore);
 }
 
 /** The folders of the projects the user added, each with its robots' projects, `undefined` while they load */
 export function useRobotProjectFolders(): readonly ProjectFolder[] | undefined {
-	useEffect(startLoading, []);
+	useEffect(watchRobotProjects, []);
 	return useSelector(foldersStore);
 }
 
 /** A project by its robot's name, `null` if there's none, or `undefined` while projects load */
 export function useRobotProject(name: string): RobotProject | null | undefined {
-	useEffect(startLoading, []);
+	useEffect(watchRobotProjects, []);
 	const projects = useSelector(projectsStore);
 	return projects && (projects.find((project) => project.name === name) ?? null);
 }
@@ -415,7 +431,7 @@ async function addProjectFolder(project: Omit<RobotProject, 'name'>): Promise<st
 	await saveProjects(others);
 	await saveProjects([...others, ...names.map((name) => ({ name, ...project }))]);
 	rememberRobot(names[0]!);
-	await refreshRobotDevices();
+	await refreshRobotConfigs();
 	return names;
 }
 
@@ -472,6 +488,6 @@ export async function removeRobotProject(name: string): Promise<void> {
 		if (!kept.some((other) => other.name === lastRobotStore.get())) {
 			lastRobotStore.set('');
 		}
-		await refreshRobotDevices();
+		await refreshRobotConfigs();
 	}
 }

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Box3, BoxGeometry, BufferGeometry, type Matrix4, type Object3D, Vector3 } from 'three';
 import { deinterleaveGeometry, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { placeRobotPart } from '@/three/robot-config';
+import { placeRobotParts } from '@/three/robot-config';
 import { isMesh, type LoadedRobot } from '@/three/robot-loading';
 
 /** How see-through ghosts are, for both CAD models and the swerve drivebase */
@@ -131,15 +131,9 @@ export function RobotModel({
 }) {
 	// Models can only be in one scene, each robot draws its own copy. Ghosts share their geometry instead.
 	const body = ghost === undefined ? drawnCopy(robot.body) : robot.body;
-	const parts = robot.parts.map((model, index) => ({
-		model: ghost === undefined ? drawnCopy(model) : model,
-		config: robot.config.parts[index]!,
-	}));
+	const parts = robot.parts.map((model) => (ghost === undefined ? drawnCopy(model) : model));
 	// oxlint-disable-next-line studio/no-manual-memo -- Without it, React Compiler copies the parts' meshes again whenever `poses` changes
-	const placements = useMemo(
-		() => parts.map(({ config }, index) => placeRobotPart(config, poses[index])),
-		[parts, poses],
-	);
+	const placements = useMemo(() => placeRobotParts(robot.config.parts, poses), [robot.config.parts, poses]);
 	const draw = (model: Object3D) => (
 		<>
 			{ghost === undefined ? <primitive object={model} /> : <Ghost model={model} color={ghost} />}
@@ -152,7 +146,7 @@ export function RobotModel({
 			<group matrix={robot.config.body.transform} matrixAutoUpdate={false}>
 				{draw(body)}
 			</group>
-			{parts.map(({ model }, index) => (
+			{parts.map((model, index) => (
 				<group key={model.uuid} matrix={placements[index]} matrixAutoUpdate={false}>
 					{draw(model)}
 				</group>

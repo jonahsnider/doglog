@@ -3,6 +3,7 @@ import type { ComponentType, SVGProps } from 'react';
 import type { Entry } from '@/data/data-store';
 import type { EntryKind } from '@/data/entry-kind';
 import type { PaneNode } from '@/panes/layout';
+import type { PartEntry } from '@/three/robot-parts';
 import type { BindableKind, WidgetOptionInfo } from '@/widgets/widget-info';
 
 /** A way a widget can show an entry, ex. the field draws a `Pose2d` as a robot or a ghost */
@@ -157,10 +158,11 @@ export type WidgetType = {
 	/** Kinds of entries that can be bound, none for widgets that don't show entries (ex. the notepad) */
 	readonly accepts: readonly BindableKind[];
 	/**
-	 * Roles an accepted entry can take, the inferred one first. Narrows `accepts` too: entries with no roles aren't
-	 * accepted. Widgets without roles show every entry the same way.
+	 * Roles an accepted entry can take, the inferred one first, given the parts of the widget's robot, see
+	 * `widgetParts()`. Narrows `accepts` too: entries with no roles aren't accepted. Widgets without roles show every
+	 * entry the same way.
 	 */
-	readonly roles?: (entry: Entry) => readonly RoleOption[];
+	readonly roles?: (entry: Entry, parts: readonly PartEntry[]) => readonly RoleOption[];
 	/**
 	 * Infers a binding's role from the bindings before it, ex. the field draws the first pose as a robot and later ones as
 	 * ghosts. Without it, or when it returns `undefined`, a binding takes the first role no other binding of its entry has.
@@ -204,7 +206,7 @@ export function bindsEntries(type: WidgetType): boolean {
 }
 
 export function acceptsEntry(type: WidgetType, entry: Entry): boolean {
-	return (type.accepts as readonly EntryKind[]).includes(entry.kind) && (type.roles?.(entry).length ?? 1) > 0;
+	return (type.accepts as readonly EntryKind[]).includes(entry.kind) && (type.roles?.(entry, []).length ?? 1) > 0;
 }
 
 /**

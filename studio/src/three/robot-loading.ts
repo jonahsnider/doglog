@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Box3, FrontSide, type Material, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
 import { gltfLoader } from '@/three/gltf-loader';
 import { mergeModel } from '@/three/merge-model';
+import { keepNodeNames, splitParts } from '@/three/model-nodes';
 import { RobotConfigError, type RobotConfig, readRobotConfigs } from '@/three/robot-config';
 import { ProjectAccessError, projectFileReader, type RobotProject } from '@/three/robot-projects';
 
@@ -9,6 +10,8 @@ export type LoadedRobot = {
 	readonly config: RobotConfig & { readonly body: NonNullable<RobotConfig['body']> };
 	readonly body: Object3D;
 	readonly parts: readonly Object3D[];
+	/** Problems that don't stop the robot from being drawn, ex. a part's node that isn't in the model */
+	readonly warnings: readonly string[];
 };
 
 export type RobotState =
@@ -80,19 +83,36 @@ async function loadRobot(project: RobotProject): Promise<LoadedRobot | undefined
 		if (contents === undefined) {
 			throw new RobotConfigError(`${project.name}'s folder doesn't have ${file}`);
 		}
-		let model;
 		try {
-			model = prepare((await gltfLoader.parseAsync(contents, '')).scene);
+			const gltf = await gltfLoader.parseAsync(contents, '');
+			keepNodeNames(gltf);
+			return prepare(gltf.scene);
 		} catch (error) {
 			throw new RobotConfigError(`${file} isn't a glTF binary model it can read: ${String(error)}`);
 		}
-		return mergeModel(model);
 	};
 	if (config.body === undefined) {
 		return undefined;
 	}
-	const [body, ...parts] = await Promise.all([load(config.body.file), ...config.parts.map((part) => load(part.file))]);
-	return { config: { ...config, body: config.body }, body, parts };
+	const { file } = config.body;
+	const loadBody = async () => {
+		const model = await load(file);
+		const nodeParts = config.parts.map(({ name, source }) => ({
+			name,
+			nodes: 'nodes' in source ? source.nodes : undefined,
+		}));
+		return { model, ...splitParts(model, nodeParts, file) };
+	};
+	const [body, ...files] = await Promise.all([
+		loadBody(),
+		...config.parts.map(({ source }) => ('file' in source ? load(source.file) : Promise.resolve(undefined))),
+	]);
+	// Each part is merged on its own, so it can still move
+	const [merged, ...parts] = await Promise.all([
+		mergeModel(body.model),
+		...config.parts.map((_, index) => mergeModel(files[index] ?? body.groups[index]!)),
+	]);
+	return { config: { ...config, body: config.body }, body: merged, parts, warnings: body.warnings };
 }
 
 /** Loaded robots by project, a project added again is a new object and loads again */

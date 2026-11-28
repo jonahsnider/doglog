@@ -440,7 +440,7 @@
 														"additionalProperties": false
 													},
 													"bindings": {
-														"description": "Entries to show, in order. Accepted kinds: mechanism2d, struct[]. Left out, the widget starts like one the user adds.",
+														"description": "Entries to show, in order. Accepted kinds: mechanism2d, struct, struct[]. Left out, the widget starts like one the user adds.",
 														"type": "array",
 														"items": {
 															"type": "object",
@@ -482,7 +482,7 @@
 													"type"
 												],
 												"additionalProperties": false,
-												"description": "Robot: The robot in 2D or 3D. Mechanism2d entries are drawn on a plane of the robot: `side` (XZ, the default), `front` (YZ), or `top` (XY). A Pose3d[] entry places the parts of a robot project's CAD model (`parts`). The `view` option defaults to 2D when only a mechanism is bound. The `robot` option is `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device."
+												"description": "Robot: The robot in 2D or 3D. Mechanism2d entries are drawn on a plane of the robot: `side` (XZ, the default), `front` (YZ), or `top` (XY). A Pose3d entry moves one part of a robot project's CAD model (`part:` and the part's name), and the widget lists the entries of the robot's parts on its own. A Pose3d[] entry places the parts by index (`parts`). The `view` option defaults to 2D when only a mechanism is bound. The `robot` option is `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device."
 											},
 											{
 												"type": "object",
@@ -1313,7 +1313,7 @@
 										"additionalProperties": false
 									},
 									"bindings": {
-										"description": "Entries to show, in order. Accepted kinds: mechanism2d, struct[]. Left out, the widget starts like one the user adds.",
+										"description": "Entries to show, in order. Accepted kinds: mechanism2d, struct, struct[]. Left out, the widget starts like one the user adds.",
 										"type": "array",
 										"items": {
 											"type": "object",
@@ -1355,7 +1355,7 @@
 									"type"
 								],
 								"additionalProperties": false,
-								"description": "Robot: The robot in 2D or 3D. Mechanism2d entries are drawn on a plane of the robot: `side` (XZ, the default), `front` (YZ), or `top` (XY). A Pose3d[] entry places the parts of a robot project's CAD model (`parts`). The `view` option defaults to 2D when only a mechanism is bound. The `robot` option is `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device."
+								"description": "Robot: The robot in 2D or 3D. Mechanism2d entries are drawn on a plane of the robot: `side` (XZ, the default), `front` (YZ), or `top` (XY). A Pose3d entry moves one part of a robot project's CAD model (`part:` and the part's name), and the widget lists the entries of the robot's parts on its own. A Pose3d[] entry places the parts by index (`parts`). The `view` option defaults to 2D when only a mechanism is bound. The `robot` option is `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device."
 							},
 							{
 								"type": "object",
@@ -1950,7 +1950,7 @@
 											"type"
 										],
 										"additionalProperties": false,
-										"description": "Robot: The robot in 2D or 3D. Mechanism2d entries are drawn on a plane of the robot: `side` (XZ, the default), `front` (YZ), or `top` (XY). A Pose3d[] entry places the parts of a robot project's CAD model (`parts`). The `view` option defaults to 2D when only a mechanism is bound. The `robot` option is `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device."
+										"description": "Robot: The robot in 2D or 3D. Mechanism2d entries are drawn on a plane of the robot: `side` (XZ, the default), `front` (YZ), or `top` (XY). A Pose3d entry moves one part of a robot project's CAD model (`part:` and the part's name), and the widget lists the entries of the robot's parts on its own. A Pose3d[] entry places the parts by index (`parts`). The `view` option defaults to 2D when only a mechanism is bound. The `robot` option is `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device."
 									},
 									{
 										"type": "object",

@@ -1,5 +1,7 @@
 import type { Entry } from '@/data/data-store';
 import type { MechanismPlane } from '@/three/mechanism-3d';
+import type { PartEntry } from '@/three/robot-parts';
+import { partOf, partRoles } from '@/widgets/config-bindings';
 import { widgetOptions, widgetRoles } from '@/widgets/widget-info';
 import type { RoleOption, WidgetBinding, WidgetOption } from '@/widgets/widget-type';
 
@@ -10,9 +12,12 @@ const planes: readonly (RoleOption & { id: MechanismPlane })[] = [side, front, t
 
 const parts: readonly RoleOption[] = [partsRole];
 
-export function robotRoles(entry: Entry): readonly RoleOption[] {
+export function robotRoles(entry: Entry, robotParts: readonly PartEntry[]): readonly RoleOption[] {
 	if (entry.kind === 'mechanism2d') {
 		return planes;
+	}
+	if (entry.type === 'struct:Pose3d') {
+		return partRoles(entry.name, robotParts);
 	}
 	return entry.type === 'struct:Pose3d[]' ? parts : [];
 }
@@ -24,5 +29,9 @@ export function mechanismPlane(binding: WidgetBinding): MechanismPlane {
 /** Whether the robot is drawn in 2D or 3D, 2D when the only entry is a mechanism */
 export const viewOption: WidgetOption = {
 	...widgetOptions.robot.view,
-	infer: (bindings) => (bindings.length === 1 && bindings[0]?.entry?.kind !== 'struct[]' ? '2d' : '3d'),
+	infer: (bindings) => {
+		// Not counting the parts listed from the robot's config
+		const own = bindings.filter(({ id }) => partOf(id) === undefined);
+		return own.length === 1 && own[0]?.entry?.kind === 'mechanism2d' ? '2d' : '3d';
+	},
 };

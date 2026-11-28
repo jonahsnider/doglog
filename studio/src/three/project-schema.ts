@@ -90,9 +90,40 @@ const dimensions = z
 		"The robot's footprint in meters, including bumpers, a number for a square robot. Robots on the 2D field, the swerve widget, and the swerve drivebase are drawn this size, 0.9 m square without it.",
 	);
 
+const nodeReference = z
+	.strictObject({
+		path: z
+			.array(z.string())
+			.min(1)
+			.describe("The names of the nodes from the model's root to the node, as they're written in the file"),
+		id: z
+			.array(z.string())
+			.min(1)
+			.optional()
+			.describe("The node's path of CAD instance IDs that Onshape exports record, found by it first when it's there"),
+	})
+	.describe("A node of the robot's model");
+
+export type NodeReference = z.infer<typeof nodeReference>;
+
 const part = z
 	.strictObject({
-		model: modelPath,
+		name: z.string().min(1).describe("Different from the robot's other parts, used by `parent` and shown in widgets"),
+		nodes: z
+			.array(nodeReference)
+			.min(1)
+			.optional()
+			.describe("Nodes of the robot's model that move as this part, with everything inside them"),
+		model: modelPath.optional().describe("A model of its own, instead of nodes of the robot's model"),
+		entry: z
+			.string()
+			.min(1)
+			.optional()
+			.describe("A Pose3d entry that places the part's pivot, robot widgets show it without binding it"),
+		parent: z
+			.string()
+			.optional()
+			.describe("Another part this part rides on, its pose is then relative to the parent's pivot"),
 		origin: transform.optional().describe("The pose of the part's pivot in robot coordinates, where the CAD placed it"),
 		min: partPosition
 			.optional()
@@ -105,7 +136,10 @@ const part = z
 				'Upper limits for the logged pivot in robot-relative meters. Each axis is optional and must be greater than the corresponding min if set.',
 			),
 	})
-	.superRefine(({ min, max }, context) => {
+	.superRefine(({ nodes, model, min, max }, context) => {
+		if ((nodes === undefined) === (model === undefined)) {
+			context.addIssue({ code: 'custom', message: 'needs either nodes or a model' });
+		}
 		for (const axis of ['x', 'y', 'z'] as const) {
 			const lower = min?.[axis];
 			const upper = max?.[axis];
@@ -114,6 +148,52 @@ const part = z
 			}
 		}
 	});
+
+/** Parts need different names, parents among the robot's parts without cycles, and nodes no other part claims */
+function checkParts(parts: readonly z.infer<typeof part>[], context: z.core.$RefinementCtx): void {
+	const names = new Set<string>();
+	for (const { name } of parts) {
+		if (names.has(name)) {
+			context.addIssue({ code: 'custom', message: `names two parts ${name}` });
+			return;
+		}
+		names.add(name);
+	}
+	const byName = new Map(parts.map((other) => [other.name, other]));
+	for (const [index, { parent }] of parts.entries()) {
+		if (parent === undefined) {
+			continue;
+		}
+		if (!byName.has(parent)) {
+			context.addIssue({
+				code: 'custom',
+				path: [index, 'parent'],
+				message: `${parent} isn't one of the robot's parts`,
+			});
+			return;
+		}
+		const seen = new Set([parts[index]!.name]);
+		for (let next: string | undefined = parent; next !== undefined; next = byName.get(next)?.parent) {
+			if (seen.has(next)) {
+				context.addIssue({ code: 'custom', path: [index, 'parent'], message: 'makes a cycle' });
+				return;
+			}
+			seen.add(next);
+		}
+	}
+	const claimed = new Map<string, string>();
+	for (const [index, { name, nodes }] of parts.entries()) {
+		for (const node of nodes ?? []) {
+			const key = JSON.stringify(node.id ?? node.path);
+			const other = claimed.get(key);
+			if (other !== undefined) {
+				context.addIssue({ code: 'custom', path: [index, 'nodes'], message: `claims a node ${other} already claims` });
+				return;
+			}
+			claimed.set(key, name);
+		}
+	}
+}
 
 const robot = z
 	.strictObject({
@@ -131,8 +211,11 @@ const robot = z
 			.describe("Moves every model from the CAD's coordinates to the robot's, whose origin is its center on the floor"),
 		parts: z
 			.array(part)
+			.superRefine((parts, context) => checkParts(parts, context))
 			.optional()
-			.describe('Parts moved by a Pose3d[] entry, the pose at each index places the part at the same index'),
+			.describe(
+				'Parts moved by their entries, or by a Pose3d[] entry whose pose at each index places the part at the same index',
+			),
 		dimensions: dimensions.optional(),
 		devices: devices.optional(),
 	})

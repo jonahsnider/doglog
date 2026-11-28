@@ -8,9 +8,13 @@ import {
 	dropEntry,
 	removeBinding,
 	resolveBindings,
+	restoreBinding,
 	setBoundEntries,
+	toggleBindingHidden,
 	widgetBindings,
 } from '@/widgets/bindings';
+import { robotPartsStore } from '@/three/robot-parts';
+import { setWidgetOption } from '@/widgets/options';
 import type { Entry } from '@/data/data-store';
 import { createSamples, getEntryKind } from '@/data/samples';
 import { createPane, findPane, type PaneNode } from '@/panes/layout';
@@ -240,4 +244,40 @@ test('connections are removed with either end', () => {
 	const moved = dropEntry(layout, { name: '/b', from: { paneId: left, bindingId: 'b' } }, { paneId: right });
 	expect(sources(moved, left)).toEqual([undefined, undefined]);
 	expect(sources(moved, right)).toEqual([undefined]);
+});
+
+test("robot widgets list their robot's part entries, saving only what the user changes", () => {
+	robotPartsStore.set({
+		'581 2026': [
+			{ name: 'Intake', entry: '/Robot/Intake/Pose' },
+			{ name: 'Arm', entry: '/Robot/Arm/Pose' },
+			{ name: 'Hood' },
+		],
+		'581 2026 Practice': [{ name: 'Intake', entry: '/Robot/Intake/Pose' }],
+	});
+	const own = { id: 'own', name: '/Robot/Components' };
+	const pane = {
+		...createPane(),
+		widget: { type: 'robot', config: { bindings: [own], options: { robot: '581 2026' } } },
+	};
+	const shown = (layout: PaneNode) =>
+		widgetBindings(findPane(layout, pane.id)?.widget).map(({ id, hidden }) => ({ id, hidden }));
+	const saved = (layout: PaneNode) => findPane(layout, pane.id)?.widget?.config;
+
+	expect(shown(pane)).toEqual([{ id: 'part:Intake' }, { id: 'part:Arm' }, { id: 'own' }]);
+	const hidden = toggleBindingHidden(pane, pane.id, 'part:Arm');
+	expect(shown(hidden)).toEqual([{ id: 'part:Intake' }, { id: 'part:Arm', hidden: true }, { id: 'own' }]);
+	expect(saved(toggleBindingHidden(hidden, pane.id, 'part:Arm'))).toMatchObject({ bindings: [own] });
+
+	const removed = removeBinding(hidden, pane.id, 'part:Intake');
+	expect(shown(removed)).toEqual([{ id: 'part:Arm', hidden: true }, { id: 'own' }]);
+	expect(saved(removed)).toMatchObject({ removed: ['part:Intake'] });
+	const restored = restoreBinding(removed, pane.id, widgetBindings(pane.widget)[0]!, widgetBindings(pane.widget));
+	expect(shown(restored)).toEqual([{ id: 'part:Intake' }, { id: 'part:Arm', hidden: true }, { id: 'own' }]);
+	expect(saved(restored)).not.toHaveProperty('removed');
+
+	// The practice robot's bindings replace the competition robot's, except the one the user changed
+	const practice = setWidgetOption(hidden, pane.id, 'robot', '581 2026 Practice');
+	expect(shown(practice)).toEqual([{ id: 'part:Intake' }, { id: 'part:Arm', hidden: true }, { id: 'own' }]);
+	robotPartsStore.set({});
 });

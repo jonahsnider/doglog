@@ -5,14 +5,17 @@ import DatabaseIcon from 'lucide-react/icons/database';
 import HouseIcon from 'lucide-react/icons/house';
 import ListPlusIcon from 'lucide-react/icons/list-plus';
 import SplineIcon from 'lucide-react/icons/spline';
+import { useSelector } from '@tanstack/react-store';
 import { useRef } from 'react';
 import { Button } from '@astryxdesign/core/Button';
 import type { Entry } from '@/data/data-store';
 import { useSource } from '@/data/source';
 import { Mechanism3d } from '@/three/mechanism-3d';
+import { type PartEntry, robotPartsStore } from '@/three/robot-parts';
 import { Scene3d, type Scene3dHandle } from '@/three/scene';
 import { viewCubeInset } from '@/three/view-cube';
 import { useCursorTime } from '@/timeline/timeline';
+import { partOf } from '@/widgets/config-bindings';
 import type { LegendItem } from '@/widgets/legend/legend';
 import { OverlayLegend } from '@/widgets/legend/overlay-legend';
 import { MechanismCanvas } from '@/widgets/robot/mechanism-2d';
@@ -81,6 +84,24 @@ function isMechanism(binding: WidgetBinding): boolean {
 	return binding.entry?.kind === 'mechanism2d';
 }
 
+/** The binding that moves each part, by part name: the first one in its role that's shown and has an entry */
+function shownPartBindings(bindings: readonly WidgetBinding[]): Map<string, WidgetBinding> {
+	const shown = new Map<string, WidgetBinding>();
+	for (const binding of bindings) {
+		const part = partOf(binding.role?.id);
+		if (part !== undefined && binding.entry !== undefined && !binding.hidden && !shown.has(part)) {
+			shown.set(part, binding);
+		}
+	}
+	return shown;
+}
+
+/** A binding listed for a part the robot doesn't have anymore, ex. after picking another robot */
+function isMissingPart(binding: WidgetBinding, parts: readonly PartEntry[] | undefined): boolean {
+	const part = partOf(binding.id);
+	return part !== undefined && parts?.some(({ name }) => name === part) !== true;
+}
+
 function hasValue(entry: Entry | undefined, time: number | undefined): boolean {
 	return entry !== undefined && time !== undefined && entry.samples.valueAt(time) !== undefined;
 }
@@ -116,19 +137,29 @@ export function Robot({ bindings, options, setOption }: WidgetProps) {
 	const unbound = bindings.length === 0;
 	const controls = useSceneControls(unbound);
 
-	// 2D draws one mechanism, 3D moves the robot's parts with one pose array
+	// 2D draws one mechanism, 3D moves each part with the first binding in its role, the rest with one pose array
+	const robotName = options['robot'] ?? defaultRobot;
+	const robotParts = useSelector(robotPartsStore, (parts) => parts[robotName]);
 	const shown2d = bindings.find((binding) => isMechanism(binding) && !binding.hidden);
 	const parts = bindings.find((binding) => binding.entry?.kind === 'struct[]' && !binding.hidden);
-	const { robot, note: robotNote, loading } = usePickedRobot(options['robot'] ?? defaultRobot, parts?.entry);
+	const partBindings = shownPartBindings(bindings);
+	const partEntries = new Map([...partBindings].map(([part, binding]) => [part, binding.entry!]));
+	const { robot, note: robotNote, loading } = usePickedRobot(robotName, parts?.entry, partEntries);
 
 	const note = (binding: WidgetBinding) => {
+		if (isMissingPart(binding, robotParts)) {
+			return 'No such part';
+		}
 		if (binding.entry === undefined || binding.hidden) {
 			return undefined;
 		}
 		if (view === '2d') {
 			return binding === shown2d ? undefined : '3D only';
 		}
-		return isMechanism(binding) || binding === parts ? undefined : 'Unused';
+		const part = partOf(binding.role?.id);
+		return isMechanism(binding) || binding === parts || (part !== undefined && partBindings.get(part) === binding)
+			? undefined
+			: 'Unused';
 	};
 	const legend = bindings.map((binding): LegendItem => {
 		const text = note(binding);

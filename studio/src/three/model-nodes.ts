@@ -1,0 +1,109 @@
+// Finds the nodes robot parts claim in a robot's model, and splits them from the body, see `nodes` in `project-schema.ts`
+import { Group, type Object3D } from 'three';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as z from 'zod';
+import type { NodeReference } from '@/three/project-schema';
+
+/** A node of a loaded model, by the names and CAD instance IDs its file records */
+type ModelNode = {
+	readonly object: Object3D;
+	readonly path: readonly string[];
+	readonly id: readonly string[] | undefined;
+};
+
+const fileNodes = z
+	.object({ nodes: z.array(z.object({ name: z.string().optional() }).catch({})).default([]) })
+	.catch({ nodes: [] });
+
+/** Keep each node's name as the file writes it, since the loader changes names to be unique and safe for animations */
+export function keepNodeNames({ scene, parser }: GLTF): void {
+	const { nodes } = fileNodes.parse(parser.json);
+	scene.traverse((object) => {
+		const index = parser.associations.get(object)?.nodes;
+		if (index !== undefined) {
+			object.userData['nodeName'] = nodes[index]?.name ?? '';
+		}
+	});
+}
+
+/** Onshape exports record each instance's path of IDs from the root assembly, which stays the same when it's renamed */
+function instanceId(object: Object3D): readonly string[] | undefined {
+	const extensions: unknown = object.userData['gltfExtensions'];
+	if (typeof extensions !== 'object' || extensions === null || !('PTC_onshape_metadata' in extensions)) {
+		return undefined;
+	}
+	const { PTC_onshape_metadata: metadata } = extensions;
+	if (typeof metadata !== 'object' || metadata === null || !('id' in metadata) || !Array.isArray(metadata.id)) {
+		return undefined;
+	}
+	return metadata.id.every((part) => typeof part === 'string') ? metadata.id : undefined;
+}
+
+/** The nodes of a model with names kept by `keepNodeNames()`, parents before their children */
+function modelNodes(model: Object3D): ModelNode[] {
+	const nodes: ModelNode[] = [];
+	const visit = (object: Object3D, path: readonly string[]) => {
+		const name: unknown = object.userData['nodeName'];
+		const own = typeof name === 'string' ? [...path, name] : path;
+		if (typeof name === 'string') {
+			nodes.push({ object, path: own, id: instanceId(object) });
+		}
+		for (const child of object.children) {
+			visit(child, own);
+		}
+	};
+	visit(model, []);
+	return nodes;
+}
+
+const sameNames = (a: readonly string[], b: readonly string[]) =>
+	a.length === b.length && a.every((name, index) => name === b[index]);
+
+/**
+ * The node a reference names: by its ID when the model records IDs, so renamed nodes still match, and by its path
+ * otherwise. `undefined` when it isn't in the model, or its path matches more than one node.
+ */
+function findNode(nodes: readonly ModelNode[], { path, id }: NodeReference): Object3D | undefined {
+	const recordsIds = id !== undefined && nodes.some((node) => node.id !== undefined);
+	const matches = nodes.filter((node) =>
+		recordsIds ? node.id !== undefined && sameNames(node.id, id) : sameNames(node.path, path),
+	);
+	return matches.length === 1 ? matches[0]!.object : undefined;
+}
+
+/**
+ * Move the nodes each part claims out of the model into a group for the part, keeping where they're drawn, so the
+ * model left is the robot's body. Nodes another part claims inside them go to that part. Parts without `nodes` get
+ * `undefined`, and each node that can't be found is skipped with a warning.
+ */
+export function splitParts(
+	model: Object3D,
+	parts: readonly { readonly name: string; readonly nodes?: readonly NodeReference[] | undefined }[],
+	file: string,
+): { groups: (Group | undefined)[]; warnings: string[] } {
+	model.updateMatrixWorld(true);
+	const nodes = modelNodes(model);
+	const warnings: string[] = [];
+	const found = parts.map(({ name, nodes: references }) =>
+		references?.flatMap((reference) => {
+			const object = findNode(nodes, reference);
+			if (object === undefined) {
+				warnings.push(`${name}'s node \`${reference.path.at(-1)}\` isn't in \`${file}\``);
+				return [];
+			}
+			return [object];
+		}),
+	);
+	// `attach()` keeps where each node is drawn, so a node inside another part's moves to its own part in any order
+	const groups = found.map((objects) => {
+		if (objects === undefined) {
+			return undefined;
+		}
+		const group = new Group();
+		for (const object of objects) {
+			group.attach(object);
+		}
+		return group;
+	});
+	return { groups, warnings };
+}
