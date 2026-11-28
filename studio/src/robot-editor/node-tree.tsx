@@ -1,67 +1,22 @@
-// The Robot editor's tree of the model's nodes, which selects them like clicking them in the 3D view does
+// The Robot editor's tree of the model's nodes, which selects them like clicking them in the 3D view does. It's drawn
+// like Astryx's tree list, see `NodeRow`, virtualized for models with thousands of nodes.
 import { TextInput } from '@astryxdesign/core/TextInput';
-import {
-	colorVars,
-	durationVars,
-	easeVars,
-	radiusVars,
-	spacingVars,
-	typeScaleVars,
-} from '@astryxdesign/core/theme/tokens.stylex';
+import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useSelector } from '@tanstack/react-store';
 import { useVirtualizer } from '@tanstack/react-virtual'; // oxlint-disable studio/no-manual-memo -- React Compiler skips this component because of `useVirtualizer()`
-import { Tree, TreeItem, type TreeItemData, TreeItemIndicator, TreeItemLabel } from '@ui-sdk/react/tree';
-import ChevronRightIcon from 'lucide-react/icons/chevron-right';
+import { Tree, type TreeItemData } from '@ui-sdk/react/tree';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Claims, EditorModel } from '@/robot-editor/editor-model';
 import { hoverAtom, selectionAtom } from '@/robot-editor/editor-state';
-
-const rowHeight = 28;
+import { NodeRow, type Row, rowHeight } from '@/robot-editor/node-tree-row';
 
 const styles = stylex.create({
 	tree: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 },
 	search: { flexShrink: 0, paddingInline: spacingVars['--spacing-2'], paddingBottom: spacingVars['--spacing-2'] },
 	scroller: { flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: spacingVars['--spacing-2'] },
-	rows: { position: 'relative' },
-	row: {
-		position: 'absolute',
-		insetInline: spacingVars['--spacing-2'],
-		display: 'flex',
-		alignItems: 'center',
-		gap: spacingVars['--spacing-1'],
-		borderRadius: radiusVars['--radius-element'],
-		paddingInlineEnd: spacingVars['--spacing-2'],
-		fontSize: typeScaleVars['--text-label-size'],
-		lineHeight: typeScaleVars['--text-label-leading'],
-		cursor: 'default',
-		outlineOffset: '-2px',
-	},
-	hovered: { backgroundColor: colorVars['--color-overlay-hover'] },
-	selected: { backgroundColor: `color-mix(in srgb, ${colorVars['--color-accent']} 20%, transparent)` },
-	label: { display: 'flex', flex: 1, alignItems: 'center', gap: spacingVars['--spacing-1'], minWidth: 0 },
-	name: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-	// Nodes inside a part's, which move with it
-	inherited: { color: colorVars['--color-text-secondary'] },
-	part: {
-		flexShrink: 0,
-		paddingInline: spacingVars['--spacing-1'],
-		borderRadius: radiusVars['--radius-element'],
-		backgroundColor: `color-mix(in srgb, ${colorVars['--color-accent']} 15%, transparent)`,
-		color: colorVars['--color-accent'],
-		fontSize: typeScaleVars['--text-supporting-size'],
-	},
-	indicator: {
-		display: 'flex',
-		flexShrink: 0,
-		color: colorVars['--color-icon-secondary'],
-		transform: { default: null, ':is([data-expanded])': 'rotate(90deg)' },
-		transitionProperty: 'transform',
-		transitionDuration: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
-		transitionTimingFunction: easeVars['--ease-standard'],
-	},
-	leaf: { flexShrink: 0, width: 16 },
-	chevron: { width: 16, height: 16 },
+	// Keeps the guides drawn over the rows inside the tree
+	rows: { position: 'relative', isolation: 'isolate' },
 });
 
 function treeItems(
@@ -107,13 +62,18 @@ function searchResults(model: EditorModel, query: string): Set<number> | undefin
 	return shown;
 }
 
-/** The rows shown, in order, with their level from 0 */
-function visibleRows(items: readonly TreeItemData[], expanded: ReadonlySet<string>, level = 0) {
-	const rows: { item: TreeItemData; level: number }[] = [];
-	for (const item of items) {
-		rows.push({ item, level });
+/** The rows shown, in order */
+function visibleRows(
+	items: readonly TreeItemData[],
+	expanded: ReadonlySet<string>,
+	above: readonly boolean[] = [],
+): Row[] {
+	const rows: Row[] = [];
+	for (const [index, item] of items.entries()) {
+		const lasts = [...above, index === items.length - 1];
+		rows.push({ item, lasts });
 		if (item.children && expanded.has(item.value)) {
-			rows.push(...visibleRows(item.children, expanded, level + 1));
+			rows.push(...visibleRows(item.children, expanded, lasts));
 		}
 	}
 	return rows;
@@ -209,36 +169,20 @@ export function NodeTree({
 					style={{ height: virtualizer.getTotalSize() }}
 				>
 					{virtualizer.getVirtualItems().map(({ index, start }) => {
-						const { item, level } = rows[index]!;
+						const { item } = rows[index]!;
 						const node = Number(item.value);
 						const owner = claims.owner[node]!;
 						const claimer = claims.claimer[node]!;
 						return (
-							<TreeItem
+							<NodeRow
 								key={item.value}
-								value={item.value}
-								{...stylex.props(styles.row, hover === node && styles.hovered, selected.has(node) && styles.selected)}
-								style={{ top: start, height: rowHeight, paddingInlineStart: 4 + level * 12 }}
-								onPointerEnter={() => hoverAtom.set(node)}
-								onPointerLeave={() => hoverAtom.set(undefined)}
-							>
-								<TreeItemLabel {...stylex.props(styles.label)}>
-									{item.children ? (
-										<TreeItemIndicator {...stylex.props(styles.indicator)}>
-											<ChevronRightIcon {...stylex.props(styles.chevron)} />
-										</TreeItemIndicator>
-									) : (
-										<span {...stylex.props(styles.leaf)} />
-									)}
-									<span
-										title={owner !== -1 && claimer === -1 ? `Moves with ${partNames[owner]}` : undefined}
-										{...stylex.props(styles.name, owner !== -1 && claimer === -1 && styles.inherited)}
-									>
-										{item.label}
-									</span>
-								</TreeItemLabel>
-								{claimer !== -1 && <span {...stylex.props(styles.part)}>{partNames[claimer]}</span>}
-							</TreeItem>
+								row={rows[index]!}
+								top={start}
+								hovered={hover === node}
+								selected={selected.has(node)}
+								part={claimer === -1 ? undefined : partNames[claimer]}
+								movesWith={owner !== -1 && claimer === -1 ? partNames[owner] : undefined}
+							/>
 						);
 					})}
 				</Tree>

@@ -12,6 +12,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 - Put swipes that switch between views on chrome like headers and bars, never on widget content, which keeps its own drags
 - Group related account or settings actions in a `SettingsGroup` card of `ListItem` rows, with each action at the row's end and anything that can't be undone in its own group
 - Group secondary row actions in an `AppActionMenu` (`…` button). When opening the menu is the row's primary action, use the row itself as the trigger.
+- Draw trees too big for `TreeList`, which have to be virtualized, like its rows: its compact row, indent, selected and hover fills, chevron, and guide lines (see `src/robot-editor/node-tree-row.tsx`)
 - Show values people copy, like links, in a read-only `TextInput` with a copy `IconButton` attached by an `InputGroup`, using `useClipboard` to cross-fade its icon to a check once it's copied
 
 ### Keyboard shortcuts
