@@ -1,4 +1,11 @@
-import { colorVars, durationVars, easeVars, radiusVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import {
+	colorVars,
+	durationVars,
+	easeVars,
+	radiusVars,
+	spacingVars,
+	typeScaleVars,
+} from '@astryxdesign/core/theme/tokens.stylex';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import * as stylex from '@stylexjs/stylex';
 import { TreeItemIndicator } from '@ui-sdk/react/tree';
@@ -51,9 +58,8 @@ const styles = stylex.create({
 		transitionTimingFunction: easeVars['--ease-standard'],
 	},
 	chevron: {
-		flexShrink: 0,
-		width: 16,
-		height: 16,
+		width: spacingVars['--spacing-4'],
+		height: spacingVars['--spacing-4'],
 	},
 	name: {
 		flex: 1,
@@ -95,14 +101,18 @@ export function ContainsBoundMark() {
 	return <span role="img" aria-label="Has active entries" {...stylex.props(styles.containsBound)} />;
 }
 
-/** Chevron of rows with children. Leaves show their type mark in its place. */
-export function RowIndicator({ expandable }: { expandable: boolean }) {
+export function RowIndicator({ expandable = true, sticky = false }: { expandable?: boolean; sticky?: boolean }) {
+	if (!expandable) {
+		return null;
+	}
+	if (sticky) {
+		// Sticky rows are always expanded and render outside the tree.
+		return <ChevronRightIcon data-expanded="" {...stylex.props(styles.indicator, styles.chevron)} />;
+	}
 	return (
-		expandable && (
-			<TreeItemIndicator {...stylex.props(styles.indicator)}>
-				<ChevronRightIcon {...stylex.props(styles.chevron)} />
-			</TreeItemIndicator>
-		)
+		<TreeItemIndicator {...stylex.props(styles.indicator)}>
+			<ChevronRightIcon {...stylex.props(styles.chevron)} />
+		</TreeItemIndicator>
 	);
 }
 

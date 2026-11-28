@@ -3,7 +3,6 @@ import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex'
 import * as stylex from '@stylexjs/stylex';
 import { useDraggable, useDroppable } from '@dnd-kit/react';
 import { TreeItem, TreeItemLabel } from '@ui-sdk/react/tree';
-import ChevronRightIcon from 'lucide-react/icons/chevron-right';
 import { memo, use, useRef } from 'react';
 import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
 import { SectionHeaderLabel } from '@/entries/section-header-label';
@@ -19,7 +18,8 @@ import { ContainsBoundMark, IndentGuides, PartialSourcesMark, RowIndicator, RowL
 import { entryRowMarker } from './markers.stylex';
 import { defaultWidget } from '@/widgets/registry';
 
-/** Rows have a fixed height so only the rows in view need to be rendered */
+// Use Astryx's visual tokens. Fixed-height, gapless rows keep virtual scroll offsets simple.
+// Tighter indents and type icons in place of empty chevron slots leave room for names and values.
 export const rowHeight = 28;
 
 const styles = stylex.create({
@@ -79,7 +79,7 @@ const styles = stylex.create({
 	},
 	actions: {
 		flexShrink: 0,
-		marginInlineEnd: '-0.375rem',
+		marginInlineEnd: `calc(-1 * ${spacingVars['--spacing-1-5']})`,
 		opacity: {
 			default: 0,
 			'@media (hover: none)': 1,
@@ -87,15 +87,6 @@ const styles = stylex.create({
 			[stylex.when.ancestor(':hover', entryRowMarker)]: 1,
 			[stylex.when.ancestor(':focus-within', entryRowMarker)]: 1,
 		},
-	},
-	chevron: {
-		flexShrink: 0,
-		width: 16,
-		height: 16,
-	},
-	expandedChevron: {
-		color: colorVars['--color-icon-secondary'],
-		transform: 'rotate(90deg)',
 	},
 });
 
@@ -262,7 +253,7 @@ export function StickyRow({
 				onClick={onClick}
 			>
 				<IndentGuides level={level} active={activeGuide} />
-				<ChevronRightIcon {...stylex.props(styles.chevron, styles.expandedChevron)} />
+				<RowIndicator sticky />
 				{node.section === undefined ? (
 					<>
 						{entry && <TypeMark type={entry.type} checked={checked} />}
