@@ -33,6 +33,14 @@ A sidebar row's label that doesn't fit SHALL fade out at its end. On devices wit
 
 The expanded or peeking sidebar footer SHALL offer Command palette, Keyboard shortcuts (except in the phone layout), and Settings as the last item. Download app SHALL appear only in a desktop browser tab outside the phone layout. These actions MUST NOT appear in the collapsed rail. The footer SHALL offer an update action only when an update is ready. The update action MUST remain available in the rail.
 
+#### Scenario: Update from the sidebar
+
+- **GIVEN** an update is available
+- **WHEN** the user clicks the update button in the sidebar
+- **THEN** the button shows a spinner while Studio updates
+- **AND** the expanded or peeking sidebar shows the download percentage at the right of the button when known, until the download finishes
+- **AND** the collapsed rail shows only the spinner while the update is in progress
+
 #### Scenario: Open the command palette
 
 - **WHEN** the user selects Command palette in the footer

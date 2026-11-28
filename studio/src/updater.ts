@@ -14,13 +14,13 @@ type Update = {
 	install: (onDownloaded?: () => void) => Promise<void> | void;
 };
 
-type UpdateState = { update: Update; installing: boolean };
+export type UpdateState = { update: Update; installing: boolean };
 
 const desktop = STUDIO_DESKTOP;
 
 const updateStore = createAtom<UpdateState | undefined>(undefined);
 
-/** How much of the desktop update has downloaded, from 0 to 100, or `undefined` when its size isn't known */
+/** How much of the update has downloaded, from 0 to 100, or `undefined` when progress isn't available */
 const downloadPercentStore = createAtom<number | undefined>(undefined);
 
 /** Every update toast shares this ID, so checking or installing again replaces the one that's shown */
@@ -46,7 +46,6 @@ async function findDesktopUpdate(): Promise<Update | undefined> {
 		install: async (onDownloaded) => {
 			let size: number | undefined;
 			let downloaded = 0;
-			downloadPercentStore.set(undefined);
 			await update.downloadAndInstall((event) => {
 				switch (event.event) {
 					case 'Started':
@@ -55,7 +54,7 @@ async function findDesktopUpdate(): Promise<Update | undefined> {
 					case 'Progress':
 						downloaded += event.data.chunkLength;
 						if (size !== undefined && size > 0) {
-							// Whole percents, so the toast only redraws when the number it shows changes
+							// Whole percents, so the UI only redraws when the number it shows changes
 							downloadPercentStore.set(Math.min(100, Math.floor((downloaded / size) * 100)));
 						}
 						break;
@@ -79,7 +78,6 @@ function findWebUpdate(registration: ServiceWorkerRegistration): Update | undefi
 	return {
 		version: undefined,
 		install: async (onDownloaded) => {
-			downloadPercentStore.set(undefined);
 			// A download that failed, ex. without internet, discards the new version, so this finds it again
 			if (!registration.installing && !registration.waiting) {
 				await registration.update();
@@ -249,12 +247,7 @@ export async function checkOrInstallUpdate(): Promise<void> {
 	}
 
 	showUpdateToast({ type: 'loading', title: undefined });
-	// Failing replaces this toast with an error
-	await installUpdate(state.update, showPreparingUpdate);
-}
-
-function showPreparingUpdate(): void {
-	showUpdateToast({ type: 'loading', title: 'Preparing update…' });
+	await installUpdate(state.update, () => showUpdateToast({ type: 'loading', title: 'Preparing update…' }));
 }
 
 // Development builds would always find a "newer" release. The web app checks when it registers its service worker.
@@ -275,6 +268,10 @@ export function useUpdate(): UpdateState | undefined {
 	return useSelector(updateStore);
 }
 
+export function useUpdateDownloadPercent(): number | undefined {
+	return useSelector(downloadPercentStore);
+}
+
 /** Calls `listener` with the update now and whenever it changes */
 export function watchUpdate(listener: (state: UpdateState | undefined) => void): void {
 	listener(updateStore.get());
@@ -287,9 +284,13 @@ export function updateTitle(update: Update): string {
 
 /** Install `update`, then restart into it */
 export async function installUpdate(update: Update, onDownloaded?: () => void): Promise<void> {
+	downloadPercentStore.set(undefined);
 	updateStore.set({ update, installing: true });
 	try {
-		await update.install(onDownloaded);
+		await update.install(() => {
+			downloadPercentStore.set(undefined);
+			onDownloaded?.();
+		});
 	} catch (error) {
 		updateStore.set({ update, installing: false });
 		showUpdateToast({ type: 'error', title: "Couldn't update Studio", description: String(error) });

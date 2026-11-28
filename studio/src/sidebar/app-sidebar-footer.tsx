@@ -18,8 +18,8 @@ import { isMobileDevice } from '@/lib/mobile-layout';
 import { useInstalledWebApp } from '@/lib/web-install';
 import { useSidebar } from '@/sidebar/sidebar-context';
 import { SidebarInstall } from '@/sidebar/sidebar-install';
-import { SidebarFooter, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
-import { installUpdate, updateTitle, useUpdate } from '@/updater';
+import { SidebarFooter, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
+import { installUpdate, type UpdateState, updateTitle, useUpdate, useUpdateDownloadPercent } from '@/updater';
 
 /**
  * Rows only shown while the sidebar is expanded. On devices with hover they're hidden until the sidebar is hovered or
@@ -39,7 +39,6 @@ export function AppSidebarFooter({
 	const matchRoute = useMatchRoute();
 	const { isMobile } = useSidebar();
 	const update = useUpdate();
-	const updateLabel = update && (update.installing ? 'Updating…' : updateTitle(update.update));
 	return (
 		<SidebarFooter>
 			<WhatsNewCard onShow={onShow} />
@@ -77,25 +76,7 @@ export function AppSidebarFooter({
 							{!STUDIO_DESKTOP && isMobileDevice() && <SidebarInstall closing={closing} />}
 						</>
 					)}
-					{update && updateLabel !== undefined && (
-						<SidebarMenuItem>
-							<Tooltip content={<TooltipLabel label={updateLabel} shortcut={shortcuts.update} />} placement="end">
-								<SidebarMenuButton
-									size="sm"
-									disabled={update.installing}
-									data-update-ready=""
-									onClick={() => void installUpdate(update.update)}
-								>
-									{update.installing ? (
-										<Spinner size="sm" aria-label="Updating" />
-									) : (
-										<CircleArrowUpIcon color="var(--color-icon-accent)" />
-									)}
-									<TextMorph numbers={false}>{updateLabel}</TextMorph>
-								</SidebarMenuButton>
-							</Tooltip>
-						</SidebarMenuItem>
-					)}
+					{update && <SidebarUpdate state={update} />}
 					{expanded && (
 						<SidebarMenuItem {...expandedRow} inert={closing}>
 							<Tooltip content={<TooltipLabel label="Settings" shortcut={shortcuts.settings} />} placement="end">
@@ -109,6 +90,29 @@ export function AppSidebarFooter({
 				</SidebarMenu>
 			)}
 		</SidebarFooter>
+	);
+}
+
+function SidebarUpdate({ state: { update, installing } }: { state: UpdateState }) {
+	const downloadPercent = useUpdateDownloadPercent();
+	const label = installing ? 'Updating…' : updateTitle(update);
+	const progress = installing && downloadPercent !== undefined ? `${downloadPercent}%` : undefined;
+	return (
+		<SidebarMenuItem>
+			<Tooltip content={<TooltipLabel label={label} shortcut={shortcuts.update} />} placement="end">
+				<SidebarMenuButton
+					size="sm"
+					disabled={installing}
+					aria-label={progress === undefined ? label : `${label} ${progress}`}
+					data-update-ready=""
+					onClick={() => void installUpdate(update)}
+				>
+					{installing ? <Spinner size="sm" aria-hidden /> : <CircleArrowUpIcon color="var(--color-icon-accent)" />}
+					<TextMorph numbers={false}>{label}</TextMorph>
+				</SidebarMenuButton>
+			</Tooltip>
+			{progress !== undefined && <SidebarMenuBadge aria-hidden>{progress}</SidebarMenuBadge>}
+		</SidebarMenuItem>
 	);
 }
 
