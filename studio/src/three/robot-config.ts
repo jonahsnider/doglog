@@ -7,11 +7,12 @@ import {
 	type DeviceNames,
 	defaultRobotDimensions,
 	type NodeReference,
-	type PartPosition,
+	type PartJson,
 	projectSchema,
 	type RobotDimensions,
+	transformAxes,
 } from '@/three/project-schema';
-import { poseMatrix, transformMatrix } from '@/three/poses';
+import { poseMatrix, type Transform, transformMatrix } from '@/three/poses';
 
 /** A moving part of a robot, and how it's placed */
 type RobotPart = {
@@ -26,24 +27,68 @@ type RobotPart = {
 	readonly origin: Matrix4;
 	/** Moves the model to its pivot's frame, a logged pose then places that frame in the robot's coordinates */
 	readonly zero: Matrix4;
-	/** Bounds for the logged pivot position, per axis in robot coordinates, or its parent's pivot frame */
-	readonly min?: PartPosition | undefined;
-	readonly max?: PartPosition | undefined;
+	/** Bounds for the logged pivot, per axis in robot coordinates, or its parent's pivot frame */
+	readonly min?: Transform | undefined;
+	readonly max?: Transform | undefined;
 };
 
-/** A logged pose with its pivot clamped to the part's bounds, its rotation unchanged */
+const angleAxes = new Set<string>(['roll', 'pitch', 'yaw']);
+
+/**
+ * An angle in degrees within its limits. Between two limits, it's turned by whole turns to the nearest it can be to
+ * them first, so a turret limited to -270 to -90 keeps 120 as -240.
+ */
+function clampAngle(degrees: number, lower = -Infinity, upper = Infinity): number {
+	const middle = (lower + upper) / 2;
+	const turned = Number.isFinite(middle) ? degrees - Math.round((degrees - middle) / 360) * 360 : degrees;
+	return Math.max(lower, Math.min(upper, turned));
+}
+
+/** A logged pose clamped to the part's limits, only turning it when it has limits on an angle */
 function clampPose({ min, max }: RobotPart, pose: Matrix4): Matrix4 {
-	const matrix = pose.clone();
-	if (min !== undefined || max !== undefined) {
-		const pivot = new Vector3().setFromMatrixPosition(pose);
-		for (const axis of ['x', 'y', 'z'] as const) {
-			const lower = min?.[axis] ?? -Infinity;
-			const upper = max?.[axis] ?? Infinity;
-			pivot[axis] = Math.max(lower, Math.min(upper, pivot[axis]));
-		}
-		matrix.setPosition(pivot);
+	if (min === undefined && max === undefined) {
+		return pose.clone();
 	}
-	return matrix;
+	const position = new Vector3().setFromMatrixPosition(pose);
+	const rotation = new Euler().setFromRotationMatrix(pose, 'ZYX');
+	const logged: Record<(typeof transformAxes)[number], number> = {
+		x: position.x,
+		y: position.y,
+		z: position.z,
+		roll: degrees(rotation.x),
+		pitch: degrees(rotation.y),
+		yaw: degrees(rotation.z),
+	};
+	const clamped = { ...logged };
+	for (const axis of transformAxes) {
+		const lower = min?.[axis] ?? -Infinity;
+		const upper = max?.[axis] ?? Infinity;
+		clamped[axis] = angleAxes.has(axis)
+			? clampAngle(logged[axis], lower, upper)
+			: Math.max(lower, Math.min(upper, logged[axis]));
+	}
+	if (transformAxes.every((axis) => !angleAxes.has(axis) || (min?.[axis] === undefined && max?.[axis] === undefined))) {
+		return pose.clone().setPosition(clamped.x, clamped.y, clamped.z);
+	}
+	return transformMatrix(clamped);
+}
+
+/** A robot's parts as its config writes them, placed by its `mount` */
+export function robotParts(parts: readonly PartJson[], mount: Matrix4): RobotPart[] {
+	return parts.map((part) => {
+		const origin = transformMatrix(part.origin);
+		return {
+			name: part.name,
+			entry: part.entry,
+			parent: part.parent === undefined ? undefined : parts.findIndex(({ name }) => name === part.parent),
+			// The schema allows exactly one of them
+			source: part.model === undefined ? { nodes: part.nodes! } : { file: part.model },
+			origin,
+			zero: origin.clone().invert().multiply(mount),
+			min: part.min,
+			max: part.max,
+		};
+	});
 }
 
 /**
@@ -153,20 +198,7 @@ function readDogLogConfig(text: string, file: string): RobotConfig[] {
 		return {
 			name: robot.name,
 			body: robot.model === undefined ? undefined : { file: robot.model, transform: mount },
-			parts: parts.map((part) => {
-				const origin = transformMatrix(part.origin);
-				return {
-					name: part.name,
-					entry: part.entry,
-					parent: part.parent === undefined ? undefined : parts.findIndex(({ name }) => name === part.parent),
-					// The schema allows exactly one of them
-					source: part.model === undefined ? { nodes: part.nodes! } : { file: part.model },
-					origin,
-					zero: origin.clone().invert().multiply(mount),
-					min: part.min,
-					max: part.max,
-				};
-			}),
+			parts: robotParts(parts, mount),
 			devices: robot.devices ?? {},
 			dimensions: robot.dimensions ?? defaultRobotDimensions,
 		};

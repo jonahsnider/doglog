@@ -197,15 +197,25 @@ The inspector SHALL show the robot's `dimensions`, and offer "Measure", which se
 - **WHEN** the user selects the bumpers' node and picks "Measure"
 - **THEN** `dimensions` is 0.86 long and 0.79 wide
 
-### Requirement: Preview with logs
+### Requirement: Set a part's limits
 
-The Robot editor SHALL draw parts as robot widgets would at the cursor, moved by their entries from the shown source. A "Show CAD placement" toggle MUST draw every part where the CAD placed it instead. The inspector MUST show the selected part's pose at the cursor.
+The inspector SHALL show the selected part's [limits](../widget-robot/spec.md#requirement-part-limits) for the axes that have one, as a minimum and a maximum that can each be cleared, and offer to add a limit on another axis. A new limit MUST start at the part's pose where the CAD placed it, with the maximum 0.1 m or 90° past it. The fields MUST NOT accept a minimum that isn't less than the maximum, or angle limits more than 360° apart.
 
-#### Scenario: Check the arm's pivot
+#### Scenario: Limit the hood
 
-- **GIVEN** the part "Arm" with entry `/Robot/Arm/Pose`, and a log where the arm raises
-- **WHEN** the user scrubs the timeline
-- **THEN** the arm rotates around its pivot in the 3D view
+- **GIVEN** the part "Hood" is selected, with no limits
+- **WHEN** the user adds a limit on pitch
+- **THEN** the hood's pitch limits are 0° to 90°, from where the CAD placed it
+
+### Requirement: Preview range of motion
+
+The 3D view SHALL offer "Play motion", which moves each part back and forth between its limits, starting at its lower limits, over 4 seconds, on each axis with both limits. Other axes MUST stay where the CAD placed them, parts without both limits on an axis MUST stay still, and parts ride on their parents as in robot widgets. Pausing, or any change to the robot, MUST stop it and put the parts back where the CAD placed them. "Play motion" MUST be unavailable when no part has both limits on an axis.
+
+#### Scenario: Check the hood's pivot
+
+- **GIVEN** the part "Hood" with pitch limits of -34° to -2°
+- **WHEN** the user plays the motion
+- **THEN** the hood swings up and down around its pivot, and back to where the CAD placed it when paused
 
 ### Requirement: Flattened models
 

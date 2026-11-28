@@ -7,6 +7,7 @@ import { type Matrix4, Vector3 } from 'three';
 import { boundsOf, type Claims, type EditorModel, referenceOf } from '@/robot-editor/editor-model';
 import { editRobot, selectionAtom } from '@/robot-editor/editor-state';
 import { CommitTextInput, InspectorNote, InspectorSection, TransformFields } from '@/robot-editor/inspector-fields';
+import { LimitsSection } from '@/robot-editor/limits-section';
 import {
 	addPart,
 	deletePart,
@@ -160,6 +161,7 @@ export function PartInspector({
 					/>
 				)}
 			</InspectorSection>
+			<LimitsSection parts={robot.parts!} part={part} onChange={update} />
 			<PartNodes model={model} part={part} claimed={claimed} missing={missing} selection={selection} />
 			<InspectorSection title="Delete">
 				<Button

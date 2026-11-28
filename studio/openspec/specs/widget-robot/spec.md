@@ -377,7 +377,7 @@ Each of a project's robots SHALL have a `name`, an optional glTF binary `model` 
 
 ### Requirement: Part config
 
-Each part SHALL have a `name`, different from the robot's other parts, and exactly one of `nodes`, [nodes of the robot's model](#requirement-part-nodes), or `model`, a model of its own. It SHALL have an `origin`, the pose of its pivot in the robot's coordinates where the CAD placed it, and MAY have an `entry`, a `parent`, `min`, and `max`. The robot's body SHALL be the nodes of its model that no part claims.
+Each part SHALL have a `name`, different from the robot's other parts, and exactly one of `nodes`, [nodes of the robot's model](#requirement-part-nodes), or `model`, a model of its own. It SHALL have an `origin`, the pose of its pivot in the robot's coordinates where the CAD placed it, and MAY have an `entry`, a `parent`, and [limits](#requirement-part-limits), `min` and `max`. The robot's body SHALL be the nodes of its model that no part claims.
 
 #### Scenario: Same part name twice
 
@@ -577,9 +577,9 @@ The first `Pose3d[]` entry that isn't hidden SHALL move the robot's parts that d
 - **GIVEN** a robot with two parts without entries, and a `Pose3d[]` entry with one pose
 - **THEN** the second part is drawn where the CAD placed it
 
-### Requirement: Part position limits
+### Requirement: Part limits
 
-A part MAY specify `min`, `max`, or both for its logged pivot position. Each limit gives any of `x`, `y`, and `z` in meters, in the robot's coordinates, or in its parent's pivot frame for a part with a `parent`. An omitted axis is unbounded on that side. When both limits specify an axis, `min` MUST be strictly less than `max` on that axis.
+A part MAY specify `min`, `max`, or both for its logged pivot. Each limit gives any of `x`, `y`, and `z` in meters, and `roll`, `pitch`, and `yaw` in degrees, as in [transforms](#requirement-transforms-in-robot-configs), in the robot's coordinates, or in its parent's pivot frame for a part with a `parent`. An omitted axis is unbounded on that side. When both limits specify an axis, `min` MUST be strictly less than `max` on that axis, and for an angle MUST be at most 360° less. Angle limits MAY be outside -180° to 180°, ex. a turret from -270° to -90°.
 
 #### Scenario: Equal limits
 
@@ -588,7 +588,13 @@ A part MAY specify `min`, `max`, or both for its logged pivot position. Each lim
 
 ### Requirement: Draw parts within their limits
 
-The robot and field 3D views SHALL clamp each logged pivot position to those limits before placing the part, leaving its rotation and the logged value unchanged. A part without a logged pose MUST retain its CAD placement.
+The robot and field 3D views SHALL clamp each logged pivot to those limits before placing the part, leaving the logged value unchanged. A logged angle MUST be turned by whole turns to the nearest it can be to its limits before it's clamped, and a part without angle limits MUST keep its logged rotation. A part without a logged pose MUST retain its CAD placement.
+
+#### Scenario: Turret past its hard stop
+
+- **GIVEN** a turret part with `"min": { "yaw": -270 }` and `"max": { "yaw": -90 }`
+- **WHEN** its logged yaw is 120°, then 10°
+- **THEN** the turret is drawn at 120°, the same as -240°, then at -270°, the nearer limit
 
 #### Scenario: Elevator above its upper limit
 

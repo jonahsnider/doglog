@@ -2,21 +2,19 @@
 // /doglog.schema.json for editors to validate it with, see `vite.config.ts`. Only Zod here, so the build can import it.
 import * as z from 'zod';
 
-const partPosition = z.strictObject({
-	x: z.number().optional().describe("Meters toward the robot's front"),
-	y: z.number().optional().describe("Meters toward the robot's left"),
-	z: z.number().optional().describe('Meters up'),
-});
-
-export type PartPosition = z.infer<typeof partPosition>;
-
-const transform = partPosition
-	.extend({
+const transform = z
+	.strictObject({
+		x: z.number().optional().describe("Meters toward the robot's front"),
+		y: z.number().optional().describe("Meters toward the robot's left"),
+		z: z.number().optional().describe('Meters up'),
 		roll: z.number().optional().describe('Degrees about the X axis'),
 		pitch: z.number().optional().describe('Degrees about the Y axis, positive points the front down'),
 		yaw: z.number().optional().describe('Degrees about the Z axis, positive turns the front left'),
 	})
 	.describe('Like a WPILib Transform3d, rotations are applied as roll, then pitch, then yaw about the fixed axes');
+
+export const transformAxes = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'] as const;
+const angles = new Set<string>(['roll', 'pitch', 'yaw']);
 
 /** A path inside the project's folder, ex. `cad/robot.glb` */
 const modelPath = z
@@ -125,26 +123,28 @@ const part = z
 			.optional()
 			.describe("Another part this part rides on, its pose is then relative to the parent's pivot"),
 		origin: transform.optional().describe("The pose of the part's pivot in robot coordinates, where the CAD placed it"),
-		min: partPosition
+		min: transform
 			.optional()
 			.describe(
-				'Lower limits for the logged pivot in robot-relative meters. Each axis is optional and must be less than the corresponding max if set.',
+				"Lower limits for the logged pivot, in the robot's coordinates or its parent's pivot frame. Each axis is optional and must be less than the corresponding max if set.",
 			),
-		max: partPosition
+		max: transform
 			.optional()
 			.describe(
-				'Upper limits for the logged pivot in robot-relative meters. Each axis is optional and must be greater than the corresponding min if set.',
+				"Upper limits for the logged pivot, in the robot's coordinates or its parent's pivot frame. Each axis is optional and must be greater than the corresponding min if set, and within 360 degrees of it for an angle.",
 			),
 	})
 	.superRefine(({ nodes, model, min, max }, context) => {
 		if ((nodes === undefined) === (model === undefined)) {
 			context.addIssue({ code: 'custom', message: 'needs either nodes or a model' });
 		}
-		for (const axis of ['x', 'y', 'z'] as const) {
+		for (const axis of transformAxes) {
 			const lower = min?.[axis];
 			const upper = max?.[axis];
 			if (lower !== undefined && upper !== undefined && lower >= upper) {
 				context.addIssue({ code: 'custom', path: ['min', axis], message: `must be less than max.${axis}` });
+			} else if (lower !== undefined && upper !== undefined && angles.has(axis) && upper - lower > 360) {
+				context.addIssue({ code: 'custom', path: ['max', axis], message: `must be within 360 of min.${axis}` });
 			}
 		}
 	});

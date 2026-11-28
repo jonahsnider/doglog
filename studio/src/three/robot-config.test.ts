@@ -111,6 +111,22 @@ test.each([
 	expect(placed(pose)).toEqual([position.x, position.y, position.z]);
 });
 
+test.each([
+	// Inside the limits, written the other way around
+	[120, [-0.5, 0.866, 0]],
+	// Nearer -270 than -90
+	[10, [0, 1, 0]],
+	[-60, [0, -1, 0]],
+])('turns a turret limited to -270° to -90° to yaw %s° the short way', async (yaw, front) => {
+	const turret = { name: 'Turret', model: 'turret.glb', min: { yaw: -270 }, max: { yaw: -90 } };
+	const files = folder({
+		'doglog.jsonc': JSON.stringify({ robots: [{ name: 'A', model: 'body.glb', parts: [turret] }] }),
+	});
+	const [robot] = await readRobotConfigs(files);
+	const [matrix] = placeRobotParts(robot!.parts, [transformMatrix({ yaw })]);
+	expect(placed(matrix!, new Vector3(1, 0, 0))).toEqual(front);
+});
+
 test.each([0.4, 0.5])('rejects a maximum not above the minimum on the same axis: %s', async (z) => {
 	const project = {
 		name: 'A',

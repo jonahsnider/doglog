@@ -7,7 +7,16 @@ import * as stylex from '@stylexjs/stylex';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useSelector } from '@tanstack/react-store';
 import { type Claims, type EditorModel, selectedPart } from '@/robot-editor/editor-model';
-import { boxAtom, boxSelectAtom, editRobot, gizmoModeAtom, selectionAtom, snapAtom } from '@/robot-editor/editor-state';
+import {
+	boxAtom,
+	boxSelectAtom,
+	editRobot,
+	gizmoModeAtom,
+	playingAtom,
+	selectionAtom,
+	snapAtom,
+} from '@/robot-editor/editor-state';
+import { sweptAxes } from '@/robot-editor/motion';
 import { placedMeshBounds, recenter } from '@/robot-editor/orient';
 import type { RobotJson } from '@/three/project-schema';
 
@@ -47,6 +56,8 @@ export function StageToolbar({ model, robot, claims }: { model: EditorModel; rob
 	const snapping = useSelector(snapAtom);
 	const boxing = useSelector(boxSelectAtom);
 	const box = useSelector(boxAtom);
+	const playing = useSelector(playingAtom);
+	const moves = (robot.parts ?? []).some((robotPart) => sweptAxes(robotPart).length > 0);
 	useHotkey('B', () => boxSelectAtom.set(!boxSelectAtom.get()));
 	const index = selectedPart(robot, claims, selection);
 	const part = index === undefined ? undefined : robot.parts?.[index]?.name;
@@ -61,6 +72,19 @@ export function StageToolbar({ model, robot, claims }: { model: EditorModel; rob
 				/>
 			)}
 			<div {...stylex.props(styles.toolbar)}>
+				<Button
+					label={playing ? 'Pause' : 'Play motion'}
+					size="sm"
+					variant={playing ? 'primary' : undefined}
+					isDisabled={!moves && !playing}
+					tooltip={
+						moves
+							? 'Move each part between its limits, from its lower limits to its upper ones and back'
+							: 'Set both limits on an axis of a part to preview its motion'
+					}
+					onClick={() => playingAtom.set(!playing)}
+					xstyle={styles.tool}
+				/>
 				<SegmentedControl
 					label="Gizmo"
 					size="sm"

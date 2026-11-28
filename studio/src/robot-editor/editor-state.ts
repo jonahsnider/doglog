@@ -38,6 +38,8 @@ export const gizmoModeAtom = createAtom<'translate' | 'rotate'>('translate');
 export const snapAtom = createAtom<string | undefined>(undefined);
 /** Whether dragging over the 3D view draws a box to select nodes in, instead of orbiting */
 export const boxSelectAtom = createAtom(false);
+/** Whether the parts are moving through their limits, see `sweptPoses()`, which any change stops */
+export const playingAtom = createAtom(false);
 /** The box being drawn, in pixels from the 3D view's corner */
 export const boxAtom = createAtom<{ left: number; top: number; width: number; height: number } | undefined>(undefined);
 
@@ -85,6 +87,7 @@ export async function openEditor(project: RobotProject): Promise<void> {
 	selectionAtom.set({ nodes: [], part: undefined });
 	hoverAtom.set(undefined);
 	snapAtom.set(undefined);
+	playingAtom.set(false);
 }
 
 export function closeEditor(): void {
@@ -98,6 +101,7 @@ export function editedRobot(session: EditorSession): DraftRobot {
 
 function change(draft: readonly DraftRobot[]): void {
 	const session = sessionAtom.get()!;
+	playingAtom.set(false);
 	sessionAtom.set({ ...session, past: [...session.past, session.draft], draft, future: [] });
 }
 
@@ -113,6 +117,7 @@ export function selectRobot(key: string): void {
 	selectionAtom.set({ nodes: [], part: undefined });
 	hoverAtom.set(undefined);
 	snapAtom.set(undefined);
+	playingAtom.set(false);
 }
 
 /** Change the edited robot as part of the last step, ex. guessing a new robot's mount once its model loads */
@@ -152,6 +157,7 @@ export function undo(): void {
 	const session = sessionAtom.get();
 	const previous = session?.past.at(-1);
 	if (session && previous) {
+		playingAtom.set(false);
 		sessionAtom.set({
 			...session,
 			past: session.past.slice(0, -1),
@@ -165,6 +171,7 @@ export function redo(): void {
 	const session = sessionAtom.get();
 	const [next, ...rest] = session?.future ?? [];
 	if (session && next) {
+		playingAtom.set(false);
 		sessionAtom.set({ ...session, past: [...session.past, session.draft], draft: next, future: rest });
 	}
 }

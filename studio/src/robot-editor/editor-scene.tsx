@@ -2,11 +2,12 @@
 import { useThree } from '@react-three/fiber';
 import { useSelector } from '@tanstack/react-store';
 import { type RefObject, useEffect, useRef, useState } from 'react';
-import { type Camera, type Matrix4, type Mesh, Raycaster, Vector2, type Vector3 } from 'three';
+import { type Camera, type Group, type Matrix4, type Mesh, Raycaster, Vector2, type Vector3 } from 'three';
 import { type Claims, type EditorModel, pickedNode } from '@/robot-editor/editor-model';
 import { editRobot, hoverAtom, selectionAtom, snapAtom } from '@/robot-editor/editor-state';
 import { BoxSelect } from '@/robot-editor/box-select';
 import { EditorGizmo } from '@/robot-editor/gizmo';
+import { MotionPreview } from '@/robot-editor/motion-preview';
 import { hovered, NodeHighlight, selected } from '@/robot-editor/node-highlight';
 import { movePivot } from '@/robot-editor/part-edits';
 import type { RobotJson } from '@/three/project-schema';
@@ -181,11 +182,13 @@ export function EditorRobot({
 }) {
 	useHighlight(model, meshes);
 	const gizmoPressedRef = useRef(false);
+	const partGroups = useRef<(Group | null)[]>([]);
 	const inGroup = (group: number) => meshes.filter((mesh) => mesh.userData['group'] === group);
 	return (
 		<>
 			<Picker model={model} meshes={meshes} pointable={pointable} gizmoPressedRef={gizmoPressedRef} />
 			<BoxSelect model={model} />
+			<MotionPreview robot={robot} mount={mount} groups={partGroups} placements={placements} />
 			<EditorGizmo robot={robot} claims={claims} pressedRef={gizmoPressedRef} />
 			<group matrix={mount} matrixAutoUpdate={false}>
 				{inGroup(0).map((mesh) => (
@@ -193,8 +196,15 @@ export function EditorRobot({
 				))}
 			</group>
 			{placements.map((placement, index) => (
-				// oxlint-disable-next-line react/no-array-index-key -- Parts are placed by index
-				<group key={index} matrix={placement} matrixAutoUpdate={false}>
+				<group
+					// oxlint-disable-next-line react/no-array-index-key -- Parts are placed by index
+					key={index}
+					ref={(group) => {
+						partGroups.current[index] = group;
+					}}
+					matrix={placement}
+					matrixAutoUpdate={false}
+				>
 					{inGroup(index + 1).map((mesh) => (
 						<primitive key={mesh.uuid} object={mesh} />
 					))}
