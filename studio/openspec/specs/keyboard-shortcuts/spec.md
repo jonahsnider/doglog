@@ -188,13 +188,13 @@ Studio SHALL provide shortcuts for the sidebar's pages: Logs (⌘L, or Alt+L), S
 
 ### Requirement: Sidebar shortcut hints
 
-While the user holds the modifier for switching dashboards (⌘ in the desktop app, Alt on the web) for 300 ms, Logs, Settings, and each of the first nine dashboards in the sidebar SHALL show their shortcut on the right of their row.
+While the user holds the modifier for switching dashboards (⌘ in the desktop app, Alt on the web) for 300 ms, Logs and each of the first nine dashboards in the sidebar SHALL show their shortcut on the right of their row. Settings SHALL show its shortcut in its tooltip, like Command palette and Keyboard shortcuts.
 
 #### Scenario: Hold the modifier
 
 - **GIVEN** the user is using the web app with three dashboards
 - **WHEN** the user holds Alt for 300 ms
-- **THEN** Logs shows Alt+L and Settings shows Alt+,
+- **THEN** Logs shows Alt+L
 - **AND** the dashboards show Alt+1, Alt+2, and Alt+3 in sidebar order
 - **AND** the hints disappear when Alt is released
 

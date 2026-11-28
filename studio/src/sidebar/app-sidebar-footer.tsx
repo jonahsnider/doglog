@@ -16,7 +16,6 @@ import { TooltipLabel } from '@/components/tooltip-label';
 import { DownloadMenu } from '@/desktop/download-button';
 import { isMobileDevice } from '@/lib/mobile-layout';
 import { useInstalledWebApp } from '@/lib/web-install';
-import { ShortcutHint } from '@/sidebar/shortcut-hint';
 import { useSidebar } from '@/sidebar/sidebar-context';
 import { SidebarInstall } from '@/sidebar/sidebar-install';
 import { SidebarFooter, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
@@ -47,35 +46,37 @@ export function AppSidebarFooter({
 			{(expanded || update) && (
 				<SidebarMenu data-footer-actions="">
 					{expanded && (
-						<SidebarMenuItem {...expandedRow} inert={closing}>
-							<Tooltip
-								content={<TooltipLabel label="Command palette" shortcut={shortcuts.commandPalette} />}
-								placement="end"
-							>
-								<SidebarMenuButton size="sm" onClick={() => commandPaletteOpen.set(true)}>
-									<SearchIcon />
-									<span>Command palette</span>
-								</SidebarMenuButton>
-							</Tooltip>
-						</SidebarMenuItem>
-					)}
-					{expanded && !isMobile && (
 						<>
 							<SidebarMenuItem {...expandedRow} inert={closing}>
 								<Tooltip
-									content={<TooltipLabel label="Keyboard shortcuts" shortcut={shortcuts.keyboardShortcuts} />}
+									content={<TooltipLabel label="Command palette" shortcut={shortcuts.commandPalette} />}
 									placement="end"
 								>
-									<SidebarMenuButton size="sm" onClick={() => keyboardShortcutsDialogOpen.set(true)}>
-										<KeyboardIcon />
-										<span>Keyboard shortcuts</span>
+									<SidebarMenuButton size="sm" onClick={() => commandPaletteOpen.set(true)}>
+										<SearchIcon />
+										<span>Command palette</span>
 									</SidebarMenuButton>
 								</Tooltip>
 							</SidebarMenuItem>
-							{!STUDIO_DESKTOP && <SidebarDownload closing={closing} />}
+							{!isMobile && (
+								<>
+									<SidebarMenuItem {...expandedRow} inert={closing}>
+										<Tooltip
+											content={<TooltipLabel label="Keyboard shortcuts" shortcut={shortcuts.keyboardShortcuts} />}
+											placement="end"
+										>
+											<SidebarMenuButton size="sm" onClick={() => keyboardShortcutsDialogOpen.set(true)}>
+												<KeyboardIcon />
+												<span>Keyboard shortcuts</span>
+											</SidebarMenuButton>
+										</Tooltip>
+									</SidebarMenuItem>
+									{!STUDIO_DESKTOP && <SidebarDownload closing={closing} />}
+								</>
+							)}
+							{!STUDIO_DESKTOP && isMobileDevice() && <SidebarInstall closing={closing} />}
 						</>
 					)}
-					{expanded && !STUDIO_DESKTOP && isMobileDevice() && <SidebarInstall closing={closing} />}
 					{update && updateLabel !== undefined && (
 						<SidebarMenuItem>
 							<Tooltip content={<TooltipLabel label={updateLabel} shortcut={shortcuts.update} />} placement="end">
@@ -95,22 +96,18 @@ export function AppSidebarFooter({
 							</Tooltip>
 						</SidebarMenuItem>
 					)}
+					{expanded && (
+						<SidebarMenuItem {...expandedRow} inert={closing}>
+							<Tooltip content={<TooltipLabel label="Settings" shortcut={shortcuts.settings} />} placement="end">
+								<SidebarMenuButton size="sm" isActive={Boolean(matchRoute({ to: '/settings' }))} href="/settings">
+									<SettingsIcon />
+									<span>Settings</span>
+								</SidebarMenuButton>
+							</Tooltip>
+						</SidebarMenuItem>
+					)}
 				</SidebarMenu>
 			)}
-			<SidebarMenu data-settings-menu="">
-				<SidebarMenuItem>
-					<SidebarMenuButton
-						size="sm"
-						isActive={Boolean(matchRoute({ to: '/settings' }))}
-						href="/settings"
-						tooltip={<TooltipLabel label="Settings" shortcut={shortcuts.settings} />}
-					>
-						<SettingsIcon />
-						<span>Settings</span>
-					</SidebarMenuButton>
-					<ShortcutHint shortcut={shortcuts.settings} />
-				</SidebarMenuItem>
-			</SidebarMenu>
 		</SidebarFooter>
 	);
 }

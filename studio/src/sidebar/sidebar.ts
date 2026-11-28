@@ -63,16 +63,14 @@ export function toggleSidebarCollapsed(animate: boolean, strip: boolean): void {
 }
 
 /**
- * Copies the sidebar's content into the rail under it while it peeks, or refreshes only the selected parts. IDs and
+ * Copies the sidebar's content into the rail under it while it peeks, or refreshes only the selected part. IDs and
  * anchor names are removed so popups don't anchor to the copy.
  */
-export function copyToRail(railCopy: Element, content: Element, ...selectors: string[]): void {
-	if (selectors.length === 0) {
+export function copyToRail(railCopy: Element, content: Element, selector?: string): void {
+	if (selector === undefined) {
 		railCopy.replaceChildren(content.cloneNode(true));
 	} else {
-		for (const selector of selectors) {
-			railCopy.querySelector(selector)?.replaceWith(content.querySelector(selector)!.cloneNode(true));
-		}
+		railCopy.querySelector(selector)?.replaceWith(content.querySelector(selector)!.cloneNode(true));
 	}
 	for (const element of railCopy.querySelectorAll('[id]')) {
 		element.removeAttribute('id');

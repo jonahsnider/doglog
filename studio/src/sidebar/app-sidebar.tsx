@@ -107,9 +107,9 @@ function DesktopAppSidebar() {
 		iconLayout ? peek : undefined,
 	);
 	const unpeek = useEffectEvent(() => {
-		// Refresh the page and dashboard selection under the sliding sidebar. The rest of the footer and the header
+		// Refresh the page and dashboard selection under the sliding sidebar. The footer and header
 		// show more while peeking than in the rail, so keep those copies from when peeking started.
-		copyToRail(railCopyRef.current!, contentRef.current!, '[data-sidebar="content"]', '[data-settings-menu]');
+		copyToRail(railCopyRef.current!, contentRef.current!, '[data-sidebar="content"]');
 		setPeeking(false);
 		animateSidebarPeek(false);
 	});
