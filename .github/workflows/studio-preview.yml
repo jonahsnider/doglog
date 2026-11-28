@@ -59,6 +59,8 @@ jobs:
     needs: release
     permissions:
       contents: write
+      # Signs in to Azure for Windows code signing
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -119,6 +121,37 @@ jobs:
         uses: pnpm/setup@v3.2.0
         with:
           cache: true
+      # Signing every release with the same identity lets SmartScreen reputation carry over between versions
+      - name: Sign in to Azure
+        if: runner.os == 'Windows'
+        uses: azure/login@v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+      - name: Set up Windows code signing
+        if: runner.os == 'Windows'
+        shell: bash
+        working-directory: studio
+        run: |
+          set -euo pipefail
+          dotnet tool install sign --version 0.9.1-beta.26552.4 --tool-path "$RUNNER_TEMP/sign"
+          # The GitHub token used to sign in expires within minutes, so get the signing token before the build starts
+          az account get-access-token --scope https://codesigning.azure.net/.default --output none
+          # Only CI signs, so local builds don't need Azure access
+          jq --arg cmd "$RUNNER_TEMP/sign/sign.exe" '.bundle.windows.signCommand = {cmd: $cmd, args: [
+            "code", "artifact-signing", "--azure-credential-type", "azure-cli",
+            "--artifact-signing-endpoint", env.ARTIFACT_SIGNING_ENDPOINT,
+            "--artifact-signing-account", env.ARTIFACT_SIGNING_ACCOUNT,
+            "--artifact-signing-certificate-profile", env.ARTIFACT_SIGNING_CERTIFICATE_PROFILE,
+            "--description", "DogLog Studio", "--description-url", "https://doglog.studio",
+            "%1"
+          ]}' src-tauri/tauri.windows.conf.json > src-tauri/tauri.windows.conf.json.tmp
+          mv src-tauri/tauri.windows.conf.json.tmp src-tauri/tauri.windows.conf.json
+        env:
+          ARTIFACT_SIGNING_ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          ARTIFACT_SIGNING_ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          ARTIFACT_SIGNING_CERTIFICATE_PROFILE: ${{ vars.ARTIFACT_SIGNING_CERTIFICATE_PROFILE }}
       # `tauri.linux.conf.json` splits the debug info into its own file before bundling, so cargo has to leave it in
       - name: Keep Linux debug info for Sentry
         if: runner.os == 'Linux'
