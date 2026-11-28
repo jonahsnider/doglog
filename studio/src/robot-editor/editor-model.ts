@@ -2,7 +2,8 @@
 import { Box3, type Matrix4, type Object3D } from 'three';
 import { ModelMerger } from '@/three/merge-model';
 import { findNode, type ModelNode, modelNodes } from '@/three/model-nodes';
-import type { NodeReference, PartJson } from '@/three/project-schema';
+import type { Selection } from '@/robot-editor/editor-state';
+import type { NodeReference, PartJson, RobotJson } from '@/three/project-schema';
 import { isMesh } from '@/three/robot-loading';
 
 export type EditorNode = ModelNode & {
@@ -157,4 +158,22 @@ export function boundsOf(model: EditorModel, nodes: Iterable<number>, mount: Mat
 		bounds.union(new Box3().setFromObject(model.nodes[node]!.object));
 	}
 	return bounds.isEmpty() ? undefined : bounds;
+}
+
+/** The part the selection is, picked in the inspector, or whose nodes are all selected */
+export function selectedPart(
+	robot: RobotJson,
+	claims: Claims | undefined,
+	{ nodes, part }: Selection,
+): number | undefined {
+	const parts = robot.parts ?? [];
+	if (part !== undefined) {
+		const index = parts.findIndex(({ name }) => name === part);
+		return index === -1 ? undefined : index;
+	}
+	const index =
+		nodes.length === 0
+			? -1
+			: (claims?.claimed.findIndex((claimed) => nodes.every((node) => claimed.includes(node))) ?? -1);
+	return index === -1 ? undefined : index;
 }

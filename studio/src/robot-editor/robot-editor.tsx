@@ -133,6 +133,8 @@ function Stage({
 		<>
 			<Scene3d label={`${robot.name}'s model`}>
 				<EditorRobot
+					robot={robot}
+					claims={claims}
 					model={modelState.model}
 					meshes={merged.meshes}
 					pointable={merged.pointable}
@@ -141,7 +143,7 @@ function Stage({
 					placements={(robot.parts ?? []).map(() => mount)}
 				/>
 			</Scene3d>
-			<StageToolbar model={modelState.model} />
+			<StageToolbar model={modelState.model} robot={robot} claims={claims} />
 			{modelState.model.flattened && (
 				<div {...stylex.props(styles.banner)}>
 					This model has no nodes to pick parts from, its meshes were merged into one or two. Export it from CAD again,

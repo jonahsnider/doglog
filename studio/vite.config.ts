@@ -241,7 +241,7 @@ export default defineConfig({
 			},
 			{
 				// react-three-fiber elements take three.js properties, which the rule doesn't know
-				files: ['src/three/**', 'src/robot-editor/editor-scene.tsx'],
+				files: ['src/three/**', 'src/robot-editor/editor-scene.tsx', 'src/robot-editor/gizmo.tsx'],
 				rules: { 'react/no-unknown-property': 'off' },
 			},
 			{

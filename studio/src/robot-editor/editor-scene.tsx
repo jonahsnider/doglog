@@ -1,11 +1,14 @@
 // The Robot editor's 3D view: the robot's model split into its parts, where clicking picks nodes
 import { useThree } from '@react-three/fiber';
 import { useSelector } from '@tanstack/react-store';
-import { useEffect, useState } from 'react';
-import { type Camera, type Matrix4, type Mesh, Raycaster, Vector2 } from 'three';
-import { type EditorModel, pickedNode } from '@/robot-editor/editor-model';
-import { hoverAtom, selectionAtom } from '@/robot-editor/editor-state';
+import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type Camera, type Matrix4, type Mesh, Raycaster, Vector2, type Vector3 } from 'three';
+import { type Claims, type EditorModel, pickedNode } from '@/robot-editor/editor-model';
+import { editRobot, hoverAtom, selectionAtom, snapAtom } from '@/robot-editor/editor-state';
+import { EditorGizmo } from '@/robot-editor/gizmo';
 import { hovered, NodeHighlight, selected } from '@/robot-editor/node-highlight';
+import { movePivot } from '@/robot-editor/part-edits';
+import type { RobotJson } from '@/three/project-schema';
 import { isMesh } from '@/three/robot-loading';
 import { useThemeColor } from '@/three/theme';
 
@@ -15,18 +18,35 @@ const clickSlop = 4;
 const raycaster = new Raycaster();
 raycaster.firstHitOnly = true;
 
-/** The node of the surface under a point of the canvas, in normalized device coordinates */
-function nodeAt(meshes: readonly Mesh[], pointer: Vector2, camera: Camera): number | undefined {
+/** The surface under a point of the canvas, in normalized device coordinates: its node, and the point in robot coordinates */
+function hitAt(
+	meshes: readonly Mesh[],
+	pointer: Vector2,
+	camera: Camera,
+): { node: number; point: Vector3 } | undefined {
 	raycaster.setFromCamera(pointer, camera);
 	const [hit] = raycaster.intersectObjects([...meshes], false).toSorted((a, b) => a.distance - b.distance);
 	if (!hit?.face || !isMesh(hit.object)) {
 		return undefined;
 	}
-	return hit.object.geometry.getAttribute('node').getX(hit.face.a);
+	return { node: hit.object.geometry.getAttribute('node').getX(hit.face.a), point: hit.point };
 }
 
-/** Pick nodes by clicking, and set the hovered node while the pointer is over the robot */
-function Picker({ model, meshes, pointable }: { model: EditorModel; meshes: readonly Mesh[]; pointable: boolean }) {
+/**
+ * Pick nodes by clicking, or snap a part's pivot to the point clicked, see `snapAtom`, and set the hovered node while
+ * the pointer is over the robot. Clicks on the gizmo's handles, which set `gizmoPressedRef`, are left to it.
+ */
+function Picker({
+	model,
+	meshes,
+	pointable,
+	gizmoPressedRef,
+}: {
+	model: EditorModel;
+	meshes: readonly Mesh[];
+	pointable: boolean;
+	gizmoPressedRef: RefObject<boolean>;
+}) {
 	const { gl, camera } = useThree();
 	useEffect(() => {
 		const canvas = gl.domElement;
@@ -42,11 +62,22 @@ function Picker({ model, meshes, pointable }: { model: EditorModel; meshes: read
 			down = event.button === 0 ? { x: event.clientX, y: event.clientY } : undefined;
 		};
 		const onPointerUp = (event: PointerEvent) => {
-			if (down === undefined || Math.hypot(event.clientX - down.x, event.clientY - down.y) > clickSlop) {
+			const onGizmo = gizmoPressedRef.current;
+			gizmoPressedRef.current = false;
+			if (onGizmo || down === undefined || Math.hypot(event.clientX - down.x, event.clientY - down.y) > clickSlop) {
 				return;
 			}
 			down = undefined;
-			const node = nodeAt(meshes, pointerOf(event), camera);
+			const hit = hitAt(meshes, pointerOf(event), camera);
+			const snapping = snapAtom.get();
+			if (snapping !== undefined) {
+				snapAtom.set(undefined);
+				if (hit) {
+					editRobot((json) => movePivot(json, snapping, hit.point));
+				}
+				return;
+			}
+			const node = hit?.node;
 			const { nodes } = selectionAtom.get();
 			const adding = event.metaKey || event.ctrlKey || event.shiftKey;
 			if (node === undefined) {
@@ -69,7 +100,7 @@ function Picker({ model, meshes, pointable }: { model: EditorModel; meshes: read
 			if (!pointable || event.buttons !== 0) {
 				return;
 			}
-			const node = nodeAt(meshes, pointerOf(event), camera);
+			const node = hitAt(meshes, pointerOf(event), camera)?.node;
 			hoverAtom.set(node === undefined ? undefined : pickedNode(model, node, new Set(selectionAtom.get().nodes)));
 		};
 		const onPointerLeave = () => hoverAtom.set(undefined);
@@ -83,7 +114,7 @@ function Picker({ model, meshes, pointable }: { model: EditorModel; meshes: read
 			canvas.removeEventListener('pointermove', onPointerMove);
 			canvas.removeEventListener('pointerleave', onPointerLeave);
 		};
-	}, [gl, camera, model, meshes, pointable]);
+	}, [gl, camera, model, meshes, pointable, gizmoPressedRef]);
 	return null;
 }
 
@@ -130,12 +161,16 @@ function useHighlight(model: EditorModel, meshes: readonly Mesh[]): void {
  * it. Groups are the body's, 0, and each part's, from 1.
  */
 export function EditorRobot({
+	robot,
+	claims,
 	model,
 	meshes,
 	pointable,
 	mount,
 	placements,
 }: {
+	robot: RobotJson;
+	claims: Claims;
 	model: EditorModel;
 	/** The model merged by `useMergedMeshes()`, with the body's group 0 and each part's from 1 */
 	meshes: readonly Mesh[];
@@ -144,10 +179,12 @@ export function EditorRobot({
 	placements: readonly Matrix4[];
 }) {
 	useHighlight(model, meshes);
+	const gizmoPressedRef = useRef(false);
 	const inGroup = (group: number) => meshes.filter((mesh) => mesh.userData['group'] === group);
 	return (
 		<>
-			<Picker model={model} meshes={meshes} pointable={pointable} />
+			<Picker model={model} meshes={meshes} pointable={pointable} gizmoPressedRef={gizmoPressedRef} />
+			<EditorGizmo robot={robot} claims={claims} pressedRef={gizmoPressedRef} />
 			<group matrix={mount} matrixAutoUpdate={false}>
 				{inGroup(0).map((mesh) => (
 					<primitive key={mesh.uuid} object={mesh} />

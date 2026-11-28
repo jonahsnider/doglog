@@ -47,6 +47,14 @@ export function setPartNodes(robot: RobotJson, name: string, nodes: NodeReferenc
 	return nodes.length === 0 ? deletePart(robot, name) : updatePart(robot, name, (part) => ({ ...part, nodes }));
 }
 
+/** Move a part's pivot to a point in robot coordinates, keeping its rotation */
+export function movePivot(robot: RobotJson, name: string, { x, y, z }: { x: number; y: number; z: number }): RobotJson {
+	return updatePart(robot, name, (part) => ({
+		...part,
+		origin: { ...part.origin, x: round(x), y: round(y), z: round(z) },
+	}));
+}
+
 /** The parts a part can ride on: the others that don't ride on it */
 export function parentChoices(robot: RobotJson, name: string): string[] {
 	const parts = robot.parts ?? [];

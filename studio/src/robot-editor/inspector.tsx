@@ -5,8 +5,8 @@ import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign
 import * as stylex from '@stylexjs/stylex';
 import { useSelector } from '@tanstack/react-store';
 import { type Matrix4, Vector3 } from 'three';
-import { boundsOf, type Claims, type EditorModel } from '@/robot-editor/editor-model';
-import { editRobot, type Selection, selectionAtom } from '@/robot-editor/editor-state';
+import { boundsOf, type Claims, type EditorModel, selectedPart } from '@/robot-editor/editor-model';
+import { editRobot, selectionAtom } from '@/robot-editor/editor-state';
 import { CommitTextInput, FieldPair, InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields';
 import { MountSection } from '@/robot-editor/mount-section';
 import { round } from '@/robot-editor/part-edits';
@@ -41,20 +41,6 @@ const styles = stylex.create({
 	},
 	missing: { color: colorVars['--color-text-error'] },
 });
-
-/** The part the selection is, picked in the inspector, or whose nodes are all selected */
-function selectedPart(robot: RobotJson, claims: Claims | undefined, { nodes, part }: Selection): number | undefined {
-	const parts = robot.parts ?? [];
-	if (part !== undefined) {
-		const index = parts.findIndex(({ name }) => name === part);
-		return index === -1 ? undefined : index;
-	}
-	const index =
-		nodes.length === 0
-			? -1
-			: (claims?.claimed.findIndex((claimed) => nodes.every((node) => claimed.includes(node))) ?? -1);
-	return index === -1 ? undefined : index;
-}
 
 function RobotInspector({
 	model,

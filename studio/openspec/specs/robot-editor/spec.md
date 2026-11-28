@@ -83,7 +83,7 @@ When a robot's model is picked, the Robot editor SHALL guess its `mount` once th
 
 ### Requirement: Adjust the mount
 
-The inspector SHALL show the robot's `mount` as number fields in the [robot config's units](../widget-robot/spec.md#requirement-transforms-in-robot-configs), and the 3D view SHALL offer a gizmo to move and rotate the model, along with buttons to center the drivebase again, center the selected nodes, and set the model on the floor.
+The inspector SHALL show the robot's `mount` as number fields in the [robot config's units](../widget-robot/spec.md#requirement-transforms-in-robot-configs), and the 3D view SHALL offer a gizmo to move and rotate the model, along with buttons to center the drivebase again, center the selected nodes, and set the model on the floor. While no part is selected, the gizmo SHALL be at the robot's origin, and turn the model about it. Dragging the gizmo MUST be one step to undo, and a click on its handles MUST NOT select nodes.
 
 #### Scenario: Raise the robot
 
@@ -159,7 +159,7 @@ Parts SHALL [refer to their nodes](../widget-robot/spec.md#requirement-part-node
 
 ### Requirement: Set a part's pivot
 
-A new part's `origin` SHALL default to the center of its nodes' combined bounds, with no rotation. The inspector SHALL show `origin` as number fields, and the 3D view SHALL offer a gizmo to move and rotate the pivot and "Snap to point", which moves the pivot to the next point the user clicks on the robot.
+A new part's `origin` SHALL default to the center of its nodes' combined bounds, with no rotation. The inspector SHALL show `origin` as number fields, and the 3D view SHALL offer a gizmo on the selected part's pivot to move and rotate it, and "Snap to point", which moves the pivot to the next point the user clicks on the robot, keeping its rotation.
 
 #### Scenario: Snap the arm's pivot to its shaft
 

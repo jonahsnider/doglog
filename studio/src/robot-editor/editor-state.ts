@@ -32,6 +32,10 @@ export type Selection = { readonly nodes: readonly number[]; readonly part: stri
 export const selectionAtom = createAtom<Selection>({ nodes: [], part: undefined });
 /** The node a click on the robot would select, see `pickedNode()` */
 export const hoverAtom = createAtom<number | undefined>(undefined);
+/** Whether the 3D view's gizmo moves or rotates */
+export const gizmoModeAtom = createAtom<'translate' | 'rotate'>('translate');
+/** The part whose pivot moves to the next point clicked on the robot, see "Snap to point" */
+export const snapAtom = createAtom<string | undefined>(undefined);
 
 const decoder = new TextDecoder();
 const writtenRobots = z.object({ robots: z.array(z.custom<RobotJson>()) });
@@ -76,6 +80,7 @@ export async function openEditor(project: RobotProject): Promise<void> {
 	});
 	selectionAtom.set({ nodes: [], part: undefined });
 	hoverAtom.set(undefined);
+	snapAtom.set(undefined);
 }
 
 export function closeEditor(): void {
@@ -103,6 +108,7 @@ export function selectRobot(key: string): void {
 	sessionAtom.set({ ...sessionAtom.get()!, robot: key });
 	selectionAtom.set({ nodes: [], part: undefined });
 	hoverAtom.set(undefined);
+	snapAtom.set(undefined);
 }
 
 /** Change the edited robot as part of the last step, ex. guessing a new robot's mount once its model loads */
