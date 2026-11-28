@@ -9,6 +9,7 @@ import * as stylex from '@stylexjs/stylex';
 import DatabaseIcon from 'lucide-react/icons/database';
 import { getEntry, useDataVersion, useEntries } from '@/data/data-store';
 import { useSource } from '@/data/source';
+import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
 import { useCursorTime } from '@/timeline/timeline';
 import { findController, hasControllerData, readController } from '@/widgets/controller/data';
 import { height, layouts, width } from '@/widgets/controller/layouts';
@@ -93,6 +94,7 @@ const stickValue = new Intl.NumberFormat('en-US', {
 });
 
 export function Controller({ options }: WidgetProps) {
+	const swipe = usePaneSidebarSwipe();
 	const source = useSource();
 	// Controllers are found by entry name, they change when entries are added
 	useEntries();
@@ -122,6 +124,7 @@ export function Controller({ options }: WidgetProps) {
 	const showAxisValues = options['axisValues'] === 'on';
 	const drawing = (
 		<svg
+			{...(!showAxisValues && swipe)}
 			{...stylex.props(showAxisValues ? styles.drawingWithValues : styles.drawing)}
 			viewBox={`0 0 ${width} ${height}`}
 			role="img"
@@ -167,7 +170,7 @@ export function Controller({ options }: WidgetProps) {
 	}
 
 	return (
-		<div {...stylex.props(styles.container)}>
+		<div {...swipe} {...stylex.props(styles.container)}>
 			{drawing}
 			<dl {...stylex.props(styles.values)}>
 				{(

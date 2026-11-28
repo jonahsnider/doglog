@@ -3,6 +3,7 @@ import * as stylex from '@stylexjs/stylex';
 import CameraIcon from 'lucide-react/icons/camera';
 import { useRef } from 'react';
 import { Button } from '@astryxdesign/core/Button';
+import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
 import { useCameraFeed } from '@/widgets/camera/use-camera-feed';
 import { WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
 
@@ -32,12 +33,13 @@ export function CameraFeed({
 	reconnecting: boolean;
 	rotation: number;
 }) {
+	const swipe = usePaneSidebarSwipe();
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const { status, requestAccess } = useCameraFeed({ surface: () => canvas.current!, urls, reconnecting, rotation });
 
 	return (
 		<div {...stylex.props(styles.root)}>
-			<div {...stylex.props(styles.feed, status !== 'live' && styles.hidden)}>
+			<div {...swipe} {...stylex.props(styles.feed, status !== 'live' && styles.hidden)}>
 				<canvas ref={canvas} role="img" aria-label={`Live view from ${name}`} {...stylex.props(styles.canvas)} />
 			</div>
 			<CameraFeedStatus

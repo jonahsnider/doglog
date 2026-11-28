@@ -2,7 +2,9 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import type { ReactNode } from 'react';
+import { type ReactNode, use } from 'react';
+import { WidgetBindingsContext } from '@/entries/drag';
+import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
 
 const styles = stylex.create({
 	widget: {
@@ -50,8 +52,10 @@ export function WidgetEmpty({
 	/** Actions shown under the description */
 	children?: ReactNode;
 }) {
+	const swipe = usePaneSidebarSwipe(use(WidgetBindingsContext) !== undefined);
 	return (
 		<EmptyState
+			{...swipe}
 			icon={icon}
 			title={title}
 			description={description}

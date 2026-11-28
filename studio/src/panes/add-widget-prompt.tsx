@@ -11,6 +11,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import { useHotkeys } from '@tanstack/react-hotkeys';
 import { InlineShortcut } from '@/components/shortcut';
+import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
 import { getWidgetType, widgetTypes } from '@/widgets/registry';
 import type { WidgetType } from '@/widgets/widget-type';
 
@@ -99,6 +100,7 @@ const styles = stylex.create({
 
 /** Shown in empty panes, its hotkeys only work while the pane is focused */
 export function AddWidgetPrompt({ onAdd, focused }: { onAdd: (type: WidgetType) => void; focused: boolean }) {
+	const swipe = usePaneSidebarSwipe();
 	useHotkeys(
 		widgetTypes.flatMap((type) => (type.hotkey ? [{ hotkey: type.hotkey, callback: () => onAdd(type) }] : [])),
 		{ enabled: focused },
@@ -106,6 +108,7 @@ export function AddWidgetPrompt({ onAdd, focused }: { onAdd: (type: WidgetType) 
 
 	return (
 		<div
+			{...swipe}
 			{...stylex.props(styles.prompt)}
 			onDoubleClick={(event) => {
 				// Double-clicking a widget tile shouldn't also add the default widget

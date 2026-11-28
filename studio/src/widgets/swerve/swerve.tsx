@@ -6,6 +6,7 @@ import type { Value } from '@/data/samples';
 import { type Entry, useDataVersion } from '@/data/data-store';
 import { angleUnitLabels, inferAngleUnit, toRadians } from '@/data/units';
 import { useMobileLayout } from '@/lib/mobile-layout';
+import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
 import { useRobotDimensions } from '@/three/robot-projects';
 import { useCursorTime } from '@/timeline/timeline';
 import { numberField, structField } from '@/data/struct-fields';
@@ -43,8 +44,7 @@ const styles = stylex.create({
 	},
 });
 
-// Sizes in robot-frame meters-like units: the chassis's longer side is 1 long, the view leaves room for arrows when
-// it's rotated
+// The chassis's longer side is 1 unit; leave room for arrows when it rotates.
 /** How far modules sit inside the chassis's corners, like a real robot's */
 const moduleInset = 0.14;
 /** Arrow length at zero speed, so stopped modules still show a full-shape arrow past the wheel */
@@ -156,6 +156,7 @@ function drivetrainRotation(
 export function Swerve({ bindings, layout, options }: WidgetProps) {
 	const time = useCursorTime();
 	const mobile = useMobileLayout();
+	const swipe = usePaneSidebarSwipe();
 	const chassis = chassisHalf(useRobotDimensions(options['robot']!));
 	const modulePositions = moduleCorners.map(([x, y]): Point => [
 		x * (chassis[0] - moduleInset),
@@ -263,6 +264,7 @@ export function Swerve({ bindings, layout, options }: WidgetProps) {
 		<div {...stylex.props(styles.swerve)}>
 			<Legend items={legend} />
 			<svg
+				{...swipe}
 				{...stylex.props(styles.drawing)}
 				viewBox={`${-viewHalf} ${-viewHalf} ${viewHalf * 2} ${viewHalf * 2}`}
 				role="img"

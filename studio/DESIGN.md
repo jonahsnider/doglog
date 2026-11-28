@@ -8,7 +8,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 ## Components
 
 - Build context menus with `AppContextMenu`
-- Let panels that slide in on touch devices close with a swipe toward their edge using `useSwipeToClose`. For swipe-to-open, use `useSwipeToOpen` on the app chrome, clear of the screen edges that browsers and installed web apps use for navigation. Keep the buttons as an alternative.
+- Let panels that slide in on touch devices close with a swipe toward their edge using `useSwipeToClose`. For swipe-to-open, use `useSwipeToOpen` on the app chrome. On phones, opt in pane surfaces without competing gestures using `usePaneSidebarSwipe`. Leave screen edges to the browser or system, and keep the buttons as an alternative.
 - Put swipes that switch between views on chrome like headers and bars, never on widget content, which keeps its own drags
 - Group related account or settings actions in a `SettingsGroup` card of `ListItem` rows, with each action at the row's end and anything that can't be undone in its own group
 - Group secondary row actions in an `AppActionMenu` (`…` button). When opening the menu is the row's primary action, use the row itself as the trigger.

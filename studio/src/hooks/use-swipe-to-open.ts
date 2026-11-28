@@ -4,13 +4,13 @@ const edgeInset = 16;
 const swipeDistance = 48;
 const tapSlop = 10;
 
-/** Recognizes a touch swipe on blank app chrome, leaving taps on controls and system edge gestures alone. */
+/** Recognizes a touch swipe, leaving taps on controls and system edge gestures alone. */
 export function useSwipeToOpen(onSwipe?: (dx: number, startX: number) => void, onTap?: () => void) {
 	const start = useRef<{ id: number; x: number; y: number } | undefined>(undefined);
 
 	return {
 		'data-sidebar-swipe': onSwipe ? '' : undefined,
-		onPointerDown(event: PointerEvent<HTMLElement>) {
+		onPointerDown(event: PointerEvent) {
 			start.current = undefined;
 			if (
 				(onSwipe || onTap) &&
@@ -26,7 +26,7 @@ export function useSwipeToOpen(onSwipe?: (dx: number, startX: number) => void, o
 		onPointerCancel() {
 			start.current = undefined;
 		},
-		onPointerUp(event: PointerEvent<HTMLElement>) {
+		onPointerUp(event: PointerEvent) {
 			const press = start.current;
 			start.current = undefined;
 			if (!press || press.id !== event.pointerId) {
