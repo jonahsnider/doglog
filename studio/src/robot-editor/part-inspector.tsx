@@ -2,11 +2,18 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import { useSelector } from '@tanstack/react-store';
 import { useState } from 'react';
 import { type Matrix4, Vector3 } from 'three';
 import { boundsOf, type Claims, type EditorModel, referenceOf } from '@/robot-editor/editor-model';
-import { editRobot, selectionAtom } from '@/robot-editor/editor-state';
-import { CommitTextInput, InspectorNote, InspectorSection, TransformFields } from '@/robot-editor/inspector-fields';
+import { editRobot, selectionAtom, snapAtom } from '@/robot-editor/editor-state';
+import {
+	CommitTextInput,
+	FieldPair,
+	InspectorNote,
+	InspectorSection,
+	TransformFields,
+} from '@/robot-editor/inspector-fields';
 import { EntryField } from '@/robot-editor/entry-field';
 import { LimitsSection } from '@/robot-editor/limits-section';
 import {
@@ -54,10 +61,7 @@ function PartNodes({
 	const claimedSet = new Set(claimed);
 	const removable = new Set(selection.filter((node) => claimedSet.has(node)));
 	const one = missing.length === 1;
-	let summary = `Its model is ${part.model}, its own file.`;
-	if (part.model === undefined) {
-		summary = `${claimed.length === 1 ? 'Moves 1 node' : `Moves ${claimed.length} nodes`} and everything inside them.`;
-	}
+	const summary = `${claimed.length === 1 ? 'Moves 1 node' : `Moves ${claimed.length} nodes`} and everything inside them.`;
 	return (
 		<InspectorSection title="Nodes">
 			<InspectorNote>{summary}</InspectorNote>
@@ -121,6 +125,7 @@ export function PartInspector({
 	const claimed = claims?.claimed[index] ?? [];
 	const missing = claims?.missing[index] ?? [];
 	const update = (change: (json: typeof part) => typeof part) => editRobot((json) => updatePart(json, name, change));
+	const snapping = useSelector(snapAtom);
 	return (
 		<>
 			<InspectorSection title="Part">
@@ -146,16 +151,24 @@ export function PartInspector({
 			</InspectorSection>
 			<InspectorSection title="Pivot">
 				<TransformFields value={part.origin} onChange={(origin) => update((json) => ({ ...json, origin }))} />
-				{model && claimed.length > 0 && (
+				<FieldPair>
 					<Button
-						label="Center on its nodes"
+						label="Center on nodes"
 						size="sm"
+						isDisabled={!model || claimed.length === 0}
 						onClick={() => {
-							const origin = centerOf(model, claimed, mount);
+							const origin = model && centerOf(model, claimed, mount);
 							update((json) => ({ ...json, origin: { ...json.origin, ...origin } }));
 						}}
 					/>
-				)}
+					<Button
+						label={snapping === name ? 'Cancel' : 'Snap to point'}
+						size="sm"
+						variant={snapping === name ? 'primary' : undefined}
+						tooltip={`Move ${name}'s pivot to the next point you click on the robot`}
+						onClick={() => snapAtom.set(snapping === name ? undefined : name)}
+					/>
+				</FieldPair>
 			</InspectorSection>
 			<LimitsSection parts={robot.parts!} part={part} onChange={update} />
 			<PartNodes model={model} part={part} claimed={claimed} missing={missing} selection={selection} />

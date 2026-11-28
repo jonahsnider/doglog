@@ -32,12 +32,14 @@ export type Selection = { readonly nodes: readonly number[]; readonly part: stri
 export const selectionAtom = createAtom<Selection>({ nodes: [], part: undefined });
 /** The node a click on the robot would select, see `pickedNode()` */
 export const hoverAtom = createAtom<number | undefined>(undefined);
-/** Whether the 3D view's gizmo moves or rotates */
-export const gizmoModeAtom = createAtom<'translate' | 'rotate'>('translate');
+/**
+ * What dragging over the 3D view does: orbit, draw a box to select nodes in, or move or rotate the model or the selected
+ * part's pivot with a gizmo. Clicking selects with each of them.
+ */
+export type Tool = 'select' | 'box' | 'translate' | 'rotate';
+export const toolAtom = createAtom<Tool>('select');
 /** The part whose pivot moves to the next point clicked on the robot, see "Snap to point" */
 export const snapAtom = createAtom<string | undefined>(undefined);
-/** Whether dragging over the 3D view draws a box to select nodes in, instead of orbiting */
-export const boxSelectAtom = createAtom(false);
 /** Whether the parts are moving through their limits, see `sweptPoses()`, which any change stops */
 export const playingAtom = createAtom(false);
 /** The box being drawn, in pixels from the 3D view's corner */

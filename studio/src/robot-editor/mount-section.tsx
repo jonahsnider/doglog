@@ -1,9 +1,19 @@
 // The Robot editor's inspector section for a robot's model and how it's placed on the robot
+import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
 import type { EditorModel } from '@/robot-editor/editor-model';
 import { changeModel, editRobot } from '@/robot-editor/editor-state';
 import { FieldPair, InspectorNote, InspectorSection, TransformFields } from '@/robot-editor/inspector-fields';
-import { type Axis, axes, frontChoices, guessMount, guessUp, orientationOf } from '@/robot-editor/orient';
+import {
+	type Axis,
+	axes,
+	frontChoices,
+	guessMount,
+	guessUp,
+	orientationOf,
+	placedMeshBounds,
+	recenter,
+} from '@/robot-editor/orient';
 import type { RobotJson } from '@/three/project-schema';
 
 const axisLabel = (axis: Axis) => `${axis[0]}${axis[1]!.toUpperCase()}`;
@@ -26,6 +36,11 @@ export function MountSection({
 	const orient = (up: Axis, front: Axis) => {
 		if (model) {
 			editRobot((json) => ({ ...json, mount: guessMount(model, up, front) }));
+		}
+	};
+	const move = (on: 'drivebase' | 'floor') => {
+		if (model) {
+			editRobot((json) => ({ ...json, mount: recenter(json.mount, placedMeshBounds(model, json.mount), on) }));
 		}
 	};
 	return (
@@ -85,6 +100,22 @@ export function MountSection({
 								orient(current.up, front);
 							}
 						}}
+					/>
+				</FieldPair>
+				<FieldPair>
+					<Button
+						label="Center drivebase"
+						size="sm"
+						isDisabled={model === undefined}
+						tooltip="Center the model on the wheels touching the floor, and set it on the floor"
+						onClick={() => move('drivebase')}
+					/>
+					<Button
+						label="Set on floor"
+						size="sm"
+						isDisabled={model === undefined}
+						tooltip="Move the model's lowest point to the floor"
+						onClick={() => move('floor')}
 					/>
 				</FieldPair>
 				<TransformFields value={robot.mount} onChange={(mount) => editRobot((json) => ({ ...json, mount }))} />

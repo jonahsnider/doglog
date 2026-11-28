@@ -4,7 +4,7 @@ import { useSelector } from '@tanstack/react-store';
 import { useEffect } from 'react';
 import { type Box3, type Camera, type MOUSE, Vector3 } from 'three';
 import { type EditorModel, nodesInBox } from '@/robot-editor/editor-model';
-import { boxAtom, boxSelectAtom, editedRobot, selectionAtom, sessionAtom } from '@/robot-editor/editor-state';
+import { boxAtom, editedRobot, selectionAtom, sessionAtom, toolAtom } from '@/robot-editor/editor-state';
 import { transformMatrix } from '@/three/poses';
 
 /** How far the pointer moves before a press draws a box, in pixels, so clicks still pick nodes */
@@ -38,7 +38,7 @@ function holds(rect: { left: number; top: number; width: number; height: number 
 
 /** While box select is on, the left button draws a box instead of orbiting, see `boxAtom` */
 export function BoxSelect({ model }: { model: EditorModel }) {
-	const on = useSelector(boxSelectAtom);
+	const on = useSelector(toolAtom) === 'box';
 	const get = useThree((state) => state.get);
 	useEffect(() => {
 		if (!on) {

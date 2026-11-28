@@ -83,11 +83,11 @@ When a robot's model is picked, the Robot editor SHALL guess its `mount` once th
 
 ### Requirement: Adjust the mount
 
-The inspector SHALL show the robot's `mount` as number fields in the [robot config's units](../widget-robot/spec.md#requirement-transforms-in-robot-configs), and the 3D view SHALL offer a gizmo to move and rotate the model, along with buttons to center the drivebase again, center the selected nodes, and set the model on the floor. While no part is selected, the gizmo SHALL be at the robot's origin, and turn the model about it. Dragging the gizmo MUST be one step to undo, and a click on its handles MUST NOT select nodes.
+The inspector SHALL show the robot's `mount` as number fields in the [robot config's units](../widget-robot/spec.md#requirement-transforms-in-robot-configs), with "Center drivebase" to center the drivebase again and "Set on floor", and the inspector for selected nodes SHALL offer to center the model on them. The Move and Rotate [tools](#requirement-3d-tools) SHALL show a gizmo to move and rotate the model. While no part is selected, the gizmo SHALL be at the robot's origin, and turn the model about it. Dragging the gizmo MUST be one step to undo, and a click on its handles MUST NOT select nodes.
 
 #### Scenario: Raise the robot
 
-- **WHEN** the user drags the gizmo's Z arrow up by 0.05 m
+- **WHEN** the user picks the Move tool and drags the gizmo's Z arrow up by 0.05 m
 - **THEN** the `mount` Z field shows 0.05 more, and the whole robot moves up
 
 ### Requirement: Node tree
@@ -110,14 +110,24 @@ Clicking the robot in the 3D view SHALL select the top-level node of the clicked
 - **WHEN** the user clicks the wrist three times
 - **THEN** "Superstructure <1>", then "Arm <1>", then "Wrist <1>" are selected
 
+### Requirement: 3D tools
+
+The 3D view SHALL offer one row of icon tools, which pick what dragging in it does: Select (V), Box select (B), Move (G), and Rotate (R), with each tool's name and key in its tooltip, and "Play motion" beside them. The other actions MUST be in the inspector, next to the values they change, so the 3D view stays uncluttered. Select SHALL be picked when the editor opens, and the gizmo MUST only show with Move or Rotate.
+
+#### Scenario: Move a part
+
+- **GIVEN** the part "Intake" is selected
+- **WHEN** the user presses G
+- **THEN** the Move tool is picked, and the gizmo shows on the intake's pivot
+
 ### Requirement: Box select
 
-The 3D view SHALL offer a box select tool, toggled by a button or B. Dragging a rectangle with it MUST select the nodes wholly inside it at the level a click would select, replacing the selection, or adding to it while Shift is held. While it's on, the left button MUST draw boxes instead of orbiting, and clicking still selects.
+The Box select [tool](#requirement-3d-tools) SHALL select nodes by dragging a rectangle. Dragging a rectangle with it MUST select the nodes wholly inside it at the level a click would select, replacing the selection, or adding to it while Shift is held. While it's picked, the left button MUST draw boxes instead of orbiting, and clicking still selects.
 
 #### Scenario: Moving half of a flat intake
 
 - **GIVEN** an intake assembly of 239 loose parts, some fixed to the frame and some sliding
-- **WHEN** the user drills into the intake, turns on box select, and drags a rectangle around the sliding parts
+- **WHEN** the user drills into the intake, picks Box select, and drags a rectangle around the sliding parts
 - **THEN** the sliding parts are selected, ready to make into one part
 
 ### Requirement: Hover highlight
@@ -159,7 +169,7 @@ Parts SHALL [refer to their nodes](../widget-robot/spec.md#requirement-part-node
 
 ### Requirement: Set a part's pivot
 
-A new part's `origin` SHALL default to the center of its nodes' combined bounds, with no rotation. The inspector SHALL show `origin` as number fields, and the 3D view SHALL offer a gizmo on the selected part's pivot to move and rotate it, and "Snap to point", which moves the pivot to the next point the user clicks on the robot, keeping its rotation.
+A new part's `origin` SHALL default to the center of its nodes' combined bounds, with no rotation. The inspector SHALL show `origin` as number fields, with "Center on nodes" and "Snap to point", which moves the pivot to the next point the user clicks on the robot, keeping its rotation. The Move and Rotate [tools](#requirement-3d-tools) SHALL show a gizmo on the selected part's pivot to move and rotate it.
 
 #### Scenario: Snap the arm's pivot to its shaft
 
@@ -177,15 +187,15 @@ The inspector SHALL let the user set a part's `entry`, completing names of `Pose
 - **WHEN** the user types "intake" in the entry field and presses Enter
 - **THEN** the part's `entry` is `/Robot/Intake/Pose`
 
-### Requirement: Parts from separate models
+### Requirement: Robots made from one model
 
-Parts with their own `model` SHALL be listed and edited like other parts, except their nodes, which MUST NOT be changed.
+The Robot editor SHALL only edit robots in a project's `doglog.jsonc` (or `doglog.json`) whose parts are picked from the nodes of the robot's one model. Opening a project without one, or a robot with any part that has its own `model`, MUST say why the editor can't edit it instead. Robot widgets MUST still draw those robots.
 
 #### Scenario: Converted robot
 
-- **GIVEN** a robot converted from an AdvantageScope config, whose parts each have a `model`
-- **WHEN** the user selects "Part 0"
-- **THEN** its name, entry, parent, pivot, and limits can be edited, but not its nodes
+- **GIVEN** a robot converted from a config of separate model files, whose parts each have a `model`
+- **WHEN** the user picks it in the Robot editor
+- **THEN** the editor says it only edits robots made from one model, and the robot's widgets still draw it
 
 ### Requirement: Measure dimensions
 
@@ -209,7 +219,7 @@ The inspector SHALL show the selected part's [limits](../widget-robot/spec.md#re
 
 ### Requirement: Preview range of motion
 
-The 3D view SHALL offer "Play motion", which moves each part back and forth between its limits, starting at its lower limits, over 4 seconds, on each axis with both limits. Other axes MUST stay where the CAD placed them, parts without both limits on an axis MUST stay still, and parts ride on their parents as in robot widgets. Pausing, or any change to the robot, MUST stop it and put the parts back where the CAD placed them. "Play motion" MUST be unavailable when no part has both limits on an axis.
+The [3D tools](#requirement-3d-tools) SHALL offer "Play motion", which moves each part back and forth between its limits, starting at its lower limits, over 4 seconds, on each axis with both limits. Other axes MUST stay where the CAD placed them, parts without both limits on an axis MUST stay still, and parts ride on their parents as in robot widgets. Pausing, or any change to the robot, MUST stop it and put the parts back where the CAD placed them. "Play motion" MUST be unavailable when no part has both limits on an axis.
 
 #### Scenario: Check the hood's pivot
 

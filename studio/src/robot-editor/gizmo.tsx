@@ -4,7 +4,7 @@ import { useSelector } from '@tanstack/react-store';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { type Matrix4, Object3D } from 'three';
 import { type Claims, selectedPart } from '@/robot-editor/editor-model';
-import { amendRobot, boxSelectAtom, editRobot, gizmoModeAtom, selectionAtom } from '@/robot-editor/editor-state';
+import { amendRobot, editRobot, selectionAtom, toolAtom } from '@/robot-editor/editor-state';
 import { transformOf } from '@/robot-editor/orient';
 import { updatePart } from '@/robot-editor/part-edits';
 import type { RobotJson } from '@/three/project-schema';
@@ -28,8 +28,7 @@ export function EditorGizmo({
 	/** Set when the gizmo's handles are pressed, so the click doesn't also pick nodes */
 	pressedRef: RefObject<boolean>;
 }) {
-	const mode = useSelector(gizmoModeAtom);
-	const boxing = useSelector(boxSelectAtom);
+	const tool = useSelector(toolAtom);
 	const selection = useSelector(selectionAtom);
 	const index = selectedPart(robot, claims, selection);
 	const part = index === undefined ? undefined : robot.parts?.[index];
@@ -43,8 +42,8 @@ export function EditorGizmo({
 		}
 	}, [target, origin]);
 
-	// Hidden while box selecting, where dragging draws a box
-	if (boxing) {
+	// Only shown while moving or rotating, so dragging otherwise orbits
+	if (tool !== 'translate' && tool !== 'rotate') {
 		return null;
 	}
 	return (
@@ -52,7 +51,7 @@ export function EditorGizmo({
 			<primitive object={target} />
 			<TransformControls
 				object={target}
-				mode={mode}
+				mode={tool}
 				size={0.8}
 				onMouseDown={() => {
 					pressedRef.current = true;

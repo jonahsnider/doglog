@@ -9,6 +9,7 @@ import { boundsOf, type Claims, type EditorModel, selectedPart } from '@/robot-e
 import { editRobot, selectionAtom } from '@/robot-editor/editor-state';
 import { CommitTextInput, FieldPair, InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields';
 import { MountSection } from '@/robot-editor/mount-section';
+import { placedMeshBounds, recenter } from '@/robot-editor/orient';
 import { round } from '@/robot-editor/part-edits';
 import { NodesInspector, PartInspector } from '@/robot-editor/part-inspector';
 import { defaultRobotDimensions, type RobotJson } from '@/three/project-schema';
@@ -176,7 +177,18 @@ export function Inspector({
 		contents = (
 			<>
 				<NodesInspector model={model} claims={claims} robot={robot} nodes={selection.nodes} mount={mount} />
-				<InspectorSection title="Measure">
+				<InspectorSection title="Place and measure">
+					<Button
+						label="Center the model on these"
+						size="sm"
+						tooltip="Center the selected nodes on the robot's origin, front to back and side to side"
+						onClick={() =>
+							editRobot((json) => ({
+								...json,
+								mount: recenter(json.mount, placedMeshBounds(model, json.mount, selection.nodes), 'bounds'),
+							}))
+						}
+					/>
 					<Button
 						label="Use as the robot's dimensions"
 						size="sm"
