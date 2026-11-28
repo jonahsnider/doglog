@@ -262,6 +262,15 @@ fn create_robot_config(folder: PathBuf, contents: String) -> Result<(), String> 
         .map_err(|error| error.to_string())
 }
 
+/// Replace a robot project's `doglog.jsonc` or `doglog.json` in `folder`, ex. when the Robot editor saves
+#[tauri::command]
+fn write_robot_config(folder: PathBuf, file: String, contents: String) -> Result<(), String> {
+    if file != "doglog.jsonc" && file != "doglog.json" {
+        return Err(format!("{file} isn't a robot config"));
+    }
+    std::fs::write(folder.join(file), contents).map_err(|error| error.to_string())
+}
+
 /// Let the webview play the video widget's video at `path` from `asset://`, erroring when it isn't a file. Not added to
 /// the asset protocol's scope by default, since videos can be anywhere, and `read_file()` can read any file anyway.
 #[tauri::command]
@@ -442,6 +451,7 @@ pub fn run() -> ExitCode {
             folder_files,
             subfolders,
             create_robot_config,
+            write_robot_config,
             allow_video,
             camera_stream::start_camera_stream,
             camera_stream::read_camera_stream,

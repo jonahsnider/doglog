@@ -8,7 +8,7 @@ import {
 	Mesh,
 	type Object3D,
 } from 'three';
-import type { MergeInstance } from '@/three/merge-meshes';
+import type { MergeInstance, MergedMesh } from '@/three/merge-meshes';
 import type { MergeRequest, MergeResponse, PackedGeometries } from '@/three/merge-worker';
 
 /** Copy an attribute's values to `target` as plain floats, undoing any interleaving, quantization, or normalization */
@@ -83,25 +83,16 @@ function packGeometries(sources: readonly BufferGeometry[]): PackedGeometries {
 	return packed;
 }
 
-/**
- * Merge a model's opaque meshes into one mesh per material, simplified in a worker, so a CAD export with tens of
- * thousands of parts draws in a few hundred draw calls. See-through meshes are kept as they are, since three.js sorts
- * them back to front by object.
- */
-export async function mergeModel(model: Object3D): Promise<Object3D> {
+/** A model's meshes as instances for `merge-worker.ts`, with their geometries and materials by number */
+function collectInstances(model: Object3D, include: (material: Material) => boolean, nodeOf?: (mesh: Mesh) => number) {
 	model.updateMatrixWorld(true);
 	const geometries = new Map<BufferGeometry, number>();
 	const materials = new Map<Material, number>();
 	const instances: MergeInstance[] = [];
-	const seeThrough: Mesh[] = [];
 	model.traverse((object) => {
 		// Typed, since `instanceof Mesh` types a mesh's geometry and material as `any`
 		const mesh: Mesh | undefined = object instanceof Mesh ? object : undefined;
-		if (mesh === undefined || Array.isArray(mesh.material)) {
-			return;
-		}
-		if (mesh.material.transparent) {
-			seeThrough.push(mesh);
+		if (mesh === undefined || Array.isArray(mesh.material) || !include(mesh.material)) {
 			return;
 		}
 		if (!geometries.has(mesh.geometry)) {
@@ -114,31 +105,33 @@ export async function mergeModel(model: Object3D): Promise<Object3D> {
 			geometry: geometries.get(mesh.geometry)!,
 			material: materials.get(mesh.material)!,
 			matrix: mesh.matrixWorld.toArray(),
+			node: nodeOf?.(mesh),
 		});
 	});
+	return { geometries: [...geometries.keys()], materials: [...materials.keys()], instances };
+}
 
-	const merged = new Group();
-	for (const mesh of seeThrough) {
-		mesh.matrix.copy(mesh.matrixWorld);
-		mesh.matrixAutoUpdate = false;
-		merged.add(mesh);
-	}
-	if (instances.length === 0) {
-		return merged;
-	}
-	const request: MergeRequest = { geometries: packGeometries([...geometries.keys()]), instances };
-	const worker = new Worker(new URL('./merge-worker.ts', import.meta.url), { type: 'module' });
-	const response = await new Promise<MergeResponse>((resolve, reject) => {
-		worker.addEventListener('message', ({ data }: MessageEvent<MergeResponse>) => resolve(data));
-		worker.addEventListener('error', (event) => reject(new Error(event.message)));
-		const { position, normal, uv, color, index, layout } = request.geometries;
-		worker.postMessage(request, { transfer: [position, normal, uv, color, index, layout].map(({ buffer }) => buffer) });
-	}).finally(() => worker.terminate());
-	if ('error' in response) {
-		throw new Error(response.error);
-	}
-	const byIndex = [...materials.keys()];
-	for (const { material, position, normal, uv, color, index } of response.meshes) {
+function mergeRequest(worker: Worker, request: MergeRequest): Promise<MergedMesh[]> {
+	return new Promise<MergeResponse>((resolve, reject) => {
+		const onMessage = ({ data }: MessageEvent<MergeResponse>) => {
+			worker.removeEventListener('message', onMessage);
+			resolve(data);
+		};
+		worker.addEventListener('message', onMessage);
+		worker.addEventListener('error', (event) => reject(new Error(event.message)), { once: true });
+		const transfer = request.geometries ? Object.values(request.geometries).map(({ buffer }) => buffer) : [];
+		worker.postMessage(request, { transfer });
+	}).then((response) => {
+		if ('error' in response) {
+			throw new Error(response.error);
+		}
+		return response.meshes;
+	});
+}
+
+/** Meshes from the worker's merged meshes, each with its `group` in `userData` */
+function meshesOf(merged: readonly MergedMesh[], materials: readonly Material[]): Mesh[] {
+	return merged.map(({ material, group, node, position, normal, uv, color, index }) => {
 		const geometry = new BufferGeometry();
 		geometry.setAttribute('position', new BufferAttribute(position, 3));
 		geometry.setAttribute('normal', new BufferAttribute(normal, 3));
@@ -148,8 +141,82 @@ export async function mergeModel(model: Object3D): Promise<Object3D> {
 		if (color !== undefined) {
 			geometry.setAttribute('color', new BufferAttribute(color.array, color.itemSize));
 		}
+		if (node !== undefined) {
+			geometry.setAttribute('node', new BufferAttribute(node, 1));
+		}
 		geometry.setIndex(new BufferAttribute(index, 1));
-		merged.add(new Mesh(geometry, byIndex[material]));
+		const mesh = new Mesh(geometry, materials[material]);
+		mesh.userData['group'] = group;
+		return mesh;
+	});
+}
+
+const newWorker = () => new Worker(new URL('./merge-worker.ts', import.meta.url), { type: 'module' });
+
+/**
+ * Merge a model's opaque meshes into one mesh per material, simplified in a worker, so a CAD export with tens of
+ * thousands of parts draws in a few hundred draw calls. See-through meshes are kept as they are, since three.js sorts
+ * them back to front by object.
+ */
+export async function mergeModel(model: Object3D): Promise<Object3D> {
+	const { geometries, materials, instances } = collectInstances(model, (material) => !material.transparent);
+	const merged = new Group();
+	const seeThrough: Mesh[] = [];
+	model.traverse((object) => {
+		// Typed, since `instanceof Mesh` types a mesh's geometry and material as `any`
+		const mesh: Mesh | undefined = object instanceof Mesh ? object : undefined;
+		if (mesh !== undefined && !Array.isArray(mesh.material) && mesh.material.transparent) {
+			seeThrough.push(mesh);
+		}
+	});
+	// Moved after traversing, since adding a mesh to `merged` removes it from the model
+	for (const mesh of seeThrough) {
+		mesh.matrix.copy(mesh.matrixWorld);
+		mesh.matrixAutoUpdate = false;
+		merged.add(mesh);
+	}
+	if (instances.length === 0) {
+		return merged;
+	}
+	const worker = newWorker();
+	try {
+		merged.add(
+			...meshesOf(await mergeRequest(worker, { geometries: packGeometries(geometries), instances }), materials),
+		);
+	} finally {
+		worker.terminate();
 	}
 	return merged;
+}
+
+/**
+ * Merges every mesh of a model, see-through ones too, with each vertex's node from `nodeOf` as its `node` attribute.
+ * Its worker keeps the simplified geometries, so merging again in other groups is quick, ex. after making a part.
+ */
+export class ModelMerger {
+	readonly #worker = newWorker();
+	readonly #materials: readonly Material[];
+	readonly #instances: readonly MergeInstance[];
+	/** Requests are sent one at a time, so each response is for the request before it */
+	#queue: Promise<unknown>;
+
+	constructor(model: Object3D, nodeOf: (mesh: Mesh) => number) {
+		const { geometries, materials, instances } = collectInstances(model, () => true, nodeOf);
+		this.#materials = materials;
+		this.#instances = instances;
+		// Simplifies the geometries at the scales they're drawn at, see `compactGeometries()`
+		this.#queue = mergeRequest(this.#worker, { geometries: packGeometries(geometries), instances });
+	}
+
+	/** Merge the meshes of each group, by each mesh's node */
+	merge(groupOf: (node: number) => number): Promise<Mesh[]> {
+		const instances = this.#instances.map((instance) => ({ ...instance, group: groupOf(instance.node!) }));
+		const merged = this.#queue.then(() => mergeRequest(this.#worker, { instances }));
+		this.#queue = merged.catch(() => undefined);
+		return merged.then((meshes) => meshesOf(meshes, this.#materials));
+	}
+
+	dispose(): void {
+		this.#worker.terminate();
+	}
 }

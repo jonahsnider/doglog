@@ -72,25 +72,27 @@ function prepare(model: Object3D): Object3D {
 	return model;
 }
 
+/** Load a model in a robot's project folder, with its nodes' names, ready to draw */
+export async function loadModelFile(project: RobotProject, file: string): Promise<Object3D> {
+	const contents = await projectFileReader(project)(file);
+	if (contents === undefined) {
+		throw new RobotConfigError(`${project.name}'s folder doesn't have ${file}`);
+	}
+	try {
+		const gltf = await gltfLoader.parseAsync(contents, '');
+		keepNodeNames(gltf);
+		return prepare(gltf.scene);
+	} catch (error) {
+		throw new RobotConfigError(`${file} isn't a glTF binary model it can read: ${String(error)}`);
+	}
+}
+
 async function loadRobot(project: RobotProject): Promise<LoadedRobot | undefined> {
-	const read = projectFileReader(project);
-	const config = (await readRobotConfigs(read)).find(({ name }) => name === project.name);
+	const config = (await readRobotConfigs(projectFileReader(project))).find(({ name }) => name === project.name);
 	if (config === undefined) {
 		throw new RobotConfigError(`${project.name} isn't in its project's config anymore`);
 	}
-	const load = async (file: string) => {
-		const contents = await read(file);
-		if (contents === undefined) {
-			throw new RobotConfigError(`${project.name}'s folder doesn't have ${file}`);
-		}
-		try {
-			const gltf = await gltfLoader.parseAsync(contents, '');
-			keepNodeNames(gltf);
-			return prepare(gltf.scene);
-		} catch (error) {
-			throw new RobotConfigError(`${file} isn't a glTF binary model it can read: ${String(error)}`);
-		}
-	};
+	const load = (file: string) => loadModelFile(project, file);
 	if (config.body === undefined) {
 		return undefined;
 	}

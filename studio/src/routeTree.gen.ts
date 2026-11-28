@@ -14,6 +14,7 @@ import { Route as CloudRouteImport } from './routes/cloud'
 import { Route as DesktopSignInRouteImport } from './routes/desktop-sign-in'
 import { Route as LogsRouteImport } from './routes/logs'
 import { Route as OpenRouteImport } from './routes/open'
+import { Route as RobotEditorRouteImport } from './routes/robot-editor'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TuningRouteImport } from './routes/tuning'
 import { Route as DashboardsDashboardIdRouteImport } from './routes/dashboards.$dashboardId'
@@ -43,6 +44,11 @@ const LogsRoute = LogsRouteImport.update({
 const OpenRoute = OpenRouteImport.update({
   id: '/open',
   path: '/open',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RobotEditorRoute = RobotEditorRouteImport.update({
+  id: '/robot-editor',
+  path: '/robot-editor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -77,6 +83,7 @@ export interface FileRoutesByFullPath {
   '/desktop-sign-in': typeof DesktopSignInRoute
   '/logs': typeof LogsRoute
   '/open': typeof OpenRoute
+  '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
   '/tuning': typeof TuningRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
@@ -89,6 +96,7 @@ export interface FileRoutesByTo {
   '/desktop-sign-in': typeof DesktopSignInRoute
   '/logs': typeof LogsRoute
   '/open': typeof OpenRoute
+  '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
   '/tuning': typeof TuningRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
@@ -102,6 +110,7 @@ export interface FileRoutesById {
   '/desktop-sign-in': typeof DesktopSignInRoute
   '/logs': typeof LogsRoute
   '/open': typeof OpenRoute
+  '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
   '/tuning': typeof TuningRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
@@ -116,6 +125,7 @@ export interface FileRouteTypes {
     | '/desktop-sign-in'
     | '/logs'
     | '/open'
+    | '/robot-editor'
     | '/settings'
     | '/tuning'
     | '/dashboards/$dashboardId'
@@ -128,6 +138,7 @@ export interface FileRouteTypes {
     | '/desktop-sign-in'
     | '/logs'
     | '/open'
+    | '/robot-editor'
     | '/settings'
     | '/tuning'
     | '/dashboards/$dashboardId'
@@ -140,6 +151,7 @@ export interface FileRouteTypes {
     | '/desktop-sign-in'
     | '/logs'
     | '/open'
+    | '/robot-editor'
     | '/settings'
     | '/tuning'
     | '/dashboards/$dashboardId'
@@ -153,6 +165,7 @@ export interface RootRouteChildren {
   DesktopSignInRoute: typeof DesktopSignInRoute
   LogsRoute: typeof LogsRoute
   OpenRoute: typeof OpenRoute
+  RobotEditorRoute: typeof RobotEditorRoute
   SettingsRoute: typeof SettingsRoute
   TuningRoute: typeof TuningRoute
   DashboardsDashboardIdRoute: typeof DashboardsDashboardIdRoute
@@ -195,6 +208,13 @@ declare module '@tanstack/react-router' {
       path: '/open'
       fullPath: '/open'
       preLoaderRoute: typeof OpenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/robot-editor': {
+      id: '/robot-editor'
+      path: '/robot-editor'
+      fullPath: '/robot-editor'
+      preLoaderRoute: typeof RobotEditorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -241,6 +261,7 @@ const rootRouteChildren: RootRouteChildren = {
   DesktopSignInRoute: DesktopSignInRoute,
   LogsRoute: LogsRoute,
   OpenRoute: OpenRoute,
+  RobotEditorRoute: RobotEditorRoute,
   SettingsRoute: SettingsRoute,
   TuningRoute: TuningRoute,
   DashboardsDashboardIdRoute: DashboardsDashboardIdRoute,

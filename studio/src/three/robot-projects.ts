@@ -367,6 +367,24 @@ async function createRobotConfig({ path, handle }: Omit<RobotProject, 'name'>, c
 	await writable.close();
 }
 
+/** Replace a project's config file, the web app asks to change the folder, so call it from a click */
+export async function writeRobotConfig(
+	{ path, handle }: RobotProject,
+	file: 'doglog.jsonc' | 'doglog.json',
+	contents: string,
+): Promise<void> {
+	if (STUDIO_DESKTOP && path !== undefined) {
+		await invoke('write_robot_config', { folder: path, file, contents });
+		return;
+	}
+	if ((await handle?.requestPermission({ mode: 'readwrite' })) !== 'granted') {
+		throw new Error(`Studio needs to be allowed to change the folder to save ${file}`);
+	}
+	const writable = await (await handle!.getFileHandle(file)).createWritable();
+	await writable.write(contents);
+	await writable.close();
+}
+
 /**
  * Offer to create a `doglog.jsonc` for a project folder without one, from the AdvantageScope robots in its folders,
  * then add the project. Returns whether there were any to offer.

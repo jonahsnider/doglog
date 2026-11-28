@@ -1,6 +1,13 @@
 // Merges a model's meshes off the main thread, see `mergeModel()`
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
-import { type MergeGeometry, type MergeInstance, type MergedMesh, mergeMeshes } from '@/three/merge-meshes';
+import {
+	type Compacted,
+	compactGeometries,
+	type MergeGeometry,
+	type MergeInstance,
+	type MergedMesh,
+	mergeCompacted,
+} from '@/three/merge-meshes';
 
 /**
  * A model's geometries packed into a few arrays, since posting tens of thousands of small arrays to a worker takes
@@ -16,7 +23,11 @@ export type PackedGeometries = {
 	readonly layout: Int32Array;
 };
 
-export type MergeRequest = { readonly geometries: PackedGeometries; readonly instances: MergeInstance[] };
+/**
+ * The first request has the model's geometries, which the worker simplifies once and keeps, so later requests can
+ * merge the same instances in other groups quickly, ex. after making a robot part in the editor
+ */
+export type MergeRequest = { readonly geometries?: PackedGeometries; readonly instances: MergeInstance[] };
 export type MergeResponse = { readonly meshes: MergedMesh[] } | { readonly error: string };
 
 function unpack({ position, normal, uv, color, index, layout }: PackedGeometries): MergeGeometry[] {
@@ -41,15 +52,25 @@ function unpack({ position, normal, uv, color, index, layout }: PackedGeometries
 }
 
 function buffersOf(meshes: readonly MergedMesh[]): ArrayBufferLike[] {
-	return meshes.flatMap(({ position, normal, uv, color, index }) =>
-		[position, normal, uv, color?.array, index].filter((array) => array !== undefined).map(({ buffer }) => buffer),
+	return meshes.flatMap(({ position, normal, uv, color, index, node }) =>
+		[position, normal, uv, color?.array, index, node]
+			.filter((array) => array !== undefined)
+			.map(({ buffer }) => buffer),
 	);
 }
+
+let compacted: Map<number, Compacted> | undefined;
 
 self.addEventListener('message', ({ data }: MessageEvent<MergeRequest>) => {
 	const merge = async () => {
 		await MeshoptSimplifier.ready;
-		return mergeMeshes(unpack(data.geometries), data.instances);
+		if (data.geometries !== undefined) {
+			compacted = compactGeometries(unpack(data.geometries), data.instances);
+		}
+		if (compacted === undefined) {
+			throw new Error('The first request needs the geometries');
+		}
+		return mergeCompacted(compacted, data.instances);
 	};
 	merge().then(
 		(meshes) => postMessage({ meshes } satisfies MergeResponse, { transfer: buffersOf(meshes) }),

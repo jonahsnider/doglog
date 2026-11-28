@@ -225,6 +225,10 @@ const robot = z
 	})
 	.describe('A robot to show in DogLog Studio');
 
+/** A robot as it's written in the config, see `RobotConfig` for what it means */
+export type RobotJson = z.input<typeof robot>;
+export type PartJson = z.input<typeof part>;
+
 /** A robot's names for its CAN devices, by CAN bus, then by model and ID, ex. `{ rio: { 'TalonFX-11': 'Shooter/Left' } }` */
 export type DeviceNames = z.infer<typeof devices>;
 

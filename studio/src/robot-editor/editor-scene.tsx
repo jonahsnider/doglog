@@ -1,0 +1,166 @@
+// The Robot editor's 3D view: the robot's model split into its parts, where clicking picks nodes
+import { useThree } from '@react-three/fiber';
+import { useSelector } from '@tanstack/react-store';
+import { useEffect, useState } from 'react';
+import { type Camera, type Matrix4, type Mesh, Raycaster, Vector2 } from 'three';
+import { type EditorModel, pickedNode } from '@/robot-editor/editor-model';
+import { hoverAtom, selectionAtom } from '@/robot-editor/editor-state';
+import { hovered, NodeHighlight, selected } from '@/robot-editor/node-highlight';
+import { isMesh } from '@/three/robot-loading';
+import { useThemeColor } from '@/three/theme';
+
+/** How far the pointer can move between pressing and releasing for it to be a click, in pixels */
+const clickSlop = 4;
+
+const raycaster = new Raycaster();
+raycaster.firstHitOnly = true;
+
+/** The node of the surface under a point of the canvas, in normalized device coordinates */
+function nodeAt(meshes: readonly Mesh[], pointer: Vector2, camera: Camera): number | undefined {
+	raycaster.setFromCamera(pointer, camera);
+	const [hit] = raycaster.intersectObjects([...meshes], false).toSorted((a, b) => a.distance - b.distance);
+	if (!hit?.face || !isMesh(hit.object)) {
+		return undefined;
+	}
+	return hit.object.geometry.getAttribute('node').getX(hit.face.a);
+}
+
+/** Pick nodes by clicking, and set the hovered node while the pointer is over the robot */
+function Picker({ model, meshes, pointable }: { model: EditorModel; meshes: readonly Mesh[]; pointable: boolean }) {
+	const { gl, camera } = useThree();
+	useEffect(() => {
+		const canvas = gl.domElement;
+		const pointerOf = (event: PointerEvent) => {
+			const rect = canvas.getBoundingClientRect();
+			return new Vector2(
+				((event.clientX - rect.left) / rect.width) * 2 - 1,
+				-((event.clientY - rect.top) / rect.height) * 2 + 1,
+			);
+		};
+		let down: { x: number; y: number } | undefined;
+		const onPointerDown = (event: PointerEvent) => {
+			down = event.button === 0 ? { x: event.clientX, y: event.clientY } : undefined;
+		};
+		const onPointerUp = (event: PointerEvent) => {
+			if (down === undefined || Math.hypot(event.clientX - down.x, event.clientY - down.y) > clickSlop) {
+				return;
+			}
+			down = undefined;
+			const node = nodeAt(meshes, pointerOf(event), camera);
+			const { nodes } = selectionAtom.get();
+			const adding = event.metaKey || event.ctrlKey || event.shiftKey;
+			if (node === undefined) {
+				if (!adding) {
+					selectionAtom.set({ nodes: [], part: undefined });
+				}
+				return;
+			}
+			const picked = pickedNode(model, node, new Set(nodes));
+			if (!adding) {
+				selectionAtom.set({ nodes: [picked], part: undefined });
+			} else if (nodes.includes(picked)) {
+				selectionAtom.set({ nodes: nodes.filter((other) => other !== picked), part: undefined });
+			} else {
+				selectionAtom.set({ nodes: [...nodes, picked], part: undefined });
+			}
+			hoverAtom.set(undefined);
+		};
+		const onPointerMove = (event: PointerEvent) => {
+			if (!pointable || event.buttons !== 0) {
+				return;
+			}
+			const node = nodeAt(meshes, pointerOf(event), camera);
+			hoverAtom.set(node === undefined ? undefined : pickedNode(model, node, new Set(selectionAtom.get().nodes)));
+		};
+		const onPointerLeave = () => hoverAtom.set(undefined);
+		canvas.addEventListener('pointerdown', onPointerDown);
+		canvas.addEventListener('pointerup', onPointerUp);
+		canvas.addEventListener('pointermove', onPointerMove);
+		canvas.addEventListener('pointerleave', onPointerLeave);
+		return () => {
+			canvas.removeEventListener('pointerdown', onPointerDown);
+			canvas.removeEventListener('pointerup', onPointerUp);
+			canvas.removeEventListener('pointermove', onPointerMove);
+			canvas.removeEventListener('pointerleave', onPointerLeave);
+		};
+	}, [gl, camera, model, meshes, pointable]);
+	return null;
+}
+
+/** Each node's highlight flags: selected and hovered nodes, with everything inside them */
+function highlightFlags(model: EditorModel, selection: readonly number[], hover: number | undefined): Uint8Array {
+	const flags = new Uint8Array(model.nodes.length);
+	for (const node of selection) {
+		flags[node] = selected;
+	}
+	if (hover !== undefined) {
+		flags[hover]! |= hovered;
+	}
+	// Parents come before their children
+	for (const [index, { parent }] of model.nodes.entries()) {
+		if (parent !== undefined) {
+			flags[index]! |= flags[parent]!;
+		}
+	}
+	return flags;
+}
+
+function useHighlight(model: EditorModel, meshes: readonly Mesh[]): void {
+	const [highlight] = useState(() => new NodeHighlight(model.nodes.length));
+	useEffect(() => () => highlight.dispose(), [highlight]);
+	const color = useThemeColor('var(--color-accent)');
+	const { nodes } = useSelector(selectionAtom);
+	const hover = useSelector(hoverAtom);
+	const invalidate = useThree((state) => state.invalidate);
+	useEffect(() => {
+		highlight.setColor(color);
+		highlight.set(highlightFlags(model, nodes, hover));
+		for (const mesh of meshes) {
+			if (!Array.isArray(mesh.material)) {
+				highlight.patch(mesh.material);
+			}
+		}
+		// The scene draws on demand
+		invalidate();
+	}, [highlight, color, model, nodes, hover, meshes, invalidate]);
+}
+
+/**
+ * The robot's model in the editor, its body placed by `mount` and each part by its placement, where the CAD placed
+ * it. Groups are the body's, 0, and each part's, from 1.
+ */
+export function EditorRobot({
+	model,
+	meshes,
+	pointable,
+	mount,
+	placements,
+}: {
+	model: EditorModel;
+	/** The model merged by `useMergedMeshes()`, with the body's group 0 and each part's from 1 */
+	meshes: readonly Mesh[];
+	pointable: boolean;
+	mount: Matrix4;
+	placements: readonly Matrix4[];
+}) {
+	useHighlight(model, meshes);
+	const inGroup = (group: number) => meshes.filter((mesh) => mesh.userData['group'] === group);
+	return (
+		<>
+			<Picker model={model} meshes={meshes} pointable={pointable} />
+			<group matrix={mount} matrixAutoUpdate={false}>
+				{inGroup(0).map((mesh) => (
+					<primitive key={mesh.uuid} object={mesh} />
+				))}
+			</group>
+			{placements.map((placement, index) => (
+				// oxlint-disable-next-line react/no-array-index-key -- Parts are placed by index
+				<group key={index} matrix={placement} matrixAutoUpdate={false}>
+					{inGroup(index + 1).map((mesh) => (
+						<primitive key={mesh.uuid} object={mesh} />
+					))}
+				</group>
+			))}
+		</>
+	);
+}

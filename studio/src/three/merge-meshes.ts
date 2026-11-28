@@ -21,10 +21,17 @@ export type MergeInstance = {
 	readonly geometry: number;
 	readonly material: number;
 	readonly matrix: readonly number[];
+	/** Instances are only merged with others of the same group, ex. a robot part. 0 when left out. */
+	readonly group?: number;
+	/** Each vertex records it as its `node` attribute, ex. to tell which node of a model was clicked */
+	readonly node?: number;
 };
 
 export type MergedMesh = {
 	readonly material: number;
+	readonly group: number;
+	/** The `node` of each vertex's instance, when its instances have one */
+	readonly node: Float32Array | undefined;
 	readonly position: Float32Array;
 	readonly normal: Float32Array;
 	readonly uv: Float32Array | undefined;
@@ -33,7 +40,7 @@ export type MergedMesh = {
 };
 
 /** A geometry simplified and without its unused vertices */
-type Compacted = MergeGeometry & { readonly vertices: number };
+export type Compacted = MergeGeometry & { readonly vertices: number };
 
 function compact(geometry: MergeGeometry, error: number): Compacted {
 	const [index] = MeshoptSimplifier.simplify(geometry.index, geometry.position, 3, 0, error, ['ErrorAbsolute']);
@@ -69,33 +76,50 @@ function maxScale(matrix: Matrix4): number {
 	return Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10]));
 }
 
-/** Merge meshes with the same material, after `MeshoptSimplifier.ready` */
-export function mergeMeshes(geometries: readonly MergeGeometry[], instances: readonly MergeInstance[]): MergedMesh[] {
-	const matrices = instances.map(({ matrix }) => new Matrix4().fromArray(matrix));
-	// Simplified once for all its instances, within the error at the largest scale it's drawn at
+/**
+ * Simplify the geometries the instances use, after `MeshoptSimplifier.ready`. Each is simplified once for all its
+ * instances, within the error at the largest scale it's drawn at.
+ */
+export function compactGeometries(
+	geometries: readonly MergeGeometry[],
+	instances: readonly MergeInstance[],
+): Map<number, Compacted> {
 	const scales = new Map<number, number>();
-	for (const [index, { geometry }] of instances.entries()) {
-		scales.set(geometry, Math.max(scales.get(geometry) ?? 0, maxScale(matrices[index]!)));
+	for (const { geometry, matrix } of instances) {
+		scales.set(geometry, Math.max(scales.get(geometry) ?? 0, maxScale(new Matrix4().fromArray(matrix))));
 	}
-	const compacted = new Map(
+	return new Map(
 		[...scales].map(([geometry, scale]) => [geometry, compact(geometries[geometry]!, maxSimplifyError / scale)]),
 	);
+}
 
-	const byMaterial = new Map<number, { geometry: Compacted; matrix: Matrix4 }[]>();
-	for (const [index, { geometry, material }] of instances.entries()) {
-		const parts = byMaterial.get(material) ?? [];
-		parts.push({ geometry: compacted.get(geometry)!, matrix: matrices[index]! });
-		byMaterial.set(material, parts);
+/** Merge meshes with the same group and material, from their geometries simplified by `compactGeometries()` */
+export function mergeCompacted(
+	compacted: ReadonlyMap<number, Compacted>,
+	instances: readonly MergeInstance[],
+): MergedMesh[] {
+	const byKey = new Map<
+		string,
+		{ group: number; material: number; parts: { geometry: Compacted; matrix: Matrix4; node?: number }[] }
+	>();
+	for (const { geometry, material, matrix, group = 0, node } of instances) {
+		const key = `${group} ${material}`;
+		const merged = byKey.get(key) ?? { group, material, parts: [] };
+		merged.parts.push({ geometry: compacted.get(geometry)!, matrix: new Matrix4().fromArray(matrix), node });
+		byKey.set(key, merged);
 	}
-	return [...byMaterial].map(([material, parts]) => {
+	return [...byKey.values()].map(({ group, material, parts }) => {
 		// Every geometry of a material has to have an attribute for the merged mesh to have it
 		const uv = parts.every(({ geometry }) => geometry.uv !== undefined);
 		const colorSize = parts[0]!.geometry.color?.itemSize;
 		const color = colorSize !== undefined && parts.every(({ geometry }) => geometry.color?.itemSize === colorSize);
 		const vertexCount = parts.reduce((sum, { geometry }) => sum + geometry.vertices, 0);
 		const indexCount = parts.reduce((sum, { geometry }) => sum + geometry.index.length, 0);
+		const nodes = parts.every(({ node }) => node !== undefined);
 		const merged = {
 			material,
+			group,
+			node: nodes ? new Float32Array(vertexCount) : undefined,
 			position: new Float32Array(vertexCount * 3),
 			normal: new Float32Array(vertexCount * 3),
 			uv: uv ? new Float32Array(vertexCount * 2) : undefined,
@@ -106,7 +130,7 @@ export function mergeMeshes(geometries: readonly MergeGeometry[], instances: rea
 		let vertexStart = 0;
 		let indexStart = 0;
 		const normalMatrix = new Matrix3();
-		for (const { geometry, matrix } of parts) {
+		for (const { geometry, matrix, node } of parts) {
 			const m = matrix.elements;
 			const n = normalMatrix.getNormalMatrix(matrix).elements;
 			for (let vertex = 0; vertex < geometry.vertices; vertex++) {
@@ -125,6 +149,7 @@ export function mergeMeshes(geometries: readonly MergeGeometry[], instances: rea
 				merged.normal[to + 1] = ty / length;
 				merged.normal[to + 2] = tz / length;
 			}
+			merged.node?.fill(node!, vertexStart, vertexStart + geometry.vertices);
 			merged.uv?.set(geometry.uv!, vertexStart * 2);
 			merged.color?.array.set(geometry.color!.array, vertexStart * colorSize!);
 			// A mirrored instance turns its triangles inside out, which three.js undoes per object. Merged, each triangle's
@@ -140,4 +165,9 @@ export function mergeMeshes(geometries: readonly MergeGeometry[], instances: rea
 		}
 		return merged;
 	});
+}
+
+/** Merge meshes with the same group and material, after `MeshoptSimplifier.ready` */
+export function mergeMeshes(geometries: readonly MergeGeometry[], instances: readonly MergeInstance[]): MergedMesh[] {
+	return mergeCompacted(compactGeometries(geometries, instances), instances);
 }

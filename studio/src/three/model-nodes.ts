@@ -5,7 +5,7 @@ import * as z from 'zod';
 import type { NodeReference } from '@/three/project-schema';
 
 /** A node of a loaded model, by the names and CAD instance IDs its file records */
-type ModelNode = {
+export type ModelNode = {
 	readonly object: Object3D;
 	readonly path: readonly string[];
 	readonly id: readonly string[] | undefined;
@@ -40,7 +40,7 @@ function instanceId(object: Object3D): readonly string[] | undefined {
 }
 
 /** The nodes of a model with names kept by `keepNodeNames()`, parents before their children */
-function modelNodes(model: Object3D): ModelNode[] {
+export function modelNodes(model: Object3D): ModelNode[] {
 	const nodes: ModelNode[] = [];
 	const visit = (object: Object3D, path: readonly string[]) => {
 		const name: unknown = object.userData['nodeName'];
@@ -63,12 +63,15 @@ const sameNames = (a: readonly string[], b: readonly string[]) =>
  * The node a reference names: by its ID when the model records IDs, so renamed nodes still match, and by its path
  * otherwise. `undefined` when it isn't in the model, or its path matches more than one node.
  */
-function findNode(nodes: readonly ModelNode[], { path, id }: NodeReference): Object3D | undefined {
+export function findNode<Node extends ModelNode>(
+	nodes: readonly Node[],
+	{ path, id }: NodeReference,
+): Node | undefined {
 	const recordsIds = id !== undefined && nodes.some((node) => node.id !== undefined);
 	const matches = nodes.filter((node) =>
 		recordsIds ? node.id !== undefined && sameNames(node.id, id) : sameNames(node.path, path),
 	);
-	return matches.length === 1 ? matches[0]!.object : undefined;
+	return matches.length === 1 ? matches[0] : undefined;
 }
 
 /**
@@ -86,7 +89,7 @@ export function splitParts(
 	const warnings: string[] = [];
 	const found = parts.map(({ name, nodes: references }) =>
 		references?.flatMap((reference) => {
-			const object = findNode(nodes, reference);
+			const object = findNode(nodes, reference)?.object;
 			if (object === undefined) {
 				warnings.push(`${name}'s node \`${reference.path.at(-1)}\` isn't in \`${file}\``);
 				return [];

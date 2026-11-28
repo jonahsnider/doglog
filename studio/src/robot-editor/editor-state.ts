@@ -1,0 +1,151 @@
+// The Robot editor's robots while they're edited, with undo, and saving them to the project's config
+import { createAtom } from '@tanstack/store';
+import { type ParseError, parse } from 'jsonc-parser';
+import * as z from 'zod';
+import { createId } from '@/lib/random-id';
+import { type DraftRobot, editConfig } from '@/robot-editor/config-edits';
+import { projectSchema, type RobotJson } from '@/three/project-schema';
+import { projectFileReader, type RobotProject, writeRobotConfig } from '@/three/robot-projects';
+
+type ConfigFile = 'doglog.jsonc' | 'doglog.json';
+
+export type EditorSession = {
+	readonly project: RobotProject;
+	readonly file: ConfigFile;
+	/** The file's text as it was read, or last saved */
+	readonly text: string;
+	/** The robots in `text` */
+	readonly saved: readonly DraftRobot[];
+	readonly past: readonly (readonly DraftRobot[])[];
+	readonly draft: readonly DraftRobot[];
+	readonly future: readonly (readonly DraftRobot[])[];
+	/** The key of the robot being edited */
+	readonly robot: string;
+};
+
+export const sessionAtom = createAtom<EditorSession | undefined>(undefined);
+
+/** The nodes selected in the model, and the part they're the nodes of, or the part picked in the inspector */
+export type Selection = { readonly nodes: readonly number[]; readonly part: string | undefined };
+export const selectionAtom = createAtom<Selection>({ nodes: [], part: undefined });
+/** The node a click on the robot would select, see `pickedNode()` */
+export const hoverAtom = createAtom<number | undefined>(undefined);
+
+const decoder = new TextDecoder();
+const writtenRobots = z.object({ robots: z.array(z.custom<RobotJson>()) });
+
+async function readConfig(project: RobotProject): Promise<{ file: ConfigFile; text: string } | undefined> {
+	const read = projectFileReader(project);
+	for (const file of ['doglog.jsonc', 'doglog.json'] as const) {
+		// oxlint-disable-next-line no-await-in-loop -- `doglog.jsonc` is used when both are present
+		const contents = await read(file);
+		if (contents !== undefined) {
+			return { file, text: decoder.decode(contents) };
+		}
+	}
+	return undefined;
+}
+
+function robotsIn(text: string): RobotJson[] {
+	const errors: ParseError[] = [];
+	const json: unknown = parse(text, errors, { allowTrailingComma: true });
+	if (errors.length > 0 || !projectSchema.safeParse(json).success) {
+		throw new Error("The project's config isn't valid, fix it before editing its robots");
+	}
+	// As written, not as the schema transforms it, ex. a square robot's `dimensions` stay one number
+	return writtenRobots.parse(json).robots;
+}
+
+/** Start editing a project's robot, throws when its config can't be read */
+export async function openEditor(project: RobotProject): Promise<void> {
+	const config = await readConfig(project);
+	if (config === undefined) {
+		throw new Error(`${project.name}'s project doesn't have a doglog.jsonc to edit`);
+	}
+	const saved = robotsIn(config.text).map((json) => ({ key: createId(), json }));
+	sessionAtom.set({
+		project,
+		...config,
+		saved,
+		past: [],
+		draft: saved,
+		future: [],
+		robot: saved.find(({ json }) => json.name === project.name)?.key ?? saved[0]!.key,
+	});
+	selectionAtom.set({ nodes: [], part: undefined });
+	hoverAtom.set(undefined);
+}
+
+export function closeEditor(): void {
+	sessionAtom.set(undefined);
+}
+
+/** The robot being edited, or the first when it was removed, ex. by undoing adding it */
+export function editedRobot(session: EditorSession): DraftRobot {
+	return session.draft.find(({ key }) => key === session.robot) ?? session.draft[0]!;
+}
+
+function change(draft: readonly DraftRobot[]): void {
+	const session = sessionAtom.get()!;
+	sessionAtom.set({ ...session, past: [...session.past, session.draft], draft, future: [] });
+}
+
+/** Change the edited robot, as a step that can be undone */
+export function editRobot(update: (robot: RobotJson) => RobotJson): void {
+	const session = sessionAtom.get()!;
+	const { key } = editedRobot(session);
+	change(session.draft.map((robot) => (robot.key === key ? { key, json: update(robot.json) } : robot)));
+}
+
+export function selectRobot(key: string): void {
+	sessionAtom.set({ ...sessionAtom.get()!, robot: key });
+	selectionAtom.set({ nodes: [], part: undefined });
+	hoverAtom.set(undefined);
+}
+
+export function undo(): void {
+	const session = sessionAtom.get();
+	const previous = session?.past.at(-1);
+	if (session && previous) {
+		sessionAtom.set({
+			...session,
+			past: session.past.slice(0, -1),
+			draft: previous,
+			future: [session.draft, ...session.future],
+		});
+	}
+}
+
+export function redo(): void {
+	const session = sessionAtom.get();
+	const [next, ...rest] = session?.future ?? [];
+	if (session && next) {
+		sessionAtom.set({ ...session, past: [...session.past, session.draft], draft: next, future: rest });
+	}
+}
+
+export function hasUnsavedChanges(session: EditorSession | undefined): boolean {
+	return session !== undefined && JSON.stringify(session.draft) !== JSON.stringify(session.saved);
+}
+
+/**
+ * Write the draft to the project's config in place. Returns `false` without saving when the file changed since it was
+ * read, unless `replace` is set. Call it from a click, the web app asks to change the folder.
+ */
+export async function saveEditor(replace = false): Promise<boolean> {
+	const session = sessionAtom.get()!;
+	const current = await readConfig(session.project);
+	if (!replace && current?.text !== session.text) {
+		return false;
+	}
+	// Replacing changes made outside the editor keeps their comments and formatting where the draft is the same
+	const base = current?.text ?? session.text;
+	const saved =
+		base === session.text
+			? session.saved
+			: robotsIn(base).map((json, index) => ({ key: session.saved[index]?.key ?? createId(), json }));
+	const text = editConfig(base, saved, session.draft);
+	await writeRobotConfig(session.project, session.file, text);
+	sessionAtom.set({ ...sessionAtom.get()!, text, saved: session.draft });
+	return true;
+}

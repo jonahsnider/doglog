@@ -1,0 +1,69 @@
+// The Robot editor's Save button, and asking before leaving it with unsaved changes
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { Button } from '@astryxdesign/core/Button';
+import { useBlocker } from '@tanstack/react-router';
+import { useState } from 'react';
+import { toastManager } from '@/components/toast';
+import { hasUnsavedChanges, saveEditor, sessionAtom } from '@/robot-editor/editor-state';
+
+/** Ask before leaving with unsaved changes, see "Save" in the spec */
+export function LeaveDialog() {
+	const blocker = useBlocker({
+		shouldBlockFn: () => hasUnsavedChanges(sessionAtom.get()),
+		enableBeforeUnload: () => hasUnsavedChanges(sessionAtom.get()),
+		withResolver: true,
+	});
+	return (
+		<AlertDialog
+			isOpen={blocker.status === 'blocked'}
+			onOpenChange={(open) => !open && blocker.reset?.()}
+			title="Discard unsaved changes?"
+			description="The robot's changes since you last saved will be lost."
+			actionLabel="Discard"
+			onAction={() => blocker.proceed?.()}
+		/>
+	);
+}
+
+export function SaveButton({ unsaved }: { unsaved: boolean }) {
+	const [replacing, setReplacing] = useState(false);
+	const [saving, setSaving] = useState(false);
+	const save = async (replace: boolean) => {
+		setSaving(true);
+		try {
+			if (await saveEditor(replace)) {
+				setReplacing(false);
+			} else {
+				setReplacing(true);
+			}
+		} catch (error) {
+			toastManager.add({
+				type: 'error',
+				title: "Couldn't save the robot",
+				description: error instanceof Error ? error.message : String(error),
+			});
+		}
+		setSaving(false);
+	};
+	return (
+		<>
+			<Button
+				label="Save"
+				variant="primary"
+				size="sm"
+				isDisabled={!unsaved}
+				isLoading={saving}
+				onClick={() => void save(false)}
+			/>
+			<AlertDialog
+				isOpen={replacing}
+				onOpenChange={setReplacing}
+				title="The config changed"
+				description="doglog.jsonc was changed outside the editor since it was opened. Saving replaces the robots you edited, keeping other changes where they don't overlap."
+				actionLabel="Save anyway"
+				isActionLoading={saving}
+				onAction={() => void save(true)}
+			/>
+		</>
+	);
+}
