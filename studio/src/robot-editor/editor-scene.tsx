@@ -5,6 +5,7 @@ import { type RefObject, useEffect, useRef, useState } from 'react';
 import { type Camera, type Matrix4, type Mesh, Raycaster, Vector2, type Vector3 } from 'three';
 import { type Claims, type EditorModel, pickedNode } from '@/robot-editor/editor-model';
 import { editRobot, hoverAtom, selectionAtom, snapAtom } from '@/robot-editor/editor-state';
+import { BoxSelect } from '@/robot-editor/box-select';
 import { EditorGizmo } from '@/robot-editor/gizmo';
 import { hovered, NodeHighlight, selected } from '@/robot-editor/node-highlight';
 import { movePivot } from '@/robot-editor/part-edits';
@@ -184,6 +185,7 @@ export function EditorRobot({
 	return (
 		<>
 			<Picker model={model} meshes={meshes} pointable={pointable} gizmoPressedRef={gizmoPressedRef} />
+			<BoxSelect model={model} />
 			<EditorGizmo robot={robot} claims={claims} pressedRef={gizmoPressedRef} />
 			<group matrix={mount} matrixAutoUpdate={false}>
 				{inGroup(0).map((mesh) => (

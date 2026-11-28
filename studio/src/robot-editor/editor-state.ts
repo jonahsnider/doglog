@@ -36,6 +36,10 @@ export const hoverAtom = createAtom<number | undefined>(undefined);
 export const gizmoModeAtom = createAtom<'translate' | 'rotate'>('translate');
 /** The part whose pivot moves to the next point clicked on the robot, see "Snap to point" */
 export const snapAtom = createAtom<string | undefined>(undefined);
+/** Whether dragging over the 3D view draws a box to select nodes in, instead of orbiting */
+export const boxSelectAtom = createAtom(false);
+/** The box being drawn, in pixels from the 3D view's corner */
+export const boxAtom = createAtom<{ left: number; top: number; width: number; height: number } | undefined>(undefined);
 
 const decoder = new TextDecoder();
 const writtenRobots = z.object({ robots: z.array(z.custom<RobotJson>()) });

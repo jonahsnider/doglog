@@ -177,3 +177,27 @@ export function selectedPart(
 			: (claims?.claimed.findIndex((claimed) => nodes.every((node) => claimed.includes(node))) ?? -1);
 	return index === -1 ? undefined : index;
 }
+
+/**
+ * The nodes a box on screen holds whole, at the level a click would select with `selection` selected, see
+ * `pickedNode()`. `holds` is given each mesh's bounds once `mount` places the model.
+ */
+export function nodesInBox(
+	model: EditorModel,
+	mount: Matrix4,
+	holds: (bounds: Box3) => boolean,
+	selection: ReadonlySet<number>,
+): number[] {
+	model.root.matrix.copy(mount);
+	model.root.matrixAutoUpdate = false;
+	model.root.updateMatrixWorld(true);
+	const nodeOf = nodeLookup(model.nodes);
+	const whole = new Map<number, boolean>();
+	model.root.traverse((object) => {
+		if (isMesh(object)) {
+			const picked = pickedNode(model, nodeOf(object), selection);
+			whole.set(picked, whole.get(picked) !== false && holds(new Box3().setFromObject(object)));
+		}
+	});
+	return [...whole].flatMap(([node, inside]) => (inside ? [node] : []));
+}

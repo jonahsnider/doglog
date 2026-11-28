@@ -112,7 +112,7 @@ Clicking the robot in the 3D view SHALL select the top-level node of the clicked
 
 ### Requirement: Box select
 
-The 3D view SHALL offer a box select tool, toggled by a button or B. Dragging a rectangle with it MUST select the nodes inside it at the level a click would select, replacing the selection, or adding to it while Shift is held.
+The 3D view SHALL offer a box select tool, toggled by a button or B. Dragging a rectangle with it MUST select the nodes wholly inside it at the level a click would select, replacing the selection, or adding to it while Shift is held. While it's on, the left button MUST draw boxes instead of orbiting, and clicking still selects.
 
 #### Scenario: Moving half of a flat intake
 
