@@ -53,3 +53,13 @@ The 3D field model SHALL add at most about 1 MB to the app as downloaded, and a 
 - **GIVEN** a field widget in 3D showing a robot, its parts, and a path
 - **WHEN** the user plays back a match
 - **THEN** the field widget updates at 60 frames per second
+
+### Requirement: Raw CAD robots
+
+Robot widgets, field widgets in 3D, and the [Robot editor](../robot-editor/spec.md) SHALL draw robots from CAD exported straight from a CAD tool, without optimizing it, ex. a full robot of about 3 million triangles in about 40,000 primitives. They SHOULD render it at 60 frames per second while playing back on a typical school laptop with integrated graphics, and MAY draw its surfaces up to 0.2 mm from the CAD to do so.
+
+#### Scenario: Straight CAD export
+
+- **GIVEN** a robot widget showing a robot whose model is a 160 MB CAD export of the whole robot
+- **WHEN** the user plays back a match
+- **THEN** the robot's parts move smoothly, and the camera can be orbited without stutter

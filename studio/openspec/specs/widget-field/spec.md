@@ -46,7 +46,7 @@ The field widget SHALL offer these roles, the inferred one first: single poses a
 
 ### Requirement: 3D roles
 
-Single `Pose3d` entries SHALL also offer a Camera role. `Pose3d` arrays SHALL offer a parts role, inferred instead of points or a path when the last part of their name contains "component" (ignoring case). Mechanisms SHALL offer the robot widget's plane roles, XZ plane first. Cameras, parts, and mechanisms MUST only be drawn in 3D, and the legend MUST mark them "3D only" in 2D.
+Single `Pose3d` entries SHALL also offer a Camera role, and [part roles](../widget-robot/spec.md#requirement-part-roles) for their connected robot. `Pose3d` arrays SHALL offer a parts role, inferred instead of points or a path when the last part of their name contains "component" (ignoring case). Mechanisms SHALL offer the robot widget's plane roles, XZ plane first. Cameras, parts, and mechanisms MUST only be drawn in 3D, and the legend MUST mark them "3D only" in 2D.
 
 #### Scenario: Component poses
 
@@ -740,7 +740,7 @@ The Field legend row's context menu SHALL offer **Show as** when the binding has
 
 ### Requirement: Parts and mechanisms on robots
 
-Parts and mechanism bindings SHALL be drawn on the robots or ghosts they're connected from, as the robot widget draws them: parts move the Robot's parts by index, and mechanisms are drawn on their plane. Connecting from the legend MUST attach them instead of drawing lines. With exactly one robot, unconnected parts and mechanisms MUST be drawn on it, and otherwise not drawn, with a note to connect them. A robot MUST use its first parts binding that isn't hidden.
+Parts, part role, and mechanism bindings SHALL be drawn on the robots or ghosts they're connected from, as the robot widget draws them: part roles move their part, parts move other parts by index, and mechanisms are drawn on their plane. Connecting from the legend MUST attach them instead of drawing lines. With exactly one robot, unconnected parts and mechanisms MUST be drawn on it, and otherwise not drawn, with a note to connect them. A robot MUST use its first parts binding that isn't hidden.
 
 #### Scenario: One robot
 
@@ -760,6 +760,21 @@ Parts and mechanism bindings SHALL be drawn on the robots or ghosts they're conn
 - **WHEN** the user drags between the handles of `/Drive/Pose` and `/Robot/Components`, as parts, in either direction
 - **THEN** `/Robot/Components` is attached to the robot
 - **AND** the connection to `/Vision/SeenTags` is kept
+
+### Requirement: Parts from robot configs on the field
+
+In 3D, each robot SHALL list its Robot's [parts from robot configs](../widget-robot/spec.md#requirement-parts-from-robot-configs) as bindings connected to it, from its own binding's source, saved as the robot widget does. Ghosts MUST NOT list them, so a setpoint ghost doesn't show measured mechanism positions; their parts only move from bindings connected to them. Each robot's part bindings MUST be grouped under its legend row, collapsed by default, with the number of parts, ex. "6 parts".
+
+#### Scenario: Robot and setpoint
+
+- **GIVEN** a field widget in 3D showing `/Drive/Pose` as a robot and `/Drive/Setpoint` as a ghost, both of a Robot whose part "Intake" has the entry `/Robot/Intake/Pose`
+- **THEN** `/Drive/Pose` has a collapsed "1 part" group, and its intake is moved by `/Robot/Intake/Pose`
+- **AND** the ghost's intake is drawn where the CAD placed it
+
+#### Scenario: Two logs
+
+- **GIVEN** a field widget in 3D showing `/Drive/Pose` from `qual12.wpilog` and from `qual18.wpilog` as robots
+- **THEN** each robot's parts are moved by the entries in its own log
 
 ### Requirement: 3D drawings
 

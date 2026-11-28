@@ -1,0 +1,254 @@
+# robot-editor Specification
+
+## Purpose
+
+Define the Robot editor, where teams turn one CAD export of their robot into a robot in its project's `doglog.jsonc`: placing the model on the robot's origin, picking which nodes of the model move as parts, and naming the entry that moves each part. It writes the [robot config](../widget-robot/spec.md#requirement-robot-config) so teams don't need to split their CAD into separate files or edit transforms by hand.
+
+## Requirements
+
+### Requirement: Change any guess
+
+Every value the Robot editor guesses SHALL be changeable in the editor: the up axis, the front, the drivebase's center, the floor, pivots, parents, and dimensions. A guess MUST NOT be applied again over a value the user changed, except when the user asks for it, ex. with "Center drivebase".
+
+#### Scenario: Off-center drivebase CAD
+
+- **GIVEN** a robot whose CAD has a wheel lower than the others, so its drivebase is centered wrong
+- **WHEN** the user moves the mount with the gizmo and saves
+- **THEN** the robot keeps the user's mount the next time the editor opens it
+
+### Requirement: Open the editor
+
+The Robot editor SHALL be a page of its own, like Tuning, that MUST NOT be listed with the dashboards or in the sidebar's pages. It SHALL be opened from a robot project's row in Settings ("Edit"), from the robot widget's Robot option menu ("Edit robot…", for the picked robot), from the command palette, and when [setting up a robot from CAD](../widget-robot/spec.md#requirement-set-up-a-robot-from-cad). Robots that aren't in a project, like the swerve drivebase, MUST NOT be offered for editing.
+
+#### Scenario: Edit from the Robot option
+
+- **GIVEN** a robot widget showing the robot "581 2026"
+- **WHEN** the user picks "Edit robot…" from its Robot option
+- **THEN** the Robot editor opens with "581 2026"
+
+### Requirement: Editor on phones
+
+The Robot editor MUST NOT be offered in the phone layout. Opening it there, ex. from a link, MUST say to use a bigger window instead.
+
+#### Scenario: Robot option on a phone
+
+- **GIVEN** the phone layout
+- **WHEN** the user opens a robot widget's Robot option
+- **THEN** "Edit robot…" isn't offered
+
+### Requirement: Editor layout
+
+The Robot editor SHALL show the model's node tree on one side, the robot in 3D in the middle, and an inspector for the robot or the selected part on the other side, with the entry browser and timeline available as on a dashboard. The 3D view MUST use the [robot widget's scene, camera, and view cube](../widget-robot/spec.md#requirement-3d-scene).
+
+#### Scenario: Open the editor
+
+- **WHEN** the user opens the Robot editor
+- **THEN** the node tree, the robot, and the robot's settings in the inspector are shown
+
+### Requirement: One robot at a time
+
+The Robot editor SHALL edit one robot of a project at a time, with a picker for the project's robots. It MUST offer "New robot", which asks for its name and its model from the project folder's `.glb` files, and "Delete robot", which asks first. A robot's name MUST be different from the project's other robots.
+
+#### Scenario: Practice robot
+
+- **GIVEN** the Robot editor showing "581 2026" in a project with "581 2026 Practice"
+- **WHEN** the user picks "581 2026 Practice"
+- **THEN** the editor shows the practice robot
+
+### Requirement: What the editor edits
+
+The Robot editor SHALL edit a robot's `name`, `model`, `mount`, `dimensions`, and `parts`. It MUST keep the robot's `devices` and every other key, comment, and formatting in the file it doesn't change.
+
+#### Scenario: Hand-written devices
+
+- **GIVEN** a robot whose `devices` have a comment above them
+- **WHEN** the user moves a part's pivot and saves
+- **THEN** `devices` and the comment are unchanged in `doglog.jsonc`
+
+### Requirement: Orient a new robot's model
+
+When a robot's model is picked, the Robot editor SHALL ask which way is up, from the model's six axes, preselecting the axis the model is shortest along, then which way is the robot's front, from the four that are left. It SHALL then set `mount` so the drivebase is centered on the robot's origin in X and Y, and the model rests on the floor. The drivebase MUST be found from the parts touching the floor, ex. wheels, so mechanisms that stick out, like a deployed intake, don't move the origin.
+
+#### Scenario: Z-up CAD export
+
+- **GIVEN** a CAD export with +Z up, its origin at a corner of the frame
+- **WHEN** the user picks it as a new robot's model, keeps +Z as up, and picks its -Y side as the front
+- **THEN** the robot is drawn with its front facing +X, centered on the grid, resting on the floor
+
+#### Scenario: Deployed intake
+
+- **GIVEN** a CAD export whose intake is deployed 0.3 m past the front of the frame
+- **WHEN** the user picks it as a new robot's model
+- **THEN** the robot's origin is centered between its wheels, not on the whole model
+
+### Requirement: Adjust the mount
+
+The inspector SHALL show the robot's `mount` as number fields in the [robot config's units](../widget-robot/spec.md#requirement-transforms-in-robot-configs), and the 3D view SHALL offer a gizmo to move and rotate the model, along with buttons to center the drivebase again, center the selected nodes, and set the model on the floor.
+
+#### Scenario: Raise the robot
+
+- **WHEN** the user drags the gizmo's Z arrow up by 0.05 m
+- **THEN** the `mount` Z field shows 0.05 more, and the whole robot moves up
+
+### Requirement: Node tree
+
+The node tree SHALL show the model's nodes nested as in the file, by the names in the file, and MUST be searchable by name. Nodes claimed by a part MUST show the part's name, and nodes inside them that aren't claimed by another part MUST show they move with it.
+
+#### Scenario: Search
+
+- **GIVEN** a model with a node "Intake <1>" three levels deep
+- **WHEN** the user searches "intake"
+- **THEN** the tree shows "Intake <1>" with the nodes above it
+
+### Requirement: Pick nodes in 3D
+
+Clicking the robot in the 3D view SHALL select the top-level node of the clicked surface, and clicking inside the selected node again MUST select the next node down toward the clicked surface. ⌘-clicking (Ctrl-clicking on Windows and Linux) or Shift-clicking MUST add to the selection, in the 3D view and in the node tree. Selecting a node in either MUST select it in the other, scrolling the tree to it.
+
+#### Scenario: Drill down
+
+- **GIVEN** a model whose "Superstructure <1>" holds "Arm <1>", which holds "Wrist <1>"
+- **WHEN** the user clicks the wrist three times
+- **THEN** "Superstructure <1>", then "Arm <1>", then "Wrist <1>" are selected
+
+### Requirement: Box select
+
+The 3D view SHALL offer a box select tool, toggled by a button or B. Dragging a rectangle with it MUST select the nodes inside it at the level a click would select, replacing the selection, or adding to it while Shift is held.
+
+#### Scenario: Moving half of a flat intake
+
+- **GIVEN** an intake assembly of 239 loose parts, some fixed to the frame and some sliding
+- **WHEN** the user drills into the intake, turns on box select, and drags a rectangle around the sliding parts
+- **THEN** the sliding parts are selected, ready to make into one part
+
+### Requirement: Hover highlight
+
+Once the Robot editor has prepared the model to be pointed at, hovering over the robot in the 3D view SHALL highlight the node a click would select. The editor MUST stay responsive while it prepares, without highlighting until it's ready.
+
+#### Scenario: Large model
+
+- **GIVEN** a robot model with millions of triangles
+- **WHEN** the editor opens it
+- **THEN** the robot can be orbited and clicked right away, and hovering highlights nodes once it's ready
+
+### Requirement: Create a part
+
+With nodes selected, the inspector SHALL offer "Make part", which asks for the part's name, different from the robot's other parts, and creates a part claiming the selected nodes. When every selected node is inside nodes another part claims, the new part's `parent` MUST default to that part. Selecting a part's nodes MUST select the part in the inspector, which offers to add or remove its nodes and to delete the part.
+
+#### Scenario: Wrist inside the arm
+
+- **GIVEN** a part "Arm" claiming "Arm <1>"
+- **WHEN** the user selects "Wrist <1>", inside "Arm <1>", and makes it a part named "Wrist"
+- **THEN** "Wrist" is moved by its own entry instead of with the arm's nodes
+- **AND** its parent is "Arm"
+
+#### Scenario: Flat assembly
+
+- **GIVEN** an arm made of eight loose parts at the top of the model
+- **WHEN** the user Shift-clicks all eight and picks "Make part"
+- **THEN** one part claims all eight nodes
+
+### Requirement: Which nodes can be claimed
+
+Parts SHALL [refer to their nodes](../widget-robot/spec.md#requirement-part-nodes) by path and, when the model records them, by ID. A node another part claims MUST NOT be claimed again, but a node inside it MAY be. A node with a sibling of the same name and no ID MUST NOT be claimed, and the editor MUST say it can't be told apart from its sibling.
+
+#### Scenario: Repeated part names without IDs
+
+- **GIVEN** a model without IDs whose assembly has two nodes named "Wheel"
+- **WHEN** the user selects one of them
+- **THEN** "Make part" is unavailable, and the editor says the node can't be told apart from another "Wheel" beside it
+
+### Requirement: Set a part's pivot
+
+A new part's `origin` SHALL default to the center of its nodes' combined bounds, with no rotation. The inspector SHALL show `origin` as number fields, and the 3D view SHALL offer a gizmo to move and rotate the pivot and "Snap to point", which moves the pivot to the next point the user clicks on the robot.
+
+#### Scenario: Snap the arm's pivot to its shaft
+
+- **GIVEN** the part "Arm" is selected
+- **WHEN** the user picks "Snap to point" and clicks the end of the arm's shaft
+- **THEN** the arm's `origin` is that point
+
+### Requirement: Part entry and parent
+
+The inspector SHALL let the user set a part's `entry`, completing names of `Pose3d` entries in the shown source, or by dropping a `Pose3d` entry from the entry browser on it. It SHALL also let the user set the part's `parent` from the robot's other parts, without making a cycle, and its `min` and `max`.
+
+#### Scenario: Drop an entry
+
+- **GIVEN** the part "Intake" is selected
+- **WHEN** the user drags `/Robot/Intake/Pose` from the entry browser onto the entry field
+- **THEN** the part's `entry` is `/Robot/Intake/Pose`
+
+### Requirement: Parts from separate models
+
+Parts with their own `model` SHALL be listed and edited like other parts, except their nodes, which MUST NOT be changed.
+
+#### Scenario: Converted robot
+
+- **GIVEN** a robot converted from an AdvantageScope config, whose parts each have a `model`
+- **WHEN** the user selects "Part 0"
+- **THEN** its name, entry, parent, pivot, and limits can be edited, but not its nodes
+
+### Requirement: Measure dimensions
+
+The inspector SHALL show the robot's `dimensions`, and offer "Measure", which sets them to the length and width of the selected nodes, or of the whole model at its CAD placement when none are selected.
+
+#### Scenario: Measure the bumpers
+
+- **GIVEN** a robot model whose bumpers are 0.86 m long and 0.79 m wide, and whose intake is deployed past them
+- **WHEN** the user selects the bumpers' node and picks "Measure"
+- **THEN** `dimensions` is 0.86 long and 0.79 wide
+
+### Requirement: Preview with logs
+
+The Robot editor SHALL draw parts as robot widgets would at the cursor, moved by their entries from the shown source. A "Show CAD placement" toggle MUST draw every part where the CAD placed it instead. The inspector MUST show the selected part's pose at the cursor.
+
+#### Scenario: Check the arm's pivot
+
+- **GIVEN** the part "Arm" with entry `/Robot/Arm/Pose`, and a log where the arm raises
+- **WHEN** the user scrubs the timeline
+- **THEN** the arm rotates around its pivot in the 3D view
+
+### Requirement: Flattened models
+
+When a robot's model looks flattened, with only one or two nodes holding meshes, the Robot editor SHALL say parts can't be picked from it, and explain how to compress a model without flattening its nodes.
+
+#### Scenario: Over-optimized export
+
+- **WHEN** the user picks a model whose meshes were all merged into one node
+- **THEN** the editor says the model has no nodes to pick parts from, and how to export or compress it to keep them
+
+### Requirement: Nodes missing from the model
+
+Parts whose nodes [aren't in the model](../widget-robot/spec.md#requirement-nodes-missing-from-a-model) SHALL be marked in the inspector, which MUST offer to pick their nodes again.
+
+#### Scenario: Subassembly inserted again
+
+- **GIVEN** a part "Intake" claiming "Intake <1>", which was deleted and inserted again in the CAD, so a new export has "Intake <2>" with a new ID
+- **WHEN** the user opens the Robot editor
+- **THEN** "Intake" is marked as missing its node, with a button to pick it again
+
+### Requirement: Undo
+
+The Robot editor SHALL undo and redo every change since it was opened, with ⌘Z and ⇧⌘Z (Ctrl+Z and Ctrl+Shift+Z or Ctrl+Y on Windows and Linux), including changes made before saving.
+
+#### Scenario: Undo after saving
+
+- **GIVEN** the user moved a pivot and saved
+- **WHEN** the user presses ⌘Z
+- **THEN** the pivot moves back, and there are unsaved changes
+
+### Requirement: Save
+
+The Robot editor SHALL save only when the user presses Save, writing its changes to the project's `doglog.jsonc` or `doglog.json` in place. Leaving the editor with unsaved changes MUST ask first. When the file changed since the editor read it, Save MUST ask before replacing those changes. The web app MUST ask to be allowed to change the project's folder when it can't yet.
+
+#### Scenario: Edited outside Studio
+
+- **GIVEN** the Robot editor with unsaved changes
+- **AND** the user edited `doglog.jsonc` in a text editor
+- **WHEN** the user presses Save
+- **THEN** Studio says the file changed and asks whether to replace it
+
+#### Scenario: Leave with unsaved changes
+
+- **GIVEN** the Robot editor with unsaved changes
+- **WHEN** the user opens a dashboard
+- **THEN** Studio asks whether to discard the changes first

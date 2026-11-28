@@ -8,7 +8,7 @@ Define the robot widget, which shows a robot's mechanisms and CAD model at the c
 
 ### Requirement: Robot inputs
 
-The robot widget SHALL accept `Mechanism2d` entries and `Pose3d[]` entries, and any number of them MAY be bound.
+The robot widget SHALL accept `Mechanism2d`, `Pose3d`, and `Pose3d[]` entries, and any number of them MAY be bound.
 
 #### Scenario: Mechanism and parts
 
@@ -198,7 +198,7 @@ In 3D, the center of a mechanism canvas's bottom edge SHALL be at the robot's or
 
 ### Requirement: Robot
 
-The robot widget SHALL have a Robot option, whose default is "Swerve drivebase": a 0.9 m square frame with bumpers and four swerve modules, drawn without a model. Its other choices SHALL be the robots of the projects added on the device, shared by every widget and dashboard. The option's menu MUST offer "Add project…", and "Remove project" to remove the picked robot's project with all its robots. Robots MUST only be drawn in 3D.
+The robot widget SHALL have a Robot option, whose default is "Swerve drivebase": a 0.9 m square frame with bumpers and four swerve modules, drawn without a model. Its other choices SHALL be the robots of the projects added on the device, shared by every widget and dashboard. The option's menu MUST offer "Add project…", "Edit robot…" ([Robot editor](../robot-editor/spec.md)), and "Remove project" to remove the picked robot's project with all its robots. Robots MUST only be drawn in 3D.
 
 #### Scenario: Default robot
 
@@ -228,13 +228,19 @@ A new robot widget SHALL start with the robot picked last on the device, from a 
 
 ### Requirement: Robot projects
 
-A robot project SHALL be a folder with a `doglog.jsonc` or `doglog.json` file in it, and `doglog.jsonc` MUST be used when both are present. Both MUST allow comments and trailing commas, and a published JSON schema MUST describe them so editors can validate them. Project files MUST be read where they are, so changes to them are used the next time the robot is loaded without adding the project again.
+A robot project SHALL be a folder with a `doglog.jsonc` or `doglog.json` file in it, and `doglog.jsonc` MUST be used when both are present. Both MUST allow comments and trailing commas, and a published JSON schema MUST describe them so editors can validate them. Project files MUST be read where they are, so changes to them are used the next time the robot is loaded without adding the project again. When the Robot editor saves a robot, every widget showing it MUST load it again right away.
 
 #### Scenario: Robot code repository
 
 - **GIVEN** a robot project with `doglog.jsonc` next to `build.gradle`, and models in a `cad` folder
 - **WHEN** the user adds the project
 - **THEN** its robot is drawn using the models in `cad`
+
+#### Scenario: Save in the Robot editor
+
+- **GIVEN** a dashboard with a robot widget showing "581 2026"
+- **WHEN** the user moves the arm's pivot in the Robot editor and saves
+- **THEN** the robot widget draws the arm at its new pivot
 
 ### Requirement: Pick a robot project's folder
 
@@ -273,11 +279,11 @@ Dropping a robot project's folder anywhere on the app window SHALL add it as "Ad
 
 ### Requirement: Dropped folders
 
-A dropped folder with a `doglog.jsonc` or `doglog.json`, or an AdvantageScope robot's `config.json` and `model.glb`, SHALL be added as a robot project instead of opening logs in it. A dropped folder that has no logs and isn't a robot project MUST say so instead of doing nothing.
+A dropped folder with a `doglog.jsonc` or `doglog.json`, or an AdvantageScope robot's `config.json` and `model.glb`, SHALL be added as a robot project instead of opening logs in it. A dropped folder that has no logs and isn't a robot project MUST offer to [set up a robot from CAD](#requirement-set-up-a-robot-from-cad) when it has `.glb` files, and say so otherwise instead of doing nothing.
 
 #### Scenario: Drop a folder that isn't a project
 
-- **WHEN** the user drops a folder with no logs, `doglog.jsonc`, `doglog.json`, or AdvantageScope robot files on the window
+- **WHEN** the user drops a folder with no logs, `doglog.jsonc`, `doglog.json`, AdvantageScope robot files, or `.glb` files on the window
 - **THEN** nothing is added, and a message says the folder has no logs and isn't a robot project
 
 ### Requirement: Create a config from AdvantageScope robots
@@ -290,6 +296,18 @@ When an added or dropped folder has no `doglog.jsonc`, `doglog.json`, or `config
 - **WHEN** the user adds the robot code's folder and accepts the offer
 - **THEN** `doglog.jsonc` is created in the robot code with the robot "2026" using `ascope_assets/Robot_2026/model.glb`
 - **AND** the project is added with that robot
+
+### Requirement: Set up a robot from CAD
+
+When an added or dropped folder has no `doglog.jsonc`, `doglog.json`, `config.json`, or AdvantageScope robot folders, but has `.glb` files in it or in its folders, Studio SHALL offer to set up a robot from them. Accepting MUST open the [Robot editor](../robot-editor/spec.md) with a new robot using the model, after asking which model when there are several. Saving MUST create `doglog.jsonc` and add the project; leaving without saving MUST add nothing.
+
+#### Scenario: Straight CAD export
+
+- **GIVEN** robot code with `cad/robot.glb` and no robot config
+- **WHEN** the user adds the robot code's folder and accepts the offer
+- **THEN** the Robot editor opens with a new robot using `cad/robot.glb`
+- **WHEN** the user names the robot "581 2026" and saves
+- **THEN** `doglog.jsonc` is created in the robot code, and the project is added with "581 2026"
 
 ### Requirement: Robot projects on the web
 
@@ -309,7 +327,7 @@ A robot project whose files aren't valid SHALL NOT be drawn, and the widget MUST
 
 #### Scenario: Folder without a config
 
-- **WHEN** the user picks "Add project…" and chooses a folder without `doglog.jsonc`, `doglog.json`, or an AdvantageScope robot's `config.json`
+- **WHEN** the user picks "Add project…" and chooses a folder without `doglog.jsonc`, `doglog.json`, an AdvantageScope robot's `config.json`, or `.glb` files
 - **THEN** nothing is added, and a message says the folder doesn't have a `doglog.jsonc`
 
 #### Scenario: Unknown key
@@ -320,7 +338,7 @@ A robot project whose files aren't valid SHALL NOT be drawn, and the widget MUST
 
 ### Requirement: Robot config
 
-Each of a project's robots SHALL have a `name`, an optional glTF binary `model` of the robot's body, drawing the swerve drivebase without one, an optional `mount`, an optional list of `parts`, each with its own `model` and `origin`, and optional `dimensions`. Model paths MUST be relative to the project's folder. `mount` MUST move every model from the CAD's coordinates into the robot's, and each part's `origin` MUST be the pose of its pivot in the robot's coordinates, where the CAD placed it.
+Each of a project's robots SHALL have a `name`, an optional glTF binary `model` of the robot, drawing the swerve drivebase without one, an optional `mount`, an optional list of `parts`, and optional `dimensions`. Model paths MUST be relative to the project's folder. `mount` MUST move every model from the CAD's coordinates into the robot's. Each of its `parts` follows the [part config](#requirement-part-config).
 
 ```jsonc
 {
@@ -331,8 +349,21 @@ Each of a project's robots SHALL have a `name`, an optional glTF binary `model` 
 			"model": "cad/robot.glb",
 			"mount": { "z": 0.05, "roll": 90 },
 			"parts": [
-				{ "model": "cad/elevator.glb", "origin": { "x": 0.1, "z": 0.2 }, "min": { "z": 0.2 }, "max": { "z": 1.3 } },
-				{ "model": "cad/arm.glb", "origin": { "x": 0.1, "z": 0.9 } },
+				{
+					"name": "Elevator",
+					"nodes": [{ "path": ["Main Assembly", "Elevator <1>"], "id": ["MwpvYCXyM1r6B45i/"] }],
+					"entry": "/Robot/Elevator/Pose",
+					"origin": { "x": 0.1, "z": 0.2 },
+					"min": { "z": 0.2 },
+					"max": { "z": 1.3 },
+				},
+				{
+					"name": "Arm",
+					"nodes": [{ "path": ["Main Assembly", "Elevator <1>", "Arm <1>"] }],
+					"entry": "/Robot/Arm/Pose",
+					"parent": "Elevator",
+					"origin": { "x": 0.1, "z": 0.9 },
+				},
 			],
 		},
 	],
@@ -341,8 +372,46 @@ Each of a project's robots SHALL have a `name`, an optional glTF binary `model` 
 
 #### Scenario: CAD placement
 
-- **GIVEN** a robot with an arm part, and no `Pose3d[]` entry bound
+- **GIVEN** a robot with an arm part, and no pose for it
 - **THEN** the arm is drawn where the CAD placed it
+
+### Requirement: Part config
+
+Each part SHALL have a `name`, different from the robot's other parts, and exactly one of `nodes`, [nodes of the robot's model](#requirement-part-nodes), or `model`, a model of its own. It SHALL have an `origin`, the pose of its pivot in the robot's coordinates where the CAD placed it, and MAY have an `entry`, a `parent`, `min`, and `max`. The robot's body SHALL be the nodes of its model that no part claims.
+
+#### Scenario: Same part name twice
+
+- **GIVEN** a robot with two parts named `Arm`
+- **THEN** the robot project is invalid, and says `robots.0.parts` in `doglog.jsonc` names two parts `Arm`
+
+### Requirement: Part nodes
+
+A part's `nodes` SHALL list the nodes it claims, each by its `path`, the names in the file from the model's root to it, and MAY add its `id`, the path of CAD instance IDs Onshape exports record. A node MUST be found by its `id` when the model records IDs, and by its `path` otherwise, so renamed nodes and models compressed without IDs still match. A part claims everything inside its nodes, except nodes another part claims inside them. The same node MUST NOT be claimed twice.
+
+#### Scenario: Renamed subassembly
+
+- **GIVEN** a part claiming `Intake <1>` by its path and ID
+- **WHEN** the team renames the subassembly `Intake V2 <1>` and exports the model again
+- **THEN** the part still draws the intake
+
+#### Scenario: Wrist inside the arm
+
+- **GIVEN** a part "Arm" claiming `Arm <1>`, and a part "Wrist" claiming `Wrist <1>` inside it
+- **THEN** the wrist is drawn with the part "Wrist", not with "Arm"
+
+#### Scenario: Same node twice
+
+- **GIVEN** two parts claiming `Arm <1>`
+- **THEN** the robot project is invalid, and says the second part's `nodes` in `doglog.jsonc` claims a node "Arm" already claims
+
+### Requirement: Nodes missing from a model
+
+A part node that isn't in the model, or whose `path` matches more than one node, SHALL NOT make the project invalid. The robot MUST be drawn without that node, and robot widgets, field widgets, and the [Robot editor](../robot-editor/spec.md) MUST say which part's node is missing, ex. "Intake's node `Intake <1>` isn't in `cad/robot.glb`".
+
+#### Scenario: Deleted subassembly
+
+- **GIVEN** a robot whose part "Intake" claims `Intake <1>`, which isn't in a new export of the model
+- **THEN** the rest of the robot is drawn, with a note that Intake's node `Intake <1>` isn't in `cad/robot.glb`
 
 ### Requirement: Robot dimensions
 
@@ -417,24 +486,100 @@ Transforms in robot configs (`mount` and `origin`) SHALL be written as `x`, `y`,
 - **GIVEN** a robot whose `mount` has a `yaw` of 90
 - **THEN** the front of the CAD model faces the robot's left
 
-### Requirement: Robot parts
+### Requirement: Part roles
 
-The first `Pose3d[]` entry that isn't hidden SHALL move the robot's parts: the pose at each index MUST place the pivot of the part at the same index, in the robot's coordinates, as AdvantageScope's component poses do. Parts without a pose MUST be drawn where the CAD placed them, and poses without a part MUST be ignored. The legend MUST mark the widget's other `Pose3d[]` entries "Unused".
+Single `Pose3d` entries SHALL offer a role for each of the robot's parts, ex. "Intake part", which moves that part: the pose MUST place the part's pivot, in the robot's coordinates, or in its [parent's](#requirement-parent-parts). A bound `Pose3d` entry MUST infer the role of the part whose `entry` it is, and otherwise has no role and MUST be marked "Unused" in the legend. When several bindings move the same part, the first that isn't hidden MUST be used, and the others marked "Unused".
 
 #### Scenario: Raise the arm
 
-- **GIVEN** a robot whose second part is an arm with its `origin` at (0.1, 0, 0.9)
+- **GIVEN** a robot whose part "Arm" has its `origin` at (0.1, 0, 0.9)
+- **AND** `/Robot/Arm/Pose` bound as "Arm part", at (0.1, 0, 0.9) with a pitch of -30°
+- **THEN** the arm is drawn rotated 30° up around its pivot
+
+### Requirement: Parts from robot configs
+
+A robot widget SHALL list each of its robot's parts with an `entry` in the legend, bound to that entry in the part's role from the widget's source. The dashboard MUST only save what the user changes about these bindings, ex. hiding or removing one, or picking another entry, part, or source for it, so parts added to the robot later are listed in widgets already showing it. Part entries that aren't in the source MUST show [missing data](../widgets/spec.md#requirement-missing-data).
+
+#### Scenario: Pick a robot
+
+- **GIVEN** a robot whose part "Intake" has the entry `/Robot/Intake/Pose`
+- **WHEN** the user picks the robot in a robot widget
+- **THEN** `/Robot/Intake/Pose` is listed in the legend as "Intake part", and moves the intake
+
+#### Scenario: New part
+
+- **GIVEN** a dashboard with a robot widget showing "581 2026"
+- **WHEN** the user adds the part "Climber" with the entry `/Robot/Climber/Pose` in the Robot editor and saves
+- **THEN** `/Robot/Climber/Pose` is listed in the robot widget's legend as "Climber part"
+
+### Requirement: Remove part bindings
+
+Removing a binding listed from the robot's config SHALL keep it removed from that widget, also after the robot's config changes, and the legend menu MUST offer to restore the robot's removed bindings.
+
+#### Scenario: Remove a part's binding
+
+- **GIVEN** a robot widget listing `/Robot/Intake/Pose` from its robot's config
+- **WHEN** the user removes it from the legend
+- **THEN** the intake is drawn where the CAD placed it, also after the dashboard is opened again
+- **WHEN** the user restores the robot's removed bindings from the legend menu
+- **THEN** `/Robot/Intake/Pose` is listed again
+
+### Requirement: Change a widget's robot
+
+When a widget's robot changes, the bindings from the old robot's config SHALL be replaced by the new robot's, except bindings the user changed, which MUST be kept. A binding whose part the new robot doesn't have MUST be marked "No such part" in the legend.
+
+#### Scenario: Practice robot without a climber
+
+- **GIVEN** a robot widget showing "581 2026", whose `/Robot/Climber/Pose` binding the user hid
+- **WHEN** the user picks "581 2026 Practice", which has no part "Climber"
+- **THEN** the competition robot's other part bindings are replaced by the practice robot's
+- **AND** `/Robot/Climber/Pose` is kept, marked "No such part"
+
+### Requirement: Parent parts
+
+A part with a `parent` SHALL be placed relative to its parent: its pose MUST place its pivot in its parent's pivot frame, as `Pose3d.relativeTo()` of the two robot-relative poses gives. A part without a pose MUST move with its parent, staying where the CAD placed it relative to the parent. Parents MAY have parents, and a `parent` that isn't one of the robot's parts or that makes a cycle MUST make the project invalid.
+
+#### Scenario: Wrist on a raised arm
+
+- **GIVEN** a part "Wrist" whose parent is "Arm"
+- **AND** the arm's pose raises it 30°, and the wrist's pose is its pivot at the CAD's placement relative to the arm, with a pitch of -10°
+- **THEN** the wrist is drawn at the end of the raised arm, rotated 10° more
+
+#### Scenario: Wrist without a pose
+
+- **GIVEN** a part "Wrist" whose parent is "Arm", without a pose
+- **WHEN** the arm raises 30°
+- **THEN** the wrist raises with it, keeping its CAD placement relative to the arm
+
+#### Scenario: Cycle
+
+- **GIVEN** a part "Arm" whose parent is "Wrist", and a part "Wrist" whose parent is "Arm"
+- **THEN** the robot project is invalid, and says `robots.0.parts.0.parent` in `doglog.jsonc` makes a cycle
+
+### Requirement: Robot parts by index
+
+The first `Pose3d[]` entry that isn't hidden SHALL move the robot's parts that don't have a pose from a part role: the pose at each index MUST place the pivot of the part at the same index, as AdvantageScope's component poses do. Parts without a pose MUST be drawn where the CAD placed them, and poses without a part MUST be ignored. The legend MUST mark the widget's other `Pose3d[]` entries "Unused".
+
+#### Scenario: Component poses
+
+- **GIVEN** a robot whose second part is an arm with its `origin` at (0.1, 0, 0.9), without an `entry`
 - **AND** a `Pose3d[]` entry whose second pose is at (0.1, 0, 0.9) with a pitch of -30°
 - **THEN** the arm is drawn rotated 30° up around its pivot
 
+#### Scenario: Entry missing from the log
+
+- **GIVEN** a robot whose second part has the entry `/Robot/Arm/Pose`, which isn't in the log
+- **AND** a `Pose3d[]` entry with two poses
+- **THEN** the arm is placed by the second pose
+
 #### Scenario: Too few poses
 
-- **GIVEN** a robot with two parts, and a `Pose3d[]` entry with one pose
+- **GIVEN** a robot with two parts without entries, and a `Pose3d[]` entry with one pose
 - **THEN** the second part is drawn where the CAD placed it
 
 ### Requirement: Part position limits
 
-A part MAY specify `min`, `max`, or both for its logged pivot position. Each limit gives any of `x`, `y`, and `z` in robot-relative meters. An omitted axis is unbounded on that side. When both limits specify an axis, `min` MUST be strictly less than `max` on that axis.
+A part MAY specify `min`, `max`, or both for its logged pivot position. Each limit gives any of `x`, `y`, and `z` in meters, in the robot's coordinates, or in its parent's pivot frame for a part with a `parent`. An omitted axis is unbounded on that side. When both limits specify an axis, `min` MUST be strictly less than `max` on that axis.
 
 #### Scenario: Equal limits
 
@@ -453,7 +598,7 @@ The robot and field 3D views SHALL clamp each logged pivot position to those lim
 
 ### Requirement: AdvantageScope robots
 
-A folder with an AdvantageScope robot `config.json` and no `doglog.jsonc` or `doglog.json` SHALL be accepted as a robot project, and drawn as AdvantageScope draws it, with its `model.glb` as the body and each `model_N.glb` as part N. Its cameras MUST be ignored.
+A folder with an AdvantageScope robot `config.json` and no `doglog.jsonc` or `doglog.json` SHALL be accepted as a robot project, and drawn as AdvantageScope draws it, with its `model.glb` as the body and each `model_N.glb` as part N, named "Part N". Its cameras MUST be ignored. A `doglog.jsonc` [created from AdvantageScope robots](#requirement-create-a-config-from-advantagescope-robots) MUST name their parts the same way.
 
 #### Scenario: AdvantageScope robot folder
 
