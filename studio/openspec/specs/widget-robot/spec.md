@@ -115,6 +115,11 @@ The scene SHALL use soft lighting that stays fixed as the camera moves. Imported
 - **WHEN** the user orbits the camera around it
 - **THEN** the lighting stays fixed and the imported surfaces don't show sharp reflections that obscure detail
 
+#### Scenario: Onshape export colors
+
+- **GIVEN** a robot model exported as glTF straight from Onshape, which writes its sRGB colors as glTF's linear ones
+- **THEN** its parts are drawn in the colors Onshape shows, not lighter
+
 ### Requirement: 3D camera
 
 In 3D, the robot widget SHALL use a camera without perspective, starting from the robot's front right, a little above it. Dragging MUST orbit around the robot, including below the floor, right-dragging MUST pan, and scrolling or pinching MUST zoom, from 4× farther out to 16× closer than the default view. A Reset view button beside the View control and double-clicking SHALL reset the camera, animating unless the system reduces motion. The camera MUST NOT be saved with the dashboard.

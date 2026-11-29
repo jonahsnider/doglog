@@ -32,7 +32,11 @@ const sizeSteps = 6;
  * CAD parts often have faces in the same plane as a bigger part's, ex. an insert in a plate, which flicker between
  * the two as the camera moves. Smaller meshes are drawn slightly in front, so they always win.
  */
-function prepare(model: Object3D): Object3D {
+/**
+ * Ready a model to draw. `srgbColors` is for exporters that write sRGB colors where glTF expects linear ones, which
+ * would draw too light.
+ */
+function prepare(model: Object3D, srgbColors: boolean): Object3D {
 	model.updateMatrixWorld(true);
 	const box = new Box3();
 	// Meshes share materials, so each material is copied once for each size it's used at
@@ -42,6 +46,9 @@ function prepare(model: Object3D): Object3D {
 		let copy = copies.get(key);
 		if (copy === undefined) {
 			copy = material.clone();
+			if (srgbColors && copy instanceof MeshStandardMaterial) {
+				copy.color.convertSRGBToLinear();
+			}
 			if (copy instanceof MeshStandardMaterial) {
 				// Keep glossy exports readable. A roughness map can still make parts shiny even with roughness set to 1.
 				copy.roughness = 1;
@@ -81,7 +88,8 @@ export async function loadModelFile(project: RobotProject, file: string): Promis
 	try {
 		const gltf = await gltfLoader.parseAsync(contents, '');
 		keepNodeNames(gltf);
-		return prepare(gltf.scene);
+		// Onshape writes the sRGB colors it shows, ex. its aluminum's 165/255 gray as 0.647
+		return prepare(gltf.scene, gltf.asset.generator?.startsWith('ONSHAPE') === true);
 	} catch (error) {
 		throw new RobotConfigError(`${file} isn't a glTF binary model it can read: ${String(error)}`);
 	}
