@@ -34,6 +34,7 @@ export const shortcuts = {
 	editEntries: 'Mod+E',
 	openLog: 'Mod+O',
 	openLogUrl: 'Mod+Shift+O',
+	save: 'Mod+S',
 	undo: 'Mod+Z',
 	redo: 'Mod+Shift+Z',
 	toggleSidebar: 'Mod+B',

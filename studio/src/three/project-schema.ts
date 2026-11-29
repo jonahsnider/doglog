@@ -1,22 +1,31 @@
 // The `doglog.jsonc` (or `doglog.json`) file at the root of a robot project. Its JSON Schema is published at
-// /doglog.schema.json for editors to validate it with, see `vite.config.ts`. Only Zod here, so the build can import it.
+// /doglog.schema.json for editors to validate it with, see `vite.config.ts`. Only Zod here and in `node-tree.ts`, so the
+// build can import it.
 import * as z from 'zod';
+import { idOf, nodeTree, referencesOf } from './node-tree.ts';
 
-const partPosition = z.strictObject({
-	x: z.number().optional().describe("Meters toward the robot's front"),
-	y: z.number().optional().describe("Meters toward the robot's left"),
-	z: z.number().optional().describe('Meters up'),
-});
-
-export type PartPosition = z.infer<typeof partPosition>;
-
-const transform = partPosition
-	.extend({
+const transform = z
+	.strictObject({
+		x: z.number().optional().describe("Meters toward the robot's front"),
+		y: z.number().optional().describe("Meters toward the robot's left"),
+		z: z.number().optional().describe('Meters up'),
 		roll: z.number().optional().describe('Degrees about the X axis'),
 		pitch: z.number().optional().describe('Degrees about the Y axis, positive points the front down'),
 		yaw: z.number().optional().describe('Degrees about the Z axis, positive turns the front left'),
 	})
 	.describe('Like a WPILib Transform3d, rotations are applied as roll, then pitch, then yaw about the fixed axes');
+
+export const transformAxes = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'] as const;
+export type TransformAxis = (typeof transformAxes)[number];
+const angles = new Set<string>(['roll', 'pitch', 'yaw']);
+
+/** Whether an axis turns, in degrees, instead of sliding, in meters */
+export const isAngleAxis = (axis: TransformAxis): boolean => angles.has(axis);
+
+export const angleUnits = ['degrees', 'radians', 'rotations'] as const;
+export const lengthUnits = ['meters', 'inches'] as const;
+export type PartUnit = (typeof angleUnits)[number] | (typeof lengthUnits)[number];
+const turns: Partial<Record<string, number>> = { degrees: 360, radians: 2 * Math.PI, rotations: 1 };
 
 /** A path inside the project's folder, ex. `cad/robot.glb` */
 const modelPath = z
@@ -92,28 +101,127 @@ const dimensions = z
 
 const part = z
 	.strictObject({
-		model: modelPath,
-		origin: transform.optional().describe("The pose of the part's pivot in robot coordinates, where the CAD placed it"),
-		min: partPosition
+		nodes: nodeTree
+			.optional()
+			.describe("Nodes of the robot's model that move as this part, with everything inside them"),
+		exclude: nodeTree
 			.optional()
 			.describe(
-				'Lower limits for the logged pivot in robot-relative meters. Each axis is optional and must be less than the corresponding max if set.',
+				'Nodes inside `nodes` that move with what holds the part instead, with everything inside them, ex. a bracket in an assembly that stays put',
 			),
-		max: partPosition
+		model: modelPath.optional().describe("A model of its own, instead of nodes of the robot's model"),
+		entry: z
+			.string()
+			.min(1)
 			.optional()
 			.describe(
-				'Upper limits for the logged pivot in robot-relative meters. Each axis is optional and must be greater than the corresponding min if set.',
+				'The entry that moves the part, a number along `axis`, or a Pose3d placing its pivot without one. Robot widgets show it without binding it.',
+			),
+		axis: z
+			.enum(transformAxes)
+			.optional()
+			.describe(
+				"The axis of the part's pivot its entry moves it along: x, y, or z slides it, and roll, pitch, or yaw turns it. Without one, its entry is a Pose3d, ex. for a four-bar.",
+			),
+		rest: z.number().optional().describe("The entry's value where the CAD placed the part, in `unit`, 0 without it"),
+		unit: z
+			.enum([...angleUnits, ...lengthUnits])
+			.optional()
+			.describe(
+				"The unit of the entry's values, `rest`, and the limits, inferred from the entry's metadata or name without it, or radians or meters when neither says",
+			),
+		parent: z
+			.string()
+			.optional()
+			.describe("Another part this part rides on, its pose is then relative to the parent's pivot"),
+		origin: transform.optional().describe("The pose of the part's pivot in robot coordinates, where the CAD placed it"),
+		min: z
+			.union([z.number(), transform])
+			.optional()
+			.describe(
+				"Lower limit for the logged value on `axis` in `unit`, or without `axis`, for the logged pivot in the robot's coordinates or its parent's pivot frame. Each axis is optional and must be less than the corresponding max if set.",
+			),
+		max: z
+			.union([z.number(), transform])
+			.optional()
+			.describe(
+				"Upper limit for the logged value on `axis` in `unit`, or without `axis`, for the logged pivot in the robot's coordinates or its parent's pivot frame (degrees and meters). Each axis is optional and must be greater than the corresponding min if set, and within a turn of it for an angle.",
 			),
 	})
-	.superRefine(({ min, max }, context) => {
-		for (const axis of ['x', 'y', 'z'] as const) {
-			const lower = min?.[axis];
-			const upper = max?.[axis];
+	.superRefine(({ nodes, exclude, model, axis, rest, unit, min, max }, context) => {
+		if ((nodes === undefined) === (model === undefined)) {
+			context.addIssue({ code: 'custom', message: 'needs either nodes or a model' });
+		}
+		if (exclude !== undefined && nodes === undefined) {
+			context.addIssue({ code: 'custom', path: ['exclude'], message: 'needs nodes to exclude from' });
+		}
+		for (const [key, limit] of Object.entries({ min, max })) {
+			if (limit !== undefined && (typeof limit === 'number') !== (axis !== undefined)) {
+				const message = axis === undefined ? 'must be a transform without an axis' : `must be a number on ${axis}`;
+				context.addIssue({ code: 'custom', path: [key], message });
+			}
+		}
+		if (axis === undefined && (rest !== undefined || unit !== undefined)) {
+			context.addIssue({ code: 'custom', path: [rest === undefined ? 'unit' : 'rest'], message: 'needs an axis' });
+		} else if (axis && unit && (isAngleAxis(axis) ? lengthUnits : angleUnits).some((other) => other === unit)) {
+			const kind = isAngleAxis(axis) ? 'an angle' : 'a length';
+			context.addIssue({ code: 'custom', path: ['unit'], message: `must be ${kind} on ${axis}` });
+		}
+		const limits = (limit: typeof min) => (typeof limit === 'number' && axis ? { [axis]: limit } : limit);
+		// A turn in the limits' unit, unchecked when a part with an axis reads its unit from its entry
+		const turn = axis === undefined ? 360 : (turns[unit ?? ''] ?? Infinity);
+		const lowers = limits(min);
+		const uppers = limits(max);
+		for (const each of transformAxes) {
+			const lower = typeof lowers === 'object' ? lowers[each] : undefined;
+			const upper = typeof uppers === 'object' ? uppers[each] : undefined;
+			const path = (key: string) => (axis === undefined ? [key, each] : [key]);
+			const name = (key: string) => (axis === undefined ? `${key}.${each}` : key);
 			if (lower !== undefined && upper !== undefined && lower >= upper) {
-				context.addIssue({ code: 'custom', path: ['min', axis], message: `must be less than max.${axis}` });
+				context.addIssue({ code: 'custom', path: path('min'), message: `must be less than ${name('max')}` });
+			} else if (lower !== undefined && upper !== undefined && angles.has(each) && upper - lower > turn) {
+				context.addIssue({ code: 'custom', path: path('max'), message: `must be within a turn of ${name('min')}` });
 			}
 		}
 	});
+
+/** Parts need parents among the robot's parts without cycles, and nodes no other part claims */
+function checkParts(parts: Record<string, z.infer<typeof part>>, context: z.core.$RefinementCtx): void {
+	const byName = new Map(Object.entries(parts));
+	for (const [name, { parent }] of byName) {
+		if (parent === undefined) {
+			continue;
+		}
+		if (!byName.has(parent)) {
+			context.addIssue({
+				code: 'custom',
+				path: [name, 'parent'],
+				message: `${parent} isn't one of the robot's parts`,
+			});
+			return;
+		}
+		const seen = new Set([name]);
+		for (let next: string | undefined = parent; next !== undefined; next = byName.get(next)?.parent) {
+			if (seen.has(next)) {
+				context.addIssue({ code: 'custom', path: [name, 'parent'], message: 'makes a cycle' });
+				return;
+			}
+			seen.add(next);
+		}
+	}
+	const claimed = new Map<string, string>();
+	for (const [name, { nodes }] of byName) {
+		for (const reference of referencesOf(nodes)) {
+			const key = JSON.stringify(idOf(reference) ?? reference.map((level) => level.name));
+			const other = claimed.get(key);
+			if (other !== undefined) {
+				context.addIssue({ code: 'custom', path: [name, 'nodes'], message: `claims a node ${other} already claims` });
+				return;
+			}
+			claimed.set(key, name);
+		}
+	}
+}
 
 const robot = z
 	.strictObject({
@@ -130,9 +238,12 @@ const robot = z
 			.optional()
 			.describe("Moves every model from the CAD's coordinates to the robot's, whose origin is its center on the floor"),
 		parts: z
-			.array(part)
+			.record(z.string().min(1).describe('Used by `parent` and shown in widgets'), part)
+			.superRefine((parts, context) => checkParts(parts, context))
 			.optional()
-			.describe('Parts moved by a Pose3d[] entry, the pose at each index places the part at the same index'),
+			.describe(
+				'Parts by name, moved by their entries, or by a Pose3d[] entry whose pose at each index places the part in the same place in this list',
+			),
 		dimensions: dimensions.optional(),
 		devices: devices.optional(),
 	})
@@ -141,6 +252,18 @@ const robot = z
 		path: ['parts'],
 	})
 	.describe('A robot to show in DogLog Studio');
+
+/** A robot as it's written in the config, see `RobotConfig` for what it means */
+export type RobotJson = z.input<typeof robot>;
+export type PartJson = z.input<typeof part>;
+/** A part with its name, which is its key in its robot's `parts` */
+export type NamedPartJson = PartJson & { readonly name: string };
+
+/** A robot's parts in the order the config lists them, with their names */
+export function namedParts(parts: RobotJson['parts']): NamedPartJson[] {
+	// oxlint-disable-next-line oxc/no-map-spread -- The config's parts are kept as they're written
+	return Object.entries(parts ?? {}).map(([name, json]) => ({ ...json, name }));
+}
 
 /** A robot's names for its CAN devices, by CAN bus, then by model and ID, ex. `{ rio: { 'TalonFX-11': 'Shooter/Left' } }` */
 export type DeviceNames = z.infer<typeof devices>;

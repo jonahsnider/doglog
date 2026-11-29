@@ -9,6 +9,7 @@ import { subscribeData } from '@/data/data-store';
 import { subscribeSource } from '@/data/source';
 import { createOpenRecentMenu } from '@/desktop/native-menu';
 import { subscribeVideoExport } from '@/desktop/video-export';
+import { subscribeEditorHistory } from '@/robot-editor/history';
 import { updateTitle, watchUpdate } from '@/updater';
 import { consoleFilterInputs } from '@/widgets/console/filter-inputs';
 
@@ -189,6 +190,7 @@ export async function setUpAppMenu(router: RegisteredRouter): Promise<void> {
 	subscribeData(updateEnabled);
 	subscribeVideoExport(updateEnabled);
 	consoleFilterInputs.subscribe(updateEnabled);
+	subscribeEditorHistory(updateEnabled);
 	// Undo and Redo follow whether a text field is focused
 	document.addEventListener('focusin', updateEnabled);
 	document.addEventListener('focusout', () => queueMicrotask(updateEnabled));

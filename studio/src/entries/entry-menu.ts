@@ -10,7 +10,7 @@ import { getSource } from '@/data/source-store';
 import { droppedEntryName, type EntryDragData } from '@/entries/drag';
 import { panes } from '@/panes/layout';
 import { getCursorTime } from '@/timeline/timeline';
-import { maxWidgetEntries, widgetBindings } from '@/widgets/bindings';
+import { boundEntryCount, maxWidgetEntries, widgetBindings } from '@/widgets/bindings';
 import { optionValues } from '@/widgets/options';
 import { getWidgetType } from '@/widgets/registry';
 import { acceptsDrop, widgetTitle } from '@/widgets/widget-type';
@@ -56,7 +56,7 @@ export function widgetDestinationItems(dashboardId: string, dragged: EntryDragDa
 				available:
 					id !== dragged.paneId &&
 					acceptsDrop(type, name, getVisibleEntry(name)) &&
-					widgetBindings(widget).length < maxWidgetEntries,
+					boundEntryCount(widgetBindings(widget)) < maxWidgetEntries,
 			},
 		];
 	});

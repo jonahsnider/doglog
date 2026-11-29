@@ -7,26 +7,26 @@ import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign
 import * as stylex from '@stylexjs/stylex';
 import { useDataVersion } from '@/data/data-store';
 import { useWidgetMenu } from '@/panes/widget-menu';
-import { FieldDrawings, type FieldDrawingProps, type RobotDrawing } from '@/three/field-drawings';
+import { FieldDrawings, type FieldDrawingProps } from '@/three/field-drawings';
 import { FieldImageFloor, FieldModel, FloorPointer, type FloorProjection, FloorSketch } from '@/three/field-scene';
 import { useRobotProjects } from '@/three/robot-projects';
 import { Scene3d, type Scene3dHandle } from '@/three/scene';
 import { useCursorTime } from '@/timeline/timeline';
 import { setCameraMatch, useCameraMatch } from '@/widgets/field/camera-match';
 import { type FieldCoordinates, type FieldPoint, fieldLength, fieldWidth, toBlueWall } from '@/widgets/field/geometry';
-import { fieldLegendItems } from '@/widgets/field/legend-items';
+import { fieldLegendItems, usePartGroups } from '@/widgets/field/legend-items';
+import { robotDrawings } from '@/widgets/field/robot-drawings';
 import { fieldMarker } from './markers.stylex';
 import { IdleHidden, Readout } from '@/widgets/field/readout';
 import { useCopyPosition } from '@/widgets/field/copy-position';
-import { fieldRobot, isRobotBinding, missingRobotNotes } from '@/widgets/field/robots';
+import { isRobotBinding, missingRobotNotes } from '@/widgets/field/robots';
 import { useRobotFollow } from '@/widgets/field/robot-follow';
-import { attachedRoles } from '@/widgets/field/roles';
+import { isAttachedRole } from '@/widgets/field/roles';
 import { useFieldCameras } from '@/widgets/field/use-field-cameras';
 import { useFloorPencil } from '@/widgets/field/use-floor-pencil';
 import { widgetOptions } from '@/widgets/widget-info';
 import { FollowContext } from '@/widgets/legend/follow-context';
 import { OverlayLegend } from '@/widgets/legend/overlay-legend';
-import { mechanismPlane } from '@/widgets/robot/roles';
 import { SceneControls } from '@/widgets/scene-controls';
 import { useMechanisms } from '@/widgets/use-mechanisms';
 import { useSceneControls } from '@/widgets/use-scene-controls';
@@ -86,7 +86,7 @@ function sceneField(options: OptionValues) {
 	};
 }
 
-const isAttached = (binding: WidgetBinding) => binding.role !== undefined && attachedRoles.has(binding.role.id);
+const isAttached = (binding: WidgetBinding) => isAttachedRole(binding.role?.id);
 
 export function Field3d({ bindings, options, setOption, paneId, layout }: WidgetProps) {
 	const time = useCursorTime();
@@ -107,6 +107,7 @@ export function Field3d({ bindings, options, setOption, paneId, layout }: Widget
 	const showControls = bindings.length === 0 && !cameraMatched;
 	const controls = useSceneControls(showControls);
 
+	const partGroups = usePartGroups();
 	/** The robot under the pointer, so its binding can be removed by middle-clicking it or from the context menu */
 	const [pointed, setPointed] = useState<string>();
 	const [pointer, setPointer] = useState<FieldPoint>();
@@ -128,25 +129,8 @@ export function Field3d({ bindings, options, setOption, paneId, layout }: Widget
 			: binding.entry.samples.valueAt(time);
 
 	// Parts and mechanisms are drawn on the robots they're connected to, or on the only robot
-	const robots = bindings.filter((binding) => binding.role?.id === 'robot');
-	const onlyRobot = robots.length === 1 ? robots[0] : undefined;
-	const robotDrawing = (robot: WidgetBinding): RobotDrawing => {
-		const attached = bindings.filter(
-			(binding) =>
-				isAttached(binding) &&
-				!binding.hidden &&
-				(binding.sources.length === 0 ? robot === onlyRobot : binding.sources.some(({ id }) => id === robot.id)),
-		);
-		const parts = attached.find((binding) => binding.role?.id === 'parts');
-		return {
-			name: fieldRobot(robot, bindings, widgetRobot),
-			parts: parts && valueOf(parts),
-			mechanisms: attached.flatMap((binding) => {
-				const mechanism = binding.entry?.kind === 'mechanism2d' ? mechanisms.get(binding.name) : undefined;
-				return mechanism ? [{ id: binding.id, mechanism, plane: mechanismPlane(binding) }] : [];
-			}),
-		};
-	};
+	const robotDrawing = robotDrawings(bindings, valueOf, mechanisms, widgetRobot);
+	const onlyRobot = bindings.filter((binding) => binding.role?.id === 'robot').length === 1;
 
 	const notes = missingRobotNotes(bindings, projects, widgetRobot);
 	for (const binding of bindings) {
@@ -179,6 +163,7 @@ export function Field3d({ bindings, options, setOption, paneId, layout }: Widget
 			notes,
 			followed: followedInLegend,
 			robot: widgetRobot,
+			partGroups,
 		}),
 		paneId,
 		layout,

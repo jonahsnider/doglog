@@ -27,6 +27,7 @@ import { connect } from '@/data/source';
 import { shownTuningDashboard } from '@/tuning/dashboard';
 import { getRobotHost } from '@/robot-target';
 import { robotTargetStore } from '@/settings';
+import { editorHistory } from '@/robot-editor/history';
 
 export { dashboardNumbers, dashboardShortcut, nativeMenu, redoAlternate, shortcuts, useShortcutHint };
 
@@ -95,6 +96,9 @@ export function canUndoOrRedo(router: RegisteredRouter, direction: 'undo' | 'red
 	if (isEditingText()) {
 		return true;
 	}
+	if (editorHistory.current) {
+		return editorHistory.current.canTravel(direction);
+	}
 	const dashboard = currentDashboard(router) ?? shownTuningDashboard(router);
 	return dashboard !== undefined && !isExportingVideo() && getDoc(dashboard.id).canTravel(direction);
 }
@@ -104,6 +108,10 @@ export function undoOrRedo(router: RegisteredRouter, direction: 'undo' | 'redo')
 		// The native menu's Undo and Redo replace the predefined items that would do this for text fields
 		// oxlint-disable-next-line typescript/no-deprecated -- It's the only way to trigger a text field's undo
 		document.execCommand(direction);
+		return;
+	}
+	if (editorHistory.current) {
+		editorHistory.current.travel(direction);
 		return;
 	}
 

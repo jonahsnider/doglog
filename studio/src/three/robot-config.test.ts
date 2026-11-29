@@ -3,7 +3,7 @@ import { expect, test } from 'vite-plus/test';
 import {
 	doglogConfigFromAdvantageScope,
 	findAdvantageScopeRobots,
-	placeRobotPart,
+	placeRobotParts,
 	RobotConfigError,
 	readRobotConfigs,
 } from '@/three/robot-config';
@@ -37,7 +37,7 @@ const doglog = `{
 			"name": "581 2026",
 			"model": "cad/robot.glb",
 			"mount": { "z": 0.05 },
-			"parts": [{ "model": "cad/arm.glb", "origin": { "x": 0.1, "z": 0.9 }, "min": { "x": -0.15, "z": 0.25 }, "max": { "z": 1.2 } }],
+			"parts": { "Arm": { "model": "cad/arm.glb", "origin": { "x": 0.1, "z": 0.9 }, "min": { "x": -0.15, "z": 0.25 }, "max": { "z": 1.2 } } },
 		},
 		{ "name": "581 2026 Practice", "model": "cad/practice.glb" },
 	],
@@ -51,7 +51,7 @@ test('reads every robot in doglog.jsonc', async () => {
 	const [competition, practice] = await readRobotConfigs(folder({ 'doglog.jsonc': doglog }));
 	expect(competition!.name).toBe('581 2026');
 	expect(competition!.body!.file).toBe('cad/robot.glb');
-	expect(competition!.parts.map((part) => part.file)).toEqual(['cad/arm.glb']);
+	expect(competition!.parts.map((part) => part.source)).toEqual([{ file: 'cad/arm.glb' }]);
 	expect(practice!.name).toBe('581 2026 Practice');
 	expect(practice!.body!.file).toBe('cad/practice.glb');
 	expect(practice!.parts).toEqual([]);
@@ -92,10 +92,10 @@ test('prefers doglog.jsonc to doglog.json', async () => {
 });
 
 test("a pose at a part's origin draws it where the CAD placed it", async () => {
-	const [arm] = (await competitionRobot()).parts;
-	const matrix = placeRobotPart(arm!, transformMatrix({ x: 0.1, z: 0.9 }));
+	const { parts } = await competitionRobot();
+	const [matrix] = placeRobotParts(parts, [transformMatrix({ x: 0.1, z: 0.9 })]);
 	const point = new Vector3(0.5, 0.2, 0.3);
-	expect(placed(matrix, point)).toEqual(placed(placeRobotPart(arm!, undefined), point));
+	expect(placed(matrix!, point)).toEqual(placed(placeRobotParts(parts, [])[0]!, point));
 });
 
 test.each([
@@ -103,19 +103,39 @@ test.each([
 	[{ x: 0.5, y: 0.3, z: 1.9 }, [0.5, 0.3, 1.7]],
 	[{ x: -0.15, y: 0.3, z: 1.2 }, [-0.15, 0.3, 1.7]],
 ])('rotates the arm about its bounded pivot for %o', async (position, expectedTip) => {
-	const [arm] = (await competitionRobot()).parts;
+	const { parts } = await competitionRobot();
 	// The tip is 0.5 m in front of the pivot in the CAD and 0.5 m above it after pitching up 90°
 	const tip = new Vector3(0.6, 0, 0.85);
 	const pose = transformMatrix({ ...position, pitch: -90 });
-	expect(placed(placeRobotPart(arm!, pose), tip)).toEqual(expectedTip);
+	expect(placed(placeRobotParts(parts, [pose])[0]!, tip)).toEqual(expectedTip);
 	expect(placed(pose)).toEqual([position.x, position.y, position.z]);
 });
 
+test.each([
+	// Inside the limits, written the other way around
+	[120, [-0.5, 0.866, 0]],
+	// Nearer -270 than -90
+	[10, [0, 1, 0]],
+	[-60, [0, -1, 0]],
+])('turns a turret limited to -270° to -90° to yaw %s° the short way', async (yaw, front) => {
+	const turret = { model: 'turret.glb', min: { yaw: -270 }, max: { yaw: -90 } };
+	const files = folder({
+		'doglog.jsonc': JSON.stringify({ robots: [{ name: 'A', model: 'body.glb', parts: { Turret: turret } }] }),
+	});
+	const [robot] = await readRobotConfigs(files);
+	const [matrix] = placeRobotParts(robot!.parts, [transformMatrix({ yaw })]);
+	expect(placed(matrix!, new Vector3(1, 0, 0))).toEqual(front);
+});
+
 test.each([0.4, 0.5])('rejects a maximum not above the minimum on the same axis: %s', async (z) => {
-	const project = { name: 'A', model: 'body.glb', parts: [{ model: 'part.glb', min: { z: 0.5 }, max: { z } }] };
+	const project = {
+		name: 'A',
+		model: 'body.glb',
+		parts: { Part: { model: 'part.glb', min: { z: 0.5 }, max: { z } } },
+	};
 	const files = folder({ 'doglog.jsonc': JSON.stringify({ robots: [project] }) });
 	await expect(readRobotConfigs(files)).rejects.toThrow(
-		'robots.0.parts.0.min.z in doglog.jsonc: must be less than max.z',
+		'robots.0.parts.Part.min.z in doglog.jsonc: must be less than max.z',
 	);
 });
 
@@ -188,7 +208,7 @@ test('translates AdvantageScope robots', async () => {
 	expect(config!.body!.file).toBe('model.glb');
 	// The CAD's +Y is up, turned to +Z, then raised
 	expect(placed(config!.body!.transform, new Vector3(0, 1, 0))).toEqual([0, 0, 1.1]);
-	expect(config!.parts.map((part) => part.file)).toEqual(['model_0.glb']);
+	expect(config!.parts.map(({ name, source }) => [name, source])).toEqual([['Part 0', { file: 'model_0.glb' }]]);
 	// Like AdvantageScope, a component's pose places its zeroed model
 	expect(placed(transformMatrix({ z: 0.5 }).multiply(config!.parts[0]!.zero))).toEqual([0, 0, 0]);
 });
@@ -235,10 +255,14 @@ test('a doglog.jsonc made from an AdvantageScope robot draws it the same way', a
 
 	expect(migrated!.name).toBe('KitBot');
 	expect(migrated!.body!.file).toBe('ascope_assets/Robot_KitBot/model.glb');
-	expect(migrated!.parts.map((part) => part.file)).toEqual(['ascope_assets/Robot_KitBot/model_0.glb']);
+	expect(migrated!.parts.map(({ name, source }) => [name, source])).toEqual([
+		['Part 0', { file: 'ascope_assets/Robot_KitBot/model_0.glb' }],
+	]);
 	const point = new Vector3(0.4, -0.7, 1.3);
 	expect(placed(migrated!.body!.transform, point)).toEqual(placed(original!.body!.transform, point));
-	expect(placed(migrated!.parts[0]!.rest, point)).toEqual(placed(original!.parts[0]!.rest, point));
+	expect(placed(placeRobotParts(migrated!.parts, [])[0]!, point)).toEqual(
+		placed(placeRobotParts(original!.parts, [])[0]!, point),
+	);
 	// A logged pose places the part the same way
 	const pose = transformMatrix({ x: 0.3, z: 0.6, pitch: -20 });
 	expect(placed(pose.clone().multiply(migrated!.parts[0]!.zero), point)).toEqual(

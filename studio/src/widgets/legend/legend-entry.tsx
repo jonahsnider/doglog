@@ -23,6 +23,7 @@ const styles = stylex.create({
 		gap: spacingVars['--spacing-1-5'],
 	},
 	dimmed: { opacity: 0.5 },
+	nested: { paddingInlineStart: spacingVars['--spacing-4'] },
 	// Shrinks first, but only down to its shortest form, or half the row for long ones, see `LegendName`
 	name: (shortest: number) => ({
 		minWidth: `min(${shortest}px, 50%)`,
@@ -51,6 +52,15 @@ const styles = stylex.create({
 	shownName: { gridArea: '1 / 1' },
 });
 
+function entryStyles({ nested = false, dimmed, binding }: LegendItem) {
+	return stylex.props(
+		legendEntryMarker,
+		styles.entry,
+		nested && styles.nested,
+		dimmed && !binding.hidden && styles.dimmed,
+	);
+}
+
 export function LegendEntry({
 	item,
 	vertical,
@@ -76,7 +86,7 @@ export function LegendEntry({
 	return (
 		<li
 			ref={ref}
-			{...stylex.props(legendEntryMarker, styles.entry, item.dimmed && !binding.hidden && styles.dimmed)}
+			{...entryStyles(item)}
 			// Rows are the same height, so connections can be drawn between them
 			style={vertical ? { height: rowHeight } : undefined}
 			// Right-clicking the item offers to remove its binding, middle-clicking removes it

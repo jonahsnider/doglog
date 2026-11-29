@@ -73,7 +73,7 @@ The Robot section SHALL offer a "Reduce live bandwidth" switch, off by default. 
 
 ### Requirement: Robot projects setting
 
-Settings SHALL list the robot projects added on the device, one row per project folder with its folder name and the names of its robots. Each row MUST offer a button to remove the project, and the list MUST offer a button to add a project, the same as the robot widget's "Add project…" and "Remove project". Where projects can't be added, the add button MUST be disabled and say why.
+Settings SHALL list the robot projects added on the device, one row per project folder with its folder name and the names of its robots. Each row MUST offer buttons to edit its robots in the [Robot editor](../robot-editor/spec.md), except in the phone layout, and to remove the project, and the list MUST offer a button to add a project, the same as the robot widget's "Add project…" and "Remove project". Where projects can't be added, the add button MUST be disabled and say why.
 
 #### Scenario: Add a project from Settings
 

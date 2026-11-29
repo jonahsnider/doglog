@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Box3, FrontSide, type Material, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
 import { gltfLoader } from '@/three/gltf-loader';
+import { mergeModel } from '@/three/merge-model';
+import { keepNodeNames, splitParts } from '@/three/model-nodes';
 import { RobotConfigError, type RobotConfig, readRobotConfigs } from '@/three/robot-config';
 import { ProjectAccessError, projectFileReader, type RobotProject } from '@/three/robot-projects';
 
@@ -8,6 +10,8 @@ export type LoadedRobot = {
 	readonly config: RobotConfig & { readonly body: NonNullable<RobotConfig['body']> };
 	readonly body: Object3D;
 	readonly parts: readonly Object3D[];
+	/** Problems that don't stop the robot from being drawn, ex. a part's node that isn't in the model */
+	readonly warnings: readonly string[];
 };
 
 export type RobotState =
@@ -28,7 +32,11 @@ const sizeSteps = 6;
  * CAD parts often have faces in the same plane as a bigger part's, ex. an insert in a plate, which flicker between
  * the two as the camera moves. Smaller meshes are drawn slightly in front, so they always win.
  */
-function prepare(model: Object3D): Object3D {
+/**
+ * Ready a model to draw. `srgbColors` is for exporters that write sRGB colors where glTF expects linear ones, which
+ * would draw too light.
+ */
+function prepare(model: Object3D, srgbColors: boolean): Object3D {
 	model.updateMatrixWorld(true);
 	const box = new Box3();
 	// Meshes share materials, so each material is copied once for each size it's used at
@@ -38,6 +46,9 @@ function prepare(model: Object3D): Object3D {
 		let copy = copies.get(key);
 		if (copy === undefined) {
 			copy = material.clone();
+			if (srgbColors && copy instanceof MeshStandardMaterial) {
+				copy.color.convertSRGBToLinear();
+			}
 			if (copy instanceof MeshStandardMaterial) {
 				// Keep glossy exports readable. A roughness map can still make parts shiny even with roughness set to 1.
 				copy.roughness = 1;
@@ -68,28 +79,49 @@ function prepare(model: Object3D): Object3D {
 	return model;
 }
 
+/** Load a model in a robot's project folder, with its nodes' names, ready to draw */
+export async function loadModelFile(project: RobotProject, file: string): Promise<Object3D> {
+	const contents = await projectFileReader(project)(file);
+	if (contents === undefined) {
+		throw new RobotConfigError(`${project.name}'s folder doesn't have ${file}`);
+	}
+	try {
+		const gltf = await gltfLoader.parseAsync(contents, '');
+		keepNodeNames(gltf);
+		// Onshape writes the sRGB colors it shows, ex. its aluminum's 165/255 gray as 0.647
+		return prepare(gltf.scene, gltf.asset.generator?.startsWith('ONSHAPE') === true);
+	} catch (error) {
+		throw new RobotConfigError(`${file} isn't a glTF binary model it can read: ${String(error)}`);
+	}
+}
+
 async function loadRobot(project: RobotProject): Promise<LoadedRobot | undefined> {
-	const read = projectFileReader(project);
-	const config = (await readRobotConfigs(read)).find(({ name }) => name === project.name);
+	const config = (await readRobotConfigs(projectFileReader(project))).find(({ name }) => name === project.name);
 	if (config === undefined) {
 		throw new RobotConfigError(`${project.name} isn't in its project's config anymore`);
 	}
-	const load = async (file: string) => {
-		const contents = await read(file);
-		if (contents === undefined) {
-			throw new RobotConfigError(`${project.name}'s folder doesn't have ${file}`);
-		}
-		try {
-			return prepare((await gltfLoader.parseAsync(contents, '')).scene);
-		} catch (error) {
-			throw new RobotConfigError(`${file} isn't a glTF binary model it can read: ${String(error)}`);
-		}
-	};
+	const load = (file: string) => loadModelFile(project, file);
 	if (config.body === undefined) {
 		return undefined;
 	}
-	const [body, ...parts] = await Promise.all([load(config.body.file), ...config.parts.map((part) => load(part.file))]);
-	return { config: { ...config, body: config.body }, body, parts };
+	const { file } = config.body;
+	const loadBody = async () => {
+		const model = await load(file);
+		const nodeParts = config.parts.map(({ name, source }) =>
+			'nodes' in source ? { name, nodes: source.nodes, exclude: source.exclude } : { name },
+		);
+		return { model, ...splitParts(model, nodeParts, file) };
+	};
+	const [body, ...files] = await Promise.all([
+		loadBody(),
+		...config.parts.map(({ source }) => ('file' in source ? load(source.file) : Promise.resolve(undefined))),
+	]);
+	// Each part is merged on its own, so it can still move
+	const [merged, ...parts] = await Promise.all([
+		mergeModel(body.model),
+		...config.parts.map((_, index) => mergeModel(files[index] ?? body.groups[index]!)),
+	]);
+	return { config: { ...config, body: config.body }, body: merged, parts, warnings: body.warnings };
 }
 
 /** Loaded robots by project, a project added again is a new object and loads again */

@@ -1,8 +1,11 @@
 import { Button } from '@astryxdesign/core/Button';
 import { ListItem } from '@astryxdesign/core/List';
+import { useNavigate } from '@tanstack/react-router';
 import FolderIcon from 'lucide-react/icons/folder';
 import PlusIcon from 'lucide-react/icons/plus';
+import { AppActionMenu } from '@/components/app-context-menu';
 import { SettingsGroup } from '@/components/settings-group';
+import { useMobileLayout } from '@/lib/mobile-layout';
 import {
 	addRobotProject,
 	cantAddRobotProjects,
@@ -16,6 +19,8 @@ const iconSize = 20;
 /** The robot projects the user added, to add and remove them without a robot widget */
 export function RobotProjectsSetting() {
 	const folders = useRobotProjectFolders();
+	const navigate = useNavigate();
+	const mobile = useMobileLayout();
 	if (folders === undefined) {
 		return null;
 	}
@@ -33,11 +38,21 @@ export function RobotProjectsSetting() {
 						// A fragment wraps on narrow screens, where a string description is cut off
 						description={<>{robots.map((robot) => robot.name).join(', ')}</>}
 						endContent={
-							<Button
-								label="Remove"
-								aria-label={`Remove ${name}`}
-								variant="ghost"
-								onClick={() => void removeRobotProject(first.name)}
+							<AppActionMenu
+								label="Project options"
+								accessibleLabel={`${name} options`}
+								items={() => [
+									...(mobile
+										? []
+										: [
+												{
+													label: 'Edit robots',
+													onSelect: () => void navigate({ to: '/robot-editor', search: { robot: first.name } }),
+												},
+												'separator' as const,
+											]),
+									{ label: 'Remove project', destructive: true, onSelect: () => void removeRobotProject(first.name) },
+								]}
 							/>
 						}
 					/>

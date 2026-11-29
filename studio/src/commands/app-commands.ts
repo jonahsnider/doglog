@@ -4,6 +4,7 @@ import { type RegisteredRouter, useRouter } from '@tanstack/react-router';
 import AppWindowIcon from 'lucide-react/icons/app-window';
 import ArrowLeftIcon from 'lucide-react/icons/arrow-left';
 import ArrowRightIcon from 'lucide-react/icons/arrow-right';
+import BoxIcon from 'lucide-react/icons/box';
 import CloudIcon from 'lucide-react/icons/cloud';
 import Columns2Icon from 'lucide-react/icons/columns-2';
 import Columns3Icon from 'lucide-react/icons/columns-3';
@@ -90,6 +91,8 @@ import { focusEntrySearch } from '@/entries/editing';
 import { requestSidebarToggle } from '@/sidebar/sidebar';
 import { shownTuningDashboard } from '@/tuning/dashboard';
 import { checkOrInstallUpdate } from '@/updater';
+import { mobileLayoutQuery } from '@/lib/mobile-layout';
+import { getLastRobot, getRobotProjects } from '@/three/robot-projects';
 
 const desktop = STUDIO_DESKTOP;
 
@@ -239,6 +242,19 @@ export const commands = {
 		icon: SlidersHorizontalIcon,
 		page: true,
 		run: (router) => void router.navigate({ to: '/tuning' }),
+	},
+	robotEditor: {
+		label: 'Edit robot',
+		icon: BoxIcon,
+		keywords: ['Robot editor', 'CAD', 'model', 'parts', 'doglog.jsonc'],
+		// Not offered in the phone layout, see "Editor on phones" in the Robot editor's spec
+		canRun: () => desktop || !matchMedia(mobileLayoutQuery).matches,
+		run: (router) => {
+			const projects = getRobotProjects();
+			const last = getLastRobot();
+			const robot = projects.find(({ name }) => name === last)?.name ?? projects[0]?.name;
+			void router.navigate({ to: '/robot-editor', search: { robot } });
+		},
 	},
 	cloud: {
 		label: 'Cloud',

@@ -12,6 +12,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 - Put swipes that switch between views on chrome like headers and bars, never on widget content, which keeps its own drags
 - Group related account or settings actions in a `SettingsGroup` card of `ListItem` rows, with each action at the row's end and anything that can't be undone in its own group
 - Group secondary row actions in an `AppActionMenu` (`…` button). When opening the menu is the row's primary action, use the row itself as the trigger.
+- Draw trees too big for `TreeList`, which have to be virtualized, like its rows: its compact row, indent, selected and hover fills, chevron, and guide lines (see `src/robot-editor/node-tree-row.tsx`)
 - Show values people copy, like links, in a read-only `TextInput` with a copy `IconButton` attached by an `InputGroup`, using `useClipboard` to cross-fade its icon to a check once it's copied
 
 ### Keyboard shortcuts
@@ -24,6 +25,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 
 - The app sits on a darker frame (`--color-background-body`) where panes/pages are cards on it, separated by gaps instead of divider lines
   - The sidebars and timeline sit directly on the frame
+  - A page built around a 3D view, like the Robot editor, lets the view fill the page and floats its panels over it as cards (`--shadow-low`), only as tall as their content
   - In the phone layout, pages and panes fill the screen below the top bar instead, without a gap or rounded corners, reaching the screen's sides in landscape while their content stays out of the safe areas
   - The phone's top bar holds the page's navigation, like a dashboard's pane tabs, and the bottom bar holds only its controls in one row, like a native media player, with rarely used ones in a menu
 - Text isn't selectable by default, set `userSelect: 'text'` on content people copy, like console messages and table values

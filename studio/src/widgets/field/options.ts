@@ -3,7 +3,8 @@ import { getLastRobot } from '@/three/robot-projects';
 import { panes, type PaneNode } from '@/panes/layout';
 import { widgetBindings } from '@/widgets/bindings';
 import { orientedField, wpilibCoordinates, xAxisAngle } from '@/widgets/field/geometry';
-import { roles3d } from '@/widgets/field/roles';
+import { isListedBinding } from '@/widgets/config-bindings';
+import { is3dRole } from '@/widgets/field/roles';
 import { optionValues } from '@/widgets/options';
 import { type WidgetTypeId, widgetOptions } from '@/widgets/widget-info';
 import type { WidgetOption } from '@/widgets/widget-type';
@@ -31,7 +32,8 @@ export const fieldOptions: readonly WidgetOption[] = [
 	{
 		...widgetOptions.field.view,
 		infer: (bindings) =>
-			bindings.some((binding) => binding.role !== undefined && roles3d.has(binding.role.id)) ? '3d' : undefined,
+			// Not counting the parts listed from the robots' configs, which aren't drawn in 2D
+			bindings.some(({ id, role }) => !isListedBinding(id) && is3dRole(role?.id)) ? '3d' : undefined,
 	},
 	{ ...widgetOptions.field.coordinates, infer: () => wpilibCoordinates(wpilibVersion()) },
 	// Keep logged +X pointing right in landscape or down in portrait, in either coordinate convention.

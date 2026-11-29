@@ -23,7 +23,7 @@ import {
 	type BindingSource,
 	changeWidgetType,
 	createWidget,
-	resolveBindings,
+	resolveWidgetBindings,
 	widgetBindings,
 } from '@/widgets/bindings';
 import { inferredOption, initialOptions, optionValues, pickedOption, setWidgetOption } from '@/widgets/options';
@@ -157,7 +157,7 @@ export function widgetItems(
 	const { widget } = pane;
 	const type = widget && getWidgetType(widget.type);
 	const update = (operation: (layout: PaneNode) => PaneNode) => updateLayout(dashboard.id, operation);
-	const bindings = type ? resolveBindings(type, widgetBindings(widget), () => undefined, sources) : [];
+	const bindings = type ? resolveWidgetBindings(type, widget, widgetBindings(widget), () => undefined, sources) : [];
 	const values = type ? optionValues(type, widget, bindings, mobile) : {};
 	const detail = type && widgetTitle(type, values);
 	// Like the pane's title

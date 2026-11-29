@@ -3,51 +3,240 @@
 import { type ParseError, parse, printParseErrorCode } from 'jsonc-parser';
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import * as z from 'zod';
+import type { Entry } from '@/data/data-store';
+import { structField } from '@/data/struct-fields';
+import { inferAngleUnit, inferUnit, toRadians } from '@/data/units';
+import { type NodeReference, referencesOf } from '@/three/node-tree';
 import {
+	angleUnits,
 	type DeviceNames,
 	defaultRobotDimensions,
-	type PartPosition,
+	isAngleAxis,
+	namedParts,
+	type NamedPartJson,
+	type PartUnit,
 	projectSchema,
 	type RobotDimensions,
+	type TransformAxis,
+	transformAxes,
 } from '@/three/project-schema';
-import { transformMatrix } from '@/three/poses';
+import { poseMatrix, type Transform, transformMatrix } from '@/three/poses';
 
-/** A model file of a robot, and how it's placed */
+/**
+ * How a part moves: by a number on one `axis` of its pivot, measured from `rest`, or without one, by a pose placing its
+ * pivot. Limits are numbers on the axis, or transforms for the pivot. Numbers are in its unit, see `axisUnit()`.
+ */
+type PartMotion =
+	| {
+			readonly axis: TransformAxis;
+			readonly rest: number;
+			readonly unit: PartUnit | undefined;
+			readonly min: number | undefined;
+			readonly max: number | undefined;
+	  }
+	| { readonly axis: undefined; readonly min: Transform | undefined; readonly max: Transform | undefined };
+
+/** A part's logged value: a pose placing its pivot, or for a part with an axis, its move from rest in degrees or meters */
+export type PartPose = Matrix4 | number | undefined;
+
+/** A moving part of a robot, and how it's placed */
 type RobotPart = {
-	/** Path in the project folder */
-	readonly file: string;
-	/** Where the model is drawn without a pose, where the CAD placed it */
-	readonly rest: Matrix4;
+	readonly name: string;
+	/** The entry that moves the part, see `motion` */
+	readonly entry: string | undefined;
+	/** The index of the part it rides on */
+	readonly parent: number | undefined;
+	/** A model file of its own, by its path in the project folder, or nodes of the body's model */
+	readonly source:
+		| { readonly file: string }
+		| { readonly nodes: readonly NodeReference[]; readonly exclude: readonly NodeReference[] };
+	/** Its pivot in the robot's coordinates, where the CAD placed it */
+	readonly origin: Matrix4;
 	/** Moves the model to its pivot's frame, a logged pose then places that frame in the robot's coordinates */
 	readonly zero: Matrix4;
-	/** Bounds for the logged pivot position, per axis in robot coordinates */
-	readonly min?: PartPosition | undefined;
-	readonly max?: PartPosition | undefined;
+	/** How its entry moves it, and its limits, in robot coordinates or its parent's pivot frame */
+	readonly motion: PartMotion;
 };
 
-/** Place a part without changing the logged pose, clamping its pivot before applying the CAD offset. */
-export function placeRobotPart({ rest, zero, min, max }: RobotPart, pose: Matrix4 | undefined): Matrix4 {
-	if (pose === undefined) {
-		return rest;
+const angleAxes = new Set<string>(['roll', 'pitch', 'yaw']);
+
+/**
+ * An angle within its limits, in a unit with `turn` in a whole turn. Between two limits, it's turned by whole turns to
+ * the nearest it can be to them first, so a turret limited to -270° to -90° keeps 120° as -240°.
+ */
+function clampAngle(angle: number, lower = -Infinity, upper = Infinity, turn = 360): number {
+	const middle = (lower + upper) / 2;
+	const turned = Number.isFinite(middle) ? angle - Math.round((angle - middle) / turn) * turn : angle;
+	return Math.max(lower, Math.min(upper, turned));
+}
+
+/** A logged pose clamped to limits on the pivot, only turning it when they limit an angle */
+function clampPose({ min, max }: { min: Transform | undefined; max: Transform | undefined }, pose: Matrix4): Matrix4 {
+	if (min === undefined && max === undefined) {
+		return pose.clone();
 	}
-	const matrix = pose.clone();
-	if (min !== undefined || max !== undefined) {
-		const pivot = new Vector3().setFromMatrixPosition(pose);
-		for (const axis of ['x', 'y', 'z'] as const) {
-			const lower = min?.[axis] ?? -Infinity;
-			const upper = max?.[axis] ?? Infinity;
-			pivot[axis] = Math.max(lower, Math.min(upper, pivot[axis]));
+	const position = new Vector3().setFromMatrixPosition(pose);
+	const rotation = new Euler().setFromRotationMatrix(pose, 'ZYX');
+	const logged: Record<(typeof transformAxes)[number], number> = {
+		x: position.x,
+		y: position.y,
+		z: position.z,
+		roll: degrees(rotation.x),
+		pitch: degrees(rotation.y),
+		yaw: degrees(rotation.z),
+	};
+	const clamped = { ...logged };
+	for (const axis of transformAxes) {
+		const lower = min?.[axis] ?? -Infinity;
+		const upper = max?.[axis] ?? Infinity;
+		clamped[axis] = angleAxes.has(axis)
+			? clampAngle(logged[axis], lower, upper)
+			: Math.max(lower, Math.min(upper, logged[axis]));
+	}
+	if (transformAxes.every((axis) => !angleAxes.has(axis) || (min?.[axis] === undefined && max?.[axis] === undefined))) {
+		return pose.clone().setPosition(clamped.x, clamped.y, clamped.z);
+	}
+	return transformMatrix(clamped);
+}
+
+/** A robot's parts as its config writes them, placed by its `mount` */
+export function robotParts(parts: readonly NamedPartJson[], mount: Matrix4): RobotPart[] {
+	return parts.map((part) => {
+		const origin = transformMatrix(part.origin);
+		return {
+			name: part.name,
+			entry: part.entry,
+			parent: part.parent === undefined ? undefined : parts.findIndex(({ name }) => name === part.parent),
+			// The schema allows exactly one of them
+			source:
+				part.model === undefined
+					? { nodes: referencesOf(part.nodes), exclude: referencesOf(part.exclude) }
+					: { file: part.model },
+			origin,
+			zero: origin.clone().invert().multiply(mount),
+			// The schema only allows numbers for limits with an axis, and transforms without one
+			motion:
+				part.axis === undefined
+					? { axis: undefined, min: limitTransform(part.min), max: limitTransform(part.max) }
+					: {
+							axis: part.axis,
+							rest: part.rest ?? 0,
+							unit: part.unit,
+							min: typeof part.min === 'number' ? part.min : undefined,
+							max: typeof part.max === 'number' ? part.max : undefined,
+						},
+		};
+	});
+}
+
+const limitTransform = (limit: NamedPartJson['min']) => (typeof limit === 'object' ? limit : undefined);
+
+/** The unit of a part's entry, value in CAD, and limits, as degrees or meters in one, and its short label */
+type AxisUnit = { readonly scale: number; readonly label: string };
+
+const angleUnitLabels: Record<(typeof angleUnits)[number], string> = { degrees: '°', radians: 'rad', rotations: 'rot' };
+
+/**
+ * The unit of a part with an axis: its `unit`, or its entry's, see `inferAngleUnit()` and `inferUnit()`. Angles default
+ * to radians and lengths to meters.
+ */
+export function axisUnit(
+	{ axis, unit }: { readonly axis: TransformAxis; readonly unit?: PartUnit | undefined },
+	entry: PartEntryInfo | undefined,
+): AxisUnit {
+	if (isAngleAxis(axis)) {
+		const angle = angleUnits.find((each) => each === unit) ?? (entry ? inferAngleUnit(entry) : 'radians');
+		return { scale: degrees(toRadians(1, angle)), label: angleUnitLabels[angle] };
+	}
+	if (unit !== undefined) {
+		return unit === 'inches' ? { scale: 0.0254, label: 'in' } : { scale: 1, label: 'm' };
+	}
+	const inferred = entry && inferUnit(entry);
+	return inferred?.measure === 'length' ? { scale: inferred.scale, label: inferred.label } : { scale: 1, label: 'm' };
+}
+
+/** A part's move from rest in degrees or meters, for its `value` on its axis in its unit, clamped to its limits */
+function axisMove(motion: PartMotion & { axis: TransformAxis }, value: number, unit: AxisUnit): number {
+	const lower = motion.min ?? -Infinity;
+	const upper = motion.max ?? Infinity;
+	const clamped = isAngleAxis(motion.axis)
+		? clampAngle(value, lower, upper, 360 / unit.scale)
+		: Math.max(lower, Math.min(upper, value));
+	return (clamped - motion.rest) * unit.scale;
+}
+
+/**
+ * Place each part by its pose at the same index, without changing the logged poses. A pose places a part's pivot in the
+ * robot's coordinates, or its parent's pivot frame, and a number moves a part with an axis along it from where the CAD
+ * placed it. Parts without either stay where the CAD placed them, relative to their parent.
+ */
+export function placeRobotParts(parts: readonly RobotPart[], poses: readonly PartPose[]): Matrix4[] {
+	const pivots = new Map<number, Matrix4>();
+	const pivotOf = (index: number): Matrix4 => {
+		const known = pivots.get(index);
+		if (known !== undefined) {
+			return known;
 		}
-		matrix.setPosition(pivot);
+		const part = parts[index]!;
+		const pose = poses[index];
+		const parentOrigin = part.parent === undefined ? undefined : parts[part.parent]!.origin;
+		const placed = parentOrigin === undefined ? part.origin : parentOrigin.clone().invert().multiply(part.origin);
+		const { motion } = part;
+		let local = placed;
+		if (typeof pose === 'number' && motion.axis !== undefined) {
+			local = placed.clone().multiply(transformMatrix({ [motion.axis]: pose }));
+		} else if (typeof pose === 'object') {
+			// A pose moves a part with an axis too, without its limits on the axis
+			local = motion.axis === undefined ? clampPose(motion, pose) : pose.clone();
+		}
+		const pivot = part.parent === undefined ? local : pivotOf(part.parent).clone().multiply(local);
+		pivots.set(index, pivot);
+		return pivot;
+	};
+	return parts.map((part, index) => pivotOf(index).clone().multiply(part.zero));
+}
+
+/** A logged value of the entry moving a part, see `partPoses()` */
+export type PartValue = { readonly value: unknown; readonly entry: PartEntryInfo | undefined };
+
+/** What a part's unit is inferred from, see `axisUnit()` */
+type PartEntryInfo = Pick<Entry, 'name' | 'kind' | 'metadata'>;
+
+/** A part's pose from a logged value: a `Pose3d`, or for a part with an axis, a number or a `Rotation2d` on an angle */
+function partPose({ motion }: RobotPart, { value, entry }: PartValue): PartPose {
+	if (motion.axis !== undefined && typeof value === 'number') {
+		return axisMove(motion, value, axisUnit(motion, entry));
 	}
-	return matrix.multiply(zero);
+	const radians = structField(value, 'value');
+	if (motion.axis !== undefined && isAngleAxis(motion.axis) && typeof radians === 'number') {
+		const unit = axisUnit(motion, entry);
+		return axisMove(motion, degrees(radians) / unit.scale, unit);
+	}
+	return poseMatrix(value);
+}
+
+/**
+ * Each part's pose, by its own entry's value from `partValue`, by part name, or from the `Pose3d[]` value `array` at its
+ * index
+ */
+export function partPoses(
+	parts: readonly RobotPart[],
+	array: unknown,
+	partValue: (part: string) => PartValue | undefined,
+): PartPose[] {
+	const indexed: readonly unknown[] = Array.isArray(array) ? array : [];
+	return parts.map((part, index) => {
+		const own = partValue(part.name);
+		const value = own?.value === undefined ? { value: indexed[index], entry: undefined } : own;
+		return value.value === undefined ? undefined : partPose(part, value);
+	});
 }
 
 export type RobotConfig = {
 	readonly name: string;
 	/** The robot's body, which doesn't move. Without one, the swerve drivebase is drawn. */
 	readonly body: { readonly file: string; readonly transform: Matrix4 } | undefined;
-	/** Parts moved by a `Pose3d[]` entry, in its order */
+	/** Parts moved by their entries, or a `Pose3d[]` entry in their order */
 	readonly parts: readonly RobotPart[];
 	/** Names for the robot's CAN devices in HOOT logs */
 	readonly devices: DeviceNames;
@@ -105,13 +294,7 @@ function readDogLogConfig(text: string, file: string): RobotConfig[] {
 		return {
 			name: robot.name,
 			body: robot.model === undefined ? undefined : { file: robot.model, transform: mount },
-			parts: (robot.parts ?? []).map((part) => ({
-				file: part.model,
-				rest: mount,
-				zero: transformMatrix(part.origin).invert().multiply(mount),
-				min: part.min,
-				max: part.max,
-			})),
+			parts: robotParts(namedParts(robot.parts), mount),
 			devices: robot.devices ?? {},
 			dimensions: robot.dimensions ?? defaultRobotDimensions,
 		};
@@ -163,11 +346,19 @@ function readAdvantageScopeConfig(text: string): RobotConfig[] {
 		{
 			name: config.name,
 			body: { file: 'model.glb', transform: base },
-			parts: config.components.map((component, index) => ({
-				file: `model_${index}.glb`,
-				rest: base,
-				zero: advantageScopeMatrix(component.zeroedRotations, component.zeroedPosition),
-			})),
+			parts: config.components.map((component, index) => {
+				const zero = advantageScopeMatrix(component.zeroedRotations, component.zeroedPosition);
+				return {
+					name: `Part ${index}`,
+					entry: undefined,
+					parent: undefined,
+					source: { file: `model_${index}.glb` },
+					// The zeroed transform is `origin⁻¹ × mount`, see `readDogLogConfig()`
+					origin: base.clone().multiply(zero.clone().invert()),
+					zero,
+					motion: { axis: undefined, min: undefined, max: undefined },
+				};
+			}),
 			devices: {},
 			dimensions: defaultRobotDimensions,
 		},
@@ -295,7 +486,7 @@ export function doglogConfigFromAdvantageScope(robots: readonly AdvantageScopeRo
 			// AdvantageScope's zeroed transform is `origin⁻¹ × mount`, see `readDogLogConfig()`
 			const zero = advantageScopeMatrix(component.zeroedRotations, component.zeroedPosition);
 			const origin = matrixTransform(mount.clone().multiply(zero.invert()));
-			return jsoncObject(
+			const part = jsoncObject(
 				[
 					[undefined, 'model', JSON.stringify(`${folder}/model_${index}.glb`)],
 					Object.keys(origin).length > 0 && [
@@ -306,6 +497,7 @@ export function doglogConfigFromAdvantageScope(robots: readonly AdvantageScopeRo
 				],
 				'\t\t\t\t',
 			);
+			return [undefined, `Part ${index}`, part] satisfies JsoncField;
 		});
 		return jsoncObject(
 			[
@@ -316,7 +508,7 @@ export function doglogConfigFromAdvantageScope(robots: readonly AdvantageScopeRo
 					'mount',
 					inlineTransform(transform),
 				],
-				parts.length > 0 && ['Mechanisms and moving parts on the robot', 'parts', jsoncArray(parts, '\t\t\t')],
+				parts.length > 0 && ['Mechanisms and moving parts on the robot', 'parts', jsoncObject(parts, '\t\t\t')],
 			],
 			'\t\t',
 		);

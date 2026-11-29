@@ -15,6 +15,7 @@ import {
 	toggleBindingHidden,
 	widgetBindings,
 } from '@/widgets/bindings';
+import { widgetParts, withoutStrayParts } from '@/widgets/config-bindings';
 import { initialOptions, optionValues } from '@/widgets/options';
 import { getWidgetType } from '@/widgets/registry';
 import { widgetInfos } from '@/widgets/widget-info';
@@ -78,7 +79,7 @@ export function checkBinding(type: WidgetType, name: string, role: string | unde
 				: `\`${role}\` isn't a role of ${type.name} widgets, which has \`${roles.join('`, `')}\`.`,
 		);
 	}
-	const fits = entry && type.roles ? type.roles(entry).map((option) => option.id) : roles;
+	const fits = entry && type.roles ? type.roles(entry, []).map((option) => option.id) : roles;
 	if (!fits.includes(role)) {
 		throw new AgentError(`\`${name}\` (${entry?.type}) can't be \`${role}\`, it can be \`${fits.join('`, `')}\`.`);
 	}
@@ -226,8 +227,9 @@ export function createInputLayout(input: LayoutInput, entryOf: EntryOf): PaneNod
 /** How a binding shows in `dashboard_get` */
 function describeBindings(type: WidgetType, widget: Widget, entryOf: EntryOf, sourceOpen: boolean) {
 	const bindings = widgetBindings(widget);
-	const resolved = resolveBindings(type, bindings, entryOf);
-	return resolved.map((binding, index) => {
+	const resolved = resolveBindings(type, bindings, entryOf, undefined, widgetParts(widget, bindings));
+	const shown = new Set(withoutStrayParts(resolved).map(({ id }) => id));
+	const described = resolved.map((binding, index) => {
 		const { role, sources } = bindings[index]!;
 		const entry = entryOf(binding.name);
 		const problems: string[] = [];
@@ -254,6 +256,7 @@ function describeBindings(type: WidgetType, widget: Widget, entryOf: EntryOf, so
 			problems: problems.length > 0 ? problems : undefined,
 		};
 	});
+	return described.filter(({ id }) => shown.has(id));
 }
 
 function describeWidget(widget: Widget, entryOf: EntryOf, sourceOpen: boolean) {

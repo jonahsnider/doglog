@@ -9,8 +9,8 @@ import { CameraFrustum, type CameraImage, defaultCameraFov } from '@/three/camer
 import { FieldPoints } from '@/three/field-points';
 import { anchor, centerCoordinates, fieldPoseMatrix, floorOffset, identity, items, lifted } from '@/three/field-poses';
 import { Mechanism3d, type MechanismPlane } from '@/three/mechanism-3d';
-import { poseMatrix } from '@/three/poses';
 import { useLoadedRobot } from '@/three/robot-loading';
+import { type PartValue, partPoses } from '@/three/robot-config';
 import { ghostOpacity, RobotModel } from '@/three/robot-model';
 import { useRobotDimensions, useRobotProject } from '@/three/robot-projects';
 import { SwerveDrivebase } from '@/three/swerve-drivebase';
@@ -69,7 +69,10 @@ function Shapes({ value, color }: { value: Value; color: string }) {
 /** What's drawn on a robot: its Robot, the poses of its parts, and its mechanisms */
 export type RobotDrawing = {
 	name: string;
+	/** A `Pose3d[]` value placing parts by index */
 	parts: Value | undefined;
+	/** Values moving single parts by part name, ex. from their entries in the robot's config */
+	partValues: ReadonlyMap<string, PartValue>;
 	mechanisms: readonly { id: string; mechanism: Mechanism; plane: MechanismPlane }[];
 };
 
@@ -78,7 +81,7 @@ function Robot({
 	value,
 	color,
 	ghost,
-	robot: { name, parts, mechanisms },
+	robot: { name, parts, partValues, mechanisms },
 }: {
 	value: Value;
 	color: string;
@@ -88,7 +91,10 @@ function Robot({
 	const project = useRobotProject(name === defaultRobot ? '' : name);
 	const { state } = useLoadedRobot(name === defaultRobot ? undefined : (project ?? undefined));
 	const dimensions = useRobotDimensions(name);
-	const poses = Array.isArray(parts) ? parts.map((pose) => poseMatrix(pose)) : [];
+	const poses =
+		state?.status === 'loaded' && state.robot
+			? partPoses(state.robot.config.parts, parts, (part) => partValues.get(part))
+			: [];
 	const opacity = ghost ? ghostOpacity : 1;
 	return (
 		<group matrix={fieldPoseMatrix(value)} matrixAutoUpdate={false}>

@@ -12,6 +12,7 @@ import {
 	type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { useThemeColor } from '@/three/theme';
+import { setOverViewCube } from '@/three/view-cube-pointer';
 
 /** Width of the cube on screen, in pixels */
 const size = 88;
@@ -201,9 +202,12 @@ if (hovered > 0.5 && all(equal(part, hoverDirection))) {
 export function ViewCube({
 	onLookFrom,
 	onHoverChange,
+	endInset = 0,
 }: {
 	onLookFrom: (direction: Vector3) => void;
 	onHoverChange: (hovered: boolean) => void;
+	/** Pixels from the canvas's right edge it stays clear of, ex. a panel over the canvas */
+	endInset?: number;
 }) {
 	const color = useThemeColor('var(--color-accent-muted)');
 	const textColor = useThemeColor('var(--color-text-primary)');
@@ -213,6 +217,8 @@ export function ViewCube({
 
 	const uniforms = useRef<HoverUniforms>(undefined);
 	const invalidate = useThree((state) => state.invalidate);
+	const canvas = useThree((state) => state.gl.domElement);
+	useEffect(() => () => setOverViewCube(canvas, false), [canvas]);
 	useEffect(() => {
 		const current = hoverUniforms(uniforms);
 		const part = hovered === undefined ? undefined : regions[hovered];
@@ -228,11 +234,12 @@ export function ViewCube({
 		event.stopPropagation();
 		// Moving between parts leaves one before entering the next
 		setHovered((current) => (over ? index : current === index ? undefined : current));
+		setOverViewCube(canvas, over);
 		onHoverChange(over);
 	};
 
 	return (
-		<GizmoHelper alignment="top-right" margin={[margin, margin]}>
+		<GizmoHelper alignment="top-right" margin={[margin + endInset, margin]}>
 			<group scale={size}>
 				<RoundedBox args={[1, 1, 1]} radius={cornerRadius} smoothness={4}>
 					<meshMatcapMaterial

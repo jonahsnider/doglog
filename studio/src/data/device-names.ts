@@ -119,11 +119,7 @@ function start(): void {
 		}
 	});
 	void loadRobotDevices();
-	void import('@/three/robot-projects').then(({ refreshRobotDevices }) => {
-		void refreshRobotDevices();
-		window.addEventListener('focus', () => void refreshRobotDevices());
-		return undefined;
-	});
+	void import('@/three/robot-projects').then(({ watchRobotProjects }) => watchRobotProjects());
 }
 
 /** Rename the devices in a log's HOOT files that just loaded, see `renameDevices()` */

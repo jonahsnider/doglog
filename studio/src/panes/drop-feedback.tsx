@@ -17,7 +17,7 @@ import {
 	type EntryDropData,
 	isEntryDrag,
 } from '@/entries/drag';
-import { maxWidgetEntries, unboundEntryNames, widgetEntryLimitMessage } from '@/widgets/bindings';
+import { boundEntryCount, maxWidgetEntries, unboundEntryNames, widgetEntryLimitMessage } from '@/widgets/bindings';
 import { acceptsDrop, type WidgetBinding, type WidgetType } from '@/widgets/widget-type';
 
 type ReorderPosition = { left: number; top: number; width: number; height: number };
@@ -104,7 +104,7 @@ function entryDropFeedback(type: WidgetType, dragged: EntryDragData, bindings: r
 	if (dragged.group) {
 		const names = droppedGroupNames(type, dragged.group);
 		const count = unboundEntryNames(bindings, names).length;
-		if (count > 0 && bindings.length + count > maxWidgetEntries) {
+		if (count > 0 && boundEntryCount(bindings) + count > maxWidgetEntries) {
 			return { accepted: false, message: widgetEntryLimitMessage };
 		}
 		return {
@@ -121,7 +121,7 @@ function entryDropFeedback(type: WidgetType, dragged: EntryDragData, bindings: r
 	const name = droppedEntryName(type, dragged);
 	const entry = getEntry(name);
 	const accepted = acceptsDrop(type, name, entry);
-	if (accepted && type.optionFromEntry === undefined && bindings.length >= maxWidgetEntries) {
+	if (accepted && type.optionFromEntry === undefined && boundEntryCount(bindings) >= maxWidgetEntries) {
 		return { accepted: false, message: widgetEntryLimitMessage };
 	}
 	return {

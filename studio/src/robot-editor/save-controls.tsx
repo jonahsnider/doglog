@@ -1,0 +1,88 @@
+// The Robot editor's Save button, and asking before leaving it with unsaved changes
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { Button } from '@astryxdesign/core/Button';
+import { Tooltip } from '@astryxdesign/core/Tooltip';
+import { useHotkey } from '@tanstack/react-hotkeys';
+import { useBlocker } from '@tanstack/react-router';
+import { useState } from 'react';
+import { shortcuts } from '@/commands/shortcuts';
+import { TextMorph } from '@/components/text-morph';
+import { TooltipLabel } from '@/components/tooltip-label';
+import { toastManager } from '@/components/toast';
+import { hasUnsavedChanges, saveEditor, sessionAtom } from '@/robot-editor/editor-state';
+
+/** Ask before leaving with unsaved changes, see "Save" in the spec */
+export function LeaveDialog() {
+	const blocker = useBlocker({
+		// The editor keeps its URL on the edited robot
+		shouldBlockFn: ({ next }) => next.pathname !== '/robot-editor' && hasUnsavedChanges(sessionAtom.get()),
+		enableBeforeUnload: () => hasUnsavedChanges(sessionAtom.get()),
+		withResolver: true,
+	});
+	return (
+		<AlertDialog
+			isOpen={blocker.status === 'blocked'}
+			onOpenChange={(open) => !open && blocker.reset?.()}
+			title="Discard unsaved changes?"
+			description="The robot's changes since you last saved will be lost."
+			actionLabel="Discard"
+			onAction={() => blocker.proceed?.()}
+		/>
+	);
+}
+
+export function SaveButton({ unsaved }: { unsaved: boolean }) {
+	const [replacing, setReplacing] = useState(false);
+	const [saving, setSaving] = useState(false);
+	const save = async (replace: boolean) => {
+		setSaving(true);
+		try {
+			if (await saveEditor(replace)) {
+				setReplacing(false);
+			} else {
+				setReplacing(true);
+			}
+		} catch (error) {
+			toastManager.add({
+				type: 'error',
+				title: "Couldn't save the robot",
+				description: error instanceof Error ? error.message : String(error),
+			});
+		}
+		setSaving(false);
+	};
+	useHotkey(shortcuts.save, () => {
+		// Commits a field being typed in first, see `CommitTextInput`
+		if (document.activeElement instanceof HTMLElement) {
+			document.activeElement.blur();
+		}
+		if (!saving && hasUnsavedChanges(sessionAtom.get())) {
+			void save(false);
+		}
+	});
+	return (
+		<>
+			<Tooltip content={<TooltipLabel label="Save" shortcut={shortcuts.save} />}>
+				<Button
+					label={unsaved ? 'Save' : 'Saved'}
+					variant="primary"
+					size="sm"
+					isDisabled={!unsaved}
+					isLoading={saving}
+					onClick={() => void save(false)}
+				>
+					<TextMorph as="span">{unsaved ? 'Save' : 'Saved'}</TextMorph>
+				</Button>
+			</Tooltip>
+			<AlertDialog
+				isOpen={replacing}
+				onOpenChange={setReplacing}
+				title="The config changed"
+				description="doglog.jsonc was changed outside the editor since it was opened. Saving replaces the robots you edited, keeping other changes where they don't overlap."
+				actionLabel="Save anyway"
+				isActionLoading={saving}
+				onAction={() => void save(true)}
+			/>
+		</>
+	);
+}

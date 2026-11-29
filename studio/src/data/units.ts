@@ -34,7 +34,7 @@ function nameWords(name: string): string[] {
 }
 
 /** The unit an entry's values are in when read as an angle, from its type, then its metadata, then its name, defaulting to radians */
-export function inferAngleUnit(entry: Entry): AngleUnit {
+export function inferAngleUnit(entry: Pick<Entry, 'name' | 'kind' | 'metadata'>): AngleUnit {
 	// Rotation2d, and the rotations of poses
 	if (entry.kind === 'struct') {
 		return 'radians';
@@ -187,7 +187,7 @@ function unitInName(name: string): Unit | undefined {
  * The unit of a numeric entry, from its metadata's `unit` (or NT `properties.unit`), then a unit word in its name.
  * `undefined` when neither says, so values are shown as logged.
  */
-export function inferUnit(entry: Entry): Unit | undefined {
+export function inferUnit(entry: Pick<Entry, 'name' | 'metadata'>): Unit | undefined {
 	const { unit = field(entry.metadata['properties'], 'unit') } = entry.metadata;
 	return (typeof unit === 'string' ? parseUnit(unit) : undefined) ?? unitInName(entry.name);
 }
