@@ -308,6 +308,17 @@ Studio on the web SHALL use the phone layout in viewports narrower than 800 CSS 
 - **WHEN** the user navigates to another page or dashboard
 - **THEN** the sidebar closes, revealing the selected destination
 
+### Requirement: Dashboard bottom safe area
+
+The dashboard and timeline controls SHALL stay above the bottom safe area in the web app, even when no source is open and the timeline is hidden. They MUST share a single inset rather than each reserving space for it.
+
+#### Scenario: Open a log on a phone with a bottom inset
+
+- **GIVEN** a phone with a bottom safe area is showing a dashboard with no source open
+- **THEN** the dashboard controls are above the bottom safe area
+- **WHEN** the user opens a log
+- **THEN** the timeline ends at the top of the bottom safe area, without a second inset between it and the dashboard
+
 ### Requirement: Swipe to open sidebars
 
 In the web app, including when installed, users SHALL be able to open a closed sidebar with an inward touch swipe on the app chrome, or a horizontal touch swipe on a phone page or pane surface without a competing gesture. Swipes MUST start clear of the screen edge and outside controls. The existing buttons MUST still open the sidebars. Short or vertical gestures and mouse drags MUST NOT open them.

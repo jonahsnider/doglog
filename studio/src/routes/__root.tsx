@@ -31,12 +31,12 @@ const styles = stylex.create({
 		display: 'flex',
 		flexDirection: 'column',
 		height: '100svh',
-		// Keeps content out of the notch and Dynamic Island, which the background still fills. Panes reach behind the home
-		// indicator like a native app's content, the timeline's controls stay above it. The body and the timeline keep out
-		// of the sides' safe areas themselves.
+		// The frame's background fills the top safe area. The body and timeline handle the sides themselves.
 		paddingTop: 'env(safe-area-inset-top)',
 		backgroundColor: colorVars['--color-background-body'],
 	},
+	// Keep the dashboard above the home indicator even when there is no timeline.
+	bottomSafeArea: { height: 'env(safe-area-inset-bottom)', flexShrink: 0 },
 	mobileFrame: {
 		height: '100dvh',
 	},
@@ -164,7 +164,12 @@ function RootLayout() {
 									<Outlet />
 								</main>
 							</div>
-							{dashboard && !exporting && <TimelineBar />}
+							{dashboard && !exporting && (
+								<>
+									<TimelineBar />
+									<div {...stylex.props(styles.bottomSafeArea)} />
+								</>
+							)}
 						</div>
 					</DragProvider>
 					<LogDropOverlay />
