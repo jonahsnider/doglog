@@ -109,7 +109,7 @@
 		"@sentry/vite-plugin": "11.20.0",
 		"@stylexjs/babel-plugin": "0.19.2",
 		"@stylexjs/unplugin": "0.19.2",
-		"@tanstack/router-plugin": "1.169.0",
+		"@tanstack/router-plugin": "1.170.0",
 		"@tauri-apps/cli": "2.13.0",
 		"@tsconfig/strictest": "2.0.9",
 		"@types/culori": "4.0.1",
