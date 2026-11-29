@@ -435,6 +435,11 @@ On macOS 26 and later, the desktop app SHALL provide a layered app icon that fol
 - **WHEN** the user installs the web app
 - **THEN** its icon is the DogLog logo
 
+#### Scenario: Masked web app icon
+
+- **WHEN** the platform masks the installed web app's icon in the launcher or splash screen
+- **THEN** the background fills the mask without an inner outline, the trace's tail meets the left edge, and its bends and ring remain fully visible
+
 ### Requirement: About dialog
 
 Studio SHALL offer About in Settings on every platform and in the macOS app menu. The dialog SHALL show the app logo, description, contributor list, and copyright. Its text SHALL be selectable. The build label SHALL show the running version or, for an unversioned build, the short commit hash when available. The dialog SHALL offer Check for updates next to the build label, or an install action when an update is ready.

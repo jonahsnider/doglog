@@ -4,6 +4,7 @@ import codspeedPlugin from '@codspeed/vitest-plugin';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { team581Palette } from '@team581/astryx-theme/colors';
 import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -92,6 +93,7 @@ const launchColors = {
 	background_color: lightSurface,
 	color_scheme_dark: { theme_color: darkFrame, background_color: darkSurface },
 };
+const maskableIcon = { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' };
 
 export default defineConfig({
 	fmt: {
@@ -312,6 +314,16 @@ export default defineConfig({
 				},
 			],
 		},
+		{
+			name: 'doglog-maskable-icon',
+			apply: 'build',
+			async generateBundle() {
+				const { generateMaskableAsset } = await import('@vite-pwa/assets-generator/api');
+				const svg = await readFile(new URL('./assets/logo-maskable.svg', import.meta.url));
+				const png = await generateMaskableAsset('png', svg, 512, { outputOptions: { palette: false } });
+				this.emitFile({ type: 'asset', fileName: maskableIcon.src, source: await png.toBuffer() });
+			},
+		},
 		VitePWA({
 			// A new version waits until every Studio tab closes or the user updates from the sidebar, so open tabs keep
 			// loading their own version's chunks
@@ -336,10 +348,16 @@ export default defineConfig({
 				display: 'standalone',
 				...launchColors,
 				start_url: '/',
+				icons: [
+					{ src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
+					{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+					{ src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+					maskableIcon,
+				],
 				// Lets the installed web app open logs from the OS, in Chromium browsers
 				file_handlers: [{ action: '/', accept: { 'application/octet-stream': ['.wpilog', '.wpilogxz', '.hoot'] } }],
 			},
-			// Generates manifest icons and apple-touch-icon from public/logo.svg; index.html links favicon.svg for small sizes
+			// Generates the regular PNGs, favicon.ico, and apple-touch-icon from public/logo.svg
 			pwaAssets: {
 				config: true,
 				includeHtmlHeadLinks: false,
