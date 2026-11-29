@@ -329,8 +329,8 @@ importers:
         specifier: 0.11.3
         version: 0.11.3(patch_hash=64cb2afef9922ab9d26a86b6f2d286c58682094f87d219b442a01fe7f92dc1b7)
       '@tauri-apps/api':
-        specifier: 2.12.5
-        version: 2.12.5
+        specifier: 2.13.0
+        version: 2.13.0
       '@tauri-apps/plugin-dialog':
         specifier: 2.8.4
         version: 2.8.4
@@ -5466,8 +5466,8 @@ packages:
     resolution: {integrity: sha512-uhOeFyxLcU41HzvrxsGpiWdcMbScY1EDgbZ5K7DVRMYInbLYWAC0EA/kx9wXAoSM8q82bUG2hRl8+EAjE6XAbA==}
     engines: {node: '>=20.19'}
 
-  '@tauri-apps/api@2.12.5':
-    resolution: {integrity: sha512-G9QIMt5fzED+aS4QhVK3w1HWLKpLIwH/MnpCr9z1ugGEHnS2ORmqrLkc0uALOjRK4qXJy+4Yiw8LDl/KicC1Hg==}
+  '@tauri-apps/api@2.13.0':
+    resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
 
   '@tauri-apps/cli-darwin-arm64@2.12.6':
     resolution: {integrity: sha512-Uokwk1hFfJoG54+kD8iU0St33jAIkNvojnjEfBZ6UbL5rnM10AiFwUS/2DHTJ9R4/Kba4U44v7djfMuWFTQgeg==}
@@ -14982,7 +14982,7 @@ snapshots:
 
   '@tanstack/virtual-file-routes@1.162.0': {}
 
-  '@tauri-apps/api@2.12.5': {}
+  '@tauri-apps/api@2.13.0': {}
 
   '@tauri-apps/cli-darwin-arm64@2.12.6':
     optional: true
@@ -15033,23 +15033,23 @@ snapshots:
 
   '@tauri-apps/plugin-dialog@2.8.4':
     dependencies:
-      '@tauri-apps/api': 2.12.5
+      '@tauri-apps/api': 2.13.0
 
   '@tauri-apps/plugin-fs@2.7.1':
     dependencies:
-      '@tauri-apps/api': 2.12.5
+      '@tauri-apps/api': 2.13.0
 
   '@tauri-apps/plugin-http@2.9.0':
     dependencies:
-      '@tauri-apps/api': 2.12.5
+      '@tauri-apps/api': 2.13.0
 
   '@tauri-apps/plugin-opener@2.7.3':
     dependencies:
-      '@tauri-apps/api': 2.12.5
+      '@tauri-apps/api': 2.13.0
 
   '@tauri-apps/plugin-updater@2.14.1':
     dependencies:
-      '@tauri-apps/api': 2.12.5
+      '@tauri-apps/api': 2.13.0
 
   '@team581/astryx-theme@1.1.1(@astryxdesign/cli@0.7.17(@astryxdesign/core@0.7.17(patch_hash=b3eac12af4c9e48f25249d49e53c5ee91a32fee6f3899bd61dbf0493d8d241b9)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.17(patch_hash=b3eac12af4c9e48f25249d49e53c5ee91a32fee6f3899bd61dbf0493d8d241b9)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.83.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)':
     dependencies:
