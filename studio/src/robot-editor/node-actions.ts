@@ -1,13 +1,14 @@
 // What the Robot editor does with nodes of the model, from the inspector or the node tree's menu
 import { type Matrix4, Vector3 } from 'three';
 import type { MenuEntry } from '@/components/app-context-menu';
-import { type Claims, type EditorModel, referenceOf } from '@/robot-editor/editor-model';
+import type { Claims, EditorModel } from '@/robot-editor/editor-model';
 import { boundsOf } from '@/robot-editor/mesh-bounds';
 import { editRobot, menuNodesAtom, namePartAtom, selectionAtom, toolAtom } from '@/robot-editor/editor-state';
 import { addPart, round, setPartExclusions, setPartNodes, updatePart } from '@/robot-editor/part-edits';
 import { centerModelOn, isCenteredOn, isSizeOf, setDimensionsFrom } from '@/robot-editor/robot-measures';
 import { findNode } from '@/three/model-nodes';
-import { namedParts, type NodeReference, type RobotJson } from '@/three/project-schema';
+import { type NodeReference, nodeTreeOf, referencesOf } from '@/three/node-tree';
+import { namedParts, type RobotJson } from '@/three/project-schema';
 
 /** The center of nodes' bounds in robot coordinates, a new part's pivot */
 export function centerOf(model: EditorModel, nodes: readonly number[], mount: Matrix4) {
@@ -62,9 +63,9 @@ export function makePart(
 ): void {
 	const parent = newPartParent(model, claims, robot, nodes);
 	const origin = centerOf(model, nodes, mount);
-	const references = nodes.map((node) => referenceOf(model.nodes[node]!));
+	const references = nodes.map((node) => model.nodes[node]!.reference);
 	// Most mechanisms turn around Y, ex. arms, hoods, and pivoting intakes
-	editRobot((json) => addPart(json, name, { nodes: references, axis: 'pitch', parent, origin }));
+	editRobot((json) => addPart(json, name, { nodes: nodeTreeOf(references), axis: 'pitch', parent, origin }));
 	selectionAtom.set({ nodes, part: name });
 	// Box select is for picking a part's nodes, so it's done once they're a part
 	if (toolAtom.get() === 'box') {
@@ -83,10 +84,8 @@ function refersTo(model: EditorModel, nodes: readonly number[]): (reference: Nod
 
 /** Add nodes to a part's nodes */
 export function addToPart(model: EditorModel, part: string, nodes: readonly number[]): void {
-	const references = nodes.map((node) => referenceOf(model.nodes[node]!));
-	editRobot((json) =>
-		updatePart(json, part, (current) => ({ ...current, nodes: [...(current.nodes ?? []), ...references] })),
-	);
+	const references = nodes.map((node) => model.nodes[node]!.reference);
+	editRobot((json) => setPartNodes(json, part, [...referencesOf(json.parts?.[part]?.nodes), ...references]));
 }
 
 /** Remove nodes from a part's nodes, keeping its references to nodes that aren't in the model */
@@ -96,7 +95,7 @@ export function removeFromPart(model: EditorModel, part: string, nodes: readonly
 		setPartNodes(
 			json,
 			part,
-			(json.parts?.[part]?.nodes ?? []).filter((reference) => !removed(reference)),
+			referencesOf(json.parts?.[part]?.nodes).filter((reference) => !removed(reference)),
 		),
 	);
 }
@@ -150,12 +149,12 @@ export function exclusionOf(claims: Claims, nodes: readonly number[]): { part: n
 export function setExcluded(model: EditorModel, part: string, nodes: readonly number[], excluded: boolean): void {
 	const isChanged = refersTo(model, nodes);
 	editRobot((json) => {
-		const exclude = json.parts?.[part]?.exclude ?? [];
+		const exclude = referencesOf(json.parts?.[part]?.exclude);
 		return setPartExclusions(
 			json,
 			part,
 			excluded
-				? [...exclude, ...nodes.map((node) => referenceOf(model.nodes[node]!))]
+				? [...exclude, ...nodes.map((node) => model.nodes[node]!.reference)]
 				: exclude.filter((reference) => !isChanged(reference)),
 		);
 	});

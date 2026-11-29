@@ -1,6 +1,8 @@
 // The `doglog.jsonc` (or `doglog.json`) file at the root of a robot project. Its JSON Schema is published at
-// /doglog.schema.json for editors to validate it with, see `vite.config.ts`. Only Zod here, so the build can import it.
+// /doglog.schema.json for editors to validate it with, see `vite.config.ts`. Only Zod here and in `node-tree.ts`, so the
+// build can import it.
 import * as z from 'zod';
+import { idOf, nodeTree, referencesOf } from './node-tree.ts';
 
 const transform = z
 	.strictObject({
@@ -97,32 +99,12 @@ const dimensions = z
 		"The robot's footprint in meters, including bumpers, a number for a square robot. Robots on the 2D field, the swerve widget, and the swerve drivebase are drawn this size, 0.9 m square without it.",
 	);
 
-const nodeReference = z
-	.strictObject({
-		path: z
-			.array(z.string())
-			.min(1)
-			.describe("The names of the nodes from the model's root to the node, as they're written in the file"),
-		id: z
-			.array(z.string())
-			.min(1)
-			.optional()
-			.describe("The node's path of CAD instance IDs that Onshape exports record, found by it first when it's there"),
-	})
-	.describe("A node of the robot's model");
-
-export type NodeReference = z.infer<typeof nodeReference>;
-
 const part = z
 	.strictObject({
-		nodes: z
-			.array(nodeReference)
-			.min(1)
+		nodes: nodeTree
 			.optional()
 			.describe("Nodes of the robot's model that move as this part, with everything inside them"),
-		exclude: z
-			.array(nodeReference)
-			.min(1)
+		exclude: nodeTree
 			.optional()
 			.describe(
 				'Nodes inside `nodes` that move with what holds the part instead, with everything inside them, ex. a bracket in an assembly that stays put',
@@ -229,8 +211,8 @@ function checkParts(parts: Record<string, z.infer<typeof part>>, context: z.core
 	}
 	const claimed = new Map<string, string>();
 	for (const [name, { nodes }] of byName) {
-		for (const node of nodes ?? []) {
-			const key = JSON.stringify(node.id ?? node.path);
+		for (const reference of referencesOf(nodes)) {
+			const key = JSON.stringify(idOf(reference) ?? reference.map((level) => level.name));
 			const other = claimed.get(key);
 			if (other !== undefined) {
 				context.addIssue({ code: 'custom', path: [name, 'nodes'], message: `claims a node ${other} already claims` });

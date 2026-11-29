@@ -1,5 +1,6 @@
 // Changes the Robot editor makes to a robot's parts, keeping their parents and names consistent
-import type { NodeReference, PartJson, RobotJson } from '@/three/project-schema';
+import { type NodeReference, nodeTreeOf } from '@/three/node-tree';
+import type { PartJson, RobotJson } from '@/three/project-schema';
 
 type Parts = Record<string, PartJson>;
 
@@ -49,13 +50,18 @@ export function deletePart(robot: RobotJson, name: string): RobotJson {
 }
 
 /** Set a part's nodes, deleting the part when it has none left */
-export function setPartNodes(robot: RobotJson, name: string, nodes: NodeReference[]): RobotJson {
-	return nodes.length === 0 ? deletePart(robot, name) : updatePart(robot, name, (part) => ({ ...part, nodes }));
+export function setPartNodes(robot: RobotJson, name: string, nodes: readonly NodeReference[]): RobotJson {
+	return nodes.length === 0
+		? deletePart(robot, name)
+		: updatePart(robot, name, (part) => ({ ...part, nodes: nodeTreeOf(nodes) }));
 }
 
 /** Set the nodes inside a part's nodes that it leaves to what holds it, see `exclude` */
-export function setPartExclusions(robot: RobotJson, name: string, exclude: NodeReference[]): RobotJson {
-	return updatePart(robot, name, (part) => ({ ...part, exclude: exclude.length === 0 ? undefined : exclude }));
+export function setPartExclusions(robot: RobotJson, name: string, exclude: readonly NodeReference[]): RobotJson {
+	return updatePart(robot, name, (part) => ({
+		...part,
+		exclude: exclude.length === 0 ? undefined : nodeTreeOf(exclude),
+	}));
 }
 
 /** Move a part's pivot to a point in robot coordinates, keeping its rotation */

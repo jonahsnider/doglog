@@ -1,7 +1,8 @@
 import { Group, type Object3D, Vector3 } from 'three';
 import { expect, test } from 'vite-plus/test';
 import { claimsOf, editorNodes } from '@/robot-editor/editor-model';
-import { splitParts } from '@/three/model-nodes';
+import { findNode, modelNodes, splitParts } from '@/three/model-nodes';
+import { nodeTreeOf, referencesOf } from '@/three/node-tree';
 
 /** A node as `keepNodeNames()` leaves it, with an Onshape instance ID path when `id` is given */
 function node(name: string, id: string[] | undefined, x: number, children: Object3D[] = []): Object3D {
@@ -14,6 +15,8 @@ function node(name: string, id: string[] | undefined, x: number, children: Objec
 	object.add(...children);
 	return object;
 }
+
+const robot = { name: 'Robot' };
 
 const names = (objects: readonly Object3D[]) => objects.map((object) => String(object.userData['nodeName']));
 
@@ -32,10 +35,16 @@ test('moves claimed nodes into their parts, found by ID first, with deeper claim
 		model,
 		[
 			{ name: 'Body' },
-			{ name: 'Arm', nodes: [{ path: ['Robot', 'Arm <1>'], id: ['a'] }] },
-			{ name: 'Wrist', nodes: [{ path: ['Robot', 'Arm <1>', 'Wrist <1>'], id: ['a', 'w'] }] },
-			{ name: 'Intake', nodes: [{ path: ['Robot', 'Intake <1>'], id: ['i'] }] },
-			{ name: 'Hardware', nodes: [{ path: ['Robot', 'Bolt <1>'] }, { path: ['Robot', 'Climber <1>'], id: ['c'] }] },
+			{ name: 'Arm', nodes: [[robot, { name: 'Arm <1>', id: ['a'] }]] },
+			{ name: 'Wrist', nodes: [[robot, { name: 'Arm <1>', id: ['a'] }, { name: 'Wrist <1>', id: ['w'] }]] },
+			{ name: 'Intake', nodes: [[robot, { name: 'Intake <1>', id: ['i'] }]] },
+			{
+				name: 'Hardware',
+				nodes: [
+					[robot, { name: 'Bolt <1>' }],
+					[robot, { name: 'Climber <1>', id: ['c'] }],
+				],
+			},
 		],
 		'cad/robot.glb',
 	);
@@ -69,7 +78,7 @@ const scene = () =>
 			]),
 		]),
 	);
-const path = (...nodes: string[]) => ({ path: ['Robot', ...nodes] });
+const path = (...nodes: string[]) => ['Robot', ...nodes].map((name) => ({ name }));
 
 test('moves excluded nodes to what holds the part, unless another part inside it claims them', () => {
 	const parts = [
@@ -78,8 +87,8 @@ test('moves excluded nodes to what holds the part, unless another part inside it
 			nodes: [path('Intake <1>')],
 			exclude: [path('Intake <1>', 'Deploy <1>'), path('Intake <1>', 'Roller <1>', 'Belt <1>')],
 		},
-		{ name: 'Roller', nodes: [path('Intake <1>', 'Roller <1>')] },
-		{ name: 'Arm', nodes: [path('Arm <1>')] },
+		{ name: 'Roller', nodes: [path('Intake <1>', 'Roller <1>')], exclude: [] },
+		{ name: 'Arm', nodes: [path('Arm <1>')], exclude: [] },
 		{ name: 'Wrist', nodes: [path('Arm <1>', 'Wrist <1>')], exclude: [path('Arm <1>', 'Wrist <1>', 'Camera <1>')] },
 	];
 	const model = scene();
@@ -98,9 +107,50 @@ test('moves excluded nodes to what holds the part, unless another part inside it
 
 	// The editor finds the same parts for each node
 	const editor = editorNodes(scene());
-	const claims = claimsOf(editor, parts);
+	const claims = claimsOf(
+		editor,
+		parts.map(({ nodes, exclude }) => ({ nodes: nodeTreeOf(nodes), exclude: nodeTreeOf(exclude) })),
+	);
 	const ownerOf = (name: string) => claims.owner[editor.nodes.findIndex((each) => each.name === name)];
 	expect(
 		['Deploy <1>', 'Plate <1>', 'Belt <1>', 'Camera <1>', 'Bracket <1>', 'Intake <1>'].map((name) => ownerOf(name)),
 	).toEqual([-1, -1, 1, 2, 2, 0]);
+});
+
+test('writes the nodes parts claim as a tree, each with the IDs it adds, that finds them again', () => {
+	const model = new Group().add(
+		node('Robot', undefined, 0, [
+			node('Arm <1>', ['a'], 0, [node('Wrist <1>', ['a', 's', 'w'], 0), node('Arm Tube <1>', ['a', 't'], 0)]),
+			node('Bolt <1>', undefined, 0),
+		]),
+	);
+	const nodes = modelNodes(model);
+	const named = (name: string) => nodes.find((each) => each.path.at(-1) === name)!;
+	const claimed = ['Wrist <1>', 'Bolt <1>', 'Arm Tube <1>'].map((name) => named(name));
+	const tree = nodeTreeOf(claimed.map(({ reference }) => reference));
+	expect(tree).toEqual([
+		{
+			name: 'Robot',
+			nodes: [
+				{
+					name: 'Arm <1>',
+					id: ['a'],
+					nodes: [
+						{ name: 'Wrist <1>', id: ['s', 'w'] },
+						{ name: 'Arm Tube <1>', id: ['t'] },
+					],
+				},
+				{ name: 'Bolt <1>' },
+			],
+		},
+	]);
+	expect(referencesOf(tree).map((reference) => findNode(nodes, reference))).toEqual([
+		named('Wrist <1>'),
+		named('Arm Tube <1>'),
+		named('Bolt <1>'),
+	]);
+	// A node claimed with one inside it moves it, so it's all that's written
+	expect(nodeTreeOf([named('Wrist <1>').reference, named('Arm <1>').reference])).toEqual([
+		{ name: 'Robot', nodes: [{ name: 'Arm <1>', id: ['a'] }] },
+	]);
 });

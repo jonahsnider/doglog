@@ -357,7 +357,7 @@ Each of a project's robots SHALL have a `name`, an optional glTF binary `model` 
 			"mount": { "z": 0.05, "roll": 90 },
 			"parts": {
 				"Elevator": {
-					"nodes": [{ "path": ["Main Assembly", "Elevator <1>"], "id": ["MwpvYCXyM1r6B45i/"] }],
+					"nodes": [{ "name": "Main Assembly", "nodes": [{ "name": "Elevator <1>", "id": ["MwpvYCXyM1r6B45i/"] }] }],
 					"entry": "/Robot/Elevator/HeightMeters",
 					"axis": "z",
 					"origin": { "x": 0.1, "z": 0.2 },
@@ -365,7 +365,9 @@ Each of a project's robots SHALL have a `name`, an optional glTF binary `model` 
 					"max": 1.1,
 				},
 				"Arm": {
-					"nodes": [{ "path": ["Main Assembly", "Elevator <1>", "Arm <1>"] }],
+					"nodes": [
+						{ "name": "Main Assembly", "nodes": [{ "name": "Elevator <1>", "nodes": [{ "name": "Arm <1>" }] }] },
+					],
 					"entry": "/Robot/Arm/AngleDegrees",
 					"axis": "pitch",
 					// The arm's angle where the CAD placed it
@@ -374,7 +376,7 @@ Each of a project's robots SHALL have a `name`, an optional glTF binary `model` 
 					"origin": { "x": 0.1, "z": 0.9 },
 				},
 				"Intake": {
-					"nodes": [{ "path": ["Main Assembly", "Four Bar Intake <1>"] }],
+					"nodes": [{ "name": "Main Assembly", "nodes": [{ "name": "Four Bar Intake <1>" }] }],
 					// A four-bar doesn't move on one axis, so the code logs where its pivot is
 					"entry": "/Robot/Intake/Pose",
 					"origin": { "x": 0.35, "z": 0.15 },
@@ -401,11 +403,11 @@ Each part SHALL be named by its key in `parts`, which `parent` refers to, and SH
 
 ### Requirement: Part nodes
 
-A part's `nodes` SHALL list the nodes it claims, each by its `path`, the names in the file from the model's root to it, and MAY add its `id`, the path of CAD instance IDs Onshape exports record. A node MUST be found by its `id` when the model records IDs, and by its `path` otherwise, so renamed nodes and models compressed without IDs still match. A part claims everything inside its nodes, except nodes another part claims inside them. The same node MUST NOT be claimed twice.
+A part's `nodes` SHALL be a tree from the model's root down to the nodes it claims. Each entry SHALL have a node's `name` as the file writes it, MAY have `id`, the CAD instance IDs the file records for it that the node above it lacks, and MAY have `nodes` inside it. An entry without `nodes` is claimed, with everything inside it except nodes another part claims. Nodes MUST be found by IDs when the model records them, and by names otherwise. The same node MUST NOT be claimed twice.
 
 #### Scenario: Renamed subassembly
 
-- **GIVEN** a part claiming `Intake <1>` by its path and ID
+- **GIVEN** a part claiming `Intake <1>` by its name and ID
 - **WHEN** the team renames the subassembly `Intake V2 <1>` and exports the model again
 - **THEN** the part still draws the intake
 

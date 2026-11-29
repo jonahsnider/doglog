@@ -2,13 +2,15 @@
 import { Group, type Object3D } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as z from 'zod';
-import type { NodeReference } from '@/three/project-schema';
+import { idOf, type NodeReference } from '@/three/node-tree';
 
 /** A node of a loaded model, by the names and CAD instance IDs its file records */
 export type ModelNode = {
 	readonly object: Object3D;
 	readonly path: readonly string[];
 	readonly id: readonly string[] | undefined;
+	/** The way down to it, how parts name it */
+	readonly reference: NodeReference;
 };
 
 const fileNodes = z
@@ -42,17 +44,23 @@ function instanceId(object: Object3D): readonly string[] | undefined {
 /** The nodes of a model with names kept by `keepNodeNames()`, parents before their children */
 export function modelNodes(model: Object3D): ModelNode[] {
 	const nodes: ModelNode[] = [];
-	const visit = (object: Object3D, path: readonly string[]) => {
+	const visit = (object: Object3D, above: NodeReference, idAbove: readonly string[]) => {
 		const name: unknown = object.userData['nodeName'];
-		const own = typeof name === 'string' ? [...path, name] : path;
-		if (typeof name === 'string') {
-			nodes.push({ object, path: own, id: instanceId(object) });
+		if (typeof name !== 'string') {
+			for (const child of object.children) {
+				visit(child, above, idAbove);
+			}
+			return;
 		}
+		const id = instanceId(object);
+		// IDs are paths of instances, so a node's starts with the IDs of the closest node above it that has them
+		const reference = [...above, id === undefined ? { name } : { name, id: id.slice(idAbove.length) }];
+		nodes.push({ object, path: reference.map((level) => level.name), id, reference });
 		for (const child of object.children) {
-			visit(child, own);
+			visit(child, reference, id ?? idAbove);
 		}
 	};
-	visit(model, []);
+	visit(model, [], []);
 	return nodes;
 }
 
@@ -63,10 +71,9 @@ const sameNames = (a: readonly string[], b: readonly string[]) =>
  * The node a reference names: by its ID when the model records IDs, so renamed nodes still match, and by its path
  * otherwise. `undefined` when it isn't in the model, or its path matches more than one node.
  */
-export function findNode<Node extends ModelNode>(
-	nodes: readonly Node[],
-	{ path, id }: NodeReference,
-): Node | undefined {
+export function findNode<Node extends ModelNode>(nodes: readonly Node[], reference: NodeReference): Node | undefined {
+	const path = reference.map(({ name }) => name);
+	const id = idOf(reference);
 	const recordsIds = id !== undefined && nodes.some((node) => node.id !== undefined);
 	const matches = nodes.filter((node) =>
 		recordsIds ? node.id !== undefined && sameNames(node.id, id) : sameNames(node.path, path),
@@ -96,7 +103,7 @@ export function splitParts(
 		references?.flatMap((reference) => {
 			const object = findNode(nodes, reference)?.object;
 			if (object === undefined) {
-				warnings.push(`${name}'s node \`${reference.path.at(-1)}\` isn't in \`${file}\``);
+				warnings.push(`${name}'s node \`${reference.at(-1)!.name}\` isn't in \`${file}\``);
 				return [];
 			}
 			return [object];

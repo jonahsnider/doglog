@@ -233,7 +233,7 @@ With nodes selected, the inspector SHALL offer "Make part", which needs the part
 
 ### Requirement: Which nodes can be claimed
 
-Parts SHALL [refer to their nodes](../widget-robot/spec.md#requirement-part-nodes) by path and, when the model records them, by ID. A node another part claims MUST NOT be claimed again, but a node inside it MAY be. A node with a sibling of the same name and no ID MUST NOT be claimed, and the editor MUST say it can't be told apart from its sibling.
+Parts SHALL [refer to their nodes](../widget-robot/spec.md#requirement-part-nodes) by name and, when the model records them, by ID. The editor MUST write a part's nodes as one tree, leaving out nodes inside another node of the same part, since that node moves them. A node another part claims MUST NOT be claimed again, but a node inside it MAY be. A node with a sibling of the same name and no ID MUST NOT be claimed, and the editor MUST say it can't be told apart from its sibling.
 
 #### Scenario: Repeated part names without IDs
 

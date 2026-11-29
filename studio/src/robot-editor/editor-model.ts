@@ -3,7 +3,8 @@ import type { Matrix4, Mesh, Object3D } from 'three';
 import { ModelMerger } from '@/three/merge-model';
 import { findNode, type ModelNode, modelNodes } from '@/three/model-nodes';
 import type { Selection } from '@/robot-editor/editor-state';
-import type { NodeReference, PartJson, RobotJson } from '@/three/project-schema';
+import { type NodeReference, referencesOf } from '@/three/node-tree';
+import type { PartJson, RobotJson } from '@/three/project-schema';
 import { isMesh } from '@/three/robot-loading';
 
 export type EditorNode = ModelNode & {
@@ -107,8 +108,8 @@ export function claimsOf(model: Pick<EditorModel, 'nodes'>, parts: readonly Part
 	const claimed: number[][] = [];
 	const excluded: number[][] = [];
 	const missing: NodeReference[][] = [];
-	const find = (references: readonly NodeReference[] | undefined, part: number, found: (index: number) => void) => {
-		for (const reference of references ?? []) {
+	const find = (tree: PartJson['nodes'], part: number, found: (index: number) => void) => {
+		for (const reference of referencesOf(tree)) {
 			const node = findNode(model.nodes, reference);
 			if (node === undefined) {
 				missing[part]!.push(reference);
@@ -151,11 +152,6 @@ export function claimsOf(model: Pick<EditorModel, 'nodes'>, parts: readonly Part
 		owner[index] = part ?? (excluding ? holder[index]! : inherited);
 	}
 	return { owner, claimer: claimers, within, excluder: excluders, claimed, excluded, missing };
-}
-
-/** A reference to a node for a part's `nodes` */
-export function referenceOf({ path, id }: EditorNode): NodeReference {
-	return id === undefined ? { path: [...path] } : { path: [...path], id: [...id] };
 }
 
 /**

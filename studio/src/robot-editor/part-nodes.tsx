@@ -5,7 +5,8 @@ import { editRobot, selectionAtom } from '@/robot-editor/editor-state';
 import { InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields';
 import { removeFromPart } from '@/robot-editor/node-actions';
 import { setPartExclusions, setPartNodes } from '@/robot-editor/part-edits';
-import type { NamedPartJson, NodeReference } from '@/three/project-schema';
+import { type NodeReference, referencesOf } from '@/three/node-tree';
+import type { NamedPartJson } from '@/three/project-schema';
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
@@ -30,10 +31,11 @@ export function PartNodes({
 	const { name } = part;
 	const claimedSet = new Set(claimed);
 	const removable = new Set(selection.filter((node) => claimedSet.has(node)));
-	const gone = new Set(missing);
-	const missingExclusions = (part.exclude ?? []).filter((reference) => gone.has(reference));
-	const found = (references: readonly NodeReference[] | undefined) =>
-		(references ?? []).filter((reference) => !gone.has(reference));
+	// The references are made again from the part's trees, so they're compared by what they name
+	const gone = new Set(missing.map((reference) => JSON.stringify(reference)));
+	const isGone = (reference: NodeReference) => gone.has(JSON.stringify(reference));
+	const missingExclusions = referencesOf(part.exclude).filter((reference) => isGone(reference));
+	const found = (tree: NamedPartJson['nodes']) => referencesOf(tree).filter((reference) => !isGone(reference));
 	const one = missing.length === 1;
 	const inside = claimed.length === 1 ? 'it' : 'them';
 	const except = excluded.length === 0 ? '' : `, except ${count(excluded.length, 'node')}`;
@@ -44,7 +46,7 @@ export function PartNodes({
 			{missing.length > 0 && (
 				<>
 					<InspectorNote>
-						{missing.map((reference) => reference.path.at(-1)).join(', ')} {one ? "isn't" : "aren't"} in the model
+						{missing.map((reference) => reference.at(-1)!.name).join(', ')} {one ? "isn't" : "aren't"} in the model
 						anymore. Remove {one ? 'it' : 'them'}, then select the nodes to move and add them to {name}.
 					</InspectorNote>
 					<Button

@@ -6,12 +6,12 @@ import * as z from 'zod';
 import type { Entry } from '@/data/data-store';
 import { structField } from '@/data/struct-fields';
 import { inferAngleUnit, inferUnit, toRadians } from '@/data/units';
+import { type NodeReference, referencesOf } from '@/three/node-tree';
 import {
 	angleUnits,
 	type DeviceNames,
 	defaultRobotDimensions,
 	isAngleAxis,
-	type NodeReference,
 	namedParts,
 	type NamedPartJson,
 	type PartUnit,
@@ -49,7 +49,7 @@ type RobotPart = {
 	/** A model file of its own, by its path in the project folder, or nodes of the body's model */
 	readonly source:
 		| { readonly file: string }
-		| { readonly nodes: readonly NodeReference[]; readonly exclude?: readonly NodeReference[] | undefined };
+		| { readonly nodes: readonly NodeReference[]; readonly exclude: readonly NodeReference[] };
 	/** Its pivot in the robot's coordinates, where the CAD placed it */
 	readonly origin: Matrix4;
 	/** Moves the model to its pivot's frame, a logged pose then places that frame in the robot's coordinates */
@@ -108,7 +108,10 @@ export function robotParts(parts: readonly NamedPartJson[], mount: Matrix4): Rob
 			entry: part.entry,
 			parent: part.parent === undefined ? undefined : parts.findIndex(({ name }) => name === part.parent),
 			// The schema allows exactly one of them
-			source: part.model === undefined ? { nodes: part.nodes!, exclude: part.exclude } : { file: part.model },
+			source:
+				part.model === undefined
+					? { nodes: referencesOf(part.nodes), exclude: referencesOf(part.exclude) }
+					: { file: part.model },
 			origin,
 			zero: origin.clone().invert().multiply(mount),
 			// The schema only allows numbers for limits with an axis, and transforms without one

@@ -12,9 +12,9 @@ const text = `{
 			"name": "Comp",
 			"model": "robot.glb",
 			"parts": {
-				"Arm": { "nodes": [{ "path": ["Arm <1>"] }] }, // Pivots at the shoulder
-				"Wrist": { "nodes": [{ "path": ["Arm <1>", "Wrist <1>"] }], "parent": "Arm" },
-				"Intake": { "nodes": [{ "path": ["Intake <1>"] }] },
+				"Arm": { "nodes": [{ "name": "Arm <1>" }] }, // Pivots at the shoulder
+				"Wrist": { "nodes": [{ "name": "Arm <1>", "nodes": [{ "name": "Wrist <1>" }] }], "parent": "Arm" },
+				"Intake": { "nodes": [{ "name": "Intake <1>" }] },
 			},
 			// Named by the electrical team
 			"devices": { "rio": { "TalonFX-11": "Arm" } },
@@ -54,7 +54,7 @@ test('removes a part from the middle without rewriting the parts after it', () =
 	]);
 	expect(Object.keys(robots(edited)[0]!.parts!)).toEqual(['Arm', 'Intake']);
 	expect(edited).toContain(
-		'\t\t\t\t"Arm": { "nodes": [{ "path": ["Arm <1>"] }] }, // Pivots at the shoulder\n\t\t\t\t"Intake": { "nodes": [{ "path": ["Intake <1>"] }] },\n\t\t\t},',
+		'\t\t\t\t"Arm": { "nodes": [{ "name": "Arm <1>" }] }, // Pivots at the shoulder\n\t\t\t\t"Intake": { "nodes": [{ "name": "Intake <1>" }] },\n\t\t\t},',
 	);
 });
 
@@ -66,7 +66,7 @@ test('renames a part in place, keeping its comment and the parts riding on it', 
 	]);
 	expect(robots(edited)).toEqual([renamed, practice]);
 	expect(edited).toContain(
-		'\t\t\t\t"Shoulder": { "nodes": [{ "path": ["Arm <1>"] }] }, // Pivots at the shoulder\n\t\t\t\t"Wrist": { "nodes": [{ "path": ["Arm <1>", "Wrist <1>"] }], "parent": "Shoulder" },',
+		'\t\t\t\t"Shoulder": { "nodes": [{ "name": "Arm <1>" }] }, // Pivots at the shoulder\n\t\t\t\t"Wrist": { "nodes": [{ "name": "Arm <1>", "nodes": [{ "name": "Wrist <1>" }] }], "parent": "Shoulder" },',
 	);
 });
 
@@ -105,11 +105,11 @@ test('removes the last part with the comma before it', () => {
 });
 
 test('adds a part after the last one without reformatting it, keeping its comment with it', () => {
-	const commented = text.replace('"Intake <1>"] }] },', '"Intake <1>"] }] }, // Deploys');
-	const parts = { ...comp.parts, Hopper: { nodes: [{ path: ['Hopper <1>'] }] } };
+	const commented = text.replace('"Intake <1>" }] },', '"Intake <1>" }] }, // Deploys');
+	const parts = { ...comp.parts, Hopper: { nodes: [{ name: 'Hopper <1>' }] } };
 	const edited = editConfig(commented, [{ key: 'comp', json: comp }], [{ key: 'comp', json: { ...comp, parts } }]);
 	expect(robots(edited)[0]!.parts).toEqual(parts);
 	expect(edited).toContain(
-		'\t\t\t\t"Intake": { "nodes": [{ "path": ["Intake <1>"] }] }, // Deploys\n\t\t\t\t"Hopper": {\n\t\t\t\t\t"nodes": [',
+		'\t\t\t\t"Intake": { "nodes": [{ "name": "Intake <1>" }] }, // Deploys\n\t\t\t\t"Hopper": {\n\t\t\t\t\t"nodes": [',
 	);
 });

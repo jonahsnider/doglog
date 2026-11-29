@@ -21,8 +21,8 @@ test('parts ride on their parents, placed by poses relative to the parent or whe
 		project({
 			mount: { z: 0.05 },
 			parts: {
-				Wrist: { parent: 'Arm', nodes: [{ path: ['Wrist <1>'] }], origin: { x: 0.6, z: 0.9 } },
-				Arm: { nodes: [{ path: ['Arm <1>'] }], origin: { x: 0.1, z: 0.9 } },
+				Wrist: { parent: 'Arm', nodes: [{ name: 'Wrist <1>' }], origin: { x: 0.6, z: 0.9 } },
+				Arm: { nodes: [{ name: 'Arm <1>' }], origin: { x: 0.1, z: 0.9 } },
 			},
 		}),
 	);
@@ -40,17 +40,17 @@ test('parts with an axis turn or slide by their values in their units, from rest
 		project({
 			parts: {
 				Hood: {
-					nodes: [{ path: ['Hood <1>'] }],
+					nodes: [{ name: 'Hood <1>' }],
 					origin: { x: 0.1, z: 0.5 },
 					axis: 'pitch',
 					rest: 10,
 					min: 10,
 					max: 40,
 				},
-				Wrist: { nodes: [{ path: ['Wrist <1>'] }], origin: { x: 0.1, z: 0.5 }, axis: 'pitch' },
+				Wrist: { nodes: [{ name: 'Wrist <1>' }], origin: { x: 0.1, z: 0.5 }, axis: 'pitch' },
 				// Tilted 30° down toward the front, fully out in the CAD
 				Intake: {
-					nodes: [{ path: ['Intake <1>'] }],
+					nodes: [{ name: 'Intake <1>' }],
 					origin: { x: 0.3, z: 0.2, pitch: 30 },
 					axis: 'x',
 					rest: 12,
@@ -94,12 +94,12 @@ test.each([
 	],
 	[{ Arm: { parent: 'Elevator', model: 'a.glb' } }, "robots.0.parts.Arm.parent in doglog.jsonc: Elevator isn't"],
 	[
-		{ Arm: { nodes: [{ path: ['Arm <1>'] }] }, Wrist: { nodes: [{ path: ['Wrist <1>'] }, { path: ['Arm <1>'] }] } },
+		{ Arm: { nodes: [{ name: 'Arm <1>' }] }, Wrist: { nodes: [{ name: 'Wrist <1>' }, { name: 'Arm <1>' }] } },
 		'robots.0.parts.Wrist.nodes in doglog.jsonc: claims a node Arm already claims',
 	],
 	[{ Arm: {} }, 'robots.0.parts.Arm in doglog.jsonc: needs either nodes or a model'],
 	[
-		{ Arm: { model: 'a.glb', nodes: [{ path: ['Arm <1>'] }] } },
+		{ Arm: { model: 'a.glb', nodes: [{ name: 'Arm <1>' }] } },
 		'robots.0.parts.Arm in doglog.jsonc: needs either nodes or a model',
 	],
 	[{ '': { model: 'a.glb' } }, 'robots.0.parts'],
