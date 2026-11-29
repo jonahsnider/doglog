@@ -166,13 +166,18 @@ The 3D view SHALL offer one row of icon tools, which pick what dragging in it do
 
 ### Requirement: Box select
 
-The Box select [tool](#requirement-3d-tools) SHALL select nodes by dragging a rectangle. Dragging a rectangle with it MUST select the nodes wholly inside it at the level a click would select, replacing the selection, or adding to it while Shift is held. While it's picked, the left button MUST draw boxes instead of orbiting, and clicking still selects.
+The Box select [tool](#requirement-3d-tools) SHALL select nodes by dragging a rectangle. Dragging a rectangle with it MUST select the largest nodes wholly inside it at any depth, so the user needn't drill into an assembly first, replacing the selection, or adding to it while Shift is held. While it's picked, the left button MUST draw boxes instead of orbiting, and clicking still selects.
 
 #### Scenario: Moving half of a flat intake
 
 - **GIVEN** an intake assembly of 239 loose parts, some fixed to the frame and some sliding
-- **WHEN** the user drills into the intake, picks Box select, and drags a rectangle around the sliding parts
+- **WHEN** the user picks Box select and drags a rectangle around the sliding parts
 - **THEN** the sliding parts are selected, ready to make into one part
+
+#### Scenario: Box around a whole assembly
+
+- **WHEN** the user drags a rectangle around the whole intake
+- **THEN** the intake's assembly is selected, not each node inside it
 
 ### Requirement: Hover highlight
 

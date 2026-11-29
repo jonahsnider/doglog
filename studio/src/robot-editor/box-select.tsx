@@ -36,6 +36,20 @@ function holds(rect: { left: number; top: number; width: number; height: number 
 	};
 }
 
+/** Nodes without duplicates or nodes inside others of them, which they'd move anyway */
+function withoutNested(model: EditorModel, nodes: readonly number[]): number[] {
+	const all = new Set(nodes);
+	const isNested = (node: number) => {
+		for (let above = model.nodes[node]!.parent; above !== undefined; above = model.nodes[above]!.parent) {
+			if (all.has(above)) {
+				return true;
+			}
+		}
+		return false;
+	};
+	return [...all].filter((node) => !isNested(node));
+}
+
 /** While box select is on, the left button draws a box instead of orbiting, see `boxAtom` */
 export function BoxSelect({ model }: { model: EditorModel }) {
 	const on = useSelector(toolAtom) === 'box';
@@ -81,9 +95,9 @@ export function BoxSelect({ model }: { model: EditorModel }) {
 			}
 			const { nodes } = selectionAtom.get();
 			const mount = transformMatrix(editedRobot(session).json.mount);
-			const inside = nodesInBox(model, mount, holds(rect, canvas.getBoundingClientRect(), camera), new Set(nodes));
+			const inside = nodesInBox(model, mount, holds(rect, canvas.getBoundingClientRect(), camera));
 			const adding = event.metaKey || event.ctrlKey || event.shiftKey;
-			selectionAtom.set({ nodes: adding ? [...new Set([...nodes, ...inside])] : inside, part: undefined });
+			selectionAtom.set({ nodes: adding ? withoutNested(model, [...nodes, ...inside]) : inside, part: undefined });
 		};
 		canvas.addEventListener('pointerdown', onPointerDown);
 		canvas.addEventListener('pointermove', onPointerMove);

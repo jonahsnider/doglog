@@ -254,25 +254,25 @@ export function selectedPart(
 }
 
 /**
- * The nodes a box on screen holds whole, at the level a click would select with `selection` selected, see
- * `pickedNode()`. `holds` is given each mesh's bounds once `mount` places the model.
+ * The largest nodes a box on screen holds whole, at any depth: each node whose meshes are all inside it, unless its
+ * parent's are too. `holds` is given each mesh's bounds once `mount` places the model.
  */
-export function nodesInBox(
-	model: EditorModel,
-	mount: Matrix4,
-	holds: (bounds: Box3) => boolean,
-	selection: ReadonlySet<number>,
-): number[] {
+export function nodesInBox(model: EditorModel, mount: Matrix4, holds: (bounds: Box3) => boolean): number[] {
 	model.root.matrix.copy(mount);
 	model.root.matrixAutoUpdate = false;
 	model.root.updateMatrixWorld(true);
 	const nodeOf = nodeLookup(model.nodes);
-	const whole = new Map<number, boolean>();
+	// Whether all the meshes in each node are inside, left out for nodes without meshes
+	const inside: boolean[] = [];
 	model.root.traverse((object) => {
 		if (isMesh(object)) {
-			const picked = pickedNode(model, nodeOf(object), selection);
-			whole.set(picked, whole.get(picked) !== false && holds(new Box3().setFromObject(object)));
+			const held = holds(new Box3().setFromObject(object));
+			for (let node: number | undefined = nodeOf(object); node !== undefined; node = model.nodes[node]!.parent) {
+				inside[node] = inside[node] !== false && held;
+			}
 		}
 	});
-	return [...whole].flatMap(([node, inside]) => (inside ? [node] : []));
+	return model.nodes.flatMap(({ parent }, node) =>
+		inside[node] === true && (parent === undefined || inside[parent] !== true) ? [node] : [],
+	);
 }
