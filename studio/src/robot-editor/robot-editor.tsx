@@ -6,26 +6,21 @@ import * as stylex from '@stylexjs/stylex';
 import { useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import FileExclamationPointIcon from 'lucide-react/icons/file-exclamation-point';
-import { useEffect, useRef, useState } from 'react';
-import type { Matrix4 } from 'three';
-import { AppContextMenu } from '@/components/app-context-menu';
+import { useEffect, useState } from 'react';
 import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state';
-import { type Claims, claimsOf } from '@/robot-editor/editor-model';
-import { type EditorModelState, useEditorModel, useMergedMeshes, useModelFiles } from '@/robot-editor/editor-meshes';
-import { EditorRobot } from '@/robot-editor/editor-scene';
+import { claimsOf, type EditorModel } from '@/robot-editor/editor-model';
+import { useEditorModel, useMergedMeshes, useModelFiles } from '@/robot-editor/editor-meshes';
+import { Stage } from '@/robot-editor/editor-stage';
 import { amendRobot, closeEditor, editedRobot, openEditor, redo, sessionAtom, undo } from '@/robot-editor/editor-state';
 import { EditorHeader } from '@/robot-editor/editor-header';
 import { editorHistory, editorHistoryChanged } from '@/robot-editor/history';
 import { Inspector } from '@/robot-editor/inspector';
 import { frontChoices, guessMount, guessUp } from '@/robot-editor/orient';
-import { StageToolbar } from '@/robot-editor/stage-toolbar';
-import { sceneMenu } from '@/robot-editor/node-actions';
 import { NodeTree } from '@/robot-editor/node-tree';
 import { LeaveDialog } from '@/robot-editor/save-controls';
-import { namedParts, type RobotJson } from '@/three/project-schema';
+import { namedParts } from '@/three/project-schema';
 import { transformMatrix } from '@/three/poses';
 import { allowProjectAccess, ProjectAccessError, type RobotProject } from '@/three/robot-projects';
-import { Scene3d, type Scene3dHandle } from '@/three/scene';
 
 /** The widths of the node tree and inspector, which float over the 3D view, in pixels */
 const treeWidth = 288;
@@ -44,7 +39,6 @@ const styles = stylex.create({
 		backgroundColor: colorVars['--color-background-surface'],
 		overflow: 'hidden',
 	},
-	fill: { width: '100%', height: '100%' },
 	centered: {
 		display: 'flex',
 		height: '100%',
@@ -63,6 +57,18 @@ const styles = stylex.create({
 	},
 	start: { left: gap, width: treeWidth },
 	end: { right: gap, width: inspectorWidth },
+	banner: {
+		position: 'absolute',
+		left: treeWidth + 2 * gap,
+		right: inspectorWidth + 2 * gap,
+		top: gap,
+		paddingBlock: spacingVars['--spacing-1-5'],
+		paddingInline: spacingVars['--spacing-2'],
+		borderRadius: radiusVars['--radius-element'],
+		backgroundColor: colorVars['--color-background-muted'],
+		fontSize: typeScaleVars['--text-supporting-size'],
+		pointerEvents: 'none',
+	},
 	panel: {
 		display: 'flex',
 		flexDirection: 'column',
@@ -76,18 +82,6 @@ const styles = stylex.create({
 		boxShadow: shadowVars['--shadow-low'],
 		pointerEvents: 'auto',
 		overflow: 'hidden',
-	},
-	banner: {
-		position: 'absolute',
-		left: treeWidth + 2 * gap,
-		right: inspectorWidth + 2 * gap,
-		top: gap,
-		paddingBlock: spacingVars['--spacing-1-5'],
-		paddingInline: spacingVars['--spacing-2'],
-		borderRadius: radiusVars['--radius-element'],
-		backgroundColor: colorVars['--color-background-muted'],
-		fontSize: typeScaleVars['--text-supporting-size'],
-		pointerEvents: 'none',
 	},
 });
 
@@ -134,66 +128,15 @@ function useEditorSession(project: RobotProject): { error: OpenError | undefined
 	return { error, retry: () => void retry() };
 }
 
-/** The robot in 3D, or why it can't be shown */
-function Stage({
-	robot,
-	modelState,
-	claims,
-	merged,
-	mount,
-}: {
-	robot: RobotJson;
-	modelState: EditorModelState | undefined;
-	claims: Claims | undefined;
-	merged: ReturnType<typeof useMergedMeshes>;
-	mount: Matrix4;
-}) {
-	const scene = useRef<Scene3dHandle>(null);
-	const message = (text: string) => <div {...stylex.props(styles.centered, styles.status)}>{text}</div>;
-	if (robot.model === undefined) {
-		return message('This robot has no model to pick parts from.');
-	}
-	if (modelState?.status === 'error') {
-		return message(modelState.message);
-	}
-	if (merged.error !== undefined) {
-		return message(`Couldn't prepare the model: ${merged.error}`);
-	}
-	if (modelState?.status !== 'loaded' || claims === undefined || merged.meshes === undefined) {
-		return (
-			<div {...stylex.props(styles.centered)}>
-				<Spinner label="Loading the model" />
-			</div>
-		);
-	}
+/** Says why a model's nodes can't be picked when they were merged, see "Flattened models" in the spec */
+function FlattenedBanner({ model }: { model: EditorModel | undefined }) {
 	return (
-		<>
-			<AppContextMenu
-				items={() => sceneMenu(modelState.model, claims, robot, mount, () => scene.current?.reset())}
-				label="Node actions"
-				triggerXstyle={styles.fill}
-			>
-				<Scene3d ref={scene} label={`${robot.name}'s model`} endInset={inspectorWidth + gap}>
-					<EditorRobot
-						robot={robot}
-						claims={claims}
-						model={modelState.model}
-						meshes={merged.meshes}
-						pointable={merged.pointable}
-						mount={mount}
-						// Where the CAD placed them, see `placeRobotParts()`
-						placements={Object.keys(robot.parts ?? {}).map(() => mount)}
-					/>
-				</Scene3d>
-			</AppContextMenu>
-			<StageToolbar robot={robot} />
-			{modelState.model.flattened && (
-				<div {...stylex.props(styles.banner)}>
-					This model has no nodes to pick parts from, its meshes were merged into one or two. Export it from CAD again,
-					or compress it without flattening its nodes, ex. keeping its scene graph.
-				</div>
-			)}
-		</>
+		model?.flattened === true && (
+			<div {...stylex.props(styles.banner)}>
+				This model has no nodes to pick parts from, its meshes were merged into one or two. Export it from CAD again, or
+				compress it without flattening its nodes, ex. keeping its scene graph.
+			</div>
+		)
 	);
 }
 
@@ -269,7 +212,15 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 				</div>
 			) : (
 				<div {...stylex.props(styles.stage)}>
-					<Stage robot={robot.json} modelState={modelState} claims={claims} merged={merged} mount={mount} />
+					<Stage
+						robot={robot.json}
+						modelState={modelState}
+						claims={claims}
+						merged={merged}
+						mount={mount}
+						endInset={inspectorWidth + gap}
+					/>
+					<FlattenedBanner model={model} />
 					{model && claims && (
 						<div {...stylex.props(styles.float, styles.start)}>
 							<div {...stylex.props(styles.panel)}>

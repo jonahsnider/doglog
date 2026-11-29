@@ -262,3 +262,22 @@ export function EditorRobot({
 		</>
 	);
 }
+
+/**
+ * The model as it's read, before its meshes are merged to be edited, placed by `mount`. It's a copy, sharing the
+ * model's geometries, since the model itself is measured outside the scene.
+ */
+export function LoadingModel({ model, mount }: { model: EditorModel; mount: Matrix4 }) {
+	const [copy] = useState(() => {
+		const root = model.root.clone();
+		// Its matrix may be the mount it was last measured at, see `boundsOf()`
+		root.matrix.identity();
+		root.matrixAutoUpdate = false;
+		return root;
+	});
+	return (
+		<group matrix={mount} matrixAutoUpdate={false}>
+			<primitive object={copy} />
+		</group>
+	);
+}

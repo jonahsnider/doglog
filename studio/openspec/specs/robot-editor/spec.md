@@ -45,6 +45,15 @@ The Robot editor's 3D view SHALL fill the editor, with the model's node tree flo
 - **WHEN** the user opens the Robot editor
 - **THEN** the node tree, the robot, and the robot's settings in the inspector are shown
 
+### Requirement: Show the model while it loads
+
+While the robot's model loads, the 3D view SHALL show it as soon as it's read, under a spinner, until its nodes can be picked.
+
+#### Scenario: Open a large model
+
+- **WHEN** the user opens the Robot editor with a large model
+- **THEN** the model is shown with a spinner over it before the node tree and tools are
+
 ### Requirement: One robot at a time
 
 The Robot editor SHALL edit one robot of a project at a time, with a picker for the project's robots. It MUST offer "New robot", which asks for its name and its model from the project folder's `.glb` files, and "Delete robot", which asks first and removes the robot when the project is saved. "Delete robot" MUST be unavailable for a project's only robot. A robot's name MUST be different from the project's other robots.
