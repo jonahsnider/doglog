@@ -45,6 +45,15 @@ The Robot editor's 3D view SHALL fill the editor, with the model's node tree flo
 - **WHEN** the user opens the Robot editor
 - **THEN** the node tree, the robot, and the robot's settings in the inspector are shown
 
+### Requirement: Narrow windows
+
+The Robot editor SHALL be at least as wide as its node tree and inspector side by side, so they never overlap, and scroll sideways in a window too narrow for it.
+
+#### Scenario: Shrink the window
+
+- **WHEN** the user makes the window narrower than both panels side by side
+- **THEN** the panels stay side by side, and the editor scrolls sideways
+
 ### Requirement: Show the model while it loads
 
 While the robot's model loads, the 3D view SHALL show it as soon as it's read, under a spinner, until its nodes can be picked.

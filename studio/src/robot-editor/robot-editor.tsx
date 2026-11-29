@@ -29,7 +29,15 @@ const inspectorWidth = 320;
 const gap = 8;
 
 const styles = stylex.create({
-	page: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 },
+	// Scrolls sideways in a window too narrow for the node tree and inspector side by side
+	scroller: { height: '100%', overflowX: 'auto', overflowY: 'hidden' },
+	page: {
+		display: 'flex',
+		flexDirection: 'column',
+		height: '100%',
+		minHeight: 0,
+		minWidth: treeWidth + inspectorWidth + 3 * gap,
+	},
 	status: { color: colorVars['--color-text-secondary'], fontSize: typeScaleVars['--text-supporting-size'] },
 	stage: {
 		position: 'relative',
@@ -198,52 +206,54 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 	}
 
 	return (
-		<div {...stylex.props(styles.page)}>
-			<EditorHeader
-				session={session}
-				robotKey={robot.key}
-				models={models}
-				preparing={!split && merged.meshes !== undefined && !merged.pointable}
-			/>
-			{split ? (
-				<div {...stylex.props(styles.centered, styles.status)}>
-					This robot&apos;s parts have their own models. The editor only edits robots made from one model, with each
-					part picked from its nodes.
-				</div>
-			) : (
-				<div {...stylex.props(styles.stage)}>
-					<Stage
-						robot={robot.json}
-						modelState={modelState}
-						claims={claims}
-						merged={merged}
-						mount={mount}
-						endInset={inspectorWidth + gap}
-					/>
-					<FlattenedBanner model={model} />
-					{model && claims && (
-						<div {...stylex.props(styles.float, styles.start)}>
+		<div {...stylex.props(styles.scroller)}>
+			<div {...stylex.props(styles.page)}>
+				<EditorHeader
+					session={session}
+					robotKey={robot.key}
+					models={models}
+					preparing={!split && merged.meshes !== undefined && !merged.pointable}
+				/>
+				{split ? (
+					<div {...stylex.props(styles.centered, styles.status)}>
+						This robot&apos;s parts have their own models. The editor only edits robots made from one model, with each
+						part picked from its nodes.
+					</div>
+				) : (
+					<div {...stylex.props(styles.stage)}>
+						<Stage
+							robot={robot.json}
+							modelState={modelState}
+							claims={claims}
+							merged={merged}
+							mount={mount}
+							endInset={inspectorWidth + gap}
+						/>
+						<FlattenedBanner model={model} />
+						{model && claims && (
+							<div {...stylex.props(styles.float, styles.start)}>
+								<div {...stylex.props(styles.panel)}>
+									<NodeTree model={model} claims={claims} robot={robot.json} mount={mount} />
+								</div>
+							</div>
+						)}
+						<div {...stylex.props(styles.float, styles.end)}>
 							<div {...stylex.props(styles.panel)}>
-								<NodeTree model={model} claims={claims} robot={robot.json} mount={mount} />
+								<Inspector
+									model={model}
+									claims={claims}
+									robot={robot.json}
+									otherNames={session.draft.filter(({ key }) => key !== robot.key).map(({ json }) => json.name)}
+									mount={mount}
+									isNew={!session.saved.some(({ key }) => key === robot.key)}
+									models={models}
+								/>
 							</div>
 						</div>
-					)}
-					<div {...stylex.props(styles.float, styles.end)}>
-						<div {...stylex.props(styles.panel)}>
-							<Inspector
-								model={model}
-								claims={claims}
-								robot={robot.json}
-								otherNames={session.draft.filter(({ key }) => key !== robot.key).map(({ json }) => json.name)}
-								mount={mount}
-								isNew={!session.saved.some(({ key }) => key === robot.key)}
-								models={models}
-							/>
-						</div>
 					</div>
-				</div>
-			)}
-			<LeaveDialog />
+				)}
+				<LeaveDialog />
+			</div>
 		</div>
 	);
 }
