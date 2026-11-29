@@ -111,16 +111,21 @@ Each guess of a model's `mount` SHALL center the drivebase on the robot's origin
 
 ### Requirement: Adjust the mount
 
-The inspector SHALL show the robot's `mount` as number fields in the [robot config's units](../widget-robot/spec.md#requirement-transforms-in-robot-configs), with "Center drivebase" to center the drivebase again and "Set on floor", and the inspector for selected nodes SHALL offer "Use as center", which centers the model on them. It MUST show a check when the model is already centered on them.
+The inspector SHALL show the robot's `mount` as number fields in the [robot config's units](../widget-robot/spec.md#requirement-transforms-in-robot-configs), with "Center drivebase" to center the drivebase again and "Set on floor", and the inspector for selected nodes SHALL offer "Use as center", which centers the model on them. Each MUST show a check when it wouldn't move the model.
 
 #### Scenario: Type the mount's height
 
 - **WHEN** the user types 0.05 in the `mount` Z field
 - **THEN** the whole robot is drawn 0.05 m higher
 
+#### Scenario: Already on the floor
+
+- **GIVEN** the model's lowest point is on the floor, and its drivebase isn't centered
+- **THEN** "Set on floor" shows a check, and "Center drivebase" doesn't
+
 ### Requirement: Move the model
 
-The Move and Rotate [tools](#requirement-3d-tools) SHALL show a gizmo to move and rotate the model. While no part is selected, the gizmo SHALL be at the robot's origin, and turn the model about it. Dragging the gizmo MUST be one step to undo, and a click on its handles MUST NOT select nodes.
+The Move and Rotate [tools](#requirement-3d-tools) SHALL show a gizmo to move and rotate the model. While no part is selected, the gizmo SHALL be at the robot's origin, and turn the model about it. Their tooltips MUST name what they drag, ex. "Move model", or "Move Intake's pivot" while a part is selected. Dragging the gizmo MUST be one step to undo, and a click on its handles MUST NOT select nodes.
 
 #### Scenario: Raise the robot
 
@@ -171,7 +176,7 @@ Clicking the robot in the 3D view SHALL select the top-level node of the clicked
 
 ### Requirement: 3D tools
 
-The 3D view SHALL offer one row of icon tools, which pick what dragging in it does: Select (V), Box select (B), Move (G), and Rotate (R), with each tool's name and key in its tooltip, and "Play motion" beside them. The other actions MUST be in the inspector, next to the values they change, so the 3D view stays uncluttered. Select SHALL be picked when the editor opens, and the gizmo MUST only show with Move or Rotate.
+The 3D view SHALL offer one row of icon tools, which pick what dragging in it does: Select (V), Box select (B), Move (G), and Rotate (R), with each tool's name and key in its tooltip, and "Preview motion" beside them. The other actions MUST be in the inspector, next to the values they change, so the 3D view stays uncluttered. Select SHALL be picked when the editor opens, and the gizmo MUST only show with Move or Rotate.
 
 #### Scenario: Move a part
 
@@ -296,7 +301,7 @@ The Robot editor SHALL only edit robots in a project's `doglog.jsonc` (or `doglo
 
 ### Requirement: Measure dimensions
 
-The inspector SHALL show the robot's `dimensions`, and offer "Use whole model as perimeter", which sets them to the length and width of the whole model at its CAD placement, and "Use as perimeter" for selected nodes, which sets them to the nodes' length and width. The inspector MUST show which node the dimensions match, and both MUST show a check when the dimensions already match.
+The inspector SHALL show the robot's `dimensions`, and offer "Use as perimeter" for selected nodes, which sets them to the nodes' length and width, ex. the bumpers, or the model's root node for the whole model. The inspector MUST show which node, or the whole model, the dimensions match, and "Use as perimeter" MUST show a check when they already match.
 
 #### Scenario: Measure the bumpers
 
@@ -348,13 +353,13 @@ The inspector SHALL show the selected part's [limits](../widget-robot/spec.md#re
 
 ### Requirement: Preview range of motion
 
-The [3D tools](#requirement-3d-tools) SHALL offer "Play motion", which moves each part back and forth between its limits over 4 seconds, from its lower limits, on each axis with both limits. Other axes MUST stay where the CAD placed them, and parts ride on their parents. Edits, ex. to limits, MUST NOT stop it. Pausing, or an edit that leaves no part with both limits on an axis, MUST stop it and put the parts back. "Play motion" MUST be unavailable when no part has both limits on an axis.
+The [3D tools](#requirement-3d-tools) SHALL offer "Preview motion" (Space), which moves each part back and forth between its limits over 4 seconds, from its lower limits, on each axis with both limits. Other axes MUST stay where the CAD placed them, and parts ride on their parents. Edits, ex. to limits, MUST NOT stop it. Stopping it, or an edit leaving no part with both limits on an axis, MUST put the parts back. "Preview motion" MUST be unavailable when no part has both limits on an axis.
 
 #### Scenario: Check the hood's pivot
 
 - **GIVEN** the part "Hood" with pitch limits of -34° to -2°
-- **WHEN** the user plays the motion
-- **THEN** the hood swings up and down around its pivot, and back to where the CAD placed it when paused
+- **WHEN** the user presses Space
+- **THEN** the hood swings up and down around its pivot, and back to where the CAD placed it when they press Space again
 
 #### Scenario: Widen a limit while it plays
 

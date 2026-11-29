@@ -1,15 +1,19 @@
 // The Robot editor's inspector: the robot's settings, or the selected part's, or what to do with the selected nodes
-import { Button } from '@astryxdesign/core/Button';
 import { Link } from '@astryxdesign/core/Link';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useSelector } from '@tanstack/react-store';
-import CheckIcon from 'lucide-react/icons/check';
 import type { Matrix4 } from 'three';
 import { type Claims, type EditorModel, selectedPart } from '@/robot-editor/editor-model';
 import { editRobot, selectionAtom } from '@/robot-editor/editor-state';
-import { CommitTextInput, FieldPair, InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields';
+import {
+	ActionButton,
+	CommitTextInput,
+	FieldPair,
+	InspectorNote,
+	InspectorSection,
+} from '@/robot-editor/inspector-fields';
 import { MountSection } from '@/robot-editor/mount-section';
 import { centerModelOn, isCenteredOn, isSizeOf, measuredFrom, setDimensionsFrom } from '@/robot-editor/robot-measures';
 import { NodesInspector, PartInspector } from '@/robot-editor/part-inspector';
@@ -44,41 +48,21 @@ const styles = stylex.create({
 	missing: { color: colorVars['--color-text-error'] },
 });
 
-/** A button that shows its action is done with a check when it wouldn't change anything */
-function ActionButton({
-	label,
-	done,
-	tooltip,
-	onClick,
-}: {
-	label: string;
-	done: boolean;
-	tooltip?: string;
-	onClick: () => void;
-}) {
-	return <Button label={label} size="sm" icon={done ? <CheckIcon /> : undefined} tooltip={tooltip} onClick={onClick} />;
-}
-
-/** Measures the robot's dimensions from the whole model, and says which node they're the size of */
+/** Says which node the robot's dimensions are the size of */
 function MeasuredFrom({ model, robot, mount }: { model: EditorModel; robot: RobotJson; mount: Matrix4 }) {
 	const from = measuredFrom(model, robot, mount);
+	if (from === 'model') {
+		return <InspectorNote>The size of the whole model</InspectorNote>;
+	}
 	return (
-		<>
-			{typeof from === 'number' && (
-				<InspectorNote>
-					The size of{' '}
-					<Link type="inherit" onClick={() => selectionAtom.set({ nodes: [from], part: undefined })}>
-						{model.nodes[from]!.name}
-					</Link>
-				</InspectorNote>
-			)}
-			<ActionButton
-				label="Use whole model as perimeter"
-				done={from === 'model'}
-				tooltip="Or select the bumpers and use them as the perimeter"
-				onClick={() => setDimensionsFrom(model, model.roots, mount)}
-			/>
-		</>
+		typeof from === 'number' && (
+			<InspectorNote>
+				The size of{' '}
+				<Link type="inherit" onClick={() => selectionAtom.set({ nodes: [from], part: undefined })}>
+					{model.nodes[from]!.name}
+				</Link>
+			</InspectorNote>
+		)
 	);
 }
 

@@ -1,8 +1,10 @@
 // Fields the Robot editor's inspector edits a robot's config with, each change committed once, so it's one step to undo
+import { Button } from '@astryxdesign/core/Button';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import CheckIcon from 'lucide-react/icons/check';
 import { type ReactNode, useState } from 'react';
 import { isEnterKey } from '@/lib/keyboard';
 import { round } from '@/robot-editor/part-edits';
@@ -41,6 +43,8 @@ const styles = stylex.create({
 	},
 	grid: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: spacingVars['--spacing-1-5'] },
 	pair: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: spacingVars['--spacing-1-5'] },
+	// Each as wide as its content, sharing what's left
+	fitted: { gridTemplateColumns: 'auto auto' },
 });
 
 export function InspectorSection({
@@ -72,8 +76,9 @@ export function InspectorNote({ children }: { children: ReactNode }) {
 	return <p {...stylex.props(styles.note)}>{children}</p>;
 }
 
-export function FieldPair({ children }: { children: ReactNode }) {
-	return <div {...stylex.props(styles.pair)}>{children}</div>;
+/** Two fields side by side, half as wide each, or with `fitted`, as wide as their content, ex. buttons that show a check */
+export function FieldPair({ children, fitted = false }: { children: ReactNode; fitted?: boolean }) {
+	return <div {...stylex.props(styles.pair, fitted && styles.fitted)}>{children}</div>;
 }
 
 /** A text field that commits its text when it loses focus or Enter is pressed, and goes back to `value` on Escape */
@@ -152,5 +157,31 @@ export function TransformFields({
 				/>
 			))}
 		</div>
+	);
+}
+
+/** A button that shows its action is done with a check when it wouldn't change anything */
+export function ActionButton({
+	label,
+	done,
+	isDisabled,
+	tooltip,
+	onClick,
+}: {
+	label: string;
+	done: boolean;
+	isDisabled?: boolean;
+	tooltip?: string;
+	onClick: () => void;
+}) {
+	return (
+		<Button
+			label={label}
+			size="sm"
+			icon={done ? <CheckIcon /> : undefined}
+			isDisabled={isDisabled}
+			tooltip={tooltip}
+			onClick={onClick}
+		/>
 	);
 }

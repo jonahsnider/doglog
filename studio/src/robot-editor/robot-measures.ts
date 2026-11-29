@@ -5,6 +5,7 @@ import { editRobot } from '@/robot-editor/editor-state';
 import { placedMeshBounds, recenter } from '@/robot-editor/orient';
 import { round } from '@/robot-editor/part-edits';
 import type { RobotJson } from '@/three/project-schema';
+import { type Transform, transformMatrix } from '@/three/poses';
 
 function unionOf(model: EditorModel, nodes: readonly number[], mount: Matrix4): Box3 {
 	const bounds = nodeBounds(model, mount);
@@ -24,6 +25,31 @@ export function isCenteredOn(model: EditorModel, nodes: readonly number[], mount
 	const center = unionOf(model, nodes, mount).getCenter(new Vector3());
 	// Mounts are rounded to a tenth of a millimeter
 	return Math.abs(center.x) < 1e-4 && Math.abs(center.y) < 1e-4;
+}
+
+type Placed = Record<'drivebase' | 'floor', boolean>;
+
+const placedCache = new WeakMap<EditorModel, { key: string; placed: Placed }>();
+
+const positionOf = (transform: Transform | undefined) =>
+	new Vector3().setFromMatrixPosition(transformMatrix(transform));
+
+/**
+ * Whether the model is already where "Center drivebase" or "Set on floor" puts it, see `recenter()`. Mounts are rounded
+ * to a tenth of a millimeter, so it can be that far off.
+ */
+export function placedOn(model: EditorModel, mount: Transform | undefined): Placed {
+	// Measuring every mesh is slow, so it's only done again when the mount changes
+	const key = JSON.stringify(mount ?? {});
+	const cached = placedCache.get(model);
+	if (cached?.key === key) {
+		return cached.placed;
+	}
+	const boxes = placedMeshBounds(model, mount);
+	const at = (on: 'drivebase' | 'floor') => positionOf(recenter(mount, boxes, on)).distanceTo(positionOf(mount)) < 2e-4;
+	const placed = { drivebase: at('drivebase'), floor: at('floor') };
+	placedCache.set(model, { key, placed });
+	return placed;
 }
 
 /** Nodes' length and width in robot coordinates, as `dimensions` are written */

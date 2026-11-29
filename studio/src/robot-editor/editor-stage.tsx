@@ -106,7 +106,7 @@ export function Stage({
 				</Scene3d>
 			</AppContextMenu>
 			{model && claims && merged.meshes ? (
-				<StageToolbar robot={robot} />
+				<StageToolbar robot={robot} claims={claims} />
 			) : (
 				<div {...stylex.props(styles.loading)}>
 					<div {...stylex.props(styles.spinner)}>

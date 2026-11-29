@@ -1,4 +1,4 @@
-// Tools over the Robot editor's 3D view: what dragging does, and playing the parts' range of motion
+// Tools over the Robot editor's 3D view: what dragging does, and previewing the parts' range of motion
 import { Button } from '@astryxdesign/core/Button';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
@@ -14,7 +14,8 @@ import Rotate3dIcon from 'lucide-react/icons/rotate-3d';
 import SquareDashedMousePointerIcon from 'lucide-react/icons/square-dashed-mouse-pointer';
 import type { ReactNode } from 'react';
 import { TooltipLabel } from '@/components/tooltip-label';
-import { boxAtom, playingAtom, snapAtom, type Tool, toolAtom } from '@/robot-editor/editor-state';
+import { type Claims, selectedPart } from '@/robot-editor/editor-model';
+import { boxAtom, playingAtom, selectionAtom, snapAtom, type Tool, toolAtom } from '@/robot-editor/editor-state';
 import { sweptAxes } from '@/robot-editor/motion';
 import type { RobotJson } from '@/three/project-schema';
 
@@ -55,12 +56,50 @@ const tools: readonly { value: Tool; label: string; key: Hotkey; icon: ReactNode
 	{ value: 'rotate', label: 'Rotate', key: 'R', icon: <Rotate3dIcon /> },
 ];
 
-export function StageToolbar({ robot }: { robot: RobotJson }) {
-	const tool = useSelector(toolAtom);
-	const snapping = useSelector(snapAtom);
-	const box = useSelector(boxAtom);
+/** What Move and Rotate drag, see `EditorGizmo()`: the selected part's pivot, or the whole model on its mount */
+function gizmoLabel(label: string, value: Tool, part: string | undefined): string {
+	if (value !== 'translate' && value !== 'rotate') {
+		return label;
+	}
+	return part === undefined ? `${label} model` : `${label} ${part}'s pivot`;
+}
+
+/** Previews the parts' range of motion, see "Preview range of motion" in the spec */
+function PreviewButton({ robot }: { robot: RobotJson }) {
 	const playing = useSelector(playingAtom);
 	const moves = Object.values(robot.parts ?? {}).some((part) => sweptAxes(part).length > 0);
+	useHotkey('Space', () => playingAtom.set(!playing), { requireReset: true, enabled: moves || playing });
+	return moves || playing ? (
+		<Tooltip content={<TooltipLabel label={playing ? 'Stop preview' : 'Preview motion'} shortcut="Space" />}>
+			<Button
+				label={playing ? 'Stop preview' : 'Preview motion'}
+				icon={playing ? <PauseIcon /> : <PlayIcon />}
+				isIconOnly
+				size="lg"
+				variant={playing ? 'primary' : undefined}
+				onClick={() => playingAtom.set(!playing)}
+			/>
+		</Tooltip>
+	) : (
+		// Its own tooltip shows while it's disabled
+		<Button
+			label="Preview motion"
+			icon={<PlayIcon />}
+			isIconOnly
+			size="lg"
+			isDisabled
+			tooltip="Set both limits on an axis of a part to preview its motion"
+		/>
+	);
+}
+
+export function StageToolbar({ robot, claims }: { robot: RobotJson; claims: Claims }) {
+	const tool = useSelector(toolAtom);
+	const selection = useSelector(selectionAtom);
+	const index = selectedPart(robot, claims, selection);
+	const partName = index === undefined ? undefined : Object.keys(robot.parts ?? {})[index];
+	const snapping = useSelector(snapAtom);
+	const box = useSelector(boxAtom);
 	useHotkey('V', () => toolAtom.set('select'));
 	useHotkey('B', () => toolAtom.set('box'));
 	useHotkey('G', () => toolAtom.set('translate'));
@@ -85,25 +124,17 @@ export function StageToolbar({ robot }: { robot: RobotJson }) {
 						onChange={(value) => toolAtom.set(tools.find((option) => option.value === value)?.value ?? 'select')}
 					>
 						{tools.map(({ value, label, key, icon }) => (
-							<Tooltip key={value} content={<TooltipLabel label={label} shortcut={key} />}>
-								<SegmentedControlItem value={value} label={label} isLabelHidden icon={icon} />
+							<Tooltip key={value} content={<TooltipLabel label={gizmoLabel(label, value, partName)} shortcut={key} />}>
+								<SegmentedControlItem
+									value={value}
+									label={gizmoLabel(label, value, partName)}
+									isLabelHidden
+									icon={icon}
+								/>
 							</Tooltip>
 						))}
 					</SegmentedControl>
-					<Button
-						label={playing ? 'Pause motion' : 'Play motion'}
-						icon={playing ? <PauseIcon /> : <PlayIcon />}
-						isIconOnly
-						size="lg"
-						variant={playing ? 'primary' : undefined}
-						isDisabled={!moves && !playing}
-						tooltip={
-							moves
-								? 'Play motion: move each part between its limits and back'
-								: 'Set both limits on an axis of a part to preview its motion'
-						}
-						onClick={() => playingAtom.set(!playing)}
-					/>
+					<PreviewButton robot={robot} />
 				</div>
 			</div>
 		</>
