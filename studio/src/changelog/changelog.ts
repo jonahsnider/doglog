@@ -4,10 +4,10 @@ import { createPersistedAtom } from '@/lib/persisted-store';
 
 /** The newest product update, shown in the sidebar. Increment `id` when changing it so it's shown again. */
 const update = {
-	id: 10,
-	title: 'Team log storage',
+	id: 11,
+	title: 'Robot editor',
 	description:
-		'Connect your team’s cloud storage on the Cloud page. Studio uploads logs it downloads from your robot, and everyone can browse runs and their videos.',
+		'Set up your robot’s moving parts from one CAD export. Pick Edit robot… from a robot widget’s menu to make parts from the model and link each to a log entry.',
 };
 
 /** ID of the update the user dismissed. New users start caught up, so they only see updates made after they started. */
