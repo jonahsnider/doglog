@@ -259,6 +259,12 @@ Outside the phone layout, users SHALL be able to collapse the sidebar to a narro
 - **AND** collapsing animates like expanding in reverse: labels fade and are clipped as the sidebar shrinks, and the layout switches to icons only after it reaches the rail width
 - **AND** the toggle stays at the top, with a tooltip reading "Expand sidebar"
 
+#### Scenario: Scroll a crowded rail
+
+- **GIVEN** the sidebar is collapsed and its rows need to scroll vertically
+- **WHEN** the vertical scrollbar takes up space beside the rows
+- **THEN** the icons fit beside it without a horizontal scrollbar
+
 #### Scenario: Peek on hover
 
 - **GIVEN** the sidebar is collapsed

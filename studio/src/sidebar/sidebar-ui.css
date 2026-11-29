@@ -110,6 +110,19 @@
 	}
 }
 
+/* A non-overlay vertical scrollbar takes space from the rail. Fit the rows beside it without moving the header or footer. */
+[data-collapsible='icon'] [data-sidebar='content'] {
+	[data-sidebar='group'] {
+		padding-inline-end: 0;
+	}
+	:is([data-sidebar='menu-button'], [data-sidebar='drop-placeholder']) {
+		max-inline-size: 100%;
+	}
+	[data-sidebar='menu-button'] {
+		padding-inline: clamp(0px, calc((100% - 1rem) / 2), var(--spacing-2));
+	}
+}
+
 [data-sidebar='menu-item']:is(:hover, :focus-within) [data-sidebar='menu-badge'][data-hide-on-hover] {
 	visibility: hidden;
 }
