@@ -1,7 +1,8 @@
 // What the Robot editor does with nodes of the model, from the inspector or the node tree's menu
 import { type Matrix4, Vector3 } from 'three';
 import type { MenuEntry } from '@/components/app-context-menu';
-import { boundsOf, type Claims, type EditorModel, referenceOf } from '@/robot-editor/editor-model';
+import { type Claims, type EditorModel, referenceOf } from '@/robot-editor/editor-model';
+import { boundsOf } from '@/robot-editor/mesh-bounds';
 import { editRobot, menuNodesAtom, namePartAtom, selectionAtom, toolAtom } from '@/robot-editor/editor-state';
 import { addPart, round, setPartExclusions, setPartNodes, updatePart } from '@/robot-editor/part-edits';
 import { centerModelOn, isCenteredOn, isSizeOf, setDimensionsFrom } from '@/robot-editor/robot-measures';

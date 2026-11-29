@@ -1,6 +1,7 @@
 // Where the Robot editor places the model and how big it says the robot is, from nodes of the model
 import { Box3, type Matrix4, Vector3 } from 'three';
-import { type EditorModel, nodeBounds } from '@/robot-editor/editor-model';
+import type { EditorModel } from '@/robot-editor/editor-model';
+import { nodeBounds } from '@/robot-editor/mesh-bounds';
 import { editRobot } from '@/robot-editor/editor-state';
 import { placedMeshBounds, recenter } from '@/robot-editor/orient';
 import { round } from '@/robot-editor/part-edits';

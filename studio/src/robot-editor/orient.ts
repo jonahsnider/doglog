@@ -2,8 +2,8 @@
 // and where the floor is, see "Orient a new robot's model" in the Robot editor's spec
 import { Box3, Euler, Matrix4, Vector3 } from 'three';
 import type { EditorModel } from '@/robot-editor/editor-model';
+import { meshBoxes, meshesIn } from '@/robot-editor/mesh-bounds';
 import { round } from '@/robot-editor/part-edits';
-import { isMesh } from '@/three/robot-loading';
 import { type Transform, transformMatrix } from '@/three/poses';
 
 export const axes = ['+x', '-x', '+y', '-y', '+z', '-z'] as const;
@@ -60,20 +60,6 @@ export function transformOf(matrix: Matrix4): Transform {
 	return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== 0));
 }
 
-/** Each mesh's bounds once `rotation` turns the model */
-function meshBounds(model: EditorModel, rotation: Matrix4): Box3[] {
-	model.root.matrix.copy(rotation);
-	model.root.matrixAutoUpdate = false;
-	model.root.updateMatrixWorld(true);
-	const boxes: Box3[] = [];
-	model.root.traverse((object) => {
-		if (isMesh(object)) {
-			boxes.push(new Box3().setFromObject(object));
-		}
-	});
-	return boxes;
-}
-
 /**
  * The center of a drivebase in X and Y, from the meshes that reach down to the floor, ex. its wheels: the middle of
  * their centers, so mechanisms that stick out past the frame don't move it
@@ -91,7 +77,7 @@ export function drivebaseCenter(boxes: readonly Box3[]): { x: number; y: number;
 /** A mount that turns the model to `up` and `front`, with its drivebase centered on the origin, resting on the floor */
 export function guessMount(model: EditorModel, up: Axis, front: Axis): Transform {
 	const rotation = orientation(up, front);
-	const center = drivebaseCenter(meshBounds(model, rotation));
+	const center = drivebaseCenter(meshBoxes(model, rotation));
 	const offset =
 		center === undefined ? new Matrix4() : new Matrix4().makeTranslation(-center.x, -center.y, -center.floor);
 	return transformOf(offset.multiply(rotation));
@@ -103,7 +89,7 @@ const guessedUp = new WeakMap<EditorModel, Axis>();
 export function guessUp(model: EditorModel): Axis {
 	let up = guessedUp.get(model);
 	if (up === undefined) {
-		const bounds = meshBounds(model, new Matrix4()).reduce((all, box) => all.union(box), new Box3());
+		const bounds = meshBoxes(model, new Matrix4()).reduce((all, box) => all.union(box), new Box3());
 		const size = bounds.getSize(new Vector3());
 		if (size.z <= size.x && size.z <= size.y) {
 			up = '+z';
@@ -138,18 +124,15 @@ export function recenter(
 }
 
 /** Each mesh's bounds in robot coordinates, of the whole model or only inside `nodes` */
-export function placedMeshBounds(model: EditorModel, mount: Transform | undefined, nodes?: readonly number[]): Box3[] {
+export function placedMeshBounds(
+	model: EditorModel,
+	mount: Transform | undefined,
+	nodes?: readonly number[],
+): readonly Box3[] {
+	const boxes = meshBoxes(model, transformMatrix(mount));
 	if (nodes === undefined) {
-		return meshBounds(model, transformMatrix(mount));
+		return boxes;
 	}
-	meshBounds(model, transformMatrix(mount));
-	const boxes: Box3[] = [];
-	for (const node of nodes) {
-		model.nodes[node]!.object.traverse((object) => {
-			if (isMesh(object)) {
-				boxes.push(new Box3().setFromObject(object));
-			}
-		});
-	}
-	return boxes;
+	const inside = meshesIn(model, nodes);
+	return boxes.filter((_, mesh) => inside[mesh] === true);
 }

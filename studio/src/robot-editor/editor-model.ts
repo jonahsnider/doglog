@@ -1,5 +1,5 @@
 // The Robot editor's model: the robot's CAD with its nodes, which parts claim which nodes, and what a click picks
-import { Box3, type Matrix4, type Mesh, type Object3D } from 'three';
+import type { Matrix4, Mesh, Object3D } from 'three';
 import { ModelMerger } from '@/three/merge-model';
 import { findNode, type ModelNode, modelNodes } from '@/three/model-nodes';
 import type { Selection } from '@/robot-editor/editor-state';
@@ -15,7 +15,7 @@ export type EditorNode = ModelNode & {
 };
 
 export type EditorModel = {
-	/** The model as loaded, see `boundsOf()` */
+	/** The model as loaded, outside the scene to be measured, see `meshBoxes()` */
 	readonly root: Object3D;
 	readonly nodes: readonly EditorNode[];
 	/** The nodes at the top of the file */
@@ -182,58 +182,6 @@ export function pickedNode(model: EditorModel, node: number, selection: Readonly
 	const chain = pickChain(model, node);
 	const selected = chain.findLastIndex((index) => selection.has(index));
 	return chain[Math.min(selected + 1, chain.length - 1)]!;
-}
-
-/** The bounds of nodes where the CAD placed them, in robot coordinates once `mount` places the model, `undefined` without any */
-export function boundsOf(model: EditorModel, nodes: Iterable<number>, mount: Matrix4): Box3 | undefined {
-	model.root.matrix.copy(mount);
-	model.root.matrixAutoUpdate = false;
-	model.root.updateMatrixWorld(true);
-	const bounds = new Box3();
-	for (const node of nodes) {
-		bounds.union(new Box3().setFromObject(model.nodes[node]!.object));
-	}
-	return bounds.isEmpty() ? undefined : bounds;
-}
-
-const boundsCache = new WeakMap<EditorModel, { mount: string; bounds: readonly Box3[] }>();
-
-/**
- * Each node's bounds where the CAD placed it, by its index, in robot coordinates once `mount` places the model, the
- * same as `boundsOf()` gives for one node. Kept for the last mount, since every node is measured at once.
- */
-export function nodeBounds(model: EditorModel, mount: Matrix4): readonly Box3[] {
-	const key = mount.elements.join(',');
-	const cached = boundsCache.get(model);
-	if (cached?.mount === key) {
-		return cached.bounds;
-	}
-	model.root.matrix.copy(mount);
-	model.root.matrixAutoUpdate = false;
-	model.root.updateMatrixWorld(true);
-	const indexes = new Map(model.nodes.map(({ object }, index) => [object, index]));
-	const bounds = model.nodes.map(() => new Box3());
-	model.root.traverse((object) => {
-		if (!isMesh(object)) {
-			return;
-		}
-		for (let current: Object3D | null = object; current !== null; current = current.parent) {
-			const index = indexes.get(current);
-			if (index !== undefined) {
-				bounds[index]!.union(new Box3().setFromObject(object));
-				return;
-			}
-		}
-	});
-	// Children come after their parents, see `modelNodes()`
-	for (let index = model.nodes.length - 1; index >= 0; index--) {
-		const { parent } = model.nodes[index]!;
-		if (parent !== undefined) {
-			bounds[parent]!.union(bounds[index]!);
-		}
-	}
-	boundsCache.set(model, { mount: key, bounds });
-	return bounds;
 }
 
 /** The part the selection is, picked in the inspector, or whose nodes are all selected */

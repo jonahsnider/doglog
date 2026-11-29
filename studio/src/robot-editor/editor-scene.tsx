@@ -273,7 +273,7 @@ export function EditorRobot({
 export function LoadingModel({ model, mount }: { model: EditorModel; mount: Matrix4 }) {
 	const [copy] = useState(() => {
 		const root = model.root.clone();
-		// Its matrix may be the mount it was last measured at, see `boundsOf()`
+		// Its matrix may be wherever it was last measured, see `meshBoxes()`
 		root.matrix.identity();
 		root.matrixAutoUpdate = false;
 		return root;
