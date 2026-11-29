@@ -63,21 +63,21 @@ function Settings() {
 				<UtilityPageSection title="Accessibility">
 					<Switch
 						label="High contrast"
-						description="Stronger text and borders, always on when your system increases contrast"
+						description="Always on when your system increases contrast."
 						value={highContrast}
 						onChange={(checked) => updateSettings({ highContrast: checked })}
 					/>
 					<VisualizationPaletteSetting />
 					<Switch
 						label="Reduce motion"
-						description="Skip layout animations, always on when your system reduces motion"
+						description="Always on when your system reduces motion."
 						value={reduceMotion}
 						onChange={(checked) => updateSettings({ reduceMotion: checked })}
 					/>
 					{hasFrostedFrame && (
 						<Switch
 							label="Reduce transparency"
-							description="Solid window background, always on when your system reduces transparency"
+							description="Always on when your system reduces transparency."
 							value={reduceTransparency}
 							onChange={(checked) => updateSettings({ reduceTransparency: checked })}
 						/>
@@ -86,7 +86,7 @@ function Settings() {
 
 				<Divider />
 
-				<UtilityPageSection title="Robot" description="How Studio connects to your robot">
+				<UtilityPageSection title="Robot">
 					<TextInput
 						label="Robot connection"
 						description={robotTargetDescription}

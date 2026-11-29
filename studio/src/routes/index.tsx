@@ -29,7 +29,6 @@ function Index() {
 		<PageEmptyState
 			icon={<LayoutDashboardIcon />}
 			title="No dashboards"
-			description="Create a dashboard to start adding widgets."
 			actions={
 				<Button label="New dashboard" variant="primary" icon={<PlusIcon />} onClick={() => newDashboard(router)} />
 			}

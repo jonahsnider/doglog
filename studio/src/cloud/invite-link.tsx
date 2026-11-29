@@ -39,9 +39,6 @@ export function InviteLink() {
 	return (
 		<VStack gap={2}>
 			<Text type="label">Your invite link</Text>
-			<Text type="supporting" color="secondary">
-				Share this link to invite others to collaborate on your team.
-			</Text>
 			{token === undefined ? (
 				<Text role="status" color="secondary">
 					Loading your invite link…

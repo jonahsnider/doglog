@@ -29,7 +29,7 @@ const keyStatus = {
 		endContent: <Badge label="Checking" />,
 	},
 	ready: {
-		description: 'When you sign in on another device, approve it here.',
+		description: undefined,
 		endContent: <Badge icon={<CheckIcon aria-hidden="true" size={12} />} label="Available" />,
 	},
 	missing: {
@@ -68,7 +68,9 @@ export function AccountStatus({ account }: { account: { id: Id<'users'>; display
 				label="Encryption key"
 				description={
 					<VStack gap={3} hAlign="start">
-						<span role={status === 'error' ? 'alert' : 'status'}>{key.description}</span>
+						{key.description !== undefined && (
+							<span role={status === 'error' ? 'alert' : 'status'}>{key.description}</span>
+						)}
 						{pairing && status === 'missing' && <PairThisDevice account={pairing} onPaired={retryAccountKey} />}
 						{pairing && status === 'ready' && <ApprovePairing account={pairing} />}
 					</VStack>

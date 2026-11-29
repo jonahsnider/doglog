@@ -48,8 +48,7 @@ export function WidgetEmpty({
 }: {
 	icon: ReactNode;
 	title: string;
-	description: string;
-	/** Actions shown under the description */
+	description?: string;
 	children?: ReactNode;
 }) {
 	const swipe = usePaneSidebarSwipe(use(WidgetBindingsContext) !== undefined);

@@ -117,7 +117,6 @@ function SignedIn() {
 					<ListItem
 						startContent={<LogOutIcon aria-hidden="true" size={20} />}
 						label="Sign out"
-						description="Local dashboards stay on this device."
 						endContent={<Button label="Sign out" isLoading={signingOut} onClick={() => void endSession()} />}
 					/>
 				</SettingsGroup>
@@ -125,7 +124,6 @@ function SignedIn() {
 					<ListItem
 						startContent={<Trash2Icon aria-hidden="true" size={20} />}
 						label="Delete account"
-						description="This can’t be undone."
 						endContent={
 							<ConfirmCloudAction
 								label="Delete account"
