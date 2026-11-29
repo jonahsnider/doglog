@@ -14,7 +14,15 @@ const transform = z
 	.describe('Like a WPILib Transform3d, rotations are applied as roll, then pitch, then yaw about the fixed axes');
 
 export const transformAxes = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'] as const;
+export type TransformAxis = (typeof transformAxes)[number];
 const angles = new Set<string>(['roll', 'pitch', 'yaw']);
+
+/** Whether an axis turns, in degrees, instead of sliding, in meters */
+export const isAngleAxis = (axis: TransformAxis): boolean => angles.has(axis);
+
+export const angleUnits = ['degrees', 'radians', 'rotations'] as const;
+export const lengthUnits = ['meters', 'inches'] as const;
+export type PartUnit = (typeof angleUnits)[number] | (typeof lengthUnits)[number];
 
 /** A path inside the project's folder, ex. `cad/robot.glb` */
 const modelPath = z
@@ -123,37 +131,72 @@ const part = z
 			.string()
 			.min(1)
 			.optional()
-			.describe("A Pose3d entry that places the part's pivot, robot widgets show it without binding it"),
+			.describe(
+				'The entry that moves the part, a number along `axis`, or a Pose3d placing its pivot without one. Robot widgets show it without binding it.',
+			),
+		axis: z
+			.enum(transformAxes)
+			.optional()
+			.describe(
+				"The axis of the part's pivot its entry moves it along: x, y, or z slides it in meters, roll, pitch, or yaw turns it in degrees. Without one, its entry is a Pose3d, ex. for a four-bar.",
+			),
+		rest: z
+			.number()
+			.optional()
+			.describe("The entry's value where the CAD placed the part, in degrees or meters, 0 without it"),
+		unit: z
+			.enum([...angleUnits, ...lengthUnits])
+			.optional()
+			.describe("The unit of the entry's values, inferred from its metadata or name without it"),
 		parent: z
 			.string()
 			.optional()
 			.describe("Another part this part rides on, its pose is then relative to the parent's pivot"),
 		origin: transform.optional().describe("The pose of the part's pivot in robot coordinates, where the CAD placed it"),
-		min: transform
+		min: z
+			.union([z.number(), transform])
 			.optional()
 			.describe(
-				"Lower limits for the logged pivot, in the robot's coordinates or its parent's pivot frame. Each axis is optional and must be less than the corresponding max if set.",
+				"Lower limit for the logged value on `axis` in degrees or meters, or without `axis`, for the logged pivot in the robot's coordinates or its parent's pivot frame. Each axis is optional and must be less than the corresponding max if set.",
 			),
-		max: transform
+		max: z
+			.union([z.number(), transform])
 			.optional()
 			.describe(
-				"Upper limits for the logged pivot, in the robot's coordinates or its parent's pivot frame. Each axis is optional and must be greater than the corresponding min if set, and within 360 degrees of it for an angle.",
+				"Upper limit for the logged value on `axis` in degrees or meters, or without `axis`, for the logged pivot in the robot's coordinates or its parent's pivot frame. Each axis is optional and must be greater than the corresponding min if set, and within 360 degrees of it for an angle.",
 			),
 	})
-	.superRefine(({ nodes, exclude, model, min, max }, context) => {
+	.superRefine(({ nodes, exclude, model, axis, rest, unit, min, max }, context) => {
 		if ((nodes === undefined) === (model === undefined)) {
 			context.addIssue({ code: 'custom', message: 'needs either nodes or a model' });
 		}
 		if (exclude !== undefined && nodes === undefined) {
 			context.addIssue({ code: 'custom', path: ['exclude'], message: 'needs nodes to exclude from' });
 		}
-		for (const axis of transformAxes) {
-			const lower = min?.[axis];
-			const upper = max?.[axis];
+		for (const [key, limit] of Object.entries({ min, max })) {
+			if (limit !== undefined && (typeof limit === 'number') !== (axis !== undefined)) {
+				const message = axis === undefined ? 'must be a transform without an axis' : `must be a number on ${axis}`;
+				context.addIssue({ code: 'custom', path: [key], message });
+			}
+		}
+		if (axis === undefined && (rest !== undefined || unit !== undefined)) {
+			context.addIssue({ code: 'custom', path: [rest === undefined ? 'unit' : 'rest'], message: 'needs an axis' });
+		} else if (axis && unit && (isAngleAxis(axis) ? lengthUnits : angleUnits).some((other) => other === unit)) {
+			const kind = isAngleAxis(axis) ? 'an angle' : 'a length';
+			context.addIssue({ code: 'custom', path: ['unit'], message: `must be ${kind} on ${axis}` });
+		}
+		const limits = (limit: typeof min) => (typeof limit === 'number' && axis ? { [axis]: limit } : limit);
+		const lowers = limits(min);
+		const uppers = limits(max);
+		for (const each of transformAxes) {
+			const lower = typeof lowers === 'object' ? lowers[each] : undefined;
+			const upper = typeof uppers === 'object' ? uppers[each] : undefined;
+			const path = (key: string) => (axis === undefined ? [key, each] : [key]);
+			const name = (key: string) => (axis === undefined ? `${key}.${each}` : key);
 			if (lower !== undefined && upper !== undefined && lower >= upper) {
-				context.addIssue({ code: 'custom', path: ['min', axis], message: `must be less than max.${axis}` });
-			} else if (lower !== undefined && upper !== undefined && angles.has(axis) && upper - lower > 360) {
-				context.addIssue({ code: 'custom', path: ['max', axis], message: `must be within 360 of min.${axis}` });
+				context.addIssue({ code: 'custom', path: path('min'), message: `must be less than ${name('max')}` });
+			} else if (lower !== undefined && upper !== undefined && angles.has(each) && upper - lower > 360) {
+				context.addIssue({ code: 'custom', path: path('max'), message: `must be within 360 of ${name('min')}` });
 			}
 		}
 	});

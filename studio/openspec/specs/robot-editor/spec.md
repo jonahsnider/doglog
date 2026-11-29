@@ -249,7 +249,7 @@ A new part's `origin` SHALL default to the center of its nodes' combined bounds,
 
 ### Requirement: Reset a part
 
-A part's menu in the inspector SHALL offer to reset it, which sets its `origin`, `parent`, and limits to what [creating it](#requirement-create-a-part) guesses from its nodes, keeping its name, nodes, excluded nodes, and `entry`.
+A part's menu in the inspector SHALL offer to reset it, which sets its `origin`, `parent`, and limits to what [creating it](#requirement-create-a-part) guesses from its nodes, keeping its name, nodes, excluded nodes, `entry`, and [motion](#requirement-part-motion).
 
 #### Scenario: Reset the arm
 
@@ -259,7 +259,7 @@ A part's menu in the inspector SHALL offer to reset it, which sets its `origin`,
 
 ### Requirement: Part entry and parent
 
-The inspector SHALL let the user set a part's `entry` as its "Linked log entry", completing names of `Pose3d` entries in the shown source, and accepting a name that isn't in it, ex. an entry the robot code doesn't log yet. Matching entries MUST be listed before the typed name. It SHALL also let the user set the part's `parent` as what it's "Attached to", from the robot's other parts, without making a cycle.
+The inspector SHALL let the user set a part's `entry` as its "Linked log entry", completing names of entries in the shown source that can [move it](#requirement-part-motion), and accepting a name that isn't in it, ex. an entry the robot code doesn't log yet. Matching entries MUST be listed before the typed name. It SHALL also let the user set the part's `parent` as what it's "Attached to", from the robot's other parts, without making a cycle.
 
 #### Scenario: Complete an entry
 
@@ -295,15 +295,37 @@ The inspector SHALL show the robot's `dimensions`, and offer "Use whole model as
 - **WHEN** the user selects the bumpers' node and picks "Use as perimeter"
 - **THEN** `dimensions` is 0.86 long and 0.79 wide
 
+### Requirement: Part motion
+
+The inspector SHALL let the user pick how a part moves: "Turns around X", "Y", or "Z", or "Slides along X", "Y", or "Z" of its pivot, its [`axis`](../widget-robot/spec.md#requirement-part-axis), or "Follows a pose" without one. A new part MUST turn around Y. With an axis, it SHALL show `rest` as "Value in CAD" and its unit, inferred from the linked entry unless picked. The selected part's pivot MUST show its axis, as a ring for a turn and an arrow for a slide.
+
+#### Scenario: Tilted deploy
+
+- **GIVEN** the part "Intake" is selected
+- **WHEN** the user picks "Slides along X", rotates the pivot 6.55° in pitch with the Rotate tool, and links `/Intake/DeployLengthInches`
+- **THEN** the arrow on the pivot points along the deploy, and the unit shows inches, inferred from the entry
+
+#### Scenario: Four-bar intake
+
+- **GIVEN** the part "Intake" is selected
+- **WHEN** the user picks "Follows a pose"
+- **THEN** the part has no `axis`, and its linked log entry completes `Pose3d` entries
+
 ### Requirement: Set a part's limits
 
-The inspector SHALL show the selected part's [limits](../widget-robot/spec.md#requirement-part-limits) for the axes that have one, as a minimum and a maximum that can each be cleared, and offer to add a limit on another axis. A new limit MUST start at the part's pose where the CAD placed it, with the maximum 0.1 m or 90° past it. The fields MUST NOT accept a minimum that isn't less than the maximum, or angle limits more than 360° apart.
+The inspector SHALL show the selected part's [limits](../widget-robot/spec.md#requirement-part-limits) for the axes that have one, as a minimum and a maximum that can each be cleared, and offer to add a limit on another axis, or only on its `axis` when it has one. A new limit MUST start where the CAD placed the part, its `rest` for an axis, with the maximum 0.1 m or 90° past it. The fields MUST NOT accept a minimum that isn't less than the maximum, or angle limits more than 360° apart.
 
 #### Scenario: Limit the hood
 
 - **GIVEN** the part "Hood" is selected, with no limits
 - **WHEN** the user adds a limit on pitch
 - **THEN** the hood's pitch limits are 0° to 90°, from where the CAD placed it
+
+#### Scenario: Limit a hood that turns
+
+- **GIVEN** the part "Hood" turns around Y with `"rest": 10`, and has no limits
+- **WHEN** the user adds its limits
+- **THEN** its `min` is 10 and its `max` is 100
 
 ### Requirement: Preview range of motion
 

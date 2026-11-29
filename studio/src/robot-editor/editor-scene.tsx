@@ -5,6 +5,7 @@ import { type RefObject, useEffect, useRef, useState } from 'react';
 import { type Camera, type Group, type Matrix4, type Mesh, Raycaster, Vector2, type Vector3 } from 'three';
 import { type Claims, type EditorModel, pickedNode } from '@/robot-editor/editor-model';
 import { editRobot, hoverAtom, menuNodesAtom, selectionAtom, snapAtom } from '@/robot-editor/editor-state';
+import { AxisMarker } from '@/robot-editor/axis-marker';
 import { BoxSelect } from '@/robot-editor/box-select';
 import { EditorGizmo } from '@/robot-editor/gizmo';
 import { MotionPreview } from '@/robot-editor/motion-preview';
@@ -240,6 +241,7 @@ export function EditorRobot({
 			<BoxSelect model={model} />
 			<MotionPreview robot={robot} mount={mount} groups={partGroups} placements={placements} />
 			<EditorGizmo robot={robot} claims={claims} pressedRef={gizmoPressedRef} />
+			<AxisMarker robot={robot} claims={claims} />
 			<group matrix={mount} matrixAutoUpdate={false}>
 				{inGroup(0).map((mesh) => (
 					<primitive key={mesh.uuid} object={mesh} />

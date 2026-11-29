@@ -243,6 +243,7 @@ export default defineConfig({
 				// react-three-fiber elements take three.js properties, which the rule doesn't know
 				files: [
 					'src/three/**',
+					'src/robot-editor/axis-marker.tsx',
 					'src/robot-editor/editor-scene.tsx',
 					'src/robot-editor/gizmo.tsx',
 					'src/robot-editor/motion-preview.tsx',

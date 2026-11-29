@@ -8,7 +8,7 @@ Define the field widget, which draws robots and other field-relative poses on th
 
 ### Requirement: Field inputs
 
-The field widget SHALL accept `Pose2d`, `Pose3d`, `Translation2d`, `Translation3d`, `Rectangle2d`, and `Ellipse2d` entries and arrays of them, and `Mechanism2d` entries, and any number of them MAY be bound.
+The field widget SHALL accept `Pose2d`, `Pose3d`, `Translation2d`, `Translation3d`, `Rectangle2d`, and `Ellipse2d` entries and arrays of them, `Mechanism2d` entries, and number and `Rotation2d` entries in [part axis roles](../widget-robot/spec.md#requirement-part-axis-roles), and any number of them MAY be bound.
 
 #### Scenario: Several entries
 

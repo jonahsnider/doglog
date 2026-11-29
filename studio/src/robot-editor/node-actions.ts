@@ -62,7 +62,8 @@ export function makePart(
 	const parent = newPartParent(model, claims, robot, nodes);
 	const origin = centerOf(model, nodes, mount);
 	const references = nodes.map((node) => referenceOf(model.nodes[node]!));
-	editRobot((json) => addPart(json, name, { nodes: references, parent, origin }));
+	// Most mechanisms turn around Y, ex. arms, hoods, and pivoting intakes
+	editRobot((json) => addPart(json, name, { nodes: references, axis: 'pitch', parent, origin }));
 	selectionAtom.set({ nodes, part: name });
 	// Box select is for picking a part's nodes, so it's done once they're a part
 	if (toolAtom.get() === 'box') {
@@ -111,11 +112,14 @@ export function resetPart(
 	const parent = newPartParent(model, claims, robot, nodes);
 	const origin = centerOf(model, nodes, mount);
 	editRobot((json) =>
-		updatePart(json, name, ({ nodes: references, exclude, model: file, entry }) => ({
+		updatePart(json, name, ({ nodes: references, exclude, model: file, entry, axis, rest, unit }) => ({
 			nodes: references,
 			exclude,
 			model: file,
 			entry,
+			axis,
+			rest,
+			unit,
 			parent,
 			origin,
 		})),

@@ -3,8 +3,10 @@
 // `refreshRobotConfigs()`.
 import * as z from 'zod';
 import { createPersistedAtom } from '@/lib/persisted-store';
+import { transformAxes } from '@/three/project-schema';
 
-const partEntry = z.object({ name: z.string(), entry: z.string().optional() });
+/** A part and its entry, with the axis a number moves it on when it has one */
+const partEntry = z.object({ name: z.string(), entry: z.string().optional(), axis: z.enum(transformAxes).optional() });
 
 export type PartEntry = z.infer<typeof partEntry>;
 

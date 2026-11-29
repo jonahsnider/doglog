@@ -4,7 +4,7 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields';
-import { cadPose, sweptAxes } from '@/robot-editor/motion';
+import { cadPose, limitsOf, sweptAxes } from '@/robot-editor/motion';
 import { round } from '@/robot-editor/part-edits';
 import { type PartJson, type RobotJson, transformAxes } from '@/three/project-schema';
 import type { Transform } from '@/three/poses';
@@ -39,6 +39,11 @@ function withAxis(limit: Transform | undefined, axis: Axis, value: number | unde
 	return Object.keys(next).length === 0 ? undefined : next;
 }
 
+/** A part's limit with an axis set or left out, a number for a part with an axis */
+function limitWith(json: PartJson, side: 'min' | 'max', axis: Axis, value: number | undefined) {
+	return json.axis === undefined ? withAxis(limitsOf(json)[side], axis, value) : value;
+}
+
 export function LimitsSection({
 	parts,
 	part,
@@ -48,16 +53,20 @@ export function LimitsSection({
 	part: PartJson;
 	onChange: (update: (json: PartJson) => PartJson) => void;
 }) {
-	const limited = transformAxes.filter((axis) => part.min?.[axis] !== undefined || part.max?.[axis] !== undefined);
-	const unlimited = transformAxes.filter((axis) => part.min?.[axis] === undefined && part.max?.[axis] === undefined);
+	const { min, max } = limitsOf(part);
+	// A part with an axis only has limits on it
+	const limitable = part.axis === undefined ? transformAxes : [part.axis];
+	const limited = limitable.filter((axis) => min?.[axis] !== undefined || max?.[axis] !== undefined);
+	const unlimited = limitable.filter((axis) => min?.[axis] === undefined && max?.[axis] === undefined);
 	const set = (side: 'min' | 'max', axis: Axis, value: number | null) =>
-		onChange((json) => ({ ...json, [side]: withAxis(json[side], axis, value === null ? undefined : round(value)) }));
+		onChange((json) => ({ ...json, [side]: limitWith(json, side, axis, value === null ? undefined : round(value)) }));
+	const clamps = part.axis === undefined ? "Clamp its logged pose, in its parent's frame." : 'Clamp its logged value.';
 	return (
 		<InspectorSection title="Limits">
 			<InspectorNote>
 				{sweptAxes(part).length === 0
-					? "Clamp its logged pose, in its parent's frame. Set both limits on an axis to preview its motion."
-					: "Clamp its logged pose, in its parent's frame. Axes with both limits move in the preview."}
+					? `${clamps} Set both limits on an axis to preview its motion.`
+					: `${clamps} Axes with both limits move in the preview.`}
 			</InspectorNote>
 			{limited.length > 0 && (
 				<div {...stylex.props(styles.grid)}>
@@ -66,8 +75,8 @@ export function LimitsSection({
 					<span {...stylex.props(styles.heading)}>Max</span>
 					{limited.map((axis) => {
 						const { label, step } = axes[axis];
-						const lower = part.min?.[axis];
-						const upper = part.max?.[axis];
+						const lower = min?.[axis];
+						const upper = max?.[axis];
 						// Limits are apart, and angles within a turn of each other
 						const turn = angles.has(axis) ? 360 : undefined;
 						return [
@@ -117,11 +126,11 @@ export function LimitsSection({
 						const axis = transformAxes.find((option) => option === value);
 						if (axis !== undefined) {
 							// From where the CAD placed it to a bit past it, for the preview to show
-							const from = round(cadPose(parts, part)[axis]);
+							const from = round(part.axis === undefined ? cadPose(parts, part)[axis] : (part.rest ?? 0));
 							onChange((json) => ({
 								...json,
-								min: withAxis(json.min, axis, from),
-								max: withAxis(json.max, axis, round(from + axes[axis].added)),
+								min: limitWith(json, 'min', axis, from),
+								max: limitWith(json, 'max', axis, round(from + axes[axis].added)),
 							}));
 						}
 					}}

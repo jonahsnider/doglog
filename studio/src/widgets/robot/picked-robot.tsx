@@ -42,7 +42,10 @@ export function usePickedRobot(
 	const valueAt = (entry: Entry | undefined) => (entry && time !== undefined ? entry.samples.valueAt(time) : undefined);
 	const poses =
 		state?.status === 'loaded' && state.robot
-			? partPoses(state.robot.config.parts, valueAt(parts), (part) => valueAt(partEntries.get(part)))
+			? partPoses(state.robot.config.parts, valueAt(parts), (part) => {
+					const entry = partEntries.get(part);
+					return entry && { value: valueAt(entry), entry };
+				})
 			: [];
 	const dimensions = useRobotDimensions(name);
 	const drivebase = <SwerveDrivebase dimensions={dimensions} />;

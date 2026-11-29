@@ -1,7 +1,9 @@
 // A robot's parts swept through their limits, see "Preview range of motion" in the Robot editor's spec
-import { Euler, type Matrix4, Vector3 } from 'three';
-import { namedParts, type PartJson, type RobotJson, transformAxes } from '@/three/project-schema';
-import { transformMatrix } from '@/three/poses';
+import { Euler, Vector3 } from 'three';
+import type { Entry } from '@/data/data-store';
+import { isAngleAxis, namedParts, type PartJson, type RobotJson, transformAxes } from '@/three/project-schema';
+import { type Transform, transformMatrix } from '@/three/poses';
+import type { PartPose } from '@/three/robot-config';
 
 type Axis = (typeof transformAxes)[number];
 type Pose = Record<Axis, number>;
@@ -30,27 +32,49 @@ export function cadPose(parts: RobotJson['parts'], part: PartJson): Pose {
 	};
 }
 
+/** A part's limits as transforms, with a part with an axis's numbers on that axis */
+export function limitsOf(part: PartJson): { min: Transform | undefined; max: Transform | undefined } {
+	const { axis } = part;
+	const transform = (limit: PartJson['min']): Transform | undefined =>
+		typeof limit === 'number' ? (axis === undefined ? undefined : { [axis]: limit }) : limit;
+	return { min: transform(part.min), max: transform(part.max) };
+}
+
 /** The axes a part moves along in the preview, the ones with both limits */
 export function sweptAxes(part: PartJson): Axis[] {
-	return transformAxes.filter((axis) => part.min?.[axis] !== undefined && part.max?.[axis] !== undefined);
+	const { min, max } = limitsOf(part);
+	return transformAxes.filter((axis) => min?.[axis] !== undefined && max?.[axis] !== undefined);
 }
 
 /**
- * Each part's pose `seconds` into the preview: its CAD pose with each axis that has both limits moved between them,
- * starting at the lower ones, `undefined` for parts that don't move
+ * Each part's pose `seconds` into the preview: for a part with an axis, its value between its limits, and otherwise its
+ * CAD pose with each axis that has both limits moved between them. It starts at the lower ones, and is `undefined` for
+ * parts that don't move.
  */
-export function sweptPoses(robot: RobotJson, seconds: number): (Matrix4 | undefined)[] {
+export function sweptPoses(robot: RobotJson, seconds: number): PartPose[] {
 	const along = (1 - Math.cos((2 * Math.PI * seconds) / sweepSeconds)) / 2;
 	return namedParts(robot.parts).map((part) => {
 		const axes = sweptAxes(part);
 		if (axes.length === 0) {
 			return undefined;
 		}
+		const { min, max } = limitsOf(part);
+		const swept = (axis: Axis) => min![axis]! + (max![axis]! - min![axis]!) * along;
+		if (part.axis !== undefined) {
+			return swept(part.axis);
+		}
 		const pose = cadPose(robot.parts, part);
 		for (const axis of axes) {
-			const lower = part.min![axis]!;
-			pose[axis] = lower + (part.max![axis]! - lower) * along;
+			pose[axis] = swept(axis);
 		}
 		return transformMatrix(pose);
 	});
+}
+
+/** Whether an entry can move a part: a number on its axis, a `Rotation2d` for an angle, or a `Pose3d` without an axis */
+export function movesPart({ axis }: Pick<PartJson, 'axis'>, { kind, type }: Pick<Entry, 'kind' | 'type'>): boolean {
+	if (axis === undefined) {
+		return type === 'struct:Pose3d';
+	}
+	return kind === 'number' || (isAngleAxis(axis) && type === 'struct:Rotation2d');
 }

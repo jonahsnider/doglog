@@ -2,6 +2,7 @@
 import type { Mechanism } from '@/data/mechanism';
 import type { Value } from '@/data/samples';
 import type { RobotDrawing } from '@/three/field-drawings';
+import type { PartValue } from '@/three/robot-config';
 import { partOf } from '@/widgets/config-bindings';
 import { fieldRobot } from '@/widgets/field/robots';
 import { isAttachedRole } from '@/widgets/field/roles';
@@ -28,12 +29,12 @@ export function robotDrawings(
 				(binding.sources.length === 0 ? robot === onlyRobot : binding.sources.some(({ id }) => id === robot.id)),
 		);
 		const parts = attached.find((binding) => binding.role?.id === 'parts');
-		const partValues = new Map<string, Value>();
+		const partValues = new Map<string, PartValue>();
 		for (const binding of attached) {
 			const part = partOf(binding.role?.id);
 			const value = valueOf(binding);
 			if (part !== undefined && value !== undefined && !partValues.has(part)) {
-				partValues.set(part, value);
+				partValues.set(part, { value, entry: binding.entry });
 			}
 		}
 		return {

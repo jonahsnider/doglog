@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Entry } from '@/data/data-store';
 import type { Value } from '@/data/samples';
 import type { PartEntry } from '@/three/robot-parts';
-import { partOf, partRoleOptions } from '@/widgets/config-bindings';
+import { inferPartRole, partOf, partRoleOptions, partRoles, partsMovedBy } from '@/widgets/config-bindings';
 import { readPose } from '@/widgets/field/data';
 import { fieldRobot } from '@/widgets/field/robots';
 import { bindingColor } from '@/widgets/series-color';
@@ -90,7 +90,12 @@ export function fieldRoles(entry: Entry, parts: readonly PartEntry[] = []): Role
 		ids = [inferred, ...ids.filter((id) => id !== inferred)];
 	}
 	const options = ids.map((id) => ({ id, label: field[id].label }));
-	return entry.type === 'struct:Pose3d' ? [...options, ...partRoleOptions(parts)] : options;
+	if (entry.type === 'struct:Pose3d') {
+		return [...options, ...partRoleOptions(parts)];
+	}
+	// Numbers only move parts on the field, the one whose entry it is first
+	const moved = partsMovedBy(entry, parts);
+	return moved.length > 0 ? [...options, ...partRoles(entry.name, moved)] : options;
 }
 
 /** The first pose is drawn as a robot, and later ones as ghosts, ex. a setpoint added after the robot's pose */
@@ -99,7 +104,7 @@ export function inferFieldRole(
 	earlier: readonly WidgetBinding[],
 ): RoleOption | undefined {
 	if (!options.some((option) => option.id === 'robot')) {
-		return undefined;
+		return inferPartRole(options);
 	}
 	const anotherPose = earlier.some((binding) => binding.roles.some((option) => option.id === 'robot'));
 	return options.find((option) => option.id === (anotherPose ? 'ghost' : 'robot'));

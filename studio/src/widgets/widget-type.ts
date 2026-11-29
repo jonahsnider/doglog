@@ -3,7 +3,7 @@ import type { ComponentType, SVGProps } from 'react';
 import type { Entry } from '@/data/data-store';
 import type { EntryKind } from '@/data/entry-kind';
 import type { PaneNode } from '@/panes/layout';
-import type { PartEntry } from '@/three/robot-parts';
+import { type PartEntry, robotPartsStore } from '@/three/robot-parts';
 import type { BindableKind, WidgetOptionInfo } from '@/widgets/widget-info';
 
 /** A way a widget can show an entry, ex. the field draws a `Pose2d` as a robot or a ghost */
@@ -205,8 +205,16 @@ export function bindsEntries(type: WidgetType): boolean {
 	return type.accepts.length > 0;
 }
 
-export function acceptsEntry(type: WidgetType, entry: Entry): boolean {
-	return (type.accepts as readonly EntryKind[]).includes(entry.kind) && (type.roles?.(entry, []).length ?? 1) > 0;
+/**
+ * Whether a widget can show an entry, given the parts of its robot, see `widgetParts()`. Without them, the parts of
+ * every robot, so an entry that moves one of them can be dropped on a widget that might show it.
+ */
+export function acceptsEntry(
+	type: WidgetType,
+	entry: Entry,
+	parts: readonly PartEntry[] = Object.values(robotPartsStore.get()).flat(),
+): boolean {
+	return (type.accepts as readonly EntryKind[]).includes(entry.kind) && (type.roles?.(entry, parts).length ?? 1) > 0;
 }
 
 /**

@@ -1,4 +1,4 @@
-// The Robot editor's field for a part's entry, completing the names of Pose3d entries in the shown source. It's a
+// The Robot editor's field for a part's entry, completing the names of entries in the shown source that can move it. It's a
 // text field showing the entry as text, where Astryx's Typeahead shows a picked value as a token.
 import { Field } from '@astryxdesign/core/Field';
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -17,7 +17,7 @@ import * as stylex from '@stylexjs/stylex';
 import XIcon from 'lucide-react/icons/x';
 import { useId, useRef, useState } from 'react';
 import { HighlightedText } from '@/components/highlighted-text';
-import { useEntries } from '@/data/data-store';
+import { type Entry, useEntries } from '@/data/data-store';
 
 /** How many entries are listed at once, searching narrows them */
 const shownEntries = 50;
@@ -79,9 +79,12 @@ const styles = stylex.create({
 
 export function EntryField({
 	value,
+	accepts,
 	onChange,
 }: {
 	value: string | undefined;
+	/** Whether an entry can move the part, which are completed */
+	accepts: (entry: Entry) => boolean;
 	onChange: (entry: string | undefined) => void;
 }) {
 	const id = useId();
@@ -90,7 +93,7 @@ export function EntryField({
 	const [editing, setEditing] = useState(false);
 	const [searched, setSearched] = useState('');
 	const poses = useEntries()
-		.filter(({ type }) => type === 'struct:Pose3d')
+		.filter((entry) => accepts(entry))
 		.map(({ name }): SearchableItem => ({ id: name, label: name }));
 	const source: SearchSource = {
 		bootstrap: () => poses.slice(0, shownEntries),
@@ -152,7 +155,7 @@ export function EntryField({
 					}}
 					debounceMs={0}
 					hasEntriesOnFocus
-					emptySearchText="Type an entry's name, the shown source has no Pose3d entries"
+					emptySearchText="Type an entry's name, the shown source has none that can move it"
 					inputXStyle={shown ? styles.hidden : undefined}
 				/>
 				{value !== undefined && (

@@ -130,7 +130,8 @@ async function refreshRobotConfigs(): Promise<void> {
 				for (const { name } of folder) {
 					const config = configs.get(name);
 					read.set(name, config?.devices);
-					parts[name] = config?.parts.map(({ name: part, entry }) => ({ name: part, entry })) ?? [];
+					parts[name] =
+						config?.parts.map(({ name: part, entry, motion }) => ({ name: part, entry, axis: motion.axis })) ?? [];
 				}
 			} catch {
 				// Saved names are kept for a folder that can't be read, or whose config isn't valid while it's edited

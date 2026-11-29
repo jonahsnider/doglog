@@ -399,7 +399,7 @@ export function resolveBindings(
 				: sources.filter((source) => binding.pin === undefined || source.name === binding.pin);
 		const found = candidates.flatMap((candidate) => {
 			const entry = candidate.entryNamed(binding.name);
-			return entry && acceptsEntry(type, entry)
+			return entry && acceptsEntry(type, entry, parts)
 				? [{ entry, source: 'id' in candidate ? sourceTag(candidate) : undefined }]
 				: [];
 		});

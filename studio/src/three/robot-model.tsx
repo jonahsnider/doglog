@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { Box3, BoxGeometry, BufferGeometry, type Matrix4, type Object3D, Vector3 } from 'three';
+import { Box3, BoxGeometry, BufferGeometry, type Object3D, Vector3 } from 'three';
 import { deinterleaveGeometry, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { placeRobotParts } from '@/three/robot-config';
+import { type PartPose, placeRobotParts } from '@/three/robot-config';
 import { isMesh, type LoadedRobot } from '@/three/robot-loading';
 
 /** How see-through ghosts are, for both CAD models and the swerve drivebase */
@@ -126,7 +126,7 @@ export function RobotModel({
 	ghost,
 }: {
 	robot: LoadedRobot;
-	poses: readonly (Matrix4 | undefined)[];
+	poses: readonly PartPose[];
 	ghost?: string;
 }) {
 	// Models can only be in one scene, each robot draws its own copy. Ghosts share their geometry instead.

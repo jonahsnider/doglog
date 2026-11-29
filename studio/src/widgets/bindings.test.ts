@@ -166,6 +166,30 @@ test('another binding of an entry infers a role the others do not have', () => {
 	expect(roles(...['1', '2', '3'].map((id) => ({ id, name: '/pose' })))).toEqual(['robot', 'ghost', 'robot']);
 });
 
+const numberEntry = (name: string): Entry => ({
+	name,
+	type: 'double',
+	kind: 'number',
+	samples: createSamples('number'),
+	metadata: {},
+});
+
+test("another binding of a part's entry moves the same part, not another part", () => {
+	const robot = getWidgetType('robot')!;
+	const parts = [
+		{ name: 'Hood', entry: '/hood', axis: 'pitch' as const },
+		{ name: 'Intake', entry: '/deploy', axis: 'x' as const },
+	];
+	const bindings = ['/hood', '/hood', '/deploy', '/other'].map((name, index) => ({ id: `${index}`, name }));
+
+	expect(resolveBindings(robot, bindings, numberEntry, undefined, parts).map(({ role }) => role?.id)).toEqual([
+		'part:Hood',
+		'part:Hood',
+		'part:Intake',
+		'none',
+	]);
+});
+
 test("a picked role that doesn't fit is ignored", () => {
 	expect(roles({ id: '1', name: '/pose', role: 'path' })).toEqual(['robot']);
 });

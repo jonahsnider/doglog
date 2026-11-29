@@ -4,6 +4,7 @@ import { createWidget } from '@/widgets/bindings';
 import type { Entry } from '@/data/data-store';
 import type { Widget } from '@/panes/layout';
 import { cameraOption } from '@/widgets/camera/camera-option';
+import { inferPartRole } from '@/widgets/config-bindings';
 import { Console } from '@/widgets/console/console';
 import { Controller } from '@/widgets/controller/controller';
 import { controllerPort } from '@/widgets/controller/data';
@@ -88,6 +89,7 @@ export const widgetTypes: readonly WidgetType[] = [
 		...info('robot'),
 		hotkey: 'R',
 		roles: robotRoles,
+		inferRole: inferPartRole,
 		rendersEmpty: true,
 		options: [viewOption, robotOption],
 		preload: loadRobot,

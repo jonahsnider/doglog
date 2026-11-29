@@ -1,7 +1,9 @@
 // Bindings a widget lists from its robots' configs, ex. a part's `entry`, which aren't saved until the user changes them,
 // so parts added to the robot later are listed too. See `widgetBindings()`.
 import { useSelector } from '@tanstack/react-store';
+import type { Entry } from '@/data/data-store';
 import type { Widget } from '@/panes/layout';
+import { isAngleAxis } from '@/three/project-schema';
 import { type PartEntry, type RobotParts, robotPartsStore } from '@/three/robot-parts';
 import type { Binding } from '@/widgets/bindings';
 import { pickedOption } from '@/widgets/options';
@@ -78,11 +80,34 @@ export function partRoleOptions(parts: readonly PartEntry[]): RoleOption[] {
 	return parts.map(({ name }) => ({ id: partRoleId(name), label: `${name} part` }));
 }
 
+/**
+ * The parts an entry can move: any part for a `Pose3d`, parts with an axis for a number, and parts that turn for a
+ * `Rotation2d`. See "Part axis roles" in the robot widget's spec.
+ */
+export function partsMovedBy(entry: Pick<Entry, 'kind' | 'type'>, parts: readonly PartEntry[]): PartEntry[] {
+	if (entry.type === 'struct:Pose3d') {
+		return [...parts];
+	}
+	if (entry.kind === 'number') {
+		return parts.filter(({ axis }) => axis !== undefined);
+	}
+	return entry.type === 'struct:Rotation2d' ? parts.filter(({ axis }) => axis !== undefined && isAngleAxis(axis)) : [];
+}
+
 /** A robot widget's roles for a `Pose3d` entry, the part whose entry it is first, or "No part" first when it isn't one */
 export function partRoles(entryName: string, parts: readonly PartEntry[]): RoleOption[] {
 	const roles = partRoleOptions(parts);
 	const own = parts.findIndex(({ entry }) => entry === entryName);
 	return own === -1 ? [noPart, ...roles] : [roles[own]!, ...roles.toSpliced(own, 1), noPart];
+}
+
+/**
+ * The part role a binding infers from `partRoles()`, its part's or "No part", even when another binding of its entry
+ * moves that part. Another part's role would move a part by the wrong entry. `undefined` for roles that aren't parts.
+ */
+export function inferPartRole(roles: readonly RoleOption[]): RoleOption | undefined {
+	const [first] = roles;
+	return first === noPart || partOf(first?.id) !== undefined ? first : undefined;
 }
 
 /**

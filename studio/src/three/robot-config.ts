@@ -3,22 +3,45 @@
 import { type ParseError, parse, printParseErrorCode } from 'jsonc-parser';
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import * as z from 'zod';
+import type { Entry } from '@/data/data-store';
+import { structField } from '@/data/struct-fields';
+import { inferAngleUnit, inferUnit, toRadians } from '@/data/units';
 import {
 	type DeviceNames,
 	defaultRobotDimensions,
+	isAngleAxis,
 	type NodeReference,
 	namedParts,
 	type NamedPartJson,
+	type PartUnit,
 	projectSchema,
 	type RobotDimensions,
+	type TransformAxis,
 	transformAxes,
 } from '@/three/project-schema';
 import { poseMatrix, type Transform, transformMatrix } from '@/three/poses';
 
+/**
+ * How a part moves: by a number on one `axis` of its pivot, measured from `rest` in degrees or meters, or without one, by
+ * a pose placing its pivot. Limits are numbers on the axis, or transforms for the pivot.
+ */
+type PartMotion =
+	| {
+			readonly axis: TransformAxis;
+			readonly rest: number;
+			readonly unit: PartUnit | undefined;
+			readonly min: number | undefined;
+			readonly max: number | undefined;
+	  }
+	| { readonly axis: undefined; readonly min: Transform | undefined; readonly max: Transform | undefined };
+
+/** A part's logged value: a pose placing its pivot, or a number in degrees or meters on its axis */
+export type PartPose = Matrix4 | number | undefined;
+
 /** A moving part of a robot, and how it's placed */
 type RobotPart = {
 	readonly name: string;
-	/** A `Pose3d` entry that places the part */
+	/** The entry that moves the part, see `motion` */
 	readonly entry: string | undefined;
 	/** The index of the part it rides on */
 	readonly parent: number | undefined;
@@ -30,9 +53,8 @@ type RobotPart = {
 	readonly origin: Matrix4;
 	/** Moves the model to its pivot's frame, a logged pose then places that frame in the robot's coordinates */
 	readonly zero: Matrix4;
-	/** Bounds for the logged pivot, per axis in robot coordinates, or its parent's pivot frame */
-	readonly min?: Transform | undefined;
-	readonly max?: Transform | undefined;
+	/** How its entry moves it, and its limits, in robot coordinates or its parent's pivot frame */
+	readonly motion: PartMotion;
 };
 
 const angleAxes = new Set<string>(['roll', 'pitch', 'yaw']);
@@ -47,8 +69,8 @@ function clampAngle(degrees: number, lower = -Infinity, upper = Infinity): numbe
 	return Math.max(lower, Math.min(upper, turned));
 }
 
-/** A logged pose clamped to the part's limits, only turning it when it has limits on an angle */
-function clampPose({ min, max }: RobotPart, pose: Matrix4): Matrix4 {
+/** A logged pose clamped to limits on the pivot, only turning it when they limit an angle */
+function clampPose({ min, max }: { min: Transform | undefined; max: Transform | undefined }, pose: Matrix4): Matrix4 {
 	if (min === undefined && max === undefined) {
 		return pose.clone();
 	}
@@ -88,18 +110,42 @@ export function robotParts(parts: readonly NamedPartJson[], mount: Matrix4): Rob
 			source: part.model === undefined ? { nodes: part.nodes!, exclude: part.exclude } : { file: part.model },
 			origin,
 			zero: origin.clone().invert().multiply(mount),
-			min: part.min,
-			max: part.max,
+			// The schema only allows numbers for limits with an axis, and transforms without one
+			motion:
+				part.axis === undefined
+					? { axis: undefined, min: limitTransform(part.min), max: limitTransform(part.max) }
+					: {
+							axis: part.axis,
+							rest: part.rest ?? 0,
+							unit: part.unit,
+							min: typeof part.min === 'number' ? part.min : undefined,
+							max: typeof part.max === 'number' ? part.max : undefined,
+						},
 		};
 	});
 }
 
+const limitTransform = (limit: NamedPartJson['min']) => (typeof limit === 'object' ? limit : undefined);
+
+/** A move of `amount` degrees or meters along an axis */
+function axisMatrix(axis: TransformAxis, amount: number): Matrix4 {
+	return transformMatrix({ [axis]: amount });
+}
+
+/** A part's place relative to its pivot's frame where the CAD placed it, or its value on its axis within its limits */
+function axisPlacement(motion: PartMotion & { axis: TransformAxis }, value: number): Matrix4 {
+	const lower = motion.min ?? -Infinity;
+	const upper = motion.max ?? Infinity;
+	const clamped = isAngleAxis(motion.axis) ? clampAngle(value, lower, upper) : Math.max(lower, Math.min(upper, value));
+	return axisMatrix(motion.axis, clamped - motion.rest);
+}
+
 /**
- * Place each part by its pose at the same index, without changing the logged poses. A part's pose places its pivot
- * in the robot's coordinates, or its parent's pivot frame. Parts without a pose stay where the CAD placed them,
- * relative to their parent.
+ * Place each part by its pose at the same index, without changing the logged poses. A pose places a part's pivot in the
+ * robot's coordinates, or its parent's pivot frame, and a number moves a part with an axis along it from where the CAD
+ * placed it. Parts without either stay where the CAD placed them, relative to their parent.
  */
-export function placeRobotParts(parts: readonly RobotPart[], poses: readonly (Matrix4 | undefined)[]): Matrix4[] {
+export function placeRobotParts(parts: readonly RobotPart[], poses: readonly PartPose[]): Matrix4[] {
 	const pivots = new Map<number, Matrix4>();
 	const pivotOf = (index: number): Matrix4 => {
 		const known = pivots.get(index);
@@ -109,17 +155,56 @@ export function placeRobotParts(parts: readonly RobotPart[], poses: readonly (Ma
 		const part = parts[index]!;
 		const pose = poses[index];
 		const parentOrigin = part.parent === undefined ? undefined : parts[part.parent]!.origin;
-		const local =
-			pose === undefined
-				? parentOrigin === undefined
-					? part.origin
-					: parentOrigin.clone().invert().multiply(part.origin)
-				: clampPose(part, pose);
+		const placed = parentOrigin === undefined ? part.origin : parentOrigin.clone().invert().multiply(part.origin);
+		const { motion } = part;
+		let local = placed;
+		if (typeof pose === 'number' && motion.axis !== undefined) {
+			local = placed.clone().multiply(axisPlacement(motion, pose));
+		} else if (typeof pose === 'object') {
+			// A pose moves a part with an axis too, without its limits on the axis
+			local = motion.axis === undefined ? clampPose(motion, pose) : pose.clone();
+		}
 		const pivot = part.parent === undefined ? local : pivotOf(part.parent).clone().multiply(local);
 		pivots.set(index, pivot);
 		return pivot;
 	};
 	return parts.map((part, index) => pivotOf(index).clone().multiply(part.zero));
+}
+
+/** A logged value of the entry moving a part, see `partPoses()` */
+export type PartValue = { readonly value: unknown; readonly entry: PartEntryInfo | undefined };
+
+/** What a part's unit is inferred from, see `inferAngleUnit()` */
+type PartEntryInfo = Pick<Entry, 'name' | 'kind' | 'metadata'>;
+
+/** A number logged for a part with an axis in degrees or meters, in its `unit`, or the entry's */
+function axisValue(
+	motion: PartMotion & { axis: TransformAxis },
+	value: number,
+	entry: PartEntryInfo | undefined,
+): number {
+	if (isAngleAxis(motion.axis)) {
+		const unit =
+			motion.unit === 'degrees' || motion.unit === 'radians' || motion.unit === 'rotations' ? motion.unit : undefined;
+		return degrees(toRadians(value, unit ?? (entry ? inferAngleUnit(entry) : 'radians')));
+	}
+	if (motion.unit !== undefined) {
+		return motion.unit === 'inches' ? value * 0.0254 : value;
+	}
+	const unit = entry && inferUnit(entry);
+	return unit?.measure === 'length' ? value * unit.scale : value;
+}
+
+/** A part's pose from a logged value: a `Pose3d`, or for a part with an axis, a number or a `Rotation2d` on an angle */
+function partPose({ motion }: RobotPart, { value, entry }: PartValue): PartPose {
+	if (motion.axis !== undefined && typeof value === 'number') {
+		return axisValue(motion, value, entry);
+	}
+	const radians = structField(value, 'value');
+	if (motion.axis !== undefined && isAngleAxis(motion.axis) && typeof radians === 'number') {
+		return degrees(radians);
+	}
+	return poseMatrix(value);
 }
 
 /**
@@ -129,12 +214,13 @@ export function placeRobotParts(parts: readonly RobotPart[], poses: readonly (Ma
 export function partPoses(
 	parts: readonly RobotPart[],
 	array: unknown,
-	partValue: (part: string) => unknown,
-): (Matrix4 | undefined)[] {
+	partValue: (part: string) => PartValue | undefined,
+): PartPose[] {
 	const indexed: readonly unknown[] = Array.isArray(array) ? array : [];
 	return parts.map((part, index) => {
-		const value = partValue(part.name) ?? indexed[index];
-		return value === undefined ? undefined : poseMatrix(value);
+		const own = partValue(part.name);
+		const value = own?.value === undefined ? { value: indexed[index], entry: undefined } : own;
+		return value.value === undefined ? undefined : partPose(part, value);
 	});
 }
 
@@ -262,6 +348,7 @@ function readAdvantageScopeConfig(text: string): RobotConfig[] {
 					// The zeroed transform is `origin⁻¹ × mount`, see `readDogLogConfig()`
 					origin: base.clone().multiply(zero.clone().invert()),
 					zero,
+					motion: { axis: undefined, min: undefined, max: undefined },
 				};
 			}),
 			devices: {},

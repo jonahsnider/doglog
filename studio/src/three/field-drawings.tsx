@@ -10,7 +10,7 @@ import { FieldPoints } from '@/three/field-points';
 import { anchor, centerCoordinates, fieldPoseMatrix, floorOffset, identity, items, lifted } from '@/three/field-poses';
 import { Mechanism3d, type MechanismPlane } from '@/three/mechanism-3d';
 import { useLoadedRobot } from '@/three/robot-loading';
-import { partPoses } from '@/three/robot-config';
+import { type PartValue, partPoses } from '@/three/robot-config';
 import { ghostOpacity, RobotModel } from '@/three/robot-model';
 import { useRobotDimensions, useRobotProject } from '@/three/robot-projects';
 import { SwerveDrivebase } from '@/three/swerve-drivebase';
@@ -71,8 +71,8 @@ export type RobotDrawing = {
 	name: string;
 	/** A `Pose3d[]` value placing parts by index */
 	parts: Value | undefined;
-	/** Poses of single parts by part name, ex. from their entries in the robot's config */
-	partValues: ReadonlyMap<string, Value>;
+	/** Values moving single parts by part name, ex. from their entries in the robot's config */
+	partValues: ReadonlyMap<string, PartValue>;
 	mechanisms: readonly { id: string; mechanism: Mechanism; plane: MechanismPlane }[];
 };
 

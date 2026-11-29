@@ -1,7 +1,7 @@
 import type { Entry } from '@/data/data-store';
 import type { MechanismPlane } from '@/three/mechanism-3d';
 import type { PartEntry } from '@/three/robot-parts';
-import { partOf, partRoles } from '@/widgets/config-bindings';
+import { partOf, partRoles, partsMovedBy } from '@/widgets/config-bindings';
 import { widgetOptions, widgetRoles } from '@/widgets/widget-info';
 import type { RoleOption, WidgetBinding, WidgetOption } from '@/widgets/widget-type';
 
@@ -18,6 +18,10 @@ export function robotRoles(entry: Entry, robotParts: readonly PartEntry[]): read
 	}
 	if (entry.type === 'struct:Pose3d') {
 		return partRoles(entry.name, robotParts);
+	}
+	const moved = partsMovedBy(entry, robotParts);
+	if (moved.length > 0) {
+		return partRoles(entry.name, moved);
 	}
 	return entry.type === 'struct:Pose3d[]' ? parts : [];
 }

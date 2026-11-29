@@ -8,7 +8,7 @@ Define the robot widget, which shows a robot's mechanisms and CAD model at the c
 
 ### Requirement: Robot inputs
 
-The robot widget SHALL accept `Mechanism2d`, `Pose3d`, and `Pose3d[]` entries, and any number of them MAY be bound.
+The robot widget SHALL accept `Mechanism2d`, `Pose3d`, and `Pose3d[]` entries, and number and `Rotation2d` entries that [move parts](#requirement-part-axis), and any number of them MAY be bound.
 
 #### Scenario: Mechanism and parts
 
@@ -358,16 +358,26 @@ Each of a project's robots SHALL have a `name`, an optional glTF binary `model` 
 			"parts": {
 				"Elevator": {
 					"nodes": [{ "path": ["Main Assembly", "Elevator <1>"], "id": ["MwpvYCXyM1r6B45i/"] }],
-					"entry": "/Robot/Elevator/Pose",
+					"entry": "/Robot/Elevator/HeightMeters",
+					"axis": "z",
 					"origin": { "x": 0.1, "z": 0.2 },
-					"min": { "z": 0.2 },
-					"max": { "z": 1.3 },
+					"min": 0,
+					"max": 1.1,
 				},
 				"Arm": {
 					"nodes": [{ "path": ["Main Assembly", "Elevator <1>", "Arm <1>"] }],
-					"entry": "/Robot/Arm/Pose",
+					"entry": "/Robot/Arm/AngleDegrees",
+					"axis": "pitch",
+					// The arm's angle where the CAD placed it
+					"rest": -90,
 					"parent": "Elevator",
 					"origin": { "x": 0.1, "z": 0.9 },
+				},
+				"Intake": {
+					"nodes": [{ "path": ["Main Assembly", "Four Bar Intake <1>"] }],
+					// A four-bar doesn't move on one axis, so the code logs where its pivot is
+					"entry": "/Robot/Intake/Pose",
+					"origin": { "x": 0.35, "z": 0.15 },
 				},
 			},
 		},
@@ -382,7 +392,7 @@ Each of a project's robots SHALL have a `name`, an optional glTF binary `model` 
 
 ### Requirement: Part config
 
-Each part SHALL be named by its key in `parts`, which `parent` refers to and widgets show, and SHALL have exactly one of `nodes`, [nodes of the robot's model](#requirement-part-nodes), or `model`, a model of its own. It SHALL have an `origin`, the pose of its pivot in the robot's coordinates where the CAD placed it, and MAY have an `entry`, a `parent`, and [limits](#requirement-part-limits), `min` and `max`. The robot's body SHALL be the nodes of its model that no part claims.
+Each part SHALL be named by its key in `parts`, which `parent` refers to, and SHALL have exactly one of `nodes`, [nodes of the robot's model](#requirement-part-nodes), or `model`, a model of its own. It SHALL have an `origin`, its pivot's pose in the robot's coordinates where the CAD placed it, and MAY have an `entry`, an [`axis`](#requirement-part-axis), a `parent`, and [limits](#requirement-part-limits), `min` and `max`. The robot's body SHALL be the nodes of its model that no part claims.
 
 #### Scenario: Part that rides on itself
 
@@ -510,6 +520,37 @@ Transforms in robot configs (`mount` and `origin`) SHALL be written as `x`, `y`,
 - **GIVEN** a robot whose `mount` has a `yaw` of 90
 - **THEN** the front of the CAD model faces the robot's left
 
+### Requirement: Part axis
+
+A part with an `axis` SHALL be moved by a number: `x`, `y`, or `z` slides its pivot that far along that axis of its pivot frame, and `roll`, `pitch`, or `yaw` turns it that far around it. `rest`, default 0, is the value where the CAD placed the part, which MUST move by the value minus `rest`. A part without `axis` SHALL be moved by a `Pose3d` placing its pivot, for mechanisms that don't move on one axis, ex. a four-bar.
+
+#### Scenario: Raise the hood
+
+- **GIVEN** a part "Hood" with `"axis": "pitch"` and `"rest": 10`
+- **WHEN** its entry is 25°
+- **THEN** the hood is drawn turned 15° around its pivot's Y axis from where the CAD placed it
+
+#### Scenario: Deploy at an angle
+
+- **GIVEN** a part "Intake" with `"axis": "x"`, whose `origin` is pitched 6.55°
+- **WHEN** its entry is 0.2 m
+- **THEN** the intake is drawn 0.2 m out from where the CAD placed it, along the pivot's tilted X axis
+
+#### Scenario: Four-bar
+
+- **GIVEN** a part "Intake" without `axis`, whose entry is a `Pose3d`
+- **THEN** the pose places the intake's pivot, as in [part roles](#requirement-part-roles)
+
+### Requirement: Part axis units
+
+A part's number SHALL be read in its `unit` when it has one: `degrees`, `radians`, or `rotations` for an angle axis, and `meters` or `inches` for a length axis. Otherwise it MUST be read in the entry's [unit](../entry-units/spec.md), as angles or lengths are elsewhere, with lengths in meters when the entry doesn't say. A part with an angle axis MAY also be moved by a `Rotation2d` entry. `rest` and limits SHALL be in degrees or meters.
+
+#### Scenario: Inches in the name
+
+- **GIVEN** a part with `"axis": "x"` and the entry `/Intake/DeployLengthInches`, without unit metadata
+- **WHEN** the entry is 8
+- **THEN** the part slides 0.2032 m
+
 ### Requirement: Part roles
 
 Single `Pose3d` entries SHALL offer a role for each of the robot's parts, ex. "Intake part", which moves that part: the pose MUST place the part's pivot, in the robot's coordinates, or in its [parent's](#requirement-parent-parts). A bound `Pose3d` entry MUST infer the role of the part whose `entry` it is, and otherwise infers "No part" and MUST be marked "Unused" in the legend. When several bindings move the same part, the first that isn't hidden MUST be used, and the others marked "Unused".
@@ -519,6 +560,16 @@ Single `Pose3d` entries SHALL offer a role for each of the robot's parts, ex. "I
 - **GIVEN** a robot whose part "Arm" has its `origin` at (0.1, 0, 0.9)
 - **AND** `/Robot/Arm/Pose` bound as "Arm part", at (0.1, 0, 0.9) with a pitch of -30°
 - **THEN** the arm is drawn rotated 30° up around its pivot
+
+### Requirement: Part axis roles
+
+Number entries, and `Rotation2d` entries for parts with an angle axis, SHALL offer a role for each part with an [`axis`](#requirement-part-axis), ex. "Hood part", which moves the part along its axis. A bound number entry MUST infer the role of the part whose `entry` it is. `Pose3d` entries MUST still offer roles for parts with an `axis`, placing the pivot instead, as [part roles](#requirement-part-roles) do.
+
+#### Scenario: Hood angle
+
+- **GIVEN** a robot whose part "Hood" has `"axis": "pitch"` and the entry `/Robot/Hood/AngleDegrees`
+- **WHEN** the user picks the robot in a robot widget
+- **THEN** `/Robot/Hood/AngleDegrees` is listed in the legend as "Hood part", and turns the hood
 
 ### Requirement: Parts from robot configs
 
@@ -561,7 +612,7 @@ When a widget's robot changes, the bindings from the old robot's config SHALL be
 
 ### Requirement: Parent parts
 
-A part with a `parent` SHALL be placed relative to its parent: its pose MUST place its pivot in its parent's pivot frame, as `Pose3d.relativeTo()` of the two robot-relative poses gives. A part without a pose MUST move with its parent, staying where the CAD placed it relative to the parent. Parents MAY have parents, and a `parent` that isn't one of the robot's parts or that makes a cycle MUST make the project invalid.
+A part with a `parent` SHALL be placed relative to its parent: its pose MUST place its pivot in its parent's pivot frame, as `Pose3d.relativeTo()` of the two robot-relative poses gives. A part with an `axis` MUST move along it from where the CAD placed it relative to its parent, and a part without a pose MUST move with its parent, staying there. Parents MAY have parents, and a `parent` that isn't one of the robot's parts or that makes a cycle MUST make the project invalid.
 
 #### Scenario: Wrist on a raised arm
 
@@ -615,9 +666,19 @@ A part MAY specify `min`, `max`, or both for its logged pivot. Each limit gives 
 - **GIVEN** a turret with `"min": { "yaw": -270 }` and `"max": { "yaw": -90 }`
 - **THEN** the project is valid, and the turret turns between those angles
 
+### Requirement: Limits on an axis
+
+A part with an [`axis`](#requirement-part-axis) SHALL give `min` and `max` as numbers on that axis, in degrees or meters, limiting its value, not its value minus `rest`. They follow the rules of [part limits](#requirement-part-limits) for that axis. A part with an `axis` MUST NOT give limits as transforms, and one without MUST NOT give them as numbers.
+
+#### Scenario: Hood stops
+
+- **GIVEN** a part "Hood" with `"axis": "pitch"`, `"rest": 10`, `"min": 10`, and `"max": 40`
+- **WHEN** its entry is 50°
+- **THEN** the hood is drawn turned 30° from where the CAD placed it
+
 ### Requirement: Draw parts within their limits
 
-The robot and field 3D views SHALL clamp each logged pivot to those limits before placing the part, leaving the logged value unchanged. A logged angle MUST be turned by whole turns to the nearest it can be to its limits before it's clamped, and a part without angle limits MUST keep its logged rotation. A part without a logged pose MUST retain its CAD placement.
+The robot and field 3D views SHALL clamp each logged pivot or value to its part's limits before placing the part, leaving the logged value unchanged. A logged angle MUST be turned by whole turns to the nearest it can be to its limits before it's clamped, and a part without angle limits MUST keep its logged rotation. A part without a logged pose MUST retain its CAD placement.
 
 #### Scenario: Turret past its hard stop
 

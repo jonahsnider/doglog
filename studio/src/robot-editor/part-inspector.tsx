@@ -18,6 +18,8 @@ import { AppActionMenu } from '@/components/app-context-menu';
 import { isEnterKey } from '@/lib/keyboard';
 import { EntryField } from '@/robot-editor/entry-field';
 import { LimitsSection } from '@/robot-editor/limits-section';
+import { movesPart } from '@/robot-editor/motion';
+import { MotionSection } from '@/robot-editor/motion-section';
 import { PartNodes } from '@/robot-editor/part-nodes';
 import {
 	centerOf,
@@ -97,7 +99,11 @@ export function PartInspector({
 						selectionAtom.set({ nodes: selection, part: text });
 					}}
 				/>
-				<EntryField value={part.entry} onChange={(entry) => update((json) => ({ ...json, entry }))} />
+				<EntryField
+					value={part.entry}
+					accepts={(entry) => movesPart(part, entry)}
+					onChange={(entry) => update((json) => ({ ...json, entry }))}
+				/>
 				<Selector
 					label="Attached to"
 					size="sm"
@@ -108,6 +114,7 @@ export function PartInspector({
 					onChange={(parent) => update((json) => ({ ...json, parent: parent ?? undefined }))}
 				/>
 			</InspectorSection>
+			<MotionSection part={part} onChange={update} />
 			<InspectorSection title="Pivot">
 				<TransformFields value={part.origin} onChange={(origin) => update((json) => ({ ...json, origin }))} />
 				<FieldPair>
