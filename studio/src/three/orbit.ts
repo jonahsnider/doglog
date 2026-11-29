@@ -61,3 +61,11 @@ export function useShiftSpeedup(controls: RefObject<ComponentRef<typeof OrbitCon
 		};
 	}, [element, controls, zoomSpeed]);
 }
+
+/** What a drag with the pointer that went down does: orbit, pan, or neither */
+export function dragOf(event: PointerEvent): 'orbit' | 'pan' | undefined {
+	if (event.button === 2 || (event.button === 0 && (event.ctrlKey || event.metaKey || event.shiftKey))) {
+		return 'pan';
+	}
+	return event.button === 0 ? 'orbit' : undefined;
+}

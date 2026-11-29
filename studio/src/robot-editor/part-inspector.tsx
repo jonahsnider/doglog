@@ -4,8 +4,8 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useSelector } from '@tanstack/react-store';
 import { useState } from 'react';
-import { type Matrix4, Vector3 } from 'three';
-import { boundsOf, type Claims, type EditorModel, referenceOf } from '@/robot-editor/editor-model';
+import type { Matrix4 } from 'three';
+import { type Claims, type EditorModel, referenceOf } from '@/robot-editor/editor-model';
 import { editRobot, selectionAtom, snapAtom } from '@/robot-editor/editor-state';
 import {
 	CommitTextInput,
@@ -16,13 +16,12 @@ import {
 } from '@/robot-editor/inspector-fields';
 import { EntryField } from '@/robot-editor/entry-field';
 import { LimitsSection } from '@/robot-editor/limits-section';
+import { centerOf, claimProblem, makePart, newPartParent } from '@/robot-editor/node-actions';
 import {
-	addPart,
 	deletePart,
 	newPartName,
 	parentChoices,
 	renamePart,
-	round,
 	setPartNodes,
 	updatePart,
 } from '@/robot-editor/part-edits';
@@ -33,12 +32,6 @@ import {
 	type PartJson,
 	type RobotJson,
 } from '@/three/project-schema';
-
-/** The center of nodes' bounds in robot coordinates, a new part's pivot */
-function centerOf(model: EditorModel, nodes: readonly number[], mount: Matrix4) {
-	const center = boundsOf(model, nodes, mount)?.getCenter(new Vector3());
-	return center && { x: round(center.x), y: round(center.y), z: round(center.z) };
-}
 
 function partNameError(robot: RobotJson, name: string, current?: string): string | undefined {
 	if (name.trim() === '') {
@@ -191,19 +184,6 @@ export function PartInspector({
 	);
 }
 
-/** Why the selected nodes can't be claimed by a part, see "Which nodes can be claimed" in the spec */
-function claimProblem(model: EditorModel, claims: Claims, robot: RobotJson, nodes: readonly number[]) {
-	const ambiguous = nodes.find((node) => model.nodes[node]!.ambiguous);
-	if (ambiguous !== undefined) {
-		const { name } = model.nodes[ambiguous]!;
-		return `${name} can't be told apart from another "${name}" beside it, since the model doesn't record IDs.`;
-	}
-	const claimed = nodes.find((node) => claims.claimer[node] !== -1);
-	return claimed === undefined
-		? undefined
-		: `${model.nodes[claimed]!.name} is already ${namedParts(robot.parts)[claims.claimer[claimed]!]!.name}'s.`;
-}
-
 export function NodesInspector({
 	model,
 	claims,
@@ -221,10 +201,7 @@ export function NodesInspector({
 	const partName = name.trim() === '' ? newPartName(robot) : name.trim();
 	const problem = claimProblem(model, claims, robot, nodes);
 	const nameError = partNameError(robot, partName);
-	// Nodes inside one part's ride on it, see "Create a part" in the spec
-	const owners = new Set(nodes.map((node) => claims.owner[node]!));
-	const [owner] = owners;
-	const parent = owners.size === 1 && owner !== -1 ? namedParts(robot.parts)[owner!]?.name : undefined;
+	const parent = newPartParent(claims, robot, nodes);
 	const references = nodes.map((node) => referenceOf(model.nodes[node]!));
 	const label = nodes.length === 1 ? model.nodes[nodes[0]!]!.name : `${nodes.length} nodes`;
 	const them = nodes.length === 1 ? 'it' : 'them';
@@ -249,9 +226,7 @@ export function NodesInspector({
 					variant="primary"
 					isDisabled={problem !== undefined || nameError !== undefined}
 					onClick={() => {
-						const origin = centerOf(model, nodes, mount);
-						editRobot((json) => addPart(json, partName, { nodes: references, parent, origin }));
-						selectionAtom.set({ nodes, part: partName });
+						makePart(model, claims, robot, nodes, mount, partName);
 						setName('');
 					}}
 				/>

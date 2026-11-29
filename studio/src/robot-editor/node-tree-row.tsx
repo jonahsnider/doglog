@@ -141,6 +141,7 @@ export function NodeRow({
 	return (
 		<TreeItem
 			value={item.value}
+			data-node={item.value}
 			{...focusOutlineProps.publishFocusVisibleVars(styles.item)}
 			style={{ top, height: rowHeight }}
 			onPointerEnter={() => hoverAtom.set(Number(item.value))}

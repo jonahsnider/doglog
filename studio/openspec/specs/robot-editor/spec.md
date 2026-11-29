@@ -38,7 +38,7 @@ The Robot editor MUST NOT be offered in the phone layout. Opening it there, ex. 
 
 ### Requirement: Editor layout
 
-The Robot editor SHALL show the model's node tree on one side, the robot in 3D in the middle, and an inspector for the robot or the selected part on the other side, with the entry browser and timeline available as on a dashboard. The 3D view MUST use the [robot widget's scene, camera, and view cube](../widget-robot/spec.md#requirement-3d-scene).
+The Robot editor's 3D view SHALL fill the editor, with the model's node tree floating over it on one side and an inspector for the robot or the selected nodes floating on the other, so the robot shows through the space they don't use. The entry browser and timeline SHALL be available as on a dashboard. The 3D view MUST use the [robot widget's scene, camera, and view cube](../widget-robot/spec.md#requirement-3d-scene).
 
 #### Scenario: Open the editor
 
@@ -93,7 +93,7 @@ Each guess of a model's `mount` SHALL center the drivebase on the robot's origin
 
 ### Requirement: Adjust the mount
 
-The inspector SHALL show the robot's `mount` as number fields in the [robot config's units](../widget-robot/spec.md#requirement-transforms-in-robot-configs), with "Center drivebase" to center the drivebase again and "Set on floor", and the inspector for selected nodes SHALL offer to center the model on them.
+The inspector SHALL show the robot's `mount` as number fields in the [robot config's units](../widget-robot/spec.md#requirement-transforms-in-robot-configs), with "Center drivebase" to center the drivebase again and "Set on floor", and the inspector for selected nodes SHALL offer to center the model on them. That offer MUST show it's done when the model is already centered on them.
 
 #### Scenario: Type the mount's height
 
@@ -118,6 +118,16 @@ The node tree SHALL show the model's nodes nested as in the file, by the names i
 - **GIVEN** a model with a node "Intake <1>" three levels deep
 - **WHEN** the user searches "intake"
 - **THEN** the tree shows "Intake <1>" with the nodes above it
+
+### Requirement: Node menu
+
+Right-clicking a node in the tree SHALL offer to make it a part, or select its part when it's claimed, to center the model on it, to use it as the robot's dimensions, and to copy its name. When the node is selected, the menu MUST act on every selected node. An action that can't be done or is already done MUST be disabled.
+
+#### Scenario: Right-click the bumpers
+
+- **GIVEN** the robot's dimensions were measured from the bumpers' node
+- **WHEN** the user right-clicks the bumpers' node
+- **THEN** "Use as the robot's dimensions" is disabled
 
 ### Requirement: Pick nodes in 3D
 
@@ -226,7 +236,7 @@ The Robot editor SHALL only edit robots in a project's `doglog.jsonc` (or `doglo
 
 ### Requirement: Measure dimensions
 
-The inspector SHALL show the robot's `dimensions`, and offer "Measure", which sets them to the length and width of the selected nodes, or of the whole model at its CAD placement when none are selected.
+The inspector SHALL show the robot's `dimensions`, and offer "Measure", which sets them to the length and width of the selected nodes, or of the whole model at its CAD placement when none are selected. The inspector MUST show which node or set of nodes the dimensions match, and an offer to measure MUST show it's done when the dimensions already match.
 
 #### Scenario: Measure the bumpers
 

@@ -201,9 +201,12 @@ if (hovered > 0.5 && all(equal(part, hoverDirection))) {
 export function ViewCube({
 	onLookFrom,
 	onHoverChange,
+	endInset = 0,
 }: {
 	onLookFrom: (direction: Vector3) => void;
 	onHoverChange: (hovered: boolean) => void;
+	/** Pixels from the canvas's right edge it stays clear of, ex. a panel over the canvas */
+	endInset?: number;
 }) {
 	const color = useThemeColor('var(--color-accent-muted)');
 	const textColor = useThemeColor('var(--color-text-primary)');
@@ -232,7 +235,7 @@ export function ViewCube({
 	};
 
 	return (
-		<GizmoHelper alignment="top-right" margin={[margin, margin]}>
+		<GizmoHelper alignment="top-right" margin={[margin + endInset, margin]}>
 			<group scale={size}>
 				<RoundedBox args={[1, 1, 1]} radius={cornerRadius} smoothness={4}>
 					<meshMatcapMaterial

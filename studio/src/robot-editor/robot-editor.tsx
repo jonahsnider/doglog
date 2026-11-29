@@ -1,7 +1,7 @@
 // The Robot editor page: a project's robot's CAD, its nodes, and an inspector that writes its config
 import { Button } from '@astryxdesign/core/Button';
 import { Spinner } from '@astryxdesign/core/Spinner';
-import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, radiusVars, shadowVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
@@ -9,7 +9,6 @@ import FileExclamationPointIcon from 'lucide-react/icons/file-exclamation-point'
 import { useEffect, useState } from 'react';
 import type { Matrix4 } from 'three';
 import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state';
-import { Group, Panel, Separator } from 'react-resizable-panels';
 import { type Claims, claimsOf } from '@/robot-editor/editor-model';
 import { type EditorModelState, useEditorModel, useMergedMeshes, useModelFiles } from '@/robot-editor/editor-meshes';
 import { EditorRobot } from '@/robot-editor/editor-scene';
@@ -26,14 +25,19 @@ import { transformMatrix } from '@/three/poses';
 import { allowProjectAccess, ProjectAccessError, type RobotProject } from '@/three/robot-projects';
 import { Scene3d } from '@/three/scene';
 
+/** The widths of the node tree and inspector, which float over the 3D view, in pixels */
+const treeWidth = 288;
+const inspectorWidth = 320;
+/** Space between the 3D view's edges and the panels over it, in pixels */
+const gap = 8;
+
 const styles = stylex.create({
 	page: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 },
 	status: { color: colorVars['--color-text-secondary'], fontSize: typeScaleVars['--text-supporting-size'] },
-	panels: { flex: 1, minHeight: 0 },
-	side: { height: '100%', paddingTop: spacingVars['--spacing-1'], overflow: 'hidden' },
 	stage: {
 		position: 'relative',
-		height: '100%',
+		flex: 1,
+		minHeight: 0,
 		borderRadius: radiusVars['--radius-element'],
 		backgroundColor: colorVars['--color-background-surface'],
 		overflow: 'hidden',
@@ -45,11 +49,36 @@ const styles = stylex.create({
 		justifyContent: 'center',
 		padding: spacingVars['--spacing-4'],
 	},
-	separator: { width: spacingVars['--spacing-1-5'], outline: 'none' },
+	// Holds a panel over the 3D view, as tall as its content up to the view's height, so the robot shows below it
+	float: {
+		position: 'absolute',
+		top: gap,
+		bottom: gap,
+		display: 'flex',
+		flexDirection: 'column',
+		pointerEvents: 'none',
+	},
+	start: { left: gap, width: treeWidth },
+	end: { right: gap, width: inspectorWidth },
+	panel: {
+		display: 'flex',
+		flexDirection: 'column',
+		minHeight: 0,
+		paddingTop: spacingVars['--spacing-2'],
+		borderWidth: 1,
+		borderStyle: 'solid',
+		borderColor: colorVars['--color-border'],
+		borderRadius: radiusVars['--radius-container'],
+		backgroundColor: colorVars['--color-background-card'],
+		boxShadow: shadowVars['--shadow-low'],
+		pointerEvents: 'auto',
+		overflow: 'hidden',
+	},
 	banner: {
 		position: 'absolute',
-		insetInline: spacingVars['--spacing-2'],
-		top: spacingVars['--spacing-2'],
+		left: treeWidth + 2 * gap,
+		right: inspectorWidth + 2 * gap,
+		top: gap,
 		paddingBlock: spacingVars['--spacing-1-5'],
 		paddingInline: spacingVars['--spacing-2'],
 		borderRadius: radiusVars['--radius-element'],
@@ -135,7 +164,7 @@ function Stage({
 	}
 	return (
 		<>
-			<Scene3d label={`${robot.name}'s model`}>
+			<Scene3d label={`${robot.name}'s model`} endInset={inspectorWidth + gap}>
 				<EditorRobot
 					robot={robot}
 					claims={claims}
@@ -229,21 +258,17 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 					part picked from its nodes.
 				</div>
 			) : (
-				<Group orientation="horizontal" {...stylex.props(styles.panels)}>
-					<Panel defaultSize="18rem" minSize="10rem">
-						<div {...stylex.props(styles.side)}>
-							{model && claims && <NodeTree model={model} claims={claims} partNames={parts.map(({ name }) => name)} />}
+				<div {...stylex.props(styles.stage)}>
+					<Stage robot={robot.json} modelState={modelState} claims={claims} merged={merged} mount={mount} />
+					{model && claims && (
+						<div {...stylex.props(styles.float, styles.start)}>
+							<div {...stylex.props(styles.panel)}>
+								<NodeTree model={model} claims={claims} robot={robot.json} mount={mount} />
+							</div>
 						</div>
-					</Panel>
-					<Separator {...stylex.props(styles.separator)} />
-					<Panel minSize="12rem">
-						<div {...stylex.props(styles.stage)}>
-							<Stage robot={robot.json} modelState={modelState} claims={claims} merged={merged} mount={mount} />
-						</div>
-					</Panel>
-					<Separator {...stylex.props(styles.separator)} />
-					<Panel defaultSize="20rem" minSize="14rem">
-						<div {...stylex.props(styles.side)}>
+					)}
+					<div {...stylex.props(styles.float, styles.end)}>
+						<div {...stylex.props(styles.panel)}>
 							<Inspector
 								model={model}
 								claims={claims}
@@ -254,8 +279,8 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 								models={models}
 							/>
 						</div>
-					</Panel>
-				</Group>
+					</div>
+				</div>
 			)}
 			<LeaveDialog />
 		</div>

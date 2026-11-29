@@ -160,6 +160,46 @@ export function boundsOf(model: EditorModel, nodes: Iterable<number>, mount: Mat
 	return bounds.isEmpty() ? undefined : bounds;
 }
 
+const boundsCache = new WeakMap<EditorModel, { mount: string; bounds: readonly Box3[] }>();
+
+/**
+ * Each node's bounds where the CAD placed it, by its index, in robot coordinates once `mount` places the model, the
+ * same as `boundsOf()` gives for one node. Kept for the last mount, since every node is measured at once.
+ */
+export function nodeBounds(model: EditorModel, mount: Matrix4): readonly Box3[] {
+	const key = mount.elements.join(',');
+	const cached = boundsCache.get(model);
+	if (cached?.mount === key) {
+		return cached.bounds;
+	}
+	model.root.matrix.copy(mount);
+	model.root.matrixAutoUpdate = false;
+	model.root.updateMatrixWorld(true);
+	const indexes = new Map(model.nodes.map(({ object }, index) => [object, index]));
+	const bounds = model.nodes.map(() => new Box3());
+	model.root.traverse((object) => {
+		if (!isMesh(object)) {
+			return;
+		}
+		for (let current: Object3D | null = object; current !== null; current = current.parent) {
+			const index = indexes.get(current);
+			if (index !== undefined) {
+				bounds[index]!.union(new Box3().setFromObject(object));
+				return;
+			}
+		}
+	});
+	// Children come after their parents, see `modelNodes()`
+	for (let index = model.nodes.length - 1; index >= 0; index--) {
+		const { parent } = model.nodes[index]!;
+		if (parent !== undefined) {
+			bounds[parent]!.union(bounds[index]!);
+		}
+	}
+	boundsCache.set(model, { mount: key, bounds });
+	return bounds;
+}
+
 /** The part the selection is, picked in the inspector, or whose nodes are all selected */
 export function selectedPart(
 	robot: RobotJson,

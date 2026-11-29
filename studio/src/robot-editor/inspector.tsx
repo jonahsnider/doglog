@@ -1,21 +1,22 @@
 // The Robot editor's inspector: the robot's settings, or the selected part's, or what to do with the selected nodes
 import { Button } from '@astryxdesign/core/Button';
+import { Link } from '@astryxdesign/core/Link';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useSelector } from '@tanstack/react-store';
-import { type Matrix4, Vector3 } from 'three';
-import { boundsOf, type Claims, type EditorModel, selectedPart } from '@/robot-editor/editor-model';
+import CheckIcon from 'lucide-react/icons/check';
+import type { Matrix4 } from 'three';
+import { type Claims, type EditorModel, selectedPart } from '@/robot-editor/editor-model';
 import { editRobot, selectionAtom } from '@/robot-editor/editor-state';
 import { CommitTextInput, FieldPair, InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields';
 import { MountSection } from '@/robot-editor/mount-section';
-import { placedMeshBounds, recenter } from '@/robot-editor/orient';
-import { round } from '@/robot-editor/part-edits';
+import { centerModelOn, isCenteredOn, isSizeOf, measuredFrom, setDimensionsFrom } from '@/robot-editor/node-actions';
 import { NodesInspector, PartInspector } from '@/robot-editor/part-inspector';
 import { defaultRobotDimensions, namedParts, type RobotJson } from '@/three/project-schema';
 
 const styles = stylex.create({
-	inspector: { height: '100%', overflowY: 'auto' },
+	inspector: { minHeight: 0, overflowY: 'auto' },
 	parts: { display: 'flex', flexDirection: 'column', margin: 0, padding: 0, listStyle: 'none' },
 	part: {
 		display: 'flex',
@@ -42,6 +43,52 @@ const styles = stylex.create({
 	},
 	missing: { color: colorVars['--color-text-error'] },
 });
+
+/** A button that shows its action is done, with a check and `done` as its label, when it wouldn't change anything */
+function ActionButton({
+	label,
+	done,
+	tooltip,
+	onClick,
+}: {
+	label: string;
+	done: string | false;
+	tooltip?: string;
+	onClick: () => void;
+}) {
+	return (
+		<Button
+			label={done === false ? label : done}
+			size="sm"
+			icon={done === false ? undefined : <CheckIcon />}
+			tooltip={tooltip}
+			onClick={onClick}
+		/>
+	);
+}
+
+/** Measures the robot's dimensions from the whole model, and says which node they're the size of */
+function MeasuredFrom({ model, robot, mount }: { model: EditorModel; robot: RobotJson; mount: Matrix4 }) {
+	const from = measuredFrom(model, robot, mount);
+	return (
+		<>
+			{typeof from === 'number' && (
+				<InspectorNote>
+					The size of{' '}
+					<Link type="inherit" onClick={() => selectionAtom.set({ nodes: [from], part: undefined })}>
+						{model.nodes[from]!.name}
+					</Link>
+				</InspectorNote>
+			)}
+			<ActionButton
+				label="Measure the model"
+				done={from === 'model' && 'The size of the whole model'}
+				tooltip="Select the bumpers to measure only them"
+				onClick={() => setDimensionsFrom(model, model.roots, mount)}
+			/>
+		</>
+	);
+}
 
 function RobotInspector({
 	model,
@@ -100,19 +147,7 @@ function RobotInspector({
 						onChange={(width) => setDimensions({ width })}
 					/>
 				</FieldPair>
-				{model && (
-					<Button
-						label="Measure the model"
-						size="sm"
-						tooltip="Select the bumpers to measure only them"
-						onClick={() => {
-							const size = boundsOf(model, model.roots, mount)?.getSize(new Vector3());
-							if (size) {
-								setDimensions({ length: round(size.x), width: round(size.y) });
-							}
-						}}
-					/>
-				)}
+				{model && <MeasuredFrom model={model} robot={robot} mount={mount} />}
 			</InspectorSection>
 			<InspectorSection title="Parts">
 				{namedParts(robot.parts).length === 0 ? (
@@ -178,26 +213,16 @@ export function Inspector({
 			<>
 				<NodesInspector model={model} claims={claims} robot={robot} nodes={selection.nodes} mount={mount} />
 				<InspectorSection title="Place and measure">
-					<Button
+					<ActionButton
 						label="Center the model on these"
-						size="sm"
+						done={isCenteredOn(model, selection.nodes, mount) && 'The model is centered on these'}
 						tooltip="Center the selected nodes on the robot's origin, front to back and side to side"
-						onClick={() =>
-							editRobot((json) => ({
-								...json,
-								mount: recenter(json.mount, placedMeshBounds(model, json.mount, selection.nodes), 'bounds'),
-							}))
-						}
+						onClick={() => centerModelOn(model, selection.nodes)}
 					/>
-					<Button
+					<ActionButton
 						label="Use as the robot's dimensions"
-						size="sm"
-						onClick={() => {
-							const size = boundsOf(model, selection.nodes, mount)?.getSize(new Vector3());
-							if (size) {
-								editRobot((json) => ({ ...json, dimensions: { length: round(size.x), width: round(size.y) } }));
-							}
-						}}
+						done={isSizeOf(model, robot, selection.nodes, mount) && "These are the robot's dimensions"}
+						onClick={() => setDimensionsFrom(model, selection.nodes, mount)}
 					/>
 				</InspectorSection>
 			</>
