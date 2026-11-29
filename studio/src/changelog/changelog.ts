@@ -6,8 +6,7 @@ import { createPersistedAtom } from '@/lib/persisted-store';
 const update = {
 	id: 11,
 	title: 'Robot editor',
-	description:
-		'Set up your robot’s moving parts from one CAD export. Pick Edit robot… from a robot widget’s menu to make parts from the model and link each to a log entry.',
+	description: 'Load a CAD export and configure how mechanisms move from log data.',
 };
 
 /** ID of the update the user dismissed. New users start caught up, so they only see updates made after they started. */
