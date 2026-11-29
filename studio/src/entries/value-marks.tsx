@@ -109,18 +109,11 @@ export function EntryTypeIcon({ type, className }: { type: string; className?: s
 }
 
 /**
- * Compact icon for an entry type, with the full type in a tooltip. `checked` shows a checked checkbox in its place, and
- * `checkable` shows an empty one while its `group/entry-row` is hovered or focused.
+ * Compact icon for an entry type, with the full type in a tooltip. Checked and partly checked rows show a checkbox
+ * in its place. Unchecked rows show one only while their `group/entry-row` is hovered or focused.
  */
-export function TypeMark({
-	type,
-	checked = false,
-	checkable = false,
-}: {
-	type: string;
-	checked?: boolean;
-	checkable?: boolean;
-}) {
+export function TypeMark({ type, check }: { type: string; check: RowCheck | undefined }) {
+	const checked = check === 'checked';
 	return (
 		<Tooltip content={formatEntryType(type)}>
 			<span
@@ -130,10 +123,12 @@ export function TypeMark({
 			>
 				{checked ? (
 					<CheckIcon aria-hidden {...stylex.props(styles.checkIcon)} strokeWidth={3} />
+				) : check === 'partial' ? (
+					<CheckboxIndicator state="indeterminate" size="sm" xstyle={styles.groupIndicator} />
 				) : (
 					<>
-						<EntryTypeIcon type={type} {...stylex.props(styles.icon, checkable && styles.checkableIcon)} />
-						{checkable && <span aria-hidden {...stylex.props(styles.unchecked, styles.emptyCheckbox)} />}
+						<EntryTypeIcon type={type} {...stylex.props(styles.icon, check === 'unchecked' && styles.checkableIcon)} />
+						{check === 'unchecked' && <span aria-hidden {...stylex.props(styles.unchecked, styles.emptyCheckbox)} />}
 					</>
 				)}
 			</span>
@@ -141,14 +136,14 @@ export function TypeMark({
 	);
 }
 
-/** How many of a group's entries the edited widget shows, see `GroupCheckbox` */
-export type GroupCheck = 'checked' | 'partial' | 'unchecked';
+/** What the edited widget shows from an entry or group */
+export type RowCheck = 'checked' | 'partial' | 'unchecked';
 
 /**
  * Binds or unbinds every entry in a group while editing, after its chevron like the checkbox of a group that's also an
  * entry. `sticky` draws it on a pinned copy of the row, outside the tree. Renders nothing without a `check`.
  */
-export function GroupCheckbox({ check, sticky = false }: { check: GroupCheck | undefined; sticky?: boolean }) {
+export function GroupCheckbox({ check, sticky = false }: { check: RowCheck | undefined; sticky?: boolean }) {
 	if (check === undefined) {
 		return null;
 	}

@@ -511,6 +511,14 @@ While editing a widget's entries, each entry the widget shows SHALL show a check
 - **WHEN** the user clicks `/Arm/Angle` again
 - **THEN** the table stops showing it
 
+#### Scenario: Bind an array element without binding the array
+
+- **GIVEN** the widget accepts both `/Vision/Poses` and its individual elements
+- **WHEN** the user binds `/Vision/Poses/0` but not `/Vision/Poses`
+- **THEN** the element is checked and the array is partly checked
+- **WHEN** the user toggles the array's row
+- **THEN** the whole array is bound and checked, without changing the element's binding
+
 ### Requirement: Toggle groups while editing
 
 While editing a widget's entries, each group that isn't an entry itself SHALL show a checkbox after its chevron, checked when the widget shows every entry in it and partly checked when it shows some. Checking it MUST bind every entry in the group, at any depth, that the widget accepts, and unchecking it MUST unbind them, as one change. Space on a focused group MUST toggle it too.
