@@ -8,8 +8,14 @@ import type { RobotJson } from '@/three/project-schema';
 /** A robot being edited, by a key that stays the same while it's edited, ex. when it's renamed */
 export type DraftRobot = { readonly key: string; readonly json: RobotJson };
 
-/** How the config is formatted, and the paths of the objects and arrays written into it, to be formatted after */
-type Context = { readonly formatting: FormattingOptions; readonly written: JSONPath[] };
+/** The file a project's config is in */
+export type ConfigFile = 'doglog.jsonc' | 'doglog.json';
+
+/**
+ * The config's file and how it's formatted, and the paths of the objects and arrays written into it, to be formatted
+ * after
+ */
+type Context = { readonly file: ConfigFile; readonly formatting: FormattingOptions; readonly written: JSONPath[] };
 
 function formattingOf(text: string): FormattingOptions {
 	const indent = /^([ \t]+)\S/mu.exec(text)?.[1] ?? '\t';
@@ -194,20 +200,20 @@ export function loadPrettier(): Promise<Prettier> {
 }
 
 /** Format the values at `paths` like Prettier formats JSON, leaving the rest of the text as it is */
-async function formatValues(text: string, { formatting, written }: Context): Promise<string> {
+async function formatValues(text: string, { file, formatting, written }: Context): Promise<string> {
 	const [{ format }, ...plugins] = await loadPrettier();
 	let current = text;
 	for (const path of written) {
 		const node = findNodeAtLocation(parseTree(current)!, path)!;
 		// oxlint-disable-next-line no-await-in-loop -- Each value is found in the text the last one was formatted into
 		current = await format(current, {
-			parser: 'jsonc',
+			// Plain JSON can't have trailing commas
+			parser: file === 'doglog.jsonc' ? 'jsonc' : 'json',
 			plugins,
 			printWidth: 120,
 			useTabs: formatting.insertSpaces !== true,
 			tabWidth: formatting.insertSpaces === true ? formatting.tabSize : 2,
-			// A config can be a `doglog.json`, which can't have them
-			trailingComma: 'none',
+			trailingComma: 'all',
 			endOfLine: 'auto',
 			rangeStart: node.offset,
 			rangeEnd: node.offset + node.length,
@@ -218,14 +224,16 @@ async function formatValues(text: string, { formatting, written }: Context): Pro
 
 /**
  * A config's text with `robots` edited from `original`, the robots in the text, to `draft`: robots that aren't in the
- * draft deleted, changed values replaced, and new robots added at the end
+ * draft deleted, changed values replaced, and new robots added at the end. What it writes has trailing commas in a
+ * `doglog.jsonc`, but not a `doglog.json`, since plain JSON can't have them.
  */
 export function editConfig(
 	text: string,
 	original: readonly DraftRobot[],
 	draft: readonly DraftRobot[],
+	file: ConfigFile,
 ): Promise<string> {
-	const context: Context = { formatting: formattingOf(text), written: [] };
+	const context: Context = { file, formatting: formattingOf(text), written: [] };
 	const kept = new Set(draft.map(({ key }) => key));
 	let current = text;
 	// From the last, so the robots before each one keep their index

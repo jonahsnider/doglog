@@ -4,12 +4,10 @@ import { type ParseError, parse } from 'jsonc-parser';
 import * as z from 'zod';
 import { createId } from '@/lib/random-id';
 import type { ScreenBox } from '@/robot-editor/box-hits';
-import { type DraftRobot, editConfig, loadPrettier } from '@/robot-editor/config-edits';
+import { type ConfigFile, type DraftRobot, editConfig, loadPrettier } from '@/robot-editor/config-edits';
 import { sweptAxes } from '@/robot-editor/motion';
 import { projectSchema, type RobotJson } from '@/three/project-schema';
 import { projectFileReader, reloadProjectFolder, type RobotProject, writeRobotConfig } from '@/three/robot-projects';
-
-type ConfigFile = 'doglog.jsonc' | 'doglog.json';
 
 export type EditorSession = {
 	readonly project: RobotProject;
@@ -226,7 +224,7 @@ export async function saveEditor(replace = false): Promise<boolean> {
 					key: session.saved[index]?.key ?? createId(),
 					json,
 				}));
-	const text = await editConfig(base, saved, session.draft);
+	const text = await editConfig(base, saved, session.draft, session.file);
 	await writeRobotConfig(session.project, session.file, text);
 	sessionAtom.set({ ...sessionAtom.get()!, text, saved: session.draft });
 	// Robots renamed, added, or deleted are saved as the project's robots, and widgets load the changes

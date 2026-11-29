@@ -36,10 +36,15 @@ const original = [
 
 test('changes only the values that changed, keeping comments around them', async () => {
 	const moved = { ...comp, parts: { ...comp.parts, Wrist: { ...wrist!, origin: { x: 0.25 } } } };
-	const edited = await editConfig(text, original, [
-		{ key: 'comp', json: moved },
-		{ key: 'practice', json: practice },
-	]);
+	const edited = await editConfig(
+		text,
+		original,
+		[
+			{ key: 'comp', json: moved },
+			{ key: 'practice', json: practice },
+		],
+		'doglog.jsonc',
+	);
 	expect(robots(edited)).toEqual([moved, practice]);
 	for (const comment of ['// The competition robot', '// Pivots at the shoulder', '// Named by the electrical team']) {
 		expect(edited).toContain(comment);
@@ -48,10 +53,15 @@ test('changes only the values that changed, keeping comments around them', async
 });
 
 test('removes a part from the middle without rewriting the parts after it', async () => {
-	const edited = await editConfig(text, original, [
-		{ key: 'comp', json: { ...comp, parts: { Arm: arm!, Intake: intake! } } },
-		{ key: 'practice', json: practice },
-	]);
+	const edited = await editConfig(
+		text,
+		original,
+		[
+			{ key: 'comp', json: { ...comp, parts: { Arm: arm!, Intake: intake! } } },
+			{ key: 'practice', json: practice },
+		],
+		'doglog.jsonc',
+	);
 	expect(Object.keys(robots(edited)[0]!.parts!)).toEqual(['Arm', 'Intake']);
 	expect(edited).toContain(
 		'\t\t\t\t"Arm": { "nodes": [{ "name": "Arm <1>" }] }, // Pivots at the shoulder\n\t\t\t\t"Intake": { "nodes": [{ "name": "Intake <1>" }] },\n\t\t\t},',
@@ -60,10 +70,15 @@ test('removes a part from the middle without rewriting the parts after it', asyn
 
 test('renames a part in place, keeping its comment and the parts riding on it', async () => {
 	const renamed = renamePart(comp, 'Arm', 'Shoulder');
-	const edited = await editConfig(text, original, [
-		{ key: 'comp', json: renamed },
-		{ key: 'practice', json: practice },
-	]);
+	const edited = await editConfig(
+		text,
+		original,
+		[
+			{ key: 'comp', json: renamed },
+			{ key: 'practice', json: practice },
+		],
+		'doglog.jsonc',
+	);
 	expect(robots(edited)).toEqual([renamed, practice]);
 	expect(edited).toContain(
 		'\t\t\t\t"Shoulder": { "nodes": [{ "name": "Arm <1>" }] }, // Pivots at the shoulder\n\t\t\t\t"Wrist": { "nodes": [{ "name": "Arm <1>", "nodes": [{ "name": "Wrist <1>" }] }], "parent": "Shoulder" },',
@@ -72,10 +87,15 @@ test('renames a part in place, keeping its comment and the parts riding on it', 
 
 test('deletes and adds robots, keeping the robot left in its place', async () => {
 	const added: RobotJson = { name: 'Off-season', model: 'offseason.glb' };
-	const edited = await editConfig(text, original, [
-		{ key: 'practice', json: { ...practice, model: 'practice.glb' } },
-		{ key: 'new', json: added },
-	]);
+	const edited = await editConfig(
+		text,
+		original,
+		[
+			{ key: 'practice', json: { ...practice, model: 'practice.glb' } },
+			{ key: 'new', json: added },
+		],
+		'doglog.jsonc',
+	);
 	expect(robots(edited)).toEqual([{ ...practice, model: 'practice.glb' }, added]);
 	expect(edited).toContain('// The competition robot\n\t"robots": [\n\t\t{\n\t\t\t"name": "Practice",');
 	expect(edited).not.toContain('// Named by the electrical team');
@@ -88,12 +108,14 @@ test('formats what it adds like Prettier, indented like the file, with a node on
 		{ name: 'Plate <1>', id: ['p'] },
 	];
 	const parts = { Intake: { nodes: [{ name: 'Intake <1>', id: ['i'], nodes: leaves }] } };
-	const edited = await editConfig(
-		spaces,
-		[{ key: 'comp', json: { name: 'Comp' } }],
-		[{ key: 'comp', json: { name: 'Comp', parts } }],
-	);
-	expect(edited).toBe(`{
+	const write = (file: 'doglog.jsonc' | 'doglog.json') =>
+		editConfig(
+			spaces,
+			[{ key: 'comp', json: { name: 'Comp' } }],
+			[{ key: 'comp', json: { name: 'Comp', parts } }],
+			file,
+		);
+	expect(await write('doglog.json')).toBe(`{
   "robots": [
     {
       "name": "Comp",
@@ -115,6 +137,22 @@ test('formats what it adds like Prettier, indented like the file, with a node on
   ]
 }
 `);
+	// JSONC can have trailing commas, and the values written get them
+	expect(await write('doglog.jsonc')).toContain(`      "parts": {
+        "Intake": {
+          "nodes": [
+            {
+              "name": "Intake <1>",
+              "id": ["i"],
+              "nodes": [
+                { "name": "Roller <1>", "id": ["r"] },
+                { "name": "Plate <1>", "id": ["p"] },
+              ],
+            },
+          ],
+        },
+      }
+`);
 });
 
 test('removes the last part with the comma before it', async () => {
@@ -124,6 +162,7 @@ test('removes the last part with the comma before it', async () => {
 		strict,
 		[{ key: 'comp', json: robot }],
 		[{ key: 'comp', json: { ...robot, parts: { Arm: {} } } }],
+		'doglog.json',
 	);
 	expect(edited).toBe('{\n\t"robots": [\n\t\t{ "name": "Comp", "parts": { "Arm": {} } }\n\t]\n}\n');
 });
@@ -135,6 +174,7 @@ test('adds a part after the last one without reformatting it, keeping its commen
 		commented,
 		[{ key: 'comp', json: comp }],
 		[{ key: 'comp', json: { ...comp, parts } }],
+		'doglog.jsonc',
 	);
 	expect(robots(edited)[0]!.parts).toEqual(parts);
 	expect(edited).toContain(

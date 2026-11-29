@@ -93,7 +93,7 @@ The Robot editor SHALL edit a robot's `name`, `model`, `mount`, `dimensions`, an
 
 - **GIVEN** a part whose nodes are 120 nodes in one assembly
 - **WHEN** the user saves
-- **THEN** each node that fits on a line of 120 characters is written on its own line, indented like the file, with no trailing commas
+- **THEN** each node that fits on a line of 120 characters is written on its own line, indented like the file, with trailing commas in a `doglog.jsonc` but not a `doglog.json`
 
 ### Requirement: Orient a new robot's model
 
