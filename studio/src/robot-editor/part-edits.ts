@@ -53,6 +53,11 @@ export function setPartNodes(robot: RobotJson, name: string, nodes: NodeReferenc
 	return nodes.length === 0 ? deletePart(robot, name) : updatePart(robot, name, (part) => ({ ...part, nodes }));
 }
 
+/** Set the nodes inside a part's nodes that it leaves to what holds it, see `exclude` */
+export function setPartExclusions(robot: RobotJson, name: string, exclude: NodeReference[]): RobotJson {
+	return updatePart(robot, name, (part) => ({ ...part, exclude: exclude.length === 0 ? undefined : exclude }));
+}
+
 /** Move a part's pivot to a point in robot coordinates, keeping its rotation */
 export function movePivot(robot: RobotJson, name: string, { x, y, z }: { x: number; y: number; z: number }): RobotJson {
 	return updatePart(robot, name, (part) => ({

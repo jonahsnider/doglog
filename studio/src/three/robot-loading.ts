@@ -107,10 +107,9 @@ async function loadRobot(project: RobotProject): Promise<LoadedRobot | undefined
 	const { file } = config.body;
 	const loadBody = async () => {
 		const model = await load(file);
-		const nodeParts = config.parts.map(({ name, source }) => ({
-			name,
-			nodes: 'nodes' in source ? source.nodes : undefined,
-		}));
+		const nodeParts = config.parts.map(({ name, source }) =>
+			'nodes' in source ? { name, nodes: source.nodes, exclude: source.exclude } : { name },
+		);
 		return { model, ...splitParts(model, nodeParts, file) };
 	};
 	const [body, ...files] = await Promise.all([

@@ -211,6 +211,16 @@ Parts SHALL [refer to their nodes](../widget-robot/spec.md#requirement-part-node
 - **WHEN** the user selects one of them
 - **THEN** "Make part" is unavailable, and the editor says the node can't be told apart from another "Wheel" beside it
 
+### Requirement: Exclude nodes from a part
+
+With nodes selected that move with a part only because they're inside its nodes, the inspector and their menu SHALL offer to [exclude](../widget-robot/spec.md#requirement-excluded-nodes) them from it, and with nodes a part excludes selected, to include them in it again. The node tree MUST say which part excludes a node. A part's inspector MUST say how many nodes it excludes, and offer to include them all again.
+
+#### Scenario: Intake from the whole subassembly
+
+- **GIVEN** a part "Intake" claiming the intake subassembly, which holds the deploy plates bolted to the frame
+- **WHEN** the user right-clicks the deploy plates and picks "Exclude from Intake"
+- **THEN** the deploy plates stay on the robot when the intake moves
+
 ### Requirement: Set a part's pivot
 
 A new part's `origin` SHALL default to the center of its nodes' combined bounds, with no rotation. The inspector SHALL show `origin` as number fields, with "Center on nodes" and "Snap to point", which moves the pivot to the next point the user clicks on the robot, keeping its rotation. The Move and Rotate [tools](#requirement-3d-tools) SHALL show a gizmo on the selected part's pivot to move and rotate it.
@@ -223,7 +233,7 @@ A new part's `origin` SHALL default to the center of its nodes' combined bounds,
 
 ### Requirement: Reset a part
 
-A part's menu in the inspector SHALL offer to reset it, which sets its `origin`, `parent`, and limits to what [creating it](#requirement-create-a-part) guesses from its nodes, keeping its name, nodes, and `entry`.
+A part's menu in the inspector SHALL offer to reset it, which sets its `origin`, `parent`, and limits to what [creating it](#requirement-create-a-part) guesses from its nodes, keeping its name, nodes, excluded nodes, and `entry`.
 
 #### Scenario: Reset the arm
 

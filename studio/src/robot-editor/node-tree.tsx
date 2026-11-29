@@ -164,6 +164,7 @@ export function NodeTree({
 		return {
 			part: claimer === -1 ? undefined : partNames[claimer],
 			movesWith: owner !== -1 && claimer === -1 ? partNames[owner] : undefined,
+			excludedFrom: claims.excluder[node] === -1 ? undefined : partNames[claims.excluder[node]!],
 		};
 	};
 

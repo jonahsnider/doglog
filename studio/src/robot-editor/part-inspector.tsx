@@ -18,82 +18,24 @@ import { AppActionMenu } from '@/components/app-context-menu';
 import { isEnterKey } from '@/lib/keyboard';
 import { EntryField } from '@/robot-editor/entry-field';
 import { LimitsSection } from '@/robot-editor/limits-section';
-import { centerOf, claimProblem, makePart, newPartParent, resetPart } from '@/robot-editor/node-actions';
-import { deletePart, parentChoices, renamePart, setPartNodes, updatePart } from '@/robot-editor/part-edits';
+import { PartNodes } from '@/robot-editor/part-nodes';
 import {
-	type NamedPartJson,
-	namedParts,
-	type NodeReference,
-	type PartJson,
-	type RobotJson,
-} from '@/three/project-schema';
+	centerOf,
+	claimProblem,
+	exclusionOf,
+	makePart,
+	newPartParent,
+	resetPart,
+	setExcluded,
+} from '@/robot-editor/node-actions';
+import { deletePart, parentChoices, renamePart, updatePart } from '@/robot-editor/part-edits';
+import { namedParts, type NodeReference, type PartJson, type RobotJson } from '@/three/project-schema';
 
 function partNameError(robot: RobotJson, name: string, current?: string): string | undefined {
 	if (name.trim() === '') {
 		return 'Needs a name';
 	}
 	return name !== current && Object.hasOwn(robot.parts ?? {}, name) ? 'Another part has this name' : undefined;
-}
-
-/** The nodes a part moves, with buttons to remove ones that are selected or missing from the model */
-function PartNodes({
-	model,
-	part,
-	claimed,
-	missing,
-	selection,
-}: {
-	model: EditorModel | undefined;
-	part: NamedPartJson;
-	claimed: readonly number[];
-	missing: readonly NodeReference[];
-	selection: readonly number[];
-}) {
-	const { name } = part;
-	const claimedSet = new Set(claimed);
-	const removable = new Set(selection.filter((node) => claimedSet.has(node)));
-	const one = missing.length === 1;
-	const summary = `${claimed.length === 1 ? 'Moves 1 node' : `Moves ${claimed.length} nodes`} and everything inside them.`;
-	return (
-		<InspectorSection title="Nodes">
-			<InspectorNote>{summary}</InspectorNote>
-			{missing.length > 0 && (
-				<>
-					<InspectorNote>
-						{missing.map((reference) => reference.path.at(-1)).join(', ')} {one ? "isn't" : "aren't"} in the model
-						anymore. Remove {one ? 'it' : 'them'}, then select the nodes to move and add them to {name}.
-					</InspectorNote>
-					<Button
-						label={one ? 'Remove missing node' : 'Remove missing nodes'}
-						size="sm"
-						onClick={() => {
-							const gone = new Set(missing);
-							editRobot((json) =>
-								setPartNodes(
-									json,
-									name,
-									(part.nodes ?? []).filter((reference) => !gone.has(reference)),
-								),
-							);
-						}}
-					/>
-				</>
-			)}
-			{model && removable.size > 0 && removable.size < claimed.length && (
-				<Button
-					label={`Remove ${removable.size} selected ${removable.size === 1 ? 'node' : 'nodes'}`}
-					size="sm"
-					onClick={() => {
-						const left = claimed.filter((node) => !removable.has(node));
-						editRobot((json) =>
-							setPartNodes(json, name, [...left.map((node) => referenceOf(model.nodes[node]!)), ...missing]),
-						);
-						selectionAtom.set({ nodes: left, part: name });
-					}}
-				/>
-			)}
-		</InspectorSection>
-	);
 }
 
 export function PartInspector({
@@ -187,7 +129,14 @@ export function PartInspector({
 				</FieldPair>
 			</InspectorSection>
 			<LimitsSection parts={robot.parts} part={part} onChange={update} />
-			<PartNodes model={model} part={part} claimed={claimed} missing={missing} selection={selection} />
+			<PartNodes
+				model={model}
+				part={part}
+				claimed={claimed}
+				excluded={claims?.excluded[index] ?? []}
+				missing={missing}
+				selection={selection}
+			/>
 		</>
 	);
 }
@@ -255,8 +204,43 @@ export function NodesInspector({
 					}}
 				/>
 			</InspectorSection>
+			<Exclusion model={model} claims={claims} robot={robot} nodes={nodes} />
 			<AddToPart robot={robot} references={references} disabled={problem !== undefined} />
 		</>
+	);
+}
+
+/** Exclude nodes moving with a part from it, or include ones it excludes back in it */
+function Exclusion({
+	model,
+	claims,
+	robot,
+	nodes,
+}: {
+	model: EditorModel;
+	claims: Claims;
+	robot: RobotJson;
+	nodes: readonly number[];
+}) {
+	const exclusion = exclusionOf(claims, nodes);
+	const part = exclusion && namedParts(robot.parts)[exclusion.part]?.name;
+	if (exclusion === undefined || part === undefined) {
+		return undefined;
+	}
+	const them = nodes.length === 1 ? 'it' : 'them';
+	return (
+		<InspectorSection title={exclusion.excluded ? `Excluded from ${part}` : `Moves with ${part}`}>
+			<InspectorNote>
+				{exclusion.excluded
+					? `${part} leaves ${them} to what it's attached to, or the robot.`
+					: `${part} moves ${them} since ${them === 'it' ? "it's" : "they're"} inside its nodes. Exclude ${them} to leave ${them} to what ${part} is attached to, or the robot.`}
+			</InspectorNote>
+			<Button
+				label={exclusion.excluded ? `Include in ${part}` : `Exclude from ${part}`}
+				size="sm"
+				onClick={() => setExcluded(model, part, nodes, !exclusion.excluded)}
+			/>
+		</InspectorSection>
 	);
 }
 

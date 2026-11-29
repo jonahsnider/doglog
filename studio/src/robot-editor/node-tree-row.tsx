@@ -145,12 +145,22 @@ type RowLabels = {
 	part: string | undefined;
 	/** The part whose node it's inside, which it moves with */
 	movesWith: string | undefined;
+	/** The part excluding the node, which it'd move with otherwise */
+	excludedFrom: string | undefined;
 };
 
 /** The node's name, with a tooltip of the whole name when it's cut off and the part it moves with */
-function NodeName({ label, movesWith }: { label: string; movesWith: string | undefined }) {
+function NodeName({
+	label,
+	movesWith,
+	excludedFrom,
+}: { label: string } & Pick<RowLabels, 'movesWith' | 'excludedFrom'>) {
 	const [truncated, setTruncated] = useState(false);
-	const tooltip = [truncated ? label : undefined, movesWith === undefined ? undefined : `Moves with ${movesWith}`]
+	const tooltip = [
+		truncated ? label : undefined,
+		excludedFrom === undefined ? undefined : `Excluded from ${excludedFrom}`,
+		movesWith === undefined ? undefined : `Moves with ${movesWith}`,
+	]
 		.filter((line) => line !== undefined)
 		.join('\n');
 	return (
@@ -176,6 +186,7 @@ export function NodeRow({
 	selected,
 	part,
 	movesWith,
+	excludedFrom,
 }: {
 	row: Row;
 	top: number;
@@ -203,7 +214,7 @@ export function NodeRow({
 							<Icon icon="chevronRight" size="sm" color="inherit" xstyle={styles.chevron} />
 						</TreeItemIndicator>
 					)}
-					<NodeName label={item.label} movesWith={movesWith} />
+					<NodeName label={item.label} movesWith={movesWith} excludedFrom={excludedFrom} />
 				</TreeItemLabel>
 				{part !== undefined && <span {...stylex.props(styles.part)}>{part}</span>}
 			</div>
@@ -223,6 +234,7 @@ export function StickyNodeRow({
 	selected,
 	part,
 	movesWith,
+	excludedFrom,
 	onClick,
 }: {
 	row: Row;
@@ -255,7 +267,7 @@ export function StickyNodeRow({
 						<span data-expanded="" {...stylex.props(styles.indicator)}>
 							<Icon icon="chevronRight" size="sm" color="inherit" xstyle={styles.chevron} />
 						</span>
-						<NodeName label={item.label} movesWith={movesWith} />
+						<NodeName label={item.label} movesWith={movesWith} excludedFrom={excludedFrom} />
 					</span>
 					{part !== undefined && <span {...stylex.props(styles.part)}>{part}</span>}
 				</span>

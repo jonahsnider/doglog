@@ -39,9 +39,8 @@ function nodeLookup(nodes: readonly ModelNode[]): (object: Object3D) => number {
 	};
 }
 
-/** The editor's model of a loaded CAD export, see `keepNodeNames()` */
-export function editorModel(model: Object3D): EditorModel {
-	model.updateMatrixWorld(true);
+/** The nodes of a loaded CAD export, see `keepNodeNames()`, and the node index of each object in it */
+export function editorNodes(model: Object3D) {
 	const found = modelNodes(model);
 	const nodeOf = nodeLookup(found);
 	const parents = found.map(({ object }) => (object.parent === null ? undefined : nodeOf(object.parent)));
@@ -68,6 +67,13 @@ export function editorModel(model: Object3D): EditorModel {
 			ambiguous: !recordsIds && siblings.some((other) => other !== index && found[other]!.path.at(-1) === name),
 		};
 	});
+	return { nodes, roots, nodeOf };
+}
+
+/** The editor's model of a loaded CAD export, see `keepNodeNames()` */
+export function editorModel(model: Object3D): EditorModel {
+	model.updateMatrixWorld(true);
+	const { nodes, roots, nodeOf } = editorNodes(model);
 	const meshNodes = new Set<number>();
 	model.traverse((object) => {
 		if (isMesh(object)) {
@@ -85,36 +91,66 @@ export type Claims = {
 	readonly claimer: Int32Array;
 	/** The nodes each part claims, which can be fewer than it names when some aren't in the model */
 	readonly claimed: readonly (readonly number[])[];
-	/** The references of each part that aren't in the model */
+	/** The part each node is inside the claimed nodes of, or -1, which it moves with unless it's excluded */
+	readonly within: Int32Array;
+	/** The part excluding each node, when the exclusion moves it, or -1 */
+	readonly excluder: Int32Array;
+	/** The nodes each part excludes, which move with what holds the part instead, see `exclude` */
+	readonly excluded: readonly (readonly number[])[];
+	/** The references of each part that aren't in the model, in its `nodes` or `exclude` */
 	readonly missing: readonly (readonly NodeReference[])[];
 };
 
-export function claimsOf(model: EditorModel, parts: readonly PartJson[]): Claims {
+export function claimsOf(model: Pick<EditorModel, 'nodes'>, parts: readonly PartJson[]): Claims {
 	const claimer = new Map<number, number>();
+	const excluder = new Map<number, number>();
 	const claimed: number[][] = [];
+	const excluded: number[][] = [];
 	const missing: NodeReference[][] = [];
-	for (const [part, { nodes }] of parts.entries()) {
-		claimed.push([]);
-		missing.push([]);
-		for (const reference of nodes ?? []) {
+	const find = (references: readonly NodeReference[] | undefined, part: number, found: (index: number) => void) => {
+		for (const reference of references ?? []) {
 			const node = findNode(model.nodes, reference);
 			if (node === undefined) {
 				missing[part]!.push(reference);
 			} else {
-				const index = model.nodes.indexOf(node);
-				claimer.set(index, part);
-				claimed[part]!.push(index);
+				found(model.nodes.indexOf(node));
 			}
 		}
+	};
+	for (const [part, { nodes, exclude }] of parts.entries()) {
+		claimed.push([]);
+		excluded.push([]);
+		missing.push([]);
+		find(nodes, part, (index) => {
+			claimer.set(index, part);
+			claimed[part]!.push(index);
+		});
+		find(exclude, part, (index) => {
+			excluder.set(index, part);
+			excluded[part]!.push(index);
+		});
 	}
 	// Parents come before their children, see `modelNodes()`
 	const owner = new Int32Array(model.nodes.length);
 	const claimers = new Int32Array(model.nodes.length).fill(-1);
+	const within = new Int32Array(model.nodes.length);
+	const excluders = new Int32Array(model.nodes.length).fill(-1);
+	/** The part claiming a node above the claimed node each node is inside of, which an excluded node moves with, see `splitParts()` */
+	const holder = new Int32Array(model.nodes.length).fill(-1);
 	for (const [index, { parent }] of model.nodes.entries()) {
-		claimers[index] = claimer.get(index) ?? -1;
-		owner[index] = claimer.get(index) ?? (parent === undefined ? -1 : owner[parent]!);
+		const part = claimer.get(index);
+		claimers[index] = part ?? -1;
+		within[index] = part ?? (parent === undefined ? -1 : within[parent]!);
+		if (parent !== undefined) {
+			holder[index] = part === undefined ? holder[parent]! : within[parent]!;
+		}
+		const inherited = parent === undefined ? -1 : owner[parent]!;
+		// Excluding a node only matters while it would move with the part excluding it, see `splitParts()`
+		const excluding = part === undefined && excluder.get(index) === within[index];
+		excluders[index] = excluding ? within[index] : -1;
+		owner[index] = part ?? (excluding ? holder[index]! : inherited);
 	}
-	return { owner, claimer: claimers, claimed, missing };
+	return { owner, claimer: claimers, within, excluder: excluders, claimed, excluded, missing };
 }
 
 /** A reference to a node for a part's `nodes` */

@@ -76,18 +76,23 @@ export function findNode<Node extends ModelNode>(
 
 /**
  * Move the nodes each part claims out of the model into a group for the part, keeping where they're drawn, so the
- * model left is the robot's body. Nodes another part claims inside them go to that part. Parts without `nodes` get
- * `undefined`, and each node that can't be found is skipped with a warning.
+ * model left is the robot's body. Nodes another part claims inside them go to that part, and nodes a part excludes go
+ * back to what holds the part: the part claiming a node above it, or the body. Parts without `nodes` get `undefined`,
+ * and each node that can't be found is skipped with a warning.
  */
 export function splitParts(
 	model: Object3D,
-	parts: readonly { readonly name: string; readonly nodes?: readonly NodeReference[] | undefined }[],
+	parts: readonly {
+		readonly name: string;
+		readonly nodes?: readonly NodeReference[] | undefined;
+		readonly exclude?: readonly NodeReference[] | undefined;
+	}[],
 	file: string,
 ): { groups: (Group | undefined)[]; warnings: string[] } {
 	model.updateMatrixWorld(true);
 	const nodes = modelNodes(model);
 	const warnings: string[] = [];
-	const found = parts.map(({ name, nodes: references }) =>
+	const find = (name: string, references: readonly NodeReference[] | undefined) =>
 		references?.flatMap((reference) => {
 			const object = findNode(nodes, reference)?.object;
 			if (object === undefined) {
@@ -95,6 +100,27 @@ export function splitParts(
 				return [];
 			}
 			return [object];
+		});
+	const found = parts.map(({ name, nodes: references }) => find(name, references));
+	// Where each excluded node goes, found in the model as the CAD nests it, before anything moves
+	const claimers = new Map(found.flatMap((objects, part) => (objects ?? []).map((object) => [object, part] as const)));
+	const claimerAbove = (object: Object3D) => {
+		for (let current = object.parent; current !== null; current = current.parent) {
+			const part = claimers.get(current);
+			if (part !== undefined) {
+				return { part, object: current };
+			}
+		}
+		return undefined;
+	};
+	const excluded = parts.flatMap(({ name, exclude }, part) =>
+		(find(name, exclude) ?? []).flatMap((object) => {
+			const above = claimerAbove(object);
+			// Inside another part's node within this part's, it moves with that part already
+			if (claimers.has(object) || above?.part !== part) {
+				return [];
+			}
+			return [{ object, to: claimerAbove(above.object)?.part }];
 		}),
 	);
 	// `attach()` keeps where each node is drawn, so a node inside another part's moves to its own part in any order
@@ -108,5 +134,8 @@ export function splitParts(
 		}
 		return group;
 	});
+	for (const { object, to } of excluded) {
+		(to === undefined ? model : groups[to]!).attach(object);
+	}
 	return { groups, warnings };
 }

@@ -4,8 +4,9 @@ import type { MenuEntry } from '@/components/app-context-menu';
 import { boundsOf, type Claims, type EditorModel, nodeBounds, referenceOf } from '@/robot-editor/editor-model';
 import { editRobot, menuNodesAtom, namePartAtom, selectionAtom } from '@/robot-editor/editor-state';
 import { placedMeshBounds, recenter } from '@/robot-editor/orient';
-import { addPart, round, updatePart } from '@/robot-editor/part-edits';
-import { namedParts, type RobotJson } from '@/three/project-schema';
+import { addPart, round, setPartExclusions, updatePart } from '@/robot-editor/part-edits';
+import { findNode } from '@/three/model-nodes';
+import { namedParts, type NodeReference, type RobotJson } from '@/three/project-schema';
 
 /** The center of nodes' bounds in robot coordinates, a new part's pivot */
 export function centerOf(model: EditorModel, nodes: readonly number[], mount: Matrix4) {
@@ -77,14 +78,53 @@ export function resetPart(
 	const parent = newPartParent(model, claims, robot, nodes);
 	const origin = centerOf(model, nodes, mount);
 	editRobot((json) =>
-		updatePart(json, name, ({ nodes: references, model: file, entry }) => ({
+		updatePart(json, name, ({ nodes: references, exclude, model: file, entry }) => ({
 			nodes: references,
+			exclude,
 			model: file,
 			entry,
 			parent,
 			origin,
 		})),
 	);
+}
+
+/**
+ * The part nodes can be excluded from, when they all move with it inside its nodes, or included back in, when it
+ * excludes them all, see `exclude`
+ */
+export function exclusionOf(claims: Claims, nodes: readonly number[]): { part: number; excluded: boolean } | undefined {
+	const [first] = nodes;
+	if (first === undefined) {
+		return undefined;
+	}
+	const excluder = claims.excluder[first]!;
+	if (excluder !== -1) {
+		return nodes.every((node) => claims.excluder[node] === excluder) ? { part: excluder, excluded: true } : undefined;
+	}
+	const within = claims.within[first]!;
+	const movesWith = (node: number) =>
+		claims.claimer[node] === -1 && claims.excluder[node] === -1 && claims.within[node] === within;
+	return within !== -1 && nodes.every((node) => movesWith(node)) ? { part: within, excluded: false } : undefined;
+}
+
+/** Exclude nodes from a part, or include them back in it */
+export function setExcluded(model: EditorModel, part: string, nodes: readonly number[], excluded: boolean): void {
+	const changed = new Set(nodes);
+	const isChanged = (reference: NodeReference) => {
+		const node = findNode(model.nodes, reference);
+		return node !== undefined && changed.has(model.nodes.indexOf(node));
+	};
+	editRobot((json) => {
+		const exclude = json.parts?.[part]?.exclude ?? [];
+		return setPartExclusions(
+			json,
+			part,
+			excluded
+				? [...exclude, ...nodes.map((node) => referenceOf(model.nodes[node]!))]
+				: exclude.filter((reference) => !isChanged(reference)),
+		);
+	});
 }
 
 function unionOf(model: EditorModel, nodes: readonly number[], mount: Matrix4): Box3 {
@@ -160,6 +200,8 @@ export function nodeMenu(
 	const problem = claimProblem(model, claims, robot, nodes);
 	const claimer = nodes.length === 1 ? claims.claimer[nodes[0]!]! : -1;
 	const part = claimer === -1 ? undefined : namedParts(robot.parts)[claimer]!.name;
+	const exclusion = exclusionOf(claims, nodes);
+	const exclusionPart = exclusion && namedParts(robot.parts)[exclusion.part]!.name;
 	return [
 		part === undefined
 			? {
@@ -176,6 +218,14 @@ export function nodeMenu(
 					label: `Select ${part}`,
 					onSelect: () => selectionAtom.set({ nodes: claims.claimed[claimer]!, part }),
 				},
+		...(exclusion && exclusionPart !== undefined
+			? [
+					{
+						label: exclusion.excluded ? `Include in ${exclusionPart}` : `Exclude from ${exclusionPart}`,
+						onSelect: () => setExcluded(model, exclusionPart, nodes, !exclusion.excluded),
+					},
+				]
+			: []),
 		'separator',
 		{
 			label: 'Use as center',

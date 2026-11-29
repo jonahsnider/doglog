@@ -409,6 +409,25 @@ A part's `nodes` SHALL list the nodes it claims, each by its `path`, the names i
 - **GIVEN** two parts claiming `Arm <1>`
 - **THEN** the robot project is invalid, and says the second part's `nodes` in `doglog.jsonc` claims a node "Arm" already claims
 
+### Requirement: Excluded nodes
+
+A part with `nodes` MAY have `exclude`, nodes inside its nodes that it doesn't move, referred to like [its nodes](#requirement-part-nodes). An excluded node, with everything inside it, MUST move with what holds the part instead: the part claiming a node above the part's nodes, or the robot's body. Excluding a node MUST NOT change it when it's claimed, or inside nodes another part claims within the part's.
+
+#### Scenario: Deploy plates left on the robot
+
+- **GIVEN** a part "Intake" claiming `Intake <1>` and excluding `Deploy <1>` inside it
+- **THEN** the deploy plates stay on the robot's body while the intake moves
+
+#### Scenario: Camera left on the arm
+
+- **GIVEN** a part "Wrist" inside "Arm"'s nodes, excluding `Camera <1>` inside its nodes
+- **THEN** the camera moves with the arm, not the wrist
+
+#### Scenario: Exclude without nodes
+
+- **GIVEN** a part with `exclude` and a `model` instead of `nodes`
+- **THEN** the robot project is invalid, and says the part needs `nodes` to exclude from
+
 ### Requirement: Nodes missing from a model
 
 A part node that isn't in the model, or whose `path` matches more than one node, SHALL NOT make the project invalid. The robot MUST be drawn without that node, and robot widgets, field widgets, and the [Robot editor](../robot-editor/spec.md) MUST say which part's node is missing, ex. "Intake's node `Intake <1>` isn't in `cad/robot.glb`".

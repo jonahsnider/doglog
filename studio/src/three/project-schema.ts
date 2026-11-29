@@ -111,6 +111,13 @@ const part = z
 			.min(1)
 			.optional()
 			.describe("Nodes of the robot's model that move as this part, with everything inside them"),
+		exclude: z
+			.array(nodeReference)
+			.min(1)
+			.optional()
+			.describe(
+				'Nodes inside `nodes` that move with what holds the part instead, with everything inside them, ex. a bracket in an assembly that stays put',
+			),
 		model: modelPath.optional().describe("A model of its own, instead of nodes of the robot's model"),
 		entry: z
 			.string()
@@ -133,9 +140,12 @@ const part = z
 				"Upper limits for the logged pivot, in the robot's coordinates or its parent's pivot frame. Each axis is optional and must be greater than the corresponding min if set, and within 360 degrees of it for an angle.",
 			),
 	})
-	.superRefine(({ nodes, model, min, max }, context) => {
+	.superRefine(({ nodes, exclude, model, min, max }, context) => {
 		if ((nodes === undefined) === (model === undefined)) {
 			context.addIssue({ code: 'custom', message: 'needs either nodes or a model' });
+		}
+		if (exclude !== undefined && nodes === undefined) {
+			context.addIssue({ code: 'custom', path: ['exclude'], message: 'needs nodes to exclude from' });
 		}
 		for (const axis of transformAxes) {
 			const lower = min?.[axis];
