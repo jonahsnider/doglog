@@ -15,7 +15,7 @@ import { type EditorModelState, useEditorModel, useMergedMeshes, useModelFiles }
 import { EditorRobot } from '@/robot-editor/editor-scene';
 import { amendRobot, closeEditor, editedRobot, openEditor, redo, sessionAtom, undo } from '@/robot-editor/editor-state';
 import { EditorHeader } from '@/robot-editor/editor-header';
-import { editorHistory } from '@/robot-editor/history';
+import { editorHistory, editorHistoryChanged } from '@/robot-editor/history';
 import { Inspector } from '@/robot-editor/inspector';
 import { frontChoices, guessMount, guessUp } from '@/robot-editor/orient';
 import { StageToolbar } from '@/robot-editor/stage-toolbar';
@@ -82,9 +82,13 @@ function useEditorSession(project: RobotProject): { error: OpenError | undefined
 				(direction === 'undo' ? sessionAtom.get()?.past : sessionAtom.get()?.future)?.length !== 0,
 			travel: (direction) => (direction === 'undo' ? undo() : redo()),
 		};
+		const subscription = sessionAtom.subscribe(editorHistoryChanged);
+		editorHistoryChanged();
 		return () => {
+			subscription.unsubscribe();
 			editorHistory.current = undefined;
 			closeEditor();
+			editorHistoryChanged();
 		};
 	}, [project]);
 	const retry = async () => {
