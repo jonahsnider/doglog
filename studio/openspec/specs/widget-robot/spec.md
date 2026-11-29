@@ -579,12 +579,17 @@ The first `Pose3d[]` entry that isn't hidden SHALL move the robot's parts that d
 
 ### Requirement: Part limits
 
-A part MAY specify `min`, `max`, or both for its logged pivot. Each limit gives any of `x`, `y`, and `z` in meters, and `roll`, `pitch`, and `yaw` in degrees, as in [transforms](#requirement-transforms-in-robot-configs), in the robot's coordinates, or in its parent's pivot frame for a part with a `parent`. An omitted axis is unbounded on that side. When both limits specify an axis, `min` MUST be strictly less than `max` on that axis, and for an angle MUST be at most 360° less. Angle limits MAY be outside -180° to 180°, ex. a turret from -270° to -90°.
+A part MAY specify `min`, `max`, or both for its logged pivot. Each limit gives any of `x`, `y`, and `z` in meters, and `roll`, `pitch`, and `yaw` in degrees, as in [transforms](#requirement-transforms-in-robot-configs), in the robot's coordinates, or in its parent's pivot frame for a part with a `parent`. An omitted axis is unbounded on that side. When both limits specify an axis, `min` MUST be strictly less than `max`, and for an angle at most 360° less, even outside -180° to 180°.
 
 #### Scenario: Equal limits
 
 - **GIVEN** a part with `"min": { "z": 0.2 }` and `"max": { "z": 0.2 }`
 - **THEN** the project is invalid and the error identifies the part's `min.z`
+
+#### Scenario: Turret past 180°
+
+- **GIVEN** a turret with `"min": { "yaw": -270 }` and `"max": { "yaw": -90 }`
+- **THEN** the project is valid, and the turret turns between those angles
 
 ### Requirement: Draw parts within their limits
 

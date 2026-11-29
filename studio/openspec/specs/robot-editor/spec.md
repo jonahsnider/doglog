@@ -73,13 +73,17 @@ The Robot editor SHALL edit a robot's `name`, `model`, `mount`, `dimensions`, an
 
 ### Requirement: Orient a new robot's model
 
-When a robot's model is picked, the Robot editor SHALL guess its `mount` once the model loads: up is the axis the model is shortest along, and the front is the first of the four axes left. The inspector SHALL show the guess as "Up", from the model's six axes, with the shortest one labeled, and "Front", from the four that are left, and a new robot MUST be marked to check them. Picking either SHALL guess the `mount` again. Each guess SHALL set `mount` so the drivebase is centered on the robot's origin in X and Y, and the model rests on the floor. The drivebase MUST be found from the meshes touching the floor, within 1 cm of the model's lowest point, ex. wheels, and centered on the middle of their centers, so mechanisms that stick out, like a deployed intake, don't move the origin.
+When a robot's model is picked, the Robot editor SHALL guess its `mount` once the model loads: up is the axis the model is shortest along, and the front is the first of the four axes left. The inspector SHALL show the guess as "Up", from the model's six axes, with the shortest one labeled, and "Front", from the four that are left, and a new robot MUST be marked to check them. Picking either SHALL guess the `mount` again.
 
 #### Scenario: Z-up CAD export
 
 - **GIVEN** a CAD export with +Z up, its origin at a corner of the frame
 - **WHEN** the user picks it as a new robot's model, keeps +Z as up, and picks -Y as the front
 - **THEN** the robot is drawn with its front facing +X, centered on the grid, resting on the floor
+
+### Requirement: Center the drivebase
+
+Each guess of a model's `mount` SHALL center the drivebase on the robot's origin in X and Y, and rest the model on the floor. The drivebase MUST be found from the meshes touching the floor, within 1 cm of the model's lowest point, ex. wheels, and centered on the middle of their centers, so mechanisms that stick out, like a deployed intake, don't move the origin.
 
 #### Scenario: Deployed intake
 
@@ -89,7 +93,16 @@ When a robot's model is picked, the Robot editor SHALL guess its `mount` once th
 
 ### Requirement: Adjust the mount
 
-The inspector SHALL show the robot's `mount` as number fields in the [robot config's units](../widget-robot/spec.md#requirement-transforms-in-robot-configs), with "Center drivebase" to center the drivebase again and "Set on floor", and the inspector for selected nodes SHALL offer to center the model on them. The Move and Rotate [tools](#requirement-3d-tools) SHALL show a gizmo to move and rotate the model. While no part is selected, the gizmo SHALL be at the robot's origin, and turn the model about it. Dragging the gizmo MUST be one step to undo, and a click on its handles MUST NOT select nodes.
+The inspector SHALL show the robot's `mount` as number fields in the [robot config's units](../widget-robot/spec.md#requirement-transforms-in-robot-configs), with "Center drivebase" to center the drivebase again and "Set on floor", and the inspector for selected nodes SHALL offer to center the model on them.
+
+#### Scenario: Type the mount's height
+
+- **WHEN** the user types 0.05 in the `mount` Z field
+- **THEN** the whole robot is drawn 0.05 m higher
+
+### Requirement: Move the model
+
+The Move and Rotate [tools](#requirement-3d-tools) SHALL show a gizmo to move and rotate the model. While no part is selected, the gizmo SHALL be at the robot's origin, and turn the model about it. Dragging the gizmo MUST be one step to undo, and a click on its handles MUST NOT select nodes.
 
 #### Scenario: Raise the robot
 
@@ -233,7 +246,7 @@ The inspector SHALL show the selected part's [limits](../widget-robot/spec.md#re
 
 ### Requirement: Preview range of motion
 
-The [3D tools](#requirement-3d-tools) SHALL offer "Play motion", which moves each part back and forth between its limits, starting at its lower limits, over 4 seconds, on each axis with both limits. Other axes MUST stay where the CAD placed them, parts without both limits on an axis MUST stay still, and parts ride on their parents as in robot widgets. Pausing, or any change to the robot, MUST stop it and put the parts back where the CAD placed them. "Play motion" MUST be unavailable when no part has both limits on an axis.
+The [3D tools](#requirement-3d-tools) SHALL offer "Play motion", which moves each part back and forth between its limits over 4 seconds, from its lower limits, on each axis with both limits. Other axes MUST stay where the CAD placed them, and parts ride on their parents as in robot widgets. Pausing, or any change to the robot, MUST stop it and put the parts back. "Play motion" MUST be unavailable when no part has both limits on an axis.
 
 #### Scenario: Check the hood's pivot
 
