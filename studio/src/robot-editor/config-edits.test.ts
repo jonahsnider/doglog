@@ -34,9 +34,9 @@ const original = [
 	{ key: 'practice', json: practice },
 ];
 
-test('changes only the values that changed, keeping comments around them', () => {
+test('changes only the values that changed, keeping comments around them', async () => {
 	const moved = { ...comp, parts: { ...comp.parts, Wrist: { ...wrist!, origin: { x: 0.25 } } } };
-	const edited = editConfig(text, original, [
+	const edited = await editConfig(text, original, [
 		{ key: 'comp', json: moved },
 		{ key: 'practice', json: practice },
 	]);
@@ -47,8 +47,8 @@ test('changes only the values that changed, keeping comments around them', () =>
 	expect(edited).toContain('"devices": { "rio": { "TalonFX-11": "Arm" } },');
 });
 
-test('removes a part from the middle without rewriting the parts after it', () => {
-	const edited = editConfig(text, original, [
+test('removes a part from the middle without rewriting the parts after it', async () => {
+	const edited = await editConfig(text, original, [
 		{ key: 'comp', json: { ...comp, parts: { Arm: arm!, Intake: intake! } } },
 		{ key: 'practice', json: practice },
 	]);
@@ -58,9 +58,9 @@ test('removes a part from the middle without rewriting the parts after it', () =
 	);
 });
 
-test('renames a part in place, keeping its comment and the parts riding on it', () => {
+test('renames a part in place, keeping its comment and the parts riding on it', async () => {
 	const renamed = renamePart(comp, 'Arm', 'Shoulder');
-	const edited = editConfig(text, original, [
+	const edited = await editConfig(text, original, [
 		{ key: 'comp', json: renamed },
 		{ key: 'practice', json: practice },
 	]);
@@ -70,9 +70,9 @@ test('renames a part in place, keeping its comment and the parts riding on it', 
 	);
 });
 
-test('deletes and adds robots, keeping the robot left in its place', () => {
+test('deletes and adds robots, keeping the robot left in its place', async () => {
 	const added: RobotJson = { name: 'Off-season', model: 'offseason.glb' };
-	const edited = editConfig(text, original, [
+	const edited = await editConfig(text, original, [
 		{ key: 'practice', json: { ...practice, model: 'practice.glb' } },
 		{ key: 'new', json: added },
 	]);
@@ -81,22 +81,46 @@ test('deletes and adds robots, keeping the robot left in its place', () => {
 	expect(edited).not.toContain('// Named by the electrical team');
 });
 
-test('indents what it adds like the file', () => {
-	const spaces = '{\n  "robots": [\n    { "name": "Comp" }\n  ]\n}\n';
-	const edited = editConfig(
+test('formats what it adds like Prettier, indented like the file, with a node on each line', async () => {
+	const spaces = '{\n  "robots": [\n    {\n      "name": "Comp"\n    }\n  ]\n}\n';
+	const leaves = [
+		{ name: 'Roller <1>', id: ['r'] },
+		{ name: 'Plate <1>', id: ['p'] },
+	];
+	const parts = { Intake: { nodes: [{ name: 'Intake <1>', id: ['i'], nodes: leaves }] } };
+	const edited = await editConfig(
 		spaces,
 		[{ key: 'comp', json: { name: 'Comp' } }],
-		[{ key: 'comp', json: { name: 'Comp', mount: { yaw: 180 } } }],
+		[{ key: 'comp', json: { name: 'Comp', parts } }],
 	);
-	expect(edited).toBe(
-		'{\n  "robots": [\n    {\n      "name": "Comp",\n      "mount": {\n        "yaw": 180\n      }\n    }\n  ]\n}\n',
-	);
+	expect(edited).toBe(`{
+  "robots": [
+    {
+      "name": "Comp",
+      "parts": {
+        "Intake": {
+          "nodes": [
+            {
+              "name": "Intake <1>",
+              "id": ["i"],
+              "nodes": [
+                { "name": "Roller <1>", "id": ["r"] },
+                { "name": "Plate <1>", "id": ["p"] }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
+`);
 });
 
-test('removes the last part with the comma before it', () => {
+test('removes the last part with the comma before it', async () => {
 	const strict = '{\n\t"robots": [\n\t\t{ "name": "Comp", "parts": { "Arm": {}, "Intake": {} } }\n\t]\n}\n';
 	const robot = robots(strict)[0]!;
-	const edited = editConfig(
+	const edited = await editConfig(
 		strict,
 		[{ key: 'comp', json: robot }],
 		[{ key: 'comp', json: { ...robot, parts: { Arm: {} } } }],
@@ -104,12 +128,16 @@ test('removes the last part with the comma before it', () => {
 	expect(edited).toBe('{\n\t"robots": [\n\t\t{ "name": "Comp", "parts": { "Arm": {} } }\n\t]\n}\n');
 });
 
-test('adds a part after the last one without reformatting it, keeping its comment with it', () => {
+test('adds a part after the last one without reformatting it, keeping its comment with it', async () => {
 	const commented = text.replace('"Intake <1>" }] },', '"Intake <1>" }] }, // Deploys');
 	const parts = { ...comp.parts, Hopper: { nodes: [{ name: 'Hopper <1>' }] } };
-	const edited = editConfig(commented, [{ key: 'comp', json: comp }], [{ key: 'comp', json: { ...comp, parts } }]);
+	const edited = await editConfig(
+		commented,
+		[{ key: 'comp', json: comp }],
+		[{ key: 'comp', json: { ...comp, parts } }],
+	);
 	expect(robots(edited)[0]!.parts).toEqual(parts);
 	expect(edited).toContain(
-		'\t\t\t\t"Intake": { "nodes": [{ "name": "Intake <1>" }] }, // Deploys\n\t\t\t\t"Hopper": {\n\t\t\t\t\t"nodes": [',
+		'\t\t\t\t"Intake": { "nodes": [{ "name": "Intake <1>" }] }, // Deploys\n\t\t\t\t"Hopper": { "nodes": [{ "name": "Hopper <1>" }] },\n',
 	);
 });

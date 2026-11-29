@@ -1,10 +1,15 @@
 // Writes the Robot editor's changes into a project's config text in place, keeping the comments and formatting of
-// everything it didn't change
+// everything it didn't change. Values it writes are formatted like Prettier formats JSON, so short ones fit on a line.
 import { applyEdits, type FormattingOptions, findNodeAtLocation, type JSONPath, modify, parseTree } from 'jsonc-parser';
+import type { Plugin } from 'prettier';
+import type * as PrettierStandalone from 'prettier/standalone';
 import type { RobotJson } from '@/three/project-schema';
 
 /** A robot being edited, by a key that stays the same while it's edited, ex. when it's renamed */
 export type DraftRobot = { readonly key: string; readonly json: RobotJson };
+
+/** How the config is formatted, and the paths of the objects and arrays written into it, to be formatted after */
+type Context = { readonly formatting: FormattingOptions; readonly written: JSONPath[] };
 
 function formattingOf(text: string): FormattingOptions {
 	const indent = /^([ \t]+)\S/mu.exec(text)?.[1] ?? '\t';
@@ -60,22 +65,31 @@ function removeItem(text: string, path: JSONPath, index: number): string {
  * Add an item at the end of an array, or a property at the end of an object when `key` is given, indented like its
  * last item, without formatting the items before it like `modify()` does. A comment after the last item stays with it.
  */
-function appendItem(text: string, path: JSONPath, value: unknown, formatting: FormattingOptions, key?: string): string {
+function appendItem(
+	text: string,
+	path: JSONPath,
+	value: unknown,
+	{ formatting, written }: Context,
+	key?: string,
+): string {
 	const items = findNodeAtLocation(parseTree(text)!, path)?.children ?? [];
 	const last = items.at(-1);
 	const lineStart = last === undefined ? 0 : text.lastIndexOf('\n', last.offset - 1) + 1;
 	const indent = last === undefined ? undefined : /^[ \t]*$/u.exec(text.slice(lineStart, last.offset))?.[0];
-	if (last === undefined || indent === undefined) {
-		return applyEdits(
-			text,
-			modify(text, [...path, key ?? items.length], value, {
-				formattingOptions: formatting,
-				isArrayInsertion: key === undefined,
-			}),
-		);
+	const at = [...path, key ?? items.length];
+	if (typeof value === 'object' && value !== null) {
+		written.push(at);
 	}
-	const unit = formatting.insertSpaces === true ? ' '.repeat(formatting.tabSize ?? 2) : '\t';
-	const json = `${key === undefined ? '' : `${JSON.stringify(key)}: `}${JSON.stringify(value, undefined, unit).replaceAll('\n', `${formatting.eol}${indent}`)}`;
+	if (last === undefined || indent === undefined) {
+		const added = applyEdits(
+			text,
+			modify(text, at, value, { formattingOptions: formatting, isArrayInsertion: key === undefined }),
+		);
+		// `modify()` writes the value expanded, which Prettier would keep, so it's written compactly to be formatted
+		const node = findNodeAtLocation(parseTree(added)!, at)!;
+		return added.slice(0, node.offset) + JSON.stringify(value) + added.slice(node.offset + node.length);
+	}
+	const json = `${key === undefined ? '' : `${JSON.stringify(key)}: `}${JSON.stringify(value)}`;
 	const end = last.offset + last.length;
 	const comma = /^[ \t]*,/u.exec(text.slice(end));
 	const afterComma = end + (comma?.[0].length ?? 0);
@@ -103,7 +117,7 @@ function editRecord(
 	path: JSONPath,
 	before: Record<string, unknown>,
 	after: Record<string, unknown>,
-	formatting: FormattingOptions,
+	context: Context,
 ): string {
 	const beforeKeys = new Set(keysOf(before));
 	const afterKeys = new Set(keysOf(after));
@@ -119,7 +133,7 @@ function editRecord(
 			path,
 			Object.fromEntries(Object.entries(before).map(([key, value]) => [key === from ? to : key, value])),
 			after,
-			formatting,
+			context,
 		);
 	}
 	let current = text;
@@ -128,21 +142,19 @@ function editRecord(
 	}
 	for (const key of afterKeys) {
 		current = added.has(key)
-			? appendItem(current, path, after[key], formatting, key)
-			: edit(current, [...path, key], before[key], after[key], formatting);
+			? appendItem(current, path, after[key], context, key)
+			: edit(current, [...path, key], before[key], after[key], context);
 	}
 	return current;
 }
 
 /** Edit the text from `before` to `after` at `path`, changing only the values that differ */
-function edit(text: string, path: JSONPath, before: unknown, after: unknown, formatting: FormattingOptions): string {
-	const change = (current: string, at: JSONPath, value: unknown) =>
-		applyEdits(current, modify(current, at, value, { formattingOptions: formatting }));
+function edit(text: string, path: JSONPath, before: unknown, after: unknown, context: Context): string {
 	if (same(before, after)) {
 		return text;
 	}
 	if (isRecord(before) && isRecord(after)) {
-		return editRecord(text, path, before, after, formatting);
+		return editRecord(text, path, before, after, context);
 	}
 	if (Array.isArray(before) && Array.isArray(after)) {
 		const removed = removedIndex(before, after);
@@ -154,21 +166,66 @@ function edit(text: string, path: JSONPath, before: unknown, after: unknown, for
 			for (const [index, item] of after.entries()) {
 				current =
 					index < before.length
-						? edit(current, [...path, index], before[index], item, formatting)
-						: appendItem(current, path, item, formatting);
+						? edit(current, [...path, index], before[index], item, context)
+						: appendItem(current, path, item, context);
 			}
 			return current;
 		}
 	}
-	return change(text, path, after);
+	if (typeof after === 'object' && after !== null) {
+		context.written.push(path);
+	}
+	// Without formatting options, it's written compactly, to be formatted after
+	return applyEdits(text, modify(text, path, after, {}));
+}
+
+type Prettier = [typeof PrettierStandalone, ...Plugin[]];
+
+let prettier: Promise<Prettier> | undefined;
+
+/** Load Prettier, which is only needed to save, so it's loaded once the editor opens */
+export function loadPrettier(): Promise<Prettier> {
+	prettier ??= Promise.all([
+		import('prettier/standalone'),
+		import('prettier/plugins/babel'),
+		import('prettier/plugins/estree'),
+	]);
+	return prettier;
+}
+
+/** Format the values at `paths` like Prettier formats JSON, leaving the rest of the text as it is */
+async function formatValues(text: string, { formatting, written }: Context): Promise<string> {
+	const [{ format }, ...plugins] = await loadPrettier();
+	let current = text;
+	for (const path of written) {
+		const node = findNodeAtLocation(parseTree(current)!, path)!;
+		// oxlint-disable-next-line no-await-in-loop -- Each value is found in the text the last one was formatted into
+		current = await format(current, {
+			parser: 'jsonc',
+			plugins,
+			printWidth: 120,
+			useTabs: formatting.insertSpaces !== true,
+			tabWidth: formatting.insertSpaces === true ? formatting.tabSize : 2,
+			// A config can be a `doglog.json`, which can't have them
+			trailingComma: 'none',
+			endOfLine: 'auto',
+			rangeStart: node.offset,
+			rangeEnd: node.offset + node.length,
+		});
+	}
+	return current;
 }
 
 /**
  * A config's text with `robots` edited from `original`, the robots in the text, to `draft`: robots that aren't in the
  * draft deleted, changed values replaced, and new robots added at the end
  */
-export function editConfig(text: string, original: readonly DraftRobot[], draft: readonly DraftRobot[]): string {
-	const formatting = formattingOf(text);
+export function editConfig(
+	text: string,
+	original: readonly DraftRobot[],
+	draft: readonly DraftRobot[],
+): Promise<string> {
+	const context: Context = { formatting: formattingOf(text), written: [] };
 	const kept = new Set(draft.map(({ key }) => key));
 	let current = text;
 	// From the last, so the robots before each one keep their index
@@ -182,10 +239,10 @@ export function editConfig(text: string, original: readonly DraftRobot[], draft:
 	for (const { key, json } of draft) {
 		const index = indexes.get(key);
 		if (index === undefined) {
-			current = appendItem(current, ['robots'], json, formatting);
+			current = appendItem(current, ['robots'], json, context);
 		} else {
-			current = edit(current, ['robots', index], left[index]!.json, json, formatting);
+			current = edit(current, ['robots', index], left[index]!.json, json, context);
 		}
 	}
-	return current;
+	return formatValues(current, context);
 }

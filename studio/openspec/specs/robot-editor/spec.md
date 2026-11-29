@@ -75,7 +75,7 @@ The Robot editor SHALL edit one robot of a project at a time, with a picker for 
 
 ### Requirement: What the editor edits
 
-The Robot editor SHALL edit a robot's `name`, `model`, `mount`, `dimensions`, and `parts`. It MUST keep the robot's `devices` and every other key, comment, and formatting in the file it doesn't change. A renamed part MUST keep its place and comments in `parts`.
+The Robot editor SHALL edit a robot's `name`, `model`, `mount`, `dimensions`, and `parts`. It MUST keep the robot's `devices` and every other key, comment, and formatting in the file it doesn't change. Values it writes SHALL be formatted like the file's indentation, putting an object or array on one line when it fits in 120 characters. A renamed part MUST keep its place and comments in `parts`.
 
 #### Scenario: Hand-written devices
 
@@ -88,6 +88,12 @@ The Robot editor SHALL edit a robot's `name`, `model`, `mount`, `dimensions`, an
 - **GIVEN** a robot whose part "Arm" has a comment after it, and the part "Wrist" rides on it
 - **WHEN** the user renames "Arm" to "Shoulder" and saves
 - **THEN** "Shoulder" is where "Arm" was with its comment, and "Wrist" rides on "Shoulder"
+
+#### Scenario: Short values on one line
+
+- **GIVEN** a part whose nodes are 120 nodes in one assembly
+- **WHEN** the user saves
+- **THEN** each node that fits on a line of 120 characters is written on its own line, indented like the file, with no trailing commas
 
 ### Requirement: Orient a new robot's model
 

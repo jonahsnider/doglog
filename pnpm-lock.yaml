@@ -409,6 +409,9 @@ importers:
       perfect-freehand:
         specifier: 1.2.3
         version: 1.2.3
+      prettier:
+        specifier: 3.10.1
+        version: 3.10.1
       react:
         specifier: 19.3.1
         version: 19.3.1
