@@ -1,10 +1,13 @@
 // The Robot editor page's header: its title, which robot is edited, and undoing and saving
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Selector } from '@astryxdesign/core/Selector';
+import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import Redo2Icon from 'lucide-react/icons/redo-2';
 import Undo2Icon from 'lucide-react/icons/undo-2';
+import { shortcuts } from '@/commands/shortcuts';
+import { TooltipLabel } from '@/components/tooltip-label';
 import { dragRegion } from '@/desktop/title-bar';
 import { type EditorSession, hasUnsavedChanges, redo, selectRobot, undo } from '@/robot-editor/editor-state';
 import { RobotMenu } from '@/robot-editor/robot-menu';
@@ -54,22 +57,26 @@ export function EditorHeader({
 			<RobotMenu models={models} />
 			{preparing && <span {...stylex.props(styles.status)}>Preparing to highlight nodes…</span>}
 			<div {...stylex.props(styles.end)}>
-				<IconButton
-					label="Undo"
-					icon={<Undo2Icon />}
-					variant="ghost"
-					size="sm"
-					isDisabled={session.past.length === 0}
-					onClick={undo}
-				/>
-				<IconButton
-					label="Redo"
-					icon={<Redo2Icon />}
-					variant="ghost"
-					size="sm"
-					isDisabled={session.future.length === 0}
-					onClick={redo}
-				/>
+				<Tooltip content={<TooltipLabel label="Undo" shortcut={shortcuts.undo} />}>
+					<IconButton
+						label="Undo"
+						icon={<Undo2Icon />}
+						variant="ghost"
+						size="sm"
+						isDisabled={session.past.length === 0}
+						onClick={undo}
+					/>
+				</Tooltip>
+				<Tooltip content={<TooltipLabel label="Redo" shortcut={shortcuts.redo} />}>
+					<IconButton
+						label="Redo"
+						icon={<Redo2Icon />}
+						variant="ghost"
+						size="sm"
+						isDisabled={session.future.length === 0}
+						onClick={redo}
+					/>
+				</Tooltip>
 				<SaveButton unsaved={hasUnsavedChanges(session)} />
 			</div>
 		</div>
