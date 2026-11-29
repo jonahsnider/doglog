@@ -1,5 +1,6 @@
 // A row of the Robot editor's node tree, drawn like a row of Astryx's tree list, with its guide lines
 import { Icon } from '@astryxdesign/core/Icon';
+import { Tooltip } from '@astryxdesign/core/Tooltip';
 import {
 	colorVars,
 	durationVars,
@@ -11,6 +12,7 @@ import {
 import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { TreeItem, type TreeItemData, TreeItemIndicator, TreeItemLabel } from '@ui-sdk/react/tree';
+import { useState } from 'react';
 import { hoverAtom } from '@/robot-editor/editor-state';
 
 /** A row's box, 28px with compact padding, and the 2px gap between rows */
@@ -91,11 +93,28 @@ const styles = stylex.create({
 		transitionTimingFunction: easeVars['--ease-standard'],
 	},
 	chevron: { width: 16, height: 16, fontSize: 16 },
-	leaf: { flexShrink: 0, width: 16 },
+	// A pinned row's slot, see `StickyNodeRow`, hiding the rows scrolled under it
+	stickySlot: {
+		position: 'absolute',
+		insetInline: 0,
+		overflow: 'hidden',
+		backgroundColor: colorVars['--color-background-card'],
+	},
+	sticky: {
+		borderWidth: 0,
+		padding: 0,
+		backgroundColor: 'transparent',
+		color: 'inherit',
+		fontFamily: 'inherit',
+		textAlign: 'start',
+		cursor: 'pointer',
+	},
 });
 
 export type Row = {
 	readonly item: TreeItemData;
+	/** 1 at the top level */
+	readonly level: number;
 	/** Whether each node from the top level down to this row's is the last shown in its group, one more than its level */
 	readonly lasts: readonly boolean[];
 };
@@ -121,8 +140,37 @@ function Guides({ lasts }: { lasts: readonly boolean[] }) {
 	});
 }
 
+type RowLabels = {
+	/** The part claiming the node */
+	part: string | undefined;
+	/** The part whose node it's inside, which it moves with */
+	movesWith: string | undefined;
+};
+
+/** The node's name, with a tooltip of the whole name when it's cut off and the part it moves with */
+function NodeName({ label, movesWith }: { label: string; movesWith: string | undefined }) {
+	const [truncated, setTruncated] = useState(false);
+	const tooltip = [truncated ? label : undefined, movesWith === undefined ? undefined : `Moves with ${movesWith}`]
+		.filter((line) => line !== undefined)
+		.join('\n');
+	return (
+		<Tooltip content={tooltip} isEnabled={tooltip !== ''} hasHoverIndication={false}>
+			<span
+				{...stylex.props(styles.name, movesWith !== undefined && styles.inherited)}
+				onPointerEnter={(event) => setTruncated(event.currentTarget.scrollWidth > event.currentTarget.clientWidth)}
+			>
+				{label}
+			</span>
+		</Tooltip>
+	);
+}
+
+function rowPadding(level: number) {
+	return { paddingInlineStart: 8 + (level - 1) * indent };
+}
+
 export function NodeRow({
-	row: { item, lasts },
+	row: { item, lasts, level },
 	top,
 	hovered,
 	selected,
@@ -133,11 +181,7 @@ export function NodeRow({
 	top: number;
 	hovered: boolean;
 	selected: boolean;
-	/** The part claiming the node */
-	part: string | undefined;
-	/** The part whose node it's inside, which it moves with */
-	movesWith: string | undefined;
-}) {
+} & RowLabels) {
 	return (
 		<TreeItem
 			value={item.value}
@@ -150,25 +194,72 @@ export function NodeRow({
 			<Guides lasts={lasts} />
 			<div
 				{...stylex.props(styles.row, hovered && styles.hovered, selected && styles.selected)}
-				style={{ paddingInlineStart: 8 + (lasts.length - 1) * indent }}
+				style={rowPadding(level)}
 			>
 				<TreeItemLabel {...stylex.props(styles.label)}>
-					{item.children ? (
+					{/* Leaves leave out the chevron's space, so they're indented like their siblings' chevrons */}
+					{item.children && (
 						<TreeItemIndicator {...stylex.props(styles.indicator)}>
 							<Icon icon="chevronRight" size="sm" color="inherit" xstyle={styles.chevron} />
 						</TreeItemIndicator>
-					) : (
-						<span {...stylex.props(styles.leaf)} />
 					)}
-					<span
-						title={movesWith === undefined ? undefined : `Moves with ${movesWith}`}
-						{...stylex.props(styles.name, movesWith !== undefined && styles.inherited)}
-					>
-						{item.label}
-					</span>
+					<NodeName label={item.label} movesWith={movesWith} />
 				</TreeItemLabel>
 				{part !== undefined && <span {...stylex.props(styles.part)}>{part}</span>}
 			</div>
 		</TreeItem>
+	);
+}
+
+/**
+ * An expanded node pinned to the top of the tree while its nodes are scrolled under it, see `stickyRows()`. It's drawn
+ * outside the tree, which already names it to screen readers, and clicking it scrolls back to it.
+ */
+export function StickyNodeRow({
+	row: { item, lasts, level },
+	slot,
+	top,
+	hovered,
+	selected,
+	part,
+	movesWith,
+	onClick,
+}: {
+	row: Row;
+	/** Where the row is pinned when it isn't being pushed out */
+	slot: number;
+	top: number;
+	hovered: boolean;
+	selected: boolean;
+	onClick: () => void;
+} & RowLabels) {
+	return (
+		// Clipped to its slot, so a row being pushed out slides under the one above it
+		<div {...stylex.props(styles.stickySlot)} style={{ top: slot, height: rowHeight }}>
+			<button
+				type="button"
+				tabIndex={-1}
+				data-node={item.value}
+				{...stylex.props(styles.item, styles.sticky)}
+				style={{ top: top - slot, height: rowHeight }}
+				onClick={onClick}
+				onPointerEnter={() => hoverAtom.set(Number(item.value))}
+				onPointerLeave={() => hoverAtom.set(undefined)}
+			>
+				<Guides lasts={lasts} />
+				<span
+					{...stylex.props(styles.row, hovered && styles.hovered, selected && styles.selected)}
+					style={rowPadding(level)}
+				>
+					<span {...stylex.props(styles.label)}>
+						<span data-expanded="" {...stylex.props(styles.indicator)}>
+							<Icon icon="chevronRight" size="sm" color="inherit" xstyle={styles.chevron} />
+						</span>
+						<NodeName label={item.label} movesWith={movesWith} />
+					</span>
+					{part !== undefined && <span {...stylex.props(styles.part)}>{part}</span>}
+				</span>
+			</button>
+		</div>
 	);
 }

@@ -9,9 +9,10 @@ import { Tree, type TreeItemData } from '@ui-sdk/react/tree';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Matrix4 } from 'three';
 import { AppContextMenu } from '@/components/app-context-menu';
+import { rowFamilies, stickyRows } from '@/components/sticky-rows';
 import type { Claims, EditorModel } from '@/robot-editor/editor-model';
 import { hoverAtom, selectionAtom } from '@/robot-editor/editor-state';
-import { NodeRow, type Row, rowHeight } from '@/robot-editor/node-tree-row';
+import { NodeRow, type Row, rowHeight, StickyNodeRow } from '@/robot-editor/node-tree-row';
 import { nodeMenu } from '@/robot-editor/node-actions';
 import { namedParts, type RobotJson } from '@/three/project-schema';
 
@@ -23,12 +24,15 @@ const styles = stylex.create({
 		paddingInline: spacingVars['--spacing-2'],
 		paddingBottom: spacingVars['--spacing-2'],
 	},
+	// Holds the scrolling rows and the rows pinned over them
+	body: { position: 'relative', display: 'flex', flexDirection: 'column', flexShrink: 1, minHeight: 0 },
 	scroller: {
 		flexShrink: 1,
 		minHeight: 0,
 		overflowY: 'auto',
 		paddingBottom: spacingVars['--spacing-2'],
 	},
+	sticky: { position: 'absolute', insetInline: 0, top: 0, zIndex: 2 },
 	// Keeps the guides drawn over the rows inside the tree
 	rows: { position: 'relative', isolation: 'isolate' },
 });
@@ -85,7 +89,7 @@ function visibleRows(
 	const rows: Row[] = [];
 	for (const [index, item] of items.entries()) {
 		const lasts = [...above, index === items.length - 1];
-		rows.push({ item, lasts });
+		rows.push({ item, lasts, level: lasts.length });
 		if (item.children && expanded.has(item.value)) {
 			rows.push(...visibleRows(item.children, expanded, lasts));
 		}
@@ -135,12 +139,33 @@ export function NodeTree({
 		overscan: 10,
 		useFlushSync: false,
 	});
+	const families = useMemo(() => rowFamilies(rows), [rows]);
+	// Leave room to see the rows under the pinned nodes
+	const maxSticky = Math.floor((virtualizer.scrollRect?.height ?? 0) / rowHeight / 2);
+	const sticky = stickyRows(rows, families, virtualizer.scrollOffset ?? 0, maxSticky, rowHeight);
+
 	const firstSelected = rows.findIndex(({ item }) => selected.has(Number(item.value)));
+	const firstSelectedLevel = rows[firstSelected]?.level ?? 1;
 	useEffect(() => {
-		if (firstSelected !== -1) {
+		if (firstSelected === -1) {
+			return;
+		}
+		// Scrolled to the top, the row's ancestors are pinned over the rows above it
+		const top = firstSelected * rowHeight - Math.min(firstSelectedLevel - 1, maxSticky) * rowHeight;
+		if (top < (virtualizer.scrollOffset ?? 0)) {
+			virtualizer.scrollToOffset(top);
+		} else {
 			virtualizer.scrollToIndex(firstSelected, { align: 'auto' });
 		}
-	}, [virtualizer, firstSelected, shownSelection]);
+	}, [virtualizer, firstSelected, firstSelectedLevel, maxSticky, shownSelection]);
+	const labelsOf = (node: number) => {
+		const owner = claims.owner[node]!;
+		const claimer = claims.claimer[node]!;
+		return {
+			part: claimer === -1 ? undefined : partNames[claimer],
+			movesWith: owner !== -1 && claimer === -1 ? partNames[owner] : undefined,
+		};
+	};
 
 	const select = (node: number, event: Event | undefined) => {
 		const adding =
@@ -169,18 +194,19 @@ export function NodeTree({
 					onChange={setQuery}
 				/>
 			</div>
-			<div ref={container} {...stylex.props(styles.scroller)}>
-				<AppContextMenu
-					label="Node actions"
-					items={(target) => {
-						const value = target.closest<HTMLElement>('[data-node]')?.dataset['node'];
-						if (value === undefined) {
-							return [{ label: 'Collapse all', onSelect: () => setToggled(new Set()) }];
-						}
-						const node = Number(value);
-						return nodeMenu(model, claims, robot, mount, selected.has(node) ? selection : [node]);
-					}}
-				>
+			<AppContextMenu
+				label="Node actions"
+				triggerXstyle={styles.body}
+				items={(target) => {
+					const value = target.closest<HTMLElement>('[data-node]')?.dataset['node'];
+					if (value === undefined) {
+						return [{ label: 'Collapse all', onSelect: () => setToggled(new Set()) }];
+					}
+					const node = Number(value);
+					return nodeMenu(model, claims, robot, mount, selected.has(node) ? selection : [node]);
+				}}
+			>
+				<div ref={container} {...stylex.props(styles.scroller)}>
 					<Tree
 						aria-label="Model nodes"
 						mode="none"
@@ -199,8 +225,6 @@ export function NodeTree({
 						{virtualizer.getVirtualItems().map(({ index, start }) => {
 							const { item } = rows[index]!;
 							const node = Number(item.value);
-							const owner = claims.owner[node]!;
-							const claimer = claims.claimer[node]!;
 							return (
 								<NodeRow
 									key={item.value}
@@ -208,14 +232,40 @@ export function NodeTree({
 									top={start}
 									hovered={hover === node}
 									selected={selected.has(node)}
-									part={claimer === -1 ? undefined : partNames[claimer]}
-									movesWith={owner !== -1 && claimer === -1 ? partNames[owner] : undefined}
+									{...labelsOf(node)}
 								/>
 							);
 						})}
 					</Tree>
-				</AppContextMenu>
-			</div>
+				</div>
+				{sticky.length > 0 && (
+					<div
+						aria-hidden
+						{...stylex.props(styles.sticky)}
+						style={{ height: Math.max(...sticky.map(({ top }) => top + rowHeight)) }}
+						// Outside the scrolling rows, so scrolling over them is passed on
+						onWheel={(event) => container.current?.scrollBy({ top: event.deltaY })}
+					>
+						{sticky.map(({ index, top }, depth) => {
+							const row = rows[index]!;
+							const node = Number(row.item.value);
+							return (
+								<StickyNodeRow
+									key={row.item.value}
+									row={row}
+									slot={depth * rowHeight}
+									top={top}
+									hovered={hover === node}
+									selected={selected.has(node)}
+									{...labelsOf(node)}
+									// Scroll the node back to where it's pinned
+									onClick={() => virtualizer.scrollToOffset((index - depth) * rowHeight)}
+								/>
+							);
+						})}
+					</div>
+				)}
+			</AppContextMenu>
 		</div>
 	);
 }
