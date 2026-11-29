@@ -1,9 +1,9 @@
 // A robot's parts swept through their limits, see "Preview range of motion" in the Robot editor's spec
 import { Euler, Vector3 } from 'three';
-import type { Entry } from '@/data/data-store';
+import { type Entry, getEntry } from '@/data/data-store';
 import { isAngleAxis, namedParts, type PartJson, type RobotJson, transformAxes } from '@/three/project-schema';
 import { type Transform, transformMatrix } from '@/three/poses';
-import type { PartPose } from '@/three/robot-config';
+import { axisUnit, type PartPose } from '@/three/robot-config';
 
 type Axis = (typeof transformAxes)[number];
 type Pose = Record<Axis, number>;
@@ -40,6 +40,14 @@ export function limitsOf(part: PartJson): { min: Transform | undefined; max: Tra
 	return { min: transform(part.min), max: transform(part.max) };
 }
 
+/** The step of a number field in a part's unit, see `axisUnit()` */
+export function axisStep({ label }: { readonly label: string }): number {
+	if (label === '°') {
+		return 1;
+	}
+	return label === 'in' ? 0.1 : 0.01;
+}
+
 /** The axes a part moves along in the preview, the ones with both limits */
 export function sweptAxes(part: PartJson): Axis[] {
 	const { min, max } = limitsOf(part);
@@ -61,7 +69,9 @@ export function sweptPoses(robot: RobotJson, seconds: number): PartPose[] {
 		const { min, max } = limitsOf(part);
 		const swept = (axis: Axis) => min![axis]! + (max![axis]! - min![axis]!) * along;
 		if (part.axis !== undefined) {
-			return swept(part.axis);
+			// In its unit, from where the CAD placed it
+			const { scale } = axisUnit({ axis: part.axis, unit: part.unit }, getEntry(part.entry ?? ''));
+			return (swept(part.axis) - (part.rest ?? 0)) * scale;
 		}
 		const pose = cadPose(robot.parts, part);
 		for (const axis of axes) {

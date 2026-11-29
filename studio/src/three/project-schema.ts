@@ -23,6 +23,7 @@ export const isAngleAxis = (axis: TransformAxis): boolean => angles.has(axis);
 export const angleUnits = ['degrees', 'radians', 'rotations'] as const;
 export const lengthUnits = ['meters', 'inches'] as const;
 export type PartUnit = (typeof angleUnits)[number] | (typeof lengthUnits)[number];
+const turns: Partial<Record<string, number>> = { degrees: 360, radians: 2 * Math.PI, rotations: 1 };
 
 /** A path inside the project's folder, ex. `cad/robot.glb` */
 const modelPath = z
@@ -138,16 +139,15 @@ const part = z
 			.enum(transformAxes)
 			.optional()
 			.describe(
-				"The axis of the part's pivot its entry moves it along: x, y, or z slides it in meters, roll, pitch, or yaw turns it in degrees. Without one, its entry is a Pose3d, ex. for a four-bar.",
+				"The axis of the part's pivot its entry moves it along: x, y, or z slides it, and roll, pitch, or yaw turns it. Without one, its entry is a Pose3d, ex. for a four-bar.",
 			),
-		rest: z
-			.number()
-			.optional()
-			.describe("The entry's value where the CAD placed the part, in degrees or meters, 0 without it"),
+		rest: z.number().optional().describe("The entry's value where the CAD placed the part, in `unit`, 0 without it"),
 		unit: z
 			.enum([...angleUnits, ...lengthUnits])
 			.optional()
-			.describe("The unit of the entry's values, inferred from its metadata or name without it"),
+			.describe(
+				"The unit of the entry's values, `rest`, and the limits, inferred from the entry's metadata or name without it, or radians or meters when neither says",
+			),
 		parent: z
 			.string()
 			.optional()
@@ -157,13 +157,13 @@ const part = z
 			.union([z.number(), transform])
 			.optional()
 			.describe(
-				"Lower limit for the logged value on `axis` in degrees or meters, or without `axis`, for the logged pivot in the robot's coordinates or its parent's pivot frame. Each axis is optional and must be less than the corresponding max if set.",
+				"Lower limit for the logged value on `axis` in `unit`, or without `axis`, for the logged pivot in the robot's coordinates or its parent's pivot frame. Each axis is optional and must be less than the corresponding max if set.",
 			),
 		max: z
 			.union([z.number(), transform])
 			.optional()
 			.describe(
-				"Upper limit for the logged value on `axis` in degrees or meters, or without `axis`, for the logged pivot in the robot's coordinates or its parent's pivot frame. Each axis is optional and must be greater than the corresponding min if set, and within 360 degrees of it for an angle.",
+				"Upper limit for the logged value on `axis` in `unit`, or without `axis`, for the logged pivot in the robot's coordinates or its parent's pivot frame (degrees and meters). Each axis is optional and must be greater than the corresponding min if set, and within a turn of it for an angle.",
 			),
 	})
 	.superRefine(({ nodes, exclude, model, axis, rest, unit, min, max }, context) => {
@@ -186,6 +186,8 @@ const part = z
 			context.addIssue({ code: 'custom', path: ['unit'], message: `must be ${kind} on ${axis}` });
 		}
 		const limits = (limit: typeof min) => (typeof limit === 'number' && axis ? { [axis]: limit } : limit);
+		// A turn in the limits' unit, unchecked when a part with an axis reads its unit from its entry
+		const turn = axis === undefined ? 360 : (turns[unit ?? ''] ?? Infinity);
 		const lowers = limits(min);
 		const uppers = limits(max);
 		for (const each of transformAxes) {
@@ -195,8 +197,8 @@ const part = z
 			const name = (key: string) => (axis === undefined ? `${key}.${each}` : key);
 			if (lower !== undefined && upper !== undefined && lower >= upper) {
 				context.addIssue({ code: 'custom', path: path('min'), message: `must be less than ${name('max')}` });
-			} else if (lower !== undefined && upper !== undefined && angles.has(each) && upper - lower > 360) {
-				context.addIssue({ code: 'custom', path: path('max'), message: `must be within 360 of ${name('min')}` });
+			} else if (lower !== undefined && upper !== undefined && angles.has(each) && upper - lower > turn) {
+				context.addIssue({ code: 'custom', path: path('max'), message: `must be within a turn of ${name('min')}` });
 			}
 		}
 	});

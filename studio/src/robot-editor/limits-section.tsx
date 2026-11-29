@@ -1,12 +1,14 @@
-// The Robot editor's inspector section for a part's limits, which clamp its logged pose and are swept in the preview
+// The Robot editor's inspector section for a part's limits, which clamp its logged value and are swept in the preview
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
 import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields';
-import { cadPose, limitsOf, sweptAxes } from '@/robot-editor/motion';
+import { axisStep, cadPose, limitsOf, sweptAxes } from '@/robot-editor/motion';
 import { round } from '@/robot-editor/part-edits';
-import { type PartJson, type RobotJson, transformAxes } from '@/three/project-schema';
+import { useEntry } from '@/data/data-store';
+import { isAngleAxis, type PartJson, type RobotJson, transformAxes } from '@/three/project-schema';
+import { axisUnit } from '@/three/robot-config';
 import type { Transform } from '@/three/poses';
 
 const styles = stylex.create({
@@ -22,15 +24,15 @@ const styles = stylex.create({
 
 type Axis = (typeof transformAxes)[number];
 
-const axes: Record<Axis, { label: string; step: number; added: number }> = {
-	x: { label: 'X (m)', step: 0.01, added: 0.1 },
-	y: { label: 'Y (m)', step: 0.01, added: 0.1 },
-	z: { label: 'Z (m)', step: 0.01, added: 0.1 },
-	roll: { label: 'Roll (°)', step: 1, added: 90 },
-	pitch: { label: 'Pitch (°)', step: 1, added: 90 },
-	yaw: { label: 'Yaw (°)', step: 1, added: 90 },
+/** Names of the axes, and how far past where the CAD placed a part a new limit goes, in degrees or meters */
+const axes: Record<Axis, { name: string; added: number }> = {
+	x: { name: 'X', added: 0.1 },
+	y: { name: 'Y', added: 0.1 },
+	z: { name: 'Z', added: 0.1 },
+	roll: { name: 'Roll', added: 90 },
+	pitch: { name: 'Pitch', added: 90 },
+	yaw: { name: 'Yaw', added: 90 },
 };
-const angles = new Set<Axis>(['roll', 'pitch', 'yaw']);
 
 /** A limit with an axis set or left out, leaving out the limit when it has no axes */
 function withAxis(limit: Transform | undefined, axis: Axis, value: number | undefined): Transform | undefined {
@@ -53,7 +55,13 @@ export function LimitsSection({
 	part: PartJson;
 	onChange: (update: (json: PartJson) => PartJson) => void;
 }) {
+	const entry = useEntry(part.entry ?? '');
 	const { min, max } = limitsOf(part);
+	// A part with an axis has limits in its unit, and otherwise in degrees and meters
+	const unitOf = (axis: Axis) =>
+		part.axis === undefined
+			? { scale: 1, label: isAngleAxis(axis) ? '°' : 'm' }
+			: axisUnit({ axis: part.axis, unit: part.unit }, entry);
 	// A part with an axis only has limits on it
 	const limitable = part.axis === undefined ? transformAxes : [part.axis];
 	const limited = limitable.filter((axis) => min?.[axis] !== undefined || max?.[axis] !== undefined);
@@ -74,11 +82,13 @@ export function LimitsSection({
 					<span {...stylex.props(styles.heading)}>Min</span>
 					<span {...stylex.props(styles.heading)}>Max</span>
 					{limited.map((axis) => {
-						const { label, step } = axes[axis];
+						const unit = unitOf(axis);
+						const label = `${axes[axis].name} (${unit.label})`;
+						const step = axisStep(unit);
 						const lower = min?.[axis];
 						const upper = max?.[axis];
 						// Limits are apart, and angles within a turn of each other
-						const turn = angles.has(axis) ? 360 : undefined;
+						const turn = isAngleAxis(axis) ? 360 / unit.scale : undefined;
 						return [
 							<span key={`${axis}-label`} {...stylex.props(styles.axis)}>
 								{label}
@@ -121,7 +131,7 @@ export function LimitsSection({
 					isLabelHidden
 					size="sm"
 					placeholder="Add a limit…"
-					options={unlimited.map((axis) => ({ value: axis, label: axes[axis].label }))}
+					options={unlimited.map((axis) => ({ value: axis, label: `${axes[axis].name} (${unitOf(axis).label})` }))}
 					onChange={(value) => {
 						const axis = transformAxes.find((option) => option === value);
 						if (axis !== undefined) {
@@ -130,7 +140,7 @@ export function LimitsSection({
 							onChange((json) => ({
 								...json,
 								min: limitWith(json, 'min', axis, from),
-								max: limitWith(json, 'max', axis, round(from + axes[axis].added)),
+								max: limitWith(json, 'max', axis, round(from + axes[axis].added / unitOf(axis).scale)),
 							}));
 						}
 					}}

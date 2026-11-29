@@ -7,6 +7,7 @@ import type { Entry } from '@/data/data-store';
 import { structField } from '@/data/struct-fields';
 import { inferAngleUnit, inferUnit, toRadians } from '@/data/units';
 import {
+	angleUnits,
 	type DeviceNames,
 	defaultRobotDimensions,
 	isAngleAxis,
@@ -22,8 +23,8 @@ import {
 import { poseMatrix, type Transform, transformMatrix } from '@/three/poses';
 
 /**
- * How a part moves: by a number on one `axis` of its pivot, measured from `rest` in degrees or meters, or without one, by
- * a pose placing its pivot. Limits are numbers on the axis, or transforms for the pivot.
+ * How a part moves: by a number on one `axis` of its pivot, measured from `rest`, or without one, by a pose placing its
+ * pivot. Limits are numbers on the axis, or transforms for the pivot. Numbers are in its unit, see `axisUnit()`.
  */
 type PartMotion =
 	| {
@@ -35,7 +36,7 @@ type PartMotion =
 	  }
 	| { readonly axis: undefined; readonly min: Transform | undefined; readonly max: Transform | undefined };
 
-/** A part's logged value: a pose placing its pivot, or a number in degrees or meters on its axis */
+/** A part's logged value: a pose placing its pivot, or for a part with an axis, its move from rest in degrees or meters */
 export type PartPose = Matrix4 | number | undefined;
 
 /** A moving part of a robot, and how it's placed */
@@ -60,12 +61,12 @@ type RobotPart = {
 const angleAxes = new Set<string>(['roll', 'pitch', 'yaw']);
 
 /**
- * An angle in degrees within its limits. Between two limits, it's turned by whole turns to the nearest it can be to
- * them first, so a turret limited to -270 to -90 keeps 120 as -240.
+ * An angle within its limits, in a unit with `turn` in a whole turn. Between two limits, it's turned by whole turns to
+ * the nearest it can be to them first, so a turret limited to -270° to -90° keeps 120° as -240°.
  */
-function clampAngle(degrees: number, lower = -Infinity, upper = Infinity): number {
+function clampAngle(angle: number, lower = -Infinity, upper = Infinity, turn = 360): number {
 	const middle = (lower + upper) / 2;
-	const turned = Number.isFinite(middle) ? degrees - Math.round((degrees - middle) / 360) * 360 : degrees;
+	const turned = Number.isFinite(middle) ? angle - Math.round((angle - middle) / turn) * turn : angle;
 	return Math.max(lower, Math.min(upper, turned));
 }
 
@@ -127,17 +128,38 @@ export function robotParts(parts: readonly NamedPartJson[], mount: Matrix4): Rob
 
 const limitTransform = (limit: NamedPartJson['min']) => (typeof limit === 'object' ? limit : undefined);
 
-/** A move of `amount` degrees or meters along an axis */
-function axisMatrix(axis: TransformAxis, amount: number): Matrix4 {
-	return transformMatrix({ [axis]: amount });
+/** The unit of a part's entry, value in CAD, and limits, as degrees or meters in one, and its short label */
+type AxisUnit = { readonly scale: number; readonly label: string };
+
+const angleUnitLabels: Record<(typeof angleUnits)[number], string> = { degrees: '°', radians: 'rad', rotations: 'rot' };
+
+/**
+ * The unit of a part with an axis: its `unit`, or its entry's, see `inferAngleUnit()` and `inferUnit()`. Angles default
+ * to radians and lengths to meters.
+ */
+export function axisUnit(
+	{ axis, unit }: { readonly axis: TransformAxis; readonly unit?: PartUnit | undefined },
+	entry: PartEntryInfo | undefined,
+): AxisUnit {
+	if (isAngleAxis(axis)) {
+		const angle = angleUnits.find((each) => each === unit) ?? (entry ? inferAngleUnit(entry) : 'radians');
+		return { scale: degrees(toRadians(1, angle)), label: angleUnitLabels[angle] };
+	}
+	if (unit !== undefined) {
+		return unit === 'inches' ? { scale: 0.0254, label: 'in' } : { scale: 1, label: 'm' };
+	}
+	const inferred = entry && inferUnit(entry);
+	return inferred?.measure === 'length' ? { scale: inferred.scale, label: inferred.label } : { scale: 1, label: 'm' };
 }
 
-/** A part's place relative to its pivot's frame where the CAD placed it, or its value on its axis within its limits */
-function axisPlacement(motion: PartMotion & { axis: TransformAxis }, value: number): Matrix4 {
+/** A part's move from rest in degrees or meters, for its `value` on its axis in its unit, clamped to its limits */
+function axisMove(motion: PartMotion & { axis: TransformAxis }, value: number, unit: AxisUnit): number {
 	const lower = motion.min ?? -Infinity;
 	const upper = motion.max ?? Infinity;
-	const clamped = isAngleAxis(motion.axis) ? clampAngle(value, lower, upper) : Math.max(lower, Math.min(upper, value));
-	return axisMatrix(motion.axis, clamped - motion.rest);
+	const clamped = isAngleAxis(motion.axis)
+		? clampAngle(value, lower, upper, 360 / unit.scale)
+		: Math.max(lower, Math.min(upper, value));
+	return (clamped - motion.rest) * unit.scale;
 }
 
 /**
@@ -159,7 +181,7 @@ export function placeRobotParts(parts: readonly RobotPart[], poses: readonly Par
 		const { motion } = part;
 		let local = placed;
 		if (typeof pose === 'number' && motion.axis !== undefined) {
-			local = placed.clone().multiply(axisPlacement(motion, pose));
+			local = placed.clone().multiply(transformMatrix({ [motion.axis]: pose }));
 		} else if (typeof pose === 'object') {
 			// A pose moves a part with an axis too, without its limits on the axis
 			local = motion.axis === undefined ? clampPose(motion, pose) : pose.clone();
@@ -174,35 +196,18 @@ export function placeRobotParts(parts: readonly RobotPart[], poses: readonly Par
 /** A logged value of the entry moving a part, see `partPoses()` */
 export type PartValue = { readonly value: unknown; readonly entry: PartEntryInfo | undefined };
 
-/** What a part's unit is inferred from, see `inferAngleUnit()` */
+/** What a part's unit is inferred from, see `axisUnit()` */
 type PartEntryInfo = Pick<Entry, 'name' | 'kind' | 'metadata'>;
-
-/** A number logged for a part with an axis in degrees or meters, in its `unit`, or the entry's */
-function axisValue(
-	motion: PartMotion & { axis: TransformAxis },
-	value: number,
-	entry: PartEntryInfo | undefined,
-): number {
-	if (isAngleAxis(motion.axis)) {
-		const unit =
-			motion.unit === 'degrees' || motion.unit === 'radians' || motion.unit === 'rotations' ? motion.unit : undefined;
-		return degrees(toRadians(value, unit ?? (entry ? inferAngleUnit(entry) : 'radians')));
-	}
-	if (motion.unit !== undefined) {
-		return motion.unit === 'inches' ? value * 0.0254 : value;
-	}
-	const unit = entry && inferUnit(entry);
-	return unit?.measure === 'length' ? value * unit.scale : value;
-}
 
 /** A part's pose from a logged value: a `Pose3d`, or for a part with an axis, a number or a `Rotation2d` on an angle */
 function partPose({ motion }: RobotPart, { value, entry }: PartValue): PartPose {
 	if (motion.axis !== undefined && typeof value === 'number') {
-		return axisValue(motion, value, entry);
+		return axisMove(motion, value, axisUnit(motion, entry));
 	}
 	const radians = structField(value, 'value');
 	if (motion.axis !== undefined && isAngleAxis(motion.axis) && typeof radians === 'number') {
-		return degrees(radians);
+		const unit = axisUnit(motion, entry);
+		return axisMove(motion, degrees(radians) / unit.scale, unit);
 	}
 	return poseMatrix(value);
 }

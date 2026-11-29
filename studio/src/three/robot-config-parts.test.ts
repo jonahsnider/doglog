@@ -47,8 +47,16 @@ test('parts with an axis turn or slide by their values in their units, from rest
 					min: 10,
 					max: 40,
 				},
-				// Tilted 30° down toward the front
-				Intake: { nodes: [{ path: ['Intake <1>'] }], origin: { x: 0.3, z: 0.2, pitch: 30 }, axis: 'x' },
+				Wrist: { nodes: [{ path: ['Wrist <1>'] }], origin: { x: 0.1, z: 0.5 }, axis: 'pitch' },
+				// Tilted 30° down toward the front, fully out in the CAD
+				Intake: {
+					nodes: [{ path: ['Intake <1>'] }],
+					origin: { x: 0.3, z: 0.2, pitch: 30 },
+					axis: 'x',
+					rest: 12,
+					min: 0,
+					max: 12,
+				},
 			},
 		}),
 	);
@@ -68,12 +76,15 @@ test('parts with an axis turn or slide by their values in their units, from rest
 	// Up to its upper limit, 30° past rest
 	expect(hood(50)).toEqual([0.273, 0, 0.4]);
 	// Radians without a unit, and 30° as a Rotation2d
-	expect(hood(0.5235987756, '/Hood/Angle')).toEqual([0.288, 0, 0.432]);
-	expect(hood({ value: Math.PI / 6 }, '/Hood/Rotation')).toEqual([0.288, 0, 0.432]);
+	const wrist = (value: unknown, name: string) => placed(place('Wrist', value, name)[1]!, new Vector3(0.3, 0, 0.5));
+	expect(wrist(0.5235987756, '/Wrist/Angle')).toEqual([0.273, 0, 0.4]);
+	expect(wrist({ value: Math.PI / 6 }, '/Wrist/Rotation')).toEqual([0.273, 0, 0.4]);
 
-	const [, intake] = place('Intake', 10, '/Intake/DeployLengthInches');
-	// 0.254 m out along its tilted X axis
-	expect(placed(intake!, new Vector3(0.3, 0, 0.2))).toEqual([0.52, 0, 0.073]);
+	// Its value in CAD and limits are in inches too: 2 in back from fully out along its tilted X axis, and stowed
+	const intake = (value: number) =>
+		placed(place('Intake', value, '/Intake/DeployLengthInches')[2]!, new Vector3(0.3, 0, 0.2));
+	expect(intake(10)).toEqual([0.256, 0, 0.225]);
+	expect(intake(-5)).toEqual([0.036, 0, 0.352]);
 });
 
 test.each([
@@ -103,8 +114,8 @@ test.each([
 	],
 	[{ Arm: { model: 'a.glb', rest: 5 } }, 'robots.0.parts.Arm.rest in doglog.jsonc: needs an axis'],
 	[
-		{ Arm: { model: 'a.glb', axis: 'yaw', min: -270, max: 100 } },
-		'robots.0.parts.Arm.max in doglog.jsonc: must be within 360 of min',
+		{ Arm: { model: 'a.glb', axis: 'yaw', unit: 'rotations', min: -0.75, max: 0.3 } },
+		'robots.0.parts.Arm.max in doglog.jsonc: must be within a turn of min',
 	],
 ])('explains invalid parts: %o', async (parts, message) => {
 	await expect(readRobotConfigs(project({ parts }))).rejects.toThrow(message);

@@ -4,6 +4,7 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { type Entry, useEntry } from '@/data/data-store';
 import { inferAngleUnit, inferUnit } from '@/data/units';
 import { FieldPair, InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields';
+import { axisStep } from '@/robot-editor/motion';
 import { round } from '@/robot-editor/part-edits';
 import {
 	angleUnits,
@@ -13,6 +14,7 @@ import {
 	type PartUnit,
 	type TransformAxis,
 } from '@/three/project-schema';
+import { axisUnit } from '@/three/robot-config';
 
 const poseNote = "Its linked entry is a Pose3d placing its pivot, for a mechanism that doesn't move on one axis.";
 
@@ -45,16 +47,55 @@ function entryUnit(axis: TransformAxis, entry: Entry | undefined): string {
 	return unit?.measure === 'length' ? unit.label : 'meters';
 }
 
-export function MotionSection({
-	part,
-	onChange,
-}: {
-	part: PartJson;
-	onChange: (update: (json: PartJson) => PartJson) => void;
-}) {
+type Change = (update: (json: PartJson) => PartJson) => void;
+
+/** A part with an axis's value in CAD and unit, which its limits are in too */
+function AxisFields({ part, axis, onChange }: { part: PartJson; axis: TransformAxis; onChange: Change }) {
 	const entry = useEntry(part.entry ?? '');
+	const current = axisUnit({ axis, unit: part.unit }, entry);
+	return (
+		<FieldPair>
+			<NumberInput
+				label={`Value in CAD (${current.label})`}
+				size="sm"
+				step={axisStep(current)}
+				value={part.rest ?? 0}
+				// Left out of the config when it's 0
+				onChange={(value) =>
+					onChange((json) => ({ ...json, rest: value === null || value === 0 ? undefined : round(value) }))
+				}
+			/>
+			<Selector
+				label="Unit"
+				size="sm"
+				value={part.unit ?? 'entry'}
+				options={[
+					{ value: 'entry', label: `From entry, ${entryUnit(axis, entry)}` },
+					...(isAngleAxis(axis) ? angleUnits : lengthUnits).map((unit) => ({
+						value: unit,
+						label: unit.charAt(0).toUpperCase() + unit.slice(1),
+					})),
+				]}
+				onChange={(value) => {
+					const unit = [...angleUnits, ...lengthUnits].find((option): option is PartUnit => option === value);
+					// Its value in CAD and limits stay where they are, in the new unit
+					const factor = current.scale / axisUnit({ axis, unit }, entry).scale;
+					const convert = (number: PartJson['min']) => (typeof number === 'number' ? round(number * factor) : number);
+					onChange((json) => ({
+						...json,
+						unit,
+						rest: json.rest === undefined ? undefined : round(json.rest * factor),
+						min: convert(json.min),
+						max: convert(json.max),
+					}));
+				}}
+			/>
+		</FieldPair>
+	);
+}
+
+export function MotionSection({ part, onChange }: { part: PartJson; onChange: Change }) {
 	const { axis } = part;
-	const angle = axis !== undefined && isAngleAxis(axis);
 	return (
 		<InspectorSection title="Motion">
 			<Selector
@@ -73,34 +114,7 @@ export function MotionSection({
 			{axis === undefined ? (
 				<InspectorNote>{poseNote}</InspectorNote>
 			) : (
-				<FieldPair>
-					<NumberInput
-						label={angle ? 'Value in CAD (°)' : 'Value in CAD (m)'}
-						size="sm"
-						step={angle ? 1 : 0.01}
-						value={part.rest ?? 0}
-						// Left out of the config when it's 0
-						onChange={(value) =>
-							onChange((json) => ({ ...json, rest: value === null || value === 0 ? undefined : round(value) }))
-						}
-					/>
-					<Selector
-						label="Unit"
-						size="sm"
-						value={part.unit ?? 'entry'}
-						options={[
-							{ value: 'entry', label: `From entry, ${entryUnit(axis, entry)}` },
-							...(angle ? angleUnits : lengthUnits).map((unit) => ({
-								value: unit,
-								label: unit.charAt(0).toUpperCase() + unit.slice(1),
-							})),
-						]}
-						onChange={(value) => {
-							const unit = [...angleUnits, ...lengthUnits].find((option): option is PartUnit => option === value);
-							onChange((json) => ({ ...json, unit }));
-						}}
-					/>
-				</FieldPair>
+				<AxisFields part={part} axis={axis} onChange={onChange} />
 			)}
 		</InspectorSection>
 	);

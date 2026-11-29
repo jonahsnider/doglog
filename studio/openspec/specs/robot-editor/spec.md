@@ -297,7 +297,7 @@ The inspector SHALL show the robot's `dimensions`, and offer "Use whole model as
 
 ### Requirement: Part motion
 
-The inspector SHALL let the user pick how a part moves: "Turns around X", "Y", or "Z", or "Slides along X", "Y", or "Z" of its pivot, its [`axis`](../widget-robot/spec.md#requirement-part-axis), or "Follows a pose" without one. A new part MUST turn around Y. With an axis, it SHALL show `rest` as "Value in CAD" and its unit, inferred from the linked entry unless picked. The selected part's pivot MUST show its axis, as a ring for a turn and an arrow for a slide.
+The inspector SHALL let the user pick how a part moves: "Turns around X", "Y", or "Z", or "Slides along X", "Y", or "Z" of its pivot, its [`axis`](../widget-robot/spec.md#requirement-part-axis), or "Follows a pose" without one. A new part MUST turn around Y. The selected part's pivot MUST show its axis, as a ring for a turn and an arrow for a slide.
 
 #### Scenario: Tilted deploy
 
@@ -311,9 +311,19 @@ The inspector SHALL let the user pick how a part moves: "Turns around X", "Y", o
 - **WHEN** the user picks "Follows a pose"
 - **THEN** the part has no `axis`, and its linked log entry completes `Pose3d` entries
 
+### Requirement: Part unit
+
+With an axis, the inspector SHALL show `rest` as "Value in CAD" next to the part's [unit](../widget-robot/spec.md#requirement-part-axis-units), inferred from the linked entry unless picked, and its limits in that unit. Picking another unit MUST convert `rest` and the limits, so the part stays where it was.
+
+#### Scenario: Switch to inches
+
+- **GIVEN** the part "Intake" slides along X with a value in CAD of 0.3048 m, and limits of 0 m to 0.3048 m
+- **WHEN** the user picks inches
+- **THEN** its value in CAD is 12 in, and its limits 0 in to 12 in
+
 ### Requirement: Set a part's limits
 
-The inspector SHALL show the selected part's [limits](../widget-robot/spec.md#requirement-part-limits) for the axes that have one, as a minimum and a maximum that can each be cleared, and offer to add a limit on another axis, or only on its `axis` when it has one. A new limit MUST start where the CAD placed the part, its `rest` for an axis, with the maximum 0.1 m or 90° past it. The fields MUST NOT accept a minimum that isn't less than the maximum, or angle limits more than 360° apart.
+The inspector SHALL show the selected part's [limits](../widget-robot/spec.md#requirement-part-limits) for the axes that have one, as a minimum and a maximum that can each be cleared, and offer to add a limit on another axis, or only on its `axis` when it has one. A new limit MUST start where the CAD placed the part, its `rest` for an axis, with the maximum 0.1 m or 90° past it. The fields MUST NOT accept a minimum that isn't less than the maximum, or angle limits more than a turn apart.
 
 #### Scenario: Limit the hood
 
@@ -323,7 +333,7 @@ The inspector SHALL show the selected part's [limits](../widget-robot/spec.md#re
 
 #### Scenario: Limit a hood that turns
 
-- **GIVEN** the part "Hood" turns around Y with `"rest": 10`, and has no limits
+- **GIVEN** the part "Hood" turns around Y in degrees with `"rest": 10`, and has no limits
 - **WHEN** the user adds its limits
 - **THEN** its `min` is 10 and its `max` is 100
 

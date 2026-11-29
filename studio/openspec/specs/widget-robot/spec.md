@@ -526,8 +526,8 @@ A part with an `axis` SHALL be moved by a number: `x`, `y`, or `z` slides its pi
 
 #### Scenario: Raise the hood
 
-- **GIVEN** a part "Hood" with `"axis": "pitch"` and `"rest": 10`
-- **WHEN** its entry is 25°
+- **GIVEN** a part "Hood" with `"axis": "pitch"`, `"unit": "degrees"`, and `"rest": 10`
+- **WHEN** its entry is 25
 - **THEN** the hood is drawn turned 15° around its pivot's Y axis from where the CAD placed it
 
 #### Scenario: Deploy at an angle
@@ -543,13 +543,19 @@ A part with an `axis` SHALL be moved by a number: `x`, `y`, or `z` slides its pi
 
 ### Requirement: Part axis units
 
-A part's number SHALL be read in its `unit` when it has one: `degrees`, `radians`, or `rotations` for an angle axis, and `meters` or `inches` for a length axis. Otherwise it MUST be read in the entry's [unit](../entry-units/spec.md), as angles or lengths are elsewhere, with lengths in meters when the entry doesn't say. A part with an angle axis MAY also be moved by a `Rotation2d` entry. `rest` and limits SHALL be in degrees or meters.
+A part's number SHALL be read in its `unit` when it has one: `degrees`, `radians`, or `rotations` for an angle axis, and `meters` or `inches` for a length axis. Otherwise it MUST be read in the entry's [unit](../entry-units/spec.md), as angles or lengths are elsewhere, with lengths in meters when the entry doesn't say. A part with an angle axis MAY also be moved by a `Rotation2d` entry. `rest` and [limits on the axis](#requirement-limits-on-an-axis) MUST be in the same unit as its number.
 
 #### Scenario: Inches in the name
 
 - **GIVEN** a part with `"axis": "x"` and the entry `/Intake/DeployLengthInches`, without unit metadata
 - **WHEN** the entry is 8
 - **THEN** the part slides 0.2032 m
+
+#### Scenario: Stow an intake that's out in the CAD
+
+- **GIVEN** a part with `"axis": "x"`, `"unit": "inches"`, `"rest": 11.8`, `"min": 0`, and `"max": 11.8`
+- **WHEN** its entry is 0
+- **THEN** the part is drawn 0.2997 m back from where the CAD placed it
 
 ### Requirement: Part roles
 
@@ -668,12 +674,12 @@ A part MAY specify `min`, `max`, or both for its logged pivot. Each limit gives 
 
 ### Requirement: Limits on an axis
 
-A part with an [`axis`](#requirement-part-axis) SHALL give `min` and `max` as numbers on that axis, in degrees or meters, limiting its value, not its value minus `rest`. They follow the rules of [part limits](#requirement-part-limits) for that axis. A part with an `axis` MUST NOT give limits as transforms, and one without MUST NOT give them as numbers.
+A part with an [`axis`](#requirement-part-axis) SHALL give `min` and `max` as numbers on that axis, in its [unit](#requirement-part-axis-units), limiting its value, not its value minus `rest`. They follow the rules of [part limits](#requirement-part-limits) for that axis, with angle limits at most a turn apart only checked when the part gives its `unit`. A part with an `axis` MUST NOT give limits as transforms, and one without MUST NOT give them as numbers.
 
 #### Scenario: Hood stops
 
-- **GIVEN** a part "Hood" with `"axis": "pitch"`, `"rest": 10`, `"min": 10`, and `"max": 40`
-- **WHEN** its entry is 50°
+- **GIVEN** a part "Hood" with `"axis": "pitch"`, `"unit": "degrees"`, `"rest": 10`, `"min": 10`, and `"max": 40`
+- **WHEN** its entry is 50
 - **THEN** the hood is drawn turned 30° from where the CAD placed it
 
 ### Requirement: Draw parts within their limits
