@@ -8,26 +8,27 @@ import { useVirtualizer } from '@tanstack/react-virtual'; // oxlint-disable stud
 import { Tree, type TreeItemData } from '@ui-sdk/react/tree';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Matrix4 } from 'three';
-import { AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
+import { AppContextMenu } from '@/components/app-context-menu';
 import type { Claims, EditorModel } from '@/robot-editor/editor-model';
 import { hoverAtom, selectionAtom } from '@/robot-editor/editor-state';
 import { NodeRow, type Row, rowHeight } from '@/robot-editor/node-tree-row';
-import {
-	centerModelOn,
-	claimProblem,
-	isCenteredOn,
-	isSizeOf,
-	makePart,
-	setDimensionsFrom,
-} from '@/robot-editor/node-actions';
-import { newPartName } from '@/robot-editor/part-edits';
+import { nodeMenu } from '@/robot-editor/node-actions';
 import { namedParts, type RobotJson } from '@/three/project-schema';
 
 const styles = stylex.create({
 	// As tall as its rows, up to the panel it's in
 	tree: { display: 'flex', flexDirection: 'column', minHeight: 0 },
-	search: { flexShrink: 0, paddingInline: spacingVars['--spacing-2'], paddingBottom: spacingVars['--spacing-2'] },
-	scroller: { flexShrink: 1, minHeight: 0, overflowY: 'auto', paddingBottom: spacingVars['--spacing-2'] },
+	search: {
+		flexShrink: 0,
+		paddingInline: spacingVars['--spacing-2'],
+		paddingBottom: spacingVars['--spacing-2'],
+	},
+	scroller: {
+		flexShrink: 1,
+		minHeight: 0,
+		overflowY: 'auto',
+		paddingBottom: spacingVars['--spacing-2'],
+	},
 	// Keeps the guides drawn over the rows inside the tree
 	rows: { position: 'relative', isolation: 'isolate' },
 });
@@ -90,54 +91,6 @@ function visibleRows(
 		}
 	}
 	return rows;
-}
-
-/** What can be done with nodes from their menu, the right-clicked one or the selection it's in */
-function nodeMenu(
-	model: EditorModel,
-	claims: Claims,
-	robot: RobotJson,
-	mount: Matrix4,
-	nodes: readonly number[],
-): MenuEntry[] {
-	const select = () => selectionAtom.set({ nodes, part: undefined });
-	const problem = claimProblem(model, claims, robot, nodes);
-	const claimer = nodes.length === 1 ? claims.claimer[nodes[0]!]! : -1;
-	const part = claimer === -1 ? undefined : namedParts(robot.parts)[claimer]!.name;
-	const them = nodes.length === 1 ? 'it' : 'them';
-	return [
-		part === undefined
-			? {
-					label: 'Make part',
-					disabled: problem !== undefined,
-					description: problem,
-					onSelect: () => makePart(model, claims, robot, nodes, mount, newPartName(robot)),
-				}
-			: { label: `Select ${part}`, onSelect: () => selectionAtom.set({ nodes: claims.claimed[claimer]!, part }) },
-		'separator',
-		{
-			label: `Center the model on ${them}`,
-			disabled: isCenteredOn(model, nodes, mount),
-			onSelect: () => {
-				select();
-				centerModelOn(model, nodes);
-			},
-		},
-		{
-			label: "Use as the robot's dimensions",
-			disabled: isSizeOf(model, robot, nodes, mount),
-			onSelect: () => {
-				select();
-				setDimensionsFrom(model, nodes, mount);
-			},
-		},
-		...(nodes.length === 1
-			? [
-					'separator' as const,
-					{ label: 'Copy name', onSelect: () => void navigator.clipboard.writeText(model.nodes[nodes[0]!]!.name) },
-				]
-			: []),
-	];
 }
 
 export function NodeTree({

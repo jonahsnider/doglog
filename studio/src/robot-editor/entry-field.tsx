@@ -30,10 +30,10 @@ export function EntryField({
 	};
 	return (
 		<Typeahead
-			label="Entry"
+			label="Linked log entry"
 			size="sm"
 			width="100%"
-			placeholder="None, moved by its index"
+			placeholder="/Robot/Arm/Position"
 			searchSource={source}
 			debounceMs={0}
 			hasEntriesOnFocus

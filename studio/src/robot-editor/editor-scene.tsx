@@ -4,7 +4,7 @@ import { useSelector } from '@tanstack/react-store';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { type Camera, type Group, type Matrix4, type Mesh, Raycaster, Vector2, type Vector3 } from 'three';
 import { type Claims, type EditorModel, pickedNode } from '@/robot-editor/editor-model';
-import { editRobot, hoverAtom, selectionAtom, snapAtom } from '@/robot-editor/editor-state';
+import { editRobot, hoverAtom, menuNodesAtom, selectionAtom, snapAtom } from '@/robot-editor/editor-state';
 import { BoxSelect } from '@/robot-editor/box-select';
 import { EditorGizmo } from '@/robot-editor/gizmo';
 import { MotionPreview } from '@/robot-editor/motion-preview';
@@ -34,9 +34,37 @@ function hitAt(
 	return { node: hit.object.geometry.getAttribute('node').getX(hit.face.a), point: hit.point };
 }
 
+/** Whether a node is selected or inside a selected node */
+function inSelection(model: EditorModel, node: number, selection: ReadonlySet<number>): boolean {
+	for (let current: number | undefined = node; current !== undefined; current = model.nodes[current]!.parent) {
+		if (selection.has(current)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/** Sets the nodes the 3D view's menu acts on: the selection when it was right-clicked, or the node right-clicked, which is selected */
+function pickForMenu(model: EditorModel, node: number | undefined): void {
+	const { nodes } = selectionAtom.get();
+	if (node === undefined) {
+		menuNodesAtom.set(undefined);
+		return;
+	}
+	const selection = new Set(nodes);
+	if (inSelection(model, node, selection)) {
+		menuNodesAtom.set(nodes);
+	} else {
+		const picked = pickedNode(model, node, selection);
+		selectionAtom.set({ nodes: [picked], part: undefined });
+		menuNodesAtom.set([picked]);
+	}
+}
+
 /**
  * Pick nodes by clicking, or snap a part's pivot to the point clicked, see `snapAtom`, and set the hovered node while
- * the pointer is over the robot. Clicks on the gizmo's handles, which set `gizmoPressedRef`, are left to it.
+ * the pointer is over the robot. Right-clicking picks the nodes for the 3D view's menu, and double-clicking the robot
+ * doesn't reset the view. Clicks on the gizmo's handles, which set `gizmoPressedRef`, are left to it.
  */
 function Picker({
 	model,
@@ -52,24 +80,37 @@ function Picker({
 	const { gl, camera } = useThree();
 	useEffect(() => {
 		const canvas = gl.domElement;
-		const pointerOf = (event: PointerEvent) => {
+		const pointerOf = (event: MouseEvent) => {
 			const rect = canvas.getBoundingClientRect();
 			return new Vector2(
 				((event.clientX - rect.left) / rect.width) * 2 - 1,
 				-((event.clientY - rect.top) / rect.height) * 2 + 1,
 			);
 		};
-		let down: { x: number; y: number } | undefined;
+		let down: { x: number; y: number; button: number } | undefined;
 		const onPointerDown = (event: PointerEvent) => {
-			down = event.button === 0 ? { x: event.clientX, y: event.clientY } : undefined;
+			down = { x: event.clientX, y: event.clientY, button: event.button };
 		};
+		// Before the scene opens its menu when the right button is released
 		const onPointerUp = (event: PointerEvent) => {
 			const onGizmo = gizmoPressedRef.current;
 			gizmoPressedRef.current = false;
-			if (onGizmo || down === undefined || Math.hypot(event.clientX - down.x, event.clientY - down.y) > clickSlop) {
+			const pressed = down;
+			down = undefined;
+			if (
+				onGizmo ||
+				pressed?.button !== event.button ||
+				Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > clickSlop
+			) {
 				return;
 			}
-			down = undefined;
+			if (event.button === 2) {
+				pickForMenu(model, hitAt(meshes, pointerOf(event), camera)?.node);
+				return;
+			}
+			if (event.button !== 0) {
+				return;
+			}
 			const hit = hitAt(meshes, pointerOf(event), camera);
 			const snapping = snapAtom.get();
 			if (snapping !== undefined) {
@@ -106,12 +147,20 @@ function Picker({
 			hoverAtom.set(node === undefined ? undefined : pickedNode(model, node, new Set(selectionAtom.get().nodes)));
 		};
 		const onPointerLeave = () => hoverAtom.set(undefined);
+		// The scene resets its view on double-click, which is only for empty space around the robot
+		const onDoubleClick = (event: MouseEvent) => {
+			if (hitAt(meshes, pointerOf(event), camera)) {
+				event.stopPropagation();
+			}
+		};
 		canvas.addEventListener('pointerdown', onPointerDown);
+		canvas.addEventListener('dblclick', onDoubleClick);
 		canvas.addEventListener('pointerup', onPointerUp);
 		canvas.addEventListener('pointermove', onPointerMove);
 		canvas.addEventListener('pointerleave', onPointerLeave);
 		return () => {
 			canvas.removeEventListener('pointerdown', onPointerDown);
+			canvas.removeEventListener('dblclick', onDoubleClick);
 			canvas.removeEventListener('pointerup', onPointerUp);
 			canvas.removeEventListener('pointermove', onPointerMove);
 			canvas.removeEventListener('pointerleave', onPointerLeave);

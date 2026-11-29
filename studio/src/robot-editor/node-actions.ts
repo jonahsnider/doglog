@@ -1,9 +1,10 @@
 // What the Robot editor does with nodes of the model, from the inspector or the node tree's menu
 import { Box3, type Matrix4, Vector3 } from 'three';
+import type { MenuEntry } from '@/components/app-context-menu';
 import { boundsOf, type Claims, type EditorModel, nodeBounds, referenceOf } from '@/robot-editor/editor-model';
-import { editRobot, selectionAtom } from '@/robot-editor/editor-state';
+import { editRobot, menuNodesAtom, selectionAtom } from '@/robot-editor/editor-state';
 import { placedMeshBounds, recenter } from '@/robot-editor/orient';
-import { addPart, round } from '@/robot-editor/part-edits';
+import { addPart, newPartName, round, updatePart } from '@/robot-editor/part-edits';
 import { namedParts, type RobotJson } from '@/three/project-schema';
 
 /** The center of nodes' bounds in robot coordinates, a new part's pivot */
@@ -31,8 +32,19 @@ export function claimProblem(
 }
 
 /** The part a new part of nodes rides on: the one they're all inside, see "Create a part" in the spec */
-export function newPartParent(claims: Claims, robot: RobotJson, nodes: readonly number[]): string | undefined {
-	const owners = new Set(nodes.map((node) => claims.owner[node]!));
+export function newPartParent(
+	model: EditorModel,
+	claims: Claims,
+	robot: RobotJson,
+	nodes: readonly number[],
+): string | undefined {
+	// The part above each node, which is the part the node moves with unless it's claimed itself
+	const owners = new Set(
+		nodes.map((node) => {
+			const { parent } = model.nodes[node]!;
+			return parent === undefined ? -1 : claims.owner[parent]!;
+		}),
+	);
 	const [owner] = owners;
 	return owners.size === 1 && owner !== -1 ? namedParts(robot.parts)[owner!]?.name : undefined;
 }
@@ -46,11 +58,33 @@ export function makePart(
 	mount: Matrix4,
 	name: string,
 ): void {
-	const parent = newPartParent(claims, robot, nodes);
+	const parent = newPartParent(model, claims, robot, nodes);
 	const origin = centerOf(model, nodes, mount);
 	const references = nodes.map((node) => referenceOf(model.nodes[node]!));
 	editRobot((json) => addPart(json, name, { nodes: references, parent, origin }));
 	selectionAtom.set({ nodes, part: name });
+}
+
+/** Set a part's pivot, limits, and the part it rides on back to what `makePart()` guesses from its nodes, `nodes` */
+export function resetPart(
+	model: EditorModel,
+	claims: Claims,
+	robot: RobotJson,
+	name: string,
+	nodes: readonly number[],
+	mount: Matrix4,
+): void {
+	const parent = newPartParent(model, claims, robot, nodes);
+	const origin = centerOf(model, nodes, mount);
+	editRobot((json) =>
+		updatePart(json, name, ({ nodes: references, model: file, entry }) => ({
+			nodes: references,
+			model: file,
+			entry,
+			parent,
+			origin,
+		})),
+	);
 }
 
 function unionOf(model: EditorModel, nodes: readonly number[], mount: Matrix4): Box3 {
@@ -60,7 +94,10 @@ function unionOf(model: EditorModel, nodes: readonly number[], mount: Matrix4): 
 
 /** Move the model so nodes are centered on the robot's origin, front to back and side to side */
 export function centerModelOn(model: EditorModel, nodes: readonly number[]): void {
-	editRobot((json) => ({ ...json, mount: recenter(json.mount, placedMeshBounds(model, json.mount, nodes), 'bounds') }));
+	editRobot((json) => ({
+		...json,
+		mount: recenter(json.mount, placedMeshBounds(model, json.mount, nodes), 'bounds'),
+	}));
 }
 
 /** Whether nodes are centered on the robot's origin, as `centerModelOn()` leaves them */
@@ -109,4 +146,71 @@ export function measuredFrom(model: EditorModel, robot: RobotJson, mount: Matrix
 	}
 	const index = model.nodes.findIndex((_, node) => isSizeOf(model, robot, [node], mount));
 	return index === -1 ? undefined : index;
+}
+
+/** What can be done with nodes from their menu in the tree or 3D view, the right-clicked one or the selection it's in */
+export function nodeMenu(
+	model: EditorModel,
+	claims: Claims,
+	robot: RobotJson,
+	mount: Matrix4,
+	nodes: readonly number[],
+): MenuEntry[] {
+	const select = () => selectionAtom.set({ nodes, part: undefined });
+	const problem = claimProblem(model, claims, robot, nodes);
+	const claimer = nodes.length === 1 ? claims.claimer[nodes[0]!]! : -1;
+	const part = claimer === -1 ? undefined : namedParts(robot.parts)[claimer]!.name;
+	return [
+		part === undefined
+			? {
+					label: 'Make part',
+					disabled: problem !== undefined,
+					description: problem,
+					onSelect: () => makePart(model, claims, robot, nodes, mount, newPartName(robot)),
+				}
+			: {
+					label: `Select ${part}`,
+					onSelect: () => selectionAtom.set({ nodes: claims.claimed[claimer]!, part }),
+				},
+		'separator',
+		{
+			label: 'Use as center',
+			disabled: isCenteredOn(model, nodes, mount),
+			onSelect: () => {
+				select();
+				centerModelOn(model, nodes);
+			},
+		},
+		{
+			label: 'Use as perimeter',
+			disabled: isSizeOf(model, robot, nodes, mount),
+			onSelect: () => {
+				select();
+				setDimensionsFrom(model, nodes, mount);
+			},
+		},
+		...(nodes.length === 1
+			? [
+					'separator' as const,
+					{
+						label: 'Copy name',
+						onSelect: () => void navigator.clipboard.writeText(model.nodes[nodes[0]!]!.name),
+					},
+				]
+			: []),
+	];
+}
+
+/** The 3D view's menu: for the nodes right-clicked, see `menuNodesAtom`, or to reset the view when it missed the robot */
+export function sceneMenu(
+	model: EditorModel,
+	claims: Claims,
+	robot: RobotJson,
+	mount: Matrix4,
+	resetView: () => void,
+): MenuEntry[] {
+	const nodes = menuNodesAtom.get();
+	return nodes === undefined
+		? [{ label: 'Reset view', onSelect: resetView }]
+		: nodeMenu(model, claims, robot, mount, nodes);
 }

@@ -38,6 +38,8 @@ export const hoverAtom = createAtom<number | undefined>(undefined);
  */
 export type Tool = 'select' | 'box' | 'translate' | 'rotate';
 export const toolAtom = createAtom<Tool>('select');
+/** The nodes the 3D view's menu acts on, from the last right-click on the robot, `undefined` when it missed the robot */
+export const menuNodesAtom = createAtom<readonly number[] | undefined>(undefined);
 /** The part whose pivot moves to the next point clicked on the robot, see "Snap to point" */
 export const snapAtom = createAtom<string | undefined>(undefined);
 /** Whether the parts are moving through their limits, see `sweptPoses()`, which any change stops */
@@ -174,7 +176,12 @@ export function redo(): void {
 	const [next, ...rest] = session?.future ?? [];
 	if (session && next) {
 		playingAtom.set(false);
-		sessionAtom.set({ ...session, past: [...session.past, session.draft], draft: next, future: rest });
+		sessionAtom.set({
+			...session,
+			past: [...session.past, session.draft],
+			draft: next,
+			future: rest,
+		});
 	}
 }
 
@@ -197,7 +204,10 @@ export async function saveEditor(replace = false): Promise<boolean> {
 	const saved =
 		base === session.text
 			? session.saved
-			: robotsIn(base).map((json, index) => ({ key: session.saved[index]?.key ?? createId(), json }));
+			: robotsIn(base).map((json, index) => ({
+					key: session.saved[index]?.key ?? createId(),
+					json,
+				}));
 	const text = editConfig(base, saved, session.draft);
 	await writeRobotConfig(session.project, session.file, text);
 	sessionAtom.set({ ...sessionAtom.get()!, text, saved: session.draft });

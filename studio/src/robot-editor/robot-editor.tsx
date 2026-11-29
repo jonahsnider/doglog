@@ -6,8 +6,9 @@ import * as stylex from '@stylexjs/stylex';
 import { useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import FileExclamationPointIcon from 'lucide-react/icons/file-exclamation-point';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Matrix4 } from 'three';
+import { AppContextMenu } from '@/components/app-context-menu';
 import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state';
 import { type Claims, claimsOf } from '@/robot-editor/editor-model';
 import { type EditorModelState, useEditorModel, useMergedMeshes, useModelFiles } from '@/robot-editor/editor-meshes';
@@ -18,12 +19,13 @@ import { editorHistory, editorHistoryChanged } from '@/robot-editor/history';
 import { Inspector } from '@/robot-editor/inspector';
 import { frontChoices, guessMount, guessUp } from '@/robot-editor/orient';
 import { StageToolbar } from '@/robot-editor/stage-toolbar';
+import { sceneMenu } from '@/robot-editor/node-actions';
 import { NodeTree } from '@/robot-editor/node-tree';
 import { LeaveDialog } from '@/robot-editor/save-controls';
 import { namedParts, type RobotJson } from '@/three/project-schema';
 import { transformMatrix } from '@/three/poses';
 import { allowProjectAccess, ProjectAccessError, type RobotProject } from '@/three/robot-projects';
-import { Scene3d } from '@/three/scene';
+import { Scene3d, type Scene3dHandle } from '@/three/scene';
 
 /** The widths of the node tree and inspector, which float over the 3D view, in pixels */
 const treeWidth = 288;
@@ -42,6 +44,7 @@ const styles = stylex.create({
 		backgroundColor: colorVars['--color-background-surface'],
 		overflow: 'hidden',
 	},
+	fill: { width: '100%', height: '100%' },
 	centered: {
 		display: 'flex',
 		height: '100%',
@@ -145,6 +148,7 @@ function Stage({
 	merged: ReturnType<typeof useMergedMeshes>;
 	mount: Matrix4;
 }) {
+	const scene = useRef<Scene3dHandle>(null);
 	const message = (text: string) => <div {...stylex.props(styles.centered, styles.status)}>{text}</div>;
 	if (robot.model === undefined) {
 		return message('This robot has no model to pick parts from.');
@@ -164,18 +168,24 @@ function Stage({
 	}
 	return (
 		<>
-			<Scene3d label={`${robot.name}'s model`} endInset={inspectorWidth + gap}>
-				<EditorRobot
-					robot={robot}
-					claims={claims}
-					model={modelState.model}
-					meshes={merged.meshes}
-					pointable={merged.pointable}
-					mount={mount}
-					// Where the CAD placed them, see `placeRobotParts()`
-					placements={Object.keys(robot.parts ?? {}).map(() => mount)}
-				/>
-			</Scene3d>
+			<AppContextMenu
+				items={() => sceneMenu(modelState.model, claims, robot, mount, () => scene.current?.reset())}
+				label="Node actions"
+				triggerXstyle={styles.fill}
+			>
+				<Scene3d ref={scene} label={`${robot.name}'s model`} endInset={inspectorWidth + gap}>
+					<EditorRobot
+						robot={robot}
+						claims={claims}
+						model={modelState.model}
+						meshes={merged.meshes}
+						pointable={merged.pointable}
+						mount={mount}
+						// Where the CAD placed them, see `placeRobotParts()`
+						placements={Object.keys(robot.parts ?? {}).map(() => mount)}
+					/>
+				</Scene3d>
+			</AppContextMenu>
 			<StageToolbar robot={robot} />
 			{modelState.model.flattened && (
 				<div {...stylex.props(styles.banner)}>

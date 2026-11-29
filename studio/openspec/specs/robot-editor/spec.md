@@ -93,7 +93,7 @@ Each guess of a model's `mount` SHALL center the drivebase on the robot's origin
 
 ### Requirement: Adjust the mount
 
-The inspector SHALL show the robot's `mount` as number fields in the [robot config's units](../widget-robot/spec.md#requirement-transforms-in-robot-configs), with "Center drivebase" to center the drivebase again and "Set on floor", and the inspector for selected nodes SHALL offer to center the model on them. That offer MUST show it's done when the model is already centered on them.
+The inspector SHALL show the robot's `mount` as number fields in the [robot config's units](../widget-robot/spec.md#requirement-transforms-in-robot-configs), with "Center drivebase" to center the drivebase again and "Set on floor", and the inspector for selected nodes SHALL offer "Use as center", which centers the model on them. It MUST show a check when the model is already centered on them.
 
 #### Scenario: Type the mount's height
 
@@ -121,17 +121,17 @@ The node tree SHALL show the model's nodes nested as in the file, by the names i
 
 ### Requirement: Node menu
 
-Right-clicking a node in the tree SHALL offer to make it a part, or select its part when it's claimed, to center the model on it, to use it as the robot's dimensions, and to copy its name. When the node is selected, the menu MUST act on every selected node. An action that can't be done or is already done MUST be disabled.
+Right-clicking a node in the tree or on the robot in the 3D view SHALL offer to make it a part, or select its part when it's claimed, "Use as center", "Use as perimeter", and to copy its name. When the node is selected, the menu MUST act on every selected node. Right-clicking the robot MUST select the node a click would, unless it's in the selection. An action that can't be done or is already done MUST be disabled.
 
 #### Scenario: Right-click the bumpers
 
 - **GIVEN** the robot's dimensions were measured from the bumpers' node
 - **WHEN** the user right-clicks the bumpers' node
-- **THEN** "Use as the robot's dimensions" is disabled
+- **THEN** "Use as perimeter" is disabled
 
 ### Requirement: Pick nodes in 3D
 
-Clicking the robot in the 3D view SHALL select the top-level node of the clicked surface, and clicking inside the selected node again MUST select the next node down toward the clicked surface. ⌘-clicking (Ctrl-clicking on Windows and Linux) or Shift-clicking MUST add to the selection, in the 3D view and in the node tree. Selecting a node in either MUST select it in the other, scrolling the tree to it.
+Clicking the robot in the 3D view SHALL select the top-level node of the clicked surface, and clicking inside the selected node again MUST select the next node down toward the clicked surface. ⌘-clicking (Ctrl-clicking on Windows and Linux) or Shift-clicking MUST add to the selection, in the 3D view and in the node tree. Selecting a node in either MUST select it in the other, scrolling the tree to it. Double-clicking the robot MUST NOT reset the view, only double-clicking the space around it.
 
 #### Scenario: Drill down
 
@@ -206,9 +206,19 @@ A new part's `origin` SHALL default to the center of its nodes' combined bounds,
 - **WHEN** the user picks "Snap to point" and clicks the end of the arm's shaft
 - **THEN** the arm's `origin` is that point
 
+### Requirement: Reset a part
+
+The inspector SHALL offer to reset a part, which sets its `origin`, `parent`, and limits to what [creating it](#requirement-create-a-part) guesses from its nodes, keeping its name, nodes, and `entry`.
+
+#### Scenario: Reset the arm
+
+- **GIVEN** the part "Arm", whose pivot was moved and which has limits
+- **WHEN** the user picks "Reset to defaults"
+- **THEN** the arm's pivot is at the center of its nodes, and it has no limits
+
 ### Requirement: Part entry and parent
 
-The inspector SHALL let the user set a part's `entry`, completing names of `Pose3d` entries in the shown source, and accepting a name that isn't in it, ex. an entry the robot code doesn't log yet. Matching entries MUST be listed before the typed name. It SHALL also let the user set the part's `parent` from the robot's other parts, without making a cycle.
+The inspector SHALL let the user set a part's `entry` as its "Linked log entry", completing names of `Pose3d` entries in the shown source, and accepting a name that isn't in it, ex. an entry the robot code doesn't log yet. Matching entries MUST be listed before the typed name. It SHALL also let the user set the part's `parent` from the robot's other parts, without making a cycle.
 
 #### Scenario: Complete an entry
 
@@ -236,12 +246,12 @@ The Robot editor SHALL only edit robots in a project's `doglog.jsonc` (or `doglo
 
 ### Requirement: Measure dimensions
 
-The inspector SHALL show the robot's `dimensions`, and offer "Measure", which sets them to the length and width of the selected nodes, or of the whole model at its CAD placement when none are selected. The inspector MUST show which node or set of nodes the dimensions match, and an offer to measure MUST show it's done when the dimensions already match.
+The inspector SHALL show the robot's `dimensions`, and offer "Measure the model", which sets them to the length and width of the whole model at its CAD placement, and "Use as perimeter" for selected nodes, which sets them to the nodes' length and width. The inspector MUST show which node the dimensions match, and both MUST show a check when the dimensions already match.
 
 #### Scenario: Measure the bumpers
 
 - **GIVEN** a robot model whose bumpers are 0.86 m long and 0.79 m wide, and whose intake is deployed past them
-- **WHEN** the user selects the bumpers' node and picks "Measure"
+- **WHEN** the user selects the bumpers' node and picks "Use as perimeter"
 - **THEN** `dimensions` is 0.86 long and 0.79 wide
 
 ### Requirement: Set a part's limits

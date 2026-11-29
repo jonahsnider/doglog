@@ -44,7 +44,7 @@ const styles = stylex.create({
 	missing: { color: colorVars['--color-text-error'] },
 });
 
-/** A button that shows its action is done, with a check and `done` as its label, when it wouldn't change anything */
+/** A button that shows its action is done with a check, and `done` as its tooltip, when it wouldn't change anything */
 function ActionButton({
 	label,
 	done,
@@ -58,10 +58,10 @@ function ActionButton({
 }) {
 	return (
 		<Button
-			label={done === false ? label : done}
+			label={label}
 			size="sm"
 			icon={done === false ? undefined : <CheckIcon />}
-			tooltip={tooltip}
+			tooltip={done === false ? tooltip : done}
 			onClick={onClick}
 		/>
 	);
@@ -82,7 +82,7 @@ function MeasuredFrom({ model, robot, mount }: { model: EditorModel; robot: Robo
 			)}
 			<ActionButton
 				label="Measure the model"
-				done={from === 'model' && 'The size of the whole model'}
+				done={from === 'model' && "These are the whole model's dimensions"}
 				tooltip="Select the bumpers to measure only them"
 				onClick={() => setDimensionsFrom(model, model.roots, mount)}
 			/>
@@ -214,14 +214,15 @@ export function Inspector({
 				<NodesInspector model={model} claims={claims} robot={robot} nodes={selection.nodes} mount={mount} />
 				<InspectorSection title="Place and measure">
 					<ActionButton
-						label="Center the model on these"
-						done={isCenteredOn(model, selection.nodes, mount) && 'The model is centered on these'}
+						label="Use as center"
+						done={isCenteredOn(model, selection.nodes, mount) && "They're the robot's center"}
 						tooltip="Center the selected nodes on the robot's origin, front to back and side to side"
 						onClick={() => centerModelOn(model, selection.nodes)}
 					/>
 					<ActionButton
-						label="Use as the robot's dimensions"
-						done={isSizeOf(model, robot, selection.nodes, mount) && "These are the robot's dimensions"}
+						label="Use as perimeter"
+						done={isSizeOf(model, robot, selection.nodes, mount) && "They're the robot's perimeter"}
+						tooltip="Set the robot's length and width to the selected nodes', ex. its bumpers"
 						onClick={() => setDimensionsFrom(model, selection.nodes, mount)}
 					/>
 				</InspectorSection>

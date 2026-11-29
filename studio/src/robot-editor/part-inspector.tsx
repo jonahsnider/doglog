@@ -16,7 +16,7 @@ import {
 } from '@/robot-editor/inspector-fields';
 import { EntryField } from '@/robot-editor/entry-field';
 import { LimitsSection } from '@/robot-editor/limits-section';
-import { centerOf, claimProblem, makePart, newPartParent } from '@/robot-editor/node-actions';
+import { centerOf, claimProblem, makePart, newPartParent, resetPart } from '@/robot-editor/node-actions';
 import {
 	deletePart,
 	newPartName,
@@ -169,16 +169,25 @@ export function PartInspector({
 			</InspectorSection>
 			<LimitsSection parts={robot.parts} part={part} onChange={update} />
 			<PartNodes model={model} part={part} claimed={claimed} missing={missing} selection={selection} />
-			<InspectorSection title="Delete">
-				<Button
-					label="Delete part"
-					size="sm"
-					variant="destructive"
-					onClick={() => {
-						editRobot((json) => deletePart(json, name));
-						selectionAtom.set({ nodes: [], part: undefined });
-					}}
-				/>
+			<InspectorSection title="Reset or delete">
+				<FieldPair>
+					<Button
+						label="Reset to defaults"
+						size="sm"
+						isDisabled={!model || !claims || claimed.length === 0}
+						tooltip={`Put ${name}'s pivot, limits, and what it rides on back to how they were when it was made`}
+						onClick={() => model && claims && resetPart(model, claims, robot, name, claimed, mount)}
+					/>
+					<Button
+						label="Delete part"
+						size="sm"
+						variant="destructive"
+						onClick={() => {
+							editRobot((json) => deletePart(json, name));
+							selectionAtom.set({ nodes: [], part: undefined });
+						}}
+					/>
+				</FieldPair>
 			</InspectorSection>
 		</>
 	);
@@ -201,7 +210,7 @@ export function NodesInspector({
 	const partName = name.trim() === '' ? newPartName(robot) : name.trim();
 	const problem = claimProblem(model, claims, robot, nodes);
 	const nameError = partNameError(robot, partName);
-	const parent = newPartParent(claims, robot, nodes);
+	const parent = newPartParent(model, claims, robot, nodes);
 	const references = nodes.map((node) => referenceOf(model.nodes[node]!));
 	const label = nodes.length === 1 ? model.nodes[nodes[0]!]!.name : `${nodes.length} nodes`;
 	const them = nodes.length === 1 ? 'it' : 'them';
@@ -260,7 +269,10 @@ function AddToPart({
 					onChange={(to) => {
 						if (to !== null) {
 							editRobot((json) =>
-								updatePart(json, to, (part) => ({ ...part, nodes: [...(part.nodes ?? []), ...references] })),
+								updatePart(json, to, (part) => ({
+									...part,
+									nodes: [...(part.nodes ?? []), ...references],
+								})),
 							);
 						}
 					}}
