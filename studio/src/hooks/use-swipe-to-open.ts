@@ -18,7 +18,7 @@ export function useSwipeToOpen(onSwipe?: (dx: number, startX: number) => void, o
 				event.pointerType !== 'mouse' &&
 				event.target instanceof Element &&
 				event.currentTarget.contains(event.target) &&
-				!event.target.closest('a, button, input, [role="button"]')
+				!event.target.closest('a, button, input, label, select, textarea, [contenteditable], [role="button"]')
 			) {
 				start.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
 			}

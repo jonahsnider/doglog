@@ -86,7 +86,9 @@
 		user-select: none;
 		-webkit-user-select: none;
 	}
-	[data-sidebar-swipe] {
+	/* The browser stops checking touch-action at the nearest scroll container, which can be inside the page. */
+	[data-sidebar-swipe],
+	main[data-sidebar-swipe] [data-page-scroll] {
 		touch-action: pan-y pinch-zoom;
 	}
 	code,

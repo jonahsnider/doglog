@@ -16,9 +16,10 @@ import { OpenLogUrlDialog } from '@/components/open-log-url-dialog';
 import { RouterLink } from '@/components/router-link';
 import { LogDropOverlay } from '@/components/log-drop-overlay';
 import { Toasts } from '@/components/toasts';
+import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { useTitleBarStrip } from '@/desktop/title-bar';
-import { sidebarAnimationStore } from '@/sidebar/sidebar';
+import { requestSidebarToggle, sidebarAnimationStore } from '@/sidebar/sidebar';
 import { queryClient } from '@/storage/listing';
 import { TimelineBar } from '@/timeline/timeline-bar';
 import { useWindowTitle } from '@/window-title';
@@ -126,6 +127,15 @@ function RootLayout() {
 	const animation = useSelector(sidebarAnimationStore);
 	const exporting = useVideoExport() !== undefined;
 	const mobile = useMobileLayout();
+	const pageSwipe = useSwipeToOpen(
+		mobile && !panes
+			? (dx) => {
+					if (dx > 0) {
+						requestSidebarToggle();
+					}
+				}
+			: undefined,
+	);
 
 	return (
 		<LinkProvider component={RouterLink}>
@@ -142,6 +152,7 @@ function RootLayout() {
 									<AppSidebar mobile={mobile} hasEntryBrowser={panes} />
 								</div>
 								<main
+									{...pageSwipe}
 									{...stylex.props(
 										styles.main,
 										!panes && styles.page,

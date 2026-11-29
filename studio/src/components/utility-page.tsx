@@ -31,7 +31,11 @@ export function UtilityPage({ title, actions, children }: { title: string; actio
 					</HStack>
 				</LayoutHeader>
 			}
-			content={<LayoutContent padding={4}>{children}</LayoutContent>}
+			content={
+				<LayoutContent data-page-scroll padding={4}>
+					{children}
+				</LayoutContent>
+			}
 		/>
 	);
 }

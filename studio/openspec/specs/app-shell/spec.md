@@ -310,13 +310,20 @@ Studio on the web SHALL use the phone layout in viewports narrower than 800 CSS 
 
 ### Requirement: Swipe to open sidebars
 
-In the web app, including when installed, users SHALL be able to open a closed sidebar with an inward touch swipe on the app chrome, or a horizontal touch swipe on a phone pane surface without a competing gesture. Swipes MUST start clear of the screen edge and outside controls. The existing buttons MUST still open the sidebars. Short or vertical gestures and mouse drags MUST NOT open them.
+In the web app, including when installed, users SHALL be able to open a closed sidebar with an inward touch swipe on the app chrome, or a horizontal touch swipe on a phone page or pane surface without a competing gesture. Swipes MUST start clear of the screen edge and outside controls. The existing buttons MUST still open the sidebars. Short or vertical gestures and mouse drags MUST NOT open them.
 
 #### Scenario: Open a sidebar on a phone
 
 - **GIVEN** Studio is using the phone layout
 - **WHEN** the user swipes right from the left half of the top bar, or swipes left from the right half on a page with an entry browser
 - **THEN** the corresponding panel opens as if the user tapped its button
+
+#### Scenario: Open the sidebar from a page
+
+- **GIVEN** Studio is showing a phone page without panes, such as Settings
+- **WHEN** the user swipes right on the page outside controls, including in its scrolling content
+- **THEN** the sidebar opens
+- **AND** vertical swipes still scroll the page
 
 #### Scenario: Open a sidebar from a pane surface
 
