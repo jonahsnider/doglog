@@ -476,3 +476,14 @@ Production builds SHALL report uncaught errors so they can be fixed. The product
 - **GIVEN** a user has opened `qual13.wpilog` from `https://example.com/logs/qual13.wpilog` on the production web app
 - **WHEN** an uncaught error occurs
 - **THEN** an error report is sent without the log's URL, its entries, or their values
+
+### Requirement: Cloud identity in error reports
+
+Frontend error reports and native panic reports SHALL include the opaque Cloud account ID once Studio knows the signed-in account and, for native reports, has resolved team membership. Reports SHALL also include the opaque team ID when known. Reports MUST NOT include Cloud display names or team names, or either ID while signed out.
+
+#### Scenario: Errors before and after signing out of Cloud
+
+- **GIVEN** a signed-in user belongs to a Cloud team and Studio has loaded their account and team
+- **WHEN** Studio reports a frontend error or a native panic
+- **THEN** the report includes the account and team IDs but neither name
+- **AND** reports for errors or panics after sign-out include neither ID

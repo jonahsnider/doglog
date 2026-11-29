@@ -1,5 +1,7 @@
 import { ConvexAuthProvider } from '@convex-dev/auth/react';
+import * as Sentry from '@sentry/react';
 import { useSelector } from '@tanstack/react-store';
+import { invoke } from '@tauri-apps/api/core';
 import { useAction, useConvex, useConvexAuth, useQuery } from 'convex/react';
 import { type ReactNode, useEffect } from 'react';
 import { api } from '../../../cloud/convex/_generated/api.js';
@@ -24,6 +26,12 @@ import { TeamStorageSync } from '@/storage/team-storage-sync';
 // The desktop sign-in page sends the OAuth code to the app, so the website mustn't redeem it itself.
 const ambientSignIns = location.pathname === '/desktop-sign-in' ? [] : undefined;
 
+function setNativeCrashIdentity(userId: Id<'users'> | null, teamId: Id<'teams'> | null) {
+	if (STUDIO_DESKTOP) {
+		void invoke('set_crash_report_identity', { userId, teamId }).catch(() => {});
+	}
+}
+
 /** Signs in to Cloud for the whole app, and keeps the team's keys and dashboards available while signed in */
 export function CloudProvider({ children }: { children: ReactNode }) {
 	return (
@@ -38,6 +46,7 @@ function CloudBackground() {
 	const { isLoading, isAuthenticated } = useConvexAuth();
 	useEffect(() => {
 		if (!isLoading && !isAuthenticated) {
+			setNativeCrashIdentity(null, null);
 			cloudAccountStore.set(null);
 			cloudSessionStore.set(null);
 			teamDefaultsStore.set(null);
@@ -50,8 +59,23 @@ function CloudBackground() {
 function SignedIn() {
 	const account = useQuery(api.users.getCurrent);
 	const team = useQuery(api.teams.getMine);
+	const userId = account?.id;
+	const teamId = userId === undefined ? undefined : team?.id;
+	const identitySettled = account === null || (userId !== undefined && team !== undefined);
 	// Unlocking again, ex. after pairing, starts over with a fresh component
 	const attempt = useSelector(accountKeyAttemptStore);
+	useEffect(() => {
+		Sentry.setUser(userId === undefined ? null : { id: userId });
+		Sentry.setTag('cloud.team_id', teamId);
+		// A new window still loading its queries must not overwrite another window's process-wide identity.
+		if (identitySettled) {
+			setNativeCrashIdentity(userId ?? null, teamId ?? null);
+		}
+		return () => {
+			Sentry.setUser(null);
+			Sentry.setTag('cloud.team_id', undefined);
+		};
+	}, [userId, teamId, identitySettled]);
 	useEffect(() => {
 		if (account !== undefined) {
 			cloudAccountStore.set(account === null ? null : { displayName: account.displayName });
