@@ -26,6 +26,8 @@ export type MenuAction = {
 	accessKey?: string;
 	disabled?: boolean;
 	description?: string;
+	/** Shown in red, for actions that remove something */
+	destructive?: boolean;
 	onSelect: () => void;
 };
 
@@ -148,6 +150,7 @@ export function MenuEntries({ items, elements }: { items: readonly MenuEntry[]; 
 				label={item.label}
 				description={item.description}
 				isDisabled={item.disabled ?? false}
+				variant={item.destructive === true ? 'destructive' : undefined}
 				endContent={shortcut === undefined ? undefined : <Shortcut hotkey={shortcut} />}
 				onClick={item.onSelect}
 			/>

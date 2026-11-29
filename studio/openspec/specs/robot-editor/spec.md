@@ -18,7 +18,7 @@ Every value the Robot editor guesses SHALL be changeable in the editor: the up a
 
 ### Requirement: Open the editor
 
-The Robot editor SHALL be a page of its own, like Tuning, that MUST NOT be listed with the dashboards or in the sidebar's pages. It SHALL be opened from a robot project's row in Settings ("Edit"), from the robot widget's Robot option menu ("Edit robot…", for the picked robot), from the command palette, and when [setting up a robot from CAD](../widget-robot/spec.md#requirement-set-up-a-robot-from-cad). Robots that aren't in a project, like the swerve drivebase, MUST NOT be offered for editing.
+The Robot editor SHALL be a page of its own, like Tuning, that MUST NOT be listed with the dashboards or in the sidebar's pages. It SHALL be opened from a robot project's menu in Settings ("Edit robots"), from the robot widget's Robot option menu ("Edit robot…", for the picked robot), from the command palette, and when [setting up a robot from CAD](../widget-robot/spec.md#requirement-set-up-a-robot-from-cad). Robots that aren't in a project MUST NOT be offered for editing.
 
 #### Scenario: Edit from the Robot option
 
