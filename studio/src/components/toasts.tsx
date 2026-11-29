@@ -209,6 +209,8 @@ export function Toasts() {
 		// F6 is the usual shortcut to jump to notifications, the default Alt+T is a Studio shortcut
 		<Toaster
 			position="bottom-right"
+			offset={{ bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))' }}
+			mobileOffset={{ bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
 			hotkey={['F6']}
 			duration={5000}
 			toastOptions={{ className: stylex.props(styles.toast).className }}

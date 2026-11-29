@@ -45,6 +45,12 @@ Studio SHALL be available as a website that supports opening logs in modern brow
 - **AND** the app's backgrounds still reach the screen's edges
 - **AND** pages and panes fill the screen below the top bar instead of floating as cards on the frame, with their backgrounds reaching the screen's sides in landscape
 
+#### Scenario: Toast on a phone with a bottom safe area
+
+- **GIVEN** the phone reports a bottom safe-area inset
+- **WHEN** Studio shows a toast
+- **THEN** the toast keeps its usual bottom gap above the safe area
+
 ### Requirement: Offline web app
 
 The web app SHALL be an installable PWA that works offline after the first visit, including opening logs.
