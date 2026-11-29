@@ -154,6 +154,12 @@ Clicking the robot in the 3D view SHALL select the top-level node of the clicked
 - **WHEN** the user clicks the wrist three times
 - **THEN** "Superstructure <1>", then "Arm <1>", then "Wrist <1>" are selected
 
+#### Scenario: Turn the view with the view cube
+
+- **GIVEN** the part "Arm" is selected
+- **WHEN** the user clicks the view cube's Top face, over the robot
+- **THEN** the view turns to look from above, and "Arm" stays selected
+
 ### Requirement: 3D tools
 
 The 3D view SHALL offer one row of icon tools, which pick what dragging in it does: Select (V), Box select (B), Move (G), and Rotate (R), with each tool's name and key in its tooltip, and "Play motion" beside them. The other actions MUST be in the inspector, next to the values they change, so the 3D view stays uncluttered. Select SHALL be picked when the editor opens, and the gizmo MUST only show with Move or Rotate.
@@ -166,7 +172,7 @@ The 3D view SHALL offer one row of icon tools, which pick what dragging in it do
 
 ### Requirement: Box select
 
-The Box select [tool](#requirement-3d-tools) SHALL select the largest nodes, at any depth, whose parts a dragged rectangle selects: parts wholly inside it when dragged left to right, or parts it touches any face of when dragged right to left, which draws it dashed. It MUST replace the selection, or add to it while Shift is held. While it's picked, the left button MUST draw boxes instead of orbiting, and clicking still selects.
+The Box select [tool](#requirement-3d-tools) SHALL select the largest nodes, at any depth, whose parts a dragged rectangle selects: parts wholly inside it when dragged left to right, or parts it touches any face of when dragged right to left, which draws it dashed. It MUST replace the selection, or add to it while Shift is held. While it's picked, the left button MUST draw boxes instead of orbiting, with a crosshair cursor, and clicking still selects.
 
 #### Scenario: Moving half of a flat intake
 

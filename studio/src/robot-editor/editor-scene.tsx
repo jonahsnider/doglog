@@ -13,6 +13,7 @@ import { movePivot } from '@/robot-editor/part-edits';
 import type { RobotJson } from '@/three/project-schema';
 import { isMesh } from '@/three/robot-loading';
 import { useThemeColor } from '@/three/theme';
+import { isOverViewCube } from '@/three/view-cube-pointer';
 
 /** How far the pointer can move between pressing and releasing for it to be a click, in pixels */
 const clickSlop = 4;
@@ -89,7 +90,7 @@ function Picker({
 		};
 		let down: { x: number; y: number; button: number } | undefined;
 		const onPointerDown = (event: PointerEvent) => {
-			down = { x: event.clientX, y: event.clientY, button: event.button };
+			down = isOverViewCube(canvas) ? undefined : { x: event.clientX, y: event.clientY, button: event.button };
 		};
 		// Before the scene opens its menu when the right button is released
 		const onPointerUp = (event: PointerEvent) => {
@@ -143,13 +144,13 @@ function Picker({
 			if (!pointable || event.buttons !== 0) {
 				return;
 			}
-			const node = hitAt(meshes, pointerOf(event), camera)?.node;
+			const node = isOverViewCube(canvas) ? undefined : hitAt(meshes, pointerOf(event), camera)?.node;
 			hoverAtom.set(node === undefined ? undefined : pickedNode(model, node, new Set(selectionAtom.get().nodes)));
 		};
 		const onPointerLeave = () => hoverAtom.set(undefined);
-		// The scene resets its view on double-click, which is only for empty space around the robot
+		// The scene resets its view on double-click, which is only for empty space around the robot and its view cube
 		const onDoubleClick = (event: MouseEvent) => {
-			if (hitAt(meshes, pointerOf(event), camera)) {
+			if (isOverViewCube(canvas) || hitAt(meshes, pointerOf(event), camera)) {
 				event.stopPropagation();
 			}
 		};

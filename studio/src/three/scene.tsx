@@ -26,6 +26,7 @@ const styles = stylex.create({
 	orbit: { cursor: 'grabbing' },
 	pan: { cursor: 'move' },
 	pointing: { cursor: 'pointer' },
+	crosshair: { cursor: 'crosshair' },
 	label: { pointerEvents: 'none', position: 'absolute', top: 0, left: 0, whiteSpace: 'nowrap', lineHeight: '1rem' },
 	labelText: { color: colorVars['--color-text-secondary'], fontSize: typeScaleVars['--text-supporting-size'] },
 });
@@ -84,6 +85,7 @@ export function Scene3d({
 	cameraMatch,
 	onExitCameraMatch,
 	endInset,
+	boxSelecting = false,
 	children,
 }: {
 	ref?: Ref<Scene3dHandle>;
@@ -100,6 +102,8 @@ export function Scene3d({
 	onExitCameraMatch?: () => void;
 	/** Pixels from the canvas's right edge the view cube stays clear of, ex. a panel over the canvas */
 	endInset?: number;
+	/** The left button draws a box to select instead of orbiting, with a crosshair cursor */
+	boxSelecting?: boolean;
 	children: ReactNode;
 }) {
 	const rig = useRef<Rig>(null);
@@ -197,14 +201,13 @@ export function Scene3d({
 				keyboardFocus && styles.keyboardFocus,
 				!drawn && styles.hidden,
 				drag !== undefined && styles[drag],
-				drag === undefined && cubeHovered && styles.pointing,
+				drag === undefined && (cubeHovered ? styles.pointing : boxSelecting && styles.crosshair),
 			)}
 			onPointerDown={(event) => {
 				event.currentTarget.focus({ preventScroll: true });
 				setKeyboardFocus(false);
 				rig.current?.stop();
-				const next = cameraMatch ? undefined : dragOf(event.nativeEvent);
-				setDrag(next);
+				setDrag(cameraMatch || (boxSelecting && event.button === 0) ? undefined : dragOf(event.nativeEvent));
 				rightClick.onPointerDown(event);
 			}}
 			onPointerMove={rightClick.onPointerMove}

@@ -2,12 +2,14 @@
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { colorVars, radiusVars, shadowVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import { useSelector } from '@tanstack/react-store';
 import { useRef } from 'react';
 import type { Matrix4 } from 'three';
 import { AppContextMenu } from '@/components/app-context-menu';
 import type { Claims } from '@/robot-editor/editor-model';
 import type { EditorModelState, useMergedMeshes } from '@/robot-editor/editor-meshes';
 import { EditorRobot, LoadingModel } from '@/robot-editor/editor-scene';
+import { toolAtom } from '@/robot-editor/editor-state';
 import { sceneMenu } from '@/robot-editor/node-actions';
 import { StageToolbar } from '@/robot-editor/stage-toolbar';
 import type { RobotJson } from '@/three/project-schema';
@@ -61,6 +63,7 @@ export function Stage({
 	endInset: number;
 }) {
 	const scene = useRef<Scene3dHandle>(null);
+	const tool = useSelector(toolAtom);
 	const message = (text: string) => <div {...stylex.props(styles.message)}>{text}</div>;
 	if (robot.model === undefined) {
 		return message('This robot has no model to pick parts from.');
@@ -84,7 +87,7 @@ export function Stage({
 				label="Node actions"
 				triggerXstyle={styles.fill}
 			>
-				<Scene3d ref={scene} label={`${robot.name}'s model`} endInset={endInset}>
+				<Scene3d ref={scene} label={`${robot.name}'s model`} endInset={endInset} boxSelecting={tool === 'box'}>
 					{model && claims && merged.meshes ? (
 						<EditorRobot
 							robot={robot}

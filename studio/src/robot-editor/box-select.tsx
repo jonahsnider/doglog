@@ -8,6 +8,7 @@ import { holds, touches } from '@/robot-editor/box-hits';
 import { type EditorModel, nodesInBox } from '@/robot-editor/editor-model';
 import { boxAtom, editedRobot, selectionAtom, sessionAtom, toolAtom } from '@/robot-editor/editor-state';
 import { transformMatrix } from '@/three/poses';
+import { isOverViewCube } from '@/three/view-cube-pointer';
 
 /** How far the pointer moves before a press draws a box, in pixels, so clicks still pick nodes */
 const dragSlop = 4;
@@ -51,7 +52,10 @@ export function BoxSelect({ model }: { model: EditorModel }) {
 		let start: { x: number; y: number } | undefined;
 		const onPointerDown = (event: PointerEvent) => {
 			const size = canvas.getBoundingClientRect();
-			start = event.button === 0 ? { x: event.clientX - size.left, y: event.clientY - size.top } : undefined;
+			start =
+				event.button === 0 && !isOverViewCube(canvas)
+					? { x: event.clientX - size.left, y: event.clientY - size.top }
+					: undefined;
 		};
 		const onPointerMove = (event: PointerEvent) => {
 			if (start === undefined || (event.buttons & 1) === 0) {
