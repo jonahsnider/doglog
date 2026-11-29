@@ -79,7 +79,7 @@ export function StageToolbar({ robot }: { robot: RobotJson }) {
 				<div {...stylex.props(styles.row)}>
 					<SegmentedControl
 						label="Tool"
-						size="sm"
+						size="lg"
 						value={tool}
 						onChange={(value) => toolAtom.set(tools.find((option) => option.value === value)?.value ?? 'select')}
 					>
@@ -93,7 +93,7 @@ export function StageToolbar({ robot }: { robot: RobotJson }) {
 						label={playing ? 'Pause motion' : 'Play motion'}
 						icon={playing ? <PauseIcon /> : <PlayIcon />}
 						isIconOnly
-						size="sm"
+						size="lg"
 						variant={playing ? 'primary' : undefined}
 						isDisabled={!moves && !playing}
 						tooltip={
