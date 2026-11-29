@@ -338,11 +338,13 @@ export function showDroppedConfigError(name: string): void {
 	});
 }
 
-function showAddError(error: unknown): void {
+/** Say why a project couldn't be added, offering to read its folder again, ex. after fixing its config */
+function showAddError(error: unknown, project?: Omit<RobotProject, 'name'>): void {
 	toastManager.add({
 		type: 'error',
 		title: "Couldn't add the project",
 		description: error instanceof Error ? error.message : String(error),
+		actionProps: project && { children: 'Try again', onClick: () => void addProjectFolderWithToast(project) },
 	});
 }
 
@@ -409,7 +411,7 @@ export async function offerRobotConfig(project: Omit<RobotProject, 'name'>): Pro
 				description: names?.join(', '),
 			});
 		} catch (error) {
-			showAddError(error);
+			showAddError(error, project);
 		}
 	};
 	toastManager.add({
@@ -510,8 +512,8 @@ export async function listModelFiles(project: RobotProject): Promise<string[]> {
  * Returns the first robot's name, or `undefined` when it's canceled or fails, showing a toast saying why.
  */
 export async function addRobotProject(): Promise<string | undefined> {
+	let project: Omit<RobotProject, 'name'> | undefined;
 	try {
-		let project: Omit<RobotProject, 'name'>;
 		if (STUDIO_DESKTOP) {
 			const path = await openDialog({ directory: true, title: 'Add a robot project' });
 			if (path === null) {
@@ -524,7 +526,7 @@ export async function addRobotProject(): Promise<string | undefined> {
 		return (await addProjectFolder(project))?.[0];
 	} catch (error) {
 		if (!(error instanceof DOMException && error.name === 'AbortError')) {
-			showAddError(error);
+			showAddError(error, project);
 		}
 		return undefined;
 	}
@@ -539,13 +541,18 @@ export async function addDroppedRobotProject(project: Omit<RobotProject, 'name'>
 		showAddError(cantAddRobotProjects ?? "The browser didn't give access to the folder");
 		return;
 	}
+	await addProjectFolderWithToast(project);
+}
+
+/** Add a project folder with a toast either way, see `addProjectFolder()` */
+async function addProjectFolderWithToast(project: Omit<RobotProject, 'name'>): Promise<void> {
 	try {
 		const names = await addProjectFolder(project);
 		if (names !== undefined) {
 			toastManager.add({ type: 'success', title: 'Added a robot project', description: names.join(', ') });
 		}
 	} catch (error) {
-		showAddError(error);
+		showAddError(error, project);
 	}
 }
 

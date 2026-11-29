@@ -195,13 +195,21 @@ The inspector SHALL let the user set a part's `entry`, completing names of `Pose
 
 ### Requirement: Robots made from one model
 
-The Robot editor SHALL only edit robots in a project's `doglog.jsonc` (or `doglog.json`) whose parts are picked from the nodes of the robot's one model. Opening a project without one, or a robot with any part that has its own `model`, MUST say why the editor can't edit it instead. Robot widgets MUST still draw those robots.
+The Robot editor SHALL only edit robots in a project's `doglog.jsonc` (or `doglog.json`) whose parts are picked from the nodes of the robot's one model. Opening a project without one, or a robot with any part that has its own `model`, MUST say why the editor can't edit it instead. Robot widgets MUST still draw those robots. When the project's config can't be read or isn't valid, the editor MUST offer to read it again, or to allow access to the folder when the web app needs it.
 
 #### Scenario: Converted robot
 
 - **GIVEN** a robot converted from a config of separate model files, whose parts each have a `model`
 - **WHEN** the user picks it in the Robot editor
 - **THEN** the editor says it only edits robots made from one model, and the robot's widgets still draw it
+
+#### Scenario: Fix the config and try again
+
+- **GIVEN** a project whose `doglog.jsonc` has a syntax error
+- **WHEN** the user opens one of its robots in the Robot editor
+- **THEN** the editor says the config isn't valid, with a "Try again" button
+- **WHEN** the user fixes `doglog.jsonc` and presses "Try again"
+- **THEN** the editor opens the robot
 
 ### Requirement: Measure dimensions
 

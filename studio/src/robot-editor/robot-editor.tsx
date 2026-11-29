@@ -1,11 +1,14 @@
 // The Robot editor page: a project's robot's CAD, its nodes, and an inspector that writes its config
+import { Button } from '@astryxdesign/core/Button';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
+import FileExclamationPointIcon from 'lucide-react/icons/file-exclamation-point';
 import { useEffect, useState } from 'react';
 import type { Matrix4 } from 'three';
+import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state';
 import { Group, Panel, Separator } from 'react-resizable-panels';
 import { type Claims, claimsOf } from '@/robot-editor/editor-model';
 import { type EditorModelState, useEditorModel, useMergedMeshes, useModelFiles } from '@/robot-editor/editor-meshes';
@@ -20,7 +23,7 @@ import { NodeTree } from '@/robot-editor/node-tree';
 import { LeaveDialog } from '@/robot-editor/save-controls';
 import { namedParts, type RobotJson } from '@/three/project-schema';
 import { transformMatrix } from '@/three/poses';
-import type { RobotProject } from '@/three/robot-projects';
+import { allowProjectAccess, ProjectAccessError, type RobotProject } from '@/three/robot-projects';
 import { Scene3d } from '@/three/scene';
 
 const styles = stylex.create({
@@ -56,10 +59,24 @@ const styles = stylex.create({
 	},
 });
 
-function useEditorSession(project: RobotProject): string | undefined {
-	const [error, setError] = useState<string>();
+type OpenError = { readonly message: string; readonly needsAccess: boolean };
+
+async function openOrFail(project: RobotProject, fail: (error: OpenError) => void): Promise<void> {
+	try {
+		await openEditor(project);
+	} catch (error) {
+		fail({
+			message: error instanceof Error ? error.message : String(error),
+			needsAccess: error instanceof ProjectAccessError,
+		});
+	}
+}
+
+/** Opens the project's robot, `retry` reads its config again, ex. after it's fixed or the web app is allowed access */
+function useEditorSession(project: RobotProject): { error: OpenError | undefined; retry: () => void } {
+	const [error, setError] = useState<OpenError>();
 	useEffect(() => {
-		openEditor(project).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
+		void openOrFail(project, setError);
 		editorHistory.current = {
 			canTravel: (direction) =>
 				(direction === 'undo' ? sessionAtom.get()?.past : sessionAtom.get()?.future)?.length !== 0,
@@ -70,7 +87,15 @@ function useEditorSession(project: RobotProject): string | undefined {
 			closeEditor();
 		};
 	}, [project]);
-	return error;
+	const retry = async () => {
+		// Asked from the click, before anything is awaited
+		if (error?.needsAccess === true && !(await allowProjectAccess(project))) {
+			return;
+		}
+		setError(undefined);
+		await openOrFail(project, setError);
+	};
+	return { error, retry: () => void retry() };
 }
 
 /** The robot in 3D, or why it can't be shown */
@@ -130,7 +155,7 @@ function Stage({
 }
 
 export function RobotEditor({ project }: { project: RobotProject }) {
-	const error = useEditorSession(project);
+	const { error, retry } = useEditorSession(project);
 	const session = useSelector(sessionAtom);
 	const robot = session && editedRobot(session);
 	const parts = namedParts(robot?.json.parts);
@@ -164,7 +189,19 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 	}, [orient, model]);
 
 	if (error !== undefined) {
-		return <div {...stylex.props(styles.centered, styles.status)}>{error}</div>;
+		return (
+			<PageEmptyState
+				icon={<FileExclamationPointIcon />}
+				title="Couldn't open the robot"
+				description={error.message}
+				actions={
+					<>
+						<Button label={error.needsAccess ? 'Allow access' : 'Try again'} variant="primary" onClick={retry} />
+						<BackToDashboards />
+					</>
+				}
+			/>
+		);
 	}
 	if (!session || !robot) {
 		return (

@@ -328,7 +328,9 @@ A robot project whose files aren't valid SHALL NOT be drawn, and the widget MUST
 #### Scenario: Folder without a config
 
 - **WHEN** the user picks "Add project…" and chooses a folder without `doglog.jsonc`, `doglog.json`, an AdvantageScope robot's `config.json`, or `.glb` files
-- **THEN** nothing is added, and a message says the folder doesn't have a `doglog.jsonc`
+- **THEN** nothing is added, and a message says the folder doesn't have a `doglog.jsonc`, with a "Try again" button
+- **WHEN** the user creates a `doglog.jsonc` in the folder and presses "Try again"
+- **THEN** the project is added without choosing its folder again
 
 #### Scenario: Unknown key
 
