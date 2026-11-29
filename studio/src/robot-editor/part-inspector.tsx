@@ -3,10 +3,10 @@ import { Button } from '@astryxdesign/core/Button';
 import { Selector } from '@astryxdesign/core/Selector';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useSelector } from '@tanstack/react-store';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Matrix4 } from 'three';
 import { type Claims, type EditorModel, referenceOf } from '@/robot-editor/editor-model';
-import { editRobot, selectionAtom, snapAtom } from '@/robot-editor/editor-state';
+import { editRobot, namePartAtom, selectionAtom, snapAtom } from '@/robot-editor/editor-state';
 import {
 	CommitTextInput,
 	FieldPair,
@@ -14,17 +14,12 @@ import {
 	InspectorSection,
 	TransformFields,
 } from '@/robot-editor/inspector-fields';
+import { AppActionMenu } from '@/components/app-context-menu';
+import { isEnterKey } from '@/lib/keyboard';
 import { EntryField } from '@/robot-editor/entry-field';
 import { LimitsSection } from '@/robot-editor/limits-section';
 import { centerOf, claimProblem, makePart, newPartParent, resetPart } from '@/robot-editor/node-actions';
-import {
-	deletePart,
-	newPartName,
-	parentChoices,
-	renamePart,
-	setPartNodes,
-	updatePart,
-} from '@/robot-editor/part-edits';
+import { deletePart, parentChoices, renamePart, setPartNodes, updatePart } from '@/robot-editor/part-edits';
 import {
 	type NamedPartJson,
 	namedParts,
@@ -125,7 +120,31 @@ export function PartInspector({
 	const snapping = useSelector(snapAtom);
 	return (
 		<>
-			<InspectorSection title="Part">
+			<InspectorSection
+				title="Part"
+				actions={
+					<AppActionMenu
+						label="Part actions"
+						items={() => [
+							{
+								label: 'Reset to defaults',
+								description: "Its pivot, limits, and what it's attached to, as when it was made",
+								disabled: !model || !claims || claimed.length === 0,
+								onSelect: () => model && claims && resetPart(model, claims, robot, name, claimed, mount),
+							},
+							'separator',
+							{
+								label: 'Delete part',
+								destructive: true,
+								onSelect: () => {
+									editRobot((json) => deletePart(json, name));
+									selectionAtom.set({ nodes: [], part: undefined });
+								},
+							},
+						]}
+					/>
+				}
+			>
 				<CommitTextInput
 					label="Name"
 					value={name}
@@ -137,7 +156,7 @@ export function PartInspector({
 				/>
 				<EntryField value={part.entry} onChange={(entry) => update((json) => ({ ...json, entry }))} />
 				<Selector
-					label="Rides on"
+					label="Attached to"
 					size="sm"
 					hasClear
 					placeholder="The robot"
@@ -169,26 +188,6 @@ export function PartInspector({
 			</InspectorSection>
 			<LimitsSection parts={robot.parts} part={part} onChange={update} />
 			<PartNodes model={model} part={part} claimed={claimed} missing={missing} selection={selection} />
-			<InspectorSection title="Reset or delete">
-				<FieldPair>
-					<Button
-						label="Reset to defaults"
-						size="sm"
-						isDisabled={!model || !claims || claimed.length === 0}
-						tooltip={`Put ${name}'s pivot, limits, and what it rides on back to how they were when it was made`}
-						onClick={() => model && claims && resetPart(model, claims, robot, name, claimed, mount)}
-					/>
-					<Button
-						label="Delete part"
-						size="sm"
-						variant="destructive"
-						onClick={() => {
-							editRobot((json) => deletePart(json, name));
-							selectionAtom.set({ nodes: [], part: undefined });
-						}}
-					/>
-				</FieldPair>
-			</InspectorSection>
 		</>
 	);
 }
@@ -207,27 +206,43 @@ export function NodesInspector({
 	mount: Matrix4;
 }) {
 	const [name, setName] = useState('');
-	const partName = name.trim() === '' ? newPartName(robot) : name.trim();
+	const partName = name.trim();
 	const problem = claimProblem(model, claims, robot, nodes);
 	const nameError = partNameError(robot, partName);
+	const nameInput = useRef<HTMLInputElement>(null);
+	const nameRequested = useSelector(namePartAtom);
+	useEffect(() => {
+		if (nameRequested) {
+			nameInput.current?.focus();
+			namePartAtom.set(false);
+		}
+	}, [nameRequested]);
 	const parent = newPartParent(model, claims, robot, nodes);
 	const references = nodes.map((node) => referenceOf(model.nodes[node]!));
 	const label = nodes.length === 1 ? model.nodes[nodes[0]!]!.name : `${nodes.length} nodes`;
 	const them = nodes.length === 1 ? 'it' : 'them';
 	const note =
-		problem ?? `Make ${them} a part to move ${them} by an entry${parent === undefined ? '' : `, riding on ${parent}`}.`;
+		problem ??
+		`Make ${them} a part to move ${them} by an entry${parent === undefined ? '' : `, attached to ${parent}`}.`;
 	return (
 		<>
 			<InspectorSection title={label}>
 				<InspectorNote>{note}</InspectorNote>
 				<TextInput
+					ref={nameInput}
 					label="Part name"
 					size="sm"
 					width="100%"
 					value={name}
-					placeholder={newPartName(robot)}
+					placeholder="Arm"
 					status={name === '' || nameError === undefined ? undefined : { type: 'error', message: nameError }}
 					onChange={setName}
+					onKeyDown={(event) => {
+						if (isEnterKey(event) && problem === undefined && nameError === undefined) {
+							makePart(model, claims, robot, nodes, mount, partName);
+							setName('');
+						}
+					}}
 				/>
 				<Button
 					label="Make part"

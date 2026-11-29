@@ -2,9 +2,9 @@
 import { Box3, type Matrix4, Vector3 } from 'three';
 import type { MenuEntry } from '@/components/app-context-menu';
 import { boundsOf, type Claims, type EditorModel, nodeBounds, referenceOf } from '@/robot-editor/editor-model';
-import { editRobot, menuNodesAtom, selectionAtom } from '@/robot-editor/editor-state';
+import { editRobot, menuNodesAtom, namePartAtom, selectionAtom } from '@/robot-editor/editor-state';
 import { placedMeshBounds, recenter } from '@/robot-editor/orient';
-import { addPart, newPartName, round, updatePart } from '@/robot-editor/part-edits';
+import { addPart, round, updatePart } from '@/robot-editor/part-edits';
 import { namedParts, type RobotJson } from '@/three/project-schema';
 
 /** The center of nodes' bounds in robot coordinates, a new part's pivot */
@@ -163,10 +163,14 @@ export function nodeMenu(
 	return [
 		part === undefined
 			? {
-					label: 'Make part',
+					label: 'Make part…',
 					disabled: problem !== undefined,
 					description: problem,
-					onSelect: () => makePart(model, claims, robot, nodes, mount, newPartName(robot)),
+					// The part's name is typed in the inspector
+					onSelect: () => {
+						select();
+						namePartAtom.set(true);
+					},
 				}
 			: {
 					label: `Select ${part}`,

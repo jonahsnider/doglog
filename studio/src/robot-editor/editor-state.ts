@@ -38,6 +38,8 @@ export const hoverAtom = createAtom<number | undefined>(undefined);
  */
 export type Tool = 'select' | 'box' | 'translate' | 'rotate';
 export const toolAtom = createAtom<Tool>('select');
+/** Asks the inspector to focus the new part's name field, ex. from "Make part…" in a node menu, cleared once it's focused */
+export const namePartAtom = createAtom(false);
 /** The nodes the 3D view's menu acts on, from the last right-click on the robot, `undefined` when it missed the robot */
 export const menuNodesAtom = createAtom<readonly number[] | undefined>(undefined);
 /** The part whose pivot moves to the next point clicked on the robot, see "Snap to point" */

@@ -75,16 +75,6 @@ export function parentChoices(robot: RobotJson, name: string): string[] {
 	return Object.keys(parts).filter((part) => !ridesOn(part, name));
 }
 
-/** A part name that isn't taken, ex. `Part 2` */
-export function newPartName(robot: RobotJson): string {
-	const names = new Set(Object.keys(robot.parts ?? {}));
-	let number = names.size + 1;
-	while (names.has(`Part ${number}`)) {
-		number++;
-	}
-	return `Part ${number}`;
-}
-
 /** Rounds away float noise, ex. from bounds, to a tenth of a millimeter or degree */
 export function round(value: number): number {
 	return Math.round(value * 10_000) / 10_000;

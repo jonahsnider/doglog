@@ -19,6 +19,14 @@ const styles = stylex.create({
 		borderBottomStyle: 'solid',
 		borderBottomColor: colorVars['--color-border'],
 	},
+	// The menu button's height is kept out of the section's spacing
+	header: {
+		display: 'flex',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+		gap: spacingVars['--spacing-2'],
+		height: typeScaleVars['--text-label-leading'],
+	},
 	heading: {
 		margin: 0,
 		fontSize: typeScaleVars['--text-label-size'],
@@ -35,10 +43,26 @@ const styles = stylex.create({
 	pair: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: spacingVars['--spacing-1-5'] },
 });
 
-export function InspectorSection({ title, children }: { title: string; children: ReactNode }) {
+export function InspectorSection({
+	title,
+	actions,
+	children,
+}: {
+	title: string;
+	/** Beside the title, ex. a menu button */
+	actions?: ReactNode;
+	children: ReactNode;
+}) {
 	return (
 		<section {...stylex.props(styles.section)}>
-			<h3 {...stylex.props(styles.heading)}>{title}</h3>
+			{actions === undefined ? (
+				<h3 {...stylex.props(styles.heading)}>{title}</h3>
+			) : (
+				<div {...stylex.props(styles.header)}>
+					<h3 {...stylex.props(styles.heading)}>{title}</h3>
+					{actions}
+				</div>
+			)}
 			{children}
 		</section>
 	);

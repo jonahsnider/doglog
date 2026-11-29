@@ -111,7 +111,13 @@ The Move and Rotate [tools](#requirement-3d-tools) SHALL show a gizmo to move an
 
 ### Requirement: Node tree
 
-The node tree SHALL show the model's nodes nested as in the file, by the names in the file, and MUST be searchable by name. Nodes claimed by a part MUST show the part's name, and nodes inside them that aren't claimed by another part MUST show they move with it.
+The node tree SHALL show the model's nodes nested as in the file, by the names in the file, and MUST be searchable by name. Nodes claimed by a part MUST show the part's name, and nodes inside them that aren't claimed by another part MUST show they move with it. Expanded nodes scrolled past MUST stay pinned at the top while their nodes are in view, and a name cut off for space MUST be shown whole on hover.
+
+#### Scenario: Scroll through an assembly
+
+- **GIVEN** "Shooter Assem <1>" expanded with 40 nodes
+- **WHEN** the user scrolls to its last nodes
+- **THEN** "Shooter Assem <1>" is still shown at the top of the tree
 
 #### Scenario: Search
 
@@ -121,7 +127,7 @@ The node tree SHALL show the model's nodes nested as in the file, by the names i
 
 ### Requirement: Node menu
 
-Right-clicking a node in the tree or on the robot in the 3D view SHALL offer to make it a part, or select its part when it's claimed, "Use as center", "Use as perimeter", and to copy its name. When the node is selected, the menu MUST act on every selected node. Right-clicking the robot MUST select the node a click would, unless it's in the selection. An action that can't be done or is already done MUST be disabled.
+Right-clicking a node in the tree or on the robot in the 3D view SHALL offer "Make part…", which selects it and focuses the inspector's part name, or to select its part when it's claimed, "Use as center", "Use as perimeter", and to copy its name. When the node is selected, the menu MUST act on every selected node. Right-clicking the robot MUST select the node a click would, unless it's in the selection. An action that can't be done or is already done MUST be disabled.
 
 #### Scenario: Right-click the bumpers
 
@@ -171,7 +177,7 @@ Once the Robot editor has prepared the model to be pointed at, hovering over the
 
 ### Requirement: Create a part
 
-With nodes selected, the inspector SHALL offer "Make part", which asks for the part's name, different from the robot's other parts, and creates a part claiming the selected nodes. When every selected node is inside nodes another part claims, the new part's `parent` MUST default to that part. Selecting a part's nodes MUST select the part in the inspector, which offers to add or remove its nodes and to delete the part.
+With nodes selected, the inspector SHALL offer "Make part", which needs the part's name, different from the robot's other parts, and creates a part claiming the selected nodes. When every selected node is inside nodes another part claims, the new part's `parent` MUST default to that part. Selecting a part's nodes MUST select the part in the inspector, which offers to add or remove its nodes, and to delete the part from its menu.
 
 #### Scenario: Wrist inside the arm
 
@@ -208,7 +214,7 @@ A new part's `origin` SHALL default to the center of its nodes' combined bounds,
 
 ### Requirement: Reset a part
 
-The inspector SHALL offer to reset a part, which sets its `origin`, `parent`, and limits to what [creating it](#requirement-create-a-part) guesses from its nodes, keeping its name, nodes, and `entry`.
+A part's menu in the inspector SHALL offer to reset it, which sets its `origin`, `parent`, and limits to what [creating it](#requirement-create-a-part) guesses from its nodes, keeping its name, nodes, and `entry`.
 
 #### Scenario: Reset the arm
 
@@ -218,7 +224,7 @@ The inspector SHALL offer to reset a part, which sets its `origin`, `parent`, an
 
 ### Requirement: Part entry and parent
 
-The inspector SHALL let the user set a part's `entry` as its "Linked log entry", completing names of `Pose3d` entries in the shown source, and accepting a name that isn't in it, ex. an entry the robot code doesn't log yet. Matching entries MUST be listed before the typed name. It SHALL also let the user set the part's `parent` from the robot's other parts, without making a cycle.
+The inspector SHALL let the user set a part's `entry` as its "Linked log entry", completing names of `Pose3d` entries in the shown source, and accepting a name that isn't in it, ex. an entry the robot code doesn't log yet. Matching entries MUST be listed before the typed name. It SHALL also let the user set the part's `parent` as what it's "Attached to", from the robot's other parts, without making a cycle.
 
 #### Scenario: Complete an entry
 
@@ -246,7 +252,7 @@ The Robot editor SHALL only edit robots in a project's `doglog.jsonc` (or `doglo
 
 ### Requirement: Measure dimensions
 
-The inspector SHALL show the robot's `dimensions`, and offer "Measure the model", which sets them to the length and width of the whole model at its CAD placement, and "Use as perimeter" for selected nodes, which sets them to the nodes' length and width. The inspector MUST show which node the dimensions match, and both MUST show a check when the dimensions already match.
+The inspector SHALL show the robot's `dimensions`, and offer "Use whole model as perimeter", which sets them to the length and width of the whole model at its CAD placement, and "Use as perimeter" for selected nodes, which sets them to the nodes' length and width. The inspector MUST show which node the dimensions match, and both MUST show a check when the dimensions already match.
 
 #### Scenario: Measure the bumpers
 
@@ -305,7 +311,7 @@ The Robot editor SHALL undo and redo every change since it was opened, with ⌘Z
 
 ### Requirement: Save
 
-The Robot editor SHALL save only when the user presses Save, writing its changes to the project's `doglog.jsonc` or `doglog.json` in place. Leaving the editor with unsaved changes MUST ask first. When the file changed since the editor read it, Save MUST ask before replacing those changes. The web app MUST ask to be allowed to change the project's folder when it can't yet.
+The Robot editor SHALL save only when the user presses Save, writing its changes to the project's `doglog.jsonc` or `doglog.json` in place. Save MUST say "Saved" when there's nothing to save. Leaving the editor with unsaved changes MUST ask first. When the file changed since the editor read it, Save MUST ask before replacing those changes. The web app MUST ask to be allowed to change the project's folder when it can't yet.
 
 #### Scenario: Edited outside Studio
 

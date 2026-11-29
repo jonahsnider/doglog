@@ -3,6 +3,7 @@ import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Button } from '@astryxdesign/core/Button';
 import { useBlocker } from '@tanstack/react-router';
 import { useState } from 'react';
+import { TextMorph } from '@/components/text-morph';
 import { toastManager } from '@/components/toast';
 import { hasUnsavedChanges, saveEditor, sessionAtom } from '@/robot-editor/editor-state';
 
@@ -49,13 +50,15 @@ export function SaveButton({ unsaved }: { unsaved: boolean }) {
 	return (
 		<>
 			<Button
-				label="Save"
+				label={unsaved ? 'Save' : 'Saved'}
 				variant="primary"
 				size="sm"
 				isDisabled={!unsaved}
 				isLoading={saving}
 				onClick={() => void save(false)}
-			/>
+			>
+				<TextMorph as="span">{unsaved ? 'Save' : 'Saved'}</TextMorph>
+			</Button>
 			<AlertDialog
 				isOpen={replacing}
 				onOpenChange={setReplacing}
