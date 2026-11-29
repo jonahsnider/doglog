@@ -16,6 +16,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import XIcon from 'lucide-react/icons/x';
 import { useId, useRef, useState } from 'react';
+import { HighlightedText } from '@/components/highlighted-text';
 import { useEntries } from '@/data/data-store';
 
 /** How many entries are listed at once, searching narrows them */
@@ -66,6 +67,14 @@ const styles = stylex.create({
 		pointerEvents: 'none',
 	},
 	hidden: { opacity: 0 },
+	item: {
+		minWidth: 0,
+		overflow: 'hidden',
+		fontSize: typeScaleVars['--text-label-size'],
+		lineHeight: typeScaleVars['--text-label-leading'],
+		textOverflow: 'ellipsis',
+		whiteSpace: 'nowrap',
+	},
 });
 
 export function EntryField({
@@ -79,6 +88,7 @@ export function EntryField({
 	const wrapper = useRef<HTMLDivElement>(null);
 	const input = useRef<HTMLInputElement>(null);
 	const [editing, setEditing] = useState(false);
+	const [searched, setSearched] = useState('');
 	const poses = useEntries()
 		.filter(({ type }) => type === 'struct:Pose3d')
 		.map(({ name }): SearchableItem => ({ id: name, label: name }));
@@ -92,7 +102,7 @@ export function EntryField({
 			// matches, so Enter picks a match.
 			return typed === '' || found.some(({ id: name }) => name === typed)
 				? found
-				: [...found, { id: typed, label: `Use ${typed}` }];
+				: [...found, { id: typed, label: typed }];
 		},
 	};
 	const shown = !editing && value !== undefined;
@@ -127,6 +137,19 @@ export function EntryField({
 					}}
 					// While editing, the entry being replaced is shown until something is typed
 					placeholder={value ?? placeholder}
+					onChangeQuery={setSearched}
+					renderItem={(item) => {
+						const start = item.label.toLowerCase().indexOf(searched.trim().toLowerCase());
+						const length = searched.trim().length;
+						return (
+							<span {...stylex.props(styles.item)}>
+								<HighlightedText
+									text={item.label}
+									ranges={start === -1 || length === 0 ? undefined : [start, start + length]}
+								/>
+							</span>
+						);
+					}}
 					debounceMs={0}
 					hasEntriesOnFocus
 					emptySearchText="Type an entry's name, the shown source has no Pose3d entries"
