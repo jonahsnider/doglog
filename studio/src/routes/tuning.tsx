@@ -24,6 +24,8 @@ const styles = stylex.create({
 	// Panes fill the screen below the top bar instead of floating on the frame
 	mobilePanes: {
 		paddingTop: 0,
+		// Tuning has no timeline to keep its bottom controls clear of the home indicator.
+		paddingBottom: `calc(${spacingVars['--spacing-1-5']} + env(safe-area-inset-bottom, 0px))`,
 		paddingInlineStart: 0,
 	},
 });

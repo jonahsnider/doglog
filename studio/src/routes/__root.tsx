@@ -93,6 +93,7 @@ const styles = stylex.create({
 		width: 'auto',
 		minHeight: 0,
 		margin: 0,
+		paddingBottom: 'env(safe-area-inset-bottom, 0px)',
 		paddingRight: 'env(safe-area-inset-right)',
 		paddingLeft: 'env(safe-area-inset-left)',
 		borderRadius: 0,

@@ -45,6 +45,13 @@ Studio SHALL be available as a website that supports opening logs in modern brow
 - **AND** the app's backgrounds still reach the screen's edges
 - **AND** pages and panes fill the screen below the top bar instead of floating as cards on the frame, with their backgrounds reaching the screen's sides in landscape
 
+#### Scenario: Scroll a page to the bottom on a phone
+
+- **GIVEN** Studio is using the phone layout and the phone reports a bottom safe-area inset
+- **WHEN** the user scrolls to the bottom of a page such as Cloud or Settings
+- **THEN** the last item keeps its usual bottom gap above the safe area
+- **AND** the page background reaches the bottom of the screen
+
 #### Scenario: Toast on a phone with a bottom safe area
 
 - **GIVEN** the phone reports a bottom safe-area inset
