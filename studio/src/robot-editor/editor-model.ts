@@ -1,5 +1,5 @@
 // The Robot editor's model: the robot's CAD with its nodes, which parts claim which nodes, and what a click picks
-import { Box3, type Matrix4, type Object3D } from 'three';
+import { Box3, type Matrix4, type Mesh, type Object3D } from 'three';
 import { ModelMerger } from '@/three/merge-model';
 import { findNode, type ModelNode, modelNodes } from '@/three/model-nodes';
 import type { Selection } from '@/robot-editor/editor-state';
@@ -254,24 +254,39 @@ export function selectedPart(
 }
 
 /**
- * The largest nodes a box on screen holds whole, at any depth: each node whose meshes are all inside it, unless its
- * parent's are too. `holds` is given each mesh's bounds once `mount` places the model.
+ * The largest nodes a box on screen selects, at any depth: each node whose parts it all selects, unless it selects all
+ * of its parent's too. A part, a node holding meshes, is selected when `selects` picks all its meshes, or any of them
+ * when `crossing`, since CAD exports a mesh per face. `selects` is given each mesh once `mount` places the model, see
+ * `holds()` and `touches()`.
  */
-export function nodesInBox(model: EditorModel, mount: Matrix4, holds: (bounds: Box3) => boolean): number[] {
+export function nodesInBox(
+	model: Pick<EditorModel, 'root' | 'nodes'>,
+	mount: Matrix4,
+	selects: (mesh: Mesh) => boolean,
+	crossing: boolean,
+): number[] {
 	model.root.matrix.copy(mount);
 	model.root.matrixAutoUpdate = false;
 	model.root.updateMatrixWorld(true);
 	const nodeOf = nodeLookup(model.nodes);
-	// Whether all the meshes in each node are inside, left out for nodes without meshes
-	const inside: boolean[] = [];
+	const parts = new Map<number, boolean>();
 	model.root.traverse((object) => {
 		if (isMesh(object)) {
-			const held = holds(new Box3().setFromObject(object));
-			for (let node: number | undefined = nodeOf(object); node !== undefined; node = model.nodes[node]!.parent) {
-				inside[node] = inside[node] !== false && held;
+			const node = nodeOf(object);
+			const selected = parts.get(node);
+			// Each mesh is only tested while it can change its part's result
+			if (selected === undefined || selected !== crossing) {
+				parts.set(node, selects(object));
 			}
 		}
 	});
+	// Whether all the parts in each node are selected, left out for nodes without parts
+	const inside: boolean[] = [];
+	for (const [part, selected] of parts) {
+		for (let node: number | undefined = part; node !== undefined; node = model.nodes[node]!.parent) {
+			inside[node] = inside[node] !== false && selected;
+		}
+	}
 	return model.nodes.flatMap(({ parent }, node) =>
 		inside[node] === true && (parent === undefined || inside[parent] !== true) ? [node] : [],
 	);

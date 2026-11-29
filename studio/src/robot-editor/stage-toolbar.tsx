@@ -38,6 +38,7 @@ const styles = stylex.create({
 		backgroundColor: `color-mix(in srgb, ${colorVars['--color-accent']} 12%, transparent)`,
 		pointerEvents: 'none',
 	},
+	crossing: { borderStyle: 'dashed' },
 	hint: {
 		paddingBlock: spacingVars['--spacing-1'],
 		paddingInline: spacingVars['--spacing-2'],
@@ -68,7 +69,7 @@ export function StageToolbar({ robot }: { robot: RobotJson }) {
 		<>
 			{box && (
 				<div
-					{...stylex.props(styles.box)}
+					{...stylex.props(styles.box, box.crossing && styles.crossing)}
 					style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
 				/>
 			)}

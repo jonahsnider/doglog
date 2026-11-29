@@ -1,5 +1,6 @@
 // The Robot editor's robots while they're edited, with undo, and saving them to the project's config
 import { createAtom } from '@tanstack/store';
+import type { ScreenBox } from '@/robot-editor/box-hits';
 import { type ParseError, parse } from 'jsonc-parser';
 import * as z from 'zod';
 import { createId } from '@/lib/random-id';
@@ -46,8 +47,11 @@ export const menuNodesAtom = createAtom<readonly number[] | undefined>(undefined
 export const snapAtom = createAtom<string | undefined>(undefined);
 /** Whether the parts are moving through their limits, see `sweptPoses()`, which any change stops */
 export const playingAtom = createAtom(false);
-/** The box being drawn, in pixels from the 3D view's corner */
-export const boxAtom = createAtom<{ left: number; top: number; width: number; height: number } | undefined>(undefined);
+/**
+ * The box being dragged with Box select, in pixels from the 3D view's corner, `crossing` when it's dragged right to left,
+ * which selects what it touches
+ */
+export const boxAtom = createAtom<(ScreenBox & { crossing: boolean }) | undefined>(undefined);
 
 const decoder = new TextDecoder();
 const writtenRobots = z.object({ robots: z.array(z.custom<RobotJson>()) });

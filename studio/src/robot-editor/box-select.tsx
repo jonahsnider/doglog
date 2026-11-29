@@ -1,8 +1,10 @@
-// The Robot editor's box select tool: dragging a rectangle over the robot selects the nodes inside it
+// The Robot editor's box select tool: dragging a rectangle over the robot selects the nodes inside it, or touching it
+// when dragged right to left
 import { useThree } from '@react-three/fiber';
 import { useSelector } from '@tanstack/react-store';
 import { useEffect } from 'react';
-import { type Box3, type Camera, type MOUSE, Vector3 } from 'three';
+import type { MOUSE } from 'three';
+import { holds, touches } from '@/robot-editor/box-hits';
 import { type EditorModel, nodesInBox } from '@/robot-editor/editor-model';
 import { boxAtom, editedRobot, selectionAtom, sessionAtom, toolAtom } from '@/robot-editor/editor-state';
 import { transformMatrix } from '@/three/poses';
@@ -14,26 +16,6 @@ type MouseButtons = { mouseButtons: Partial<Record<'LEFT' | 'MIDDLE' | 'RIGHT', 
 
 function hasMouseButtons(value: unknown): value is MouseButtons {
 	return typeof value === 'object' && value !== null && 'mouseButtons' in value;
-}
-
-/** Whether a box on screen, in pixels from the canvas's corner, holds every corner of a box in the scene */
-function holds(rect: { left: number; top: number; width: number; height: number }, size: DOMRect, camera: Camera) {
-	const corner = new Vector3();
-	return ({ min, max }: Box3) => {
-		for (const x of [min.x, max.x]) {
-			for (const y of [min.y, max.y]) {
-				for (const z of [min.z, max.z]) {
-					corner.set(x, y, z).project(camera);
-					const left = ((corner.x + 1) / 2) * size.width - rect.left;
-					const top = ((1 - corner.y) / 2) * size.height - rect.top;
-					if (left < 0 || top < 0 || left > rect.width || top > rect.height) {
-						return false;
-					}
-				}
-			}
-		}
-		return true;
-	};
 }
 
 /** Nodes without duplicates or nodes inside others of them, which they'd move anyway */
@@ -82,7 +64,8 @@ export function BoxSelect({ model }: { model: EditorModel }) {
 				canvas.setPointerCapture(event.pointerId);
 				const left = Math.min(x, start.x);
 				const top = Math.min(y, start.y);
-				boxAtom.set({ left, top, width: Math.max(x, start.x) - left, height: Math.max(y, start.y) - top });
+				const height = Math.max(y, start.y) - top;
+				boxAtom.set({ left, top, width: Math.max(x, start.x) - left, height, crossing: x < start.x });
 			}
 		};
 		const onPointerUp = (event: PointerEvent) => {
@@ -95,7 +78,8 @@ export function BoxSelect({ model }: { model: EditorModel }) {
 			}
 			const { nodes } = selectionAtom.get();
 			const mount = transformMatrix(editedRobot(session).json.mount);
-			const inside = nodesInBox(model, mount, holds(rect, canvas.getBoundingClientRect(), camera));
+			const select = rect.crossing ? touches : holds;
+			const inside = nodesInBox(model, mount, select(rect, canvas.getBoundingClientRect(), camera), rect.crossing);
 			const adding = event.metaKey || event.ctrlKey || event.shiftKey;
 			selectionAtom.set({ nodes: adding ? withoutNested(model, [...nodes, ...inside]) : inside, part: undefined });
 		};
