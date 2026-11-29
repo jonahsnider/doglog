@@ -142,7 +142,7 @@ jobs:
     # Check against the same WebKitGTK and system libraries as the Linux AppImage build.
     runs-on: ubuntu-22.04
 
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     defaults:
       run:
@@ -175,11 +175,18 @@ jobs:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Check formatting
         run: cargo fmt --all --check
-      - name: Create placeholder frontend build
-        # Tauri embeds the frontend at compile time, but linting doesn't need a real build
-        run: mkdir -p ../dist
+      - name: Setup pnpm
+        uses: pnpm/setup@v3.2.0
+        with:
+          cache: true
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build desktop app without bundling
+        run: pnpm tauri build --debug --no-bundle -- --locked
+        working-directory: studio
+        env:
+          VITE_CONVEX_URL: https://convex.doglog.studio
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Test robot SFTP
         run: cargo test -p robot-sftp -- --include-ignored
   studio:

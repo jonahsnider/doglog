@@ -16,5 +16,13 @@
 			"matchStrings": ["jsonUrl ? { \"depName\": name, \"currentValue\": version, \"registryUrl\": jsonUrl }"]
 		}
 	],
+	"packageRules": [
+		{
+			"description": "Review Tauri upgrades together: Renovate can update the npm packages even if Cargo cannot update the matching crates.",
+			"matchSourceUrls": ["https://github.com/tauri-apps/tauri"],
+			"matchUpdateTypes": ["major", "minor"],
+			"automerge": false
+		}
+	],
 	"extends": ["github>jonahsnider/renovate-config", ":semanticCommitTypeAll(build)"]
 }
