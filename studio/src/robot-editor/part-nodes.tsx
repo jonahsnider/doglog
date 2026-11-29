@@ -1,8 +1,9 @@
 // The Robot editor's inspector section for the nodes a part moves, and the nodes inside them it leaves out
 import { Button } from '@astryxdesign/core/Button';
-import { type EditorModel, referenceOf } from '@/robot-editor/editor-model';
+import type { EditorModel } from '@/robot-editor/editor-model';
 import { editRobot, selectionAtom } from '@/robot-editor/editor-state';
 import { InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields';
+import { removeFromPart } from '@/robot-editor/node-actions';
 import { setPartExclusions, setPartNodes } from '@/robot-editor/part-edits';
 import type { NamedPartJson, NodeReference } from '@/three/project-schema';
 
@@ -30,7 +31,6 @@ export function PartNodes({
 	const claimedSet = new Set(claimed);
 	const removable = new Set(selection.filter((node) => claimedSet.has(node)));
 	const gone = new Set(missing);
-	const missingNodes = (part.nodes ?? []).filter((reference) => gone.has(reference));
 	const missingExclusions = (part.exclude ?? []).filter((reference) => gone.has(reference));
 	const found = (references: readonly NodeReference[] | undefined) =>
 		(references ?? []).filter((reference) => !gone.has(reference));
@@ -63,11 +63,8 @@ export function PartNodes({
 					label={`Remove ${count(removable.size, 'selected node')}`}
 					size="sm"
 					onClick={() => {
-						const left = claimed.filter((node) => !removable.has(node));
-						editRobot((json) =>
-							setPartNodes(json, name, [...left.map((node) => referenceOf(model.nodes[node]!)), ...missingNodes]),
-						);
-						selectionAtom.set({ nodes: left, part: name });
+						removeFromPart(model, name, [...removable]);
+						selectionAtom.set({ nodes: claimed.filter((node) => !removable.has(node)), part: name });
 					}}
 				/>
 			)}

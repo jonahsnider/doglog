@@ -5,7 +5,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { useSelector } from '@tanstack/react-store';
 import { useEffect, useRef, useState } from 'react';
 import type { Matrix4 } from 'three';
-import { type Claims, type EditorModel, referenceOf } from '@/robot-editor/editor-model';
+import type { Claims, EditorModel } from '@/robot-editor/editor-model';
 import { editRobot, namePartAtom, selectionAtom, snapAtom } from '@/robot-editor/editor-state';
 import {
 	CommitTextInput,
@@ -21,6 +21,7 @@ import { LimitsSection } from '@/robot-editor/limits-section';
 import { PartNodes } from '@/robot-editor/part-nodes';
 import {
 	centerOf,
+	addToPart,
 	claimProblem,
 	exclusionOf,
 	makePart,
@@ -29,7 +30,7 @@ import {
 	setExcluded,
 } from '@/robot-editor/node-actions';
 import { deletePart, parentChoices, renamePart, updatePart } from '@/robot-editor/part-edits';
-import { namedParts, type NodeReference, type PartJson, type RobotJson } from '@/three/project-schema';
+import { namedParts, type PartJson, type RobotJson } from '@/three/project-schema';
 
 function partNameError(robot: RobotJson, name: string, current?: string): string | undefined {
 	if (name.trim() === '') {
@@ -111,8 +112,9 @@ export function PartInspector({
 				<TransformFields value={part.origin} onChange={(origin) => update((json) => ({ ...json, origin }))} />
 				<FieldPair>
 					<Button
-						label="Center on nodes"
+						label="Center on part"
 						size="sm"
+						tooltip={`Move ${name}'s pivot to the center of its nodes`}
 						isDisabled={!model || claimed.length === 0}
 						onClick={() => {
 							const origin = model && centerOf(model, claimed, mount);
@@ -167,7 +169,6 @@ export function NodesInspector({
 		}
 	}, [nameRequested]);
 	const parent = newPartParent(model, claims, robot, nodes);
-	const references = nodes.map((node) => referenceOf(model.nodes[node]!));
 	const label = nodes.length === 1 ? model.nodes[nodes[0]!]!.name : `${nodes.length} nodes`;
 	const them = nodes.length === 1 ? 'it' : 'them';
 	const note =
@@ -205,7 +206,7 @@ export function NodesInspector({
 				/>
 			</InspectorSection>
 			<Exclusion model={model} claims={claims} robot={robot} nodes={nodes} />
-			<AddToPart robot={robot} references={references} disabled={problem !== undefined} />
+			<AddToPart model={model} robot={robot} nodes={nodes} disabled={problem !== undefined} />
 		</>
 	);
 }
@@ -246,12 +247,14 @@ function Exclusion({
 
 /** Add selected nodes to a part that already has nodes */
 function AddToPart({
+	model,
 	robot,
-	references,
+	nodes,
 	disabled,
 }: {
+	model: EditorModel;
 	robot: RobotJson;
-	references: readonly NodeReference[];
+	nodes: readonly number[];
 	disabled: boolean;
 }) {
 	const parts = namedParts(robot.parts).filter((part) => part.nodes !== undefined);
@@ -267,12 +270,7 @@ function AddToPart({
 					options={parts.map((part) => part.name)}
 					onChange={(to) => {
 						if (to !== null) {
-							editRobot((json) =>
-								updatePart(json, to, (part) => ({
-									...part,
-									nodes: [...(part.nodes ?? []), ...references],
-								})),
-							);
+							addToPart(model, to, nodes);
 						}
 					}}
 				/>

@@ -136,7 +136,7 @@ The node tree SHALL show the model's nodes nested as in the file, by the names i
 
 ### Requirement: Node menu
 
-Right-clicking a node in the tree or on the robot in the 3D view SHALL offer "Make part…", which selects it and focuses the inspector's part name, or to select its part when it's claimed, "Use as center", "Use as perimeter", and to copy its name. When the node is selected, the menu MUST act on every selected node. Right-clicking the robot MUST select the node a click would, unless it's in the selection. An action that can't be done or is already done MUST be disabled.
+Right-clicking a node in the tree or 3D view SHALL offer "Make part…", which selects it and focuses the inspector's part name, or to select its part when it's claimed, to add it to a part or remove it from one, "Use as center", "Use as perimeter", and to copy its name. When the node is selected, the menu MUST act on every selected node. Right-clicking the robot MUST select the node a click would, unless it's in the selection. An action that can't be done or is already done MUST be disabled.
 
 #### Scenario: Right-click the bumpers
 
@@ -202,7 +202,7 @@ Once the Robot editor has prepared the model to be pointed at, hovering over the
 
 ### Requirement: Create a part
 
-With nodes selected, the inspector SHALL offer "Make part", which needs the part's name, different from the robot's other parts, and creates a part claiming the selected nodes. When every selected node is inside nodes another part claims, the new part's `parent` MUST default to that part. Selecting a part's nodes MUST select the part in the inspector, which offers to add or remove its nodes, and to delete the part from its menu.
+With nodes selected, the inspector SHALL offer "Make part", which needs the part's name, different from the robot's other parts, and creates a part claiming the selected nodes. When every selected node is inside nodes another part claims, the new part's `parent` MUST default to that part. Selecting a part's nodes MUST select the part in the inspector, which offers to add or remove its nodes, and to delete the part from its menu. Making a part MUST switch Box select back to Select.
 
 #### Scenario: Wrist inside the arm
 
@@ -239,7 +239,7 @@ With nodes selected that move with a part only because they're inside its nodes,
 
 ### Requirement: Set a part's pivot
 
-A new part's `origin` SHALL default to the center of its nodes' combined bounds, with no rotation. The inspector SHALL show `origin` as number fields, with "Center on nodes" and "Snap to point", which moves the pivot to the next point the user clicks on the robot, keeping its rotation. The Move and Rotate [tools](#requirement-3d-tools) SHALL show a gizmo on the selected part's pivot to move and rotate it.
+A new part's `origin` SHALL default to the center of its nodes' combined bounds, with no rotation. The inspector SHALL show `origin` as number fields, with "Center on part", which moves the pivot to the center of its nodes, and "Snap to point", which moves the pivot to the next point the user clicks on the robot, keeping its rotation. The Move and Rotate [tools](#requirement-3d-tools) SHALL show a gizmo on the selected part's pivot to move and rotate it.
 
 #### Scenario: Snap the arm's pivot to its shaft
 
@@ -307,13 +307,19 @@ The inspector SHALL show the selected part's [limits](../widget-robot/spec.md#re
 
 ### Requirement: Preview range of motion
 
-The [3D tools](#requirement-3d-tools) SHALL offer "Play motion", which moves each part back and forth between its limits over 4 seconds, from its lower limits, on each axis with both limits. Other axes MUST stay where the CAD placed them, and parts ride on their parents as in robot widgets. Pausing, or any change to the robot, MUST stop it and put the parts back. "Play motion" MUST be unavailable when no part has both limits on an axis.
+The [3D tools](#requirement-3d-tools) SHALL offer "Play motion", which moves each part back and forth between its limits over 4 seconds, from its lower limits, on each axis with both limits. Other axes MUST stay where the CAD placed them, and parts ride on their parents. Edits, ex. to limits, MUST NOT stop it. Pausing, or an edit that leaves no part with both limits on an axis, MUST stop it and put the parts back. "Play motion" MUST be unavailable when no part has both limits on an axis.
 
 #### Scenario: Check the hood's pivot
 
 - **GIVEN** the part "Hood" with pitch limits of -34° to -2°
 - **WHEN** the user plays the motion
 - **THEN** the hood swings up and down around its pivot, and back to where the CAD placed it when paused
+
+#### Scenario: Widen a limit while it plays
+
+- **GIVEN** the motion is playing
+- **WHEN** the user lowers the hood's lower pitch limit
+- **THEN** the hood keeps swinging, now through the wider range
 
 ### Requirement: Flattened models
 

@@ -1,10 +1,11 @@
 // The Robot editor's robots while they're edited, with undo, and saving them to the project's config
 import { createAtom } from '@tanstack/store';
-import type { ScreenBox } from '@/robot-editor/box-hits';
 import { type ParseError, parse } from 'jsonc-parser';
 import * as z from 'zod';
 import { createId } from '@/lib/random-id';
+import type { ScreenBox } from '@/robot-editor/box-hits';
 import { type DraftRobot, editConfig } from '@/robot-editor/config-edits';
+import { sweptAxes } from '@/robot-editor/motion';
 import { projectSchema, type RobotJson } from '@/three/project-schema';
 import { projectFileReader, reloadProjectFolder, type RobotProject, writeRobotConfig } from '@/three/robot-projects';
 
@@ -45,7 +46,7 @@ export const namePartAtom = createAtom(false);
 export const menuNodesAtom = createAtom<readonly number[] | undefined>(undefined);
 /** The part whose pivot moves to the next point clicked on the robot, see "Snap to point" */
 export const snapAtom = createAtom<string | undefined>(undefined);
-/** Whether the parts are moving through their limits, see `sweptPoses()`, which any change stops */
+/** Whether the parts are moving through their limits, see `sweptPoses()`, until none has limits to move between */
 export const playingAtom = createAtom(false);
 /**
  * The box being dragged with Box select, in pixels from the 3D view's corner, `crossing` when it's dragged right to left,
@@ -109,10 +110,19 @@ export function editedRobot(session: EditorSession): DraftRobot {
 	return session.draft.find(({ key }) => key === session.robot) ?? session.draft[0]!;
 }
 
+/** Stop the motion preview once the edited robot has nothing left to move, see `sweptAxes()` */
+function stopWhenStill(): void {
+	const session = sessionAtom.get();
+	const parts = session ? Object.values(editedRobot(session).json.parts ?? {}) : [];
+	if (!parts.some((part) => sweptAxes(part).length > 0)) {
+		playingAtom.set(false);
+	}
+}
+
 function change(draft: readonly DraftRobot[]): void {
 	const session = sessionAtom.get()!;
-	playingAtom.set(false);
 	sessionAtom.set({ ...session, past: [...session.past, session.draft], draft, future: [] });
+	stopWhenStill();
 }
 
 /** Change the edited robot, as a step that can be undone */
@@ -167,13 +177,13 @@ export function undo(): void {
 	const session = sessionAtom.get();
 	const previous = session?.past.at(-1);
 	if (session && previous) {
-		playingAtom.set(false);
 		sessionAtom.set({
 			...session,
 			past: session.past.slice(0, -1),
 			draft: previous,
 			future: [session.draft, ...session.future],
 		});
+		stopWhenStill();
 	}
 }
 
@@ -181,13 +191,13 @@ export function redo(): void {
 	const session = sessionAtom.get();
 	const [next, ...rest] = session?.future ?? [];
 	if (session && next) {
-		playingAtom.set(false);
 		sessionAtom.set({
 			...session,
 			past: [...session.past, session.draft],
 			draft: next,
 			future: rest,
 		});
+		stopWhenStill();
 	}
 }
 

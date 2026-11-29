@@ -11,7 +11,7 @@ import { type Claims, type EditorModel, selectedPart } from '@/robot-editor/edit
 import { editRobot, selectionAtom } from '@/robot-editor/editor-state';
 import { CommitTextInput, FieldPair, InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields';
 import { MountSection } from '@/robot-editor/mount-section';
-import { centerModelOn, isCenteredOn, isSizeOf, measuredFrom, setDimensionsFrom } from '@/robot-editor/node-actions';
+import { centerModelOn, isCenteredOn, isSizeOf, measuredFrom, setDimensionsFrom } from '@/robot-editor/robot-measures';
 import { NodesInspector, PartInspector } from '@/robot-editor/part-inspector';
 import { defaultRobotDimensions, namedParts, type RobotJson } from '@/three/project-schema';
 
