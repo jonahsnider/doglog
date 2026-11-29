@@ -6,14 +6,14 @@ import { TreeItem, TreeItemLabel } from '@ui-sdk/react/tree';
 import { memo, use, useRef } from 'react';
 import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
 import { SectionHeaderLabel } from '@/entries/section-header-label';
-import { type GroupCheck, GroupCheckbox, GroupMark, TypeMark } from '@/entries/value-marks';
+import { GroupCheckbox, GroupMark, type RowCheck, TypeMark } from '@/entries/value-marks';
 import { EntryRowValue } from '@/entries/entry-value';
 import { entryMenuItems } from '@/entries/entry-menu';
 import { addDashboardWidget, DashboardIdContext } from '@/dashboards/panes';
 import type { EntryDragData, EntryDragItem, EntrySectionDropData } from '@/entries/drag';
 import { entryDragType, entryRowDragType, entryRowSensors } from '@/entries/drag';
 import { sectionMenuItems } from '@/entries/sections';
-import type { EntryTreeRow } from '@/entries/tree';
+import type { EntryTreeNode, EntryTreeRow } from '@/entries/tree';
 import { ContainsBoundMark, IndentGuides, PartialSourcesMark, RowIndicator, RowLabel } from '@/entries/entry-row-parts';
 import { entryRowMarker } from './markers.stylex';
 import { defaultWidget } from '@/widgets/registry';
@@ -97,9 +97,8 @@ export const EntryRowView = memo(function EntryRowView({
 	highlights,
 	dropTarget,
 	editing,
-	bound,
 	containsBound,
-	groupCheck,
+	check,
 	group,
 	activeGuide,
 	focused,
@@ -110,11 +109,9 @@ export const EntryRowView = memo(function EntryRowView({
 	dropTarget: boolean;
 	/** Entries have checkboxes that bind them to the edited widget, instead of being added to the dashboard by double-clicking */
 	editing: boolean;
-	bound: boolean;
 	/** The edited widget shows entries in this group, marked like a folder with changes in a code editor */
 	containsBound: boolean;
-	/** Set on groups that aren't entries themselves while editing, see `GroupCheckbox` */
-	groupCheck: GroupCheck | undefined;
+	check: RowCheck | undefined;
 	group: readonly EntryDragItem[] | undefined;
 	/** Level of the group whose guide is emphasized, when the row is in it */
 	activeGuide: number | undefined;
@@ -179,6 +176,8 @@ export const EntryRowView = memo(function EntryRowView({
 		<AppContextMenu items={menuItems} label="Entry actions">
 			<TreeItem
 				value={node.value}
+				// The tree keeps bindings independent and doesn't calculate a mixed state for them.
+				render={check === 'partial' ? (props) => <div {...props} aria-checked="mixed" /> : undefined}
 				// Tells the tree which row has focus, see `EntryRows`
 				data-value={node.value}
 				ref={ref}
@@ -189,11 +188,7 @@ export const EntryRowView = memo(function EntryRowView({
 				<IndentGuides level={level} active={activeGuide} />
 				<TreeItemLabel {...stylex.props(styles.label, styles.entryLabel)}>
 					<RowIndicator expandable={node.children !== undefined} />
-					{/* Checked while editing instead of having a checkbox of its own, so editing doesn't push the label over */}
-					{entry && <TypeMark type={entry.type} checked={editing && bound} checkable={editing} />}
-					<GroupCheckbox check={groupCheck} />
-					<RowLabel node={node} highlights={highlights} unsupported={unsupported} bound={bound} />
-					{containsBound && <ContainsBoundMark />}
+					<EntryRowLabel node={node} highlights={highlights} check={check} containsBound={containsBound} />
 				</TreeItemLabel>
 				<PartialSourcesMark node={node} />
 				{node.children && <GroupMark path={node.value} />}
@@ -221,10 +216,8 @@ export function StickyRow({
 	slot,
 	top,
 	highlights,
-	bound,
-	checked,
 	containsBound,
-	groupCheck,
+	check,
 	activeGuide,
 	onClick,
 }: {
@@ -233,15 +226,12 @@ export function StickyRow({
 	slot: number;
 	top: number;
 	highlights: readonly number[] | undefined;
-	bound: boolean;
-	checked: boolean;
 	containsBound: boolean;
-	groupCheck: GroupCheck | undefined;
+	check: RowCheck | undefined;
 	activeGuide: number | undefined;
 	onClick: () => void;
 }) {
 	const { item: node, level } = row;
-	const { entry } = node;
 	return (
 		// Clipped to its slot, so a row being pushed out slides under the one above it without a background to hide it
 		<div {...stylex.props(styles.stickySlot)} style={{ top: slot, height: rowHeight }}>
@@ -255,17 +245,40 @@ export function StickyRow({
 				<IndentGuides level={level} active={activeGuide} />
 				<RowIndicator sticky />
 				{node.section === undefined ? (
-					<>
-						{entry && <TypeMark type={entry.type} checked={checked} />}
-						<GroupCheckbox check={groupCheck} sticky />
-						<RowLabel node={node} highlights={highlights} unsupported={entry?.kind === 'unsupported'} bound={bound} />
-						{containsBound && <ContainsBoundMark />}
-					</>
+					<EntryRowLabel node={node} highlights={highlights} check={check} containsBound={containsBound} sticky />
 				) : (
 					<SectionHeaderLabel section="pinned" count={node.children?.length ?? 0} />
 				)}
 			</button>
 		</div>
+	);
+}
+
+function EntryRowLabel({
+	node,
+	highlights,
+	check,
+	containsBound,
+	sticky,
+}: {
+	node: EntryTreeNode;
+	highlights: readonly number[] | undefined;
+	check: RowCheck | undefined;
+	containsBound: boolean;
+	sticky?: boolean;
+}) {
+	const { entry } = node;
+	return (
+		<>
+			{entry ? <TypeMark type={entry.type} check={check} /> : <GroupCheckbox check={check} sticky={sticky} />}
+			<RowLabel
+				node={node}
+				highlights={highlights}
+				unsupported={entry?.kind === 'unsupported'}
+				bound={entry !== undefined && check === 'checked'}
+			/>
+			{containsBound && <ContainsBoundMark />}
+		</>
 	);
 }
 

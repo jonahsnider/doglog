@@ -65,14 +65,14 @@ function LiveCamera({
 	}
 	if (!name) {
 		return (
-			<CameraEmpty title="Choose a camera" description="Pick a feed from the live connection.">
+			<CameraEmpty title="Choose a camera">
 				<CameraPicker onChange={(next) => setOption('camera', next)} />
 			</CameraEmpty>
 		);
 	}
 	if (!following) {
 		return (
-			<CameraEmpty title="Camera is live only" description="Follow the latest robot data to resume the feed.">
+			<CameraEmpty title="Camera is live only">
 				<Button label="Go live" onClick={goLive} />
 			</CameraEmpty>
 		);

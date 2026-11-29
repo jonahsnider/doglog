@@ -61,11 +61,6 @@ function TeamNumber({ teamNumber, canEdit }: { teamNumber: number | null; canEdi
 			<FormLayout>
 				<TextInput
 					label="Team number"
-					description={
-						canEdit
-							? 'Default team number to use for robot connections.'
-							: 'Default team number to use for robot connections, configured by team admins.'
-					}
 					value={draft ?? current}
 					onChange={(value) => {
 						setDraft(value);

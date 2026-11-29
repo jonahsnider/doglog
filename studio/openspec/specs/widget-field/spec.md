@@ -90,6 +90,20 @@ The field widget SHALL have a View option with "2D" and "3D", which it MUST infe
 - **THEN** `/Drive/Pose` is drawn on the top-down field
 - **AND** `/Robot/Components` is marked "3D only" in the legend
 
+### Requirement: Field controls on touch
+
+With a coarse primary pointer, the field toolbar SHALL keep its compact visual sizing while tap targets extend toward 44 by 44 CSS pixels without overlapping adjacent controls. Separate controls SHALL have a consistent 8 CSS pixel horizontal gap; the view segments remain grouped in one control. Tool buttons MAY use icons in narrow panes.
+
+Field tool tooltips SHALL omit keyboard shortcuts and modifier instructions in the phone layout or with a coarse primary pointer.
+
+#### Scenario: Use the measurement tools on a phone
+
+- **GIVEN** the 2D field toolbar is shown on a phone with a touch pointer
+- **THEN** Distance, Angle, Pencil, and the grouped view selector have equal horizontal gaps when on the same row
+- **WHEN** the user taps the extended hit area of Angle
+- **THEN** only Angle is selected
+- **AND** if its tooltip is shown, it describes measuring the angle without mentioning shortcuts or Shift
+
 ### Requirement: WPILib coordinates
 
 The field widget SHALL have a WPILib coordinates option for the convention poses are logged in. "2026" MUST put the origin at the blue alliance wall's corner on the scoring table side, with +X toward the red alliance. "2027" MUST put the origin at the center of the field, with +X toward the blue alliance. Measurements and the cursor position readout MUST use the same coordinates as poses.

@@ -30,11 +30,7 @@ export function AddVideo({
 	};
 
 	return (
-		<WidgetEmpty
-			icon={<ClapperboardIcon />}
-			title="Add a video"
-			description="Paste a YouTube link, or choose or drop a video file, ex. the broadcast or a recording from the stands."
-		>
+		<WidgetEmpty icon={<ClapperboardIcon />} title="Add a video" description="Or drop a video file here.">
 			<VStack gap={2} width="100%">
 				<TextInput
 					label="YouTube link"

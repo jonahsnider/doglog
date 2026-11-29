@@ -228,13 +228,13 @@ Admins SHALL be able to remove any other team member, including another admin. L
 
 ### Requirement: Cloud dashboard confidentiality
 
-Studio MUST encrypt dashboard names and entry names before sending data to Cloud. Cloud MUST NOT receive those names or their decryption keys in edits, snapshots, derived labels, previews, or diagnostics. Other dashboard data and metadata need not be confidential. This protection assumes users trust the Studio code they run and the live Cloud service correctly attests account keys and authorizes grants. A compromised live service could misdirect a grant.
+Studio MUST encrypt dashboard names, folder names, and entry names before sending data to Cloud. Cloud MUST NOT receive those names or their decryption keys in edits, snapshots, derived labels, previews, or diagnostics. Other dashboard data and metadata need not be confidential. This protection assumes users trust the Studio code they run and the live Cloud service correctly attests account keys and authorizes grants. A compromised live service could misdirect a grant.
 
 #### Scenario: Cloud operator inspects a dashboard
 
-- **GIVEN** a team syncs a named dashboard with entry bindings
+- **GIVEN** a team syncs a named dashboard with entry bindings, inside a named folder
 - **WHEN** an operator inspects the sync traffic, database, backups, or diagnostics without changing the live service or Studio code
-- **THEN** they cannot read its dashboard name or entry names
+- **THEN** they cannot read its dashboard name, folder name, or entry names
 
 ### Requirement: Encryption credential on the device
 
@@ -344,7 +344,7 @@ When a membership ends or a credential is reset, Studio MUST generate a fresh te
 
 ### Requirement: Shared section
 
-The sidebar SHALL list Cloud and robot-only dashboards once each in a single Shared section below device-only dashboards. The empty space below Shared MUST also accept dropped dashboards and panes for sharing. The section MUST show sync status (ex. "Synced with 581") while connected, "Disconnected" for 5 minutes after the last sharing connection drops, and no status otherwise.
+The sidebar SHALL list Cloud and robot-only dashboards once each in a single Shared section below device-only dashboards. The empty space below Shared MUST also accept dropped dashboards, folders, and panes for sharing. The section MUST show sync status (ex. "Synced with 581") while connected, "Disconnected" for 5 minutes after the last sharing connection drops, and no status otherwise.
 
 #### Scenario: No shared dashboards
 
@@ -369,9 +369,59 @@ The sidebar SHALL list Cloud and robot-only dashboards once each in a single Sha
 - **GIVEN** Studio has not connected to Cloud or a robot for sharing since opening
 - **THEN** the Shared section doesn't show a status
 
+### Requirement: Synced order and folders
+
+The order and folders of Cloud dashboards SHALL be the same for every member of the team, and those of robot-only dashboards the same for everyone sharing on that robot. Reordering, making, renaming, and moving folders SHALL sync like dashboard edits: in real time, while offline for Cloud members, and under the same encryption, membership, key rotation, and sign-out rules as Cloud dashboard edits. Whether a folder is collapsed MUST stay on the device.
+
+#### Scenario: A teammate reorders dashboards
+
+- **GIVEN** two members have the same Cloud dashboards open in Shared
+- **WHEN** one moves a dashboard into the "Tuning" folder
+- **THEN** the other sees it in "Tuning" too
+- **AND** the other's collapsed folders stay collapsed
+
+#### Scenario: Organize while offline
+
+- **GIVEN** a member moves two Cloud dashboards into a new "Week 1" folder while offline
+- **WHEN** another member renames a different folder, then the first member reconnects
+- **THEN** both members see "Week 1" holding the two dashboards and the renamed folder
+
+### Requirement: Merge order and folder changes
+
+Concurrent changes MUST merge without discarding independent changes. Each shared dashboard that isn't closed MUST be listed exactly once. Concurrent moves MUST NOT put a folder inside itself, and MUST NOT hide a folder or dashboard. A dashboard or folder moved into a folder that someone else closed at the same time MUST stay open, at the top of the Cloud or robot-only dashboards it belongs with.
+
+#### Scenario: Move two folders into each other at once
+
+- **GIVEN** two people sharing on a robot see the folders "Arm" and "Elevator" at the top level
+- **WHEN** one moves "Arm" into "Elevator" while the other moves "Elevator" into "Arm"
+- **THEN** both see the same result, with one folder inside the other and every dashboard still listed
+
+#### Scenario: Move into a folder being closed
+
+- **GIVEN** a member is offline with a Cloud dashboard at the top level
+- **WHEN** they move it into the "Old" folder while another member closes "Old", then they reconnect
+- **THEN** both see the dashboard at the top of the Cloud dashboards, and "Old" stays closed
+
+### Requirement: Cloud and robot-only folders
+
+The Shared section SHALL list Cloud dashboards and folders first, then robot-only ones. A folder MUST hold only Cloud or only robot-only dashboards and folders. Dropping a robot-only dashboard or folder among the Cloud ones or into a Cloud folder MUST move it to Cloud, keeping its folders and order (see Move a robot-only dashboard to Cloud). Guests, and members not connected to Cloud, MUST NOT be offered those drops. Cloud dashboards and folders MUST NOT be dropped among robot-only ones.
+
+#### Scenario: Drag a robot-only folder into a Cloud folder
+
+- **GIVEN** a member connected to Cloud sees a robot-only "Pit" folder and a Cloud "Week 1" folder in Shared
+- **WHEN** they drag "Pit" into "Week 1"
+- **THEN** "Pit" and its dashboards are in "Week 1" for every member
+- **AND** they're no longer robot-only dashboards on the robot
+
+#### Scenario: A guest drags a robot-only dashboard
+
+- **GIVEN** a guest on a linked robot sees Cloud folders and robot-only dashboards in Shared
+- **WHEN** they drag a robot-only dashboard over a Cloud folder
+- **THEN** no drop placeholder is shown there
+
 ### Requirement: Share a dashboard
 
-Users SHALL be able to share a dashboard by dragging it into the Shared section, by dropping a pane there, or with Share in the dashboard's menu. For a signed-in member, these actions SHALL share the dashboard to their team without asking them to choose a destination. A signed-out user SHALL be able to share on the connected robot without a Cloud account. A newly shared dashboard MUST appear in the Shared section of the people it is shared with without any action on their part.
+Users SHALL be able to share a dashboard by dragging it into the Shared section, by dropping a pane there, or with Move to Shared in the dashboard's menu. For a signed-in member, these actions SHALL share the dashboard to their team without asking them to choose a destination. A signed-out user SHALL be able to share on the connected robot without a Cloud account. A newly shared dashboard MUST appear in the Shared section of the people it is shared with without any action on their part.
 
 #### Scenario: Share to a team
 
@@ -383,7 +433,7 @@ Users SHALL be able to share a dashboard by dragging it into the Shared section,
 #### Scenario: Share without an account
 
 - **GIVEN** two signed-out users are connected to the same real robot for sharing
-- **WHEN** one chooses Share in a dashboard's menu
+- **WHEN** one chooses Move to Shared in a dashboard's menu
 - **THEN** the dashboard shows up in the Shared section of the other
 
 #### Scenario: Drop a pane
@@ -392,9 +442,25 @@ Users SHALL be able to share a dashboard by dragging it into the Shared section,
 - **WHEN** a user drops a pane on the Shared section
 - **THEN** the pane moves to a new shared dashboard
 
+### Requirement: Share a folder
+
+Dragging a folder into the Shared section SHALL share it with everything in it, keeping its folders and order. Dropping a dashboard into a shared folder, or making a new dashboard in one, MUST share it there. Closing a shared folder SHALL close it and everything in it for everyone, together, the same way as closing a shared dashboard.
+
+#### Scenario: Close a shared folder
+
+- **GIVEN** a Cloud folder holds two dashboards
+- **WHEN** a member closes the folder, then reopens it
+- **THEN** the folder and both dashboards disappear for the rest of the team, then come back
+
+#### Scenario: Share a folder
+
+- **GIVEN** a member is connected to Cloud and has a "Practice" folder holding two dashboards and a "Drive" folder
+- **WHEN** they drag "Practice" into the Shared section
+- **THEN** other members see "Practice" in Shared, with the same dashboards and "Drive" folder in the same order
+
 ### Requirement: Edit together
 
-Edits SHALL sync in real time over active sharing paths and within one second between peers on the same robot. Concurrent changes MUST merge without discarding independent edits. Only the dashboard's name, pane layout, widget settings, and bindings SHALL sync. Logs, live values, the data source, timeline cursor, focused pane, and zoomed pane MUST stay local. Undo MUST undo only the user's own edits.
+Edits SHALL sync in real time over active sharing paths and within one second between peers on the same robot. Concurrent changes MUST merge without discarding independent edits. Besides the Shared section's order and folders (see Synced order and folders), only the dashboard's name, pane layout, widget settings, and bindings SHALL sync. Logs, live values, the data source, timeline cursor, focused pane, and zoomed pane MUST stay local. Undo MUST undo only the user's own edits.
 
 #### Scenario: Edit the same widget at once
 
@@ -436,7 +502,7 @@ Signing out SHALL immediately hide the dashboards available through that account
 
 ### Requirement: Stop sharing
 
-Dragging a robot-only dashboard out of the Shared section, or Stop sharing in its menu, SHALL stop sharing it for everyone: it disappears for others, and the user who stopped sharing it keeps a copy on their device.
+Dragging a shared dashboard out of the Shared section, or Make private in its menu, SHALL stop sharing it for everyone: it's closed for others, and the user who stopped sharing it keeps a copy on their device. Stopping sharing a Cloud dashboard closes it for the whole team, so it MUST require a live Cloud connection, like closing it. Stopping sharing a folder the same ways SHALL stop sharing everything in it, and the copies MUST keep its folders and order.
 
 #### Scenario: Drag a dashboard out
 
@@ -444,6 +510,26 @@ Dragging a robot-only dashboard out of the Shared section, or Stop sharing in it
 - **WHEN** a user drags it out of the Shared section
 - **THEN** it's listed with their other dashboards
 - **AND** it disappears from the other laptops
+
+#### Scenario: Make a Cloud dashboard private
+
+- **GIVEN** a member is connected to Cloud and their team shares a Cloud dashboard
+- **WHEN** they choose Make private in its menu
+- **THEN** it's listed with their other dashboards
+- **AND** it disappears from Shared for the rest of the team
+
+#### Scenario: Make a Cloud dashboard private while offline
+
+- **GIVEN** a member isn't connected to Cloud
+- **WHEN** they drag a Cloud dashboard out of the Shared section
+- **THEN** it stays shared, and Studio says to connect to Cloud first
+
+#### Scenario: Drag a folder out
+
+- **GIVEN** a robot-only "Pit" folder holding two dashboards is shared with another laptop
+- **WHEN** a user drags "Pit" into the Dashboards section
+- **THEN** a "Pit" folder holding copies of both dashboards is listed with their other dashboards
+- **AND** "Pit" disappears from the other laptop
 
 ### Requirement: Close a shared dashboard
 
@@ -508,7 +594,7 @@ An admin SHALL be able to link and unlink multiple real robot targets independen
 
 ### Requirement: Move a robot-only dashboard to Cloud
 
-Linking a robot MUST NOT upload any of its existing robot-only dashboards. A team member SHALL be able to explicitly move a robot-only dashboard into the team's Cloud while connected to Cloud, without leaving a second independently editable copy on the robot.
+Linking a robot MUST NOT upload any of its existing robot-only dashboards. A team member SHALL be able to explicitly move a robot-only dashboard or folder into the team's Cloud while connected to Cloud, without leaving a second independently editable copy on the robot.
 
 #### Scenario: Link a robot that already has dashboards
 
@@ -527,15 +613,21 @@ Cloud SHALL keep a durable copy of each Cloud dashboard, with protected names en
 - **THEN** Studio does not resume bridging the robot
 - **AND** changes already synced to Cloud remain there
 
+#### Scenario: A guest organizes bridged dashboards
+
+- **GIVEN** a member's Studio is bridging a linked robot
+- **WHEN** a guest on the robot moves a Cloud dashboard into a Cloud folder
+- **THEN** members see it in that folder too, and guests see the team's order and folders
+
 ### Requirement: Robot guests
 
-Anyone connected to a linked robot for sharing SHALL be able to receive, edit, and close dashboards exposed there without signing in. This MUST NOT grant membership, direct Cloud access, team browsing, or admin rights. Guest changes SHALL reach Cloud when a Studio authorized to bridge that robot receives and relays them. If no bridge is active when the guest edits, a device carrying the change must sync with an authorized Studio later for it to reach Cloud.
+Anyone connected to a linked robot for sharing SHALL be able to receive, edit, organize, and close dashboards exposed there without signing in. This MUST NOT grant membership, direct Cloud access, team browsing, or admin rights. Guest changes SHALL reach Cloud when a Studio authorized to bridge that robot receives and relays them. If no bridge is active when the guest edits, a device carrying the change must sync with an authorized Studio later for it to reach Cloud.
 
 #### Scenario: A member bridges a dashboard
 
 - **GIVEN** a member's Studio is bridging a Cloud dashboard to an explicitly linked robot
 - **WHEN** Studio receives encrypted dashboard content from Cloud
-- **THEN** it decrypts the content locally and shares a readable copy, including dashboard and entry names, over the robot connection
+- **THEN** it decrypts the content locally and shares a readable copy, including dashboard, folder, and entry names, over the robot connection
 - **AND** the robot and guests receive no Cloud decryption keys
 
 #### Scenario: Guest edits without a bridge

@@ -261,7 +261,7 @@ function KeyBlocker({ teamKey }: { teamKey: TeamKey | 'failed' | 'waiting' | und
 			<Banner
 				status="info"
 				title="Waiting for your team’s encryption key"
-				description="The connection is encrypted with your team’s key, which you’ll get when a teammate next opens DogLog Studio."
+				description="You’ll get the key when a teammate next opens Studio."
 			/>
 		);
 	}
@@ -270,7 +270,7 @@ function KeyBlocker({ teamKey }: { teamKey: TeamKey | 'failed' | 'waiting' | und
 			<Banner
 				status="warning"
 				title="Approve this device first"
-				description="The connection is encrypted with your team’s key, which this device can’t unlock until you approve this sign-in from a device you’re already signed in on, under Account on this page."
+				description="On a device that’s already signed in, open Cloud and choose Approve under Account."
 			/>
 		);
 	}
@@ -279,7 +279,7 @@ function KeyBlocker({ teamKey }: { teamKey: TeamKey | 'failed' | 'waiting' | und
 			<Banner
 				status="error"
 				title="Couldn’t unlock your team’s encryption key on this device"
-				description="The connection is encrypted with your team’s key. Try again under Account on this page."
+				description="Try again under Account."
 			/>
 		);
 	}

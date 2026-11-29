@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { MobileNav } from '@astryxdesign/core/MobileNav';
 import { fontWeightVars, spacingVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
@@ -37,6 +38,10 @@ const styles = stylex.create({
 		gridArea: '1 / 2',
 		display: 'flex',
 		minWidth: 0,
+	},
+	// The drawer already pads the header and body equally; match the sidebar's section and label padding inside it.
+	drawerTitle: {
+		marginInlineStart: `calc(2 * ${spacingVars['--spacing-2']})`,
 	},
 	sidebar: {
 		display: 'flex',
@@ -103,7 +108,18 @@ export function MobileAppSidebar({ hasEntryBrowser }: { hasEntryBrowser: boolean
 				</span>
 				<div ref={setPaneTabsSlot} {...stylex.props(styles.tabs)} />
 			</header>
-			<MobileNav ref={navRef} isOpen={open} onOpenChange={setOpen} side="start" header="DogLog Studio" label="Sidebar">
+			<MobileNav
+				ref={navRef}
+				isOpen={open}
+				onOpenChange={setOpen}
+				side="start"
+				header={
+					<Heading level={2} xstyle={styles.drawerTitle}>
+						DogLog Studio
+					</Heading>
+				}
+				label="Sidebar"
+			>
 				<div data-sidebar="sidebar" {...stylex.props(styles.sidebar)}>
 					<SidebarItems />
 				</div>

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+	<defs>
+		<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0%" stop-color="#6b2322" />
+			<stop offset="50%" stop-color="#591616" />
+			<stop offset="100%" stop-color="#48090b" />
+		</linearGradient>
+		<linearGradient id="playhead" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="128">
+			<stop offset="0%" stop-color="#fff7f6" stop-opacity="0.25" />
+			<stop offset="25%" stop-color="#fff7f6" stop-opacity="0.875" />
+			<stop offset="75%" stop-color="#fff7f6" stop-opacity="0.625" />
+			<stop offset="100%" stop-color="#fff7f6" stop-opacity="0.25" />
+		</linearGradient>
+	</defs>
+	<rect width="128" height="128" fill="url(#bg)" />
+	<path
+		d="M 39,0 V 128 M 65,0 V 128 M 0,40 H 83 M 99,40 H 128 M 0,64 H 128 M 0,88 H 128"
+		fill="none"
+		stroke="#fff7f6"
+		stroke-opacity="0.125"
+		stroke-width="2"
+	/>
+	<path d="M 91,0 V 32 M 91,48 V 128" fill="none" stroke="url(#playhead)" stroke-width="5" />
+	<!-- The tail bleeds to the edge. Keep the bends and ring inside the centered safe circle (radius 51.2). -->
+	<path
+		d="M 0,88 H 65 A 12,12 0 0,0 65,64 H 53 A 12,12 0 0,1 53,40 H 83"
+		fill="none"
+		stroke="#fff7f6"
+		stroke-width="12"
+	/>
+	<circle cx="91" cy="40" r="8" fill="none" stroke="#fff7f6" stroke-width="6" />
+</svg>

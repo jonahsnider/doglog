@@ -7,7 +7,7 @@ import * as stylex from '@stylexjs/stylex';
 import { EntryRowView, rowHeight, StickyRow } from '@/entries/entry-row';
 import type { EntrySection } from '@/entries/sections';
 import { changedCheckbox, type EditedWidget, groupEntries } from '@/entries/edited-widget';
-import type { GroupCheck } from '@/entries/value-marks';
+import type { RowCheck } from '@/entries/value-marks';
 import { rowFamilies, stickyRows, type RowFamilies } from '@/components/sticky-rows';
 import { ancestorGroups, type EntryTreeNode, type EntryTreeRow, type EntryTreeView } from '@/entries/tree';
 
@@ -43,13 +43,23 @@ export function EntryRows({
 	const bound = new Set(edited?.bound);
 	const boundGroups = ancestorGroups(bound);
 	const groups = useMemo(() => groupEntries(view.items), [view.items]);
-	const groupCheck = (value: string): GroupCheck | undefined => {
+	const groupCheck = (value: string): RowCheck | undefined => {
 		const entries = edited && groups.get(value);
 		if (!entries || entries.length === 0) {
 			return undefined;
 		}
 		const count = entries.filter(({ name }) => bound.has(name)).length;
 		return count === 0 ? 'unchecked' : count === entries.length ? 'checked' : 'partial';
+	};
+	const rowCheck = ({ entry, field, value }: EntryTreeNode): RowCheck | undefined => {
+		if (!edited || !entry) {
+			return groupCheck(value);
+		}
+		if (bound.has(value) || (field && bound.has(field.name))) {
+			return 'checked';
+		}
+		// Binding an array's elements individually isn't the same as binding the whole array.
+		return entry.type.endsWith('[]') && boundGroups.has(value) ? 'partial' : 'unchecked';
 	};
 	// Fully checked groups are checked in the tree too, so unchecking one is a change it reports
 	const checkedGroups = new Set([...groups.keys()].filter((value) => groupCheck(value) === 'checked'));
@@ -174,11 +184,10 @@ export function EntryRows({
 									highlights={highlights?.get(row.item.value)}
 									dropTarget={row.section === dropSection}
 									editing={edited !== undefined}
-									bound={isBound(row.item, bound)}
 									containsBound={
 										row.item.field === undefined && !groups.has(row.item.value) && boundGroups.has(row.item.value)
 									}
-									groupCheck={groupCheck(row.item.value)}
+									check={rowCheck(row.item)}
 									group={groups.get(row.item.value)}
 									activeGuide={guideAt(item.index)}
 									focused={row.item.value === active}
@@ -206,10 +215,8 @@ export function EntryRows({
 								slot={depth * rowHeight}
 								top={top}
 								highlights={highlights?.get(row.item.value)}
-								bound={isBound(row.item, bound)}
-								checked={edited !== undefined && isBound(row.item, bound)}
 								containsBound={!groups.has(row.item.value) && boundGroups.has(row.item.value)}
-								groupCheck={groupCheck(row.item.value)}
+								check={rowCheck(row.item)}
 								activeGuide={guideAt(index)}
 								// Scroll the group back to where it's pinned
 								onClick={() => virtualizer.scrollToOffset((index - depth) * rowHeight)}
@@ -237,9 +244,4 @@ function activeGuide(
 	}
 	const group = ends[index]! > index + 1 ? index : parents[index]!;
 	return group < 0 ? undefined : { start: group + 1, end: ends[group]!, level: rows[group]!.level };
-}
-
-/** Whether the edited widget shows a row's entry, or the struct field it shows */
-function isBound({ entry, field, value }: EntryTreeNode, bound: ReadonlySet<string>): boolean {
-	return entry !== undefined && (bound.has(value) || (field !== undefined && bound.has(field.name)));
 }

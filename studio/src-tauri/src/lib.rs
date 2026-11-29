@@ -21,6 +21,7 @@ mod window_backdrop;
 mod window_state;
 
 use liblzma::bufread::XzDecoder;
+use sentry::protocol::{Event, User};
 use serde::Serialize;
 use std::{
     collections::HashMap,
@@ -56,6 +57,36 @@ struct WindowHasSource(Mutex<HashMap<String, bool>>);
 #[tauri::command]
 fn set_window_has_source(window: WebviewWindow, has_source: bool, state: State<WindowHasSource>) {
     state.0.lock().unwrap().insert(window.label().to_owned(), has_source);
+}
+
+struct CrashReportIdentity {
+    user_id: String,
+    team_id: Option<String>,
+}
+
+static CRASH_REPORT_IDENTITY: Mutex<Option<CrashReportIdentity>> = Mutex::new(None);
+
+#[tauri::command]
+fn set_crash_report_identity(user_id: Option<String>, team_id: Option<String>) {
+    *CRASH_REPORT_IDENTITY.lock().unwrap() = user_id.map(|user_id| CrashReportIdentity { user_id, team_id });
+}
+
+fn prepare_crash_report(mut event: Event<'static>) -> Option<Event<'static>> {
+    // The computer's hostname often has its owner's name in it
+    event.server_name = None;
+    // Panics can happen on any thread. Never block the report on an identity update.
+    if let Ok(identity) = CRASH_REPORT_IDENTITY.try_lock()
+        && let Some(identity) = identity.as_ref()
+    {
+        event.user = Some(User {
+            id: Some(identity.user_id.clone()),
+            ..User::default()
+        });
+        if let Some(team_id) = &identity.team_id {
+            event.tags.insert("cloud.team_id".into(), team_id.clone());
+        }
+    }
+    Some(event)
 }
 
 /// Open `target` in the window with `label`
@@ -340,11 +371,7 @@ pub fn run() -> ExitCode {
                 } else {
                     "production"
                 })
-                // The computer's hostname often has its owner's name in it
-                .before_send(|mut event| {
-                    event.server_name = None;
-                    Some(event)
-                }),
+                .before_send(prepare_crash_report),
         )
     });
     // Before Tauri starts, so terminal commands like `--help` and `doglog mcp` don't open a window
@@ -444,6 +471,7 @@ pub fn run() -> ExitCode {
             #[cfg(target_os = "macos")]
             cloud_sign_in::macos::native_passkey,
             set_window_has_source,
+            set_crash_report_identity,
             take_opened_dashboard_link,
             read_file,
             read_file_range,

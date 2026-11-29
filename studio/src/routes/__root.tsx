@@ -16,9 +16,10 @@ import { OpenLogUrlDialog } from '@/components/open-log-url-dialog';
 import { RouterLink } from '@/components/router-link';
 import { LogDropOverlay } from '@/components/log-drop-overlay';
 import { Toasts } from '@/components/toasts';
+import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { useTitleBarStrip } from '@/desktop/title-bar';
-import { sidebarAnimationStore } from '@/sidebar/sidebar';
+import { requestSidebarToggle, sidebarAnimationStore } from '@/sidebar/sidebar';
 import { queryClient } from '@/storage/listing';
 import { TimelineBar } from '@/timeline/timeline-bar';
 import { useWindowTitle } from '@/window-title';
@@ -30,12 +31,12 @@ const styles = stylex.create({
 		display: 'flex',
 		flexDirection: 'column',
 		height: '100svh',
-		// Keeps content out of the notch and Dynamic Island, which the background still fills. Panes reach behind the home
-		// indicator like a native app's content, the timeline's controls stay above it. The body and the timeline keep out
-		// of the sides' safe areas themselves.
+		// The frame's background fills the top safe area. The body and timeline handle the sides themselves.
 		paddingTop: 'env(safe-area-inset-top)',
 		backgroundColor: colorVars['--color-background-body'],
 	},
+	// Keep the dashboard above the home indicator even when there is no timeline.
+	bottomSafeArea: { height: 'env(safe-area-inset-bottom)', flexShrink: 0 },
 	mobileFrame: {
 		height: '100dvh',
 	},
@@ -92,6 +93,7 @@ const styles = stylex.create({
 		width: 'auto',
 		minHeight: 0,
 		margin: 0,
+		paddingBottom: 'env(safe-area-inset-bottom, 0px)',
 		paddingRight: 'env(safe-area-inset-right)',
 		paddingLeft: 'env(safe-area-inset-left)',
 		borderRadius: 0,
@@ -126,6 +128,15 @@ function RootLayout() {
 	const animation = useSelector(sidebarAnimationStore);
 	const exporting = useVideoExport() !== undefined;
 	const mobile = useMobileLayout();
+	const pageSwipe = useSwipeToOpen(
+		mobile && !panes
+			? (dx) => {
+					if (dx > 0) {
+						requestSidebarToggle();
+					}
+				}
+			: undefined,
+	);
 
 	return (
 		<LinkProvider component={RouterLink}>
@@ -142,6 +153,7 @@ function RootLayout() {
 									<AppSidebar mobile={mobile} hasEntryBrowser={panes} />
 								</div>
 								<main
+									{...pageSwipe}
 									{...stylex.props(
 										styles.main,
 										!panes && styles.page,
@@ -153,7 +165,12 @@ function RootLayout() {
 									<Outlet />
 								</main>
 							</div>
-							{dashboard && !exporting && <TimelineBar />}
+							{dashboard && !exporting && (
+								<>
+									<TimelineBar />
+									<div {...stylex.props(styles.bottomSafeArea)} />
+								</>
+							)}
 						</div>
 					</DragProvider>
 					<LogDropOverlay />

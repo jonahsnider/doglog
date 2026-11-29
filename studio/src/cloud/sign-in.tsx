@@ -30,7 +30,7 @@ export const displayNameMaxLength = 80;
 
 export function CloudSignIn({ description = 'Share dashboards with your team' }: { description?: string }) {
 	return (
-		<div {...stylex.props(styles.scroll)}>
+		<div data-page-scroll {...stylex.props(styles.scroll)}>
 			<Center minHeight="100%" padding={6}>
 				<VStack gap={8} width="100%" maxWidth={360}>
 					<VStack gap={3} hAlign="center">

@@ -143,8 +143,6 @@ export function SignInMethods() {
 				<ListItem
 					startContent={<PlusIcon aria-hidden="true" size={iconSize} />}
 					label="Add a passkey"
-					// A fragment wraps on narrow screens, where a string description is cut off
-					description={<>Sign in with your device or password manager</>}
 					endContent={
 						<Button
 							label="Add passkey"
@@ -166,13 +164,11 @@ export function SignInMethods() {
 						<AppleLight aria-hidden="true" width={iconSize} height={iconSize} {...stylex.props(styles.apple)} />
 					}
 					label="Apple"
-					description={methods.apple ? 'Linked' : 'Not linked'}
 					endContent={providerAction('Apple', methods.apple)}
 				/>
 				<ListItem
 					startContent={<Google aria-hidden="true" width={iconSize} height={iconSize} />}
 					label="Google"
-					description={methods.google ? 'Linked' : 'Not linked'}
 					endContent={providerAction('Google', methods.google)}
 				/>
 			</SettingsGroup>

@@ -111,7 +111,11 @@ function SidebarUpdate({ state: { update, installing } }: { state: UpdateState }
 					<TextMorph numbers={false}>{label}</TextMorph>
 				</SidebarMenuButton>
 			</Tooltip>
-			{progress !== undefined && <SidebarMenuBadge aria-hidden>{progress}</SidebarMenuBadge>}
+			{progress !== undefined && (
+				<SidebarMenuBadge aria-hidden>
+					<TextMorph as="span">{progress}</TextMorph>
+				</SidebarMenuBadge>
+			)}
 		</SidebarMenuItem>
 	);
 }

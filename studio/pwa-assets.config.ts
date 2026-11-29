@@ -10,11 +10,7 @@ export default defineConfig({
 			...minimal2023Preset.transparent,
 			padding: 0,
 		},
-		maskable: {
-			...minimal2023Preset.maskable,
-			padding: 0.15,
-			resizeOptions: { background: '#591616' },
-		},
+		maskable: { sizes: [] },
 		apple: {
 			...minimal2023Preset.apple,
 			padding: 0,

@@ -21,9 +21,11 @@ import { InlineShortcut } from '@/components/shortcut';
 import { TooltipLabel } from '@/components/tooltip-label';
 import type { FieldPoint } from '@/widgets/field/geometry';
 import type { FieldTool } from '@/widgets/field/pencil';
+import { useSceneHintInput } from '@/widgets/use-scene-controls';
 import { fieldMarker } from './markers.stylex';
 
 const compact = '@container (width < 24rem)';
+const touch = '@media (pointer: coarse)';
 
 const styles = stylex.create({
 	row: {
@@ -39,16 +41,22 @@ const styles = stylex.create({
 		fontSize: typeScaleVars['--text-supporting-size'],
 		lineHeight: '1rem',
 	},
-	controls: { marginInlineStart: 'auto', flexShrink: 0 },
+	controls: {
+		marginInlineStart: 'auto',
+		flexShrink: 0,
+		maxWidth: { default: null, [touch]: '100%' },
+		// Separate the touch extensions from the interactive scene above and the safe area below.
+		paddingBlock: { default: null, [touch]: `${spacingVars['--spacing-2']} ${spacingVars['--spacing-1']}` },
+	},
 	group: {
 		display: 'flex',
 		alignItems: 'center',
-		gap: spacingVars['--spacing-2'],
+		flexWrap: { default: null, [touch]: 'wrap' },
+		justifyContent: { default: null, [touch]: 'flex-end' },
+		columnGap: spacingVars['--spacing-2'],
+		rowGap: { default: null, [touch]: spacingVars['--spacing-3'] },
 	},
-	tools: {
-		display: 'flex',
-		gap: spacingVars['--spacing-1'],
-	},
+	tools: { columnGap: { default: spacingVars['--spacing-1'], [touch]: spacingVars['--spacing-2'] } },
 	toolButton: { paddingInline: { default: null, [compact]: spacingVars['--spacing-1'] } },
 	toolIcon: { display: { default: 'none', [compact]: 'block' } },
 	toolLabel: { display: { default: 'flex', [compact]: 'none' } },
@@ -129,14 +137,14 @@ const tools = [
 		key: 'M',
 		label: 'Distance',
 		icon: RulerIcon,
-		hint: 'Drag to measure distance, hold Shift to snap to 45°',
+		hint: 'Drag to measure distance',
 	},
 	{
 		tool: 'angle',
 		key: 'A',
 		label: 'Angle',
 		icon: DraftingCompassIcon,
-		hint: 'Drag to measure the angle from +X, hold Shift to snap to 45°',
+		hint: 'Drag to measure the angle from +X',
 	},
 	{ tool: 'pencil', key: 'P', label: 'Pencil', icon: PencilIcon, hint: 'Drag to sketch a line on the field' },
 ] as const;
@@ -210,12 +218,22 @@ function ToolButtons({
 	onToggle: (tool: FieldTool) => void;
 	measure?: boolean;
 }) {
+	const showKeys = useSceneHintInput() === 'pointer-with-keys';
 	return (
-		<div {...stylex.props(styles.tools, styles.fades, tool === undefined && styles.hiddenWhileIdle)}>
+		<div {...stylex.props(styles.group, styles.tools, styles.fades, tool === undefined && styles.hiddenWhileIdle)}>
 			{tools
 				.filter((option) => measure || option.tool === 'pencil')
 				.map(({ tool: value, key, label, icon: Icon, hint }) => (
-					<Tooltip key={value} content={<TooltipLabel label={hint} shortcut={key} />}>
+					<Tooltip
+						key={value}
+						content={
+							showKeys ? (
+								<TooltipLabel label={value === 'pencil' ? hint : `${hint}, hold Shift to snap to 45°`} shortcut={key} />
+							) : (
+								hint
+							)
+						}
+					>
 						<ToggleButton
 							label={label}
 							size="sm"

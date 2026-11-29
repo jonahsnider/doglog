@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define how users create, arrange, reorder, and close dashboards, which are source-agnostic layouts of widget panes that persist locally on the device.
+Define how users create, arrange, organize, and close dashboards, which are source-agnostic layouts of widget panes that persist locally on the device. Shared dashboards also sync their order and folders (see the shared-dashboards spec).
 
 ## Requirements
 
@@ -159,12 +159,89 @@ Hovering a dashboard in the sidebar SHALL show a miniature of its pane layout, w
 
 ### Requirement: Reorder dashboards
 
-Users SHALL be able to reorder dashboards in the sidebar by dragging them. Dashboards MUST NOT show tooltips or previews while anything is being dragged.
+Users SHALL be able to reorder dashboards and folders in the sidebar by dragging them, into and out of folders. Dropping on a folder's row MUST move into the top of that folder, and holding a drag over a collapsed folder MUST expand it. A folder MUST NOT be dropped into itself or a folder inside it. Dragging a selected dashboard MUST move the whole selection, keeping its order. Dashboards and folders MUST NOT show tooltips or previews while anything is being dragged.
 
 #### Scenario: Drag to reorder
 
 - **WHEN** the user drags a dashboard above another
 - **THEN** the list order updates and is persisted
+
+#### Scenario: Drag into a collapsed folder
+
+- **GIVEN** a collapsed "Tuning" folder holding two dashboards
+- **WHEN** the user drags a dashboard over the folder and holds it there
+- **THEN** the folder expands
+- **AND** dropping the dashboard between its two dashboards puts it there
+
+#### Scenario: Drag a folder into itself
+
+- **GIVEN** a "Season" folder holding a "Week 1" folder
+- **WHEN** the user drags "Season" over "Week 1"
+- **THEN** no drop placeholder is shown there, and dropping does nothing
+
+### Requirement: Dashboard folders
+
+Users SHALL be able to organize dashboards into folders in either sidebar section. Folders MUST be able to hold dashboards and other folders, with no limit on how deeply they're nested. Each folder row MUST show a folder icon and the folder's name, with its contents indented below it. A folder MUST belong to one section and MUST stay until it's closed, even when empty. The sidebar order is the order of the rows with every folder expanded, so a folder's contents come right after it.
+
+#### Scenario: Make a folder
+
+- **WHEN** the user chooses New folder in the Dashboards section menu
+- **THEN** an empty folder is added to the top of the section, with its name being edited
+
+#### Scenario: Nested folders
+
+- **GIVEN** a "2027 season" folder
+- **WHEN** the user drags a "Week 1" folder holding three dashboards onto it
+- **THEN** "Week 1" and its dashboards are shown inside "2027 season", each level indented further
+
+#### Scenario: Move dashboards to a new folder
+
+- **GIVEN** three dashboards are selected
+- **WHEN** the user chooses Move to, then New folder, in a selected dashboard's menu
+- **THEN** a folder is added where the first of them was, holding the three dashboards in their sidebar order
+- **AND** its name is being edited
+
+### Requirement: Rename a folder
+
+A new folder SHALL be named "New folder". Users SHALL be able to rename folders inline, the same way as dashboards: by double-clicking or with Rename in its menu, starting with the current name selected. Renaming a folder to a blank name MUST keep its previous name. Folder names in a section need not be unique.
+
+#### Scenario: Rename a folder
+
+- **WHEN** the user double-clicks a folder and types "Arm tuning"
+- **THEN** the folder is named "Arm tuning"
+- **AND** it stays expanded or collapsed as it was
+
+### Requirement: Collapse folders
+
+Clicking a folder SHALL expand or collapse it. Whether a folder is collapsed MUST be saved on the device and MUST NOT sync to other devices. New folders MUST start expanded. Opening a dashboard in a collapsed folder in any way other than clicking it, ex. from a link, the command palette, or by closing the dashboard above it, MUST expand its folders. A collapsed folder holding the open dashboard MUST show as selected.
+
+#### Scenario: Collapse a folder
+
+- **GIVEN** an expanded folder holding two dashboards
+- **WHEN** the user clicks the folder
+- **THEN** its dashboards are hidden, and its row stays
+
+#### Scenario: Open a dashboard in a collapsed folder
+
+- **GIVEN** a dashboard inside a collapsed folder, inside another collapsed folder
+- **WHEN** the user opens it from the command palette
+- **THEN** both folders expand and the dashboard is shown as selected
+
+#### Scenario: Collapse the open dashboard's folder
+
+- **GIVEN** the open dashboard is in an expanded folder
+- **WHEN** the user collapses the folder
+- **THEN** the folder's row shows as selected
+
+### Requirement: Move to a folder
+
+A dashboard's menu, and the menu of a selection, SHALL offer a Move to submenu listing the section's top level, each folder in the section, nested under its folder, and New folder. A folder's menu SHALL offer the same submenu without the folder itself and the folders inside it. The current location MUST be disabled.
+
+#### Scenario: Move a dashboard with the menu
+
+- **GIVEN** a dashboard at the top level and a "Practice" folder holding a "Drive" folder
+- **WHEN** the user chooses Move to, then Drive, in the dashboard's menu
+- **THEN** the dashboard moves to the top of the "Drive" folder
 
 ### Requirement: Combine dashboards
 
@@ -191,13 +268,19 @@ Dragging a dashboard from the sidebar over the open dashboard SHALL show Add lef
 
 ### Requirement: Select several dashboards
 
-⌘ or Ctrl-clicking a dashboard in the sidebar SHALL add it to or remove it from a selection that starts with the open dashboard, and Shift-clicking SHALL select every dashboard between it and the last ⌘ or Ctrl-clicked dashboard, or the open dashboard. Selecting MUST NOT open the dashboard. Clicking a dashboard or the empty space below the dashboards, or pressing Escape, SHALL clear the selection.
+⌘ or Ctrl-clicking a dashboard in the sidebar SHALL add it to or remove it from a selection that starts with the open dashboard, and Shift-clicking SHALL select every dashboard between it and the last ⌘ or Ctrl-clicked dashboard, or the open dashboard. Selecting MUST NOT open the dashboard. Ranges MUST skip folders and the dashboards in collapsed ones. Clicking a dashboard or the empty space below the dashboards, or pressing Escape, SHALL clear the selection.
 
 #### Scenario: Shift-click a range
 
 - **GIVEN** the first dashboard is open
 - **WHEN** the user Shift-clicks the third dashboard
 - **THEN** the first three dashboards are selected, and the first is still open
+
+#### Scenario: Shift-click past a collapsed folder
+
+- **GIVEN** the first dashboard is open, and a collapsed folder is between it and the second dashboard
+- **WHEN** the user Shift-clicks the second dashboard
+- **THEN** the two dashboards are selected, and the dashboards in the collapsed folder aren't
 
 ### Requirement: Act on selected dashboards
 
@@ -265,7 +348,7 @@ Other panes MUST NOT scroll or react to hovering while a pane is moved.
 
 ### Requirement: Move a pane to a new dashboard
 
-Dropping a pane on the sidebar's dashboards SHALL move it into a new dashboard. Dropping a dashboard's only pane there SHALL move the dashboard instead. A placeholder MUST show where the new dashboard will be added, following the pointer between dashboards.
+Dropping a pane on the sidebar's dashboards SHALL move it into a new dashboard. Dropping a dashboard's only pane there SHALL move the dashboard instead. A placeholder MUST show where the new dashboard will be added, following the pointer between dashboards and into folders, the same as dragging a dashboard.
 
 #### Scenario: Split a pane into a new dashboard
 
@@ -302,9 +385,19 @@ Closing a dashboard SHALL remove it from the sidebar without asking for confirma
 - **THEN** Settings is shown again, like closing a browser tab returns to the tab that opened it
 - **AND** if the user came from a dashboard that's since been closed, the neighboring dashboard is selected instead
 
+### Requirement: Close a folder
+
+A folder's menu SHALL offer Close folder, which closes the folder and everything in it together, without asking for confirmation, so it can be reopened. Closing a shared folder requires an active sharing connection and closes it for everyone (see the shared-dashboards spec). If the open dashboard was in the folder, the dashboard below the folder in the sidebar MUST be selected, or the one above it if it was last.
+
+#### Scenario: Close a folder
+
+- **GIVEN** a "Week 1" folder holding two dashboards and a "Practice" folder
+- **WHEN** the user chooses Close folder on "Week 1"
+- **THEN** "Week 1", its dashboards, and "Practice" are removed from the sidebar together
+
 ### Requirement: Close several dashboards
 
-Like browser tabs, a dashboard's menus SHALL offer to close every other dashboard, or every dashboard below it in the sidebar. Each option MUST be disabled when there's nothing for it to close. **Close all** in the Dashboards section menu MUST leave shared dashboards open and keep the open dashboard until it's the last one left in the section, so choosing it again closes that dashboard too.
+Like browser tabs, a dashboard's menus SHALL offer to close every other dashboard, or every dashboard below it in the sidebar, including ones in collapsed folders. They MUST leave folders, even empty ones. Each option MUST be disabled when there's nothing for it to close. **Close all** in the Dashboards section menu MUST also close its folders, leave shared dashboards open, and keep the open dashboard until it's the last one left in the section, so choosing it again closes that dashboard too.
 
 #### Scenario: Close other dashboards
 
@@ -349,7 +442,7 @@ Like browser tabs, a dashboard's menus SHALL offer to close every other dashboar
 
 ### Requirement: Reopen closed dashboards
 
-Like browser tabs, users SHALL be able to reopen the most recently closed dashboards, back to where they were in the sidebar. Dashboards closed together MUST reopen together. Closed dashboards MUST be remembered on the device, up to the last 25 closes.
+Like browser tabs, users SHALL be able to reopen the most recently closed dashboards and folders, back to where they were in the sidebar, including in the folder they were in. Dashboards and folders closed together MUST reopen together. When the folder something was in has since been closed, it MUST reopen where that folder was. Closed dashboards and folders MUST be remembered on the device, up to the last 25 closes.
 
 #### Scenario: Reopen a dashboard
 
@@ -363,6 +456,18 @@ Like browser tabs, users SHALL be able to reopen the most recently closed dashbo
 - **GIVEN** the user chose Close dashboards below
 - **WHEN** the user reopens closed dashboards
 - **THEN** every dashboard that was below it is back
+
+#### Scenario: Reopen a closed folder
+
+- **GIVEN** the user closed a folder holding two dashboards and another folder
+- **WHEN** the user reopens closed dashboards
+- **THEN** the folder is back where it was, with everything that was in it
+
+#### Scenario: Reopen after its folder was closed
+
+- **GIVEN** the user closed a dashboard in a shared "Tuning" folder, and then a teammate closed "Tuning"
+- **WHEN** the user reopens closed dashboards
+- **THEN** the dashboard is back in the Shared section where "Tuning" was
 
 #### Scenario: Reopen after a restart
 
@@ -633,7 +738,7 @@ Studio SHALL guide users from empty states to a usable dashboard.
 
 ### Requirement: Local persistence
 
-Every dashboard change MUST be saved on the device immediately, so dashboards survive reloads, restarts, and crashes.
+Every dashboard change, and every change to the sidebar's order and folders, MUST be saved on the device immediately, so dashboards survive reloads, restarts, and crashes.
 
 #### Scenario: Survive a crash
 
@@ -643,7 +748,7 @@ Every dashboard change MUST be saved on the device immediately, so dashboards su
 
 ### Requirement: Shared across windows
 
-Dashboards and closed dashboards MUST be shared by every open Studio tab or window on the device. A change in one MUST appear in the others immediately, without overwriting changes made elsewhere.
+Dashboards, their order and folders, which folders are collapsed, and closed dashboards MUST be shared by every open Studio tab or window on the device. A change in one MUST appear in the others immediately, without overwriting changes made elsewhere.
 
 #### Scenario: Edit in another tab
 
@@ -653,16 +758,32 @@ Dashboards and closed dashboards MUST be shared by every open Studio tab or wind
 
 ### Requirement: Dashboard context menu
 
-Right-clicking a dashboard in the sidebar SHALL open a context menu with Rename, Duplicate, Close dashboard, Close other dashboards, and Close dashboards below. The menu SHALL offer Copy link only for Cloud dashboards. Copy link, Copy image, and Export video, when available, MUST appear in the same group, separate from other commands. A dashboard selected along with others SHALL show the selection's menu instead.
+Right-clicking a dashboard in the sidebar SHALL open a context menu with Rename, Duplicate, Move to, Close dashboard, Close other dashboards, and Close dashboards below. The menu SHALL offer Copy link only for Cloud dashboards. Copy link, Copy image, and Export video, when available, MUST appear in the same group, separate from other commands. A dashboard selected along with others SHALL show the selection's menu instead.
 
 #### Scenario: Close from the context menu
 
 - **WHEN** the user right-clicks a dashboard and chooses Close dashboard
 - **THEN** it is closed the same way as any other dashboard close
 
+### Requirement: Folder context menu
+
+Right-clicking a folder, or its `…` button, SHALL open a menu grouping New dashboard and New folder, which add them to the top of the folder, then Rename and Move to, and Close folder last.
+
+#### Scenario: New dashboard in a folder
+
+- **GIVEN** a collapsed folder
+- **WHEN** the user chooses New dashboard in its menu
+- **THEN** the folder expands, and an empty dashboard is added to its top and opened
+
 ### Requirement: Dashboards section menu
 
-Right-clicking the Dashboards heading or blank space in the dashboard list SHALL open a section menu. The heading's `…` button MUST open the same menu, replacing the standalone **Close all** button. The menu SHALL group **New dashboard** and **Reopen closed dashboard** first, then the sidebar toggle, and **Close all** last. Reopen and Close all MUST be disabled when there's nothing to reopen or close. Right-clicking a dashboard MUST still open its own menu.
+Right-clicking the Dashboards heading or blank space in the dashboard list SHALL open a section menu. The heading's `…` button MUST open the same menu, replacing the standalone **Close all** button. The menu SHALL group **New dashboard**, **New folder**, and **Reopen closed dashboard** first, then the sidebar toggle, and **Close all** last. Reopen and Close all MUST be disabled when there's nothing to reopen or close. Right-clicking a dashboard MUST still open its own menu.
+
+#### Scenario: New folder in Shared
+
+- **GIVEN** sharing is available
+- **WHEN** the user right-clicks blank space in the Shared section and chooses **New folder**
+- **THEN** an empty shared folder is added to the top of the Shared section
 
 #### Scenario: Reopen the last closed dashboard from an empty list
 

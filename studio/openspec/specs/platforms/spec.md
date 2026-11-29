@@ -45,6 +45,19 @@ Studio SHALL be available as a website that supports opening logs in modern brow
 - **AND** the app's backgrounds still reach the screen's edges
 - **AND** pages and panes fill the screen below the top bar instead of floating as cards on the frame, with their backgrounds reaching the screen's sides in landscape
 
+#### Scenario: Scroll a page to the bottom on a phone
+
+- **GIVEN** Studio is using the phone layout and the phone reports a bottom safe-area inset
+- **WHEN** the user scrolls to the bottom of a page such as Cloud or Settings
+- **THEN** the last item keeps its usual bottom gap above the safe area
+- **AND** the page background reaches the bottom of the screen
+
+#### Scenario: Toast on a phone with a bottom safe area
+
+- **GIVEN** the phone reports a bottom safe-area inset
+- **WHEN** Studio shows a toast
+- **THEN** the toast keeps its usual bottom gap above the safe area
+
 ### Requirement: Offline web app
 
 The web app SHALL be an installable PWA that works offline after the first visit, including opening logs.
@@ -422,6 +435,11 @@ On macOS 26 and later, the desktop app SHALL provide a layered app icon that fol
 - **WHEN** the user installs the web app
 - **THEN** its icon is the DogLog logo
 
+#### Scenario: Masked web app icon
+
+- **WHEN** the platform masks the installed web app's icon in the launcher or splash screen
+- **THEN** the background fills the mask without an inner outline, the trace's tail meets the left edge, and its bends and ring remain fully visible
+
 ### Requirement: About dialog
 
 Studio SHALL offer About in Settings on every platform and in the macOS app menu. The dialog SHALL show the app logo, description, contributor list, and copyright. Its text SHALL be selectable. The build label SHALL show the running version or, for an unversioned build, the short commit hash when available. The dialog SHALL offer Check for updates next to the build label, or an install action when an update is ready.
@@ -458,3 +476,14 @@ Production builds SHALL report uncaught errors so they can be fixed. The product
 - **GIVEN** a user has opened `qual13.wpilog` from `https://example.com/logs/qual13.wpilog` on the production web app
 - **WHEN** an uncaught error occurs
 - **THEN** an error report is sent without the log's URL, its entries, or their values
+
+### Requirement: Cloud identity in error reports
+
+Frontend error reports and native panic reports SHALL include the opaque Cloud account ID once Studio knows the signed-in account and, for native reports, has resolved team membership. Reports SHALL also include the opaque team ID when known. Reports MUST NOT include Cloud display names or team names, or either ID while signed out.
+
+#### Scenario: Errors before and after signing out of Cloud
+
+- **GIVEN** a signed-in user belongs to a Cloud team and Studio has loaded their account and team
+- **WHEN** Studio reports a frontend error or a native panic
+- **THEN** the report includes the account and team IDs but neither name
+- **AND** reports for errors or panics after sign-out include neither ID
