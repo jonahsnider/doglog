@@ -311,7 +311,7 @@ The Robot editor SHALL undo and redo every change since it was opened, with ⌘Z
 
 ### Requirement: Save
 
-The Robot editor SHALL save only when the user presses Save, writing its changes to the project's `doglog.jsonc` or `doglog.json` in place. Save MUST say "Saved" when there's nothing to save. Leaving the editor with unsaved changes MUST ask first. When the file changed since the editor read it, Save MUST ask before replacing those changes. The web app MUST ask to be allowed to change the project's folder when it can't yet.
+The Robot editor SHALL save only when the user presses Save or ⌘S (Ctrl+S on Windows and Linux), writing its changes to the project's `doglog.jsonc` or `doglog.json` in place. Save MUST say "Saved" when there's nothing to save. Leaving the editor with unsaved changes MUST ask first. When the file changed since the editor read it, Save MUST ask before replacing those changes. The web app MUST ask to be allowed to change the project's folder when it can't yet.
 
 #### Scenario: Edited outside Studio
 

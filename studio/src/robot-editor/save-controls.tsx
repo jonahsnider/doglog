@@ -1,9 +1,13 @@
 // The Robot editor's Save button, and asking before leaving it with unsaved changes
 import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Button } from '@astryxdesign/core/Button';
+import { Tooltip } from '@astryxdesign/core/Tooltip';
+import { useHotkey } from '@tanstack/react-hotkeys';
 import { useBlocker } from '@tanstack/react-router';
 import { useState } from 'react';
+import { shortcuts } from '@/commands/shortcuts';
 import { TextMorph } from '@/components/text-morph';
+import { TooltipLabel } from '@/components/tooltip-label';
 import { toastManager } from '@/components/toast';
 import { hasUnsavedChanges, saveEditor, sessionAtom } from '@/robot-editor/editor-state';
 
@@ -47,18 +51,29 @@ export function SaveButton({ unsaved }: { unsaved: boolean }) {
 		}
 		setSaving(false);
 	};
+	useHotkey(shortcuts.save, () => {
+		// Commits a field being typed in first, see `CommitTextInput`
+		if (document.activeElement instanceof HTMLElement) {
+			document.activeElement.blur();
+		}
+		if (!saving && hasUnsavedChanges(sessionAtom.get())) {
+			void save(false);
+		}
+	});
 	return (
 		<>
-			<Button
-				label={unsaved ? 'Save' : 'Saved'}
-				variant="primary"
-				size="sm"
-				isDisabled={!unsaved}
-				isLoading={saving}
-				onClick={() => void save(false)}
-			>
-				<TextMorph as="span">{unsaved ? 'Save' : 'Saved'}</TextMorph>
-			</Button>
+			<Tooltip content={<TooltipLabel label="Save" shortcut={shortcuts.save} />}>
+				<Button
+					label={unsaved ? 'Save' : 'Saved'}
+					variant="primary"
+					size="sm"
+					isDisabled={!unsaved}
+					isLoading={saving}
+					onClick={() => void save(false)}
+				>
+					<TextMorph as="span">{unsaved ? 'Save' : 'Saved'}</TextMorph>
+				</Button>
+			</Tooltip>
 			<AlertDialog
 				isOpen={replacing}
 				onOpenChange={setReplacing}
