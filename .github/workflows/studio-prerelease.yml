@@ -32,7 +32,6 @@ jobs:
           channel=dev
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             channel=nightly
-            # Check successful runs, not tags: a release may exist even if publishing its update feed failed.
             previous=$(gh run list --workflow studio-prerelease.yml --event schedule --status success \
               --branch main --limit 1 --json headSha --jq '.[0].headSha // empty')
             if [[ "$previous" == "$GITHUB_SHA" ]]; then
@@ -52,8 +51,6 @@ jobs:
     uses: ./.github/workflows/studio-desktop.yml
     with:
       channel: ${{ needs.check.outputs.channel }}
-      # Each immutable release needs a unique tag that Release Please won't treat as a version.
-      tag: studio-${{ needs.check.outputs.channel }}-${{ github.run_number }}
       # Above the old 0.0.x previews and below the first Stable version.
       version: 0.1.${{ github.run_number }}
       ref: ${{ github.sha }}
