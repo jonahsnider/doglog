@@ -616,8 +616,8 @@ importers:
         version: 7.1.0-dev.20261129.1
     devDependencies:
       '@unplugin-pwa/core':
-        specifier: ^0.0.11
-        version: 0.0.11(@types/node@24.13.3)(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(@vitejs/devtools-oxc@0.8.3)(@vitejs/devtools-rolldown@0.8.3)(@vitejs/devtools-vite@0.8.3)(@vitejs/devtools@0.8.3)(magicast@0.5.5)(rolldown@1.2.18)(typescript@7.1.0-dev.20261129.1)(vite@8.4.0)
+        specifier: ^0.0.12
+        version: 0.0.12(@types/node@24.13.3)(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(@vitejs/devtools-oxc@0.8.3)(@vitejs/devtools-rolldown@0.8.3)(@vitejs/devtools-vite@0.8.3)(@vitejs/devtools@0.8.3)(magicast@0.5.5)(rolldown@1.2.18)(typescript@7.1.0-dev.20261129.1)(vite@8.4.0)
       '@vite-pwa/assets-generator':
         specifier: ^2.0.0
         version: 2.0.0(@types/node@24.13.3)
@@ -6015,8 +6015,8 @@ packages:
       vite:
         optional: true
 
-  '@unplugin-pwa/core@0.0.11':
-    resolution: {integrity: sha512-EQLZUzPprheJZBblTEqnm78TaRhDBEYPv/vmB4W4nTbQZIqgeoPo0lgSKpk3imbRdS8G+XB0Ia5QEiZ593tY5Q==}
+  '@unplugin-pwa/core@0.0.12':
+    resolution: {integrity: sha512-T+o/Y9/owFG6ha6tIIvyGWmFTAMvtF130KB+Ta0txR6wO0iJB7690kcXgSOd+WtRygTurNA1XXkcWhRFUUufEw==}
     engines: {node: '>=22.14.0'}
     peerDependencies:
       '@vite-pwa/assets-generator': ^1.0.0 || ^2.0.0
@@ -15594,8 +15594,9 @@ snapshots:
       - typescript
       - webpack
 
-  '@unplugin-pwa/core@0.0.11(@types/node@24.13.3)(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(@vitejs/devtools-oxc@0.8.3)(@vitejs/devtools-rolldown@0.8.3)(@vitejs/devtools-vite@0.8.3)(@vitejs/devtools@0.8.3)(magicast@0.5.5)(rolldown@1.2.18)(typescript@7.1.0-dev.20261129.1)(vite@8.4.0)':
+  '@unplugin-pwa/core@0.0.12(@types/node@24.13.3)(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(@vitejs/devtools-oxc@0.8.3)(@vitejs/devtools-rolldown@0.8.3)(@vitejs/devtools-vite@0.8.3)(@vitejs/devtools@0.8.3)(magicast@0.5.5)(rolldown@1.2.18)(typescript@7.1.0-dev.20261129.1)(vite@8.4.0)':
     dependencies:
+      '@types/trusted-types': 2.0.7
       '@vite-pwa/workbox-build': 8.0.15(@types/node@24.13.3)(@vitejs/devtools-oxc@0.8.3)(@vitejs/devtools-rolldown@0.8.3)(@vitejs/devtools-vite@0.8.3)(@vitejs/devtools@0.8.3)(magicast@0.5.5)(rolldown@1.2.18)(typescript@7.1.0-dev.20261129.1)(vite@8.4.0)
       '@vite-pwa/workbox-window': 8.0.15
       hookable: 6.1.2
