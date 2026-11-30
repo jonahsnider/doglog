@@ -177,12 +177,12 @@ Settings SHALL let users choose a theme color preset of DogLog, match13, FrogLog
 
 ### Requirement: Team colors
 
-The team preset SHALL use the team's primary and secondary colors from frc-colors.com, for the Cloud team's team number or, without one, the robot connection's team number. Its card MUST be labeled with the team number, ex. "Team 581", or "Your team" without one. Studio MUST cache the colors so they work offline and refresh them on launch and when the team number changes.
+The team preset SHALL use the team's primary and secondary colors from frc-colors.com, for the Cloud team's team number or, without one, the robot connection's team number. Its card MUST show the team's custom preset name if it has one, otherwise the team number, ex. "Team 254", or "Your team" without a number. Studio MUST cache the colors so they work offline and refresh them on launch and when the team number changes.
 
-#### Scenario: Team colors
+#### Scenario: Team with a custom preset name
 
 - **GIVEN** the robot connection is `581` and the user isn't on a Cloud team
-- **WHEN** the user selects the Team 581 preset
+- **WHEN** the user selects the "go dogs" preset
 - **THEN** Studio's themes are generated from team 581's colors on frc-colors.com
 - **AND** Settings says the colors are team 581's
 

@@ -115,6 +115,16 @@ const themeLabels: Record<Theme, string> = {
 	system: 'System',
 };
 
+const teamThemeNames: Partial<Record<number, string>> = {
+	359: '🤙',
+	581: 'go dogs',
+	604: 'Scrappy',
+	841: 'Bio-what?',
+	1678: 'Lime Time',
+	4414: '🤙',
+	6328: 'AdvantageStudio',
+};
+
 /** The team preset is named for the team whose colors it uses */
 const themePresetLabels: Record<ThemePreset, (teamNumber: number | null) => string> = {
 	doglog: () => 'DogLog',
@@ -122,7 +132,8 @@ const themePresetLabels: Record<ThemePreset, (teamNumber: number | null) => stri
 	froglog: () => 'FrogLog',
 	hoglog: () => 'HogLog',
 	neutral: () => 'Neutral',
-	'frc-colors': (teamNumber) => (teamNumber === null ? 'Your team' : `Team ${teamNumber}`),
+	'frc-colors': (teamNumber) =>
+		teamNumber === null ? 'Your team' : (teamThemeNames[teamNumber] ?? `Team ${teamNumber}`),
 	custom: () => 'Custom',
 };
 
