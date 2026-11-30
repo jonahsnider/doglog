@@ -195,8 +195,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/studio-bundles"
-          jq -r '.[] | gsub("\\\\"; "/") | select(test("\\.(app\\.tar\\.gz|dmg|exe|AppImage|deb)(\\.sig)?$"))' <<< "$ARTIFACT_PATHS" |
-            while IFS= read -r file; do
+          # Native jq on Windows writes CRLF for newline-delimited output.
+          jq -j '.[] | gsub("\\\\"; "/") | select(test("\\.(app\\.tar\\.gz|dmg|exe|AppImage|deb)(\\.sig)?$")) | . + "\u0000"' <<< "$ARTIFACT_PATHS" |
+            while IFS= read -r -d '' file; do
               name="${file##*/}"
               # The two macOS updater archives have the same filename until we add the architecture.
               name="${name/.app.tar.gz/_${MAC_ARCH}.app.tar.gz}"
