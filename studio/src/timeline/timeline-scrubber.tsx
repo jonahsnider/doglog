@@ -1,5 +1,5 @@
 // oxlint-disable studio/no-manual-memo -- React Compiler skips Scrubber without `compressed`, and doesn't memoize the others on its own
-import { colorVars, durationVars, easeVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useHotkeys } from '@tanstack/react-hotkeys';
 import { type PointerEvent, use, useMemo, useRef, useState } from 'react';
@@ -17,7 +17,7 @@ import { seekHotkeys } from '@/timeline/seek';
 import { getAlertSpans, getCompressedSpans, getModePeriods } from '@/timeline/events';
 import { getActiveShifts } from '@/timeline/shifts';
 import { createTimeScale } from '@/timeline/scale';
-import { scrubberMarker } from './markers.stylex';
+import { playheadStyles, scrubberMarker } from './playhead.stylex';
 
 const styles = stylex.create({
 	slider: {
@@ -59,25 +59,6 @@ const styles = stylex.create({
 		borderRadius: radiusVars['--radius-full'],
 		backgroundColor: 'var(--fuel)',
 		boxShadow: 'inset 0 0 0 1px var(--fuel-outline)',
-	},
-	playhead: {
-		position: 'absolute',
-		top: '50%',
-		width: 14,
-		height: 14,
-		borderWidth: 2,
-		borderStyle: 'solid',
-		borderColor: colorVars['--color-accent'],
-		borderRadius: radiusVars['--radius-full'],
-		backgroundColor: colorVars['--color-background-surface'],
-		boxShadow: {
-			default: null,
-			[stylex.when.ancestor(':focus-visible', scrubberMarker)]: '0 0 0 3px var(--focus-outline-color)',
-		},
-		translate: '-50% var(--track-offset)',
-		transitionProperty: 'translate',
-		transitionDuration: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
-		transitionTimingFunction: easeVars['--ease-move'],
 	},
 });
 
@@ -122,6 +103,7 @@ export function Scrubber({
 	const track = useRef<HTMLDivElement>(null);
 	// Hotkeys skip the arrow, Home, and End keys a focused slider uses itself, so they're given to the slider directly
 	useHotkeys(seekHotkeys, { target: slider });
+	const [pointerFocused, setPointerFocused] = useState(false);
 	const [hover, setHover] = useState<Hover>();
 	const entries = useEntries();
 	const duration = range.end - range.start;
@@ -232,12 +214,16 @@ export function Scrubber({
 			aria-valuemax={duration / 1_000_000}
 			aria-valuenow={(time - range.start) / 1_000_000}
 			aria-valuetext={formatTime(time, range.start)}
-			{...stylex.props(scrubberMarker, styles.slider)}
+			{...stylex.props(!pointerFocused && scrubberMarker, styles.slider)}
+			onBlur={() => setPointerFocused(false)}
+			onKeyDown={() => setPointerFocused(false)}
 			onPointerDown={(event) => {
 				if (event.button === 0) {
 					// WebKit starts a text selection when dragging out of the slider despite `select-none`.
 					// Preventing that also prevents focusing, so the slider is focused manually.
 					event.preventDefault();
+					// An already-focused slider can still match :focus-visible after a pointer down.
+					setPointerFocused(true);
 					event.currentTarget.focus();
 					event.currentTarget.setPointerCapture(event.pointerId);
 					seekToPointer(event);
@@ -291,7 +277,7 @@ export function Scrubber({
 
 				<GraphMarks scale={scale} hoverTime={hover && timeAt(hover)} />
 
-				<ScrubberPosition toPercent={toPercent} property="left" xstyle={styles.playhead} />
+				<ScrubberPosition toPercent={toPercent} property="left" xstyle={playheadStyles.root} />
 				<ScrubberTooltip x={hover?.x} content={tooltip} />
 			</div>
 		</div>

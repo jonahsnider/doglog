@@ -51,6 +51,12 @@ When a dashboard is open and a source is active, the timeline bar SHALL span the
 - **THEN** the cursor follows the drag
 - **AND** every widget updates to the new cursor time
 
+#### Scenario: Focus the scrubber
+
+- **WHEN** the user tabs to the scrubber
+- **THEN** the playhead shows a focus ring
+- **AND** clicking or dragging the scrubber hides the ring without removing focus
+
 #### Scenario: Scroll
 
 - **WHEN** the user scrolls horizontally over the timeline bar
