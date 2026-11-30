@@ -58,12 +58,7 @@ function Settings() {
 	// Folders dropped anywhere on Settings are added as robot projects, instead of opening logs in them
 	const projectDrop = useRobotProjectDrop();
 	let robotTargetDescription = 'Team number or IP address of the robot';
-	if (robotHost !== undefined && teamNumber !== null) {
-		robotTargetDescription =
-			robotTarget.trim() === ''
-				? `Connect uses ${robotHost}, from your team’s default team number`
-				: `Connect uses ${robotHost}. Clear to use your team’s default, ${teamNumber}.`;
-	} else if (robotHost !== undefined) {
+	if (robotHost !== undefined) {
 		robotTargetDescription = `Connect uses ${robotHost}`;
 	}
 
