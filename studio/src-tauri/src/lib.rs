@@ -14,6 +14,7 @@ mod recent_logs;
 mod relaunch;
 mod storage_sftp;
 mod sync;
+mod updater;
 #[cfg(any(target_os = "macos", windows))]
 mod video;
 #[cfg(target_os = "macos")]
@@ -506,6 +507,7 @@ pub fn run() -> ExitCode {
             recent_logs::note_recent_log,
             recent_logs::clear_recent_logs,
             relaunch::relaunch,
+            updater::check_release_channel,
             window_state::reveal_window,
             #[cfg(target_os = "macos")]
             window_backdrop::set_window_backdrop,

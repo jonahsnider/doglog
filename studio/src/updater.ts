@@ -1,10 +1,10 @@
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import type { Hotkey } from '@tanstack/react-hotkeys';
-import { invoke } from '@tauri-apps/api/core';
-import { check } from '@tauri-apps/plugin-updater';
 import { createElement } from 'react';
 import { toastManager, type ToastOptions } from '@/components/toast';
+import { findDesktopUpdate } from '@/desktop/updater';
+import { installedReleaseChannel, settingsStore } from '@/settings';
 import { UpdateToastTitle } from '@/update-toast-title';
 
 type Update = {
@@ -12,11 +12,14 @@ type Update = {
 	version: string | undefined;
 	/** Installs the update and restarts Studio into it, throwing if installing fails. Calls `onDownloaded` once the update is downloaded and installing starts. */
 	install: (onDownloaded?: () => void) => Promise<void> | void;
+	/** Releases a native update that won't be installed */
+	close?: () => Promise<void>;
 };
 
 export type UpdateState = { update: Update; installing: boolean };
 
-const desktop = STUDIO_DESKTOP;
+let desktopChannel = settingsStore.get().releaseChannel ?? installedReleaseChannel;
+let desktopCheckId = 0;
 
 const updateStore = createAtom<UpdateState | undefined>(undefined);
 
@@ -27,7 +30,7 @@ const downloadPercentStore = createAtom<number | undefined>(undefined);
 const updateToastId = 'update';
 
 /** Checks for a newer version, then installs it when pressed again. Browsers reserve some ⌘ shortcuts, ex. Edge's Read Aloud, so the web app uses Alt. */
-export const updateShortcut = (desktop ? 'Mod+Shift+U' : 'Alt+Shift+U') satisfies Hotkey;
+export const updateShortcut = (STUDIO_DESKTOP ? 'Mod+Shift+U' : 'Alt+Shift+U') satisfies Hotkey;
 
 function showUpdateToast({ title, ...options }: Omit<ToastOptions, 'title'> & { title: string | undefined }): void {
 	toastManager.update(updateToastId, {
@@ -51,39 +54,6 @@ function offerUpdate(update: Update | undefined): void {
 		},
 		timeout: 0,
 	});
-}
-
-async function findDesktopUpdate(): Promise<Update | undefined> {
-	const update = await check();
-	if (!update) {
-		return undefined;
-	}
-	return {
-		version: update.version,
-		install: async (onDownloaded) => {
-			let size: number | undefined;
-			let downloaded = 0;
-			await update.downloadAndInstall((event) => {
-				switch (event.event) {
-					case 'Started':
-						size = event.data.contentLength;
-						break;
-					case 'Progress':
-						downloaded += event.data.chunkLength;
-						if (size !== undefined && size > 0) {
-							// Whole percents, so the UI only redraws when the number it shows changes
-							downloadPercentStore.set(Math.min(100, Math.floor((downloaded / size) * 100)));
-						}
-						break;
-					case 'Finished':
-						onDownloaded?.();
-						break;
-				}
-			});
-			// On Windows the installer already closed Studio and reopens it
-			await invoke('relaunch');
-		},
-	};
 }
 
 /** Finds a newer version of the web app that the browser found for `registration`, which may still be downloading */
@@ -172,8 +142,8 @@ async function showPrecacheProgress(registration: ServiceWorkerRegistration, wor
 }
 
 async function findUpdate(): Promise<Update | undefined> {
-	if (desktop) {
-		return findDesktopUpdate();
+	if (STUDIO_DESKTOP) {
+		return findDesktopUpdate(desktopChannel, (percent) => downloadPercentStore.set(percent));
 	}
 	// HTTP pages other than localhost, ex. Studio served on a LAN IP, have no `navigator.serviceWorker`
 	const registration = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
@@ -208,26 +178,30 @@ export async function registerServiceWorker(): Promise<void> {
 	showUpdate();
 }
 
-/** Check for a newer version when the user asks, telling them what was found */
-async function checkForUpdateManually(): Promise<void> {
-	showUpdateToast({ type: 'loading', title: 'Checking for updates…' });
+/** Check for an update. Only report errors or no update if the user asked to check. */
+async function checkForUpdate(manual: boolean): Promise<void> {
+	const request = STUDIO_DESKTOP ? ++desktopCheckId : desktopCheckId;
+	if (manual) {
+		showUpdateToast({ type: 'loading', title: 'Checking for updates…' });
+	}
 	let update: Update | undefined;
 	try {
 		update = await findUpdate();
 	} catch (error) {
-		if (!updateStore.get()) {
-			showUpdateToast({
-				type: 'error',
-				title: "Couldn't check for updates",
-				description: String(error),
-			});
+		if (manual && request === desktopCheckId && !updateStore.get()) {
+			showUpdateToast({ type: 'error', title: "Couldn't check for updates", description: String(error) });
 		}
 		return;
 	}
 
+	// A check started on another channel must not put its installer back in the sidebar after switching.
+	if (request !== desktopCheckId || updateStore.get()) {
+		void update?.close?.().catch(() => {});
+		return;
+	}
 	if (update) {
 		offerUpdate(update);
-	} else if (!updateStore.get()) {
+	} else if (manual) {
 		showUpdateToast({
 			type: 'info',
 			title: 'DogLog Studio is up to date',
@@ -239,7 +213,7 @@ async function checkForUpdateManually(): Promise<void> {
 export async function checkOrInstallUpdate(): Promise<void> {
 	const state = updateStore.get();
 	if (!state) {
-		await checkForUpdateManually();
+		await checkForUpdate(true);
 		return;
 	}
 	if (state.installing) {
@@ -250,15 +224,25 @@ export async function checkOrInstallUpdate(): Promise<void> {
 	await installUpdate(state.update, () => showUpdateToast({ type: 'loading', title: 'Preparing update…' }));
 }
 
-// Development builds would always find a "newer" release. The web app checks when it registers its service worker.
-if (desktop && !import.meta.env.DEV) {
-	void (async () => {
-		try {
-			offerUpdate(await findDesktopUpdate());
-		} catch {
-			// Usually means there's no internet, ex. at an event, so there's nothing worth telling the user
+if (STUDIO_DESKTOP) {
+	settingsStore.subscribe(({ releaseChannel }) => {
+		const channel = releaseChannel ?? installedReleaseChannel;
+		if (channel === desktopChannel) {
+			return;
 		}
-	})();
+		desktopChannel = channel;
+		const state = updateStore.get();
+		if (state?.installing !== true) {
+			updateStore.set(undefined);
+			void state?.update.close?.().catch(() => {});
+			toastManager.close(updateToastId);
+			void checkForUpdate(false);
+		}
+	});
+	// Development builds would always find a "newer" release. The web app checks via its service worker.
+	if (!import.meta.env.DEV) {
+		void checkForUpdate(false);
+	}
 }
 
 export function useUpdate(): UpdateState | undefined {
@@ -281,6 +265,15 @@ export function updateTitle(update: Update): string {
 
 /** Install `update`, then restart into it */
 export async function installUpdate(update: Update, onDownloaded?: () => void): Promise<void> {
+	const state = updateStore.get();
+	if (state?.update !== update || state.installing) {
+		return;
+	}
+
+	const channel = desktopChannel;
+	if (STUDIO_DESKTOP) {
+		desktopCheckId++;
+	}
 	if (onDownloaded === undefined) {
 		// The sidebar shows its own progress, so don't leave the availability toast on screen.
 		toastManager.close(updateToastId);
@@ -293,7 +286,14 @@ export async function installUpdate(update: Update, onDownloaded?: () => void): 
 			onDownloaded?.();
 		});
 	} catch (error) {
-		updateStore.set({ update, installing: false });
+		if (STUDIO_DESKTOP && channel !== desktopChannel) {
+			// Another window may have switched channels while this installer was running.
+			updateStore.set(undefined);
+			void update.close?.().catch(() => {});
+			void checkForUpdate(false);
+		} else {
+			updateStore.set({ update, installing: false });
+		}
 		showUpdateToast({ type: 'error', title: "Couldn't update Studio", description: String(error) });
 	}
 }

@@ -297,15 +297,27 @@ Moving the live session to another window MUST keep it connected and keep its hi
 
 ### Requirement: Desktop auto-update
 
-The desktop app SHALL update itself automatically.
+The desktop app SHALL check for updates on the release channel selected in Settings, defaulting to the installed build's channel. It MUST only offer newer versions within the installed channel, but MAY offer an older version on a different channel the user selected.
 
 #### Scenario: New version available
 
-- **GIVEN** a newer desktop version is released
+- **GIVEN** a newer desktop version is released on the selected channel
 - **WHEN** the user opens the desktop app with internet access
 - **THEN** a toast says an update is available and offers to download it
 - **AND** the bottom of the sidebar shows a button to update to that version
 - **AND** clicking it installs the update and restarts Studio, without the user downloading it manually
+
+#### Scenario: New version on another channel
+
+- **GIVEN** the user installed a Nightly build and a newer Dev build is released, with no newer Nightly build
+- **WHEN** the user checks for updates
+- **THEN** Studio does not offer the Dev build
+
+#### Scenario: Switch to a channel with a lower version number
+
+- **GIVEN** the user installed Studio 2026.0.0 from Stable
+- **WHEN** they select Dev, whose latest build is 0.1.24
+- **THEN** Studio offers 0.1.24 without installing it
 
 #### Scenario: Check for updates from the menu
 

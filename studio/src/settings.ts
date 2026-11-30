@@ -7,8 +7,14 @@ import { teamDefaultsStore } from '@/cloud/session';
 import { createPersistedAtom } from '@/lib/persisted-store';
 import { defaultThemePreset, type ThemePreset, themePresets, themes, visualizationPalettes } from '@/theme/choices';
 import { applyThemeColor, defaultCustomColor, themeColors, themeColorVariable } from '@/theme/theme-color';
+import { plugins } from '../src-tauri/tauri.conf.json';
 
 const hexColorSchema = z.string().regex(/^#[\da-f]{6}$/iu);
+const releaseChannelSchema = z.enum(['stable', 'nightly', 'dev']);
+export const releaseChannels = releaseChannelSchema.options;
+
+// Release builds put their default update feed in the bundled Tauri config.
+export const installedReleaseChannel = releaseChannelSchema.parse(plugins.updater.endpoints[0]?.split('/').at(-2));
 
 const settingsSchema = z.object({
 	theme: z.enum(themes).catch('system'),
@@ -42,6 +48,8 @@ const settingsSchema = z.object({
 	reduceLiveBandwidth: z.boolean().catch(false),
 	/** Whether media keys and the OS's media controls control log playback */
 	mediaControls: z.boolean().catch(false),
+	/** Desktop update feed, or null to follow the installed build's channel */
+	releaseChannel: releaseChannelSchema.nullable().catch(null),
 	/** Whether the timeline bar shows when alerts were active */
 	timelineAlerts: z.boolean().catch(true),
 	/** Whether long disabled stretches are compressed on the timeline and fast-forwarded through during playback */

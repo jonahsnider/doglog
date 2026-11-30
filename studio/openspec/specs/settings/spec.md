@@ -2,19 +2,31 @@
 
 ## Purpose
 
-Define the Settings page, where users choose the color theme, high contrast, visualization colors, whether to reduce motion and transparency, their name, the robot connection target, and whether media controls control playback, with all settings persisted locally on the device. The page also shows which version of Studio is running.
+Define the Settings page, where users configure Studio and see which version is running. Settings persist locally on the device.
 
 ## Requirements
 
 ### Requirement: Settings sections
 
-Settings SHALL group related settings under titled sections, each with a short description beside its settings on wide windows and above them on narrow ones, in this order: Appearance (theme and theme color), Accessibility (high contrast, visualization colors, reduce motion, and reduce transparency on desktop), Robot (robot connection), Robot projects, Sharing (name, while signed out of Cloud), and System (media controls, natural scrolling, the terminal command, and coding agents).
+Settings SHALL group related settings under titled sections in this order: Appearance, Accessibility, Robot, Robot projects, Sharing (when signed out of Cloud), and System. Each section SHALL have its description beside its settings on wide windows and above them on narrow ones.
 
 #### Scenario: Find the theme
 
 - **WHEN** the user opens Settings
 - **THEN** the theme and theme color settings are under Appearance
 - **AND** the high contrast, visualization colors, and reduce motion settings are under Accessibility
+
+### Requirement: Release channel setting
+
+On desktop, Settings SHALL show all three release channels under System, with descriptions for Nightly and Dev. Studio MUST remember the choice on this device and default to the installed build's channel until the user makes a choice. The web app MUST NOT offer the setting.
+
+#### Scenario: Choose a different release channel
+
+- **GIVEN** Studio was installed from Stable and is offering a Stable update
+- **WHEN** the user selects Dev
+- **THEN** Studio stops offering the Stable update and checks Dev instead
+- **AND** Studio does not install anything until the user chooses to update
+- **AND** Dev remains selected after Studio restarts
 
 ### Requirement: Theme setting
 

@@ -3,6 +3,7 @@ import { Code } from '@astryxdesign/core/Code';
 import { Divider } from '@astryxdesign/core/Divider';
 import { VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
+import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList';
 import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -15,8 +16,17 @@ import { CliField } from '@/components/cli-field';
 import { UtilityPage, UtilityPageSection } from '@/components/utility-page';
 import { getRobotHost } from '@/robot-target';
 import { useAnonymousName } from '@/sharing/identity';
-import { hasFrostedFrame, reportsNaturalScrolling, updateSettings, useRobotTarget, useSettings } from '@/settings';
+import {
+	hasFrostedFrame,
+	installedReleaseChannel,
+	releaseChannels,
+	reportsNaturalScrolling,
+	updateSettings,
+	useRobotTarget,
+	useSettings,
+} from '@/settings';
 import { AppearanceSettings, VisualizationPaletteSetting } from '@/theme/appearance-settings';
+import { useUpdate } from '@/updater';
 import { RobotProjectsSetting } from '@/widgets/robot/robot-projects-setting';
 import { useRobotProjectDrop } from '@/widgets/robot/use-robot-project-drop';
 
@@ -145,6 +155,7 @@ function Settings() {
 					<Divider />
 
 					<UtilityPageSection title="System">
+						{STUDIO_DESKTOP && <ReleaseChannelField />}
 						<Switch
 							label="Media controls"
 							description="Play, pause, and seek logs with media keys and the system media controls"
@@ -193,5 +204,36 @@ function Settings() {
 				</VStack>
 			</UtilityPage>
 		</div>
+	);
+}
+
+const releaseChannelOptions = {
+	stable: { label: 'Stable' },
+	nightly: { label: 'Nightly', description: 'Daily builds when there are changes. May be unstable.' },
+	dev: { label: 'Dev', description: 'Builds from the latest code. May be unstable.' },
+};
+
+function ReleaseChannelField() {
+	const { releaseChannel } = useSettings();
+	const channel = releaseChannel ?? installedReleaseChannel;
+	const installing = useUpdate()?.installing ?? false;
+
+	return (
+		<RadioList
+			label="Release channel"
+			value={channel}
+			isDisabled={installing}
+			disabledMessage="Wait for the current update to finish."
+			onChange={(value) => {
+				const selected = releaseChannels.find((choice) => choice === value);
+				if (selected !== undefined) {
+					updateSettings({ releaseChannel: selected });
+				}
+			}}
+		>
+			{releaseChannels.map((value) => (
+				<RadioListItem key={value} value={value} align="first-line" {...releaseChannelOptions[value]} />
+			))}
+		</RadioList>
 	);
 }

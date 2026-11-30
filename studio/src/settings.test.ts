@@ -34,6 +34,7 @@ test('new settings keep the DogLog default', async () => {
 		robotTarget: '',
 		reduceLiveBandwidth: false,
 		mediaControls: false,
+		releaseChannel: null,
 		timelineAlerts: true,
 		timelineCompress: true,
 		timelineShifts: true,
@@ -64,9 +65,18 @@ test('custom colors survive preset changes and a reload', async () => {
 		robotTarget: '',
 		reduceLiveBandwidth: false,
 		mediaControls: false,
+		releaseChannel: null,
 		timelineAlerts: true,
 		timelineCompress: true,
 		timelineShifts: true,
 		naturalScrolling: true,
 	});
+});
+
+test('the selected release channel survives a reload', async () => {
+	const { updateSettings } = await import('./settings.ts');
+	updateSettings({ releaseChannel: 'nightly' });
+	vi.resetModules();
+	const { settingsStore } = await import('./settings.ts');
+	expect(settingsStore.get().releaseChannel).toBe('nightly');
 });

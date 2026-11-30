@@ -1,62 +1,59 @@
-# Temporary: publishes every push to main as a desktop build for alpha/beta testers until Studio has real releases
-# Delete this workflow once release-please starts releasing Studio, or it will overwrite the release's update manifest
-
-name: Studio preview
+name: Studio desktop release
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'studio/**'
-      - '!studio/openspec/**'
-      - '!studio/scripts/field3d/**'
-      - '!studio/DESIGN.md'
-      - 'patches/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'rust-toolchain.toml'
-      - '.github/workflows/studio-preview.yml'
-
-# Only the newest build matters, so a new push cancels the one in progress
-# Bot pushes get their own group so they don't cancel a build they won't replace
-concurrency:
-  group: studio-preview-${{ github.event.sender.type == 'Bot' && github.run_id || 'main' }}
-  cancel-in-progress: true
+  workflow_call:
+    inputs:
+      channel:
+        description: Stable, nightly, or dev (lowercase)
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+      ref:
+        description: Release Please tag ref or the exact main commit for a prerelease
+        required: true
+        type: string
 
 env:
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   GH_REPO: ${{ github.repository }}
-  # Immutable releases never free up a tag, so each build needs its own. Not a version, so release-please ignores it.
-  TAG_NAME: studio-preview-${{ github.run_number }}
-  # Always increasing so the updater sees each build as newer, and below the first real release so testers update to it
-  VERSION: 0.0.${{ github.run_number }}
+  CHANNEL: ${{ inputs.channel }}
+  TAG_NAME: ${{ inputs.tag }}
+  VERSION: ${{ inputs.version }}
+  UPDATE_PATH: studio/${{ inputs.channel }}
 
 jobs:
   release:
-    name: Create preview release
-    # Bot pushes don't need a build of their own, and skipping this skips the jobs after it
-    if: github.event.sender.type != 'Bot'
+    name: Prepare release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     outputs:
       id: ${{ steps.release.outputs.id }}
+      draft: ${{ steps.release.outputs.draft }}
     steps:
-      # A draft, since assets can't be uploaded once an immutable release is published
-      - name: Create draft release
+      - name: Find or create draft release
         id: release
+        env:
+          SOURCE_REF: ${{ inputs.ref }}
         run: |
           set -euo pipefail
-          gh release create "$TAG_NAME" --draft --prerelease --target "$GITHUB_SHA" --title "Studio preview $VERSION" \
-            --notes "Automatic preview build of $GITHUB_SHA for testers. Not a stable release."
-          echo "id=$(gh release view "$TAG_NAME" --json databaseId --jq .databaseId)" >> "$GITHUB_OUTPUT"
+          if [[ "$CHANNEL" != stable ]] && ! gh release view "$TAG_NAME" --json databaseId >/dev/null 2>&1; then
+            gh release create "$TAG_NAME" --draft --prerelease --target "$SOURCE_REF" --title "Studio ${CHANNEL^} $VERSION" \
+              --notes "Automatic $CHANNEL build of $SOURCE_REF. Not a stable release."
+          fi
+          # Using the ID preserves Release Please's notes. Published releases cannot take more assets.
+          gh release view "$TAG_NAME" --json databaseId,isDraft --jq '"id=\(.databaseId)\ndraft=\(.isDraft)"' >> "$GITHUB_OUTPUT"
 
   desktop:
     name: Studio desktop (${{ matrix.name }})
     needs: release
+    if: needs.release.outputs.draft == 'true'
     permissions:
       contents: write
       # Signs in to Azure for Windows code signing
@@ -82,15 +79,20 @@ jobs:
     steps:
       - name: Checkout Git repository
         uses: actions/checkout@v7.0.1
-      - name: Set version
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Set prerelease version and update endpoint
+        if: inputs.channel != 'stable'
         shell: bash
         working-directory: studio
         run: |
           set -euo pipefail
-          for file in package.json src-tauri/tauri.conf.json; do
-            jq --arg version "$VERSION" '.version = $version' "$file" > "$file.tmp"
-            mv "$file.tmp" "$file"
-          done
+          jq --arg version "$VERSION" '.version = $version' package.json > package.json.tmp
+          mv package.json.tmp package.json
+          jq --arg version "$VERSION" --arg endpoint "https://updates.doglog.dev/$UPDATE_PATH/latest.json" \
+            '.version = $version | .plugins.updater.endpoints = [$endpoint]' \
+            src-tauri/tauri.conf.json > src-tauri/tauri.conf.json.tmp
+          mv src-tauri/tauri.conf.json.tmp src-tauri/tauri.conf.json
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         timeout-minutes: 10
@@ -200,8 +202,10 @@ jobs:
           SENTRY_PROJECT: doglog-studio
 
   publish:
-    name: Publish to testers
-    needs: desktop
+    name: Publish Studio release
+    needs: [release, desktop]
+    # A retry can finish publishing the feed without touching an already published release's assets.
+    if: ${{ !cancelled() && needs.release.result == 'success' && (needs.desktop.result == 'success' || needs.release.outputs.draft == 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -209,11 +213,13 @@ jobs:
     steps:
       - name: Checkout Git repository
         uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
       - name: Setup pnpm
         uses: pnpm/setup@v3.2.0
         with:
           cache: true
-      # Same as release-please.yml, fails if a platform's updater bundle or signature is missing
+      # Fails if a platform's updater bundle or signature is missing
       - name: Create manifest
         run: |
           set -euo pipefail
@@ -246,9 +252,14 @@ jobs:
             }' > latest.json
       # The manifest links to the release's assets, which can't be downloaded while it's a draft
       - name: Publish release
-        run: gh release edit "$TAG_NAME" --draft=false
-      # Same fixed names as release-please.yml, so the download button in Studio gets the preview builds
-      - name: Publish installers
+        run: |
+          draft=$(gh release view "$TAG_NAME" --json isDraft --jq .isDraft)
+          if [[ "$draft" == true ]]; then
+            gh release edit "$TAG_NAME" --draft=false
+          fi
+      # The download button in Studio uses these fixed names. Nightly and Dev installers are on their releases.
+      - name: Publish stable installers
+        if: inputs.channel == 'stable'
         run: |
           set -euo pipefail
           publish() {
@@ -271,21 +282,22 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Publish manifest
-        run: pnpm --dir studio exec wrangler r2 object put doglog-updates/studio/latest.json --file ../latest.json --content-type application/json --cache-control 'public, max-age=300' --remote
+        run: pnpm --dir studio exec wrangler r2 object put "doglog-updates/$UPDATE_PATH/latest.json" --file ../latest.json --content-type application/json --cache-control 'public, max-age=300' --remote
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      # Once the updater offers the build to testers
+      # Once the updater offers the build
       - name: Finalize Sentry release
         run: pnpm exec sentry release finalize "jonah-snider/doglog-studio@$VERSION"
         working-directory: studio
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-      # Testers only need the newest build, this also removes drafts left by cancelled runs
-      - name: Delete older previews
+      # Only the newest Dev build matters. Also remove drafts left by cancelled Dev runs.
+      - name: Delete older Dev releases
+        if: inputs.channel == 'dev'
         run: |
           set -euo pipefail
           gh release list --limit 100 --json tagName,isDraft \
-            --jq '.[] | select((.tagName | startswith("studio-preview-")) and .tagName != env.TAG_NAME) | "\(.tagName) \(.isDraft)"' |
+            --jq '.[] | select(.tagName | test("^studio-dev-[0-9]+$")) | select((.tagName | split("-")[-1] | tonumber) < (env.GITHUB_RUN_NUMBER | tonumber)) | "\(.tagName) \(.isDraft)"' |
             while read -r tag draft; do
               # Drafts don't have a tag yet
               if [ "$draft" = true ]; then
