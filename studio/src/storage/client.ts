@@ -341,7 +341,7 @@ const multipartUploads = createStore('doglog-uploads', 'multipart');
 /** The CORS rule in Google Cloud's XML schema, which rejects S3's */
 const gcsCorsRuleXml = `<CorsConfig><Cors><Origins><Origin>*</Origin></Origins><Methods><Method>GET</Method><Method>PUT</Method><Method>POST</Method><Method>DELETE</Method><Method>HEAD</Method></Methods><ResponseHeaders><ResponseHeader>*</ResponseHeader></ResponseHeaders><MaxAgeSec>3600</MaxAgeSec></Cors></CorsConfig>`;
 
-const corsRules = [
+export const corsRules = [
 	{
 		AllowedOrigins: ['*'],
 		AllowedMethods: ['GET', 'PUT', 'POST', 'DELETE', 'HEAD'],

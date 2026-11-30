@@ -42,6 +42,13 @@ Studio SHALL connect to S3-compatible storage and to SFTP servers, and MUST NOT 
 
 Setup SHALL happen in a dialog with three steps: choosing the kind of storage, from cards showing each provider's logo and what it asks for, entering its details, then checking and saving it. Replacing credentials MUST start at the details with the kind already chosen. The web app MUST still list SFTP, and choosing it MUST explain that it needs the desktop app, with a download of it, instead of asking for details.
 
+#### Scenario: Create a bucket for the team
+
+- **GIVEN** an admin chooses the Cloudflare R2, Backblaze B2, Amazon S3, or Google Cloud Storage preset for a new connection
+- **WHEN** they enter an unused bucket name and any region the preset needs, then open the bucket setup instructions
+- **THEN** Studio shows numbered steps: copyable commands to create a private bucket and configure it for browser access, then where to create a key that only works with that bucket
+- **AND** Studio does not run the commands or include the connection's credentials in them
+
 #### Scenario: Find the key for Google Cloud Storage
 
 - **GIVEN** an admin chooses Google Cloud Storage

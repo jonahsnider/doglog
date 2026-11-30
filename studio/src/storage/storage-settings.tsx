@@ -19,6 +19,7 @@ import { Step, Stepper } from '@astryxdesign/core/Stepper';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
@@ -30,6 +31,7 @@ import { ConfirmCloudDialog } from '@/cloud/confirm-cloud-action';
 import { type TeamKey, accountKeyStore, teamKeyStore } from '@/cloud/session';
 import { UtilityPageSection } from '@/components/utility-page';
 import { DownloadButton } from '@/desktop/download-button';
+import { bucketSetup } from '@/storage/bucket-setup';
 import { type CheckProblem, type CheckResult, type CheckStep, checkConnection } from '@/storage/check';
 import {
 	type S3Provider,
@@ -345,9 +347,50 @@ function SftpFields({ draft, update }: FieldsProps) {
 	);
 }
 
-function S3Fields({ draft, update, hint }: FieldsProps & { hint: string }) {
+function BucketSetup({
+	provider,
+	bucket,
+	preset,
+}: Pick<Draft, 'bucket' | 'preset'> & { provider: Exclude<S3Provider, 'other'> }) {
+	const steps = bucketSetup(provider, bucket, preset);
+	const fields = provider === 'b2' || provider === 'aws' ? ' and region' : '';
+	return (
+		<details>
+			<summary {...stylex.props(styles.setupSummary)}>
+				<Text as="span" type="label">
+					Create a new bucket
+				</Text>
+			</summary>
+			<VStack gap={2} paddingBlock={2}>
+				{steps === undefined ? (
+					<Text color="secondary">Enter an unused bucket name{fields} above to get the setup steps.</Text>
+				) : (
+					<>
+						<Text color="secondary">Run the commands in Bash or Zsh.</Text>
+						<ol {...stylex.props(styles.setupSteps)}>
+							{steps.map(({ title, description, command }) => (
+								<li key={title}>
+									<VStack gap={1}>
+										<Text type="label">{title}</Text>
+										<Text color="secondary">{description}</Text>
+										{command !== undefined && (
+											<CodeBlock code={command} size="sm" width="100%" isWrapped hasCopyButton />
+										)}
+									</VStack>
+								</li>
+							))}
+						</ol>
+					</>
+				)}
+			</VStack>
+		</details>
+	);
+}
+
+function S3Fields({ draft, update, provider, showSetup }: FieldsProps & { provider: S3Provider; showSetup: boolean }) {
+	const hint = s3Presets[provider].endpointHint;
 	const [label = '', example] = hint.split(', ex. ');
-	const keys = s3Keys[draft.kind === 'sftp' ? 'other' : draft.kind];
+	const keys = s3Keys[provider];
 	return (
 		<>
 			{hint !== '' && (
@@ -368,6 +411,9 @@ function S3Fields({ draft, update, hint }: FieldsProps & { hint: string }) {
 				hasSpellCheck={false}
 				onChange={(bucket) => update({ bucket })}
 			/>
+			{showSetup && provider !== 'other' && (
+				<BucketSetup provider={provider} bucket={draft.bucket} preset={draft.preset} />
+			)}
 			<TextInput
 				{...noPasswordManager}
 				label={keys.id}
@@ -522,7 +568,7 @@ function ProviderPicker({ onPick }: { onPick: (kind: Kind) => void }) {
 	);
 }
 
-function ConnectionFields({ draft, update }: FieldsProps) {
+function ConnectionFields({ draft, update, showSetup }: FieldsProps & { showSetup: boolean }) {
 	// The web app can't open SSH connections, so SFTP is listed but explained instead of set up
 	if (draft.kind === 'sftp' && !STUDIO_DESKTOP) {
 		return (
@@ -541,7 +587,7 @@ function ConnectionFields({ draft, update }: FieldsProps) {
 			{draft.kind === 'sftp' ? (
 				<SftpFields draft={draft} update={update} />
 			) : (
-				<S3Fields draft={draft} update={update} hint={s3Presets[draft.kind].endpointHint} />
+				<S3Fields draft={draft} update={update} provider={draft.kind} showSetup={showSetup} />
 			)}
 			<TextInput
 				{...noPasswordManager}
@@ -654,7 +700,7 @@ function ConnectionDialog({
 		content = (
 			<VStack gap={4}>
 				{!webSftp && <KeyBlocker teamKey={teamKey} />}
-				<ConnectionFields draft={draft} update={update} />
+				<ConnectionFields draft={draft} update={update} showSetup={initial === undefined} />
 			</VStack>
 		);
 		actions = (
@@ -726,6 +772,14 @@ function ConnectionDialog({
 }
 
 const styles = stylex.create({
+	setupSummary: { cursor: 'pointer', width: 'fit-content' },
+	setupSteps: {
+		display: 'grid',
+		gap: spacingVars['--spacing-3'],
+		margin: 0,
+		paddingInlineStart: spacingVars['--spacing-5'],
+		listStyleType: 'decimal',
+	},
 	// People copy these, ex. to find the key in the provider's console
 	selectable: { userSelect: 'text' },
 });

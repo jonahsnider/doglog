@@ -1,5 +1,6 @@
 // Checks a storage connection before it's saved, see the log-storage spec's check a connection
-import { S3Storage, StorageError, corsRuleJson, createStorage, gcsCorsRuleJson } from '@/storage/client';
+import { gcloudCorsCommand } from '@/storage/bucket-setup';
+import { S3Storage, StorageError, corsRuleJson, createStorage } from '@/storage/client';
 import type { S3Connection, S3Provider, StorageConnection } from '@/storage/connection';
 
 export type CheckStep = 'list' | 'write' | 'read' | 'delete';
@@ -45,12 +46,7 @@ function corsRule(connection: S3Connection): { where: string; fix: Snippet[] } |
 		case 'gcs':
 			return {
 				where: 'Run this command with the gcloud CLI',
-				// The CLI only reads the rule from a file, and its worker processes can read stdin but not `<(...)`
-				fix: [
-					{
-						code: `echo '${gcsCorsRuleJson}' | gcloud storage buckets update gs://${connection.bucket} --cors-file=/dev/stdin`,
-					},
-				],
+				fix: [{ code: gcloudCorsCommand(connection.bucket) }],
 			};
 		default:
 			return undefined;
