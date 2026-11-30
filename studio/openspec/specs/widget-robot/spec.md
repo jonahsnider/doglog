@@ -170,7 +170,7 @@ In 3D, the robot widget SHALL show a view cube in its top-right corner that turn
 
 ### Requirement: 3D keyboard controls
 
-While a robot widget in 3D is focused, holding the arrow keys SHALL orbit the camera, W and S MUST zoom in and out, A and D MUST pan sideways, and Q and E MUST lower and raise the view, moving smoothly until the key is released. Holding Shift MUST zoom and pan twice as fast, without changing how fast the arrow keys orbit.
+While a robot widget in 3D is focused, holding the arrow keys SHALL orbit the camera, W and S MUST zoom in and out, A and D MUST pan sideways, and Q and E MUST lower and raise the view, moving smoothly until the key is released. Holding Shift MUST zoom and pan twice as fast, without changing how fast the arrow keys orbit. The camera MUST NOT jump to catch up after a stalled frame.
 
 #### Scenario: Zoom with the keyboard
 

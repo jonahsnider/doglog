@@ -141,7 +141,7 @@ export function Scene3d({
 	const move = (last: number) => (now: number) => {
 		for (const key of held.current) {
 			if (rig.current) {
-				cameraKeys[key]?.(rig.current, (now - last) / 1000, shift.current ? shiftSpeedup : 1);
+				cameraKeys[key]?.(rig.current, Math.min((now - last) / 1000, 0.1), shift.current ? shiftSpeedup : 1);
 			}
 		}
 		frame.current = held.current.size > 0 ? requestAnimationFrame(move(now)) : undefined;

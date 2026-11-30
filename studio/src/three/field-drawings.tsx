@@ -162,7 +162,7 @@ function FieldDrawing({
 	} else if (role === 'shape') {
 		drawing = <Shapes value={value} color={color} />;
 	}
-	const ends = items(value).map((item) => anchor(item, role));
+	const ends = sources.length === 0 ? [] : items(value).map((item) => anchor(item, role));
 	return (
 		<>
 			{drawing}
