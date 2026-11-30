@@ -248,12 +248,24 @@ While playing, the cursor SHALL fast-forward through a skipped span in about 1.5
 
 ### Requirement: Live timeline length
 
-For live sources, the timeline bar SHALL span at least one FRC match (2 min 40 s), so it doesn't rescale with every new sample right after connecting. The part of the track past the newest data MUST look distinct from the part with data.
+For live sources, the timeline bar SHALL span at least 30 seconds, so it doesn't rescale with every new sample right after connecting. The part of the track past the newest data MUST look distinct from the part with data and MUST NOT show a hover marker. Clicking or dragging into the empty area SHALL seek to the newest sample.
 
 #### Scenario: New live connection
 
 - **GIVEN** a live connection started 10 seconds ago
-- **THEN** the data fills about the first 6% of the track
+- **THEN** the data fills the first third of the track
+- **AND** hovering the empty area doesn't mark a time
+
+#### Scenario: Click after the newest sample
+
+- **GIVEN** the cursor is paused at 4 seconds in that live session
+- **WHEN** the user clicks the empty area
+- **THEN** the cursor jumps to 10 seconds and stays paused
+
+#### Scenario: Short saved log
+
+- **GIVEN** a readable saved log lasts 2 seconds
+- **THEN** its data fills the whole track, with no empty area
 
 ### Requirement: Timeline bar controls
 

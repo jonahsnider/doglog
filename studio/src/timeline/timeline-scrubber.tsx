@@ -62,11 +62,8 @@ const styles = stylex.create({
 	},
 });
 
-/**
- * Live sources are shown at least one FRC match long (2026: 20 s auto, 2 min 20 s teleop),
- * so the timeline doesn't rescale every frame right after connecting
- */
-const minLiveDuration = 160_000_000;
+/** Minimum visible live duration (µs), so the track doesn't rescale with every new sample right after connecting */
+const minLiveDuration = 30_000_000;
 
 /** How close (px) the pointer has to be to an alert to show it, so short alerts are easy to hover */
 const alertHoverSlop = 4;
@@ -138,6 +135,9 @@ export function Scrubber({
 		return { x: Math.min(Math.max(event.clientX - rect.left, 0), rect.width), width: rect.width };
 	};
 	const timeAt = ({ x, width }: Hover) => {
+		if (live && x > (toPercent(range.end) / 100) * width) {
+			return undefined;
+		}
 		const pointerPercent = (x / width) * 100;
 		const snapPercent = (snapDistance / width) * 100;
 		const distance = (start: number) => Math.abs(toPercent(start) - pointerPercent);
@@ -150,11 +150,9 @@ export function Scrubber({
 			);
 		return nearest ?? scale.toTime(pointerPercent);
 	};
-	const seekToPointer = (event: PointerEvent) => seek(timeAt(hoverAt(event)));
 
 	/** The tooltip for the pointer `x` px into the track, `undefined` if nothing is known there, ex. before Driver Station data */
-	const tooltipAt = (at: Hover) => {
-		const hoverTime = timeAt(at);
+	const tooltipAt = (at: Hover, hoverTime: number) => {
 		if (unread !== undefined && hoverTime > range.end) {
 			return <UnreadTooltip {...unread} after={unread.after + (range.origin - range.start)} />;
 		}
@@ -179,7 +177,8 @@ export function Scrubber({
 			/>
 		) : undefined;
 	};
-	const tooltip = hover === undefined ? undefined : tooltipAt(hover);
+	const hoverTime = hover && timeAt(hover);
+	const tooltip = hover && hoverTime !== undefined ? tooltipAt(hover, hoverTime) : undefined;
 
 	// Scrolling moves the cursor a fixed time per pixel, so it's as precise in a long log as a short one,
 	// following the fingers whichever way the system scrolls.
@@ -226,15 +225,16 @@ export function Scrubber({
 					setPointerFocused(true);
 					event.currentTarget.focus();
 					event.currentTarget.setPointerCapture(event.pointerId);
-					seekToPointer(event);
+					seek(timeAt(hoverAt(event)) ?? range.end);
 				}
 			}}
 			onPointerMove={(event) => {
 				const at = hoverAt(event);
+				const pointerTime = timeAt(at);
 				setHover(at);
-				setHoverTime(timeAt(at));
+				setHoverTime(pointerTime);
 				if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-					seekToPointer(event);
+					seek(pointerTime ?? range.end);
 				}
 			}}
 			onPointerLeave={() => {
@@ -275,7 +275,7 @@ export function Scrubber({
 					</div>
 				))}
 
-				<GraphMarks scale={scale} hoverTime={hover && timeAt(hover)} />
+				<GraphMarks scale={scale} hoverTime={hoverTime} />
 
 				<ScrubberPosition toPercent={toPercent} property="left" xstyle={playheadStyles.root} />
 				<ScrubberTooltip x={hover?.x} content={tooltip} />
