@@ -22,6 +22,10 @@
 			"matchSourceUrls": ["https://github.com/tauri-apps/tauri"],
 			"matchUpdateTypes": ["major", "minor"],
 			"automerge": false
+		},
+		{
+			"groupName": "windows-rs",
+			"matchSourceUrls": ["https://github.com/microsoft/windows-rs"]
 		}
 	],
 	"extends": ["github>jonahsnider/renovate-config", ":semanticCommitTypeAll(build)"]
