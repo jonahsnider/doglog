@@ -9,6 +9,7 @@ import { useSelector } from '@tanstack/react-store';
 import CircleArrowUpIcon from 'lucide-react/icons/circle-arrow-up';
 import RefreshCwIcon from 'lucide-react/icons/refresh-cw';
 import { aboutDialogOpen } from '@/components/about-dialog-handle';
+import { studioCommit } from '@/lib/build-info';
 import { checkOrInstallUpdate, updateTitle, useUpdate } from '@/updater';
 import { bundle } from '../../src-tauri/tauri.conf.json';
 
@@ -43,11 +44,11 @@ export function AboutDialog() {
 							<HStack gap={2} hAlign="between" vAlign="center" wrap="wrap">
 								<Text color="secondary">
 									{STUDIO_VERSION === '0.0.0' ? (
-										STUDIO_COMMIT === null ? (
+										studioCommit === null ? (
 											'Unversioned'
 										) : (
 											<Code color="inherit" size="inherit">
-												{STUDIO_COMMIT}
+												{studioCommit}
 											</Code>
 										)
 									) : (

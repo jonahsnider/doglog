@@ -14,6 +14,7 @@ import { cloudAccountStore, teamDefaultsStore } from '@/cloud/session';
 import { aboutDialogOpen } from '@/components/about-dialog-handle';
 import { CliField } from '@/components/cli-field';
 import { UtilityPage, UtilityPageSection } from '@/components/utility-page';
+import { studioCommit } from '@/lib/build-info';
 import { getRobotHost } from '@/robot-target';
 import { useAnonymousName } from '@/sharing/identity';
 import {
@@ -178,12 +179,12 @@ function Settings() {
 					<VStack gap={1}>
 						<Text type="supporting" color="secondary">
 							DogLog Studio {STUDIO_VERSION}
-							{STUDIO_COMMIT !== null && (
+							{studioCommit !== null && (
 								<>
 									{' '}
 									(
 									<Code color="inherit" size="inherit">
-										{STUDIO_COMMIT}
+										{studioCommit}
 									</Code>
 									)
 								</>

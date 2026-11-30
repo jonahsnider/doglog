@@ -327,14 +327,18 @@ export default defineConfig({
 			},
 		},
 		!isDesktop && {
-			name: 'doglog-theme-color',
-			// Insert before the inline theme script, which picks the mode and applies any cached palette.
+			name: 'doglog-web-head',
 			transformIndexHtml: () => [
+				// Insert before the inline theme script, which picks the mode and applies any cached palette.
 				{
 					tag: 'meta',
 					attrs: { name: 'theme-color', content: lightFrame, 'data-dark': darkFrame },
 					injectTo: 'head-prepend',
 				},
+				// Keep the commit out of web chunks so unchanged assets keep their cache keys across deploys.
+				...(commitHash === null
+					? []
+					: [{ tag: 'meta', attrs: { name: 'doglog-studio-commit', content: commitHash }, injectTo: 'head' as const }]),
 			],
 		},
 		{
@@ -393,7 +397,7 @@ export default defineConfig({
 			project: 'doglog-studio',
 			// Same as the desktop app's Rust side, Sentry links the commits through its GitHub integration
 			// CI finalizes the release once the build goes live, not when it's built
-			release: { name: sentryRelease, finalize: false },
+			release: { name: sentryRelease, finalize: false, inject: isDesktop ? true : 'html' },
 			telemetry: false,
 			// Sentry's logger code only runs with `debug: true`, which Studio never sets
 			bundleSizeOptimizations: { excludeDebugStatements: true },
@@ -405,7 +409,7 @@ export default defineConfig({
 	},
 	define: {
 		STUDIO_VERSION: JSON.stringify(packageJson.version),
-		STUDIO_COMMIT: JSON.stringify(commitHash),
+		STUDIO_DESKTOP_COMMIT: JSON.stringify(isDesktop ? commitHash : null),
 		STUDIO_DESKTOP: isDesktop,
 	},
 	resolve: {
