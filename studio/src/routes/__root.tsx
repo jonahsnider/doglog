@@ -15,6 +15,7 @@ import { DragProvider } from '@/components/drag-provider';
 import { OpenLogUrlDialog } from '@/components/open-log-url-dialog';
 import { RouterLink } from '@/components/router-link';
 import { LogDropOverlay } from '@/components/log-drop-overlay';
+import { flushPendingToasts } from '@/components/toast';
 import { Toasts } from '@/components/toasts';
 import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
 import { useMobileLayout } from '@/lib/mobile-layout';
@@ -178,7 +179,7 @@ function RootLayout() {
 					<OpenLogUrlDialog />
 					<KeyboardShortcutsDialog />
 					<CommandPaletteDialog />
-					<Toasts />
+					<Toasts onReady={flushPendingToasts} />
 				</CloudProvider>
 			</QueryClientProvider>
 		</LinkProvider>

@@ -16,6 +16,8 @@ export interface ToastOptions {
 	timeout?: number;
 }
 
+let pendingToasts: Map<string, ToastOptions> | undefined = new Map();
+
 /**
  * Shows toasts from anywhere, including outside React and before `Toasts` renders. `update` replaces a toast's contents
  * in place, or shows it with that ID if it's gone.
@@ -26,14 +28,29 @@ export const toastManager = {
 		toastManager.update(id, options);
 		return id;
 	},
-	update(id: string, { type = 'info', timeout, ...options }: ToastOptions): void {
-		toast.custom(() => <ToastCard id={id} type={type} {...options} />, {
+	update(id: string, options: ToastOptions): void {
+		if (pendingToasts) {
+			pendingToasts.set(id, options);
+			return;
+		}
+		const { type = 'info', timeout, ...contents } = options;
+		toast.custom(() => <ToastCard id={id} type={type} {...contents} />, {
 			id,
 			// Undefined uses the toaster's default, and resets the duration of a toast this replaces
 			duration: type === 'error' || type === 'loading' || timeout === 0 ? Infinity : timeout,
 		});
 	},
 	close(id: string): void {
-		toast.dismiss(id);
+		if (pendingToasts) {
+			pendingToasts.delete(id);
+		} else {
+			toast.dismiss(id);
+		}
 	},
 };
+
+export function flushPendingToasts(): void {
+	const pending = pendingToasts;
+	pendingToasts = undefined;
+	pending?.forEach((options, id) => toastManager.update(id, options));
+}

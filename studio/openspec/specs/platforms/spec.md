@@ -303,7 +303,8 @@ The desktop app SHALL update itself automatically.
 
 - **GIVEN** a newer desktop version is released
 - **WHEN** the user opens the desktop app with internet access
-- **THEN** the bottom of the sidebar shows a button to update to that version
+- **THEN** a toast says an update is available and offers to download it
+- **AND** the bottom of the sidebar shows a button to update to that version
 - **AND** clicking it installs the update and restarts Studio, without the user downloading it manually
 
 #### Scenario: Check for updates from the menu
@@ -351,7 +352,8 @@ The web app SHALL offer to update to a newer deployed version, the same way the 
 
 - **GIVEN** a newer version of the web app is deployed
 - **WHEN** the user opens Studio in a browser with internet access
-- **THEN** once the browser finds the new version, the bottom of the sidebar shows an Update Studio button, while the new version downloads in the background
+- **THEN** once the browser finds the new version, a toast says an update is available and offers to apply it
+- **AND** the bottom of the sidebar shows an Update Studio button, while the new version downloads in the background
 - **AND** clicking it reloads every open Studio tab into the new version once it finishes downloading
 
 #### Scenario: Update with the keyboard on the web

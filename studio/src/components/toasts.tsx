@@ -17,7 +17,7 @@ import CircleCheckIcon from 'lucide-react/icons/circle-check';
 import InfoIcon from 'lucide-react/icons/info';
 import TriangleAlertIcon from 'lucide-react/icons/triangle-alert';
 import XIcon from 'lucide-react/icons/x';
-import { type ReactNode, useLayoutEffect, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Toaster, toast } from 'sonner';
 import type { ToastOptions, ToastType } from '@/components/toast';
@@ -167,7 +167,7 @@ function modalOutlets(): ModalOutlets {
 }
 
 /** Where `toastManager` shows toasts, rendered once at the root */
-export function Toasts() {
+export function Toasts({ onReady }: { onReady: () => void }) {
 	// A popover in the top layer, so it shows above modals and anything else there
 	const [element] = useState(() => {
 		const host = document.createElement('div');
@@ -204,6 +204,11 @@ export function Toasts() {
 			element.remove();
 		};
 	}, [element]);
+
+	// The child toaster subscribes in its own effect and doesn't replay earlier notifications.
+	useEffect(() => {
+		onReady();
+	}, [onReady]);
 
 	return createPortal(
 		// F6 is the usual shortcut to jump to notifications, the default Alt+T is a Studio shortcut

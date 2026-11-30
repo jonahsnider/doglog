@@ -36,6 +36,23 @@ function showUpdateToast({ title, ...options }: Omit<ToastOptions, 'title'> & { 
 	});
 }
 
+function offerUpdate(update: Update | undefined): void {
+	if (!update || updateStore.get()) {
+		return;
+	}
+	updateStore.set({ update, installing: false });
+	showUpdateToast({
+		type: 'info',
+		title: 'An update is available',
+		actionProps: {
+			children: 'Download',
+			onClick: () => void checkOrInstallUpdate(),
+			shortcut: updateShortcut,
+		},
+		timeout: 0,
+	});
+}
+
 async function findDesktopUpdate(): Promise<Update | undefined> {
 	const update = await check();
 	if (!update) {
@@ -184,12 +201,7 @@ export async function registerServiceWorker(): Promise<void> {
 	if (registration === undefined) {
 		return;
 	}
-	const showUpdate = (): void => {
-		const update = findWebUpdate(registration);
-		if (update && updateStore.get()?.installing !== true) {
-			updateStore.set({ update, installing: false });
-		}
-	};
+	const showUpdate = (): void => offerUpdate(findWebUpdate(registration));
 	// The browser checks for a new version after loading the page, usually after registering finishes, then downloads it
 	registration.addEventListener('updatefound', showUpdate);
 	// Or it found one before, ex. in a tab that's still open
@@ -198,36 +210,24 @@ export async function registerServiceWorker(): Promise<void> {
 
 /** Check for a newer version when the user asks, telling them what was found */
 async function checkForUpdateManually(): Promise<void> {
-	if (updateStore.get()?.installing === true) {
-		return;
-	}
-
 	showUpdateToast({ type: 'loading', title: 'Checking for updates…' });
 	let update: Update | undefined;
 	try {
 		update = await findUpdate();
 	} catch (error) {
-		showUpdateToast({
-			type: 'error',
-			title: "Couldn't check for updates",
-			description: String(error),
-		});
+		if (!updateStore.get()) {
+			showUpdateToast({
+				type: 'error',
+				title: "Couldn't check for updates",
+				description: String(error),
+			});
+		}
 		return;
 	}
 
 	if (update) {
-		updateStore.set({ update, installing: false });
-		showUpdateToast({
-			type: 'info',
-			title: 'An update is available',
-			actionProps: {
-				children: 'Download',
-				onClick: () => void checkOrInstallUpdate(),
-				shortcut: updateShortcut,
-			},
-			timeout: 0,
-		});
-	} else {
+		offerUpdate(update);
+	} else if (!updateStore.get()) {
 		showUpdateToast({
 			type: 'info',
 			title: 'DogLog Studio is up to date',
@@ -254,10 +254,7 @@ export async function checkOrInstallUpdate(): Promise<void> {
 if (desktop && !import.meta.env.DEV) {
 	void (async () => {
 		try {
-			const update = await findDesktopUpdate();
-			if (update) {
-				updateStore.set({ update, installing: false });
-			}
+			offerUpdate(await findDesktopUpdate());
 		} catch {
 			// Usually means there's no internet, ex. at an event, so there's nothing worth telling the user
 		}
@@ -284,6 +281,10 @@ export function updateTitle(update: Update): string {
 
 /** Install `update`, then restart into it */
 export async function installUpdate(update: Update, onDownloaded?: () => void): Promise<void> {
+	if (onDownloaded === undefined) {
+		// The sidebar shows its own progress, so don't leave the availability toast on screen.
+		toastManager.close(updateToastId);
+	}
 	downloadPercentStore.set(undefined);
 	updateStore.set({ update, installing: true });
 	try {
