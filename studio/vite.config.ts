@@ -309,6 +309,23 @@ export default defineConfig({
 		svgr(),
 		projectSchemaPlugin(),
 		linkPreviewPlugin(),
+		isDesktop && {
+			name: 'doglog-desktop-entry',
+			transformIndexHtml: {
+				order: 'pre',
+				handler: (html) => html.replace('/src/web-entry.ts', '/src/main.tsx'),
+			},
+		},
+		!isDesktop && {
+			name: 'doglog-web-loro',
+			enforce: 'pre',
+			resolveId(source, importer) {
+				// The app and its web entry must share the same initialized WASM module. Node tools keep their own entry.
+				return source === 'loro-crdt' && this.environment.name === 'client'
+					? this.resolve('loro-crdt/web', importer)
+					: undefined;
+			},
+		},
 		!isDesktop && {
 			name: 'doglog-theme-color',
 			// Insert before the inline theme script, which picks the mode and applies any cached palette.
