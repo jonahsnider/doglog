@@ -191,6 +191,36 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Test robot SFTP
         run: cargo test -p robot-sftp -- --include-ignored
+  studio-rust-windows:
+    name: Studio Rust (Windows)
+
+    runs-on: windows-latest
+
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout Git repository
+        uses: actions/checkout@v7.0.1
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
+        with:
+          toolchain: stable
+          cache-workspaces: studio/src-tauri -> target
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Setup pnpm
+        uses: pnpm/setup@v3.2.0
+        with:
+          cache: true
+          # The Windows release build saves this pnpm store.
+          save-cache: false
+      - name: Build desktop app without bundling
+        run: pnpm tauri build --debug --no-bundle -- --locked
+        working-directory: studio
+        env:
+          VITE_CONVEX_URL: https://convex.doglog.studio
   studio:
     name: Studio
 

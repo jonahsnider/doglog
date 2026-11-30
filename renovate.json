@@ -25,7 +25,7 @@
 		},
 		{
 			"groupName": "windows-rs",
-			"matchSourceUrls": ["https://github.com/microsoft/windows-rs"]
+			"matchSourceUrls": ["https://github.com/microsoft/windows-rs", "https://github.com/wravery/webview2-rs"]
 		}
 	],
 	"extends": ["github>jonahsnider/renovate-config", ":semanticCommitTypeAll(build)"]
