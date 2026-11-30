@@ -73,6 +73,23 @@ The Robot editor SHALL edit one robot of a project at a time, with a picker for 
 - **WHEN** the user picks "581 2026 Practice"
 - **THEN** the editor shows the practice robot
 
+### Requirement: Compress a robot model
+
+The Robot actions menu SHALL offer "Compress model" for a robot with a model file. Studio SHALL compress the model locally without blocking the editor and preserve the named nodes, their hierarchy, CAD instance IDs, and exporter information used for colors. It SHALL NOT replace a file or change the robot config. Studio SHALL show the original and compressed sizes, or say why it did not export a copy.
+
+#### Scenario: Compress a CAD model with moving parts
+
+- **GIVEN** a robot whose Intake is assigned by CAD instance ID in `cad/robot.glb`
+- **WHEN** the user compresses the model and saves the smaller copy alongside it in the desktop app
+- **THEN** `cad/robot_compressed.glb` is available in the editor's model picker, and the same Intake nodes resolve in it
+- **AND** the original model and robot config are unchanged
+
+#### Scenario: Export a smaller copy
+
+- **WHEN** compression makes the model smaller
+- **THEN** the web app downloads `<model>_compressed.glb` without asking for folder write access
+- **AND** the desktop app instead offers Save As with `<model>_compressed.glb` beside the source suggested
+
 ### Requirement: What the editor edits
 
 The Robot editor SHALL edit a robot's `name`, `model`, `mount`, `dimensions`, and `parts`. It MUST keep the robot's `devices` and every other key, comment, and formatting in the file it doesn't change. Values it writes SHALL be formatted like the file's indentation, putting an object or array on one line when it fits in 120 characters. A renamed part MUST keep its place and comments in `parts`.

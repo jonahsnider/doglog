@@ -31,11 +31,13 @@ export function EditorHeader({
 	session,
 	robotKey,
 	models,
+	onModelSaved,
 	preparing,
 }: {
 	session: EditorSession;
 	robotKey: string;
 	models: readonly string[] | undefined;
+	onModelSaved: () => void;
 	/** Whether the model is still being prepared to highlight nodes */
 	preparing: boolean;
 }) {
@@ -54,7 +56,7 @@ export function EditorHeader({
 					}
 				}}
 			/>
-			<RobotMenu models={models} />
+			<RobotMenu models={models} onModelSaved={onModelSaved} />
 			{preparing && <span {...stylex.props(styles.status)}>Preparing to highlight nodes…</span>}
 			<div {...stylex.props(styles.end)}>
 				<Tooltip content={<TooltipLabel label="Undo" shortcut={shortcuts.undo} />}>

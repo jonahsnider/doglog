@@ -1,4 +1,4 @@
-// The Robot editor's robot actions: adding a robot from one of the project's models, and deleting one
+// The Robot editor's robot actions: adding and deleting robots, and exporting a smaller copy of a model
 import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
@@ -8,6 +8,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { useSelector } from '@tanstack/react-store';
 import { type SubmitEvent, useState } from 'react';
 import { AppActionMenu } from '@/components/app-context-menu';
+import { compressRobotModel } from '@/robot-editor/compress-model';
 import { addRobot, deleteRobot, editedRobot, sessionAtom } from '@/robot-editor/editor-state';
 
 function NewRobotDialog({ models, onClose }: { models: readonly string[] | undefined; onClose: () => void }) {
@@ -77,19 +78,50 @@ function NewRobotDialog({ models, onClose }: { models: readonly string[] | undef
 }
 
 /** The robot actions, `models` are the project's `.glb` models, `undefined` while they're listed */
-export function RobotMenu({ models }: { models: readonly string[] | undefined }) {
+export function RobotMenu({
+	models,
+	onModelSaved,
+}: {
+	models: readonly string[] | undefined;
+	onModelSaved: () => void;
+}) {
 	const session = useSelector(sessionAtom);
 	const [dialog, setDialog] = useState<'new' | 'delete'>();
+	const [compressing, setCompressing] = useState(false);
 	if (!session) {
 		return null;
 	}
 	const robot = editedRobot(session);
+	const model = robot.json.model;
+	const compress = async () => {
+		if (model === undefined || compressing) {
+			return;
+		}
+		setCompressing(true);
+		const saved = await compressRobotModel(session.project, model);
+		setCompressing(false);
+		if (saved) {
+			onModelSaved();
+		}
+	};
 	return (
 		<>
 			<AppActionMenu
 				label="Robot actions"
 				items={() => [
 					{ label: 'New robot…', onSelect: () => setDialog('new') },
+					{
+						label: STUDIO_DESKTOP ? 'Compress model…' : 'Compress model',
+						disabled: model === undefined || compressing,
+						description: compressing
+							? 'Compression in progress'
+							: model === undefined
+								? 'This robot has no model'
+								: STUDIO_DESKTOP
+									? 'Save a smaller copy without changing the robot'
+									: 'Download a smaller copy without changing the robot',
+						onSelect: () => void compress(),
+					},
 					{
 						label: 'Delete robot…',
 						disabled: session.draft.length === 1,

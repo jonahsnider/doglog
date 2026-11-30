@@ -23,6 +23,7 @@
 		"fs:allow-read-dir",
 		"fs:allow-stat",
 		"fs:allow-remove",
+		"fs:allow-write-file",
 		{
 			"identifier": "fs:scope",
 			"$comment": "The default log sync folder, other folders are allowed when the user picks them. Not added at startup, since that asks for access to Documents.",

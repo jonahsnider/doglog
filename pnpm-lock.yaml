@@ -283,6 +283,15 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: 5.3.0
         version: 5.3.0
+      '@gltf-transform/core':
+        specifier: 4.5.1
+        version: 4.5.1
+      '@gltf-transform/extensions':
+        specifier: 4.5.1
+        version: 4.5.1
+      '@gltf-transform/functions':
+        specifier: 4.5.1
+        version: 4.5.1(@types/node@26.6.11)
       '@ntcore-ts/client':
         specifier: 2.0.0
         version: 2.0.0(patch_hash=a811b3789e62cd74e466c2abf81d4ac45bffdd3f18e8c2671d341fcb063c4643)
@@ -367,6 +376,9 @@ importers:
       culori:
         specifier: 4.0.2
         version: 4.0.2
+      draco3d:
+        specifier: 1.5.9
+        version: 1.5.9
       fraction.js:
         specifier: 5.3.4
         version: 5.3.4
@@ -482,15 +494,6 @@ importers:
       '@fission-ai/openspec':
         specifier: 2.2.0
         version: 2.2.0(@types/node@26.6.11)
-      '@gltf-transform/core':
-        specifier: 4.5.1
-        version: 4.5.1
-      '@gltf-transform/extensions':
-        specifier: 4.5.1
-        version: 4.5.1
-      '@gltf-transform/functions':
-        specifier: 4.5.1
-        version: 4.5.1(@types/node@26.6.11)
       '@interfere/landmines':
         specifier: 0.4.0
         version: 0.4.0(oxlint@1.94.0(vite-plus@1.8.0(@astrojs/compiler-rs@0.5.3)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitejs/devtools-oxc@0.8.3)(@vitejs/devtools-rolldown@0.8.3)(@vitejs/devtools-vite@0.8.3)(@vitejs/devtools@0.8.3)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(typescript@7.1.0-dev.20261129.1)(vitest@5.1.1)(yaml@2.9.1)))
@@ -518,6 +521,9 @@ importers:
       '@types/culori':
         specifier: 4.0.1
         version: 4.0.1
+      '@types/draco3d':
+        specifier: 1.4.10
+        version: 1.4.10
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11

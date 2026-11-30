@@ -426,7 +426,18 @@ export default defineConfig({
 	},
 	optimizeDeps: {
 		// The dependency scan doesn't crawl workers. Pre-bundle their dependencies to avoid a reload when first used.
-		include: ['hoot-parser', 'wpilog-parser', 'xz-decompress', 'js-aruco2', 'ml-levenberg-marquardt', 'ml-matrix'],
+		include: [
+			'hoot-parser',
+			'wpilog-parser',
+			'xz-decompress',
+			'js-aruco2',
+			'ml-levenberg-marquardt',
+			'ml-matrix',
+			'@gltf-transform/core',
+			'@gltf-transform/extensions',
+			'@gltf-transform/functions',
+			'draco3d/draco_decoder_nodejs.js',
+		],
 		// Pre-bundling loads Loro's WASM glue code twice, leaving the copy it uses uninitialized
 		exclude: ['loro-crdt'],
 	},

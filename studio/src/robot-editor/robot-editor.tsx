@@ -164,7 +164,8 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 		claims?.owner.map((owner) => owner + 1),
 	);
 	const mount = transformMatrix(robot?.json.mount);
-	const models = useModelFiles(project);
+	const [modelsRevision, setModelsRevision] = useState(0);
+	const models = useModelFiles(project, modelsRevision);
 	// The URL names the edited robot, so reloading opens it
 	const navigate = useNavigate();
 	const robotName = robot?.json.name;
@@ -212,6 +213,7 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 					session={session}
 					robotKey={robot.key}
 					models={models}
+					onModelSaved={() => setModelsRevision((revision) => revision + 1)}
 					preparing={!split && merged.meshes !== undefined && !merged.pointable}
 				/>
 				{split ? (

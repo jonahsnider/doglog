@@ -130,21 +130,21 @@ export function useMergedMeshes(
 	return { meshes: merged?.meshes, pointable: merged !== undefined && merged.key === key && merged.pointable, error };
 }
 
-/** The project's `.glb` models, `undefined` while they're listed */
-export function useModelFiles(project: RobotProject): readonly string[] | undefined {
-	const [files, setFiles] = useState<{ project: RobotProject; files: readonly string[] }>();
+/** The project's `.glb` models, listed again when the editor saves a new file. */
+export function useModelFiles(project: RobotProject, revision: number): readonly string[] | undefined {
+	const [files, setFiles] = useState<{ project: RobotProject; revision: number; files: readonly string[] }>();
 	useEffect(() => {
 		let cancelled = false;
 		const list = async () => {
 			const found = await listModelFiles(project);
 			if (!cancelled) {
-				setFiles({ project, files: found });
+				setFiles({ project, revision, files: found });
 			}
 		};
 		void list();
 		return () => {
 			cancelled = true;
 		};
-	}, [project]);
-	return files?.project === project ? files.files : undefined;
+	}, [project, revision]);
+	return files?.project === project && files.revision === revision ? files.files : undefined;
 }

@@ -4,6 +4,7 @@ import { save } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { toastManager } from '@/components/toast';
 import { getLiveRecording } from '@/data/recording';
+import { downloadFile } from '@/lib/download-file';
 
 /** Exports like saving in other apps, on the web too since saving the page isn't useful */
 export const exportLiveShortcut = 'Mod+S' satisfies Hotkey;
@@ -55,13 +56,7 @@ export async function saveFileAs(
 	savedTitle: string,
 ): Promise<void> {
 	if (!STUDIO_DESKTOP) {
-		const url = URL.createObjectURL(file);
-		const link = document.createElement('a');
-		link.href = url;
-		link.download = name;
-		link.click();
-		// Once the download started
-		setTimeout(() => URL.revokeObjectURL(url), 60_000);
+		downloadFile(file, name);
 		return;
 	}
 
