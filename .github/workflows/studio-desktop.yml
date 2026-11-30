@@ -260,9 +260,9 @@ jobs:
           if [[ "$draft" == true ]]; then
             gh release edit "$TAG_NAME" --draft=false
           fi
-      # The download button in Studio uses these fixed names. Nightly and Dev installers are on their releases.
-      - name: Publish stable installers
-        if: inputs.channel == 'stable'
+      # The website uses these fixed names to serve Nightly installers before launch.
+      - name: Publish Nightly website installers
+        if: inputs.channel == 'nightly'
         run: |
           set -euo pipefail
           publish() {
