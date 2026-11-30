@@ -8,6 +8,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { createFileRoute } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
+import * as stylex from '@stylexjs/stylex';
 import { cloudAccountStore, teamDefaultsStore } from '@/cloud/session';
 import { aboutDialogOpen } from '@/components/about-dialog-handle';
 import { CliField } from '@/components/cli-field';
@@ -17,9 +18,14 @@ import { useAnonymousName } from '@/sharing/identity';
 import { hasFrostedFrame, reportsNaturalScrolling, updateSettings, useRobotTarget, useSettings } from '@/settings';
 import { AppearanceSettings, VisualizationPaletteSetting } from '@/theme/appearance-settings';
 import { RobotProjectsSetting } from '@/widgets/robot/robot-projects-setting';
+import { useRobotProjectDrop } from '@/widgets/robot/use-robot-project-drop';
 
 export const Route = createFileRoute('/settings')({
 	component: Settings,
+});
+
+const styles = stylex.create({
+	dropTarget: { display: 'contents' },
 });
 
 function Settings() {
@@ -38,6 +44,8 @@ function Settings() {
 	const teamNumber = useSelector(teamDefaultsStore, (defaults) => defaults?.teamNumber ?? null);
 	const robotHost = getRobotHost(useRobotTarget());
 	const robotTargetInvalid = robotTarget.trim() !== '' && robotHost === undefined;
+	// Folders dropped anywhere on Settings are added as robot projects, instead of opening logs in them
+	const projectDrop = useRobotProjectDrop();
 	let robotTargetDescription = 'Team number or IP address of the robot';
 	if (robotHost !== undefined && teamNumber !== null) {
 		robotTargetDescription =
@@ -49,137 +57,141 @@ function Settings() {
 	}
 
 	return (
-		<UtilityPage
-			title="Settings"
-			actions={<Button label="About DogLog Studio" onClick={() => aboutDialogOpen.set(true)} />}
-		>
-			<VStack gap={8}>
-				<UtilityPageSection title="Appearance">
-					<AppearanceSettings />
-				</UtilityPageSection>
+		<div {...projectDrop.dropProps} {...stylex.props(styles.dropTarget)}>
+			<UtilityPage
+				title="Settings"
+				actions={<Button label="About DogLog Studio" onClick={() => aboutDialogOpen.set(true)} />}
+			>
+				<VStack gap={8}>
+					<UtilityPageSection title="Appearance">
+						<AppearanceSettings />
+					</UtilityPageSection>
 
-				<Divider />
+					<Divider />
 
-				<UtilityPageSection title="Accessibility">
-					<Switch
-						label="High contrast"
-						description="Always on when your system increases contrast."
-						value={highContrast}
-						onChange={(checked) => updateSettings({ highContrast: checked })}
-					/>
-					<VisualizationPaletteSetting />
-					<Switch
-						label="Reduce motion"
-						description="Always on when your system reduces motion."
-						value={reduceMotion}
-						onChange={(checked) => updateSettings({ reduceMotion: checked })}
-					/>
-					{hasFrostedFrame && (
+					<UtilityPageSection title="Accessibility">
 						<Switch
-							label="Reduce transparency"
-							description="Always on when your system reduces transparency."
-							value={reduceTransparency}
-							onChange={(checked) => updateSettings({ reduceTransparency: checked })}
+							label="High contrast"
+							description="Always on when your system increases contrast."
+							value={highContrast}
+							onChange={(checked) => updateSettings({ highContrast: checked })}
 						/>
-					)}
-				</UtilityPageSection>
-
-				<Divider />
-
-				<UtilityPageSection title="Robot">
-					<TextInput
-						label="Robot connection"
-						description={robotTargetDescription}
-						value={robotTarget}
-						onChange={(value) => updateSettings({ robotTarget: value })}
-						placeholder={teamNumber === null ? '581 or 10.5.81.2' : String(teamNumber)}
-						hasClear={teamNumber !== null}
-						autoComplete="off"
-						hasSpellCheck={false}
-						status={robotTargetInvalid ? { type: 'error', message: 'Enter a team number or an IP address' } : undefined}
-					/>
-					<Switch
-						label="Reduce live bandwidth"
-						description="Keep dashboard entries responsive and sample other entries about every 2 seconds. Live recordings may miss changes."
-						value={reduceLiveBandwidth}
-						onChange={(checked) => updateSettings({ reduceLiveBandwidth: checked })}
-					/>
-				</UtilityPageSection>
-
-				<Divider />
-
-				<UtilityPageSection
-					title="Robot projects"
-					description={<>Show your robot&apos;s 3D models in visualizations by adding its project folder</>}
-				>
-					<RobotProjectsSetting />
-				</UtilityPageSection>
-
-				{!hasCloudAccount && (
-					<>
-						<Divider />
-						<UtilityPageSection title="Sharing">
-							<TextInput
-								label="Name"
-								description="Shown to others in shared dashboards"
-								value={name}
-								onChange={(value) => updateSettings({ name: value })}
-								placeholder={anonymousName}
-								autoComplete="name"
+						<VisualizationPaletteSetting />
+						<Switch
+							label="Reduce motion"
+							description="Always on when your system reduces motion."
+							value={reduceMotion}
+							onChange={(checked) => updateSettings({ reduceMotion: checked })}
+						/>
+						{hasFrostedFrame && (
+							<Switch
+								label="Reduce transparency"
+								description="Always on when your system reduces transparency."
+								value={reduceTransparency}
+								onChange={(checked) => updateSettings({ reduceTransparency: checked })}
 							/>
-						</UtilityPageSection>
-					</>
-				)}
-
-				<Divider />
-
-				<UtilityPageSection title="System">
-					<Switch
-						label="Media controls"
-						description="Play, pause, and seek logs with media keys and the system media controls"
-						value={mediaControls}
-						onChange={(checked) => updateSettings({ mediaControls: checked })}
-					/>
-					{!reportsNaturalScrolling && (
-						<Switch
-							label="Natural scrolling"
-							description="Match your trackpad so scrolling the timeline follows your fingers"
-							value={naturalScrolling}
-							onChange={(checked) => updateSettings({ naturalScrolling: checked })}
-						/>
-					)}
-					<CliField />
-				</UtilityPageSection>
-
-				<Divider />
-
-				<VStack gap={1}>
-					<Text type="supporting" color="secondary">
-						DogLog Studio {STUDIO_VERSION}
-						{STUDIO_COMMIT !== null && (
-							<>
-								{' '}
-								(
-								<Code color="inherit" size="inherit">
-									{STUDIO_COMMIT}
-								</Code>
-								)
-							</>
 						)}
-					</Text>
-					<Text type="supporting" color="secondary">
-						<Link href="https://github.com/jonahsnider/doglog" isExternalLink type="inherit" color="inherit">
-							GitHub
-						</Link>
-					</Text>
-					<Text type="supporting" color="secondary">
-						By{' '}
-						<Link href="https://jonahsnider.com" isExternalLink type="inherit" color="inherit">
-							Jonah Snider
-						</Link>
-					</Text>
+					</UtilityPageSection>
+
+					<Divider />
+
+					<UtilityPageSection title="Robot">
+						<TextInput
+							label="Robot connection"
+							description={robotTargetDescription}
+							value={robotTarget}
+							onChange={(value) => updateSettings({ robotTarget: value })}
+							placeholder={teamNumber === null ? '581 or 10.5.81.2' : String(teamNumber)}
+							hasClear={teamNumber !== null}
+							autoComplete="off"
+							hasSpellCheck={false}
+							status={
+								robotTargetInvalid ? { type: 'error', message: 'Enter a team number or an IP address' } : undefined
+							}
+						/>
+						<Switch
+							label="Reduce live bandwidth"
+							description="Keep dashboard entries responsive and sample other entries about every 2 seconds. Live recordings may miss changes."
+							value={reduceLiveBandwidth}
+							onChange={(checked) => updateSettings({ reduceLiveBandwidth: checked })}
+						/>
+					</UtilityPageSection>
+
+					<Divider />
+
+					<UtilityPageSection
+						title="Robot projects"
+						description={<>Show your robot&apos;s 3D models in visualizations by adding its project folder</>}
+					>
+						<RobotProjectsSetting dragging={projectDrop.dragging} />
+					</UtilityPageSection>
+
+					{!hasCloudAccount && (
+						<>
+							<Divider />
+							<UtilityPageSection title="Sharing">
+								<TextInput
+									label="Name"
+									description="Shown to others in shared dashboards"
+									value={name}
+									onChange={(value) => updateSettings({ name: value })}
+									placeholder={anonymousName}
+									autoComplete="name"
+								/>
+							</UtilityPageSection>
+						</>
+					)}
+
+					<Divider />
+
+					<UtilityPageSection title="System">
+						<Switch
+							label="Media controls"
+							description="Play, pause, and seek logs with media keys and the system media controls"
+							value={mediaControls}
+							onChange={(checked) => updateSettings({ mediaControls: checked })}
+						/>
+						{!reportsNaturalScrolling && (
+							<Switch
+								label="Natural scrolling"
+								description="Match your trackpad so scrolling the timeline follows your fingers"
+								value={naturalScrolling}
+								onChange={(checked) => updateSettings({ naturalScrolling: checked })}
+							/>
+						)}
+						<CliField />
+					</UtilityPageSection>
+
+					<Divider />
+
+					<VStack gap={1}>
+						<Text type="supporting" color="secondary">
+							DogLog Studio {STUDIO_VERSION}
+							{STUDIO_COMMIT !== null && (
+								<>
+									{' '}
+									(
+									<Code color="inherit" size="inherit">
+										{STUDIO_COMMIT}
+									</Code>
+									)
+								</>
+							)}
+						</Text>
+						<Text type="supporting" color="secondary">
+							<Link href="https://github.com/jonahsnider/doglog" isExternalLink type="inherit" color="inherit">
+								GitHub
+							</Link>
+						</Text>
+						<Text type="supporting" color="secondary">
+							By{' '}
+							<Link href="https://jonahsnider.com" isExternalLink type="inherit" color="inherit">
+								Jonah Snider
+							</Link>
+						</Text>
+					</VStack>
 				</VStack>
-			</VStack>
-		</UtilityPage>
+			</UtilityPage>
+		</div>
 	);
 }

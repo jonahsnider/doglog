@@ -87,6 +87,17 @@ Settings SHALL list the robot projects added on the device, one row per project 
 - **WHEN** the user removes its project in Settings
 - **THEN** the swerve drivebase is drawn, with a note that "581 2026" isn't added on this device
 
+### Requirement: Drop robot projects on Settings
+
+The Settings page SHALL be a drop target for project folders: while a folder is dragged over it, the robot projects list MUST be highlighted with a label saying dropping adds a robot project, scrolled into view, in place of the window's drop overlay. A folder dropped anywhere on the page MUST be added as "Add project" does, saying why when it can't be, even when it has logs or isn't recognized as a robot project. Logs dropped on it MUST still open.
+
+#### Scenario: Drop a folder on Settings
+
+- **WHEN** the user drags a folder over the Settings page
+- **THEN** the robot projects list is highlighted and says dropping adds a robot project
+- **WHEN** the user drops it
+- **THEN** it's added as a robot project, or a message says why it can't be
+
 ### Requirement: Media controls setting
 
 Settings SHALL let users turn media controls for log playback on or off, defaulting to off.
