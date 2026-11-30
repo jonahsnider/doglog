@@ -65,7 +65,11 @@ test('compresses CAD geometry without losing part bindings or the exporter', asy
 	assembly.addChild(document.createNode('Part <1>').setTranslation([0, 0, 11]).setMesh(mesh));
 	document.createScene().addChild(assembly);
 	const glb = await new NodeIO().registerExtensions([CadFixture]).writeBinary(document);
-	const compressed = await compressGlb(glb.buffer);
+	const stages: string[] = [];
+	const compressed = await compressGlb(glb.buffer, (stage) => {
+		stages.push(stage);
+	});
+	expect(stages).toEqual(['decode', 'optimize', 'encode']);
 	const { json } = await new NodeIO().binaryToJSON(compressed);
 	expect(json.extensionsRequired).toContain('EXT_meshopt_compression');
 	const gltf = await gltfLoader.parseAsync(compressed.buffer, '');

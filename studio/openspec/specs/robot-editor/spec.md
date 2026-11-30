@@ -77,6 +77,12 @@ The Robot editor SHALL edit one robot of a project at a time, with a picker for 
 
 The Robot actions menu SHALL offer "Compress model" for a robot with a model file. Studio SHALL compress the model locally without blocking the editor and preserve the named nodes, their hierarchy, CAD instance IDs, and exporter information used for colors. It SHALL NOT replace a file or change the robot config. Studio SHALL show the original and compressed sizes, or say why it did not export a copy.
 
+#### Scenario: Follow compression progress
+
+- **WHEN** the user compresses a model
+- **THEN** Studio shows the current step as it reads the file, decodes the model, optimizes geometry, or encodes the compressed GLB
+- **AND** the outcome replaces the progress message when compression stops
+
 #### Scenario: Compress a CAD model with moving parts
 
 - **GIVEN** a robot whose Intake is assigned by CAD instance ID in `cad/robot.glb`

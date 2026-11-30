@@ -32,8 +32,13 @@ class CadMetadata extends Extension {
 	}
 }
 
+export type CompressionStage = 'decode' | 'optimize' | 'encode';
+
 /** Compress geometry without combining meshes, simplifying triangles, or rearranging the original nodes. */
-export async function compressGlb(input: ArrayBuffer): Promise<Uint8Array<ArrayBuffer>> {
+export async function compressGlb(
+	input: ArrayBuffer,
+	onStage?: (stage: CompressionStage) => void,
+): Promise<Uint8Array<ArrayBuffer>> {
 	const extensions = [...ALL_EXTENSIONS, CadMetadata];
 	const io = new WebIO().registerExtensions(extensions);
 	const source = await io.binaryToJSON(new Uint8Array(input));
@@ -45,6 +50,7 @@ export async function compressGlb(input: ArrayBuffer): Promise<Uint8Array<ArrayB
 	if (unsupported.length > 0) {
 		throw new Error(`Compression doesn't support these model extensions: ${unsupported.join(', ')}`);
 	}
+	onStage?.('decode');
 	if (used.includes(KHRDracoMeshCompression.EXTENSION_NAME)) {
 		const [{ default: createDecoder }, { default: wasmUrl }] = await Promise.all([
 			import('draco3d/draco_decoder_nodejs.js'),
@@ -66,6 +72,8 @@ export async function compressGlb(input: ArrayBuffer): Promise<Uint8Array<ArrayB
 		?.dispose();
 	// Studio uses the original exporter to decide whether the model's colors need linearizing.
 	root.getAsset().generator = source.json.asset.generator;
+	onStage?.('optimize');
 	await document.transform(meshopt({ encoder: MeshoptEncoder }));
+	onStage?.('encode');
 	return io.writeBinary(document);
 }
