@@ -123,6 +123,8 @@ jobs:
         uses: pnpm/setup@v3.2.0
         with:
           cache: true
+          # CI saves Linux's store. Both Mac jobs share a host architecture, so only one saves.
+          save-cache: ${{ runner.os == 'Windows' || matrix.target == 'aarch64-apple-darwin' }}
       # Signing every release with the same identity lets SmartScreen reputation carry over between versions
       - name: Sign in to Azure
         if: runner.os == 'Windows'
@@ -219,6 +221,7 @@ jobs:
         uses: pnpm/setup@v3.2.0
         with:
           cache: true
+          save-cache: false
       # Fails if a platform's updater bundle or signature is missing
       - name: Create manifest
         run: |

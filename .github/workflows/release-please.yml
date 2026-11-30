@@ -97,6 +97,7 @@ jobs:
         uses: pnpm/setup@v3.2.0
         with:
           cache: true
+          save-cache: false
       - name: Build docs
         run: pnpm build
         working-directory: web
