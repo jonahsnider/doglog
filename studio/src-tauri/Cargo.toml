@@ -193,5 +193,5 @@ windows-sys = { version = "0.101", features = [
 	"Win32_System_Console",
 ] }
 windows = { version = "0.101", features = ["Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_UI_Shell"] }
-windows-version = "0.100"
+windows-version = "0.101"
 webview2-com = "0.39"
