@@ -110,7 +110,7 @@ export function WidgetView({
 			</WidgetEmpty>
 		);
 	} else if (!source) {
-		content = <WidgetEmpty icon={<DatabaseIcon />} title="No data" description="Open a log or connect to a robot." />;
+		content = <WidgetEmpty icon={<DatabaseIcon />} title="No data" />;
 	} else if (bindings.every((binding) => binding.entry === undefined)) {
 		const description = noDataDescription(bindings, openPins);
 		content = <WidgetEmpty icon={<DatabaseIcon />} title="No data" description={description} />;

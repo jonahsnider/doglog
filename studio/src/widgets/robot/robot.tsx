@@ -109,7 +109,7 @@ function hasValue(entry: Entry | undefined, time: number | undefined): boolean {
 function Empty2d({ mechanism }: { mechanism: WidgetBinding | undefined }) {
 	const source = useSource();
 	if (!source) {
-		return <WidgetEmpty icon={<DatabaseIcon />} title="No data" description="Open a log or connect to a robot." />;
+		return <WidgetEmpty icon={<DatabaseIcon />} title="No data" />;
 	}
 	if (!mechanism) {
 		return (

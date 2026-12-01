@@ -105,7 +105,7 @@ export function Controller({ options }: WidgetProps) {
 	const port = Number(options['controller']);
 	const controller = findController(port, getEntry);
 	if (!source) {
-		return <WidgetEmpty icon={<DatabaseIcon />} title="No data" description="Open a log or connect to a robot." />;
+		return <WidgetEmpty icon={<DatabaseIcon />} title="No data" />;
 	}
 	if (!hasControllerData(controller)) {
 		return (

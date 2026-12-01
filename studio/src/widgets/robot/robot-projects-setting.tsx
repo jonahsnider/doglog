@@ -111,7 +111,7 @@ export function RobotProjectsSetting({ dragging }: { dragging: boolean }) {
 					startContent={<PlusIcon aria-hidden="true" size={iconSize} />}
 					label="Add a project"
 					// A fragment wraps on narrow screens, where a string description is cut off
-					description={<>Choose or drop your robot project&apos;s folder, like your robot code</>}
+					description={<>Select your robot code folder</>}
 					endContent={
 						<Button
 							label="Add project"

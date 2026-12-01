@@ -74,7 +74,7 @@ const columns: Record<
 				...commandRow(commands.closeDashboard),
 				...commandRow(commands.reopenDashboard),
 				pairRow('Undo / redo', commands.undo.shortcut, commands.redo.shortcut, commands.redo.alternates),
-				...commandRow(commands.update, 'Check for updates or update'),
+				...commandRow(commands.update, 'Check for updates'),
 				...commandRow(commands.commandPalette),
 				...commandRow(commands.keyboardShortcuts),
 			],
@@ -93,7 +93,6 @@ const columns: Record<
 			shortcuts: [
 				...commandRow(commands.toggleSidebar),
 				...commandRow(commands.toggleEntryBrowser),
-				...commandRow(commands.searchEntries),
 				pairRow('Split left / right', commands.splitLeft.shortcut, commands.splitRight.shortcut),
 				pairRow('Split up / down', commands.splitUp.shortcut, commands.splitDown.shortcut),
 				...commandRow(commands.splitBestFit),
@@ -110,7 +109,6 @@ const columns: Record<
 				...commandRow(commands.openLogUrl),
 				...commandRow(commands.exportLive),
 				...commandRow(commands.connect),
-				...commandRow(commands.findInConsole),
 			],
 		},
 		{

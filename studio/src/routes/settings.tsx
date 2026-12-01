@@ -69,6 +69,36 @@ function Settings() {
 				actions={<Button label="About DogLog Studio" onClick={() => aboutDialogOpen.set(true)} />}
 			>
 				<VStack gap={8}>
+					<UtilityPageSection title="Robot">
+						<TextInput
+							label="Robot connection"
+							description={robotTargetDescription}
+							value={robotTarget}
+							onChange={(value) => updateSettings({ robotTarget: value })}
+							placeholder={teamNumber === null ? '581 or 10.5.81.2' : String(teamNumber)}
+							hasClear={teamNumber !== null}
+							autoComplete="off"
+							hasSpellCheck={false}
+							status={
+								robotTargetInvalid ? { type: 'error', message: 'Enter a team number or an IP address' } : undefined
+							}
+						/>
+						<Switch
+							label="Reduce live bandwidth"
+							description="Decrease how often fields update when they aren't on the current dashboard. Reduces bandwidth usage, useful when several devices are connected to the robot."
+							value={reduceLiveBandwidth}
+							onChange={(checked) => updateSettings({ reduceLiveBandwidth: checked })}
+						/>
+					</UtilityPageSection>
+
+					<Divider />
+
+					<UtilityPageSection title="Robot projects">
+						<RobotProjectsSetting dragging={projectDrop.dragging} />
+					</UtilityPageSection>
+
+					<Divider />
+
 					<UtilityPageSection title="Appearance">
 						<AppearanceSettings />
 					</UtilityPageSection>
@@ -97,39 +127,6 @@ function Settings() {
 								onChange={(checked) => updateSettings({ reduceTransparency: checked })}
 							/>
 						)}
-					</UtilityPageSection>
-
-					<Divider />
-
-					<UtilityPageSection title="Robot">
-						<TextInput
-							label="Robot connection"
-							description={robotTargetDescription}
-							value={robotTarget}
-							onChange={(value) => updateSettings({ robotTarget: value })}
-							placeholder={teamNumber === null ? '581 or 10.5.81.2' : String(teamNumber)}
-							hasClear={teamNumber !== null}
-							autoComplete="off"
-							hasSpellCheck={false}
-							status={
-								robotTargetInvalid ? { type: 'error', message: 'Enter a team number or an IP address' } : undefined
-							}
-						/>
-						<Switch
-							label="Reduce live bandwidth"
-							description="Keep dashboard entries responsive and sample other entries about every 2 seconds. Live recordings may miss changes."
-							value={reduceLiveBandwidth}
-							onChange={(checked) => updateSettings({ reduceLiveBandwidth: checked })}
-						/>
-					</UtilityPageSection>
-
-					<Divider />
-
-					<UtilityPageSection
-						title="Robot projects"
-						description={<>Show your robot&apos;s 3D models in visualizations by adding its project folder</>}
-					>
-						<RobotProjectsSetting dragging={projectDrop.dragging} />
 					</UtilityPageSection>
 
 					{!hasCloudAccount && (
@@ -203,12 +200,6 @@ function Settings() {
 	);
 }
 
-const releaseChannelOptions = {
-	stable: { label: 'Stable' },
-	nightly: { label: 'Nightly', description: 'Daily builds when there are changes. May be unstable.' },
-	dev: { label: 'Dev', description: 'Builds from the latest code. May be unstable.' },
-};
-
 function ReleaseChannelField() {
 	const { releaseChannel } = useSettings();
 	const channel = releaseChannel ?? installedReleaseChannel;
@@ -227,9 +218,20 @@ function ReleaseChannelField() {
 				}
 			}}
 		>
-			{releaseChannels.map((value) => (
-				<RadioListItem key={value} value={value} align="first-line" {...releaseChannelOptions[value]} />
-			))}
+			<RadioListItem
+				isDisabled
+				value="stable"
+				align="first-line"
+				description="do not use this it is busted lol"
+				label="Stable"
+			/>
+			<RadioListItem value="nightly" align="first-line" description="Daily builds. May be unstable." label="Nightly" />
+			<RadioListItem
+				value="dev"
+				align="first-line"
+				description="Builds from the latest code. May be unstable."
+				label="Dev"
+			/>
 		</RadioList>
 	);
 }
