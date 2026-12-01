@@ -10,7 +10,7 @@ import CircleArrowUpIcon from 'lucide-react/icons/circle-arrow-up';
 import RefreshCwIcon from 'lucide-react/icons/refresh-cw';
 import { aboutDialogOpen } from '@/components/about-dialog-handle';
 import { studioCommit } from '@/lib/build-info';
-import { checkOrInstallUpdate, updateTitle, useUpdate } from '@/updater';
+import { checkOrInstallUpdate, isUpdateBusy, updateLabel, useUpdate } from '@/updater';
 import { bundle } from '../../src-tauri/tauri.conf.json';
 
 const thanks = [
@@ -25,7 +25,7 @@ const setOpen = (next: boolean) => aboutDialogOpen.set(next);
 export function AboutDialog() {
 	const open = useSelector(aboutDialogOpen);
 	const update = useUpdate();
-	const installing = update?.installing ?? false;
+	const busy = update !== undefined && isUpdateBusy(update);
 
 	return (
 		<Dialog isOpen={open} onOpenChange={setOpen} width={448}>
@@ -56,13 +56,11 @@ export function AboutDialog() {
 									)}
 								</Text>
 								<Button
-									label={installing ? 'Updating…' : update ? updateTitle(update.update) : 'Check for updates'}
-									icon={
-										installing ? <Spinner size="sm" aria-hidden /> : update ? <CircleArrowUpIcon /> : <RefreshCwIcon />
-									}
+									label={update ? updateLabel(update) : 'Check for updates'}
+									icon={busy ? <Spinner size="sm" aria-hidden /> : update ? <CircleArrowUpIcon /> : <RefreshCwIcon />}
 									variant="ghost"
 									size="sm"
-									isDisabled={installing}
+									isDisabled={busy}
 									onClick={() => void checkOrInstallUpdate()}
 								/>
 							</HStack>

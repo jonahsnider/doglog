@@ -297,7 +297,7 @@ Moving the live session to another window MUST keep it connected and keep its hi
 
 ### Requirement: Desktop auto-update
 
-The desktop app SHALL check for updates on the release channel selected in Settings, defaulting to the installed build's channel. It MUST only offer newer versions within the installed channel, but MAY offer an older version on a different channel the user selected.
+The desktop app SHALL check for updates on the release channel selected in Settings, defaulting to the installed build's channel. It MUST only offer newer versions within the installed channel, but MAY offer an older version on a different channel the user selected. Downloading an update and restarting into it MUST be separate actions, so Studio never restarts while the user waits on a download.
 
 #### Scenario: New version available
 
@@ -305,7 +305,8 @@ The desktop app SHALL check for updates on the release channel selected in Setti
 - **WHEN** the user opens the desktop app with internet access
 - **THEN** a toast says an update is available and offers to download it
 - **AND** the bottom of the sidebar shows a button to update to that version
-- **AND** clicking it installs the update and restarts Studio, without the user downloading it manually
+- **AND** clicking it downloads the update without the user downloading it manually, then offers to restart
+- **AND** Studio restarts into the update only once the user chooses to restart
 
 #### Scenario: New version on another channel
 
@@ -331,25 +332,27 @@ The desktop app SHALL check for updates on the release channel selected in Setti
 - **GIVEN** the desktop app is running
 - **WHEN** the user presses ⇧⌘U
 - **THEN** a toast shows Studio checking for updates, then says whether a newer version is available
-- **AND** if one is, pressing ⇧⌘U again shows a toast that Studio is updating, then installs the update and restarts Studio
+- **AND** if one is, pressing ⇧⌘U again downloads the update, then a toast says Update ready and offers to relaunch
+- **AND** pressing ⇧⌘U once more relaunches Studio into the update
 
 #### Scenario: Update from the toast
 
 - **GIVEN** a toast says a newer version is available
-- **THEN** it has a button that installs the update, the same as pressing the update shortcut again
-- **AND** hovering the button shows a tooltip with the shortcut
+- **THEN** it has a button that downloads the update, the same as pressing the update shortcut again
+- **AND** once the download finishes, the toast has a Relaunch button that relaunches Studio into the update
+- **AND** hovering either button shows a tooltip with the shortcut
 
 #### Scenario: Update progress
 
-- **WHEN** the desktop app installs an update from About, the shortcut, or the toast
+- **WHEN** the desktop app downloads an update from About, the shortcut, or the toast
 - **THEN** the toast shows the download's percent as it counts up, in the same toast
-- **AND** once the download finishes, it says the update is being prepared until Studio restarts
+- **AND** once the download finishes, the same toast says Update ready and stays until the user relaunches or dismisses it
 
 #### Scenario: Check for updates repeatedly
 
 - **WHEN** the user checks for updates several times in a row, from any mix of the shortcut, menu, and About dialog
 - **THEN** at most one update toast is shown, and each check replaces it in place
-- **AND** installing the update, or failing to, replaces that same toast
+- **AND** downloading the update, restarting into it, or failing to, replaces that same toast
 
 #### Scenario: No internet at an event
 
@@ -366,19 +369,21 @@ The web app SHALL offer to update to a newer deployed version, the same way the 
 - **WHEN** the user opens Studio in a browser with internet access
 - **THEN** once the browser finds the new version, a toast says an update is available and offers to apply it
 - **AND** the bottom of the sidebar shows an Update Studio button, while the new version downloads in the background
-- **AND** clicking it reloads every open Studio tab into the new version once it finishes downloading
+- **AND** clicking it waits for the new version to finish downloading, then offers to reload
+- **AND** choosing to reload reloads every open Studio tab into the new version
 
 #### Scenario: Update with the keyboard on the web
 
 - **WHEN** the user presses ⌥⇧U in the web app
 - **THEN** a toast shows Studio checking for updates, then says whether a newer version is available, without waiting for it to download
-- **AND** if one is, pressing ⌥⇧U again shows a toast that Studio is updating, then reloads every open Studio tab into it
+- **AND** if one is, pressing ⌥⇧U again waits for it to download, then a toast says Update ready and offers to reload
+- **AND** pressing ⌥⇧U once more reloads every open Studio tab into it
 
 #### Scenario: Update progress on the web
 
-- **WHEN** the web app installs an update from About, the shortcut, or the toast before the new version finishes downloading
+- **WHEN** the web app updates from About, the shortcut, or the toast before the new version finishes downloading
 - **THEN** the toast shows how much of the new version has downloaded as it counts up, in the same toast
-- **AND** once the download finishes, it says the update is being prepared until the tabs reload
+- **AND** once the download finishes, the same toast says Update ready and offers to reload
 
 #### Scenario: Open the web app offline
 
@@ -456,7 +461,7 @@ On macOS 26 and later, the desktop app SHALL provide a layered app icon that fol
 
 ### Requirement: About dialog
 
-Studio SHALL offer About in Settings on every platform and in the macOS app menu. The dialog SHALL show the app logo, description, contributor list, and copyright. Its text SHALL be selectable. The build label SHALL show the running version or, for an unversioned build, the short commit hash when available. The dialog SHALL offer Check for updates next to the build label, or an install action when an update is ready.
+Studio SHALL offer About in Settings on every platform and in the macOS app menu. The dialog SHALL show the app logo, description, contributor list, and copyright. Its text SHALL be selectable. The build label SHALL show the running version or, for an unversioned build, the short commit hash when available. The dialog SHALL offer Check for updates next to the build label, or the update's next step when one is found: downloading it, then restarting into it.
 
 #### Scenario: Open About from the macOS app menu
 
@@ -479,7 +484,7 @@ Studio SHALL offer About in Settings on every platform and in the macOS app menu
 
 - **WHEN** the user selects Check for updates in the About dialog
 - **THEN** Studio checks for a newer version and reports the result without installing anything
-- **AND** if an update is found, the same button offers to install it
+- **AND** if an update is found, the same button offers to download it, then to restart into it once downloaded
 
 ### Requirement: Error reports
 

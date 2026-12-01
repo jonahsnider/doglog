@@ -278,14 +278,15 @@ On macOS, the desktop app SHALL show its commands in the menu bar. Each item MUS
 
 ### Requirement: App and File menus
 
-On macOS, the desktop app SHALL list Settings and Check for updates in its app menu, and New window, New dashboard, Reopen closed dashboard, Open log, Open from URL, Connect, Export live data as WPILOG, Export dashboard video, Close pane, and Close dashboard in its File menu. Check for updates MUST use the same action label as the About dialog's update button and install a found update, like its shortcut.
+On macOS, the desktop app SHALL list Settings and Check for updates in its app menu, and New window, New dashboard, Reopen closed dashboard, Open log, Open from URL, Connect, Export live data as WPILOG, Export dashboard video, Close pane, and Close dashboard in its File menu. Check for updates MUST use the same action label as the About dialog's update button and download a found update, then restart into it once downloaded, like its shortcut.
 
 #### Scenario: Update from the menu
 
 - **GIVEN** the user is using the desktop app on macOS and Studio found an update to 2026.2.0
 - **WHEN** the user opens the DogLog Studio menu
 - **THEN** it shows Update to 2026.2.0… with ⇧⌘U in place of Check for Updates…
-- **AND** choosing it installs the update
+- **AND** choosing it downloads the update without restarting Studio
+- **AND** once the download finishes, it shows Relaunch to Update, and choosing it relaunches Studio into the update
 
 ### Requirement: Edit, View, Go, and Help menus
 

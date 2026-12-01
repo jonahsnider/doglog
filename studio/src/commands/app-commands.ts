@@ -191,7 +191,7 @@ export const commands = {
 		run: (router) => undoOrRedo(router, 'redo'),
 	},
 	update: {
-		// Like its shortcut, it installs the update once one is found
+		// Like its shortcut, it downloads the update once one is found, then restarts into it
 		label: 'Check for updates',
 		icon: RefreshCwIcon,
 		keywords: ['install', 'version'],

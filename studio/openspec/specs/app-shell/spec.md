@@ -38,9 +38,10 @@ The expanded or peeking sidebar footer SHALL offer Command palette, Keyboard sho
 
 - **GIVEN** an update is available
 - **WHEN** the user clicks the update button in the sidebar
-- **THEN** the button shows a spinner while Studio updates
+- **THEN** the button shows a spinner while Studio downloads the update, without restarting
 - **AND** the expanded or peeking sidebar shows the download percentage at the right of the button when known, until the download finishes
-- **AND** the collapsed rail shows only the spinner while the update is in progress
+- **AND** the collapsed rail shows only the spinner while the update downloads
+- **AND** once the download finishes, the button offers to restart to update, and clicking it restarts Studio into the update
 
 #### Scenario: Open the command palette
 

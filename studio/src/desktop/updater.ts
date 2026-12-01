@@ -14,10 +14,10 @@ export async function findDesktopUpdate(
 	return {
 		version: update.version,
 		close: () => update.close(),
-		install: async (onDownloaded?: () => void) => {
+		download: async () => {
 			let size: number | undefined;
 			let downloaded = 0;
-			await update.downloadAndInstall((event) => {
+			await update.download((event) => {
 				switch (event.event) {
 					case 'Started':
 						size = event.data.contentLength;
@@ -30,11 +30,13 @@ export async function findDesktopUpdate(
 						}
 						break;
 					case 'Finished':
-						onDownloaded?.();
 						break;
 				}
 			});
-			// On Windows the installer already closed Studio and reopens it
+		},
+		restart: async () => {
+			// Installing waits for the restart, since on Windows the installer closes Studio and reopens it
+			await update.install();
 			await invoke('relaunch');
 		},
 	};

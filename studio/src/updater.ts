@@ -6,17 +6,20 @@ import { toastManager, type ToastOptions } from '@/components/toast';
 import { findDesktopUpdate } from '@/desktop/updater';
 import { installedReleaseChannel, settingsStore } from '@/settings';
 import { UpdateToastTitle } from '@/update-toast-title';
+import { findWebUpdate } from '@/web-updater';
 
 type Update = {
 	/** The web app can't know the new version until it loads it */
 	version: string | undefined;
-	/** Installs the update and restarts Studio into it, throwing if installing fails. Calls `onDownloaded` once the update is downloaded and installing starts. */
-	install: (onDownloaded?: () => void) => Promise<void> | void;
+	/** Downloads the update without applying it, throwing if downloading fails */
+	download: () => Promise<void>;
+	/** Applies the downloaded update and restarts Studio into it, throwing if that fails */
+	restart: () => Promise<void> | void;
 	/** Releases a native update that won't be installed */
 	close?: () => Promise<void>;
 };
 
-export type UpdateState = { update: Update; installing: boolean };
+export type UpdateState = { update: Update; phase: 'available' | 'downloading' | 'downloaded' | 'restarting' };
 
 let desktopChannel = settingsStore.get().releaseChannel ?? installedReleaseChannel;
 let desktopCheckId = 0;
@@ -29,7 +32,7 @@ const downloadPercentStore = createAtom<number | undefined>(undefined);
 /** Every update toast shares this ID, so checking or installing again replaces the one that's shown */
 const updateToastId = 'update';
 
-/** Checks for a newer version, then installs it when pressed again. Browsers reserve some ⌘ shortcuts, ex. Edge's Read Aloud, so the web app uses Alt. */
+/** Checks for a newer version, then downloads it and restarts into it as it's pressed again. Browsers reserve some ⌘ shortcuts, ex. Edge's Read Aloud, so the web app uses Alt. */
 export const updateShortcut = (STUDIO_DESKTOP ? 'Mod+Shift+U' : 'Alt+Shift+U') satisfies Hotkey;
 
 function showUpdateToast({ title, ...options }: Omit<ToastOptions, 'title'> & { title: string | undefined }): void {
@@ -43,7 +46,7 @@ function offerUpdate(update: Update | undefined): void {
 	if (!update || updateStore.get()) {
 		return;
 	}
-	updateStore.set({ update, installing: false });
+	updateStore.set({ update, phase: 'available' });
 	showUpdateToast({
 		type: 'info',
 		title: 'An update is available',
@@ -56,91 +59,6 @@ function offerUpdate(update: Update | undefined): void {
 	});
 }
 
-/** Finds a newer version of the web app that the browser found for `registration`, which may still be downloading */
-function findWebUpdate(registration: ServiceWorkerRegistration): Update | undefined {
-	// A page the service worker doesn't control came from the network, so it's already the newest version
-	if (!navigator.serviceWorker.controller || (!registration.installing && !registration.waiting)) {
-		return undefined;
-	}
-	return {
-		version: undefined,
-		install: async (onDownloaded) => {
-			// A download that failed, ex. without internet, discards the new version, so this finds it again
-			if (!registration.installing && !registration.waiting) {
-				await registration.update();
-			}
-			const worker = registration.installing ?? registration.waiting;
-			if (!worker) {
-				throw new Error('The new version is no longer available');
-			}
-			// Waits for the new version to finish precaching, so it can load offline
-			await Promise.all([waitForInstall(worker), showPrecacheProgress(registration, worker).catch(() => {})]);
-			onDownloaded?.();
-			// Every Studio tab reloads when the new version takes over, see `registerServiceWorker`
-			// oxlint-disable-next-line unicorn/require-post-message-target-origin -- Service workers have no origin argument
-			worker.postMessage({ type: 'SKIP_WAITING' });
-		},
-	};
-}
-
-function waitForInstall(worker: ServiceWorker): Promise<void> {
-	return new Promise((resolve, reject) => {
-		const settle = (): void => {
-			if (worker.state === 'installing') {
-				return;
-			}
-			worker.removeEventListener('statechange', settle);
-			if (worker.state === 'redundant') {
-				reject(new Error("Couldn't download the new version"));
-			} else {
-				resolve();
-			}
-		};
-		worker.addEventListener('statechange', settle);
-		settle();
-	});
-}
-
-/**
- * Sets `downloadPercentStore` to how many of the new version's files `worker` has precached, until it finishes. Workbox
- * doesn't report its progress, so this reads the file list from the new service worker and checks Workbox's cache.
- */
-async function showPrecacheProgress(registration: ServiceWorkerRegistration, worker: ServiceWorker): Promise<void> {
-	const response = await fetch(worker.scriptURL, { cache: 'no-cache' });
-	if (!response.ok) {
-		return;
-	}
-	const script = await response.text();
-	// Matches Workbox's cache keys, which add the revision to files without a hash in their name
-	const files = new Set<string>();
-	for (const [, url = '', revision] of script.matchAll(/\{url:"([^"]+)",revision:(?:null|"([^"]+)")\}/gu)) {
-		const key = new URL(url, worker.scriptURL);
-		if (revision !== undefined) {
-			key.searchParams.set('__WB_REVISION__', revision);
-		}
-		files.add(key.href);
-	}
-	if (files.size === 0) {
-		return;
-	}
-	// Each version shares this cache, so files that didn't change are already in it and don't count toward the download
-	const cache = await caches.open(`workbox-precache-v2-${registration.scope}`);
-	let alreadyCached: number | undefined;
-	while (worker.state === 'installing') {
-		// oxlint-disable-next-line no-await-in-loop -- Checks again a moment after the last check
-		const [requests] = await Promise.all([
-			cache.keys(),
-			new Promise<void>((resolve) => {
-				setTimeout(resolve, 200);
-			}),
-		]);
-		const cached = requests.filter((request) => files.has(request.url)).length;
-		alreadyCached ??= cached;
-		const remaining = files.size - alreadyCached;
-		downloadPercentStore.set(remaining > 0 ? Math.floor(((cached - alreadyCached) / remaining) * 100) : 100);
-	}
-}
-
 async function findUpdate(): Promise<Update | undefined> {
 	if (STUDIO_DESKTOP) {
 		return findDesktopUpdate(desktopChannel, (percent) => downloadPercentStore.set(percent));
@@ -151,7 +69,7 @@ async function findUpdate(): Promise<Update | undefined> {
 		return undefined;
 	}
 	await registration.update();
-	return findWebUpdate(registration);
+	return findWebUpdate(registration, (percent) => downloadPercentStore.set(percent));
 }
 
 /** Registers the web app's service worker, which also checks for a newer version */
@@ -171,7 +89,8 @@ export async function registerServiceWorker(): Promise<void> {
 	if (registration === undefined) {
 		return;
 	}
-	const showUpdate = (): void => offerUpdate(findWebUpdate(registration));
+	const showUpdate = (): void =>
+		offerUpdate(findWebUpdate(registration, (percent) => downloadPercentStore.set(percent)));
 	// The browser checks for a new version after loading the page, usually after registering finishes, then downloads it
 	registration.addEventListener('updatefound', showUpdate);
 	// Or it found one before, ex. in a tab that's still open
@@ -209,19 +128,17 @@ async function checkForUpdate(manual: boolean): Promise<void> {
 	}
 }
 
-/** Check for a newer version, or install the one that was found */
+/** Check for a newer version, or take the next step with the one that was found */
 export async function checkOrInstallUpdate(): Promise<void> {
 	const state = updateStore.get();
 	if (!state) {
 		await checkForUpdate(true);
-		return;
+	} else if (state.phase === 'available') {
+		showUpdateToast({ type: 'loading', title: undefined });
+		await downloadUpdate(state.update);
+	} else if (state.phase === 'downloaded') {
+		await restartIntoUpdate(state.update);
 	}
-	if (state.installing) {
-		return;
-	}
-
-	showUpdateToast({ type: 'loading', title: undefined });
-	await installUpdate(state.update, () => showUpdateToast({ type: 'loading', title: 'Preparing update…' }));
 }
 
 if (STUDIO_DESKTOP) {
@@ -232,7 +149,7 @@ if (STUDIO_DESKTOP) {
 		}
 		desktopChannel = channel;
 		const state = updateStore.get();
-		if (state?.installing !== true) {
+		if (state === undefined || !isUpdateBusy(state)) {
 			updateStore.set(undefined);
 			void state?.update.close?.().catch(() => {});
 			toastManager.close(updateToastId);
@@ -259,41 +176,92 @@ export function watchUpdate(listener: (state: UpdateState | undefined) => void):
 	updateStore.subscribe(listener);
 }
 
-export function updateTitle(update: Update): string {
-	return update.version === undefined ? 'Update Studio' : `Update to ${update.version}`;
+/** Whether the update is downloading or restarting, so nothing else can be done with it */
+export function isUpdateBusy({ phase }: UpdateState): boolean {
+	return phase === 'downloading' || phase === 'restarting';
 }
 
-/** Install `update`, then restart into it */
-export async function installUpdate(update: Update, onDownloaded?: () => void): Promise<void> {
+/** What pressing the update button does next */
+export function updateLabel({ update, phase }: UpdateState): string {
+	const labels: Record<UpdateState['phase'], string> = {
+		available: update.version === undefined ? 'Update Studio' : `Update to ${update.version}`,
+		downloading: 'Downloading update…',
+		downloaded: STUDIO_DESKTOP ? 'Relaunch to update' : 'Reload to update',
+		restarting: STUDIO_DESKTOP ? 'Relaunching…' : 'Reloading…',
+	};
+	return labels[phase];
+}
+
+/** Take the next step with `update`: download it, or restart into it once it's downloaded */
+export async function advanceUpdate(update: Update): Promise<void> {
 	const state = updateStore.get();
-	if (state?.update !== update || state.installing) {
+	if (state?.update !== update) {
 		return;
 	}
+	if (state.phase === 'available') {
+		// The sidebar shows its own progress, so don't leave the availability toast on screen.
+		toastManager.close(updateToastId);
+		await downloadUpdate(update);
+	} else if (state.phase === 'downloaded') {
+		await restartIntoUpdate(update);
+	}
+}
 
+/** Download `update`, then offer to restart into it */
+async function downloadUpdate(update: Update): Promise<void> {
 	const channel = desktopChannel;
 	if (STUDIO_DESKTOP) {
 		desktopCheckId++;
 	}
-	if (onDownloaded === undefined) {
-		// The sidebar shows its own progress, so don't leave the availability toast on screen.
-		toastManager.close(updateToastId);
-	}
-	downloadPercentStore.set(undefined);
-	updateStore.set({ update, installing: true });
+	updateStore.set({ update, phase: 'downloading' });
 	try {
-		await update.install(() => {
-			downloadPercentStore.set(undefined);
-			onDownloaded?.();
-		});
+		await update.download();
 	} catch (error) {
 		if (STUDIO_DESKTOP && channel !== desktopChannel) {
-			// Another window may have switched channels while this installer was running.
-			updateStore.set(undefined);
-			void update.close?.().catch(() => {});
-			void checkForUpdate(false);
+			// Another window may have switched channels while this update was downloading.
+			discardUpdate(update);
 		} else {
-			updateStore.set({ update, installing: false });
+			updateStore.set({ update, phase: 'available' });
 		}
+		showUpdateToast({ type: 'error', title: "Couldn't download the update", description: String(error) });
+		return;
+	} finally {
+		downloadPercentStore.set(undefined);
+	}
+	if (STUDIO_DESKTOP && channel !== desktopChannel) {
+		// Another window switched channels while this one was downloading, so this update is no longer wanted
+		discardUpdate(update);
+		toastManager.close(updateToastId);
+		return;
+	}
+	updateStore.set({ update, phase: 'downloaded' });
+	showUpdateToast({
+		type: 'success',
+		title: 'Update ready',
+		actionProps: {
+			children: STUDIO_DESKTOP ? 'Relaunch' : 'Reload',
+			onClick: () => void checkOrInstallUpdate(),
+			shortcut: updateShortcut,
+		},
+		timeout: 0,
+	});
+}
+
+/** Apply the downloaded `update` and restart Studio into it */
+async function restartIntoUpdate(update: Update): Promise<void> {
+	updateStore.set({ update, phase: 'restarting' });
+	showUpdateToast({ type: 'loading', title: STUDIO_DESKTOP ? 'Relaunching…' : 'Reloading…' });
+	try {
+		await update.restart();
+	} catch (error) {
+		// The download is kept, so restarting can be tried again
+		updateStore.set({ update, phase: 'downloaded' });
 		showUpdateToast({ type: 'error', title: "Couldn't update Studio", description: String(error) });
 	}
+}
+
+function discardUpdate(update: Update): void {
+	updateStore.set(undefined);
+	void update.close?.().catch(() => {});
+	void checkForUpdate(false);
 }

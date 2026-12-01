@@ -19,7 +19,14 @@ import { useInstalledWebApp } from '@/lib/web-install';
 import { useSidebar } from '@/sidebar/sidebar-context';
 import { SidebarInstall } from '@/sidebar/sidebar-install';
 import { SidebarFooter, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
-import { installUpdate, type UpdateState, updateTitle, useUpdate, useUpdateDownloadPercent } from '@/updater';
+import {
+	advanceUpdate,
+	isUpdateBusy,
+	type UpdateState,
+	updateLabel,
+	useUpdate,
+	useUpdateDownloadPercent,
+} from '@/updater';
 
 /**
  * Rows only shown while the sidebar is expanded. On devices with hover they're hidden until the sidebar is hovered or
@@ -93,21 +100,22 @@ export function AppSidebarFooter({
 	);
 }
 
-function SidebarUpdate({ state: { update, installing } }: { state: UpdateState }) {
+function SidebarUpdate({ state }: { state: UpdateState }) {
 	const downloadPercent = useUpdateDownloadPercent();
-	const label = installing ? 'Updating…' : updateTitle(update);
-	const progress = installing && downloadPercent !== undefined ? `${downloadPercent}%` : undefined;
+	const busy = isUpdateBusy(state);
+	const label = updateLabel(state);
+	const progress = state.phase === 'downloading' && downloadPercent !== undefined ? `${downloadPercent}%` : undefined;
 	return (
 		<SidebarMenuItem>
 			<Tooltip content={<TooltipLabel label={label} shortcut={shortcuts.update} />} placement="end">
 				<SidebarMenuButton
 					size="sm"
-					disabled={installing}
+					disabled={busy}
 					aria-label={progress === undefined ? label : `${label} ${progress}`}
 					data-update-ready=""
-					onClick={() => void installUpdate(update)}
+					onClick={() => void advanceUpdate(state.update)}
 				>
-					{installing ? <Spinner size="sm" aria-hidden /> : <CircleArrowUpIcon color="var(--color-icon-accent)" />}
+					{busy ? <Spinner size="sm" aria-hidden /> : <CircleArrowUpIcon color="var(--color-icon-accent)" />}
 					<TextMorph numbers={false}>{label}</TextMorph>
 				</SidebarMenuButton>
 			</Tooltip>

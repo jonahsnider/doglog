@@ -10,7 +10,7 @@ import { subscribeSource } from '@/data/source';
 import { createOpenRecentMenu } from '@/desktop/native-menu';
 import { subscribeVideoExport } from '@/desktop/video-export';
 import { subscribeEditorHistory } from '@/robot-editor/history';
-import { updateTitle, watchUpdate } from '@/updater';
+import { isUpdateBusy, updateLabel, watchUpdate } from '@/updater';
 import { consoleFilterInputs } from '@/widgets/console/filter-inputs';
 
 /** Short words macOS leaves lowercase in title case */
@@ -83,13 +83,19 @@ export async function setUpAppMenu(router: RegisteredRouter): Promise<void> {
 			}
 		}
 	};
-	// Shows when an update is found, which its command then installs
+	// Shows when an update is found, which its command then downloads, then restarts into
 	const updateItem = await MenuItem.new(commandOptions(commands.update));
 	watchUpdate((state) => {
 		void updateItem.setText(
-			state?.installing === true ? 'Updating…' : state ? `${updateTitle(state.update)}…` : menuLabel(commands.update),
+			state === undefined
+				? menuLabel(commands.update)
+				: state.phase === 'downloaded'
+					? 'Relaunch to Update'
+					: state.phase === 'available'
+						? `${updateLabel(state)}…`
+						: updateLabel(state),
 		);
-		void updateItem.setEnabled(state?.installing !== true);
+		void updateItem.setEnabled(state === undefined || !isUpdateBusy(state));
 	});
 	const helpMenu = await Submenu.new({ text: 'Help', items: [await commandItem(commands.keyboardShortcuts)] });
 	const menu = await Menu.new({

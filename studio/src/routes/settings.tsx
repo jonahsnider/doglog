@@ -27,7 +27,7 @@ import {
 	useSettings,
 } from '@/settings';
 import { AppearanceSettings, VisualizationPaletteSetting } from '@/theme/appearance-settings';
-import { useUpdate } from '@/updater';
+import { isUpdateBusy, useUpdate } from '@/updater';
 import { RobotProjectsSetting } from '@/widgets/robot/robot-projects-setting';
 import { useRobotProjectDrop } from '@/widgets/robot/use-robot-project-drop';
 
@@ -203,13 +203,14 @@ function Settings() {
 function ReleaseChannelField() {
 	const { releaseChannel } = useSettings();
 	const channel = releaseChannel ?? installedReleaseChannel;
-	const installing = useUpdate()?.installing ?? false;
+	const update = useUpdate();
+	const busy = update !== undefined && isUpdateBusy(update);
 
 	return (
 		<RadioList
 			label="Release channel"
 			value={channel}
-			isDisabled={installing}
+			isDisabled={busy}
 			disabledMessage="Wait for the current update to finish."
 			onChange={(value) => {
 				const selected = releaseChannels.find((choice) => choice === value);
