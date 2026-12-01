@@ -320,8 +320,8 @@ importers:
         specifier: 0.19.2
         version: 0.19.2
       '@tanstack/react-hotkeys':
-        specifier: 0.29.4
-        version: 0.29.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.29.5
+        version: 0.29.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-query':
         specifier: 5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
@@ -5547,15 +5547,15 @@ packages:
     resolution: {integrity: sha512-w1+YvwmTkwt5n8yUqEH3IWZ9DsmorCZW/EQ3KYHnqEgIkOZpH54NvW6/Epq3Dzb8H0ifIeYX8PExvrNLIH5FIA==}
     engines: {node: '>=20.19'}
 
-  '@tanstack/hotkeys@0.40.1':
-    resolution: {integrity: sha512-zghYYjDTgS2RHPLwR3ZonNbZzPl38txoV+LzNC3i6yARs7hF81N/OAyZlQw5PuyYOdPKmIxHPMeCtzNyQFMInw==}
+  '@tanstack/hotkeys@0.40.2':
+    resolution: {integrity: sha512-ZpNJ2KXstBFZz7gCIjNsUUenYuagYyy086/5fSZneVDR2kEkRPHJlNAI3uERQfglEAkg+LaY8bhSOZMac+oixQ==}
     engines: {node: '>=20'}
 
   '@tanstack/query-core@5.108.4':
     resolution: {integrity: sha512-2Ks5dlLWz4eXJrthOyG0qW3SLt3xx0RrQmAmN0rnmogiaaOYuWiAe6HAm9KE2b2v8nig+vraNz8fsfZ6fF6zFg==}
 
-  '@tanstack/react-hotkeys@0.29.4':
-    resolution: {integrity: sha512-OIbJUk3NNxVXZPG+1ix8U9K/dYx16s2sLEDPvazdNpTqJcIEUpTx455R7Apm8oR36Gb3KgwfKbzVo6pNn0D8VA==}
+  '@tanstack/react-hotkeys@0.29.5':
+    resolution: {integrity: sha512-i7QiK3A46xNmi/NkUB/ZAfSPTdXH9c8wBbxyw+p3Xep8+y5UIjbdwweCyc0nVqYQmVQtGQY4Y81k/aN/goqR3Q==}
     engines: {node: '>=20'}
     peerDependencies:
       react: '>=18.0.0'
@@ -15178,13 +15178,13 @@ snapshots:
 
   '@tanstack/history@1.162.5': {}
 
-  '@tanstack/hotkeys@0.40.1': {}
+  '@tanstack/hotkeys@0.40.2': {}
 
   '@tanstack/query-core@5.108.4': {}
 
-  '@tanstack/react-hotkeys@0.29.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@tanstack/react-hotkeys@0.29.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@tanstack/hotkeys': 0.40.1
+      '@tanstack/hotkeys': 0.40.2
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
