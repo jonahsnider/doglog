@@ -440,6 +440,7 @@ export default defineConfig({
 			'@gltf-transform/core',
 			'@gltf-transform/extensions',
 			'@gltf-transform/functions',
+			'meshoptimizer/simplifier',
 			'draco3d/draco_decoder_nodejs.js',
 		],
 		// Pre-bundling loads Loro's WASM glue code twice, leaving the copy it uses uninitialized
