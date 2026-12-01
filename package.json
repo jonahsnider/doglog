@@ -17,7 +17,7 @@
 	"devDependencies": {
 		"@astrojs/compiler-rs": "0.5.3",
 		"knip": "6.49.0",
-		"oxfmt": "0.80.0"
+		"oxfmt": "0.81.0"
 	},
 	"devEngines": {
 		"runtime": {
