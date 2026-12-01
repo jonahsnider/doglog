@@ -28,8 +28,8 @@
 	},
 	"dependencies": {
 		"@astryxdesign/core": "0.7.17",
-		"@aws-sdk/client-s3": "3.1179.0",
-		"@aws-sdk/s3-request-presigner": "3.1179.0",
+		"@aws-sdk/client-s3": "3.1180.0",
+		"@aws-sdk/s3-request-presigner": "3.1180.0",
 		"@convex-dev/auth": "2.1.0",
 		"@dnd-kit/collision": "0.5.3",
 		"@dnd-kit/dom": "0.5.3",
