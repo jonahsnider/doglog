@@ -194,7 +194,7 @@ ${shader.fragmentShader}`.replace(
 		`#include <color_fragment>
 vec3 part = step(0.25, vCubePosition) - step(0.25, -vCubePosition);
 if (hovered > 0.5 && all(equal(part, hoverDirection))) {
-	diffuseColor.rgb = mix(diffuseColor.rgb, highlight, 0.6);
+	diffuseColor.rgb = highlight;
 }`,
 	);
 }
@@ -209,9 +209,10 @@ export function ViewCube({
 	/** Pixels from the canvas's right edge it stays clear of, ex. a panel over the canvas */
 	endInset?: number;
 }) {
-	const color = useThemeColor('var(--color-accent-muted)');
+	// Match a secondary button on the scene's surface, including its translucent fill.
+	const color = useThemeColor('var(--color-neutral)', 'var(--color-background-surface)');
 	const textColor = useThemeColor('var(--color-text-primary)');
-	const highlight = useThemeColor('var(--color-accent)');
+	const highlight = useThemeColor('var(--color-overlay-hover)', color);
 	const matcap = useMatcap();
 	const [hovered, setHovered] = useState<number>();
 
@@ -245,6 +246,7 @@ export function ViewCube({
 					<meshMatcapMaterial
 						matcap={matcap}
 						color={color}
+						toneMapped={false}
 						onBeforeCompile={(shader) => tintHoveredPart(shader, hoverUniforms(uniforms))}
 					/>
 				</RoundedBox>
