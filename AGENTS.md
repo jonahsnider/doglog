@@ -11,6 +11,7 @@ DogLog Studio is a web and desktop app for reviewing and analyzing logs.
 
 - Studio is pre-launch, so don't concern yourself with backwards compatibility or migration paths
 - We use OpenSpec to describe features and expectations for the app
+  - Run the validator with `--strict`
 - Our workflow is fairly standard, but we don't use their change tracking feature
 - When making changes to the app, consider if spec documents should be added or updated
 - Do not mention specific products when writing comments/specs, only exception is if it's explicitly necessary (ex. "support AdvantageScope JSON")
