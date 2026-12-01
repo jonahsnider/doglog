@@ -17,6 +17,7 @@ type MetricKey =
 	| 'workspaceLcpMs'
 	| 'workspaceCls'
 	| 'installedBytes'
+	| 'applicationSupportBytes'
 	| 'installerBytes'
 	| 'idleFootprintBytes'
 	| 'loadedFootprintBytes'
@@ -102,7 +103,8 @@ const benchmarks: Record<Benchmark, { title: string; baseline: string; metrics: 
 		title: 'macOS size',
 		baseline: 'AdvantageScope',
 		metrics: [
-			{ key: 'installedBytes', label: 'Installed app (disk usage)', unit: 'bytes', compare: true },
+			{ key: 'installedBytes', label: 'App bundle (disk usage)', unit: 'bytes', compare: true },
+			{ key: 'applicationSupportBytes', label: 'Application Support (disk usage)', unit: 'bytes' },
 			{ key: 'installerBytes', label: 'Installer download (.dmg)', unit: 'bytes', compare: true },
 		],
 	},
@@ -148,7 +150,8 @@ function describe(samples: Sample[], metric: Metric) {
 			: metric.unit === 'ms'
 				? `${value.toFixed(1)} ms`
 				: value.toFixed(5);
-	if (metric.key === 'installedBytes' || metric.key === 'installerBytes') return { label: format(median), median };
+	if (metric.key === 'installedBytes' || metric.key === 'applicationSupportBytes' || metric.key === 'installerBytes')
+		return { label: format(median), median };
 	const range = n > 1 ? `${format(values[0]!)}–${format(values[n - 1]!)}; ` : '';
 	return { label: `${format(median)} (${range}n=${n})`, median };
 }
@@ -298,7 +301,7 @@ async function reportSection(file: string) {
 		const scopeDmg = byApp.baseline[0]?.installer;
 		section.push(
 			'',
-			'Installed size is the disk space allocated to the app bundle on this machine. Installer size is the file length.',
+			'App bundle size is allocated disk space on this machine. Application Support reports allocated disk space for `~/Library/Application Support/AdvantageScope` when present. Installer size is the file length.',
 			studioDmg && scopeDmg ? `Installers: ${studioDmg} and ${scopeDmg}.` : 'No installer files supplied.',
 		);
 	}

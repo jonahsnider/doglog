@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { realpathSync, statSync } from 'node:fs';
-import { arch, cpus, release, type } from 'node:os';
+import { arch, cpus, homedir, release, type } from 'node:os';
 import { basename, extname, join } from 'node:path';
 
 export function readMacApp(app: string) {
@@ -28,6 +28,17 @@ export function readMacApp(app: string) {
 	};
 }
 
+function measureDiskUsage(path: string) {
+	const kilobytes = Number(
+		execFileSync('/usr/bin/du', ['-sk', realpathSync(path)], {
+			encoding: 'utf8',
+			timeout: 45_000,
+		}).split('\t', 1)[0],
+	);
+	if (!Number.isSafeInteger(kilobytes) || kilobytes < 0) throw new Error(`Could not measure disk usage: ${path}`);
+	return kilobytes * 1024;
+}
+
 export function measureMacAppSize(app: string, installer?: string) {
 	const { executable, ...target } = readMacApp(app);
 	if (!executable) throw new Error(`Missing bundle executable: ${app}`);
@@ -39,13 +50,12 @@ export function measureMacAppSize(app: string, installer?: string) {
 		.split(/\s+/u)
 		.sort()
 		.join(', ');
-	const kilobytes = Number(
-		execFileSync('/usr/bin/du', ['-sk', realpathSync(app)], {
-			encoding: 'utf8',
-			timeout: 45_000,
-		}).split('\t', 1)[0],
-	);
-	if (!Number.isSafeInteger(kilobytes) || kilobytes <= 0) throw new Error(`Could not measure disk usage: ${app}`);
+	const installedBytes = measureDiskUsage(app);
+	let applicationSupportBytes: number | undefined;
+	if (target.bundleID === 'org.littletonrobotics.advantagescope') {
+		const path = join(homedir(), 'Library', 'Application Support', 'AdvantageScope');
+		if (statSync(path, { throwIfNoEntry: false })) applicationSupportBytes = measureDiskUsage(path);
+	}
 	let installerBytes: number | undefined;
 	if (installer !== undefined) {
 		if (extname(installer).toLowerCase() !== '.dmg') throw new Error(`Expected a .dmg installer: ${installer}`);
@@ -62,7 +72,8 @@ export function measureMacAppSize(app: string, installer?: string) {
 		cpu: cpus()[0]?.model,
 		...target,
 		bundleArch,
-		installedBytes: kilobytes * 1024,
+		installedBytes,
+		applicationSupportBytes,
 		installer: installer === undefined ? undefined : basename(installer),
 		installerBytes,
 	};

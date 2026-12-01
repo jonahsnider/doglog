@@ -13,7 +13,7 @@ export VITE_CONVEX_URL=http://127.0.0.1:3210
 pnpm --filter @doglog/benchmarks suite --fixtures /path/to/fixtures.json
 ```
 
-Each run writes `benchmark-report.md` and raw JSONL under a new `benchmarks/results/` folder. The default is 10 samples per app and workload, and one size measurement per installed bundle. Use `--runs 1` to check your setup. Omit `--fixtures` to run startup, size, and the Chrome stock 3D field check without opening logs.
+Each run writes `benchmark-report.md` and raw JSONL under a new `benchmarks/results/` folder. The default is 10 samples per app and workload, and one size measurement per installed bundle. The macOS size check also reports the allocated disk space in `~/Library/Application Support/AdvantageScope` separately, if the directory exists. Use `--runs 1` to check your setup. Omit `--fixtures` to run startup, size, and the Chrome stock 3D field check without opening logs.
 
 ## Fixtures
 
