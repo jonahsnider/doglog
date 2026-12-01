@@ -1,7 +1,10 @@
 // Missing assets return 404 while client-side routes serve `index.html`. Shared links get team-only preview images.
+import { handleTunnelRequest } from '@sentry/core';
+import { sentryDsn, sentryTunnelPath } from '../src/lib/sentry-config.ts';
 import { dashboardIdPattern } from '../src/link-previews/dashboard-link-preview.ts';
 
 const linkPrefix = '/shared/';
+const maxEnvelopeBytes = 2 * 1024 * 1024;
 
 function isMissingAsset(request: Request, url: URL): boolean {
 	if (url.pathname.startsWith('/assets/')) {
@@ -12,11 +15,27 @@ function isMissingAsset(request: Request, url: URL): boolean {
 }
 
 export default {
-	async fetch(request, env) {
+	async fetch(request: Request, env) {
+		const url = new URL(request.url);
+		if (url.pathname === sentryTunnelPath) {
+			if (request.method !== 'POST') {
+				return new Response(null, { status: 405, headers: { Allow: 'POST' } });
+			}
+			const contentLength = request.headers.get('content-length');
+			if (contentLength === null) {
+				return new Response(null, { status: 411 });
+			}
+			if (Number(contentLength) > maxEnvelopeBytes) {
+				return new Response(null, { status: 413 });
+			}
+			// The SDK forwards referrer and visitor IP headers if present. Pass only what it needs to read the envelope.
+			return handleTunnelRequest(new Request(request, { headers: { 'content-length': contentLength } }), {
+				allowedDsns: [sentryDsn],
+			});
+		}
 		if (request.method !== 'GET' && request.method !== 'HEAD') {
 			return new Response(null, { status: 405 });
 		}
-		const url = new URL(request.url);
 		if (isMissingAsset(request, url)) {
 			return new Response(null, { status: 404 });
 		}

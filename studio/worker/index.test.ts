@@ -1,0 +1,65 @@
+// oxlint-disable landmines/colocated-tests -- This test lives beside the Worker it exercises; the shared config is not its owner.
+import { afterEach, expect, test, vi } from 'vite-plus/test';
+import { sentryDsn, sentryTunnelPath } from '../src/lib/sentry-config.ts';
+import worker from './index.ts';
+
+function unavailable(): never {
+	throw new Error('The diagnostics path must not access static assets');
+}
+
+function postEnvelope(body: string) {
+	return worker.fetch(
+		new Request(`https://doglog.studio${sentryTunnelPath}`, {
+			method: 'POST',
+			body,
+			headers: {
+				'content-length': String(new TextEncoder().encode(body).byteLength),
+				referer: 'https://doglog.studio/?log=private',
+				'cf-connecting-ip': '203.0.113.15',
+				'x-forwarded-for': '192.0.2.73',
+				cookie: 'session=private',
+				authorization: 'Bearer private',
+			},
+		}),
+		{ ASSETS: { fetch: unavailable, connect: unavailable } },
+	);
+}
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+test('the diagnostics tunnel only forwards Studio envelopes, without private request headers', async () => {
+	const received: Request[] = [];
+	// oxlint-disable-next-line landmines/no-test-doubles -- Intercept the ingest endpoint so no test reports leave this process.
+	vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+		received.push(new Request(url, init));
+		return Promise.resolve(new Response(null, { status: 429, headers: { 'retry-after': '42' } }));
+	});
+
+	const dsn = new URL(sentryDsn);
+	const wrongProject = new URL('/42', dsn);
+	const denied = await postEnvelope(`${JSON.stringify({ dsn: wrongProject })}\n{"type":"event"}\n{}`);
+	expect(denied.status).toBe(403);
+	expect(received).toHaveLength(0);
+
+	const body = `${JSON.stringify({ dsn: sentryDsn })}\n{"type":"event"}\n{"message":"Motor temp: 90 °C"}`;
+	const response = await postEnvelope(body);
+	expect(response.status).toBe(429);
+	expect(response.headers.get('retry-after')).toBe('42');
+	expect(received).toHaveLength(1);
+	const upstream = received[0]!;
+	expect(new URL(upstream.url).origin).toBe(dsn.origin);
+	expect(new URL(upstream.url).pathname).toBe(`/api${dsn.pathname}/envelope/`);
+	for (const name of [
+		'referer',
+		'cf-connecting-ip',
+		'x-forwarded-for',
+		'x-sentry-forwarded-for',
+		'cookie',
+		'authorization',
+	]) {
+		expect(upstream.headers.has(name)).toBe(false);
+	}
+	await expect(upstream.text()).resolves.toBe(body);
+});

@@ -15,6 +15,7 @@ import { handleDroppedLogPaths, handleLaunchedLogFiles, handleOpenedLogFiles } f
 import { restoreLive } from './data/restore-live.ts';
 import { isSourceWindow, startSourceWindows } from './desktop/source-windows.ts';
 import { getSources, reopenDevLog, subscribeSource } from './data/source.ts';
+import { sentryDsn, sentryTunnelPath } from './lib/sentry-config.ts';
 import { trackWebInstallPrompt } from './lib/web-install.ts';
 import { syncMediaSession } from './timeline/media-session.ts';
 import { routeTree } from './routeTree.gen.ts';
@@ -30,16 +31,21 @@ import { registerServiceWorker } from './updater.ts';
 const localPreview =
 	import.meta.env.VITE_DOGLOG_LOCAL_PREVIEW === '1' ||
 	(!STUDIO_DESKTOP && /^(localhost|127\.[\d.]+|\[::1\])$|\.localhost$/u.test(location.hostname));
-const traceWeb = import.meta.env.PROD && !STUDIO_DESKTOP && !localPreview;
+const productionWeb = import.meta.env.PROD && !STUDIO_DESKTOP && !localPreview;
 
 // Reports uncaught errors from production-mode builds, with the release set by the build plugin, see the platforms spec's
 // error reports requirement for what may be sent.
 Sentry.init({
-	dsn: 'https://cc0e3a691d3ee00a449b2ee4ea3d55f3@o141130.ingest.us.sentry.io/4512455446495232',
+	dsn: sentryDsn,
 	enabled: import.meta.env.PROD,
 	environment: import.meta.env.DEV || localPreview ? 'development' : 'production',
 	initialScope: { tags: { platform: STUDIO_DESKTOP ? 'desktop' : 'web' } },
-	...(traceWeb && {
+	...(productionWeb &&
+		location.origin === 'https://doglog.studio' && {
+			tunnel: sentryTunnelPath,
+			transportOptions: { fetchOptions: { credentials: 'omit', referrerPolicy: 'no-referrer' } },
+		}),
+	...(productionWeb && {
 		tracesSampleRate: 0.1,
 		integrations: [Sentry.browserTracingCoreIntegration()],
 		beforeSendSpan(span) {

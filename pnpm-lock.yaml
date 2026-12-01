@@ -304,6 +304,9 @@ importers:
       '@ridemountainpig/svgl-react':
         specifier: 1.0.20
         version: 1.0.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@sentry/core':
+        specifier: 11.21.0
+        version: 11.21.0
       '@sentry/react':
         specifier: 11.21.0
         version: 11.21.0(react@19.3.1)

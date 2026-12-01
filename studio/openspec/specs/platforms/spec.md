@@ -490,6 +490,8 @@ Studio SHALL offer About in Settings on every platform and in the macOS app menu
 
 Production builds SHALL report uncaught errors so they can be fixed. The production web app MAY also sample page-load and navigation timings. Studio MUST NOT collect usage analytics, and reports MUST NOT include log contents, page URLs, referrers, outgoing requests, or personal info such as hostnames.
 
+The hosted web app SHALL send reports through a same-origin endpoint that does not forward visitor IP, referrer, or credential headers.
+
 #### Scenario: Error while a log is open
 
 - **GIVEN** a user has opened `qual13.wpilog` from `https://example.com/logs/qual13.wpilog` on the production web app
