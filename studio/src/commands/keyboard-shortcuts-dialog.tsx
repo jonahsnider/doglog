@@ -261,7 +261,7 @@ export function KeyboardShortcutsDialog() {
 													<ListItem
 														key={shortcut.label}
 														label={shortcut.label}
-														align="first-line"
+														align="start"
 														endContent={<ShortcutKeys shortcut={shortcut} />}
 													/>
 												))}

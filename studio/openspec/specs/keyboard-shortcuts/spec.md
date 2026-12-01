@@ -124,6 +124,7 @@ The keyboard shortcuts shortcut SHALL toggle a dialog listing app-wide shortcuts
 - **WHEN** the user opens the keyboard shortcuts list
 - **THEN** Step back / forward shows `,` / `.` in one row
 - **AND** Jump to start / end shows `Home` / `End`, with `⌘←` / `⌘→` on the line below
+- **AND** the label aligns with the top line of keys
 
 #### Scenario: Web app
 
