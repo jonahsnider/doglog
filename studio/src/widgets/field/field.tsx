@@ -1,7 +1,7 @@
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { useHotkey } from '@tanstack/react-hotkeys';
-import { lazy, type PointerEvent, Suspense, useEffect, useId, useRef, useState } from 'react';
+import { useHotkey, useHotkeys } from '@tanstack/react-hotkeys';
+import { lazy, type PointerEvent, type ReactNode, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { type Entry, useDataVersion } from '@/data/data-store';
 import { useCursorTime } from '@/timeline/timeline';
 import { setCameraMatch } from '@/widgets/field/camera-match';
@@ -52,22 +52,44 @@ const styles = stylex.create({
 const Field3d = lazy(loadField3d);
 /** Milliseconds after a field appears in 2D that its 3D view starts loading, so it doesn't slow down opening the log */
 const preloadDelay = 2000;
+const viewShortcuts = { '2d': '2', '3d': '3' } as const;
 
 /** The field in 2D, or in 3D once its renderer has loaded */
 export function Field(props: WidgetProps) {
-	return props.options['view'] === '3d' ? (
-		<Suspense fallback={null}>
-			<Field3d {...props} />
-		</Suspense>
-	) : (
-		<Field2d {...props} />
+	const [hovered, setHovered] = useState(false);
+	const view = props.options['view'] === '3d' ? '3d' : '2d';
+	const setView = (next: string) => props.setOption('view', next);
+	useHotkeys(
+		Object.entries(viewShortcuts).map(([value, hotkey]) => ({
+			hotkey,
+			callback: () => setView(value),
+			options: { enabled: hovered && value !== view },
+		})),
+		{ conflictBehavior: 'allow', ignoreDefaultPrevented: true },
+	);
+	const viewToggle = <ViewToggle view={view} onChange={setView} shortcuts={viewShortcuts} />;
+	// Keep hover on the same element when the renderer changes.
+	return (
+		<div
+			{...stylex.props(fieldMarker, styles.root)}
+			onPointerEnter={() => setHovered(true)}
+			onPointerLeave={() => setHovered(false)}
+		>
+			{view === '3d' ? (
+				<Suspense fallback={null}>
+					<Field3d {...props} viewToggle={viewToggle} />
+				</Suspense>
+			) : (
+				<Field2d {...props} viewToggle={viewToggle} />
+			)}
+		</div>
 	);
 }
 
 /** Shorter measurements are dropped as accidental clicks */
 const minMeasurePixels = 8;
 
-function Field2d({ bindings, options, setOption, paneId }: WidgetProps) {
+function Field2d({ bindings, options, paneId, viewToggle }: WidgetProps & { viewToggle: ReactNode }) {
 	useEffect(() => setCameraMatch(paneId, undefined), [paneId]);
 	// three.js and the field's model load in the background, so switching to 3D doesn't wait for them
 	useEffect(() => {
@@ -163,116 +185,112 @@ function Field2d({ bindings, options, setOption, paneId }: WidgetProps) {
 	return (
 		// The legend floats over the top-left corner, wide when it's above the field and tall when the widget is wider
 		// than the field and has room beside it. The field fits beside or under it, and zooms in under it.
-		<div {...stylex.props(fieldMarker, styles.root)}>
-			<div {...stylex.props(styles.column)}>
-				<div {...stylex.props(styles.stage, vertical ? styles.portrait : styles.landscape)}>
-					<div
-						ref={boxRef}
-						{...stylex.props(styles.box, tool === undefined ? zoom.scale > 1 && styles.pannable : styles.measuring)}
-						{...controls.handlers}
-						onPointerDown={(event) => {
-							if (event.button !== 0) {
-								return;
-							}
-							if (tool === undefined) {
-								startPan(event);
-								return;
-							}
-							const point = projectPointer()(event);
-							if (tool === 'pencil') {
-								pencil.start(event, point);
-								return;
-							}
-							event.currentTarget.setPointerCapture(event.pointerId);
-							measuring.current = true;
-							const position = toBlueWall(point, coordinates);
-							setMeasurement({ tool, from: position, to: position });
-						}}
-						onPointerMove={(event) => {
-							const pointAt = projectPointer();
-							const fieldPoint = pointAt(event);
-							const point = toBlueWall(fieldPoint, coordinates);
-							setPointer(point);
-							setHovered(true);
-							// The minimap only switches sides past the middle, so it doesn't flicker while the pointer is near it
-							const { x } = toFraction(point);
-							setMinimapLeft((current) => (x > 0.6 ? true : x < 0.4 ? false : current));
-							if (pencil.isDrawing(event)) {
-								pencil.move(event, pointAt, fieldPoint);
-							} else if (measuring.current) {
-								setMeasurement(
-									(current) => current && { ...current, to: event.shiftKey ? snapTo45(current.from, point) : point },
-								);
-							} else {
-								movePan(event);
-							}
-						}}
-						onPointerUp={(event) => {
-							endPan();
-							if (pencil.isDrawing(event)) {
-								pencil.finish(event, projectPointer()(event));
-							}
-							if (measuring.current) {
-								measuring.current = false;
-								// A click, or a drag too short to see, measures nothing
-								const pixelsPerMeter = zoom.scale * svgRef.current.getScreenCTM()!.a;
-								setMeasurement((current) =>
-									current &&
-									Math.hypot(current.to.x - current.from.x, current.to.y - current.from.y) * pixelsPerMeter >=
-										minMeasurePixels
-										? current
-										: undefined,
-								);
-							}
-						}}
-						onPointerCancel={cancelDrag}
-						onLostPointerCapture={cancelDrag}
-						onPointerEnter={() => setHovered(true)}
-						onPointerLeave={() => setHovered(false)}
-						onDoubleClick={() => {
-							if (tool === undefined) {
-								reset();
-							}
-						}}
+		<div {...stylex.props(styles.column)}>
+			<div {...stylex.props(styles.stage, vertical ? styles.portrait : styles.landscape)}>
+				<div
+					ref={boxRef}
+					{...stylex.props(styles.box, tool === undefined ? zoom.scale > 1 && styles.pannable : styles.measuring)}
+					{...controls.handlers}
+					onPointerDown={(event) => {
+						if (event.button !== 0) {
+							return;
+						}
+						if (tool === undefined) {
+							startPan(event);
+							return;
+						}
+						const point = projectPointer()(event);
+						if (tool === 'pencil') {
+							pencil.start(event, point);
+							return;
+						}
+						event.currentTarget.setPointerCapture(event.pointerId);
+						measuring.current = true;
+						const position = toBlueWall(point, coordinates);
+						setMeasurement({ tool, from: position, to: position });
+					}}
+					onPointerMove={(event) => {
+						const pointAt = projectPointer();
+						const fieldPoint = pointAt(event);
+						const point = toBlueWall(fieldPoint, coordinates);
+						setPointer(point);
+						setHovered(true);
+						// The minimap only switches sides past the middle, so it doesn't flicker while the pointer is near it
+						const { x } = toFraction(point);
+						setMinimapLeft((current) => (x > 0.6 ? true : x < 0.4 ? false : current));
+						if (pencil.isDrawing(event)) {
+							pencil.move(event, pointAt, fieldPoint);
+						} else if (measuring.current) {
+							setMeasurement(
+								(current) => current && { ...current, to: event.shiftKey ? snapTo45(current.from, point) : point },
+							);
+						} else {
+							movePan(event);
+						}
+					}}
+					onPointerUp={(event) => {
+						endPan();
+						if (pencil.isDrawing(event)) {
+							pencil.finish(event, projectPointer()(event));
+						}
+						if (measuring.current) {
+							measuring.current = false;
+							// A click, or a drag too short to see, measures nothing
+							const pixelsPerMeter = zoom.scale * svgRef.current.getScreenCTM()!.a;
+							setMeasurement((current) =>
+								current &&
+								Math.hypot(current.to.x - current.from.x, current.to.y - current.from.y) * pixelsPerMeter >=
+									minMeasurePixels
+									? current
+									: undefined,
+							);
+						}
+					}}
+					onPointerCancel={cancelDrag}
+					onLostPointerCapture={cancelDrag}
+					onPointerEnter={() => setHovered(true)}
+					onPointerLeave={() => setHovered(false)}
+					onDoubleClick={() => {
+						if (tool === undefined) {
+							reset();
+						}
+					}}
+				>
+					<svg
+						ref={svgRef}
+						{...stylex.props(styles.svg)}
+						viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
+						role="img"
+						aria-label="Robot poses on the 2026 field"
 					>
-						<svg
-							ref={svgRef}
-							{...stylex.props(styles.svg)}
-							viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
-							role="img"
-							aria-label="Robot poses on the 2026 field"
-						>
-							<clipPath id={clipId}>
-								<rect {...bounds} />
-							</clipPath>
-							{/* The field is cut off at the view's margin, so the driver stations don't show in the spare room */}
-							<g ref={fieldRef} transform={transform} clipPath={`url(#${clipId})`}>
-								<g transform={field.transform}>
-									<FieldImage />
-									<g transform="scale(1 -1)">
-										<g transform={coordinatesTransform(coordinates)}>
-											{fieldDrawings(bindings, valueOf, options['robot']!)}
-											{measurement && <MeasurementDrawing measurement={measurement} />}
-										</g>
-										<PencilDrawing points={pencil.points} />
+						<clipPath id={clipId}>
+							<rect {...bounds} />
+						</clipPath>
+						{/* The field is cut off at the view's margin, so the driver stations don't show in the spare room */}
+						<g ref={fieldRef} transform={transform} clipPath={`url(#${clipId})`}>
+							<g transform={field.transform}>
+								<FieldImage />
+								<g transform="scale(1 -1)">
+									<g transform={coordinatesTransform(coordinates)}>
+										{fieldDrawings(bindings, valueOf, options['robot']!)}
+										{measurement && <MeasurementDrawing measurement={measurement} />}
 									</g>
+									<PencilDrawing points={pencil.points} />
 								</g>
 							</g>
-						</svg>
-						{label && <MeasurementLabel text={label.text} position={toPercent(label.at)} />}
-						<div {...stylex.props(styles.area)} style={area}>
-							<Minimap shown={shown} visible={zoom.scale > 1 && active} left={minimapLeft} field={field} />
-						</div>
+						</g>
+					</svg>
+					{label && <MeasurementLabel text={label.text} position={toPercent(label.at)} />}
+					<div {...stylex.props(styles.area)} style={area}>
+						<Minimap shown={shown} visible={zoom.scale > 1 && active} left={minimapLeft} field={field} />
 					</div>
-					<FieldLegend ref={legendRef} items={legend} isUnderZoom={underLegend} />
-					{unbound && <SceneControls view="2d" visible={controls.visible} xstyle={styles.controls} />}
 				</div>
-				<Readout pointer={pointer} hovered={hovered} copied={copied} tool={tool} onToggle={toggleTool}>
-					<IdleHidden>
-						<ViewToggle view="2d" onChange={(next) => setOption('view', next)} />
-					</IdleHidden>
-				</Readout>
+				<FieldLegend ref={legendRef} items={legend} isUnderZoom={underLegend} />
+				{unbound && <SceneControls view="2d" visible={controls.visible} xstyle={styles.controls} />}
 			</div>
+			<Readout pointer={pointer} hovered={hovered} copied={copied} tool={tool} onToggle={toggleTool}>
+				<IdleHidden>{viewToggle}</IdleHidden>
+			</Readout>
 		</div>
 	);
 }

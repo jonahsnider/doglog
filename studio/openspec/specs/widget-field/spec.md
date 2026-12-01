@@ -90,6 +90,17 @@ The field widget SHALL have a View option with "2D" and "3D", which it MUST infe
 - **THEN** `/Drive/Pose` is drawn on the top-down field
 - **AND** `/Robot/Components` is marked "3D only" in the legend
 
+### Requirement: View shortcuts
+
+Pressing `2` or `3` SHALL switch the field widget under the pointer to 2D or 3D, respectively, unless the user is typing in a text field. Pressing the key for the current view MUST leave it unchanged. The keys SHALL appear only in the corresponding view segment's hover tooltip, and MUST be hidden in the phone layout or with a coarse primary pointer.
+
+#### Scenario: Switch the hovered field with the keyboard
+
+- **GIVEN** two field widgets are showing 2D
+- **WHEN** the user hovers one and presses `3`
+- **THEN** only that widget switches to 3D
+- **AND** pressing `2` without moving the pointer switches it back to 2D
+
 ### Requirement: Field controls on touch
 
 With a coarse primary pointer, the field toolbar SHALL keep its compact visual sizing while tap targets extend toward 44 by 44 CSS pixels without overlapping adjacent controls. Separate controls SHALL have a consistent 8 CSS pixel horizontal gap; the view segments remain grouped in one control. Tool buttons MAY use icons in narrow panes.

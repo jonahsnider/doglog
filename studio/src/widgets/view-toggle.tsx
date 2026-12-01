@@ -1,18 +1,27 @@
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
+import { Tooltip } from '@astryxdesign/core/Tooltip';
 import type { StyleXStyles } from '@stylexjs/stylex';
+import { type Hotkey, useFormatForAria } from '@tanstack/react-hotkeys';
+import { TooltipLabel } from '@/components/tooltip-label';
+import { useSceneHintInput } from '@/widgets/use-scene-controls';
 
-export type View = '2d' | '3d';
+const views = ['2d', '3d'] as const;
+export type View = (typeof views)[number];
 
 /** A control for a widget's View option, ex. the robot and field widgets */
 export function ViewToggle({
 	view,
 	onChange,
+	shortcuts,
 	xstyle,
 }: {
 	view: View;
 	onChange: (view: View) => void;
+	shortcuts?: Record<View, Hotkey>;
 	xstyle?: StyleXStyles;
 }) {
+	const input = useSceneHintInput();
+	const formatForAria = useFormatForAria();
 	return (
 		<SegmentedControl
 			label="View"
@@ -22,8 +31,23 @@ export function ViewToggle({
 			className="capture-invisible"
 			xstyle={xstyle}
 		>
-			<SegmentedControlItem value="2d" label="2D" />
-			<SegmentedControlItem value="3d" label="3D" />
+			{views.map((value) => {
+				const label = value.toUpperCase();
+				const hotkey = shortcuts?.[value];
+				return hotkey === undefined ? (
+					<SegmentedControlItem key={value} value={value} label={label} />
+				) : (
+					<Tooltip
+						key={value}
+						content={<TooltipLabel label={label} shortcut={hotkey} />}
+						isEnabled={input === 'pointer-with-keys'}
+						focusTrigger="never"
+						touchTrigger="none"
+					>
+						<SegmentedControlItem value={value} label={label} aria-keyshortcuts={formatForAria(hotkey)} />
+					</Tooltip>
+				);
+			})}
 		</SegmentedControl>
 	);
 }

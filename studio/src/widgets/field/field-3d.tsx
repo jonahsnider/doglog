@@ -1,7 +1,7 @@
 // The field widget in 3D, see `@/three/field-scene`
 import HouseIcon from 'lucide-react/icons/house';
 import XIcon from 'lucide-react/icons/x';
-import { Suspense, useRef, useState } from 'react';
+import { type ReactNode, Suspense, useRef, useState } from 'react';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -16,7 +16,6 @@ import { setCameraMatch, useCameraMatch } from '@/widgets/field/camera-match';
 import { type FieldCoordinates, type FieldPoint, fieldLength, fieldWidth, toBlueWall } from '@/widgets/field/geometry';
 import { fieldLegendItems, usePartGroups } from '@/widgets/field/legend-items';
 import { robotDrawings } from '@/widgets/field/robot-drawings';
-import { fieldMarker } from './markers.stylex';
 import { IdleHidden, Readout } from '@/widgets/field/readout';
 import { useCopyPosition } from '@/widgets/field/copy-position';
 import { isRobotBinding, missingRobotNotes } from '@/widgets/field/robots';
@@ -30,11 +29,9 @@ import { OverlayLegend } from '@/widgets/legend/overlay-legend';
 import { SceneControls } from '@/widgets/scene-controls';
 import { useMechanisms } from '@/widgets/use-mechanisms';
 import { useSceneControls } from '@/widgets/use-scene-controls';
-import { ViewToggle } from '@/widgets/view-toggle';
 import type { OptionValues, WidgetBinding, WidgetProps } from '@/widgets/widget-type';
 
 const styles = stylex.create({
-	root: { height: '100%', padding: spacingVars['--spacing-2'] },
 	column: { display: 'flex', height: '100%', flexDirection: 'column', gap: spacingVars['--spacing-1'] },
 	stage: { position: 'relative', minHeight: 0, flex: 1 },
 	// Fits the scene to the matched camera's aspect ratio
@@ -88,7 +85,7 @@ function sceneField(options: OptionValues) {
 
 const isAttached = (binding: WidgetBinding) => isAttachedRole(binding.role?.id);
 
-export function Field3d({ bindings, options, setOption, paneId, layout }: WidgetProps) {
+export function Field3d({ bindings, options, paneId, layout, viewToggle }: WidgetProps & { viewToggle: ReactNode }) {
 	const time = useCursorTime();
 	// Values at the cursor change as samples arrive
 	useDataVersion();
@@ -195,85 +192,83 @@ export function Field3d({ bindings, options, setOption, paneId, layout }: Widget
 
 	const followBadge = stylex.props(styles.followBadge);
 	return (
-		<div {...stylex.props(fieldMarker, styles.root)}>
-			<div {...stylex.props(styles.column)}>
-				{/* Marks the robot under the pointer, see `bindingIdAt()` in the pane */}
-				<div {...stylex.props(styles.stage, cameraMatched && styles.matched)} data-binding-id={pointed}>
-					<div
-						ref={sceneElement}
-						{...stylex.props(styles.scene, pencil.tool === 'pencil' && styles.drawing)}
-						{...controls.handlers}
-						{...pencil.handlers}
-						style={
-							cameraMatch && {
-								width: `min(100cqw, calc(100cqh * ${cameraMatch.aspect}))`,
-								height: `min(100cqh, calc(100cqw / ${cameraMatch.aspect}))`,
-							}
+		<div {...stylex.props(styles.column)}>
+			{/* Marks the robot under the pointer, see `bindingIdAt()` in the pane */}
+			<div {...stylex.props(styles.stage, cameraMatched && styles.matched)} data-binding-id={pointed}>
+				<div
+					ref={sceneElement}
+					{...stylex.props(styles.scene, pencil.tool === 'pencil' && styles.drawing)}
+					{...controls.handlers}
+					{...pencil.handlers}
+					style={
+						cameraMatch && {
+							width: `min(100cqw, calc(100cqh * ${cameraMatch.aspect}))`,
+							height: `min(100cqh, calc(100cqw / ${cameraMatch.aspect}))`,
 						}
-					>
-						<Scene3d
-							ref={scene}
-							field={field}
-							label="Robot poses on the 2026 field"
-							following={following}
-							onStopFollowing={stopFollowing}
-							viewKey={paneId}
-							cameraMatch={cameraMatch}
-							onExitCameraMatch={exitCameraMatch}
-						>
-							<Suspense fallback={<FieldImageFloor />}>
-								<FieldModel
-									stagedGamePieces={options['stagedGamePieces'] !== 'hidden'}
-									seeThroughBorder={options['fieldBorder'] === 'see-through'}
-								/>
-							</Suspense>
-							<FieldDrawings coordinates={coordinates} drawings={drawings} />
-							<FloorSketch points={pencil.points} />
-							<FloorPointer ref={projectFloor} onMove={movePointer} />
-						</Scene3d>
-					</div>
-					<div {...stylex.props(styles.overlay)}>
-						<FollowContext value={followControls}>
-							{/* Beside the follow chip while following */}
-							<OverlayLegend
-								items={legend}
-								endInset={followLabel === undefined ? undefined : `calc(50% + ${spacingVars['--spacing-1-5']})`}
-							/>
-						</FollowContext>
-						<SceneControls view="3d" visible={controls.visible} disabled={!showControls} />
-					</div>
-					{followLabel !== undefined && (
-						<div className={`${followBadge.className} capture-invisible`}>
-							<span {...stylex.props(styles.followLabel)}>{followLabel}</span>
-							<IconButton label="Stop following" icon={<XIcon />} variant="ghost" size="sm" onClick={stopFollowing} />
-						</div>
-					)}
-				</div>
-				<Readout
-					pointer={pointer}
-					hovered={overField}
-					copied={copied}
-					tool={pencil.tool}
-					onToggle={pencil.toggle}
-					measure={false}
+					}
 				>
-					<IdleHidden isShown={cameraMatched}>
-						<IconButton
-							label={resetLabel}
-							tooltip={resetLabel}
-							icon={<ResetIcon />}
-							variant="ghost"
-							size="sm"
-							onClick={() => {
-								controls.input();
-								stopFollowing();
-								scene.current?.reset();
-							}}
+					<Scene3d
+						ref={scene}
+						field={field}
+						label="Robot poses on the 2026 field"
+						following={following}
+						onStopFollowing={stopFollowing}
+						viewKey={paneId}
+						cameraMatch={cameraMatch}
+						onExitCameraMatch={exitCameraMatch}
+					>
+						<Suspense fallback={<FieldImageFloor />}>
+							<FieldModel
+								stagedGamePieces={options['stagedGamePieces'] !== 'hidden'}
+								seeThroughBorder={options['fieldBorder'] === 'see-through'}
+							/>
+						</Suspense>
+						<FieldDrawings coordinates={coordinates} drawings={drawings} />
+						<FloorSketch points={pencil.points} />
+						<FloorPointer ref={projectFloor} onMove={movePointer} />
+					</Scene3d>
+				</div>
+				<div {...stylex.props(styles.overlay)}>
+					<FollowContext value={followControls}>
+						{/* Beside the follow chip while following */}
+						<OverlayLegend
+							items={legend}
+							endInset={followLabel === undefined ? undefined : `calc(50% + ${spacingVars['--spacing-1-5']})`}
 						/>
-						<ViewToggle view="3d" onChange={(view) => setOption('view', view)} />
-					</IdleHidden>
-				</Readout>
+					</FollowContext>
+					<SceneControls view="3d" visible={controls.visible} disabled={!showControls} />
+				</div>
+				{followLabel !== undefined && (
+					<div className={`${followBadge.className} capture-invisible`}>
+						<span {...stylex.props(styles.followLabel)}>{followLabel}</span>
+						<IconButton label="Stop following" icon={<XIcon />} variant="ghost" size="sm" onClick={stopFollowing} />
+					</div>
+				)}
 			</div>
+			<Readout
+				pointer={pointer}
+				hovered={overField}
+				copied={copied}
+				tool={pencil.tool}
+				onToggle={pencil.toggle}
+				measure={false}
+			>
+				<IdleHidden isShown={cameraMatched}>
+					<IconButton
+						label={resetLabel}
+						tooltip={resetLabel}
+						icon={<ResetIcon />}
+						variant="ghost"
+						size="sm"
+						onClick={() => {
+							controls.input();
+							stopFollowing();
+							scene.current?.reset();
+						}}
+					/>
+					{viewToggle}
+				</IdleHidden>
+			</Readout>
 		</div>
 	);
 }
