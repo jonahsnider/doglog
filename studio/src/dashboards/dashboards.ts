@@ -95,7 +95,7 @@ export function getSharing(id: string): DashboardSharing {
 	return entry.sharing;
 }
 
-/** Dashboards in sidebar order, shared ones last */
+/** Dashboards in sidebar order, shared ones first */
 const store = createAtom<Dashboard[]>([]);
 
 function refresh(): void {
@@ -103,7 +103,7 @@ function refresh(): void {
 		.get()
 		.filter((id) => isShown(getSharing(id)))
 		.map((id) => readDashboard(id));
-	store.set([...shown.filter((dashboard) => !dashboard.shared), ...shown.filter((dashboard) => dashboard.shared)]);
+	store.set([...shown.filter((dashboard) => dashboard.shared), ...shown.filter((dashboard) => !dashboard.shared)]);
 }
 
 refresh();

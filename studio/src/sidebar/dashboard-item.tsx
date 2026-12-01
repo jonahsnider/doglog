@@ -1,6 +1,7 @@
 import type { Hotkey } from '@tanstack/react-hotkeys';
 import { type RegisteredRouter, useLocation, useRouter } from '@tanstack/react-router';
 import LayoutDashboardIcon from 'lucide-react/icons/layout-dashboard';
+import { useDragDropMonitor } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
 import { m, useIsPresent } from 'motion/react';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
@@ -17,6 +18,7 @@ import { Shortcut } from '@/components/shortcut';
 import { dashboardShortcut, shortcuts, useShortcutHint } from '@/commands/commands';
 import { moveDashboardToSection } from '@/dashboards/sharing';
 import { type DashboardDragData, dashboardDragType, dashboardSensors } from '@/dashboards/drag';
+import { dropLanding } from '@/sidebar/drag';
 import { dashboardName, mainWidgetType } from '@/dashboards/label';
 import { widgetIcons } from '@/widgets/icons';
 import { type Dashboard, deleteDashboard, deleteDashboards } from '@/dashboards/dashboards';
@@ -66,6 +68,10 @@ function ItemEnd({
 	);
 }
 
+function pixels(value: string): number {
+	return Number(value.slice(0, -'px'.length));
+}
+
 /** Lets a dashboard be dragged by its link to reorder it, or to the other section to share or unshare it */
 function useDashboardSortable(dashboard: Dashboard, sectionIndex: number, renaming: boolean, present: boolean) {
 	const [item, setItem] = useState<HTMLElement | null>(null);
@@ -84,7 +90,23 @@ function useDashboardSortable(dashboard: Dashboard, sectionIndex: number, renami
 		sensors: dashboardSensors,
 		disabled: renaming || !present,
 	});
-	return { setItem, handleRef, isDragSource };
+	// Starts closing its spot while dragged out of its section, see `sidebar-ui.css`. dnd-kit puts it back in its spot when
+	// it's dropped, from where it keeps closing, ex. part of the way there after a quick drop in the other section.
+	const [leavingMargin, setLeavingMargin] = useState<string>();
+	useDragDropMonitor({
+		onDragEnd: ({ operation, canceled }) => {
+			const { source, target } = operation;
+			const leaving =
+				target !== null && !(target.type === dashboardDragType && target.data['shared'] === dashboard.shared);
+			const placeholder = item?.parentElement?.querySelector(':scope > [data-dnd-placeholder]');
+			if (source?.element === item && !canceled && leaving && placeholder) {
+				// In rem like the margin it closes to, motion can't animate between units
+				const rem = pixels(getComputedStyle(document.documentElement).fontSize);
+				setLeavingMargin(`${pixels(getComputedStyle(placeholder).marginBottom) / rem}rem`);
+			}
+		},
+	});
+	return { setItem, handleRef, isDragSource, leavingMargin };
 }
 
 function dashboardMenu({
@@ -159,8 +181,14 @@ export function DashboardItem({
 	const pathname = useLocation({ select: (location) => location.pathname });
 	const active = present && pathname === `/dashboards/${dashboard.id}`;
 	const [renaming, setRenaming] = useState(false);
+	const [landing] = useState(() => (appear ? undefined : dropLanding(dashboard.id)));
 	const copy = useDashboardCopyItems(dashboard, router, active);
-	const { setItem, handleRef, isDragSource } = useDashboardSortable(dashboard, sectionIndex, renaming, present);
+	const { setItem, handleRef, isDragSource, leavingMargin } = useDashboardSortable(
+		dashboard,
+		sectionIndex,
+		renaming,
+		present,
+	);
 	const name = dashboardName(dashboard);
 	// Only previews other dashboards, the selected one is already on screen. A single empty pane has nothing to preview.
 	// On the link itself rather than `<HoverCard>`, whose trigger would be the tooltip's wrapper, which has no box to anchor to.
@@ -175,9 +203,13 @@ export function DashboardItem({
 	});
 	const transition = useMotionTransition({ duration: duration.fastMax, ease: easing.entrance });
 	const exitTransition = useMotionTransition({ duration: duration.exit, ease: easing.exit });
+	// Its spot closes along with the Shared heading when it was the last shared dashboard. Dashboards dragged out of their
+	// section finish closing it, see `sidebar-ui.css`.
+	const collapse = useMotionTransition({ duration: duration.mediumMin, ease: easing.move });
 	const afterEntry = { type: false as const, delay: transition.duration ?? 0 };
-	// Dashboards dragged to the other section are hidden right away, so only the gap they leave closes
-	const rowExit = isDragSource ? { ...exitTransition, opacity: { duration: 0 } } : exitTransition;
+	const exitMargin = leavingMargin === undefined ? '-0.25rem' : [leavingMargin, '-0.25rem'];
+	// Dashboards dragged out of their section are hidden right away, so only the rest of their spot closes
+	const rowExit = { ...collapse, opacity: isDragSource ? { duration: 0 } : exitTransition };
 	const shortcut = dashboardShortcut(index);
 	const mainType = mainWidgetType(dashboard.layout);
 	const Icon = mainType ? widgetIcons[mainType.id] : LayoutDashboardIcon;
@@ -193,19 +225,22 @@ export function DashboardItem({
 			// The new row covers its neighbor while it slides down. The negative margin cancels the gap at zero height.
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the dashboards below
 			initial={
-				appear && { height: 0, marginBottom: '-0.25rem', zIndex: 1, '--row-cover': 'var(--color-background-body)' }
+				appear
+					? { height: 0, marginBottom: '-0.25rem', zIndex: 1, '--row-cover': 'var(--color-background-body)' }
+					: landing !== undefined && { zIndex: 1, '--row-cover': 'var(--color-background-body)' }
 			}
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the dashboards below
 			animate={{ height: 'auto', marginBottom: '0rem', opacity: 1, zIndex: 'auto', '--row-cover': 'transparent' }}
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the dashboards below
-			exit={{ height: 0, marginBottom: '-0.25rem', opacity: 0, overflow: 'hidden', transition: rowExit }}
+			exit={{ height: 0, marginBottom: exitMargin, opacity: 0, overflow: 'hidden', transition: rowExit }}
 			transition={{ ...transition, zIndex: afterEntry, '--row-cover': afterEntry }}
 		>
 			{/* The input keeps the browser's menu while renaming */}
 			<AppContextMenu items={menuItems} label="Dashboard actions" disabled={renaming}>
 				<m.div
 					{...stylex.props(styles.row, isDragSource && styles.dragged)}
-					initial={false}
+					// Dropped from the other section, it moves the rest of the way in from where it was dropped
+					initial={landing !== undefined && { y: landing }}
 					animate={{ y: '0%' }}
 					exit={{ y: '-100%', transition: exitTransition }}
 					transition={transition}

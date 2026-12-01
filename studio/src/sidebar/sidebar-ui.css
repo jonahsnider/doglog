@@ -183,3 +183,12 @@
 		opacity: 0 !important;
 	}
 }
+
+/* A dashboard dragged over the other section leaves its spot, so the ones below slide up over its hidden placeholder. Only
+its margin changes, since dnd-kit sizes the dragged dashboard to match it. */
+[data-sidebar='menu'] > [data-dnd-placeholder] {
+	transition: margin-block-end calc(var(--duration-medium-min) * var(--motion-scale)) var(--ease-move) !important;
+}
+[data-sidebar='menu'][data-moving-out] > [data-dnd-placeholder] {
+	margin-block-end: calc(-1 * var(--size-element-md) - var(--spacing-1)) !important;
+}

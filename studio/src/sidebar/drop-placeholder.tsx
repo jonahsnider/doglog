@@ -62,8 +62,9 @@ export function DropPlaceholder({
 		// Hidden while it's removed, so a dashboard dropped in its spot doesn't push the ones below down for a frame.
 		<MotionSidebarMenuItem
 			ref={ref}
-			xstyle={!isPresent && styles.removed}
-			exit={{ opacity: 0 }}
+			xstyle={active && !isPresent && styles.removed}
+			// The hint in the empty Shared section fades with its heading instead, which runs its children's exits
+			exit={active ? { opacity: 0 } : undefined}
 			transition={{ duration: 0 }}
 		>
 			<div data-sidebar="drop-placeholder" {...stylex.props(styles.placeholder, active && styles.active)}>

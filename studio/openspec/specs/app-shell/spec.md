@@ -8,7 +8,7 @@ Define the overall layout of DogLog Studio: a vertical sidebar on the left for m
 
 ### Requirement: Sidebar layout
 
-The app SHALL show a vertical sidebar on the left containing, from top to bottom: the sidebar toggle, the source list, a pages section, and a Dashboards section. Sections MUST be set apart by spacing and muted labels instead of divider lines.
+The app SHALL show a vertical sidebar on the left containing, from top to bottom: the sidebar toggle, the source list, a pages section, the Shared section, and the Dashboards section. The source list MUST be set apart by spacing and a muted label. Like a browser's pinned tabs, a divider line MUST separate the shared dashboards from the Dashboards section. The Shared heading and the line MUST only show while there are shared dashboards or something is being dragged that could be shared.
 
 #### Scenario: Sidebar sections
 
@@ -16,7 +16,8 @@ The app SHALL show a vertical sidebar on the left containing, from top to bottom
 - **THEN** the sidebar shows the sidebar toggle at the top
 - **AND** the source list below it
 - **AND** the pages section below the source list
-- **AND** the Dashboards section, labeled "Dashboards", below the pages section
+- **AND** the shared dashboards below the pages section
+- **AND** a divider, then New dashboard and the other dashboards, below the shared dashboards
 
 ### Requirement: Sidebar row labels
 
@@ -215,7 +216,7 @@ Settings and the Logs sync overview SHALL use the same centered page column and 
 
 ### Requirement: Dashboards section
 
-The dashboards section SHALL always list the user's dashboards, regardless of which page or dashboard is currently shown. Shared dashboards are listed last, in their own Shared section (see the shared-dashboards spec).
+The Dashboards section SHALL always list the user's device-only dashboards, regardless of which page or dashboard is currently shown. Shared dashboards are listed above it in the Shared section (see the shared-dashboards spec).
 
 #### Scenario: Open a dashboard from a page
 

@@ -7,14 +7,16 @@ import {
 	typeScaleVars,
 	typographyVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
-import { Feedback } from '@dnd-kit/dom';
+import { type DropAnimationFunction, Feedback } from '@dnd-kit/dom';
 import * as stylex from '@stylexjs/stylex';
 import { DragDropProvider, DragOverlay, KeyboardSensor } from '@dnd-kit/react';
 import { isSortable } from '@dnd-kit/react/sortable';
 import LayoutDashboardIcon from 'lucide-react/icons/layout-dashboard';
+import { cubicBezier } from 'motion/react';
 import { useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { EntryName } from '@/entries/entry-name';
+import { duration, easing, reducesMotion } from '@/lib/motion';
 import { combineDashboards, moveDashboardPane, movePaneToNewDashboard } from '@/dashboards/panes';
 import { isDashboardDrag, isSplitZone } from '@/dashboards/drag';
 import { moveDashboard } from '@/dashboards/dashboards';
@@ -23,6 +25,7 @@ import { entryPointerSensor, isEntryDrag, isEntryRowDrag } from '@/entries/drag'
 import { isNewDashboardDrop, isPaneDrag, isPaneDrop, nearestSide, type PaneDragData } from '@/panes/drag';
 import { getWidgetType } from '@/widgets/registry';
 import { dropSource, isSourceDrag } from '@/sidebar/move-source';
+import { recordDropLanding } from '@/sidebar/drag';
 
 const styles = stylex.create({
 	preview: {
@@ -81,7 +84,7 @@ export function DragProvider({ children }: { children: ReactNode }) {
 				// ex. an entry moved to another axis's legend, and they'd fly to the corner of the window.
 				const feedback = manager.registry.plugins.get(Feedback);
 				if (feedback) {
-					feedback.dropAnimation = hasPreview(operation.source) ? null : undefined;
+					feedback.dropAnimation = hasPreview(operation.source) ? null : followDropSpot;
 				}
 			}}
 			onDragEnd={({ operation, canceled, nativeEvent }, manager) => {
@@ -104,8 +107,10 @@ export function DragProvider({ children }: { children: ReactNode }) {
 					if (isSplitZone(drop)) {
 						combineDashboards(drop.dashboardId, dashboardId, drop.side);
 					} else if (isNewDashboardDrop(drop)) {
+						recordDropLanding(dashboardId, source.element, target?.element);
 						moveDashboardToSection(router, dashboardId, drop.shared, drop.index);
-						// It shows up in the other section right away, instead of flying back to its old spot as it's removed
+						// It moves in from where it was dropped, see `dropLanding()`, instead of flying back to its old spot as it's
+						// removed
 						const feedback = manager.registry.plugins.get(Feedback);
 						if (feedback) {
 							feedback.dropAnimation = null;
@@ -140,6 +145,41 @@ export function DragProvider({ children }: { children: ReactNode }) {
 		</DragDropProvider>
 	);
 }
+
+const dropEase = cubicBezier(...easing.move);
+
+/**
+ * Moves what was dropped into its spot. Unlike dnd-kit's own drop animation, which measures the spot once, it keeps its
+ * offset from the spot as it closes, so it moves along when the spot does, ex. up as the sidebar's Shared heading closes.
+ */
+const followDropSpot: DropAnimationFunction = async ({ element, feedbackElement, placeholder, translate, moved }) => {
+	const spot = placeholder ?? element;
+	if (!moved || !(feedbackElement instanceof HTMLElement) || reducesMotion()) {
+		return;
+	}
+
+	const start = feedbackElement.getBoundingClientRect();
+	const from = spot.getBoundingClientRect();
+	await new Promise<void>((resolve) => {
+		let startTime: number | undefined;
+		const frame = (time: number) => {
+			startTime ??= time;
+			// As long as the Shared heading takes to open or close, so it doesn't land and then move with its spot
+			const progress = dropEase(Math.min((time - startTime) / (duration.mediumMin * 1000), 1));
+			const to = spot.getBoundingClientRect();
+			const x = translate.x + to.left - start.left + (start.left - from.left) * (1 - progress);
+			const y = translate.y + to.top - start.top + (start.top - from.top) * (1 - progress);
+			// dnd-kit positions it with this until it puts it back in its spot
+			feedbackElement.style.setProperty('--dnd-translate', `${x}px ${y}px 0`);
+			if (progress < 1) {
+				requestAnimationFrame(frame);
+			} else {
+				resolve();
+			}
+		};
+		requestAnimationFrame(frame);
+	});
+};
 
 /** Whether a preview follows the pointer while dragging `source`, instead of the source itself moving */
 function hasPreview(source: Parameters<typeof isPaneDrag>[0]): boolean {

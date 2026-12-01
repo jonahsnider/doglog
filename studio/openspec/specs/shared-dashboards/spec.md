@@ -344,7 +344,7 @@ When a membership ends or a credential is reset, Studio MUST generate a fresh te
 
 ### Requirement: Shared section
 
-The sidebar SHALL list Cloud and robot-only dashboards once each in a single Shared section below device-only dashboards. The empty space below Shared MUST also accept dropped dashboards, folders, and panes for sharing. The section MUST show sync status (ex. "Synced with 581") while connected, "Disconnected" for 5 minutes after the last sharing connection drops, and no status otherwise.
+The sidebar SHALL list Cloud and robot-only dashboards once each in a single Shared section above device-only dashboards, like a browser's pinned tabs. The Shared section MUST accept dropped dashboards, folders, and panes for sharing. The empty space below the Dashboards section MUST accept drops into the device-only section, not Shared.
 
 #### Scenario: No shared dashboards
 
@@ -352,22 +352,26 @@ The sidebar SHALL list Cloud and robot-only dashboards once each in a single Sha
 - **WHEN** a user drags a dashboard or pane
 - **THEN** the Shared section explains that dropping it there shares it
 
+### Requirement: Shared heading
+
+The Shared section's heading MUST only show while there are shared dashboards or something is being dragged that could be shared. It MUST show sync status (ex. "Synced with 581") while connected, "Disconnected" for 5 minutes after the last sharing connection drops, and no status otherwise.
+
 #### Scenario: Data source on the same robot
 
 - **GIVEN** the data source is connected to the robot shared dashboards are synced with
-- **THEN** the Shared section shows "Synced"
+- **THEN** the Shared heading shows "Synced"
 
 #### Scenario: Not connected
 
 - **GIVEN** shared dashboards were syncing
 - **WHEN** the last sharing connection drops
-- **THEN** the Shared section shows "Disconnected" for 5 minutes
+- **THEN** the Shared heading shows "Disconnected" for 5 minutes
 - **AND** shared dashboards can still be edited, and the changes sync once connected
 
 #### Scenario: Never connected
 
 - **GIVEN** Studio has not connected to Cloud or a robot for sharing since opening
-- **THEN** the Shared section doesn't show a status
+- **THEN** the Shared heading doesn't show a status
 
 ### Requirement: Synced order and folders
 

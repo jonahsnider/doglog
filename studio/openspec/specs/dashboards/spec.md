@@ -397,7 +397,7 @@ A folder's menu SHALL offer Close folder, which closes the folder and everything
 
 ### Requirement: Close several dashboards
 
-Like browser tabs, a dashboard's menus SHALL offer to close every other dashboard, or every dashboard below it in the sidebar, including ones in collapsed folders. They MUST leave folders, even empty ones. Each option MUST be disabled when there's nothing for it to close. **Close all** in the Dashboards section menu MUST also close its folders, leave shared dashboards open, and keep the open dashboard until it's the last one left in the section, so choosing it again closes that dashboard too.
+Like browser tabs, a dashboard's menus SHALL offer to close every other dashboard, or every dashboard below it in the sidebar, including ones in collapsed folders. They MUST leave folders, even empty ones. Each option MUST be disabled when there's nothing for it to close.
 
 #### Scenario: Close other dashboards
 
@@ -411,10 +411,32 @@ Like browser tabs, a dashboard's menus SHALL offer to close every other dashboar
 - **THEN** every dashboard below it in the sidebar is closed
 - **AND** if the selected dashboard was closed, that dashboard is selected
 
+#### Scenario: Last dashboard in the list
+
+- **GIVEN** a dashboard at the bottom of the sidebar
+- **WHEN** the user opens its menu
+- **THEN** Close dashboards below is disabled
+
+#### Scenario: Only dashboard
+
+- **GIVEN** a single dashboard
+- **WHEN** the user opens its menu
+- **THEN** Close other dashboards is disabled
+
+### Requirement: Close all dashboards
+
+The divider above the Dashboards section SHALL end in a **Close all** button when the section has dashboards to close. On devices with hover, it SHALL only show while the divider is hovered or focused. **Close all** MUST close the section's dashboards and folders, leave shared dashboards open, and keep the open dashboard until it's the last one left in the section, so choosing it again closes that dashboard too.
+
+#### Scenario: Close all on devices with hover
+
+- **GIVEN** a device with hover
+- **WHEN** the divider above the Dashboards section isn't hovered or focused
+- **THEN** **Close all** is hidden and the divider's line reaches its end
+
 #### Scenario: Close all dashboards
 
 - **GIVEN** a dashboard in the Dashboards section is open
-- **WHEN** the user opens the Dashboards section menu and chooses Close all
+- **WHEN** the user activates **Close all** on the divider above the Dashboards section
 - **THEN** every other dashboard in the section is closed together
 - **AND** shared dashboards stay open
 - **WHEN** the user chooses Close all again
@@ -427,18 +449,6 @@ Like browser tabs, a dashboard's menus SHALL offer to close every other dashboar
 - **WHEN** the user chooses Close all
 - **THEN** every dashboard in the Dashboards section is closed together
 - **AND** shared dashboards stay open
-
-#### Scenario: Last dashboard in the list
-
-- **GIVEN** a dashboard at the bottom of the sidebar
-- **WHEN** the user opens its menu
-- **THEN** Close dashboards below is disabled
-
-#### Scenario: Only dashboard
-
-- **GIVEN** a single dashboard
-- **WHEN** the user opens its menu
-- **THEN** Close other dashboards is disabled
 
 ### Requirement: Reopen closed dashboards
 
@@ -777,7 +787,7 @@ Right-clicking a folder, or its `…` button, SHALL open a menu grouping New das
 
 ### Requirement: Dashboards section menu
 
-Right-clicking the Dashboards heading or blank space in the dashboard list SHALL open a section menu. The heading's `…` button MUST open the same menu, replacing the standalone **Close all** button. The menu SHALL group **New dashboard**, **New folder**, and **Reopen closed dashboard** first, then the sidebar toggle, and **Close all** last. Reopen and Close all MUST be disabled when there's nothing to reopen or close. Right-clicking a dashboard MUST still open its own menu.
+Right-clicking the divider above the Dashboards section or blank space in the dashboard list SHALL open a section menu. The menu SHALL offer **New dashboard**, **New folder**, and **Reopen closed dashboard**. Reopen MUST be disabled when there's nothing to reopen. Right-clicking a dashboard MUST still open its own menu.
 
 #### Scenario: New folder in Shared
 
@@ -788,7 +798,7 @@ Right-clicking the Dashboards heading or blank space in the dashboard list SHALL
 #### Scenario: Reopen the last closed dashboard from an empty list
 
 - **GIVEN** the user closed the last dashboard
-- **WHEN** the user opens the Dashboards heading's `…` menu and chooses **Reopen closed dashboard**
+- **WHEN** the user right-clicks the divider above the Dashboards section and chooses **Reopen closed dashboard**
 - **THEN** the closed dashboard reopens without requiring a shortcut
 
 ### Requirement: Cloud dashboard links

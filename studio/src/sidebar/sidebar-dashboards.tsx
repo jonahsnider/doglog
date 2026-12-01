@@ -1,83 +1,45 @@
-import { colorVars, durationVars, easeVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useParams, useRouter } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import PlusIcon from 'lucide-react/icons/plus';
-import { AnimatePresence, domAnimation, LazyMotion } from 'motion/react';
+import { AnimatePresence, domAnimation, LazyMotion, m } from 'motion/react';
 import { type MouseEvent, type SyntheticEvent, useRef } from 'react';
-import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
-import { TextMorph } from '@/components/text-morph';
+import { AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
 import { TooltipLabel } from '@/components/tooltip-label';
 import { DropPlaceholder } from '@/sidebar/drop-placeholder';
 import { SectionLabel } from '@/sidebar/section-label';
 import { newDashboard, reopenDashboard, shortcuts } from '@/commands/commands';
 import { closedStore, type Dashboard, deleteDashboards, useDashboards } from '@/dashboards/dashboards';
+import { duration, easing, useMotionTransition } from '@/lib/motion';
 import { DashboardItem } from '@/sidebar/dashboard-item';
-import { useDragging, useNewDashboardDrop } from '@/sidebar/drag';
+import { DashboardsDivider } from '@/sidebar/dashboards-divider';
+import { type DraggedKind, useDragged, useDragging, useMovingOut, useNewDashboardDrop } from '@/sidebar/drag';
 import { type DashboardSelection, useDashboardSelection } from '@/sidebar/selection';
-import { useRobotTarget } from '@/settings';
-import { useRecentlyConnected, useSharingHost } from '@/sharing/sharing';
-import { type LiveSource, useSources } from '@/data/source';
-import { useSidebar } from '@/sidebar/sidebar-context';
+import { SharingStatus } from '@/sidebar/sharing-status';
 import { SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
-import { sectionLabelMarker } from './markers.stylex';
 
 const styles = stylex.create({
-	// Shown while its label is hovered or focused, or its menu is open, on devices with hover
-	sectionAction: {
-		marginInlineStart: 'auto',
-		opacity: {
-			default: 1,
-			'@media (hover: hover)': {
-				default: 0,
-				':is([aria-expanded=true])': 1,
-				[stylex.when.ancestor(':hover', sectionLabelMarker)]: 1,
-				[stylex.when.ancestor(':focus-within', sectionLabelMarker)]: 1,
-			},
-		},
-	},
 	// Fills the rest of the sidebar, so right-clicking anywhere under the dashboards opens their menu
 	sections: {
 		display: 'flex',
 		flex: 1,
 		flexDirection: 'column',
-		gap: spacingVars['--spacing-2'],
 	},
-	// Pulled into the gap between the groups, so its row is spaced like the dashboards around it
 	shared: {
-		flex: 1,
-		marginTop: `calc(${spacingVars['--spacing-2']} * -1)`,
-		paddingTop: 0,
-	},
-	local: {
 		paddingBottom: 0,
 	},
-	// `TextMorph` doesn't animate to or from no text, so the status grows out of nothing
-	status: {
-		display: 'grid',
-		gridTemplateColumns: '1fr',
-		minWidth: 0,
-		marginInlineStart: 'auto',
-		transitionDuration: `calc(${durationVars['--duration-fast-max']} * var(--motion-scale))`,
-		transitionProperty: 'grid-template-columns, opacity',
-		transitionTimingFunction: easeVars['--ease-move'],
-	},
-	statusHidden: {
-		gridTemplateColumns: '0fr',
-		opacity: 0,
-	},
-	statusClip: {
-		minWidth: 0,
-		overflow: 'hidden',
-	},
-	statusText: {
-		marginInlineStart: spacingVars['--spacing-2'],
-		overflow: 'hidden',
-		textOverflow: 'ellipsis',
-		whiteSpace: 'nowrap',
+	// The bottom section fills the blank space so it's still a drop target there
+	local: {
+		flex: 1,
+		paddingTop: 0,
 	},
 	dragging: {
 		pointerEvents: 'none',
+	},
+	// Clips the heading while its height opens, so the dashboards below slide down with it
+	headingClip: {
+		overflow: 'hidden',
 	},
 	newDashboard: {
 		color: colorVars['--color-text-secondary'],
@@ -107,11 +69,7 @@ export function SidebarDashboards() {
 	const router = useRouter();
 	const dashboards = useDashboards();
 	const selection = useDashboardSelection(dashboards);
-	const { dashboardId } = useParams({ strict: false });
-	const { open, isMobile, toggleSidebar } = useSidebar();
 	const canReopen = useSelector(closedStore, (groups) => groups.length > 0);
-	const local = dashboards.filter((dashboard) => !dashboard.shared);
-	const others = local.filter((dashboard) => dashboard.id !== dashboardId);
 	const menuItems: MenuEntry[] = [
 		{ label: 'New dashboard', shortcut: shortcuts.newDashboard, onSelect: () => newDashboard(router) },
 		{
@@ -120,23 +78,16 @@ export function SidebarDashboards() {
 			disabled: !canReopen,
 			onSelect: () => reopenDashboard(router),
 		},
-		'separator',
-		{
-			label: isMobile ? 'Hide sidebar' : open ? 'Collapse sidebar' : 'Expand sidebar',
-			shortcut: shortcuts.toggleSidebar,
-			onSelect: toggleSidebar,
-		},
-		'separator',
-		{
-			label: 'Close all',
-			disabled: local.length === 0,
-			// Keep the open dashboard until it's the last one left, so a second selection closes it too.
-			onSelect: () => deleteDashboards((others.length > 0 ? others : local).map((dashboard) => dashboard.id)),
-		},
 	];
+	// Like a browser's pinned tabs, set apart once there's something in them or to drop in them. Closes as soon as what
+	// was dragged is dropped, along with it moving into its spot.
+	const dragging = useDragging();
+	const droppable = useDragged(true) !== undefined;
+	const showShared = (dragging && droppable) || dashboards.some((dashboard) => dashboard.shared);
 	const props: SectionProps = {
 		dashboards,
 		selection,
+		showShared,
 		onClick: (event) => {
 			if (isEmptySpace(event.target)) {
 				selection.clear();
@@ -151,8 +102,8 @@ export function SidebarDashboards() {
 	return (
 		<AppContextMenu items={menuItems} label="Dashboard section actions" triggerXstyle={styles.sections}>
 			{/* Dragged dashboards and panes are dropped by `DragProvider` */}
-			<LocalDashboards {...props} menuItems={menuItems} />
 			<SharedDashboards {...props} />
+			<LocalDashboards {...props} />
 		</AppContextMenu>
 	);
 }
@@ -160,6 +111,8 @@ export function SidebarDashboards() {
 type SectionProps = {
 	dashboards: Dashboard[];
 	selection: DashboardSelection;
+	/** Whether the shared dashboards' heading and the line under them show */
+	showShared: boolean;
 	onClick: (event: MouseEvent) => void;
 	onDoubleClick: (event: MouseEvent) => void;
 };
@@ -169,6 +122,8 @@ function useSectionItems({ dashboards, selection }: SectionProps, shared: boolea
 	const placeholderRef = useRef<HTMLLIElement>(null);
 	// Panes dropped anywhere on the section move to a new dashboard, dashboards from the other section move here
 	const { ref, dropIndex, dragged, dropped } = useNewDashboardDrop(listRef, placeholderRef, shared);
+	// The dashboards below close the spot of one dragged to the other section, see `sidebar-ui.css`
+	const movingOut = useMovingOut(shared) ? '' : undefined;
 	const section = dashboards.filter((dashboard) => dashboard.shared === shared);
 	const items = section.map((dashboard, sectionIndex) => (
 		<DashboardItem
@@ -188,34 +143,54 @@ function useSectionItems({ dashboards, selection }: SectionProps, shared: boolea
 			0,
 			<DropPlaceholder key="drop-placeholder" ref={placeholderRef} dragged={dragged} shared={shared} active />,
 		);
-	} else if (dragged && shared && section.length === 0) {
-		items.push(<DropPlaceholder key="drop-placeholder" dragged={dragged} shared={shared} active={false} />);
 	}
-	return { ref, listRef, items };
+	// Shown with the Shared heading, see `SharedHeading`
+	const hint = section.length === 0 && dropIndex === undefined ? dragged : undefined;
+	return { ref, listRef, items, movingOut, hint };
 }
 
-function sharingStatus(
-	host: string | undefined,
-	recentlyConnected: boolean,
-	live: LiveSource | undefined,
-	robotTarget: string,
-): string | undefined {
-	if (host === undefined) {
-		return recentlyConnected ? 'Disconnected' : undefined;
-	}
-	// The data source above already shows where it's connected
-	return live?.host === host ? 'Synced' : `Synced with ${robotTarget}`;
+/**
+ * The Shared heading, with a hint to drop in the section while it's empty. Fades in place as its space opens and closes,
+ * so the dashboards below slide off and over it instead of it being cut off at the top. Animates as a whole so its parts
+ * don't slide over each other.
+ */
+function SharedHeading({ hint }: { hint: DraggedKind | undefined }) {
+	const resize = useMotionTransition({ duration: duration.mediumMin, ease: easing.move });
+	const enter = useMotionTransition({ duration: duration.fastMax, ease: easing.entrance });
+	// With the exit curve, so it's still visible while its space closes
+	const fade = useMotionTransition({ duration: duration.fastMax, ease: easing.exit });
+	return (
+		<m.div
+			{...stylex.props(styles.headingClip)}
+			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the dashboards below
+			initial={{ height: 0 }}
+			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the dashboards below
+			animate={{ height: 'auto', transition: resize }}
+			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the dashboards below
+			exit={{ height: 0, transition: resize }}
+		>
+			<m.div
+				initial={{ opacity: 0 }}
+				animate={{ opacity: 1, transition: enter }}
+				exit={{ opacity: 0, transition: fade }}
+			>
+				<SectionLabel label="Shared" onContextMenu={stopPropagation} onTouchStart={stopPropagation}>
+					<SharingStatus />
+				</SectionLabel>
+				{hint && (
+					<SidebarMenu>
+						<DropPlaceholder dragged={hint} shared active={false} />
+					</SidebarMenu>
+				)}
+			</m.div>
+		</m.div>
+	);
 }
 
-/** Below the other dashboards, it fills the empty space below it, so the pointer stays in this section when the other's drop placeholder moves it down */
+/** Above the other dashboards, like a browser's pinned tabs */
 function SharedDashboards(props: SectionProps) {
-	const { ref, listRef, items } = useSectionItems(props, true);
+	const { ref, listRef, items, movingOut, hint } = useSectionItems(props, true);
 	const dragging = useDragging();
-	const host = useSharingHost();
-	const recentlyConnected = useRecentlyConnected();
-	const robotTarget = useRobotTarget();
-	const { live } = useSources();
-	const status = sharingStatus(host, recentlyConnected, live, robotTarget);
 
 	return (
 		<SidebarGroup
@@ -226,38 +201,27 @@ function SharedDashboards(props: SectionProps) {
 			onContextMenu={preserveRowMenu}
 			onTouchStart={preserveRowMenu}
 		>
-			<SectionLabel label="Shared" onContextMenu={stopPropagation} onTouchStart={stopPropagation}>
-				{/* `TextMorph` doesn't animate to or from no text, so the status grows out of nothing. Only "Disconnected" is ever hidden. */}
-				{/* It's remounted when shown, so it doesn't morph from the hidden "Disconnected", and numbers are off so addresses aren't morphed like decimals */}
-				<span
-					aria-hidden={status === undefined}
-					{...stylex.props(styles.status, status === undefined && styles.statusHidden)}
-				>
-					<span {...stylex.props(styles.statusClip)}>
-						<TextMorph
-							key={status === undefined ? 'hidden' : 'shown'}
-							as="span"
-							numbers={false}
-							{...stylex.props(styles.statusText)}
-						>
-							{status ?? 'Disconnected'}
-						</TextMorph>
-					</span>
-				</span>
-			</SectionLabel>
-			<SidebarMenu ref={listRef} xstyle={dragging && styles.dragging}>
-				<LazyMotion features={domAnimation} strict>
+			<LazyMotion features={domAnimation} strict>
+				<AnimatePresence initial={false}>
+					{props.showShared && <SharedHeading key="heading" hint={hint} />}
+				</AnimatePresence>
+				<SidebarMenu ref={listRef} xstyle={dragging && styles.dragging} data-moving-out={movingOut}>
 					<AnimatePresence initial={false}>{items}</AnimatePresence>
-				</LazyMotion>
-			</SidebarMenu>
+				</SidebarMenu>
+			</LazyMotion>
 		</SidebarGroup>
 	);
 }
 
-function LocalDashboards(props: SectionProps & { menuItems: readonly MenuEntry[] }) {
+function LocalDashboards(props: SectionProps) {
 	const router = useRouter();
-	const { ref, listRef, items } = useSectionItems(props, false);
+	const { ref, listRef, items, movingOut } = useSectionItems(props, false);
 	const dragging = useDragging();
+	const { dashboardId } = useParams({ strict: false });
+	const local = props.dashboards.filter((dashboard) => !dashboard.shared);
+	const others = local.filter((dashboard) => dashboard.id !== dashboardId);
+	// Keeps the open dashboard until it's the last one left, so a second click closes it too
+	const closeAll = () => deleteDashboards((others.length > 0 ? others : local).map((dashboard) => dashboard.id));
 
 	return (
 		<SidebarGroup
@@ -268,15 +232,9 @@ function LocalDashboards(props: SectionProps & { menuItems: readonly MenuEntry[]
 			onContextMenu={preserveRowMenu}
 			onTouchStart={preserveRowMenu}
 		>
-			<SectionLabel label="Dashboards">
-				<AppActionMenu
-					items={() => props.menuItems}
-					label="Dashboard section actions"
-					triggerXstyle={styles.sectionAction}
-				/>
-			</SectionLabel>
+			<DashboardsDivider line={props.showShared} onCloseAll={local.length === 0 ? undefined : closeAll} />
 			{/* Tooltips and previews would open on the dashboards the pointer passes over */}
-			<SidebarMenu ref={listRef} xstyle={dragging && styles.dragging}>
+			<SidebarMenu ref={listRef} xstyle={dragging && styles.dragging} data-moving-out={movingOut}>
 				<SidebarMenuItem>
 					<SidebarMenuButton
 						xstyle={styles.newDashboard}
