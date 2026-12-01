@@ -352,7 +352,7 @@ jobs:
           cache: true
           save-cache: false
       - name: Run benchmarks
-        uses: CodSpeedHQ/action@v5.8.0
+        uses: CodSpeedHQ/action@v5.8.1
         with:
           run: pnpm --dir studio bench
           mode: simulation
