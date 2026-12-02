@@ -419,6 +419,19 @@ A legend row's name SHALL give up its room before the row's notes and robot pick
 - **WHEN** the legend is much narrower
 - **THEN** the legend shows the start of the name and the start of the note, each cut off
 
+### Requirement: Scrollable legends
+
+Legends that scroll vertically SHALL fade their rows at each edge with more rows beyond it, except in forced colors. The fades MUST leave the legend background and native scrollbar intact. An overflowing legend MUST be reachable by keyboard for scrolling.
+
+#### Scenario: Scroll through a long legend
+
+- **GIVEN** a legend with more rows than fit, scrolled to the top
+- **THEN** only its bottom edge fades
+- **WHEN** the user scrolls partway through it
+- **THEN** both edges fade
+- **WHEN** the user reaches the last row
+- **THEN** only its top edge fades
+
 ### Requirement: Dimmed slashes in entry names
 
 Widgets and the entry browser SHALL show the slashes in full entry names dimmed, so the name's segments stand out.
