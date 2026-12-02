@@ -25,6 +25,7 @@
 		"preview": "vp preview",
 		"prune:prerelease-bundles": "node scripts/prune-studio-bundles.ts",
 		"react-doctor": "react-doctor --no-telemetry --verbose",
+		"store:images": "node scripts/store-images.ts",
 		"tauri": "tauri",
 		"test": "vp test run"
 	},
@@ -111,6 +112,7 @@
 		"@cloudflare/workers-types": "5.20261129.1",
 		"@codspeed/vitest-plugin": "6.1.1",
 		"@fission-ai/openspec": "2.2.0",
+		"@fontsource-variable/ibm-plex-sans": "5.3.0",
 		"@interfere/landmines": "0.4.0",
 		"@msgpack/msgpack": "3.1.3",
 		"@sentry/vite-plugin": "11.21.0",
@@ -132,6 +134,7 @@
 		"@vitejs/plugin-react": "6.3.0",
 		"cloudflare": "7.3.0",
 		"oxc-transform-react": "0.158.0",
+		"playwright-core": "1.65.1",
 		"portless": "0.18.1",
 		"react-doctor": "0.9.23",
 		"sentry": "0.51.0",

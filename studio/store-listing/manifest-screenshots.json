@@ -1,0 +1,37 @@
+[
+	{
+		"src": "screenshots/phone-1-field.webp",
+		"sizes": "1080x1920",
+		"type": "image/webp",
+		"form_factor": "narrow",
+		"label": "Replay every match on the field"
+	},
+	{
+		"src": "screenshots/phone-2-graph.webp",
+		"sizes": "1080x1920",
+		"type": "image/webp",
+		"form_factor": "narrow",
+		"label": "Graph any value from your logs"
+	},
+	{
+		"src": "screenshots/phone-3-mechanisms.webp",
+		"sizes": "1080x1920",
+		"type": "image/webp",
+		"form_factor": "narrow",
+		"label": "Import CAD to visualize mechanisms"
+	},
+	{
+		"src": "screenshots/tablet-1-overview.webp",
+		"sizes": "1920x1080",
+		"type": "image/webp",
+		"form_factor": "wide",
+		"label": "The whole robot on one dashboard"
+	},
+	{
+		"src": "screenshots/tablet-2-shooter.webp",
+		"sizes": "1920x1080",
+		"type": "image/webp",
+		"form_factor": "wide",
+		"label": "Know exactly why a shot missed"
+	}
+]

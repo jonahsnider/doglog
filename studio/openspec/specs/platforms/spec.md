@@ -92,6 +92,16 @@ The Android app SHALL open the Studio web app as a verified Trusted Web Activity
 - **THEN** Studio shows changing robot values
 - **AND** live updates resume after the phone disconnects and rejoins the robot's Wi-Fi
 
+### Requirement: Install screenshots
+
+The web app's manifest SHALL include screenshots of Studio in its phone layout and on wider screens, so browsers that show screenshots when installing a web app can preview it. Studio MUST NOT download them for offline use.
+
+#### Scenario: Install on a phone
+
+- **GIVEN** a browser that shows screenshots when installing a web app
+- **WHEN** a user on a phone installs Studio
+- **THEN** the browser shows screenshots of Studio's phone layout
+
 ### Requirement: Desktop app
 
 Studio SHALL be available as a desktop app for Windows, macOS, and Linux with every feature of the web app, live connections without browser restrictions, and log sync from the robot.

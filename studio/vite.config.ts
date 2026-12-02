@@ -14,6 +14,7 @@ import type { OxlintConfig } from 'vite-plus/lint';
 import landmines from '@interfere/landmines/configs/recommended.json' with { type: 'json' };
 import * as z from 'zod';
 import packageJson from './package.json' with { type: 'json' };
+import manifestScreenshots from './store-listing/manifest-screenshots.json' with { type: 'json' };
 import { projectSchema } from './src/three/project-schema.ts';
 
 const lucideBarrelRestriction = {
@@ -463,7 +464,8 @@ export default defineConfig({
 				// Fontsource lists WOFF only as a fallback after WOFF2, so browsers never request it
 				// Only link previewers fetch the Open Graph image
 				// The PWA plugin adds the web manifest itself; a second revision breaks precaching.
-				globIgnores: ['**/_headers', '**/*.map', '**/*.woff', 'og.png', 'manifest.webmanifest'],
+				// Only the browser's install dialog shows the manifest's screenshots
+				globIgnores: ['**/_headers', '**/*.map', '**/*.woff', 'og.png', 'manifest.webmanifest', 'screenshots/**'],
 				// Loro's WASM is about 3.6 MB, and dashboards need it to load offline
 				maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 				cleanupOutdatedCaches: true,
@@ -481,6 +483,18 @@ export default defineConfig({
 					{ src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
 					maskableIcon,
 				],
+				// Shown by Chromium's install dialog, generated with the store listing's images by `pnpm store:images`
+				screenshots: z
+					.array(
+						z.strictObject({
+							src: z.string(),
+							sizes: z.string(),
+							type: z.string(),
+							form_factor: z.enum(['narrow', 'wide']),
+							label: z.string(),
+						}),
+					)
+					.parse(manifestScreenshots),
 				// Lets the installed web app open logs from the OS, in Chromium browsers
 				file_handlers: [{ action: '/', accept: { 'application/octet-stream': ['.wpilog', '.wpilogxz', '.hoot'] } }],
 			},
