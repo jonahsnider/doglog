@@ -216,6 +216,163 @@
 		"outputUnit": "K"
 	},
 	{
+		"name": "comparison-converts-units",
+		"formula": "`/Arm/Error`[m] < 2[in]",
+		"inputs": {
+			"/Arm/Error": [
+				[0, 0.04],
+				[20000, 0.06]
+			]
+		},
+		"output": [
+			[0, 1],
+			[20000, 0]
+		],
+		"outputUnit": null,
+		"outputType": "boolean"
+	},
+	{
+		"name": "bare-numbers-compare-in-the-other-unit",
+		"formula": "`/Arm/Error`[in] >= 2",
+		"inputs": {
+			"/Arm/Error": [
+				[0, 1],
+				[20000, 2]
+			]
+		},
+		"output": [
+			[0, 0],
+			[20000, 1]
+		],
+		"outputUnit": null,
+		"outputType": "boolean"
+	},
+	{
+		"name": "logical-operators",
+		"formula": "`/Intake/HasPiece` && !`/Shooter/Ready`",
+		"types": {
+			"/Intake/HasPiece": "boolean",
+			"/Shooter/Ready": "boolean"
+		},
+		"inputs": {
+			"/Intake/HasPiece": [
+				[0, 1],
+				[20000, 1],
+				[40000, 0]
+			],
+			"/Shooter/Ready": [
+				[0, 0],
+				[20000, 1]
+			]
+		},
+		"output": [
+			[0, 1],
+			[20000, 0],
+			[40000, 0]
+		],
+		"outputUnit": null,
+		"outputType": "boolean"
+	},
+	{
+		"name": "not-wraps-comparisons",
+		"formula": "!(`/Arm/Error` > 2) || `/Override`",
+		"types": {
+			"/Override": "boolean"
+		},
+		"inputs": {
+			"/Arm/Error": [
+				[0, 3],
+				[20000, 1]
+			],
+			"/Override": [[0, 0]]
+		},
+		"output": [
+			[0, 0],
+			[20000, 1]
+		],
+		"outputUnit": null,
+		"outputType": "boolean"
+	},
+	{
+		"name": "booleans-compare-with-each-other",
+		"formula": "`/A` != `/B`",
+		"types": {
+			"/A": "boolean",
+			"/B": "boolean"
+		},
+		"inputs": {
+			"/A": [[0, 1]],
+			"/B": [
+				[0, 1],
+				[20000, 0]
+			]
+		},
+		"output": [
+			[0, 0],
+			[20000, 1]
+		],
+		"outputUnit": null,
+		"outputType": "boolean"
+	},
+	{
+		"name": "near",
+		"formula": "near(`/Arm/Position`, `/Arm/Target`, 1[in])",
+		"units": {
+			"/Arm/Position": "m",
+			"/Arm/Target": "m"
+		},
+		"inputs": {
+			"/Arm/Position": [[0, 1]],
+			"/Arm/Target": [
+				[0, 1.03],
+				[20000, 1.02]
+			]
+		},
+		"output": [
+			[0, 0],
+			[20000, 1]
+		],
+		"outputUnit": null,
+		"outputType": "boolean"
+	},
+	{
+		"name": "near-with-a-negative-tolerance-is-missing",
+		"formula": "near(`/A`, 0, `/Tolerance`)",
+		"inputs": {
+			"/A": [[0, 1]],
+			"/Tolerance": [
+				[0, -1],
+				[20000, 2]
+			]
+		},
+		"output": [
+			[0, null],
+			[20000, 1]
+		],
+		"outputUnit": null,
+		"outputType": "boolean"
+	},
+	{
+		"name": "missing-inputs-make-logic-missing",
+		"formula": "`/A` > 0 || `/B`",
+		"types": {
+			"/B": "boolean"
+		},
+		"inputs": {
+			"/A": [
+				[0, null],
+				[20000, 1]
+			],
+			"/B": [[0, 1]]
+		},
+		"output": [
+			[0, null],
+			[20000, 1]
+		],
+		"outputUnit": null,
+		"outputType": "boolean"
+	},
+	{
 		"name": "temperatures-cant-multiply",
 		"formula": "`/Motor/Temp`[°C] * 2",
 		"errors": [
@@ -278,6 +435,70 @@
 				"code": "syntax",
 				"from": 6,
 				"to": 6
+			}
+		]
+	},
+	{
+		"name": "booleans-cant-do-arithmetic",
+		"formula": "`/A` + 1",
+		"types": {
+			"/A": "boolean"
+		},
+		"errors": [
+			{
+				"code": "type",
+				"from": 0,
+				"to": 8
+			}
+		]
+	},
+	{
+		"name": "booleans-compare-only-with-booleans",
+		"formula": "`/A` == 1",
+		"types": {
+			"/A": "boolean"
+		},
+		"errors": [
+			{
+				"code": "type",
+				"from": 0,
+				"to": 9
+			}
+		]
+	},
+	{
+		"name": "numbers-cant-combine-with-and",
+		"formula": "`/A` && `/B`",
+		"types": {
+			"/A": "boolean"
+		},
+		"errors": [
+			{
+				"code": "type",
+				"from": 0,
+				"to": 12
+			}
+		]
+	},
+	{
+		"name": "comparisons-dont-chain",
+		"formula": "`/A` < `/B` < `/C`",
+		"errors": [
+			{
+				"code": "syntax",
+				"from": 0,
+				"to": 18
+			}
+		]
+	},
+	{
+		"name": "comparisons-need-the-same-dimension",
+		"formula": "`/X`[m] < `/T`[s]",
+		"errors": [
+			{
+				"code": "unit",
+				"from": 0,
+				"to": 17
 			}
 		]
 	}

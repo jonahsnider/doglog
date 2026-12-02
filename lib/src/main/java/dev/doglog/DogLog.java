@@ -94,6 +94,22 @@ public class DogLog {
   }
 
   /**
+   * Log a computed entry that's true or false, ex. {@code DogLog.computed("Arm/AtTarget",
+   * Formula.entry("Arm/Position").isNear(Formula.entry("Arm/Target"), Inches.of(1)))}. See {@link
+   * #computed(String, Formula)}.
+   *
+   * @param key The computed entry's key.
+   * @param condition When it's true, see {@link Condition}.
+   */
+  public static void computed(String key, @Nullable Condition condition) {
+    if (!enabled.get() || condition == null) {
+      return;
+    }
+
+    logFormula(key, condition.toString(), null);
+  }
+
+  /**
    * Log a computed entry, which DogLog Studio calculates from other entries with a formula, ex.
    * {@code DogLog.computed("Drive/Accel", Formula.derivative(Formula.entry("Drive/Velocity")))}.
    * Only the formula is logged, once, so this can be called every loop. Studio uses the latest
@@ -119,20 +135,9 @@ public class DogLog {
       return;
     }
 
-    var text = formula.toString();
     // Units the formula language doesn't have are left for Studio to read from their name
     var unitText = unit == null ? null : requireNonNullElse(Formula.unitText(unit), unit.name());
-    var logged = unitText == null ? text : text + "\n" + unitText;
-    if (logged.equals(COMPUTED_KEYS.put(key, logged))) {
-      return;
-    }
-
-    prepareKey(key);
-    Telemetry.setProperty(key, Formula.PROPERTY, "1");
-    if (unitText != null) {
-      setUnit(key, unitText);
-    }
-    Telemetry.log(key, text);
+    logFormula(key, formula.toString(), unitText);
   }
 
   /**
@@ -370,8 +375,6 @@ public class DogLog {
     Telemetry.log(key, value);
   }
 
-  // TODO: Raw logs
-
   /** Log a long. */
   public static void log(String key, long value) {
     if (!enabled.get()) {
@@ -381,6 +384,8 @@ public class DogLog {
     prepareKey(key);
     Telemetry.log(key, value);
   }
+
+  // TODO: Raw logs
 
   /** Log a long with unit metadata. */
   public static void log(String key, long value, @Nullable String unit) {
@@ -1080,6 +1085,20 @@ public class DogLog {
   public static InterpolatingDoubleTreeMap tunableInterpolatingMap(
       String key, @Nullable Unit unit, Map.Entry<Double, Double>... entries) {
     return TUNABLE_MANAGER.createInterpolatingMap(key, unit == null ? null : unit.name(), entries);
+  }
+
+  private static void logFormula(String key, String text, @Nullable String unitText) {
+    var logged = unitText == null ? text : text + "\n" + unitText;
+    if (logged.equals(COMPUTED_KEYS.put(key, logged))) {
+      return;
+    }
+
+    prepareKey(key);
+    Telemetry.setProperty(key, Formula.PROPERTY, "1");
+    if (unitText != null) {
+      setUnit(key, unitText);
+    }
+    Telemetry.log(key, text);
   }
 
   private static void prepareKey(String key) {

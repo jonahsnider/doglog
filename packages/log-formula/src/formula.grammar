@@ -1,7 +1,7 @@
 // The syntax of formulas, see `docs/language.md`. Run `pnpm grammar` after changing it to update `parser.ts`, and
 // `syntax.ts` turns the trees it parses into a `Formula`.
 
-@precedence { power @right, prefix, times @left, plus @left }
+@precedence { power @right, prefix, times @left, plus @left, compare @left, not, and @left, or @left }
 
 @top Formula { lineEnd* (Definition lineEnd+)* expression lineEnd* }
 
@@ -14,6 +14,7 @@ expression[@isGroup=Expression] {
 	Call |
 	ParenthesizedExpression |
 	UnaryExpression |
+	NotExpression |
 	BinaryExpression
 }
 
@@ -31,11 +32,18 @@ ParenthesizedExpression { "(" expression ")" }
 
 UnaryExpression { !prefix "-" expression }
 
+NotExpression { !not ("!" | kw<"not">) expression }
+
 BinaryExpression {
 	expression !power "^" expression |
 	expression !times ("*" | "/") expression |
-	expression !plus ("+" | "-") expression
+	expression !plus ("+" | "-") expression |
+	expression !compare CompareOp expression |
+	expression !and ("&&" | kw<"and">) expression |
+	expression !or ("||" | kw<"or">) expression
 }
+
+kw<term> { @specialize[@name={term}]<Identifier, term> }
 
 @skip { space }
 
@@ -46,5 +54,7 @@ BinaryExpression {
 	Number { (@digit+ ("." @digit*)? | "." @digit+) ($[eE] $[+\-]? @digit+)? }
 	Entry { "`" (![`\\\n] | "\\" ![\n])* "`" }
 	Unit { "[" ![\]\n]* "]" }
-	"(" ")" "," "=" "+" "-" "*" "/" "^"
+	CompareOp { "<" | "<=" | ">" | ">=" | "==" | "!=" }
+	"(" ")" "," "=" "+" "-" "*" "/" "^" "!" "&&" "||"
+	@precedence { CompareOp, "=", "!" }
 }

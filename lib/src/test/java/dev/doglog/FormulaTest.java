@@ -32,8 +32,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 class FormulaTest {
-  /** A builder for each case in the shared fixtures without errors, by its name. */
-  private static final Map<String, Formula> BUILDERS =
+  /** A formula or condition for each case in the shared fixtures without errors, by its name. */
+  private static final Map<String, Object> BUILDERS =
       Map.ofEntries(
           Map.entry(
               "tracking-error-in-inches",
@@ -53,7 +53,27 @@ class FormulaTest {
           Map.entry("bare-numbers-scale", entry("A", Feet).times(2)),
           Map.entry(
               "temperature-difference",
-              entry("Motor/Temp", Celsius).minus(entry("Ambient", Celsius))));
+              entry("Motor/Temp", Celsius).minus(entry("Ambient", Celsius))),
+          Map.entry("comparison-converts-units", entry("Arm/Error", Meters).lessThan(Inches.of(2))),
+          Map.entry(
+              "bare-numbers-compare-in-the-other-unit",
+              entry("Arm/Error", Inches).greaterThanOrEqualTo(2)),
+          Map.entry(
+              "logical-operators",
+              Condition.entry("Intake/HasPiece").and(Condition.entry("Shooter/Ready").not())),
+          Map.entry(
+              "not-wraps-comparisons",
+              entry("Arm/Error").greaterThan(2).not().or(Condition.entry("Override"))),
+          Map.entry(
+              "booleans-compare-with-each-other",
+              Condition.entry("A").isNotEqualTo(Condition.entry("B"))),
+          Map.entry("near", entry("Arm/Position").isNear(entry("Arm/Target"), Inches.of(1))),
+          Map.entry(
+              "near-with-a-negative-tolerance-is-missing",
+              entry("A").isNear(of(0), entry("Tolerance"))),
+          Map.entry(
+              "missing-inputs-make-logic-missing",
+              entry("A").greaterThan(0).or(Condition.entry("B"))));
 
   static Stream<Arguments> fixtures() {
     var cases =
@@ -69,6 +89,21 @@ class FormulaTest {
   void buildersWriteTheFixturesFormulas(String name, JsonNode fixture) {
     assertThat(BUILDERS).containsKey(name);
     assertThat(BUILDERS.get(name)).hasToString(fixture.get("formula").asString());
+  }
+
+  @Test
+  void conditionsFollowPrecedence() {
+    var a = Condition.entry("A");
+    var b = Condition.entry("B");
+    var c = Condition.entry("C");
+    assertThat(a.or(b).and(c)).hasToString("(`/A` || `/B`) && `/C`");
+    assertThat(a.and(b).or(c)).hasToString("`/A` && `/B` || `/C`");
+    assertThat(a.and(b.and(c))).hasToString("`/A` && (`/B` && `/C`)");
+    assertThat(a.not().not()).hasToString("!!`/A`");
+    assertThat(a.and(b).not()).hasToString("!(`/A` && `/B`)");
+    // Comparisons don't chain, so booleans compared with each other keep their parentheses
+    assertThat(entry("X").lessThan(1).isEqualTo(b)).hasToString("(`/X` < 1) == `/B`");
+    assertThat(entry("X").plus(1).lessThan(entry("Y").times(2))).hasToString("`/X` + 1 < `/Y` * 2");
   }
 
   @Test

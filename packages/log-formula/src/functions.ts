@@ -1,3 +1,4 @@
+import type { ValueType } from './check.ts';
 import type { FunctionState, TimeContext } from './nodes.ts';
 import { describeUnit, noUnit, parseUnit, sameDimension, type Unit, unitOf } from './units.ts';
 
@@ -16,6 +17,8 @@ export type FormulaFunction = {
 	 * Defaults to the first argument's unit.
 	 */
 	readonly unit?: (units: readonly (Unit | undefined)[]) => Unit | undefined | string;
+	/** What it returns, numbers by default. A boolean function returns 1 for true and 0 for false. */
+	readonly result?: ValueType;
 } & (
 	| {
 			/** The result from the arguments, in base units */
@@ -87,6 +90,14 @@ export const builtInFunctions: readonly FormulaFunction[] = [
 		sameDimension: true,
 	}),
 	map('deadband', ([x, width]) => (Math.abs(x!) <= width! ? 0 : x!), { arguments: 2, sameDimension: true }),
+	map(
+		'near',
+		([a, b, tolerance]) =>
+			[a, b, tolerance].some((value) => Number.isNaN(value)) || tolerance! < 0
+				? Number.NaN
+				: Number(Math.abs(a! - b!) < tolerance!),
+		{ arguments: 3, sameDimension: true, result: 'boolean' },
+	),
 	map('sin', ([x]) => Math.sin(x!), { unit: angleOnly('sin', noUnit) }),
 	map('cos', ([x]) => Math.cos(x!), { unit: angleOnly('cos', noUnit) }),
 	map('atan2', ([y, x]) => Math.atan2(y!, x!), { arguments: 2, sameDimension: true, unit: () => rad }),

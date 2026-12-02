@@ -1,6 +1,7 @@
 // oxlint-disable max-lines -- Moving and copying data sets for other windows is kept with the data they change
 import type { ProtobufValue } from 'wpilog-parser';
 import type { StructDeclaration } from 'wpilib-struct';
+import { structFieldUnit } from '@team581/log-formula';
 import { ComputedEntry } from '@/data/computed-entry';
 import type { Entry, TimeRange } from '@/data/data-store';
 import { type FieldKey, FieldEntry, protobufFieldType, structFieldType } from '@/data/field-entry';
@@ -306,7 +307,7 @@ export class DataSet {
 			let copy: Entry;
 			if (entry instanceof FieldEntry) {
 				// Roots sort before their fields, which stay lazy and read the copied samples.
-				copy = new FieldEntry(replay.entries.get(entry.root.name)!, entry.path, entry.type);
+				copy = new FieldEntry(replay.entries.get(entry.root.name)!, entry.path, entry.type, entry.unit);
 			} else if (entry instanceof ComputedEntry) {
 				// Calculated again from the copied inputs
 				copy = new ComputedEntry(entry.name, entry.formulas.copy(), entry.logged, replay);
@@ -432,10 +433,14 @@ export class DataSet {
 
 	/** Add a field entry, and the elements of struct array fields, which have a fixed `length` */
 	private addField(parent: Entry, key: FieldKey, type: string, length?: number): void {
+		const unit =
+			typeof key === 'string' && parent.type.startsWith('struct:')
+				? structFieldUnit(parent.type.slice('struct:'.length), key)
+				: undefined;
 		const field =
 			parent instanceof FieldEntry
-				? new FieldEntry(parent.root, [...parent.path, key], type)
-				: new FieldEntry(parent, [key], type);
+				? new FieldEntry(parent.root, [...parent.path, key], type, unit)
+				: new FieldEntry(parent, [key], type, unit);
 		if (this.entries.has(field.name)) {
 			return;
 		}

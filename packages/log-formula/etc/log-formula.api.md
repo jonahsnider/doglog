@@ -13,7 +13,7 @@ export type BinaryOperation = Span & {
 };
 
 // @public (undocumented)
-export type BinaryOperator = '+' | '-' | '*' | '/' | '^';
+export type BinaryOperator = '+' | '-' | '*' | '/' | '^' | ComparisonOperator | LogicalOperator;
 
 // @public
 export const builtInFunctions: readonly FormulaFunction[];
@@ -31,9 +31,13 @@ export function check(formula: Formula, options?: CheckOptions): Plan;
 // @public (undocumented)
 export type CheckOptions = {
     readonly units?: (path: string) => Unit | string | undefined;
+    readonly types?: (path: string) => ValueType | undefined;
     readonly unit?: Unit | string;
     readonly functions?: readonly FormulaFunction[];
 };
+
+// @public (undocumented)
+export type ComparisonOperator = '<' | '<=' | '>' | '>=' | '==' | '!=';
 
 // @public
 export function convert(value: number, from: Unit, to: Unit): number;
@@ -84,7 +88,7 @@ export type Evaluator = {
 };
 
 // @public (undocumented)
-export type Expression = NumberLiteral | EntryReference | NameReference | Call | Negation | BinaryOperation;
+export type Expression = NumberLiteral | EntryReference | NameReference | Call | Negation | Not | BinaryOperation;
 
 // @public
 export function format(formula: Formula): string;
@@ -97,7 +101,7 @@ export type Formula = {
 
 // @public
 export type FormulaError = Span & {
-    readonly code: 'syntax' | 'unknown-function' | 'arguments' | 'unit' | 'undefined-name' | 'duplicate-name' | 'no-entries';
+    readonly code: 'syntax' | 'unknown-function' | 'arguments' | 'unit' | 'type' | 'undefined-name' | 'duplicate-name' | 'no-entries';
     readonly message: string;
 };
 
@@ -110,6 +114,7 @@ export type FormulaFunction = {
     };
     readonly sameDimension?: boolean;
     readonly unit?: (units: readonly (Unit | undefined)[]) => Unit | undefined | string;
+    readonly result?: ValueType;
 } & ({
     readonly apply: (args: readonly number[]) => number;
 } | {
@@ -121,6 +126,12 @@ export type FunctionState = {
     step(time: number, args: readonly number[], context: TimeContext): number;
     reset?(): void;
 };
+
+// @public
+export function isComparison(operator: BinaryOperator): operator is ComparisonOperator;
+
+// @public
+export type LogicalOperator = '&&' | '||';
 
 // @public
 export type NameReference = Span & {
@@ -136,6 +147,12 @@ export type Negation = Span & {
 
 // @public
 export function normalizePath(path: string): string;
+
+// @public
+export type Not = Span & {
+    readonly type: 'not';
+    readonly operand: Expression;
+};
 
 // @public
 export type NumberLiteral = Span & {
@@ -163,6 +180,7 @@ export function parseUnit(text: string): Unit | undefined;
 export type Plan = {
     readonly inputs: readonly string[];
     readonly unit: Unit | undefined;
+    readonly type: ValueType;
     readonly errors: readonly FormulaError[];
 };
 
@@ -181,6 +199,9 @@ export type Span = {
     readonly from: number;
     readonly to: number;
 };
+
+// @public
+export function structFieldUnit(type: string, field: string): string | undefined;
 
 // @public
 export type TimeContext = {
@@ -202,6 +223,9 @@ export type Unit = {
     readonly offset: number;
     readonly factors: readonly (readonly [symbol: string, power: number])[];
 };
+
+// @public
+export type ValueType = 'number' | 'boolean';
 
 // (No @packageDocumentation comment for this package)
 

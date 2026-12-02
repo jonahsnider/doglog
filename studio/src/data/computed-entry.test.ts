@@ -1,12 +1,22 @@
 import { describe, expect, test } from 'vite-plus/test';
+import { parseStructSpecification } from 'wpilog-parser';
 import { ComputedEntry } from '@/data/computed-entry';
 import { DataSet } from '@/data/data-set';
-import { createSamples, formulaProperty, type Samples } from '@/data/samples';
+import type { EntryKind } from '@/data/entry-kind';
+import { createSamples, formulaProperty, type Samples, type Value } from '@/data/samples';
 
 const formula = { [formulaProperty]: 1 };
 
 function numbers(...items: [number, number][]): Samples {
 	const samples = createSamples('number');
+	for (const [timestamp, value] of items) {
+		samples.push(timestamp, value);
+	}
+	return samples;
+}
+
+function samplesOf(kind: EntryKind, ...items: [number, Value][]): Samples {
+	const samples = createSamples(kind);
 	for (const [timestamp, value] of items) {
 		samples.push(timestamp, value);
 	}
@@ -99,6 +109,33 @@ describe('computed entries', () => {
 		expect(valuesOf(computed(data, '/NT:/Telemetry/Formulas/Three').samples)).toEqual([[0, 11]]);
 		data.addEntry('/Telemetry/Formulas/Four', 'string', formulas('`Formulas/Missing`'), formula);
 		expect(computed(data, '/Telemetry/Formulas/Four').problem).toBe("`/Formulas/Missing` isn't in this source.");
+	});
+
+	test('results that are true or false make boolean entries, from numbers and logged booleans', () => {
+		const data = new DataSet(() => {});
+		data.addEntry('/Arm/Error', 'double', numbers([0, 0.01], [20_000, 0.03], [40_000, 0.01]), { unit: 'm' });
+		data.addEntry('/Intake/HasPiece', 'boolean', samplesOf('boolean', [0, true], [40_000, false]));
+		data.addEntry('/Ready', 'string', formulas('`Arm/Error` < 1[in] && `Intake/HasPiece`'), formula);
+
+		const ready = computed(data, '/Ready');
+		expect(ready.kind).toBe('boolean');
+		expect(ready.samples.values()).toEqual([true, false, false]);
+		expect(ready.metadata).toEqual(formula);
+	});
+
+	test('fields of WPILib structs are in their units', () => {
+		const data = new DataSet(() => {});
+		data.addStructSchema('Pose2d', parseStructSpecification('Translation2d translation;Rotation2d rotation'));
+		data.addStructSchema('Translation2d', parseStructSpecification('double x;double y'));
+		data.addStructSchema('Rotation2d', parseStructSpecification('double value'));
+		const pose = { translation: { x: 1, y: 2 }, rotation: { value: 0 } };
+		data.addEntry('/Drive/Pose', 'struct:Pose2d', samplesOf('struct', [0, pose]));
+		data.addEntry('/Drive/Error', 'string', formulas('`Drive/Pose/translation/x` - 1[in]'), formula);
+		data.publish();
+
+		const error = computed(data, '/Drive/Error');
+		expect(error.metadata).toEqual({ ...formula, unit: 'm' });
+		expect(valuesOf(error.samples)[0]![1]).toBeCloseTo(1 - 0.0254);
 	});
 
 	test('live samples are added as they arrive, and recalculated when inputs are shifted', () => {

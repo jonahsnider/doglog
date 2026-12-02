@@ -18,6 +18,10 @@ import org.wpilib.units.Unit;
  * <p>Build formulas from entries and numbers with the static methods and the arithmetic methods,
  * ex. {@code abs(entry("Arm/Position").minus(entry("Arm/Target"))).minus(Inches.of(2))}. Studio
  * converts between units, so values with different units of the same measure can be combined.
+ * Comparisons, like {@link #lessThan(Formula)}, make a {@link Condition}.
+ *
+ * <p>Fields of logged structs are entries too, ex. {@code entry("Drive/Pose/translation/x")}, and
+ * Studio knows the units of WPILib's.
  *
  * <p>{@link #toString()} returns the formula's text in the {@code @team581/log-formula} language.
  */
@@ -30,11 +34,15 @@ public final class Formula {
   static final String PROPERTY = "doglog.formula";
 
   // How tightly each kind of expression binds, see `format()` in @team581/log-formula
-  private static final int SUM = 1;
-  private static final int PRODUCT = 2;
-  private static final int NEGATION = 3;
-  private static final int POWER = 4;
-  private static final int ATOM = 5;
+  static final int OR = 1;
+  static final int AND = 2;
+  static final int NOT = 3;
+  static final int COMPARISON = 4;
+  private static final int SUM = 5;
+  private static final int PRODUCT = 6;
+  private static final int NEGATION = 7;
+  private static final int POWER = 8;
+  static final int ATOM = 9;
 
   /** The name of WPILib's unit for numbers without a unit. */
   private static final String NO_UNIT = "<?>";
@@ -254,7 +262,30 @@ public final class Formula {
   }
 
   private static String wrap(Formula formula, boolean parentheses) {
-    return parentheses ? "(" + formula.text + ")" : formula.text;
+    return wrap(formula.text, parentheses);
+  }
+
+  private static String wrap(String text, boolean parentheses) {
+    return parentheses ? "(" + text + ")" : text;
+  }
+
+  /**
+   * Two expressions joined by an operator that binds as tightly as {@code own}, with parentheses
+   * where precedence needs them.
+   */
+  static String binary(
+      String left,
+      int leftPrecedence,
+      String operator,
+      int own,
+      String right,
+      int rightPrecedence) {
+    // `^` groups from the right, comparisons don't chain, and the others group from the left
+    boolean power = own == POWER;
+    boolean leftParentheses =
+        (power || own == COMPARISON) ? leftPrecedence <= own : leftPrecedence < own;
+    boolean rightParentheses = power ? rightPrecedence < NEGATION : rightPrecedence <= own;
+    return wrap(left, leftParentheses) + " " + operator + " " + wrap(right, rightParentheses);
   }
 
   /**
@@ -281,6 +312,11 @@ public final class Formula {
         + "e"
         + (exponent - 1 < 0 ? "-" : "+")
         + Math.abs(exponent - 1);
+  }
+
+  /** {@code !} before an expression, with parentheses around anything but an atom or {@code !}. */
+  static String not(String operand, int precedence) {
+    return "!" + wrap(operand, precedence < NEGATION && precedence != NOT);
   }
 
   /**
@@ -337,9 +373,124 @@ public final class Formula {
     return other instanceof Formula formula && text.equals(formula.text);
   }
 
+  /** Whether this is more than a number. */
+  public Condition greaterThan(double other) {
+    return greaterThan(of(other));
+  }
+
+  /** Whether this is more than {@code other}. */
+  public Condition greaterThan(Formula other) {
+    return compare(">", other);
+  }
+
+  /** Whether this is more than a measure. */
+  public Condition greaterThan(Measure<?> other) {
+    return greaterThan(of(other));
+  }
+
+  /** Whether this is at least a number. */
+  public Condition greaterThanOrEqualTo(double other) {
+    return greaterThanOrEqualTo(of(other));
+  }
+
+  /** Whether this is at least {@code other}. */
+  public Condition greaterThanOrEqualTo(Formula other) {
+    return compare(">=", other);
+  }
+
+  /** Whether this is at least a measure. */
+  public Condition greaterThanOrEqualTo(Measure<?> other) {
+    return greaterThanOrEqualTo(of(other));
+  }
+
   @Override
   public int hashCode() {
     return text.hashCode();
+  }
+
+  /**
+   * Whether this is exactly a number, see {@link #isNear(Formula, Formula)} for measured values.
+   */
+  public Condition isEqualTo(double other) {
+    return isEqualTo(of(other));
+  }
+
+  /** Whether this is exactly {@code other}, see {@link #isNear(Formula, Formula)}. */
+  public Condition isEqualTo(Formula other) {
+    return compare("==", other);
+  }
+
+  /** Whether this is exactly a measure, see {@link #isNear(Formula, Formula)}. */
+  public Condition isEqualTo(Measure<?> other) {
+    return isEqualTo(of(other));
+  }
+
+  /** Whether this is within {@code tolerance} of a number, like {@code MathUtil.isNear()}. */
+  public Condition isNear(double other, double tolerance) {
+    return isNear(of(other), of(tolerance));
+  }
+
+  /**
+   * Whether this is less than {@code tolerance} away from {@code other}, like {@code
+   * MathUtil.isNear()}. Angles aren't wrapped, compare {@code wrap(a.minus(b))} with 0 for that.
+   */
+  public Condition isNear(Formula other, Formula tolerance) {
+    return new Condition(call("near", this, other, tolerance).text, ATOM);
+  }
+
+  /** Whether this is within {@code tolerance} of {@code other}, ex. {@code Inches.of(1)}. */
+  public Condition isNear(Formula other, Measure<?> tolerance) {
+    return isNear(other, of(tolerance));
+  }
+
+  /** Whether this is within {@code tolerance} of a measure. */
+  public Condition isNear(Measure<?> other, Measure<?> tolerance) {
+    return isNear(of(other), of(tolerance));
+  }
+
+  /** Whether this isn't exactly a number. */
+  public Condition isNotEqualTo(double other) {
+    return isNotEqualTo(of(other));
+  }
+
+  /** Whether this isn't exactly {@code other}. */
+  public Condition isNotEqualTo(Formula other) {
+    return compare("!=", other);
+  }
+
+  /** Whether this isn't exactly a measure. */
+  public Condition isNotEqualTo(Measure<?> other) {
+    return isNotEqualTo(of(other));
+  }
+
+  /** Whether this is less than a number. */
+  public Condition lessThan(double other) {
+    return lessThan(of(other));
+  }
+
+  /** Whether this is less than {@code other}. */
+  public Condition lessThan(Formula other) {
+    return compare("<", other);
+  }
+
+  /** Whether this is less than a measure. */
+  public Condition lessThan(Measure<?> other) {
+    return lessThan(of(other));
+  }
+
+  /** Whether this is at most a number. */
+  public Condition lessThanOrEqualTo(double other) {
+    return lessThanOrEqualTo(of(other));
+  }
+
+  /** Whether this is at most {@code other}. */
+  public Condition lessThanOrEqualTo(Formula other) {
+    return compare("<=", other);
+  }
+
+  /** Whether this is at most a measure. */
+  public Condition lessThanOrEqualTo(Measure<?> other) {
+    return lessThanOrEqualTo(of(other));
   }
 
   /** This minus a number. */
@@ -409,11 +560,11 @@ public final class Formula {
   }
 
   private Formula binary(String operator, int own, Formula right) {
-    // `^` groups from the right, the others from the left
-    boolean power = own == POWER;
-    boolean leftParentheses = power ? precedence <= own : precedence < own;
-    boolean rightParentheses = power ? right.precedence < NEGATION : right.precedence <= own;
-    return new Formula(
-        wrap(this, leftParentheses) + " " + operator + " " + wrap(right, rightParentheses), own);
+    return new Formula(binary(text, precedence, operator, own, right.text, right.precedence), own);
+  }
+
+  private Condition compare(String operator, Formula right) {
+    return new Condition(
+        binary(text, precedence, operator, COMPARISON, right.text, right.precedence), COMPARISON);
   }
 }

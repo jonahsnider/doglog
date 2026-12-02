@@ -12,7 +12,11 @@ gyro / wheels
 
 ```ebnf
 formula    = { name "=" expression newline } expression ;
-expression = sum ;
+expression = or ;
+or         = and { ("||" | "or") and } ;
+and        = not { ("&&" | "and") not } ;
+not        = ("!" | "not") not | comparison ;
+comparison = sum [ ("<" | "<=" | ">" | ">=" | "==" | "!=") sum ] ;
 sum        = product { ("+" | "-") product } ;
 product    = unary { ("*" | "/") unary } ;
 unary      = "-" unary | power ;
@@ -28,12 +32,14 @@ unit       = "[" unit-text "]" ;
 | Number  | Decimal with an optional exponent: `2`, `.5`, `9.81e0`.                                                  |
 | Entry   | A path in backticks. The leading `/` is optional. `\` escapes a backtick or backslash.                   |
 | Name    | Letters, digits, and `_`, not starting with a digit. Defined once, before use. Can't be a function name. |
+| Word    | `and`, `or`, and `not` mean `&&`, `\|\|`, and `!`, and can't be names.                                   |
 | Unit    | In brackets, only after a number or entry: `2[in]`, `` `Gyro/Yaw`[deg] ``.                               |
 | Newline | `;` also ends a line.                                                                                    |
 
-`^` binds tightest and is right-associative, then unary `-`, then `* /`, then `+ -`. `-2^2` is `-4`.
+`^` binds tightest and is right-associative, then unary `-`, then `* /`, then `+ -`, then comparisons, then `!`, then
+`&&`, then `||`. `-2^2` is `-4`, and `!a < b` is `!(a < b)`. Comparisons don't chain: `a < b < c` is an error.
 
-A formula must use at least one entry. It has no comments, comparisons, conditionals, or booleans.
+A formula must use at least one entry. It has no comments, conditionals, or `true` and `false` literals.
 
 ### Canonical text
 
@@ -42,7 +48,8 @@ Logs store formulas in canonical text, which `format()` returns:
 - One line, with no names.
 - Entry paths start with `/`.
 - One space around binary operators and after commas.
-- Parentheses only where precedence needs them.
+- `&&`, `||`, and `!`, not the words.
+- Parentheses only where precedence needs them, and around comparisons, `&&`, and `||` after `!`.
 - Numbers in the shortest form that reads back as the same double.
 - Units in canonical form, ex. `m/s^2`.
 
@@ -68,7 +75,7 @@ ignore case and plurals, and `per` means `/`.
 | Temperature | `K` (kelvin), `°C` (`C`, celsius), `°F` (`F`, fahrenheit)                           |
 | Derived     | `V` (volt), `mV`, `N` (newton), `J` (joule), `W` (watt), `Hz` (hertz), `rpm`, `rps` |
 
-`°C` and `°F` can only be added, subtracted, or passed to `min`, `max`, and `clamp`. Adding or subtracting them gives a
+`°C` and `°F` can only be added, subtracted, compared, or passed to `min`, `max`, and `clamp`. Adding or subtracting them gives a
 difference in `K`.
 
 ### Operations
@@ -86,13 +93,15 @@ difference in `K`.
 | `abs`                                             | Any                                                                | The argument's                   |
 | `sign`                                            | Any                                                                | None                             |
 | `floor`, `ceil`, `round`                          | No unit                                                            | None                             |
+| `< <= > >= == !=`, `near`                         | Same dimension                                                     | True or false                    |
 
 Combining known units of different dimensions is an error.
 
 ### Unknown units
 
 An entry's unit comes from the formula, ex. `` `Gyro/Yaw`[deg] ``, then from the caller. When neither gives one, its
-unit is unknown.
+unit is unknown. Callers can read the units of WPILib struct fields, ex. a pose's `` `Drive/Pose/translation/x` `` in
+`m`, with `structFieldUnit()`.
 
 - An unknown unit isn't converted and combines with any unit.
 - `+`, `-`, and functions whose arguments need the same dimension give the first known unit.
@@ -107,6 +116,21 @@ Numbers without a unit take the unit of what they're added to or compared with, 
 When the caller gives a unit for the result, the result is converted to it. Otherwise it's in the unit the rules above
 give, which may be unknown.
 
+## Booleans
+
+Comparisons, `&&`, `||`, `!`, and `near` give true or false, as do entries the caller says are booleans. A formula whose
+result is true or false has no unit.
+
+- `&&`, `||`, and `!` only take true or false values, and arithmetic, comparisons other than `==` and `!=`, and
+  functions other than these only take numbers.
+- `==` and `!=` compare two numbers or two booleans, so `!=` on booleans is exclusive or.
+- `==` is exact. Use `near(a, b, tolerance)` to compare measured values.
+- A missing value makes the result missing, even when the other side of `&&` or `||` decides it.
+
+```text
+`Intake/HasPiece` && near(`Arm/Position`, `Arm/Target`, 1[in])
+```
+
 ## Functions
 
 | Function                   | Result                                                                    |
@@ -120,6 +144,7 @@ give, which may be unknown.
 | `max(a, b, …)`             | Largest of two or more values                                             |
 | `clamp(x, low, high)`      | `x` limited to `low` through `high`, undefined when `low` > `high`        |
 | `deadband(x, width)`       | `0` when `abs(x)` ≤ `width`, otherwise `x`                                |
+| `near(a, b, tolerance)`    | Whether `abs(a - b)` < `tolerance`, undefined when `tolerance` < `0`      |
 | `hypot(a, b, …)`           | Square root of the sum of squares                                         |
 | `sin(angle)`, `cos(angle)` | Sine and cosine                                                           |
 | `atan2(y, x)`              | Angle of the point `(x, y)`                                               |

@@ -8,11 +8,12 @@ Test cases shared by this library and DogLog's Java builders. Each JSON file is 
 	"name": "tracking-error-in-inches",
 	// In canonical text
 	"formula": "abs(`/Arm/Position` - `/Arm/Target`) - 2[in]",
-	// Optional: each input's unit, the result's unit, and `maxGap`, `gaps`, and `ranges`
+	// Optional: each input's unit and type, the result's unit, and `maxGap`, `gaps`, and `ranges`
 	"units": { "/Arm/Position": "m", "/Arm/Target": "m" },
+	"types": {},
 	"unit": "in",
 	"options": {},
-	// Each input's samples as [time in µs, value]
+	// Each input's samples as [time in µs, value], booleans are 1 or 0 and `null` is missing
 	"inputs": {
 		"/Arm/Position": [[0, 1]],
 		"/Arm/Target": [
@@ -26,6 +27,8 @@ Test cases shared by this library and DogLog's Java builders. Each JSON file is 
 		[20000, -2],
 	],
 	"outputUnit": "in",
+	// Optional: `boolean` when the result is true or false, `number` by default
+	"outputType": "number",
 }
 ```
 

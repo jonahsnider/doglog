@@ -67,7 +67,7 @@ A metadata unit that isn't recognized MUST be ignored, continuing to the entry's
 
 ### Requirement: Unit inference
 
-For numeric entries in general, Studio SHALL determine the unit from the `unit` field in the entry's metadata (or its `properties` field for recorded NT entries), then from unit words in the entry's name. An entry with neither MUST have no unit, and its values MUST be shown as logged.
+For numeric entries in general, Studio SHALL determine the unit from the `unit` field in the entry's metadata (or its `properties` field for recorded NT entries), then from unit words in the entry's name. A field of a WPILib struct MUST have the unit WPILib gives it, ex. `m` for a pose's `translation/x`, from the `@team581/log-formula` struct units. An entry with none of these MUST have no unit, and its values MUST be shown as logged.
 
 #### Scenario: Compound unit in a name
 
@@ -78,6 +78,11 @@ For numeric entries in general, Studio SHALL determine the unit from the `unit` 
 
 - **GIVEN** a numeric entry `/Elevator/Accel` with metadata `{"unit": "m/s^2"}`
 - **THEN** its unit is `m/s²`
+
+#### Scenario: WPILib struct field
+
+- **GIVEN** a `struct:Pose2d` entry `/Drive/Pose`
+- **THEN** `/Drive/Pose/translation/x` is in `m` and `/Drive/Pose/rotation/value` is in `rad`
 
 #### Scenario: No unit
 

@@ -1,8 +1,8 @@
 # @team581/log-formula
 
-Calculate numeric entries from other entries in robot logs, ex. acceleration from velocity, or a tracking error from a
-setpoint and a measurement. DogLog writes formulas into logs, and DogLog Studio and Fetch evaluate them with this
-library, so every app gets the same values.
+Calculate entries from other entries in robot logs, ex. acceleration from velocity, a tracking error from a setpoint
+and a measurement, or whether a mechanism is at its target. DogLog writes formulas into logs, and DogLog Studio and
+Fetch evaluate them with this library, so every app gets the same values.
 
 ## Install
 
@@ -25,7 +25,8 @@ evaluator.output; // { timestamps, values, length }
 ```
 
 Inputs and outputs are columns of timestamps (µs) and values. Call `sync()` again as samples arrive, and only the new
-values are calculated.
+values are calculated. Pass `types` to `check()` for boolean entries, whose values are `1` or `0`. A plan whose `type`
+is `boolean` outputs them the same way.
 
 ## Documentation
 

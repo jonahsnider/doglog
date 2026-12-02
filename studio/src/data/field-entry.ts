@@ -116,22 +116,27 @@ export class FieldEntry implements Entry {
 	readonly root: Entry;
 	/** Where the field is in the logged entry's values */
 	readonly path: readonly FieldKey[];
+	/** The unit WPILib's struct of this field has it in, see `structFieldUnit()` */
+	readonly unit: string | undefined;
+	private readonly unitMetadata: Readonly<Record<string, unknown>>;
 	private copy: Samples | undefined;
 	// How many of the logged entry's samples have been read, and its `rewrites` then
 	private read = 0;
 	private rewrites = 0;
 
-	constructor(root: Entry, path: readonly FieldKey[], type: string) {
+	constructor(root: Entry, path: readonly FieldKey[], type: string, unit?: string) {
 		this.name = `${root.name}/${path.join('/')}`;
 		this.type = type;
 		this.kind = getEntryKind(type);
 		this.root = root;
 		this.path = path;
+		this.unit = unit;
+		this.unitMetadata = unit === undefined ? noMetadata : { unit };
 	}
 
-	/** An array's metadata, like its unit, applies to its elements. Struct fields have none. */
+	/** An array's metadata, like its unit, applies to its elements. Struct fields only have the unit of WPILib's fields. */
 	get metadata(): Readonly<Record<string, unknown>> {
-		return this.path.every((key) => typeof key === 'number') ? this.root.metadata : noMetadata;
+		return this.path.every((key) => typeof key === 'number') ? this.root.metadata : this.unitMetadata;
 	}
 
 	get samples(): Samples {

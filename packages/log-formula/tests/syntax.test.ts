@@ -1,0 +1,13 @@
+import { expect, test } from 'vite-plus/test';
+import { format, parse } from '../src/index.ts';
+
+test('logical words are read as their symbols, which are canonical', () => {
+	const words = parse('not `A` < 2 and `B` or `C`');
+	const symbols = parse('!(`A` < 2) && `B` || `C`');
+	expect(format(words.formula!)).toBe('!(`/A` < 2) && `/B` || `/C`');
+	expect(format(symbols.formula!)).toBe(format(words.formula!));
+});
+
+test('logical words are reserved', () => {
+	expect(parse('and = `A`\nand').errors).toEqual([expect.objectContaining({ code: 'syntax' })]);
+});

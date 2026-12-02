@@ -1,3 +1,4 @@
+// oxlint-disable max-lines -- Checking a formula against its inputs and calculating it share the inputs' state
 import {
 	check,
 	createEvaluator,
@@ -7,10 +8,12 @@ import {
 	normalizePath,
 	parse,
 	type Series,
+	type ValueType,
 } from '@team581/log-formula';
 import type { DataSet } from '@/data/data-set';
 import type { Entry } from '@/data/data-store';
-import { findEntry, formulaType, NumberSamples, type Samples } from '@/data/samples';
+import type { EntryKind } from '@/data/entry-kind';
+import { createSamples, findEntry, formulaType, NumberSamples, type Samples } from '@/data/samples';
 import { inferUnit } from '@/data/units';
 
 /**
@@ -46,6 +49,7 @@ function addEntryPaths(expression: Expression, paths: Set<string>): void {
 			}
 			break;
 		case 'negate':
+		case 'not':
 			addEntryPaths(expression.operand, paths);
 			break;
 		case 'binary':
@@ -74,8 +78,12 @@ type Compiled = {
 	readonly key: string;
 	readonly problem: string | undefined;
 	readonly unit: string | undefined;
+	readonly type: ValueType;
 	readonly evaluator: Evaluator | undefined;
 };
+
+/** A boolean input's values as numbers, see `ComputedEntry.numbersOf()` */
+type BooleanNumbers = { numbers: Float64Array<ArrayBuffer>; length: number; rewrites: number };
 
 function unitMetadata(metadata: Readonly<Record<string, unknown>>): string | undefined {
 	const { unit } = metadata;
@@ -83,19 +91,20 @@ function unitMetadata(metadata: Readonly<Record<string, unknown>>): string | und
 }
 
 /**
- * A numeric entry calculated from other entries with a formula that was logged as a string entry with `formulaProperty`,
- * see the computed-entries spec. Values are calculated when they're read, and kept up to date as inputs get samples.
+ * A numeric or boolean entry calculated from other entries with a formula that was logged as a string entry with
+ * `formulaProperty`, see the computed-entries spec. Values are calculated when they're read, and kept up to date as
+ * inputs get samples.
  */
 export class ComputedEntry implements Entry {
 	readonly name: string;
 	readonly type = formulaType;
-	readonly kind = 'number';
 	/** The logged formulas, the latest is used for the whole source */
 	readonly formulas: Samples;
 	/** The formula entry's own metadata, see `metadata` */
 	logged: Readonly<Record<string, unknown>>;
 	private readonly data: Pick<DataSet, 'entries' | 'gaps'>;
-	private readonly output = new NumberSamples();
+	private output: Samples = new NumberSamples();
+	private readonly booleans = new Map<string, BooleanNumbers>();
 	private parsed: Parsed | undefined;
 	private compiled: Compiled | undefined;
 	// What `output` was calculated with, and the `rewrites` of each input then
@@ -122,6 +131,11 @@ export class ComputedEntry implements Entry {
 	get formula(): string | undefined {
 		const value = this.formulas.value(this.formulas.length - 1);
 		return typeof value === 'string' ? value : undefined;
+	}
+
+	/** A number, or a boolean when its formula's result is true or false */
+	get kind(): EntryKind {
+		return this.compile().type;
 	}
 
 	/** Why it has no values, ex. an error in its formula or a missing input */
@@ -151,6 +165,9 @@ export class ComputedEntry implements Entry {
 			this.evaluated = compiled;
 			this.rewrites.clear();
 			this.restart();
+			if (this.output instanceof NumberSamples === (compiled.type === 'boolean')) {
+				this.output = createSamples(compiled.type);
+			}
 		}
 		const { evaluator } = compiled;
 		if (evaluator === undefined) {
@@ -161,10 +178,7 @@ export class ComputedEntry implements Entry {
 		let rewritten = false;
 		for (const [index, path] of compiled.parsed.paths.entries()) {
 			const samples = compiled.inputs[index]!.samples;
-			// Checked to be numbers by `findProblem()`
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Numeric entries always have `NumberSamples`
-			const { numbers } = samples as NumberSamples;
-			inputs[path] = { timestamps: samples.timestamps, values: numbers, length: samples.length };
+			inputs[path] = { timestamps: samples.timestamps, values: this.numbersOf(path, samples), length: samples.length };
 			// Samples were trimmed, shifted, or inserted out of order
 			if (this.rewrites.has(path) && this.rewrites.get(path) !== samples.rewrites) {
 				rewritten = true;
@@ -179,11 +193,41 @@ export class ComputedEntry implements Entry {
 			this.restart();
 		}
 		const { output } = evaluator;
+		const boolean = compiled.type === 'boolean';
 		for (let index = this.copied; index < output.length; index++) {
-			this.output.push(output.timestamps[index]!, output.values[index]!);
+			const value = output.values[index]!;
+			// A boolean can't be missing, the previous value stays until the next one
+			if (!boolean) {
+				this.output.push(output.timestamps[index]!, value);
+			} else if (!Number.isNaN(value)) {
+				this.output.push(output.timestamps[index]!, value === 1);
+			}
 		}
 		this.copied = output.length;
 		return this.output;
+	}
+
+	/** An input's values as numbers, booleans are 1 or 0 */
+	private numbersOf(path: string, samples: Samples): ArrayLike<number> {
+		// Numeric entries always have `NumberSamples`, see `createSamples()`
+		if (samples instanceof NumberSamples) {
+			return samples.numbers;
+		}
+		let booleans = this.booleans.get(path);
+		if (booleans?.rewrites !== samples.rewrites || booleans.length > samples.length) {
+			booleans = { numbers: new Float64Array(samples.length), length: 0, rewrites: samples.rewrites };
+			this.booleans.set(path, booleans);
+		}
+		if (booleans.numbers.length < samples.length) {
+			const grown = new Float64Array(samples.length * 2);
+			grown.set(booleans.numbers.subarray(0, booleans.length));
+			booleans.numbers = grown;
+		}
+		for (let index = booleans.length; index < samples.length; index++) {
+			booleans.numbers[index] = samples.value(index) === true ? 1 : 0;
+		}
+		booleans.length = samples.length;
+		return booleans.numbers;
 	}
 
 	private restart(): void {
@@ -249,7 +293,15 @@ export class ComputedEntry implements Entry {
 		if (last?.parsed === parsed && last.key === key && inputs.every((input, index) => input === last.inputs[index])) {
 			return last;
 		}
-		const compiled = { parsed, inputs, key, problem: undefined, unit: undefined, evaluator: undefined };
+		const compiled = {
+			parsed,
+			inputs,
+			key,
+			problem: undefined,
+			unit: undefined,
+			type: 'number',
+			evaluator: undefined,
+		} as const;
 		this.compiled = { ...compiled, problem: this.findProblem(parsed, inputs, cyclic) };
 		if (this.compiled.problem !== undefined || parsed.formula === undefined) {
 			return this.compiled;
@@ -260,6 +312,7 @@ export class ComputedEntry implements Entry {
 				const input = findInput(this.data.entries, this.name, path);
 				return input && inferUnit(input);
 			},
+			types: (path) => (findInput(this.data.entries, this.name, path)?.kind === 'boolean' ? 'boolean' : undefined),
 			unit: unitMetadata(this.logged),
 		});
 		const [error] = plan.errors;
@@ -269,6 +322,7 @@ export class ComputedEntry implements Entry {
 						...compiled,
 						// Numbers without a unit have an empty label
 						unit: plan.unit?.label === '' ? undefined : plan.unit?.label,
+						type: plan.type,
 						evaluator: createEvaluator(plan, { gaps: this.data.gaps }),
 					}
 				: { ...compiled, problem: error.message };
@@ -289,9 +343,8 @@ export class ComputedEntry implements Entry {
 			if (input instanceof ComputedEntry && input.problem !== undefined) {
 				return `\`${input.name}\` can't be calculated.`;
 			}
-			// Numeric entries always have `NumberSamples`, see `createSamples()`
-			if (input.kind !== 'number') {
-				return `\`${input.name}\` isn't a number.`;
+			if (input.kind !== 'number' && input.kind !== 'boolean') {
+				return `\`${input.name}\` isn't a number or true or false.`;
 			}
 		}
 		return undefined;

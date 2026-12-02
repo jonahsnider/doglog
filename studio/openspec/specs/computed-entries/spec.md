@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Define computed entries: numeric entries whose values Studio calculates from other entries with a formula that robot code logs, ex. acceleration from velocity, or a tracking error from a setpoint and a measurement. Computed entries are shown, bound, and converted like logged entries, so every widget works with them. Formulas use the `@team581/log-formula` language, which defines their syntax, functions, and units.
+Define computed entries: numeric or boolean entries whose values Studio calculates from other entries with a formula that robot code logs, ex. acceleration from velocity, a tracking error from a setpoint and a measurement, or whether a mechanism is at its target. Computed entries are shown, bound, and converted like logged entries, so every widget works with them. Formulas use the `@team581/log-formula` language, which defines their syntax, functions, and units.
 
 ## Requirements
 
 ### Requirement: Computed entries from logged formulas
 
-A string entry with `doglog.formula` metadata of `1` SHALL be shown as a computed entry with the same name: a numeric entry whose values are calculated from its formula. A computed entry MUST be listed in the entry browser, searched, dragged, and bound like a logged numeric entry, and its type icon MUST mark it as computed. Hovering the icon MUST show the formula. When the formula entry was logged more than once, its latest formula MUST be used for the whole source.
+A string entry with `doglog.formula` metadata of `1` SHALL be shown as a computed entry with the same name, whose values are calculated from its formula. A computed entry MUST be listed in the entry browser, searched, dragged, and bound like a logged entry of its kind, and its type icon MUST mark it as computed. Hovering the icon MUST show the formula. When the formula entry was logged more than once, its latest formula MUST be used for the whole source.
 
 #### Scenario: Acceleration from velocity
 
@@ -30,6 +30,16 @@ A path in a formula SHALL name the entry with that name. When there isn't one, S
 
 - **GIVEN** a live session has `/Telemetry/Formulas/One`, `/Telemetry/Formulas/Two`, and `/Telemetry/Formulas/Three` with the formula `` `Formulas/One` + `Formulas/Two` ``
 - **THEN** `/Telemetry/Formulas/Three` is calculated from `/Telemetry/Formulas/One` and `/Telemetry/Formulas/Two`
+
+### Requirement: Boolean computed entries
+
+A computed entry whose formula's result is true or false, ex. a comparison, SHALL be a boolean entry, and logged boolean entries MAY be its inputs. When its result is missing, ex. while an input is `NaN`, it MUST have no sample then, so its previous value is shown until the next one.
+
+#### Scenario: At target
+
+- **GIVEN** `/Arm/AtTarget` has the formula ``near(`Arm/Position`, `Arm/Target`, 1[in]) && `Intake/HasPiece` `` where `/Intake/HasPiece` is a logged boolean
+- **THEN** the entry browser lists `/Arm/AtTarget` as a computed boolean entry
+- **AND** it's true only while the arm is within 1 in of its target and the intake has a piece
 
 ### Requirement: Values follow their inputs
 

@@ -1,11 +1,16 @@
 import { builtInFunctions, type FormulaFunction } from './functions.ts';
 import type { CompiledPlan, PlanNode } from './nodes.ts';
-import type { Expression, Formula, FormulaError, Span } from './syntax.ts';
+import { type Expression, type Formula, type FormulaError, isComparison, type Span } from './syntax.ts';
 import { describeUnit, noUnit, parseUnit, sameDimension, type Unit, unitOf } from './units.ts';
+
+/** What a formula's values are, booleans are 1 for true and 0 for false */
+export type ValueType = 'number' | 'boolean';
 
 export type CheckOptions = {
 	/** The unit of an entry by its path, which starts with `/`, ex. from its metadata. `undefined` when it isn't known. */
 	readonly units?: (path: string) => Unit | string | undefined;
+	/** The type of an entry by its path, numbers when `undefined` */
+	readonly types?: (path: string) => ValueType | undefined;
 	/** The unit to convert the result to */
 	readonly unit?: Unit | string;
 	/** Functions to add to the built-in ones, see `defineFunction()` */
@@ -16,8 +21,9 @@ export type CheckOptions = {
 export type Plan = {
 	/** Paths of the entries the formula uses, each starting with `/` */
 	readonly inputs: readonly string[];
-	/** The result's unit, `undefined` when it isn't known */
+	/** The result's unit, `undefined` when it isn't known or the result is a boolean */
 	readonly unit: Unit | undefined;
+	readonly type: ValueType;
 	/** Why it can't be evaluated, empty when it can */
 	readonly errors: readonly FormulaError[];
 };
@@ -41,12 +47,24 @@ type Checked = {
 	readonly unit: Unit | undefined;
 	/** Whether it's only numbers written without a unit, which take the unit of what they're combined with */
 	readonly bare: boolean;
+	readonly type: ValueType;
 };
 
 const kelvin = parseUnit('K')!;
 /** Functions that compare values, which work with units that have an offset like `°C` */
 const comparisons = new Set(['min', 'max', 'clamp']);
-const offsetMessage = '°C and °F can only be added, subtracted, or compared with min(), max(), or clamp()';
+const offsetMessage = '°C and °F can only be added, subtracted, compared, or passed to min(), max(), or clamp()';
+const isMissing = (values: readonly number[]) => values.some((value) => Number.isNaN(value));
+const tests = {
+	'<': (a: number, b: number) => a < b,
+	'<=': (a: number, b: number) => a <= b,
+	'>': (a: number, b: number) => a > b,
+	'>=': (a: number, b: number) => a >= b,
+	'==': (a: number, b: number) => a === b,
+	'!=': (a: number, b: number) => a !== b,
+	'&&': (a: number, b: number) => a !== 0 && b !== 0,
+	'||': (a: number, b: number) => a !== 0 || b !== 0,
+};
 
 /** Check a parsed formula's names, functions, and units, see `docs/language.md` */
 export function check(formula: Formula, options: CheckOptions = {}): Plan {
@@ -113,17 +131,36 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 		};
 	};
 
+	const expectType = (args: readonly Checked[], type: ValueType, span: Span, what: string) => {
+		if (args.some((arg) => arg.type !== type)) {
+			const message =
+				type === 'number' ? `True or false values can't be ${what}.` : `Only true or false values can be ${what}.`;
+			throw new CheckError('type', message, span);
+		}
+	};
+
+	/** A node that's 1 when `test` is true for its children, 0 when it's false, and missing when one of them is */
+	const addTest = (children: readonly number[], test: (a: number, b: number) => boolean) =>
+		addMap(children, (args) => (isMissing(args) ? Number.NaN : Number(test(args[0]!, args[1]!))));
+
 	const visit = (expression: Expression): Checked => {
 		switch (expression.type) {
 			case 'number': {
 				const unit = expression.unit === undefined ? undefined : parseUnitText(expression.unit, expression);
 				const value = unit === undefined ? expression.value : expression.value * unit.scale + unit.offset;
-				return { node: add({ kind: 'constant', value, inputs: [] }), unit, bare: unit === undefined };
+				return { node: add({ kind: 'constant', value, inputs: [] }), unit, bare: unit === undefined, type: 'number' };
 			}
 			case 'entry': {
 				let input = inputs.indexOf(expression.path);
 				if (input === -1) {
 					input = inputs.push(expression.path) - 1;
+				}
+				if (options.types?.(expression.path) === 'boolean') {
+					if (expression.unit !== undefined) {
+						throw new CheckError('type', `\`${expression.path}\` is true or false, it can't have a unit.`, expression);
+					}
+					const node = add({ kind: 'input', input, scale: 1, offset: 0, inputs: [input] });
+					return { node, unit: undefined, bare: false, type: 'boolean' };
 				}
 				const given = options.units?.(expression.path);
 				const unit =
@@ -133,7 +170,7 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 							: given
 						: parseUnitText(expression.unit, expression);
 				const node = add({ kind: 'input', input, scale: unit?.scale ?? 1, offset: unit?.offset ?? 0, inputs: [input] });
-				return { node, unit, bare: false };
+				return { node, unit, bare: false, type: 'number' };
 			}
 			case 'name': {
 				const checked = names.get(expression.name);
@@ -144,8 +181,17 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 			}
 			case 'negate': {
 				const operand = visit(expression.operand);
+				expectType([operand], 'number', expression, 'negated with -');
 				rejectOffset([operand], expression);
 				return { ...operand, node: addMap([operand.node], ([value]) => -value!) };
+			}
+			case 'not': {
+				const operand = visit(expression.operand);
+				expectType([operand], 'boolean', expression, 'negated with !');
+				return {
+					...operand,
+					node: addMap([operand.node], ([value]) => (isMissing([value!]) ? Number.NaN : Number(value === 0))),
+				};
 			}
 			case 'binary':
 				return visitBinary(expression);
@@ -158,7 +204,28 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 		const left = visit(expression.left);
 		const right = visit(expression.right);
 		const bare = left.bare && right.bare;
-		switch (expression.operator) {
+		const { operator } = expression;
+		if (operator === '&&' || operator === '||') {
+			expectType([left, right], 'boolean', expression, `combined with ${operator}`);
+			const node = addTest([left.node, right.node], tests[operator]);
+			return { node, unit: undefined, bare: false, type: 'boolean' };
+		}
+		if ((operator === '==' || operator === '!=') && left.type === 'boolean' && right.type === 'boolean') {
+			const node = addTest([left.node, right.node], tests[operator]);
+			return { node, unit: undefined, bare: false, type: 'boolean' };
+		}
+		if (left.type === 'boolean' || right.type === 'boolean') {
+			const message = isComparison(operator)
+				? `A true or false value can only be compared with another one.`
+				: `True or false values can't be used with ${operator}.`;
+			throw new CheckError('type', message, expression);
+		}
+		if (isComparison(operator)) {
+			const same = sameUnits([left, right], expression, "Can't compare", false);
+			const node = addTest(same.nodes, tests[operator]);
+			return { node, unit: undefined, bare: false, type: 'boolean' };
+		}
+		switch (operator) {
 			case '+':
 			case '-': {
 				const verb = expression.operator === '+' ? 'add' : 'subtract';
@@ -167,7 +234,7 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 				const node = addMap([a, b], expression.operator === '+' ? ([x, y]) => x! + y! : ([x, y]) => x! - y!);
 				// Values with an offset are in kelvin once they're added, ex. the difference of two temperatures
 				const unit = same.unit !== undefined && same.unit.offset !== 0 ? kelvin : same.unit;
-				return { node, unit: bare ? undefined : unit, bare };
+				return { node, unit: bare ? undefined : unit, bare, type: 'number' };
 			}
 			case '*':
 			case '/': {
@@ -180,7 +247,7 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 						? undefined
 						: unitOf([...a.factors, ...b.factors.map(([symbol, power]): [string, number] => [symbol, power * sign])]);
 				const node = addMap([left.node, right.node], sign === 1 ? ([x, y]) => x! * y! : ([x, y]) => x! / y!);
-				return { node, unit: bare ? undefined : unit, bare };
+				return { node, unit: bare ? undefined : unit, bare, type: 'number' };
 			}
 			case '^': {
 				rejectOffset([left, right], expression);
@@ -199,7 +266,7 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 					}
 					unit = unitOf(unit.factors.map(([symbol, exponent]) => [symbol, exponent * power]));
 				}
-				return { node: addMap([left.node, right.node], ([x, y]) => x! ** y!), unit, bare };
+				return { node: addMap([left.node, right.node], ([x, y]) => x! ** y!), unit, bare, type: 'number' };
 			}
 		}
 	};
@@ -225,7 +292,9 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 			);
 		}
 		const args = expression.arguments.map(visit);
+		expectType(args, 'number', expression, `passed to ${definition.name}()`);
 		const bare = args.every((arg) => arg.bare);
+		const type = definition.result ?? 'number';
 		if (!comparisons.has(definition.name)) {
 			rejectOffset(args, expression);
 		}
@@ -241,13 +310,16 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 			throw new CheckError('unit', result.endsWith('.') ? result : `${result}.`, expression);
 		}
 		if ('apply' in definition) {
-			return { node: addMap(children, definition.apply), unit: bare ? undefined : result, bare };
+			if (type === 'boolean') {
+				return { node: addMap(children, definition.apply), unit: undefined, bare: false, type };
+			}
+			return { node: addMap(children, definition.apply), unit: bare ? undefined : result, bare, type };
 		}
 		if (children.every((child) => nodes[child]!.inputs.length === 0)) {
 			throw new CheckError('no-entries', `${definition.name}() needs a value from an entry.`, expression);
 		}
 		const node = add({ kind: 'state', children, create: definition.create, inputs: inputsOf(children) });
-		return { node, unit: result, bare: false };
+		return { node, unit: type === 'boolean' ? undefined : result, bare: false, type };
 	};
 
 	try {
@@ -270,6 +342,9 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 
 		let unit = result.unit;
 		const wanted = typeof options.unit === 'string' ? parseUnit(options.unit) : options.unit;
+		if (wanted !== undefined && result.type === 'boolean') {
+			throw new CheckError('type', `The result is true or false, it can't be in ${wanted.label}.`, formula.result);
+		}
 		if (wanted !== undefined) {
 			if (unit !== undefined && !sameDimension(unit, wanted)) {
 				throw new CheckError(
@@ -282,12 +357,12 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 		}
 		const scale = result.unit === undefined ? 1 : (unit?.scale ?? 1);
 		const offset = result.unit === undefined ? 0 : (unit?.offset ?? 0);
-		const plan: Plan = { inputs, unit, errors: [] };
+		const plan: Plan = { inputs, unit, type: result.type, errors: [] };
 		compiledPlans.set(plan, { nodes, inputCount: inputs.length, scale, offset });
 		return plan;
 	} catch (error) {
 		if (error instanceof CheckError) {
-			return { inputs, unit: undefined, errors: [error.error] };
+			return { inputs, unit: undefined, type: 'number', errors: [error.error] };
 		}
 		throw error;
 	}

@@ -42,6 +42,7 @@ turning left then right adds up instead of cancelling.
      `s`, `A`, `K`, and `rad`. Values with an unknown unit are passed as they are.
    - `reset` is called at each [gap](evaluation.md#gaps).
    - A function without state has `apply(args)` instead of `create`.
+   - `result: 'boolean'` makes it return true or false, as `1` or `0`. Arguments are always numbers.
 
 2. Pass it when checking formulas:
 

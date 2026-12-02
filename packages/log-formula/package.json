@@ -1,7 +1,7 @@
 {
 	"name": "@team581/log-formula",
 	"version": "0.0.0",
-	"description": "Calculate numeric entries from other entries in robot logs",
+	"description": "Calculate entries from other entries in robot logs",
 	"homepage": "https://github.com/jonahsnider/doglog/tree/main/packages/log-formula#readme",
 	"license": "MIT",
 	"author": {

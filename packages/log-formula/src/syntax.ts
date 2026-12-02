@@ -18,7 +18,15 @@ export type Call = Span & { readonly type: 'call'; readonly name: string; readon
 
 export type Negation = Span & { readonly type: 'negate'; readonly operand: Expression };
 
-export type BinaryOperator = '+' | '-' | '*' | '/' | '^';
+/** `!x` or `not x` */
+export type Not = Span & { readonly type: 'not'; readonly operand: Expression };
+
+export type ComparisonOperator = '<' | '<=' | '>' | '>=' | '==' | '!=';
+
+/** Logical operators in canonical form, `and` and `or` are read as `&&` and `||` */
+export type LogicalOperator = '&&' | '||';
+
+export type BinaryOperator = '+' | '-' | '*' | '/' | '^' | ComparisonOperator | LogicalOperator;
 
 export type BinaryOperation = Span & {
 	readonly type: 'binary';
@@ -27,7 +35,7 @@ export type BinaryOperation = Span & {
 	readonly right: Expression;
 };
 
-export type Expression = NumberLiteral | EntryReference | NameReference | Call | Negation | BinaryOperation;
+export type Expression = NumberLiteral | EntryReference | NameReference | Call | Negation | Not | BinaryOperation;
 
 /** A line that names a value, ex. `gyro = 2 * x` */
 export type Definition = Span & { readonly name: string; readonly value: Expression };
@@ -42,6 +50,7 @@ export type FormulaError = Span & {
 		| 'unknown-function'
 		| 'arguments'
 		| 'unit'
+		| 'type'
 		| 'undefined-name'
 		| 'duplicate-name'
 		| 'no-entries';
@@ -51,6 +60,23 @@ export type FormulaError = Span & {
 export type ParseResult =
 	| { readonly formula: Formula; readonly errors: readonly [] }
 	| { readonly formula: undefined; readonly errors: readonly FormulaError[] };
+
+const comparisonOperators: ReadonlySet<string> = new Set<ComparisonOperator>(['<', '<=', '>', '>=', '==', '!=']);
+const words: Readonly<Record<string, LogicalOperator>> = { and: '&&', or: '||' };
+
+/** Whether `operator` compares two values, giving true or false */
+export function isComparison(operator: BinaryOperator): operator is ComparisonOperator {
+	return comparisonOperators.has(operator);
+}
+
+class ParseError extends Error {
+	readonly span: Span;
+
+	constructor(message: string, span: Span) {
+		super(message);
+		this.span = span;
+	}
+}
 
 /** An entry's path with a leading `/` */
 export function normalizePath(path: string): string {
@@ -77,6 +103,15 @@ export function parse(text: string): ParseResult {
 		return unit === null ? {} : { unit: slice(unit).slice(1, -1).trim() };
 	};
 	const expressions = (node: SyntaxNode) => node.getChildren('Expression');
+	const operatorOf = (left: SyntaxNode, right: SyntaxNode): BinaryOperator => {
+		const operator = text.slice(left.to, right.from).trim();
+		return (words[operator] ?? operator) as BinaryOperator;
+	};
+	// Parentheses aren't nodes of their own, so a comparison inside them isn't a direct child
+	const comparesValues = (node: SyntaxNode): boolean => {
+		const [left, right] = expressions(node);
+		return node.name === 'BinaryExpression' && isComparison(operatorOf(left!, right!));
+	};
 
 	const convert = (node: SyntaxNode): Expression => {
 		const span = { from: node.from, to: node.to };
@@ -100,9 +135,14 @@ export function parse(text: string): ParseResult {
 				return convert(expressions(node)[0]!);
 			case 'UnaryExpression':
 				return { type: 'negate', operand: convert(expressions(node)[0]!), ...span };
+			case 'NotExpression':
+				return { type: 'not', operand: convert(expressions(node)[0]!), ...span };
 			case 'BinaryExpression': {
 				const [left, right] = expressions(node) as [SyntaxNode, SyntaxNode];
-				const operator = text.slice(left.to, right.from).trim() as BinaryOperator;
+				const operator = operatorOf(left, right);
+				if (isComparison(operator) && [left, right].some((side) => comparesValues(side))) {
+					throw new ParseError("Comparisons can't be chained, ex. write `a < b && b < c`.", span);
+				}
 				return { type: 'binary', operator, left: convert(left), right: convert(right), ...span };
 			}
 			default:
@@ -111,24 +151,53 @@ export function parse(text: string): ParseResult {
 	};
 
 	const top = tree.topNode;
-	const definitions = top.getChildren('Definition').map((node): Definition => {
-		return {
-			name: slice(node.getChild('Identifier')!),
-			value: convert(expressions(node)[0]!),
-			from: node.from,
-			to: node.to,
-		};
-	});
-	return { formula: { definitions, result: convert(expressions(top).at(-1)!) }, errors: [] };
+	try {
+		const definitions = top.getChildren('Definition').map((node): Definition => {
+			return {
+				name: slice(node.getChild('Identifier')!),
+				value: convert(expressions(node)[0]!),
+				from: node.from,
+				to: node.to,
+			};
+		});
+		return { formula: { definitions, result: convert(expressions(top).at(-1)!) }, errors: [] };
+	} catch (error) {
+		if (error instanceof ParseError) {
+			return { formula: undefined, errors: [{ code: 'syntax', message: error.message, ...error.span }] };
+		}
+		throw error;
+	}
 }
 
-const precedence = { '+': 1, '-': 1, '*': 2, '/': 2, negate: 3, '^': 4 } as const;
+const precedence = {
+	'||': 1,
+	'&&': 2,
+	not: 3,
+	'<': 4,
+	'<=': 4,
+	'>': 4,
+	'>=': 4,
+	'==': 4,
+	'!=': 4,
+	'+': 5,
+	'-': 5,
+	'*': 6,
+	'/': 6,
+	negate: 7,
+	'^': 8,
+} as const;
+const atom = 9;
 
 function precedenceOf(expression: Expression): number {
-	if (expression.type === 'binary') {
-		return precedence[expression.operator];
+	switch (expression.type) {
+		case 'binary':
+			return precedence[expression.operator];
+		case 'negate':
+		case 'not':
+			return precedence[expression.type];
+		default:
+			return atom;
 	}
-	return expression.type === 'negate' ? precedence.negate : 5;
 }
 
 /** A formula's text, canonical when the formula has no definitions, see `docs/language.md` */
@@ -157,13 +226,18 @@ function formatExpression(expression: Expression): string {
 			return `${expression.name}(${expression.arguments.map(formatExpression).join(', ')})`;
 		case 'negate':
 			return `-${wrap(expression.operand, precedenceOf(expression.operand) < precedence.negate)}`;
+		case 'not': {
+			// Parentheses make what's negated clear, ex. `!(a < b)`, though only `&&` and `||` need them
+			const operand = precedenceOf(expression.operand);
+			return `!${wrap(expression.operand, operand < precedence.negate && operand !== precedence.not)}`;
+		}
 		case 'binary': {
 			const own = precedence[expression.operator];
 			const left = precedenceOf(expression.left);
 			const right = precedenceOf(expression.right);
-			// `^` groups from the right, the others from the left
+			// `^` groups from the right, comparisons don't chain, and the others group from the left
 			const power = expression.operator === '^';
-			const leftParentheses = power ? left <= own : left < own;
+			const leftParentheses = power || isComparison(expression.operator) ? left <= own : left < own;
 			const rightParentheses = power ? right < precedence.negate : right <= own;
 			return `${wrap(expression.left, leftParentheses)} ${expression.operator} ${wrap(expression.right, rightParentheses)}`;
 		}

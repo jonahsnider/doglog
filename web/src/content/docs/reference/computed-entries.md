@@ -12,7 +12,7 @@ head:
       content: noindex
 ---
 
-A computed entry is a number that DogLog Studio calculates from other entries with a formula. Your robot logs only the formula, once, and Studio calculates the values when you open the log or watch a live session.
+A computed entry is a number, or true or false, that DogLog Studio calculates from other entries with a formula. Your robot logs only the formula, once, and Studio calculates the values when you open the log or watch a live session.
 
 ## Logging a computed entry
 
@@ -55,6 +55,32 @@ Studio reads each input's unit from its unit metadata, or from its name, ex. `Ve
 DogLog.computed("Drive/HeadingContinuous", unwrap(entry("Gyro/Yaw", Degrees)));
 ```
 
+## Conditions
+
+Compare formulas to make a `Condition`, a computed entry that's true or false:
+
+```java
+DogLog.computed(
+    "Arm/AtTarget",
+    entry("Arm/Position").isNear(entry("Arm/Target"), Inches.of(1))
+        .and(Condition.entry("Intake/HasPiece")));
+```
+
+- Compare with `lessThan()`, `lessThanOrEqualTo()`, `greaterThan()`, `greaterThanOrEqualTo()`, `isEqualTo()`, and `isNotEqualTo()`. Values are converted to the same unit first, like with `plus()`.
+- `isNear(other, tolerance)` is true when the values are less than `tolerance` apart. Use it instead of `isEqualTo()` for measured values. Angles aren't wrapped, so compare `wrap(a.minus(b))` with 0 to handle ±180°.
+- `Condition.entry()` reads a logged boolean, and `and()`, `or()`, and `not()` combine conditions.
+
+## Struct fields
+
+Each field of a logged struct is an entry, ex. `Drive/Pose/translation/x` for the X position of a `Pose2d` logged to `Drive/Pose`. Studio knows the units of WPILib's structs, so poses are in meters and rotations in radians:
+
+```java
+// Within 2 inches of the target X position, logged in meters
+DogLog.computed(
+    "Drive/AtTargetX",
+    entry("Drive/Pose/translation/x").isNear(entry("Auto/Target/translation/x"), Inches.of(2)));
+```
+
 ## Functions
 
 | Function                    | Result                                                          |
@@ -67,12 +93,13 @@ DogLog.computed("Drive/HeadingContinuous", unwrap(entry("Gyro/Yaw", Degrees)));
 | `sin`, `cos`, `atan2(y, x)` | Trigonometry, angles need a known unit                          |
 | `wrap`, `unwrap`            | An angle wrapped to a half turn either way, or counting past it |
 | `derivative`, `integral`    | Rate of change per second, or sum over time in seconds          |
+| `isNear(other, tolerance)`  | Whether two values are less than `tolerance` apart              |
 
 ## How values are calculated
 
 - A computed entry has a value each time one of its inputs is logged, once every input has been logged. Inputs hold their latest value between samples.
 - `derivative` and `integral` start over after a gap longer than 0.5 s, or a disconnect in a live session.
-- Undefined results, like dividing by zero, have no value, and graphs break the line there.
+- Undefined results, like dividing by zero, have no value, and graphs break the line there. A condition keeps its previous value until it's defined again.
 - Computed entries can use other computed entries.
 
 When a formula can't be calculated, ex. its input wasn't logged, Studio marks the entry with a warning icon. Hover the icon to see the formula and the problem.

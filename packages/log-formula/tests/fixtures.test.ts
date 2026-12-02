@@ -1,17 +1,19 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vite-plus/test';
-import { check, createEvaluator, type EvaluateOptions, format, parse } from '../src/index.ts';
+import { check, createEvaluator, type EvaluateOptions, format, parse, type ValueType } from '../src/index.ts';
 
 type Fixture = {
 	name: string;
 	formula: string;
 	units?: Record<string, string>;
+	types?: Record<string, ValueType>;
 	unit?: string;
 	options?: EvaluateOptions;
-	inputs?: Record<string, [number, number][]>;
+	inputs?: Record<string, [number, number | null][]>;
 	output?: [number, number | null][];
 	outputUnit?: string | null;
+	outputType?: ValueType;
 	errors?: { code: string; from: number; to: number }[];
 };
 
@@ -23,8 +25,9 @@ for (const file of files) {
 	describe(file, () => {
 		test.each(fixtures.map((fixture) => [fixture.name, fixture] as const))('%s', (_, fixture) => {
 			const parsed = parse(fixture.formula);
+			const types = (entry: string) => fixture.types?.[entry];
 			if (fixture.errors !== undefined) {
-				const errors = parsed.formula === undefined ? parsed.errors : check(parsed.formula).errors;
+				const errors = parsed.formula === undefined ? parsed.errors : check(parsed.formula, { types }).errors;
 				expect(errors.map(({ code, from, to }) => ({ code, from, to }))).toEqual(fixture.errors);
 				return;
 			}
@@ -33,10 +36,12 @@ for (const file of files) {
 
 			const plan = check(parsed.formula!, {
 				units: (entry) => fixture.units?.[entry],
+				types,
 				...(fixture.unit !== undefined && { unit: fixture.unit }),
 			});
 			expect(plan.errors).toEqual([]);
 			expect(plan.unit?.label ?? null).toBe(fixture.outputUnit);
+			expect(plan.type).toBe(fixture.outputType ?? 'number');
 
 			const evaluator = createEvaluator(plan, fixture.options);
 			evaluator.sync(
@@ -45,7 +50,7 @@ for (const file of files) {
 						entry,
 						{
 							timestamps: samples.map(([time]) => time),
-							values: samples.map(([, value]) => value),
+							values: samples.map(([, value]) => value ?? Number.NaN),
 							length: samples.length,
 						},
 					]),
