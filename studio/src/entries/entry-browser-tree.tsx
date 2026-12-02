@@ -96,7 +96,11 @@ let handledSearchFocus = 0;
 export function EntryTree({ edited }: { edited: EditedWidget | undefined }) {
 	const mobile = useMobileLayout();
 	const source = useSource();
-	const { entries: allEntries, partial } = useMergedEntries();
+	// Rendering thousands of rows can take longer than a frame, so new entries render in the background instead of
+	// holding up the graphs, ex. when a log loads
+	const merged = useMergedEntries();
+	const allEntries = useDeferredValue(merged.entries);
+	const partial = useDeferredValue(merged.partial);
 	const editedType = edited?.type;
 	const entries = editedType ? allEntries.filter((entry) => acceptsEntry(editedType, entry)) : allEntries;
 	const [query, setQuery] = useState('');
