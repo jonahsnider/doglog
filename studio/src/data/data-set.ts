@@ -1,10 +1,13 @@
 // oxlint-disable max-lines -- Moving and copying data sets for other windows is kept with the data they change
 import type { ProtobufValue } from 'wpilog-parser';
 import type { StructDeclaration } from 'wpilib-struct';
+import { ComputedEntry } from '@/data/computed-entry';
 import type { Entry, TimeRange } from '@/data/data-store';
 import { type FieldKey, FieldEntry, protobufFieldType, structFieldType } from '@/data/field-entry';
 import {
 	createSamples,
+	formulaProperty,
+	formulaType,
 	fromTransfer,
 	getEntryKind,
 	protobufMessage,
@@ -85,11 +88,17 @@ export class DataSet {
 	/** Add an entry, or replace it with an empty entry if its type changed. Updates the entry's metadata when `metadata` is given. */
 	addEntry(
 		name: string,
-		type: string,
-		samples = createSamples(getEntryKind(type)),
+		loggedType: string,
+		samples = createSamples(getEntryKind(loggedType)),
 		metadata?: Record<string, unknown>,
 	): Entry {
 		const existing = this.entries.get(name);
+		// Formulas are string entries marked in their metadata, values without metadata keep what the entry is
+		const type =
+			loggedType === 'string' &&
+			(metadata === undefined ? existing?.type === formulaType : metadata[formulaProperty] === 1)
+				? formulaType
+				: loggedType;
 		// A logged entry replaces a field entry with the same name
 		if (existing?.type === type && !(existing instanceof FieldEntry)) {
 			if (metadata !== undefined) {
@@ -101,7 +110,11 @@ export class DataSet {
 			this.removeFields(existing);
 		}
 
-		const entry: Entry = { name, type, kind: getEntryKind(type), samples, metadata: metadata ?? {} };
+		// The logged formulas of a computed entry are its own samples
+		const entry: Entry =
+			type === formulaType
+				? new ComputedEntry(name, samples, metadata ?? {}, this)
+				: { name, type, kind: getEntryKind(type), samples, metadata: metadata ?? {} };
 		this.entries.set(name, entry);
 		if (protobufMessage(type) !== undefined) {
 			this.protobufs.set(entry, { checked: 0, fields: new Map() });
@@ -151,7 +164,7 @@ export class DataSet {
 
 	/** Add a sample to an entry's history, dropping the oldest history once it gets too large */
 	addSample(entry: Entry, timestamp: number, value: Value): void {
-		entry.samples.push(timestamp, value);
+		(entry instanceof ComputedEntry ? entry.formulas : entry.samples).push(timestamp, value);
 		this.extendTimeRange(timestamp, timestamp);
 
 		this.sampleCount++;
@@ -247,13 +260,15 @@ export class DataSet {
 		);
 		return {
 			// oxlint-disable-next-line oxc/no-map-spread -- Each entry is copied anyway, to send to the other window
-			entries: logged.map(({ name, type, samples, metadata, embeddedLog, device }) => ({
+			entries: logged.map((entry) => ({
 				// The other window names devices itself
-				name: device?.original ?? name,
-				type,
-				samples: samples.copy().toTransfer(),
-				metadata,
-				...(embeddedLog && { embeddedLog }),
+				name: entry.device?.original ?? entry.name,
+				type: entry.type,
+				// Computed entries are calculated again there
+				...(entry instanceof ComputedEntry
+					? { samples: entry.formulas.copy().toTransfer(), metadata: entry.logged }
+					: { samples: entry.samples.copy().toTransfer(), metadata: entry.metadata }),
+				...(entry.embeddedLog && { embeddedLog: entry.embeddedLog }),
 			})),
 			structSchemas: [...this.structSchemas],
 			gaps: [...this.gaps],
@@ -292,6 +307,9 @@ export class DataSet {
 			if (entry instanceof FieldEntry) {
 				// Roots sort before their fields, which stay lazy and read the copied samples.
 				copy = new FieldEntry(replay.entries.get(entry.root.name)!, entry.path, entry.type);
+			} else if (entry instanceof ComputedEntry) {
+				// Calculated again from the copied inputs
+				copy = new ComputedEntry(entry.name, entry.formulas.copy(), entry.logged, replay);
 			} else {
 				const from = entry.samples;
 				const samples = histories.get(from) ?? from.copy();
@@ -313,10 +331,11 @@ export class DataSet {
 	}
 
 	// Mechanism2d entries share their `.type` entry's samples, which must only be counted and trimmed once.
-	// Field entries copy their samples from logged entries as they're read, and start over when those are trimmed.
+	// Field and computed entries make their samples from logged entries as they're read, and start over when those are
+	// trimmed. Computed entries' logged samples are their formulas.
 	private uniqueSamples(): Samples[] {
 		const logged = [...this.entries.values()].filter((entry) => !(entry instanceof FieldEntry));
-		return [...new Set(logged.map((entry) => entry.samples))];
+		return [...new Set(logged.map((entry) => (entry instanceof ComputedEntry ? entry.formulas : entry.samples)))];
 	}
 
 	/** Drop the oldest history if there's too much, ex. after adding a restored live session's samples directly */

@@ -86,7 +86,7 @@ For numeric entries in general, Studio SHALL determine the unit from the `unit` 
 
 ### Requirement: Recognized units
 
-Studio SHALL recognize units of length (`m`, `cm`, `mm`, `in`, `ft`), angle (radians, degrees, rotations), time (`s`, `ms`, `µs`, `min`), voltage (`V`, `mV`), current (`A`, `mA`), and temperature (`°C`, `°F`, `K`), ignoring case and allowing plurals, and lengths and angles per time or per time squared, written `m/s`, `meters per second`, `MetersPerSec`, or `MetersPerSecSquared`. `rpm` and `rps` MUST be read as rotations per minute and per second.
+Studio SHALL recognize the units of the `@team581/log-formula` language, ignoring case and allowing plurals, ex. `m`, `in`, `deg`, `rot`, `ms`, `V`, `A`, `°C`, `kg`, and `N`. Units combine with `*`, `/`, and powers, ex. `m/s^2` or `N*m`, also written `meters per second`, `MetersPerSec`, or `MetersPerSecSquared`. `rpm` and `rps` MUST be read as rotations per minute and per second.
 
 #### Scenario: RPM
 
@@ -95,7 +95,7 @@ Studio SHALL recognize units of length (`m`, `cm`, `mm`, `in`, `ft`), angle (rad
 
 ### Requirement: Unit words in names
 
-Unit words in names SHALL NOT match single letters, `in`, or `min`, since they're usually ordinary words.
+Unit words in names SHALL NOT match single letters, plurals of single letters, `in`, or `min`, since they're usually ordinary words.
 
 #### Scenario: Words that aren't units
 

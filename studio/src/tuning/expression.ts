@@ -1,5 +1,5 @@
 import { Fraction } from 'fraction.js';
-import { convertUnit, parseUnit, type Unit } from '@/data/units';
+import { convertUnit, parseUnit, sameDimension, type Unit } from '@/data/units';
 
 // A number, with the unit right after it if there's one, ex. `5 ft` or `6 ft/s` (a `/` with no letter after it divides)
 const tokenPattern =
@@ -17,7 +17,7 @@ function exactNumber(text: string): Fraction {
 /** A number typed with a unit, converted to `to`. `undefined` if they don't measure the same thing. */
 function convertedNumber(number: string, unitText: string, to: Unit | undefined): Fraction | undefined {
 	const from = parseUnit(unitText);
-	if (from === undefined || to === undefined || from.measure !== to.measure) {
+	if (from === undefined || to === undefined || !sameDimension(from, to)) {
 		return undefined;
 	}
 	// Conversions aren't exact anyway, ex. degrees to radians, and the shortest decimal of the double keeps its value

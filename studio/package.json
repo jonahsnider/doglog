@@ -65,6 +65,7 @@
 		"@tauri-apps/plugin-opener": "2.7.3",
 		"@tauri-apps/plugin-updater": "2.14.1",
 		"@team581/astryx-theme": "1.2.1",
+		"@team581/log-formula": "workspace:*",
 		"@ui-sdk/core": "0.1.0-beta.23",
 		"@ui-sdk/react": "0.1.0-beta.23",
 		"change-case": "5.4.4",

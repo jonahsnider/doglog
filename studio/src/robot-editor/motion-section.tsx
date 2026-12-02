@@ -2,7 +2,7 @@
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Selector } from '@astryxdesign/core/Selector';
 import { type Entry, useEntry } from '@/data/data-store';
-import { inferAngleUnit, inferUnit } from '@/data/units';
+import { inferAngleUnit, inferUnit, isLength } from '@/data/units';
 import { FieldPair, InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields';
 import { axisStep } from '@/robot-editor/motion';
 import { round } from '@/robot-editor/part-edits';
@@ -44,7 +44,7 @@ function entryUnit(axis: TransformAxis, entry: Entry | undefined): string {
 		return entry ? inferAngleUnit(entry) : 'radians';
 	}
 	const unit = entry && inferUnit(entry);
-	return unit?.measure === 'length' ? unit.label : 'meters';
+	return unit && isLength(unit) ? unit.label : 'meters';
 }
 
 type Change = (update: (json: PartJson) => PartJson) => void;

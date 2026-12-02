@@ -5,7 +5,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import * as z from 'zod';
 import type { Entry } from '@/data/data-store';
 import { structField } from '@/data/struct-fields';
-import { inferAngleUnit, inferUnit, toRadians } from '@/data/units';
+import { inferAngleUnit, inferUnit, isLength, toRadians } from '@/data/units';
 import { type NodeReference, referencesOf } from '@/three/node-tree';
 import {
 	angleUnits,
@@ -152,7 +152,7 @@ export function axisUnit(
 		return unit === 'inches' ? { scale: 0.0254, label: 'in' } : { scale: 1, label: 'm' };
 	}
 	const inferred = entry && inferUnit(entry);
-	return inferred?.measure === 'length' ? { scale: inferred.scale, label: inferred.label } : { scale: 1, label: 'm' };
+	return inferred && isLength(inferred) ? { scale: inferred.scale, label: inferred.label } : { scale: 1, label: 'm' };
 }
 
 /** A part's move from rest in degrees or meters, for its `value` on its axis in its unit, clamped to its limits */

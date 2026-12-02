@@ -202,7 +202,7 @@ packageExtensionsChecksum: sha256-OxAKNAr6Las4d5pj+Dw/QVb3MWbKIx3U1a12i1ItCTA=
 patchedDependencies:
   '@astryxdesign/core@0.7.17': 318bc98f276f0ee86a591d62021e305c666416fc3465be73ff1af6dc8fee493d
   '@convex-dev/auth@2.1.0': df8ebdd7112e66d3d21fdd9fdb0742e3fce502dd098904fa441ff2548c67239a
-  '@ntcore-ts/client@2.0.0': a811b3789e62cd74e466c2abf81d4ac45bffdd3f18e8c2671d341fcb063c4643
+  '@ntcore-ts/client@2.0.0': b4b041ac763b9a71d9e531e3e830be404ff26b31993ae630849fd68770331107
   '@tanstack/store': 64cb2afef9922ab9d26a86b6f2d286c58682094f87d219b442a01fe7f92dc1b7
   js-aruco2@2.0.0: 0d3780b292d104d27be84cdd204d07eaa7b88244665cd591e94b049632bb45bc
 
@@ -346,7 +346,7 @@ importers:
         version: 4.5.1(@types/node@26.6.11)
       '@ntcore-ts/client':
         specifier: 2.0.0
-        version: 2.0.0(patch_hash=a811b3789e62cd74e466c2abf81d4ac45bffdd3f18e8c2671d341fcb063c4643)
+        version: 2.0.0(patch_hash=b4b041ac763b9a71d9e531e3e830be404ff26b31993ae630849fd68770331107)
       '@react-three/drei':
         specifier: 10.7.9
         version: 10.7.9(@react-three/fiber@9.8.2(@types/react@19.3.3)(@types/three@0.187.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0))(@types/react@19.3.3)(@types/three@0.187.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
@@ -413,6 +413,9 @@ importers:
       '@team581/astryx-theme':
         specifier: 1.2.1
         version: 1.2.1(@astryxdesign/cli@0.7.17(@astryxdesign/core@0.7.17(patch_hash=318bc98f276f0ee86a591d62021e305c666416fc3465be73ff1af6dc8fee493d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.17(patch_hash=318bc98f276f0ee86a591d62021e305c666416fc3465be73ff1af6dc8fee493d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.85.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
+      '@team581/log-formula':
+        specifier: workspace:*
+        version: link:../packages/log-formula
       '@ui-sdk/core':
         specifier: 0.1.0-beta.23
         version: 0.1.0-beta.23
@@ -14101,7 +14104,7 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.3
 
-  '@ntcore-ts/client@2.0.0(patch_hash=a811b3789e62cd74e466c2abf81d4ac45bffdd3f18e8c2671d341fcb063c4643)':
+  '@ntcore-ts/client@2.0.0(patch_hash=b4b041ac763b9a71d9e531e3e830be404ff26b31993ae630849fd68770331107)':
     dependencies:
       '@msgpack/msgpack': 3.1.3
       protobufjs: 8.8.1
