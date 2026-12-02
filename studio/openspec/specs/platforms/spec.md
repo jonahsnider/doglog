@@ -498,7 +498,7 @@ Studio SHALL offer About in Settings on every platform and in the macOS app menu
 
 ### Requirement: Error reports
 
-Production builds SHALL report uncaught errors so they can be fixed. The production web app MAY also sample page-load and navigation timings. Studio MUST NOT collect usage analytics, and reports MUST NOT include log contents, page URLs, referrers, outgoing requests, or personal info such as hostnames.
+Production builds SHALL report uncaught errors so they can be fixed. The production web app MAY also sample page-load and navigation timings. Reports MUST NOT include log contents, page URLs, referrers, outgoing requests, or personal info such as hostnames, and stored reports MUST NOT keep IP addresses.
 
 The hosted web app SHALL send reports through a same-origin endpoint that does not forward visitor IP, referrer, or credential headers.
 
@@ -507,6 +507,16 @@ The hosted web app SHALL send reports through a same-origin endpoint that does n
 - **GIVEN** a user has opened `qual13.wpilog` from `https://example.com/logs/qual13.wpilog` on the production web app
 - **WHEN** an uncaught error occurs
 - **THEN** an error report is sent without the log's URL, its entries, or their values
+
+### Requirement: Web analytics
+
+The hosted web app MAY count page views, recording each page's path, referrer, browser, operating system, device type, country, and load timings. Analytics MUST NOT use cookies or record query strings. The desktop app MUST NOT collect analytics.
+
+#### Scenario: Open a log from a URL
+
+- **GIVEN** a user opens `https://doglog.studio/?log=https://example.com/logs/qual13.wpilog`
+- **WHEN** the page view is counted
+- **THEN** analytics record the path `/` without the log's URL
 
 ### Requirement: Cloud identity in error reports
 

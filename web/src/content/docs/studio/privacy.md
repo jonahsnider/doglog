@@ -1,0 +1,122 @@
+---
+title: DogLog Studio privacy policy
+description: What data DogLog Studio collects, who receives it, and how long it's kept.
+# Unlisted until Studio launches: not in the sidebar, site search, or search engines
+pagefind: false
+head:
+  - tag: meta
+    attrs:
+      name: robots
+      content: noindex
+---
+
+_Effective December 2, 2026_
+
+This policy covers DogLog Studio ("Studio"): the web app at [doglog.studio](https://doglog.studio), the desktop apps, the Android app, and DogLog Cloud ("Cloud"), Studio's optional service for sharing dashboards with a team.
+Jonah Snider develops Studio.
+
+Studio doesn't show ads or sell your data.
+
+## Data on your device
+
+Studio keeps these on your device and doesn't send them to us:
+
+- Logs you open, live robot data, and recordings of it
+- Dashboards, settings, recent logs, and the name you set in Settings
+- Your Cloud encryption keys and your team's log storage credentials
+
+Studio downloads a log you open from a URL directly from that URL's server.
+It connects to your robot directly over your local network.
+
+## Sharing on a robot
+
+Studio sends dashboards you share on a robot to that robot, without using our servers.
+Others connected to the robot see those dashboards, which one you're viewing, and your name.
+Your name is your Cloud display name if you're signed in, otherwise the name you set in Settings or an anonymous name such as "Anonymous Corgi".
+
+## Cloud accounts
+
+Cloud is optional.
+A Cloud account stores:
+
+- **Display name:** shown to your teammates.
+- **Sign-in methods:** each passkey's public key and the name of the app that saved it, such as "iCloud Keychain". For Sign in with Apple or Google, only the account ID that Apple or Google provides.
+- **Sessions:** one for each device you're signed in on.
+- **Public encryption key:** lets teammates share encrypted data with you. The private key stays on your devices.
+
+Cloud doesn't store an email address, phone number, real name, or password.
+
+## Cloud teams
+
+A team stores:
+
+- Its name and settings, such as its team number
+- Its members, their roles, and its invite links
+- Its shared dashboards, encrypted on your device. Cloud sees only which team each dashboard belongs to and when it changes.
+- Its log storage connection, encrypted the same way. Studio uploads logs directly to your team's storage, not to Cloud.
+- Who is viewing each dashboard, so teammates see each other's avatars. Cloud keeps the last time you left each dashboard, not a history of your views.
+
+A link to a team's shared dashboard previews the team's name, and nothing else about the dashboard or who shared it.
+
+## Error reports
+
+Studio sends unexpected errors to Sentry so we can fix them.
+A report contains the error, where in Studio's code it happened, Studio's version, and your browser and operating system.
+If you're signed in to Cloud, it also contains your account and team IDs, but not your display name or team name.
+The web app also sends timings for a sample of page loads and navigations.
+Cloud reports its own errors to Sentry too, with the name of the Cloud function that failed.
+
+Reports never contain your logs, entry names, dashboard names, or the URLs of logs you open.
+Sentry doesn't store your IP address, but stores an approximate location for each report, such as a city.
+
+## Web analytics
+
+The web and Android apps count page views with Cloudflare Web Analytics.
+For each page view, it records the page's path, the referring site, your browser, operating system, device type, and country, and how long the page took to load.
+A shared dashboard link's path includes the dashboard's ID.
+Web Analytics doesn't use cookies or record anything after the `?` in a page's address, such as the URL of a log you open.
+The desktop apps don't send analytics.
+
+## Service providers
+
+These providers process data only to run Studio:
+
+- [Convex](https://www.convex.dev/legal/privacy): Cloud's database and sign-in
+- [Cloudflare](https://www.cloudflare.com/privacypolicy): the web app, link previews, desktop updates, and web analytics
+- [Sentry](https://sentry.io/privacy): error reports from Studio and Cloud
+- [Apple](https://www.apple.com/legal/privacy) and [Google](https://policies.google.com/privacy): Sign in with Apple and Sign in with Google
+- [YouTube](https://policies.google.com/privacy): YouTube videos added to a dashboard, only when a video loads
+
+We don't share data with anyone else unless the law requires it.
+
+## Security
+
+- Every connection to our servers uses HTTPS.
+- Studio encrypts shared dashboards and storage credentials end to end, with keys only your team's devices have.
+- Cloud signs you in with a passkey, Apple, or Google, so it has no passwords to leak.
+
+## Retention and deletion
+
+Cloud keeps your account data until you delete your account.
+Deleting it permanently removes your display name, sign-in methods, sessions, and public encryption key from Cloud.
+Dashboards you shared belong to your team and stay with it.
+Deleting a team permanently removes its dashboards, storage connection, and invite links.
+
+To delete your account, follow [How to delete your DogLog Cloud account](/studio/delete-cloud-account).
+
+Sentry deletes error reports after 30 days.
+Cloudflare deletes web analytics after six months.
+Data on your device stays until you remove it, such as by uninstalling Studio or clearing your browser's site data.
+
+## Children
+
+Studio is made for FIRST Robotics Competition teams and isn't directed at children under 13.
+It doesn't ask for your age.
+
+## Changes
+
+We post changes to this policy on this page and update its effective date.
+
+## Contact
+
+Email [jonah@jonahsnider.com](mailto:jonah@jonahsnider.com) with questions about this policy or your data.
