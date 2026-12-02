@@ -7,7 +7,6 @@ import BinaryIcon from 'lucide-react/icons/binary';
 import BoxIcon from 'lucide-react/icons/box';
 import BoxesIcon from 'lucide-react/icons/boxes';
 import BracesIcon from 'lucide-react/icons/braces';
-import CheckIcon from 'lucide-react/icons/check';
 import FileArchiveIcon from 'lucide-react/icons/file-archive';
 import HashIcon from 'lucide-react/icons/hash';
 import ListChecksIcon from 'lucide-react/icons/list-checks';
@@ -34,22 +33,7 @@ const styles = stylex.create({
 		height: 16,
 		color: colorVars['--color-icon-secondary'],
 	},
-	checked: {
-		borderRadius: '0.25rem',
-		backgroundColor: colorVars['--color-accent'],
-		color: colorVars['--color-on-accent'],
-	},
-	unchecked: {
-		borderWidth: 1,
-		borderStyle: 'solid',
-		borderRadius: '0.25rem',
-		borderColor: colorVars['--color-border-emphasized'],
-	},
-	checkIcon: {
-		width: 12,
-		height: 12,
-	},
-	groupIndicator: {
+	checkboxIndicator: {
 		width: 16,
 		height: 16,
 	},
@@ -76,11 +60,9 @@ const styles = stylex.create({
 	emptyCheckbox: {
 		display: {
 			default: 'none',
-			[stylex.when.ancestor(':hover', entryRowMarker)]: 'block',
-			[stylex.when.ancestor(':focus-visible', entryRowMarker)]: 'block',
+			[stylex.when.ancestor(':hover', entryRowMarker)]: 'flex',
+			[stylex.when.ancestor(':focus-visible', entryRowMarker)]: 'flex',
 		},
-		width: 16,
-		height: 16,
 	},
 });
 
@@ -113,23 +95,18 @@ export function EntryTypeIcon({ type, className }: { type: string; className?: s
  * in its place. Unchecked rows show one only while their `group/entry-row` is hovered or focused.
  */
 export function TypeMark({ type, check }: { type: string; check: RowCheck | undefined }) {
-	const checked = check === 'checked';
 	return (
 		<Tooltip content={formatEntryType(type)}>
-			<span
-				role="img"
-				aria-label={`Type: ${formatEntryType(type)}`}
-				{...stylex.props(styles.mark, checked && styles.checked)}
-			>
-				{checked ? (
-					<CheckIcon aria-hidden {...stylex.props(styles.checkIcon)} strokeWidth={3} />
-				) : check === 'partial' ? (
-					<CheckboxIndicator state="indeterminate" size="sm" xstyle={styles.groupIndicator} />
-				) : (
-					<>
-						<EntryTypeIcon type={type} {...stylex.props(styles.icon, check === 'unchecked' && styles.checkableIcon)} />
-						{check === 'unchecked' && <span aria-hidden {...stylex.props(styles.unchecked, styles.emptyCheckbox)} />}
-					</>
+			<span role="img" aria-label={`Type: ${formatEntryType(type)}`} {...stylex.props(styles.mark)}>
+				{(check === undefined || check === 'unchecked') && (
+					<EntryTypeIcon type={type} {...stylex.props(styles.icon, check === 'unchecked' && styles.checkableIcon)} />
+				)}
+				{check !== undefined && (
+					<CheckboxIndicator
+						state={check === 'partial' ? 'indeterminate' : check}
+						size="sm"
+						xstyle={[styles.checkboxIndicator, check === 'unchecked' && styles.emptyCheckbox]}
+					/>
 				)}
 			</span>
 		</Tooltip>
@@ -149,7 +126,11 @@ export function GroupCheckbox({ check, sticky = false }: { check: RowCheck | und
 	}
 	const sx = stylex.props(styles.mark);
 	const indicator = (
-		<CheckboxIndicator state={check === 'partial' ? 'indeterminate' : check} size="sm" xstyle={styles.groupIndicator} />
+		<CheckboxIndicator
+			state={check === 'partial' ? 'indeterminate' : check}
+			size="sm"
+			xstyle={styles.checkboxIndicator}
+		/>
 	);
 	return sticky ? (
 		<span aria-hidden {...sx}>
