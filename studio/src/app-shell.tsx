@@ -8,7 +8,8 @@ import { defaultThemeColorCss } from '@/theme/theme-color';
 
 /**
  * Before the app's script loads, `index.html` shows the frame's shape, the sidebar and page containers without content,
- * so the window paints right away. The app removes it once its first route renders, see `main.tsx`. Builds render it from the frame's own styles, see
+ * so the window paints right away. Its containers line up with the app's, which fades in over it once the first route
+ * renders, see `main.tsx`. Builds render it from the frame's own styles, see
  * `appShellPlugin()` in `vite.config.ts`.
  */
 function AppShell() {
@@ -106,8 +107,14 @@ declare global {
 }
 
 // The shell's own parts. Its containers reuse the frame's styles, so their CSS is already in the app's stylesheet.
+// The app fades in over it, see `main.tsx`. Its frame matches the shell's, and in the desktop app both are transparent,
+// so only their content fades. Astryx's entrance easing changes the opacity within a frame or two of starting, which
+// looks like no fade when the app's first frames are slow.
 const shellCss = `
 [data-app-shell]{position:fixed;inset:0}
+#root[data-fade]{position:relative;z-index:1}
+#root[data-fade='start']{opacity:0}
+#root[data-fade='end']{transition:opacity calc(var(--duration-fast-min) * var(--motion-scale)) ease-out}
 [data-app-shell-sidebar]{flex-shrink:0;width:var(--sidebar-width)}
 [data-sidebar-collapsed] [data-app-shell-sidebar]{width:var(--sidebar-width-icon)}
 [data-app-shell] [data-app-shell-page]{margin-right:calc(var(--app-shell-entry-browser,0px) + 0.375rem)}

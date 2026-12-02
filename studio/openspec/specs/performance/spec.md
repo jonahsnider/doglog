@@ -17,13 +17,13 @@ Studio SHALL make a 100 MB log ready to browse within about 3 seconds.
 
 ### Requirement: Immediate first paint
 
-Studio SHALL paint the shape of its frame, the sidebar and page containers without content, before the app's script runs. The shape MUST use the saved colors and transparency, and the saved sidebar and entry browser layout, so nothing moves or changes color when the app replaces it. The page MUST NOT go blank in between. Phones, whose layout differs, MAY skip it.
+Studio SHALL paint the shape of its frame, the sidebar and page containers without content, before the app's script runs. The shape MUST use the saved colors and transparency, and the saved sidebar and entry browser layout, so nothing moves or changes color when the app's content quickly fades in over it. The page MUST NOT go blank in between. Phones, whose layout differs, MAY skip it.
 
 #### Scenario: Cold start
 
 - **WHEN** the user opens Studio
 - **THEN** the sidebar area and page containers paint in the saved colors before the app's script finishes loading
-- **AND** the app replaces them in place once it renders
+- **AND** the app's content fades in over them once it renders, without anything moving
 
 #### Scenario: Collapsed sidebar
 
@@ -31,6 +31,12 @@ Studio SHALL paint the shape of its frame, the sidebar and page containers witho
 - **WHEN** they open Studio
 - **THEN** the first paint already has the narrow sidebar
 - **AND** in the macOS app, the page is already below the title bar's strip
+
+#### Scenario: Reduced motion
+
+- **GIVEN** the system or the reduce motion setting reduces motion
+- **WHEN** the first page renders
+- **THEN** its content appears without fading
 
 ### Requirement: Desktop window shows with the first paint
 

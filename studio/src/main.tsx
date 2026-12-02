@@ -138,10 +138,42 @@ createRoot(document.querySelector('#root')!, {
 	</StrictMode>,
 );
 
-// The app shell prerendered into `index.html` covers the page until the first route renders, see `app-shell.tsx`
+// The app shell prerendered into `index.html` shows until the first route renders, since the router renders nothing
+// while it loads the route's chunks. Then the app fades in over it, unless the shell was never on screen, see
+// `app-shell.tsx`.
 const removeAppShell = router.subscribe('onRendered', () => {
 	removeAppShell();
-	document.querySelector('[data-app-shell]')?.remove();
+	const shell = document.querySelector('[data-app-shell]');
+	const root = document.querySelector<HTMLElement>('#root');
+	if (!shell || !root) {
+		return;
+	}
+	const onScreen =
+		document.visibilityState === 'visible' &&
+		// Phones skip the shell
+		shell.checkVisibility() &&
+		(!STUDIO_DESKTOP || document.documentElement.dataset['shellRevealed'] !== undefined);
+	if (!onScreen) {
+		shell.remove();
+		return;
+	}
+	// Hidden before it paints, then faded in from the next frame, once the app's first frame is ready. WebKit runs the
+	// transition's clock from when it starts, so a long first frame would otherwise skip the fade.
+	root.dataset['fade'] = 'start';
+	requestAnimationFrame(() => {
+		root.dataset['fade'] = 'end';
+		let done = false;
+		const finish = () => {
+			if (!done) {
+				done = true;
+				delete root.dataset['fade'];
+				shell.remove();
+			}
+		};
+		// No transition starts when motion is reduced, and a hidden page may never finish one
+		void Promise.allSettled(root.getAnimations().map((animation) => animation.finished)).then(finish);
+		setTimeout(finish, 1000);
+	});
 });
 
 // The window starts hidden and is shown once it's restored, then revealed after the first page paints, see

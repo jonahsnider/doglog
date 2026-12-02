@@ -47,6 +47,9 @@ Keep feature behavior and functionality in `openspec/specs`.
   - In CSS and StyleX, multiply durations by `--motion-scale` (ex. `calc(var(--duration-fast) * var(--motion-scale))`)
   - With the motion library, use `duration`, `easing`, and `useMotionTransition()` from `@/lib/motion`
   - Outside React, check `reducesMotion()`
+- On startup, fade the app in over the app shell (`src/app-shell.tsx`) in `calc(var(--duration-fast-min) * var(--motion-scale))` with `ease-out`, rather than showing it at once
+  - The shell's frame and containers match the app's, so only their content appears to fade, even where the desktop app's frame is transparent
+  - Astryx's entrance easing does most of its change in the first frame or two, so it looks instant when those frames are slow
 - Use `TextMorph` from `@/components/text-morph` for changing counts and short state labels
   - Avoid for values that change quickly or should immediately reflect current state (ex. tooltips on a graph, progress bar percentages)
   - Fade longer status messages as a whole so matching letters cannot split a word across lines
