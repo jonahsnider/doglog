@@ -8,7 +8,7 @@ Define the entry browser, a collapsible panel listing every entry in the visible
 
 ### Requirement: Entry tree
 
-The entry browser SHALL list every entry in the visible sources as one tree grouped by path segments, showing each entry's type indicator and value at the cursor. Groups MUST start collapsed, except the Pinned section, the top-level group when it's the only one, and the groups that need to open to show the immediate children of `/Robot`, `/RealOutputs`, `/AdvantageKit/RealOutputs`, or `/NT:/AdvantageKit/RealOutputs`. This MUST also work when the output group is compacted with another group.
+The entry browser SHALL group all visible entries by path and show each entry's type and value at the cursor. Groups MUST start collapsed except Pinned, a lone top-level group, and any groups needed to show the immediate children of `/Telemetry`, `/NT:/Telemetry`, `/Robot`, `/RealOutputs`, `/AdvantageKit/RealOutputs`, or `/NT:/AdvantageKit/RealOutputs`, even when compacted.
 
 #### Scenario: Nested entries
 
@@ -21,6 +21,13 @@ The entry browser SHALL list every entry in the visible sources as one tree grou
 - **WHEN** the user opens it
 - **THEN** the `Robot` group is expanded, showing the groups and entries in it
 - **AND** the controller and NetworkTables groups are collapsed
+
+#### Scenario: Recorded telemetry starts expanded
+
+- **GIVEN** a log with `/NT:/Telemetry/Arm/Angle`, `/NT:/Telemetry/Drive/Speed`, and `/NT:/FMSInfo/MatchTime`
+- **WHEN** the user opens it
+- **THEN** `NT:` and `Telemetry` are expanded so `Arm` and `Drive` are visible
+- **AND** `FMSInfo` is collapsed
 
 #### Scenario: Real outputs start expanded
 

@@ -15,6 +15,7 @@ import { widgetTitle } from '@/widgets/widget-type';
  */
 const skippedSegments = new Set([
 	'NT:',
+	'Telemetry',
 	'AdvantageKit',
 	'RealOutputs',
 	'Robot',

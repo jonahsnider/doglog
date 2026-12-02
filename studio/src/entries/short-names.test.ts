@@ -14,11 +14,17 @@ test('the segments between the shortened prefix and the distinct ones can be sho
 	const names = [left, '/Robot/Drive/Modules/FrontRight/State'];
 	expect(shortenableSegments(left, names)).toEqual({ common: '/Robot', segments: ['/Drive', '/Modules'] });
 	// Without other names to tell it apart from, only the last segment stays
-	expect(shortenableSegments('/NT:/Telemetry/Debug/Mechanism', [])).toEqual({
+	expect(shortenableSegments('/NT:/TelemetryDebug/Arm/Mechanism', [])).toEqual({
 		common: '',
-		segments: ['/NT:', '/Telemetry', '/Debug'],
+		segments: ['/NT:', '/TelemetryDebug', '/Arm'],
 	});
 	expect(shortenableSegments(left, undefined)).toEqual({ common: '/Robot', segments: [] });
+});
+
+test.each(['/Telemetry', '/NT:/Telemetry'])('always shortens the %s prefix', (common) => {
+	const name = `${common}/Arm/Angle`;
+	expect(shortenableSegments(name, undefined)).toEqual({ common, segments: [] });
+	expect(shortenableSegments(name, [])).toEqual({ common, segments: ['/Arm'] });
 });
 
 test('segments that would shorten the same as another beside them are kept in full', () => {

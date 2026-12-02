@@ -352,12 +352,17 @@ When a widget fails to draw, its pane SHALL show the error with a button to try 
 
 ### Requirement: Shortened entry names
 
-Widgets SHALL shorten the `/Robot`, `/RealOutputs`, `/AdvantageKit`, `/AdvantageKit/RealOutputs`, and `/AdvantageKit/DriverStation` prefixes of entry names to their slashes and capital letters, shown dimmed, and MUST show the whole name in full when the shortened prefix has been hovered for a short delay. `/ReplayOutputs` MUST NOT be shortened, so replayed outputs stand out from real ones.
+Widgets SHALL shorten the `/Telemetry`, `/NT:/Telemetry`, `/Robot`, `/RealOutputs`, `/AdvantageKit`, `/AdvantageKit/RealOutputs`, and `/AdvantageKit/DriverStation` prefixes of entry names to their slashes and capital letters, preserving the colon in `/NT:`. Widgets MUST show the shortened prefixes dimmed and show the whole name in full when the shortened prefix has been hovered for a short delay. `/ReplayOutputs` MUST NOT be shortened, so replayed outputs stand out from real ones.
 
 #### Scenario: Shortened name
 
 - **GIVEN** a widget bound to `/Robot/Arm/Angle`
 - **THEN** the widget shows `/R/Arm/Angle` with `/R` dimmed
+
+#### Scenario: Shortened telemetry names
+
+- **GIVEN** a widget bound to `/Telemetry/Arm/Angle` and `/NT:/Telemetry/Drive/Speed`
+- **THEN** the widget shows `/T/Arm/Angle` and `/NT:/T/Drive/Speed` with their shortened prefixes dimmed
 
 #### Scenario: Shortened AdvantageKit name
 

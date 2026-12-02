@@ -63,10 +63,12 @@ export function ambiguousSegments(name: string, names: readonly string[]): Set<n
  * as `/R/Arm/Angle` and `/AdvantageKit/RealOutputs/Arm/Angle` as `/AK/RO/Arm/Angle`. Longer prefixes come first.
  */
 const shortenedPrefixes = [
+	'/NT:/Telemetry',
 	'/AdvantageKit/RealOutputs',
 	'/AdvantageKit/DriverStation',
 	'/AdvantageKit',
 	'/RealOutputs',
+	'/Telemetry',
 	'/Robot',
 ];
 

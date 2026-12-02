@@ -33,6 +33,12 @@ test('skips segments that group entries', () => {
 	expect(suggestDashboardName(layoutOf(table('/Robot/Tunable/Shooter/kP', '/Robot/Shooter/Velocity')))).toBe('Shooter');
 });
 
+test('names Telemetry entries after their subsystems, live and recorded', () => {
+	const widget = table('/Telemetry/Arm/Angle', '/NT:/Telemetry/Drive/Speed', '/TelemetryDebug/Voltage');
+	expect(suggestDashboardName(layoutOf(widget))).toBe('Arm, Drive, & Telemetry debug');
+	expect(suggestWidgetName(widget)).toBe('Arm, Drive, & Telemetry debug');
+});
+
 test('writes topics in sentence case, keeping acronyms', () => {
 	expect(suggestDashboardName(layoutOf(table('/Robot/HopperManager/State')))).toBe('Hopper manager');
 	expect(suggestDashboardName(layoutOf(table('/Robot/shooter_hood/Angle')))).toBe('Shooter hood');

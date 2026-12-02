@@ -1,3 +1,4 @@
+// oxlint-disable max-lines -- Tree construction, placement, expansion, and search work on the same rows.
 import { type TreeRow, visibleTreeRows } from '@ui-sdk/core/tree';
 import type { Entry } from '@/data/data-store';
 import { FieldEntry } from '@/data/field-entry';
@@ -36,7 +37,14 @@ export type EntryTreeView = {
 };
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-const robotOutputPaths = ['/Robot', '/RealOutputs', '/AdvantageKit/RealOutputs', '/NT:/AdvantageKit/RealOutputs'];
+const robotOutputPaths = [
+	'/Telemetry',
+	'/NT:/Telemetry',
+	'/Robot',
+	'/RealOutputs',
+	'/AdvantageKit/RealOutputs',
+	'/NT:/AdvantageKit/RealOutputs',
+];
 
 function sortNodes(nodes: EntryTreeNode[]): void {
 	nodes.sort((a, b) => collator.compare(a.label, b.label));

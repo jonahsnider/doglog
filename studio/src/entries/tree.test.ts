@@ -31,18 +31,18 @@ test('entries are grouped by path segment and collapsed groups hide their childr
 	expect(paths(['/Arm'])).toEqual(['/Arm', '/Arm/Angle', '/Arm/Velocity', '/Drive', '/Time']);
 });
 
-test('only /Robot, the Pinned section, or a lone top-level group start expanded', () => {
+test('robot output groups, Pinned, and a lone top-level group start expanded', () => {
 	const match = buildEntryTree(
 		entries(
 			'/Robot/Arm/Angle',
-			'/Robot/Drive/Speed',
+			'/Telemetry/Drive/Speed',
 			'/RobotState/Mode',
 			'/DS:joystick0/axes',
 			'/NT:/Spot/Pose',
-			'/DS:enabled',
+			'/NT:/Telemetry/Arm/Angle',
 		),
 	);
-	expect(expandedGroups(match, new Set())).toEqual(['/Robot']);
+	expect(expandedGroups(match, new Set())).toEqual(['/NT:', '/NT:/Telemetry', '/Robot', '/Telemetry']);
 
 	// The user's own toggles are kept
 	const toggled = toggledGroups(match, ['/DS:joystick0']);

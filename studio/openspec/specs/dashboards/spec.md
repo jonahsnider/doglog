@@ -68,7 +68,13 @@ A dashboard the user hasn't named SHALL be named after the topics of its entries
 
 ### Requirement: Entry topics
 
-An entry's topic SHALL be the first segment of its name that isn't `Robot`, `RealOutputs`, `AdvantageKit`, `NT:`, `SmartDashboard`, `Shuffleboard`, or `Tunable`, in sentence case. Segments MUST be split into words at spaces, underscores, hyphens, and camel case, and words in all caps MUST be kept as acronyms. Common FRC product and library names MUST keep their own spelling. WPILib's Driver Station entries, ex. `/DS:enabled`, MUST have the topic "Driver Station".
+An entry's topic SHALL be the first segment of its name that isn't `Telemetry`, `Robot`, `RealOutputs`, `AdvantageKit`, `NT:`, `SmartDashboard`, `Shuffleboard`, or `Tunable`, in sentence case. Segments MUST be split into words at spaces, underscores, hyphens, and camel case, and words in all caps MUST be kept as acronyms. Common FRC product and library names MUST keep their own spelling. WPILib's Driver Station entries, ex. `/DS:enabled`, MUST have the topic "Driver Station".
+
+#### Scenario: Live and recorded telemetry
+
+- **GIVEN** a dashboard the user hasn't named
+- **WHEN** it shows `/Telemetry/Arm/Angle` and `/NT:/Telemetry/Drive/Speed`
+- **THEN** it's named "Arm & Drive"
 
 #### Scenario: Tunables and NetworkTables entries
 
