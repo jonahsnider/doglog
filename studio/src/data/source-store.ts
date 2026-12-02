@@ -1,5 +1,6 @@
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
+import { useSyncExternalStore } from 'react';
 import type { DataSet } from '@/data/data-set';
 import { type Entry, setVisibleData } from '@/data/data-store';
 import { saveDevLog } from '@/data/dev-log';
@@ -118,9 +119,31 @@ export function subscribeSource(listener: () => void): () => void {
 	return unsubscribe;
 }
 
+/**
+ * Call `listener` at most once a frame when the progress changes. A fast download changes it by a percent several times
+ * a frame, and rendering each change takes time from loading without showing more.
+ */
+function subscribeLogProgress(listener: () => void): () => void {
+	let frame: number | undefined;
+	const { unsubscribe } = logProgressStore.subscribe(() => {
+		frame ??= requestAnimationFrame(() => {
+			frame = undefined;
+			listener();
+		});
+	});
+	return () => {
+		if (frame !== undefined) {
+			cancelAnimationFrame(frame);
+		}
+		unsubscribe();
+	};
+}
+
+const getLogProgress = () => logProgressStore.get();
+
 /** Fraction of the loading log parsed or downloaded so far, from 0 to 1, or `undefined` when indeterminate */
 export function useLogProgress(): number | undefined {
-	return useSelector(logProgressStore);
+	return useSyncExternalStore(subscribeLogProgress, getLogProgress);
 }
 
 // The time base drawn last, so the timeline only starts over when it changes
