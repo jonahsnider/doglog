@@ -307,7 +307,7 @@ export async function measureOpenGraph(
 		page.setDefaultTimeout(timeout);
 		await page.goto(graph.pageUrl);
 		if (target.app === 'lite') await waitForChromeReady(page, target);
-		else await page.getByText('No data', { exact: true }).waitFor();
+		else await page.getByRole('heading', { name: 'No data', exact: true }).waitFor();
 		await watchGraph(page, target.app, true);
 		await openLog(page, target, url);
 		const openGraphMs = await waitForGraph(page);
