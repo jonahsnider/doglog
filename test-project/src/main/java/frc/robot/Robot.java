@@ -10,6 +10,7 @@ import static org.wpilib.units.Units.Meters;
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.hardware.TalonFX;
 import dev.doglog.DogLog;
+import dev.doglog.Formula;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.framework.TimedRobot;
@@ -105,6 +106,13 @@ public class Robot extends TimedRobot {
 
     // An enum that can't be converted to a struct
     DogLog.log("BrokenEnumStruct", SysIdRoutineLog.State.DYNAMIC_FORWARD);
+
+    // Formulas
+    DogLog.log("Formulas/One", 1);
+    DogLog.log("Formulas/Two", 2);
+    DogLog.computed(
+        "Formulas/ThreeComputed",
+        Formula.entry("Formulas/One").plus(Formula.entry("Formulas/Two")));
   }
 
   @Override
