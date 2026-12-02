@@ -36,6 +36,10 @@ export function parseMetadata(metadata: unknown): Record<string, unknown> {
 	if (typeof metadata !== 'string') {
 		return metadataSchema.parse(metadata);
 	}
+	// Most entries have none, and `JSON.parse()` throwing for each is slow
+	if (metadata === '') {
+		return {};
+	}
 	try {
 		return metadataSchema.parse(JSON.parse(metadata));
 	} catch {

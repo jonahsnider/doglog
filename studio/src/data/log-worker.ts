@@ -239,6 +239,8 @@ async function postLog(log: ReadingLog, byteLength: number, live: boolean, prior
 		gaps,
 		restored,
 	} satisfies LogWorkerMessage);
+	// Instead of the main thread terminating it, which takes a few milliseconds of the frame that adds the log's entries
+	close();
 }
 
 /** Bytes to start with for a download of unknown length, grown as needed */

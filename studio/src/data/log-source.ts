@@ -137,7 +137,8 @@ function attachLogWorker(
 				showProgress();
 				break;
 			case 'done': {
-				stop();
+				// The worker closes itself
+				stopped = true;
 				for (const entry of rest) {
 					addEntry(entry);
 				}
@@ -158,7 +159,9 @@ function attachLogWorker(
 						};
 					}
 				}
-				onLoaded(unread, message.restored);
+				const { restored } = message;
+				// In its own task, so showing the log as loaded isn't rendered in the same frame that adds its entries
+				setTimeout(() => onLoaded(unread, restored));
 				break;
 			}
 			case 'error':
