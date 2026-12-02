@@ -350,8 +350,8 @@ importers:
         specifier: 2.7.1
         version: 2.7.1
       '@tauri-apps/plugin-http':
-        specifier: 2.9.0
-        version: 2.9.0
+        specifier: 2.10.0
+        version: 2.10.0
       '@tauri-apps/plugin-opener':
         specifier: 2.7.3
         version: 2.7.3
@@ -5638,6 +5638,9 @@ packages:
   '@tauri-apps/api@2.12.5':
     resolution: {integrity: sha512-G9QIMt5fzED+aS4QhVK3w1HWLKpLIwH/MnpCr9z1ugGEHnS2ORmqrLkc0uALOjRK4qXJy+4Yiw8LDl/KicC1Hg==}
 
+  '@tauri-apps/api@2.13.0':
+    resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
+
   '@tauri-apps/cli-darwin-arm64@2.12.6':
     resolution: {integrity: sha512-Uokwk1hFfJoG54+kD8iU0St33jAIkNvojnjEfBZ6UbL5rnM10AiFwUS/2DHTJ9R4/Kba4U44v7djfMuWFTQgeg==}
     engines: {node: '>= 10'}
@@ -5720,8 +5723,8 @@ packages:
   '@tauri-apps/plugin-fs@2.7.1':
     resolution: {integrity: sha512-4TBVjpi/q8PuNzjpkAc2iBGXMTLjOrAyfTiiOL8ORaJCZJRG3tjzmQ4sqs2CMG75FvLyRkOkERfP7AyY4iBNwQ==}
 
-  '@tauri-apps/plugin-http@2.9.0':
-    resolution: {integrity: sha512-q3HTsbyFk3E9H4slJr+egd6KdRF2Fn4BoZFGI3ZHb7PBT9snlsOOlZC5L4Q1+AlDDd6OHdf/KTM6DNUJ0RNMEQ==}
+  '@tauri-apps/plugin-http@2.10.0':
+    resolution: {integrity: sha512-lC6LnFUwwfbxKX6Hd+T0AlCozvHdchuleB9Nze/hhtH9ByUplAK/1rgOvxGtbc7yeCaOD8hq9YsdPKItTZJo9g==}
 
   '@tauri-apps/plugin-opener@2.7.3':
     resolution: {integrity: sha512-Nm+v7vLBCDzYZxrmCJhpMgtPsPsKt5myMs7SMU/aBjPOmAFI1RrHfhMz7t5KlxjMOzRcelyNq1/j0pmC9SmBVA==}
@@ -15196,6 +15199,8 @@ snapshots:
 
   '@tauri-apps/api@2.12.5': {}
 
+  '@tauri-apps/api@2.13.0': {}
+
   '@tauri-apps/cli-darwin-arm64@2.12.6':
     optional: true
 
@@ -15251,9 +15256,9 @@ snapshots:
     dependencies:
       '@tauri-apps/api': 2.12.5
 
-  '@tauri-apps/plugin-http@2.9.0':
+  '@tauri-apps/plugin-http@2.10.0':
     dependencies:
-      '@tauri-apps/api': 2.12.5
+      '@tauri-apps/api': 2.13.0
 
   '@tauri-apps/plugin-opener@2.7.3':
     dependencies:
