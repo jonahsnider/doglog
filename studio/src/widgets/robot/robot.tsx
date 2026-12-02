@@ -195,11 +195,7 @@ export function Robot({ bindings, options, setOption }: WidgetProps) {
 				</div>
 				<div {...stylex.props(styles.overlay)}>
 					{/* Beside the view cube in 3D */}
-					<OverlayLegend
-						items={legend}
-						roles={view === '3d'}
-						endInset={view === '3d' ? `${viewCubeInset}px` : undefined}
-					/>
+					<OverlayLegend items={legend} roles={view === '3d'} endInset={view === '3d' ? viewCubeInset : undefined} />
 					{unbound && view === '3d' && <SceneControls view="3d" visible={controls.visible} />}
 				</div>
 				<div {...stylex.props(styles.controls)}>

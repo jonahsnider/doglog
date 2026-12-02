@@ -168,6 +168,15 @@ In 3D, the robot widget SHALL show a view cube in its top-right corner that turn
 - **WHEN** the user clicks the view cube's corner between Front, Left, and Top
 - **THEN** the robot is shown from its front left, above it
 
+### Requirement: View cube size
+
+The view cube SHALL shrink with the 3D view's shorter side so it doesn't cover much of the robot in small widgets, but MUST stay large enough for its labels to be readable, and the legend MUST stay clear of it at every size.
+
+#### Scenario: Phone
+
+- **WHEN** a robot widget fills a phone's screen
+- **THEN** the view cube is smaller than in a large widget on a desktop
+
 ### Requirement: 3D keyboard controls
 
 While a robot widget in 3D is focused, holding the arrow keys SHALL orbit the camera, W and S MUST zoom in and out, A and D MUST pan sideways, and Q and E MUST lower and raise the view, moving smoothly until the key is released. Holding Shift MUST zoom and pan twice as fast, without changing how fast the arrow keys orbit. The camera MUST NOT jump to catch up after a stalled frame.

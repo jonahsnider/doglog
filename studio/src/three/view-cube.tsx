@@ -14,12 +14,15 @@ import {
 import { useThemeColor } from '@/three/theme';
 import { setOverViewCube } from '@/three/view-cube-pointer';
 
-/** Width of the cube on screen, in pixels */
-const size = 88;
-/** Distance from the canvas's top-right corner to the cube's center, in pixels */
-const margin = 76;
-/** How far the cube reaches in from the canvas's right edge, in pixels */
-export const viewCubeInset = margin + size / 2;
+/** Width of the cube on screen, a share of the canvas's shorter side within these pixel bounds */
+const sizeRatio = 0.15;
+const minSize = 48;
+const maxSize = 88;
+/** Distance from the canvas's top-right corner to the cube's center, per pixel of its width, half its diagonal */
+const marginRatio = Math.sqrt(3) / 2;
+/** How far the cube reaches in from the right edge of a size container the canvas fills, as CSS */
+const insetRatio = marginRatio + 0.5;
+export const viewCubeInset = `clamp(${minSize * insetRatio}px, ${sizeRatio * insetRatio * 100}cqmin, ${maxSize * insetRatio}px)`;
 const labelFont = "600 44px 'IBM Plex Sans Variable', sans-serif";
 /** Width of the faces' labels, a little less than the cube so they stay on its flat part */
 const labelSize = 0.9;
@@ -219,6 +222,9 @@ export function ViewCube({
 	const uniforms = useRef<HoverUniforms>(undefined);
 	const invalidate = useThree((state) => state.invalidate);
 	const canvas = useThree((state) => state.gl.domElement);
+	const { width, height } = useThree((state) => state.size);
+	const size = Math.min(Math.max(Math.min(width - endInset, height) * sizeRatio, minSize), maxSize);
+	const margin = size * marginRatio;
 	useEffect(() => () => setOverViewCube(canvas, false), [canvas]);
 	useEffect(() => {
 		const current = hoverUniforms(uniforms);
