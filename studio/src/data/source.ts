@@ -6,6 +6,7 @@ import { createDataSet, flushData } from '@/data/data-store';
 import { loadDevLog, saveDevLog } from '@/data/dev-log';
 import type { LiveStatus } from '@/data/live-source';
 import {
+	type FetchingLog,
 	isWpilog,
 	loadLog,
 	loadLogStream,
@@ -231,6 +232,24 @@ export function openLogStream(options: {
 			}
 		},
 	};
+}
+
+/**
+ * Add a log the worker is downloading to the window's sources, see `fetchLogInWorker()`. Returns its ID, or the ID of the
+ * open log with its name, which is pointed out instead.
+ */
+export function openFetchedLog(log: FetchingLog, onError?: (message: string) => void): string {
+	const open = openLogNamed(log.fileName);
+	if (open !== undefined) {
+		// Already downloaded, point it out instead
+		highlightSource(open.id);
+		log.stop();
+		return open.id;
+	}
+	const initialProgress = log.totalBytes !== undefined && log.totalBytes > 0 ? 0 : undefined;
+	const { id, data, callbacks } = startLogLoad({ name: log.fileName, initialProgress, cancelable: true, onError });
+	sourceState.stopLog.set(id, log.attach(data, callbacks));
+	return id;
 }
 
 /** Open the log from the `log` search parameter, or reopen the one that was open before the page reloaded. Only call this in dev. */

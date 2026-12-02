@@ -2,21 +2,14 @@ import type { DataSet } from '@/data/data-set';
 import { parseMetadata } from '@/data/data-store';
 import { nameDevices } from '@/data/device-names';
 import { boundEntryNames, builtInPrefixes } from '@/data/live-priority';
+import { hasWpilogMagic } from '@/data/fetch-log';
 import type { LogPriority, LogWorkerMessage, LogWorkerRequest, RestoredLog } from '@/data/log-worker';
+import type { OpenLogUrlError } from '@/data/open-log-url';
 import { fromTransfer } from '@/data/samples';
-import { isXz } from '@/data/xz';
 
 export type LogInput = File | { name: string; contents: ArrayBuffer };
 
 export const logFileExtension = /\.(wpilog(?:xz)?|hoot)$/iu;
-
-/** Whether the first 6 bytes start a WPILOG or XZ-compressed WPILOG file */
-export function hasWpilogMagic(header: Uint8Array): boolean {
-	if (header.byteLength < 6) {
-		return false;
-	}
-	return new TextDecoder().decode(header.subarray(0, 6)) === 'WPILOG' || isXz(header);
-}
 
 /** Whether a file is a WPILOG file, or an XZ-compressed one (`.wpilogxz`) */
 export async function isWpilog(contents: File | ArrayBuffer): Promise<boolean> {
@@ -36,7 +29,7 @@ export type UnreadEnd = {
 	after: number;
 };
 
-type LoadLogCallbacks = {
+export type LoadLogCallbacks = {
 	/** Called with the fraction parsed/downloaded from 0 to 1, or `undefined` when indeterminate */
 	onProgress: (progress: number | undefined) => void;
 	/**
@@ -60,11 +53,16 @@ export type LogStreamHandle = {
  */
 const parseShare = 0.85;
 
+function startLogWorker(): Worker {
+	return new Worker(new URL('./log-worker.ts', import.meta.url), { type: 'module' });
+}
+
+/** Add the entries `worker` reads to `data` */
 function attachLogWorker(
 	data: DataSet,
 	{ onProgress, onLoaded, onError }: LoadLogCallbacks,
+	worker = startLogWorker(),
 ): { worker: Worker; stop: () => void } {
-	const worker = new Worker(new URL('./log-worker.ts', import.meta.url), { type: 'module' });
 	let stopped = false;
 
 	const stop = () => {
@@ -167,6 +165,10 @@ function attachLogWorker(
 				stop();
 				onError(message.message);
 				break;
+			case 'fetched':
+			case 'fetch-error':
+				// Handled before the log is attached, see `fetchLogInWorker()`
+				break;
 		}
 	});
 
@@ -223,4 +225,66 @@ export function loadLogStream(
 		},
 		stop,
 	};
+}
+
+/** A log the worker is downloading, whose headers and magic bytes were checked */
+export type FetchingLog = {
+	fileName: string;
+	totalBytes: number | undefined;
+	/** Add its entries to `data` as they're read, returns a function that cancels loading */
+	attach: (data: DataSet, callbacks: LoadLogCallbacks) => () => void;
+	/** Cancel the download */
+	stop: () => void;
+};
+
+type FetchLogResult = { ok: true; log: FetchingLog } | { ok: false; error: OpenLogUrlError };
+
+/**
+ * Download and parse a log from a URL in a worker, so the download doesn't wait on the main thread. Resolves once its
+ * headers and magic bytes were checked, or when `signal` aborts.
+ */
+export function fetchLogInWorker(url: string, signal: AbortSignal | undefined): Promise<FetchLogResult> {
+	const worker = startLogWorker();
+	const stop = () => worker.terminate();
+	let resolveFetch!: (result: FetchLogResult) => void;
+	const promise = new Promise<FetchLogResult>((resolve) => {
+		resolveFetch = resolve;
+	});
+	const settle = (result: FetchLogResult) => {
+		signal?.removeEventListener('abort', abort);
+		worker.removeEventListener('error', crash);
+		if (!result.ok) {
+			stop();
+		}
+		resolveFetch(result);
+	};
+	const abort = () => settle({ ok: false, error: { kind: 'aborted', message: 'Canceled.', url } });
+	const crash = (event: ErrorEvent) => settle({ ok: false, error: { kind: 'network', message: event.message, url } });
+	const buffer = (event: MessageEvent<LogWorkerMessage>) => {
+		const message = event.data;
+		if (message.type === 'fetch-error') {
+			settle({ ok: false, error: message.error });
+		} else if (message.type === 'fetched') {
+			// The worker waits to send more until it's attached
+			const attach: FetchingLog['attach'] = (data, callbacks) => {
+				worker.removeEventListener('message', buffer);
+				const { stop: detach } = attachLogWorker(data, callbacks, worker);
+				// After the frame that shows the log, which the download would otherwise slow down on a computer with few cores
+				requestAnimationFrame(() => {
+					setTimeout(() => worker.postMessage({ kind: 'fetch-attached' } satisfies LogWorkerRequest, []));
+				});
+				return detach;
+			};
+			settle({ ok: true, log: { fileName: message.fileName, totalBytes: message.totalBytes, attach, stop } });
+		}
+	};
+	worker.addEventListener('message', buffer);
+	worker.addEventListener('error', crash);
+	if (signal?.aborted === true) {
+		abort();
+	} else {
+		signal?.addEventListener('abort', abort, { once: true });
+		worker.postMessage({ kind: 'fetch', url, priority: logPriority() } satisfies LogWorkerRequest, []);
+	}
+	return promise;
 }

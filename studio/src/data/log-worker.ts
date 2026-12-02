@@ -4,8 +4,10 @@ import type { StructDeclaration } from 'wpilib-struct';
 import { XzReadableStream } from 'xz-decompress';
 import { decompress } from '@/data/decompress';
 import { addEmbeddedLogs } from '@/data/embedded-logs';
+import { fetchLog } from '@/data/fetch-log';
 import { parseHoot } from '@/data/parse-hoot';
 import { LogReader } from '@/data/log-reader';
+import type { OpenLogUrlError } from '@/data/open-log-url';
 import type { ParsedLog } from '@/data/parse-log';
 import { recordedGaps, type RestoredRecording, toLiveTimes } from '@/data/read-recording';
 import { type SamplesTransfer, transferables, withoutNtPrefix } from '@/data/samples';
@@ -27,19 +29,29 @@ export type LogPriority = {
 	prefixes: string[];
 };
 
-/** Messages sent to the worker: either a complete buffer/File or an incremental download stream */
+/** Messages sent to the worker: a complete buffer/File, a URL to download, or a download streamed in from elsewhere */
 export type LogWorkerRequest =
 	| { kind: 'buffer'; contents: File | ArrayBuffer; live: boolean; format: 'wpilog' | 'hoot'; priority: LogPriority }
+	| { kind: 'fetch'; url: string; priority: LogPriority }
+	/** The main thread added the log, so the download can continue without slowing that down */
+	| { kind: 'fetch-attached' }
 	| { kind: 'stream-start'; totalBytes: number | undefined; priority: LogPriority }
 	| { kind: 'stream-chunk'; chunk: ArrayBuffer; downloadedBytes: number }
 	| { kind: 'stream-end' }
 	| { kind: 'stream-error'; message: string };
 
 /**
- * Messages posted by the worker, in order: `progress` while parsing/downloading, then `schemas` and one `entry` per entry
- * (sent again for entries of embedded logs), then `done` or `error`. Entries can be added as they arrive.
+ * Messages posted by the worker, in order: `fetched` or `fetch-error` for a URL, `progress` while parsing/downloading,
+ * then `schemas` and one `entry` per entry (sent again for entries of embedded logs), then `done` or `error`. Entries can
+ * be added as they arrive.
  */
 export type LogWorkerMessage =
+	| {
+			type: 'fetched';
+			fileName: string;
+			totalBytes: number | undefined;
+	  }
+	| { type: 'fetch-error'; error: OpenLogUrlError }
 	| {
 			type: 'progress';
 			/** Fraction parsed or downloaded from 0 to 1, or `undefined` when the total length is unknown */
@@ -229,8 +241,12 @@ async function postLog(log: ReadingLog, byteLength: number, live: boolean, prior
 	} satisfies LogWorkerMessage);
 }
 
+/** Bytes to start with for a download of unknown length, grown as needed */
+const unknownLengthCapacity = 16 * 1024 * 1024;
+
 class StreamSession {
-	private readonly rawChunks: Uint8Array[] = [];
+	/** The raw log's bytes so far, allocated up front when the download's length is known */
+	private raw: Uint8Array<ArrayBuffer> | undefined;
 	private xzParser: StreamingLogParser | undefined;
 	private readonly totalBytes: number | undefined;
 	private readonly priority: LogPriority;
@@ -279,8 +295,10 @@ class StreamSession {
 				this.startXz(initial);
 			} else {
 				this.mode = 'raw';
-				this.decompressedBytes += initial.byteLength;
-				this.rawChunks.push(initial);
+				this.raw = new Uint8Array(
+					this.totalBytes !== undefined && this.totalBytes > 0 ? this.totalBytes : unknownLengthCapacity,
+				);
+				this.appendRaw(initial);
 			}
 			return;
 		}
@@ -288,9 +306,21 @@ class StreamSession {
 		if (this.mode === 'xz') {
 			this.xzController?.enqueue(chunk);
 		} else {
-			this.decompressedBytes += chunk.byteLength;
-			this.rawChunks.push(chunk);
+			this.appendRaw(chunk);
 		}
+	}
+
+	/** Copy a chunk into place as it arrives, so the log is in one buffer once the download ends */
+	private appendRaw(chunk: Uint8Array): void {
+		const end = this.decompressedBytes + chunk.byteLength;
+		if (end > this.raw!.byteLength) {
+			// More than the server said, or of unknown length
+			const grown = new Uint8Array(Math.max(end, this.raw!.byteLength * 2));
+			grown.set(this.raw!.subarray(0, this.decompressedBytes));
+			this.raw = grown;
+		}
+		this.raw!.set(chunk, this.decompressedBytes);
+		this.decompressedBytes = end;
 	}
 
 	private startXz(initial: Uint8Array): void {
@@ -334,13 +364,10 @@ class StreamSession {
 				await postLog(readLog(this.xzParser!.finish()), this.decompressedBytes, false, this.priority);
 			} else {
 				// Index the downloaded bytes before decoding values, so URL logs can send bound entries first too.
-				const bytes = new Uint8Array(this.decompressedBytes);
-				let offset = 0;
-				for (const chunk of this.rawChunks) {
-					bytes.set(chunk, offset);
-					offset += chunk.byteLength;
-				}
-				this.rawChunks.length = 0;
+				const raw = this.raw ?? this.probe;
+				// Only copied when the download's length was unknown or wrong
+				const bytes = raw.byteLength === this.decompressedBytes ? raw : raw.slice(0, this.decompressedBytes);
+				this.raw = undefined;
 				await postLog(new LogReader(bytes), bytes.byteLength, false, this.priority);
 			}
 		} catch (error) {
@@ -367,6 +394,41 @@ class StreamSession {
 
 let activeStream: StreamSession | undefined;
 
+/** Continues a download once the main thread added its log, see `fetch-attached` */
+let resumeDownload: (() => void) | undefined;
+
+/** Download a log into a stream session, the main thread adds it once it's told the log's name */
+async function downloadLog(url: string, priority: LogPriority): Promise<void> {
+	const fetched = await fetchLog(url);
+	if (!fetched.ok) {
+		postMessage({ type: 'fetch-error', error: fetched.error } satisfies LogWorkerMessage);
+		return;
+	}
+	const { fileName, totalBytes, initial, reader } = fetched.log;
+	postMessage({ type: 'fetched', fileName, totalBytes } satisfies LogWorkerMessage);
+	await new Promise<void>((resolve) => {
+		resumeDownload = resolve;
+	});
+	const session = new StreamSession(totalBytes, priority);
+	let downloaded = initial.byteLength;
+	try {
+		session.push(initial, downloaded);
+		// oxlint-disable-next-line no-await-in-loop -- Chunks are read in order
+		for (let step = await reader?.read(); step !== undefined && !step.done; step = await reader!.read()) {
+			downloaded += step.value.byteLength;
+			session.push(step.value, downloaded);
+		}
+	} catch (caught) {
+		session.fail(`Download failed: ${caught instanceof Error ? caught.message : String(caught)}`);
+		return;
+	}
+	if (totalBytes !== undefined && downloaded < totalBytes) {
+		session.fail('Download ended early (connection interrupted).');
+		return;
+	}
+	await session.finish();
+}
+
 async function handleRequest(request: LogWorkerRequest): Promise<void> {
 	switch (request.kind) {
 		case 'buffer': {
@@ -389,6 +451,12 @@ async function handleRequest(request: LogWorkerRequest): Promise<void> {
 			}
 			return;
 		}
+		case 'fetch':
+			await downloadLog(request.url, request.priority);
+			return;
+		case 'fetch-attached':
+			resumeDownload?.();
+			return;
 		case 'stream-start':
 			activeStream = new StreamSession(request.totalBytes, request.priority);
 			return;

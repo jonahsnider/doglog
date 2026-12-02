@@ -401,6 +401,12 @@ Users SHALL be able to open a `.wpilog` or `.wpilogxz` file from an `http://` or
 
 Studio SHALL check HTTP status, `Content-Type`, and the first 6 magic bytes (`WPILOG` or XZ) before adding the log to the source list. Studio MUST stream downloads and decompress XZ incrementally. After download, Studio SHALL publish dashboard-bound entries before the rest. The timeline SHALL show determinate progress when `Content-Length` is known, indeterminate progress otherwise, and a Cancel button that aborts the download and removes the log.
 
+#### Scenario: Busy interface during a download
+
+- **GIVEN** the web app is opening a large log from a URL
+- **WHEN** the interface is busy after the log is added to the source list, ex. drawing widgets
+- **THEN** the download and reading the log continue off the main thread instead of waiting for it
+
 #### Scenario: Cancel a download
 
 - **GIVEN** the user is connected to the robot and a large log URL is downloading
