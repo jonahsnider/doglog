@@ -1,5 +1,7 @@
 package dev.doglog;
 
+import static java.util.Objects.requireNonNullElse;
+
 import com.google.errorprone.annotations.ThreadSafe;
 import dev.doglog.internal.EpochLogger;
 import dev.doglog.internal.FaultLogger;
@@ -8,7 +10,6 @@ import dev.doglog.internal.extras.ExtrasLogger;
 import dev.doglog.internal.tunable.TunableManager;
 import java.util.Arrays;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -120,8 +121,7 @@ public class DogLog {
 
     var text = formula.toString();
     // Units the formula language doesn't have are left for Studio to read from their name
-    var unitText =
-        unit == null ? null : Objects.requireNonNullElse(Formula.unitText(unit), unit.name());
+    var unitText = unit == null ? null : requireNonNullElse(Formula.unitText(unit), unit.name());
     var logged = unitText == null ? text : text + "\n" + unitText;
     if (logged.equals(COMPUTED_KEYS.put(key, logged))) {
       return;

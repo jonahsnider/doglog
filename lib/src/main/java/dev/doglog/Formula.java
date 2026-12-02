@@ -1,5 +1,6 @@
 package dev.doglog;
 
+import com.google.common.collect.ImmutableMap;
 import com.google.errorprone.annotations.Immutable;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
@@ -35,7 +36,7 @@ public final class Formula {
 
   /** Symbols of the units the language has, by WPILib unit name. */
   private static final Map<String, String> SYMBOLS =
-      Map.ofEntries(
+      ImmutableMap.ofEntries(
           Map.entry("Meter", "m"),
           Map.entry("Centimeter", "cm"),
           Map.entry("Millimeter", "mm"),
