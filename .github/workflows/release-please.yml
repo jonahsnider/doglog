@@ -58,6 +58,7 @@ jobs:
         id: central
         run: |
           http_status="$(curl --head --silent --show-error --connect-timeout 10 --max-time 60 \
+            --retry 6 --retry-max-time 120 \
             --output /dev/null --write-out '%{http_code}' \
             "https://repo.maven.apache.org/maven2/dev/doglog/doglog/$RELEASE_VERSION/doglog-$RELEASE_VERSION.jar")"
           case "$http_status" in
@@ -106,6 +107,7 @@ jobs:
         run: |
           version="$(cat version.txt)"
           http_status="$(curl --head --silent --show-error --connect-timeout 10 --max-time 60 \
+            --retry 6 --retry-max-time 120 \
             --output /dev/null --write-out '%{http_code}' \
             "https://repo.maven.apache.org/maven2/dev/doglog/doglog/$version/doglog-$version.jar")"
           case "$http_status" in
