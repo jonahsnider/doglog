@@ -24,6 +24,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 ## Layout and styling
 
 - The app sits on a darker frame (`--color-background-body`) where panes/pages are cards on it, separated by gaps instead of divider lines
+  - Panes are `Card`s with its border and `low` elevation, and pages have the same border and `--shadow-low`. Don't clip the containers around them, or their shadows get cut off in the gaps
   - The sidebars and timeline sit directly on the frame
   - A page built around a 3D view, like the Robot editor, lets the view fill the page and floats its panels over it as cards (`--shadow-low`), only as tall as their content
   - In the phone layout, pages and panes fill the screen below the top bar instead, without a gap or rounded corners, reaching the screen's sides in landscape while their content stays out of the safe areas

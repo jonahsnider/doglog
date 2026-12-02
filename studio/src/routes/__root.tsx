@@ -1,5 +1,12 @@
 import { LinkProvider } from '@astryxdesign/core/Link';
-import { colorVars, durationVars, easeVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
+import {
+	borderVars,
+	colorVars,
+	durationVars,
+	easeVars,
+	radiusVars,
+	shadowVars,
+} from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { Outlet, createRootRoute, useMatchRoute } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -75,16 +82,20 @@ const styles = stylex.create({
 		flexDirection: 'column',
 		width: '100%',
 		minWidth: 0,
-		overflow: 'hidden',
 		// Overlays opened with nothing focused, ex. the command palette from its shortcut, return focus here when they
 		// close, and a ring around the whole page doesn't show where anything is
 		outline: 'none',
 	},
-	// Pages have a gap around them, dashboards have it inside
+	// Pages have a gap around them, dashboards have it inside. Bordered and raised like panes, which are `Card`s
 	page: {
 		margin: '0.375rem',
+		overflow: 'hidden',
+		borderWidth: borderVars['--border-width'],
+		borderStyle: 'solid',
+		borderColor: colorVars['--color-border'],
 		borderRadius: radiusVars['--radius-element'],
 		backgroundColor: colorVars['--color-background-surface'],
+		boxShadow: shadowVars['--shadow-low'],
 	},
 	// Panes fill the screen's width themselves, see `PhonePanes`
 	mobilePanes: {
@@ -99,7 +110,9 @@ const styles = stylex.create({
 		paddingBottom: 'env(safe-area-inset-bottom, 0px)',
 		paddingRight: 'env(safe-area-inset-right)',
 		paddingLeft: 'env(safe-area-inset-left)',
+		borderWidth: 0,
 		borderRadius: 0,
+		boxShadow: 'none',
 	},
 	// Below the title bar's strip, lined up with the rail
 	belowStripPanes: {

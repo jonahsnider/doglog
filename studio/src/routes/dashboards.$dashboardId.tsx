@@ -139,10 +139,11 @@ function DashboardView() {
 
 	return (
 		<div {...stylex.props(styles.fill, movingPane && styles.movingPane)}>
-			<Group orientation="horizontal" {...stylex.props(styles.fill)}>
+			{/* Visible so panes' shadows aren't cut off at the dashboard's edges */}
+			<Group orientation="horizontal" {...stylex.props(styles.fill)} style={{ overflow: 'visible' }}>
 				{/* Widening the entry browser stops at the panes' minimum size on desktop, where the window is kept big enough for
 				    it. A smaller browser window shrinks the panes before the entry browser. */}
-				<Panel minSize={STUDIO_DESKTOP ? minNodeSize(dashboard.layout, 'row') : '7rem'} style={{ overflow: 'hidden' }}>
+				<Panel minSize={STUDIO_DESKTOP ? minNodeSize(dashboard.layout, 'row') : '7rem'} style={{ overflow: 'visible' }}>
 					<PanesColumn dashboard={dashboard} dashboards={dashboards} />
 				</Panel>
 				<EntryBrowser dashboard={dashboard} />

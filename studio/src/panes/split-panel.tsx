@@ -32,7 +32,6 @@ export function SplitPanel({
 	direction,
 	animation,
 	hidden,
-	zooming,
 	children,
 	...props
 }: Omit<PanelProps, 'style' | 'elementRef'> & {
@@ -40,8 +39,6 @@ export function SplitPanel({
 	animation: SplitPanelAnimation | undefined;
 	/** Hidden by a zoomed pane in another child of the split */
 	hidden: boolean;
-	/** Whether a zoom is animating, which moves panes outside their splits */
-	zooming: boolean;
 }) {
 	const row = direction === 'row';
 	// Its content keeps one size while the split animates, measured against the split with container units
@@ -60,6 +57,7 @@ export function SplitPanel({
 			data-split-closing={animation?.closing === true || undefined}
 			data-split-hidden={hidden || undefined}
 			elementRef={element}
+			// Visible while idle, so panes' shadows reach into the gaps between them
 			style={
 				animation
 					? {
@@ -68,7 +66,7 @@ export function SplitPanel({
 							flexDirection: row ? 'row' : 'column',
 							justifyContent: animation.pin === 'start' ? 'flex-start' : 'flex-end',
 						}
-					: { overflow: zooming ? 'visible' : 'hidden' }
+					: { overflow: 'visible' }
 			}
 		>
 			<div

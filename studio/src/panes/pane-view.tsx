@@ -1,5 +1,14 @@
+// oxlint-disable max-lines -- A pane's surface, header, and menu share its state and actions
+import { Card } from '@astryxdesign/core/Card';
 import { Text } from '@astryxdesign/core/Text';
-import { colorVars, durationVars, easeVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import {
+	borderVars,
+	colorVars,
+	durationVars,
+	easeVars,
+	radiusVars,
+	spacingVars,
+} from '@astryxdesign/core/theme/tokens.stylex';
 import { Toolbar } from '@astryxdesign/core/Toolbar';
 import * as stylex from '@stylexjs/stylex';
 import XIcon from 'lucide-react/icons/x';
@@ -69,7 +78,8 @@ const styles = stylex.create({
 		flexDirection: 'column',
 		// `PhonePanes` makes panes fill the screen's width instead
 		paddingInline: 'var(--pane-padding-inline)',
-		overflow: 'hidden',
+		// Corners and background match pages instead of Card's own, `PhonePanes` removes the border and corners
+		borderWidth: `var(--pane-border-width, ${borderVars['--border-width']})`,
 		borderRadius: `var(--pane-radius, ${radiusVars['--radius-element']})`,
 		backgroundColor: colorVars['--color-background-surface'],
 		transition: `opacity ${durationVars['--duration-fast']} ${easeVars['--ease-standard']}`,
@@ -202,9 +212,11 @@ export function PaneView({
 			onOpenChange={onMenuOpenChange}
 			triggerXstyle={styles.fill}
 		>
-			<div
+			<Card
 				ref={dropRef}
-				{...stylex.props(styles.fill, styles.pane, isDragging && styles.dragged)}
+				padding={0}
+				elevation="low"
+				xstyle={[styles.fill, styles.pane, isDragging && styles.dragged]}
 				// Lets `addDashboardWidget()` pick a split direction from the pane's size
 				data-pane-id={pane.id}
 				data-zoom-filling={pane.id === zoomFillingPaneId || undefined}
@@ -294,7 +306,7 @@ export function PaneView({
 					)}
 				</div>
 				{isDropTarget && <PaneDropIndicator layout={dashboardLayout} paneId={pane.id} />}
-			</div>
+			</Card>
 		</AppContextMenu>
 	);
 }

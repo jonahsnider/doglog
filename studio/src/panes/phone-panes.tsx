@@ -45,6 +45,7 @@ const styles = stylex.create({
 	slot: {
 		'--pane-padding-inline': 'env(safe-area-inset-left) env(safe-area-inset-right)',
 		'--pane-radius': '0px',
+		'--pane-border-width': '0px',
 		flex: '0 0 100%',
 		minWidth: 0,
 		height: '100%',

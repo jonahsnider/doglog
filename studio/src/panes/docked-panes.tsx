@@ -206,7 +206,6 @@ function SplitView({
 					direction={split.direction}
 					animation={panelAnimation(child.id, index)}
 					hidden={zoomedHere && findPane(child, hiddenBy) === undefined}
-					zooming={zooming}
 					onAnimationEnd={(event) => {
 						// Ignores animations inside the pane
 						if (index === moving && event.target === event.currentTarget) {
