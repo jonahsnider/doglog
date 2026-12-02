@@ -13,6 +13,7 @@ import {
 	isCollapsing,
 	sidebarAnimationStore,
 	sidebarCollapsedStore,
+	sidebarPeekingStore,
 	subscribeSidebarToggle,
 	toggleSidebarCollapsed,
 } from '@/sidebar/sidebar';
@@ -29,7 +30,7 @@ export function AppSidebar({ mobile, hasEntryBrowser }: { mobile: boolean; hasEn
 
 function DesktopAppSidebar() {
 	const collapsed = useSelector(sidebarCollapsedStore);
-	const [peeking, setPeeking] = useState(false);
+	const peeking = useSelector(sidebarPeekingStore);
 	// Toggling with the keyboard skips the animation, clicking and peeking keep it
 	const [animated, setAnimated] = useState(true);
 	const showTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -78,7 +79,7 @@ function DesktopAppSidebar() {
 
 	const toggle = (animate: boolean) => {
 		cancelPeek();
-		setPeeking(false);
+		sidebarPeekingStore.set(false);
 		setAnimated(animate);
 		toggleSidebarCollapsed(animate, trafficLights);
 	};
@@ -92,7 +93,7 @@ function DesktopAppSidebar() {
 			copyToRail(railCopyRef.current!, content);
 		}
 		setAnimated(true);
-		setPeeking(true);
+		sidebarPeekingStore.set(true);
 		animateSidebarPeek(true);
 	};
 	const swipeRail = useSwipeToOpen(
@@ -110,9 +111,11 @@ function DesktopAppSidebar() {
 		// Refresh the page and dashboard selection under the sliding sidebar. The footer and header
 		// show more while peeking than in the rail, so keep those copies from when peeking started.
 		copyToRail(railCopyRef.current!, contentRef.current!, '[data-sidebar="content"]');
-		setPeeking(false);
+		sidebarPeekingStore.set(false);
 		animateSidebarPeek(false);
 	});
+	// The mobile drawer that replaces it doesn't peek
+	useEffect(() => () => sidebarPeekingStore.set(false), []);
 	const toggleWithoutAnimation = useEffectEvent(() => toggle(false));
 	useEffect(() => subscribeSidebarToggle(toggleWithoutAnimation), []);
 

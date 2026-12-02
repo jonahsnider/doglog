@@ -6,7 +6,10 @@ import { createPersistedAtom } from '@/lib/persisted-store';
 /** Whether the sidebar only shows icons */
 export const sidebarCollapsedStore = createPersistedAtom('sidebar-collapsed', z.boolean(), false, { perWindow: true });
 
-/** Bumped to toggle the shown sidebar, which keeps its own state for peeking and the mobile drawer */
+/** Whether the collapsed sidebar is peeking out over the main area */
+export const sidebarPeekingStore = createAtom(false);
+
+/** Bumped to toggle the shown sidebar, which keeps its own state for the mobile drawer */
 const toggleRequestStore = createAtom(0);
 
 /** Toggle the sidebar like its shortcut does, without animating */

@@ -6,9 +6,6 @@ export const entryBrowserMarker: ReturnType<typeof stylex.defineMarker> = stylex
 /** A row of the entry tree, whose actions and checkbox show while it's hovered or focused */
 export const entryRowMarker: ReturnType<typeof stylex.defineMarker> = stylex.defineMarker();
 
-/** An entry's name, which shows its shortened segments in full while its common prefix is hovered */
-export const entryNameMarker: ReturnType<typeof stylex.defineMarker> = stylex.defineMarker();
-
 /** The common prefix of an entry's name, shown in full while hovered */
 export const commonPrefixMarker: ReturnType<typeof stylex.defineMarker> = stylex.defineMarker();
 

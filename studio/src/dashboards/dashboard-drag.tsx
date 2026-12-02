@@ -11,6 +11,7 @@ import {
 import { pointerIntersection } from '@dnd-kit/collision';
 import * as stylex from '@stylexjs/stylex';
 import { useDragOperation, useDroppable } from '@dnd-kit/react';
+import { useSelector } from '@tanstack/react-store';
 import PanelLeftIcon from 'lucide-react/icons/panel-left';
 import PanelRightIcon from 'lucide-react/icons/panel-right';
 import { AnimatePresence, domAnimation, LazyMotion, m } from 'motion/react';
@@ -18,7 +19,7 @@ import { duration, easing, useMotionTransition } from '@/lib/motion';
 import { dashboardDragType, isDashboardDrag, type SplitZoneData } from '@/dashboards/drag';
 import { type Dashboard, useDashboards } from '@/dashboards/dashboards';
 import { canJoinLayouts } from '@/panes/layout';
-import './dashboard-drag.css';
+import { sidebarCollapsedStore, sidebarPeekingStore } from '@/sidebar/sidebar';
 
 const narrow = '@container (width < 20rem)';
 
@@ -31,6 +32,10 @@ const styles = stylex.create({
 		display: 'flex',
 		gap: spacingVars['--spacing-2'],
 		containerType: 'inline-size',
+	},
+	// Past the peeking sidebar's overhang. The collapsed rail already takes up space in the layout.
+	pastPeekingSidebar: {
+		left: `calc(${spacingVars['--spacing-4']} + var(--sidebar-width) - var(--sidebar-width-icon))`,
 	},
 	side: {
 		display: { default: 'flex', '@container (width < 3rem)': 'none' },
@@ -87,14 +92,15 @@ export function DashboardSplitZones({ dashboard }: { dashboard: Dashboard }) {
 	const { source } = useDragOperation();
 	const draggedId = isDashboardDrag(source) ? source.data.dashboardId : undefined;
 	const dragged = useDashboards().find(({ id }) => id === draggedId && id !== dashboard.id);
+	const sidebarCollapsed = useSelector(sidebarCollapsedStore);
+	const sidebarPeeking = useSelector(sidebarPeekingStore) && sidebarCollapsed;
 	const transition = useMotionTransition({ duration: duration.fast, ease: easing.entrance });
 	const exitTransition = useMotionTransition({ duration: duration.exit, ease: easing.exit });
 
 	const disabled = dragged !== undefined && !canJoinLayouts([dashboard.layout, dragged.layout]);
 
 	return (
-		// Inset past the peeking sidebar's overhang, see `dashboard-drag.css`
-		<div data-split-zones {...stylex.props(styles.zones)}>
+		<div {...stylex.props(styles.zones, sidebarPeeking && styles.pastPeekingSidebar)}>
 			<LazyMotion features={domAnimation} strict>
 				<AnimatePresence>
 					{dragged &&

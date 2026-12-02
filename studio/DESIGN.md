@@ -31,6 +31,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 - Text isn't selectable by default, set `userSelect: 'text'` on content people copy, like console messages and table values
 - Fade the end of overflowing sidebar labels and pane titles, leaving the start readable even when space is tight
 - Hide controls and hover marks from captures and video exports with the capture classes in `src/index.css`
+- Don't use `:has()` on the root, like `:root:has(x) y`, or in StyleX's `when.ancestor()`. Chromium then restyles the whole page each time an element is added, which slows down every update. Use a sibling selector or app state instead.
 
 ## Color
 

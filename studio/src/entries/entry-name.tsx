@@ -1,7 +1,7 @@
 import { colorVars, durationVars, easeVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { HighlightedText } from '@/components/highlighted-text';
-import { commonPrefixMarker, entryNameMarker, nameSegmentMarker } from './markers.stylex';
+import { commonPrefixMarker, nameSegmentMarker } from './markers.stylex';
 import { ambiguousSegments, hiddenNameLetters, shortenableSegments } from '@/entries/short-names';
 
 const styles = stylex.create({
@@ -25,14 +25,21 @@ const styles = stylex.create({
 	},
 	inSegment: {
 		gridTemplateColumns: {
-			default: '0fr',
+			default: 'var(--prefix-hovered-columns, 0fr)',
 			[stylex.when.ancestor(':hover', nameSegmentMarker)]: '1fr',
-			[stylex.when.ancestor(':has([data-common-prefix]:hover)', entryNameMarker)]: '1fr',
 		},
 		transitionDelay: {
-			default: null,
+			default: 'var(--prefix-hovered-delay, 0s)',
 			[stylex.when.ancestor(':hover', nameSegmentMarker)]: 'calc(300ms * var(--motion-scale))',
-			[stylex.when.ancestor(':has([data-common-prefix]:hover)', entryNameMarker)]: 'calc(300ms * var(--motion-scale))',
+		},
+	},
+	// On a segment after the common prefix, for its shortened parts. A sibling selector rather than `:has()` on the name,
+	// which makes adding any element to the page restyle every name.
+	afterCommonPrefix: {
+		'--prefix-hovered-columns': { default: null, [stylex.when.siblingBefore(':hover', commonPrefixMarker)]: '1fr' },
+		'--prefix-hovered-delay': {
+			default: null,
+			[stylex.when.siblingBefore(':hover', commonPrefixMarker)]: 'calc(300ms * var(--motion-scale))',
 		},
 	},
 	clip: {
@@ -70,24 +77,22 @@ export function EntryName({
 
 	return (
 		<span>
-			<span {...stylex.props(entryNameMarker)}>
-				{common !== '' && (
-					// Dimmed, a collapsed segment is as important as the rest of the name
-					<span data-common-prefix {...stylex.props(commonPrefixMarker, styles.dimmed)}>
-						<Shortened text={common} ranges={ranges} offset={0} common />
+			{common !== '' && (
+				// Dimmed, a collapsed segment is as important as the rest of the name
+				<span {...stylex.props(commonPrefixMarker, styles.dimmed)}>
+					<Shortened text={common} ranges={ranges} offset={0} common />
+				</span>
+			)}
+			{Array.from(prefix.slice(common.length).matchAll(/\/?[^/]+/gu), ({ 0: segment, index }) => {
+				const start = common.length + index;
+				return full.has(start) ? (
+					<DimmedSlashes key={start} text={segment} ranges={ranges} offset={start} />
+				) : (
+					<span key={start} {...stylex.props(nameSegmentMarker, styles.afterCommonPrefix)}>
+						<Shortened text={segment} ranges={ranges} offset={start} common={false} />
 					</span>
-				)}
-				{Array.from(prefix.slice(common.length).matchAll(/\/?[^/]+/gu), ({ 0: segment, index }) => {
-					const start = common.length + index;
-					return full.has(start) ? (
-						<DimmedSlashes key={start} text={segment} ranges={ranges} offset={start} />
-					) : (
-						<span key={start} {...stylex.props(nameSegmentMarker)}>
-							<Shortened text={segment} ranges={ranges} offset={start} common={false} />
-						</span>
-					);
-				})}
-			</span>
+				);
+			})}
 			<DimmedSlashes text={name.slice(prefix.length)} ranges={ranges} offset={prefix.length} />
 		</span>
 	);
