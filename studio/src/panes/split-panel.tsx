@@ -22,10 +22,24 @@ export type SplitPanelAnimation = {
 
 const styles = stylex.create({
 	content: { width: '100%', height: '100%' },
-	// Its size doesn't depend on its content, so the browser can skip laying it out while the split animates
-	animatingRow: (width: string) => ({ flex: 'none', contain: 'strict', width }),
-	animatingColumn: (height: string) => ({ flex: 'none', contain: 'strict', height }),
+	// Its size doesn't depend on its content, so the browser can skip laying it out while the split animates. Not
+	// `strict`, whose paint containment would clip the pane's shadow.
+	animatingRow: (width: string) => ({ flex: 'none', contain: 'size layout style', width }),
+	animatingColumn: (height: string) => ({ flex: 'none', contain: 'size layout style', height }),
 });
+
+/**
+ * Content wider than its panel is cut at the edge it isn't pinned to. Its other edges, and content that's never wider,
+ * aren't clipped, so panes keep their shadows and corners while they animate.
+ */
+function clipPath({ role, size, from, pin }: SplitPanelAnimation, row: boolean): string | undefined {
+	if (role === 'stay' && size * 100 <= from) {
+		return undefined;
+	}
+	// `inset()` takes the top, right, bottom, and left edges
+	const cutEdge = row ? (pin === 'start' ? 1 : 3) : pin === 'start' ? 2 : 0;
+	return `inset(${[0, 1, 2, 3].map((edge) => (edge === cutEdge ? '0' : '-100vmax')).join(' ')})`;
+}
 
 /** One child of a split, which keeps its content from reflowing every frame while it animates */
 export function SplitPanel({
@@ -57,17 +71,16 @@ export function SplitPanel({
 			data-split-closing={animation?.closing === true || undefined}
 			data-split-hidden={hidden || undefined}
 			elementRef={element}
-			// Visible while idle, so panes' shadows reach into the gaps between them
-			style={
-				animation
-					? {
-							overflow: 'hidden',
-							display: 'flex',
-							flexDirection: row ? 'row' : 'column',
-							justifyContent: animation.pin === 'start' ? 'flex-start' : 'flex-end',
-						}
-					: { overflow: 'visible' }
-			}
+			// Visible, so panes' shadows reach into the gaps between them
+			style={{
+				overflow: 'visible',
+				...(animation && {
+					clipPath: clipPath(animation, row),
+					display: 'flex',
+					flexDirection: row ? 'row' : 'column',
+					justifyContent: animation.pin === 'start' ? 'flex-start' : 'flex-end',
+				}),
+			}}
 		>
 			<div
 				{...stylex.props(styles.content, animation && (row ? styles.animatingRow(size) : styles.animatingColumn(size)))}
