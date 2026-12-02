@@ -28,8 +28,8 @@ test('leftover data after the last record is unread, and its records are not loa
 	const tail = new Uint8Array([0x01, 0xff, 0xff, 0, 0, 0x00, 5, 8, 0, 0, 0, 0, 0, 0, 0, 0xf0, 0x3f]);
 	const { unreadBytes, entries } = parse(withTail(tail));
 	expect(unreadBytes).toBe(tail.length);
-	expect(entries.get('/Robot/Subsystem0/Number0')?.samples.values()).toEqual(
-		parse(log).entries.get('/Robot/Subsystem0/Number0')?.samples.values(),
+	expect(entries.get('/Robot/SystemStats/BatteryVoltage')?.samples.values()).toEqual(
+		parse(log).entries.get('/Robot/SystemStats/BatteryVoltage')?.samples.values(),
 	);
 });
 
@@ -73,15 +73,15 @@ test('values set before the log started are values at its start, and the log sti
 		record(200, -2_000_000n, double(2)),
 		record(200, -5_000_000n, double(1)),
 		// An entry that's also logged at the start of the log, which is newer
-		record(5, -5_000_000n, double(42)),
+		record(1, -5_000_000n, double(42)),
 	];
 	const { start, end, entries } = parse(withTail(new Uint8Array(tail.flatMap((bytes) => Array.from(bytes)))));
 	const plain = parse(log);
 
 	expect(end).toBe(plain.end);
 	expect(entries.get('/Limelight/tx')?.samples.valueAt(start!)).toBe(2);
-	expect(entries.get('/Robot/Subsystem0/Number0')?.samples.values()).toEqual(
-		plain.entries.get('/Robot/Subsystem0/Number0')?.samples.values(),
+	expect(entries.get('/Robot/SystemStats/BatteryVoltage')?.samples.values()).toEqual(
+		plain.entries.get('/Robot/SystemStats/BatteryVoltage')?.samples.values(),
 	);
 });
 

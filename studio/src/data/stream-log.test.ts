@@ -108,8 +108,8 @@ test('StreamingLogParser handles partial trailing records and damaged tails iden
 	const expected = parseLog(damaged, () => {});
 	const actual = streamInChunks(damaged, 13);
 	expect(actual.unreadBytes).toBe(expected.unreadBytes);
-	expect(actual.entries.get('/Robot/Subsystem0/Number0')?.samples.values()).toEqual(
-		expected.entries.get('/Robot/Subsystem0/Number0')?.samples.values(),
+	expect(actual.entries.get('/Robot/SystemStats/BatteryVoltage')?.samples.values()).toEqual(
+		expected.entries.get('/Robot/SystemStats/BatteryVoltage')?.samples.values(),
 	);
 
 	// Header with garbage records and zero readable entries must throw
