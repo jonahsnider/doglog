@@ -12,6 +12,8 @@ export interface ToastOptions {
 	description?: ReactNode;
 	/** A button at the end of the toast, with its shortcut in a tooltip */
 	actionProps?: { children: string; onClick: () => void; shortcut?: Hotkey };
+	/** How much is done out of `max`, shown as a progress bar under the description */
+	progress?: { value: number; max: number };
 	/** Milliseconds before it hides on its own, 0 keeps it until it's dismissed. Errors and loading toasts always stay. */
 	timeout?: number;
 }

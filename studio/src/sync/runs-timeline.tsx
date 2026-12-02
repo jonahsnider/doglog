@@ -1,5 +1,6 @@
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout';
 import { List, ListItem } from '@astryxdesign/core/List';
+import { Spinner } from '@astryxdesign/core/Spinner';
 import {
 	PowerSearch,
 	type PowerSearchFilter,
@@ -101,12 +102,14 @@ function RunRow({
 	hasThumbnail,
 	hasStorage,
 	upload,
+	isOpening,
 	onOpen,
 }: {
 	run: Run;
 	hasThumbnail: boolean;
 	hasStorage: boolean;
 	upload: UploadStatus;
+	isOpening: boolean;
 	onOpen: (run: Run) => void;
 }) {
 	const matchIcon = run.kind === 'other' ? undefined : matchIcons[run.kind];
@@ -137,13 +140,22 @@ function RunRow({
 				</Text>
 			}
 			endContent={
-				badge && (
-					<Text type="supporting" color="secondary" hasTabularNumbers>
+				isOpening ? (
+					<Text type="supporting" color="secondary">
 						<span {...stylex.props(styles.status)}>
-							<badge.icon size={12} aria-hidden />
-							<TextMorph as="span">{badge.label}</TextMorph>
+							<Spinner size="sm" shade="subtle" aria-hidden />
+							Opening…
 						</span>
 					</Text>
+				) : (
+					badge && (
+						<Text type="supporting" color="secondary" hasTabularNumbers>
+							<span {...stylex.props(styles.status)}>
+								<badge.icon size={12} aria-hidden />
+								<TextMorph as="span">{badge.label}</TextMorph>
+							</span>
+						</Text>
+					)
 				)
 			}
 		/>
@@ -155,12 +167,15 @@ export function RunsTimeline({
 	runs,
 	hasStorage,
 	upload,
+	opening,
 	tools,
 	onOpen,
 }: {
 	runs: readonly Run[];
 	hasStorage: boolean;
 	upload: UploadStatus;
+	/** The run being opened, which shows it's loading */
+	opening?: Run;
 	tools?: ReactNode;
 	onOpen: (run: Run) => void;
 }) {
@@ -247,6 +262,7 @@ export function RunsTimeline({
 								hasThumbnail={hasVideo}
 								hasStorage={hasStorage}
 								upload={upload}
+								isOpening={run.folder === opening?.folder}
 								onOpen={onOpen}
 							/>
 						))}

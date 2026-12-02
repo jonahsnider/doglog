@@ -95,12 +95,9 @@ function WebLogs() {
 					onView={setView}
 					adding={adding}
 					onAdd={setAdding}
-					onOpen={(run) => {
-						const open = async () => {
-							await openRun(run);
-							await navigate({ to: '/' });
-						};
-						void open();
+					onOpen={async (run) => {
+						await openRun(run);
+						await navigate({ to: '/' });
 					}}
 				/>
 			</VStack>
@@ -183,7 +180,7 @@ function SyncOverview() {
 			return;
 		}
 		await openRun(run);
-		void navigate({ to: '/' });
+		await navigate({ to: '/' });
 	};
 
 	const openFolder = async () => {
@@ -248,7 +245,7 @@ function SyncOverview() {
 					onView={setView}
 					adding={adding}
 					onAdd={setAdding}
-					onOpen={(run) => void open(run)}
+					onOpen={open}
 				/>
 			</VStack>
 		</UtilityPage>

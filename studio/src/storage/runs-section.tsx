@@ -59,7 +59,7 @@ export function RunsSection({
 	onView: (view: RunsView) => void;
 	adding: AddFiles | undefined;
 	onAdd: (add: AddFiles | undefined) => void;
-	onOpen: (run: Run) => void;
+	onOpen: (run: Run) => Promise<void>;
 }) {
 	const reachable = useCanReachStorage();
 	useHotkey(shortcuts.showRuns, () => onView('runs'), { enabled: reachable });
@@ -67,6 +67,8 @@ export function RunsSection({
 	const listing = useListing();
 	const upload = useUploadStatus();
 	const [webDragging, setWebDragging] = useState(false);
+	// The run being opened, since logs from storage download before the workspace shows them
+	const [opening, setOpening] = useState<Run>();
 	const runs = listing.data ? mergeRuns(localRuns, storageRuns(listing.data)) : localRuns;
 	const { ref: dropRef, over: dropOver } = useFileDropTarget(
 		(name) => reachable && view === 'runs' && isAddable(name),
@@ -85,8 +87,9 @@ export function RunsSection({
 		const [video] = run.videos;
 		if (run.logs.length === 0 && video) {
 			onAdd({ type: 'link', video });
-		} else {
-			onOpen(run);
+		} else if (!opening) {
+			setOpening(run);
+			void onOpen(run).finally(() => setOpening(undefined));
 		}
 	};
 	const dropProps = reachable &&
@@ -158,6 +161,7 @@ export function RunsSection({
 						runs={runs}
 						hasStorage={reachable}
 						upload={upload}
+						opening={opening}
 						tools={reachable && viewControl}
 						onOpen={open}
 					/>

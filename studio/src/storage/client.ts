@@ -16,7 +16,8 @@ export interface StorageFile {
 export interface StorageClient {
 	/** Every file under the root folder */
 	list: () => Promise<StorageFile[]>;
-	read: (path: string) => Promise<ArrayBuffer>;
+	/** `onProgress` gets the bytes read so far, when the storage can tell */
+	read: (path: string, onProgress?: (read: number) => void) => Promise<ArrayBuffer>;
 	/** Write a whole file, for small files like `doglog.json` and posters */
 	write: (path: string, bytes: Uint8Array<ArrayBuffer>, contentType?: string) => Promise<void>;
 	/** Delete a file, or a folder and everything in it */
@@ -165,10 +166,18 @@ export class S3Storage implements StorageClient {
 		return files;
 	}
 
-	async read(path: string): Promise<ArrayBuffer> {
+	async read(path: string, onProgress?: (read: number) => void): Promise<ArrayBuffer> {
 		const { client, sdk } = await this.#connect();
 		const { Body } = await client.send(new sdk.GetObjectCommand(this.#object(path)));
-		return new Response(Body?.transformToWebStream()).arrayBuffer();
+		let read = 0;
+		const counted = new TransformStream<Uint8Array, Uint8Array>({
+			transform(chunk, controller) {
+				read += chunk.byteLength;
+				onProgress?.(read);
+				controller.enqueue(chunk);
+			},
+		});
+		return new Response(Body?.transformToWebStream().pipeThrough(counted)).arrayBuffer();
 	}
 
 	async write(path: string, bytes: Uint8Array<ArrayBuffer>, contentType?: string): Promise<void> {

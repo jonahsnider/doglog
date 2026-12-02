@@ -1,5 +1,6 @@
 import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
+import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import {
 	colorVars,
@@ -75,9 +76,12 @@ const styles = stylex.create({
 	error: { color: colorVars['--color-icon-error'] },
 	text: {
 		display: 'flex',
+		flex: 1,
+		minWidth: 0,
 		flexDirection: 'column',
 		gap: spacingVars['--spacing-0-5'],
 	},
+	progress: { marginTop: spacingVars['--spacing-1'] },
 	title: {
 		fontWeight: fontWeightVars['--font-weight-medium'],
 		// Progress, ex. a download's percent, doesn't change the toast's width as it counts up
@@ -104,6 +108,7 @@ export function ToastCard({
 	title,
 	description,
 	actionProps,
+	progress,
 }: ToastOptions & { id: string; type: ToastType }) {
 	return (
 		<div {...stylex.props(styles.card)}>
@@ -112,6 +117,15 @@ export function ToastCard({
 				<span {...stylex.props(styles.text)}>
 					<span {...stylex.props(styles.title)}>{title}</span>
 					{description !== undefined && <span {...stylex.props(styles.description)}>{description}</span>}
+					{progress && (
+						<ProgressBar
+							label={typeof title === 'string' ? title : 'Progress'}
+							isLabelHidden
+							value={progress.value}
+							max={Math.max(progress.max, 1)}
+							xstyle={styles.progress}
+						/>
+					)}
 				</span>
 			</div>
 			<div {...stylex.props(styles.line, styles.end)}>

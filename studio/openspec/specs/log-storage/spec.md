@@ -256,7 +256,13 @@ The timeline SHALL have a search field matching event, match, date, and file nam
 
 ### Requirement: Open a run
 
-Opening a run SHALL add its logs to the window as sources, like opening them one by one (see the data-sources spec). A run only in storage MUST open straight from storage without saving it to the sync folder, and its logs MUST NOT be added to recent logs.
+Opening a run SHALL add its logs to the window as sources, like opening them one by one (see the data-sources spec). A run only in storage MUST open straight from storage without saving it to the sync folder, and its logs MUST NOT be added to recent logs. The run's row MUST show that it's opening until its logs start loading in the workspace, and logs downloading from storage MUST show a toast with how much has downloaded when the storage reports it.
+
+#### Scenario: Open a run from storage
+
+- **GIVEN** CAPH Q18 is only in storage
+- **WHEN** the user clicks it in the timeline
+- **THEN** its row shows that it's opening and a toast shows how much of it has downloaded, then the workspace shows its logs loading
 
 #### Scenario: Compare two matches
 
