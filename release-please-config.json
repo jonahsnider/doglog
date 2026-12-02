@@ -57,7 +57,7 @@
 		"packages/log-formula": {
 			"component": "log-formula",
 			"release-type": "node",
-			"initial-version": "0.1.0"
+			"initial-version": "1.0.0"
 		}
 	},
 	"separate-pull-requests": true
