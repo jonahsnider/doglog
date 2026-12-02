@@ -135,7 +135,7 @@
 		"cloudflare": "7.3.0",
 		"html-minifier-next": "9.1.2",
 		"oxc-transform-react": "0.158.0",
-		"playwright-core": "1.65.1",
+		"playwright-core": "1.65.2",
 		"portless": "0.18.1",
 		"react-doctor": "0.9.23",
 		"sentry": "0.51.0",
