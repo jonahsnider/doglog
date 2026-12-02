@@ -115,9 +115,18 @@ Each binding's row in the summary table SHALL show count, minimum, maximum, arit
 - **THEN** its count is 3, minimum is 10, maximum is 60, and mean is 30
 - **AND** its median is 20, p95 is 56, and p99 is 59.2
 
+### Requirement: Empty chart
+
+When none of the widget's entries has data, the histogram SHALL draw an empty chart with gridlines and no axis labels, and "No data" and why centered over it.
+
+#### Scenario: Histogram before a log is open
+
+- **GIVEN** the widget is bound to a numeric entry and no source is open
+- **THEN** it shows an empty chart with "No data" in its center
+
 ### Requirement: No samples in range
 
-An entry present in a visible source but without finite samples in the selected time range SHALL show "No samples in range" in its summary row and have no series in the histogram. An entry missing from every visible source MUST use the shared "No data" state in its row. Neither state MAY remove the binding or affect the results for other entries. When no visible series has samples, the histogram MUST be replaced by "No samples in range", centered.
+An entry present in a visible source but without finite samples in the selected time range SHALL show "No samples in range" in its summary row and have no series in the histogram. An entry missing from every visible source MUST show "No data" in its row. Neither state MAY remove the binding or affect the results for other entries. When no visible series has samples, the histogram MUST be replaced by "No samples in range", centered.
 
 #### Scenario: No samples during a phase
 

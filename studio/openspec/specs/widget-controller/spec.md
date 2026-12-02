@@ -111,7 +111,7 @@ The controller widget SHALL offer a Show axis values option, off by default. Whe
 
 ### Requirement: Missing controller
 
-When the source has no entries for the shown controller, or only empty values because nothing was plugged in, the controller widget SHALL show the shared no-data message instead of a controller.
+When the source has no entries for the shown controller, or only empty values because nothing was plugged in, the controller widget SHALL draw the controller with nothing pressed, and "No data" and why below it.
 
 #### Scenario: Nothing plugged in
 

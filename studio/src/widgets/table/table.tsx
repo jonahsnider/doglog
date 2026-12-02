@@ -10,6 +10,7 @@ import { type Column, fieldAt, tableColumns } from '@/widgets/table/columns';
 import { countAtOrBefore, mergeTimes } from '@/widgets/table/rows';
 import type { WidgetProps } from '@/widgets/widget-type';
 import './table.css';
+import { noDataText, useNoData } from '@/widgets/no-data-state';
 
 const rowHeight = 24;
 
@@ -79,6 +80,7 @@ const styles = stylex.create({
 });
 
 export function TableWidget({ bindings }: WidgetProps) {
+	const noData = useNoData(bindings);
 	useDataVersion();
 	const time = useCursorTime();
 	const range = useTimeRange();
@@ -173,7 +175,7 @@ export function TableWidget({ bindings }: WidgetProps) {
 				))}
 			</div>
 			{times.length === 0 ? (
-				<p {...stylex.props(styles.empty)}>No values</p>
+				<p {...stylex.props(styles.empty)}>{noData ? noDataText(noData) : 'No values'}</p>
 			) : (
 				<div ref={rowsElement} {...stylex.props(styles.rows)} style={{ height: virtualizer.getTotalSize() }}>
 					{virtualizer.getVirtualItems().map((item) => {

@@ -16,6 +16,7 @@ import { type GraphElements, useGraphDrawing } from '@/widgets/graph/use-graph-d
 import { useGraphPointer } from '@/widgets/graph/use-graph-pointer';
 import { resetView, useGraphShown } from '@/widgets/graph/view';
 import { useWidgetMenu } from '@/panes/widget-menu';
+import { WidgetNoData } from '@/widgets/no-data';
 import { bindingColor, sourceDash } from '@/widgets/series-color';
 import type { WidgetProps } from '@/widgets/widget-type';
 
@@ -195,6 +196,7 @@ export function Graph({ bindings }: WidgetProps) {
 					// while panes resize
 					<div ref={plotRef} {...stylex.props(styles.plot)} />
 				)}
+				{hasPlot && <WidgetNoData bindings={bindings} overlay />}
 				{hasPlot && <AxisUnit label={units.axes.y} side="left" />}
 				{hasRight && <AxisUnit label={units.axes.y2} side="right" />}
 				<div {...stylex.props(styles.bands)} style={{ height: discrete.length * rowHeight }}>
@@ -242,7 +244,11 @@ export function Graph({ bindings }: WidgetProps) {
 				/>
 				<DropZones bandsHeight={discrete.length * rowHeight} />
 			</div>
-			<TimeAxis leftInset={insets.left} rightInset={insets.right} />
+			<TimeAxis
+				leftInset={insets.left}
+				rightInset={insets.right}
+				empty={series.length === 0 && bandEntries.every((entry) => entry === undefined)}
+			/>
 		</div>
 	);
 }

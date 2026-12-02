@@ -6,15 +6,15 @@ import {
 	typographyVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import DatabaseIcon from 'lucide-react/icons/database';
 import { getEntry, useDataVersion, useEntries } from '@/data/data-store';
 import { useSource } from '@/data/source';
 import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
 import { useCursorTime } from '@/timeline/timeline';
-import { findController, hasControllerData, readController } from '@/widgets/controller/data';
+import { type ControllerSource, findController, hasControllerData, readController } from '@/widgets/controller/data';
 import { height, layouts, width } from '@/widgets/controller/layouts';
 import { Dpad, FaceButtons, MenuButton, Shoulder, Stick } from '@/widgets/controller/shapes';
-import { WidgetEmpty } from '@/widgets/widget-empty';
+import { NoDataNote } from '@/widgets/no-data';
+import type { NoDataState } from '@/widgets/no-data-state';
 import type { WidgetProps } from '@/widgets/widget-type';
 
 const md = '@container (min-width: 28rem)';
@@ -87,6 +87,16 @@ const styles = stylex.create({
 	},
 });
 
+const idleController: ControllerSource = {
+	buttons: undefined,
+	axes: undefined,
+	povs: undefined,
+	mapping: 'ni',
+	name: undefined,
+	xbox: undefined,
+	buttonCount: undefined,
+};
+
 const stickValue = new Intl.NumberFormat('en-US', {
 	minimumFractionDigits: 2,
 	maximumFractionDigits: 2,
@@ -104,28 +114,25 @@ export function Controller({ options }: WidgetProps) {
 
 	const port = Number(options['controller']);
 	const controller = findController(port, getEntry);
+	let noData: NoDataState | undefined;
 	if (!source) {
-		return <WidgetEmpty icon={<DatabaseIcon />} title="No data" />;
-	}
-	if (!hasControllerData(controller)) {
-		return (
-			<WidgetEmpty
-				icon={<DatabaseIcon />}
-				title="No data"
-				description={`The current source doesn't have controller ${port}.`}
-			/>
-		);
+		noData = { reason: undefined };
+	} else if (!hasControllerData(controller)) {
+		noData = { reason: `The current source doesn't have controller ${port}.` };
 	}
 
 	const layout = options['layout'] === 'playstation' ? 'playstation' : 'xbox';
 	const shape = layouts[layout];
-	const state = readController(controller!, layout, time);
+	// Without data, the controller is drawn with nothing pressed
+	const state = readController(noData ? idleController : controller!, layout, time);
 	const { axes, pressed } = state;
 	const showAxisValues = options['axisValues'] === 'on';
+	// Drawn alone, or above the axis values or the no data note
+	const alone = !showAxisValues && !noData;
 	const drawing = (
 		<svg
-			{...(!showAxisValues && swipe)}
-			{...stylex.props(showAxisValues ? styles.drawingWithValues : styles.drawing)}
+			{...(alone && swipe)}
+			{...stylex.props(alone ? styles.drawing : styles.drawingWithValues)}
 			viewBox={`0 0 ${width} ${height}`}
 			role="img"
 			aria-label={`Controller ${port}`}
@@ -165,36 +172,39 @@ export function Controller({ options }: WidgetProps) {
 			<FaceButtons center={shape.face} glyphs={shape.faceGlyphs} state={state} />
 		</svg>
 	);
-	if (!showAxisValues) {
+	if (alone) {
 		return drawing;
 	}
 
 	return (
 		<div {...swipe} {...stylex.props(styles.container)}>
 			{drawing}
-			<dl {...stylex.props(styles.values)}>
-				{(
-					[
-						['Left', axes.leftX, axes.leftY, shape.triggers[0], axes.leftTrigger],
-						['Right', axes.rightX, axes.rightY, shape.triggers[1], axes.rightTrigger],
-					] as const
-				).map(([side, x, y, trigger, value]) => (
-					<div key={side}>
-						<dt {...stylex.props(styles.side)}>{side}</dt>
-						<dd {...stylex.props(styles.axes, styles.secondary)}>
-							<span {...stylex.props(styles.axis)}>
-								X <span {...stylex.props(styles.value, styles.stickValue)}>{stickValue.format(x)}</span>
-							</span>
-							<span {...stylex.props(styles.axis)}>
-								Y <span {...stylex.props(styles.value, styles.stickValue)}>{stickValue.format(y)}</span>
-							</span>
-						</dd>
-						<dd {...stylex.props(styles.secondary)}>
-							{trigger} <span {...stylex.props(styles.value)}>{value.toFixed(2)}</span>
-						</dd>
-					</div>
-				))}
-			</dl>
+			{noData && <NoDataNote state={noData} />}
+			{showAxisValues && !noData && (
+				<dl {...stylex.props(styles.values)}>
+					{(
+						[
+							['Left', axes.leftX, axes.leftY, shape.triggers[0], axes.leftTrigger],
+							['Right', axes.rightX, axes.rightY, shape.triggers[1], axes.rightTrigger],
+						] as const
+					).map(([side, x, y, trigger, value]) => (
+						<div key={side}>
+							<dt {...stylex.props(styles.side)}>{side}</dt>
+							<dd {...stylex.props(styles.axes, styles.secondary)}>
+								<span {...stylex.props(styles.axis)}>
+									X <span {...stylex.props(styles.value, styles.stickValue)}>{stickValue.format(x)}</span>
+								</span>
+								<span {...stylex.props(styles.axis)}>
+									Y <span {...stylex.props(styles.value, styles.stickValue)}>{stickValue.format(y)}</span>
+								</span>
+							</dd>
+							<dd {...stylex.props(styles.secondary)}>
+								{trigger} <span {...stylex.props(styles.value)}>{value.toFixed(2)}</span>
+							</dd>
+						</div>
+					))}
+				</dl>
+			)}
 		</div>
 	);
 }

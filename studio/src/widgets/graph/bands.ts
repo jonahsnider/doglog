@@ -86,6 +86,23 @@ export function placeGaps(container: HTMLDivElement, gaps: readonly TimeRange[],
 	}
 }
 
+/** Move `line` to `time` in `view`, hidden outside it, and return its x position */
+export function placeLine(
+	line: HTMLDivElement,
+	time: number | undefined,
+	view: { start: number; end: number },
+	width: number,
+): number | undefined {
+	const visible = time !== undefined && time >= view.start && time <= view.end;
+	line.hidden = !visible;
+	if (!visible) {
+		return undefined;
+	}
+	const x = ((time - view.start) / (view.end - view.start)) * width;
+	line.style.transform = `translateX(${x}px)`;
+	return x;
+}
+
 /** Draw each entry's bands across `view`, on a canvas as wide as the plot and as tall as the rows */
 export function drawBands(
 	canvas: HTMLCanvasElement,

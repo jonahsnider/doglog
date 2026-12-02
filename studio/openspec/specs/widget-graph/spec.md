@@ -102,6 +102,15 @@ The graph SHALL show a legend at the top, with left axis entries on the left and
 - **GIVEN** the graph only shows boolean entries
 - **THEN** it shows their bands and the time axis without a plot
 
+### Requirement: Empty plot
+
+When none of a graph's entries has data, the graph SHALL draw its plot with faint gridlines and no axis labels, and "No data" and why centered over it. The time axis MUST NOT have labels until the graph has data.
+
+#### Scenario: Graph before a log is open
+
+- **GIVEN** a graph bound to `/Arm/Angle` and no open source
+- **THEN** the plot shows gridlines without labels and "No data" in its center
+
 ### Requirement: Graph controls in the empty state
 
 The graph's **No entries** message SHALL show a short guide to seeking, measuring, panning, and zooming below the instructions for adding entries, without requiring the user to open it. The guide MUST NOT appear in the pane menu or when the graph has any bound entries, even if the current source has no data for them.

@@ -16,7 +16,8 @@ import { valueAxisEnd } from '@/widgets/histogram/format';
 import { HistogramPlot } from '@/widgets/histogram/plot';
 import { Legend } from '@/widgets/legend/legend';
 import { useLegendHighlight } from '@/widgets/legend/use-legend-highlight';
-import { NoData } from '@/widgets/no-data';
+import { NoData, NoDataNote } from '@/widgets/no-data';
+import { useNoData } from '@/widgets/no-data-state';
 import { bindingColor } from '@/widgets/series-color';
 import type { WidgetBinding, WidgetProps } from '@/widgets/widget-type';
 
@@ -175,6 +176,7 @@ export function Histogram({ bindings }: WidgetProps) {
 					range,
 				)
 			: undefined;
+	const noData = useNoData(bindings);
 	const plotSeries = shown.map((item) => ({
 		id: item.binding.id,
 		name: item.binding.name,
@@ -270,7 +272,8 @@ export function Histogram({ bindings }: WidgetProps) {
 				</div>
 			)}
 			<div ref={body} {...stylex.props(styles.body)}>
-				{histogram ? (
+				{histogram || noData ? (
+					// Without data, an empty chart is shown until there is
 					<HistogramPlot
 						series={plotSeries}
 						highlighted={highlighted}
@@ -278,14 +281,16 @@ export function Histogram({ bindings }: WidgetProps) {
 						histogram={histogram}
 						range={range}
 						onZoom={changeZoom}
-					/>
+					>
+						{noData && <NoDataNote state={noData} overlay />}
+					</HistogramPlot>
 				) : (
 					<div {...stylex.props(styles.noSamples)}>
 						{series.some((item) => !item.binding.hidden) && 'No samples in range'}
 					</div>
 				)}
 				<div ref={timeAxis} {...stylex.props(styles.timeAxis)}>
-					<TimeAxis leftInset={axisWidth} rightInset={valueAxisEnd(axes.y)} />
+					<TimeAxis leftInset={axisWidth} rightInset={valueAxisEnd(axes.y)} empty={noData !== undefined} />
 				</div>
 			</div>
 		</div>

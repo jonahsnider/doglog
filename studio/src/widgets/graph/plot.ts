@@ -57,8 +57,14 @@ function drawZeroLine(plot: uPlot, color: string): void {
 	ctx.restore();
 }
 
-/** uPlot's types only describe aligned data, faceted series each have their own `[xs, ys]` after a `null` */
+/**
+ * uPlot's types only describe aligned data, faceted series each have their own `[xs, ys]` after a `null`. A plot
+ * without lines is aligned instead, since faceted plots need one, see `createPlot()`.
+ */
 function facetedData(lines: readonly { xs: number[]; ys: (number | null)[] }[]): uPlot.AlignedData {
+	if (lines.length === 0) {
+		return [[]];
+	}
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above
 	return [null, ...lines.map((line) => [line.xs, line.ys])] as unknown as uPlot.AlignedData;
 }
@@ -90,15 +96,16 @@ export function createPlot(
 		font,
 		stroke: color('--color-text-secondary'),
 		ticks: { show: false },
-		grid: { show: scale === 'y' ? hasLeft : !hasLeft, stroke: gridColor, width: 1 },
+		// The left axis has the gridlines unless only the right one has entries, ex. an empty plot's are on the left
+		grid: { show: scale === 'y' ? hasLeft || !hasRight : !hasLeft, stroke: gridColor, width: 1 },
 		values: (_plot, splits, _axis, _space, spacing) =>
 			splits.map((value) => (scale === 'y' && !hasLeft ? '' : formatAxisValue(value, spacing))),
 	});
 
 	return new uPlot(
 		{
-			// oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- uPlot's `Mode` is a const enum, 2 is faceted
-			mode: 2,
+			// oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- uPlot's `Mode` is a const enum, 1 is aligned and 2 is faceted
+			mode: series.length === 0 ? 1 : 2,
 			...size,
 			padding: [top, hasRight ? 0 : edgeInset, edgeInset, 0],
 			legend: { show: false },

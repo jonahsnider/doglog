@@ -7,6 +7,9 @@ const spacings = [
 	...[1, 2, 3, 6, 12, 24].map((hours) => hours * 3_600_000_000),
 ];
 
+/** The time (µs) an empty plot's gridlines span, so they're spaced like a short log's */
+export const emptyView: TimeRange = { start: 0, end: 150_000_000 };
+
 /** Times (µs) to label on a time axis `pixels` wide, at least `minPixels` apart, aligned to the start of the source */
 export function timeTicks(
 	view: TimeRange,

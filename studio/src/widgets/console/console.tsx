@@ -31,6 +31,7 @@ import {
 } from '@/widgets/console/messages';
 import type { WidgetProps } from '@/widgets/widget-type';
 import './console.css';
+import { noDataText, useNoData } from '@/widgets/no-data-state';
 
 /** Height of a one line message (px), messages are never shorter so measuring them only moves later rows down */
 const rowHeight = 20;
@@ -63,6 +64,7 @@ const searchToggles: readonly { option: keyof SearchOptions; label: string; icon
 const noMessages: ConsoleMessages = { ids: new Uint32Array(), times: new Float64Array(), texts: [], levels: [] };
 
 export function Console({ bindings, paneId }: WidgetProps) {
+	const noData = useNoData(bindings);
 	useDataVersion();
 	const time = useCursorTime();
 	const range = useTimeRange();
@@ -155,7 +157,9 @@ export function Console({ bindings, paneId }: WidgetProps) {
 	};
 
 	let emptyText = 'No messages';
-	if (pattern === null) {
+	if (noData) {
+		emptyText = noDataText(noData);
+	} else if (pattern === null) {
 		emptyText = 'Invalid regular expression';
 	} else if (messages.texts.length > 0) {
 		emptyText = filtering ? 'No matching messages before the cursor' : 'No messages before the cursor';

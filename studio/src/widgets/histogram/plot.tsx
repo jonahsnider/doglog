@@ -2,7 +2,7 @@ import 'uplot/dist/uPlot.min.css';
 import './plot.css';
 import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import uPlot from 'uplot';
 import { formatValue } from '@/data/format-value';
@@ -108,23 +108,29 @@ export function HistogramPlot({
 	histogram,
 	range,
 	onZoom,
+	children,
 }: {
 	series: readonly PlotSeries[];
 	/** The binding whose series stays as it is while the others fade, see `updateFades()` */
 	highlighted: string | undefined;
 	/** The value axis's unit */
 	unit: string | undefined;
-	histogram: Histogram;
+	/** `undefined` for an empty chart, with gridlines but no labels */
+	histogram: Histogram | undefined;
 	range: Range | undefined;
 	onZoom: (range: Range | undefined) => void;
+	/** Drawn over the chart, ex. why it's empty */
+	children?: ReactNode;
 }) {
 	const [plot, setPlot] = useState<uPlot>();
 	/** The bin whose readout is shown while it's hovered, focused with the keyboard, or tapped */
 	const [active, setActive] = useState<number>();
 	/** The bin focused when tabbing into the plot */
 	const [tabStop, setTabStop] = useState(0);
-	const { bins } = histogram;
-	const activeIndex = active === undefined ? undefined : Math.min(active, bins.length - 1);
+	const bins = histogram?.bins;
+	// Whether the axes are labeled, kept outside the chart's options so it isn't made again when data arrives
+	const labeled = useRef(false);
+	const activeIndex = active === undefined || !bins ? undefined : Math.min(active, bins.length - 1);
 	// Recreates the chart only when the series' colors change, not on every render
 	const colors = series.map((item) => item.color).join(' ');
 
@@ -137,7 +143,7 @@ export function HistogramPlot({
 		if (!target) {
 			return undefined;
 		}
-		const colorList = colors.split(' ');
+		const colorList = colors === '' ? [] : colors.split(' ');
 		const css = (variable: string) => () => getComputedStyle(target).getPropertyValue(variable).trim();
 		const font = `12px ${getComputedStyle(target).fontFamily}`;
 		const axis = { font, stroke: css('--color-text-secondary'), ticks: { show: false }, gap: 4 };
@@ -164,7 +170,7 @@ export function HistogramPlot({
 						...axis,
 						size: xAxisHeight,
 						grid: { show: false },
-						values: (_plot, ticks) => ticks.map((tick) => formatValue(tick)),
+						values: (_plot, ticks) => ticks.map((tick) => (labeled.current ? formatValue(tick) : '')),
 					},
 					{
 						...axis,
@@ -175,7 +181,8 @@ export function HistogramPlot({
 							stroke: () => `color-mix(in oklab, ${css('--color-border')()} 45%, transparent)`,
 							width: 1,
 						},
-						values: (_plot, ticks) => ticks.map((tick) => (tick === null ? '' : tick.toLocaleString())),
+						values: (_plot, ticks) =>
+							ticks.map((tick) => (tick === null || !labeled.current ? '' : tick.toLocaleString())),
 					},
 				],
 				series: [
@@ -228,17 +235,19 @@ export function HistogramPlot({
 
 	useLayoutEffect(() => {
 		// A chart replaced for other series is drawn once it's mounted
-		if (plot === undefined || !plot.root.isConnected || plot.series.length !== bins[0]!.counts.length + 1) {
+		if (plot === undefined || !plot.root.isConnected || plot.series.length !== (bins?.[0]!.counts.length ?? 0) + 1) {
 			return;
 		}
-		const [min, max] = range ?? [bins[0]!.start, bins.at(-1)!.end];
+		labeled.current = bins !== undefined;
+		// An empty chart has gridlines at a few whole counts, see the y-axis's filter
+		const [min, max] = bins ? (range ?? [bins[0]!.start, bins.at(-1)!.end]) : [0, 1];
 		const pad = min === max ? Math.max(Math.abs(min) * 0.005, 0.0001) : 0;
-		const maxCount = Math.max(...bins.flatMap((bin) => bin.counts));
+		const maxCount = bins ? Math.max(...bins.flatMap((bin) => bin.counts)) : 3;
 		plot.batch(() => {
 			plot.setData(
 				[
-					bins.map((bin) => bin.start / 2 + bin.end / 2),
-					...bins[0]!.counts.map((_, index) => bins.map((bin) => bin.counts[index]!)),
+					bins?.map((bin) => bin.start / 2 + bin.end / 2) ?? [],
+					...(bins?.[0]!.counts.map((_, index) => bins.map((bin) => bin.counts[index]!)) ?? []),
 				],
 				false,
 			);
@@ -257,7 +266,7 @@ export function HistogramPlot({
 		return fadeSeries(plot, lines, highlighted, fades.current);
 	}, [plot, ids, highlighted]);
 
-	const outside = histogram.outside.reduce((total, count) => total + count, 0);
+	const outside = histogram?.outside.reduce((total, count) => total + count, 0) ?? 0;
 
 	return (
 		<figure {...stylex.props(styles.figure)} aria-label={`Histogram of ${series.map((item) => item.name).join(', ')}`}>
@@ -269,7 +278,9 @@ export function HistogramPlot({
 					{unit}
 				</span>
 			)}
+			{children}
 			{plot &&
+				bins &&
 				createPortal(
 					<HistogramBins
 						bins={bins}

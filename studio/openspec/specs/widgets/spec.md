@@ -272,7 +272,7 @@ Value-style widgets SHALL show the latest value at or before the global time cur
 
 ### Requirement: Missing data
 
-When a bound entry doesn't exist in a visible source, even under its other NetworkTables name (see the data-sources spec), the widget MUST draw nothing for it from that source and keep drawing it from the others. When the entry is missing from every visible source, or no source is visible, the widget SHALL show a "no data" state instead of an error. The binding MUST be kept either way.
+When a bound entry doesn't exist in a visible source, even under its other NetworkTables name (see the data-sources spec), the widget MUST draw nothing for it from that source and keep drawing it from the others. When the entry is missing from every visible source, or no source is visible, the widget SHALL show its own view without data, saying "No data" and why, instead of an error. The binding MUST be kept either way.
 
 #### Scenario: Entry missing from source
 
@@ -286,6 +286,17 @@ When a bound entry doesn't exist in a visible source, even under its other Netwo
 - **GIVEN** a graph bound to `/Arm/Angle`, and `qual12.wpilog` and `qual13.wpilog` are open
 - **AND** only `qual12.wpilog` has `/Arm/Angle`
 - **THEN** the graph draws `/Arm/Angle` from `qual12.wpilog` without a "no data" state
+
+### Requirement: Ready for data
+
+A widget with bound entries SHALL draw its own view without data, such as a graph's empty plot, rather than a shared placeholder that replaces the widget, so the frame its first data arrives in doesn't also build the widget.
+
+#### Scenario: Open a log for a graph without data
+
+- **GIVEN** a graph bound to `/Arm/Angle` before a log is open
+- **THEN** it shows its empty plot with "No data"
+- **WHEN** the user opens a log with `/Arm/Angle`
+- **THEN** the same graph draws `/Arm/Angle` and "No data" goes away
 
 ### Requirement: Several sources
 
@@ -313,7 +324,7 @@ Legends MUST label each source's line with the source's short name, ex. `Q12` or
 
 ### Requirement: Pin a binding to a source
 
-A binding's context menu SHALL offer a Source submenu with All sources, the default, and each open source. Pinning a binding to a source MUST draw it only from that source, whether or not that source is the time base, and the binding MUST keep its pin when sources are reordered. Pins SHALL be saved with the dashboard by the source's name, and a binding pinned to a source that isn't open MUST show the shared "no data" state naming that source.
+A binding's context menu SHALL offer a Source submenu with All sources, the default, and each open source. Pinning a binding to a source MUST draw it only from that source, whether or not that source is the time base, and the binding MUST keep its pin when sources are reordered. Pins SHALL be saved with the dashboard by the source's name, and a widget whose bindings are all pinned to a source that isn't open MUST say "No data" and name that source.
 
 #### Scenario: Pin to the live session
 

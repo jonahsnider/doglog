@@ -95,3 +95,15 @@ export function historyMax(entry: Entry, role: Role): HistoryMax {
 	max.scanned = length;
 	return max;
 }
+
+/** Fastest speed in the history of every shown module state and chassis speeds entry, for the arrow scale */
+export function maxBoundSpeed(bindings: readonly WidgetBinding[]): number {
+	let maxSpeed = 0;
+	for (const binding of bindings) {
+		const role = swerveRole(binding);
+		if (binding.entry && !binding.hidden && (role === 'states' || isSpeeds(role))) {
+			maxSpeed = Math.max(maxSpeed, historyMax(binding.entry, role).speed);
+		}
+	}
+	return maxSpeed;
+}

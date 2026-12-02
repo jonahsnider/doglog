@@ -12,13 +12,14 @@ import { useCursorTime } from '@/timeline/timeline';
 import { numberField, structField } from '@/data/struct-fields';
 import { readPose } from '@/widgets/field/data';
 import { fieldXAxisAngle } from '@/widgets/field/options';
-import { historyMax, isSpeeds, type Module, readModules, swerveRole } from '@/widgets/swerve/data';
+import { historyMax, isSpeeds, maxBoundSpeed, type Module, readModules, swerveRole } from '@/widgets/swerve/data';
 import { chassisHalf, move, type Point, strokeWidth } from '@/widgets/swerve/geometry';
 import { Arrow, ChassisSpeeds, Line, ModuleLabel, Wheel } from '@/widgets/swerve/shapes';
 import type { WidgetProps } from '@/widgets/widget-type';
 import type { PaneNode } from '@/panes/layout';
 import { Legend, type LegendItem } from '@/widgets/legend/legend';
 import { bindingColor } from '@/widgets/series-color';
+import { WidgetNoData } from '@/widgets/no-data';
 
 const styles = stylex.create({
 	swerve: {
@@ -114,18 +115,6 @@ function scaledArrowLength(speed: number, maxSpeed: number): number {
 	return baseArrow + (maxSpeed > 0 ? (Math.abs(speed) / maxSpeed) * (fullArrow - baseArrow) : 0);
 }
 
-/** Fastest speed in the history of every shown module state and chassis speeds entry, for the arrow scale */
-function maxBoundSpeed(bindings: WidgetProps['bindings']): number {
-	let maxSpeed = 0;
-	for (const binding of bindings) {
-		const role = swerveRole(binding);
-		if (binding.entry && !binding.hidden && (role === 'states' || isSpeeds(role))) {
-			maxSpeed = Math.max(maxSpeed, historyMax(binding.entry, role).speed);
-		}
-	}
-	return maxSpeed;
-}
-
 /** Robot heading in radians, 0 when there's no heading value */
 function headingRadians(value: Value | undefined, entry: Entry | undefined): number {
 	if (value === undefined || entry === undefined) {
@@ -195,7 +184,7 @@ export function Swerve({ bindings, layout, options }: WidgetProps) {
 			legend.push({
 				binding,
 				icon: headingIcon,
-				note: `(${angleUnitLabels[inferAngleUnit(entry!)]})`,
+				note: entry && `(${angleUnitLabels[inferAngleUnit(entry)]})`,
 				dimmed: binding !== headingBinding || value === undefined,
 			});
 			continue;
@@ -295,6 +284,7 @@ export function Swerve({ bindings, layout, options }: WidgetProps) {
 					{speedDrawings.toReversed()}
 				</g>
 			</svg>
+			<WidgetNoData bindings={bindings} />
 		</div>
 	);
 }

@@ -6,7 +6,7 @@ import type { Size } from '@/hooks/use-size';
 import { settingsStore } from '@/settings';
 import { formatDuration } from '@/timeline/format-time';
 import { getCursorTime, subscribeTimeline } from '@/timeline/timeline';
-import { drawBands, placeGaps } from '@/widgets/graph/bands';
+import { drawBands, placeGaps, placeLine } from '@/widgets/graph/bands';
 import type { BandPalette, ColorAssignments } from '@/widgets/graph/colors';
 import {
 	createPlot,
@@ -20,7 +20,7 @@ import { createRangeAnimation } from '@/widgets/graph/y-range';
 import { loopsAcross } from '@/widgets/graph/format';
 import { type Fade, isFading, opacityAt, updateFades } from '@/widgets/graph/fade';
 import { perFrame } from '@/lib/per-frame';
-import { timeTicks } from '@/widgets/graph/ticks';
+import { emptyView, timeTicks } from '@/widgets/graph/ticks';
 import { getHoverTime, subscribeHover } from '@/timeline/hover';
 import { getViewRange, subscribeView } from '@/widgets/graph/view';
 
@@ -37,22 +37,6 @@ export type GraphElements = {
 	/** One dot per plotted series where it crosses the hovered time */
 	hoverDots: RefObject<HTMLDivElement | null>;
 };
-
-function placeLine(
-	line: HTMLDivElement,
-	time: number | undefined,
-	view: { start: number; end: number },
-	width: number,
-): number | undefined {
-	const visible = time !== undefined && time >= view.start && time <= view.end;
-	line.hidden = !visible;
-	if (!visible) {
-		return undefined;
-	}
-	const x = ((time - view.start) / (view.end - view.start)) * width;
-	line.style.transform = `translateX(${x}px)`;
-	return x;
-}
 
 /** The uPlot instance, for reading positions, the ranges that fit the data in view, and the ones the user fixed by zooming */
 export type GraphPlot = {
@@ -100,31 +84,37 @@ export function useGraphDrawing(
 		const plotTarget = elements.plot.current;
 		// Kept up to date by the resize observer below, so drawing doesn't lay out the page again after uPlot changes it
 		let width = area.clientWidth;
+		// An empty plot's gridlines span `emptyView`, so it isn't drawn again as the view changes, ex. while a log opens
+		const hasData = series.length > 0 || bandEntries.some((entry) => entry !== undefined);
+		const shown = () =>
+			hasData ? { view: getViewRange(), range: getTimeRange() } : { view: emptyView, range: emptyView };
 		const dots = { current: [] as number[][] };
-		const plot =
-			plotTarget && series.length > 0
-				? createPlot(
-						plotTarget,
-						series,
-						{ width: plotTarget.clientWidth, height: plotTarget.clientHeight },
-						() => {
-							const view = getViewRange();
-							const range = getTimeRange();
-							return view && range ? timeTicks(view, range.start, width).times : [];
-						},
-						plotTop,
-						dots,
-					)
-				: undefined;
+		const plot = plotTarget
+			? createPlot(
+					plotTarget,
+					series,
+					{ width: plotTarget.clientWidth, height: plotTarget.clientHeight },
+					() => {
+						const { view, range } = shown();
+						return view && range ? timeTicks(view, range.start, width).times : [];
+					},
+					plotTop,
+					dots,
+				)
+			: undefined;
 		current.plot = plot;
 
 		const visibleEntries = series.filter((line) => !line.hidden).map((line) => line.entry);
 		let drawnView = '';
 		const drawOverlays = () => {
-			const view = getViewRange();
+			// The empty plot's gridlines aren't in log time, so it doesn't mark the cursor, hover, or gaps
+			const view = hasData ? getViewRange() : undefined;
 			const ruler = elements.hoverDelta.current!;
 			if (view === undefined) {
 				ruler.hidden = true;
+				elements.cursorLine.current!.hidden = true;
+				elements.hoverLine.current!.hidden = true;
+				elements.gaps.current!.replaceChildren();
 				return;
 			}
 			placeGaps(elements.gaps.current!, getGaps(), view, width);
@@ -212,8 +202,7 @@ export function useGraphDrawing(
 		});
 
 		const draw = (size?: Size) => {
-			const view = getViewRange();
-			const range = getTimeRange();
+			const { view, range } = shown();
 			if (view === undefined || range === undefined) {
 				if (size) {
 					plot?.setSize(size);
@@ -245,7 +234,7 @@ export function useGraphDrawing(
 		const full = perFrame(draw);
 		const overlays = perFrame(() => {
 			// The view changes with the cursor while following live data
-			const view = getViewRange();
+			const { view } = shown();
 			if (view && `${view.start}:${view.end}` !== drawnView) {
 				draw();
 			} else {
@@ -253,13 +242,17 @@ export function useGraphDrawing(
 			}
 		});
 		current.redraw = full.schedule;
-
 		// Draw with the data already available. A later entry update can replace this plot before the next frame.
 		draw();
-		const unsubscribeData = subscribeData(full.schedule);
-		const unsubscribeTimeline = subscribeTimeline(overlays.schedule);
-		const unsubscribeView = subscribeView(overlays.schedule);
-		const unsubscribeHover = subscribeHover(overlays.schedule);
+		// An empty plot doesn't change as a log opens or plays
+		const unsubscribes = hasData
+			? [
+					subscribeData(full.schedule),
+					subscribeTimeline(overlays.schedule),
+					subscribeView(overlays.schedule),
+					subscribeHover(overlays.schedule),
+				]
+			: [];
 		// Colors are read from CSS each time the plot is drawn, so theme changes only need a redraw
 		const settings = settingsStore.subscribe(full.schedule);
 		const observer = new ResizeObserver(() => {
@@ -285,10 +278,9 @@ export function useGraphDrawing(
 			full.cancel();
 			overlays.cancel();
 			animate.cancel();
-			unsubscribeData();
-			unsubscribeTimeline();
-			unsubscribeView();
-			unsubscribeHover();
+			for (const unsubscribe of unsubscribes) {
+				unsubscribe();
+			}
 			settings.unsubscribe();
 			observer.disconnect();
 			plot?.destroy();

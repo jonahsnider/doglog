@@ -1,7 +1,5 @@
 import { useDroppable } from '@dnd-kit/react';
-import { useSelector } from '@tanstack/react-store';
 import * as stylex from '@stylexjs/stylex';
-import DatabaseIcon from 'lucide-react/icons/database';
 import ListPlusIcon from 'lucide-react/icons/list-plus';
 import TriangleAlertIcon from 'lucide-react/icons/triangle-exclamation-point';
 import { Component, type ReactNode, Suspense, use } from 'react';
@@ -16,8 +14,6 @@ import {
 	toggleBindingHidden,
 } from '@/widgets/bindings';
 import { DashboardIdContext, DashboardLayoutContext, updateLayout } from '@/dashboards/panes';
-import { useSource } from '@/data/source';
-import { sourceList, sourcesStore } from '@/data/source-store';
 import { type EntryDropData, entryDragType, type WidgetBindings, WidgetBindingsContext } from '@/entries/drag';
 import { startEditing } from '@/entries/editing';
 import { DropFeedback } from '@/panes/drop-feedback';
@@ -25,7 +21,6 @@ import { GraphControls } from '@/widgets/graph/graph-controls';
 import { WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
 import { rememberRobot } from '@/three/robot-projects';
 import { setWidgetOption } from '@/widgets/options';
-import { pinName } from '@/widgets/source-entries';
 import type { OptionValues, WidgetBinding, WidgetType } from '@/widgets/widget-type';
 
 const styles = stylex.create({
@@ -33,7 +28,7 @@ const styles = stylex.create({
 	scroller: { height: '100%', overflow: 'auto' },
 });
 
-/** Renders a widget with its bindings, handles the shared empty and "no data" states, and shows where dragged entries will be dropped */
+/** Renders a widget with its bindings, handles the shared "no entries" state, and shows where dragged entries will be dropped */
 export function WidgetView({
 	dashboardId,
 	paneId,
@@ -47,8 +42,6 @@ export function WidgetView({
 	bindings: readonly WidgetBinding[];
 	options: OptionValues;
 }) {
-	const source = useSource();
-	const openPins = sourceList(useSelector(sourcesStore)).map((open) => pinName(open));
 	const dashboardLayout = use(DashboardLayoutContext);
 	// Accepts every entry so rejected ones can explain why they can't be dropped. Entries from this widget are reordered by dropping them on each other instead.
 	const { ref } = useDroppable<EntryDropData>({
@@ -90,9 +83,10 @@ export function WidgetView({
 	);
 
 	let content: ReactNode;
-	if (type.rendersEmpty === true) {
+	// Widgets show their own state without data, so they're already built when it arrives
+	if (type.rendersEmpty === true || bindings.length > 0) {
 		content = widget;
-	} else if (bindings.length === 0) {
+	} else {
 		content = (
 			<WidgetEmpty
 				icon={<ListPlusIcon aria-hidden />}
@@ -109,13 +103,6 @@ export function WidgetView({
 				{type.id === 'graph' && <GraphControls />}
 			</WidgetEmpty>
 		);
-	} else if (!source) {
-		content = <WidgetEmpty icon={<DatabaseIcon />} title="No data" />;
-	} else if (bindings.every((binding) => binding.entry === undefined)) {
-		const description = noDataDescription(bindings, openPins);
-		content = <WidgetEmpty icon={<DatabaseIcon />} title="No data" description={description} />;
-	} else {
-		content = widget;
 	}
 
 	return (
@@ -162,16 +149,4 @@ class WidgetErrorBoundary extends Component<{ resetKey: unknown; children: React
 			</WidgetEmpty>
 		);
 	}
-}
-
-/** Why a widget has no data: the source all its bindings are pinned to isn't open or doesn't have them, or no visible source does */
-function noDataDescription(bindings: readonly WidgetBinding[], openPins: readonly string[]): string {
-	const names = new Set(bindings.map((binding) => binding.name));
-	const what = names.size === 1 ? bindings[0]!.name : "any of this widget's entries";
-	const pins = new Set(bindings.map((binding) => binding.pin));
-	const [pin] = pins;
-	if (pins.size === 1 && pin !== undefined) {
-		return openPins.includes(pin) ? `${pin} doesn't have ${what}.` : `${pin} isn't open.`;
-	}
-	return `No visible source has ${what}.`;
 }

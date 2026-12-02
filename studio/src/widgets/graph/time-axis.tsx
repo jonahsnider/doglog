@@ -101,12 +101,22 @@ function ModeTooltip({
  * The robot's mode in the timeline's colors, with the spans it compresses hatched, then times labeled like the timeline.
  * Hovering it names the mode like the timeline does.
  */
-export const TimeAxis = memo(function TimeAxis({ leftInset, rightInset }: { leftInset: number; rightInset: number }) {
+export const TimeAxis = memo(function TimeAxis({
+	leftInset,
+	rightInset,
+	empty = false,
+}: {
+	leftInset: number;
+	rightInset: number;
+	/** Without labels or modes, ex. under a graph's empty plot */
+	empty?: boolean;
+}) {
 	const element = useRef<HTMLDivElement>(null!);
 	const [width, setWidth] = useState(0);
 	/** How far into the axis the pointer is, in px */
 	const [hoverX, setHoverX] = useState<number>();
-	const view = useViewRange();
+	const shownView = useViewRange();
+	const view = empty ? undefined : shownView;
 	const range = useTimeRange();
 	const { timelineCompress } = useSettings();
 

@@ -1,7 +1,6 @@
 import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import BoxesIcon from 'lucide-react/icons/boxes';
-import DatabaseIcon from 'lucide-react/icons/database';
 import HouseIcon from 'lucide-react/icons/house';
 import ListPlusIcon from 'lucide-react/icons/list-plus';
 import SplineIcon from 'lucide-react/icons/spline';
@@ -26,6 +25,7 @@ import { useMechanisms } from '@/widgets/use-mechanisms';
 import { useSceneControls } from '@/widgets/use-scene-controls';
 import { defaultRobot } from '@/widgets/robot/robot-option';
 import { type View, ViewToggle } from '@/widgets/view-toggle';
+import { NoDataNote } from '@/widgets/no-data';
 import { WidgetEmpty } from '@/widgets/widget-empty';
 import type { WidgetBinding, WidgetProps } from '@/widgets/widget-type';
 
@@ -112,7 +112,7 @@ function hasValue(entry: Entry | undefined, time: number | undefined): boolean {
 function Empty2d({ mechanism }: { mechanism: WidgetBinding | undefined }) {
 	const source = useSource();
 	if (!source) {
-		return <WidgetEmpty icon={<DatabaseIcon />} title="No data" />;
+		return <NoDataNote state={{ reason: undefined }} />;
 	}
 	if (!mechanism) {
 		return (
@@ -123,13 +123,7 @@ function Empty2d({ mechanism }: { mechanism: WidgetBinding | undefined }) {
 			/>
 		);
 	}
-	return (
-		<WidgetEmpty
-			icon={<DatabaseIcon />}
-			title="No data"
-			description={`${mechanism.name} has no value at the cursor.`}
-		/>
-	);
+	return <NoDataNote state={{ reason: `${mechanism.name} has no value at the cursor.` }} />;
 }
 
 export function Robot({ bindings, options, setOption }: WidgetProps) {

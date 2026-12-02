@@ -131,8 +131,8 @@ export type OptionValues = Readonly<Record<string, string>>;
 
 export type WidgetProps = {
 	/**
-	 * Bound entries in the order they were bound. At least one of them has an entry, the widget isn't rendered otherwise,
-	 * unless its type is `rendersEmpty`.
+	 * Bound entries in the order they were bound. There's at least one unless the type is `rendersEmpty`. Without data,
+	 * none of them has an entry and the widget is hidden under a placeholder.
 	 * Widgets are read-only, except the Tuning page's tuning widget, and follow the cursor with `useCursorTime()` or `subscribeTimeline()` from `@/timeline/timeline`.
 	 */
 	readonly bindings: readonly WidgetBinding[];
