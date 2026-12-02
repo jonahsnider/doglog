@@ -243,6 +243,8 @@ export async function prepareGraph(browser: Browser, target: ChromeTarget, fixtu
 		await watchGraph(page, target.app);
 		await openLog(page, target, url);
 		if (target.app === 'studio') {
+			// Text typed while the URL dialog closes can be lost
+			await page.getByRole('dialog').waitFor({ state: 'hidden' });
 			await page.getByRole('searchbox', { name: 'Search entries' }).fill(signal);
 			await page.locator(`[data-value=${JSON.stringify(signal)}][role=treeitem]`).dblclick();
 		} else {
