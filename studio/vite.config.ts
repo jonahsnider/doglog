@@ -334,7 +334,13 @@ export default defineConfig({
 			'landmines/no-flake-masking': [
 				'error',
 				// CodSpeed runs benchmarks under Valgrind, which is far slower than the default timeout allows
-				{ allow: { 'src/data/parse-log.bench.ts': 1, 'src/data/samples.bench.ts': 1 } },
+				{
+					allow: {
+						'src/data/log-reader.bench.ts': 1,
+						'src/data/parse-log.bench.ts': 1,
+						'src/data/samples.bench.ts': 1,
+					},
+				},
 			],
 
 			'eslint/no-restricted-imports': [

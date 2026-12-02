@@ -278,7 +278,7 @@ async function suite() {
 				encoding: 'utf8',
 			}).trim();
 			console.log('Building Studio for production.');
-			await run('pnpm', ['build', '--outDir', distDir, '--logLevel', 'warn'], { cwd: studioDir, env });
+			await run('pnpm', ['build', '--outDir', distDir, '--emptyOutDir', '--logLevel', 'warn'], { cwd: studioDir, env });
 			if (liteSource !== undefined) {
 				console.log(`Using local AdvantageScope Lite ${liteVersion}.`);
 				await cp(resolve(cwd, liteSource), liteDir, { recursive: true });

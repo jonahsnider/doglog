@@ -104,7 +104,12 @@ try {
 		const [path, signal] = inputs;
 		const targets = chromeTargets(mode === 'wpilog' ? inputs.slice(2) : inputs);
 		const { chromium } = await import('playwright-core');
-		const browser = await chromium.launch({ channel: 'chrome', headless: false });
+		// Chrome for Testing works too, ex. on Linux where Chrome isn't installed
+		const executablePath = process.env['CHROME_PATH'];
+		const browser = await chromium.launch({
+			...(executablePath ? { executablePath } : { channel: 'chrome' }),
+			headless: false,
+		});
 		try {
 			const browserTargets = targets.map((target) => ({ ...target, browserVersion: browser.version() }));
 			if (mode === 'wpilog') {

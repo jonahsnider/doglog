@@ -12,7 +12,7 @@
 		"android:build": "pnpm android:generate && android/build/gradlew -p android/build assembleDebug",
 		"android:generate": "node scripts/generate-android.ts",
 		"astryx": "astryx",
-		"bench": "vp test bench",
+		"bench": "vp test bench --reporter=verbose",
 		"build": "vp build",
 		"check": "vp check && tsc -b && node scripts/agent-schema.ts --check",
 		"check:dev": "pnpm check && react-doctor --no-telemetry --scope files --include-untracked",
