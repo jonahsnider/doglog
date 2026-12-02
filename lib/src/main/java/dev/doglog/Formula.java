@@ -1,6 +1,5 @@
 package dev.doglog;
 
-import com.google.common.collect.ImmutableMap;
 import com.google.errorprone.annotations.Immutable;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
@@ -33,37 +32,6 @@ public final class Formula {
   private static final int NEGATION = 3;
   private static final int POWER = 4;
   private static final int ATOM = 5;
-
-  /** Symbols of the units the language has, by WPILib unit name. */
-  private static final Map<String, String> SYMBOLS =
-      ImmutableMap.ofEntries(
-          Map.entry("Meter", "m"),
-          Map.entry("Centimeter", "cm"),
-          Map.entry("Millimeter", "mm"),
-          Map.entry("Inch", "in"),
-          Map.entry("Foot", "ft"),
-          Map.entry("Kilogram", "kg"),
-          Map.entry("Gram", "g"),
-          Map.entry("Pound", "lb"),
-          Map.entry("Second", "s"),
-          Map.entry("Millisecond", "ms"),
-          Map.entry("Microsecond", "us"),
-          Map.entry("Minute", "min"),
-          Map.entry("Amp", "A"),
-          Map.entry("Milliamp", "mA"),
-          Map.entry("Kelvin", "K"),
-          Map.entry("Celsius", "°C"),
-          Map.entry("Fahrenheit", "°F"),
-          Map.entry("Radian", "rad"),
-          Map.entry("Degree", "deg"),
-          Map.entry("Rotation", "rot"),
-          Map.entry("Revolution", "rot"),
-          Map.entry("Volt", "V"),
-          Map.entry("Millivolt", "mV"),
-          Map.entry("Newton", "N"),
-          Map.entry("Joule", "J"),
-          Map.entry("Watt", "W"),
-          Map.entry("Hertz", "Hz"));
 
   /** The name of WPILib's unit for numbers without a unit. */
   private static final String NO_UNIT = "<?>";
@@ -206,7 +174,7 @@ public final class Formula {
 
   /** Add the powers of the named units a unit is made of, {@code false} if one isn't named. */
   private static boolean addFactors(Unit unit, int power, Map<String, Integer> powers) {
-    var symbol = SYMBOLS.get(unit.name());
+    var symbol = symbol(unit.name());
     if (symbol != null) {
       powers.merge(symbol, power, Integer::sum);
       return true;
@@ -247,6 +215,39 @@ public final class Formula {
     }
     var unit = unitText.isEmpty() ? "" : "[" + unitText + "]";
     return new Formula(formatNumber(value) + unit, ATOM);
+  }
+
+  /** The symbol of a unit the language has, by its WPILib name, or {@code null}. */
+  private static @Nullable String symbol(String name) {
+    return switch (name) {
+      case "Meter" -> "m";
+      case "Centimeter" -> "cm";
+      case "Millimeter" -> "mm";
+      case "Inch" -> "in";
+      case "Foot" -> "ft";
+      case "Kilogram" -> "kg";
+      case "Gram" -> "g";
+      case "Pound" -> "lb";
+      case "Second" -> "s";
+      case "Millisecond" -> "ms";
+      case "Microsecond" -> "us";
+      case "Minute" -> "min";
+      case "Amp" -> "A";
+      case "Milliamp" -> "mA";
+      case "Kelvin" -> "K";
+      case "Celsius" -> "°C";
+      case "Fahrenheit" -> "°F";
+      case "Radian" -> "rad";
+      case "Degree" -> "deg";
+      case "Rotation", "Revolution" -> "rot";
+      case "Volt" -> "V";
+      case "Millivolt" -> "mV";
+      case "Newton" -> "N";
+      case "Joule" -> "J";
+      case "Watt" -> "W";
+      case "Hertz" -> "Hz";
+      default -> null;
+    };
   }
 
   private static String wrap(Formula formula, boolean parentheses) {
