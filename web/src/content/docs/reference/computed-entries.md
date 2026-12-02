@@ -1,6 +1,15 @@
 ---
 title: Computed entries
 description: Log formulas that DogLog Studio calculates from other entries, like acceleration from velocity.
+# Unlisted until Studio launches: not in the sidebar, site search, or search engines
+sidebar:
+  hidden: true
+pagefind: false
+head:
+  - tag: meta
+    attrs:
+      name: robots
+      content: noindex
 ---
 
 A computed entry is a number that DogLog Studio calculates from other entries with a formula. Your robot logs only the formula, once, and Studio calculates the values when you open the log or watch a live session.
