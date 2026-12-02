@@ -9,6 +9,8 @@ const openMark = 'benchmark:open-log';
 const graphMark = 'benchmark:graph-drawn';
 const rafGapMeasure = 'benchmark:open-graph-max-raf-gap';
 const timeout = 60_000;
+/** How long to let an app finish starting up before opening the log, so the open doesn't share the CPU with startup */
+const settleMs = 2000;
 
 export async function serveWpilogFixture(bytes: Buffer, targets: ChromeTarget[]) {
 	const origins = new Set(targets.map(({ url }) => new URL(url).origin));
@@ -307,7 +309,9 @@ export async function measureOpenGraph(
 		page.setDefaultTimeout(timeout);
 		await page.goto(graph.pageUrl);
 		if (target.app === 'lite') await waitForChromeReady(page, target);
-		else await page.getByRole('heading', { name: 'No data', exact: true }).waitFor();
+		// Each widget draws its own empty view, so wait for the graph's "No data" note
+		else await page.getByText('No data', { exact: true }).first().waitFor();
+		await page.waitForTimeout(settleMs);
 		await watchGraph(page, target.app, true);
 		await openLog(page, target, url);
 		const openGraphMs = await waitForGraph(page);

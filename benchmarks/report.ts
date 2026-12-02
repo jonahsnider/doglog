@@ -280,7 +280,7 @@ async function reportSection(file: string) {
 			`SHA-256: \`${first.logSha256}\`.`,
 			'',
 			first.benchmark === 'wpilog:chrome'
-				? 'Both apps open the same log over loopback HTTP with one graph already configured. Timing ends at the first data line drawn to the canvas, not full import or a compositor paint.'
+				? 'Both apps open the same log over loopback HTTP with one graph already configured, 2 s after the page finishes loading so startup work is done. Timing ends at the first data line drawn to the canvas, not full import or a compositor paint.'
 				: 'Both apps open the same warm-cache file from their native file picker. Timing ends at the first visible trace in a window capture. The memory snapshot includes app helpers and is taken five seconds after the trace appears and, in Studio, after the timeline enables playback. Neither measurement forces apps to decode unplotted fields.',
 		);
 	}
