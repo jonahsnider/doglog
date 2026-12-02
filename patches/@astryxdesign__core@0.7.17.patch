@@ -57,6 +57,100 @@ index 1119473e4fec6c3243887719446146580289a23d..bfb1b9efdee172e491b57f46ce63c329
  /** The hint's row of key glyphs, and the label after it. */
  export const anchoredHintStyles = {
    keys: styles.keys,
+diff --git a/dist/hooks/useAnnounceRenderedText.js b/dist/hooks/useAnnounceRenderedText.js
+index 4875881e7aa31177c211d47d70e8ca3a71215b32..72ae017f81a7a0b0d47ef10d28d1d6f00edfaab0 100644
+--- a/dist/hooks/useAnnounceRenderedText.js
++++ b/dist/hooks/useAnnounceRenderedText.js
+@@ -131,43 +131,50 @@ export function useAnnounceRenderedText(ref, isShown, occasion, {
+   // without a prop that this hook sees. One text read per render is cheap, and
+   // the dedupe below makes later renders no-ops.
+   useEffect(() => {
+-    const isFirstRun = isFirstRunRef.current;
+-    isFirstRunRef.current = false;
+-    const element = ref.current;
+-    if (!isShown || element?.closest(HIDDEN) || element?.checkVisibility?.() === false) {
+-      spokenRef.current = null;
+-      return;
+-    }
+-    if (!element) {
+-      return;
+-    }
+-    if (skipFirstRender && element.parentElement?.closest(LIVE_CONTAINER)) {
+-      return;
+-    }
+-    let text = skipFirstRender ? blockText(element, exclude) : renderedText(element, exclude);
+-    if (text === '' && fallbackText !== undefined) {
+-      text = (element.getAttribute('aria-labelledby') ?? '').split(/\s+/).map(id => {
+-        // Each referenced element as read: its hidden parts dropped, as
+-        // the accessible name drops them.
+-        const target = element.ownerDocument.getElementById(id);
+-        return target == null ? '' : renderedText(target);
+-      }).join(' ').replace(/\s+/g, ' ').trim() || fallbackText;
+-    }
+-    if (text === '') {
+-      // Nothing readable on screen either, so there is no announcement that
+-      // would match what the sighted user is seeing.
+-      return;
+-    }
+-    const spoken = `${occasion}\u0000${text}`;
+-    if (spokenRef.current === spoken) {
+-      return;
+-    }
+-    spokenRef.current = spoken;
+-    const isPageLoad = isFirstRun && renderedWithPage || document.readyState !== 'complete';
+-    if (skipFirstRender && isPageLoad) {
+-      // Part of the page the person arrived at: remember it, say nothing.
+-      return;
+-    }
+-    announce(text, politeness);
++    // Read on the next frame rather than now: reading layout in the commit
++    // forces a style recalc while the rest of the commit is still changing
++    // the page, so the frame recalculates twice. The announcement is a
++    // frame later, and an owner shown for less than a frame is not spoken.
++    const frame = requestAnimationFrame(() => {
++      const isFirstRun = isFirstRunRef.current;
++      isFirstRunRef.current = false;
++      const element = ref.current;
++      if (!isShown || element?.closest(HIDDEN) || element?.checkVisibility?.() === false) {
++        spokenRef.current = null;
++        return;
++      }
++      if (!element) {
++        return;
++      }
++      if (skipFirstRender && element.parentElement?.closest(LIVE_CONTAINER)) {
++        return;
++      }
++      let text = skipFirstRender ? blockText(element, exclude) : renderedText(element, exclude);
++      if (text === '' && fallbackText !== undefined) {
++        text = (element.getAttribute('aria-labelledby') ?? '').split(/\s+/).map(id => {
++          // Each referenced element as read: its hidden parts dropped, as
++          // the accessible name drops them.
++          const target = element.ownerDocument.getElementById(id);
++          return target == null ? '' : renderedText(target);
++        }).join(' ').replace(/\s+/g, ' ').trim() || fallbackText;
++      }
++      if (text === '') {
++        // Nothing readable on screen either, so there is no announcement that
++        // would match what the sighted user is seeing.
++        return;
++      }
++      const spoken = `${occasion}\u0000${text}`;
++      if (spokenRef.current === spoken) {
++        return;
++      }
++      spokenRef.current = spoken;
++      const isPageLoad = isFirstRun && renderedWithPage || document.readyState !== 'complete';
++      if (skipFirstRender && isPageLoad) {
++        // Part of the page the person arrived at: remember it, say nothing.
++        return;
++      }
++      announce(text, politeness);
++    });
++    return () => cancelAnimationFrame(frame);
+   });
+ }
+\ No newline at end of file
 diff --git a/dist/hooks/useKeyboardHint.js b/dist/hooks/useKeyboardHint.js
 index d15175d78572fc1370a6281954d342467ae7ea3b..7ed3a325d54e0cec2aa5bcaf7d9ff1732373e576 100644
 --- a/dist/hooks/useKeyboardHint.js
@@ -139,6 +233,125 @@ index 8bce3d6afb9df49bf4f5314f1b27d5d215a20a7e..abcf0f4a58722bd99a60e92ca6ed7a48
  /** The hint's row of key glyphs, and the label after it. */
  export const anchoredHintStyles = {
    keys: styles.keys,
+diff --git a/src/hooks/useAnnounceRenderedText.ts b/src/hooks/useAnnounceRenderedText.ts
+index d8b4cbccbfe9de7c7fa451a9b62690d8d37f4780..355202a3278fd55511ead7e2c09fab69ed79aa37 100644
+--- a/src/hooks/useAnnounceRenderedText.ts
++++ b/src/hooks/useAnnounceRenderedText.ts
+@@ -187,56 +187,63 @@ export function useAnnounceRenderedText(
+   // without a prop that this hook sees. One text read per render is cheap, and
+   // the dedupe below makes later renders no-ops.
+   useEffect(() => {
+-    const isFirstRun = isFirstRunRef.current;
+-    isFirstRunRef.current = false;
+-    const element = ref.current;
+-    if (
+-      !isShown ||
+-      element?.closest(HIDDEN) ||
+-      element?.checkVisibility?.() === false
+-    ) {
+-      spokenRef.current = null;
+-      return;
+-    }
+-    if (!element) {
+-      return;
+-    }
+-    if (skipFirstRender && element.parentElement?.closest(LIVE_CONTAINER)) {
+-      return;
+-    }
+-    let text = skipFirstRender
+-      ? blockText(element, exclude)
+-      : renderedText(element, exclude);
+-    if (text === '' && fallbackText !== undefined) {
+-      text =
+-        (element.getAttribute('aria-labelledby') ?? '')
+-          .split(/\s+/)
+-          .map(id => {
+-            // Each referenced element as read: its hidden parts dropped, as
+-            // the accessible name drops them.
+-            const target = element.ownerDocument.getElementById(id);
+-            return target == null ? '' : renderedText(target);
+-          })
+-          .join(' ')
+-          .replace(/\s+/g, ' ')
+-          .trim() || fallbackText;
+-    }
+-    if (text === '') {
+-      // Nothing readable on screen either, so there is no announcement that
+-      // would match what the sighted user is seeing.
+-      return;
+-    }
+-    const spoken = `${occasion}\u0000${text}`;
+-    if (spokenRef.current === spoken) {
+-      return;
+-    }
+-    spokenRef.current = spoken;
+-    const isPageLoad =
+-      (isFirstRun && renderedWithPage) || document.readyState !== 'complete';
+-    if (skipFirstRender && isPageLoad) {
+-      // Part of the page the person arrived at: remember it, say nothing.
+-      return;
+-    }
+-    announce(text, politeness);
++    // Read on the next frame rather than now: reading layout in the commit
++    // forces a style recalc while the rest of the commit is still changing
++    // the page, so the frame recalculates twice. The announcement is a
++    // frame later, and an owner shown for less than a frame is not spoken.
++    const frame = requestAnimationFrame(() => {
++      const isFirstRun = isFirstRunRef.current;
++      isFirstRunRef.current = false;
++      const element = ref.current;
++      if (
++        !isShown ||
++        element?.closest(HIDDEN) ||
++        element?.checkVisibility?.() === false
++      ) {
++        spokenRef.current = null;
++        return;
++      }
++      if (!element) {
++        return;
++      }
++      if (skipFirstRender && element.parentElement?.closest(LIVE_CONTAINER)) {
++        return;
++      }
++      let text = skipFirstRender
++        ? blockText(element, exclude)
++        : renderedText(element, exclude);
++      if (text === '' && fallbackText !== undefined) {
++        text =
++          (element.getAttribute('aria-labelledby') ?? '')
++            .split(/\s+/)
++            .map(id => {
++              // Each referenced element as read: its hidden parts dropped, as
++              // the accessible name drops them.
++              const target = element.ownerDocument.getElementById(id);
++              return target == null ? '' : renderedText(target);
++            })
++            .join(' ')
++            .replace(/\s+/g, ' ')
++            .trim() || fallbackText;
++      }
++      if (text === '') {
++        // Nothing readable on screen either, so there is no announcement that
++        // would match what the sighted user is seeing.
++        return;
++      }
++      const spoken = `${occasion}\u0000${text}`;
++      if (spokenRef.current === spoken) {
++        return;
++      }
++      spokenRef.current = spoken;
++      const isPageLoad =
++        (isFirstRun && renderedWithPage) || document.readyState !== 'complete';
++      if (skipFirstRender && isPageLoad) {
++        // Part of the page the person arrived at: remember it, say nothing.
++        return;
++      }
++      announce(text, politeness);
++    });
++    return () => cancelAnimationFrame(frame);
+   });
+ }
 diff --git a/src/hooks/useKeyboardHint.tsx b/src/hooks/useKeyboardHint.tsx
 index d8840a08c5ed67ead36d03e77d84d1af6a213e2d..b52edd126663d794659dbc50145f6debe961b585 100644
 --- a/src/hooks/useKeyboardHint.tsx
