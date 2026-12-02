@@ -371,8 +371,8 @@ importers:
         specifier: 5.4.4
         version: 5.4.4
       convert:
-        specifier: 8.2.0
-        version: 8.2.0
+        specifier: 8.2.1
+        version: 8.2.1
       convex:
         specifier: 1.51.0
         version: 1.51.0(react@19.3.1)
@@ -6900,8 +6900,8 @@ packages:
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
 
-  convert@8.2.0:
-    resolution: {integrity: sha512-iq5DPgzBtBL4YNbsvZPoSKdNIaUNODC+c2wnpJtnvgMtv1bZKki6usIlCB7vFHrYMHbNnPHOrATODW3DvyoG2w==}
+  convert@8.2.1:
+    resolution: {integrity: sha512-3crshRmSB+TVs0B66s7ud9CJnDoi4ks9sBwdnjrRkYgFvUo+cByW5TFQlTGq11cGOO5TWdJra6zcch69h9I5dA==}
 
   convex-helpers@0.1.136:
     resolution: {integrity: sha512-GoveeoUdEyg0hpCNNAjAimgn4P3mx7f8Yy5oSISck9AquxfL3NbtQesUwhZLrDkCWasK2i1COjb7ZjQseonovA==}
@@ -16921,7 +16921,7 @@ snapshots:
 
   convert-source-map@2.0.0: {}
 
-  convert@8.2.0: {}
+  convert@8.2.1: {}
 
   convex-helpers@0.1.136(@standard-schema/spec@1.1.0)(convex@1.51.0(react@19.3.1))(hono@4.13.19)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261130.1)(zod@4.6.7):
     dependencies:
