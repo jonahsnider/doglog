@@ -86,9 +86,26 @@ The command palette SHALL list commands for the focused pane's widget: Add widge
 - **WHEN** the user chooses Widget options
 - **THEN** the command palette closes and the focused pane's widget options open
 
+### Requirement: Appearance commands
+
+The command palette SHALL list Theme and Theme color with their current choices. They MUST offer the same light, dark, and system modes and theme color presets as Settings. Choosing a mode or preset MUST apply and save it as if chosen in Settings, without changing the other setting.
+
+#### Scenario: Pick a theme mode
+
+- **GIVEN** Theme is set to System
+- **WHEN** the user chooses Theme in the command palette
+- **THEN** Light, Dark, and System are listed with System checked and highlighted
+- **WHEN** the user chooses Dark
+- **THEN** the palette closes, Studio switches to dark mode, and Settings shows Dark
+
+#### Scenario: Search for a theme color preset
+
+- **WHEN** the user types "froglog" in the command palette and chooses "Theme color › FrogLog"
+- **THEN** the palette closes, Studio applies the FrogLog colors, and Settings shows FrogLog selected
+
 ### Requirement: Nested choices
 
-Choosing an item with several choices, ex. Change widget or an option, SHALL list its choices in the command palette instead of closing it. The widget it changes MUST show above the search box, the search box MUST ask for the item, ex. "Orientation…", and the current choice MUST be checked and highlighted. Escape, or Backspace with nothing typed, MUST go back. Typing SHALL also find choices without opening their item, shown after its name, ex. "Orientation › Red left".
+Choosing an item with several choices, ex. Change widget or an option, SHALL list its choices in the command palette instead of closing it. For a widget choice, the widget it changes MUST show above the search box. The search box MUST ask for the item, ex. "Orientation…", and the current choice MUST be checked and highlighted. Escape, or Backspace with nothing typed, MUST go back. Typing SHALL also find choices without opening their item, shown after its name, ex. "Orientation › Red left".
 
 #### Scenario: Pick a choice
 
