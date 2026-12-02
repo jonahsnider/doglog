@@ -170,23 +170,26 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 	return (
 		<div {...stylex.props(styles.section)}>
 			<SectionLabel label="Sources">
-				<DropdownMenu
-					alignment="end"
-					onOpenChange={checkOnOpen}
-					renderTrigger={(trigger) => (
-						<IconButton
-							{...trigger}
-							label="Add a source"
-							tooltip="Add a source"
-							icon={<PlusIcon />}
-							variant="ghost"
-							size="sm"
-							xstyle={styles.sectionAction}
-						/>
-					)}
-				>
-					<MenuEntries items={addItems} />
-				</DropdownMenu>
+				{/* With no source, the prompt row opens this menu instead */}
+				{list.length > 0 && (
+					<DropdownMenu
+						alignment="end"
+						onOpenChange={checkOnOpen}
+						renderTrigger={(trigger) => (
+							<IconButton
+								{...trigger}
+								label="Add a source"
+								tooltip="Add a source"
+								icon={<PlusIcon />}
+								variant="ghost"
+								size="sm"
+								xstyle={styles.sectionAction}
+							/>
+						)}
+					>
+						<MenuEntries items={addItems} />
+					</DropdownMenu>
+				)}
 			</SectionLabel>
 			<SidebarMenu ref={listRef}>
 				{list.length === 0 && (

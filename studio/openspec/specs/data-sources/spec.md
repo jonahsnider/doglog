@@ -118,6 +118,7 @@ The source list at the top of the sidebar SHALL show one row per source, with th
 
 - **GIVEN** no source is open
 - **THEN** the source list prompts the user to open a log or connect
+- **AND** the prompt opens the header's menu, which the header doesn't show a button for until a source is open
 
 ### Requirement: Sources in the sidebar rail
 
