@@ -15,7 +15,7 @@ import {
 	wcagLuminance,
 } from 'culori/fn';
 import { statusSeeds, team581Palette, team581Seeds } from '@team581/astryx-theme/colors';
-import type { ThemePreset, VisualizationPalette } from '@/theme/choices';
+import { defaultThemePreset, type ThemePreset, type VisualizationPalette } from '@/theme/choices';
 import { seriesPaletteVariables, shade } from '@/theme/series-palette';
 
 /** The DogLog preset's maroon accent, Team 581's */
@@ -252,6 +252,11 @@ function themeColorCss(
 	// Doubled selectors win over `index.css` regardless of which stylesheet loads last
 	const css = (high: boolean) => `:root:root{${variables(false, high)}}:root.dark{${variables(true, high)}}`;
 	return highContrast ? css(true) : `${css(false)}@media (prefers-contrast: more){${css(true)}}`;
+}
+
+/** The palette for the default color settings, which the app shell paints with before the app loads, see `app-shell.tsx` */
+export function defaultThemeColorCss(): string {
+	return themeColorCss({ themeColor: defaultCustomColor, teamColors: null }, false, defaultThemePreset, 'default');
 }
 
 export interface ThemePreviewColors {

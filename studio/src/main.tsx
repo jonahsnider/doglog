@@ -138,6 +138,12 @@ createRoot(document.querySelector('#root')!, {
 	</StrictMode>,
 );
 
+// The app shell prerendered into `index.html` covers the page until the first route renders, see `app-shell.tsx`
+const removeAppShell = router.subscribe('onRendered', () => {
+	removeAppShell();
+	document.querySelector('[data-app-shell]')?.remove();
+});
+
 // The window starts hidden and is shown once it's restored, then revealed after the first page paints, see
 // `window_state.rs`. Animation frames only run once it's shown, the second one is after the first page painted.
 if (STUDIO_DESKTOP) {

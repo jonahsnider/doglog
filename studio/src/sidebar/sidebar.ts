@@ -4,6 +4,7 @@ import { duration } from '@/lib/motion';
 import { createPersistedAtom } from '@/lib/persisted-store';
 
 /** Whether the sidebar only shows icons */
+// The app shell in `index.html` reads this key before the app loads, see `app-shell.tsx`
 export const sidebarCollapsedStore = createPersistedAtom('sidebar-collapsed', z.boolean(), false, { perWindow: true });
 
 /** Whether the collapsed sidebar is peeking out over the main area */

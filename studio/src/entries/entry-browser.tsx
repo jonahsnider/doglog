@@ -126,6 +126,7 @@ const styles = stylex.create({
 	},
 });
 
+// The app shell in `index.html` reads this key and default before the app loads, see `app-shell.tsx`
 const defaultWidthPx = 320;
 const widthPxStore = createPersistedAtom('entry-browser-width', z.number().positive(), defaultWidthPx, {
 	perWindow: true,

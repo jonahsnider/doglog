@@ -15,6 +15,22 @@ Studio SHALL make a 100 MB log ready to browse within about 3 seconds.
 - **WHEN** the user opens a 100 MB log
 - **THEN** the entry browser and widgets are usable within about 3 seconds
 
+### Requirement: Immediate first paint
+
+The web app SHALL paint the shape of its frame, the sidebar and page containers without their content, as soon as the page and its stylesheets load, before the app's script runs. The shape MUST use the saved theme, color mode, and palette, and follow the saved sidebar and entry browser layout, so nothing moves or changes color when the app replaces it. Phones, whose layout differs, and the desktop app, whose window shows once the app renders, MAY skip it.
+
+#### Scenario: Cold start
+
+- **WHEN** the user opens Studio on the web
+- **THEN** the sidebar area and page containers paint in the saved colors before the app's script finishes loading
+- **AND** the app replaces them in place once it renders
+
+#### Scenario: Collapsed sidebar
+
+- **GIVEN** the user collapsed the sidebar
+- **WHEN** they open Studio on the web
+- **THEN** the first paint already has the narrow sidebar
+
 ### Requirement: Responsive UI
 
 The UI MUST remain responsive while loading logs or receiving live data.

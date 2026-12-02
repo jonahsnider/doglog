@@ -4,6 +4,7 @@ import * as z from 'zod';
 import { isMobileLayout, mobileLayoutQuery } from '@/lib/mobile-layout';
 import { createPersistedAtom } from '@/lib/persisted-store';
 
+// The app shell in `index.html` reads this key before the app loads, see `app-shell.tsx`
 const dockedOpenStore = createPersistedAtom('entry-browser-open', z.boolean(), true, { perWindow: true });
 // Opening a full-screen panel on a phone shouldn't change the saved docked layout.
 const mobileOpenStore = createAtom(false);

@@ -131,8 +131,9 @@ function startupPreloadPlugin(): Plugin {
 						return;
 					}
 					links.set(fileName, { rel: 'modulepreload' });
+					// Linked rather than preloaded, the app shell needs them to paint, ex. the reset and fonts
 					for (const css of chunk.viteMetadata?.importedCss ?? []) {
-						links.set(css, { rel: 'preload', as: 'style' });
+						links.set(css, { rel: 'stylesheet' });
 					}
 					for (const imported of chunk.imports) {
 						visit(imported);
@@ -186,6 +187,37 @@ function minifyHtmlPlugin(): Plugin {
 					minifyCSS: true,
 				});
 				await writeFile(page, html);
+			},
+		},
+	};
+}
+
+/**
+ * Prerenders the app shell into `index.html`, so the page paints the frame's shape before the app's script loads, see
+ * `src/app-shell.tsx`. Not in the desktop app, whose window stays hidden until the app renders.
+ */
+function appShellPlugin(): Plugin {
+	return {
+		name: 'doglog-app-shell',
+		apply: 'build',
+		transformIndexHtml: {
+			order: 'post',
+			async handler(html) {
+				const { module } = await runnerImport<{ renderAppShell: () => { html: string; css: string } }>(
+					'./src/app-shell.tsx',
+					{
+						resolve: { tsconfigPaths: true },
+						define: { STUDIO_DESKTOP: 'false' },
+						// Compiles the frame's styles to the same class names as the app's
+						plugins: [astryxStylex()],
+					},
+				);
+				const shell = module.renderAppShell();
+				return {
+					// Beside the app's root rather than in it, since React empties the root before the first route has loaded
+					html: html.replace('<div id="root"></div>', `<div id="root"></div>${shell.html}`),
+					tags: [{ tag: 'style', children: shell.css, injectTo: 'head' }],
+				};
 			},
 		},
 	};
@@ -369,8 +401,8 @@ export default defineConfig({
 				rules: { 'react/only-export-components': 'off' },
 			},
 			{
-				// Drawn into images once, not mounted by React, so Fast Refresh and component identity don't matter
-				files: ['src/link-previews/**'],
+				// Drawn into images or `index.html` once, not mounted by React, so Fast Refresh and component identity don't matter
+				files: ['src/link-previews/**', 'src/app-shell.tsx'],
 				rules: { 'react/only-export-components': 'off', 'react/static-components': 'off' },
 			},
 			{
@@ -444,6 +476,7 @@ export default defineConfig({
 		linkPreviewPlugin(),
 		startupPreloadPlugin(),
 		!isDesktop && startupChunkPlugin(),
+		!isDesktop && appShellPlugin(),
 		isDesktop && {
 			name: 'doglog-desktop-entry',
 			transformIndexHtml: {
