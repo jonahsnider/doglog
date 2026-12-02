@@ -179,7 +179,8 @@ export function DashboardItem({
 	const present = useIsPresent();
 	// Follows navigations as soon as they start, so the selection changes in the same frame as the list
 	const pathname = useLocation({ select: (location) => location.pathname });
-	const active = present && pathname === `/dashboards/${dashboard.id}`;
+	const href = `/dashboards/${dashboard.id}`;
+	const active = present && pathname === href;
 	const [renaming, setRenaming] = useState(false);
 	const [landing] = useState(() => (appear ? undefined : dropLanding(dashboard.id)));
 	const copy = useDashboardCopyItems(dashboard, router, active);
@@ -250,7 +251,7 @@ export function DashboardItem({
 					) : (
 						<>
 							<SidebarMenuButton
-								href={`/dashboards/${dashboard.id}`}
+								href={href}
 								isActive={active}
 								isHighlighted={selection.isSelected(dashboard)}
 								onClick={(event) => {
@@ -278,7 +279,17 @@ export function DashboardItem({
 								<Icon />
 								<span>{name}</span>
 							</SidebarMenuButton>
-							{preview.renderHoverCard(<DashboardPreview layout={dashboard.layout} />)}
+							{preview.renderHoverCard(
+								<DashboardPreview
+									href={href}
+									name={name}
+									layout={dashboard.layout}
+									onOpen={() => {
+										selection.clear();
+										preview.hide();
+									}}
+								/>,
+							)}
 							<ItemEnd dashboard={dashboard} shortcut={shortcut} menuItems={menuItems} />
 						</>
 					)}
