@@ -1,7 +1,7 @@
 import { useSelector } from '@tanstack/react-store';
 import { useMemo } from 'react';
+import { findShownEntry } from '@/data/computed-entry';
 import { useVisibleEntries, type VisibleEntries } from '@/data/data-store';
-import { findEntry } from '@/data/samples';
 import { type Source, sourceData, sourceId, sourcesStore, visibleSources } from '@/data/source-store';
 import { shortSourceLabel } from '@/sidebar/source-labels';
 import type { Binding, BindingSource } from '@/widgets/bindings';
@@ -23,7 +23,7 @@ function bindingSources(visible: readonly Source[], entries: VisibleEntries): Bi
 						index,
 						labeled: visible.length > 1,
 						name: pinName(source),
-						entryNamed: (name) => findEntry(map, name),
+						entryNamed: (name) => findShownEntry(map, name),
 					},
 				]
 			: [];

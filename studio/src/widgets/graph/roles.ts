@@ -1,5 +1,5 @@
 import type { Entry } from '@/data/data-store';
-import { inferUnit } from '@/data/units';
+import { inferUnit, sameDimension } from '@/data/units';
 import { widgetRoles } from '@/widgets/widget-info';
 import type { RoleOption, WidgetBinding } from '@/widgets/widget-type';
 
@@ -31,5 +31,5 @@ export function inferGraphRole(
 	const first = earlier.find((binding) => binding.entry !== undefined && graphSection(binding.role) === 'left')?.entry;
 	const leftUnit = first && inferUnit(first);
 	const unit = inferUnit(entry);
-	return leftUnit && unit && leftUnit.measure !== unit.measure ? right : left;
+	return leftUnit && unit && !sameDimension(leftUnit, unit) ? right : left;
 }

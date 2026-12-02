@@ -18,6 +18,9 @@ export type Value =
 
 const protobufPrefix = 'proto:';
 
+/** Type of string entries whose values are formulas for computed entries, see `ComputedEntry` */
+export const formulaType = 'log-formula.v1';
+
 /**
  * Type of a protobuf message's fields that are messages too. Values don't say which message they are, so they share a type.
  * See `protobufFieldType()` in `@/data/field-entry`.
@@ -41,6 +44,7 @@ export function getEntryKind(type: string): EntryKind {
 			return 'number';
 		case 'string':
 		case 'json':
+		case formulaType:
 			return 'string';
 		case 'boolean[]':
 			return 'boolean[]';
@@ -420,8 +424,9 @@ class StructSamples extends ValueSamples {
 }
 
 /** Samples of numbers, kept in a typed array */
-class NumberSamples extends Samples {
-	private numbers: Float64Array<ArrayBuffer>;
+export class NumberSamples extends Samples {
+	/** The values, only the first `length` are used */
+	numbers: Float64Array<ArrayBuffer>;
 
 	constructor(timestamps = new Float64Array(16), numbers = new Float64Array(16), length = 0) {
 		super(timestamps, length);

@@ -1,4 +1,4 @@
-import { convertUnit, inferUnit } from '@/data/units';
+import { convertUnit, inferUnit, sameDimension } from '@/data/units';
 import { graphSection } from '@/widgets/graph/roles';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
@@ -33,7 +33,7 @@ export function seriesUnits(plotted: readonly WidgetBinding[]): {
 	for (const binding of plotted) {
 		const unit = binding.entry && inferUnit(binding.entry);
 		const axisUnit = axes[axisOf(binding)];
-		if (unit && axisUnit && unit.measure === axisUnit.measure) {
+		if (unit && axisUnit && sameDimension(unit, axisUnit)) {
 			units.set(binding.id, { convert: (value) => convertUnit(value, unit, axisUnit), label: axisUnit.label });
 		} else {
 			units.set(binding.id, unit ? { ...asLogged, label: unit.label } : asLogged);

@@ -58,6 +58,33 @@ test('lines break where the live session was disconnected, and stop at a gap wit
 	expect(line.ys).toEqual([1, 2, 2, null, 3, 3, null]);
 });
 
+test('lines break at undefined values until the next value, dense or not', () => {
+	const sparse = stepLine(
+		samples([
+			[0, 1],
+			[10, Number.NaN],
+			[20, 3],
+		]),
+		{ start: 0, end: 30 },
+		1000,
+		30,
+	);
+	expect(sparse.xs).toEqual([0, 10, 10, 20, 30]);
+	expect(sparse.ys).toEqual([1, 1, null, 3, 3]);
+
+	const points: [number, number][] = Array.from({ length: 1000 }, (_, index) => [index, 1]);
+	for (let index = 400; index < 600; index++) {
+		points[index] = [index, Number.NaN];
+	}
+	const dense = stepLine(samples(points), { start: 0, end: 1000 }, 10, 1000);
+	const breaks = dense.ys.filter((y) => y === null);
+	expect(breaks).toHaveLength(1);
+	expect(dense.xs[dense.ys.indexOf(null)]).toBe(400);
+	// Nothing is drawn until the next value
+	expect(dense.xs.find((x) => x > 400)).toBe(600);
+	expect(dense.ys.at(-1)).toBe(1);
+});
+
 test("dense samples are thinned the same way after panning, so the line doesn't wobble", () => {
 	const points: [number, number][] = Array.from({ length: 10_000 }, (_, index) => [index, Math.sin(index)]);
 	const before = stepLine(samples(points), { start: 1000, end: 6000 }, 100, 10_000);

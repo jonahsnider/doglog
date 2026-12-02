@@ -3,6 +3,7 @@ import { createAtom } from '@tanstack/store';
 import { useSyncExternalStore } from 'react';
 import type { StructDeclaration } from 'wpilib-struct';
 import * as z from 'zod';
+import { findShownEntry } from '@/data/computed-entry';
 import { DataSet } from '@/data/data-set';
 import type { EntryKind } from '@/data/entry-kind';
 import { findEntry, type Samples } from '@/data/samples';
@@ -270,7 +271,9 @@ export function useVisibleEntries(names?: readonly string[]): VisibleEntries {
 				before.length === after.length &&
 				before.every(({ data, map }, index) => {
 					const next = after[index]!;
-					return data === next.data && names.every((name) => findEntry(map, name) === findEntry(next.map, name));
+					return (
+						data === next.data && names.every((name) => findShownEntry(map, name) === findShownEntry(next.map, name))
+					);
 				})),
 	});
 }

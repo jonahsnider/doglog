@@ -276,7 +276,7 @@ function EntryRowLabel({
 	const { entry } = node;
 	return (
 		<>
-			{entry ? <TypeMark type={entry.type} check={check} /> : <GroupCheckbox check={check} sticky={sticky} />}
+			{entry ? <TypeMark entry={entry} check={check} /> : <GroupCheckbox check={check} sticky={sticky} />}
 			<RowLabel
 				node={node}
 				highlights={highlights}

@@ -413,6 +413,9 @@ importers:
       '@team581/astryx-theme':
         specifier: 1.2.1
         version: 1.2.1(@astryxdesign/cli@0.7.17(@astryxdesign/core@0.7.17(patch_hash=318bc98f276f0ee86a591d62021e305c666416fc3465be73ff1af6dc8fee493d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.17(patch_hash=318bc98f276f0ee86a591d62021e305c666416fc3465be73ff1af6dc8fee493d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.85.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
+      '@team581/log-formula':
+        specifier: workspace:*
+        version: link:../packages/log-formula
       '@ui-sdk/core':
         specifier: 0.1.0-beta.23
         version: 0.1.0-beta.23

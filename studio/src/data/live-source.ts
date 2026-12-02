@@ -6,7 +6,14 @@ import { type Entry, liveTime, parseMetadata } from '@/data/data-store';
 import { setLiveConnection } from '@/data/live-connection';
 import { prioritizeLiveTopics } from '@/data/live-priority';
 import type { LiveRecording } from '@/data/recording';
-import { isSchemaEntry, isStudioEntry, normalizeEntryName, protobufMessage, type Value } from '@/data/samples';
+import {
+	getEntryKind,
+	isSchemaEntry,
+	isStudioEntry,
+	normalizeEntryName,
+	protobufMessage,
+	type Value,
+} from '@/data/samples';
 import type { NtClient, NtValue } from '@/nt/client';
 
 /**
@@ -76,7 +83,8 @@ export function connectLive(
 	};
 
 	const toValue = (entry: Entry, value: NtValue, timestamp: number): Value | undefined => {
-		switch (entry.kind) {
+		// By the type's kind, computed entries are numbers but their logged values are formulas
+		switch (getEntryKind(entry.type)) {
 			case 'unsupported':
 				return undefined;
 			case 'string':

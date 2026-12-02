@@ -12,14 +12,19 @@ import HashIcon from 'lucide-react/icons/hash';
 import ListChecksIcon from 'lucide-react/icons/list-checks';
 import ListIcon from 'lucide-react/icons/list';
 import ListOrderedIcon from 'lucide-react/icons/list-ordered';
+import SigmaIcon from 'lucide-react/icons/sigma';
 import SplineIcon from 'lucide-react/icons/spline';
 import ToggleRightIcon from 'lucide-react/icons/toggle-right';
+import TriangleAlertIcon from 'lucide-react/icons/triangle-exclamation-point';
 import TypeIcon from 'lucide-react/icons/type';
 import type { LucideIcon } from 'lucide-react/types';
+import type { ReactNode } from 'react';
 import { TreeItemCheckbox } from '@ui-sdk/react/tree';
+import { ComputedEntry } from '@/data/computed-entry';
+import { type Entry, useDataVersion } from '@/data/data-store';
 import type { EntryKind } from '@/data/entry-kind';
 import { renamedDevicesStore } from '@/data/device-names';
-import { embeddedLogFormat, formatEntryType, getEntryKind } from '@/data/samples';
+import { embeddedLogFormat, formatEntryType, formulaType, getEntryKind } from '@/data/samples';
 import { knownGroup } from '@/entries/known-groups';
 import { entryRowMarker } from './markers.stylex';
 
@@ -40,6 +45,17 @@ const styles = stylex.create({
 	icon: {
 		width: 14,
 		height: 14,
+	},
+	error: {
+		color: colorVars['--color-error'],
+	},
+	formula: {
+		display: 'block',
+		fontFamily: typographyVars['--font-family-code'],
+		whiteSpace: 'pre-wrap',
+	},
+	code: {
+		fontFamily: typographyVars['--font-family-code'],
 	},
 	device: {
 		flexShrink: 0,
@@ -81,26 +97,91 @@ const kindIcons: Record<EntryKind, LucideIcon> = {
 
 /** Icon for an entry type, ex. `#` for `int64` */
 export function EntryTypeIcon({ type, className }: { type: string; className?: string | undefined }) {
-	const Icon =
-		type === 'json'
-			? BracesIcon
-			: embeddedLogFormat(type) === undefined
-				? kindIcons[getEntryKind(type)]
-				: FileArchiveIcon;
+	let Icon: LucideIcon;
+	if (type === 'json') {
+		Icon = BracesIcon;
+	} else if (type === formulaType) {
+		Icon = SigmaIcon;
+	} else {
+		Icon = embeddedLogFormat(type) === undefined ? kindIcons[getEntryKind(type)] : FileArchiveIcon;
+	}
 	return <Icon aria-hidden className={className} />;
 }
 
 /**
- * Compact icon for an entry type, with the full type in a tooltip. Checked and partly checked rows show a checkbox
- * in its place. Unchecked rows show one only while their `group/entry-row` is hovered or focused.
+ * Compact icon for an entry's type, with the full type in a tooltip, or a computed entry's formula and why it can't
+ * be calculated. Checked and partly checked rows show a checkbox in its place. Unchecked rows show one only while their
+ * `group/entry-row` is hovered or focused.
  */
-export function TypeMark({ type, check }: { type: string; check: RowCheck | undefined }) {
+export function TypeMark({ entry, check }: { entry: Entry; check: RowCheck | undefined }) {
+	if (entry instanceof ComputedEntry) {
+		return <ComputedMark entry={entry} check={check} />;
+	}
+	const type = formatEntryType(entry.type);
 	return (
-		<Tooltip content={formatEntryType(type)}>
-			<span role="img" aria-label={`Type: ${formatEntryType(type)}`} {...stylex.props(styles.mark)}>
-				{(check === undefined || check === 'unchecked') && (
-					<EntryTypeIcon type={type} {...stylex.props(styles.icon, check === 'unchecked' && styles.checkableIcon)} />
+		<Mark tooltip={type} label={`Type: ${type}`} check={check}>
+			<EntryTypeIcon type={entry.type} {...stylex.props(styles.icon, check === 'unchecked' && styles.checkableIcon)} />
+		</Mark>
+	);
+}
+
+/** Text with code in backticks, ex. a formula's error */
+function WithCode({ text }: { text: string }) {
+	return text.split('`').map((part, index) =>
+		index % 2 === 1 ? (
+			// oxlint-disable-next-line react/no-array-index-key -- Parts of a fixed text
+			<code key={index} {...stylex.props(styles.code)}>
+				{part}
+			</code>
+		) : (
+			part
+		),
+	);
+}
+
+function ComputedMark({ entry, check }: { entry: ComputedEntry; check: RowCheck | undefined }) {
+	// Inputs can arrive or change after the formula, ex. while a log loads
+	useDataVersion();
+	const { formula, problem } = entry;
+	const Icon = problem === undefined ? SigmaIcon : TriangleAlertIcon;
+	return (
+		<Mark
+			tooltip={
+				<>
+					<span {...stylex.props(styles.formula)}>{formula ?? 'No formula yet'}</span>
+					{problem !== undefined && <WithCode text={problem} />}
+				</>
+			}
+			label={`Computed: ${formula ?? 'no formula yet'}${problem === undefined ? '' : `. ${problem}`}`}
+			check={check}
+		>
+			<Icon
+				aria-hidden
+				{...stylex.props(
+					styles.icon,
+					problem !== undefined && styles.error,
+					check === 'unchecked' && styles.checkableIcon,
 				)}
+			/>
+		</Mark>
+	);
+}
+
+function Mark({
+	tooltip,
+	label,
+	check,
+	children,
+}: {
+	tooltip: ReactNode;
+	label: string;
+	check: RowCheck | undefined;
+	children: ReactNode;
+}) {
+	return (
+		<Tooltip content={tooltip}>
+			<span role="img" aria-label={label} {...stylex.props(styles.mark)}>
+				{(check === undefined || check === 'unchecked') && children}
 				{check !== undefined && (
 					<CheckboxIndicator
 						state={check === 'partial' ? 'indeterminate' : check}

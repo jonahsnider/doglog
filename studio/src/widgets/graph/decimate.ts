@@ -34,7 +34,8 @@ function isMarked(count: number, pixels: number): boolean {
  * Dense samples are thinned to each pixel column's first, lowest, highest, and last values, so spikes stay visible.
  * Columns are a power of two wide and line up with time zero, so slowly panning or zooming doesn't reshuffle which
  * samples are kept and make the line wobble. They're up to a pixel wide, so up to two fit in each.
- * The line holds its value until the start of each gap in `gaps`, then breaks until the next sample.
+ * The line holds its value until the start of each gap in `gaps`, or until a value that isn't finite, then breaks until
+ * the next sample.
  */
 export function stepLine(
 	samples: Samples,
@@ -88,7 +89,12 @@ export function stepLine(
 
 	for (let index = first; index <= last; index++) {
 		const logged = samples.value(index);
-		if (typeof logged !== 'number' || !Number.isFinite(logged)) {
+		if (typeof logged !== 'number') {
+			continue;
+		}
+		// Undefined values, ex. a computed entry dividing by zero, break the line until the next value
+		if (!Number.isFinite(logged)) {
+			breakAt({ start: timestamps[index]!, end: timestamps[index]! });
 			continue;
 		}
 		if (logged < read.min) {
