@@ -42,7 +42,8 @@
 	},
 	"dependencies": {
 		"@lezer/common": "^1.5.7",
-		"@lezer/lr": "^1.4.13"
+		"@lezer/lr": "^1.4.13",
+		"convert": "^8.2.1"
 	},
 	"devDependencies": {
 		"@lezer/generator": "1.8.1",

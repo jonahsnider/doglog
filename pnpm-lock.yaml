@@ -280,6 +280,9 @@ importers:
       '@lezer/lr':
         specifier: ^1.4.13
         version: 1.4.13
+      convert:
+        specifier: ^8.2.1
+        version: 8.2.1
     devDependencies:
       '@lezer/generator':
         specifier: 1.8.1

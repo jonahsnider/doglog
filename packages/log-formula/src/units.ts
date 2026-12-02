@@ -1,3 +1,6 @@
+// Named apart from this module's own `convert()`
+import { convert as convertQuantity } from 'convert';
+
 /** What units measure. Angle is a dimension, so degrees, radians, and rotations convert to each other. */
 export const dimensions = ['length', 'mass', 'time', 'current', 'temperature', 'angle'] as const;
 
@@ -33,34 +36,43 @@ function add(symbol: string, names: readonly string[], scale: number, dimension:
 	}
 }
 
+// Base units have a scale of 1. Other scales come from `convert`, so each ratio between units is defined once.
 add('m', ['meter', 'metre'], 1, { length: 1 });
-add('cm', ['centimeter', 'centimetre'], 0.01, { length: 1 });
-add('mm', ['millimeter', 'millimetre'], 0.001, { length: 1 });
-add('in', ['inch', 'inche'], 0.0254, { length: 1 });
-add('ft', ['foot', 'feet'], 0.3048, { length: 1 });
+add('cm', ['centimeter', 'centimetre'], convertQuantity(1, 'cm').to('m'), { length: 1 });
+add('mm', ['millimeter', 'millimetre'], convertQuantity(1, 'mm').to('m'), { length: 1 });
+add('in', ['inch', 'inche'], convertQuantity(1, 'in').to('m'), { length: 1 });
+add('ft', ['foot', 'feet'], convertQuantity(1, 'ft').to('m'), { length: 1 });
 add('kg', ['kilogram'], 1, { mass: 1 });
-add('g', ['gram'], 0.001, { mass: 1 });
-add('lb', ['pound'], 0.453_592_37, { mass: 1 });
+add('g', ['gram'], convertQuantity(1, 'g').to('kg'), { mass: 1 });
+add('lb', ['pound'], convertQuantity(1, 'lb').to('kg'), { mass: 1 });
 add('s', ['sec', 'second'], 1, { time: 1 });
-add('ms', ['millisecond'], 0.001, { time: 1 });
-add('us', ['µs', 'microsecond'], 0.000_001, { time: 1 });
-add('min', ['minute'], 60, { time: 1 });
+add('ms', ['millisecond'], convertQuantity(1, 'ms').to('s'), { time: 1 });
+add('us', ['µs', 'microsecond'], convertQuantity(1, 'µs').to('s'), { time: 1 });
+add('min', ['minute'], convertQuantity(1, 'min').to('s'), { time: 1 });
+// `convert` has no current or voltage, milli is the SI prefix
 add('A', ['amp', 'ampere'], 1, { current: 1 });
 add('mA', ['milliamp', 'milliampere'], 0.001, { current: 1 });
 add('K', ['kelvin'], 1, { temperature: 1 });
-add('°C', ['c', 'celsius'], 1, { temperature: 1 }, 273.15);
-add('°F', ['f', 'fahrenheit'], 5 / 9, { temperature: 1 }, 273.15 - (32 * 5) / 9);
+/** A temperature's scale and offset from kelvin, the scale read across a wide span so subtracting the offset keeps its precision */
+function temperature(unit: '°C' | '°F'): [scale: number, offset: number] {
+	const offset = convertQuantity(0, unit).to('K');
+	return [(convertQuantity(1_000_000, unit).to('K') - offset) / 1_000_000, offset];
+}
+const [celsiusScale, celsiusOffset] = temperature('°C');
+add('°C', ['c', 'celsius'], celsiusScale, { temperature: 1 }, celsiusOffset);
+const [fahrenheitScale, fahrenheitOffset] = temperature('°F');
+add('°F', ['f', 'fahrenheit'], fahrenheitScale, { temperature: 1 }, fahrenheitOffset);
 add('rad', ['radian'], 1, { angle: 1 });
-add('deg', ['°', 'degree'], Math.PI / 180, { angle: 1 });
-add('rot', ['r', 'rotation', 'rev', 'revolution'], 2 * Math.PI, { angle: 1 });
+add('deg', ['°', 'degree'], convertQuantity(1, 'deg').to('rad'), { angle: 1 });
+add('rot', ['r', 'rotation', 'rev', 'revolution'], convertQuantity(1, 'turn').to('rad'), { angle: 1 });
 add('V', ['volt'], 1, { mass: 1, length: 2, time: -3, current: -1 });
 add('mV', ['millivolt'], 0.001, { mass: 1, length: 2, time: -3, current: -1 });
 add('N', ['newton'], 1, { mass: 1, length: 1, time: -2 });
 add('J', ['joule'], 1, { mass: 1, length: 2, time: -2 });
 add('W', ['watt'], 1, { mass: 1, length: 2, time: -3 });
 add('Hz', ['hertz'], 1, { time: -1 });
-add('rpm', [], (2 * Math.PI) / 60, { angle: 1, time: -1 });
-add('rps', [], 2 * Math.PI, { angle: 1, time: -1 });
+add('rpm', [], namedUnits.get('rot')!.scale / namedUnits.get('min')!.scale, { angle: 1, time: -1 });
+add('rps', [], namedUnits.get('rot')!.scale, { angle: 1, time: -1 });
 
 /** Make a unit from named units and their powers, merging repeated names and dropping zero powers */
 export function unitOf(factors: Iterable<readonly [symbol: string, power: number]>): Unit {
