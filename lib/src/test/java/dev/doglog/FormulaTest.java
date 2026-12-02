@@ -1,0 +1,115 @@
+package dev.doglog;
+
+import static dev.doglog.Formula.abs;
+import static dev.doglog.Formula.derivative;
+import static dev.doglog.Formula.entry;
+import static dev.doglog.Formula.integral;
+import static dev.doglog.Formula.min;
+import static dev.doglog.Formula.of;
+import static dev.doglog.Formula.unwrap;
+import static dev.doglog.Formula.wrap;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.wpilib.units.Units.Celsius;
+import static org.wpilib.units.Units.Degrees;
+import static org.wpilib.units.Units.Feet;
+import static org.wpilib.units.Units.Gs;
+import static org.wpilib.units.Units.Inches;
+import static org.wpilib.units.Units.Meters;
+import static org.wpilib.units.Units.MetersPerSecondPerSecond;
+import static org.wpilib.units.Units.NewtonMeters;
+import static org.wpilib.units.Units.Percent;
+import static org.wpilib.units.Units.RotationsPerMinute;
+
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+class FormulaTest {
+  /** A builder for each case in the shared fixtures without errors, by its name. */
+  private static final Map<String, Formula> BUILDERS =
+      Map.ofEntries(
+          Map.entry(
+              "tracking-error-in-inches",
+              abs(entry("Arm/Position").minus(entry("Arm/Target"))).minus(Inches.of(2))),
+          Map.entry(
+              "inputs-hold-their-latest-value",
+              entry("Shooter/Target").minus(entry("Shooter/Measured"))),
+          Map.entry("derivative", derivative(entry("Drive/Velocity"))),
+          Map.entry("integral", integral(entry("Drive/Speed"))),
+          Map.entry("integral-starts-over-after-a-gap", integral(entry("Drive/Speed"))),
+          Map.entry("integral-pauses-outside-ranges", integral(entry("Drive/Speed"))),
+          Map.entry("division-by-zero", entry("A").div(entry("B"))),
+          Map.entry("unwrap", unwrap(entry("Gyro/Yaw", Degrees))),
+          Map.entry("wrap", wrap(entry("Turret/Angle", Degrees))),
+          Map.entry(
+              "min-converts-to-the-first-unit", min(entry("A", Meters), of(Inches.of(2)), of(1))),
+          Map.entry("bare-numbers-scale", entry("A", Feet).times(2)),
+          Map.entry(
+              "temperature-difference",
+              entry("Motor/Temp", Celsius).minus(entry("Ambient", Celsius))));
+
+  static Stream<Arguments> fixtures() {
+    var cases =
+        JsonMapper.shared()
+            .readTree(Path.of(System.getProperty("formulaFixtures"), "evaluation.json").toFile());
+    return StreamSupport.stream(cases.spliterator(), false)
+        .filter(fixture -> !fixture.has("errors"))
+        .map(fixture -> Arguments.of(fixture.get("name").asString(), fixture));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("fixtures")
+  void buildersWriteTheFixturesFormulas(String name, JsonNode fixture) {
+    assertThat(BUILDERS).containsKey(name);
+    assertThat(BUILDERS.get(name)).hasToString(fixture.get("formula").asString());
+  }
+
+  @Test
+  void entryPathsAreEscaped() {
+    assertThat(entry("/Odd`Name\\")).hasToString("`/Odd\\`Name\\\\`");
+  }
+
+  @Test
+  void numbersAreWrittenLikeJavaScript() {
+    assertThat(Formula.formatNumber(2)).isEqualTo("2");
+    assertThat(Formula.formatNumber(0.1)).isEqualTo("0.1");
+    assertThat(Formula.formatNumber(-0.0)).isEqualTo("0");
+    assertThat(Formula.formatNumber(1e20)).isEqualTo("100000000000000000000");
+    assertThat(Formula.formatNumber(1e21)).isEqualTo("1e+21");
+    assertThat(Formula.formatNumber(0.000001)).isEqualTo("0.000001");
+    assertThat(Formula.formatNumber(1.5e-7)).isEqualTo("1.5e-7");
+    assertThat(Formula.formatNumber(123456.789)).isEqualTo("123456.789");
+  }
+
+  @Test
+  void parenthesesFollowPrecedence() {
+    assertThat(entry("A").minus(entry("B").plus(entry("C")))).hasToString("`/A` - (`/B` + `/C`)");
+    assertThat(entry("A").minus(entry("B")).plus(entry("C"))).hasToString("`/A` - `/B` + `/C`");
+    assertThat(entry("A").plus(entry("B")).times(2)).hasToString("(`/A` + `/B`) * 2");
+    assertThat(entry("A").div(entry("B").times(entry("C")))).hasToString("`/A` / (`/B` * `/C`)");
+    // `^` groups from the right and binds tighter than `-`
+    assertThat(entry("A").pow(entry("B")).pow(2)).hasToString("(`/A` ^ `/B`) ^ 2");
+    assertThat(entry("A").pow(entry("B").pow(2))).hasToString("`/A` ^ `/B` ^ 2");
+    assertThat(of(-2).pow(2)).hasToString("(-2) ^ 2");
+    assertThat(entry("A").pow(-1)).hasToString("`/A` ^ -1");
+    assertThat(entry("A").negate().negate()).hasToString("--`/A`");
+    assertThat(entry("A").minus(-2)).hasToString("`/A` - -2");
+  }
+
+  @Test
+  void unitsAreWrittenInTheLanguage() {
+    assertThat(Formula.unitText(MetersPerSecondPerSecond)).isEqualTo("m/s^2");
+    assertThat(Formula.unitText(NewtonMeters)).isEqualTo("m*N");
+    assertThat(Formula.unitText(RotationsPerMinute)).isEqualTo("rot/min");
+    // Units the language doesn't have are converted to their base unit
+    assertThat(of(Gs.of(1))).hasToString("9.80665[m/s^2]");
+    assertThat(of(Percent.of(50))).hasToString("0.5");
+  }
+}

@@ -89,9 +89,21 @@ dependencies {
 	errorprone "tech.picnic.error-prone-support:refaster-runner:0.30.0"
 
 	testImplementation "org.assertj:assertj-core:3.27.7"
+	testImplementation platform("org.junit:junit-bom:6.1.3")
+	testImplementation "org.junit.jupiter:junit-jupiter"
+	testImplementation "tools.jackson.core:jackson-databind:3.3.0"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 
 	api "org.jspecify:jspecify:1.0.1"
 	api "org.wpilib.tunables:tunables-java:$wpilibVersion"
+}
+
+tasks.named('test', Test) {
+	useJUnitPlatform()
+	// Test cases shared with @team581/log-formula
+	def fixtures = rootProject.file('packages/log-formula/fixtures')
+	inputs.dir(fixtures)
+	systemProperty 'formulaFixtures', fixtures.path
 }
 
 tasks.register('infer', Exec) {
