@@ -1,5 +1,7 @@
 import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex';
 import * as stylex from '@stylexjs/stylex';
+import { RouterLink } from '@/components/router-link';
 import type { PaneNode } from '@/panes/layout';
 import { childSizes } from '@/panes/split-sizes';
 import { getWidgetType } from '@/widgets/registry';
@@ -9,6 +11,7 @@ const styles = stylex.create({
 		display: 'flex',
 		width: '12rem',
 		aspectRatio: '16 / 9',
+		borderRadius: radiusVars['--radius-inner'],
 	},
 	pane: {
 		display: 'flex',
@@ -40,12 +43,27 @@ const styles = stylex.create({
 	}),
 });
 
-/** A miniature of a dashboard's layout, each pane showing its widget's icon */
-export function DashboardPreview({ layout }: { layout: PaneNode }) {
+/** A link to the dashboard showing its pane layout and widget icons */
+export function DashboardPreview({
+	href,
+	name,
+	layout,
+	onOpen,
+}: {
+	href: string;
+	name: string;
+	layout: PaneNode;
+	onOpen: () => void;
+}) {
 	return (
-		<div {...stylex.props(styles.preview)}>
+		<RouterLink
+			href={href}
+			aria-label={`Open ${name}`}
+			onClick={onOpen}
+			{...focusOutlineProps.focusVisible(styles.preview)}
+		>
 			<PreviewNode node={layout} />
-		</div>
+		</RouterLink>
 	);
 }
 

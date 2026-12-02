@@ -20,8 +20,8 @@ import type { ReactNode } from 'react';
 import { updateSettings, useSettings } from '@/settings';
 import {
 	defaultThemePreset,
-	type Theme,
-	type ThemePreset,
+	themeLabels,
+	themePresetLabels,
 	themePresets,
 	themes,
 	type VisualizationPalette,
@@ -108,34 +108,6 @@ const styles = stylex.create({
 		whiteSpace: 'nowrap',
 	},
 });
-
-const themeLabels: Record<Theme, string> = {
-	light: 'Light',
-	dark: 'Dark',
-	system: 'System',
-};
-
-const teamThemeNames: Partial<Record<number, string>> = {
-	359: '🤙',
-	581: 'go dogs',
-	604: 'Scrappy',
-	841: 'Bio-what?',
-	1678: 'Lime Time',
-	4414: '🤙',
-	6328: 'AdvantageStudio',
-};
-
-/** The team preset is named for the team whose colors it uses */
-const themePresetLabels: Record<ThemePreset, (teamNumber: number | null) => string> = {
-	doglog: () => 'DogLog',
-	match13: () => 'match13',
-	froglog: () => 'FrogLog',
-	hoglog: () => 'HogLog',
-	neutral: () => 'Neutral',
-	'frc-colors': (teamNumber) =>
-		teamNumber === null ? 'Your team' : (teamThemeNames[teamNumber] ?? `Team ${teamNumber}`),
-	custom: () => 'Custom',
-};
 
 const visualizationPaletteLabels: Record<VisualizationPalette, string> = {
 	default: 'Default',

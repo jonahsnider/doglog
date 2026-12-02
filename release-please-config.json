@@ -53,6 +53,11 @@
 			],
 			"initial-version": "2026.0.0",
 			"release-type": "node"
+		},
+		"packages/log-formula": {
+			"component": "log-formula",
+			"release-type": "node",
+			"initial-version": "1.0.0"
 		}
 	},
 	"separate-pull-requests": true

@@ -2,19 +2,21 @@ import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/
 import * as stylex from '@stylexjs/stylex';
 import { axisWidth } from '@/widgets/graph/plot';
 import { graphSection } from '@/widgets/graph/roles';
+import { LegendScrollArea } from '@/widgets/legend/legend-scroll-area';
 import { Legend, type LegendItem } from '@/widgets/legend/legend';
 import { useLegendHighlight } from '@/widgets/legend/use-legend-highlight';
 import { bindingColor } from '@/widgets/series-color';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 const styles = stylex.create({
-	legends: {
-		display: 'flex',
+	viewport: {
 		maxHeight: '30%',
 		flexShrink: 0,
+	},
+	legends: {
+		display: 'flex',
 		alignItems: 'flex-start',
 		columnGap: spacingVars['--spacing-6'],
-		overflowY: 'auto',
 		paddingInline: spacingVars['--spacing-2'],
 		paddingTop: spacingVars['--spacing-2'],
 		paddingBottom: spacingVars['--spacing-3'],
@@ -70,14 +72,14 @@ export function GraphLegend({
 	return items.length === 0 ? undefined : (
 		// Each side takes up to half the width and wraps within it, or more when the other side is shorter. Long legends
 		// scroll, so the plot keeps most of the widget.
-		<div {...stylex.props(styles.legends)} {...highlight}>
+		<LegendScrollArea xstyle={styles.viewport} contentStyle={styles.legends} {...highlight}>
 			{left.length > 0 && (
 				<Legend items={left} dropRole="left" roles={false} distinctFrom={names} xstyle={styles.side} />
 			)}
 			{right.length > 0 && (
 				<Legend items={right} dropRole="right" roles={false} distinctFrom={names} xstyle={rightSide} />
 			)}
-		</div>
+		</LegendScrollArea>
 	);
 }
 

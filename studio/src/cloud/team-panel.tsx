@@ -1,11 +1,11 @@
 import { Banner } from '@astryxdesign/core/Banner';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { MoreMenu } from '@astryxdesign/core/MoreMenu';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { useSelector } from '@tanstack/react-store';
 import { useMutation } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useState } from 'react';
-import { AppActionMenu } from '@/components/app-context-menu';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import { ConfirmCloudDialog } from './confirm-cloud-action';
 import { CreateTeam } from './create-team';
@@ -39,19 +39,22 @@ export function TeamPanel({
 						{team.name}
 					</Heading>
 				</VStack>
-				<AppActionMenu
+				<MoreMenu
 					label="Team options"
-					items={() => [
-						...(team.canLeave ? [{ label: 'Leave team', onSelect: () => setConfirming('leave') }] : []),
+					size="sm"
+					alignment="end"
+					items={[
+						...(team.canLeave ? [{ id: 'leave', label: 'Leave team', onClick: () => setConfirming('leave') }] : []),
 						{
+							id: 'delete',
 							label: 'Delete team',
-							disabled: !team.canDelete,
+							isDisabled: !team.canDelete,
 							description: team.canDelete
 								? undefined
 								: team.role === 'admin'
 									? 'You must be the only member to delete the team.'
 									: 'Only team admins can delete the team.',
-							onSelect: () => setConfirming('delete'),
+							onClick: () => setConfirming('delete'),
 						},
 					]}
 				/>

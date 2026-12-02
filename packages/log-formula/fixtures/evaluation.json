@@ -1,0 +1,284 @@
+[
+	{
+		"name": "tracking-error-in-inches",
+		"formula": "abs(`/Arm/Position` - `/Arm/Target`) - 2[in]",
+		"units": {
+			"/Arm/Position": "m",
+			"/Arm/Target": "m"
+		},
+		"unit": "in",
+		"inputs": {
+			"/Arm/Position": [[0, 1]],
+			"/Arm/Target": [
+				[0, 0.9],
+				[20000, 1]
+			]
+		},
+		"output": [
+			[0, 1.937007874015748],
+			[20000, -2]
+		],
+		"outputUnit": "in"
+	},
+	{
+		"name": "inputs-hold-their-latest-value",
+		"formula": "`/Shooter/Target` - `/Shooter/Measured`",
+		"inputs": {
+			"/Shooter/Target": [[1000000, 3000]],
+			"/Shooter/Measured": [
+				[1500000, 2900],
+				[2000000, 2950]
+			]
+		},
+		"output": [
+			[1500000, 100],
+			[2000000, 50]
+		],
+		"outputUnit": null
+	},
+	{
+		"name": "derivative",
+		"formula": "derivative(`/Drive/Velocity`)",
+		"units": {
+			"/Drive/Velocity": "m/s"
+		},
+		"inputs": {
+			"/Drive/Velocity": [
+				[0, 0],
+				[20000, 1],
+				[40000, 3]
+			]
+		},
+		"output": [
+			[0, null],
+			[20000, 50],
+			[40000, 100]
+		],
+		"outputUnit": "m/s^2"
+	},
+	{
+		"name": "integral",
+		"formula": "integral(`/Drive/Speed`)",
+		"units": {
+			"/Drive/Speed": "m/s"
+		},
+		"inputs": {
+			"/Drive/Speed": [
+				[0, 1],
+				[100000, 2],
+				[200000, 4]
+			]
+		},
+		"output": [
+			[0, 0],
+			[100000, 0.1],
+			[200000, 0.3]
+		],
+		"outputUnit": "m"
+	},
+	{
+		"name": "integral-starts-over-after-a-gap",
+		"formula": "integral(`/Drive/Speed`)",
+		"units": {
+			"/Drive/Speed": "m/s"
+		},
+		"inputs": {
+			"/Drive/Speed": [
+				[0, 2],
+				[20000, 2],
+				[1020000, 2],
+				[1040000, 2]
+			]
+		},
+		"output": [
+			[0, 0],
+			[20000, 0.04],
+			[1020000, 0],
+			[1040000, 0.04]
+		],
+		"outputUnit": "m"
+	},
+	{
+		"name": "integral-pauses-outside-ranges",
+		"formula": "integral(`/Drive/Speed`)",
+		"units": {
+			"/Drive/Speed": "m/s"
+		},
+		"options": {
+			"ranges": [
+				{
+					"start": 0,
+					"end": 30000
+				},
+				{
+					"start": 100000,
+					"end": 200000
+				}
+			]
+		},
+		"inputs": {
+			"/Drive/Speed": [
+				[0, 1],
+				[20000, 1],
+				[60000, 1],
+				[110000, 1],
+				[130000, 1]
+			]
+		},
+		"output": [
+			[0, 0],
+			[20000, 0.02],
+			[60000, null],
+			[110000, 0.04],
+			[130000, 0.06]
+		],
+		"outputUnit": "m"
+	},
+	{
+		"name": "division-by-zero",
+		"formula": "`/A` / `/B`",
+		"inputs": {
+			"/A": [[0, 1]],
+			"/B": [
+				[0, 2],
+				[1000, 0]
+			]
+		},
+		"output": [
+			[0, 0.5],
+			[1000, null]
+		],
+		"outputUnit": null
+	},
+	{
+		"name": "unwrap",
+		"formula": "unwrap(`/Gyro/Yaw`[deg])",
+		"inputs": {
+			"/Gyro/Yaw": [
+				[0, 170],
+				[20000, -170],
+				[40000, -150]
+			]
+		},
+		"output": [
+			[0, 170],
+			[20000, 190],
+			[40000, 210]
+		],
+		"outputUnit": "deg"
+	},
+	{
+		"name": "wrap",
+		"formula": "wrap(`/Turret/Angle`[deg])",
+		"inputs": {
+			"/Turret/Angle": [
+				[0, 180],
+				[1, 190],
+				[2, -180],
+				[3, -541]
+			]
+		},
+		"output": [
+			[0, -180],
+			[1, -170],
+			[2, -180],
+			[3, 179]
+		],
+		"outputUnit": "deg"
+	},
+	{
+		"name": "min-converts-to-the-first-unit",
+		"formula": "min(`/A`[m], 2[in], 1)",
+		"inputs": {
+			"/A": [[0, 0.1]]
+		},
+		"output": [[0, 0.0508]],
+		"outputUnit": "m"
+	},
+	{
+		"name": "bare-numbers-scale",
+		"formula": "`/A`[ft] * 2",
+		"unit": "in",
+		"inputs": {
+			"/A": [[0, 1]]
+		},
+		"output": [[0, 24]],
+		"outputUnit": "in"
+	},
+	{
+		"name": "temperature-difference",
+		"formula": "`/Motor/Temp`[°C] - `/Ambient`[°C]",
+		"inputs": {
+			"/Motor/Temp": [[0, 30]],
+			"/Ambient": [[0, 20]]
+		},
+		"output": [[0, 10]],
+		"outputUnit": "K"
+	},
+	{
+		"name": "temperatures-cant-multiply",
+		"formula": "`/Motor/Temp`[°C] * 2",
+		"errors": [
+			{
+				"code": "unit",
+				"from": 0,
+				"to": 21
+			}
+		]
+	},
+	{
+		"name": "units-that-dont-combine",
+		"formula": "`/X`[m] + `/T`[s]",
+		"errors": [
+			{
+				"code": "unit",
+				"from": 0,
+				"to": 17
+			}
+		]
+	},
+	{
+		"name": "unknown-function",
+		"formula": "smooth(`/A`)",
+		"errors": [
+			{
+				"code": "unknown-function",
+				"from": 0,
+				"to": 6
+			}
+		]
+	},
+	{
+		"name": "angle-without-a-unit",
+		"formula": "sin(`/A`)",
+		"errors": [
+			{
+				"code": "unit",
+				"from": 0,
+				"to": 9
+			}
+		]
+	},
+	{
+		"name": "no-entries",
+		"formula": "1 + 2",
+		"errors": [
+			{
+				"code": "no-entries",
+				"from": 0,
+				"to": 5
+			}
+		]
+	},
+	{
+		"name": "syntax-error",
+		"formula": "`/A` +",
+		"errors": [
+			{
+				"code": "syntax",
+				"from": 6,
+				"to": 6
+			}
+		]
+	}
+]

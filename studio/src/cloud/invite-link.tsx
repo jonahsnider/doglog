@@ -1,10 +1,10 @@
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout';
+import { MoreMenu } from '@astryxdesign/core/MoreMenu';
 import { Text } from '@astryxdesign/core/Text';
 import { useMutation, useQuery } from 'convex/react';
 import { useState } from 'react';
-import { AppActionMenu } from '@/components/app-context-menu';
 import { CopyField } from '@/components/copy-field';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import { ConfirmCloudDialog } from './confirm-cloud-action';
@@ -53,9 +53,11 @@ export function InviteLink() {
 					<StackItem size="fill">
 						<CopyField label="Invite link" value={link} />
 					</StackItem>
-					<AppActionMenu
+					<MoreMenu
 						label="Invite link options"
-						items={() => [{ label: 'Revoke', onSelect: () => setRevoking(true) }]}
+						size="sm"
+						alignment="end"
+						items={[{ label: 'Revoke', onClick: () => setRevoking(true) }]}
 					/>
 					<ConfirmCloudDialog
 						open={revoking}

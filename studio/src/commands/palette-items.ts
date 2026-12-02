@@ -9,8 +9,10 @@ import { dashboardName } from '@/dashboards/label';
 import { openLogPath, openRecentLogHandle } from '@/data/open-log';
 import { recentLogLabels, type useRecentLogHandles } from '@/data/recent-logs';
 import type { RegisteredRouter } from '@tanstack/react-router';
+import PaletteIcon from 'lucide-react/icons/palette';
 import Settings2Icon from 'lucide-react/icons/settings-2';
 import ShapesIcon from 'lucide-react/icons/shapes';
+import SunMoonIcon from 'lucide-react/icons/sun-moon';
 import ZapIcon from 'lucide-react/icons/zap';
 import { paneCommandDashboard } from '@/commands/dashboard-commands';
 import type { MenuEntry } from '@/components/app-context-menu';
@@ -19,6 +21,9 @@ import { getEntry } from '@/data/data-store';
 import { type PaneNode, setPaneWidget } from '@/panes/layout';
 import { widgetMenuItems } from '@/panes/widget-menu';
 import { widgetOptionsPane } from '@/panes/widget-options-handle';
+import { settingsStore, updateSettings } from '@/settings';
+import { defaultThemePreset, themeLabels, themePresetLabels, themePresets, themes } from '@/theme/choices';
+import { colorsTeamNumberStore } from '@/theme/team-colors';
 import {
 	type BindingSource,
 	changeWidgetType,
@@ -70,6 +75,48 @@ export function commandItems(router: RegisteredRouter): PaletteItem[] {
 			shortcut: command.shortcut,
 			run: () => command.run(router),
 		}));
+}
+
+export function themeItems(): PaletteItem[] {
+	const { theme, themePreset } = settingsStore.get();
+	const currentPreset = themePreset ?? defaultThemePreset;
+	const teamNumber = colorsTeamNumberStore.get();
+	return [
+		{
+			id: 'theme:mode',
+			label: 'Theme',
+			icon: SunMoonIcon,
+			kind: 'Command',
+			detail: themeLabels[theme],
+			keywords: ['appearance', 'color scheme'],
+			items: () =>
+				themes.map((value) => ({
+					id: `theme:mode:${value}`,
+					label: themeLabels[value],
+					icon: SunMoonIcon,
+					kind: 'Command',
+					checked: value === theme,
+					run: () => updateSettings({ theme: value }),
+				})),
+		},
+		{
+			id: 'theme:preset',
+			label: 'Theme color',
+			icon: PaletteIcon,
+			kind: 'Command',
+			detail: themePresetLabels[currentPreset](teamNumber),
+			keywords: ['appearance', 'color theme', 'preset'],
+			items: () =>
+				themePresets.map((value) => ({
+					id: `theme:preset:${value}`,
+					label: themePresetLabels[value](teamNumber),
+					icon: PaletteIcon,
+					kind: 'Command',
+					checked: value === currentPreset,
+					run: () => updateSettings({ themePreset: value }),
+				})),
+		},
+	];
 }
 
 export function dashboardItems(router: RegisteredRouter, dashboards: readonly Dashboard[]): PaletteItem[] {

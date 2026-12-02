@@ -11,7 +11,14 @@ import { useEffect, useRef, useState } from 'react';
 import { commandPaletteOpen } from '@/commands/command-palette-handle';
 import { HighlightedText } from '@/components/highlighted-text';
 import { Shortcut } from '@/components/shortcut';
-import { commandItems, dashboardItems, type PaletteItem, recentLogItems, widgetItems } from '@/commands/palette-items';
+import {
+	commandItems,
+	dashboardItems,
+	type PaletteItem,
+	recentLogItems,
+	themeItems,
+	widgetItems,
+} from '@/commands/palette-items';
 import { useDashboards } from '@/dashboards/dashboards';
 import { useRecentLogHandles, useRecentLogs } from '@/data/recent-logs';
 import { matchRanges } from '@/entries/search';
@@ -217,6 +224,7 @@ export function CommandPaletteDialog() {
 			...commandList.filter((item) => item.kind === 'Page'),
 			...widgetItems(router, sources, mobile),
 			...commandList.filter((item) => item.kind !== 'Page'),
+			...themeItems(),
 			...recentLogItems(savedPaths, handles),
 		];
 	};

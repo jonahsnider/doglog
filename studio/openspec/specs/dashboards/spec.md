@@ -133,12 +133,18 @@ When switching between dashboards, the app SHALL keep at most one inactive dashb
 
 ### Requirement: Preview a dashboard
 
-Hovering a dashboard in the sidebar SHALL show a miniature of its pane layout, with each pane showing its widget's icon. The selected dashboard MUST NOT show a preview, since it's already on screen. A dashboard whose layout is a single empty pane MUST NOT show a preview.
+Hovering a dashboard in the sidebar SHALL show a miniature of its pane layout, with each pane showing its widget's icon. The preview MUST stay open when the pointer moves onto it, and clicking it MUST open that dashboard and dismiss the preview. The selected dashboard MUST NOT show a preview, since it's already on screen. A dashboard whose layout is a single empty pane MUST NOT show a preview.
 
 #### Scenario: Hover another dashboard
 
 - **WHEN** the user hovers a dashboard that isn't selected
 - **THEN** a miniature of its pane layout is shown next to it
+
+#### Scenario: Open a dashboard from its preview
+
+- **GIVEN** a dashboard's hover preview is visible
+- **WHEN** the user moves the pointer onto the preview and clicks it
+- **THEN** that dashboard opens and its preview disappears
 
 #### Scenario: Close a dashboard while its preview is visible
 

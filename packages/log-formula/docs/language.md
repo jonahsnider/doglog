@@ -1,0 +1,140 @@
+# Language
+
+A formula is one or more lines. Every line but the last names a value, and the last line is the result.
+
+```text
+gyro = integral(abs(derivative(unwrap(`Main/RobotHeading`[deg]))))
+wheels = integral(abs(`Main/AngularVelocity`[deg/s]))
+gyro / wheels
+```
+
+## Syntax
+
+```ebnf
+formula    = { name "=" expression newline } expression ;
+expression = sum ;
+sum        = product { ("+" | "-") product } ;
+product    = unary { ("*" | "/") unary } ;
+unary      = "-" unary | power ;
+power      = atom [ "^" unary ] ;
+atom       = number [ unit ] | entry [ unit ] | name | call | "(" expression ")" ;
+call       = name "(" expression { "," expression } ")" ;
+entry      = "`" path "`" ;
+unit       = "[" unit-text "]" ;
+```
+
+| Element | Rules                                                                                                    |
+| ------- | -------------------------------------------------------------------------------------------------------- |
+| Number  | Decimal with an optional exponent: `2`, `.5`, `9.81e0`.                                                  |
+| Entry   | A path in backticks. The leading `/` is optional. `\` escapes a backtick or backslash.                   |
+| Name    | Letters, digits, and `_`, not starting with a digit. Defined once, before use. Can't be a function name. |
+| Unit    | In brackets, only after a number or entry: `2[in]`, `` `Gyro/Yaw`[deg] ``.                               |
+| Newline | `;` also ends a line.                                                                                    |
+
+`^` binds tightest and is right-associative, then unary `-`, then `* /`, then `+ -`. `-2^2` is `-4`.
+
+A formula must use at least one entry. It has no comments, comparisons, conditionals, or booleans.
+
+### Canonical text
+
+Logs store formulas in canonical text, which `format()` returns:
+
+- One line, with no names.
+- Entry paths start with `/`.
+- One space around binary operators and after commas.
+- Parentheses only where precedence needs them.
+- Numbers in the shortest form that reads back as the same double.
+- Units in canonical form, ex. `m/s^2`.
+
+```text
+abs(`/Arm/Position` - `/Arm/Target`) - 2[in]
+```
+
+## Units
+
+A unit is a scale and a power of each dimension: length, mass, time, current, temperature, and angle. Angle is a
+dimension, so degrees, radians, and rotations convert to each other.
+
+Unit text joins unit names with `*` and `/`, each with an optional integer power: `m/s^2`, `N*m`, `rot/min`. Names
+ignore case and plurals, and `per` means `/`.
+
+| Dimension   | Units                                                                               |
+| ----------- | ----------------------------------------------------------------------------------- |
+| Length      | `m` (meter, metre), `cm`, `mm`, `in` (inch), `ft` (foot, feet)                      |
+| Mass        | `kg`, `g`, `lb` (pound)                                                             |
+| Time        | `s` (sec, second), `ms`, `us` (`µs`), `min` (minute)                                |
+| Angle       | `rad` (radian), `deg` (`°`, degree), `rot` (`r`, rotation, `rev`, revolution)       |
+| Current     | `A` (amp, ampere), `mA`                                                             |
+| Temperature | `K` (kelvin), `°C` (`C`, celsius), `°F` (`F`, fahrenheit)                           |
+| Derived     | `V` (volt), `mV`, `N` (newton), `J` (joule), `W` (watt), `Hz` (hertz), `rpm`, `rps` |
+
+`°C` and `°F` can only be added, subtracted, or passed to `min`, `max`, and `clamp`. Adding or subtracting them gives a
+difference in `K`.
+
+### Operations
+
+| Operation                                         | Arguments                                                          | Result's unit                    |
+| ------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------- |
+| `+ -`, `min`, `max`, `clamp`, `hypot`, `deadband` | Same dimension, converted to the first's unit                      | The first argument's             |
+| `*`, `/`                                          | Any                                                                | Combined, ex. `m` / `s` is `m/s` |
+| `^`                                               | A power without a unit, an integer number when the base has a unit | Each power multiplied            |
+| `sqrt`                                            | Even powers                                                        | Each power halved                |
+| `integral`, `derivative`                          | Any                                                                | Multiplied or divided by `s`     |
+| `sin`, `cos`                                      | An angle                                                           | None                             |
+| `atan2`                                           | Same dimension                                                     | `rad`                            |
+| `wrap`, `unwrap`                                  | An angle                                                           | The argument's                   |
+| `abs`                                             | Any                                                                | The argument's                   |
+| `sign`                                            | Any                                                                | None                             |
+| `floor`, `ceil`, `round`                          | No unit                                                            | None                             |
+
+Combining known units of different dimensions is an error.
+
+### Unknown units
+
+An entry's unit comes from the formula, ex. `` `Gyro/Yaw`[deg] ``, then from the caller. When neither gives one, its
+unit is unknown.
+
+- An unknown unit isn't converted and combines with any unit.
+- `+`, `-`, and functions whose arguments need the same dimension give the first known unit.
+- Other operations on an unknown unit give an unknown unit.
+- Angle functions on an unknown unit are an error.
+
+Numbers without a unit take the unit of what they're added to or compared with, so `` `Arm/Position`[m] + 0.1 `` adds
+0.1 m. Multiplying or dividing by them only scales, so `` `Arm/Position`[ft] * 2 `` is in `ft`.
+
+### The result's unit
+
+When the caller gives a unit for the result, the result is converted to it. Otherwise it's in the unit the rules above
+give, which may be unknown.
+
+## Functions
+
+| Function                   | Result                                                                    |
+| -------------------------- | ------------------------------------------------------------------------- |
+| `abs(x)`                   | Absolute value                                                            |
+| `sign(x)`                  | `-1`, `0`, or `1`                                                         |
+| `sqrt(x)`                  | Square root, undefined below `0`                                          |
+| `floor(x)`, `ceil(x)`      | Rounded down or up                                                        |
+| `round(x)`                 | Rounded to the nearest integer, halves away from `0`                      |
+| `min(a, b, …)`             | Smallest of two or more values                                            |
+| `max(a, b, …)`             | Largest of two or more values                                             |
+| `clamp(x, low, high)`      | `x` limited to `low` through `high`, undefined when `low` > `high`        |
+| `deadband(x, width)`       | `0` when `abs(x)` ≤ `width`, otherwise `x`                                |
+| `hypot(a, b, …)`           | Square root of the sum of squares                                         |
+| `sin(angle)`, `cos(angle)` | Sine and cosine                                                           |
+| `atan2(y, x)`              | Angle of the point `(x, y)`                                               |
+| `wrap(angle)`              | The same angle in [-180°, 180°)                                           |
+| `unwrap(angle)`            | The angle without jumps at ±180°                                          |
+| `derivative(x)`            | Rate of change, see [Evaluation](evaluation.md#change-over-time)          |
+| `integral(x)`              | Running total over time, see [Evaluation](evaluation.md#change-over-time) |
+
+Apps can add functions, see [Add a custom function](custom-functions.md). Logged formulas only use the functions above.
+
+## Logs
+
+A logged formula is a string entry whose value is canonical text, with the metadata property `doglog.formula` set to
+the language version, `1`. The computed entry has the same name. Its unit is the string entry's `unit` metadata, when
+there is one.
+
+New functions and units keep the version. A change to what an existing formula means makes version `2`, and the
+library keeps reading earlier versions.

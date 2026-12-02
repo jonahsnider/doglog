@@ -7,13 +7,10 @@ Keep feature behavior and functionality in `openspec/specs`.
 
 ## Components
 
-- Build context menus with `AppContextMenu`
 - Let panels that slide in on touch devices close with a swipe toward their edge using `useSwipeToClose`. For swipe-to-open, use `useSwipeToOpen` on the app chrome and non-pane phone pages. Mark those pages' vertical scroll containers with `data-page-scroll`. On phones, opt in pane surfaces without competing gestures using `usePaneSidebarSwipe`. Leave screen edges to the browser or system, and keep the buttons as an alternative.
 - Put swipes that switch between views on chrome like headers and bars, never on widget content, which keeps its own drags
-- Group related account or settings actions in a `SettingsGroup` card of `ListItem` rows, with each action at the row's end and anything that can't be undone in its own group
-- Group secondary row actions in an `AppActionMenu` (`…` button). When opening the menu is the row's primary action, use the row itself as the trigger.
+- Use `MoreMenu` for standalone `…` buttons and `AppActionMenu` when sharing context-menu entries or customizing the trigger's events, focus, or labels. When opening the menu is the row's primary action, use the row itself as the trigger.
 - Draw trees too big for `TreeList`, which have to be virtualized, like its rows: its compact row, indent, selected and hover fills, chevron, and guide lines (see `src/robot-editor/node-tree-row.tsx`)
-- Show values people copy, like links, in a read-only `TextInput` with a copy `IconButton` attached by an `InputGroup`, using `useClipboard` to cross-fade its icon to a check once it's copied
 
 ### Keyboard shortcuts
 
@@ -26,20 +23,27 @@ Keep feature behavior and functionality in `openspec/specs`.
 - The app sits on a darker frame (`--color-background-body`) where panes/pages are cards on it, separated by gaps instead of divider lines
   - Panes are `Card`s with its border and `low` elevation, and pages have the same border and `--shadow-low`. Don't clip the containers around them, or their shadows get cut off in the gaps
   - The sidebars and timeline sit directly on the frame
-  - A page built around a 3D view, like the Robot editor, lets the view fill the page and floats its panels over it as cards (`--shadow-low`), only as tall as their content
+  - A page built around a 3D view lets the view fill the page and floats its panels over it as cards (`--shadow-low`), only as tall as their content
   - In the phone layout, pages and panes fill the screen below the top bar instead, without a gap or rounded corners, reaching the screen's sides in landscape while their content stays out of the safe areas
-  - The phone's top bar holds the page's navigation, like a dashboard's pane tabs, and the bottom bar holds only its controls in one row, like a native media player, with rarely used ones in a menu
+  - Phone top bar has page navigation, similar to a dashboard's pane tabs
+    - Bottom bar has only its controls in one row, like a native media player
+    - Controls that are rarely used are put behind a menu to free up space for more important ones
 - Text isn't selectable by default, set `userSelect: 'text'` on content people copy, like console messages and table values
 - Fade the end of overflowing sidebar labels and pane titles, leaving the start readable even when space is tight
+- Fade scrollable widget legend rows only at edges with more rows beyond them. Keep the legend surface and scrollbar visible.
 - Hide controls and hover marks from captures and video exports with the capture classes in `src/index.css`
-- Don't use `:has()` on the root, like `:root:has(x) y`, or in StyleX's `when.ancestor()`. Chromium then restyles the whole page each time an element is added, which slows down every update. Use a sibling selector or app state instead.
+- Don't use `:has()` on the root, like `:root:has(x) y`, or in StyleX's `when.ancestor()`
+  - Chromium then restyles the whole page each time an element is added, which slows down every update
+  - Use a sibling selector or app state instead.
 
 ## Color
 
 - Colors Astryx has no token for are CSS variables: series colors, code colors, FRC game colors, and test mode
-- Presets are seeds for Astryx's palette generator, see `src/theme/theme-color.ts`; change a seed or a palette stop rather than overriding single tokens
+- Presets are seeds for Astryx's palette generator, see `src/theme/theme-color.ts`
+  - Change a seed or a palette stop rather than overriding single tokens
 - Make ramps with `shade()` in `src/theme/series-palette.ts`
-- An entry keeps its series color in every source; sources are told apart by line style (`sourceDash()`), shown with `LineSample` in the source list and legends, and labeled only while several are visible
+- An entry keeps its series color in every source
+  - Sources are told apart by line style (`sourceDash()`), shown with `LineSample` in the source list and legends, and labeled only while several are visible
 
 ## Motion
 

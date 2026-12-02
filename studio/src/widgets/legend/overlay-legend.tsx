@@ -1,5 +1,6 @@
 import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import { LegendScrollArea } from '@/widgets/legend/legend-scroll-area';
 import { Legend, type LegendItem } from '@/widgets/legend/legend';
 
 const styles = stylex.create({
@@ -11,11 +12,10 @@ const styles = stylex.create({
 		maxWidth: `calc(100% - ${endInset})`,
 		maxHeight: '50%',
 		marginTop: spacingVars['--spacing-1-5'],
-		overflowY: 'auto',
-		paddingInline: spacingVars['--spacing-1-5'],
 		borderRadius: radiusVars['--radius-element'],
 		backgroundColor: colorVars['--color-background-surface'],
 	}),
+	content: { paddingInline: spacingVars['--spacing-1-5'] },
 });
 
 /**
@@ -33,8 +33,8 @@ export function OverlayLegend({
 	endInset?: string;
 }) {
 	return items.length === 0 ? undefined : (
-		<div {...stylex.props(styles.legend(endInset))}>
+		<LegendScrollArea xstyle={styles.legend(endInset)} contentStyle={styles.content}>
 			<Legend items={items} vertical roles={roles} />
-		</div>
+		</LegendScrollArea>
 	);
 }

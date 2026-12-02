@@ -1,0 +1,36 @@
+# Fixtures
+
+Test cases shared by this library and DogLog's Java builders. Each JSON file is an array of cases:
+
+```jsonc
+{
+	// Unique, Java tests find their builder by it
+	"name": "tracking-error-in-inches",
+	// In canonical text
+	"formula": "abs(`/Arm/Position` - `/Arm/Target`) - 2[in]",
+	// Optional: each input's unit, the result's unit, and `maxGap`, `gaps`, and `ranges`
+	"units": { "/Arm/Position": "m", "/Arm/Target": "m" },
+	"unit": "in",
+	"options": {},
+	// Each input's samples as [time in µs, value]
+	"inputs": {
+		"/Arm/Position": [[0, 1]],
+		"/Arm/Target": [
+			[0, 0.9],
+			[20000, 1],
+		],
+	},
+	// The output, with `null` for undefined values, within 1e-9 relative error
+	"output": [
+		[0, 1.937007874015748],
+		[20000, -2],
+	],
+	"outputUnit": "in",
+}
+```
+
+A case that should fail has `errors` instead of `output` and `outputUnit`, each with its `code` and its `from` and `to`
+positions in `formula`.
+
+- TS tests check that `format()` returns `formula` unchanged, then compare the output or errors.
+- Java tests check that each case without errors has a builder that serializes to `formula`.

@@ -6,6 +6,7 @@
 		"benchmarks",
 		"cloud",
 		"lib",
+		"packages/*",
 		"studio",
 		"web"
 	],

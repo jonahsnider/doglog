@@ -8,6 +8,7 @@ import {
 } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import type { Ref } from 'react';
+import { LegendScrollArea } from '@/widgets/legend/legend-scroll-area';
 import { Legend, type LegendItem } from '@/widgets/legend/legend';
 
 const styles = stylex.create({
@@ -29,14 +30,15 @@ const styles = stylex.create({
 			'@container field-landscape (min-aspect-ratio: 1.925)': '100%',
 			'@container field-portrait (min-aspect-ratio: 0.52)': '100%',
 		},
-		overflowY: 'auto',
-		paddingInlineEnd: spacingVars['--spacing-2'],
-		paddingBottom: spacingVars['--spacing-2'],
 		borderEndEndRadius: radiusVars['--radius-element'],
 		backgroundColor: colorVars['--color-background-surface'],
 		transitionProperty: 'box-shadow',
 		transitionDuration: durationVars['--duration-fast'],
 		transitionTimingFunction: easeVars['--ease-standard'],
+	},
+	content: {
+		paddingInlineEnd: spacingVars['--spacing-2'],
+		paddingBottom: spacingVars['--spacing-2'],
 	},
 	empty: { display: 'none' },
 	underZoom: { boxShadow: shadowVars['--shadow-med'] },
@@ -56,11 +58,12 @@ export function FieldLegend({
 	isUnderZoom: boolean;
 }) {
 	return (
-		<div
+		<LegendScrollArea
 			ref={ref}
-			{...stylex.props(styles.legend, items.length === 0 && styles.empty, isUnderZoom && styles.underZoom)}
+			xstyle={[styles.legend, items.length === 0 && styles.empty, isUnderZoom && styles.underZoom]}
+			contentStyle={styles.content}
 		>
 			<Legend items={items} vertical />
-		</div>
+		</LegendScrollArea>
 	);
 }

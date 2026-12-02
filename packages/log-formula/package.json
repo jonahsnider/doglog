@@ -1,0 +1,58 @@
+{
+	"name": "@team581/log-formula",
+	"version": "0.0.0",
+	"description": "Calculate numeric entries from other entries in robot logs",
+	"homepage": "https://github.com/jonahsnider/doglog/tree/main/packages/log-formula#readme",
+	"license": "MIT",
+	"author": {
+		"name": "Jonah Snider",
+		"email": "jonah@jonahsnider.com",
+		"url": "https://jonahsnider.com"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/jonahsnider/doglog.git",
+		"directory": "packages/log-formula"
+	},
+	"files": [
+		"dist"
+	],
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./package.json": "./package.json"
+	},
+	"publishConfig": {
+		"exports": {
+			".": "./dist/index.mjs",
+			"./package.json": "./package.json"
+		},
+		"access": "public"
+	},
+	"scripts": {
+		"api:check": "api-extractor run",
+		"api:update": "api-extractor run --local",
+		"bench": "vp test bench",
+		"build": "vp pack",
+		"check": "vp check",
+		"check:fix": "vp check --fix",
+		"grammar": "lezer-generator src/formula.grammar --typeScript --noTerms -o src/parser.ts",
+		"prepublishOnly": "pnpm build && pnpm api:check",
+		"test": "vp test run"
+	},
+	"dependencies": {
+		"@lezer/common": "^1.5.7",
+		"@lezer/lr": "^1.4.13",
+		"convert": "^8.2.1"
+	},
+	"devDependencies": {
+		"@lezer/generator": "1.8.1",
+		"@microsoft/api-extractor": "7.60.1",
+		"@tsconfig/recommended": "1.0.14",
+		"@tsconfig/strictest": "2.0.9",
+		"@types/node": "26.6.11",
+		"@typescript/native-preview": "7.0.0-dev.20260707.2",
+		"vite-plus": "catalog:"
+	},
+	"tsdocMetadata": "./dist/tsdoc-metadata.json"
+}
