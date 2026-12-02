@@ -22,6 +22,18 @@ export function findShownEntry(entries: ReadonlyMap<string, Entry>, name: string
 	return entry instanceof ComputedEntry && entry.problem !== undefined ? undefined : entry;
 }
 
+/**
+ * The entry a path in the formula of the entry named `formula` uses. Robot code logs keys relative to where its telemetry
+ * is published, ex. `/Telemetry` in NetworkTables, so a path that isn't an entry is looked up under each folder the
+ * formula entry is in, outermost first.
+ */
+function findInput<T>(entries: ReadonlyMap<string, T>, formula: string, path: string): T | undefined {
+	const folders = formula.split('/');
+	const roots = folders.slice(1).map((_, index) => folders.slice(0, index + 1).join('/'));
+	const root = roots.find((candidate) => findEntry(entries, `${candidate}${path}`) !== undefined);
+	return root === undefined ? undefined : findEntry(entries, `${root}${path}`);
+}
+
 /** Add the paths of the entries an expression uses to `paths` */
 function addEntryPaths(expression: Expression, paths: Set<string>): void {
 	switch (expression.type) {
@@ -204,7 +216,7 @@ export class ComputedEntry implements Entry {
 		const seen = new Set<ComputedEntry>();
 		const visit = (entry: ComputedEntry): boolean =>
 			entry.parse().paths.some((path) => {
-				const input = findEntry(this.data.entries, path);
+				const input = findInput(this.data.entries, entry.name, path);
 				if (input === this) {
 					return true;
 				}
@@ -220,7 +232,7 @@ export class ComputedEntry implements Entry {
 	/** Check the latest formula, again when it or what it uses changed */
 	private compile(): Compiled {
 		const parsed = this.parse();
-		const inputs = parsed.paths.map((path) => findEntry(this.data.entries, path));
+		const inputs = parsed.paths.map((path) => findInput(this.data.entries, this.name, path));
 		// Checked first, reading the units of computed inputs compiles them
 		const cyclic = this.dependsOnItself();
 		const key = cyclic
@@ -245,7 +257,7 @@ export class ComputedEntry implements Entry {
 
 		const plan = check(parsed.formula, {
 			units: (path) => {
-				const input = findEntry(this.data.entries, path);
+				const input = findInput(this.data.entries, this.name, path);
 				return input && inferUnit(input);
 			},
 			unit: unitMetadata(this.logged),

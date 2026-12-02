@@ -86,6 +86,21 @@ describe('computed entries', () => {
 		expect(computed(data, '/B').problem).toBe('It depends on itself.');
 	});
 
+	test('paths are found under the folders the formula entry is in, outermost first', () => {
+		const data = new DataSet(() => {});
+		data.addEntry('/Telemetry/Formulas/One', 'double', numbers([0, 1]));
+		data.addEntry('/Formulas/Two', 'double', numbers([0, 10]));
+		data.addEntry('/NT:/Telemetry/Formulas/Two', 'double', numbers([0, 20]));
+		data.addEntry('/Telemetry/Formulas/Three', 'string', formulas('`Formulas/One` + `Formulas/Two`'), formula);
+		data.addEntry('/NT:/Telemetry/Formulas/Three', 'string', formulas('`Formulas/One` + `Formulas/Two`'), formula);
+
+		expect(valuesOf(computed(data, '/Telemetry/Formulas/Three').samples)).toEqual([[0, 11]]);
+		// A path that is an entry is used as is
+		expect(valuesOf(computed(data, '/NT:/Telemetry/Formulas/Three').samples)).toEqual([[0, 11]]);
+		data.addEntry('/Telemetry/Formulas/Four', 'string', formulas('`Formulas/Missing`'), formula);
+		expect(computed(data, '/Telemetry/Formulas/Four').problem).toBe("`/Formulas/Missing` isn't in this source.");
+	});
+
 	test('live samples are added as they arrive, and recalculated when inputs are shifted', () => {
 		const data = new DataSet(() => {});
 		const speed = data.addEntry('/Drive/Speed', 'double');

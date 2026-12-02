@@ -22,6 +22,15 @@ A string entry with `doglog.formula` metadata of `1` SHALL be shown as a compute
 - **GIVEN** `/Drive/Accel` was logged with one formula at 2 s and a different one at 60 s
 - **THEN** every value of `/Drive/Accel` is calculated with the formula logged at 60 s
 
+### Requirement: Paths relative to where robot code publishes
+
+A path in a formula SHALL name the entry with that name. When there isn't one, Studio MUST look for the path under each folder the formula entry is in, outermost first, since robot code logs keys relative to where its telemetry is published.
+
+#### Scenario: Telemetry published under a folder
+
+- **GIVEN** a live session has `/Telemetry/Formulas/One`, `/Telemetry/Formulas/Two`, and `/Telemetry/Formulas/Three` with the formula `` `Formulas/One` + `Formulas/Two` ``
+- **THEN** `/Telemetry/Formulas/Three` is calculated from `/Telemetry/Formulas/One` and `/Telemetry/Formulas/Two`
+
 ### Requirement: Values follow their inputs
 
 A computed entry SHALL have a value at each time any of its inputs was logged, starting once every input has been logged. Between their own samples, inputs MUST hold their latest value. A computed entry MUST NOT have values before all of its inputs have one.
