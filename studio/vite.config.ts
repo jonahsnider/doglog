@@ -4,7 +4,9 @@ import codspeedPlugin from '@codspeed/vitest-plugin';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { team581Palette } from '@team581/astryx-theme/colors';
 import { execFileSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { minify } from 'html-minifier-next';
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -159,6 +161,31 @@ function startupPreloadPlugin(): Plugin {
 						attrs: { ...attrs, crossorigin: true, href: `/${fileName}` },
 						injectTo: 'head',
 					}));
+			},
+		},
+	};
+}
+
+/**
+ * Minifies `index.html`, including its inline scripts. Vite leaves HTML as written. Runs once the Astryx plugin has
+ * linked its stylesheet, which it finds by `</head>`, and before the PWA plugin precaches the page.
+ */
+function minifyHtmlPlugin(): Plugin {
+	return {
+		name: 'doglog-minify-html',
+		apply: 'build',
+		writeBundle: {
+			order: 'post',
+			sequential: true,
+			async handler({ dir = '' }) {
+				const page = path.join(dir, 'index.html');
+				const html = await minify(await readFile(page, 'utf8'), {
+					collapseWhitespace: true,
+					removeComments: true,
+					minifyJS: true,
+					minifyCSS: true,
+				});
+				await writeFile(page, html);
 			},
 		},
 	};
@@ -392,9 +419,10 @@ export default defineConfig({
 		// Compiles Studio's own StyleX, and in builds Astryx from source, so only the components Studio imports ship their
 		// styles. Compiling Astryx made dev cold starts over twice as slow, so the dev server loads its prebuilt `dist` and
 		// `astryx.css` instead. Those use StyleX's default `x` class prefix, so Studio's classes get their own in dev, or a
-		// class both define would move Astryx's rule from `astryx-base` to `product`, above theme overrides.
+		// class both define would move Astryx's rule from `astryx-base` to `product`, above theme overrides. Builds write
+		// the split stylesheet after Vite minifies CSS, so the plugin minifies it itself.
 		...(process.env['NODE_ENV'] === 'production'
-			? astryxStylex()
+			? astryxStylex({ stylexOverrides: { lightningcssOptions: { minify: true } } })
 			: astryxStylex({ stylexOverrides: { classNamePrefix: 'studio' } }).filter(
 					(plugin) => plugin.name !== 'astryx-config',
 				)),
@@ -452,6 +480,7 @@ export default defineConfig({
 				this.emitFile({ type: 'asset', fileName: maskableIcon.src, source: await png.toBuffer() });
 			},
 		},
+		minifyHtmlPlugin(),
 		VitePWA({
 			// A new version waits until every Studio tab closes or the user updates from the sidebar, so open tabs keep
 			// loading their own version's chunks
@@ -460,7 +489,7 @@ export default defineConfig({
 			injectRegister: false,
 			workbox: {
 				globPatterns: ['**/*'],
-				// The Sentry plugin turns on source maps for workers too, but only removes the main bundle's
+				// Only devtools fetch source maps
 				// Fontsource lists WOFF only as a fallback after WOFF2, so browsers never request it
 				// Only link previewers fetch the Open Graph image
 				// The PWA plugin adds the web manifest itself; a second revision breaks precaching.
@@ -505,7 +534,7 @@ export default defineConfig({
 				injectThemeColor: false,
 			},
 		}),
-		// Uploads source maps when `SENTRY_AUTH_TOKEN` is set, without writing them to `dist`
+		// Uploads source maps when `SENTRY_AUTH_TOKEN` is set. Desktop builds don't write them to `dist`.
 		sentryVitePlugin({
 			org: 'jonah-snider',
 			project: 'doglog-studio',
@@ -530,6 +559,9 @@ export default defineConfig({
 		tsconfigPaths: true,
 	},
 	build: {
+		// Browsers only fetch source maps with devtools open. Desktop builds leave them to the Sentry plugin, which uploads
+		// and removes them, so the apps don't bundle them.
+		sourcemap: !isDesktop,
 		modulePreload: { polyfill: false },
 		rolldownOptions: {
 			output: {
