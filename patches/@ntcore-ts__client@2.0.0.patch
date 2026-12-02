@@ -1,5 +1,5 @@
 diff --git a/dist/index.esm.js b/dist/index.esm.js
-index de80b9329092fff05a2b2ed576c7f5496e4c025f..6874e99a47d4f99a627c264e7d4a916c7b74943d 100644
+index de80b9329092fff05a2b2ed576c7f5496e4c025f..e7d1b10dfb6f979347eb286ccd7de7a8e04f7129 100644
 --- a/dist/index.esm.js
 +++ b/dist/index.esm.js
 @@ -740,7 +740,15 @@ class NetworkTablesTopic extends NetworkTablesBaseTopic {
@@ -19,7 +19,16 @@ index de80b9329092fff05a2b2ed576c7f5496e4c025f..6874e99a47d4f99a627c264e7d4a916c
          });
      }
      /**
-@@ -3063,12 +3071,14 @@ class Messenger {
+@@ -1476,6 +1484,8 @@ const typeStringSchema = z.union([
+     z.string().startsWith('proto:'),
+     z.string().startsWith('struct:'),
+     z.string().startsWith('photonstruct:'),
++    // The NT4 spec allows any type string, an announcement with an unknown one must not drop the rest of its frame
++    z.string(),
+ ]);
+ /** Schema for topic properties in the NT protocol. */
+ const topicPropertiesSchema = z
+@@ -3063,12 +3073,14 @@ class Messenger {
                  timeout: 3000,
                  force,
              });
@@ -35,7 +44,7 @@ index de80b9329092fff05a2b2ed576c7f5496e4c025f..6874e99a47d4f99a627c264e7d4a916c
                  if (timeoutId) {
                      clearTimeout(timeoutId);
                      messengerLogger.trace('Main timeout cleared', { topicName: params.name });
-@@ -3095,8 +3105,13 @@ class Messenger {
+@@ -3095,8 +3107,13 @@ class Messenger {
                  messengerLogger.trace('Promise rejector called', { topicName: params.name, error: error.message });
                  resolved = true;
                  cleanup();
@@ -49,7 +58,7 @@ index de80b9329092fff05a2b2ed576c7f5496e4c025f..6874e99a47d4f99a627c264e7d4a916c
              const wsHandler = (event) => {
                  const messages = this.parseAndFilterMessage(event, 'announce');
                  messengerLogger.debug('Messages filtered for announce', { count: messages.length });
-@@ -3135,7 +3150,11 @@ class Messenger {
+@@ -3135,7 +3152,11 @@ class Messenger {
                  }
              };
              messengerLogger.trace('Event listener attached', { topicName: params.name });
