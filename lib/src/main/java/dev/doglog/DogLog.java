@@ -128,10 +128,11 @@ public class DogLog {
     }
 
     prepareKey(key);
+    Telemetry.setProperty(key, Formula.PROPERTY, "1");
     if (unitText != null) {
       setUnit(key, unitText);
     }
-    Telemetry.log(key, text, Formula.TYPE);
+    Telemetry.log(key, text);
   }
 
   /**

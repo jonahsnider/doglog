@@ -23,8 +23,11 @@ import org.wpilib.units.Unit;
  */
 @Immutable
 public final class Formula {
-  /** The entry type formulas are logged with. */
-  static final String TYPE = "log-formula.v1";
+  /**
+   * The metadata property that marks a string entry as a formula, set to the formula language
+   * version.
+   */
+  static final String PROPERTY = "doglog.formula";
 
   // How tightly each kind of expression binds, see `format()` in @team581/log-formula
   private static final int SUM = 1;
