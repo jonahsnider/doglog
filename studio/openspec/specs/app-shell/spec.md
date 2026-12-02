@@ -232,6 +232,22 @@ The Dashboards section SHALL always list the user's device-only dashboards, rega
 - **THEN** the selected dashboard is shown
 - **AND** the active data source and timeline cursor are unchanged
 
+### Requirement: Unknown pages
+
+Opening a URL that matches no page SHALL show a "Page not found" empty state in the main area, with the sidebar still shown and an action that goes back to dashboards. Unknown asset paths, like missing `/assets/*` files, MUST still return a 404 status instead of the app.
+
+#### Scenario: Open a broken link
+
+- **WHEN** the user opens `/this-does-not-exist`
+- **THEN** the main area shows that the page wasn't found
+- **AND** the sidebar is shown as usual
+
+#### Scenario: Go back from a broken link
+
+- **GIVEN** the user opened a URL that matches no page
+- **WHEN** the user selects "Back to dashboards"
+- **THEN** the dashboards are shown, replacing the broken link in the history
+
 ### Requirement: Dashboard view chrome
 
 When a dashboard is shown, the main area SHALL show the dashboard's panes and a collapsible entry browser panel on the right.

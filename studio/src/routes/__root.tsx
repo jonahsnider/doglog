@@ -4,6 +4,7 @@ import * as stylex from '@stylexjs/stylex';
 import { Outlet, createRootRoute, useMatchRoute } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
+import FileQuestionMarkIcon from 'lucide-react/icons/file-question-mark';
 import { useGlobalShortcuts } from '@/commands/app-commands';
 import { AppSidebar } from '@/sidebar/app-sidebar';
 import { useVideoExport } from '@/desktop/video-export';
@@ -13,6 +14,7 @@ import { KeyboardShortcutsDialog } from '@/commands/keyboard-shortcuts-dialog';
 import { AboutDialog } from '@/components/about-dialog';
 import { DragProvider } from '@/components/drag-provider';
 import { OpenLogUrlDialog } from '@/components/open-log-url-dialog';
+import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state';
 import { RouterLink } from '@/components/router-link';
 import { LogDropOverlay } from '@/components/log-drop-overlay';
 import { flushPendingToasts } from '@/components/toast';
@@ -116,7 +118,19 @@ const styles = stylex.create({
 
 export const Route = createRootRoute({
 	component: RootLayout,
+	notFoundComponent: NotFound,
 });
+
+function NotFound() {
+	return (
+		<PageEmptyState
+			icon={<FileQuestionMarkIcon />}
+			title="Page not found"
+			description="This link may be broken, or the page may have moved."
+			actions={<BackToDashboards />}
+		/>
+	);
+}
 
 function RootLayout() {
 	useGlobalShortcuts();
