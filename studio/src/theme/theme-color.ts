@@ -202,12 +202,13 @@ export function themeColors(
 	return { tokens, lifts };
 }
 
+// Read from the Team 581 palette, which its package ships precomputed, rather than generating a palette at startup
 /** The color tokens every generated palette sets, which Studio's Astryx theme reads from CSS variables */
-export const themeColorTokenNames = Object.keys(cachedPalette(team581Seeds).tokens);
+export const themeColorTokenNames = Object.keys(team581Palette.tokens);
 
 /** The parts and style keys whose secondary text palettes lift */
 export const liftedParts: Record<string, string[]> = Object.fromEntries(
-	Object.entries(cachedPalette(team581Seeds).components).map(([part, styles]) => [part, Object.keys(styles)]),
+	Object.entries(team581Palette.components).map(([part, styles]) => [part, Object.keys(styles)]),
 );
 
 /** The variable Studio's Astryx theme reads a generated color token from, ex. `--studio-color-accent` */
