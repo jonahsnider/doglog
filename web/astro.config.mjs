@@ -63,6 +63,16 @@ export default defineConfig({
 				cacheId: 'doglog-docs',
 				globPatterns: ['**/*'],
 				globIgnores: ['**/_headers', '**/manifest.webmanifest'],
+				// Pages that aren't precached load from the network, so broken links get the 404 page instead of the home page.
+				// Offline, they get the precached 404 page. Always serving it would hide pages added since this worker was built.
+				navigateFallback: null,
+				runtimeCaching: [
+					{
+						urlPattern: ({ request }) => request.mode === 'navigate',
+						handler: 'NetworkOnly',
+						options: { precacheFallback: { fallbackURL: '/404' } },
+					},
+				],
 			},
 			manifest: {
 				name: 'DogLog Docs',
