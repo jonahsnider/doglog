@@ -6,15 +6,17 @@ on:
       - main
   schedule:
     - cron: '23 8 * * *'
+  workflow_dispatch:
 
 concurrency:
   # Replace outdated Dev builds without cancelling a Nightly build.
-  group: studio-prerelease-${{ github.event_name }}
+  group: studio-prerelease-${{ github.ref }}-${{ github.event_name == 'push' && 'dev' || 'nightly' }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   check:
     name: Select prerelease channel
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -29,9 +31,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          channel=dev
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            channel=nightly
+          channel=nightly
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            channel=dev
+          elif [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             previous=$(gh run list --workflow studio-prerelease.yml --event schedule --status success \
               --branch main --limit 1 --json headSha --jq '.[0].headSha // empty')
             if [[ "$previous" == "$GITHUB_SHA" ]]; then

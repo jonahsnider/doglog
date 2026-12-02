@@ -295,6 +295,16 @@ Moving the live session to another window MUST keep it connected and keep its hi
 - **WHEN** the user opens Studio again
 - **THEN** the live session is restored like any other (see the data-sources spec's restore the live session)
 
+### Requirement: Desktop installers in the web app
+
+Before the first Stable release, desktop app download links in the web app SHALL serve installers from the latest published Nightly build.
+
+#### Scenario: Install from the web app
+
+- **WHEN** the user follows a desktop download link in the web app
+- **THEN** the link serves the latest Nightly installer for that platform without requiring a web app release
+- **AND** a fresh install checks Nightly for updates, not Dev
+
 ### Requirement: Desktop auto-update
 
 The desktop app SHALL check for updates on the release channel selected in Settings, defaulting to the installed build's channel. It MUST only offer newer versions within the installed channel, but MAY offer an older version on a different channel the user selected. Downloading an update and restarting into it MUST be separate actions, so Studio never restarts while the user waits on a download.
