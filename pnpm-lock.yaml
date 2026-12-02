@@ -621,29 +621,29 @@ importers:
   web:
     dependencies:
       '@astrojs/markdoc':
-        specifier: 2.1.5
-        version: 2.1.5(@types/react@19.3.3)(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(react@19.3.1)
+        specifier: 2.1.6
+        version: 2.1.6(@types/react@19.3.3)(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(react@19.3.1)
       '@astrojs/starlight':
         specifier: 0.43.2
-        version: 0.43.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1)
+        version: 0.43.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1)
       '@astrojs/starlight-markdoc':
         specifier: 0.7.0
-        version: 0.7.0(@astrojs/markdoc@2.1.5(@types/react@19.3.3)(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(react@19.3.1))(@astrojs/starlight@0.43.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1))
+        version: 0.7.0(@astrojs/markdoc@2.1.6(@types/react@19.3.3)(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(react@19.3.1))(@astrojs/starlight@0.43.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1))
       '@astrojs/ts-content-mapper':
         specifier: 0.2.0
         version: 0.2.0(@emnapi/runtime@1.11.3)
       '@team581/starlight-theme':
         specifier: ^1.0.0
-        version: 1.1.0(@astrojs/starlight@0.43.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1))(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))
+        version: 1.1.0(@astrojs/starlight@0.43.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1))(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))
       astro:
-        specifier: 7.4.13
-        version: 7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
+        specifier: 7.4.14
+        version: 7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
       sharp:
         specifier: ^0.35.0
         version: 0.35.6(@types/node@24.13.3)
       starlight-changelogs:
         specifier: ^0.7.0
-        version: 0.7.1(@astrojs/starlight@0.43.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1))(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)
+        version: 0.7.1(@astrojs/starlight@0.43.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1))(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)
       typescript:
         specifier: 7.1.0-dev.20261201.1
         version: 7.1.0-dev.20261201.1
@@ -656,7 +656,7 @@ importers:
         version: 2.0.0(@types/node@24.13.3)
       '@vite-pwa/astro':
         specifier: ^2.0.0
-        version: 2.0.5(@types/node@24.13.3)(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(@vitejs/devtools@0.8.3)(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(magicast@0.5.5)(rolldown@1.2.18)(typescript@7.1.0-dev.20261201.1)(vite@8.4.0)
+        version: 2.0.5(@types/node@24.13.3)(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(@vitejs/devtools@0.8.3)(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(magicast@0.5.5)(rolldown@1.2.18)(typescript@7.1.0-dev.20261201.1)(vite@8.4.0)
       '@vite-pwa/workbox-swkit':
         specifier: ^8.0.13
         version: 8.0.15
@@ -776,8 +776,11 @@ packages:
   '@astrojs/internal-helpers@0.13.2':
     resolution: {integrity: sha512-SWiNS+OMrhwWYzJENTekHUyUCMKB+tdU6D4v1ZNIU1ZHh2mScQ8WIs0J6AJ8KPXkIrs9+EZU7Rm2CstfThyVnw==}
 
-  '@astrojs/markdoc@2.1.5':
-    resolution: {integrity: sha512-eLr/naSywA2k0IILNm7WoFYlNECZNj4LzSqQbpmQ2FfTLbOidA5++DhjxwiSQ7F/Ol2WEBRTYXM46ZfJg2IU4g==}
+  '@astrojs/internal-helpers@0.13.3':
+    resolution: {integrity: sha512-xRvsqnqTZB0g9JdU4RChjkwibZes5NXPND8NF+cvdT/duELN4OxstlKUTDobMsMtjkzxbSaaqiOQpXsDgXG88w==}
+
+  '@astrojs/markdoc@2.1.6':
+    resolution: {integrity: sha512-JvVwrHtV3QIA3WEAaEQBz4/59lYiAKYs60bFxgAKGnF1rg2LsoHJZreWPQJFMQZQlTVTIz9jX8Zpq+qJtfY8wg==}
     engines: {node: '>=22.23.4'}
     peerDependencies:
       astro: ^7.4.0
@@ -800,8 +803,8 @@ packages:
     resolution: {integrity: sha512-jMrUEpFDarDO1KWPvVc9eSa8DSfwBlwEOHwX+8zvZQpiqXRGDxFnOXHsYqV6DP7w+0qIgTr98gS1GdQlm8ypWg==}
     engines: {node: '>=22.23.4'}
 
-  '@astrojs/runtime@0.1.2':
-    resolution: {integrity: sha512-qLNoKPjASZmKtkvQNYqax7DHIe5+0TC1PX8n2AkA87Bv+JxiaFZtPepdm0lwcRbL/jLoiRvHXVCliFC1CRFQxA==}
+  '@astrojs/runtime@0.1.3':
+    resolution: {integrity: sha512-fbWItJuF8vFFFqTe3Dko7NoEFVm9ixl3w69/Dgp0yZ8TMIsW487/H/RLXEtcD4EEt9C0oNYPRnQoxDHYSpZu0g==}
 
   '@astrojs/sitemap@3.7.4':
     resolution: {integrity: sha512-LbKNC24bdUWcQf/pThB6qLlSqHojxGjZDURIzFocY8rlWnAn2t74nnhnK6S5x0NHriHoAduLEpVjRykmeGiVvA==}
@@ -828,8 +831,8 @@ packages:
   '@astrojs/ts-content-mapper@0.2.0':
     resolution: {integrity: sha512-+pfAziGnhsW/TBfeMeQewRID9UOXaAJVx+EJNBto0pZlQt9/p7wzr1YCD+PH9hfj8j/md6gEmmL6N/DeB4uxDg==}
 
-  '@astrojs/vite-plugin-astro@0.1.3':
-    resolution: {integrity: sha512-yj+xGnr3HeHUtIdra/tWizJuisBoxAuWlBTElMlf22FpSxinrTwTl/dqftG0D2BsQTcn4/shgCCUwcnkcZ8buA==}
+  '@astrojs/vite-plugin-astro@0.1.4':
+    resolution: {integrity: sha512-NK02i7b3rfY1PHQupUegdoofU/7FBCkUXC9d7yYr8Q6sWTR632YHZEAGPgTgyUrC3nnrewxClx+yCnF8Vt1t/w==}
     peerDependencies:
       vite: ^8.3.3
 
@@ -3373,15 +3376,13 @@ packages:
   '@levischuck/tiny-cbor@0.2.11':
     resolution: {integrity: sha512-llBRm4dT4Z89aRsm6u2oEZ8tfwL/2l6BwpZ7JcyieouniDECM5AqNgr/y08zalEIvW3RSK4upYyybDcmjXqAow==}
 
-  '@markdoc/markdoc@0.5.11':
-    resolution: {integrity: sha512-Jyoyv7Ieq2/L9fzz9lTN+ojoufpqiiWOZT3xPgssReZwGze84XFEU/xDNbM4iIua5sJ6JjhDDlBuwZoQLrqAgw==}
+  '@markdoc/markdoc@0.5.14':
+    resolution: {integrity: sha512-3t0YGkTW+ZecVcJgX/5/RLYC6ufpBOW7W/D2OG6M5ctBYbiGQeZ3VCp5dle7T3ptHdKv5QBOg0742OBZOrRUIg==}
     engines: {node: '>=14.7.0'}
     peerDependencies:
       '@types/react': '*'
       react: '*'
     peerDependenciesMeta:
-      '@types/react':
-        optional: true
       react:
         optional: true
 
@@ -6552,8 +6553,8 @@ packages:
     peerDependencies:
       astro: ^4.0.0-beta || ^5.0.0-beta || ^3.3.0 || ^6.0.0-beta || ^7.0.0
 
-  astro@7.4.13:
-    resolution: {integrity: sha512-tcpMXEB9jypYzbnzT/g6yxL0jRkFlj3WsvxcWgsxRjPBUE6r81qLo/7kN5GMWz6hC7spzrg6fvCeL2HG0Bl68g==}
+  astro@7.4.14:
+    resolution: {integrity: sha512-sMmTJj1MqMUTp0XgV0Hiz9K1KQoS5nEzMNYNtUV23fMdExW0a10P1Z+Or8hm+znnEwcivHO5iuH1LwH6Gp+txg==}
     engines: {node: '>=22.23.4', npm: '>=9.6.5', pnpm: '>=7.1.0'}
     hasBin: true
     peerDependencies:
@@ -7456,6 +7457,9 @@ packages:
 
   es-module-lexer@3.0.4:
     resolution: {integrity: sha512-BldNY5mwkVu+cQ5Ymn3e6hB9Sx8XHx4ZevWbiUyZbfKxJxYO27Hf0wfzkxIaD5CAJMaGl3YspKELj0ff/7nCMA==}
+
+  es-module-lexer@3.0.5:
+    resolution: {integrity: sha512-RNq2lKJw53c7z9QRHeiKeA6Ez0oikOqiBGdmxQhKDxEiOX1g5QJR4IoFVwicn8uCZcRWNrXC3NZaJihgK7aEbg==}
 
   es-object-atoms@1.1.2:
     resolution: {integrity: sha512-HWcBoN6NileqtSydK2FqHbS/LoDd2pqrnQHLyJzBj4kOp/ky2MWMN694xOfkK8/SnUsW2DH7EfyVlydKCsm1Zw==}
@@ -9850,6 +9854,10 @@ packages:
     resolution: {integrity: sha512-GCvB3aoys96IuDFBMcTB46JOR6mdMtAToqwiW8JlWhsoh1mhHi/xn9ss/Dg7N555GiJyEt2qzoG/NHCwM6h1EA==}
     engines: {node: '>=18'}
 
+  tinyexec@1.4.0:
+    resolution: {integrity: sha512-PV6lIcJQh57aFeJDwx16JNHmgFRh5xguzallrDW1qe8nAghYgr5MKz2K5k7wEyV/ygZhdnIAP8+HZSarHPBCsg==}
+    engines: {node: '>=18'}
+
   tinyglobby@0.2.17:
     resolution: {integrity: sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==}
     engines: {node: '>=12.0.0'}
@@ -10324,8 +10332,8 @@ packages:
       yaml:
         optional: true
 
-  vitefu@1.1.3:
-    resolution: {integrity: sha512-ub4okH7Z5KLjb6hDyjqrGXqWtWvoYdU3IGm/NorpgHncKoLTCfRIbvlhBm7r0YstIaQRYlp4yEbFqDcKSzXSSg==}
+  vitefu@1.1.4:
+    resolution: {integrity: sha512-qbEIDswfXH3x3IYRMScl/bf1AVW0dn7Z8qkr7g7nohkusfuC7tcFa7t5EoTOz60AunosLM9sDrDjHxsX+Up+CQ==}
     peerDependencies:
       vite: ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
     peerDependenciesMeta:
@@ -10682,9 +10690,9 @@ snapshots:
 
   '@ark/util@0.56.9': {}
 
-  '@ascorbic/loader-utils@1.0.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))':
+  '@ascorbic/loader-utils@1.0.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))':
     dependencies:
-      astro: 7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
+      astro: 7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
 
   '@astrojs/astro2tsx@0.1.3(@emnapi/runtime@1.11.3)':
     dependencies:
@@ -10768,15 +10776,26 @@ snapshots:
       unified: 11.0.5
       yaml: 2.9.1
 
-  '@astrojs/markdoc@2.1.5(@types/react@19.3.3)(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(react@19.3.1)':
+  '@astrojs/internal-helpers@0.13.3':
     dependencies:
-      '@astrojs/internal-helpers': 0.13.2
+      '@types/hast': 3.0.5
+      '@types/mdast': 4.0.4
+      picomatch: 4.0.7
+      retext-smartypants: 6.2.0
+      shiki: 4.6.0
+      smol-toml: 1.9.1
+      unified: 11.0.5
+      yaml: 2.9.1
+
+  '@astrojs/markdoc@2.1.6(@types/react@19.3.3)(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(react@19.3.1)':
+    dependencies:
+      '@astrojs/internal-helpers': 0.13.3
       '@astrojs/prism': 4.1.2
-      '@markdoc/markdoc': 0.5.11(@types/react@19.3.3)(react@19.3.1)
-      astro: 7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
+      '@markdoc/markdoc': 0.5.14(@types/react@19.3.3)(react@19.3.1)
+      astro: 7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
       github-slugger: 2.0.0
       htmlparser2: 12.0.0
-      rolldown: 1.2.18
+      rolldown: 1.3.4
     transitivePeerDependencies:
       - '@types/react'
       - react
@@ -10788,18 +10807,18 @@ snapshots:
       github-slugger: 2.0.0
       satteri: 0.11.6
 
-  '@astrojs/mdx@8.1.2(@astrojs/markdown-satteri@0.4.10)(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))':
+  '@astrojs/mdx@8.1.2(@astrojs/markdown-satteri@0.4.10)(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))':
     dependencies:
       '@astrojs/internal-helpers': 0.13.0
       '@astrojs/markdown-satteri': 0.4.10
-      astro: 7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
+      astro: 7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
       es-module-lexer: 3.0.4
 
   '@astrojs/prism@4.1.2':
     dependencies:
       prismjs: 1.30.0
 
-  '@astrojs/runtime@0.1.2':
+  '@astrojs/runtime@0.1.3':
     dependencies:
       '@oslojs/encoding': 1.1.0
       clsx: 2.1.1
@@ -10809,21 +10828,21 @@ snapshots:
       sitemap: 9.0.1
       zod: 4.6.7
 
-  '@astrojs/starlight-markdoc@0.7.0(@astrojs/markdoc@2.1.5(@types/react@19.3.3)(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(react@19.3.1))(@astrojs/starlight@0.43.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1))':
+  '@astrojs/starlight-markdoc@0.7.0(@astrojs/markdoc@2.1.6(@types/react@19.3.3)(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(react@19.3.1))(@astrojs/starlight@0.43.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1))':
     dependencies:
-      '@astrojs/markdoc': 2.1.5(@types/react@19.3.3)(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(react@19.3.1)
-      '@astrojs/starlight': 0.43.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1)
+      '@astrojs/markdoc': 2.1.6(@types/react@19.3.3)(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(react@19.3.1)
+      '@astrojs/starlight': 0.43.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1)
 
-  '@astrojs/starlight@0.43.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1)':
+  '@astrojs/starlight@0.43.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1)':
     dependencies:
       '@astrojs/markdown-satteri': 0.4.10
-      '@astrojs/mdx': 8.1.2(@astrojs/markdown-satteri@0.4.10)(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))
+      '@astrojs/mdx': 8.1.2(@astrojs/markdown-satteri@0.4.10)(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))
       '@astrojs/sitemap': 3.7.4
       '@pagefind/default-ui': 1.5.2
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
-      astro: 7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
-      astro-expressive-code: 0.44.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))
+      astro: 7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
+      astro-expressive-code: 0.44.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))
       bcp-47: 2.1.1
       hast-util-format: 1.1.0
       hast-util-select: 6.0.4
@@ -10853,7 +10872,7 @@ snapshots:
       ci-info: 4.5.0
       dset: 3.1.4
       is-docker: 4.0.0
-      package-manager-detector: 1.9.0
+      package-manager-detector: 1.10.0
 
   '@astrojs/ts-content-mapper@0.2.0(@emnapi/runtime@1.11.3)':
     dependencies:
@@ -10862,15 +10881,15 @@ snapshots:
     transitivePeerDependencies:
       - '@emnapi/runtime'
 
-  '@astrojs/vite-plugin-astro@0.1.3(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(vite@8.4.0)':
+  '@astrojs/vite-plugin-astro@0.1.4(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(vite@8.4.0)':
     dependencies:
       '@astrojs/compiler-rs': 0.5.3
-      '@astrojs/internal-helpers': 0.13.2
-      '@astrojs/runtime': 0.1.2
+      '@astrojs/internal-helpers': 0.13.3
+      '@astrojs/runtime': 0.1.3
       common-ancestor-path: 2.0.0
       devalue: 6.0.4
       magic-string: 1.4.5
-      rolldown: 1.2.18
+      rolldown: 1.3.4
       smol-toml: 1.9.1
       vite: 8.4.0(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
       zod: 4.6.7
@@ -13814,9 +13833,10 @@ snapshots:
 
   '@levischuck/tiny-cbor@0.2.11': {}
 
-  '@markdoc/markdoc@0.5.11(@types/react@19.3.3)(react@19.3.1)':
-    optionalDependencies:
+  '@markdoc/markdoc@0.5.14(@types/react@19.3.3)(react@19.3.1)':
+    dependencies:
       '@types/react': 19.3.3
+    optionalDependencies:
       react: 19.3.1
 
   '@mediapipe/tasks-vision@0.10.17': {}
@@ -15516,11 +15536,11 @@ snapshots:
     optionalDependencies:
       '@astryxdesign/cli': 0.7.17(@astryxdesign/core@0.7.17(patch_hash=318bc98f276f0ee86a591d62021e305c666416fc3465be73ff1af6dc8fee493d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
 
-  '@team581/starlight-theme@1.1.0(@astrojs/starlight@0.43.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1))(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))':
+  '@team581/starlight-theme@1.1.0(@astrojs/starlight@0.43.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1))(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))':
     dependencies:
-      '@astrojs/starlight': 0.43.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1)
+      '@astrojs/starlight': 0.43.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1)
       '@fontsource-variable/source-sans-3': 5.3.1
-      astro: 7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
+      astro: 7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
 
   '@testing-library/dom@10.4.2':
     dependencies:
@@ -15814,7 +15834,7 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
 
-  '@vite-pwa/astro@2.0.5(@types/node@24.13.3)(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(@vitejs/devtools@0.8.3)(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(magicast@0.5.5)(rolldown@1.2.18)(typescript@7.1.0-dev.20261201.1)(vite@8.4.0)':
+  '@vite-pwa/astro@2.0.5(@types/node@24.13.3)(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(@vitejs/devtools@0.8.3)(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(magicast@0.5.5)(rolldown@1.2.18)(typescript@7.1.0-dev.20261201.1)(vite@8.4.0)':
     dependencies:
       '@unplugin-pwa/core': 0.0.10(@types/node@24.13.3)(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(@vitejs/devtools@0.8.3)(magicast@0.5.5)(rolldown@1.2.18)(typescript@7.1.0-dev.20261201.1)(vite@8.4.0)
       '@unplugin-pwa/inspector': 0.0.10
@@ -15822,7 +15842,7 @@ snapshots:
       '@vite-pwa/workbox-build': 8.0.15(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(magicast@0.5.5)(rolldown@1.2.18)(typescript@7.1.0-dev.20261201.1)(vite@8.4.0)
       '@vite-pwa/workbox-swkit': 8.0.15
       '@vite-pwa/workbox-window': 8.0.15
-      astro: 7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
+      astro: 7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
     optionalDependencies:
       '@vite-pwa/assets-generator': 2.0.0(@types/node@24.13.3)
       magicast: 0.5.5
@@ -16797,20 +16817,20 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
-  astro-expressive-code@0.44.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)):
+  astro-expressive-code@0.44.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)):
     dependencies:
-      astro: 7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
+      astro: 7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
       rehype-expressive-code: 0.44.2
       url-extras: 0.1.0
 
-  astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1):
+  astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1):
     dependencies:
       '@astrojs/compiler-rs': 0.5.3
-      '@astrojs/internal-helpers': 0.13.2
+      '@astrojs/internal-helpers': 0.13.3
       '@astrojs/markdown-satteri': 0.4.10
-      '@astrojs/runtime': 0.1.2
+      '@astrojs/runtime': 0.1.3
       '@astrojs/telemetry': 3.4.2
-      '@astrojs/vite-plugin-astro': 0.1.3(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(vite@8.4.0)
+      '@astrojs/vite-plugin-astro': 0.1.4(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(vite@8.4.0)
       '@capsizecss/unpack': 4.0.1
       '@clack/prompts': 1.9.0
       '@oslojs/encoding': 1.1.0
@@ -16822,7 +16842,7 @@ snapshots:
       devalue: 6.0.4
       diff: 9.0.0
       dset: 3.1.4
-      es-module-lexer: 3.0.4
+      es-module-lexer: 3.0.5
       flattie: 1.1.1
       fontace: 0.4.1
       get-tsconfig: 5.0.0-beta.6
@@ -16838,7 +16858,7 @@ snapshots:
       obug: 3.0.0
       p-limit: 7.3.3
       p-queue: 10.0.0
-      package-manager-detector: 1.9.0
+      package-manager-detector: 1.10.0
       piccolore: 0.1.3
       picomatch: 4.0.7
       rolldown: 1.3.4
@@ -16846,7 +16866,7 @@ snapshots:
       smol-toml: 1.9.1
       svgo: 4.1.0
       tinyclip: 1.0.3
-      tinyexec: 1.3.1
+      tinyexec: 1.4.0
       tinyglobby: 0.2.17
       tinyps: 0.5.2
       ultrahtml: 1.7.0
@@ -16854,7 +16874,7 @@ snapshots:
       unstorage: 1.17.6(aws4fetch@1.0.20)(idb-keyval@6.3.0)
       verkit: 0.5.0
       vite: 8.4.0(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
-      vitefu: 1.1.3(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(vite@8.4.0)
+      vitefu: 1.1.4(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(vite@8.4.0)
       xxhash-wasm: 1.1.0
       zod: 4.6.7
     optionalDependencies:
@@ -17678,6 +17698,8 @@ snapshots:
   es-module-lexer@2.3.2: {}
 
   es-module-lexer@3.0.4: {}
+
+  es-module-lexer@3.0.5: {}
 
   es-object-atoms@1.1.2:
     dependencies:
@@ -20595,12 +20617,12 @@ snapshots:
 
   stack-trace@1.0.0-pre2: {}
 
-  starlight-changelogs@0.7.1(@astrojs/starlight@0.43.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1))(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2):
+  starlight-changelogs@0.7.1(@astrojs/starlight@0.43.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1))(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2):
     dependencies:
-      '@ascorbic/loader-utils': 1.0.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))
-      '@astrojs/starlight': 0.43.2(astro@7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1)
+      '@ascorbic/loader-utils': 1.0.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))
+      '@astrojs/starlight': 0.43.2(astro@7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261201.1)
       '@types/mdast': 4.0.4
-      astro: 7.4.13(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
+      astro: 7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
       github-slugger: 2.0.0
       mdast-util-from-markdown: 2.0.3(supports-color@10.2.2)
       mdast-util-to-markdown: 2.1.2
@@ -20792,6 +20814,8 @@ snapshots:
   tinyclip@1.0.3: {}
 
   tinyexec@1.3.1: {}
+
+  tinyexec@1.4.0: {}
 
   tinyglobby@0.2.17:
     dependencies:
@@ -21388,7 +21412,7 @@ snapshots:
       yaml: 2.9.1
     optional: true
 
-  vitefu@1.1.3(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(vite@8.4.0):
+  vitefu@1.1.4(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(vite@8.4.0):
     optionalDependencies:
       vite: 8.4.0(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
     transitivePeerDependencies:
