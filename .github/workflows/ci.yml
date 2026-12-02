@@ -67,6 +67,8 @@ jobs:
         run: ./gradlew assemble :lib:plainJavadocJar :lib:generatePomFileForMavenPublication :lib:generateMetadataFileForMavenPublication
       - name: Check formatting
         run: ./gradlew spotlessCheck
+      - name: Run tests
+        run: ./gradlew test
       - name: Assemble test project
         run: ./gradlew assemble
         working-directory: test-project

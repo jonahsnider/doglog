@@ -8,6 +8,7 @@ import dev.doglog.internal.extras.ExtrasLogger;
 import dev.doglog.internal.tunable.TunableManager;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -50,6 +51,8 @@ public class DogLog {
   protected static final AtomicBoolean enabled = new AtomicBoolean(true);
 
   private static final Map<String, Boolean> SOURCED_KEYS = new ConcurrentHashMap<>();
+  // The formula and unit last logged to each computed entry's key
+  private static final Map<String, String> COMPUTED_KEYS = new ConcurrentHashMap<>();
   private static final StructRegistry STRUCT_REGISTRY = new StructRegistry();
 
   private static final ExtrasLogger EXTRAS;
@@ -87,6 +90,48 @@ public class DogLog {
     if (enabled.get() && faultName != null) {
       FaultLogger.clearFault(faultName);
     }
+  }
+
+  /**
+   * Log a computed entry, which DogLog Studio calculates from other entries with a formula, ex.
+   * {@code DogLog.computed("Drive/Accel", Formula.derivative(Formula.entry("Drive/Velocity")))}.
+   * Only the formula is logged, once, so this can be called every loop. Studio uses the latest
+   * formula logged to the key.
+   *
+   * @param key The computed entry's key.
+   * @param formula How to calculate its values, see {@link Formula}.
+   */
+  public static void computed(String key, @Nullable Formula formula) {
+    computed(key, formula, null);
+  }
+
+  /**
+   * Log a computed entry in a unit, ex. a tracking error in inches from positions in meters. See
+   * {@link #computed(String, Formula)}.
+   *
+   * @param key The computed entry's key.
+   * @param formula How to calculate its values, see {@link Formula}.
+   * @param unit The unit to convert its values to, by default the unit of the formula's result.
+   */
+  public static void computed(String key, @Nullable Formula formula, @Nullable Unit unit) {
+    if (!enabled.get() || formula == null) {
+      return;
+    }
+
+    var text = formula.toString();
+    // Units the formula language doesn't have are left for Studio to read from their name
+    var unitText =
+        unit == null ? null : Objects.requireNonNullElse(Formula.unitText(unit), unit.name());
+    var logged = unitText == null ? text : text + "\n" + unitText;
+    if (logged.equals(COMPUTED_KEYS.put(key, logged))) {
+      return;
+    }
+
+    prepareKey(key);
+    if (unitText != null) {
+      setUnit(key, unitText);
+    }
+    Telemetry.log(key, text, Formula.TYPE);
   }
 
   /**
@@ -324,6 +369,8 @@ public class DogLog {
     Telemetry.log(key, value);
   }
 
+  // TODO: Raw logs
+
   /** Log a long. */
   public static void log(String key, long value) {
     if (!enabled.get()) {
@@ -348,8 +395,6 @@ public class DogLog {
     setUnit(key, unit);
     Telemetry.log(key, value);
   }
-
-  // TODO: Raw logs
 
   /** Log a long array. */
   public static void log(String key, long @Nullable [] value) {
