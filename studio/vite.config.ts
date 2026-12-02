@@ -67,6 +67,46 @@ function linkPreviewPlugin(): Plugin {
 
 /** Modules every cold start loads, ex. `/` redirects on the client to the last dashboard */
 const startupModules = [/\/src\/main\.tsx$/u, /\/src\/routes\/dashboards\.\$dashboardId\.tsx(\?.*)?$/u];
+/**
+ * The app's static module graph, which the web build puts in one chunk. Split over the chunks it shares with lazy ones, a
+ * cold start requested about 150 files, more than browsers fetch at once over HTTP/1.1. Leaves out the web entry's own
+ * imports, ex. Loro's WASM glue, which run before the app.
+ */
+const startupModuleIds = new Set<string>();
+
+function startupChunkPlugin(): Plugin {
+	return {
+		name: 'doglog-startup-chunk',
+		apply: 'build',
+		buildEnd() {
+			const staticGraph = (entry: RegExp): Set<string> => {
+				const ids = new Set<string>();
+				const visit = (id: string): void => {
+					if (!ids.has(id)) {
+						ids.add(id);
+						for (const imported of this.getModuleInfo(id)?.importedIds ?? []) {
+							visit(imported);
+						}
+					}
+				};
+				for (const id of this.getModuleIds()) {
+					if (entry.test(id)) {
+						visit(id);
+					}
+				}
+				return ids;
+			};
+			const webEntry = staticGraph(/\/src\/web-entry\.ts$/u);
+			startupModuleIds.clear();
+			for (const id of staticGraph(/\/src\/main\.tsx$/u)) {
+				if (!webEntry.has(id)) {
+					startupModuleIds.add(id);
+				}
+			}
+		},
+	};
+}
+
 /** Fonts the first screen draws with, Fontsource names them after their family, subset, and style */
 const startupFonts = new Set(['source-sans-3-latin-wght-normal.woff2', 'ibm-plex-sans-latin-wght-normal.woff2']);
 
@@ -95,6 +135,14 @@ function startupPreloadPlugin(): Plugin {
 						visit(imported);
 					}
 				};
+				// The web entry awaits Loro's WASM before the app, but only requests it once the entry's chunks load, behind the
+				// preloads below. Request it first instead. Desktop builds load the WASM through the app's own chunks.
+				const loroWasm = Object.values(bundle).find(
+					(output) => output.type === 'asset' && output.names.includes('loro_wasm_bg.wasm'),
+				);
+				if (!isDesktop && loroWasm) {
+					links.set(loroWasm.fileName, { rel: 'preload', as: 'fetch' });
+				}
 				for (const output of Object.values(bundle)) {
 					if (output.type === 'chunk' && startupModules.some((pattern) => pattern.test(output.facadeModuleId ?? ''))) {
 						visit(output.fileName);
@@ -360,6 +408,7 @@ export default defineConfig({
 		projectSchemaPlugin(),
 		linkPreviewPlugin(),
 		startupPreloadPlugin(),
+		!isDesktop && startupChunkPlugin(),
 		isDesktop && {
 			name: 'doglog-desktop-entry',
 			transformIndexHtml: {
@@ -468,6 +517,21 @@ export default defineConfig({
 	},
 	build: {
 		modulePreload: { polyfill: false },
+		rolldownOptions: {
+			output: {
+				codeSplitting: {
+					groups: [
+						{
+							name: 'startup',
+							test: (id) => startupModuleIds.has(id),
+							priority: 10,
+							// Its dependencies are in the group already, besides the web entry's, which must stay out
+							includeDependenciesRecursively: false,
+						},
+					],
+				},
+			},
+		},
 	},
 	worker: {
 		format: 'es',
