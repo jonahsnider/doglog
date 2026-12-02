@@ -3,7 +3,7 @@ import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex'
 import * as stylex from '@stylexjs/stylex';
 import { useDraggable, useDroppable } from '@dnd-kit/react';
 import { TreeItem, TreeItemLabel } from '@ui-sdk/react/tree';
-import { memo, use, useRef } from 'react';
+import { memo, use, useRef, useState } from 'react';
 import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
 import { SectionHeaderLabel } from '@/entries/section-header-label';
 import { GroupCheckbox, GroupMark, type RowCheck, TypeMark } from '@/entries/value-marks';
@@ -142,6 +142,9 @@ export const EntryRowView = memo(function EntryRowView({
 		data: { section },
 	});
 	const rowElement = useRef<HTMLElement>(null);
+	// Every visible row mounts at once when a log opens, and the action menu is most of a row, so it waits until the
+	// row is hovered or focused. Without hover, its button shows right away, so it's there from the start.
+	const [menuReady, setMenuReady] = useState(() => matchMedia('(hover: none)').matches);
 	const ref = (element: Element | null) => {
 		dragRef(element);
 		dropRef(element);
@@ -184,6 +187,8 @@ export const EntryRowView = memo(function EntryRowView({
 				{...focusOutlineProps.focusVisible(entryRowMarker, styles.row, dropTarget && styles.dropTarget, styles.entry)}
 				style={style}
 				onDoubleClick={editing ? undefined : add}
+				onPointerEnter={() => setMenuReady(true)}
+				onFocus={() => setMenuReady(true)}
 			>
 				<IndentGuides level={level} active={activeGuide} />
 				<TreeItemLabel {...stylex.props(styles.label, styles.entryLabel)}>
@@ -200,6 +205,7 @@ export const EntryRowView = memo(function EntryRowView({
 					// Only the focused row's button is a tab stop, so Tab doesn't stop at every row's
 					isFocusable={focused}
 					finalFocus={rowElement}
+					deferred={!menuReady}
 					triggerXstyle={styles.actions}
 				/>
 			</TreeItem>

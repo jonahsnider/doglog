@@ -14,7 +14,7 @@ import { Tooltip } from '@astryxdesign/core/Tooltip';
 import type { StyleXStyles } from '@stylexjs/stylex';
 import type { HotkeyChord } from '@tanstack/react-hotkeys';
 import EllipsisIcon from 'lucide-react/icons/ellipsis';
-import { type ComponentProps, type ReactNode, type RefObject, useRef, useState } from 'react';
+import { type ComponentProps, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { useEventListener } from 'usehooks-ts';
 import { Shortcut } from '@/components/shortcut';
 import { TooltipLabel } from '@/components/tooltip-label';
@@ -295,6 +295,7 @@ export function AppActionMenu({
 	triggerXstyle,
 	isFocusable = true,
 	finalFocus,
+	deferred = false,
 	onOpenChange,
 	...menu
 }: {
@@ -308,11 +309,50 @@ export function AppActionMenu({
 	isFocusable?: boolean;
 	/** Where focus goes when the menu closes instead of the button while it isn't focusable, ex. its row */
 	finalFocus?: RefObject<HTMLElement | null>;
+	/**
+	 * Shows a plain button until this turns off or the button is pressed, since the menu and its tooltip take a while
+	 * to mount, ex. in every row of a list. Turn it off before the button can be hovered or focused, ex. once its row is,
+	 * so the real one is there by then.
+	 */
+	deferred?: boolean;
 	onOpenChange?: (open: boolean) => void;
 } & Pick<ComponentProps<typeof DropdownMenu>, 'header' | 'menuWidth'>) {
 	const trigger = useRef<HTMLElement>(null);
 	/** The button, while the menu is open */
 	const [openFrom, setOpenFrom] = useState<HTMLElement>();
+	// Pressed while deferred, ex. from a screen reader's virtual cursor, which doesn't hover or focus it first
+	const [pressed, setPressed] = useState(false);
+	useEffect(() => {
+		if (!pressed) {
+			return undefined;
+		}
+		// Opens it like any other press, which moves focus into the menu when no pointer pressed it. Once the menu has
+		// set up, which it doesn't finish in its first commit.
+		const frame = requestAnimationFrame(() => trigger.current?.click());
+		return () => cancelAnimationFrame(frame);
+	}, [pressed]);
+
+	if (deferred && !pressed) {
+		return (
+			<IconButton
+				label={accessibleLabel}
+				icon={<EllipsisIcon />}
+				variant="ghost"
+				size="sm"
+				xstyle={triggerXstyle}
+				tabIndex={isFocusable ? undefined : -1}
+				aria-haspopup="menu"
+				aria-expanded={false}
+				onPointerDown={(event) => event.stopPropagation()}
+				onClick={(event) => {
+					event.stopPropagation();
+					setPressed(true);
+				}}
+				onDoubleClick={(event) => event.stopPropagation()}
+			/>
+		);
+	}
+
 	return (
 		<DropdownMenu
 			{...menu}
