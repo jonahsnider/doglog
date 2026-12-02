@@ -18,10 +18,9 @@
 	],
 	"packageRules": [
 		{
-			"description": "Review Tauri upgrades together: Renovate can update the npm packages even if Cargo cannot update the matching crates.",
+			"groupName": "tauri monorepo",
 			"matchSourceUrls": ["https://github.com/tauri-apps/tauri", "https://github.com/tauri-apps/plugins-workspace"],
-			"matchUpdateTypes": ["major", "minor"],
-			"automerge": false
+			"matchUpdateTypes": ["digest", "patch", "minor", "major"]
 		},
 		{
 			"groupName": "windows-rs",
