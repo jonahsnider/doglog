@@ -1,31 +1,30 @@
 // Renders the Google Play listing's screenshots, feature graphic, and icon into `store-listing/images`, and the web app
 // manifest's screenshots into `public/screenshots`. Run it with a match log's path or URL and the robot project that
-// played it: `pnpm store:images <log> <robot project>`. It needs Google Chrome installed.
+// played it: `pnpm store:images <log> <robot project>`. Use `pnpm store:images --render-only` to rebuild those outputs
+// from the existing raw PNGs without starting Studio. Both modes need Google Chrome installed.
 //
 // It starts a dev server, opens the log in Chrome at phone and tablet sizes, sets up each screenshot's dashboard with
 // Studio's agent commands, then frames the screenshots with their captions. The scenes' entries and times are tuned
 // for the match log the current images use, update `robotName`, `phoneScenes`, and `tabletScenes` when using another one.
 //
-// oxlint-disable no-await-in-loop, landmines/no-fixed-sleep -- Each step drives the same page, so they go one at a time,
-// and the waits let widgets finish drawing, which Studio has no state for
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
+// oxlint-disable no-await-in-loop, landmines/no-fixed-sleep -- Steps on each page must run in order, and the waits let
+// widgets finish drawing, which Studio has no state for
 import { createReadStream, statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { createServer as createHttpServer } from 'node:http';
-import { createServer, type Server } from 'node:net';
 import { basename, join, resolve } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { type BrowserContext, chromium, type Page } from 'playwright-core';
+import { parseArgs } from 'node:util';
+import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core';
 import { parse as parseJsonc } from 'jsonc-parser';
 import * as z from 'zod';
 
 const studioDir = join(import.meta.dirname, '..');
 const outputDir = join(studioDir, 'store-listing', 'images');
+const rawDir = join(outputDir, 'raw');
 const screenshotsDir = join(studioDir, 'public', 'screenshots');
 /** The web app manifest's `screenshots`, which `vite.config.ts` reads */
 const manifestScreenshotsFile = join(studioDir, 'store-listing', 'manifest-screenshots.json');
+const inputPath = '/__store_image_inputs';
 
 /** Phones and tablets are captured at 3x, so the 1280x720 tablet layout fills Play's largest size, 3840x2160 */
 const scale = 3;
@@ -58,6 +57,8 @@ type Scene = {
 	at: number;
 	/** Gets the dashboard ready after it's shown, ex. zooming */
 	prepare?: (page: Page) => Promise<void>;
+	/** Run this phone scene before the tablet scenes in the same tab. */
+	captureWithTablets?: boolean;
 };
 
 /** Phones show one pane at a time, so each phone screenshot is a dashboard with one widget */
@@ -85,6 +86,7 @@ const phoneScenes: Scene[] = [
 		caption: 'Graph any value from your logs',
 		dashboard: { name: 'Shooter', layout: { kind: 'pane', widget: { type: 'graph', bindings: shooterBindings } } },
 		at: 388,
+		captureWithTablets: true,
 		// Zoom into teleop, where the shooter spins up for each shot. Graphs share their time range, so the tablet
 		// screenshots' graphs stay zoomed in too.
 		prepare: (page) =>
@@ -172,39 +174,45 @@ const tabletScenes: Scene[] = [
 	},
 ];
 
-const [logArg, robotArg] = process.argv.slice(2);
-if (logArg === undefined || robotArg === undefined) {
-	console.error('Usage: pnpm store:images <log path or URL> <robot project folder>');
+const {
+	positionals: [logArg, robotArg, extra],
+	values: { 'render-only': renderOnly = false },
+} = parseArgs({ options: { 'render-only': { type: 'boolean' } }, allowPositionals: true });
+if (renderOnly ? logArg !== undefined : logArg === undefined || robotArg === undefined || extra !== undefined) {
+	console.error('Usage: pnpm store:images <log path or URL> <robot project folder> | pnpm store:images --render-only');
 	process.exit(1);
 }
 
-await mkdir(join(outputDir, 'raw'), { recursive: true });
-await mkdir(screenshotsDir, { recursive: true });
-const devServer = await startDevServer();
-const cwd = process.env['INIT_CWD'] ?? process.cwd();
-const robotDir = resolve(cwd, robotArg);
-const robotFiles = await robotProjectFiles(robotDir);
-const logPath = /^https?:/u.test(logArg) ? undefined : resolve(cwd, logArg);
-const fileServer = await serveFiles(
-	new Map([
-		...(logPath === undefined ? [] : [[`/${basename(logPath)}`, logPath] as const]),
-		...robotFiles.map((file) => [`/robot/${file}`, join(robotDir, file)] as const),
-	]),
-);
-const browser = await chromium.launch({ channel: 'chrome' });
+const chrome = await chromium.launch({ channel: 'chrome' });
 try {
-	const logUrl = logPath === undefined ? logArg : `${fileServer.origin}/${encodeURIComponent(basename(logPath))}`;
-	const studio = await browser.newContext({
-		viewport: phone,
-		deviceScaleFactor: scale,
-		userAgent,
-		colorScheme: 'dark',
-	});
-	const shots = await captureScenes(studio, devServer.origin, logUrl);
-	await studio.close();
+	if (logArg !== undefined && robotArg !== undefined) {
+		await mkdir(rawDir, { recursive: true });
+		await captureImages(chrome, logArg, robotArg);
+	}
+	await renderImages(chrome);
+} finally {
+	await chrome.close();
+}
 
-	const frames = await browser.newContext({ deviceScaleFactor: 1 });
-	const page = await frames.newPage();
+async function renderImages(browser: Browser): Promise<void> {
+	const shots = new Map(
+		await Promise.all(
+			[...phoneScenes, ...tabletScenes].map(async ({ file }) => {
+				try {
+					return [file, await readFile(join(rawDir, `${file}.png`))] as const;
+				} catch (error) {
+					throw new Error(
+						`Cannot read raw screenshot ${file}.png. Run pnpm store:images with a log and robot project first.`,
+						{
+							cause: error,
+						},
+					);
+				}
+			}),
+		),
+	);
+	await mkdir(screenshotsDir, { recursive: true });
+	const page = await browser.newPage({ deviceScaleFactor: 1 });
 	const font = await dataUrl(
 		fileURLToPath(
 			import.meta.resolve('@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2'),
@@ -250,14 +258,62 @@ try {
 	}
 	await writeFile(manifestScreenshotsFile, `${JSON.stringify(manifestScreenshots, null, '\t')}\n`);
 	console.log(`Saved the web app's screenshots to ${screenshotsDir}`);
-} finally {
-	await browser.close();
-	fileServer.stop();
-	devServer.stop();
 }
 
-/** Adds the robot project, opens the log, and captures every scene, returning each one's PNG by its file name */
-async function captureScenes(context: BrowserContext, origin: string, logUrl: string): Promise<Map<string, Buffer>> {
+/** Adds the robot project and opens the log in a context isolated from the other capture lane. */
+async function captureScenes(
+	browser: Browser,
+	origin: string,
+	logUrl: string,
+	robotFiles: string[],
+	lane: 'phone-3d' | 'graph-and-tablets',
+): Promise<void> {
+	const captureTablets = lane === 'graph-and-tablets';
+	const context = await browser.newContext({
+		viewport: phone,
+		deviceScaleFactor: scale,
+		userAgent,
+		colorScheme: 'dark',
+	});
+	try {
+		const page = await openCapturePage(context, origin, robotFiles);
+		await run(page, 'source_update', { url: logUrl });
+		// Leave only the scenes' dashboards in the sidebar.
+		const dashboards = z.array(z.object({ id: z.string() })).parse(await run(page, 'dashboard_list'));
+		for (const { id } of dashboards) {
+			await run(page, 'dashboard_delete', { dashboardId: id });
+		}
+		const { start } = z.object({ start: z.number() }).parse(await run(page, 'timeline_get'));
+
+		for (const [size, scenes] of [
+			[phone, phoneScenes],
+			[tablet, tabletScenes],
+		] as const) {
+			if (size === tablet && !captureTablets) {
+				break;
+			}
+			await page.setViewportSize(size);
+			for (const scene of scenes) {
+				// Create dashboards in the same order in both lanes, even when the other lane captures them.
+				await run(page, 'dashboard_create', scene.dashboard);
+				if ((size === tablet || scene.captureWithTablets === true) !== captureTablets) {
+					continue;
+				}
+				await run(page, 'timeline_update', { time: start + scene.at });
+				await page.waitForTimeout(1500);
+				await scene.prepare?.(page);
+				// Keep the pointer from hovering anything, which would show a tooltip or a graph's hover line.
+				await page.mouse.move(size.width / 2, size.height * 4);
+				await page.waitForTimeout(500);
+				await page.screenshot({ path: join(rawDir, `${scene.file}.png`) });
+			}
+		}
+	} finally {
+		await context.close();
+	}
+}
+
+async function openCapturePage(context: BrowserContext, origin: string, robotFiles: string[]): Promise<Page> {
 	// Studio offers its agent commands with WebMCP, which this Chrome doesn't have, so take them from a stand-in
 	await context.addInitScript(`
 		globalThis.studioTools = new Map();
@@ -268,7 +324,7 @@ async function captureScenes(context: BrowserContext, origin: string, logUrl: st
 	const page = await context.newPage();
 	// Chrome can't pick a folder without a person, so copy the project into the page's private file system and answer
 	// Settings' folder picker with it
-	await page.goto(`${origin}/settings`);
+	await page.goto(new URL('/settings', origin).href);
 	await page.evaluate(`(async () => {
 		const project = await (await navigator.storage.getDirectory()).getDirectoryHandle('robot', { create: true });
 		for (const file of ${JSON.stringify(robotFiles)}) {
@@ -278,7 +334,8 @@ async function captureScenes(context: BrowserContext, origin: string, logUrl: st
 			for (const segment of segments) {
 				folder = await folder.getDirectoryHandle(segment, { create: true });
 			}
-			const response = await fetch(${JSON.stringify(`${fileServer.origin}/robot/`)} + encodeURI(file));
+			const response = await fetch(${JSON.stringify(`${inputPath}/robot/`)} + file.split('/').map(encodeURIComponent).join('/'));
+			if (!response.ok) throw new Error('Cannot read robot project file: ' + file);
 			await response.body.pipeTo(await (await folder.getFileHandle(name, { create: true })).createWritable());
 		}
 		window.showDirectoryPicker = async () => project;
@@ -288,33 +345,7 @@ async function captureScenes(context: BrowserContext, origin: string, logUrl: st
 
 	await page.goto(origin);
 	await page.waitForFunction('globalThis.studioTools?.size > 0');
-	await run(page, 'source_update', { url: logUrl });
-	// Leave only the scenes' dashboards in the sidebar
-	const dashboards = z.array(z.object({ id: z.string() })).parse(await run(page, 'dashboard_list'));
-	for (const { id } of dashboards) {
-		await run(page, 'dashboard_delete', { dashboardId: id });
-	}
-	const { start } = z.object({ start: z.number() }).parse(await run(page, 'timeline_get'));
-
-	const shots = new Map<string, Buffer>();
-	for (const [size, scenes] of [
-		[phone, phoneScenes],
-		[tablet, tabletScenes],
-	] as const) {
-		await page.setViewportSize(size);
-		for (const scene of scenes) {
-			await run(page, 'dashboard_create', scene.dashboard);
-			await run(page, 'timeline_update', { time: start + scene.at });
-			await page.waitForTimeout(1500);
-			await scene.prepare?.(page);
-			// Keep the pointer from hovering anything, which would show a tooltip or a graph's hover line
-			await page.mouse.move(size.width / 2, size.height * 4);
-			await page.waitForTimeout(500);
-			const shot = await page.screenshot({ path: join(outputDir, 'raw', `${scene.file}.png`) });
-			shots.set(scene.file, shot);
-		}
-	}
-	return shots;
+	return page;
 }
 
 function run(page: Page, name: string, input: object = {}): Promise<unknown> {
@@ -329,7 +360,6 @@ async function wheel(page: Page, steps: { x: number; y: number; count: number; d
 			await page.waitForTimeout(100);
 		}
 	}
-	await page.waitForTimeout(500);
 }
 
 async function hideEntryBrowser(page: Page): Promise<void> {
@@ -344,7 +374,7 @@ async function render(page: Page, file: string, width: number, height: number, b
 	await page.setViewportSize({ width, height });
 	await page.setContent(`<!doctype html><html><body style="margin:0;overflow:hidden">${body}</body></html>`);
 	await page.evaluate('document.fonts.ready');
-	await writeFile(join(outputDir, file), await page.screenshot());
+	await page.screenshot({ path: join(outputDir, file) });
 }
 
 /** A screenshot under its caption, on Studio's logo background and grid */
@@ -449,62 +479,67 @@ async function robotProjectFiles(folder: string): Promise<string[]> {
 	return ['doglog.jsonc', ...models.filter((path) => path !== undefined)];
 }
 
-/** Serves files to Studio by their paths on the server, since Studio opens logs and project files from URLs */
-async function serveFiles(files: ReadonlyMap<string, string>): Promise<{ origin: string; stop: () => void }> {
-	const http = createHttpServer((request, response) => {
-		const path = files.get(decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname));
-		if (path === undefined) {
-			response.writeHead(404).end();
-			return;
-		}
-		response.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Length': statSync(path).size });
-		createReadStream(path).pipe(response);
-	});
-	const port = await listen(http);
-	return {
-		origin: `http://localhost:${port}`,
-		stop: () => {
-			http.close();
-		},
-	};
-}
-
-/** Listens on a free port and returns it */
-async function listen(server: Server): Promise<number> {
-	server.listen(0);
-	await once(server, 'listening');
-	const address = server.address();
-	if (typeof address !== 'object' || address === null) {
-		throw new Error('The server has no port');
+async function captureImages(browser: Browser, log: string, robotProject: string): Promise<void> {
+	const cwd = process.env['INIT_CWD'] ?? process.cwd();
+	const robotDir = resolve(cwd, robotProject);
+	const robotFiles = await robotProjectFiles(robotDir);
+	const files = new Map(
+		robotFiles.map((file) => [
+			`/robot/${file
+				.split('/')
+				.map((segment) => encodeURIComponent(segment))
+				.join('/')}`,
+			join(robotDir, file),
+		]),
+	);
+	let logUrl = log;
+	if (!/^https?:/u.test(log)) {
+		const logPath = resolve(cwd, log);
+		const route = `/${encodeURIComponent(basename(logPath))}`;
+		files.set(route, logPath);
+		logUrl = inputPath + route;
 	}
-	return address.port;
-}
-
-/** Starts Studio's dev server on a free port, since the script runs Studio's agent commands from its source */
-async function startDevServer(): Promise<{ origin: string; stop: () => void }> {
-	const probe = createServer();
-	const port = await listen(probe);
-	probe.close();
-	const child = spawn('pnpm', ['exec', 'vp', 'dev', '--port', String(port), '--strictPort'], {
-		cwd: studioDir,
-		stdio: 'ignore',
-		// Its own process group, so stopping it also stops the processes it starts
-		detached: true,
+	const inputs = new Map([...files].map(([route, path]) => [route, { path, size: statSync(path).size }]));
+	const { createServer } = await import('vite-plus');
+	const server = await createServer({
+		root: studioDir,
+		cacheDir: join(studioDir, 'node_modules', '.vite-store-images'),
+		// Keep the WebSocket: Studio's style compiler sends CSS on it as modules load.
+		server: { host: '127.0.0.1', port: 0, watch: null, forwardConsole: false },
+		plugins: [
+			{
+				name: 'doglog-store-image-inputs',
+				configureServer({ middlewares }) {
+					middlewares.use(inputPath, (request, response) => {
+						const file = inputs.get(request.url ?? '');
+						if (file === undefined) {
+							response.writeHead(404).end();
+							return;
+						}
+						const stream = createReadStream(file.path);
+						stream.on('error', (error) => {
+							response.destroy(error);
+						});
+						response.on('close', () => {
+							stream.destroy();
+						});
+						response.writeHead(200, { 'Content-Length': file.size });
+						stream.pipe(response);
+					});
+				},
+			},
+		],
 	});
-	const origin = `http://localhost:${port}`;
-	const stop = () => {
-		process.kill(-child.pid!);
-	};
-	for (let attempt = 0; attempt < 120; attempt++) {
-		try {
-			if ((await fetch(origin)).ok) {
-				return { origin, stop };
-			}
-		} catch {
-			// Not listening yet
-		}
-		await sleep(500);
+	try {
+		await server.listen();
+		const origin = server.resolvedUrls!.local[0]!;
+		const url = new URL(logUrl, origin).href;
+		// Keep the graph and tablet scenes in one tab so both tablet dashboards inherit the phone graph's zoom.
+		await Promise.all([
+			captureScenes(browser, origin, url, robotFiles, 'phone-3d'),
+			captureScenes(browser, origin, url, robotFiles, 'graph-and-tablets'),
+		]);
+	} finally {
+		await server.close();
 	}
-	stop();
-	throw new Error(`The dev server didn't start at ${origin}`);
 }
