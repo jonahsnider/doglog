@@ -63,7 +63,6 @@ const styles = stylex.create({
 		minHeight: 0,
 	},
 	message: {
-		flex: 1,
 		paddingBlock: spacingVars['--spacing-2'],
 		paddingInline: spacingVars['--spacing-3'],
 		color: colorVars['--color-text-secondary'],
@@ -196,32 +195,34 @@ export function EntryTree({ edited }: { edited: EditedWidget | undefined }) {
 				</div>
 			</div>
 			{edited && <ActiveSection nodes={activeNodes} query={deferredQuery} edited={edited} />}
-			{message === undefined ? (
-				<EntryRows
-					view={view}
-					label="Entries"
-					xstyle={styles.rows}
-					dropSection={dropTarget}
-					edited={edited}
-					onExpandedChange={(next) => {
-						if (view.highlights) {
-							changeSearchExpansion(view.expanded, next);
-						} else {
-							setToggled(toggledGroups(sectioned.items, next));
-						}
-					}}
-				/>
-			) : (
-				<div {...stylex.props(styles.message)}>
-					<p>{message}</p>
-					{source === undefined && (
-						<div {...stylex.props(styles.sourceActions)}>
-							<Button label="Open log" icon={<FileIcon />} size="sm" width="100%" onClick={chooseLog} />
-							<Button label="Connect" icon={<RadioTowerIcon />} size="sm" width="100%" onClick={startConnect} />
+			{/* Mounted while there are no rows, so the rows a log's entries bring render with them in the background */}
+			<EntryRows
+				view={view}
+				label="Entries"
+				xstyle={styles.rows}
+				dropSection={dropTarget}
+				edited={edited}
+				empty={
+					message === undefined ? undefined : (
+						<div {...stylex.props(styles.message)}>
+							<p>{message}</p>
+							{source === undefined && (
+								<div {...stylex.props(styles.sourceActions)}>
+									<Button label="Open log" icon={<FileIcon />} size="sm" width="100%" onClick={chooseLog} />
+									<Button label="Connect" icon={<RadioTowerIcon />} size="sm" width="100%" onClick={startConnect} />
+								</div>
+							)}
 						</div>
-					)}
-				</div>
-			)}
+					)
+				}
+				onExpandedChange={(next) => {
+					if (view.highlights) {
+						changeSearchExpansion(view.expanded, next);
+					} else {
+						setToggled(toggledGroups(sectioned.items, next));
+					}
+				}}
+			/>
 			{(sectioned.hidden.length > 0 || dragging) && (
 				<HiddenSection
 					nodes={sectioned.hidden}

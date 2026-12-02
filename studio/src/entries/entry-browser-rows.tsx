@@ -1,6 +1,6 @@
 import { defaultRangeExtractor, type Range, useVirtualizer } from '@tanstack/react-virtual'; // oxlint-disable studio/no-manual-memo -- React Compiler skips this component because of `useVirtualizer()`
 import { Tree } from '@ui-sdk/react/tree';
-import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { Divider } from '@astryxdesign/core/Divider';
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -13,7 +13,8 @@ import { ancestorGroups, type EntryTreeNode, type EntryTreeRow, type EntryTreeVi
 
 const styles = stylex.create({
 	container: { position: 'relative', display: 'flex', flexDirection: 'column' },
-	scroller: { minHeight: 0, overflowY: 'auto', paddingBottom: spacingVars['--spacing-2'] },
+	// Fills a container that's sized for it, so it's measured at its full height while showing `empty`
+	scroller: { flexGrow: 1, minHeight: 0, overflowY: 'auto', paddingBottom: spacingVars['--spacing-2'] },
 	tree: { position: 'relative' },
 	divider: { position: 'absolute', insetInline: 0 },
 	sticky: { position: 'absolute', insetInline: 0, top: 0, zIndex: 10 },
@@ -26,10 +27,16 @@ export function EntryRows({
 	xstyle,
 	dropSection,
 	edited,
+	empty,
 	onExpandedChange,
 }: {
 	view: EntryTreeView;
 	label: string;
+	/**
+	 * Shown instead of the rows, ex. before a log has entries. The list stays mounted and measured meanwhile, so rows
+	 * that arrive in a background render are rendered there too, instead of all at once after it measures itself.
+	 */
+	empty?: ReactNode;
 	/** Sizes the scrolling container */
 	xstyle: stylex.StyleXStyles;
 	/** The section a row dragged from the entry browser would be moved to */
@@ -112,90 +119,92 @@ export function EntryRows({
 						: undefined
 				}
 			>
-				<Tree
-					aria-label={label}
-					mode="none"
-					items={view.items}
-					expanded={view.expanded}
-					onExpandedChange={onExpandedChange}
-					checkable={edited !== undefined}
-					checkStrategy="independent"
-					checked={edited ? [...edited.bound, ...checkedGroups] : []}
-					onCheckedChange={(checked) => {
-						const now = new Set(checked);
-						const group = [...groups.keys()].find((value) => now.has(value) !== checkedGroups.has(value));
-						if (group !== undefined) {
-							// A partly checked group checks the rest of its entries
-							edited!.setBound(
-								groups.get(group)!.map(({ name }) => name),
-								now.has(group),
-							);
-							return;
-						}
-						const change = changedCheckbox(edited!.bound, checked, entryNames);
-						if (change) {
-							edited!.setBound([change.name], change.checked);
-						}
-					}}
-					onAction={(value) => {
-						// Clicking or pressing Enter on an entry toggles it too
-						if (edited && entryNames.has(value)) {
-							edited.setBound([value], !edited.bound.includes(value));
-						}
-					}}
-					onKeyDown={(event) => {
-						// Space only toggles checkboxes while editing, it shouldn't scroll the list a page otherwise
-						if (event.key === ' ' && !edited) {
-							event.preventDefault();
-						}
-					}}
-					onFocus={(event) => {
-						const value = event.target.dataset['value'];
-						if (value !== undefined) {
-							setActive(value);
-						}
-					}}
-					onHighlight={(_value, { index }) => {
-						if (index >= 0) {
-							setHighlighted(index);
-							// Keep the row out from under the pinned groups, which are its ancestors once it's scrolled to the top
-							const offset = virtualizer.scrollOffset ?? 0;
-							const top = index * rowHeight;
-							if (top < offset + sticky.length * rowHeight) {
-								virtualizer.scrollToOffset(top - Math.min(rows[index]!.level - 1, maxSticky) * rowHeight);
-							} else {
-								virtualizer.scrollToIndex(index);
+				{empty ?? (
+					<Tree
+						aria-label={label}
+						mode="none"
+						items={view.items}
+						expanded={view.expanded}
+						onExpandedChange={onExpandedChange}
+						checkable={edited !== undefined}
+						checkStrategy="independent"
+						checked={edited ? [...edited.bound, ...checkedGroups] : []}
+						onCheckedChange={(checked) => {
+							const now = new Set(checked);
+							const group = [...groups.keys()].find((value) => now.has(value) !== checkedGroups.has(value));
+							if (group !== undefined) {
+								// A partly checked group checks the rest of its entries
+								edited!.setBound(
+									groups.get(group)!.map(({ name }) => name),
+									now.has(group),
+								);
+								return;
 							}
-						}
-					}}
-					{...stylex.props(styles.tree)}
-					style={{ height: virtualizer.getTotalSize() }}
-				>
-					{virtualizer.getVirtualItems().map((item) => {
-						const row = rows[item.index]!;
-						return (
-							<Fragment key={row.item.value}>
-								{row.section === 'main' && rows[item.index - 1]?.section === 'pinned' && (
-									<Divider aria-hidden xstyle={styles.divider} style={{ top: item.start }} />
-								)}
-								<EntryRowView
-									row={row}
-									top={item.start}
-									highlights={highlights?.get(row.item.value)}
-									dropTarget={row.section === dropSection}
-									editing={edited !== undefined}
-									containsBound={
-										row.item.field === undefined && !groups.has(row.item.value) && boundGroups.has(row.item.value)
-									}
-									check={rowCheck(row.item)}
-									group={groups.get(row.item.value)}
-									activeGuide={guideAt(item.index)}
-									focused={row.item.value === active}
-								/>
-							</Fragment>
-						);
-					})}
-				</Tree>
+							const change = changedCheckbox(edited!.bound, checked, entryNames);
+							if (change) {
+								edited!.setBound([change.name], change.checked);
+							}
+						}}
+						onAction={(value) => {
+							// Clicking or pressing Enter on an entry toggles it too
+							if (edited && entryNames.has(value)) {
+								edited.setBound([value], !edited.bound.includes(value));
+							}
+						}}
+						onKeyDown={(event) => {
+							// Space only toggles checkboxes while editing, it shouldn't scroll the list a page otherwise
+							if (event.key === ' ' && !edited) {
+								event.preventDefault();
+							}
+						}}
+						onFocus={(event) => {
+							const value = event.target.dataset['value'];
+							if (value !== undefined) {
+								setActive(value);
+							}
+						}}
+						onHighlight={(_value, { index }) => {
+							if (index >= 0) {
+								setHighlighted(index);
+								// Keep the row out from under the pinned groups, which are its ancestors once it's scrolled to the top
+								const offset = virtualizer.scrollOffset ?? 0;
+								const top = index * rowHeight;
+								if (top < offset + sticky.length * rowHeight) {
+									virtualizer.scrollToOffset(top - Math.min(rows[index]!.level - 1, maxSticky) * rowHeight);
+								} else {
+									virtualizer.scrollToIndex(index);
+								}
+							}
+						}}
+						{...stylex.props(styles.tree)}
+						style={{ height: virtualizer.getTotalSize() }}
+					>
+						{virtualizer.getVirtualItems().map((item) => {
+							const row = rows[item.index]!;
+							return (
+								<Fragment key={row.item.value}>
+									{row.section === 'main' && rows[item.index - 1]?.section === 'pinned' && (
+										<Divider aria-hidden xstyle={styles.divider} style={{ top: item.start }} />
+									)}
+									<EntryRowView
+										row={row}
+										top={item.start}
+										highlights={highlights?.get(row.item.value)}
+										dropTarget={row.section === dropSection}
+										editing={edited !== undefined}
+										containsBound={
+											row.item.field === undefined && !groups.has(row.item.value) && boundGroups.has(row.item.value)
+										}
+										check={rowCheck(row.item)}
+										group={groups.get(row.item.value)}
+										activeGuide={guideAt(item.index)}
+										focused={row.item.value === active}
+									/>
+								</Fragment>
+							);
+						})}
+					</Tree>
+				)}
 			</div>
 			{sticky.length > 0 && (
 				// Rows in the tree already name these groups to screen readers. Outside the scrolling container so its mask
