@@ -271,13 +271,14 @@ Settings SHALL let users turn reduce transparency on or off, defaulting to off, 
 
 ### Requirement: Version info
 
-Settings SHALL show the running Studio version and, when Studio was built from a Git repository, the short hash of the commit it was built from. The version info SHALL sit at the bottom of the page, below the settings, even when the settings are shorter than the window.
+Settings SHALL show the running Studio version and, when Studio was built from a Git repository, the short hash of the commit it was built from. The version info SHALL sit at the bottom of the page, below the settings, even when the settings are shorter than the window. The footer text SHALL be selectable so users can copy it.
 
 #### Scenario: Built from Git
 
 - **GIVEN** Studio version 2026.1.0 was built from commit `9867e24`
 - **WHEN** the user opens Settings
 - **THEN** Settings shows version 2026.1.0 and commit `9867e24`
+- **AND** the user can select and copy the version and commit hash together
 
 ### Requirement: Project links
 

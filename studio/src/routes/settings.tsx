@@ -37,6 +37,7 @@ export const Route = createFileRoute('/settings')({
 
 const styles = stylex.create({
 	dropTarget: { display: 'contents' },
+	footer: { WebkitUserSelect: 'text', userSelect: 'text' },
 });
 
 function Settings() {
@@ -168,7 +169,7 @@ function Settings() {
 
 					<Divider />
 
-					<VStack gap={1}>
+					<VStack gap={1} xstyle={styles.footer}>
 						<Text type="supporting" color="secondary">
 							DogLog Studio {STUDIO_VERSION}
 							{studioCommit !== null && (
