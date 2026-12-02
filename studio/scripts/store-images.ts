@@ -98,7 +98,7 @@ const phoneScenes: Scene[] = [
 	},
 	{
 		file: 'phone-3-mechanisms',
-		caption: 'See what every mechanism did',
+		caption: 'Import CAD and visualize mechanisms',
 		dashboard: { name: 'Mechanisms', layout: { kind: 'pane', widget: robotWidget } },
 		at: shotTime,
 		prepare: (page) => wheel(page, [{ x: 188, y: 344, count: 5, delta: -200 }]),
@@ -144,7 +144,7 @@ const tabletScenes: Scene[] = [
 	},
 	{
 		file: 'tablet-2-shooter',
-		caption: 'Find out why a shot missed',
+		caption: 'Know exactly why a shot missed',
 		dashboard: {
 			name: 'Shooting',
 			layout: {

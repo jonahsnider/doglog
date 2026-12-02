@@ -18,7 +18,7 @@
 		"sizes": "1080x1920",
 		"type": "image/webp",
 		"form_factor": "narrow",
-		"label": "Import CAD to visualize mechanisms"
+		"label": "Import CAD and visualize mechanisms"
 	},
 	{
 		"src": "screenshots/tablet-1-overview.webp",
