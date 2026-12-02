@@ -10,6 +10,7 @@ import { gltfLoader } from '@/three/gltf-loader';
 import { isMesh } from '@/three/robot-loading';
 import fieldImage from '@/widgets/field/2026-rebuilt.webp';
 import fieldModel from '@/widgets/field/2026-rebuilt.glb?url';
+import type { PointerInField } from '@/widgets/field/field';
 import {
 	type FieldPoint,
 	fieldLength,
@@ -153,12 +154,16 @@ export type FloorProjection = () => PencilPointAt;
 /** Reports the field position under the pointer, where its line of sight meets the floor, if it's on the field */
 export function FloorPointer({
 	ref,
+	pointerIn,
 	onMove,
 }: {
 	ref: Ref<FloorProjection>;
+	pointerIn: PointerInField;
 	onMove: (point: FieldPoint | undefined) => void;
 }) {
 	const get = useThree((state) => state.get);
+	const activeCamera = useThree((state) => state.camera);
+	const controls = useThree((state) => state.controls);
 	const element = useThree((state) => {
 		const connected: unknown = state.events.connected;
 		return connected instanceof HTMLElement ? connected : state.gl.domElement;
@@ -185,6 +190,19 @@ export function FloorPointer({
 	}, [element, get]);
 	useImperativeHandle(ref, () => project, [project]);
 	const report = useEffectEvent(onMove);
+	const lastPointerIn = useEffectEvent(pointerIn);
+	// The orbit view is framed when its controls attach; a matched view installs a different camera.
+	useEffect(() => {
+		const frame = requestAnimationFrame(() => {
+			const current = get();
+			if (current.camera !== activeCamera || current.controls !== controls) {
+				return;
+			}
+			const point = lastPointerIn(element);
+			report(point && project()(point));
+		});
+		return () => cancelAnimationFrame(frame);
+	}, [activeCamera, controls, element, get, project]);
 	useEffect(() => {
 		const move = (event: PointerEvent) => report(project()(event));
 		const leave = () => report(undefined);

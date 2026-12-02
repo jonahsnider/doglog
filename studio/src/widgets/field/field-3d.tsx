@@ -1,7 +1,7 @@
 // The field widget in 3D, see `@/three/field-scene`
 import HouseIcon from 'lucide-react/icons/house';
 import XIcon from 'lucide-react/icons/x';
-import { type ReactNode, Suspense, useRef, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -13,6 +13,7 @@ import { useRobotProjects } from '@/three/robot-projects';
 import { Scene3d, type Scene3dHandle } from '@/three/scene';
 import { useCursorTime } from '@/timeline/timeline';
 import { setCameraMatch, useCameraMatch } from '@/widgets/field/camera-match';
+import type { FieldViewProps } from '@/widgets/field/field';
 import { type FieldCoordinates, type FieldPoint, fieldLength, fieldWidth, toBlueWall } from '@/widgets/field/geometry';
 import { fieldLegendItems, usePartGroups } from '@/widgets/field/legend-items';
 import { robotDrawings } from '@/widgets/field/robot-drawings';
@@ -29,7 +30,7 @@ import { OverlayLegend } from '@/widgets/legend/overlay-legend';
 import { SceneControls } from '@/widgets/scene-controls';
 import { useMechanisms } from '@/widgets/use-mechanisms';
 import { useSceneControls } from '@/widgets/use-scene-controls';
-import type { OptionValues, WidgetBinding, WidgetProps } from '@/widgets/widget-type';
+import type { OptionValues, WidgetBinding } from '@/widgets/widget-type';
 
 const styles = stylex.create({
 	column: { display: 'flex', height: '100%', flexDirection: 'column', gap: spacingVars['--spacing-1'] },
@@ -85,7 +86,7 @@ function sceneField(options: OptionValues) {
 
 const isAttached = (binding: WidgetBinding) => isAttachedRole(binding.role?.id);
 
-export function Field3d({ bindings, options, paneId, layout, viewToggle }: WidgetProps & { viewToggle: ReactNode }) {
+export function Field3d({ bindings, options, paneId, layout, viewToggle, pointerIn }: FieldViewProps) {
 	const time = useCursorTime();
 	// Values at the cursor change as samples arrive
 	useDataVersion();
@@ -225,7 +226,7 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle }: Widge
 						</Suspense>
 						<FieldDrawings coordinates={coordinates} drawings={drawings} />
 						<FloorSketch points={pencil.points} />
-						<FloorPointer ref={projectFloor} onMove={movePointer} />
+						<FloorPointer ref={projectFloor} pointerIn={pointerIn} onMove={movePointer} />
 					</Scene3d>
 				</div>
 				<div {...stylex.props(styles.overlay)}>

@@ -406,6 +406,13 @@ In 3D, the scene SHALL fill the widget, and the legend MUST be in its top-left c
 
 The field widget SHALL show the field position under the pointer, in meters, below the bottom-left corner of the view, fading in and out quickly as the pointer enters and leaves the field, followed by the copy shortcut. Pressing ⌘C (Ctrl+C on Windows and Linux) while the pointer is over the field MUST copy that position as `x, y`. The position SHALL briefly fade to a "Copied" label only if the copy succeeds.
 
+#### Scenario: Switch views without moving the pointer
+
+- **GIVEN** the pointer is over a position on the field
+- **WHEN** the user presses `2` or `3` to switch views without moving the pointer
+- **THEN** the readout and copy shortcut use the new view's coordinates under the pointer
+- **AND** the readout and shortcut are hidden if there is no position to show
+
 #### Scenario: Copy a position
 
 - **GIVEN** the pointer is over the center of the field

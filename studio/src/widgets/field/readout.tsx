@@ -197,7 +197,7 @@ function CursorPosition({
 	copied: boolean;
 }) {
 	return (
-		<span {...stylex.props(styles.position, styles.fades, !hovered && !copied && styles.hidden)}>
+		<span {...stylex.props(styles.position, styles.fades, (!hovered || !pointer) && !copied && styles.hidden)}>
 			<span {...stylex.props(styles.readout, copied && styles.copied)}>
 				<span {...stylex.props(styles.label, styles.coordinates, copied && styles.faded)}>
 					{pointer && `X ${pointer.x.toFixed(2)} m  Y ${pointer.y.toFixed(2)} m`}
