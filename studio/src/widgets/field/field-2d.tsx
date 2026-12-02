@@ -144,10 +144,11 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 		height: Math.min((view.y + view.height - zoom.y) / zoom.scale, bounds.y + bounds.height) - shownTop,
 	};
 	const pixelsPerUnit = box.width / view.width;
-	// The zoomed field's top-left corner reaches under the legend
+	// The zoomed field's top-left corner reaches under the legend. Rounded to pixels like the legend's size, since a field
+	// laid out right against the legend can land a fraction of a pixel under it.
 	const underLegend =
-		(zoom.scale * bounds.x + zoom.x - view.x) * pixelsPerUnit < box.legendWidth &&
-		(zoom.scale * bounds.y + zoom.y - view.y) * pixelsPerUnit < box.legendHeight;
+		Math.round((zoom.scale * bounds.x + zoom.x - view.x) * pixelsPerUnit) < box.legendWidth &&
+		Math.round((zoom.scale * bounds.y + zoom.y - view.y) * pixelsPerUnit) < box.legendHeight;
 	const toPercent = (point: FieldPoint) => {
 		const { x, y } = toFraction(point);
 		return { left: `${x * 100}%`, top: `${y * 100}%` };
