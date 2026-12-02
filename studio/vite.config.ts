@@ -65,6 +65,56 @@ function linkPreviewPlugin(): Plugin {
 	};
 }
 
+/** Modules every cold start loads, ex. `/` redirects on the client to the last dashboard */
+const startupModules = [/\/src\/main\.tsx$/u, /\/src\/routes\/dashboards\.\$dashboardId\.tsx(\?.*)?$/u];
+/** Fonts the first screen draws with, Fontsource names them after their family, subset, and style */
+const startupFonts = new Set(['source-sans-3-latin-wght-normal.woff2', 'ibm-plex-sans-latin-wght-normal.woff2']);
+
+/**
+ * Preloads what startup otherwise discovers late: the app and its default route, which load after Loro and the router,
+ * and the fonts, which load after the first render uses them.
+ */
+function startupPreloadPlugin(): Plugin {
+	return {
+		name: 'doglog-startup-preload',
+		apply: 'build',
+		transformIndexHtml: {
+			order: 'post',
+			handler: (html, { bundle = {} }) => {
+				const links = new Map<string, Record<string, string>>();
+				const visit = (fileName: string): void => {
+					const chunk = bundle[fileName];
+					if (chunk?.type !== 'chunk' || links.has(fileName)) {
+						return;
+					}
+					links.set(fileName, { rel: 'modulepreload' });
+					for (const css of chunk.viteMetadata?.importedCss ?? []) {
+						links.set(css, { rel: 'preload', as: 'style' });
+					}
+					for (const imported of chunk.imports) {
+						visit(imported);
+					}
+				};
+				for (const output of Object.values(bundle)) {
+					if (output.type === 'chunk' && startupModules.some((pattern) => pattern.test(output.facadeModuleId ?? ''))) {
+						visit(output.fileName);
+					} else if (output.type === 'asset' && output.names.some((name) => startupFonts.has(name))) {
+						links.set(output.fileName, { rel: 'preload', as: 'font', type: 'font/woff2' });
+					}
+				}
+				// Skip the entry and its stylesheet, which the page already loads
+				return [...links]
+					.filter(([fileName]) => !html.includes(`/${fileName}"`))
+					.map(([fileName, attrs]) => ({
+						tag: 'link',
+						attrs: { ...attrs, crossorigin: true, href: `/${fileName}` },
+						injectTo: 'head',
+					}));
+			},
+		},
+	};
+}
+
 /** Short hash of the commit Studio is built from, or `null` outside a Git repository */
 function getCommitHash(): string | null {
 	try {
@@ -309,6 +359,7 @@ export default defineConfig({
 		svgr(),
 		projectSchemaPlugin(),
 		linkPreviewPlugin(),
+		startupPreloadPlugin(),
 		isDesktop && {
 			name: 'doglog-desktop-entry',
 			transformIndexHtml: {
