@@ -5,6 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"check": "tsc --noEmit",
+		"fixtures": "node synthetic-fixtures.ts",
 		"report": "node report.ts",
 		"startup:chrome": "node startup.ts chrome",
 		"startup:macos": "node startup.ts macos",

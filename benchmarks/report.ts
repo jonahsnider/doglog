@@ -5,6 +5,7 @@ type Benchmark =
 	| 'startup:macos'
 	| 'startup:chrome'
 	| 'size:macos'
+	| 'size:windows'
 	| 'wpilog:chrome'
 	| 'wpilog:macos'
 	| 'hoot:macos'
@@ -106,6 +107,15 @@ const benchmarks: Record<Benchmark, { title: string; baseline: string; metrics: 
 			{ key: 'installedBytes', label: 'App bundle (disk usage)', unit: 'bytes', compare: true },
 			{ key: 'applicationSupportBytes', label: 'Application Support (disk usage)', unit: 'bytes' },
 			{ key: 'installerBytes', label: 'Installer download (.dmg)', unit: 'bytes', compare: true },
+		],
+	},
+	'size:windows': {
+		title: 'Windows size',
+		baseline: 'AdvantageScope',
+		metrics: [
+			{ key: 'installedBytes', label: 'Install folder (file sizes)', unit: 'bytes', compare: true },
+			{ key: 'applicationSupportBytes', label: 'Roaming app data (file sizes)', unit: 'bytes' },
+			{ key: 'installerBytes', label: 'Installer download (.exe)', unit: 'bytes', compare: true },
 		],
 	},
 };
@@ -248,8 +258,11 @@ async function reportSection(file: string) {
 		`| Benchmark | Studio | ${baselineName} | Studio vs. baseline |`,
 		'| --- | --- | --- | --- |',
 	];
+	const studioArch = byApp.studio[0]?.bundleArch;
+	const baselineArch = byApp.baseline[0]?.bundleArch;
 	const mixedArchitectures =
-		first.benchmark === 'size:macos' && byApp.studio[0]?.bundleArch !== byApp.baseline[0]?.bundleArch;
+		(first.benchmark === 'size:macos' && studioArch !== baselineArch) ||
+		(first.benchmark === 'size:windows' && !!studioArch && !!baselineArch && studioArch !== baselineArch);
 	for (const metric of metrics) {
 		const studio = describe(byApp.studio, metric);
 		const baseline = describe(byApp.baseline, metric);
@@ -303,6 +316,15 @@ async function reportSection(file: string) {
 			'',
 			'App bundle size is allocated disk space on this machine. Application Support reports allocated disk space for `~/Library/Application Support/AdvantageScope` when present. Installer size is the file length.',
 			studioDmg && scopeDmg ? `Installers: ${studioDmg} and ${scopeDmg}.` : 'No installer files supplied.',
+		);
+	}
+	if (first.benchmark === 'size:windows') {
+		const studioExe = byApp.studio[0]?.installer;
+		const scopeExe = byApp.baseline[0]?.installer;
+		section.push(
+			'',
+			'Install folder sizes are measured on Windows only, as the total size of the files in the folder each app’s uninstall entry names. Studio also uses the system WebView2 runtime, which isn’t counted. Roaming app data is `%APPDATA%\\AdvantageScope` when present. Installer size is the file length.',
+			studioExe && scopeExe ? `Installers: ${studioExe} and ${scopeExe}.` : 'No installer files supplied.',
 		);
 	}
 	const failed = samples.filter((sample) => sample.error !== undefined);

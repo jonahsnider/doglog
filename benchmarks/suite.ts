@@ -8,6 +8,8 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { measureMacAppSize } from './macos-app.ts';
+import { writeSyntheticFixtures } from './synthetic-fixtures.ts';
+import { measureWindowsAppSize } from './windows-app.ts';
 
 const benchmarkDir = import.meta.dirname;
 const repoDir = join(benchmarkDir, '..');
@@ -24,9 +26,12 @@ const usage = `Usage: pnpm --filter @doglog/benchmarks suite [options]
   --wpilog <path>          WPILOG fixture for open-to-graph checks
   --signal <entry>         Full numeric entry path in that log (required with --wpilog)
   --fixtures <json>        Run a list of WPILOG and HOOT fixtures; includes local-file runs on macOS
+  --synthetic              Like --fixtures, with generated 50, 100, and 150 MB WPILOGs
   --local-file             Include macOS local-file WPILOG in a full suite run
   --studio-dmg <path>      Studio installer matching the installed app
   --advantagescope-dmg <path>  AdvantageScope installer matching the installed app
+  --studio-exe <path>      Studio Windows installer; matches the installed app on Windows
+  --advantagescope-exe <path>  AdvantageScope Windows installer, same architecture
   --lite-dir <path>        Use an unpacked Lite artifact instead of downloading it
   --lite-run <id>          Override the Lite GitHub Actions run ID
   --lite-version <tag>      Version label (required with --lite-dir or --lite-run)
@@ -135,9 +140,12 @@ async function suite() {
 			wpilog: { type: 'string' },
 			signal: { type: 'string' },
 			fixtures: { type: 'string' },
+			synthetic: { type: 'boolean' },
 			'local-file': { type: 'boolean' },
 			'studio-dmg': { type: 'string' },
 			'advantagescope-dmg': { type: 'string' },
+			'studio-exe': { type: 'string' },
+			'advantagescope-exe': { type: 'string' },
 			'lite-dir': { type: 'string' },
 			'lite-run': { type: 'string' },
 			'lite-version': { type: 'string' },
@@ -151,12 +159,20 @@ async function suite() {
 	const { only, runs, wpilog, signal, fixtures: fixtureList } = values;
 	const cwd = process.env['INIT_CWD'] ?? process.cwd();
 	const darwin = process.platform === 'darwin';
+	const synthetic = values.synthetic === true;
 	const chromeStartup = only === undefined || only === 'chrome';
 	const chromeField = chromeStartup || only === 'field';
 	const macStartup = darwin && (only === undefined || only === 'macos');
 	const macLocal =
-		only === 'wpilog-local' || values['local-file'] === true || (macStartup && !!(fixtureList || (only && wpilog)));
+		only === 'wpilog-local' ||
+		values['local-file'] === true ||
+		(macStartup && !!(fixtureList || synthetic || (only && wpilog)));
 	const macSize = darwin && (only === undefined || only === 'macos' || only === 'size');
+	const studioExe = values['studio-exe'];
+	const scopeExe = values['advantagescope-exe'];
+	// Installer sizes work anywhere, install sizes need Windows
+	const windowsSize =
+		(only === undefined || only === 'size') && (process.platform === 'win32' || studioExe !== undefined);
 	const studioDmg = values['studio-dmg'];
 	const scopeDmg = values['advantagescope-dmg'];
 	const liteSource = values['lite-dir'];
@@ -177,21 +193,27 @@ async function suite() {
 	if ((studioDmg !== undefined || scopeDmg !== undefined) && (!studioDmg || !scopeDmg || !macSize)) {
 		throw new Error('Pass both DMG paths together for a macOS size check.');
 	}
-	if (!darwin && (only === 'macos' || only === 'size' || macLocal)) {
-		throw new Error('Desktop benchmarks require a logged-in macOS session.');
+	if ((studioExe !== undefined || scopeExe !== undefined) && (!studioExe || !scopeExe || !windowsSize)) {
+		throw new Error('Pass both .exe paths together for a Windows size check.');
+	}
+	if (!darwin && (only === 'macos' || (only === 'size' && !windowsSize) || macLocal)) {
+		throw new Error('Desktop benchmarks require a logged-in macOS session, except Windows size checks.');
 	}
 	if (
-		(fixtureList !== undefined && (wpilog !== undefined || signal !== undefined)) ||
+		((fixtureList !== undefined || synthetic) && (wpilog !== undefined || signal !== undefined)) ||
+		(fixtureList !== undefined && synthetic) ||
 		((wpilog !== undefined || signal !== undefined) && (!wpilog?.endsWith('.wpilog') || !signal?.trim()))
 	) {
-		throw new Error('Use --fixtures, or pass one .wpilog with --wpilog and --signal.');
+		throw new Error('Use --fixtures or --synthetic, or pass one .wpilog with --wpilog and --signal.');
 	}
 	const fixtures =
 		fixtureList !== undefined
 			? await readFixtures(resolve(cwd, fixtureList))
-			: wpilog && signal
-				? [{ path: resolve(cwd, wpilog), signal, scopeSignal: signal }]
-				: [];
+			: synthetic
+				? await writeSyntheticFixtures()
+				: wpilog && signal
+					? [{ path: resolve(cwd, wpilog), signal, scopeSignal: signal }]
+					: [];
 	const chromeLogs =
 		chromeStartup || only === 'wpilog' ? fixtures.filter(({ path }) => extname(path) === '.wpilog') : [];
 	if (
@@ -211,11 +233,12 @@ async function suite() {
 	const files: string[] = [];
 	const failures: string[] = [];
 	const skips: string[] = [];
-	if (!only && !darwin) skips.push('Desktop benchmarks require macOS.');
+	if (!only && !darwin) skips.push('Desktop startup and log benchmarks require macOS.');
 	if ((chromeStartup || only === 'wpilog') && fixtures.some(({ path }) => extname(path) === '.hoot')) {
 		skips.push('HOOT is measured with the native desktop picker, not Chrome’s WPILOG URL path.');
 	}
-	if (!only && !fixtures.length) skips.push('Log workloads require --fixtures or --wpilog with --signal.');
+	if (!only && !fixtures.length)
+		skips.push('Log workloads require --fixtures, --synthetic, or --wpilog with --signal.');
 
 	async function measure(
 		mode: 'macos' | 'chrome' | 'wpilog' | 'wpilog-local' | 'field',
@@ -253,6 +276,17 @@ async function suite() {
 				return measureMacAppSize(app, installer === undefined ? undefined : resolve(cwd, installer));
 			});
 			const path = join(outputDir, 'macos-size.jsonl');
+			await writeFile(path, samples.map((sample) => JSON.stringify(sample)).join('\n') + '\n');
+			files.push(path);
+		});
+	}
+	if (windowsSize) {
+		await attempt('Windows size', async () => {
+			const samples = (['studio', 'advantagescope'] as const).map((app, i) => {
+				const installer = [studioExe, scopeExe][i];
+				return measureWindowsAppSize(app, installer === undefined ? undefined : resolve(cwd, installer));
+			});
+			const path = join(outputDir, 'windows-size.jsonl');
 			await writeFile(path, samples.map((sample) => JSON.stringify(sample)).join('\n') + '\n');
 			files.push(path);
 		});

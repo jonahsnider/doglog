@@ -15,11 +15,13 @@ pnpm --filter @doglog/benchmarks suite --fixtures /path/to/fixtures.json
 
 The Chrome checks also run on Linux. Without Chrome installed, set `CHROME_PATH` to a Chrome for Testing binary. Without a display, wrap the command in `xvfb-run -a`, since Chrome runs headed.
 
-Each run writes `benchmark-report.md` and raw JSONL under a new `benchmarks/results/` folder. The default is 10 samples per app and workload, and one size measurement per installed bundle. The macOS size check also reports the allocated disk space in `~/Library/Application Support/AdvantageScope` separately, if the directory exists. Use `--runs 1` to check your setup. Omit `--fixtures` to run startup, size, and the Chrome stock 3D field check without opening logs.
+Each run writes `benchmark-report.md` and raw JSONL under a new `benchmarks/results/` folder. The default is 10 samples per app and workload, and one size measurement per installed bundle. The macOS size check also reports the allocated disk space in `~/Library/Application Support/AdvantageScope` separately, if the directory exists. Use `--runs 1` to check your setup. Omit `--fixtures` and `--synthetic` to run startup, size, and the Chrome stock 3D field check without opening logs.
 
 ## Fixtures
 
-Save a JSON array with paths relative to that file or absolute paths. Use real logs around 50, 100, and 150 MB. Each `signal` must be a numeric entry in that log. `scopeSignal` names the same HOOT channel in AdvantageScope when its entry path differs.
+Pass `--synthetic` instead of `--fixtures` to use generated match-shaped WPILOGs of about 50, 100, and 150 MB, graphing `/Robot/SystemStats/BatteryVoltage`. They're written to `benchmarks/fixtures/` on each run, and the output is the same every time. For the desktop checks, run `pnpm --filter @doglog/benchmarks fixtures` first, then prepare both apps with those files as described below.
+
+For real logs, save a JSON array with paths relative to that file or absolute paths. Use real logs around 50, 100, and 150 MB. Each `signal` must be a numeric entry in that log. `scopeSignal` names the same HOOT channel in AdvantageScope when its entry path differs.
 
 ```json
 [
@@ -51,7 +53,9 @@ pnpm --filter @doglog/benchmarks suite --help
 
 For one WPILOG, pass `--wpilog /path/to/match.wpilog --signal '/Robot/SystemStats/BatteryVoltage'` instead of a fixture list. Add `--local-file` to include that file in both the macOS and Chrome checks on a full run.
 
-For installer size, add both `--studio-dmg /path/to/Studio.dmg` and `--advantagescope-dmg /path/to/AdvantageScope.dmg` matching the installed builds and architectures. For another Lite build, pass `--lite-run <GitHub Actions run ID>` and `--lite-version <version>` together (default: v27.0.0-beta-1). To rerun after an artifact expires, keep the unpacked `advantagescopelite-desktop` artifact and pass `--lite-dir <path>` and `--lite-version <version>` instead.
+For Windows size, pass both `--studio-exe /path/to/DogLog-Studio-windows-setup.exe` and `--advantagescope-exe /path/to/advantagescope-win-x64-<version>.exe` with `--only size`, using the same architecture for both. Outside Windows this measures only the installers. On Windows, install both apps first; the check also measures each install folder, checks that each installer matches the installed version, and reports `%APPDATA%\AdvantageScope` separately.
+
+For macOS installer size, add both `--studio-dmg /path/to/Studio.dmg` and `--advantagescope-dmg /path/to/AdvantageScope.dmg` matching the installed builds and architectures. For another Lite build, pass `--lite-run <GitHub Actions run ID>` and `--lite-version <version>` together (default: v27.0.0-beta-1). To rerun after an artifact expires, keep the unpacked `advantagescopelite-desktop` artifact and pass `--lite-dir <path>` and `--lite-version <version>` instead.
 
 ```sh
 pnpm --filter @doglog/benchmarks report /path/to/results/*.jsonl

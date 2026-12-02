@@ -309,3 +309,4 @@ infer-out/
 
 # Benchmark suite output
 /benchmarks/results/
+/benchmarks/fixtures/
