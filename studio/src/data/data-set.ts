@@ -6,6 +6,7 @@ import type { Entry, TimeRange } from '@/data/data-store';
 import { type FieldKey, FieldEntry, protobufFieldType, structFieldType } from '@/data/field-entry';
 import {
 	createSamples,
+	formulaProperty,
 	formulaType,
 	fromTransfer,
 	getEntryKind,
@@ -87,11 +88,17 @@ export class DataSet {
 	/** Add an entry, or replace it with an empty entry if its type changed. Updates the entry's metadata when `metadata` is given. */
 	addEntry(
 		name: string,
-		type: string,
-		samples = createSamples(getEntryKind(type)),
+		loggedType: string,
+		samples = createSamples(getEntryKind(loggedType)),
 		metadata?: Record<string, unknown>,
 	): Entry {
 		const existing = this.entries.get(name);
+		// Formulas are string entries marked in their metadata, values without metadata keep what the entry is
+		const type =
+			loggedType === 'string' &&
+			(metadata === undefined ? existing?.type === formulaType : metadata[formulaProperty] === 1)
+				? formulaType
+				: loggedType;
 		// A logged entry replaces a field entry with the same name
 		if (existing?.type === type && !(existing instanceof FieldEntry)) {
 			if (metadata !== undefined) {

@@ -18,8 +18,11 @@ export type Value =
 
 const protobufPrefix = 'proto:';
 
-/** Type of string entries whose values are formulas for computed entries, see `ComputedEntry` */
-export const formulaType = 'log-formula.v1';
+/** Metadata property that marks a string entry's values as formulas for a computed entry, the value is the formula language version */
+export const formulaProperty = 'doglog.formula';
+
+/** Synthesized type of computed entries, string entries with `formulaProperty` in their metadata, see `ComputedEntry` */
+export const formulaType = 'formula';
 
 /**
  * Type of a protobuf message's fields that are messages too. Values don't say which message they are, so they share a type.

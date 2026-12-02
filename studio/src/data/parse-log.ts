@@ -14,7 +14,6 @@ import { isRecordingEntry, readRecordingValue, type RecordingInfo } from '@/data
 import {
 	createSamples,
 	embeddedLogFormat,
-	formulaType,
 	fromTransfer,
 	getEntryKind,
 	isSchemaEntry,
@@ -75,8 +74,8 @@ function toValue(record: DataRecord, entryType: string): Value | undefined {
 		case 'int64[]':
 			return record.payload.map(Number);
 		case 'raw':
-			// JSON entries and formulas are text. Values that couldn't be decoded, and other raw entries (msgpack, etc.), are unsupported.
-			return entryType === 'json' || entryType === formulaType ? textDecoder.decode(record.payload) : undefined;
+			// JSON entries are text. Values that couldn't be decoded, and other raw entries (msgpack, etc.), are unsupported.
+			return entryType === 'json' ? textDecoder.decode(record.payload) : undefined;
 		default:
 			return record.payload;
 	}

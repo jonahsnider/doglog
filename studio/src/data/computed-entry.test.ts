@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vite-plus/test';
 import { ComputedEntry } from '@/data/computed-entry';
 import { DataSet } from '@/data/data-set';
-import { createSamples, formulaType, type Samples } from '@/data/samples';
+import { createSamples, formulaProperty, type Samples } from '@/data/samples';
+
+const formula = { [formulaProperty]: 1 };
 
 function numbers(...items: [number, number][]): Samples {
 	const samples = createSamples('number');
@@ -36,7 +38,8 @@ describe('computed entries', () => {
 		const data = new DataSet(() => {});
 		data.addEntry('/Arm/Position', 'double', numbers([0, 1], [20_000, 1.1]), { unit: 'm' });
 		data.addEntry('/Arm/Target', 'double', numbers([10_000, 0.9]), { unit: 'm' });
-		data.addEntry('/Arm/Error', formulaType, formulas('`Arm/Position`', 'abs(`Arm/Position` - `Arm/Target`) - 2[in]'), {
+		data.addEntry('/Arm/Error', 'string', formulas('`Arm/Position`', 'abs(`Arm/Position` - `Arm/Target`) - 2[in]'), {
+			...formula,
 			unit: 'in',
 		});
 
@@ -47,22 +50,22 @@ describe('computed entries', () => {
 		// 0.1 m and 0.2 m are about 3.94 in and 7.87 in
 		expect(values[0]![1]).toBeCloseTo(0.1 / 0.0254 - 2);
 		expect(values[1]![1]).toBeCloseTo(0.2 / 0.0254 - 2);
-		expect(error.metadata).toEqual({ unit: 'in' });
+		expect(error.metadata).toEqual({ ...formula, unit: 'in' });
 	});
 
 	test('the unit is the result unit without unit metadata', () => {
 		const data = new DataSet(() => {});
 		data.addEntry('/Drive/Velocity', 'double', numbers([0, 1], [20_000, 2]), { unit: 'm/s' });
-		data.addEntry('/Drive/Accel', formulaType, formulas('derivative(`Drive/Velocity`)'));
+		data.addEntry('/Drive/Accel', 'string', formulas('derivative(`Drive/Velocity`)'), formula);
 
 		const accel = computed(data, '/Drive/Accel');
-		expect(accel.metadata).toEqual({ unit: 'm/s^2' });
+		expect(accel.metadata).toEqual({ ...formula, unit: 'm/s^2' });
 		expect(valuesOf(accel.samples).at(-1)).toEqual([20_000, 50]);
 	});
 
 	test('a missing input is named until it arrives', () => {
 		const data = new DataSet(() => {});
-		data.addEntry('/Drive/Accel', formulaType, formulas('derivative(`Drive/Velocity`)'));
+		data.addEntry('/Drive/Accel', 'string', formulas('derivative(`Drive/Velocity`)'), formula);
 		const accel = computed(data, '/Drive/Accel');
 		expect(accel.problem).toBe("`/Drive/Velocity` isn't in this source.");
 		expect(accel.samples).toHaveLength(0);
@@ -74,9 +77,9 @@ describe('computed entries', () => {
 
 	test('cycles are errors in every entry of the cycle, and entries using them name it', () => {
 		const data = new DataSet(() => {});
-		data.addEntry('/A', formulaType, formulas('`B` + 1'));
-		data.addEntry('/B', formulaType, formulas('`A` + 1'));
-		data.addEntry('/C', formulaType, formulas('`A` * 2'));
+		data.addEntry('/A', 'string', formulas('`B` + 1'), formula);
+		data.addEntry('/B', 'string', formulas('`A` + 1'), formula);
+		data.addEntry('/C', 'string', formulas('`A` * 2'), formula);
 
 		expect(computed(data, '/C').problem).toBe("`/A` can't be calculated.");
 		expect(computed(data, '/A').problem).toBe('It depends on itself.');
@@ -86,7 +89,9 @@ describe('computed entries', () => {
 	test('live samples are added as they arrive, and recalculated when inputs are shifted', () => {
 		const data = new DataSet(() => {});
 		const speed = data.addEntry('/Drive/Speed', 'double');
-		const distance = data.addEntry('/Drive/Distance', formulaType);
+		const distance = data.addEntry('/Drive/Distance', 'string', undefined, formula);
+		// Values are added without metadata, they don't turn it back into a string entry
+		expect(data.addEntry('/Drive/Distance', 'string')).toBe(distance);
 		data.addSample(distance, 0, 'integral(`Drive/Speed`)');
 		data.addSample(speed, 0, 2);
 		data.addSample(speed, 20_000, 2);
@@ -105,12 +110,12 @@ describe('computed entries', () => {
 	test('computed entries are calculated again from transferred and replayed data', () => {
 		const data = new DataSet(() => {});
 		data.addEntry('/Drive/Velocity', 'double', numbers([0, 1], [20_000, 2]), { unit: 'm/s' });
-		data.addEntry('/Drive/Accel', formulaType, formulas('derivative(`Drive/Velocity`)'));
+		data.addEntry('/Drive/Accel', 'string', formulas('derivative(`Drive/Velocity`)'), formula);
 		data.publish();
 
 		const other = new DataSet(() => {});
 		other.addTransfer(data.toTransfer());
-		expect(computed(other, '/Drive/Accel').metadata).toEqual({ unit: 'm/s^2' });
+		expect(computed(other, '/Drive/Accel').metadata).toEqual({ ...formula, unit: 'm/s^2' });
 		expect(valuesOf(computed(other, '/Drive/Accel').samples).at(-1)).toEqual([20_000, 50]);
 
 		const replay = data.copyForReplay();

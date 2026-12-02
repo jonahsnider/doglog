@@ -71,7 +71,7 @@ function unitMetadata(metadata: Readonly<Record<string, unknown>>): string | und
 }
 
 /**
- * A numeric entry calculated from other entries with a formula that was logged as a string entry of `formulaType`,
+ * A numeric entry calculated from other entries with a formula that was logged as a string entry with `formulaProperty`,
  * see the computed-entries spec. Values are calculated when they're read, and kept up to date as inputs get samples.
  */
 export class ComputedEntry implements Entry {

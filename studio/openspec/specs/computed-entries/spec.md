@@ -8,11 +8,11 @@ Define computed entries: numeric entries whose values Studio calculates from oth
 
 ### Requirement: Computed entries from logged formulas
 
-A string entry with the type `log-formula.v1` SHALL be shown as a computed entry with the same name: a numeric entry whose values are calculated from its formula. A computed entry MUST be listed in the entry browser, searched, dragged, and bound like a logged numeric entry, and its type icon MUST mark it as computed. Hovering the icon MUST show the formula. When the formula entry was logged more than once, its latest formula MUST be used for the whole source.
+A string entry with `doglog.formula` metadata of `1` SHALL be shown as a computed entry with the same name: a numeric entry whose values are calculated from its formula. A computed entry MUST be listed in the entry browser, searched, dragged, and bound like a logged numeric entry, and its type icon MUST mark it as computed. Hovering the icon MUST show the formula. When the formula entry was logged more than once, its latest formula MUST be used for the whole source.
 
 #### Scenario: Acceleration from velocity
 
-- **GIVEN** a log has `/Drive/Velocity` and `/Drive/Accel` of type `log-formula.v1` with the formula ``derivative(`Drive/Velocity`)``
+- **GIVEN** a log has `/Drive/Velocity` and a string entry `/Drive/Accel` with `doglog.formula` metadata and the formula ``derivative(`Drive/Velocity`)``
 - **THEN** the entry browser lists `/Drive/Accel` as a computed numeric entry
 - **WHEN** the user drags `/Drive/Accel` onto a graph
 - **THEN** the graph plots the velocity's rate of change
