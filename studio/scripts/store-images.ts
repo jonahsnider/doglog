@@ -136,7 +136,8 @@ const tabletScenes: Scene[] = [
 		at: shotTime,
 		prepare: async (page) => {
 			await hideEntryBrowser(page);
-			await wheel(page, [{ x: 1051, y: 530, count: 4, delta: -200 }]);
+			// Keep the floor labels clear of the controls in the short Robot pane.
+			await wheel(page, [{ x: 1051, y: 530, count: 2, delta: -200 }]);
 		},
 	},
 	{

@@ -20,7 +20,7 @@ import { scene3dNavigationHints, useSceneHintInput } from '@/widgets/use-scene-c
 
 const styles = stylex.create({
 	scene: { position: 'relative', width: '100%', height: '100%', overflow: 'hidden', touchAction: 'none' },
-	frame: { borderRadius: radiusVars['--radius-element'], outline: 'none', userSelect: 'none' },
+	frame: { isolation: 'isolate', borderRadius: radiusVars['--radius-element'], outline: 'none', userSelect: 'none' },
 	keyboardFocus: { outline: '2px solid var(--focus-outline-color)' },
 	hidden: { opacity: 0 },
 	orbit: { cursor: 'grabbing' },
@@ -28,7 +28,7 @@ const styles = stylex.create({
 	pointing: { cursor: 'pointer' },
 	crosshair: { cursor: 'crosshair' },
 	label: { pointerEvents: 'none', position: 'absolute', top: 0, left: 0, whiteSpace: 'nowrap', lineHeight: '1rem' },
-	labelText: { color: colorVars['--color-text-secondary'], fontSize: typeScaleVars['--text-supporting-size'] },
+	text: { zIndex: -1, color: colorVars['--color-text-secondary'], fontSize: typeScaleVars['--text-supporting-size'] },
 });
 
 const gridSize = 2.4;
@@ -118,7 +118,7 @@ export function Scene3d({
 	const labels = useRef<(HTMLSpanElement | null)[]>([]);
 	// Hidden until the canvas is sized and drawn, it starts at the browser's default size with the labels in the corner
 	const [drawn, setDrawn] = useState(false);
-	/** Moves the floor labels, which are drawn over the canvas, to where their positions are on screen */
+	/** Positions the floor labels under the transparent canvas, so the robot and cube can cover them */
 	const positionLabels = ({ camera, size }: RootState) => {
 		if (!drawn && size.width > 0) {
 			setDrawn(true);
@@ -288,7 +288,7 @@ export function Scene3d({
 							ref={(element) => {
 								labels.current[index] = element;
 							}}
-							{...stylex.props(styles.label, styles.labelText)}
+							{...stylex.props(styles.label, styles.text)}
 						>
 							{text}
 						</span>

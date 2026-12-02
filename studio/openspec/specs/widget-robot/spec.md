@@ -105,6 +105,11 @@ In 3D, the robot widget SHALL draw the robot at the origin, in WPILib's robot co
 - **GIVEN** a robot widget in 3D
 - **THEN** the grid's labels show which way the robot's front and left are
 
+#### Scenario: Axis labels behind controls
+
+- **WHEN** an axis label moves behind the view cube or a widget control
+- **THEN** the label does not show through the cube or control
+
 ### Requirement: 3D lighting
 
 The scene SHALL use soft lighting that stays fixed as the camera moves. Imported robot models SHALL use low-gloss shading while keeping their exported base colors, opacity, and metalness.

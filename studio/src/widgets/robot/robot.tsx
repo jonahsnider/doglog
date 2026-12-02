@@ -60,15 +60,18 @@ const styles = stylex.create({
 		alignItems: 'flex-end',
 		gap: spacingVars['--spacing-2'],
 	},
-	control: { pointerEvents: 'auto' },
-	note: {
+	// Back the translucent controls with the pane surface so floor labels can't show through them.
+	control: {
+		pointerEvents: 'auto',
 		display: 'flex',
 		minWidth: 0,
+		borderRadius: radiusVars['--radius-element'],
+		backgroundColor: colorVars['--color-background-surface'],
+	},
+	note: {
 		alignItems: 'center',
 		gap: spacingVars['--spacing-2'],
 		paddingInline: spacingVars['--spacing-1-5'],
-		borderRadius: radiusVars['--radius-element'],
-		backgroundColor: colorVars['--color-background-surface'],
 		color: colorVars['--color-text-secondary'],
 		fontSize: typeScaleVars['--text-supporting-size'],
 		lineHeight: '1rem',
@@ -199,29 +202,30 @@ export function Robot({ bindings, options, setOption }: WidgetProps) {
 					{unbound && view === '3d' && <SceneControls view="3d" visible={controls.visible} />}
 				</div>
 				<div {...stylex.props(styles.controls)}>
-					<ViewToggle
-						xstyle={styles.control}
-						view={view}
-						onChange={(next) => {
-							controls.input();
-							setOption('view', next);
-						}}
-					/>
+					<div className={`capture-invisible ${stylex.props(styles.control).className}`}>
+						<ViewToggle
+							view={view}
+							onChange={(next) => {
+								controls.input();
+								setOption('view', next);
+							}}
+						/>
+					</div>
 					{view === '3d' && robotNote !== undefined && (
 						<span {...stylex.props(styles.control, styles.note)}>{robotNote}</span>
 					)}
 					{view === '3d' && (
-						<Button
-							label="Reset view"
-							icon={<HouseIcon />}
-							size="sm"
-							xstyle={[styles.control, styles.reset]}
-							className="capture-invisible"
-							onClick={() => {
-								controls.input();
-								scene.current?.reset();
-							}}
-						/>
+						<div className={`capture-invisible ${stylex.props(styles.control, styles.reset).className}`}>
+							<Button
+								label="Reset view"
+								icon={<HouseIcon />}
+								size="sm"
+								onClick={() => {
+									controls.input();
+									scene.current?.reset();
+								}}
+							/>
+						</div>
 					)}
 				</div>
 			</div>
