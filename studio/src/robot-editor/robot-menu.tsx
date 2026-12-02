@@ -3,11 +3,11 @@ import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { HStack, Layout, LayoutContent, LayoutFooter, VStack } from '@astryxdesign/core/Layout';
+import { MoreMenu } from '@astryxdesign/core/MoreMenu';
 import { Selector } from '@astryxdesign/core/Selector';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useSelector } from '@tanstack/react-store';
 import { type SubmitEvent, useState } from 'react';
-import { AppActionMenu } from '@/components/app-context-menu';
 import { compressRobotModel } from '@/robot-editor/compress-model';
 import { addRobot, deleteRobot, editedRobot, sessionAtom } from '@/robot-editor/editor-state';
 
@@ -106,13 +106,15 @@ export function RobotMenu({
 	};
 	return (
 		<>
-			<AppActionMenu
+			<MoreMenu
 				label="Robot actions"
-				items={() => [
-					{ label: 'New robot…', onSelect: () => setDialog('new') },
+				size="sm"
+				alignment="end"
+				items={[
+					{ label: 'New robot…', onClick: () => setDialog('new') },
 					{
 						label: STUDIO_DESKTOP ? 'Compress model…' : 'Compress model',
-						disabled: model === undefined || compressing,
+						isDisabled: model === undefined || compressing,
 						description: compressing
 							? 'Compression in progress'
 							: model === undefined
@@ -120,13 +122,13 @@ export function RobotMenu({
 								: STUDIO_DESKTOP
 									? 'Save a smaller copy without changing the robot'
 									: 'Download a smaller copy without changing the robot',
-						onSelect: () => void compress(),
+						onClick: () => void compress(),
 					},
 					{
 						label: 'Delete robot…',
-						disabled: session.draft.length === 1,
+						isDisabled: session.draft.length === 1,
 						description: session.draft.length === 1 ? 'A project needs at least one robot' : undefined,
-						onSelect: () => setDialog('delete'),
+						onClick: () => setDialog('delete'),
 					},
 				]}
 			/>

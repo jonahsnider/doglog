@@ -1,5 +1,6 @@
 // The Robot editor's inspector for a part, and for nodes that aren't one, which can be made into one
 import { Button } from '@astryxdesign/core/Button';
+import { MoreMenu } from '@astryxdesign/core/MoreMenu';
 import { Selector } from '@astryxdesign/core/Selector';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useSelector } from '@tanstack/react-store';
@@ -14,7 +15,6 @@ import {
 	InspectorSection,
 	TransformFields,
 } from '@/robot-editor/inspector-fields';
-import { AppActionMenu } from '@/components/app-context-menu';
 import { isEnterKey } from '@/lib/keyboard';
 import { EntryField } from '@/robot-editor/entry-field';
 import { LimitsSection } from '@/robot-editor/limits-section';
@@ -68,20 +68,22 @@ export function PartInspector({
 			<InspectorSection
 				title="Part"
 				actions={
-					<AppActionMenu
+					<MoreMenu
 						label="Part actions"
-						items={() => [
+						size="sm"
+						alignment="end"
+						items={[
 							{
 								label: 'Reset to defaults',
 								description: "Its pivot, limits, and what it's attached to, as when it was made",
-								disabled: !model || !claims || claimed.length === 0,
-								onSelect: () => model && claims && resetPart(model, claims, robot, name, claimed, mount),
+								isDisabled: !model || !claims || claimed.length === 0,
+								onClick: () => model && claims && resetPart(model, claims, robot, name, claimed, mount),
 							},
-							'separator',
+							{ type: 'divider' },
 							{
 								label: 'Delete part',
-								destructive: true,
-								onSelect: () => {
+								variant: 'destructive',
+								onClick: () => {
 									editRobot((json) => deletePart(json, name));
 									selectionAtom.set({ nodes: [], part: undefined });
 								},
