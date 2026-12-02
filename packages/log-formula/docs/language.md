@@ -132,8 +132,9 @@ Apps can add functions, see [Add a custom function](custom-functions.md). Logged
 
 ## Logs
 
-A logged formula is a string entry of type `log-formula.v1` whose value is canonical text. The computed entry has the
-same name. Its unit is the string entry's `unit` metadata, when there is one.
+A logged formula is a string entry whose value is canonical text, with the metadata property `doglog.formula` set to
+the language version, `1`. The computed entry has the same name. Its unit is the string entry's `unit` metadata, when
+there is one.
 
-New functions and units keep the version. A change to what an existing formula means makes `log-formula.v2`, and the
+New functions and units keep the version. A change to what an existing formula means makes version `2`, and the
 library keeps reading earlier versions.
