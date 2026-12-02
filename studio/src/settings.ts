@@ -169,6 +169,10 @@ export function syncTheme(): void {
 			if (key !== appliedBackdrop) {
 				appliedBackdrop = key;
 				void invoke('set_window_backdrop', backdrop);
+				// The app shell tints the backdrop with these before the app loads, see `app-shell.tsx`
+				try {
+					localStorage.setItem(`doglog-studio:window-backdrop-${dark ? 'dark' : 'light'}`, key);
+				} catch {}
 			}
 		}
 	};

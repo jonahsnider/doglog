@@ -146,7 +146,8 @@ const removeAppShell = router.subscribe('onRendered', () => {
 
 // The window starts hidden and is shown once it's restored, then revealed after the first page paints, see
 // `window_state.rs`. Animation frames only run once it's shown, the second one is after the first page painted.
-if (STUDIO_DESKTOP) {
+// The app shell in `index.html` already revealed it when it could, see `app-shell.tsx`.
+if (STUDIO_DESKTOP && document.documentElement.dataset['shellRevealed'] === undefined) {
 	void getCurrentWindow().show();
 	const unsubscribe = router.subscribe('onRendered', () => {
 		unsubscribe();

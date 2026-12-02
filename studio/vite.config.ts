@@ -194,7 +194,7 @@ function minifyHtmlPlugin(): Plugin {
 
 /**
  * Prerenders the app shell into `index.html`, so the page paints the frame's shape before the app's script loads, see
- * `src/app-shell.tsx`. Not in the desktop app, whose window stays hidden until the app renders.
+ * `src/app-shell.tsx`. The desktop app's shell also reveals its window.
  */
 function appShellPlugin(): Plugin {
 	return {
@@ -207,7 +207,7 @@ function appShellPlugin(): Plugin {
 					'./src/app-shell.tsx',
 					{
 						resolve: { tsconfigPaths: true },
-						define: { STUDIO_DESKTOP: 'false' },
+						define: { STUDIO_DESKTOP: JSON.stringify(isDesktop) },
 						// Compiles the frame's styles to the same class names as the app's
 						plugins: [astryxStylex()],
 					},
@@ -476,7 +476,7 @@ export default defineConfig({
 		linkPreviewPlugin(),
 		startupPreloadPlugin(),
 		!isDesktop && startupChunkPlugin(),
-		!isDesktop && appShellPlugin(),
+		appShellPlugin(),
 		isDesktop && {
 			name: 'doglog-desktop-entry',
 			transformIndexHtml: {

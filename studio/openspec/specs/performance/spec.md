@@ -17,19 +17,31 @@ Studio SHALL make a 100 MB log ready to browse within about 3 seconds.
 
 ### Requirement: Immediate first paint
 
-The web app SHALL paint the shape of its frame, the sidebar and page containers without their content, as soon as the page and its stylesheets load, before the app's script runs. The shape MUST use the saved theme, color mode, and palette, and follow the saved sidebar and entry browser layout, so nothing moves or changes color when the app replaces it. Phones, whose layout differs, and the desktop app, whose window shows once the app renders, MAY skip it.
+Studio SHALL paint the shape of its frame, the sidebar and page containers without content, before the app's script runs. The shape MUST use the saved colors and transparency, and the saved sidebar and entry browser layout, so nothing moves or changes color when the app replaces it. The page MUST NOT go blank in between. Phones, whose layout differs, MAY skip it.
 
 #### Scenario: Cold start
 
-- **WHEN** the user opens Studio on the web
+- **WHEN** the user opens Studio
 - **THEN** the sidebar area and page containers paint in the saved colors before the app's script finishes loading
 - **AND** the app replaces them in place once it renders
 
 #### Scenario: Collapsed sidebar
 
 - **GIVEN** the user collapsed the sidebar
-- **WHEN** they open Studio on the web
+- **WHEN** they open Studio
 - **THEN** the first paint already has the narrow sidebar
+- **AND** in the macOS app, the page is already below the title bar's strip
+
+### Requirement: Desktop window shows with the first paint
+
+The desktop app SHALL show its window as soon as the frame's shape paints, in its restored size and position, with the window's backdrop already tinted with the theme's colors. When it can't tint the backdrop before the app loads, ex. the first launch in a color mode, it MAY show the window once the app renders instead.
+
+#### Scenario: Launch
+
+- **GIVEN** Studio ran before in the current color mode
+- **WHEN** the user opens the desktop app
+- **THEN** its window appears with the frame's shape before the app renders
+- **AND** the backdrop doesn't change color when the app renders
 
 ### Requirement: Responsive UI
 
