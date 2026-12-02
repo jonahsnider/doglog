@@ -266,6 +266,11 @@
 [data-split-hidden] {
 	display: none !important;
 }
+/* The visible panel's inline flex share is less than 1, even when its siblings are hidden. */
+[data-group]:has(> [data-split-hidden]) > [data-panel]:not([data-split-hidden]) {
+	flex-grow: 1 !important;
+}
+
 /* While a zoom animates, the zoomed pane fills the dashboard beneath the other panes as they slide, see `useZoomAnimation()` */
 [data-zooming] {
 	position: relative;
@@ -275,7 +280,8 @@
 		z-index: 1;
 		background-color: var(--color-background-surface);
 	}
-	& [data-zoom-filling] {
+	/* Position the menu wrapper, so the pane fills the dashboard and not its wrapper's old split. */
+	& [data-context-menu]:has(> [data-zoom-filling]) {
 		position: absolute;
 		inset: 0;
 		z-index: 0;
