@@ -1,0 +1,14 @@
+[
+	{
+		"relation": ["delegate_permission/common.handle_all_urls"],
+		"target": {
+			"namespace": "android_app",
+			"package_name": "studio.doglog",
+			"sha256_cert_fingerprints": [
+				"E1:A2:7F:9E:69:42:EC:83:A2:73:16:C5:61:93:B9:52:8A:CD:94:23:52:35:61:C3:7C:AB:71:E9:62:53:75:7B",
+				"EE:39:F4:50:01:12:C6:F4:CC:74:60:26:CA:8D:06:D5:49:13:50:89:85:2E:72:C6:02:6F:DD:1D:46:55:78:BC",
+				"43:14:89:36:D8:C7:C3:93:F7:76:21:6B:12:35:32:64:B8:5B:42:ED:0B:CA:F3:81:43:62:E9:27:3F:93:78:DA"
+			]
+		}
+	}
+]

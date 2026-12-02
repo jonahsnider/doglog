@@ -9,6 +9,8 @@
 	"scripts": {
 		"agent:schema": "node scripts/agent-schema.ts",
 		"analyze": "rm -rf node_modules/.rolldown && VITE_DEVTOOLS_ROLLDOWN=true vp build && vite-devtools",
+		"android:build": "pnpm android:generate && android/build/gradlew -p android/build assembleDebug",
+		"android:generate": "node scripts/generate-android.ts",
 		"astryx": "astryx",
 		"bench": "vp test bench",
 		"build": "vp build",

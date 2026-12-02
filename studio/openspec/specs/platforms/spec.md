@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define how Studio is distributed: as an installable, offline-capable website, and as a desktop app for Windows, macOS, and Linux that removes browser networking limits, and which browsers and OS versions it supports.
+Define how Studio is distributed and supported: as an installable, offline-capable website, as an Android app that opens that website, and as a desktop app for Windows, macOS, and Linux that removes browser networking limits.
 
 ## Requirements
 
@@ -74,6 +74,23 @@ The web app SHALL be an installable PWA that works offline after the first visit
 - **WHEN** a new version of the website is deployed
 - **THEN** the open tab keeps working on its current version without errors or reloads
 - **AND** Studio opens on the new version once every Studio tab and window has been closed
+
+### Requirement: Android app
+
+The Android app SHALL open the Studio web app as a verified Trusted Web Activity in a compatible browser. It MUST support live robot debugging when the browser supports local network WebSockets.
+
+#### Scenario: Open Studio from the Android launcher
+
+- **GIVEN** the app's signing certificate is associated with the Studio website
+- **WHEN** the user opens the app from the Android launcher
+- **THEN** Studio opens without a browser address bar
+
+#### Scenario: Debug a robot on Wi-Fi without internet access
+
+- **GIVEN** the user has opened Studio online before and joined the robot's Wi-Fi while cellular data is still enabled
+- **WHEN** they connect by team number or IP and allow local network access
+- **THEN** Studio shows changing robot values
+- **AND** live updates resume after the phone disconnects and rejoins the robot's Wi-Fi
 
 ### Requirement: Desktop app
 

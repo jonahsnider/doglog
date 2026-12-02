@@ -1,0 +1,24 @@
+{
+	"packageId": "studio.doglog",
+	"host": "doglog.studio",
+	"name": "DogLog Studio",
+	"startUrl": "/",
+	"display": "standalone",
+	"themeColor": "#f2f0f0",
+	"themeColorDark": "#110d0d",
+	"navigationColor": "#ffffff",
+	"navigationColorDark": "#1f1818",
+	"backgroundColor": "#ffffff",
+	"iconUrl": "https://doglog.studio/pwa-512x512.png",
+	"maskableIconUrl": "https://doglog.studio/maskable-icon-512x512.png",
+	"webManifestUrl": "https://doglog.studio/manifest.webmanifest",
+	"appVersion": "1.0.0",
+	"appVersionCode": 1,
+	"fallbackType": "customtabs",
+	"enableNotifications": false,
+	"splashScreenFadeOutDuration": 300,
+	"signingKey": {
+		"path": "./android.keystore",
+		"alias": "android"
+	}
+}
