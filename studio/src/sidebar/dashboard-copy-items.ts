@@ -5,9 +5,18 @@ import { shortcuts } from '@/commands/commands';
 import { canCopyDashboardLink, copyDashboardLink } from '@/dashboards/copy-dashboard-link';
 import type { Dashboard } from '@/dashboards/dashboards';
 import { subscribeData } from '@/data/data-store';
-import { useSource } from '@/data/source';
+import { getSource, subscribeSource } from '@/data/source';
 import { canCaptureDashboard, copyDashboardImage } from '@/desktop/capture';
 import { canExportVideo, startVideoExport } from '@/desktop/video-export';
+
+function subscribeExport(listener: () => void): () => void {
+	const unsubscribeData = subscribeData(listener);
+	const unsubscribeSource = subscribeSource(listener);
+	return () => {
+		unsubscribeData();
+		unsubscribeSource();
+	};
+}
 
 /** The copy and export section of a dashboard's sidebar menu, with a leading separator when present */
 export function useDashboardCopyItems(
@@ -15,8 +24,8 @@ export function useDashboardCopyItems(
 	router: RegisteredRouter,
 	active: boolean,
 ): (MenuAction | 'separator')[] {
-	const source = useSource();
-	const canExport = useSyncExternalStore(subscribeData, () => active && canExportVideo(dashboard, source));
+	// Only follows whether it can export, so opening a log doesn't re-render every dashboard in the sidebar
+	const canExport = useSyncExternalStore(subscribeExport, () => active && canExportVideo(dashboard, getSource()));
 	const items: MenuAction[] = [];
 	if (canCopyDashboardLink(dashboard)) {
 		items.push({
