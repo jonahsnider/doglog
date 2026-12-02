@@ -1,4 +1,5 @@
 {
 	"lib": "2027.4.0",
-	"studio": "0.0.0"
+	"studio": "0.0.0",
+	"packages/log-formula": "0.0.0"
 }

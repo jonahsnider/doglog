@@ -1,0 +1,17 @@
+{
+	"extends": ["@tsconfig/strictest", "@tsconfig/recommended"],
+	"compilerOptions": {
+		"allowImportingTsExtensions": true,
+		"erasableSyntaxOnly": true,
+		"lib": ["esnext"],
+		"module": "preserve",
+		"moduleDetection": "force",
+		"moduleResolution": "bundler",
+		"noEmit": true,
+		"resolveJsonModule": true,
+		"target": "esnext",
+		"types": ["node"],
+		"verbatimModuleSyntax": true
+	},
+	"include": ["src", "tests", "vite.config.ts"]
+}

@@ -1,0 +1,23 @@
+export { type CheckOptions, check, type Plan } from './check.ts';
+export { createEvaluator, type EvaluateOptions, type Evaluator, type Series, type TimeRange } from './evaluate.ts';
+export { builtInFunctions, defineFunction, type FormulaFunction } from './functions.ts';
+export type { FunctionState, TimeContext } from './nodes.ts';
+export {
+	type BinaryOperation,
+	type BinaryOperator,
+	type Call,
+	type Definition,
+	type EntryReference,
+	type Expression,
+	type Formula,
+	type FormulaError,
+	format,
+	type NameReference,
+	type Negation,
+	type NumberLiteral,
+	normalizePath,
+	type ParseResult,
+	parse,
+	type Span,
+} from './syntax.ts';
+export { convert, type Dimension, dimensions, parseUnit, sameDimension, type Unit } from './units.ts';

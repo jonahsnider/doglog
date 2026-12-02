@@ -1,0 +1,50 @@
+// The syntax of formulas, see `docs/language.md`. Run `pnpm grammar` after changing it to update `parser.ts`, and
+// `syntax.ts` turns the trees it parses into a `Formula`.
+
+@precedence { power @right, prefix, times @left, plus @left }
+
+@top Formula { lineEnd* (Definition lineEnd+)* expression lineEnd* }
+
+Definition { Identifier "=" expression }
+
+expression[@isGroup=Expression] {
+	NumberLiteral |
+	EntryReference |
+	Variable |
+	Call |
+	ParenthesizedExpression |
+	UnaryExpression |
+	BinaryExpression
+}
+
+NumberLiteral { Number Unit? }
+
+EntryReference { Entry Unit? }
+
+Variable { Identifier }
+
+Call { Identifier ArgList }
+
+ArgList { "(" expression ("," expression)* ")" }
+
+ParenthesizedExpression { "(" expression ")" }
+
+UnaryExpression { !prefix "-" expression }
+
+BinaryExpression {
+	expression !power "^" expression |
+	expression !times ("*" | "/") expression |
+	expression !plus ("+" | "-") expression
+}
+
+@skip { space }
+
+@tokens {
+	space { $[ \t\r]+ }
+	lineEnd { "\n" | ";" }
+	Identifier { $[a-zA-Z_] $[a-zA-Z_0-9]* }
+	Number { (@digit+ ("." @digit*)? | "." @digit+) ($[eE] $[+\-]? @digit+)? }
+	Entry { "`" (![`\\\n] | "\\" ![\n])* "`" }
+	Unit { "[" ![\]\n]* "]" }
+	"(" ")" "," "=" "+" "-" "*" "/" "^"
+}
