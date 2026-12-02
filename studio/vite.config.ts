@@ -586,6 +586,8 @@ export default defineConfig({
 		}),
 	]),
 	devtools: {
+		// Even in passive mode, the overlay intercepts the desktop app's Connect shortcut (Mod+K).
+		enabled: !isDesktop,
 		apply: 'serve',
 		embeddedVisibility: 'passive',
 	},
