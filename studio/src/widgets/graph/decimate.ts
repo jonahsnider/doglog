@@ -12,7 +12,12 @@ export type StepLine = {
 	ys: (number | null)[];
 	/** Indexes of `xs` and `ys` that are logged samples, empty when they're too dense to mark */
 	samples: number[];
+	/** The samples read to pick the points, and their lowest and highest logged values, see `wholeExtent()` */
+	read: SampleExtent;
 };
+
+/** The lowest and highest logged values of the samples from index `first` to `last` */
+export type SampleExtent = { first: number; last: number; min: number; max: number };
 
 function isSparse(count: number, pixels: number): boolean {
 	return count * sparsePixels <= pixels;
@@ -45,7 +50,8 @@ export function stepLine(
 	const first = Math.max(0, samples.indexAtOrBefore(view.start));
 	const after = samples.indexAtOrAfter(view.end);
 	const last = after < 0 ? samples.length - 1 : after;
-	const line: StepLine = { xs: [], ys: [], samples: [] };
+	const read: SampleExtent = { first, last, min: Infinity, max: -Infinity };
+	const line: StepLine = { xs: [], ys: [], samples: [], read };
 	if (last < first) {
 		return line;
 	}
@@ -84,6 +90,12 @@ export function stepLine(
 		const logged = samples.value(index);
 		if (typeof logged !== 'number' || !Number.isFinite(logged)) {
 			continue;
+		}
+		if (logged < read.min) {
+			read.min = logged;
+		}
+		if (logged > read.max) {
+			read.max = logged;
 		}
 		const value = convert(logged);
 		const time = timestamps[index]!;

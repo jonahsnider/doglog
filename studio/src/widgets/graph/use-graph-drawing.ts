@@ -98,6 +98,8 @@ export function useGraphDrawing(
 		const current = state.current;
 		const area = elements.area.current!;
 		const plotTarget = elements.plot.current;
+		// Kept up to date by the resize observer below, so drawing doesn't lay out the page again after uPlot changes it
+		let width = area.clientWidth;
 		const dots = { current: [] as number[][] };
 		const plot =
 			plotTarget && series.length > 0
@@ -108,7 +110,7 @@ export function useGraphDrawing(
 						() => {
 							const view = getViewRange();
 							const range = getTimeRange();
-							return view && range ? timeTicks(view, range.start, area.clientWidth).times : [];
+							return view && range ? timeTicks(view, range.start, width).times : [];
 						},
 						plotTop,
 						dots,
@@ -120,7 +122,6 @@ export function useGraphDrawing(
 		let drawnView = '';
 		const drawOverlays = () => {
 			const view = getViewRange();
-			const width = area.clientWidth;
 			const ruler = elements.hoverDelta.current!;
 			if (view === undefined) {
 				ruler.hidden = true;
@@ -261,7 +262,6 @@ export function useGraphDrawing(
 		const unsubscribeHover = subscribeHover(overlays.schedule);
 		// Colors are read from CSS each time the plot is drawn, so theme changes only need a redraw
 		const settings = settingsStore.subscribe(full.schedule);
-		let width = area.clientWidth;
 		const observer = new ResizeObserver(() => {
 			const size = plotTarget && { width: plotTarget.clientWidth, height: plotTarget.clientHeight };
 			const resized = size && plot && (size.width !== plot.width || size.height !== plot.height) ? size : undefined;

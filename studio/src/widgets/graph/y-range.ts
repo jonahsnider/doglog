@@ -1,6 +1,7 @@
 // How each y-axis fits the data: to what's in view, but never zoomed in so far that tiny noise fills the graph
 import { cubicBezier } from 'motion';
 import type { Samples } from '@/data/samples';
+import type { SampleExtent } from '@/widgets/graph/decimate';
 import { duration, easing, reducesMotion } from '@/lib/motion';
 
 export type Range = [min: number, max: number];
@@ -23,14 +24,20 @@ const extents = new WeakMap<Samples, Extent>();
 
 /**
  * The lowest and highest numbers in `samples`, updated as samples arrive. Starts over when the oldest samples were
- * dropped, ex. by a long live session.
+ * dropped, ex. by a long live session. Skips the samples in `read` instead of reading them again, ex. the whole log
+ * when it was just drawn in view.
  */
-export function wholeExtent(samples: Samples): Range | undefined {
+export function wholeExtent(samples: Samples, read?: SampleExtent): Range | undefined {
 	const { timestamps, length } = samples;
 	let extent = extents.get(samples);
 	if (!extent || extent.first !== timestamps[0] || extent.checked > length) {
 		extent = { first: timestamps[0] ?? 0, checked: 0, min: Infinity, max: -Infinity };
 		extents.set(samples, extent);
+	}
+	if (read && read.first <= extent.checked && read.last >= extent.checked) {
+		extent.min = Math.min(extent.min, read.min);
+		extent.max = Math.max(extent.max, read.max);
+		extent.checked = Math.min(read.last + 1, length);
 	}
 	for (let index = extent.checked; index < length; index++) {
 		const value = samples.value(index);

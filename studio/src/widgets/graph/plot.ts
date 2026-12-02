@@ -184,7 +184,7 @@ export function drawPlot(
 	const whole: Partial<Record<'y' | 'y2', Range>> = {};
 	for (const [index, line] of series.entries()) {
 		const ys = lines[index]!.ys.filter((y) => y !== null);
-		const extent = wholeExtent(line.entry.samples);
+		const extent = wholeExtent(line.entry.samples, lines[index]!.read);
 		if (fitted[index] !== true || ys.length === 0) {
 			continue;
 		}

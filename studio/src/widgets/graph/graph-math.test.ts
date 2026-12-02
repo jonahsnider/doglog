@@ -2,7 +2,7 @@ import { expect, test } from 'vite-plus/test';
 import { createSamples, type Samples } from '@/data/samples';
 import { stepLine } from '@/widgets/graph/decimate';
 import { formatTick, timeTicks } from '@/widgets/graph/ticks';
-import { fitRange, zoomedSpan } from '@/widgets/graph/y-range';
+import { fitRange, wholeExtent, zoomedSpan } from '@/widgets/graph/y-range';
 
 function samples(points: [time: number, value: number][]): Samples {
 	const result = createSamples('number');
@@ -83,6 +83,24 @@ test('the y-axis never zooms in past a share of the range across the whole sourc
 	// An entry that's small everywhere is still fit closely
 	const [smallMin, smallMax] = fitRange([-0.001, 0.001], [-0.002, 0.002]);
 	expect(smallMax - smallMin).toBeLessThan(0.003);
+});
+
+test("the whole source's range includes samples the drawn line didn't read", () => {
+	const points: [number, number][] = [
+		[0, 50],
+		[10, 1],
+		[20, 2],
+		[30, 3],
+		[40, -70],
+	];
+	const zoomed = samples(points);
+	expect(wholeExtent(zoomed, stepLine(zoomed, { start: 12, end: 22 }, 1000, 40).read)).toEqual([-70, 50]);
+
+	const whole = samples(points);
+	expect(wholeExtent(whole, stepLine(whole, { start: 0, end: 40 }, 1000, 40).read)).toEqual([-70, 50]);
+	// Samples that arrive later are read
+	whole.push(50, 99);
+	expect(wholeExtent(whole)).toEqual([-70, 99]);
 });
 
 test('zooming a y-axis stops before its labels would run out of precision or grow huge', () => {
