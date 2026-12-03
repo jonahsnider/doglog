@@ -1,0 +1,171 @@
+diff --git a/dist/esm/Match.js b/dist/esm/Match.js
+index a7856aff2d6dc634cb2f8bca97731b7713e1ecec..4ab7fdfe77ef3bad8a5ac2c4d1dda66635267190 100644
+--- a/dist/esm/Match.js
++++ b/dist/esm/Match.js
+@@ -11,7 +11,7 @@ import { isNotFound, rootRouteId } from "@tanstack/router-core";
+ import * as React$1 from "react";
+ import { isServer } from "@tanstack/router-core/isServer";
+ import { jsx, jsxs } from "react/jsx-runtime";
+-import { useSelector } from "@tanstack/react-store";
++import { useSelector } from "./useRouterSelector.js";
+ //#region src/Match.tsx
+ function renderPending(router, route) {
+ 	const PendingComponent = route?.options.pendingComponent ?? router.options.defaultPendingComponent;
+diff --git a/dist/esm/Matches.js b/dist/esm/Matches.js
+index df3e30a5931782cbeef1558b22eff0bea9b15e7a..e316cd4b146b07a4c116554fbea2d73d73083f66 100644
+--- a/dist/esm/Matches.js
++++ b/dist/esm/Matches.js
+@@ -10,7 +10,7 @@ import { rootRouteId } from "@tanstack/router-core";
+ import * as React$1 from "react";
+ import { isServer } from "@tanstack/router-core/isServer";
+ import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+-import { useSelector } from "@tanstack/react-store";
++import { useSelector } from "./useRouterSelector.js";
+ //#region src/Matches.tsx
+ /**
+ * Internal component that renders the router's active match tree with
+diff --git a/dist/esm/Scripts.js b/dist/esm/Scripts.js
+index b9455335eaa8704e70d0e20ebd2272f0ef9c132c..56f943853c3f51ee841faafa0cd2a47a76224d69 100644
+--- a/dist/esm/Scripts.js
++++ b/dist/esm/Scripts.js
+@@ -4,7 +4,7 @@ import { composeSsrBodyScripts, deepEqual, getSsrBodyScriptParts } from "@tansta
+ import { createElement } from "react";
+ import { isServer } from "@tanstack/router-core/isServer";
+ import { Fragment, jsx } from "react/jsx-runtime";
+-import { useSelector } from "@tanstack/react-store";
++import { useSelector } from "./useRouterSelector.js";
+ //#region src/Scripts.tsx
+ var routeScriptAttrs = { suppressHydrationWarning: true };
+ /**
+diff --git a/dist/esm/headContentUtils.js b/dist/esm/headContentUtils.js
+index 232efd27e37eff294abc1e9245e615e0d6fd30b9..4fe6611774fb2d06d75d4fb1694b07c7ea11c214 100644
+--- a/dist/esm/headContentUtils.js
++++ b/dist/esm/headContentUtils.js
+@@ -2,7 +2,7 @@ import { useRouter } from "./useRouter.js";
+ import { _getAssetMatches, appendUniqueUserTags, deepEqual, escapeHtml, getAssetCrossOrigin, getScriptPreloadAttrs, resolveManifestCssLink } from "@tanstack/router-core";
+ import * as React$1 from "react";
+ import { isServer } from "@tanstack/router-core/isServer";
+-import { useSelector } from "@tanstack/react-store";
++import { useSelector } from "./useRouterSelector.js";
+ //#region src/headContentUtils.tsx
+ function buildTagsFromMatches(router, nonce, matches, assetCrossOrigin) {
+ 	matches = _getAssetMatches(matches);
+diff --git a/dist/esm/not-found.js b/dist/esm/not-found.js
+index 9e2ec17efebea9a6f60fd1f5a5c50c844d30e88a..238dbb77199e2c31609ada338d0422b76e660869 100644
+--- a/dist/esm/not-found.js
++++ b/dist/esm/not-found.js
+@@ -4,7 +4,7 @@ import { isNotFound } from "@tanstack/router-core";
+ import "react";
+ import { isServer } from "@tanstack/router-core/isServer";
+ import { jsx } from "react/jsx-runtime";
+-import { useSelector } from "@tanstack/react-store";
++import { useSelector } from "./useRouterSelector.js";
+ //#region src/not-found.tsx
+ function CatchNotFound(props) {
+ 	const router = useRouter();
+diff --git a/dist/esm/useCanGoBack.js b/dist/esm/useCanGoBack.js
+index b3ebc19709f8737bf391da7e74edbbf1f9be6624..a18d1fb923d5ba1853847d1a5985b404effcb4c0 100644
+--- a/dist/esm/useCanGoBack.js
++++ b/dist/esm/useCanGoBack.js
+@@ -1,6 +1,6 @@
+ import { useRouter } from "./useRouter.js";
+ import { isServer } from "@tanstack/router-core/isServer";
+-import { useSelector } from "@tanstack/react-store";
++import { useSelector } from "./useRouterSelector.js";
+ //#region src/useCanGoBack.ts
+ function useCanGoBack() {
+ 	const router = useRouter();
+diff --git a/dist/esm/useLocation.js b/dist/esm/useLocation.js
+index 7e5736b345e089516ec3b8ce79e4da41c64c84c8..1707238129cc72ff4fcb00218959fad564b01df8 100644
+--- a/dist/esm/useLocation.js
++++ b/dist/esm/useLocation.js
+@@ -2,7 +2,7 @@
+ import { useRouter } from "./useRouter.js";
+ import { useStructuralSharing } from "./useMatch.js";
+ import { isServer } from "@tanstack/router-core/isServer";
+-import { useSelector } from "@tanstack/react-store";
++import { useSelector } from "./useRouterSelector.js";
+ //#region src/useLocation.tsx
+ /**
+ * Read the current location from the router state with optional selection.
+diff --git a/dist/esm/useMatch.js b/dist/esm/useMatch.js
+index 2c4d50063c492de3879a5080007dd0e040af77b4..bd37b1d1e808ad6a4e84a4f3abed2576b3f994da 100644
+--- a/dist/esm/useMatch.js
++++ b/dist/esm/useMatch.js
+@@ -4,7 +4,7 @@ import { useRouter } from "./useRouter.js";
+ import { invariant, replaceEqualDeep } from "@tanstack/router-core";
+ import * as React$1 from "react";
+ import { isServer } from "@tanstack/router-core/isServer";
+-import { useSelector } from "@tanstack/react-store";
++import { useSelector } from "./useRouterSelector.js";
+ //#region src/useMatch.tsx
+ var dummyMatch = {};
+ function useStructuralSharing(opts, router) {
+diff --git a/dist/esm/useRouterSelector.js b/dist/esm/useRouterSelector.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..9fa1eac5ed6c277a7d333489ac53918c50740279
+--- /dev/null
++++ b/dist/esm/useRouterSelector.js
+@@ -0,0 +1,49 @@
++"use client";
++import { useLayoutEffect, useRef, useState } from "react";
++//#region Studio patch: router store reads that follow transitions
++// `useSelector` from @tanstack/react-store uses `useSyncExternalStore`, which React always renders synchronously, so
++// the router's `React.startTransition` around committing matches still rendered the new page in the click's task.
++// Holding the snapshot in state makes store changes inside a transition render with it, and urgent renders keep the
++// committed snapshot until the transition commits, so the old page never shows the new route's state.
++function defaultCompare(a, b) {
++	return a === b;
++}
++function useSelector(source, selector = (s) => s, options) {
++	const compare = options?.compare ?? defaultCompare;
++	const [state, setState] = useState(() => ({ source, snapshot: source.get() }));
++	// Another source, ex. another route's match, is read right away like a first render
++	const snapshot = state.source === source ? state.snapshot : source.get();
++	const selected = selector(snapshot);
++	// The snapshot last checked, the selection last rendered or scheduled, and the state scheduled for it
++	const latest = useRef(void 0);
++	const check = () => {
++		const l = latest.current;
++		const next = source.get();
++		if (next === l.base) return;
++		l.base = next;
++		// Compared with the selection itself, since a selector can read more than the snapshot
++		const nextSelected = l.selector(next);
++		if (l.compare(l.selected, nextSelected)) return;
++		l.selected = nextSelected;
++		l.scheduled = { source, snapshot: next };
++		setState(l.scheduled);
++	};
++	useLayoutEffect(() => {
++		const l = (latest.current ??= {});
++		if (l.source !== source || l.scheduled === state) l.scheduled = void 0;
++		l.source = source;
++		l.selector = selector;
++		l.compare = compare;
++		// Until a scheduled snapshot renders, urgent renders show the older one and new changes compare with the scheduled
++		if (!l.scheduled) {
++			l.selected = selected;
++			l.base = snapshot;
++			// A changed selector may select something else from a newer snapshot that selected the same before
++			check();
++		}
++	});
++	useLayoutEffect(() => source.subscribe(check).unsubscribe, [source]);
++	return selected;
++}
++//#endregion
++export { useSelector };
+diff --git a/dist/esm/useRouterState.js b/dist/esm/useRouterState.js
+index 531ea9313a389e6658031196d1b185a726ec16c6..3c7db6ee194eb7e1e5e411880063eeb30f936d15 100644
+--- a/dist/esm/useRouterState.js
++++ b/dist/esm/useRouterState.js
+@@ -2,7 +2,7 @@
+ import { useRouter } from "./useRouter.js";
+ import { useStructuralSharing } from "./useMatch.js";
+ import { isServer } from "@tanstack/router-core/isServer";
+-import { useSelector } from "@tanstack/react-store";
++import { useSelector } from "./useRouterSelector.js";
+ //#region src/useRouterState.tsx
+ /**
+ * Subscribe to the router's state store with optional selection and

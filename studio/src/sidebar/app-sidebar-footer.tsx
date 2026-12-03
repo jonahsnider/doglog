@@ -1,6 +1,6 @@
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
-import { useMatchRoute } from '@tanstack/react-router';
+import { useLocation } from '@tanstack/react-router';
 import ChevronDownIcon from 'lucide-react/icons/chevron-down';
 import CircleArrowUpIcon from 'lucide-react/icons/circle-arrow-up';
 import DownloadIcon from 'lucide-react/icons/download';
@@ -43,7 +43,8 @@ export function AppSidebarFooter({
 	closing: boolean;
 	onShow: () => void;
 }) {
-	const matchRoute = useMatchRoute();
+	// Follows navigations as soon as they start, like the dashboards
+	const pathname = useLocation({ select: (location) => location.pathname });
 	const { isMobile } = useSidebar();
 	const update = useUpdate();
 	return (
@@ -87,7 +88,7 @@ export function AppSidebarFooter({
 					{expanded && (
 						<SidebarMenuItem {...expandedRow} inert={closing}>
 							<Tooltip content={<TooltipLabel label="Settings" shortcut={shortcuts.settings} />} placement="end">
-								<SidebarMenuButton size="sm" isActive={Boolean(matchRoute({ to: '/settings' }))} href="/settings">
+								<SidebarMenuButton size="sm" isActive={pathname === '/settings'} href="/settings">
 									<SettingsIcon />
 									<span>Settings</span>
 								</SidebarMenuButton>

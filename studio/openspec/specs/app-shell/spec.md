@@ -232,6 +232,17 @@ The Dashboards section SHALL always list the user's device-only dashboards, rega
 - **THEN** the selected dashboard is shown
 - **AND** the active data source and timeline cursor are unchanged
 
+### Requirement: Switching pages
+
+Selecting a page or dashboard SHALL mark it as the selected sidebar item right away, while the shown page stays on screen and keeps responding to input until the new one is ready. The new page MUST then replace it whole, never partly shown.
+
+#### Scenario: Open a large dashboard
+
+- **GIVEN** Settings is shown
+- **WHEN** the user selects a dashboard with many panes in the sidebar
+- **THEN** that dashboard is marked as the selected sidebar item in the next frame, while Settings is still shown
+- **AND** the dashboard replaces Settings with all of its panes at once
+
 ### Requirement: Unknown pages
 
 Opening a URL that matches no page SHALL show a "Page not found" empty state in the main area, with the sidebar still shown and an action that goes back to dashboards. Unknown asset paths, like missing `/assets/*` files, MUST still return a 404 status instead of the app.
