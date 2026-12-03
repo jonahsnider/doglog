@@ -1,9 +1,11 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
+import { replaceApiKey } from './apiKeys';
 import { deleteTeamDashboards } from './cloudDashboards';
 import type { Doc, Id } from './_generated/dataModel';
 import { type DatabaseReader, mutation, type MutationCtx, query } from './_generated/server';
 import { getPendingInvites } from './invites';
+import { deleteTeamRuns } from './runs';
 import { deleteTeamStorage } from './storage';
 
 export function getMembership(db: DatabaseReader, userId: Id<'users'>) {
@@ -54,10 +56,12 @@ async function deleteTeamKeyData(ctx: MutationCtx, teamId: Id<'teams'>) {
 	await deleteTeamStorage(ctx, teamId);
 }
 
-// Removes the account's membership and key grants. A former member is treated like one who never joined.
+// Removes the account's membership and key grants, and replaces the API key they could read from the team's storage.
+// A former member is treated like one who never joined.
 async function endMembership(ctx: MutationCtx, membership: Doc<'memberships'>) {
 	await ctx.db.delete('memberships', membership._id);
 	await revokeGrants(ctx, membership);
+	await replaceApiKey(ctx, membership.teamId);
 }
 
 /**
@@ -111,6 +115,7 @@ export const remove = mutation({
 		}
 		await ctx.db.delete('memberships', membership._id);
 		await deleteTeamKeyData(ctx, teamId);
+		await deleteTeamRuns(ctx, teamId);
 		await ctx.db.delete('teams', teamId);
 	},
 });

@@ -1,68 +1,81 @@
 import { expect, test } from 'vite-plus/test';
-import type { Listing } from './listing.ts';
-import { isUploaded, mergeRuns, storageRuns } from './runs.ts';
+import type { Id } from '../../../cloud/convex/_generated/dataModel';
+import type { CloudRuns, ListedFile, ListedRun } from './cloud-runs.ts';
+import { cloudRuns, isUploaded, mergeRuns, missingFiles } from './runs.ts';
 
 const q18 = 'WPILIB_20270313_231204_CAPH_Q18.wpilog';
 const q18Hoot = 'CAPH_Q18_rio_2027-03-13_23-12-04.hoot';
 const q19 = 'WPILIB_20270313_233000_CAPH_Q19.wpilog';
 
-function listing(files: [string, number][], json: Record<string, unknown> = {}): Listing {
-	return { files: files.map(([path, size]) => ({ path, size, version: '1' })), json, at: 0 };
-}
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Cloud's IDs are strings, these stand in for them
+const runId = (id: string) => id as Id<'runs'>;
+const run = (id: string, details: Partial<ListedRun> = {}): ListedRun => ({ id: runId(id), ...details });
+const file = (id: string, inRun: string | undefined, fields: Omit<ListedFile, 'id' | 'runId'>): ListedFile => ({
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Cloud's IDs are strings, these stand in for them
+	id: id as Id<'runFiles'>,
+	...(inRun === undefined ? {} : { runId: runId(inRun) }),
+	...fields,
+});
+const cloud = (runs: ListedRun[], files: ListedFile[]): CloudRuns => ({ teamId: 'team', runs, files });
+const listing = (paths: string[]) => ({ files: paths.map((path) => ({ path, size: 1, version: '1' })), at: 0 });
 
-test('reads runs, videos, and YouTube links from the folders and their files', () => {
-	const runs = storageRuns(
-		listing(
+test("reads runs, their logs, and their cameras' clips from Cloud", () => {
+	const runs = cloudRuns(
+		cloud(
+			[run('q18', { duration: 154.2, start: '2027-03-13T16:12:04-07:00', event: 'CAPH', match: 'Q18' })],
 			[
-				['2027/CAPH/Q18/doglog.json', 1],
-				[`2027/CAPH/Q18/${q18}`, 100],
-				[`2027/CAPH/Q18/${q18Hoot}`, 50],
-				['2027/CAPH/Q18/stands.mp4', 600],
-				['2027/CAPH/Q18/stands.mp4.jpg', 1],
-				['2027/CAPH/Q18/stands.mp4.doglog.json', 1],
-				['2027/CAPH/Q18/Broadcast.doglog.json', 1],
-				['2027/2027-03-13/Unsorted/phone.mov', 300],
+				file('hoot', 'q18', { kind: 'log', path: `2027/CAPH/Q18/${q18Hoot}`, size: 50 }),
+				file('log', 'q18', { kind: 'log', path: `2027/CAPH/Q18/${q18}`, size: 100 }),
+				file('teleop', 'q18', { kind: 'video', path: '2027/CAPH/Q18/teleop.mp4', camera: 'Stands', offset: -21.8 }),
+				file('auto', 'q18', { kind: 'video', path: '2027/CAPH/Q18/auto.mp4', camera: 'Stands', offset: -3.42 }),
+				file('yt', 'q18', { kind: 'video', camera: 'Broadcast', offset: 12.5, youtube: 'https://youtu.be/abc' }),
 			],
-			{
-				'2027/CAPH/Q18/doglog.json': { version: 1, duration: 154.2, logs: [q18, q18Hoot] },
-				'2027/CAPH/Q18/stands.mp4.doglog.json': { version: 1, angle: 'Stands', offset: -3.42 },
-				'2027/CAPH/Q18/Broadcast.doglog.json': {
-					version: 1,
-					angle: 'Broadcast',
-					youtube: 'https://www.youtube.com/watch?v=abcdefghijk',
-					offset: 12.5,
-				},
-			},
 		),
+		listing(['2027/CAPH/Q18/auto.mp4.jpg']),
 	);
 
-	const match = runs.find((run) => run.folder === '2027/CAPH/Q18')!;
-	expect(match).toMatchObject({ match: 'CAPH Q18', kind: 'qualification', event: 'CAPH', duration: 154.2 });
+	expect(runs).toHaveLength(1);
+	const [match] = runs;
+	expect(match).toMatchObject({
+		id: 'q18',
+		folder: '2027/CAPH/Q18',
+		match: 'CAPH Q18',
+		kind: 'qualification',
+		event: 'CAPH',
+		duration: 154.2,
+		start: Date.parse('2027-03-13T23:12:04Z'),
+	});
 	// Robot logs come before HOOT logs
-	expect(match.logs.map((log) => log.name)).toEqual([q18, q18Hoot]);
-	expect(match.videos).toEqual([
-		{
-			angle: 'Broadcast',
-			offset: 12.5,
-			youtube: 'https://www.youtube.com/watch?v=abcdefghijk',
-			sidecar: '2027/CAPH/Q18/Broadcast.doglog.json',
-		},
-		{
-			angle: 'Stands',
-			offset: -3.42,
-			file: '2027/CAPH/Q18/stands.mp4',
-			poster: '2027/CAPH/Q18/stands.mp4.jpg',
-			sidecar: '2027/CAPH/Q18/stands.mp4.doglog.json',
-		},
+	expect(match!.logs.map((log) => log.name)).toEqual([q18, q18Hoot]);
+	// Cameras in order, then a camera's clips by when they start, so the poster is from the earliest
+	expect(match!.videos.map((video) => [video.camera, video.file, video.poster])).toEqual([
+		['Broadcast', undefined, undefined],
+		['Stands', '2027/CAPH/Q18/auto.mp4', '2027/CAPH/Q18/auto.mp4.jpg'],
+		['Stands', '2027/CAPH/Q18/teleop.mp4', undefined],
 	]);
-	// A video without a log is a run of its own
-	const unsorted = runs.find((run) => run.folder === '2027/2027-03-13/Unsorted/phone.mov')!;
-	expect(unsorted.logs).toEqual([]);
-	expect(unsorted.videos.map((video) => video.file)).toEqual(['2027/2027-03-13/Unsorted/phone.mov']);
 });
 
-test('merges local runs into storage runs by log name, even when moved in storage', () => {
-	const stored = storageRuns(listing([[`misplaced/${q18}`, 100]]));
+test("a run without details starts when its log's name says, and shows its missing files", () => {
+	const [practice] = cloudRuns(
+		cloud(
+			[run('p')],
+			[
+				file('log', 'p', { kind: 'log', path: `2026/alpha-robot/2026-11-12/12-38-15/${q19}`, size: 80 }),
+				file('video', 'p', { kind: 'video', path: '2026/alpha-robot/2026-11-12/12-38-15/pit.mov', missing: true }),
+			],
+		),
+		undefined,
+	);
+	expect(practice).toMatchObject({ start: Date.parse('2027-03-13T23:30:00Z'), match: 'CAPH Q19', duration: undefined });
+	// Named by its file until Cloud has a camera for it
+	expect(missingFiles(practice!)).toMatchObject([{ camera: 'pit.mov', missing: true }]);
+});
+
+test('merges local runs into runs in Cloud by log name, even when moved in storage', () => {
+	const stored = cloudRuns(
+		cloud([run('q18')], [file('a', 'q18', { kind: 'log', path: `misplaced/${q18}`, size: 100 })]),
+		undefined,
+	);
 	const local = [
 		{
 			folder: '2027/CAPH/Q18',
@@ -89,27 +102,26 @@ test('merges local runs into storage runs by log name, even when moved in storag
 
 	const merged = mergeRuns(local, stored);
 	expect(merged).toHaveLength(2);
-	const q18Run = merged.find((run) => run.folder === 'misplaced')!;
+	const q18Run = merged.find((other) => other.id === 'q18')!;
 	expect(q18Run.logs.map((log) => [log.name, log.stored, log.path])).toEqual([
 		[q18, `misplaced/${q18}`, `/sync/2027/CAPH/Q18/${q18}`],
 		[q18Hoot, undefined, `/sync/2027/CAPH/Q18/${q18Hoot}`],
 	]);
 	// The HOOT log isn't uploaded yet
 	expect(isUploaded(q18Run)).toBe(false);
-	expect(isUploaded(merged.find((run) => run.folder === '2027/CAPH/Q19')!)).toBe(false);
+	expect(isUploaded(merged.find((other) => other.folder === '2027/CAPH/Q19')!)).toBe(false);
 });
 
-test('a video linked to a run whose logs are only on this computer is part of that run', () => {
-	const stored = storageRuns(
-		listing(
+test('a video in the folder of a run whose logs are only on this computer is part of that run', () => {
+	const stored = cloudRuns(
+		cloud(
+			[run('phone'), run('other')],
 			[
-				['2027/CAPH/Q19/phone.mov', 10],
-				['2027/2027-03-13/Unsorted/other.mov', 10],
+				file('phone', 'phone', { kind: 'video', path: '2027/CAPH/Q19/phone.mov', camera: 'Phone' }),
+				file('other', 'other', { kind: 'video', path: '2027/2027-03-13/Unsorted/other.mov' }),
 			],
-			{
-				'2027/CAPH/Q19/phone.mov.doglog.json': { version: 1, angle: 'Phone', offset: 2 },
-			},
 		),
+		undefined,
 	);
 	const local = [
 		{
@@ -123,29 +135,32 @@ test('a video linked to a run whose logs are only on this computer is part of th
 		},
 	];
 	const merged = mergeRuns(local, stored);
-	expect(merged.map((run) => [run.folder, run.videos.map((video) => video.file)])).toEqual([
-		['2027/2027-03-13/Unsorted/other.mov', ['2027/2027-03-13/Unsorted/other.mov']],
+	expect(merged.map((other) => [other.folder, other.videos.map((video) => video.file)])).toEqual([
+		['2027/2027-03-13/Unsorted', ['2027/2027-03-13/Unsorted/other.mov']],
 		['2027/CAPH/Q19', ['2027/CAPH/Q19/phone.mov']],
 	]);
 });
 
 test('runs without a date come before the rest', () => {
-	const runs = storageRuns(
-		listing([
-			[`2027/CAPH/Q18/${q18}`, 100],
-			['Videos/phone.mov', 10],
-			['2027/2027-03-14/Unsorted/pit.mov', 10],
-		]),
+	const runs = cloudRuns(
+		cloud(
+			[run('q18'), run('phone'), run('pit')],
+			[
+				file('q18', 'q18', { kind: 'log', path: `2027/CAPH/Q18/${q18}`, size: 100 }),
+				file('phone', 'phone', { kind: 'video', path: 'Videos/phone.mov' }),
+				file('pit', 'pit', { kind: 'video', path: '2027/2027-03-14/Unsorted/pit.mov' }),
+			],
+		),
+		undefined,
 	);
-	expect(runs.map((run) => run.folder)).toEqual([
-		'Videos/phone.mov',
-		'2027/2027-03-14/Unsorted/pit.mov',
-		'2027/CAPH/Q18',
-	]);
+	expect(runs.map((other) => other.id)).toEqual(['phone', 'pit', 'q18']);
 });
 
 test("a smaller copy in storage doesn't count as uploaded", () => {
-	const stored = storageRuns(listing([[`2027/CAPH/Q18/${q18}`, 60]]));
+	const stored = cloudRuns(
+		cloud([run('q18')], [file('a', 'q18', { kind: 'log', path: `2027/CAPH/Q18/${q18}`, size: 60 })]),
+		undefined,
+	);
 	const local = [
 		{
 			folder: '2027/CAPH/Q18',
@@ -157,7 +172,7 @@ test("a smaller copy in storage doesn't count as uploaded", () => {
 			videos: [],
 		},
 	];
-	const [run] = mergeRuns(local, stored);
-	expect(run!.logs[0]).toMatchObject({ size: 100, stored: undefined });
-	expect(isUploaded(run!)).toBe(false);
+	const [merged] = mergeRuns(local, stored);
+	expect(merged!.logs[0]).toMatchObject({ size: 100, stored: undefined });
+	expect(isUploaded(merged!)).toBe(false);
 });

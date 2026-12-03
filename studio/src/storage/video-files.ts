@@ -1,8 +1,8 @@
-// A video's `doglog.json` file and poster in the team's storage, see the log-storage spec's video files
+// A video's poster in the team's storage, see the log-storage spec's videos
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { type StorageClient, StorageError } from '@/storage/client';
 import { joinPath } from '@/storage/connection';
-import { encodeJson, posterPath, sidecarPath, videoFileSchema } from '@/storage/format';
+import { posterPath } from '@/storage/format';
 
 /** A local video file, from a path in the desktop app or a chosen file in the web app */
 export type LocalVideoFile = { localPath?: string; file?: File };
@@ -69,72 +69,26 @@ export async function inspectVideo(
 	}
 }
 
-async function readSidecar(storage: StorageClient, path: string): Promise<Record<string, unknown>> {
-	try {
-		const parsed: unknown = JSON.parse(new TextDecoder().decode(await storage.read(path)));
-		return typeof parsed === 'object' && parsed !== null ? Object.fromEntries(Object.entries(parsed)) : {};
-	} catch (error) {
-		if (error instanceof StorageError && (error.status === 404 || error.message.includes("doesn't exist"))) {
-			return {};
-		}
-		throw error;
-	}
-}
-
-/** Change a video's `doglog.json` file, keeping fields Studio doesn't know */
-export async function updateSidecar(
-	storage: StorageClient,
-	sidecar: string,
-	changes: { angle?: string; offset?: number; youtube?: string },
-): Promise<void> {
-	const existing = await readSidecar(storage, sidecar);
-	const next = { ...videoFileSchema.parse(existing), ...existing, ...changes, version: 1 };
-	await storage.write(sidecar, encodeJson(next), 'application/json');
-}
-
-/** Write an uploaded video's `doglog.json` file, and a frame from it as its poster */
-export async function writeVideoFiles(
-	storage: StorageClient,
-	path: string,
-	info: { angle: string; offset: number },
-	video: LocalVideoFile,
-): Promise<void> {
-	await updateSidecar(storage, sidecarPath(path), info);
+/** Save a frame from an uploaded video as its poster */
+export async function writePoster(storage: StorageClient, path: string, video: LocalVideoFile): Promise<void> {
 	const { poster } = await inspectVideo(video);
 	if (poster) {
 		await storage.write(posterPath(path), poster, 'image/jpeg');
 	}
 }
 
-/**
- * Link a video in storage to a run: move it, its poster, and its `doglog.json` file into the run's folder, and save its
- * angle and sync. A YouTube video only has its `doglog.json` file.
- */
+/** Move a video file and its poster into `folder`, returns the video's new path */
 export async function moveVideo(
 	storage: StorageClient,
-	video: { file?: string; poster?: string; sidecar?: string },
+	video: { file: string; poster?: string },
 	folder: string,
-	info: { angle: string; offset: number },
-): Promise<void> {
-	const into = (path: string) => joinPath(folder, path.split('/').at(-1)!);
-	let sidecar = video.sidecar;
-	if (video.file !== undefined) {
-		const moved = into(video.file);
-		if (moved !== video.file) {
-			await storage.rename(video.file, moved);
-			if (video.poster !== undefined) {
-				await storage.rename(video.poster, posterPath(moved));
-			}
-			if (video.sidecar !== undefined) {
-				await storage.rename(video.sidecar, sidecarPath(moved));
-			}
+): Promise<string> {
+	const moved = joinPath(folder, video.file.split('/').at(-1)!);
+	if (moved !== video.file) {
+		await storage.rename(video.file, moved);
+		if (video.poster !== undefined) {
+			await storage.rename(video.poster, posterPath(moved));
 		}
-		sidecar = sidecarPath(moved);
-	} else if (sidecar !== undefined && into(sidecar) !== sidecar) {
-		await storage.rename(sidecar, into(sidecar));
-		sidecar = into(sidecar);
 	}
-	if (sidecar !== undefined) {
-		await updateSidecar(storage, sidecar, info);
-	}
+	return moved;
 }

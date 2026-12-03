@@ -25,6 +25,8 @@ import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
+import { saveFileAs } from '@/data/export-live';
+import { groupBy } from '@/lib/group-by';
 import CircleXIcon from 'lucide-react/icons/circle-x';
 import { type SubmitEvent, useState } from 'react';
 import { ConfirmCloudDialog } from '@/cloud/confirm-cloud-action';
@@ -784,7 +786,63 @@ const styles = stylex.create({
 	selectable: { userSelect: 'text' },
 });
 
-/** The connected storage's kind and location, with admins' buttons to replace its credentials or disconnect it */
+type ListedRuns = NonNullable<FunctionReturnType<typeof api.runs.list>>;
+
+/**
+ * Everything Cloud has about the team's runs, by the paths of their files, see the log-storage spec's export runs.
+ * Files that aren't in a run yet, ex. ones another tool added without one, are listed on their own.
+ */
+function exportRuns({ runs, files }: ListedRuns): Blob {
+	const exported = (file: ListedRuns['files'][number]) => ({
+		kind: file.kind,
+		path: file.path,
+		size: file.size,
+		camera: file.camera,
+		offset: file.offset,
+		youtube: file.youtube,
+		missing: file.missing,
+	});
+	const byRun = groupBy(files, (file) => file.runId);
+	const body = {
+		version: 1,
+		exportedAt: new Date().toISOString(),
+		runs: runs.map((run) => ({
+			start: run.start,
+			duration: run.duration,
+			event: run.event,
+			match: run.match,
+			team: run.team,
+			auto: run.auto,
+			teleop: run.teleop,
+			files: (byRun.get(run.id) ?? []).map((file) => exported(file)),
+		})),
+		files: (byRun.get(undefined) ?? []).map((file) => exported(file)),
+	};
+	return new Blob([`${JSON.stringify(body, null, '\t')}\n`], { type: 'application/json' });
+}
+
+function ExportRunsButton() {
+	const runs = useQuery(api.runs.list);
+	return (
+		<Button
+			label="Export runs"
+			variant="ghost"
+			isDisabled={!runs}
+			onClick={() => {
+				if (runs) {
+					void saveFileAs(
+						exportRuns(runs),
+						'doglog-runs.json',
+						{ name: 'JSON', extensions: ['json'] },
+						'Exported runs',
+					);
+				}
+			}}
+		/>
+	);
+}
+
+/** The connected storage's kind and location, with admins' buttons to replace its credentials, export, or disconnect */
 function ConnectedStorage({ isAdmin, onReplace }: { isAdmin: boolean; onReplace: () => void }) {
 	const team = useTeamStorage();
 	const remove = useMutation(api.storage.remove);
@@ -815,6 +873,7 @@ function ConnectedStorage({ isAdmin, onReplace }: { isAdmin: boolean; onReplace:
 				{isAdmin && (
 					<HStack gap={2} wrap="wrap">
 						<Button label="Replace credentials" isDisabled={!team} onClick={onReplace} />
+						<ExportRunsButton />
 						<Button label="Disconnect" variant="ghost" onClick={() => setDisconnecting(true)} />
 					</HStack>
 				)}
@@ -825,7 +884,7 @@ function ConnectedStorage({ isAdmin, onReplace }: { isAdmin: boolean; onReplace:
 				label="Disconnect"
 				destructive
 				title="Disconnect the team’s storage?"
-				description="Members’ Studio stops reaching it. Nothing in the storage is deleted, and members may still have its credentials until you replace them."
+				description="Members’ Studio stops reaching it. Nothing in the storage or the team’s runs is deleted, and members may still have its credentials until you replace them."
 				failureMessage="Couldn’t disconnect the storage. Try again."
 				onConfirm={() => remove()}
 			/>

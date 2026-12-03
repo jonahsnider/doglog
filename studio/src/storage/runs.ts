@@ -1,113 +1,80 @@
-// The team's runs in storage, from a listing, see the log-storage spec's runs and storage is the source of truth
+// The team's runs in Cloud, see the log-storage spec's runs and Cloud keeps the runs
+import { groupBy } from '@/lib/group-by';
+import type { CloudRuns, ListedFile } from '@/storage/cloud-runs';
+import { posterPath } from '@/storage/format';
 import type { Listing } from '@/storage/listing';
-import {
-	isLogFileName,
-	isSidecar,
-	isVideoFile,
-	posterPath,
-	runFileName,
-	runFileSchema,
-	sidecarPath,
-	sidecarTarget,
-	videoFileSchema,
-} from '@/storage/format';
 import { type MatchType, parseLogName } from '@/sync/log-names';
-import { type Run, type RunVideo, compareRunLogs, compareRuns } from '@/sync/runs';
+import { type Run, type RunVideo, compareRunLogs, compareRunVideos, compareRuns } from '@/sync/runs';
 
 const matchTypes: Record<string, MatchType> = { P: 'practice', Q: 'qualification', E: 'elimination' };
 
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 const nameOf = (path: string) => path.split('/').at(-1)!;
 
-/** The runs in a storage listing, newest first */
-export function storageRuns(listing: Listing): Run[] {
-	const paths = new Set(listing.files.map((file) => file.path));
-	const folders = new Map<string, { logs: Listing['files']; videos: RunVideo[] }>();
-	const folder = (path: string) => {
-		const existing = folders.get(path);
-		if (existing) {
-			return existing;
-		}
-		const created = { logs: [], videos: [] };
-		folders.set(path, created);
-		return created;
+function runVideo(file: ListedFile, posters: ReadonlySet<string>): RunVideo {
+	return {
+		fileId: file.id,
+		camera: file.camera ?? (file.path === undefined ? 'Video' : nameOf(file.path)),
+		offset: file.offset ?? 0,
+		file: file.path,
+		youtube: file.youtube,
+		// Without a listing, ex. in the web app with SFTP storage, posters can't be shown anyway
+		poster: file.path !== undefined && posters.has(posterPath(file.path)) ? posterPath(file.path) : undefined,
+		missing: file.missing,
 	};
+}
 
-	for (const file of listing.files) {
-		const name = nameOf(file.path);
-		if (isLogFileName(name)) {
-			folder(parentOf(file.path)).logs.push(file);
-		} else if (isVideoFile(name)) {
-			const sidecar = sidecarPath(file.path);
-			const info = videoFileSchema.parse(listing.json[sidecar] ?? {});
-			folder(parentOf(file.path)).videos.push({
-				angle: paths.has(sidecar) ? info.angle : name,
-				offset: info.offset,
-				file: file.path,
-				poster: paths.has(posterPath(file.path)) ? posterPath(file.path) : undefined,
-				sidecar: paths.has(sidecar) ? sidecar : undefined,
-			});
-		} else if (isSidecar(name) && !paths.has(sidecarTarget(file.path))) {
-			// A sidecar without a video file is a YouTube video
-			const info = videoFileSchema.parse(listing.json[file.path] ?? {});
-			if (info.youtube !== undefined) {
-				folder(parentOf(file.path)).videos.push({
-					angle: info.angle,
-					offset: info.offset,
-					youtube: info.youtube,
-					sidecar: file.path,
-				});
-			}
-		}
-	}
-
+/** The team's runs in Cloud, newest first, with posters from the storage's listing */
+export function cloudRuns(cloud: CloudRuns, listing: Listing | undefined): Run[] {
+	const posters = new Set(listing?.files.map((file) => file.path));
+	const filesByRun = groupBy(
+		cloud.files.filter((file) => file.runId !== undefined),
+		(file) => file.runId!,
+	);
 	const runs: Run[] = [];
-	for (const [path, { logs, videos }] of folders) {
-		const sortedVideos = videos.toSorted((a, b) => a.angle.localeCompare(b.angle));
-		if (logs.length === 0) {
-			// Videos that aren't linked to a log are runs of their own, from the folder's date when it has one
-			for (const video of sortedVideos) {
-				const id = video.file ?? video.sidecar!;
-				runs.push({
-					folder: id,
-					start: folderDate(path) ?? 0,
-					match: undefined,
-					kind: 'other',
-					event: undefined,
-					logs: [],
-					videos: [video],
-				});
-			}
-			continue;
-		}
-
-		const info = runFileSchema.parse(listing.json[path === '' ? runFileName : `${path}/${runFileName}`] ?? {});
-		const parsed = logs.map((log) => parseLogName(nameOf(log.path)));
+	for (const info of cloud.runs) {
+		const files = filesByRun.get(info.id) ?? [];
+		const logs = files.filter((file) => file.kind === 'log' && file.path !== undefined);
+		const videos = files
+			.filter((file) => file.kind === 'video')
+			.map((file) => runVideo(file, posters))
+			.toSorted(compareRunVideos);
+		const first = logs[0]?.path ?? videos[0]?.file;
+		const folder = first === undefined ? '' : parentOf(first);
+		const parsed = logs.map((log) => parseLogName(nameOf(log.path!)));
 		const fromNames = parsed.flatMap((name) => (name ? [name.date.getTime()] : []));
-		const fromFile = info.start === undefined ? Number.NaN : Date.parse(info.start);
+		const fromDetails = info.start === undefined ? Number.NaN : Date.parse(info.start);
 		const nameMatch = parsed.find((name) => name?.match)?.match;
-		const fileMatch =
+		const detailsMatch =
 			info.match === undefined ? undefined : [info.event, info.match].filter(Boolean).join(' ').toUpperCase();
-		const match = fileMatch ?? nameMatch?.label;
+		const match = detailsMatch ?? nameMatch?.label;
 		const matchEvent = match?.split(' ').slice(0, -1).join(' ');
+		// Log names say when the run started, a date in the path is only for runs without one, ex. videos
+		const fromPath = folderDate(folder) ?? Number.POSITIVE_INFINITY;
+		const fromLogs = fromNames.length > 0 ? Math.min(...fromNames) : fromPath;
+		const start = Number.isNaN(fromDetails) ? fromLogs : fromDetails;
 		runs.push({
-			folder: path,
-			start: Number.isNaN(fromFile) ? Math.min(...fromNames, folderDate(path) ?? Number.POSITIVE_INFINITY) : fromFile,
+			id: info.id,
+			folder,
+			start: Number.isFinite(start) ? start : 0,
 			match,
 			kind: (match === undefined ? undefined : matchTypes[match.split(' ').at(-1)![0]!]) ?? 'other',
 			event:
 				info.event ??
 				(matchEvent === '' ? undefined : matchEvent) ??
 				parsed.find((name) => name?.event !== undefined)?.event,
-			logs: logs.map((log) => ({ name: nameOf(log.path), size: log.size, stored: log.path })).toSorted(compareRunLogs),
-			videos: sortedVideos,
+			logs: logs
+				.map((log) => ({
+					fileId: log.id,
+					name: nameOf(log.path!),
+					size: log.size ?? 0,
+					stored: log.path,
+					missing: log.missing,
+				}))
+				.toSorted(compareRunLogs),
+			videos,
 			duration: info.duration,
 		});
-	}
-	for (const run of runs) {
-		if (!Number.isFinite(run.start)) {
-			run.start = 0;
-		}
 	}
 	return runs.toSorted(compareRuns);
 }
@@ -134,9 +101,8 @@ export function mergeRuns(local: readonly Run[], stored: readonly Run[]): Run[] 
 		for (const log of run.logs) {
 			storedByLog.set(log.name, run);
 		}
-		if (run.logs.length === 0) {
-			const folder = parentOf(run.videos[0]!.file ?? run.videos[0]!.sidecar!);
-			videosByFolder.set(folder, [...(videosByFolder.get(folder) ?? []), run]);
+		if (run.logs.length === 0 && run.folder !== '') {
+			videosByFolder.set(run.folder, [...(videosByFolder.get(run.folder) ?? []), run]);
 		}
 	}
 
@@ -150,7 +116,7 @@ export function mergeRuns(local: readonly Run[], stored: readonly Run[]): Run[] 
 				merged.delete(videoRun);
 			}
 			const videos = [...run.videos, ...videoRuns.flatMap((videoRun) => videoRun.videos)];
-			localOnly.push({ ...run, videos: videos.toSorted((a, b) => a.angle.localeCompare(b.angle)) });
+			localOnly.push({ ...run, videos: videos.toSorted(compareRunVideos) });
 			continue;
 		}
 		const target = merged.get(match)!;
@@ -176,3 +142,9 @@ export function mergeRuns(local: readonly Run[], stored: readonly Run[]): Run[] 
 
 /** Whether every log of a run is in storage */
 export const isUploaded = (run: Run) => run.logs.every((log) => log.stored !== undefined);
+
+/** The run's files Cloud has that storage doesn't, see the log-storage spec's missing files */
+export const missingFiles = (run: Run) => [
+	...run.logs.filter((log) => log.missing === true),
+	...run.videos.filter((video) => video.missing === true),
+];

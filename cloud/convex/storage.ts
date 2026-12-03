@@ -2,6 +2,7 @@ import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server';
+import { deleteApiKeys, replaceApiKey } from './apiKeys';
 import { getMembership } from './teams';
 
 // A connection is a few hundred bytes of JSON, a private key for SFTP a few KB
@@ -70,6 +71,8 @@ export const save = mutation({
 		const existing = await getConnection(ctx.db, caller.team._id);
 		if (existing) {
 			await ctx.db.patch('storageConnections', existing._id, { keyVersion, iv, ciphertext });
+			// Whoever could read the old credentials could read the API key in storage
+			await replaceApiKey(ctx, caller.team._id);
 		} else {
 			await ctx.db.insert('storageConnections', { teamId: caller.team._id, keyVersion, iv, ciphertext });
 		}
@@ -97,7 +100,7 @@ export const reencrypt = mutation({
 	},
 });
 
-/** Disconnect the team's storage, which doesn't change anything in the storage. Admins only. */
+/** Disconnect the team's storage, which doesn't change anything in the storage or the team's runs. Admins only. */
 export const remove = mutation({
 	args: {},
 	handler: async (ctx) => {
@@ -114,4 +117,5 @@ export async function deleteTeamStorage(ctx: MutationCtx, teamId: Id<'teams'>) {
 	if (existing) {
 		await ctx.db.delete('storageConnections', existing._id);
 	}
+	await deleteApiKeys(ctx, teamId);
 }

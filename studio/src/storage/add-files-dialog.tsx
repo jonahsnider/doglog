@@ -9,9 +9,11 @@ import { useEffect, useState } from 'react';
 import { toastManager } from '@/components/toast';
 import type { ChosenFile } from '@/storage/choose-files';
 import { createStorage } from '@/storage/client';
+import { queueChanges } from '@/storage/cloud-runs';
 import { type StorageConnection, joinPath } from '@/storage/connection';
-import { angleFromName, unsortedFolder } from '@/storage/format';
+import { cameraFromName, unsortedFolder } from '@/storage/format';
 import { refreshListing } from '@/storage/listing';
+import { type RunRef, runKey, videoRunKey } from '@/storage/reconcile';
 import { teamStorageStore } from '@/storage/team-storage';
 import { addUploads } from '@/storage/uploads';
 import { inspectVideo, moveVideo } from '@/storage/video-files';
@@ -21,7 +23,7 @@ import type { Run, RunVideo } from '@/sync/runs';
 export type AddFiles = { type: 'files'; files: ChosenFile[] } | { type: 'link'; video: RunVideo };
 
 const unsorted = 'unsorted';
-/** How long a run is taken to last when its `doglog.json` file doesn't say, about a match */
+/** How long a run is taken to last when Cloud doesn't have its duration, about a match */
 const defaultRunSeconds = 180;
 const runFormat = new Intl.DateTimeFormat(undefined, {
 	weekday: 'short',
@@ -45,25 +47,32 @@ function suggestRun(runs: readonly Run[], start: number, end: number): Run | und
 }
 
 interface VideoChoice {
-	/** Run folder, or `unsorted` */
-	folder: string;
-	angle: string;
+	/** The run's `runValue()`, or `unsorted` */
+	run: string;
+	camera: string;
 	/** When the video started recording, from when it stopped and its length */
 	start: number;
 }
+
+/** Identifies a run in the run selector, runs only on this computer don't have an ID yet */
+const runValue = (run: Run) => run.id ?? `local:${run.folder}`;
+/** A run in Cloud, or the one its logs will make once they're uploaded */
+const runRef = (run: Run): RunRef => (run.id === undefined ? { key: runKey(run.folder) } : { id: run.id });
 
 /** The video's sync with a run, where a moment in the video is the moment in the log plus the offset */
 const offsetFor = (run: Run | undefined, videoStart: number) => (run ? (run.start - videoStart) / 1000 : 0);
 
 /** Move an unlinked video into a run, returns whether it worked */
-async function linkVideo(
-	connection: StorageConnection,
-	video: RunVideo,
-	folder: string,
-	info: { angle: string; offset: number },
-): Promise<boolean> {
+async function linkVideo(connection: StorageConnection, video: RunVideo, run: Run, camera: string): Promise<boolean> {
 	try {
-		await moveVideo(createStorage(connection), video, folder, info);
+		const from = video.file!;
+		const to = await moveVideo(createStorage(connection), { file: from, poster: video.poster }, run.folder);
+		queueChanges([
+			to === from
+				? { type: 'assign', file: { path: to }, run: runRef(run) }
+				: { type: 'move', from, to, run: runRef(run) },
+			{ type: 'update', file: { path: to }, camera },
+		]);
 		return true;
 	} catch (error) {
 		toastManager.add({ type: 'error', title: 'Couldn’t link the video', description: String(error) });
@@ -80,12 +89,13 @@ export function AddFilesDialog({ add, runs, onClose }: { add: AddFiles; runs: re
 	const [linkChoice, setLinkChoice] = useState<VideoChoice>(() =>
 		add.type === 'link'
 			? {
-					folder: withLogs[0]?.folder ?? unsorted,
-					// A video without a sidecar is named by its file, so suggest an angle from that instead
-					angle: add.video.sidecar === undefined ? angleFromName(add.video.angle) : add.video.angle,
+					run: withLogs[0] ? runValue(withLogs[0]) : unsorted,
+					// A video Cloud doesn't have a camera for is named by its file, so suggest one from that instead
+					camera:
+						add.video.file?.endsWith(add.video.camera) === true ? cameraFromName(add.video.camera) : add.video.camera,
 					start: 0,
 				}
-			: { folder: unsorted, angle: '', start: 0 },
+			: { run: unsorted, camera: '', start: 0 },
 	);
 	const [saving, setSaving] = useState(false);
 
@@ -99,7 +109,10 @@ export function AddFilesDialog({ add, runs, onClose }: { add: AddFiles; runs: re
 					const { duration } = await inspectVideo('file' in file ? { file: file.file } : { localPath: file.localPath });
 					const start = file.modified - (duration ?? 0) * 1000;
 					const run = duration === undefined ? undefined : suggestRun(withLogs, start, file.modified);
-					return [file.name, { folder: run?.folder ?? unsorted, angle: angleFromName(file.name), start }] as const;
+					return [
+						file.name,
+						{ run: run ? runValue(run) : unsorted, camera: cameraFromName(file.name), start },
+					] as const;
 				}),
 			);
 			if (active) {
@@ -116,12 +129,12 @@ export function AddFilesDialog({ add, runs, onClose }: { add: AddFiles; runs: re
 
 	const options = [
 		...withLogs.map((run) => ({
-			value: run.folder,
+			value: runValue(run),
 			label: run.start === 0 ? (run.match ?? run.folder) : `${run.match ?? 'Run'} · ${runFormat.format(run.start)}`,
 		})),
 		...(add.type === 'files' ? [{ value: unsorted, label: 'Unsorted, link it later' }] : []),
 	];
-	const runAt = (folder: string) => withLogs.find((run) => run.folder === folder);
+	const runAt = (value: string) => withLogs.find((run) => runValue(run) === value);
 	const ready = videos.every((file) => choices[file.name] !== undefined);
 
 	const confirm = async () => {
@@ -129,12 +142,16 @@ export function AddFilesDialog({ add, runs, onClose }: { add: AddFiles; runs: re
 			addUploads(
 				videos.map((file) => {
 					const choice = choices[file.name]!;
-					const run = runAt(choice.folder);
-					const folder = run?.folder ?? unsortedFolder(new Date(choice.start));
+					const run = runAt(choice.run);
+					const path = joinPath(run?.folder ?? unsortedFolder(new Date(choice.start)), file.name);
 					return {
 						...file,
-						path: joinPath(folder, file.name),
-						video: { angle: choice.angle.trim() || angleFromName(file.name), offset: offsetFor(run, choice.start) },
+						path,
+						video: {
+							camera: choice.camera.trim() || cameraFromName(file.name),
+							offset: offsetFor(run, choice.start),
+							run: run ? runRef(run) : { key: videoRunKey(path) },
+						},
 					};
 				}),
 			);
@@ -142,15 +159,12 @@ export function AddFilesDialog({ add, runs, onClose }: { add: AddFiles; runs: re
 			return;
 		}
 		const team = teamStorageStore.get();
-		const run = runAt(linkChoice.folder);
-		if (!team || !run) {
+		const run = runAt(linkChoice.run);
+		if (!team || !run || add.video.file === undefined) {
 			return;
 		}
 		setSaving(true);
-		const linked = await linkVideo(team.connection, add.video, run.folder, {
-			angle: linkChoice.angle.trim() || add.video.angle,
-			offset: add.video.offset,
-		});
+		const linked = await linkVideo(team.connection, add.video, run, linkChoice.camera.trim() || add.video.camera);
 		// react-doctor-disable-next-line react-doctor/no-loading-flag-reset-outside-finally -- `linkVideo()` doesn't throw
 		setSaving(false);
 		if (linked) {
@@ -169,17 +183,17 @@ export function AddFilesDialog({ add, runs, onClose }: { add: AddFiles; runs: re
 						<Selector
 							label="Run"
 							options={options}
-							value={choice.folder}
+							value={choice.run}
 							width="100%"
-							onChange={(folder) => onChange({ ...choice, folder })}
+							onChange={(run) => onChange({ ...choice, run })}
 						/>
 					</StackItem>
 					<TextInput
-						label="Angle"
+						label="Camera"
 						placeholder="Stands"
-						value={choice.angle}
+						value={choice.camera}
 						width={160}
-						onChange={(angle) => onChange({ ...choice, angle })}
+						onChange={(camera) => onChange({ ...choice, camera })}
 					/>
 				</HStack>
 			) : (
@@ -204,7 +218,7 @@ export function AddFilesDialog({ add, runs, onClose }: { add: AddFiles; runs: re
 					<LayoutContent>
 						<VStack gap={5}>
 							{add.type === 'link' &&
-								videoRow(add.video.file?.split('/').at(-1) ?? add.video.angle, linkChoice, setLinkChoice)}
+								videoRow(add.video.file?.split('/').at(-1) ?? add.video.camera, linkChoice, setLinkChoice)}
 							{videos.map((file) =>
 								videoRow(file.name, choices[file.name], (choice) =>
 									setChoices((current) => ({ ...current, [file.name]: choice })),

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define how a Cloud team keeps its logs and match videos in storage the team owns, such as an S3-compatible bucket or an SFTP server on a NAS, so every member can find, open, and add to the team's logs and videos from any device. The storage holds plain folders and files in a documented format, so the team's archive stays readable without Studio and other tools can add to it.
+Define how a Cloud team keeps its logs and match videos in storage the team owns, such as an S3-compatible bucket or an SFTP server on a NAS, so every member can find, open, and add to the team's logs and videos from any device. The storage holds the files in plain folders, so the team's archive stays readable without Studio. Cloud keeps the team's runs: which files belong to each and what Studio shows about them, such as each video's sync. Other tools can add files to storage and describe them through Cloud's API (see the cloud-api spec).
 
 ## Requirements
 
@@ -70,13 +70,15 @@ Setup SHALL happen in a dialog with three steps: choosing the kind of storage, f
 
 ### Requirement: Storage the web app can't reach
 
-S3-compatible storage at an HTTPS address SHALL work in the web and desktop apps. SFTP, and S3-compatible storage at a local network or `http://` address, SHALL work only in the desktop app, since browsers can't open SSH connections or reach local addresses from a website. For those, the web app's Logs page MUST say the team's storage needs the desktop app, with a download of it (see the log-sync spec's desktop only).
+S3-compatible storage at an HTTPS address SHALL work in the web and desktop apps. SFTP, and S3-compatible storage at a local network or `http://` address, SHALL work only in the desktop app, since browsers can't open SSH connections or reach local addresses from a website. For those, the web app MUST still show the team's runs, and MUST say the storage needs the desktop app, with a download of it, when opening a run or Files or uploading (see the log-sync spec's desktop only).
 
-#### Scenario: NAS in the pits
+#### Scenario: NAS at the school
 
-- **GIVEN** the team's storage is an SFTP server on a NAS in the pits
+- **GIVEN** the team's storage is an SFTP server on a NAS at the school
 - **WHEN** a member opens the Logs page in the web app
-- **THEN** the page says the team's storage needs the desktop app and offers to download it
+- **THEN** they see the team's runs
+- **WHEN** they open one
+- **THEN** Studio says the team's storage needs the desktop app and offers to download it
 
 ### Requirement: Check a connection
 
@@ -118,12 +120,12 @@ When saving an S3-compatible connection, the desktop app SHALL set the bucket's 
 
 ### Requirement: Credentials stay with the team
 
-The admin's Studio SHALL encrypt the connection's credentials with the team key, so Cloud can't read them, and every member's Studio MUST keep them on the device so storage works without reaching Cloud. When the team key rotates, Studio MUST encrypt the credentials with the new key. Signing out or leaving the team MUST delete the credentials and the cached storage listing from the device, but not logs in the sync folder.
+The admin's Studio SHALL encrypt the connection's credentials with the team key, so Cloud can't read them, and every member's Studio MUST keep them on the device so storage works without reaching Cloud. When the team key rotates, Studio MUST encrypt the credentials with the new key. Signing out or leaving the team MUST delete the credentials and the team's runs from the device, but not logs in the sync folder.
 
-#### Scenario: Upload at an event without internet to Cloud
+#### Scenario: Upload at practice without internet
 
 - **GIVEN** a member opened the Logs page once while online
-- **WHEN** Studio can reach the team's NAS but not Cloud
+- **WHEN** Studio can reach the team's NAS at the school but not Cloud
 - **THEN** logs still upload to the NAS
 
 #### Scenario: Leave the team
@@ -135,7 +137,7 @@ The admin's Studio SHALL encrypt the connection's credentials with the team key,
 
 ### Requirement: Removed members keep credentials
 
-Removing a member SHALL NOT revoke their access to the team's storage, since their Studio, or a copy of it, may still have the credentials. The Cloud page MUST say so when an admin removes a member while storage is connected, and MUST offer Replace credentials, which saves new credentials for the same storage after checking them.
+Removing a member SHALL NOT revoke their access to the team's storage, since their Studio, or a copy of it, may still have the credentials. The Cloud page MUST say so when an admin removes a member while storage is connected, and MUST offer Replace credentials, which saves new credentials for the same storage after checking them. Removing a member and replacing credentials also replace the team's API key (see the cloud-api spec).
 
 #### Scenario: Remove a member
 
@@ -146,7 +148,7 @@ Removing a member SHALL NOT revoke their access to the team's storage, since the
 
 ### Requirement: Every member can change storage
 
-Every member SHALL be able to upload, rename, move, and delete anything in the team's storage, the same as admins. Deleting MUST ask to confirm first, naming what will be deleted and that it can't be undone unless the storage keeps old versions.
+Every member SHALL be able to upload, rename, move, and delete anything in the team's storage, the same as admins, and Studio MUST update the team's runs in Cloud to match. Deleting MUST ask to confirm first, naming what will be deleted and that it can't be undone unless the storage keeps old versions.
 
 #### Scenario: Delete a run
 
@@ -164,9 +166,25 @@ A run SHALL be one robot log, with its parts if WPILib split it into several fil
 - **AND** a member uploaded `stands.mp4` and linked a YouTube video of the broadcast to the match
 - **THEN** CAPH Q18 is one run with two logs and two videos
 
+### Requirement: Cloud keeps the runs
+
+Cloud SHALL keep the team's runs: which files in storage belong to each run, by their paths, and what Studio shows about them, so every member sees changes as they happen without reading anything from storage. Storage MUST only hold the files, and Cloud MUST NOT keep copies of them. The team's runs in Cloud aren't encrypted, so Cloud can read them, but it MUST NOT receive the storage credentials or what's in the logs and videos.
+
+#### Scenario: A teammate uploads a match
+
+- **GIVEN** two members have the Logs page open
+- **WHEN** one of them uploads CAPH Q19
+- **THEN** CAPH Q19 shows up on the other's page right away
+
+#### Scenario: What Cloud knows about a match
+
+- **GIVEN** CAPH Q18 is in the team's storage
+- **THEN** Cloud has its file names, start time, duration, and the sync of its stands video
+- **AND** Cloud doesn't have the storage's secret key or what's in its logs and video
+
 ### Requirement: Folder layout
 
-Storage SHALL keep each run in its own folder, inside the root folder:
+Studio SHALL upload each run to its own folder, inside the root folder:
 
 - `<season>/<event>/<match>/` for a log from a field match, ex. `2027/CAPH/Q18/`
 - `<season>/<date>/<time>/` for other logs, ex. `2027/2027-03-13/14-02-04/`
@@ -180,64 +198,130 @@ The season is the year the log started. Dates and times MUST be in the time zone
 - **WHEN** it uploads the log
 - **THEN** the log goes in `2027/2027-03-09/18-15-00/`, even though its file name says March 10 in UTC
 
-### Requirement: Run file
+### Requirement: Run details
 
-Each run folder with a log SHALL have a `doglog.json` file describing the run, written by whoever uploads its log, with `version`, the run's `start` time with its UTC offset, `duration` in seconds, `event` and `match` for field matches, `team`, whether it has `auto` and `teleop`, and its `logs` by file name. Studio MUST work out these values when it uploads the log, so it never needs to read a log to list the run.
+For each run with a log, Cloud SHALL keep its start time with its UTC offset, its duration in seconds, the event and match of a field match, the team number, and whether it has auto and teleop. Studio MUST work these out when it uploads a log, so listing the team's runs never reads a log. For logs Studio didn't upload, Studio MUST show what their names and paths say until a member opens the run, then work out the rest from the downloaded logs and save it to Cloud.
 
-#### Scenario: Run file for a match
+#### Scenario: Upload a match
 
-- **WHEN** Studio uploads the log of CAPH Q18
-- **THEN** `2027/CAPH/Q18/doglog.json` is `{ "version": 1, "start": "2027-03-13T16:12:04-07:00", "duration": 154.2, "event": "CAPH", "match": "Q18", "team": 581, "auto": true, "teleop": true, "logs": ["WPILIB_20270313_231204_CAPH_Q18.wpilog", "CAPH_Q18_rio_2027-03-13_23-12-04.hoot"] }`
+- **WHEN** Studio uploads the logs of CAPH Q18
+- **THEN** Cloud has CAPH Q18 starting at 2027-03-13T16:12:04-07:00, lasting 154.2 seconds, for team 581, with auto and teleop
 
-### Requirement: Video files
+#### Scenario: Log from another tool
 
-Each video in a run SHALL have a `<video>.doglog.json` file next to it, with `version`, an `angle` name such as "Stands" or "Broadcast", and its sync `offset` in seconds, where a moment in the video is the moment in the run's log plus the offset. Uploading a video file MUST also save a frame from it as `<video>.jpg` for its run's row. A YouTube video SHALL be a `<angle>.doglog.json` file with its `youtube` link and no video file, using YouTube's thumbnail for its run's row.
+- **GIVEN** another tool uploaded `WPILIB_20270313_233512_CAPH_Q21.wpilog` without its duration
+- **WHEN** a member opens the Logs page
+- **THEN** CAPH Q21 is in the timeline without a duration
+- **WHEN** a member opens CAPH Q21
+- **THEN** its duration shows in every member's timeline
+
+### Requirement: Videos
+
+Cloud SHALL keep each video's camera name, such as "Stands" or "Broadcast", and its sync offset in seconds, where a moment in the video is the moment in the run's log plus the offset. Uploading a video file MUST also save a frame from it as `<video>.jpg` next to it in storage, shown on its run's row. A YouTube video SHALL only be in Cloud, with its link, and use YouTube's thumbnail for its run's row.
 
 #### Scenario: Video file
 
 - **WHEN** a member uploads `stands.mp4` to CAPH Q18 and syncs it
-- **THEN** the run folder has `stands.mp4`, `stands.mp4.jpg`, and `stands.mp4.doglog.json` with `{ "version": 1, "angle": "Stands", "offset": -3.42 }`
+- **THEN** the run's folder has `stands.mp4` and `stands.mp4.jpg`
+- **AND** Cloud has the video as Stands with an offset of -3.42 seconds
 
 #### Scenario: Broadcast
 
 - **WHEN** a member adds a YouTube link to CAPH Q18 as Broadcast
-- **THEN** the run folder has `Broadcast.doglog.json` with `{ "version": 1, "angle": "Broadcast", "youtube": "https://www.youtube.com/watch?v=…", "offset": 12.5 }`
+- **THEN** Cloud has the video as Broadcast with its link and an offset of 12.5 seconds
+- **AND** nothing is added to storage
 
-### Requirement: Storage is the source of truth
+### Requirement: Clips from one camera
 
-The folders and files in storage SHALL be the only record of the team's runs. Studio MUST show runs that other tools or people added, reading what it needs from `doglog.json` files or, without one, from the log's file name. When Studio rewrites a `doglog.json` file, it MUST keep fields it doesn't know.
+A camera MAY record several clips of one run. Each clip SHALL be its own video with the same camera and its own offset.
 
-#### Scenario: Files added by another tool
+#### Scenario: Several clips from one camera
 
-- **GIVEN** another tool added `2027/CAPH/Q21/` with a log, a video, and their `doglog.json` files
+- **GIVEN** the stands camera stopped between auto and teleop of CAPH Q18
+- **WHEN** a member uploads `stands-auto.mp4` and `stands-teleop.mp4` to CAPH Q18 as Stands and syncs them
+- **THEN** Cloud has both videos as Stands, one with an offset of -3.42 seconds and the other -21.8 seconds
+
+### Requirement: Find changes in storage
+
+Studio SHALL list the storage to find changes made outside Studio and Cloud's API, such as in the provider's console, and save them to Cloud. It MUST list the storage when the Logs page opens, when its window is focused, and after it uploads something. Only a complete listing MUST change the team's runs, and a listing that fails partway MUST NOT change anything.
+
+#### Scenario: Listing fails partway
+
+- **GIVEN** the NAS goes offline while Studio is listing it
+- **WHEN** the listing stops partway
+- **THEN** no file shows as missing, and the team's runs don't change
+
+### Requirement: Group files found in storage
+
+A file Studio finds in storage that Cloud doesn't have SHALL join a run with the files in its folder, following Runs, or start a new run. A new run MUST start at the time in its log names or, without one, at a date anywhere in its path.
+
+#### Scenario: Another layout
+
+- **GIVEN** someone uploaded a WPILOG and a HOOT log of the same practice to `2026/alpha-robot/2026-11-12/12-38-15/` in the provider's console
 - **WHEN** a member opens the Logs page
-- **THEN** CAPH Q21 is in the timeline with its video
+- **THEN** they're one run, started at the time in the logs' names
 
-#### Scenario: Fields from another tool
+#### Scenario: Every log in one folder
 
-- **GIVEN** a video's `doglog.json` file has a `confidence` field Studio doesn't use
-- **WHEN** a member changes the video's sync in Studio
-- **THEN** the file keeps its `confidence` field
+- **GIVEN** a tool uploads every log to `logs/`
+- **WHEN** a member opens the Logs page
+- **THEN** each robot log is its own run, with the HOOT logs that overlap it
 
-### Requirement: Finding runs
+### Requirement: Files moved outside Studio
 
-Each device SHALL find the team's runs by listing the storage, and MUST keep what it read on the device, reading a `doglog.json` file again only when the listing shows it changed. Studio MUST list the storage again when the Logs page opens, when its window is focused, every minute while the page is shown, and after it uploads something. Without a connection, the Logs page MUST show the runs it listed last, and say when.
+When a listing no longer has a path Cloud has, but has a file with the same name and size at a new path, Studio SHALL treat it as moved. It MUST keep what Cloud has about the file and move it to the run that fits its new folder.
 
-#### Scenario: A teammate uploads a match
+#### Scenario: Moved in the provider's console
 
-- **GIVEN** two members have the Logs page open
-- **WHEN** one of them uploads CAPH Q19
-- **THEN** CAPH Q19 shows up on the other's page within a minute
+- **GIVEN** `stands.mp4` is synced to CAPH Q18
+- **WHEN** someone moves it to the `2027/CAPH/Q19/` folder in the provider's console, and a member opens the Logs page
+- **THEN** the video is in CAPH Q19 with the same camera and sync
+
+### Requirement: Missing files
+
+A file Cloud has that a complete listing doesn't SHALL show as missing, and Studio MUST NOT remove it from Cloud on its own. A run with some files missing MUST show a warning on its row, and opening it MUST open the logs still in storage and name the missing ones. A run with every file missing MUST stay in the timeline, marked missing. Files deleted in Studio MUST be removed from Cloud too, so they never show as missing.
+
+#### Scenario: Deleted in the provider's console
+
+- **GIVEN** someone deleted `stands.mp4` from CAPH Q18 in the provider's console
+- **WHEN** a member opens the Logs page
+- **THEN** CAPH Q18's row warns that a file is missing, and opening CAPH Q18 opens its logs without the video
+
+### Requirement: Remove missing files
+
+Members SHALL be able to remove missing files and runs from Cloud, one at a time or many at once, after confirming. A missing file's menu MUST offer to remove it, and explain that putting it back at its path, or at another path with the same name and size, fixes it instead.
+
+#### Scenario: Remove a missing video
+
+- **GIVEN** `stands.mp4` in CAPH Q18 is missing
+- **WHEN** a member opens its menu
+- **THEN** it explains how to fix the missing file and offers to remove it from Cloud
+
+#### Scenario: Clear out an old season
+
+- **GIVEN** an admin deleted the `2025` folder in the provider's console
+- **WHEN** a member filters the timeline to missing runs, selects every run from 2025, and removes them
+- **THEN** Studio asks to confirm, naming how many runs it will remove, before removing them from Cloud
+
+### Requirement: Changes without Cloud
+
+Studio SHALL keep changes to the team's runs that it can't save to Cloud yet, including the files it uploaded to storage, and save them once it reaches Cloud, even after Studio restarts, in the desktop and web apps. When two members changed the same thing, the last change saved MUST win. Without a connection to Cloud, the Logs page MUST show the runs it had last, and say when.
+
+#### Scenario: Practice without internet
+
+- **GIVEN** the team's storage is a NAS at the school, which has no internet
+- **WHEN** a member uploads logs to the NAS and syncs a video, closes Studio, and opens it again at home
+- **THEN** the logs and the video's sync show up for the rest of the team
 
 ### Requirement: Runs timeline
 
-The Logs page SHALL show every run from the sync folder and from storage in one timeline, newest first, grouped by day with each day's events. Each run MUST be one row showing a frame from its first video when it has one, its match or start time, its duration, and how many WPILOGs, HOOT logs, and videos it has. A run that's only on this computer MUST show that it isn't uploaded yet, and a run that's uploading MUST show its progress. Runs that are already in storage MUST NOT show a status.
+The Logs page SHALL show every run from the sync folder and from Cloud in one timeline, newest first, grouped by day with each day's events. Each run MUST be one row showing a frame from its first video when it has one, its match or start time, its duration, and how many WPILOGs, HOOT logs, and videos it has. A run that's only on this computer MUST show that it isn't uploaded yet, and a run that's uploading MUST show its progress. Runs that are already in storage MUST NOT show a status.
 
 #### Scenario: Offline at an event
 
 - **GIVEN** the laptop synced CAPH Q14, Q17, and Q18 without internet
 - **WHEN** the user opens the Logs page
-- **THEN** those runs show as not uploaded, next to the runs listed from storage before going offline
+- **THEN** those runs show as not uploaded, next to the team's runs from before going offline
 
 #### Scenario: A video without a date
 
@@ -247,7 +331,7 @@ The Logs page SHALL show every run from the sync folder and from storage in one 
 
 ### Requirement: Search and filter runs
 
-The timeline SHALL have a search field matching event, match, date, and file names, and filters for event, kind of run (qualification, elimination, practice match, or other), and runs with video.
+The timeline SHALL have a search field matching event, match, date, and file names, and filters for event, kind of run (qualification, elimination, practice match, or other), runs with video, and runs with missing files.
 
 #### Scenario: Find a match
 
@@ -272,7 +356,7 @@ Opening a run SHALL add its logs to the window as sources, like opening them one
 
 ### Requirement: Files
 
-The Logs page SHALL have a Files view of the folders and files in the team's storage, where members can browse, upload files to any folder, create folders, rename, move, and delete (see Every member can change storage). It MUST only be offered while the team's storage is connected.
+The Logs page SHALL have a Files view of the folders and files in the team's storage, where members can browse, upload files to any folder, create folders, rename, move, and delete (see Every member can change storage). It MUST only be offered while the team's storage is connected, and MUST NOT show the `.doglog` folder (see the cloud-api spec's team API key).
 
 #### Scenario: Move a misplaced log
 
@@ -280,25 +364,35 @@ The Logs page SHALL have a Files view of the folders and files in the team's sto
 - **WHEN** a member drags it to the right run's folder in Files
 - **THEN** the log moves there, and the timeline shows it in the right run
 
-### Requirement: Link to a run or file
+### Requirement: Link to a run
 
-Members SHALL be able to copy a link to a run in storage, or to any folder or file in Files, from its menu. Links MUST name the path relative to the root folder, ex. `https://doglog.studio/logs/2027/CAPH/Q18`, without credentials. Opening a link to a run or log SHALL open it like the timeline does, and a link to anything else SHALL show its folder in Files. Signed-out users MUST sign in first, and a link to something moved, deleted, or from another team MUST say it couldn't be opened.
+Members SHALL be able to copy a link to a run in Cloud from its menu. The link MUST name the run's ID in Cloud, followed by its match or start time, ex. `https://doglog.studio/runs/<id>/CAPH-Q18`, so it keeps working after its files move. Opening it SHALL open the run like the timeline does. Signed-out users MUST sign in first, and a link to a run removed from Cloud or from another team MUST say it couldn't be opened.
 
 #### Scenario: Share a match with a teammate
 
-- **GIVEN** CAPH Q18 is in the team's storage
+- **GIVEN** CAPH Q18 is in Cloud
 - **WHEN** a member copies its link and a teammate opens it
 - **THEN** the teammate's Studio opens CAPH Q18's logs
 
-#### Scenario: Link to a video
+#### Scenario: Link to a run whose files moved
 
-- **WHEN** a teammate opens a link to `2027/CAPH/Q18/stands.mp4`
-- **THEN** Files shows the `2027/CAPH/Q18` folder
+- **GIVEN** a member copied CAPH Q18's link
+- **WHEN** its files are moved to another folder, and a teammate opens the link
+- **THEN** the teammate's Studio opens CAPH Q18's logs from their new folder
 
 #### Scenario: Run only on this computer
 
 - **GIVEN** CAPH Q19 was synced but isn't uploaded yet
 - **THEN** its menu doesn't offer to copy a link
+
+### Requirement: Link to a file or folder
+
+Members SHALL be able to copy a link to any folder or file in Files from its menu. The link MUST name its path relative to the root folder, ex. `https://doglog.studio/logs/2027/CAPH/Q18/stands.mp4`, without credentials. Opening a link to a log SHALL open its run like the timeline does, and a link to anything else SHALL show its folder in Files. Signed-out users MUST sign in first, and a link to something moved, deleted, or from another team MUST say it couldn't be opened.
+
+#### Scenario: Link to a video
+
+- **WHEN** a teammate opens a link to `2027/CAPH/Q18/stands.mp4`
+- **THEN** Files shows the `2027/CAPH/Q18` folder
 
 ### Requirement: Upload logs and videos
 
@@ -325,3 +419,13 @@ Uploads SHALL send big files in parts, so an upload that stops, ex. from losing 
 - **GIVEN** a 600 MB video is 70% uploaded
 - **WHEN** the connection drops and comes back
 - **THEN** the upload continues from about 70%
+
+### Requirement: Export runs
+
+Admins SHALL be able to download, from the Cloud page, one JSON file with everything Cloud has about the team's runs: their files' paths, run details, and videos' cameras, sync, and YouTube links. The file MUST name the version of its format, so other tools can read it. Studio MUST NOT offer to import it.
+
+#### Scenario: Keep the archive without Cloud
+
+- **GIVEN** a team is leaving Cloud
+- **WHEN** an admin exports the team's runs
+- **THEN** the downloaded file has the sync of every video in storage, by its path

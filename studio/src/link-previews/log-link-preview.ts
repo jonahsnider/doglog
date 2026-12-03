@@ -1,7 +1,10 @@
-// Links to runs and files in the team's storage, ex. `/logs/2027/CAPH/Q18`, see the log-storage spec's link to a run or
-// file and the link-previews spec's log link preview. Shared with Cloud and Studio's Worker, so it only uses the path.
+// Links to runs in Cloud, ex. `/runs/<id>/CAPH-Q18`, and to files in the team's storage, ex. `/logs/2027/CAPH/Q18`, see
+// the log-storage spec's link to a run and link to a file or folder, and the link-previews spec's log link preview.
+// Shared with Cloud and Studio's Worker, so it only uses the path.
 
 const prefix = '/logs/';
+const runPrefix = '/runs/';
+const runIdPattern = /^[0-9a-z]{20,64}$/u;
 const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/u;
 const timePattern = /^(\d{2})-(\d{2})-(\d{2})$/u;
 // Times in folder names are already in the uploader's time zone, so they're formatted as UTC to show them as written
@@ -35,6 +38,34 @@ export function logLinkTarget(pathname: string): string | undefined {
 		// Not valid percent-encoding
 		return undefined;
 	}
+}
+
+/** The link's path on Studio's site for a run, with its match or start time so its preview can show it */
+export function runLinkPathname(id: string, label: string): string {
+	return `${runPrefix}${id}/${encodeURIComponent(label)}`;
+}
+
+/** The run a link's path points to, `undefined` for other paths */
+export function runLinkTarget(pathname: string): { id: string; label: string } | undefined {
+	if (!pathname.startsWith(runPrefix)) {
+		return undefined;
+	}
+	const [id = '', label = ''] = pathname.slice(runPrefix.length).split('/');
+	try {
+		return runIdPattern.test(id) ? { id, label: decodeURIComponent(label) } : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** A run's preview, from the end of its link, ex. `CAPH-Q18` is CAPH Q18 and `2027-03-13_14-02-04` its time */
+export function runLinkPreview(label: string): { label: string; title: string } {
+	const [date = '', time] = label.split('_');
+	const title =
+		time !== undefined && datePattern.test(date) && timePattern.test(time)
+			? folderTitle([date.slice(0, 4), date, time])
+			: label.replaceAll('-', ' ');
+	return { label: 'Shared run', title: title.trim() === '' ? 'Run' : title };
 }
 
 /** What a folder in the storage's folder layout holds, ex. `CAPH Q18` for `2027/CAPH/Q18` */

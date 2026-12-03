@@ -8,6 +8,7 @@ import TriangleAlertIcon from 'lucide-react/icons/triangle-exclamation-point';
 import type { LucideIcon } from 'lucide-react/types';
 import type { ReactNode } from 'react';
 import { TextMorph } from '@/components/text-morph';
+import { DownloadButton } from '@/desktop/download-button';
 import { useTeamStorage } from '@/storage/team-storage';
 import { type UploadStatus, useUploadStatus } from '@/storage/uploads';
 import { formatSize, logLabel } from '@/sync/format';
@@ -72,7 +73,9 @@ export function UploadRow() {
 			detail={detail}
 			progress={status.type === 'uploading' ? { value: status.uploaded, max: status.size } : undefined}
 			actions={
-				status.type === 'desktop-only' ? undefined : (
+				status.type === 'desktop-only' ? (
+					<DownloadButton size="sm" />
+				) : (
 					<IconButton
 						label={uploadsEnabled ? 'Pause uploads' : 'Resume uploads'}
 						tooltip={uploadsEnabled ? 'Pause uploads' : 'Resume uploads'}

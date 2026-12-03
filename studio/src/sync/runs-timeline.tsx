@@ -1,3 +1,5 @@
+// oxlint-disable max-lines -- The timeline's rows, search, and menus share its helpers
+import { Button } from '@astryxdesign/core/Button';
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Spinner } from '@astryxdesign/core/Spinner';
@@ -13,6 +15,7 @@ import * as stylex from '@stylexjs/stylex';
 import ClockIcon from 'lucide-react/icons/clock';
 import CloudUploadIcon from 'lucide-react/icons/cloud-upload';
 import SearchIcon from 'lucide-react/icons/search';
+import TriangleAlertIcon from 'lucide-react/icons/triangle-alert';
 import type { LucideIcon } from 'lucide-react/types';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { type ReactNode, useRef, useState } from 'react';
@@ -24,7 +27,7 @@ import { useMobileLayout } from '@/lib/mobile-layout';
 import { youtubeId } from '@/storage/format';
 import { runMenu } from '@/storage/log-links';
 import { useStorageUrl } from '@/storage/media';
-import { isUploaded } from '@/storage/runs';
+import { isUploaded, missingFiles } from '@/storage/runs';
 import type { UploadStatus } from '@/storage/uploads';
 import { matchIcons } from '@/sync/match-icons';
 import type { Run } from '@/sync/runs';
@@ -61,12 +64,20 @@ function formatDuration(seconds: number): string {
 	return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 
-/** Whether a run is uploading or isn't uploaded yet, runs that are already uploaded show nothing */
+/**
+ * Whether a run is uploading, isn't uploaded yet, or has files missing from storage. Runs that are uploaded show
+ * nothing.
+ */
 function runBadge(
 	run: Run,
 	hasStorage: boolean,
 	upload: UploadStatus,
 ): { icon: LucideIcon; label: string } | undefined {
+	const missing = missingFiles(run).length;
+	if (missing > 0) {
+		const all = missing === run.logs.length + run.videos.length;
+		return { icon: TriangleAlertIcon, label: all ? 'Missing' : `${missing} missing` };
+	}
 	if (!hasStorage || run.logs.length === 0) {
 		return undefined;
 	}
@@ -76,6 +87,9 @@ function runBadge(
 	}
 	return isUploaded(run) ? undefined : { icon: ClockIcon, label: 'Not uploaded' };
 }
+
+/** Identifies a run in the timeline, runs only on this computer don't have an ID in Cloud */
+const runId = (run: Run) => run.id ?? `local:${run.folder}`;
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
@@ -107,6 +121,7 @@ function RunRow({
 	upload,
 	isOpening,
 	onOpen,
+	onRemoveMissing,
 }: {
 	run: Run;
 	hasThumbnail: boolean;
@@ -114,17 +129,18 @@ function RunRow({
 	upload: UploadStatus;
 	isOpening: boolean;
 	onOpen: (run: Run) => void;
+	onRemoveMissing: ((runs: Run[]) => void) | undefined;
 }) {
 	const matchIcon = run.kind === 'other' ? undefined : matchIcons[run.kind];
 	// A video that isn't linked to a log only knows its day, from its `Unsorted` folder
 	const time = run.logs.length === 0 || run.start === 0 ? undefined : timeFormat.format(run.start);
-	const name = run.match ?? time ?? run.videos[0]?.angle ?? '';
+	const name = run.match ?? time ?? run.videos[0]?.camera ?? '';
 	const badge = runBadge(run, hasStorage, upload);
-	const menu = runMenu(run, hasStorage);
+	const menu = runMenu(run, onRemoveMissing);
 	return (
 		<ListItem
 			// Tells the timeline's context menu which run was right-clicked
-			data-run={run.folder}
+			data-run={runId(run)}
 			onClick={() => onOpen(run)}
 			startContent={hasThumbnail ? <Thumbnail run={run} /> : undefined}
 			label={
@@ -181,6 +197,7 @@ export function RunsTimeline({
 	opening,
 	tools,
 	onOpen,
+	onRemoveMissing,
 }: {
 	runs: readonly Run[];
 	hasStorage: boolean;
@@ -189,6 +206,8 @@ export function RunsTimeline({
 	opening?: Run;
 	tools?: ReactNode;
 	onOpen: (run: Run) => void;
+	/** Remove runs' missing files from Cloud, after confirming */
+	onRemoveMissing?: (runs: Run[]) => void;
 }) {
 	const events = [...new Set(runs.flatMap((run) => (run.event === undefined ? [] : [run.event])))].toSorted();
 	const { config, applyFilters } = usePowerSearchConfig([
@@ -196,6 +215,7 @@ export function RunsTimeline({
 		{ key: 'event', type: 'enum', label: 'Event', enumValues: events.map((event) => ({ value: event, label: event })) },
 		{ key: 'kind', type: 'enum', label: 'Kind', enumValues: kinds },
 		{ key: 'video', type: 'boolean', label: 'Has video' },
+		{ key: 'missing', type: 'boolean', label: 'Has missing files' },
 		{ key: 'files', type: 'string_list', label: 'File name' },
 	] as const);
 	const [filters, setFilters] = useState<readonly PowerSearchFilter[]>([]);
@@ -213,11 +233,13 @@ export function RunsTimeline({
 			event: run.event ?? '',
 			kind: run.kind,
 			video: run.videos.length > 0,
+			missing: missingFiles(run).length > 0,
 			files,
 			run,
 		};
 	});
 	const shown = applyFilters(filters, fields).map(({ run }) => run);
+	const shownMissing = shown.filter((run) => missingFiles(run).length > 0);
 	const days = new Map<string, Run[]>();
 	for (const run of shown) {
 		const day = run.start === 0 ? 'No date' : dayFormat.format(run.start);
@@ -241,6 +263,14 @@ export function RunsTimeline({
 						endContent={!mobile && filters.length === 0 ? <Shortcut hotkey={shortcuts.searchRuns} /> : undefined}
 					/>
 				</StackItem>
+				{onRemoveMissing && filters.length > 0 && shownMissing.length > 0 && (
+					<Button
+						label={`Remove missing files from ${count(shownMissing.length, 'run')}…`}
+						variant="ghost"
+						size="sm"
+						onClick={() => onRemoveMissing(shownMissing)}
+					/>
+				)}
 			</HStack>
 			{shown.length === 0 && (
 				<Text color="secondary">{runs.length === 0 ? 'No runs yet' : 'No runs match the search'}</Text>
@@ -248,9 +278,9 @@ export function RunsTimeline({
 			<AppContextMenu
 				label="Run actions"
 				items={(target) => {
-					const folder = target.closest<HTMLElement>('[data-run]')?.dataset['run'];
-					const run = shown.find((other) => other.folder === folder);
-					return run ? runMenu(run, hasStorage) : [];
+					const id = target.closest<HTMLElement>('[data-run]')?.dataset['run'];
+					const run = shown.find((other) => runId(other) === id);
+					return run ? runMenu(run, onRemoveMissing) : [];
 				}}
 			>
 				<VStack gap={6}>
@@ -276,14 +306,15 @@ export function RunsTimeline({
 							>
 								{dayRuns.map((run) => (
 									<RunRow
-										key={run.folder}
+										key={runId(run)}
 										run={run}
 										// Only days with a video make room for frames, so days of practice runs stay compact
 										hasThumbnail={hasVideo}
 										hasStorage={hasStorage}
 										upload={upload}
-										isOpening={run.folder === opening?.folder}
+										isOpening={opening !== undefined && runId(run) === runId(opening)}
 										onOpen={onOpen}
+										onRemoveMissing={onRemoveMissing}
 									/>
 								))}
 							</List>

@@ -22,11 +22,13 @@ export default defineSchema({
 	// keyVersion is unset until the creator's Studio publishes the first team key. rotationPending is set when a
 	// membership ends, until a remaining member's Studio publishes a fresh key. defaults are settings every member's
 	// Studio uses until they set their own.
+	// apiKeyNeeded is set when the team's API key must be replaced, until a member's Studio writes a new one to storage.
 	teams: defineTable({
 		name: v.string(),
 		defaults: v.optional(v.object({ teamNumber: v.optional(v.number()) })),
 		keyVersion: v.optional(v.number()),
 		rotationPending: v.optional(v.literal(true)),
+		apiKeyNeeded: v.optional(v.literal(true)),
 	}),
 	memberships: defineTable(
 		v.union(
@@ -82,6 +84,47 @@ export default defineSchema({
 		iv: v.bytes(),
 		ciphertext: v.bytes(),
 	}).index('by_team', ['teamId']),
+	// A run in the team's storage, see the log-storage spec. key is what Studio groups the run's files by, so devices
+	// adding files to the same run at once don't make two. The rest are the run's details, unset until someone says.
+	runs: defineTable({
+		teamId: v.id('teams'),
+		key: v.optional(v.string()),
+		start: v.optional(v.string()),
+		duration: v.optional(v.number()),
+		event: v.optional(v.string()),
+		match: v.optional(v.string()),
+		team: v.optional(v.number()),
+		auto: v.optional(v.boolean()),
+		teleop: v.optional(v.boolean()),
+	})
+		.index('by_team', ['teamId'])
+		.index('by_team_and_key', ['teamId', 'key']),
+	// A log or video in a run, by its path in storage. A YouTube video has no path. runId is unset for a file added
+	// through the API without a run, until a member's Studio groups it. missing is set when a complete listing of the
+	// storage didn't have it, and changedAt is when its path last changed, so listings from before don't count.
+	runFiles: defineTable({
+		teamId: v.id('teams'),
+		runId: v.optional(v.id('runs')),
+		kind: v.union(v.literal('log'), v.literal('video')),
+		path: v.optional(v.string()),
+		size: v.optional(v.number()),
+		camera: v.optional(v.string()),
+		offset: v.optional(v.number()),
+		youtube: v.optional(v.string()),
+		missing: v.optional(v.literal(true)),
+		changedAt: v.number(),
+	})
+		.index('by_team_and_path', ['teamId', 'path'])
+		.index('by_run', ['runId']),
+	// The team's API key, by its SHA-256 hash. A pending key works once it's confirmed written to storage, which
+	// replaces the current one, see the cloud-api spec.
+	apiKeys: defineTable({
+		teamId: v.id('teams'),
+		hash: v.string(),
+		pending: v.optional(v.number()),
+	})
+		.index('by_team', ['teamId'])
+		.index('by_hash', ['hash']),
 	pairings: defineTable({
 		userId: v.id('users'),
 		expiresAt: v.number(),

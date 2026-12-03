@@ -21,7 +21,10 @@ import { copyLogLink } from '@/storage/log-links';
 import { chooseFiles } from '@/storage/choose-files';
 import { type StorageFile, createStorage } from '@/storage/client';
 import { joinPath } from '@/storage/connection';
+import { cloudRunsStore, queueChanges } from '@/storage/cloud-runs';
+import { isStudioFile } from '@/storage/format';
 import { refreshListing } from '@/storage/listing';
+import { moveChanges } from '@/storage/reconcile';
 import { teamStorageStore } from '@/storage/team-storage';
 import { addUploads } from '@/storage/uploads';
 import { formatSize } from '@/sync/format';
@@ -80,7 +83,7 @@ function entriesIn(files: readonly StorageFile[], folder: string, created: reado
 		entries.set(path, entry);
 	};
 	for (const file of files) {
-		if (file.path.startsWith(prefix)) {
+		if (file.path.startsWith(prefix) && !isStudioFile(file.path)) {
 			const [name, ...rest] = file.path.slice(prefix.length).split('/');
 			add(name!, rest.length > 0, file);
 		}
@@ -116,12 +119,31 @@ async function change(action: string, doing: string, run: () => Promise<void>): 
 
 const storage = () => createStorage(teamStorageStore.get()!.connection);
 
+/** Paths of the files Cloud has at `path` or in it, when it's a folder */
+function cloudPathsAt(path: string): string[] {
+	return (cloudRunsStore.get()?.files ?? []).flatMap((file) =>
+		file.path !== undefined && (file.path === path || file.path.startsWith(`${path}/`)) ? [file.path] : [],
+	);
+}
+
 /** Delete a file or folder, which throws so the confirmation shows why it failed */
 async function removeEntry(path: string): Promise<void> {
 	try {
 		await storage().remove(path);
+		// Deleted in Studio, so they don't show as missing
+		queueChanges(cloudPathsAt(path).map((file) => ({ type: 'remove', file: { path: file } })));
 	} finally {
 		refreshListing();
+	}
+}
+
+/** Move a file or folder to `to`, and its files in Cloud with it */
+async function moveEntry(from: string, to: string): Promise<void> {
+	await storage().rename(from, to);
+	const cloud = cloudRunsStore.get();
+	if (cloud) {
+		const moves = new Map(cloudPathsAt(from).map((path) => [path, to + path.slice(from.length)]));
+		queueChanges(moveChanges(cloud, moves));
 	}
 }
 
@@ -131,7 +153,7 @@ const moveInto = (path: string, folder: string) => {
 	if (parentOf(path) === folder || folder === path || folder.startsWith(`${path}/`)) {
 		return;
 	}
-	void change(`move ${name}`, `Moving ${name}…`, () => storage().rename(path, joinPath(folder, name)));
+	void change(`move ${name}`, `Moving ${name}…`, () => moveEntry(path, joinPath(folder, name)));
 };
 
 function NameDialog({
@@ -370,7 +392,7 @@ export function FilesView({
 						const { entry } = dialog;
 						if (name !== entry.name) {
 							void change(`rename ${entry.name}`, `Renaming ${entry.name}…`, () =>
-								storage().rename(entry.path, joinPath(parentOf(entry.path), name)),
+								moveEntry(entry.path, joinPath(parentOf(entry.path), name)),
 							);
 						}
 					}}

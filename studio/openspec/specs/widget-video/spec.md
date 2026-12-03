@@ -41,7 +41,7 @@ A video widget without a video SHALL offer to paste a YouTube link or choose a v
 
 ### Requirement: One video per widget
 
-Each video widget SHALL have one video and one sync, saved with the dashboard, which MUST be kept when another log is opened. Replacing the video MUST discard the old one. Several videos, such as more angles of a match, are shown with several video widgets.
+Each video widget SHALL have one video and one sync, saved with the dashboard, which MUST be kept when another log is opened. Replacing the video MUST discard the old one. Several videos, such as more cameras of a match, are shown with several video widgets.
 
 #### Scenario: Open another log
 
@@ -51,7 +51,7 @@ Each video widget SHALL have one video and one sync, saved with the dashboard, w
 
 ### Requirement: Run videos
 
-A video widget SHALL offer to play a run's video instead of one video, chosen by its angle name, such as Stands, from the team's storage (see the log-storage spec). It MUST play that angle's video of the run whose log is the time base, with the sync saved with the video in storage, so one dashboard works for every match. When the time base isn't from a run, or its run has no video with that angle, the widget MUST say so and keep its angle.
+A video widget SHALL offer to play a run's video instead of one video, chosen by its camera name, such as Stands, from the team's storage (see the log-storage spec). It MUST play that camera's video of the run whose log is the time base, with the video's sync from Cloud, so one dashboard works for every match. When the time base isn't from a run, or its run has no video from that camera, the widget MUST say so and keep its camera.
 
 #### Scenario: Next match
 
@@ -59,9 +59,20 @@ A video widget SHALL offer to play a run's video instead of one video, chosen by
 - **WHEN** the user opens CAPH Q18 and drags its log to the top of the source list
 - **THEN** the widget plays CAPH Q18's Stands video, lined up with its log
 
+### Requirement: Clips from one camera
+
+When a run's camera has several clips, a video widget playing it SHALL play the last one to start at or before the cursor, or the first one when the cursor is before all of them. It MUST keep the clip it showed when Sync mode started until Sync mode ends.
+
+#### Scenario: Clips from one camera
+
+- **GIVEN** CAPH Q18 has a Stands clip starting 3.42 seconds into its log and another starting 21.8 seconds in
+- **WHEN** the cursor moves from 0:10 to 0:25
+- **THEN** the widget switches from the first clip to the second
+- **AND** between the end of the first clip and the start of the second, it shows the first clip's last frame dimmed with "Ended"
+
 ### Requirement: Sync run videos for everyone
 
-Saving a run's video in Sync mode SHALL change the sync saved with the video in storage, so every member sees the new sync.
+Saving a run's video in Sync mode SHALL change the video's sync in Cloud, so every member sees the new sync.
 
 #### Scenario: Fix a run's sync
 

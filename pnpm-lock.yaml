@@ -243,10 +243,22 @@ importers:
     dependencies:
       '@convex-dev/auth':
         specifier: 2.1.0
-        version: 2.1.0(patch_hash=df8ebdd7112e66d3d21fdd9fdb0742e3fce502dd098904fa441ff2548c67239a)(@standard-schema/spec@1.1.0)(@vitejs/devtools@0.8.3)(@voidzero-dev/vite-plus-core@8.3.8001)(convex-test@0.0.75(convex@1.51.0(react@19.3.1)))(convex@1.51.0(react@19.3.1))(hono@4.13.19)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)
+        version: 2.1.0(patch_hash=df8ebdd7112e66d3d21fdd9fdb0742e3fce502dd098904fa441ff2548c67239a)(@standard-schema/spec@1.1.0)(@vitejs/devtools@0.8.3)(@voidzero-dev/vite-plus-core@8.3.8001)(convex-test@0.0.75(convex@1.51.0(react@19.3.1)))(convex@1.51.0(react@19.3.1))(hono@4.13.23)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)
+      '@hono/zod-openapi':
+        specifier: 1.6.3
+        version: 1.6.3(hono@4.13.23)(zod@4.6.7)
       convex:
         specifier: 1.51.0
         version: 1.51.0(react@19.3.1)
+      convex-helpers:
+        specifier: 0.1.137
+        version: 0.1.137(@standard-schema/spec@1.1.0)(convex@1.51.0(react@19.3.1))(hono@4.13.23)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)
+      hono:
+        specifier: 4.13.23
+        version: 4.13.23
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@doglog/studio':
         specifier: workspace:*
@@ -359,7 +371,7 @@ importers:
         version: 6.44.2
       '@convex-dev/auth':
         specifier: 2.1.0
-        version: 2.1.0(patch_hash=df8ebdd7112e66d3d21fdd9fdb0742e3fce502dd098904fa441ff2548c67239a)(@standard-schema/spec@1.1.0)(@vitejs/devtools-rolldown@0.9.0)(@vitejs/devtools@0.8.3)(@voidzero-dev/vite-plus-core@8.3.8001)(convex-test@0.0.75(convex@1.51.0(react@19.3.1)))(convex@1.51.0(react@19.3.1))(hono@4.13.19)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)
+        version: 2.1.0(patch_hash=df8ebdd7112e66d3d21fdd9fdb0742e3fce502dd098904fa441ff2548c67239a)(@standard-schema/spec@1.1.0)(@vitejs/devtools-rolldown@0.9.0)(@vitejs/devtools@0.8.3)(@voidzero-dev/vite-plus-core@8.3.8001)(convex-test@0.0.75(convex@1.51.0(react@19.3.1)))(convex@1.51.0(react@19.3.1))(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)
       '@dnd-kit/collision':
         specifier: 0.5.3
         version: 0.5.3
@@ -783,6 +795,11 @@ packages:
     resolution: {integrity: sha512-pg43g83gojVtEsAkXfjWuzJhuXneJp4wM/leBftGkCPV3yxKgB92EWA+nWu735BgbBMph3P7DrVqVc3ikt+dJA==}
     peerDependencies:
       astro: ^4.14.0 || ^5.0.0-beta.0
+
+  '@asteasolutions/zod-to-openapi@9.1.0':
+    resolution: {integrity: sha512-pLMeRgRYS7/vZIgAAkOe2P6+XGTifR1MT9pqDoxZ11EmcJJ+DPmdPqLN8ZZF4U8R9KHCCQCS9c2wtuE8wSrfkw==}
+    peerDependencies:
+      zod: ^4.0.0
 
   '@astrojs/astro2tsx@0.1.3':
     resolution: {integrity: sha512-GMDC7Eo0myBUA/QLBl0u+OcegJ8LiBhccmNZR34KmprQNP8gQUJlWlOOZWUsxNA2rNS6GuPYcGDyLoPnjmn4/Q==}
@@ -2952,6 +2969,19 @@ packages:
 
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
+
+  '@hono/zod-openapi@1.6.3':
+    resolution: {integrity: sha512-VYR82Y60plu8g3pN60OUXMVKpmxh3R04Qs++3DY9vtwZ9/sA/BRY0PcRIR+Z37/3itWtM7pYwT9bKiH9JhqV6Q==}
+    engines: {node: '>=16.0.0'}
+    peerDependencies:
+      hono: '>=4.10.0'
+      zod: ^4.0.0
+
+  '@hono/zod-validator@0.9.1':
+    resolution: {integrity: sha512-iiv6w0qrIc0arfvCtUqBWsvl4fXjzaTcQcCJTTtCnkawF9HHGE+KjEl0ox3gQJ6rKZEgE3mLExlQCF72M+mNuw==}
+    peerDependencies:
+      hono: '>=4.11.2'
+      zod: ^3.25.0 || ^4.0.0
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -7098,12 +7128,12 @@ packages:
   convert@8.2.1:
     resolution: {integrity: sha512-3crshRmSB+TVs0B66s7ud9CJnDoi4ks9sBwdnjrRkYgFvUo+cByW5TFQlTGq11cGOO5TWdJra6zcch69h9I5dA==}
 
-  convex-helpers@0.1.136:
-    resolution: {integrity: sha512-GoveeoUdEyg0hpCNNAjAimgn4P3mx7f8Yy5oSISck9AquxfL3NbtQesUwhZLrDkCWasK2i1COjb7ZjQseonovA==}
+  convex-helpers@0.1.137:
+    resolution: {integrity: sha512-J4E3bFVido5jDD4WXx0/TTUvVBXmPfH+yFP3dgVMBwi6Hs9gAE17YZYnAV4xMEsQYC5w3PeIXOOXXuMVTC72QQ==}
     hasBin: true
     peerDependencies:
       '@standard-schema/spec': ^1.0.0
-      convex: ^1.46.0
+      convex: ^1.49.0
       hono: ^4.0.5
       prettier: ^3.0.0
       react: ^17.0.2 || ^18.0.0 || ^19.0.0
@@ -8115,6 +8145,10 @@ packages:
     resolution: {integrity: sha512-KmXvQAXwcAHV+muzbIwoJ23niEB5nMoDVr9WcRkU8mvjUECm/1+7v4Jgp7P7a+H6MLFrh+vXrGonGrGS+RQfkA==}
     engines: {node: '>=16.9.0'}
 
+  hono@4.13.23:
+    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+    engines: {node: '>=16.9.0'}
+
   hookable@6.1.2:
     resolution: {integrity: sha512-+abwxtiEA52GCVIsQqut3S/uKTbUwYIp4Pe/vv+6py5XiXBCqMZHg6pA6Y5qhgLSEys0/cYuPbO0z1QFj5ZCmg==}
 
@@ -9082,6 +9116,9 @@ packages:
 
   oniguruma-to-es@4.3.6:
     resolution: {integrity: sha512-csuQ9x3Yr0cEIs/Zgx/OEt9iBw9vqIunAPQkx19R/fiMq2oGVTgcMqO/V3Ybqefr1TBvosI6jU539ksaBULJyA==}
+
+  openapi3-ts@4.6.2:
+    resolution: {integrity: sha512-gyyil3DweqhXiEhTqtAs9wwRLfWHmetwhI4kmM5Rn0d6gtmK863Ki7qqbQnp9+Wwlqoe3B1LFWj7kMp5ctE4rQ==}
 
   optionator@0.9.4:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
@@ -10904,6 +10941,11 @@ snapshots:
     dependencies:
       astro: 7.4.14(@types/node@24.13.3)(@vitejs/devtools@0.8.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.0)(yaml@2.9.1)
 
+  '@asteasolutions/zod-to-openapi@9.1.0(zod@4.6.7)':
+    dependencies:
+      openapi3-ts: 4.6.2
+      zod: 4.6.7
+
   '@astrojs/astro2tsx@0.1.3(@emnapi/runtime@1.11.3)':
     dependencies:
       '@emnapi/core': 1.11.3
@@ -12671,9 +12713,9 @@ snapshots:
       - supports-color
       - typescript
 
-  '@convex-dev/auth@2.1.0(patch_hash=df8ebdd7112e66d3d21fdd9fdb0742e3fce502dd098904fa441ff2548c67239a)(@standard-schema/spec@1.1.0)(@vitejs/devtools-rolldown@0.9.0)(@vitejs/devtools@0.8.3)(@voidzero-dev/vite-plus-core@8.3.8001)(convex-test@0.0.75(convex@1.51.0(react@19.3.1)))(convex@1.51.0(react@19.3.1))(hono@4.13.19)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)':
+  '@convex-dev/auth@2.1.0(patch_hash=df8ebdd7112e66d3d21fdd9fdb0742e3fce502dd098904fa441ff2548c67239a)(@standard-schema/spec@1.1.0)(@vitejs/devtools-rolldown@0.9.0)(@vitejs/devtools@0.8.3)(@voidzero-dev/vite-plus-core@8.3.8001)(convex-test@0.0.75(convex@1.51.0(react@19.3.1)))(convex@1.51.0(react@19.3.1))(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)':
     dependencies:
-      '@convex-dev/batch-worker': 0.3.6(@standard-schema/spec@1.1.0)(convex@1.51.0(react@19.3.1))(hono@4.13.19)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)
+      '@convex-dev/batch-worker': 0.3.6(@standard-schema/spec@1.1.0)(convex@1.51.0(react@19.3.1))(hono@4.13.23)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)
       '@convex-dev/rate-limiter': 0.3.2(convex@1.51.0(react@19.3.1))(react@19.3.1)
       '@simplewebauthn/browser': 14.0.0
       '@simplewebauthn/server': 14.1.0
@@ -12694,9 +12736,9 @@ snapshots:
       - typescript
       - zod
 
-  '@convex-dev/auth@2.1.0(patch_hash=df8ebdd7112e66d3d21fdd9fdb0742e3fce502dd098904fa441ff2548c67239a)(@standard-schema/spec@1.1.0)(@vitejs/devtools@0.8.3)(@voidzero-dev/vite-plus-core@8.3.8001)(convex-test@0.0.75(convex@1.51.0(react@19.3.1)))(convex@1.51.0(react@19.3.1))(hono@4.13.19)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)':
+  '@convex-dev/auth@2.1.0(patch_hash=df8ebdd7112e66d3d21fdd9fdb0742e3fce502dd098904fa441ff2548c67239a)(@standard-schema/spec@1.1.0)(@vitejs/devtools@0.8.3)(@voidzero-dev/vite-plus-core@8.3.8001)(convex-test@0.0.75(convex@1.51.0(react@19.3.1)))(convex@1.51.0(react@19.3.1))(hono@4.13.23)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)':
     dependencies:
-      '@convex-dev/batch-worker': 0.3.6(@standard-schema/spec@1.1.0)(convex@1.51.0(react@19.3.1))(hono@4.13.19)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)
+      '@convex-dev/batch-worker': 0.3.6(@standard-schema/spec@1.1.0)(convex@1.51.0(react@19.3.1))(hono@4.13.23)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)
       '@convex-dev/rate-limiter': 0.3.2(convex@1.51.0(react@19.3.1))(react@19.3.1)
       '@simplewebauthn/browser': 14.0.0
       '@simplewebauthn/server': 14.1.0
@@ -12716,10 +12758,10 @@ snapshots:
       - typescript
       - zod
 
-  '@convex-dev/batch-worker@0.3.6(@standard-schema/spec@1.1.0)(convex@1.51.0(react@19.3.1))(hono@4.13.19)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)':
+  '@convex-dev/batch-worker@0.3.6(@standard-schema/spec@1.1.0)(convex@1.51.0(react@19.3.1))(hono@4.13.23)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)':
     dependencies:
       convex: 1.51.0(react@19.3.1)
-      convex-helpers: 0.1.136(@standard-schema/spec@1.1.0)(convex@1.51.0(react@19.3.1))(hono@4.13.19)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)
+      convex-helpers: 0.1.137(@standard-schema/spec@1.1.0)(convex@1.51.0(react@19.3.1))(hono@4.13.23)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7)
     transitivePeerDependencies:
       - '@standard-schema/spec'
       - hono
@@ -13672,6 +13714,19 @@ snapshots:
       - '@types/node'
 
   '@hexagon/base64@1.1.28': {}
+
+  '@hono/zod-openapi@1.6.3(hono@4.13.23)(zod@4.6.7)':
+    dependencies:
+      '@asteasolutions/zod-to-openapi': 9.1.0(zod@4.6.7)
+      '@hono/zod-validator': 0.9.1(hono@4.13.23)(zod@4.6.7)
+      hono: 4.13.23
+      openapi3-ts: 4.6.2
+      zod: 4.6.7
+
+  '@hono/zod-validator@0.9.1(hono@4.13.23)(zod@4.6.7)':
+    dependencies:
+      hono: 4.13.23
+      zod: 4.6.7
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -17695,12 +17750,12 @@ snapshots:
 
   convert@8.2.1: {}
 
-  convex-helpers@0.1.136(@standard-schema/spec@1.1.0)(convex@1.51.0(react@19.3.1))(hono@4.13.19)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7):
+  convex-helpers@0.1.137(@standard-schema/spec@1.1.0)(convex@1.51.0(react@19.3.1))(hono@4.13.23)(prettier@3.10.1)(react@19.3.1)(typescript@7.1.0-dev.20261201.1)(zod@4.6.7):
     dependencies:
       convex: 1.51.0(react@19.3.1)
     optionalDependencies:
       '@standard-schema/spec': 1.1.0
-      hono: 4.13.19
+      hono: 4.13.23
       prettier: 3.10.1
       react: 19.3.1
       typescript: 7.1.0-dev.20261201.1
@@ -18814,6 +18869,8 @@ snapshots:
 
   hono@4.13.19: {}
 
+  hono@4.13.23: {}
+
   hookable@6.1.2: {}
 
   hookified@1.15.1: {}
@@ -19830,6 +19887,10 @@ snapshots:
       oniguruma-parser: 0.12.2
       regex: 6.1.0
       regex-recursion: 6.0.2
+
+  openapi3-ts@4.6.2:
+    dependencies:
+      yaml: 2.9.1
 
   optionator@0.9.4:
     dependencies:

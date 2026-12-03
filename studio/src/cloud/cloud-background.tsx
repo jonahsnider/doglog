@@ -20,7 +20,8 @@ import {
 	teamDefaultsStore,
 } from './session';
 import { useTeamKey } from './team-keys';
-import { clearTeamStorage, teamStorageStore } from '@/storage/team-storage';
+import { clearTeamStorage, teamStorageStore, useTeamStorage } from '@/storage/team-storage';
+import { CloudRunsSync } from '@/storage/cloud-runs-sync';
 import { TeamStorageSync } from '@/storage/team-storage-sync';
 
 // The desktop sign-in page sends the OAuth code to the app, so the website mustn't redeem it itself.
@@ -163,6 +164,7 @@ function CloudSync({
 	accountKey: CryptoKey;
 }) {
 	const client = useConvex();
+	const storage = useTeamStorage();
 
 	useEffect(() => {
 		const update = () => cloudReadyStore.set(client.connectionState().isWebSocketConnected);
@@ -197,5 +199,10 @@ function CloudSync({
 		};
 	}, [accountKey, client, session, teamKey]);
 
-	return <TeamStorageSync teamKey={teamKey} />;
+	return (
+		<>
+			<TeamStorageSync teamKey={teamKey} />
+			{storage?.teamId === session.teamId && <CloudRunsSync teamId={session.teamId} />}
+		</>
+	);
 }

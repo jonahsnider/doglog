@@ -106,8 +106,8 @@ fn take_opened_log(window: WebviewWindow, opened_log: State<OpenedLog>) -> Optio
     opened_log.0.lock().unwrap().remove(window.label())
 }
 
-/// The page from the last `doglog://shared/<dashboard-id>` or `doglog://logs/<path>` link sent to each window, ex.
-/// `/logs/2027/CAPH/Q18`, until its frontend takes it
+/// The page from the last `doglog://shared/<dashboard-id>`, `doglog://runs/<id>/<label>`, or `doglog://logs/<path>` link
+/// sent to each window, ex. `/logs/2027/CAPH/Q18`, until its frontend takes it
 #[derive(Default)]
 struct OpenedLink(Mutex<HashMap<String, String>>);
 
@@ -117,7 +117,7 @@ fn handle_deep_link(app: &AppHandle, url: &tauri::Url) {
         return;
     }
     match url.host_str() {
-        Some(host @ ("shared" | "logs")) => {
+        Some(host @ ("shared" | "runs" | "logs")) => {
             // Still percent-encoded, the frontend's routes decode it
             let page = format!("/{host}{}", url.path());
             let label = new_window::last_focused(app);

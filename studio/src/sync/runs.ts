@@ -1,5 +1,6 @@
 import { type LogName, type MatchType, compareLogNames, parseLogName } from '@/sync/log-names';
 import type { BoardLog } from '@/sync/sync-board';
+import type { Id } from '../../../cloud/convex/_generated/dataModel';
 
 /** How far apart a HOOT log and a robot log from outside a match can start and still be from the same run */
 const hootWindowMs = 2 * 60 * 1000;
@@ -66,12 +67,18 @@ export interface RunLog {
 	path?: string;
 	/** Path in the team's storage, when it's uploaded */
 	stored?: string;
+	/** The log's ID in Cloud, when Cloud has it */
+	fileId?: Id<'runFiles'>;
+	/** Whether Cloud has the log but storage doesn't, see the log-storage spec's missing files */
+	missing?: boolean;
 }
 
-/** A video of a run in the team's storage, see the log-storage spec's video files */
+/** A video of a run in Cloud, see the log-storage spec's videos */
 export interface RunVideo {
+	/** The video's ID in Cloud */
+	fileId?: Id<'runFiles'>;
 	/** Ex. Stands */
-	angle: string;
+	camera: string;
 	/** Seconds, a moment in the video is the moment in the run's log plus the offset */
 	offset: number;
 	/** Path of the video file in storage, `undefined` for a YouTube video */
@@ -79,15 +86,17 @@ export interface RunVideo {
 	youtube?: string;
 	/** Path of a frame from the video in storage */
 	poster?: string;
-	/** Path of the video's `doglog.json` file in storage, `undefined` when it has none yet */
-	sidecar?: string;
+	/** Whether Cloud has the video but storage doesn't */
+	missing?: boolean;
 }
 
 /** Logs from one run of robot code and its videos, with what Studio can tell about it without reading them */
 export interface Run {
+	/** The run's ID in Cloud, `undefined` for a run that's only on this computer */
+	id?: Id<'runs'>;
 	/**
-	 * The run's folder, relative to the sync folder or the storage's root folder, which identifies it. A video that isn't
-	 * linked to a log is a run of its own, identified by the video's path.
+	 * The folder of the run's first log, or of its video when it has no logs, relative to the sync folder or the storage's
+	 * root folder. Runs only on this computer are identified by it.
 	 */
 	folder: string;
 	/** When the earliest log started, in milliseconds since the Unix epoch, `0` when nothing says */
@@ -100,7 +109,7 @@ export interface Run {
 	/** Robot logs first, then HOOT logs, each in name order */
 	logs: RunLog[];
 	videos: RunVideo[];
-	/** Seconds, when the run's `doglog.json` file says */
+	/** Seconds, when Cloud has the run's details */
 	duration?: number;
 }
 
@@ -109,6 +118,9 @@ const isHoot = (name: string) => name.endsWith('.hoot');
 /** Order a run's logs, robot logs first, then HOOT logs, each in name order */
 export const compareRunLogs = (a: { name: string }, b: { name: string }) =>
 	Number(isHoot(a.name)) - Number(isHoot(b.name)) || compareLogNames(a.name, b.name);
+
+/** Order videos by camera, then a camera's clips by when they start */
+export const compareRunVideos = (a: RunVideo, b: RunVideo) => a.camera.localeCompare(b.camera) || b.offset - a.offset;
 
 const sortKey = (run: Run) => (run.start === 0 ? Number.POSITIVE_INFINITY : run.start);
 

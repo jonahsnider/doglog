@@ -21,7 +21,7 @@ import { DownloadButton } from '@/desktop/download-button';
 import { isMobileDevice } from '@/lib/mobile-layout';
 import { openLogPaths } from '@/data/open-log';
 import type { AddFiles } from '@/storage/add-files-dialog';
-import { canReach, useCanReachStorage } from '@/storage/listing';
+import { useCanReachStorage } from '@/storage/listing';
 import { openRun } from '@/storage/open-run';
 import { RunsSection, type RunsView, UploadButton } from '@/storage/runs-section';
 import { useTeamStorage } from '@/storage/team-storage';
@@ -59,18 +59,15 @@ function Logs() {
 	if (STUDIO_DESKTOP) {
 		return <SyncOverview />;
 	}
-	if (storage && canReach(storage.connection)) {
+	// Storage the web app can't reach still shows the team's runs, see the log-storage spec
+	if (storage) {
 		return <WebLogs />;
 	}
 	return (
 		<PageEmptyState
 			icon={<FolderSyncIcon />}
-			title={storage ? 'Your team’s storage needs the desktop app' : 'Robot downloads need the desktop app'}
-			description={
-				storage
-					? 'Browsers can’t reach your team’s storage, use the DogLog Studio desktop app instead.'
-					: 'Browsers can’t download logs from your robot, use the DogLog Studio desktop app instead.'
-			}
+			title="Robot downloads need the desktop app"
+			description="Browsers can’t download logs from your robot, use the DogLog Studio desktop app instead."
 			actions={<DownloadButton />}
 		/>
 	);
@@ -82,8 +79,9 @@ function WebLogs() {
 	const { folder: linkedFolder } = Route.useSearch();
 	const [view, setView] = useState<RunsView>(linkedFolder === undefined ? 'runs' : 'files');
 	const [adding, setAdding] = useState<AddFiles>();
+	const reachable = useCanReachStorage();
 	return (
-		<UtilityPage title="Logs" actions={view === 'runs' && <UploadButton onAdd={setAdding} />}>
+		<UtilityPage title="Logs" actions={reachable && view === 'runs' && <UploadButton onAdd={setAdding} />}>
 			<VStack gap={8}>
 				<SyncRows>
 					{/* Phones and tablets can't run the desktop app */}

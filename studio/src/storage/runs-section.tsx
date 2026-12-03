@@ -1,4 +1,4 @@
-// The team's runs from the sync folder and storage on the Logs page, see the log-storage spec's runs timeline and files
+// The team's runs from the sync folder and Cloud on the Logs page, see the log-storage spec's runs timeline and files
 import { Button } from '@astryxdesign/core/Button';
 import { VStack } from '@astryxdesign/core/Layout';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
@@ -10,14 +10,17 @@ import * as stylex from '@stylexjs/stylex';
 import UploadIcon from 'lucide-react/icons/upload';
 import { type DragEvent, useState } from 'react';
 import { shortcuts } from '@/commands/commands';
+import { toastManager } from '@/components/toast';
 import { TooltipLabel } from '@/components/tooltip-label';
 import { useFileDropTarget } from '@/desktop/file-drop';
 import { type AddFiles, AddFilesDialog } from '@/storage/add-files-dialog';
 import { chooseFiles, filesFromPaths } from '@/storage/choose-files';
 import { FilesView } from '@/storage/files-view';
 import { isAddable } from '@/storage/format';
+import { ConfirmCloudDialog } from '@/cloud/confirm-cloud-action';
+import { type Change, queueChanges, useCloudRuns } from '@/storage/cloud-runs';
 import { useCanReachStorage, useListing } from '@/storage/listing';
-import { mergeRuns, storageRuns } from '@/storage/runs';
+import { cloudRuns, mergeRuns, missingFiles } from '@/storage/runs';
 import { uploadLogs, useUploadStatus } from '@/storage/uploads';
 import type { Run } from '@/sync/runs';
 import { RunsTimeline } from '@/sync/runs-timeline';
@@ -28,6 +31,23 @@ const styles = stylex.create({
 });
 
 const listedFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
+/** Remove runs' missing files from Cloud, and runs whose files are all missing, see the log-storage spec's remove missing files */
+function removeMissing(runs: readonly Run[]): void {
+	queueChanges(
+		runs.flatMap((run): Change[] => {
+			const missing = missingFiles(run);
+			if (run.id !== undefined && missing.length === run.logs.length + run.videos.length) {
+				return [{ type: 'removeRun', run: run.id }];
+			}
+			return missing.flatMap((file) =>
+				file.fileId === undefined ? [] : [{ type: 'remove', file: { id: file.fileId } }],
+			);
+		}),
+	);
+}
 
 /** Chooses logs and videos to upload to the team's runs, for the Logs page header */
 export function UploadButton({ onAdd }: { onAdd: (add: AddFiles) => void }) {
@@ -68,11 +88,14 @@ export function RunsSection({
 	useHotkey(shortcuts.showRuns, () => onView('runs'), { enabled: reachable });
 	useHotkey(shortcuts.showFiles, () => onView('files'), { enabled: reachable });
 	const listing = useListing();
+	const cloud = useCloudRuns();
 	const upload = useUploadStatus();
 	const [webDragging, setWebDragging] = useState(false);
 	// The run being opened, since logs from storage download before the workspace shows them
 	const [opening, setOpening] = useState<Run>();
-	const runs = listing.data ? mergeRuns(localRuns, storageRuns(listing.data)) : localRuns;
+	const [removing, setRemoving] = useState<Run[]>([]);
+	const removingFiles = removing.reduce((sum, run) => sum + missingFiles(run).length, 0);
+	const runs = cloud ? mergeRuns(localRuns, cloudRuns(cloud, listing.data)) : localRuns;
 	const { ref: dropRef, over: dropOver } = useFileDropTarget(
 		(name) => reachable && view === 'runs' && isAddable(name),
 		(paths) => {
@@ -91,7 +114,9 @@ export function RunsSection({
 	const open = (run: Run) => {
 		// A video that isn't linked to a log yet is linked when it's opened
 		const [video] = run.videos;
-		if (run.logs.length === 0 && video) {
+		if (!reachable) {
+			toastManager.add({ type: 'error', title: 'Your team’s storage needs the desktop app' });
+		} else if (run.logs.length === 0 && video?.file !== undefined) {
 			onAdd({ type: 'link', video });
 		} else if (!opening) {
 			setOpening(run);
@@ -142,9 +167,27 @@ export function RunsSection({
 	return (
 		<VStack gap={4}>
 			{adding && <AddFilesDialog add={adding} runs={runs} onClose={() => onAdd(undefined)} />}
+			<ConfirmCloudDialog
+				open={removing.length > 0}
+				onOpenChange={(isOpen) => {
+					if (!isOpen) {
+						setRemoving([]);
+					}
+				}}
+				label="Remove"
+				title={`Remove ${count(removingFiles, 'missing file')} from Cloud?`}
+				description={`${count(removing.length, 'run')} will lose ${removingFiles === 1 ? 'its' : 'their'} sync and other details in Cloud. Putting a file back at its path in storage, or at another path with the same name and size, fixes it instead.`}
+				failureMessage="Couldn’t remove the missing files"
+				destructive
+				onConfirm={() => {
+					removeMissing(removing);
+					return Promise.resolve();
+				}}
+			/>
 			{listing.data?.error !== undefined && (
 				<Text type="supporting" color="secondary">
-					Couldn’t reach the team’s storage, showing the runs listed {listedFormat.format(listing.data.at)}
+					Couldn’t reach the team’s storage, missing files are from its listing on{' '}
+					{listedFormat.format(listing.data.at)}
 				</Text>
 			)}
 			{listing.error && (
@@ -165,11 +208,12 @@ export function RunsSection({
 				>
 					<RunsTimeline
 						runs={runs}
-						hasStorage={reachable}
+						hasStorage={cloud !== undefined}
 						upload={upload}
 						opening={opening}
 						tools={reachable && viewControl}
 						onOpen={open}
+						onRemoveMissing={cloud && setRemoving}
 					/>
 				</div>
 			)}

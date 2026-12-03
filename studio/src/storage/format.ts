@@ -1,9 +1,9 @@
-// The files Studio keeps next to runs' logs and videos in storage, see the log-storage spec's run file and video files.
-// Other tools write them too, so fields Studio doesn't know are kept when it rewrites them.
-import * as z from 'zod';
+// File names Studio recognizes in the team's storage, and the names it gives the files it adds there
 
-export const runFileName = 'doglog.json';
-const sidecarSuffix = '.doglog.json';
+/** Studio's own files in the root folder, ex. the team's API key, which aren't shown in Files or runs */
+const studioFolder = '.doglog';
+export const apiKeyPath = `${studioFolder}/api-key`;
+export const isStudioFile = (path: string) => path === studioFolder || path.startsWith(`${studioFolder}/`);
 
 const videoExtensions = ['.mp4', '.mov', '.m4v', '.webm', '.mkv'];
 
@@ -12,45 +12,9 @@ export const isVideoFile = (name: string) =>
 export const isLogFileName = (name: string) => /\.(?:wpilog|wpilogxz|hoot)$/u.test(name);
 /** Files that can be added to runs: logs and videos */
 export const isAddable = (name: string) => isLogFileName(name) || isVideoFile(name);
-export const isSidecar = (name: string) => name !== runFileName && name.endsWith(sidecarSuffix);
 
-/** `<video>.doglog.json` for a video file, or `<angle>.doglog.json` for a YouTube video */
-export const sidecarPath = (path: string) => `${path}${sidecarSuffix}`;
 /** `<video>.jpg`, a frame from the video shown on its run's card */
 export const posterPath = (path: string) => `${path}.jpg`;
-/** The video file a sidecar is for, which doesn't exist for YouTube videos */
-export const sidecarTarget = (path: string) => path.slice(0, -sidecarSuffix.length);
-
-export const runFileSchema = z
-	.looseObject({
-		version: z.number().catch(1),
-		/** When the run started, with its UTC offset */
-		start: z.string().optional().catch(undefined),
-		/** Seconds */
-		duration: z.number().optional().catch(undefined),
-		event: z.string().optional().catch(undefined),
-		match: z.string().optional().catch(undefined),
-		team: z.number().optional().catch(undefined),
-		auto: z.boolean().optional().catch(undefined),
-		teleop: z.boolean().optional().catch(undefined),
-		/** File names of the run's logs */
-		logs: z.array(z.string()).catch([]),
-	})
-	.catch({ version: 1, logs: [] });
-
-export const videoFileSchema = z
-	.looseObject({
-		version: z.number().catch(1),
-		angle: z.string().catch('Video'),
-		/** Seconds, a moment in the video is the moment in the run's log plus the offset */
-		offset: z.number().catch(0),
-		youtube: z.string().optional().catch(undefined),
-	})
-	.catch({ version: 1, angle: 'Video', offset: 0 });
-
-export function encodeJson(value: unknown): Uint8Array<ArrayBuffer> {
-	return new TextEncoder().encode(`${JSON.stringify(value, null, '\t')}\n`);
-}
 
 const pad = (n: number) => String(Math.trunc(n)).padStart(2, '0');
 
@@ -68,8 +32,8 @@ export function unsortedFolder(date: Date): string {
 	return `${date.getFullYear()}/${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}/Unsorted`;
 }
 
-/** An angle name from a video's file name, ex. `stands.mp4` is Stands */
-export function angleFromName(name: string): string {
+/** A camera name from a video's file name, ex. `stands.mp4` is Stands */
+export function cameraFromName(name: string): string {
 	const stem = name
 		.replace(/\.[^.]+$/u, '')
 		.replaceAll(/[-_]+/gu, ' ')

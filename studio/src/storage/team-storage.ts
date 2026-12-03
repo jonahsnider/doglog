@@ -25,10 +25,13 @@ export function useTeamStorage(): TeamStorage | null {
 	return useSelector(teamStorageStore);
 }
 
-/** What Studio read from the storage, see `storage/listing.ts` */
+/** What Studio read from the storage and Cloud's runs, see `storage/listing.ts` and `storage/cloud-runs.ts` */
 export const listingCache = createStore('doglog-storage', 'listing');
 
-/** Forget the team's storage on this device, ex. after signing out or leaving the team. Logs in the sync folder stay. */
+/**
+ * Forget the team's storage and runs on this device, ex. after signing out or leaving the team. Logs in the sync folder
+ * stay. The runs in memory and changes waiting for Cloud are forgotten by `cloud-runs.ts`, which follows this store.
+ */
 export function clearTeamStorage(): void {
 	if (teamStorageStore.get() !== null) {
 		teamStorageStore.set(null);

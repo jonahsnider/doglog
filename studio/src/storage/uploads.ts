@@ -15,8 +15,10 @@ import { type UploadSource, createStorage } from '@/storage/client';
 import { joinPath } from '@/storage/connection';
 import { type Listing, canReach, listingQuery, queryClient, refreshListing, storedLogs } from '@/storage/listing';
 import { isAddable, isLogFileName, isVideoFile, unsortedFolder } from '@/storage/format';
-import { addToRunFile, summarizeLog } from '@/storage/run-file';
-import { writeVideoFiles } from '@/storage/video-files';
+import { type Change, cloudRunsStore, queueChanges } from '@/storage/cloud-runs';
+import { type RunRef, groupFiles } from '@/storage/reconcile';
+import { logDetails, summarizeLog } from '@/storage/run-details';
+import { writePoster } from '@/storage/video-files';
 import { teamStorageStore } from '@/storage/team-storage';
 import { parseLogName } from '@/sync/log-names';
 import { runFolders } from '@/sync/runs';
@@ -48,21 +50,31 @@ interface Upload extends UploadSource {
 	name: string;
 	/** Path in storage */
 	path: string;
-	/** Whether it's a log, which is added to its run's `doglog.json` */
+	/** Whether it's a log, which is added to Cloud with its run's details */
 	log: boolean;
 	/** Whether it's from the sync folder, rather than added by a member */
 	synced: boolean;
-	/** For a video, what its `doglog.json` file says, written with its poster once it's uploaded */
+	/** For a video, what Cloud keeps about it, saved with its poster once it's uploaded */
 	video?: VideoInfo;
 }
 
-/** A video's angle and sync, see the log-storage spec's video files */
+/** A video's camera, sync, and run, see the log-storage spec's videos */
 export interface VideoInfo {
-	angle: string;
+	camera: string;
 	offset: number;
+	run: RunRef;
 }
 
-const videoInfoSchema = z.object({ angle: z.string(), offset: z.number() }).optional();
+const videoInfoSchema = z
+	.object({
+		camera: z.string(),
+		offset: z.number(),
+		run: z.union([
+			z.object({ id: z.custom<Extract<RunRef, { id: unknown }>['id']>((id) => typeof id === 'string') }),
+			z.object({ key: z.string() }),
+		]),
+	})
+	.optional();
 
 /** Files added in the desktop app, kept until they're uploaded, including after Studio restarts. Shared by every window. */
 const addedUploadsStore = createPersistedAtom(
@@ -79,7 +91,7 @@ export function useUploadStatus(): UploadStatus {
 	return useSelector(statusStore);
 }
 
-/** Upload chosen files to paths in the team's storage, with a video's angle and sync */
+/** Upload chosen files to paths in the team's storage, with a video's camera, sync, and run */
 export function addUploads(files: readonly (ChosenFile & { path: string; video?: VideoInfo })[]) {
 	const fromDisk = files.flatMap(({ path, size, video, ...file }) =>
 		'localPath' in file ? [{ path, localPath: file.localPath, size, video }] : [],
@@ -97,7 +109,7 @@ export function addUploads(files: readonly (ChosenFile & { path: string; video?:
 
 /**
  * Uploads the logs among files a member added to the run folders their names call for, without asking, see the
- * log-storage spec's upload logs and videos. Returns the videos, which need their run and angle chosen first.
+ * log-storage spec's upload logs and videos. Returns the videos, which need their run and camera chosen first.
  */
 export function uploadLogs(files: readonly ChosenFile[]): ChosenFile[] {
 	const logs = files.filter((file) => isLogFileName(file.name));
@@ -136,7 +148,6 @@ async function sleep(ms: number): Promise<void> {
 }
 
 const nameOf = (path: string) => path.split(/[/\\]/u).at(-1)!;
-const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 
 /**
  * Logs in the sync folder to upload: finished ones, meaning the robot started a newer run and the copy has caught up,
@@ -218,10 +229,10 @@ function removeAdded(upload: Upload): void {
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** Add an uploaded log to its run's `doglog.json`, with a summary of a robot log */
-async function updateRunFile(upload: Upload, storage: ReturnType<typeof createStorage>): Promise<void> {
+/** Add an uploaded log to Cloud in its run, with the run's details from a robot log */
+async function addLog(upload: Upload, run: RunRef | undefined): Promise<void> {
 	let summary;
-	if (!upload.name.endsWith('.hoot')) {
+	if (logDetails(upload.name, undefined) !== undefined) {
 		try {
 			const contents = upload.file
 				? await upload.file.arrayBuffer()
@@ -232,10 +243,12 @@ async function updateRunFile(upload: Upload, storage: ReturnType<typeof createSt
 				summary = await summarizeLog(contents);
 			}
 		} catch {
-			// The run file still lists the log, its summary is left out
+			// Cloud still has the log, its details are worked out when a member opens it
 		}
 	}
-	await addToRunFile(storage, parentOf(upload.path), upload.name, summary);
+	const change: Change = { type: 'add', kind: 'log', path: upload.path, size: upload.size, run };
+	const details = logDetails(upload.name, summary);
+	queueChanges([details ? { ...change, details } : change]);
 }
 
 /** Upload what's waiting once, returns how long to wait before checking again */
@@ -254,7 +267,7 @@ async function uploadOnce(): Promise<number> {
 	try {
 		listing = await queryClient.query({ ...listingQuery(team.connection), staleTime: 5000 });
 	} catch (error) {
-		listing = { files: [], json: {}, at: 0, error: errorMessage(error) };
+		listing = { files: [], at: 0, error: errorMessage(error) };
 	}
 	const uploads = [
 		...addedUploads(),
@@ -274,6 +287,15 @@ async function uploadOnce(): Promise<number> {
 	}
 
 	const storage = createStorage(team.connection);
+	// Logs uploaded together group with each other, ex. a HOOT log with the robot log it overlaps. A log Cloud already
+	// has, ex. a bigger copy replacing a smaller one, stays in its run.
+	const cloud = cloudRunsStore.get();
+	const known = cloud?.teamId === team.teamId ? cloud : { teamId: team.teamId, runs: [], files: [] };
+	const inCloud = new Set(known.files.map((file) => file.path));
+	const runs = groupFiles(
+		known,
+		uploads.filter((upload) => upload.log && !inCloud.has(upload.path)).map((upload) => upload.path),
+	);
 	controller = new AbortController();
 	const { signal } = controller;
 	for (const [index, upload] of uploads.entries()) {
@@ -291,10 +313,12 @@ async function uploadOnce(): Promise<number> {
 				return 0;
 			}
 			if (upload.log) {
-				await updateRunFile(upload, storage);
+				await addLog(upload, runs.get(upload.path));
 			}
 			if (upload.video) {
-				await writeVideoFiles(storage, upload.path, upload.video, upload);
+				const { camera, offset, run } = upload.video;
+				queueChanges([{ type: 'add', kind: 'video', path: upload.path, size: upload.size, run, camera, offset }]);
+				await writePoster(storage, upload.path, upload);
 			}
 			if (!upload.synced) {
 				removeAdded(upload);

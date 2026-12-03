@@ -214,7 +214,7 @@ export const widgetOptions = {
 			id: 'video',
 			label: 'Video',
 			description:
-				"A YouTube link, the name of a video file on the user's device, ex. `qual12.mp4`, or `run:<angle>` for the video with that angle, ex. `run:Stands`, of the time base log's run in the team's storage. In the desktop app, an absolute path to a video file is accepted too, only its name is saved with the dashboard. Changing it to a link or file should also set `sync`, run videos use the sync saved with the video in storage.",
+				"A YouTube link, the name of a video file on the user's device, ex. `qual12.mp4`, or `run:<camera>` for the video from that camera, ex. `run:Stands`, of the time base log's run in the team's runs, switching between the camera's clips as the cursor reaches each one. In the desktop app, an absolute path to a video file is accepted too, only its name is saved with the dashboard. Changing it to a link or file should also set `sync`, run videos use the sync Cloud keeps with the video.",
 			pattern: /\S/u,
 			default: '',
 		},
@@ -350,7 +350,7 @@ export const widgetInfos = [
 		id: 'video',
 		name: 'Video',
 		description:
-			"A video of the match that follows the timeline cursor for a log or live session, ex. the broadcast or a recording from the stands. Doesn't take entries: set the `video` and `sync` options. Each video widget has one video, use several for more angles.",
+			"A video of the match that follows the timeline cursor for a log or live session, ex. the broadcast or a recording from the stands. Doesn't take entries: set the `video` and `sync` options. Each video widget has one video, use several for more cameras.",
 		accepts: [],
 		roles: [],
 		options: Object.values(widgetOptions.video),

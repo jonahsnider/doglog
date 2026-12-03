@@ -10,8 +10,8 @@ export type VideoSource =
 			readonly start: number | undefined;
 	  }
 	| { readonly kind: 'file'; readonly name: string }
-	/** The video with this angle of the run whose log is the time base, from the team's storage */
-	| { readonly kind: 'run'; readonly angle: string }
+	/** The video from this camera of the run whose log is the time base, from the team's runs */
+	| { readonly kind: 'run'; readonly camera: string }
 	/** A link to something other than a YouTube video */
 	| { readonly kind: 'unsupported' };
 
@@ -61,11 +61,11 @@ function parseYouTubeLink(link: string): VideoSource | undefined {
 
 const runPrefix = 'run:';
 
-/** The `video` option's value for a run's video with this angle, ex. `run:Stands` */
-export const runVideoValue = (angle: string) => `${runPrefix}${angle}`;
+/** The `video` option's value for a run's video from this camera, ex. `run:Stands` */
+export const runVideoValue = (camera: string) => `${runPrefix}${camera}`;
 
 /**
- * The video a `video` option's value points to: a YouTube link, a run's video by its angle, or a file's name.
+ * The video a `video` option's value points to: a YouTube link, a run's video by its camera, or a file's name.
  * `undefined` without a video.
  */
 export function parseVideo(value: string): VideoSource | undefined {
@@ -75,7 +75,7 @@ export function parseVideo(value: string): VideoSource | undefined {
 	}
 	// File names can't have colons on macOS or Windows
 	if (trimmed.startsWith(runPrefix) && trimmed.length > runPrefix.length) {
-		return { kind: 'run', angle: trimmed.slice(runPrefix.length) };
+		return { kind: 'run', camera: trimmed.slice(runPrefix.length) };
 	}
 	// File names can't have slashes, links do
 	if (!/[/\\]/u.test(trimmed)) {
@@ -114,6 +114,15 @@ const round = (seconds: number) => Math.round(seconds * 1000) / 1000;
 export function formatSync({ log, video }: Sync): string {
 	const shift = Math.max(0, -log, -video);
 	return `${round(log + shift)}=${round(video + shift)}`;
+}
+
+/**
+ * Which of a camera's clips to show at `logTime` (s since the start of the log): the last one to start by then, or the
+ * first one before any start. A clip starts at the log's moment `-offset`, see the log-storage spec's videos.
+ */
+export function clipAt<T extends { offset: number }>(clips: readonly T[], logTime: number | undefined): T | undefined {
+	const byStart = clips.toSorted((a, b) => b.offset - a.offset);
+	return byStart.findLast((clip) => logTime !== undefined && -clip.offset <= logTime) ?? byStart[0];
 }
 
 /** The time in the video (s) shown at `logTime`, s since the start of the log */

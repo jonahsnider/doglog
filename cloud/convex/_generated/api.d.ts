@@ -8,10 +8,13 @@
  * @module
  */
 
+import type * as apiKeys from "../apiKeys.js";
 import type * as auth from "../auth.js";
 import type * as cloudDashboards from "../cloudDashboards.js";
+import type * as http from "../http.js";
 import type * as invites from "../invites.js";
 import type * as pairings from "../pairings.js";
+import type * as runs from "../runs.js";
 import type * as storage from "../storage.js";
 import type * as teamKeys from "../teamKeys.js";
 import type * as teams from "../teams.js";
@@ -24,10 +27,13 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  apiKeys: typeof apiKeys;
   auth: typeof auth;
   cloudDashboards: typeof cloudDashboards;
+  http: typeof http;
   invites: typeof invites;
   pairings: typeof pairings;
+  runs: typeof runs;
   storage: typeof storage;
   teamKeys: typeof teamKeys;
   teams: typeof teams;

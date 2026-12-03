@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { formatSync, parseSync, parseVideo } from '@/widgets/video/source';
+import { clipAt, formatSync, parseSync, parseVideo } from '@/widgets/video/source';
 
 test('YouTube links in the forms people copy them', () => {
 	const id = 'dQw4w9WgXcQ';
@@ -27,6 +27,21 @@ test('other links are unsupported, and text without slashes is a file name', () 
 	expect(parseVideo('https://www.youtube.com/@FIRSTRoboticsCompetition')).toEqual({ kind: 'unsupported' });
 	expect(parseVideo(' qual12 stands.mp4 ')).toEqual({ kind: 'file', name: 'qual12 stands.mp4' });
 	expect(parseVideo('  ')).toBeUndefined();
+});
+
+test("a camera's clip is the last one to start by the cursor", () => {
+	// Listed out of order: auto starts 5 s into the log, teleop 30 s, and a clip from before the log
+	const auto = { name: 'auto', offset: -5 };
+	const teleop = { name: 'teleop', offset: -30 };
+	const before = { name: 'before', offset: 20 };
+	const clips = [teleop, auto];
+	expect(clipAt(clips, 2)).toBe(auto);
+	expect(clipAt(clips, 5)).toBe(auto);
+	expect(clipAt(clips, 29.9)).toBe(auto);
+	expect(clipAt(clips, 30)).toBe(teleop);
+	expect(clipAt(clips, 500)).toBe(teleop);
+	expect(clipAt(clips, undefined)).toBe(auto);
+	expect(clipAt([teleop, before, auto], 2)).toBe(before);
 });
 
 test('a sync moved before the start keeps its offset', () => {

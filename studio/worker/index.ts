@@ -2,7 +2,7 @@
 import { handleTunnelRequest } from '@sentry/core';
 import { sentryDsn, sentryTunnelPath } from '../src/lib/sentry-config.ts';
 import { dashboardIdPattern } from '../src/link-previews/dashboard-link-preview.ts';
-import { logLinkTarget } from '../src/link-previews/log-link-preview.ts';
+import { logLinkTarget, runLinkTarget } from '../src/link-previews/log-link-preview.ts';
 
 const linkPrefix = '/shared/';
 const maxEnvelopeBytes = 2 * 1024 * 1024;
@@ -22,6 +22,10 @@ function previewImageUrl(pathname: string): string | undefined {
 		return dashboardIdPattern.test(dashboardId)
 			? `https://cloud.doglog.dev/dashboard-links/${dashboardId}/preview.png`
 			: undefined;
+	}
+	const run = runLinkTarget(pathname);
+	if (run) {
+		return `https://cloud.doglog.dev/log-links/preview.png?${new URLSearchParams({ run: run.label })}`;
 	}
 	const path = logLinkTarget(pathname);
 	return path === undefined

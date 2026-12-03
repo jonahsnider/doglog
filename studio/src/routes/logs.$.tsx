@@ -1,4 +1,4 @@
-// Opens a link to a run or file in the team's storage, see the log-storage spec's link to a run or file
+// Opens a link to a file or folder in the team's storage, see the log-storage spec's link to a file or folder
 import { Center } from '@astryxdesign/core/Center';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { createFileRoute, Navigate, useLocation, useNavigate } from '@tanstack/react-router';
@@ -9,9 +9,10 @@ import { CloudSignIn } from '@/cloud/sign-in';
 import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state';
 import { logLinkTarget } from '@/link-previews/log-link-preview';
 import { openLinkInDesktop } from '@/lib/studio-links';
+import { type CloudRuns, useCloudRuns } from '@/storage/cloud-runs';
 import { type Listing, canReach, useListing } from '@/storage/listing';
 import { openRun } from '@/storage/open-run';
-import { storageRuns } from '@/storage/runs';
+import { cloudRuns } from '@/storage/runs';
 import { useTeamStorage } from '@/storage/team-storage';
 import type { Run } from '@/sync/runs';
 import { api } from '../../../cloud/convex/_generated/api.js';
@@ -28,15 +29,9 @@ export const Route = createFileRoute('/logs/$')({
 /** A run's logs to open, or the folder to show in Files */
 type LinkTarget = { type: 'run'; run: Run } | { type: 'folder'; folder: string };
 
-/**
- * What a link points to in the storage: a run's folder opens the run, and a log opens only that log. Other folders and
- * files show in Files.
- */
-function resolve(listing: Listing, path: string): LinkTarget | undefined {
-	for (const run of storageRuns(listing)) {
-		if (run.logs.length > 0 && run.folder === path) {
-			return { type: 'run', run };
-		}
+/** What a link points to in the storage: a log opens only that log, other folders and files show in Files */
+function resolve(cloud: CloudRuns, listing: Listing, path: string): LinkTarget | undefined {
+	for (const run of cloudRuns(cloud, listing)) {
 		const log = run.logs.find((other) => other.stored === path);
 		if (log) {
 			return { type: 'run', run: { ...run, logs: [log] } };
@@ -94,8 +89,9 @@ function WaitForTeamStorage() {
 
 function OpenLogLink({ target }: { target: string }) {
 	const listing = useListing();
+	const cloud = useCloudRuns();
 	const navigate = useNavigate();
-	const found = listing.data && resolve(listing.data, target);
+	const found = listing.data && cloud && resolve(cloud, listing.data, target);
 	const opened = useRef(false);
 	useEffect(() => {
 		if (found?.type !== 'run' || opened.current) {
@@ -112,7 +108,7 @@ function OpenLogLink({ target }: { target: string }) {
 	if (listing.error) {
 		return <LogLinkError description={`Couldn’t list your team’s storage: ${listing.error.message}`} />;
 	}
-	if (listing.data && !found) {
+	if (listing.data && cloud && !found) {
 		return <LogLinkError description="It was moved or deleted from your team’s storage." />;
 	}
 	if (found?.type === 'folder') {

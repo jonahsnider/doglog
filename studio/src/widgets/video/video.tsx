@@ -81,7 +81,7 @@ export function Video({ options, setOption, paneId }: WidgetProps) {
 			</WidgetEmpty>
 		);
 	} else if (video.kind === 'run') {
-		content = <RunVideo angle={video.angle} paneId={paneId} setOption={setOption} />;
+		content = <RunVideo camera={video.camera} paneId={paneId} setOption={setOption} />;
 	} else {
 		const sync = parseSync(options['sync'] ?? '');
 		content =

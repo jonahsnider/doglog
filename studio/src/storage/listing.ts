@@ -1,17 +1,15 @@
-// Finds the team's runs by listing the storage, see the log-storage spec's finding runs. There's no shared index, each
-// device keeps what it read and only reads `doglog.json` files again when the listing shows they changed.
+// Lists the team's storage, to find changes made outside Studio and to tell which logs are uploaded, see the log-storage
+// spec's find changes in storage. Each device keeps its last listing to use without reaching the storage.
 import { QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
 import { get, set } from 'idb-keyval';
 import { type StorageFile, createStorage } from '@/storage/client';
 import { type StorageConnection, reachableFromWeb } from '@/storage/connection';
-import { isLogFileName, isSidecar, runFileName } from '@/storage/format';
+import { isLogFileName } from '@/storage/format';
 import { listingCache, teamStorageStore, useTeamStorage } from '@/storage/team-storage';
 
 export interface Listing {
 	files: StorageFile[];
-	/** Parsed `doglog.json` files by path */
-	json: Record<string, unknown>;
-	/** When the storage was listed, from `Date.now()` */
+	/** When the listing started, from `Date.now()` */
 	at: number;
 	/** Why the storage couldn't be listed just now, when this is the last listing */
 	error?: string;
@@ -26,17 +24,10 @@ function locationKey(connection: StorageConnection): string {
 		: JSON.stringify(['sftp', connection.host, connection.port, connection.username, connection.root]);
 }
 
-const isJson = (path: string) => {
-	const name = path.split('/').at(-1)!;
-	return name === runFileName || isSidecar(name);
-};
-
-/** How many `doglog.json` files to read at once */
-const readConcurrency = 16;
-
 async function listStorage(connection: StorageConnection): Promise<Listing> {
 	const key = locationKey(connection);
 	const storage = createStorage(connection);
+	const at = Date.now();
 	let files: StorageFile[];
 	try {
 		files = await storage.list();
@@ -48,42 +39,8 @@ async function listStorage(connection: StorageConnection): Promise<Listing> {
 		throw error;
 	}
 
-	const cached = (await get<Record<string, { version: string; value: unknown }>>(`json:${key}`, listingCache)) ?? {};
-	const read: Record<string, { version: string; value: unknown }> = {};
-	const changed = files.filter((file) => {
-		if (!isJson(file.path)) {
-			return false;
-		}
-		const hit = cached[file.path];
-		if (hit?.version === file.version) {
-			read[file.path] = hit;
-			return false;
-		}
-		return true;
-	});
-	const next = changed.entries();
-	await Promise.all(
-		Array.from({ length: readConcurrency }, async () => {
-			for (const [, file] of next) {
-				let value: unknown;
-				try {
-					// react-doctor-disable-next-line react-doctor/async-await-in-loop -- A few reads at a time, so a big bucket isn't read at once
-					value = JSON.parse(new TextDecoder().decode(await storage.read(file.path))); // oxlint-disable-line no-await-in-loop
-				} catch {
-					// Ex. a file another tool is writing, read again next time
-					continue;
-				}
-				read[file.path] = { version: file.version, value };
-			}
-		}),
-	);
-
-	const listing: Listing = {
-		files,
-		json: Object.fromEntries(Object.entries(read).map(([path, { value }]) => [path, value])),
-		at: Date.now(),
-	};
-	await Promise.all([set(`json:${key}`, read, listingCache), set(`listing:${key}`, listing, listingCache)]);
+	const listing: Listing = { files, at };
+	await set(`listing:${key}`, listing, listingCache);
 	return listing;
 }
 
@@ -93,7 +50,6 @@ export function listingQuery(connection: StorageConnection) {
 		queryFn: () => listStorage(connection),
 		// Storage on the local network works without internet
 		networkMode: 'always',
-		refetchInterval: 60_000,
 		refetchOnWindowFocus: true,
 		refetchOnMount: 'always',
 		retry: false,
