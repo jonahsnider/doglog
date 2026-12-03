@@ -1,3 +1,4 @@
+import { embedded } from '@/embed/mode';
 import SlidersHorizontalIcon from 'lucide-react/icons/sliders-horizontal';
 import { lazy } from 'react';
 import { createWidget } from '@/widgets/bindings';
@@ -67,7 +68,7 @@ export const tuningWidgetType: WidgetType = {
  * Every widget type, in the order they're listed in the widget picker.
  * Most used first, in related pairs since the empty pane's picker is two columns (ex. Robot next to Swerve).
  */
-export const widgetTypes: readonly WidgetType[] = [
+const allWidgetTypes: readonly WidgetType[] = [
 	{
 		...info('graph'),
 		hotkey: 'G',
@@ -129,6 +130,9 @@ export const widgetTypes: readonly WidgetType[] = [
 		component: lazy(loadNotepad),
 	},
 ];
+
+/** Embeds don't offer the notepad, see the embedding spec */
+export const widgetTypes = embedded ? allWidgetTypes.filter((type) => type.id !== 'notepad') : allWidgetTypes;
 
 export function getWidgetType(id: string): WidgetType | undefined {
 	return id === tuningWidgetType.id ? tuningWidgetType : widgetTypes.find((type) => type.id === id);

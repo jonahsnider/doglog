@@ -1,0 +1,230 @@
+<!doctype html>
+<!-- A host page for trying the embed in development, ex. /embed-example.html?log=/@fs/<path to a .wpilog>, with
+     `studio` set to another origin's embed page to try it like another site. The dev server
+     serves it, builds leave it out. The host's own player stands in for a match video, see the embedding spec. -->
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<title>Embed example</title>
+		<style>
+			body {
+				margin: 0;
+				font: 14px system-ui;
+				display: grid;
+				grid-template-rows: auto 1fr 8rem;
+				height: 100vh;
+				background: #111;
+				color: #eee;
+			}
+			header,
+			footer {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.75rem;
+				align-items: center;
+				padding: 0.5rem;
+			}
+			main {
+				display: grid;
+				grid-template-columns: 18rem 1fr;
+				min-height: 0;
+			}
+			#player {
+				padding: 0.5rem;
+				display: flex;
+				flex-direction: column;
+				gap: 0.5rem;
+			}
+			#studio {
+				min-height: 0;
+			}
+			#log {
+				overflow: auto;
+				font:
+					12px ui-monospace,
+					monospace;
+				display: block;
+				white-space: pre;
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<label
+				>Cursor
+				<select id="cursorControl">
+					<option>shared</option>
+					<option>host</option>
+				</select></label
+			>
+			<label
+				>Timeline bar
+				<select id="timelineBar">
+					<option>visible</option>
+					<option>hidden</option>
+				</select></label
+			>
+			<label
+				>Dashboards
+				<select id="dashboards">
+					<option>predefined</option>
+					<option>single</option>
+					<option>editable</option>
+				</select></label
+			>
+			<label><input id="dashboardSwitcher" type="checkbox" checked /> Switcher</label>
+			<label><input id="entryBrowser" type="checkbox" /> Entry browser</label>
+			<label
+				>Theme
+				<select id="theme">
+					<option>system</option>
+					<option>dark</option>
+					<option>light</option>
+				</select></label
+			>
+		</header>
+		<main>
+			<section id="player">
+				<strong>Host player</strong>
+				<div id="time">–</div>
+				<input id="scrubber" type="range" min="0" max="1" step="0.001" value="0" />
+				<div>
+					<button id="play">Play</button>
+					<button id="back">−5 s</button>
+					<button id="forward">+5 s</button>
+					<button id="frame">+1 frame</button>
+				</div>
+				<button id="show-arm">Show Arm dashboard</button>
+				<button id="reset">Reset dashboards</button>
+			</section>
+			<section id="studio"></section>
+		</main>
+		<footer><code id="log"></code></footer>
+		<script type="module">
+			import { mountStudio, timeAt } from '@team581/doglog-studio-embed';
+
+			const params = new URLSearchParams(location.search);
+			const log = params.get('log');
+			const $ = (id) => document.getElementById(id);
+			const write = (line) => {
+				$('log').textContent = `${line}\n${$('log').textContent}`.slice(0, 5000);
+			};
+
+			const dashboards = [
+				{
+					id: 'swerve',
+					name: 'Swerve',
+					layout: {
+						kind: 'split',
+						direction: 'row',
+						children: [
+							{ kind: 'pane', widget: { type: 'field', bindings: [{ entry: '/Robot/Localization/EstimatedPose' }] } },
+							{ kind: 'pane', widget: { type: 'swerve', bindings: [{ entry: '/Robot/Swerve/ModuleStates' }] } },
+						],
+					},
+				},
+				{
+					id: 'arm',
+					name: 'Arm',
+					layout: {
+						kind: 'pane',
+						widget: {
+							type: 'graph',
+							bindings: [{ entry: '/Robot/Arm/Angle' }, { entry: '/Robot/Arm/AppliedVoltage' }],
+						},
+					},
+				},
+			];
+
+			const options = () => ({
+				cursorControl: $('cursorControl').value,
+				timelineBar: $('timelineBar').value,
+				dashboards: $('dashboards').value,
+				dashboardSwitcher: $('dashboardSwitcher').checked,
+				entryBrowser: $('entryBrowser').checked,
+				theme: $('theme').value,
+			});
+
+			const embed = mountStudio($('studio'), {
+				// Another origin, ex. `?studio=http://localhost:5173/embed` on 127.0.0.1, tries it like another site would
+				url: params.get('studio') ?? '/embed',
+				options: options(),
+				dashboards,
+				sources: log ? [{ id: 'log', url: new URL(log, location.href).href }] : [],
+			});
+			window.embed = embed;
+
+			// The host's player: a clock standing in for a match video
+			let range = { start: 0, end: 1 };
+			let playback = { time: 0, playing: false, rate: 1 };
+			let at = performance.now();
+			const now = () => timeAt(playback, at, performance.now());
+			const set = (next, send = true) => {
+				playback = { ...next, time: Math.min(Math.max(next.time, range.start), range.end) };
+				at = performance.now();
+				if (send) {
+					void embed.setPlayback(playback).catch((error) => write(`setPlayback: ${error.message}`));
+				}
+			};
+			const frame = () => {
+				const time = now();
+				if (playback.playing && time >= range.end) {
+					set({ ...playback, time: range.end, playing: false });
+				}
+				$('time').textContent = `${(time - range.start).toFixed(3)} s`;
+				$('scrubber').value = String(time);
+				$('play').textContent = playback.playing ? 'Pause' : 'Play';
+				requestAnimationFrame(frame);
+			};
+			requestAnimationFrame(frame);
+			// Corrections while playing, like a video's own clock
+			setInterval(() => {
+				if (playback.playing) {
+					set({ ...playback, time: now() });
+				}
+			}, 500);
+
+			$('play').onclick = () => set({ ...playback, time: now(), playing: !playback.playing });
+			$('back').onclick = () => set({ ...playback, time: now() - 5 });
+			$('forward').onclick = () => set({ ...playback, time: now() + 5 });
+			$('frame').onclick = () => set({ ...playback, time: now() + 1 / 30, playing: false });
+			$('scrubber').oninput = () => set({ ...playback, time: Number($('scrubber').value) });
+			$('show-arm').onclick = () => void embed.showDashboard('arm');
+			$('reset').onclick = () => void embed.setDashboards(dashboards.map((dashboard) => ({ ...dashboard })));
+			for (const id of ['cursorControl', 'timelineBar', 'dashboards', 'dashboardSwitcher', 'entryBrowser', 'theme']) {
+				$(id).onchange = () => void embed.setOptions(options());
+			}
+
+			embed.on('timerange', (next) => {
+				write(`timerange ${JSON.stringify(next)}`);
+				if (next) {
+					range = next;
+					if (playback.time < next.start) {
+						set({ ...playback, time: next.start }, false);
+					}
+					$('scrubber').min = String(next.start);
+					$('scrubber').max = String(next.end);
+				}
+			});
+			embed.on('playback', (next) => {
+				write(`playback ${JSON.stringify(next)}`);
+				set(next, false);
+			});
+			embed.on('source', (status) => write(`source ${JSON.stringify(status)}`));
+			embed.on('dashboards', (next) => write(`dashboards ${next.map((dashboard) => dashboard.id).join(', ')}`));
+			embed.on('dashboard', ({ id }) => write(`dashboard ${id}`));
+			embed.on('key', (key) => {
+				write(`key ${key.key}`);
+				if (key.key === ' ') {
+					$('play').click();
+				}
+			});
+			embed.on('error', ({ message }) => write(`error ${message}`));
+			embed.on('reconnect', () => write('reconnect'));
+			embed.ready.then(
+				() => write('connected'),
+				(error) => write(`refused: ${error.message}`),
+			);
+		</script>
+	</body>
+</html>

@@ -1,3 +1,4 @@
+import { useEditableDashboards } from '@/embed/options';
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useParams, useRouter } from '@tanstack/react-router';
@@ -222,6 +223,8 @@ function LocalDashboards(props: SectionProps) {
 	const others = local.filter((dashboard) => dashboard.id !== dashboardId);
 	// Keeps the open dashboard until it's the last one left, so a second click closes it too
 	const closeAll = () => deleteDashboards((others.length > 0 ? others : local).map((dashboard) => dashboard.id));
+	// An embed's host can keep its dashboards from changing, see the embedding spec
+	const editable = useEditableDashboards();
 
 	return (
 		<SidebarGroup
@@ -232,19 +235,21 @@ function LocalDashboards(props: SectionProps) {
 			onContextMenu={preserveRowMenu}
 			onTouchStart={preserveRowMenu}
 		>
-			<DashboardsDivider line={props.showShared} onCloseAll={local.length === 0 ? undefined : closeAll} />
+			<DashboardsDivider line={props.showShared} onCloseAll={local.length === 0 || !editable ? undefined : closeAll} />
 			{/* Tooltips and previews would open on the dashboards the pointer passes over */}
 			<SidebarMenu ref={listRef} xstyle={dragging && styles.dragging} data-moving-out={movingOut}>
-				<SidebarMenuItem>
-					<SidebarMenuButton
-						xstyle={styles.newDashboard}
-						tooltip={<TooltipLabel label="New dashboard" shortcut={shortcuts.newDashboard} />}
-						onClick={() => newDashboard(router)}
-					>
-						<PlusIcon />
-						<span>New dashboard</span>
-					</SidebarMenuButton>
-				</SidebarMenuItem>
+				{editable && (
+					<SidebarMenuItem>
+						<SidebarMenuButton
+							xstyle={styles.newDashboard}
+							tooltip={<TooltipLabel label="New dashboard" shortcut={shortcuts.newDashboard} />}
+							onClick={() => newDashboard(router)}
+						>
+							<PlusIcon />
+							<span>New dashboard</span>
+						</SidebarMenuButton>
+					</SidebarMenuItem>
+				)}
 				<LazyMotion features={domAnimation} strict>
 					<AnimatePresence initial={false}>{items}</AnimatePresence>
 				</LazyMotion>

@@ -4,6 +4,7 @@ import { createAtom } from '@tanstack/store';
 import { createContext } from 'react';
 import * as z from 'zod';
 import { getTimeRange, subscribeData, type TimeRange } from '@/data/data-store';
+import { isHostControlled } from '@/embed/options';
 import type { Source } from '@/data/source';
 import { createPersistedAtom } from '@/lib/persisted-store';
 import { type CompressedSpan, getActiveCompressedSpans, rateInSpan } from '@/timeline/events';
@@ -77,13 +78,17 @@ export function getCursorRange(): TimeRange | undefined {
 function update(changes: Partial<Timeline>, spans?: readonly CompressedSpan[]): void {
 	const next = { ...store.get(), ...changes };
 	const { playback, time, speed, videoRange } = next;
+	// An embed's host plays at its own rate, ex. its video's, so idle time isn't skipped and videos don't drive it
+	const host = isHostControlled();
 	const range = playback === 'playing' && !videoRange ? getTimeRange() : undefined;
 	const compressed =
-		time !== undefined && range !== undefined
+		!host && time !== undefined && range !== undefined
 			? (spans ?? getActiveCompressedSpans(range)).find((span) => span.start <= time && time < span.end)
 			: undefined;
 	const playbackClock =
-		range && !next.live && !compressed && time !== undefined ? videoClockAt(time - range.origin, speed) : undefined;
+		range && !host && !next.live && !compressed && time !== undefined
+			? videoClockAt(time - range.origin, speed)
+			: undefined;
 	store.set({ ...next, playbackRate: rateInSpan(videoRange ? 1 : speed, compressed), playbackClock });
 
 	const playing = store.get().playback === 'playing';
@@ -109,7 +114,7 @@ function tick(now: number): void {
 	const elapsed = Math.max(0, now - lastFrameTime);
 	lastFrameTime = now;
 	// Exports preview at the source's own timing. With compression, stop at the span end without skipping past it.
-	const spans = videoRange ? [] : getActiveCompressedSpans(sourceRange);
+	const spans = videoRange || isHostControlled() ? [] : getActiveCompressedSpans(sourceRange);
 	const compressed = spans.find((span) => span.start <= time && time < span.end);
 	const rate = rateInSpan(videoRange ? 1 : speed, compressed);
 	const driven = compressed ? undefined : timeFromVideo(playbackClock, time, sourceRange.origin, spans);
@@ -259,7 +264,7 @@ export function showVideoFrame(time: number | undefined): void {
 /** Move the cursor to `time` (µs), ex. when the user clicks a graph. Stops following live data. */
 export function seek(time: number): void {
 	const range = getCursorRange();
-	if (range === undefined || savingVideo) {
+	if (range === undefined || savingVideo || isHostControlled()) {
 		return;
 	}
 	const current = store.get();
@@ -269,13 +274,16 @@ export function seek(time: number): void {
 
 /** Stop following live data without moving the cursor, ex. when the user pans or scrolls a graph back in time. @public */
 export function stopFollowing(): void {
-	if (store.get().playback === 'following') {
+	if (store.get().playback === 'following' && !isHostControlled()) {
 		update({ playback: 'paused' });
 	}
 }
 
 /** Jump to the newest data and follow it, or seek to the end of the video range */
 export function goLive(): void {
+	if (isHostControlled()) {
+		return;
+	}
 	const { videoRange } = store.get();
 	if (videoRange) {
 		seek(videoRange.end);
@@ -288,8 +296,8 @@ export function togglePlayback(): void {
 	const { time, playback, live, videoRange } = store.get();
 	const range = getCursorRange();
 
-	if (savingVideo) {
-		// Saving a video shows its frames
+	if (savingVideo || isHostControlled()) {
+		// Saving a video shows its frames, and an embed's host controls playback
 	} else if (playback !== 'paused') {
 		update({ playback: 'paused' });
 	} else if (time !== undefined && range !== undefined) {
@@ -302,22 +310,41 @@ export function togglePlayback(): void {
 export function step(direction: 1 | -1): void {
 	const { time } = store.get();
 	const range = getCursorRange();
-	if (time !== undefined && range !== undefined && !savingVideo) {
+	if (time !== undefined && range !== undefined && !savingVideo && !isHostControlled()) {
 		update({ time: clamp(time + direction * stepSize, range), playback: 'paused' });
 	}
 }
 
 export function setSpeed(speed: number): void {
-	update({ speed });
+	if (!isHostControlled()) {
+		update({ speed });
+	}
 }
 
 /** Switch to the next faster or slower playback speed. Videos always preview at 1×. */
 export function changeSpeed(direction: 1 | -1): void {
-	if (store.get().videoRange) {
+	if (store.get().videoRange || isHostControlled()) {
 		return;
 	}
 	const next = playbackSpeeds[playbackSpeeds.indexOf(store.get().speed) + direction];
 	if (next !== undefined) {
 		update({ speed: next });
 	}
+}
+
+/**
+ * Set the cursor and playback from an embed's host page, see the embedding spec. `time` is in µs, like `seek()`, and
+ * `rate` is how fast the cursor moves while playing. Works whether or not the host controls the cursor alone.
+ */
+export function setHostPlayback({ time, playing, rate }: { time: number; playing: boolean; rate: number }): void {
+	const range = getCursorRange();
+	if (range === undefined || savingVideo) {
+		return;
+	}
+	update({
+		time: clamp(time, range),
+		playback: playing ? 'playing' : 'paused',
+		speed: rate,
+		seekRevision: store.get().seekRevision + 1,
+	});
 }

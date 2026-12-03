@@ -1,4 +1,5 @@
 // oxlint-disable max-lines -- Every preset's colors are generated together, from the same seeds and tones
+import { embedded } from '@/embed/mode';
 import {
 	type ThemePalette,
 	type ThemePaletteInput,
@@ -311,6 +312,10 @@ export function applyThemeColor(
 		document.head.append(style);
 	}
 	style.textContent = css;
+	// Embeds keep nothing on the device, see the embedding spec
+	if (embedded) {
+		return;
+	}
 
 	try {
 		localStorage.setItem(cssStorageKey, css);

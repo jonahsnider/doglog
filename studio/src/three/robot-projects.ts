@@ -1,6 +1,7 @@
 // oxlint-disable max-lines -- Adding projects, from pickers, drops, and AdvantageScope's robots, shares the saved projects
 // Robot projects the user added, read where they are: the desktop app remembers folder paths, and the web app keeps
 // directory handles. Both are kept in IndexedDB, which can store handles.
+import { embedded } from '@/embed/mode';
 import { useSelector } from '@tanstack/react-store';
 import { Code } from '@astryxdesign/core/Code';
 import { createElement, Fragment, useEffect, useState } from 'react';
@@ -74,7 +75,8 @@ async function savedProjectsWithout(project: RobotProject, names: readonly strin
 }
 
 async function loadProjects(): Promise<void> {
-	const saved = (await get<RobotProject[]>(storageKey)) ?? [];
+	// Embeds don't use projects added to Studio on the device, see the embedding spec
+	const saved = embedded ? [] : ((await get<RobotProject[]>(storageKey)) ?? []);
 	const current = projectsStore.get() ?? [];
 	// Unchanged projects keep their objects, so their loaded models are kept, see `useLoadedRobot()`
 	const projects = await Promise.all(
@@ -237,8 +239,11 @@ export function useRobotDimensions(name: string): RobotDimensions {
 }
 
 /** Why projects can't be added, `undefined` when they can. The web app needs a Chromium browser to keep access to folders. */
-export const cantAddRobotProjects =
-	STUDIO_DESKTOP || 'showDirectoryPicker' in globalThis ? undefined : 'Needs Chrome, Edge, or the desktop app';
+export const cantAddRobotProjects = embedded
+	? 'Not available here'
+	: STUDIO_DESKTOP || 'showDirectoryPicker' in globalThis
+		? undefined
+		: 'Needs Chrome, Edge, or the desktop app';
 
 /** The web app lost access to a project's folder, ex. after reloading, and needs the user to allow it again */
 export class ProjectAccessError extends Error {}

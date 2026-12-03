@@ -1,3 +1,4 @@
+import { useHostControlled } from '@/embed/options';
 import { DropdownMenu, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu';
 import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -163,7 +164,9 @@ function TimelineControls({
 
 	// Skips keys used by a focused text field, button, or menu, and keys already handled, ex. by a pane divider.
 	// The speed and options menus use keys like the arrows and Space themselves, so the shortcuts are off while they're open.
-	useHotkeys(hotkeys, { ignoreDefaultPrevented: true, enabled: shortcutsEnabled && !optionsOpen });
+	// An embed's host gets the keys instead when it controls the cursor, see the embedding spec
+	const hostControlled = useHostControlled();
+	useHotkeys(hotkeys, { ignoreDefaultPrevented: true, enabled: shortcutsEnabled && !optionsOpen && !hostControlled });
 
 	// Ends the first row when the controls wrap, after the track otherwise
 	const end = (

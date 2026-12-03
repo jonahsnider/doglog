@@ -1,3 +1,4 @@
+// oxlint-disable max-lines -- Dashboards and the functions that change them, which embeds can lock, are kept together
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import * as z from 'zod';
@@ -16,6 +17,8 @@ import {
 import { cloudSessionStore, isCloudScope, requireCloud } from '@/cloud/session';
 import { isShown } from '@/dashboards/scope';
 import { allowsLayout, isUnlisted } from '@/dashboards/unlisted';
+import { embedded } from '@/embed/mode';
+import { canEditDashboards } from '@/embed/options';
 import { createPersistedAtom } from '@/lib/persisted-store';
 import { createId } from '@/lib/random-id';
 import { focusedPanesStore, focusPane, zoomedPanesStore, zoomPane } from '@/dashboards/pane-state';
@@ -34,10 +37,10 @@ export type Dashboard = DashboardContents & {
 };
 
 /**
- * Dashboard IDs in sidebar order, first launch starts with one empty dashboard. Includes shared dashboards that aren't
+ * Dashboard IDs in sidebar order, first launch starts with one empty dashboard, and embeds with the host page's. Includes shared dashboards that aren't
  * shown: ones shared on another robot, and ones deleted by someone, which this device keeps sending to others for a while.
  */
-export const idsStore = createPersistedAtom('dashboard-ids', z.array(z.string()), [createId()]);
+export const idsStore = createPersistedAtom('dashboard-ids', z.array(z.string()), embedded ? [] : [createId()]);
 
 /** Splitting, closing, or moving panes restores the zoomed pane's dashboard */
 function restoreIfPanesChanged(id: string, before: PaneNode, after: PaneNode): void {
@@ -143,6 +146,9 @@ export function createDashboard(position: 'top' | 'bottom' = 'top', contents?: D
 
 /** Copy dashboards, each copy goes right below its original. Returns the copies' IDs. */
 export function duplicateDashboards(ids: readonly string[]): string[] {
+	if (!canEditDashboards()) {
+		return [];
+	}
 	const copies = new Map<string, string>();
 	for (const id of ids) {
 		const dashboard = getDashboard(id);
@@ -167,7 +173,8 @@ export function duplicateDashboards(ids: readonly string[]): string[] {
 export function updateDashboard(id: string, update: (dashboard: Dashboard) => Dashboard): void {
 	const dashboard = getDashboard(id);
 	const updated = dashboard && update(dashboard);
-	if (!dashboard || !updated || !allowsLayout(id, updated.layout)) {
+	// An embed's host can keep dashboards from changing, see the embedding spec
+	if (!dashboard || !updated || !allowsLayout(id, updated.layout) || (!canEditDashboards() && !isUnlisted(id))) {
 		return;
 	}
 	const { doc } = getDoc(id);
@@ -187,6 +194,9 @@ export function redoDashboard(id: string): void {
 }
 
 function travel(id: string, direction: 'undo' | 'redo'): void {
+	if (!canEditDashboards()) {
+		return;
+	}
 	const { doc } = getDoc(id);
 	const before = readDashboardDoc(doc).layout;
 	const restored = getDoc(id).travel(direction);
@@ -205,7 +215,7 @@ export function renameDashboard(id: string, name: string): void {
 /** Move a dashboard so it ends up at `index` among the shared dashboards, or the others */
 export function moveDashboard(id: string, index: number): void {
 	const dashboard = getDashboard(id);
-	if (!dashboard) {
+	if (!dashboard || !canEditDashboards()) {
 		return;
 	}
 
@@ -239,6 +249,9 @@ function setDeletedAt(id: string, deletedAt: number | undefined): void {
  * Shared dashboards are deleted for everyone, and stay in the list hidden so this device keeps telling others.
  */
 export function deleteDashboards(ids: readonly string[]): void {
+	if (!canEditDashboards()) {
+		return;
+	}
 	// Closing team dashboards closes them for everyone, which can't be queued until Studio reconnects
 	if (
 		!requireCloud(
@@ -274,7 +287,7 @@ export function deleteDashboards(ids: readonly string[]): void {
 /** Put the most recently closed dashboards back where they were, returns the first of them */
 export function reopenClosedDashboards(): Dashboard | undefined {
 	const closed = closedStore.get().at(-1);
-	if (!closed) {
+	if (!closed || !canEditDashboards()) {
 		return undefined;
 	}
 

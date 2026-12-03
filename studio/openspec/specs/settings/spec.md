@@ -132,7 +132,7 @@ Where the browser doesn't report whether the system uses natural scrolling, Sett
 
 ### Requirement: Persisted settings
 
-Settings and UI state MUST be saved on the device and restored when Studio reopens. Settings MUST be shared by every open Studio tab or window, so a change in one appears in the others immediately. Each tab or window MUST keep its own data source, timeline, and layout UI state, like whether the sidebar is collapsed, with the most recent change used when a new window opens or Studio reopens.
+Settings and UI state MUST be saved on the device and restored when Studio reopens, except in embeds, which save nothing (see the embedding spec). Settings MUST be shared by every open Studio tab or window, so a change in one appears in the others immediately. Each tab or window MUST keep its own data source, timeline, and layout UI state, like whether the sidebar is collapsed, with the most recent change used when a new window opens or Studio reopens.
 
 #### Scenario: Restore settings
 

@@ -1,3 +1,4 @@
+import { canEditDashboards } from '@/embed/options';
 import { createContext } from 'react';
 import { toastManager } from '@/components/toast';
 import { addEntries, widgetBindings, WidgetEntryLimitError } from '@/widgets/bindings';
@@ -238,7 +239,7 @@ export function movePaneToNewDashboard(id: string, paneId: string, shared: boole
 		return;
 	}
 
-	if (shared && !canShareDashboards()) {
+	if ((shared && !canShareDashboards()) || !canEditDashboards()) {
 		return;
 	}
 	const created = createDashboard();

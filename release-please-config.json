@@ -58,6 +58,11 @@
 			"component": "log-formula",
 			"release-type": "node",
 			"initial-version": "1.0.0"
+		},
+		"packages/doglog-studio-embed": {
+			"component": "doglog-studio-embed",
+			"release-type": "node",
+			"initial-version": "1.0.0"
 		}
 	},
 	"separate-pull-requests": true

@@ -1,3 +1,4 @@
+import { embedded } from '@/embed/mode';
 import {
 	colorVars,
 	fontWeightVars,
@@ -69,7 +70,7 @@ export function Video({ options, setOption, paneId }: WidgetProps) {
 	let content: ReactNode;
 	if (video === undefined) {
 		content = <AddVideo paneId={paneId} setOption={setOption} choose={choose} />;
-	} else if (video.kind === 'unsupported') {
+	} else if (video.kind === 'unsupported' || (embedded && video.kind === 'run')) {
 		content = (
 			<WidgetEmpty
 				icon={<TriangleAlertIcon />}

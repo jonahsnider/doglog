@@ -1,4 +1,5 @@
 // oxlint-disable max-lines -- Every app-wide command is kept together, it's mostly their labels and shortcuts
+import { embedded } from '@/embed/mode';
 import { type Hotkey, type UseHotkeyDefinition, useHotkeys } from '@tanstack/react-hotkeys';
 import { type RegisteredRouter, useRouter } from '@tanstack/react-router';
 import AppWindowIcon from 'lucide-react/icons/app-window';
@@ -506,6 +507,7 @@ export function useGlobalShortcuts(): void {
 				},
 			]),
 		],
-		{ requireReset: true },
+		// Embeds have no app commands, see the embedding spec
+		{ requireReset: true, enabled: !embedded },
 	);
 }

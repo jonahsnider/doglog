@@ -1,3 +1,4 @@
+import { embedded } from '@/embed/mode';
 import { Button } from '@astryxdesign/core/Button';
 import { VStack } from '@astryxdesign/core/Layout';
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -61,7 +62,8 @@ export function AddVideo({
 				/>
 				<OrDivider />
 				<Button label="Choose file…" icon={<FileVideoIcon />} onClick={choose} />
-				<RunVideoPicker setOption={setOption} />
+				{/* Run videos are in a Cloud team's storage, which embeds don't have */}
+				{!embedded && <RunVideoPicker setOption={setOption} />}
 			</VStack>
 		</WidgetEmpty>
 	);

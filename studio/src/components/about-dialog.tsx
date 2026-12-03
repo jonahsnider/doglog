@@ -1,3 +1,4 @@
+import { embedded } from '@/embed/mode';
 import { Button } from '@astryxdesign/core/Button';
 import { Code } from '@astryxdesign/core/Code';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
@@ -55,14 +56,17 @@ export function AboutDialog() {
 										`v${STUDIO_VERSION}`
 									)}
 								</Text>
-								<Button
-									label={update ? updateLabel(update) : 'Check for updates'}
-									icon={busy ? <Spinner size="sm" aria-hidden /> : update ? <CircleArrowUpIcon /> : <RefreshCwIcon />}
-									variant="ghost"
-									size="sm"
-									isDisabled={busy}
-									onClick={() => void checkOrInstallUpdate()}
-								/>
+								{/* An embed's host page decides when it updates, see the embedding spec */}
+								{!embedded && (
+									<Button
+										label={update ? updateLabel(update) : 'Check for updates'}
+										icon={busy ? <Spinner size="sm" aria-hidden /> : update ? <CircleArrowUpIcon /> : <RefreshCwIcon />}
+										variant="ghost"
+										size="sm"
+										isDisabled={busy}
+										onClick={() => void checkOrInstallUpdate()}
+									/>
+								)}
 							</HStack>
 							<List header="Thanks to" density="compact" edge="flush">
 								{thanks.map(({ name, reason }) => (

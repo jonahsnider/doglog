@@ -2,10 +2,15 @@ import { type Atom, createAtom } from '@tanstack/store';
 import { decodeImportBlobMeta, LoroDoc } from 'loro-crdt';
 import { base64ToUint8Array, uint8ArrayToBase64 } from 'uint8array-extras';
 import type * as z from 'zod';
+import { embedded } from '@/embed/mode';
 
 const keyPrefix = 'doglog-studio:';
 
 function readStorage(key: string): unknown {
+	// Embeds get their state from the host page, see the embedding spec
+	if (embedded) {
+		return undefined;
+	}
 	try {
 		const raw = localStorage.getItem(keyPrefix + key);
 		return raw === null ? undefined : JSON.parse(raw);
@@ -15,6 +20,9 @@ function readStorage(key: string): unknown {
 }
 
 function writeStorage(key: string, value: unknown): void {
+	if (embedded) {
+		return;
+	}
 	try {
 		localStorage.setItem(keyPrefix + key, JSON.stringify(value));
 	} catch {

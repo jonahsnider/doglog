@@ -159,7 +159,7 @@ function startupPreloadPlugin(): Plugin {
 					.filter(([fileName]) => !html.includes(`/${fileName}"`))
 					.map(([fileName, attrs]) => ({
 						tag: 'link',
-						attrs: { ...attrs, crossorigin: true, href: `/${fileName}` },
+						attrs: { ...attrs, crossorigin: true, href: `${base}${fileName}` },
 						injectTo: 'head',
 					}));
 			},
@@ -207,7 +207,7 @@ function appShellPlugin(): Plugin {
 					'./src/app-shell.tsx',
 					{
 						resolve: { tsconfigPaths: true },
-						define: { STUDIO_DESKTOP: JSON.stringify(isDesktop) },
+						define: { STUDIO_DESKTOP: JSON.stringify(isDesktop), STUDIO_EMBED: JSON.stringify(isEmbed) },
 						// Compiles the frame's styles to the same class names as the app's
 						plugins: [astryxStylex()],
 					},
@@ -258,6 +258,9 @@ function noNativeWebCode(): Plugin {
 	};
 }
 
+// The embed page's own build, which leaves out what only the full app uses, see `src/embed/mode.ts`
+const isEmbed = process.env['DOGLOG_EMBED'] === '1';
+const base = isEmbed ? '/embed/' : '/';
 // Desktop releases match the Rust SDK's `doglog-studio@<version>`; web deploys on every push to main, so include the
 // commit hash to tell deploys apart
 const sentryRelease =
@@ -276,6 +279,9 @@ const launchColors = {
 const maskableIcon = { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' };
 
 export default defineConfig({
+	base,
+	// The embed page uses the full app's public files, ex. `/logo.svg`
+	publicDir: isEmbed ? false : 'public',
 	fmt: {
 		singleQuote: true,
 		useTabs: true,
@@ -494,8 +500,9 @@ export default defineConfig({
 		}),
 		// Imports SVGs as React components with `?react`, ex. brand logos drawn in the text color like Lucide's icons
 		svgr(),
-		projectSchemaPlugin(),
-		linkPreviewPlugin(),
+		// The full app's build publishes these
+		!isEmbed && projectSchemaPlugin(),
+		!isEmbed && linkPreviewPlugin(),
 		startupPreloadPlugin(),
 		!isDesktop && startupChunkPlugin(),
 		appShellPlugin(),
@@ -532,7 +539,7 @@ export default defineConfig({
 					: [{ tag: 'meta', attrs: { name: 'doglog-studio-commit', content: commitHash }, injectTo: 'head' as const }]),
 			],
 		},
-		{
+		!isEmbed && {
 			name: 'doglog-maskable-icon',
 			apply: 'build',
 			async generateBundle() {
@@ -549,19 +556,48 @@ export default defineConfig({
 			registerType: 'prompt',
 			// `main.tsx` registers it on the web only, the macOS desktop app serves pages from `tauri://`, which can't have one
 			injectRegister: false,
-			workbox: {
-				globPatterns: ['**/*'],
-				// Only devtools fetch source maps
-				// Fontsource lists WOFF only as a fallback after WOFF2, so browsers never request it
-				// Only link previewers fetch the Open Graph image
-				// The PWA plugin adds the web manifest itself; a second revision breaks precaching.
-				// Only the browser's install dialog shows the manifest's screenshots
-				globIgnores: ['**/_headers', '**/*.map', '**/*.woff', 'og.png', 'manifest.webmanifest', 'screenshots/**'],
-				// Loro's WASM is about 3.6 MB, and dashboards need it to load offline
-				maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-				cleanupOutdatedCaches: true,
-			},
-			manifest: {
+			workbox: isEmbed
+				? {
+						// Precaches only what the embed page loads to start, and keeps other files once they're used, so it
+						// doesn't download the parts of Studio embeds don't have, see the embedding spec
+						globPatterns: ['**/*'],
+						globIgnores: ['**/*.map'],
+						manifestTransforms: [
+							async (entries) => {
+								const html = await readFile(new URL('dist/embed/index.html', import.meta.url), 'utf8');
+								return {
+									manifest: entries.filter(({ url }) => url === 'index.html' || html.includes(`/embed/${url}`)),
+									warnings: [],
+								};
+							},
+						],
+						runtimeCaching: [
+							{
+								urlPattern: /\/embed\/assets\//u,
+								handler: 'CacheFirst',
+								// Each version's files have new names, so old versions' files age out
+								options: { cacheName: 'embed-assets', expiration: { maxEntries: 200 } },
+							},
+						],
+						maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+						cleanupOutdatedCaches: true,
+					}
+				: {
+						// The embed page has its own service worker
+						navigateFallbackDenylist: [/^\/embed(?:\/|$)/u],
+						globPatterns: ['**/*'],
+						// Only devtools fetch source maps
+						// Fontsource lists WOFF only as a fallback after WOFF2, so browsers never request it
+						// Only link previewers fetch the Open Graph image
+						// The PWA plugin adds the web manifest itself; a second revision breaks precaching.
+						// Only the browser's install dialog shows the manifest's screenshots
+						globIgnores: ['**/_headers', '**/*.map', '**/*.woff', 'og.png', 'manifest.webmanifest', 'screenshots/**'],
+						// Loro's WASM is about 3.6 MB, and dashboards need it to load offline
+						maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+						cleanupOutdatedCaches: true,
+					},
+			// Embeds can't be installed
+			manifest: !isEmbed && {
 				name: 'DogLog Studio',
 				short_name: 'DogLog Studio',
 				description: 'Review FRC robot logs and debug robots live',
@@ -591,6 +627,7 @@ export default defineConfig({
 			},
 			// Generates the regular PNGs, favicon.ico, and apple-touch-icon from public/logo.svg
 			pwaAssets: {
+				disabled: isEmbed,
 				config: true,
 				includeHtmlHeadLinks: false,
 				injectThemeColor: false,
@@ -618,6 +655,7 @@ export default defineConfig({
 		STUDIO_VERSION: JSON.stringify(packageJson.version),
 		STUDIO_DESKTOP_COMMIT: JSON.stringify(isDesktop ? commitHash : null),
 		STUDIO_DESKTOP: isDesktop,
+		STUDIO_EMBED: isEmbed,
 	},
 	resolve: {
 		tsconfigPaths: true,
@@ -626,6 +664,7 @@ export default defineConfig({
 		// Browsers only fetch source maps with devtools open. Desktop builds leave them to the Sentry plugin, which uploads
 		// and removes them, so the apps don't bundle them.
 		sourcemap: !isDesktop,
+		outDir: isEmbed ? 'dist/embed' : 'dist',
 		modulePreload: { polyfill: false },
 		rolldownOptions: {
 			// Native APIs initialize enums and classes at import time. On the web, discard them when no exports are used.

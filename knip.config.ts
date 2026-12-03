@@ -16,6 +16,10 @@ const config: KnipConfig = {
 		css: (text: string) => [...text.matchAll(/(?<=@)import[^;]+/g)].join('\n'),
 	},
 	workspaces: {
+		'packages/doglog-studio-embed': {
+			// `vp pack` loads it to generate types with `dts.generator: 'tsgo'`
+			ignoreDependencies: ['@typescript/native-preview'],
+		},
 		'packages/log-formula': {
 			// `vp pack` loads it to generate types with `dts.generator: 'tsgo'`
 			ignoreDependencies: ['@typescript/native-preview'],

@@ -1,6 +1,7 @@
 // Robots' names for their CAN devices, saved so HOOT logs are still renamed when a project's folder can't be read, ex.
 // in the web app before it's allowed to read the folder again. Updated from the projects' configs, see
 // `refreshRobotDevices()`.
+import { embedded } from '@/embed/mode';
 import { createAtom } from '@tanstack/store';
 import { get, set } from 'idb-keyval';
 import type { DeviceNames } from '@/three/project-schema';
@@ -16,7 +17,8 @@ let loading: Promise<void> | undefined;
 
 /** Load the saved device names the first time they're used */
 export function loadRobotDevices(): Promise<void> {
-	loading ??= get<RobotDevices[]>(storageKey).then((saved) => {
+	// Embeds don't use robots saved on the device, see the embedding spec
+	loading ??= (embedded ? Promise.resolve(undefined) : get<RobotDevices[]>(storageKey)).then((saved) => {
 		robotDevicesStore.set((current) => current ?? saved ?? []);
 		return undefined;
 	});
@@ -28,5 +30,7 @@ export async function saveRobotDevices(robots: readonly RobotDevices[]): Promise
 		return;
 	}
 	robotDevicesStore.set(robots);
-	await set(storageKey, robots);
+	if (!embedded) {
+		await set(storageKey, robots);
+	}
 }

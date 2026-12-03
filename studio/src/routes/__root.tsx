@@ -3,6 +3,7 @@ import * as stylex from '@stylexjs/stylex';
 import { Outlet, createRootRoute, useMatchRoute } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
+import type { ReactNode } from 'react';
 import FileQuestionMarkIcon from 'lucide-react/icons/file-question-mark';
 import { frameStyles as styles } from '@/app-frame-styles';
 import { useGlobalShortcuts } from '@/commands/app-commands';
@@ -19,6 +20,8 @@ import { RouterLink } from '@/components/router-link';
 import { LogDropOverlay } from '@/components/log-drop-overlay';
 import { flushPendingToasts } from '@/components/toast';
 import { Toasts } from '@/components/toasts';
+import { embedded } from '@/embed/mode';
+import { useEmbedParts } from '@/embed/options';
 import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { useTitleBarStrip } from '@/desktop/title-bar';
@@ -40,6 +43,62 @@ function NotFound() {
 			description="This link may be broken, or the page may have moved."
 			actions={<BackToDashboards />}
 		/>
+	);
+}
+
+/** Embeds never connect to Cloud, see the embedding spec */
+function Cloud({ children }: { children: ReactNode }) {
+	return embedded ? children : <CloudProvider>{children}</CloudProvider>;
+}
+
+/** Embeds only have About, see the embedding spec */
+function AppDialogs() {
+	if (embedded) {
+		return <AboutDialog />;
+	}
+	return (
+		<>
+			<LogDropOverlay />
+			<AboutDialog />
+			<OpenLogUrlDialog />
+			<KeyboardShortcutsDialog />
+			<CommandPaletteDialog />
+		</>
+	);
+}
+
+// Embeds only show the parts the host page turns on, see the embedding spec
+
+/** Embeds only show the sidebar as a dashboard switcher, when the host page turns it on */
+function SidebarSlot({
+	inert,
+	mobile,
+	hasEntryBrowser,
+}: {
+	inert: boolean;
+	mobile: boolean;
+	hasEntryBrowser: boolean;
+}) {
+	if (!useEmbedParts().sidebar) {
+		return null;
+	}
+	return (
+		<div inert={inert} {...stylex.props(styles.contents)}>
+			<AppSidebar mobile={mobile} hasEntryBrowser={hasEntryBrowser} />
+		</div>
+	);
+}
+
+/** The timeline bar, which embeds only show when the host page turns it on */
+function BottomBar() {
+	if (!useEmbedParts().timelineBar) {
+		return null;
+	}
+	return (
+		<>
+			<TimelineBar />
+			<div {...stylex.props(styles.bottomSafeArea)} />
+		</>
 	);
 }
 
@@ -67,7 +126,7 @@ function RootLayout() {
 	return (
 		<LinkProvider component={RouterLink}>
 			<QueryClientProvider client={queryClient}>
-				<CloudProvider>
+				<Cloud>
 					{/* Wraps the whole app, so dashboards and panes can be dragged between the sidebar and the main area */}
 					<DragProvider>
 						<div
@@ -75,9 +134,7 @@ function RootLayout() {
 							{...stylex.props(styles.frame, mobile && styles.mobileFrame, !STUDIO_DESKTOP && styles.webFrame)}
 						>
 							<div {...stylex.props(styles.body, mobile && styles.mobileBody)}>
-								<div inert={exporting} {...stylex.props(styles.contents)}>
-									<AppSidebar mobile={mobile} hasEntryBrowser={panes} />
-								</div>
+								<SidebarSlot inert={exporting} mobile={mobile} hasEntryBrowser={panes} />
 								<main
 									{...pageSwipe}
 									{...stylex.props(
@@ -91,21 +148,12 @@ function RootLayout() {
 									<Outlet />
 								</main>
 							</div>
-							{dashboard && !exporting && (
-								<>
-									<TimelineBar />
-									<div {...stylex.props(styles.bottomSafeArea)} />
-								</>
-							)}
+							{dashboard && !exporting && <BottomBar />}
 						</div>
 					</DragProvider>
-					<LogDropOverlay />
-					<AboutDialog />
-					<OpenLogUrlDialog />
-					<KeyboardShortcutsDialog />
-					<CommandPaletteDialog />
+					<AppDialogs />
 					<Toasts onReady={flushPendingToasts} />
-				</CloudProvider>
+				</Cloud>
 			</QueryClientProvider>
 		</LinkProvider>
 	);

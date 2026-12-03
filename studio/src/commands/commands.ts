@@ -1,3 +1,4 @@
+import { canEditDashboards } from '@/embed/options';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { confirm } from '@tauri-apps/plugin-dialog';
@@ -34,6 +35,9 @@ export { dashboardNumbers, dashboardShortcut, nativeMenu, redoAlternate, shortcu
 const desktop = STUDIO_DESKTOP;
 
 export function newDashboard(router: RegisteredRouter, position?: 'top' | 'bottom'): void {
+	if (!canEditDashboards()) {
+		return;
+	}
 	void showNewDashboard(router, createDashboard(position).id);
 }
 

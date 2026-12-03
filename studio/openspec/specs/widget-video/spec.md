@@ -148,7 +148,7 @@ The dashboard SHALL only save a video file's name. When the device can't open th
 
 ### Requirement: Keep access to video files
 
-Each device SHALL keep how to open each widget's video file: its path in the desktop app, and its file handle in browsers that can keep file access. When the browser needs permission to read it again, the widget MUST ask with "Allow access". Files dropped in the desktop app MUST be kept like chosen ones.
+Each device SHALL keep how to open each widget's video file: its path in the desktop app, and its file handle in browsers that can keep file access. Embeds MUST NOT keep video files after they reload (see the embedding spec). When the browser needs permission to read it again, the widget MUST ask with "Allow access". Files dropped in the desktop app MUST be kept like chosen ones.
 
 #### Scenario: Reopen the desktop app after dropping a video
 

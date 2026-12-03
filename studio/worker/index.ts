@@ -7,6 +7,14 @@ import { logLinkTarget } from '../src/link-previews/log-link-preview.ts';
 const linkPrefix = '/shared/';
 const maxEnvelopeBytes = 2 * 1024 * 1024;
 
+/** Only the embed page can be framed by other sites, see the embedding spec */
+function withFramePolicy(response: Response, url: URL): Response {
+	const framed = new Response(response.body, response);
+	const embed = url.pathname.replace(/\/$/u, '') === '/embed';
+	framed.headers.set('Content-Security-Policy', `frame-ancestors ${embed ? '*' : "'self'"}`);
+	return framed;
+}
+
 /** The preview image for a dashboard link or a link to a run or file in storage */
 function previewImageUrl(pathname: string): string | undefined {
 	if (pathname.startsWith(linkPrefix)) {
@@ -55,8 +63,12 @@ export default {
 			return new Response(null, { status: 404 });
 		}
 
-		// The app's `index.html`, which routes the path on the client
-		const page = await env.ASSETS.fetch(new Request(new URL('/', url), { method: request.method }));
+		// The app's `index.html`, which routes the path on the client, or the embed page's own build
+		const embed = url.pathname.replace(/\/$/u, '') === '/embed';
+		const page = withFramePolicy(
+			await env.ASSETS.fetch(new Request(new URL(embed ? '/embed/' : '/', url), { method: request.method })),
+			url,
+		);
 		const image = previewImageUrl(url.pathname);
 		if (image === undefined) {
 			return page;

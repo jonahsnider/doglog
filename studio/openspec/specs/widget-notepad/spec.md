@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define the notepad widget, a Markdown notes field for writing things down without leaving Studio, such as gains tried while tuning.
+Define the notepad widget, a Markdown notes field for writing things down without leaving Studio, such as gains tried while tuning. Embeds don't offer it (see the embedding spec).
 
 ## Requirements
 

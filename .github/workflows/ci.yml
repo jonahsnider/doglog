@@ -128,6 +128,31 @@ jobs:
             run: vp pack && pnpm api:check
           - name: Check the generated parser is up to date
             run: pnpm grammar && git diff --exit-code src/parser.ts
+  doglog-studio-embed:
+    name: doglog-studio-embed
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: packages/doglog-studio-embed
+
+    steps:
+      - name: Checkout Git repository
+        uses: actions/checkout@v7.0.1
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          version-file: packages/doglog-studio-embed/package.json
+          cache: true
+          cache-save: false
+      - parallel:
+          - name: Lint, format, and type check
+            run: vp check
+          - name: Build
+            run: vp pack
 
   docs:
     name: Build docs

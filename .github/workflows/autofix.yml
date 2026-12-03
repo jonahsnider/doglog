@@ -56,6 +56,11 @@ jobs:
         working-directory: packages/log-formula
         continue-on-error: true
 
+      - name: Fix doglog-studio-embed lint and formatting issues
+        run: pnpm check:fix
+        working-directory: packages/doglog-studio-embed
+        continue-on-error: true
+
       - name: Setup uv
         uses: astral-sh/setup-uv@v10.4.1
         with:

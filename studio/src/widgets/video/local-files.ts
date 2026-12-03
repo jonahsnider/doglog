@@ -8,6 +8,7 @@ import { get, set } from 'idb-keyval';
 import { useEffect, useState } from 'react';
 import * as z from 'zod';
 import { supportsFileHandles } from '@/data/recent-logs';
+import { embedded } from '@/embed/mode';
 import { createPersistedAtom } from '@/lib/persisted-store';
 
 /** A pane's local video as the widget can play it */
@@ -25,6 +26,9 @@ const videoExtensions = ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'ogv', 'avi'];
 export function isVideoFile(file: Pick<File, 'name' | 'type'>): boolean {
 	return file.type.startsWith('video/') || videoExtensions.includes(file.name.split('.').at(-1)?.toLowerCase() ?? '');
 }
+
+// Embeds keep nothing on the device, so their files are only kept for the session, see the embedding spec
+const keepsHandles = supportsFileHandles && !embedded;
 
 // Files opened in this window, by pane, so they play without reading them again. The only way to open files the
 // device can't keep access to, picked or dropped in browsers without file handles.
@@ -117,7 +121,7 @@ async function findVideo(paneId: string, name: string): Promise<LocalVideo> {
 	}
 	const found = STUDIO_DESKTOP
 		? await desktopVideo(paneId, name)
-		: supportsFileHandles
+		: keepsHandles
 			? await handleVideo(paneId, name)
 			: undefined;
 	return found ?? { state: 'missing' };
@@ -162,7 +166,7 @@ export async function chooseVideoFile(paneId: string): Promise<string | undefine
 		return path === null ? undefined : setVideoPath(paneId, path);
 	}
 
-	if (supportsFileHandles) {
+	if (keepsHandles) {
 		let handles: FileSystemFileHandle[];
 		try {
 			handles = await window.showOpenFilePicker!({
@@ -195,7 +199,9 @@ export function dropVideoFile(
 	handle: Promise<FileSystemHandle | null> | undefined,
 ): string {
 	openInSession(paneId, file);
-	void saveDroppedHandle(paneId, handle);
+	if (keepsHandles) {
+		void saveDroppedHandle(paneId, handle);
+	}
 	return file.name;
 }
 

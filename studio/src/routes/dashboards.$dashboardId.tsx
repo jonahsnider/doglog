@@ -13,6 +13,7 @@ import { useVideoExport } from '@/desktop/video-export';
 import { getEntry } from '@/data/data-store';
 import { VideoExportBar } from '@/timeline/video-export-bar';
 import { EntryBrowser } from '@/entries/entry-browser';
+import { useEmbedParts } from '@/embed/options';
 import { TimelineBar } from '@/timeline/timeline-bar';
 import { type Dashboard, getDashboard, useDashboards } from '@/dashboards/dashboards';
 import { isPaneDrag } from '@/panes/drag';
@@ -146,10 +147,15 @@ function DashboardView() {
 				<Panel minSize={STUDIO_DESKTOP ? minNodeSize(dashboard.layout, 'row') : '7rem'} style={{ overflow: 'visible' }}>
 					<PanesColumn dashboard={dashboard} dashboards={dashboards} />
 				</Panel>
-				<EntryBrowser dashboard={dashboard} />
+				<DashboardEntryBrowser dashboard={dashboard} />
 			</Group>
 		</div>
 	);
+}
+
+/** Embeds only show the entry browser when the host page turns it on, see the embedding spec */
+function DashboardEntryBrowser({ dashboard }: { dashboard: Dashboard }) {
+	return useEmbedParts().entryBrowser ? <EntryBrowser dashboard={dashboard} /> : null;
 }
 
 function PanesColumn({ dashboard, dashboards }: { dashboard: Dashboard; dashboards: readonly Dashboard[] }) {

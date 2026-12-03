@@ -1,3 +1,4 @@
+import { embedded } from '@/embed/mode';
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import type { Hotkey } from '@tanstack/react-hotkeys';
@@ -47,6 +48,10 @@ function offerUpdate(update: Update | undefined): void {
 		return;
 	}
 	updateStore.set({ update, phase: 'available' });
+	// An embed tells its host page instead, see `@/embed/host`
+	if (embedded) {
+		return;
+	}
 	showUpdateToast({
 		type: 'info',
 		title: 'An update is available',
@@ -80,7 +85,7 @@ export async function registerServiceWorker(): Promise<void> {
 
 	let registration: ServiceWorkerRegistration | undefined;
 	try {
-		registration = await navigator.serviceWorker.register('/sw.js');
+		registration = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
 	} catch {
 		// Usually means there's no internet, ex. at an event, so there's nothing worth telling the user
 		return;

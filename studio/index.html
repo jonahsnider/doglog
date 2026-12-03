@@ -25,11 +25,13 @@
 			// Apply the theme, theme color, reduce motion, and reduce transparency settings before render to avoid a flash of
 			// the wrong colors or animations, src/settings.ts takes over after load
 			{
+				// Embeds keep nothing on the device and get their theme from the host page, see `src/embed/mode.ts`
+				const embed = location.pathname.replace(/\/$/, '') === '/embed';
 				let theme;
 				let reduceMotion;
 				let reduceTransparency;
 				try {
-					const settings = JSON.parse(localStorage.getItem('doglog-studio:settings'));
+					const settings = embed ? {} : JSON.parse(localStorage.getItem('doglog-studio:settings'));
 					theme = settings.theme;
 					reduceMotion = settings.reduceMotion;
 					reduceTransparency = settings.reduceTransparency;
@@ -42,7 +44,7 @@
 				// Colors generated from the theme color, cached by src/theme/theme-color.ts under the same key
 				let css;
 				try {
-					css = localStorage.getItem('doglog-studio:theme-color-css');
+					css = embed ? null : localStorage.getItem('doglog-studio:theme-color-css');
 				} catch {}
 				if (css) {
 					const style = document.createElement('style');

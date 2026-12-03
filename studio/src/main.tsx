@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/react';
-import { RouterProvider, createRouter } from '@tanstack/react-router';
+import { RouterProvider, createMemoryHistory, createRouter } from '@tanstack/react-router';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { StrictMode } from 'react';
@@ -11,6 +11,8 @@ import { registerWebMcpTools } from './agent/webmcp.ts';
 import { setUpAppMenu } from './desktop/app-menu.ts';
 import { trackHistory } from './commands/history.ts';
 import { handleOpenedLinks } from './lib/studio-links.ts';
+import { startEmbed } from './embed/host.ts';
+import { embedded } from './embed/mode.ts';
 import { handleDroppedLogPaths, handleLaunchedLogFiles, handleOpenedLogFiles } from './data/open-log.ts';
 import { restoreLive } from './data/restore-live.ts';
 import { isSourceWindow, startSourceWindows } from './desktop/source-windows.ts';
@@ -27,6 +29,28 @@ import { runLogSync } from './sync/sync.ts';
 import { runUploads } from './storage/uploads.ts';
 import { registerServiceWorker } from './updater.ts';
 
+/** The origin of the page that framed this embed, never its path */
+function hostOrigin(): string {
+	const origin = location.ancestorOrigins?.[0];
+	if (origin !== undefined) {
+		return origin;
+	}
+	try {
+		return new URL(document.referrer).origin;
+	} catch {
+		return 'unknown';
+	}
+}
+
+/** Whether a frame's parent is Studio itself, which can read its location */
+function isSameOriginFrame(): boolean {
+	try {
+		return window.parent.location.origin === location.origin;
+	} catch {
+		return false;
+	}
+}
+
 // Web previews serve the production bundle on loopback; local desktop packages are marked at build time.
 const localPreview =
 	import.meta.env.VITE_DOGLOG_LOCAL_PREVIEW === '1' ||
@@ -39,7 +63,13 @@ Sentry.init({
 	dsn: sentryDsn,
 	enabled: import.meta.env.PROD,
 	environment: import.meta.env.DEV || localPreview ? 'development' : 'production',
-	initialScope: { tags: { platform: STUDIO_DESKTOP ? 'desktop' : 'web' } },
+	initialScope: {
+		tags: {
+			platform: STUDIO_DESKTOP ? 'desktop' : 'web',
+			// Only the host page's origin, its path can say what's being reviewed
+			...(embedded && { embed: true, embed_host: hostOrigin() }),
+		},
+	},
 	...(productionWeb &&
 		location.origin === 'https://doglog.studio' && {
 			tunnel: sentryTunnelPath,
@@ -65,9 +95,12 @@ Sentry.init({
 
 syncTheme();
 syncTeamColors();
-syncMediaSession();
-startSharing();
-void runUploads();
+// Embeds only show what the host page gives them, see the embedding spec
+if (!embedded) {
+	syncMediaSession();
+	startSharing();
+	void runUploads();
+}
 if (STUDIO_DESKTOP) {
 	if (hasFrostedFrame) {
 		document.documentElement.dataset['frostedFrame'] = '';
@@ -89,8 +122,10 @@ if (STUDIO_DESKTOP) {
 		}
 	});
 } else {
-	trackWebInstallPrompt();
-	handleLaunchedLogFiles();
+	if (!embedded) {
+		trackWebInstallPrompt();
+		handleLaunchedLogFiles();
+	}
 	if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 		// Wait until load so precaching doesn't compete with the initial page's resources. The async web entry can
 		// finish after that event has already fired.
@@ -102,14 +137,18 @@ if (STUDIO_DESKTOP) {
 	}
 }
 // A window opened for a moved source gets its live session from the window it came from
-if (!isSourceWindow) {
+if (!isSourceWindow && !embedded) {
 	void restoreLive();
 }
-if (import.meta.env.DEV) {
+if (import.meta.env.DEV && !embedded) {
 	void reopenDevLog();
 }
 
-const router = createRouter({ routeTree });
+// An embed's page stays at `/embed` so reloading it is still an embed
+const router = createRouter({
+	routeTree,
+	...(embedded && { history: createMemoryHistory({ initialEntries: ['/'] }) }),
+});
 
 declare module '@tanstack/react-router' {
 	interface Register {
@@ -123,20 +162,28 @@ if (STUDIO_DESKTOP) {
 	void setUpAppMenu(router);
 	void serveAgents(router);
 	void handleOpenedLinks(router);
+} else if (embedded) {
+	startEmbed(router);
 } else {
 	registerWebMcpTools();
 }
 
-createRoot(document.querySelector('#root')!, {
-	// Uncaught errors already reach Sentry's global handler, but errors caught by an error boundary (ex. the router's) don't
-	onCaughtError: import.meta.env.PROD ? Sentry.reactErrorHandler() : undefined,
-}).render(
-	<StrictMode>
-		<StudioTheme>
-			<RouterProvider router={router} />
-		</StudioTheme>
-	</StrictMode>,
-);
+// Only the embed page can be shown in another site's frame, other pages refuse to load in a frame, see the embedding spec.
+// The server also says so, but pages the service worker serves don't have its headers.
+const framed = !STUDIO_DESKTOP && !embedded && window.top !== window && !isSameOriginFrame();
+
+if (!framed) {
+	createRoot(document.querySelector('#root')!, {
+		// Uncaught errors already reach Sentry's global handler, but errors caught by an error boundary (ex. the router's) don't
+		onCaughtError: import.meta.env.PROD ? Sentry.reactErrorHandler() : undefined,
+	}).render(
+		<StrictMode>
+			<StudioTheme>
+				<RouterProvider router={router} />
+			</StudioTheme>
+		</StrictMode>,
+	);
+}
 
 // The app shell prerendered into `index.html` shows until the first route renders, since the router renders nothing
 // while it loads the route's chunks. Then the app fades in over it, unless the shell was never on screen, see

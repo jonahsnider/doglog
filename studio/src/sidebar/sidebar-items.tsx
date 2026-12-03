@@ -1,3 +1,6 @@
+import InfoIcon from 'lucide-react/icons/info';
+import { aboutDialogOpen } from '@/components/about-dialog-handle';
+import { embedded } from '@/embed/mode';
 import { useMatchRoute } from '@tanstack/react-router';
 import CloudIcon from 'lucide-react/icons/cloud';
 import FolderSyncIcon from 'lucide-react/icons/folder-sync';
@@ -9,6 +12,7 @@ import { ShortcutHint } from '@/sidebar/shortcut-hint';
 import { SidebarDashboards } from '@/sidebar/sidebar-dashboards';
 import {
 	SidebarContent,
+	SidebarFooter,
 	SidebarGroup,
 	SidebarHeader,
 	SidebarMenu,
@@ -32,6 +36,28 @@ export function SidebarItems({
 	onShow?: () => void;
 }) {
 	const matchRoute = useMatchRoute();
+	// An embed's sidebar only switches between the host page's dashboards, see the embedding spec
+	if (embedded) {
+		return (
+			<>
+				{/* Empty, it only keeps the dashboards below the title bar */}
+				<SidebarHeader data-below-title-bar={belowTitleBar ? '' : undefined} />
+				<SidebarContent>
+					<SidebarDashboards />
+				</SidebarContent>
+				<SidebarFooter>
+					<SidebarMenu>
+						<SidebarMenuItem>
+							<SidebarMenuButton size="sm" tooltip="About DogLog Studio" onClick={() => aboutDialogOpen.set(true)}>
+								<InfoIcon />
+								<span>About</span>
+							</SidebarMenuButton>
+						</SidebarMenuItem>
+					</SidebarMenu>
+				</SidebarFooter>
+			</>
+		);
+	}
 	return (
 		<>
 			<SidebarHeader data-below-title-bar={belowTitleBar ? '' : undefined}>

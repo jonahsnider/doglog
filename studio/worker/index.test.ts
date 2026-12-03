@@ -63,3 +63,18 @@ test('the diagnostics tunnel only forwards Studio envelopes, without private req
 	}
 	await expect(upstream.text()).resolves.toBe(body);
 });
+
+test('only the embed page can be framed by other sites', async () => {
+	const assets = {
+		fetch: () => Promise.resolve(new Response('<html></html>', { headers: { 'content-type': 'text/html' } })),
+		connect: unavailable,
+	};
+	const policy = async (path: string) =>
+		(await worker.fetch(new Request(`https://doglog.studio${path}`), { ASSETS: assets })).headers.get(
+			'Content-Security-Policy',
+		);
+	expect(await policy('/embed')).toBe('frame-ancestors *');
+	expect(await policy('/')).toBe("frame-ancestors 'self'");
+	expect(await policy('/settings')).toBe("frame-ancestors 'self'");
+	expect(await policy('/embedded')).toBe("frame-ancestors 'self'");
+});

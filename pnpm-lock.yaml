@@ -273,6 +273,27 @@ importers:
         specifier: ^4.25.0
         version: 4.170.0(@cloudflare/workers-types@5.20261201.1)(@types/node@26.6.11)(@vitejs/devtools@0.8.3)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(vite@8.4.0)(vitest@5.1.1)
 
+  packages/doglog-studio-embed:
+    devDependencies:
+      '@tsconfig/recommended':
+        specifier: 1.0.14
+        version: 1.0.14
+      '@tsconfig/strictest':
+        specifier: 2.0.9
+        version: 2.0.9
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@typescript/native-preview':
+        specifier: 7.0.0-dev.20260707.2
+        version: 7.0.0-dev.20260707.2
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.8.0(@astrojs/compiler-rs@0.5.3)(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@typescript/native-preview@7.0.0-dev.20260707.2)(@vitejs/devtools@0.8.3)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(typescript@5.9.3)(vite@8.4.0)(vitest@5.1.1)(yaml@2.9.1)
+
   packages/log-formula:
     dependencies:
       '@lezer/common':
@@ -414,6 +435,9 @@ importers:
       '@team581/astryx-theme':
         specifier: 1.2.1
         version: 1.2.1(@astryxdesign/cli@0.7.17(@astryxdesign/core@0.7.17(patch_hash=318bc98f276f0ee86a591d62021e305c666416fc3465be73ff1af6dc8fee493d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.17(patch_hash=318bc98f276f0ee86a591d62021e305c666416fc3465be73ff1af6dc8fee493d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.85.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
+      '@team581/doglog-studio-embed':
+        specifier: workspace:*
+        version: link:../packages/doglog-studio-embed
       '@team581/log-formula':
         specifier: workspace:*
         version: link:../packages/log-formula

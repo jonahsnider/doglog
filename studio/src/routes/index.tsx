@@ -5,6 +5,8 @@ import PlusIcon from 'lucide-react/icons/plus';
 import { PageEmptyState } from '@/components/page-empty-state';
 import { newDashboard } from '@/commands/commands';
 import { getDashboards, useDashboards } from '@/dashboards/dashboards';
+import { embedded } from '@/embed/mode';
+import { useEditableDashboards } from '@/embed/options';
 
 export const Route = createFileRoute('/')({
 	beforeLoad: () => {
@@ -16,9 +18,20 @@ export const Route = createFileRoute('/')({
 	component: Index,
 });
 
+/** Embeds get their dashboards from the page showing them, see the embedding spec */
+function embedDescription(): string | undefined {
+	if (!embedded) {
+		return undefined;
+	}
+	return window.top === window
+		? 'This page shows Studio inside another website, open it from a page that embeds it.'
+		: "The page showing Studio hasn't given it any dashboards.";
+}
+
 function Index() {
 	const [dashboard] = useDashboards();
 	const router = useRouter();
+	const editable = useEditableDashboards();
 
 	// Another window can add a dashboard while this one is on the empty page.
 	if (dashboard) {
@@ -29,8 +42,11 @@ function Index() {
 		<PageEmptyState
 			icon={<LayoutDashboardIcon />}
 			title="No dashboards"
+			description={embedDescription()}
 			actions={
-				<Button label="New dashboard" variant="primary" icon={<PlusIcon />} onClick={() => newDashboard(router)} />
+				editable && (
+					<Button label="New dashboard" variant="primary" icon={<PlusIcon />} onClick={() => newDashboard(router)} />
+				)
 			}
 		/>
 	);
