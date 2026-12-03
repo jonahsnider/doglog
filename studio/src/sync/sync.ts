@@ -4,13 +4,14 @@ import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import { invoke } from '@tauri-apps/api/core';
 import { documentDir, join } from '@tauri-apps/api/path';
+import { mkdir } from '@tauri-apps/plugin-fs';
 import { getRobotHost } from '@/robot-target';
 import { robotTargetStore } from '@/settings';
 import { type RobotEnabledWatcher, type SyncBackend, robotBackend } from '@/sync/backend';
 import { demoBackend } from '@/sync/demo';
 import { type LocalLog, type PlannedLog, type RemoteLog, type SyncFilter, planSync } from '@/sync/plan';
 import { runFolders } from '@/sync/runs';
-import { syncSettingsStore } from '@/sync/sync-settings';
+import { syncSettingsStore, updateSyncSettings } from '@/sync/sync-settings';
 import { cachedListing, storedLogs } from '@/storage/listing';
 import { teamStorageStore } from '@/storage/team-storage';
 
@@ -79,7 +80,9 @@ let following = false;
 type Message =
 	| { type: 'hello' }
 	| { type: 'state'; status: SyncStatus; planned: PlannedLogs; folder: SyncFolder | undefined }
-	| { type: 'sync-now' };
+	| { type: 'sync-now' }
+	/** Another window saved logs to the sync folder, see `saveToSyncFolder()` */
+	| { type: 'folder-changed' };
 
 const channel = STUDIO_DESKTOP ? new BroadcastChannel('doglog-studio:log-sync') : undefined;
 
@@ -272,6 +275,46 @@ async function syncOnce(host: string): Promise<number> {
 	return checkDelay;
 }
 
+/**
+ * Save logs from the team's storage to the sync folder, in the run folders sync copies them to, see the log-storage
+ * spec's save runs to this computer. They count toward the storage limit like synced logs: logs that wouldn't fit aren't
+ * saved, and older logs past the limit are deleted once the rest are saved. `write` saves one log's contents to the path
+ * it's given, and returns whether to keep saving. Returns the names of logs that didn't fit.
+ */
+export async function saveToSyncFolder(
+	logs: readonly { name: string; size: number }[],
+	write: (name: string, path: string) => Promise<boolean>,
+): Promise<string[]> {
+	// Saving is the user asking for the folder, like starting sync
+	if (!syncSettingsStore.get().started) {
+		updateSyncSettings({ started: true });
+	}
+	const folder = await refreshFolder();
+	const folders = runFolders([...folder.logs, ...logs].map(({ name }) => name));
+	const added = logs.map((log) => ({ name: log.name, size: log.size, dir: folders.get(log.name) ?? '' }));
+	const plan = planSync([], [...folder.logs, ...added], currentFilter(), Date.now());
+	const deleted = new Set(plan.deletions);
+	const overLimit = new Set(added.filter((log) => deleted.has(log)));
+	for (const log of added) {
+		if (overLimit.has(log)) {
+			continue;
+		}
+		const dir = await join(folder.path, log.dir);
+		await mkdir(dir, { recursive: true });
+		if (!(await write(log.name, await join(dir, log.name)))) {
+			break;
+		}
+	}
+	const saved = await refreshFolder();
+	const limited = planSync([], saved.logs, currentFilter(), Date.now());
+	await Promise.all(limited.deletions.map((log) => robotBackend.deleteLog(saved.path, log)));
+	if (limited.deletions.length > 0) {
+		await refreshFolder();
+	}
+	post({ type: 'folder-changed' });
+	return [...overLimit].map((log) => log.name);
+}
+
 /** Sync logs from the robot whenever sync is turned on, for as long as Studio is open. Only call this in the desktop app. */
 export async function runLogSync(): Promise<void> {
 	let demo = syncSettingsStore.get().demo;
@@ -302,6 +345,8 @@ export async function runLogSync(): Promise<void> {
 			postState();
 		} else if (data.type === 'sync-now' && syncing) {
 			wake();
+		} else if (data.type === 'folder-changed' && syncing) {
+			void refreshFolder();
 		}
 	});
 	post({ type: 'hello' });

@@ -11,7 +11,7 @@ import { teamStorageStore } from '@/storage/team-storage';
 import type { Run } from '@/sync/runs';
 
 /** Save the details of a run Cloud doesn't have yet, ex. one another tool uploaded, from its downloaded robot log */
-async function saveDetails(run: Run, name: string, contents: ArrayBuffer): Promise<void> {
+export async function saveDetails(run: Run, name: string, contents: ArrayBuffer): Promise<void> {
 	if (run.id === undefined || run.duration !== undefined || logDetails(name, undefined) === undefined) {
 		return;
 	}

@@ -1,7 +1,8 @@
-// oxlint-disable max-lines -- The timeline's rows, search, and menus share its helpers
-import { Button } from '@astryxdesign/core/Button';
+// oxlint-disable max-lines -- The timeline's columns, search, and actions share its helpers
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout';
-import { List, ListItem } from '@astryxdesign/core/List';
+import { Link } from '@astryxdesign/core/Link';
+import { MoreMenu } from '@astryxdesign/core/MoreMenu';
+import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import {
 	PowerSearch,
@@ -9,24 +10,40 @@ import {
 	type PowerSearchHandle,
 	usePowerSearchConfig,
 } from '@astryxdesign/core/PowerSearch';
+import {
+	Table,
+	type TableColumn,
+	type TablePlugin,
+	TableCell,
+	pixel,
+	proportional,
+	useTableSelection,
+	useTableSelectionState,
+} from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
+import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import ChevronRightIcon from 'lucide-react/icons/chevron-right';
 import ClockIcon from 'lucide-react/icons/clock';
 import CloudUploadIcon from 'lucide-react/icons/cloud-upload';
 import SearchIcon from 'lucide-react/icons/search';
 import TriangleAlertIcon from 'lucide-react/icons/triangle-alert';
 import type { LucideIcon } from 'lucide-react/types';
 import { useHotkey } from '@tanstack/react-hotkeys';
-import { type ReactNode, useRef, useState } from 'react';
+import { type HTMLAttributes, type ReactNode, useRef, useState } from 'react';
 import { shortcuts } from '@/commands/commands';
 import { AppActionMenu, AppContextMenu } from '@/components/app-context-menu';
 import { Shortcut } from '@/components/shortcut';
 import { TextMorph } from '@/components/text-morph';
+import { groupBy } from '@/lib/group-by';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { youtubeId } from '@/storage/format';
 import { runMenu } from '@/storage/log-links';
 import { useStorageUrl } from '@/storage/media';
+import { useCanReachStorage } from '@/storage/listing';
+import { detailsLog, fillDetails } from '@/storage/run-details';
+import { savableLogs, saveRuns } from '@/storage/save-runs';
 import { isUploaded, missingFiles } from '@/storage/runs';
 import type { UploadStatus } from '@/storage/uploads';
 import { matchIcons } from '@/sync/match-icons';
@@ -35,18 +52,30 @@ import type { Run } from '@/sync/runs';
 const styles = stylex.create({
 	thumbnail: {
 		position: 'relative',
-		flexShrink: 0,
-		width: 80,
+		display: 'block',
+		width: 192,
 		aspectRatio: '16 / 9',
 		overflow: 'hidden',
 		borderRadius: radiusVars['--radius-element'],
+		backgroundColor: colorVars['--color-background-muted'],
 	},
-	video: { backgroundColor: colorVars['--color-background-muted'] },
 	thumbnailImage: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' },
 	title: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1-5'], minWidth: 0 },
-	meta: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: spacingVars['--spacing-2'] },
 	status: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1'] },
-	end: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'] },
+	// Day rows are quiet dividers, not data, so they don't take the hover fill
+	dayRow: { backgroundColor: 'transparent' },
+	dayToggle: {
+		display: 'flex',
+		alignItems: 'center',
+		gap: spacingVars['--spacing-1'],
+		padding: 0,
+		borderWidth: 0,
+		backgroundColor: 'transparent',
+		color: colorVars['--color-text-secondary'],
+		cursor: 'pointer',
+	},
+	chevron: { transitionProperty: 'transform', transitionDuration: '150ms' },
+	expanded: { transform: 'rotate(90deg)' },
 });
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
@@ -91,6 +120,8 @@ function runBadge(
 /** Identifies a run in the timeline, runs only on this computer don't have an ID in Cloud */
 const runId = (run: Run) => run.id ?? `local:${run.folder}`;
 
+const dayOf = (run: Run) => (run.start === 0 ? 'No date' : dayFormat.format(run.start));
+
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 /** How many of each kind of file the run has, ex. `2 WPILOGs, 1 HOOT log, 1 video` */
@@ -101,90 +132,95 @@ function fileCounts(run: Run): string {
 		.join(', ');
 }
 
-/** A frame from the run's first video, or an empty space the same size so names line up with runs that have one */
+/** A frame from the run's first video, shown in a tooltip on its name */
 function Thumbnail({ run }: { run: Run }) {
 	const first = run.videos[0];
 	const stored = useStorageUrl(first?.poster, 'image');
 	const youtube = first?.youtube === undefined ? undefined : youtubeId(first.youtube);
 	const src = stored ?? (youtube === undefined ? undefined : `https://i.ytimg.com/vi/${youtube}/mqdefault.jpg`);
 	return (
-		<span {...stylex.props(styles.thumbnail, first && styles.video)}>
+		<span {...stylex.props(styles.thumbnail)}>
 			{src !== undefined && <img src={src} alt="" {...stylex.props(styles.thumbnailImage)} />}
 		</span>
 	);
 }
 
-function RunRow({
-	run,
-	hasThumbnail,
-	hasStorage,
-	upload,
-	isOpening,
-	onOpen,
-	onRemoveMissing,
-}: {
-	run: Run;
-	hasThumbnail: boolean;
-	hasStorage: boolean;
-	upload: UploadStatus;
-	isOpening: boolean;
-	onOpen: (run: Run) => void;
-	onRemoveMissing: ((runs: Run[]) => void) | undefined;
-}) {
+/**
+ * A row of the table: a run and the key it's selected by, or a day's divider, which carries the day's first run so the
+ * columns stay typed by run
+ */
+type RunItem = { key: string; run: Run; day?: { label: string; count: number; collapsed: boolean } };
+
+/** Tells the timeline's context menu which run was right-clicked */
+const runAttribute: TablePlugin<RunItem> = {
+	transformBodyRow(props, item) {
+		const htmlProps: HTMLAttributes<HTMLTableRowElement> = { ...props.htmlProps, ['data-run' as string]: item.key };
+		return { ...props, htmlProps };
+	},
+};
+
+/** The run's match icon and name, which opens it, with a frame from its first video in a tooltip */
+function RunName({ run, onOpen }: { run: Run; onOpen: (run: Run) => void }) {
 	const matchIcon = run.kind === 'other' ? undefined : matchIcons[run.kind];
-	// A video that isn't linked to a log only knows its day, from its `Unsorted` folder
-	const time = run.logs.length === 0 || run.start === 0 ? undefined : timeFormat.format(run.start);
-	const name = run.match ?? time ?? run.videos[0]?.camera ?? '';
-	const badge = runBadge(run, hasStorage, upload);
-	const menu = runMenu(run, onRemoveMissing);
+	const link = (
+		<Link onClick={() => onOpen(run)} type="inherit">
+			{runName(run)}
+		</Link>
+	);
 	return (
-		<ListItem
-			// Tells the timeline's context menu which run was right-clicked
-			data-run={runId(run)}
-			onClick={() => onOpen(run)}
-			startContent={hasThumbnail ? <Thumbnail run={run} /> : undefined}
-			label={
-				<span {...stylex.props(styles.title)}>
-					{matchIcon && <matchIcon.icon aria-label={matchIcon.label} size={14} />}
-					<Text type="label" maxLines={1}>
-						{name}
-					</Text>
-				</span>
-			}
-			description={
-				<Text type="supporting" color="secondary" hasTabularNumbers>
-					<span {...stylex.props(styles.meta)}>
-						{/* Runs without a match are named after their time already */}
-						{time !== undefined && name !== time && <span>{time}</span>}
-						{run.duration !== undefined && <span>{formatDuration(run.duration)}</span>}
-						<span>{fileCounts(run)}</span>
-					</span>
-				</Text>
-			}
-			endContent={
-				<span {...stylex.props(styles.end)}>
-					{isOpening ? (
-						<Text type="supporting" color="secondary">
-							<span {...stylex.props(styles.status)}>
-								<Spinner size="sm" shade="subtle" aria-hidden />
-								Opening…
-							</span>
-						</Text>
-					) : (
-						badge && (
-							<Text type="supporting" color="secondary" hasTabularNumbers>
-								<span {...stylex.props(styles.status)}>
-									<badge.icon size={12} aria-hidden />
-									<TextMorph as="span">{badge.label}</TextMorph>
-								</span>
-							</Text>
-						)
-					)}
-					{menu.length > 0 && (
-						<AppActionMenu label="Options" accessibleLabel={`Options for ${name}`} items={() => menu} />
-					)}
-				</span>
-			}
+		<span {...stylex.props(styles.title)}>
+			{matchIcon && <matchIcon.icon aria-label={matchIcon.label} size={14} />}
+			{run.videos.length > 0 ? <Tooltip content={<Thumbnail run={run} />}>{link}</Tooltip> : link}
+		</span>
+	);
+}
+
+/** A video that isn't linked to a log only knows its day, from its `Unsorted` folder */
+const runTime = (run: Run) => (run.logs.length === 0 || run.start === 0 ? undefined : timeFormat.format(run.start));
+const runName = (run: Run) => run.match ?? runTime(run) ?? run.videos[0]?.camera ?? '';
+
+/** Actions for the selected runs in the table's header: saving, filling in details, and removing missing files */
+function BulkMenu({
+	runs,
+	onRemoveMissing,
+	onDone,
+}: {
+	runs: Run[];
+	onRemoveMissing: ((runs: Run[]) => void) | undefined;
+	onDone: () => void;
+}) {
+	const reachable = useCanReachStorage();
+	const missing = runs.filter((run) => missingFiles(run).length > 0);
+	const withoutDetails = reachable ? runs.filter((run) => detailsLog(run) !== undefined) : [];
+	const savable = reachable ? runs.filter((run) => savableLogs(run).length > 0) : [];
+	const act = (action: () => void) => () => {
+		action();
+		onDone();
+	};
+	const items: DropdownMenuOption[] = [];
+	if (savable.length > 0) {
+		items.push({
+			label: STUDIO_DESKTOP ? 'Save to this computer' : 'Download logs',
+			onClick: act(() => void saveRuns(savable)),
+		});
+	}
+	if (withoutDetails.length > 0) {
+		items.push({ label: 'Fill in details', onClick: act(() => void fillDetails(withoutDetails)) });
+	}
+	if (onRemoveMissing && missing.length > 0) {
+		items.push({
+			label: 'Remove missing files from Cloud…',
+			variant: 'destructive',
+			onClick: act(() => onRemoveMissing(missing)),
+		});
+	}
+	return (
+		<MoreMenu
+			label="Actions for the selected runs"
+			size="sm"
+			alignment="end"
+			isDisabled={items.length === 0}
+			items={items}
 		/>
 	);
 }
@@ -216,9 +252,12 @@ export function RunsTimeline({
 		{ key: 'kind', type: 'enum', label: 'Kind', enumValues: kinds },
 		{ key: 'video', type: 'boolean', label: 'Has video' },
 		{ key: 'missing', type: 'boolean', label: 'Has missing files' },
+		{ key: 'details', type: 'boolean', label: 'Missing details' },
 		{ key: 'files', type: 'string_list', label: 'File name' },
 	] as const);
 	const [filters, setFilters] = useState<readonly PowerSearchFilter[]>([]);
+	const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
+	const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
 	const search = useRef<PowerSearchHandle>(null);
 	useHotkey(shortcuts.searchRuns, () => search.current?.focusTypeahead());
 	const mobile = useMobileLayout();
@@ -234,27 +273,170 @@ export function RunsTimeline({
 			kind: run.kind,
 			video: run.videos.length > 0,
 			missing: missingFiles(run).length > 0,
+			details: detailsLog(run) !== undefined,
 			files,
 			run,
 		};
 	});
-	const shown = applyFilters(filters, fields).map(({ run }) => run);
-	const shownMissing = shown.filter((run) => missingFiles(run).length > 0);
-	const days = new Map<string, Run[]>();
-	for (const run of shown) {
-		const day = run.start === 0 ? 'No date' : dayFormat.format(run.start);
-		days.set(day, [...(days.get(day) ?? []), run]);
+	const shown = applyFilters(filters, fields).map(({ run }): RunItem => ({ key: runId(run), run }));
+	const toggleDay = (day: string) => {
+		setCollapsed((current) => {
+			const next = new Set(current);
+			if (!next.delete(day)) {
+				next.add(day);
+			}
+			return next;
+		});
+	};
+	// Each day starts with a divider naming its events, ex. `Saturday, March 13 · CAPH`
+	const rows: RunItem[] = [];
+	for (const [day, dayRuns] of groupBy(shown, ({ run }) => dayOf(run))) {
+		const dayEvents = [...new Set(dayRuns.flatMap(({ run }) => (run.event === undefined ? [] : [run.event])))];
+		const label = dayEvents.length > 0 ? `${day} · ${dayEvents.join(', ')}` : day;
+		const collapsedDay = collapsed.has(day);
+		rows.push({
+			key: `day:${day}`,
+			run: dayRuns[0]!.run,
+			day: { label, count: dayRuns.length, collapsed: collapsedDay },
+		});
+		if (!collapsedDay) {
+			rows.push(...dayRuns);
+		}
 	}
 
+	const { selectionConfig } = useTableSelectionState({
+		data: shown,
+		idKey: 'key',
+		selectedKeys,
+		setSelectedKeys,
+	});
+	const selection = useTableSelection({
+		...selectionConfig,
+		getIsItemSelectable: (item) => item.day === undefined,
+		getRowLabel: ({ run }) => runName(run),
+	});
+	const selectedRuns = runs.filter((run) => selectedKeys.has(runId(run)));
+
+	const columns: TableColumn<RunItem>[] = [
+		{
+			key: 'name',
+			header: selectedRuns.length > 0 ? `${count(selectedRuns.length, 'run')} selected` : 'Run',
+			width: proportional(2, { minWidth: mobile ? 80 : 120 }),
+			renderCell: ({ run }) => <RunName run={run} onOpen={onOpen} />,
+		},
+		...(mobile
+			? []
+			: [
+					{
+						key: 'time',
+						header: 'Time',
+						width: pixel(96),
+						// Runs without a match are named after their time already
+						renderCell: ({ run }: RunItem) => (run.match === undefined ? undefined : runTime(run)),
+					},
+				]),
+		{
+			key: 'duration',
+			header: 'Duration',
+			width: pixel(mobile ? 64 : 80),
+			align: 'end',
+			renderCell: ({ run }) => (run.duration === undefined ? undefined : formatDuration(run.duration)),
+		},
+		...(mobile
+			? []
+			: [{ key: 'files', header: 'Files', width: proportional(2), renderCell: ({ run }: RunItem) => fileCounts(run) }]),
+		{
+			key: 'status',
+			header: 'Status',
+			width: pixel(mobile ? 96 : 128),
+			renderCell: ({ key, run }) => {
+				if (opening !== undefined && key === runId(opening)) {
+					return (
+						<Text type="supporting" color="secondary">
+							<span {...stylex.props(styles.status)}>
+								<Spinner size="sm" shade="subtle" aria-hidden />
+								Opening…
+							</span>
+						</Text>
+					);
+				}
+				const badge = runBadge(run, hasStorage, upload);
+				return (
+					badge && (
+						<Text type="supporting" color="secondary" hasTabularNumbers>
+							<span {...stylex.props(styles.status)}>
+								<badge.icon size={12} aria-hidden />
+								<TextMorph as="span">{badge.label}</TextMorph>
+							</span>
+						</Text>
+					)
+				);
+			},
+		},
+		{
+			key: 'actions',
+			header: (
+				<BulkMenu runs={selectedRuns} onRemoveMissing={onRemoveMissing} onDone={() => setSelectedKeys(new Set())} />
+			),
+			width: pixel(48),
+			align: 'end',
+			renderCell: ({ run }) => {
+				const menu = runMenu(run, onRemoveMissing);
+				return (
+					menu.length > 0 && (
+						<AppActionMenu label="Options" accessibleLabel={`Options for ${runName(run)}`} items={() => menu} />
+					)
+				);
+			},
+		},
+	];
+
+	/** Day dividers span the table, following Astryx's custom row example. The selection column counts too. */
+	const days: TablePlugin<RunItem> = {
+		rowModel: 'flat',
+		transformBodyRow(props, { day, run }) {
+			if (!day) {
+				return props;
+			}
+			return {
+				...props,
+				xstyle: props.xstyle.concat(styles.dayRow),
+				children: (
+					<TableCell colSpan={columns.length + 1}>
+						<button
+							type="button"
+							aria-expanded={!day.collapsed}
+							onClick={() => toggleDay(dayOf(run))}
+							{...stylex.props(styles.dayToggle)}
+						>
+							<ChevronRightIcon
+								size={14}
+								aria-hidden
+								{...stylex.props(styles.chevron, !day.collapsed && styles.expanded)}
+							/>
+							<Text as="h2" type="supporting" color="secondary" hasTabularNumbers>
+								{day.label} ({day.count})
+							</Text>
+						</button>
+					</TableCell>
+				),
+			};
+		},
+	};
+
 	return (
-		<VStack gap={6}>
+		<VStack gap={4}>
 			<HStack gap={2} vAlign="center" wrap="wrap">
 				{tools}
 				<StackItem size="fill">
 					<PowerSearch
 						config={searchConfig}
 						filters={filters}
-						onChange={setFilters}
+						onChange={(changed) => {
+							setFilters(changed);
+							// Actions only apply to runs the search shows
+							setSelectedKeys(new Set());
+						}}
 						label="Search runs"
 						placeholder="Search by match, event, date, or file"
 						startIcon={SearchIcon}
@@ -263,64 +445,25 @@ export function RunsTimeline({
 						endContent={!mobile && filters.length === 0 ? <Shortcut hotkey={shortcuts.searchRuns} /> : undefined}
 					/>
 				</StackItem>
-				{onRemoveMissing && filters.length > 0 && shownMissing.length > 0 && (
-					<Button
-						label={`Remove missing files from ${count(shownMissing.length, 'run')}…`}
-						variant="ghost"
-						size="sm"
-						onClick={() => onRemoveMissing(shownMissing)}
-					/>
-				)}
 			</HStack>
-			{shown.length === 0 && (
-				<Text color="secondary">{runs.length === 0 ? 'No runs yet' : 'No runs match the search'}</Text>
-			)}
 			<AppContextMenu
 				label="Run actions"
 				items={(target) => {
 					const id = target.closest<HTMLElement>('[data-run]')?.dataset['run'];
-					const run = shown.find((other) => runId(other) === id);
+					const run = runs.find((other) => runId(other) === id);
 					return run ? runMenu(run, onRemoveMissing) : [];
 				}}
 			>
-				<VStack gap={6}>
-					{[...days].map(([day, dayRuns]) => {
-						const dayEvents = [...new Set(dayRuns.flatMap((run) => (run.event === undefined ? [] : [run.event])))];
-						const hasVideo = dayRuns.some((run) => run.videos.length > 0);
-						return (
-							<List
-								key={day}
-								density="compact"
-								edge="outset"
-								header={
-									<Text as="h2" type="label" color="secondary">
-										{day}
-										{dayEvents.length > 0 && (
-											<Text type="supporting" color="secondary">
-												{' · '}
-												{dayEvents.join(', ')}
-											</Text>
-										)}
-									</Text>
-								}
-							>
-								{dayRuns.map((run) => (
-									<RunRow
-										key={runId(run)}
-										run={run}
-										// Only days with a video make room for frames, so days of practice runs stay compact
-										hasThumbnail={hasVideo}
-										hasStorage={hasStorage}
-										upload={upload}
-										isOpening={opening !== undefined && runId(run) === runId(opening)}
-										onOpen={onOpen}
-										onRemoveMissing={onRemoveMissing}
-									/>
-								))}
-							</List>
-						);
-					})}
-				</VStack>
+				<Table
+					data={rows}
+					idKey="key"
+					columns={columns}
+					plugins={{ selection, days, runAttribute }}
+					density="compact"
+					textOverflow="truncate"
+					hasHover
+					emptyState={<Text color="secondary">{runs.length === 0 ? 'No runs yet' : 'No runs match the search'}</Text>}
+				/>
 			</AppContextMenu>
 		</VStack>
 	);

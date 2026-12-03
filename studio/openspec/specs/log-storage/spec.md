@@ -215,6 +215,16 @@ For each run with a log, Cloud SHALL keep its start time with its UTC offset, it
 - **WHEN** a member opens CAPH Q21
 - **THEN** its duration shows in every member's timeline
 
+### Requirement: Fill in run details
+
+Members SHALL be able to fill in the details of selected runs at once (see Select runs), for runs Cloud doesn't have details for. Studio MUST download their robot logs one at a time without saving them, show its progress, and let the member stop it.
+
+#### Scenario: Connect a bucket of old logs
+
+- **GIVEN** an admin connected a bucket with a season of logs Studio never uploaded
+- **WHEN** a member filters the timeline to runs missing details, selects them, and fills in their details
+- **THEN** Studio downloads each run's robot log in turn, and every member's timeline shows their durations as they're saved
+
 ### Requirement: Videos
 
 Cloud SHALL keep each video's camera name, such as "Stands" or "Broadcast", and its sync offset in seconds, where a moment in the video is the moment in the run's log plus the offset. Uploading a video file MUST also save a frame from it as `<video>.jpg` next to it in storage, shown on its run's row. A YouTube video SHALL only be in Cloud, with its link, and use YouTube's thumbnail for its run's row.
@@ -315,7 +325,7 @@ Studio SHALL keep changes to the team's runs that it can't save to Cloud yet, in
 
 ### Requirement: Runs timeline
 
-The Logs page SHALL show every run from the sync folder and from Cloud in one timeline, newest first, grouped by day with each day's events. Each run MUST be one row showing a frame from its first video when it has one, its match or start time, its duration, and how many WPILOGs, HOOT logs, and videos it has. A run that's only on this computer MUST show that it isn't uploaded yet, and a run that's uploading MUST show its progress. Runs that are already in storage MUST NOT show a status.
+The Logs page SHALL show every run from the sync folder and from Cloud in one table, newest first, grouped by day with each day's events. Each run MUST be one row showing its match or start time, its duration, and how many WPILOGs, HOOT logs, and videos it has, with a frame from its first video when hovering its name. A run that's only on this computer MUST show that it isn't uploaded yet, and a run that's uploading MUST show its progress. Runs that are already in storage MUST NOT show a status.
 
 #### Scenario: Offline at an event
 
@@ -329,9 +339,19 @@ The Logs page SHALL show every run from the sync folder and from Cloud in one ti
 - **WHEN** the user opens the Logs page
 - **THEN** it shows first, under a heading saying it has no date, instead of at the end of the timeline
 
+### Requirement: Select runs
+
+Members SHALL be able to select runs in the timeline, one at a time or every run the search shows, and act on the selected runs at once from a menu in the table's header: save them to this computer, fill in their details, and remove their missing files. Changing the search MUST clear the selection.
+
+#### Scenario: Save an event's matches
+
+- **GIVEN** the timeline is searched for CAPH
+- **WHEN** a member selects every run it shows
+- **THEN** Studio offers to save the selected runs to this computer
+
 ### Requirement: Search and filter runs
 
-The timeline SHALL have a search field matching event, match, date, and file names, and filters for event, kind of run (qualification, elimination, practice match, or other), runs with video, and runs with missing files.
+The timeline SHALL have a search field matching event, match, date, and file names, and filters for event, kind of run (qualification, elimination, practice match, or other), runs with video, runs with missing files, and runs missing details.
 
 #### Scenario: Find a match
 
@@ -363,6 +383,27 @@ The Logs page SHALL have a Files view of the folders and files in the team's sto
 - **GIVEN** a log was uploaded to the wrong run
 - **WHEN** a member drags it to the right run's folder in Files
 - **THEN** the log moves there, and the timeline shows it in the right run
+
+### Requirement: Save runs to this computer
+
+Members SHALL be able to save the logs of one run or many from storage, without videos, to view offline. The desktop app MUST save them to the run's folder in the sync folder, where they count toward the storage limit like synced logs (see the log-sync spec), and the web app MUST download them. Saving MUST show its progress, let the member stop it, and save details Cloud doesn't have.
+
+#### Scenario: Review matches on the bus
+
+- **GIVEN** CAPH Q17 and Q18 are only in storage
+- **WHEN** a member selects both runs in the timeline and saves them to their laptop in the desktop app
+- **THEN** the runs open without internet
+
+#### Scenario: Save from the web app
+
+- **WHEN** a member saves CAPH Q18 in the web app
+- **THEN** the browser downloads its logs, without its videos
+
+#### Scenario: Storage limit is full
+
+- **GIVEN** the storage limit is 20 GB, and the sync folder has 20 GB of logs newer than CAPH Q18
+- **WHEN** a member saves CAPH Q18 in the desktop app
+- **THEN** Studio doesn't save it, and says it doesn't fit under the storage limit
 
 ### Requirement: Link to a run
 

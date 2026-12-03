@@ -1,10 +1,14 @@
 // Works out a run's details from its logs, see the log-storage spec's run details
 import { teamDefaultsStore } from '@/cloud/session';
+import { toastManager } from '@/components/toast';
 import { settingsStore } from '@/settings';
-import type { Change } from '@/storage/cloud-runs';
+import { createStorage } from '@/storage/client';
+import { type Change, queueChanges } from '@/storage/cloud-runs';
 import { isoWithOffset } from '@/storage/format';
 import type { LogSummary } from '@/storage/summary-worker';
+import { teamStorageStore } from '@/storage/team-storage';
 import { parseLogName } from '@/sync/log-names';
+import type { Run, RunLog } from '@/sync/runs';
 
 /** Work out a log's duration and whether it has auto and teleop, off the main thread */
 export function summarizeLog(contents: ArrayBuffer): Promise<LogSummary> {
@@ -43,4 +47,77 @@ export function logDetails(
 	const match = matchParts?.pop();
 	const event = matchParts !== undefined && matchParts.length > 0 ? matchParts.join(' ') : parsed.event;
 	return { start: isoWithOffset(parsed.date), event, match, team: teamNumber(), ...summary };
+}
+
+/** The robot log in storage that a run in Cloud without details gets them from, `undefined` when it has them */
+export const detailsLog = (run: Run): RunLog | undefined =>
+	run.id === undefined || run.duration !== undefined
+		? undefined
+		: run.logs.find(
+				(log) => log.stored !== undefined && log.missing !== true && logDetails(log.name, undefined) !== undefined,
+			);
+
+let filling = false;
+
+/**
+ * Work out the details of runs Cloud doesn't have them for, ex. ones another tool uploaded, by downloading their robot
+ * logs one at a time without saving them. A toast shows the progress and can stop it.
+ */
+export async function fillDetails(runs: readonly Run[]): Promise<void> {
+	const team = teamStorageStore.get();
+	const todo = runs.flatMap((run) => {
+		const log = detailsLog(run);
+		return log ? [{ run, log }] : [];
+	});
+	if (!team || todo.length === 0 || filling) {
+		return;
+	}
+	const storage = createStorage(team.connection);
+	const controller = new AbortController();
+	filling = true;
+	const toast = toastManager.add({ type: 'loading', title: 'Filling in details…' });
+	const failed: string[] = [];
+	let done = 0;
+	try {
+		for (const { run, log } of todo) {
+			if (controller.signal.aborted) {
+				break;
+			}
+			toastManager.update(toast, {
+				type: 'loading',
+				title: `Filling in details for ${run.match ?? log.name}`,
+				description: `${done + 1} of ${todo.length} runs`,
+				progress: { value: done, max: todo.length },
+				actionProps: { children: 'Stop', onClick: () => controller.abort() },
+			});
+			try {
+				// react-doctor-disable-next-line react-doctor/async-await-in-loop -- One at a time, so only one log is in memory
+				const summary = await summarizeLog(await storage.read(log.stored!)); // oxlint-disable-line no-await-in-loop
+				const details = logDetails(log.name, summary);
+				if (details) {
+					queueChanges([{ type: 'details', run: { id: run.id! }, details }]);
+				}
+			} catch {
+				failed.push(run.match ?? log.name);
+			}
+			done++;
+		}
+	} finally {
+		filling = false;
+		toastManager.close(toast);
+	}
+	const filled = done - failed.length;
+	if (failed.length > 0) {
+		toastManager.add({
+			type: 'error',
+			title: `Couldn’t fill in details for ${failed.length === 1 ? 'a run' : `${failed.length} runs`}`,
+			description: failed.join(', '),
+		});
+	}
+	if (filled > 0) {
+		toastManager.add({
+			type: 'success',
+			title: `Filled in details for ${filled === 1 ? 'a run' : `${filled} runs`}`,
+		});
+	}
 }

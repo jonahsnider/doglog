@@ -4,6 +4,7 @@ import type { MenuEntry } from '@/components/app-context-menu';
 import { logLinkPathname, runLinkPathname } from '@/link-previews/log-link-preview';
 import { copyStudioLink } from '@/lib/studio-links';
 import { missingFiles } from '@/storage/runs';
+import { savableLogs, saveRuns } from '@/storage/save-runs';
 import type { Run } from '@/sync/runs';
 
 /** Copy the link to a folder or file in storage, relative to its root folder */
@@ -26,7 +27,8 @@ function runLinkLabel(run: Run): string {
 
 /**
  * A run's actions, for its menu and context menu. Only runs in Cloud have a link teammates can open, a run whose logs
- * are only on this computer doesn't. Runs with missing files offer to remove them from Cloud.
+ * are only on this computer doesn't. Runs with logs only in storage offer to save them, and runs with missing files offer
+ * to remove them from Cloud.
  */
 export function runMenu(run: Run, onRemoveMissing?: (runs: Run[]) => void): MenuEntry[] {
 	const entries: MenuEntry[] = [];
@@ -35,6 +37,12 @@ export function runMenu(run: Run, onRemoveMissing?: (runs: Run[]) => void): Menu
 		entries.push({
 			label: 'Copy link',
 			onSelect: () => void copyStudioLink(pathname, 'Copied link', 'Couldn’t copy link'),
+		});
+	}
+	if (savableLogs(run).length > 0) {
+		entries.push({
+			label: STUDIO_DESKTOP ? 'Save to this computer' : 'Download logs',
+			onSelect: () => void saveRuns([run]),
 		});
 	}
 	if (onRemoveMissing && missingFiles(run).length > 0) {
