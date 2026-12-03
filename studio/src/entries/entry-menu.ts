@@ -2,6 +2,9 @@ import type { MenuAction, MenuEntry } from '@/components/app-context-menu';
 import { dropDashboardEntry } from '@/dashboards/entry-drop';
 import { getDashboard } from '@/dashboards/dashboards';
 import { toastManager } from '@/components/toast';
+import { deleteComputed, editComputed, newComputed } from '@/computed/editing';
+import { getComputedEntries } from '@/dashboards/computed';
+import { ComputedEntry } from '@/data/computed-entry';
 import { type Entry, getVisibleEntry } from '@/data/data-store';
 import { saveFileAs } from '@/data/export-live';
 import { formatValueForCopy } from '@/data/format-value';
@@ -74,6 +77,22 @@ export function widgetDestinationItems(dashboardId: string, dragged: EntryDragDa
 	});
 }
 
+/** Edit and delete one of the dashboard's computed entries */
+export function computedMenuItems(dashboardId: string, name: string): MenuAction[] {
+	return [
+		{
+			label: 'Edit computed entry',
+			onSelect: () => {
+				const definition = getComputedEntries(dashboardId).get(name);
+				if (definition) {
+					editComputed(name, definition.formula, definition.unit);
+				}
+			},
+		},
+		{ label: 'Delete computed entry', onSelect: () => deleteComputed(dashboardId, name) },
+	];
+}
+
 /** Actions for an entry's row, none for groups */
 export function entryMenuItems(
 	dashboardId: string,
@@ -93,6 +112,17 @@ export function entryMenuItems(
 		...(destinations.length > 0 ? [{ label: 'Add to widget…', items: destinations }] : []),
 		{ label: 'Copy name', onSelect: () => void navigator.clipboard.writeText(entry.name) },
 		{ label: 'Copy value', disabled: !supported, onSelect: () => copyValue(entry) },
+		...(entry instanceof ComputedEntry && !entry.defined && entry.formula !== undefined
+			? [
+					{
+						label: 'Copy as new computed entry',
+						onSelect: () => newComputed({ copyOf: entry.name, formula: entry.formula }),
+					},
+				]
+			: []),
+		...(entry instanceof ComputedEntry && entry.defined
+			? ['separator' as const, ...computedMenuItems(dashboardId, entry.name)]
+			: []),
 		...(embeddedFormat === undefined
 			? []
 			: [

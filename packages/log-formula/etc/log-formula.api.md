@@ -4,6 +4,8 @@
 
 ```ts
 
+import { LRParser } from '@lezer/lr';
+
 // @public (undocumented)
 export type BinaryOperation = Span & {
     readonly type: 'binary';
@@ -108,6 +110,8 @@ export type FormulaError = Span & {
 // @public
 export type FormulaFunction = {
     readonly name: string;
+    readonly signature?: string;
+    readonly description?: string;
     readonly arguments: number | {
         readonly min: number;
         readonly max?: number;
@@ -163,6 +167,9 @@ export type NumberLiteral = Span & {
 
 // @public
 export function parse(text: string): ParseResult;
+
+// @public (undocumented)
+export const parser: LRParser;
 
 // @public (undocumented)
 export type ParseResult = {

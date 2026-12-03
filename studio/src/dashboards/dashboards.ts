@@ -6,7 +6,7 @@ import {
 	type DashboardContents,
 	type DashboardDoc,
 	type DashboardSharing,
-	copyDashboardNotes,
+	copyNotesAndComputed,
 	deleteDashboardDoc,
 	loadDashboardDoc,
 	readDashboardDoc,
@@ -156,7 +156,7 @@ export function duplicateDashboards(ids: readonly string[]): string[] {
 			const copyId = createId();
 			// Saves its document before its ID, so other windows find it
 			const { doc } = getDoc(copyId, { name: dashboard.name, layout: restoreLayout(snapshotLayout(dashboard.layout)) });
-			copyDashboardNotes(getDoc(id).doc, doc);
+			copyNotesAndComputed(getDoc(id).doc, doc);
 			copies.set(id, copyId);
 		}
 	}

@@ -29,6 +29,7 @@ import RefreshCwIcon from 'lucide-react/icons/refresh-cw';
 import Rows2Icon from 'lucide-react/icons/rows-2';
 import SearchIcon from 'lucide-react/icons/search';
 import SettingsIcon from 'lucide-react/icons/settings';
+import SigmaIcon from 'lucide-react/icons/sigma';
 import SlidersHorizontalIcon from 'lucide-react/icons/sliders-horizontal';
 import SquareXIcon from 'lucide-react/icons/square-x';
 import TextSearchIcon from 'lucide-react/icons/text-search';
@@ -39,6 +40,7 @@ import ZoomInIcon from 'lucide-react/icons/zoom-in';
 import ZoomOutIcon from 'lucide-react/icons/zoom-out';
 import type { LucideIcon } from 'lucide-react/types';
 import { toggleCommandPalette } from '@/commands/command-palette-handle';
+import { newComputed } from '@/computed/editing';
 import {
 	canUndoOrRedo,
 	closeCurrentDashboard,
@@ -147,6 +149,13 @@ export const commands = {
 		shortcut: shortcuts.newDashboard,
 		alternates: reservedAlternate('Alt+T'),
 		run: (router) => newDashboard(router),
+	},
+	newComputedEntry: {
+		label: 'New computed entry',
+		icon: SigmaIcon,
+		keywords: ['formula', 'calculated', 'derived'],
+		canRun: (router) => currentDashboard(router) !== undefined,
+		run: () => newComputed(),
 	},
 	close: {
 		label: 'Close pane',

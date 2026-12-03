@@ -3,6 +3,7 @@ import * as stylex from '@stylexjs/stylex';
 import EyeOffIcon from 'lucide-react/icons/eye-off';
 import ListChecksIcon from 'lucide-react/icons/list-checks';
 import PinIcon from 'lucide-react/icons/pin';
+import SigmaIcon from 'lucide-react/icons/sigma';
 import { TextMorph } from '@/components/text-morph';
 
 const styles = stylex.create({
@@ -33,6 +34,7 @@ const styles = stylex.create({
 const sectionHeaders = {
 	active: { icon: ListChecksIcon, label: 'Active' },
 	pinned: { icon: PinIcon, label: 'Pinned' },
+	computed: { icon: SigmaIcon, label: 'Computed' },
 	hidden: { icon: EyeOffIcon, label: 'Hidden' },
 };
 

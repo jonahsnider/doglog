@@ -4,9 +4,9 @@ import { createPersistedAtom } from '@/lib/persisted-store';
 
 /** The newest product update, shown in the sidebar. Increment `id` when changing it so it's shown again. */
 const update = {
-	id: 12,
+	id: 13,
 	title: 'Computed entries',
-	description: 'Graph values that DogLog formulas calculate from other entries, like acceleration.',
+	description: 'Use computed entries to derive new metrics from existing logs, without adding any new logs to code.',
 };
 
 /** ID of the update the user dismissed. New users start caught up, so they only see updates made after they started. */

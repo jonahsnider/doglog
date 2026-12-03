@@ -13,6 +13,7 @@ import { Shortcut } from '@/components/shortcut';
 import type { Entry } from '@/data/data-store';
 import { chooseLog } from '@/data/open-log';
 import { useSource } from '@/data/source';
+import { ComputedSection } from '@/computed/computed-section';
 import { ActiveSection } from '@/entries/active-section';
 import type { EntryDragData, EntrySectionDropData } from '@/entries/drag';
 import { type EditedWidget, hiddenEntriesNote } from '@/entries/edited-widget';
@@ -223,6 +224,7 @@ export function EntryTree({ edited }: { edited: EditedWidget | undefined }) {
 					}
 				}}
 			/>
+			<ComputedSection />
 			{(sectioned.hidden.length > 0 || dragging) && (
 				<HiddenSection
 					nodes={sectioned.hidden}

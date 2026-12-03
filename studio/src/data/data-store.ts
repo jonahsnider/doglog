@@ -1,3 +1,4 @@
+// oxlint-disable max-lines -- The shown sources and the entries added to each of them share their state
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import { useSyncExternalStore } from 'react';
@@ -154,9 +155,19 @@ function scheduleFlush(data: DataSet): void {
 	}
 }
 
+// The viewed dashboard's computed entries, added to every shown source
+let definedFormulas: Parameters<DataSet['setDefinedFormulas']>[0] = new Map();
+
+/** Calculate the viewed dashboard's computed entries in every shown source, including ones shown later */
+export function setDefinedFormulas(formulas: Parameters<DataSet['setDefinedFormulas']>[0]): void {
+	definedFormulas = formulas;
+	showData(active);
+}
+
 function showData(data: DataSet): void {
 	active = data;
 	for (const other of active === sourceData ? visible : [active]) {
+		other.setDefinedFormulas(definedFormulas);
 		other.publish();
 		changedSets.delete(other);
 	}

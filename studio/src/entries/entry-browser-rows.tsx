@@ -29,6 +29,7 @@ export function EntryRows({
 	edited,
 	empty,
 	onExpandedChange,
+	onEntryAction,
 }: {
 	view: EntryTreeView;
 	label: string;
@@ -44,6 +45,8 @@ export function EntryRows({
 	/** The widget whose entries are being edited, its entries get checkboxes that bind them */
 	edited: EditedWidget | undefined;
 	onExpandedChange: (expanded: string[]) => void;
+	/** Runs when an entry is clicked or Enter is pressed on it, outside of editing a widget */
+	onEntryAction?: (name: string) => void;
 }) {
 	const { rows, highlights } = view;
 	const entryNames = new Set(rows.flatMap((row) => (row.item.entry ? [row.item.value] : [])));
@@ -149,6 +152,8 @@ export function EntryRows({
 							// Clicking or pressing Enter on an entry toggles it too
 							if (edited && entryNames.has(value)) {
 								edited.setBound([value], !edited.bound.includes(value));
+							} else if (entryNames.has(value)) {
+								onEntryAction?.(value);
 							}
 						}}
 						onKeyDown={(event) => {

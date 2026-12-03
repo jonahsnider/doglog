@@ -24,5 +24,6 @@ export {
 	parse,
 	type Span,
 } from './syntax.ts';
+export { parser } from './parser.ts';
 export { structFieldUnit } from './structs.ts';
 export { convert, type Dimension, dimensions, parseUnit, sameDimension, type Unit } from './units.ts';

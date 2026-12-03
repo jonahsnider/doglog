@@ -75,6 +75,8 @@ export class DataSet {
 	private readonly unexpandedStructs = new Set<Entry>();
 	// Protobuf entries, how many of their samples were checked, and the fields found in them
 	private readonly protobufs = new Map<Entry, { checked: number; fields: FoundFields }>();
+	// Computed entries the viewed dashboard defines, see `setDefinedFormulas()`
+	private readonly defined = new Map<string, ComputedEntry>();
 	private entriesChanged = false;
 	private dataChanged = false;
 
@@ -93,7 +95,12 @@ export class DataSet {
 		samples = createSamples(getEntryKind(loggedType)),
 		metadata?: Record<string, unknown>,
 	): Entry {
-		const existing = this.entries.get(name);
+		let existing = this.entries.get(name);
+		// A logged entry replaces one the dashboard defines
+		if (existing instanceof ComputedEntry && existing.defined) {
+			this.defined.delete(name);
+			existing = undefined;
+		}
 		// Formulas are string entries marked in their metadata, values without metadata keep what the entry is
 		const type =
 			loggedType === 'string' &&
@@ -130,6 +137,42 @@ export class DataSet {
 		this.entriesChanged = true;
 		this.scheduleFlush(this);
 		return entry;
+	}
+
+	/**
+	 * Calculate the viewed dashboard's computed entries from this source's entries, replacing the ones it defined before.
+	 * Logged entries with the same name are kept instead.
+	 */
+	setDefinedFormulas(
+		formulas: ReadonlyMap<string, { readonly formula: string; readonly unit?: string | undefined }>,
+	): void {
+		let changed = false;
+		for (const [name, entry] of this.defined) {
+			const definition = formulas.get(name);
+			if (
+				definition === undefined ||
+				definition.formula !== entry.formula ||
+				definition.unit !== entry.logged['unit']
+			) {
+				this.defined.delete(name);
+				this.entries.delete(name);
+				changed = true;
+			}
+		}
+		for (const [name, { formula, unit }] of formulas) {
+			if (!this.entries.has(name)) {
+				const samples = createSamples('string');
+				samples.push(0, formula);
+				const entry = new ComputedEntry(name, samples, unit === undefined ? {} : { unit }, this, true);
+				this.defined.set(name, entry);
+				this.entries.set(name, entry);
+				changed = true;
+			}
+		}
+		if (changed) {
+			this.entriesChanged = true;
+			this.scheduleFlush(this);
+		}
 	}
 
 	/** Give entries new names, ex. a HOOT log's devices named by a robot project, see `nameDevices()` */
@@ -256,8 +299,12 @@ export class DataSet {
 
 	/** Copy the data to send to another window. Entries the data set adds itself, like struct fields, are added again there. */
 	toTransfer(): DataSetTransfer {
+		// The other window adds its dashboard's computed entries itself
 		const logged = [...this.entries.values()].filter(
-			(entry) => !(entry instanceof FieldEntry) && entry.kind !== 'mechanism2d',
+			(entry) =>
+				!(entry instanceof FieldEntry) &&
+				entry.kind !== 'mechanism2d' &&
+				!(entry instanceof ComputedEntry && entry.defined),
 		);
 		return {
 			// oxlint-disable-next-line oxc/no-map-spread -- Each entry is copied anyway, to send to the other window
@@ -310,7 +357,11 @@ export class DataSet {
 				copy = new FieldEntry(replay.entries.get(entry.root.name)!, entry.path, entry.type, entry.unit);
 			} else if (entry instanceof ComputedEntry) {
 				// Calculated again from the copied inputs
-				copy = new ComputedEntry(entry.name, entry.formulas.copy(), entry.logged, replay);
+				const computed = new ComputedEntry(entry.name, entry.formulas.copy(), entry.logged, replay, entry.defined);
+				if (entry.defined) {
+					replay.defined.set(computed.name, computed);
+				}
+				copy = computed;
 			} else {
 				const from = entry.samples;
 				const samples = histories.get(from) ?? from.copy();
@@ -335,7 +386,10 @@ export class DataSet {
 	// Field and computed entries make their samples from logged entries as they're read, and start over when those are
 	// trimmed. Computed entries' logged samples are their formulas.
 	private uniqueSamples(): Samples[] {
-		const logged = [...this.entries.values()].filter((entry) => !(entry instanceof FieldEntry));
+		// Formulas the dashboard defines aren't history
+		const logged = [...this.entries.values()].filter(
+			(entry) => !(entry instanceof FieldEntry) && !(entry instanceof ComputedEntry && entry.defined),
+		);
 		return [...new Set(logged.map((entry) => (entry instanceof ComputedEntry ? entry.formulas : entry.samples)))];
 	}
 

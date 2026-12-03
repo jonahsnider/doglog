@@ -605,6 +605,31 @@ Users SHALL be able to pin and hide entries and groups. Pinned ones MUST be move
 - **WHEN** the user opens another log with `/Arm/Angle`
 - **THEN** `/Arm/Angle` is in the Pinned section
 
+### Requirement: Computed section
+
+The entry browser SHALL have a collapsible Computed section at its bottom, above the Hidden section, for the computed entries the shown dashboard defines, see the computed-entries spec. It MUST show how many there are and have a button to add one. Its entries MUST also be listed in the tree, and be draggable onto widgets like the tree's rows. When open without entries, it MUST keep some space and say how to add one, and double-clicking its empty space MUST add one.
+
+#### Scenario: Add a computed entry
+
+- **WHEN** the user presses the add button in the Computed section
+- **THEN** the editor opens for a new computed entry, and the section opens to list it once it's saved
+
+#### Scenario: Edit or delete from the menu
+
+- **WHEN** the user right-clicks `/Drive/Speed` in the Computed section, or opens its actions button
+- **THEN** the menu has the entry's actions from the tree, with "Edit computed entry" and "Delete computed entry"
+
+#### Scenario: Drag onto a widget
+
+- **WHEN** the user drags `/Drive/Speed` from the Computed section onto a graph
+- **THEN** the graph shows `/Drive/Speed`
+
+#### Scenario: Double-click to add
+
+- **GIVEN** the open Computed section has no entries
+- **WHEN** the user double-clicks its empty space
+- **THEN** an editor for a new computed entry opens
+
 ### Requirement: Drag to pin and hide
 
 Users SHALL be able to drag entries and groups between the Pinned section, the Hidden section, and the rest of the tree to pin, hide, or restore them. Empty sections MUST NOT be shown, except while a row is being dragged so it can be dropped there.

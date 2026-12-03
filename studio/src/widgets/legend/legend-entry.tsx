@@ -1,11 +1,9 @@
 import { colorVars, spacingVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { type ReactNode, use, useLayoutEffect, useRef, useState } from 'react';
-import { useResizeObserver } from 'usehooks-ts';
+import { type ReactNode, use, useState } from 'react';
 import { MarqueeText } from '@/components/marquee-text';
 import { useBindingDrag, WidgetBindingsContext } from '@/entries/drag';
-import { EntryName } from '@/entries/entry-name';
-import { shortenableSegments } from '@/entries/short-names';
+import { FittedEntryName } from '@/entries/fitted-entry-name';
 import { rowHeight } from '@/widgets/legend/connections';
 import { FollowPicker } from '@/widgets/legend/follow-picker';
 import type { LegendItem } from '@/widgets/legend/legend';
@@ -24,7 +22,7 @@ const styles = stylex.create({
 	},
 	dimmed: { opacity: 0.5 },
 	nested: { paddingInlineStart: spacingVars['--spacing-4'] },
-	// Shrinks first, but only down to its shortest form, or half the row for long ones, see `LegendName`
+	// Shrinks first, but only down to its shortest form, or half the row for long ones, see `FittedEntryName`
 	name: (shortest: number) => ({
 		minWidth: `min(${shortest}px, 50%)`,
 		paddingBlock: spacingVars['--spacing-0-5'],
@@ -38,18 +36,6 @@ const styles = stylex.create({
 	// Shrinks once the name is as short as it gets, scrolling to show the rest while hovered like it
 	note: { flexShrink: 0.001, color: colorVars['--color-text-secondary'] },
 	error: { color: colorVars['--color-text-error'] },
-	nameGrid: { display: 'grid', gridTemplateColumns: 'minmax(0, auto)' },
-	// As wide as its text, up to the column, so its width can be measured
-	hiddenName: {
-		visibility: 'hidden',
-		gridArea: '1 / 1',
-		justifySelf: 'start',
-		maxWidth: '100%',
-		height: 0,
-		overflow: 'hidden',
-		whiteSpace: 'nowrap',
-	},
-	shownName: { gridArea: '1 / 1' },
 });
 
 function entryStyles({ nested = false, dimmed, binding }: LegendItem) {
@@ -120,10 +106,7 @@ export function LegendEntry({
 	);
 }
 
-/**
- * The entry's name, which shortens as few of the segments that don't tell it apart from `distinctFrom` as it needs to
- * fit, from the first, and scrolls on hover when it still doesn't
- */
+/** The entry's name, fitted to the row, and dragged to reorder it */
 function LegendName({
 	name,
 	distinctFrom,
@@ -135,52 +118,11 @@ function LegendName({
 	handleRef: (element: Element | null) => void;
 	xstyle: stylex.StyleXStyles;
 }) {
-	const grid = useRef<HTMLSpanElement>(null!);
-	const full = useRef<HTMLSpanElement>(null!);
-	const shortenedForms = useRef<(HTMLSpanElement | null)[]>([]);
-	const [shortened, setShortened] = useState(0);
 	const [shortest, setShortest] = useState(0);
-	const { length } = shortenableSegments(name, distinctFrom).segments;
-
-	const measure = () => {
-		// Can run after it's unmounted, ex. when the field widget switches to 3D
-		const room: number | undefined = grid.current?.clientWidth;
-		if (room === undefined) {
-			return;
-		}
-		const widths = [full.current, ...shortenedForms.current.slice(0, length)].map((form) => form?.scrollWidth ?? 0);
-		const fits = widths.findIndex((width) => width <= room);
-		setShortened(fits === -1 ? length : fits);
-		setShortest(widths.at(-1) ?? 0);
-	};
-	useResizeObserver({ ref: grid, onResize: measure });
-	// The forms also change without resizing, ex. when another entry is added
-	useLayoutEffect(measure);
-
 	return (
 		// Dragged by the name to reorder it, so its handle can be dragged to connect it
 		<span ref={handleRef} {...stylex.props(styles.name(shortest), xstyle)}>
-			<span ref={grid} {...stylex.props(styles.nameGrid)}>
-				{/* Never shown, so the legend stays as wide as the full name, and it's expanded again once there's room */}
-				<span ref={full} {...stylex.props(styles.hiddenName)}>
-					<EntryName name={name} />
-				</span>
-				{/* Each shortened form, never shown, to pick the longest that fits */}
-				{Array.from({ length }, (_, index) => (
-					<span
-						key={index}
-						ref={(element) => {
-							shortenedForms.current[index] = element;
-						}}
-						{...stylex.props(styles.hiddenName)}
-					>
-						<EntryName name={name} distinctFrom={distinctFrom} shortenedSegments={index + 1} />
-					</span>
-				))}
-				<MarqueeText xstyle={styles.shownName}>
-					<EntryName name={name} distinctFrom={distinctFrom} shortenedSegments={shortened} />
-				</MarqueeText>
-			</span>
+			<FittedEntryName name={name} distinctFrom={distinctFrom} onShortestWidth={setShortest} />
 		</span>
 	);
 }

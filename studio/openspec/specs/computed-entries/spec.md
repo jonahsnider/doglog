@@ -153,3 +153,109 @@ In a live session, computed entries SHALL update as their inputs' values arrive,
 
 - **GIVEN** two visible logs that both have `/Drive/Accel` and `/Drive/Velocity`
 - **THEN** each log's `/Drive/Accel` is calculated from its own `/Drive/Velocity`
+
+### Requirement: Computed entries defined in dashboards
+
+Users SHALL be able to define computed entries in a dashboard, with a name, a formula in the same language as logged formulas, and an optional output unit. Every visible source, including ones opened later, MUST calculate the shown dashboard's computed entries from its own entries, and MUST NOT calculate them while another dashboard is shown. They MUST be listed in the entry tree like other entries, with "Defined in this dashboard" in their type tooltip.
+
+#### Scenario: Define a computed entry
+
+- **GIVEN** a log with `/Arm/Position` in meters
+- **WHEN** the user defines `/Arm/Inches` as `Arm.Position` with unit `in`
+- **THEN** `/Arm/Inches` appears in the entry tree in inches, and widgets can show it
+
+#### Scenario: Another dashboard
+
+- **GIVEN** the "Arm" dashboard defines `/Arm/Inches`
+- **WHEN** the user switches to a dashboard that doesn't
+- **THEN** `/Arm/Inches` is no longer listed
+
+### Requirement: Names of defined computed entries
+
+A computed entry's name SHALL be refused when a source already logs an entry with it. When a source logs an entry with the name later, that source MUST show the logged entry instead.
+
+#### Scenario: Name already logged
+
+- **WHEN** the user names a computed entry `/Arm/Position`, which the log has
+- **THEN** the name is marked as already logged, and Save is disabled
+
+### Requirement: Defined computed entries belong to their dashboard
+
+Computed entries a dashboard defines SHALL be saved, synced, shared, duplicated, and undone with the dashboard, each save being one undo step.
+
+#### Scenario: Undo a change
+
+- **GIVEN** the user changed `/Arm/Inches`'s formula
+- **WHEN** they undo
+- **THEN** `/Arm/Inches` has its previous formula
+
+### Requirement: Formula editor
+
+The entry browser's Computed section SHALL list the shown dashboard's computed entries, see the entry-browser spec, and choosing one MUST open it in an editor dialog as one text: the formula, with its last line starting with the entry's name, an optional output unit, and `=`, ex. `Drive.SpeedFt[ft/s] = abs(v)`. A "New computed entry" command MUST open a new one, and logged computed entries MUST have a "Copy as new computed entry" action that opens one with their formula.
+
+#### Scenario: Name and unit in the text
+
+- **WHEN** the user writes `v = Drive.Velocity` and then `Drive.SpeedFt[ft/s] = abs(v)` on the next line, and saves
+- **THEN** the dashboard defines `/Drive/SpeedFt` in ft/s, calculated as `abs(Drive.Velocity)`
+
+#### Scenario: Copy a logged formula
+
+- **WHEN** the user chooses "Copy as new computed entry" on the logged `/Drive/Accel`
+- **THEN** the editor opens with its formula, under a new name
+
+#### Scenario: Edit on a phone
+
+- **WHEN** the user opens a computed entry on a phone
+- **THEN** the editor fills the screen
+
+### Requirement: Entries in the editor
+
+Next to the formula, the editor SHALL list the number and boolean entries a formula can use, searchable like the entry browser. Choosing one MUST write it where the cursor is.
+
+#### Scenario: Write an entry from the list
+
+- **GIVEN** the cursor is inside `abs()` in the formula
+- **WHEN** the user chooses `/Drive/Velocity` in the dialog's entry list
+- **THEN** the formula reads `abs(Drive.Velocity)` and the formula keeps focus
+
+### Requirement: Formula field
+
+The formula field SHALL highlight the formula and complete entry names and functions. Hovering or selecting one MUST show a card with an entry's full name, type, unit, value at the cursor, and formula, or a function's signature with its parameter and result types, ex. `abs(x: number): number`, and description. It MUST mark problems where they are as the user types, with inputs a source doesn't have as warnings.
+
+#### Scenario: Error while typing
+
+- **WHEN** the user types `Arm.Position + Gyro.Yaw` and the units don't combine
+- **THEN** the formula is underlined with why, and Save is disabled
+
+### Requirement: Formula preview
+
+The editor SHALL show hints in the formula: at the end of each definition's line and of the result's line, its value at the cursor with its unit, the result's set apart; and after each entry without a written unit, the unit it has. It SHALL also graph the result with the entries the formula uses beside the formula. The graph MUST update as the user types, and show the entries the formula uses while it has a problem.
+
+#### Scenario: Values step by step
+
+- **GIVEN** `/Arm/Position` is 0.0254 m at the cursor
+- **WHEN** the user writes `scaled = Arm.Position * 100`, then `half = scaled / 2`
+- **THEN** the lines end with `2.54 m` and `1.27 m`, and `Arm.Position` is followed by `[m]`
+
+#### Scenario: Graph while typing
+
+- **WHEN** the user types `Drive.SpeedFt[ft/s] = abs(Drive.Velocity)`
+- **THEN** the graph shows `/Drive/SpeedFt` and `/Drive/Velocity` through the log
+
+### Requirement: Save and discard formulas
+
+The editor SHALL save with Save, ⌘↵ or Ctrl+Enter. Save MUST be disabled while the text has a problem, with the problem as its tooltip. Escape and Cancel MUST discard changes, and clicking outside the dialog MUST NOT close it once the user has typed.
+
+#### Scenario: Save with the keyboard
+
+- **WHEN** the user presses ⌘↵ in a valid formula
+- **THEN** it's saved and the editor closes
+
+### Requirement: Delete computed entries
+
+Users SHALL be able to delete a computed entry from its editor, where Delete is apart from Cancel and Save, or from its menu. Deleting MUST NOT ask first, and MUST show a toast with Undo that brings the entry back.
+
+#### Scenario: Undo a delete
+
+- **WHEN** the user deletes `/Drive/Speed`, then edits a pane, then presses Undo in the toast
+- **THEN** `/Drive/Speed` is back with its formula, and the pane keeps the edit

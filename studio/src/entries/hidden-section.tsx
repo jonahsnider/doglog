@@ -7,6 +7,7 @@ import * as stylex from '@stylexjs/stylex';
 import type { EditedWidget } from '@/entries/edited-widget';
 import type { EntrySectionDropData } from '@/entries/drag';
 import { EntryRows } from '@/entries/entry-browser-rows';
+import { SectionBody } from '@/entries/section-body';
 import { SectionHeaderLabel } from '@/entries/section-header-label';
 import { toggleSearchGroups, type EntryTreeNode, entryTreeView } from '@/entries/tree';
 
@@ -31,9 +32,10 @@ const styles = stylex.create({
 		paddingInline: spacingVars['--spacing-1'],
 		borderRadius: radiusVars['--radius-element'],
 		outline: 'none',
+		cursor: 'pointer',
+		// Like other sidebar section headers, only keyboard focus fills it
 		backgroundColor: {
 			default: null,
-			':hover': colorVars['--color-overlay-hover'],
 			':focus-visible': colorVars['--color-overlay-hover'],
 		},
 	},
@@ -88,7 +90,7 @@ export function HiddenSection({
 				<ChevronRightIcon {...stylex.props(styles.chevron, open && styles.open)} />
 				<SectionHeaderLabel section="hidden" count={view.items.length} />
 			</button>
-			{open && (
+			<SectionBody open={open}>
 				<EntryRows
 					view={view}
 					label="Hidden entries"
@@ -104,7 +106,7 @@ export function HiddenSection({
 						}
 					}}
 				/>
-			)}
+			</SectionBody>
 		</section>
 	);
 }

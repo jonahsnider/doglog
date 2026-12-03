@@ -174,3 +174,33 @@ describe('computed entries', () => {
 		expect(valuesOf(computed(replay, '/Drive/Accel').samples).at(-1)).toEqual([20_000, 50]);
 	});
 });
+
+describe('computed entries a dashboard defines', () => {
+	test('are calculated in each source until removed, and logged entries with the same name win', () => {
+		const data = new DataSet(() => {});
+		data.addEntry('/Arm/Position', 'double', numbers([0, 1], [10_000, 2]), { unit: 'm' });
+		data.setDefinedFormulas(new Map([['/Arm/Inches', { formula: 'Arm.Position', unit: 'in' }]]));
+		expect(valuesOf(computed(data, '/Arm/Inches').samples)).toEqual([
+			[0, 1 / 0.0254],
+			[10_000, 2 / 0.0254],
+		]);
+		expect(computed(data, '/Arm/Inches').defined).toBe(true);
+
+		data.setDefinedFormulas(new Map([['/Arm/Inches', { formula: 'Arm.Position * 2' }]]));
+		expect(valuesOf(computed(data, '/Arm/Inches').samples).at(-1)).toEqual([10_000, 4]);
+
+		// The replay keeps them, other windows add their own
+		data.publish();
+		expect(computed(data.copyForReplay(), '/Arm/Inches').defined).toBe(true);
+		expect(data.toTransfer().entries.map(({ name }) => name)).toEqual(['/Arm/Position']);
+
+		data.addEntry('/Arm/Inches', 'double', numbers([0, 5]));
+		data.setDefinedFormulas(new Map([['/Arm/Inches', { formula: 'Arm.Position' }]]));
+		expect(data.entries.get('/Arm/Inches')).not.toBeInstanceOf(ComputedEntry);
+
+		data.setDefinedFormulas(new Map([['/Arm/Double', { formula: 'Arm.Position * 2' }]]));
+		data.setDefinedFormulas(new Map());
+		expect(data.entries.has('/Arm/Double')).toBe(false);
+		expect(data.entries.has('/Arm/Inches')).toBe(true);
+	});
+});

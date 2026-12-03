@@ -7,6 +7,7 @@ import {
 	UndoManager,
 	type Value,
 } from 'loro-crdt';
+import { copyComputed } from '@/dashboards/computed-doc';
 import { setEntries, writeList } from '@/lib/loro';
 import { createPersistedDoc, removeStorage, saveDoc } from '@/lib/persisted-store';
 import { createPane, type PaneNode, paneNodeSchema, type Widget } from '@/panes/layout';
@@ -205,11 +206,13 @@ export function setDashboardNotes(doc: LoroDoc, notes: string): void {
 	doc.commit({ origin: notesOrigin });
 }
 
-export function copyDashboardNotes(from: LoroDoc, to: LoroDoc): void {
+/** Copy what a dashboard has besides its layout to a copy of it */
+export function copyNotesAndComputed(from: LoroDoc, to: LoroDoc): void {
 	const notes = getDashboardNotes(from).toString();
 	if (notes !== '') {
 		setDashboardNotes(to, notes);
 	}
+	copyComputed(from, to);
 }
 
 export type DashboardDoc = {

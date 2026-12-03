@@ -2,6 +2,7 @@
 // `pnpm agent:schema` can export them in Node for the desktop app's MCP server and `doglog` command. Handlers are in
 // `@/agent/handlers`.
 // oxlint-disable max-lines -- Every agent command's schema and description is kept together
+import { builtInFunctions } from '@team581/log-formula';
 import * as z from 'zod';
 import { entryKinds } from '../data/entry-kind.ts';
 import {
@@ -46,6 +47,21 @@ type CommandDefinition = {
 	/** Captures images, only offered where Studio supports capture */
 	capture?: true;
 };
+
+const computedName = z
+	.string()
+	.min(1)
+	.describe("Full name of the computed entry, ex. `/Drive/Speed`. It can't be the name of a logged entry.");
+
+const computedInput = {
+	name: computedName,
+	formula: z.string().min(1).describe('The formula, ex. `hypot(Drive.VelocityX, Drive.VelocityY)`'),
+	unit: z.string().min(1).optional().describe("Unit to show it in, ex. `in`. Left out, it's the formula's own unit."),
+};
+
+const functionList = builtInFunctions
+	.map((fn) => `\`${fn.signature ?? fn.name}\`: ${fn.description ?? ''}`.trim())
+	.join('; ');
 
 const dashboardReturns = 'Returns the dashboard like `dashboard_get`.';
 
@@ -222,6 +238,25 @@ const commands = {
 				.optional()
 				.describe("Only entries of this kind. `unsupported` entries can't be shown by widgets."),
 		}),
+	},
+	computed_list: {
+		description:
+			"List the computed entries a dashboard defines: each one's name, formula, and output unit. Every visible source calculates the shown dashboard's computed entries from its own entries, like logged ones, so widgets can show them. Formulas logged by robot code aren't listed here, they're entries with `type` `formula` in `entry_list`.",
+		input: z.strictObject({ dashboardId }),
+	},
+	computed_check: {
+		description: `Check a computed entry without saving it, see the formula language in \`computed_set\`. Returns \`errors\`, which stop it from being saved, and for each visible source its inputs (the entry each path resolves to, \`null\` when missing), result type and unit, problems, and its value at 5 times spread across when the robot was enabled (or across the source when it never was). Each problem has a \`code\`, a \`message\`, and its \`from\`/\`to\` offsets and \`text\` in the formula.`,
+		input: z.strictObject({ dashboardId, ...computedInput }),
+	},
+	computed_set: {
+		description: `Add or replace one of a dashboard's computed entries, as an undo step the user can undo. Fails with the problems when the formula doesn't parse or check, saves with \`warnings\` when inputs are missing from a source. Returns the check like \`computed_check\`.
+
+Formulas combine numeric and true/false entries. Write entries as dotted paths when each part is a plain name (\`Drive.Speed\` is \`/Drive/Speed\`) and in backticks otherwise (\`\` \`/Drive/Speed (m/s)\` \`\`). Paths are also looked for under the computed entry's folders, ex. \`/Telemetry\`. A unit in brackets after an entry or number reads it in that unit, ex. \`Arm.Angle[deg]\` or \`2[in]\`, and units are converted automatically. Operators: \`+ - * / ^\`, comparisons \`< <= > >= == !=\`, and \`&& || !\` (or \`and or not\`). Earlier lines can name values, ex. \`v = Drive.Speed\` then \`abs(v)\`. Functions: ${functionList}.`,
+		input: z.strictObject({ dashboardId, ...computedInput }),
+	},
+	computed_delete: {
+		description: "Delete one of a dashboard's computed entries, as an undo step the user can undo.",
+		input: z.strictObject({ dashboardId, name: computedName }),
 	},
 	source_get: {
 		description:

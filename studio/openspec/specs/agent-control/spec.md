@@ -18,16 +18,17 @@ Studio SHALL offer agents one set of commands, named `<resource>_<action>`, thro
 
 ### Requirement: Command list
 
-The agent commands SHALL be:
+The agent commands SHALL be these, each named `<resource>_<action>`, ex. `pane_delete`:
 
-- window_list, window_update
-- dashboard_list, dashboard_get, dashboard_create, dashboard_update, dashboard_delete, dashboard_duplicate, dashboard_combine, dashboard_capture, dashboard_record
-- pane_create, pane_update, pane_move, pane_delete
-- binding_create, binding_update, binding_delete
-- entry_list
-- source_get, source_update, source_delete, source_export
-- timeline_get, timeline_update
-- settings_get, settings_update
+- window: list, update
+- dashboard: list, get, create, update, delete, duplicate, combine, capture, record
+- pane: create, update, move, delete
+- binding: create, update, delete
+- entry: list
+- computed: list, check, set, delete
+- source: get, update, delete, export
+- timeline: get, update
+- settings: get, update
 
 #### Scenario: Consistent names
 
@@ -36,7 +37,7 @@ The agent commands SHALL be:
 
 ### Requirement: No entry values
 
-Commands SHALL NOT return entry values or samples. Studio's agent instructions MUST point agents to wpilog-parser for anything that needs values.
+Commands SHALL NOT return entry values or samples, except the few preview values `computed_check` and `computed_set` return so an agent can tell whether a formula does what it meant. Studio's agent instructions MUST point agents to wpilog-parser for anything that needs values.
 
 #### Scenario: Agent wants to know when the arm stalled
 
@@ -122,6 +123,27 @@ Agents SHALL be able to rename, share or stop sharing, duplicate, combine, and d
 - **GIVEN** an agent deleted the "Arm tuning" dashboard
 - **WHEN** the user reopens closed dashboards
 - **THEN** "Arm tuning" comes back
+
+### Requirement: Edit computed entries
+
+Agents SHALL be able to list, check, set, and delete the computed entries a dashboard defines. `computed_check` MUST check a formula without saving it, returning each problem with a code, a message, and where it is in the formula, and for each visible source the entries its paths resolve to, its result type and unit, and its preview values.
+
+#### Scenario: Agent fixes a formula#### Scenario: Agent fixes a formula
+
+- **GIVEN** an agent checks `/Arm/Inches` with formula `Arm.Position + Gyro.Yaw`
+- **WHEN** `Arm.Position` is in meters and `Gyro.Yaw` in degrees
+- **THEN** it gets a `unit` problem at `Arm.Position + Gyro.Yaw` saying the units don't combine
+- **AND** nothing is saved
+
+### Requirement: Save computed entries
+
+`computed_set` SHALL refuse a formula that doesn't parse or check, with the same problems as `computed_check`, and MUST save one whose inputs are only missing from some sources, with warnings naming them.
+
+#### Scenario: Input missing from one log
+
+- **GIVEN** two visible logs, only one of which has `/Intake/Current`
+- **WHEN** an agent sets a computed entry using `Intake.Current`
+- **THEN** it's saved, with a warning naming the log that doesn't have it
 
 ### Requirement: Capture dashboard images
 

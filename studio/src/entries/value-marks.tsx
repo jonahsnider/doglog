@@ -149,10 +149,11 @@ function ComputedMark({ entry, check }: { entry: ComputedEntry; check: RowCheck 
 			tooltip={
 				<>
 					<span {...stylex.props(styles.formula)}>{formula ?? 'No formula yet'}</span>
+					{entry.defined && <span>Defined in this dashboard</span>}
 					{problem !== undefined && <WithCode text={problem} />}
 				</>
 			}
-			label={`Computed: ${formula ?? 'no formula yet'}${problem === undefined ? '' : `. ${problem}`}`}
+			label={`Computed: ${formula ?? 'no formula yet'}${entry.defined ? '. Defined in this dashboard' : ''}${problem === undefined ? '' : `. ${problem}`}`}
 			check={check}
 		>
 			<Icon

@@ -4,6 +4,7 @@ import { AgentError } from '@/agent/agent-error';
 import type { Handlers } from '@/agent/commands';
 import { dashboardHandlers, requireDashboard, showDashboard } from '@/agent/dashboard-handlers';
 import { paneHandlers } from '@/agent/pane-handlers';
+import { computedHandlers } from '@/agent/computed-handlers';
 import { type Entry, flushData, getTimeRange, getVisibleEntries } from '@/data/data-store';
 import { saveLiveExport } from '@/data/export-live';
 import { openLogPath } from '@/data/open-log';
@@ -119,6 +120,7 @@ function describeSettings() {
 export const handlers: Handlers = {
 	...dashboardHandlers,
 	...paneHandlers,
+	...computedHandlers,
 
 	window_update: async ({ dashboardId, focus }) => {
 		if (dashboardId !== undefined) {

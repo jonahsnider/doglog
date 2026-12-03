@@ -30,7 +30,7 @@ export function findShownEntry(entries: ReadonlyMap<string, Entry>, name: string
  * is published, ex. `/Telemetry` in NetworkTables, so a path that isn't an entry is looked up under each folder the
  * formula entry is in, outermost first.
  */
-function findInput<T>(entries: ReadonlyMap<string, T>, formula: string, path: string): T | undefined {
+export function findInput<T>(entries: ReadonlyMap<string, T>, formula: string, path: string): T | undefined {
 	const folders = formula.split('/');
 	const roots = folders.slice(1).map((_, index) => folders.slice(0, index + 1).join('/'));
 	const root = roots.find((candidate) => findEntry(entries, `${candidate}${path}`) !== undefined);
@@ -115,13 +115,18 @@ export class ComputedEntry implements Entry {
 		| { from: Readonly<Record<string, unknown>>; unit: string; metadata: Record<string, unknown> }
 		| undefined;
 
+	/** Defined in the viewed dashboard instead of logged, see `DataSet.setDefinedFormulas()` */
+	readonly defined: boolean;
+
 	constructor(
 		name: string,
 		formulas: Samples,
 		metadata: Readonly<Record<string, unknown>>,
 		data: Pick<DataSet, 'entries' | 'gaps'>,
+		defined = false,
 	) {
 		this.name = name;
+		this.defined = defined;
 		this.formulas = formulas;
 		this.logged = metadata;
 		this.data = data;

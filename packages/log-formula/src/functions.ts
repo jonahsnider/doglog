@@ -5,6 +5,10 @@ import { describeUnit, noUnit, parseUnit, sameDimension, type Unit, unitOf } fro
 /** A function formulas can call, see `defineFunction()` and `docs/custom-functions.md` */
 export type FormulaFunction = {
 	readonly name: string;
+	/** How it's called, ex. `clamp(x, low, high)`, for editors */
+	readonly signature?: string;
+	/** What it returns, for editors */
+	readonly description?: string;
 	/** How many arguments it takes */
 	readonly arguments: number | { readonly min: number; readonly max?: number };
 	/**
@@ -67,8 +71,8 @@ const variadic = { arguments: { min: 2 }, sameDimension: true } as const;
 
 /** Functions every formula can use, see `docs/language.md` */
 export const builtInFunctions: readonly FormulaFunction[] = [
-	map('abs', ([x]) => Math.abs(x!)),
-	map('sign', ([x]) => Math.sign(x!), { unit: () => noUnit }),
+	map('abs', ([x]) => Math.abs(x!), { signature: 'abs(x)', description: 'Absolute value' }),
+	map('sign', ([x]) => Math.sign(x!), { unit: () => noUnit, signature: 'sign(x)', description: '-1, 0, or 1' }),
 	map('sqrt', ([x]) => (x! < 0 ? Number.NaN : Math.sqrt(x!)), {
 		unit: ([unit]) => {
 			if (unit === undefined) {
@@ -78,32 +82,79 @@ export const builtInFunctions: readonly FormulaFunction[] = [
 				? unitOf(unit.factors.map(([symbol, power]) => [symbol, power / 2]))
 				: `sqrt() needs a unit with even powers, ex. m^2, not ${unit.label}`;
 		},
+		signature: 'sqrt(x)',
+		description: 'Square root, undefined below 0',
 	}),
-	map('floor', ([x]) => Math.floor(x!), { unit: withoutUnit('floor') }),
-	map('ceil', ([x]) => Math.ceil(x!), { unit: withoutUnit('ceil') }),
-	map('round', ([x]) => Math.sign(x!) * Math.round(Math.abs(x!)), { unit: withoutUnit('round') }),
-	map('min', (args) => Math.min(...args), variadic),
-	map('max', (args) => Math.max(...args), variadic),
-	map('hypot', (args) => Math.hypot(...args), variadic),
+	map('floor', ([x]) => Math.floor(x!), {
+		unit: withoutUnit('floor'),
+		signature: 'floor(x)',
+		description: 'Rounded down',
+	}),
+	map('ceil', ([x]) => Math.ceil(x!), { unit: withoutUnit('ceil'), signature: 'ceil(x)', description: 'Rounded up' }),
+	map('round', ([x]) => Math.sign(x!) * Math.round(Math.abs(x!)), {
+		unit: withoutUnit('round'),
+		signature: 'round(x)',
+		description: 'Rounded to the nearest integer, halves away from 0',
+	}),
+	map('min', (args) => Math.min(...args), {
+		...variadic,
+		signature: 'min(a, b, …)',
+		description: 'Smallest of two or more values',
+	}),
+	map('max', (args) => Math.max(...args), {
+		...variadic,
+		signature: 'max(a, b, …)',
+		description: 'Largest of two or more values',
+	}),
+	map('hypot', (args) => Math.hypot(...args), {
+		...variadic,
+		signature: 'hypot(a, b, …)',
+		description: 'Square root of the sum of squares',
+	}),
 	map('clamp', ([x, low, high]) => (low! > high! ? Number.NaN : Math.min(Math.max(x!, low!), high!)), {
 		arguments: 3,
 		sameDimension: true,
+		signature: 'clamp(x, low, high)',
+		description: 'x limited to low through high, undefined when low > high',
 	}),
-	map('deadband', ([x, width]) => (Math.abs(x!) <= width! ? 0 : x!), { arguments: 2, sameDimension: true }),
+	map('deadband', ([x, width]) => (Math.abs(x!) <= width! ? 0 : x!), {
+		arguments: 2,
+		sameDimension: true,
+		signature: 'deadband(x, width)',
+		description: '0 when abs(x) ≤ width, otherwise x',
+	}),
 	map(
 		'near',
 		([a, b, tolerance]) =>
 			[a, b, tolerance].some((value) => Number.isNaN(value)) || tolerance! < 0
 				? Number.NaN
 				: Number(Math.abs(a! - b!) < tolerance!),
-		{ arguments: 3, sameDimension: true, result: 'boolean' },
+		{
+			arguments: 3,
+			sameDimension: true,
+			result: 'boolean',
+			signature: 'near(a, b, tolerance)',
+			description: 'Whether abs(a - b) < tolerance, undefined when tolerance < 0',
+		},
 	),
-	map('sin', ([x]) => Math.sin(x!), { unit: angleOnly('sin', noUnit) }),
-	map('cos', ([x]) => Math.cos(x!), { unit: angleOnly('cos', noUnit) }),
-	map('atan2', ([y, x]) => Math.atan2(y!, x!), { arguments: 2, sameDimension: true, unit: () => rad }),
-	map('wrap', ([x]) => wrapAngle(x!), { unit: angleOnly('wrap') }),
+	map('sin', ([x]) => Math.sin(x!), { unit: angleOnly('sin', noUnit), signature: 'sin(angle)', description: 'Sine' }),
+	map('cos', ([x]) => Math.cos(x!), { unit: angleOnly('cos', noUnit), signature: 'cos(angle)', description: 'Cosine' }),
+	map('atan2', ([y, x]) => Math.atan2(y!, x!), {
+		arguments: 2,
+		sameDimension: true,
+		unit: () => rad,
+		signature: 'atan2(y, x)',
+		description: 'Angle of the point (x, y)',
+	}),
+	map('wrap', ([x]) => wrapAngle(x!), {
+		unit: angleOnly('wrap'),
+		signature: 'wrap(angle)',
+		description: 'The same angle in [-180°, 180°)',
+	}),
 	{
 		name: 'unwrap',
+		signature: 'unwrap(angle)',
+		description: 'The angle without jumps at ±180°',
 		arguments: 1,
 		unit: angleOnly('unwrap'),
 		create: () => {
@@ -123,6 +174,8 @@ export const builtInFunctions: readonly FormulaFunction[] = [
 	},
 	{
 		name: 'integral',
+		signature: 'integral(x)',
+		description: 'Running total over time',
 		arguments: 1,
 		unit: ([unit]) => (unit === undefined ? undefined : unitOf([...unit.factors, ['s', 1]])),
 		create: () => {
@@ -142,6 +195,8 @@ export const builtInFunctions: readonly FormulaFunction[] = [
 	},
 	{
 		name: 'derivative',
+		signature: 'derivative(x)',
+		description: 'Rate of change',
 		arguments: 1,
 		unit: ([unit]) => (unit === undefined ? undefined : unitOf([...unit.factors, ['s', -1]])),
 		create: () => {
