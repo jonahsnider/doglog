@@ -320,7 +320,7 @@ async function reportSection(file: string) {
 	if (first.benchmark === 'wpilog:chrome') {
 		section.push(
 			'',
-			'Animation callback gaps measure main-thread cadence, not GPU FPS. The Play check measures the control’s DOM update, not presentation or INP.',
+			'Animation callback gaps measure main-thread cadence, not GPU FPS. The Play check times from the mouse release to the control’s DOM update, not presentation or INP.',
 		);
 	}
 	if (first.benchmark === 'navigation:chrome') {

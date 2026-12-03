@@ -211,7 +211,12 @@ async function measurePlayClick(page: Page, app: ChromeTarget['app']) {
 			{ pauseSelector, playMeasure },
 			{ timeout: interactionTimeout },
 		);
-		await play.click({ timeout: interactionTimeout });
+		// Press and release like a person, since a click's timestamp is the release's. Releasing in the same instant would
+		// also time the hover and press handlers, which run long before a person lets go. Release before the tooltip opens.
+		await play.hover({ timeout: interactionTimeout });
+		await page.mouse.down();
+		await page.waitForTimeout(80);
+		await page.mouse.up();
 		const result = await page.waitForFunction(
 			({ frameSelector, playMeasure }) => {
 				const source = frameSelector ? document.querySelector<HTMLIFrameElement>(frameSelector)?.contentWindow : window;
