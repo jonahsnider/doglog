@@ -22,6 +22,8 @@ import { isPaneDrag } from '@/panes/drag';
 import { panes } from '@/panes/layout';
 import { minNodeSize } from '@/panes/pane-size';
 import { setViewedDashboard } from '@/sharing/presence';
+import { prerenderedDashboard } from '@/dashboards/prerender';
+import { useSelector } from '@tanstack/react-store';
 import { useNamePrompt } from '@/sharing/name-prompt';
 import { resolveBindings, widgetBindings } from '@/widgets/bindings';
 import { preloadField3d } from '@/widgets/field/load-3d';
@@ -179,6 +181,10 @@ function PanesColumn({ dashboard, dashboards }: { dashboard: Dashboard; dashboar
 		setRecent({ active: dashboard.id, parked: parked === dashboard.id ? undefined : parked });
 	}
 	const parked = dashboards.find(({ id }) => id === recent.parked);
+	// Rendered hidden while its sidebar link is hovered or focused, so opening it only shows it. Its panes don't mount, ex.
+	// start WebGL, until they're shown.
+	const prerenderedId = useSelector(prerenderedDashboard);
+	const prerendered = dashboards.find(({ id }) => id === prerenderedId && id !== dashboard.id && id !== parked?.id);
 	useHotkey(
 		shortcuts.copyDashboardImage,
 		(event) => {
@@ -211,11 +217,13 @@ function PanesColumn({ dashboard, dashboards }: { dashboard: Dashboard; dashboar
 				{...stylex.props(styles.capture, mobile && styles.mobileCapture)}
 			>
 				<section aria-label="Panes" {...stylex.props(styles.panes, mobile && styles.mobilePanes)}>
-					{(parked ? [dashboard, parked] : [dashboard]).map((item) => (
-						<Activity key={item.id} mode={item.id === dashboard.id ? 'visible' : 'hidden'}>
-							<DashboardPanes dashboard={item} parked={item.id !== dashboard.id} />
-						</Activity>
-					))}
+					{[dashboard, parked, prerendered]
+						.filter((item) => item !== undefined)
+						.map((item) => (
+							<Activity key={item.id} mode={item.id === dashboard.id ? 'visible' : 'hidden'}>
+								<DashboardPanes dashboard={item} parked={item.id !== dashboard.id} />
+							</Activity>
+						))}
 					<DashboardSplitZones dashboard={dashboard} />
 				</section>
 				{exporting && <TimelineBar />}

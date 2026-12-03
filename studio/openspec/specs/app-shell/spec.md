@@ -243,6 +243,14 @@ Selecting a page or dashboard SHALL mark it as the selected sidebar item right a
 - **THEN** that dashboard is marked as the selected sidebar item in the next frame, while Settings is still shown
 - **AND** the dashboard replaces Settings with all of its panes at once
 
+#### Scenario: Hover a dashboard before opening it
+
+- **GIVEN** a dashboard is shown
+- **WHEN** the user points at or focuses another dashboard in the sidebar
+- **THEN** that dashboard is prepared in the background while the shown one stays on screen and keeps responding
+- **AND** selecting it then shows it sooner than selecting it without pointing at it first
+- **AND** moving the pointer or focus away discards what was prepared, unless the dashboard was selected
+
 ### Requirement: Unknown pages
 
 Opening a URL that matches no page SHALL show a "Page not found" empty state in the main area, with the sidebar still shown and an action that goes back to dashboards. Unknown asset paths, like missing `/assets/*` files, MUST still return a 404 status instead of the app.

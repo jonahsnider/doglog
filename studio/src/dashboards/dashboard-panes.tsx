@@ -22,7 +22,7 @@ const styles = stylex.create({
 	panes: { height: '100%' },
 });
 
-/** @param parked Whether the dashboard is kept hidden to switch back to quickly, see `PanesColumn` */
+/** @param parked Whether the dashboard is kept hidden to switch to quickly, see `PanesColumn` */
 export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashboard; parked?: boolean }) {
 	const { layout } = dashboard;
 	const focusedPaneId = getFocusedPane(dashboard).id;
