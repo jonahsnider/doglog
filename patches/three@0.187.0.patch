@@ -1,0 +1,29 @@
+diff --git a/examples/jsm/loaders/DRACOLoader.js b/examples/jsm/loaders/DRACOLoader.js
+index 84a2a813206acc197505d1a2a5eec20f0dd51c2c..013c44cd16d4e64ad44753fe6a07e6a2f2f1e13f 100644
+--- a/examples/jsm/loaders/DRACOLoader.js
++++ b/examples/jsm/loaders/DRACOLoader.js
+@@ -14,10 +14,6 @@ import {
+ 
+ const _taskCache = new WeakMap();
+ 
+-const WASM_BIN_URL = new URL( '../libs/draco/draco_decoder.wasm', import.meta.url ).toString();
+-const WASM_JS_URL = new URL( '../libs/draco/draco_wasm_wrapper.js', import.meta.url ).toString();
+-const JS_URL = new URL( '../libs/draco/draco_decoder.js', import.meta.url ).toString();
+-
+ const DRACO_GLTF_CONFIG = {
+ 	js: new URL( '../libs/draco/gltf/draco_wasm_wrapper.js', import.meta.url ).toString(),
+ 	wasm: new URL( '../libs/draco/gltf/draco_decoder.wasm', import.meta.url ).toString(),
+@@ -64,10 +60,10 @@ class DRACOLoader extends Loader {
+ 
+ 		super( manager );
+ 
++		// Only glTF geometry is decoded here, so don't emit the standalone decoders.
+ 		this.decoderPaths = {
+-			js: WASM_JS_URL,
+-			wasm: WASM_BIN_URL,
+-			dep_js: JS_URL,
++			...DRACO_GLTF_CONFIG,
++			dep_js: null,
+ 		};
+ 		this.decoderConfig = {};
+ 		this.decoderBinary = null;
