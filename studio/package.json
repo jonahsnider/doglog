@@ -120,7 +120,7 @@
 	"devDependencies": {
 		"@astryxdesign/build": "0.7.17",
 		"@astryxdesign/cli": "0.7.17",
-		"@babel/core": "8.1.4",
+		"@babel/core": "8.1.5",
 		"@cloudflare/workers-types": "5.20261201.1",
 		"@codspeed/vitest-plugin": "6.1.1",
 		"@fission-ai/openspec": "2.2.0",
