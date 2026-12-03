@@ -29,14 +29,14 @@ export function sectionMenuItems(path: string, section: EntrySection): MenuEntry
 	const placement = entryPlacementsStore.get()[path];
 	const items: MenuEntry[] = [];
 	if (placement === 'pinned') {
-		items.push({ label: 'Unpin', onSelect: () => moveToSection(path, 'main') });
+		items.push({ label: 'Unpin', accessKey: 'P', onSelect: () => moveToSection(path, 'main') });
 	} else if (section !== 'pinned') {
-		items.push({ label: 'Pin', onSelect: () => moveToSection(path, 'pinned') });
+		items.push({ label: 'Pin', accessKey: 'P', onSelect: () => moveToSection(path, 'pinned') });
 	}
 	if (placement === 'hidden') {
-		items.push({ label: 'Unhide', onSelect: () => moveToSection(path, 'main') });
+		items.push({ label: 'Unhide', accessKey: 'H', onSelect: () => moveToSection(path, 'main') });
 	} else if (section !== 'hidden') {
-		items.push({ label: 'Hide', onSelect: () => moveToSection(path, 'hidden') });
+		items.push({ label: 'Hide', accessKey: 'H', onSelect: () => moveToSection(path, 'hidden') });
 	}
 	return items;
 }

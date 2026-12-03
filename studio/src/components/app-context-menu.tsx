@@ -22,7 +22,7 @@ import { TooltipLabel } from '@/components/tooltip-label';
 export type MenuAction = {
 	label: string;
 	shortcut?: HotkeyChord;
-	/** A single key that selects the item while its submenu is open, ex. `S` */
+	/** A single key that selects the item while its menu is open, ex. `S` */
 	accessKey?: string;
 	disabled?: boolean;
 	description?: string;
@@ -55,27 +55,33 @@ export type MenuEntry = MenuAction | MenuCheckbox | Submenu | 'separator';
 export type MenuPoint = Readonly<Pick<MouseEvent, 'clientX' | 'clientY'>>;
 
 /**
- * Selects a submenu's items by their access keys, while it's mounted. Selecting clicks the item, so the menu closes
+ * Selects a menu's items by their access keys, while it's open. Selecting clicks the item, so the menu closes
  * like it does for any other pick.
  */
-function AccessKeys({ items, elements }: { items: readonly MenuEntry[]; elements: Map<string, HTMLElement> }) {
+function AccessKeys({ elements }: { elements: Map<string, HTMLElement> }) {
 	// Capture so the menu's typeahead and the app's shortcuts don't also handle the key.
 	useEventListener(
 		'keydown',
 		(event) => {
-			if (event.metaKey || event.ctrlKey || event.altKey) {
+			if (
+				event.defaultPrevented ||
+				event.repeat ||
+				event.isComposing ||
+				event.metaKey ||
+				event.ctrlKey ||
+				event.altKey
+			) {
 				return;
 			}
-
-			const item = items.find(
-				(other): other is MenuAction =>
-					typeof other === 'object' &&
-					'onSelect' in other &&
-					!(other.disabled ?? false) &&
-					other.accessKey?.toLowerCase() === event.key.toLowerCase(),
-			);
-			const element = item && elements.get(item.label);
-			if (element) {
+			if (!(event.target instanceof Element)) {
+				return;
+			}
+			const target = event.target;
+			// An open flyout can leave focus on its trigger until the user moves into it.
+			const flyout = target.closest('[role="menuitem"][aria-expanded="true"]')?.getAttribute('aria-controls');
+			const menuId = flyout ?? target.closest('[role="menu"]')?.id;
+			const element = elements.get(event.key.toLowerCase());
+			if (menuId !== undefined && element?.closest('[role="menu"]')?.id === menuId) {
 				event.preventDefault();
 				event.stopPropagation();
 				element.click();
@@ -88,17 +94,17 @@ function AccessKeys({ items, elements }: { items: readonly MenuEntry[]; elements
 	return null;
 }
 
-function SubmenuEntries({ items }: { items: readonly MenuEntry[] }) {
+export function MenuEntries({ items }: { items: readonly MenuEntry[] }) {
 	const [elements] = useState(() => new Map<string, HTMLElement>());
 	return (
 		<>
-			<AccessKeys items={items} elements={elements} />
-			<MenuEntries items={items} elements={elements} />
+			{items.some((item) => typeof item === 'object' && 'accessKey' in item) && <AccessKeys elements={elements} />}
+			<MenuItems items={items} elements={elements} />
 		</>
 	);
 }
 
-export function MenuEntries({ items, elements }: { items: readonly MenuEntry[]; elements?: Map<string, HTMLElement> }) {
+function MenuItems({ items, elements }: { items: readonly MenuEntry[]; elements: Map<string, HTMLElement> }) {
 	return items.map((item, index, all) => {
 		if (item === 'separator') {
 			const previous = all[index - 1];
@@ -115,7 +121,7 @@ export function MenuEntries({ items, elements }: { items: readonly MenuEntry[]; 
 							))}
 						</DropdownMenuRadioGroup>
 					) : (
-						<SubmenuEntries items={item.items} />
+						<MenuEntries items={item.items} />
 					)}
 				</DropdownMenuSubMenu>
 			);
@@ -133,25 +139,34 @@ export function MenuEntries({ items, elements }: { items: readonly MenuEntry[]; 
 			);
 		}
 
+		const accessKey = item.accessKey?.toLowerCase();
 		const shortcut = item.shortcut ?? (item.accessKey === undefined ? undefined : { key: item.accessKey });
 		return (
 			<DropdownMenuItem
 				key={item.label}
 				ref={
-					elements &&
-					((element: HTMLElement | null) => {
-						if (element) {
-							elements.set(item.label, element);
-						} else {
-							elements.delete(item.label);
-						}
-					})
+					accessKey === undefined || item.disabled === true
+						? undefined
+						: (element: HTMLElement | null) => {
+								if (element) {
+									elements.set(accessKey, element);
+								} else {
+									elements.delete(accessKey);
+								}
+							}
 				}
 				label={item.label}
+				aria-keyshortcuts={item.accessKey}
 				description={item.description}
 				isDisabled={item.disabled ?? false}
 				variant={item.destructive === true ? 'destructive' : undefined}
-				endContent={shortcut === undefined ? undefined : <Shortcut hotkey={shortcut} />}
+				endContent={
+					shortcut === undefined ? undefined : (
+						<span aria-hidden={item.accessKey !== undefined || undefined}>
+							<Shortcut hotkey={shortcut} />
+						</span>
+					)
+				}
 				onClick={item.onSelect}
 			/>
 		);

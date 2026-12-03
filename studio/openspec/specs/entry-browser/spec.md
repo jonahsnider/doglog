@@ -632,6 +632,16 @@ Users SHALL be able to drag entries and groups between the Pinned section, the H
 
 Right-clicking an entry SHALL open a context menu with Add to dashboard, Copy name, Copy value, Export original log for entries with a log embedded in them, and actions to pin or unpin and hide or unhide it. Right-clicking a group SHALL open a context menu with the pin and hide actions.
 
+The row's menu SHALL show `P` for Pin or Unpin and `H` for Hide or Unhide when those actions are available. Pressing either key MUST select its action only while the row's menu is open.
+
+#### Scenario: Pin from the row's actions
+
+- **GIVEN** the user opened the `…` menu for `/Arm/Angle`
+- **WHEN** the user presses `P`
+- **THEN** the menu closes and `/Arm/Angle` moves to the Pinned section
+- **WHEN** the user opens that row's actions again and presses `P`
+- **THEN** `/Arm/Angle` returns to its group
+
 #### Scenario: Copy name
 
 - **WHEN** the user right-clicks `/Arm/Angle` and chooses Copy name
