@@ -104,7 +104,7 @@ The graph SHALL show a legend at the top, with left axis entries on the left and
 
 ### Requirement: Empty plot
 
-When none of a graph's entries has data, the graph SHALL draw its plot with faint gridlines and no axis labels, and "No data" and why centered over it. The time axis MUST NOT have labels until the graph has data.
+When none of a graph's entries has data, the graph SHALL draw its plot with faint gridlines and no axis labels, and "No data" and why centered over it. The time axis MUST NOT show its labels or robot mode strip until the graph has data.
 
 #### Scenario: Graph before a log is open
 

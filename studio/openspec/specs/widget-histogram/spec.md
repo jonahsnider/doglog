@@ -117,7 +117,7 @@ Each binding's row in the summary table SHALL show count, minimum, maximum, arit
 
 ### Requirement: Empty chart
 
-When none of the widget's entries has data, the histogram SHALL draw an empty chart with gridlines and no axis labels, and "No data" and why centered over it.
+When none of the widget's entries has data, the histogram SHALL draw an empty chart with gridlines and no axis labels, and "No data" and why centered over it. The time axis MUST NOT show its robot mode strip until the histogram has data.
 
 #### Scenario: Histogram before a log is open
 

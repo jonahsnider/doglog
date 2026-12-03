@@ -108,7 +108,7 @@ export const TimeAxis = memo(function TimeAxis({
 }: {
 	leftInset: number;
 	rightInset: number;
-	/** Without labels or modes, ex. under a graph's empty plot */
+	/** Hide the strip and labels under an empty plot */
 	empty?: boolean;
 }) {
 	const element = useRef<HTMLDivElement>(null!);
@@ -142,7 +142,7 @@ export const TimeAxis = memo(function TimeAxis({
 				onPointerMove={(event) => setHoverX(event.clientX - event.currentTarget.getBoundingClientRect().left)}
 				onPointerLeave={() => setHoverX(undefined)}
 			>
-				<div {...stylex.props(styles.strip)}>
+				<div {...stylex.props(styles.strip)} hidden={view === undefined || range === undefined}>
 					{periods.map((period) => {
 						const color = modeFills[period.mode];
 						const style = placed(period.start, period.end);
