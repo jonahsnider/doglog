@@ -13,6 +13,7 @@ import './table.css';
 import { noDataText, useNoData } from '@/widgets/no-data-state';
 
 const rowHeight = 24;
+const timeWidth = `calc(8ch + 2 * ${spacingVars['--spacing-2']})`;
 
 const styles = stylex.create({
 	root: {
@@ -21,6 +22,8 @@ const styles = stylex.create({
 		fontFamily: typographyVars['--font-family-code'],
 		fontSize: textSizeVars['--font-size-sm'],
 	},
+	// As wide as the columns, so the time column stays in view while scrolling to the last of them
+	content: { minWidth: 'min-content' },
 	grid: { display: 'grid', minWidth: 'min-content' },
 	header: {
 		position: 'sticky',
@@ -50,12 +53,8 @@ const styles = stylex.create({
 	end: { textAlign: 'end', fontVariantNumeric: 'tabular-nums' },
 	// Values that didn't change since the row before are dimmed, so changes stand out
 	held: { color: colorVars['--color-text-secondary'] },
-	// Stays in view while scrolling sideways, and isn't selectable so copying values copies only values
+	// Isn't selectable, so copying values copies only values
 	time: {
-		position: 'sticky',
-		insetInlineStart: 0,
-		zIndex: 1,
-		alignSelf: 'stretch',
 		display: 'flex',
 		alignItems: 'center',
 		justifyContent: 'flex-end',
@@ -64,7 +63,27 @@ const styles = stylex.create({
 		fontVariantNumeric: 'tabular-nums',
 		userSelect: 'none',
 	},
+	// One sticky column holds every row's time, since a sticky cell per row makes the browser composite each row on its
+	// own. Pointer events go through to the rows under it, so clicking or hovering a time still hits its row.
+	timeColumn: {
+		position: 'sticky',
+		insetInlineStart: 0,
+		zIndex: 1,
+		width: timeWidth,
+		height: '100%',
+		backgroundColor: colorVars['--color-background-card'],
+		pointerEvents: 'none',
+	},
+	timeCell: {
+		position: 'absolute',
+		top: 0,
+		insetInline: 0,
+		height: rowHeight,
+	},
 	timeHeader: {
+		position: 'sticky',
+		insetInlineStart: 0,
+		zIndex: 1,
 		backgroundColor: colorVars['--color-background-card'],
 		gridColumn: 1,
 		gridRow: '1 / -1',
@@ -87,6 +106,8 @@ export function TableWidget({ bindings }: WidgetProps) {
 	const range = useTimeRange();
 	const { seekRevision } = useTimeline();
 	const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+	// The time column is outside the rows, so it tints the hovered row's time from this
+	const [hoveredRow, setHoveredRow] = useState(-1);
 
 	const toggle = (path: string) =>
 		setExpanded((previous) => {
@@ -155,61 +176,88 @@ export function TableWidget({ bindings }: WidgetProps) {
 	});
 
 	// The header and each row are separate grids, so the time column has a fixed width to line up. Value columns share
-	// the rest, and scroll sideways once they'd be narrower than 9rem.
-	const gridTemplateColumns = `calc(8ch + 2 * ${spacingVars['--spacing-2']}) repeat(${leaves.length}, minmax(9rem, 1fr))`;
+	// the rest, and scroll sideways once they'd be narrower than 9rem. Rows leave room for the time column with padding.
+	const valueColumns = `repeat(${leaves.length}, minmax(9rem, 1fr))`;
+	const virtualItems = virtualizer.getVirtualItems();
 
 	return (
 		<div ref={scrollElement} {...stylex.props(styles.root)}>
-			<div
-				{...stylex.props(styles.grid, styles.header)}
-				style={{ gridTemplateColumns, gridTemplateRows: `repeat(${headerRows}, auto)` }}
-			>
-				<div {...stylex.props(styles.time, styles.timeHeader)}>Time</div>
-				{columns.map((column) => (
-					<ColumnHeader
-						key={column.path}
-						column={column}
-						headerRows={headerRows}
-						expanded={column.expandable && expanded.has(column.path)}
-						onToggle={() => toggle(column.path)}
-					/>
-				))}
-			</div>
-			{times.length === 0 ? (
-				<p {...stylex.props(styles.empty)}>{noData ? noDataText(noData) : 'No values'}</p>
-			) : (
-				<div ref={rowsElement} {...stylex.props(styles.rows)} style={{ height: virtualizer.getTotalSize() }}>
-					{virtualizer.getVirtualItems().map((item) => {
-						const rowTime = times[item.index]!;
-						// Clicking a row is a pointer shortcut for moving the cursor, which the timeline does from the keyboard
-						// oxlint-disable jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-						return (
-							// react-doctor-disable-next-line react-doctor/no-static-element-interactions
-							<div
-								key={item.key}
-								data-table-row
-								data-cursor={item.index === cursorRow || undefined}
-								{...stylex.props(styles.grid, styles.row)}
-								style={{ gridTemplateColumns, transform: `translateY(${item.start - headerHeight}px)` }}
-								onClick={() => {
-									// Selecting values shouldn't move the cursor
-									if (window.getSelection()?.isCollapsed !== false) {
-										seek(rowTime);
-									}
-								}}
-							>
-								<span data-table-time {...stylex.props(styles.time)}>
-									{formatTime(rowTime, range?.start ?? 0)}
-								</span>
-								{leaves.map((column) => (
-									<ValueCell key={column.path} column={column} time={rowTime} />
-								))}
-							</div>
-						);
-						// oxlint-enable jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-					})}
+			<div {...stylex.props(styles.content)}>
+				<div
+					{...stylex.props(styles.grid, styles.header)}
+					style={{
+						gridTemplateColumns: `${timeWidth} ${valueColumns}`,
+						gridTemplateRows: `repeat(${headerRows}, auto)`,
+					}}
+				>
+					<div {...stylex.props(styles.time, styles.timeHeader)}>Time</div>
+					{columns.map((column) => (
+						<ColumnHeader
+							key={column.path}
+							column={column}
+							headerRows={headerRows}
+							expanded={column.expandable && expanded.has(column.path)}
+							onToggle={() => toggle(column.path)}
+						/>
+					))}
 				</div>
-			)}
+				{times.length === 0 ? (
+					<p {...stylex.props(styles.empty)}>{noData ? noDataText(noData) : 'No values'}</p>
+				) : (
+					<div
+						ref={rowsElement}
+						{...stylex.props(styles.rows)}
+						style={{ height: virtualizer.getTotalSize() }}
+						onPointerLeave={() => setHoveredRow(-1)}
+					>
+						<div {...stylex.props(styles.timeColumn)}>
+							{virtualItems.map((item) => (
+								<span
+									key={item.key}
+									data-table-time
+									data-cursor={item.index === cursorRow || undefined}
+									data-hovered={item.index === hoveredRow || undefined}
+									{...stylex.props(styles.time, styles.timeCell)}
+									style={{ transform: `translateY(${item.start - headerHeight}px)` }}
+								>
+									{formatTime(times[item.index]!, range?.start ?? 0)}
+								</span>
+							))}
+						</div>
+						{virtualItems.map((item) => {
+							const rowTime = times[item.index]!;
+							// Clicking a row is a pointer shortcut for moving the cursor, which the timeline does from the keyboard
+							// oxlint-disable jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+							return (
+								// react-doctor-disable-next-line react-doctor/no-static-element-interactions
+								<div
+									key={item.key}
+									data-table-row
+									data-cursor={item.index === cursorRow || undefined}
+									{...stylex.props(styles.grid, styles.row)}
+									style={{
+										gridTemplateColumns: valueColumns,
+										paddingInlineStart: timeWidth,
+										transform: `translateY(${item.start - headerHeight}px)`,
+									}}
+									onPointerEnter={() => setHoveredRow(item.index)}
+									onClick={() => {
+										// Selecting values shouldn't move the cursor
+										if (window.getSelection()?.isCollapsed !== false) {
+											seek(rowTime);
+										}
+									}}
+								>
+									{leaves.map((column) => (
+										<ValueCell key={column.path} column={column} time={rowTime} />
+									))}
+								</div>
+							);
+							// oxlint-enable jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+						})}
+					</div>
+				)}
+			</div>
 		</div>
 	);
 }
