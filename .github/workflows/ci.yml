@@ -139,6 +139,13 @@ jobs:
     steps:
       - name: Checkout Git repository
         uses: actions/checkout@v7.0.1
+      - name: Setup mise
+        uses: jdx/mise-action@v5.5.0
+        with:
+          install_args: vale
+          cache: false
+      - name: Check docs spelling and repeated words
+        run: vale --no-global --output=line web/src/content/docs
       - name: Setup pnpm
         uses: pnpm/setup@v3.2.0
         with:

@@ -1,0 +1,6 @@
+(?i)bootable
+iCloud
+LEDs?
+vendordeps?
+WPILib(?:'s)?
+WPILOGs?

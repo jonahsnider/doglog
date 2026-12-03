@@ -3,6 +3,7 @@ hk = { version = "2.15.0", workflow = "release.yml" }
 java = "temurin-25"
 pkl = "0.33.1"
 uv = "0.13.12"
+vale = "3.29.0"
 
 [settings]
 idiomatic_version_file_enable_tools = ["node", "pnpm", "python", "rust"]
