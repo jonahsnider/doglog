@@ -28,11 +28,7 @@ type MetricKey =
 	| 'playClickToPauseControlMs'
 	| 'firstFieldMs'
 	| 'timelineReadyMs'
-	| 'logsToSimpleMs'
-	| 'simpleToComplexMs'
-	| 'complexToComplexMs'
-	| 'settingsToComplexMs'
-	| 'complexToSettingsMs';
+	| `${'logsToSimple' | 'simpleToComplex' | 'complexToComplex' | 'settingsToComplex' | 'complexToSettings'}${'Ms' | 'HoveredMs' | 'HoverFrameGapMs'}`;
 type Metric = { key: MetricKey; label: string; unit?: 'ms' | 'bytes'; compare?: true };
 type Sample = Partial<Record<MetricKey, number | null>> & {
 	benchmark: Benchmark;
@@ -109,13 +105,19 @@ const benchmarks: Record<Benchmark, { title: string; baseline: string; metrics: 
 	'navigation:chrome': {
 		title: 'Chrome page switching',
 		baseline: 'AdvantageScope Lite',
-		metrics: [
-			{ key: 'logsToSimpleMs', label: 'Logs to one-graph dashboard', unit: 'ms' },
-			{ key: 'simpleToComplexMs', label: 'One-graph to twelve-pane dashboard', unit: 'ms' },
-			{ key: 'complexToComplexMs', label: 'Twelve-pane to another twelve-pane dashboard', unit: 'ms' },
-			{ key: 'settingsToComplexMs', label: 'Settings to twelve-pane dashboard', unit: 'ms' },
-			{ key: 'complexToSettingsMs', label: 'Twelve-pane dashboard to Settings', unit: 'ms' },
-		],
+		metrics: (
+			[
+				['logsToSimple', 'Logs to one-graph dashboard'],
+				['simpleToComplex', 'One-graph to twelve-pane dashboard'],
+				['complexToComplex', 'Twelve-pane to another twelve-pane dashboard'],
+				['settingsToComplex', 'Settings to twelve-pane dashboard'],
+				['complexToSettings', 'Twelve-pane dashboard to Settings'],
+			] as const
+		).flatMap(([key, label]) => [
+			{ key: `${key}Ms`, label, unit: 'ms' as const },
+			{ key: `${key}HoveredMs`, label: `${label}, hovered first`, unit: 'ms' as const },
+			{ key: `${key}HoverFrameGapMs`, label: `${label}, longest frame while hovering`, unit: 'ms' as const },
+		]),
 	},
 	'size:macos': {
 		title: 'macOS size',
@@ -324,7 +326,7 @@ async function reportSection(file: string) {
 	if (first.benchmark === 'navigation:chrome') {
 		section.push(
 			'',
-			`Log: \`${first.logName}\` (${(first.logBytes! / 2 ** 20).toFixed(1)} MiB), open in Studio only. Times run from releasing the click on a sidebar link to the end of the frame that first shows the page, after visiting each page once. The twelve-pane dashboards have graphs, tables, a histogram, a field, swerve, console, and controller.`,
+			`Log: \`${first.logName}\` (${(first.logBytes! / 2 ** 20).toFixed(1)} MiB), open in Studio only. Times run from releasing the click on a sidebar link to the end of the frame that first shows the page, after visiting each page once. Plain times click as soon as the pointer reaches the link, "hovered first" rests it there for 300 ms, and the longest frame is the current page's while it rests. The twelve-pane dashboards have graphs, tables, a histogram, a field, swerve, console, and controller.`,
 		);
 	}
 	if (first.benchmark === 'field:chrome') {
