@@ -160,6 +160,10 @@ let definedFormulas: Parameters<DataSet['setDefinedFormulas']>[0] = new Map();
 
 /** Calculate the viewed dashboard's computed entries in every shown source, including ones shown later */
 export function setDefinedFormulas(formulas: Parameters<DataSet['setDefinedFormulas']>[0]): void {
+	// Most dashboards define none, so switching between them doesn't draw every widget again
+	if (formulas.size === 0 && definedFormulas.size === 0) {
+		return;
+	}
 	definedFormulas = formulas;
 	showData(active);
 }

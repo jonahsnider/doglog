@@ -1,6 +1,6 @@
 import { LinkProvider } from '@astryxdesign/core/Link';
 import * as stylex from '@stylexjs/stylex';
-import { Outlet, createRootRoute, useMatchRoute } from '@tanstack/react-router';
+import { Outlet, createRootRoute, useMatches } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
 import type { ReactNode } from 'react';
@@ -105,10 +105,12 @@ function BottomBar() {
 function RootLayout() {
 	useGlobalShortcuts();
 	useWindowTitle();
-	const matchRoute = useMatchRoute();
-	const dashboard = matchRoute({ to: '/dashboards/$dashboardId' }) !== false;
+	// Read from the matches the outlet renders, not the resolved location, which lags a navigation until it settles and
+	// would mount the new page in the old page's frame, then lay it out again
+	const route = useMatches({ select: (matches) => matches.at(-1)?.routeId });
+	const dashboard = route === '/dashboards/$dashboardId';
 	// Dashboards and Tuning lay out their own panes and entry browser on the frame, other pages are one container
-	const panes = dashboard || matchRoute({ to: '/tuning' }) !== false;
+	const panes = dashboard || route === '/tuning';
 	const strip = useTitleBarStrip();
 	const animation = useSelector(sidebarAnimationStore);
 	const exporting = useVideoExport() !== undefined;
