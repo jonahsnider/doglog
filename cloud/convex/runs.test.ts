@@ -107,7 +107,7 @@ async function sha256(text: string) {
 test('the API key works once it is in storage, until removing a member replaces it', async () => {
 	const { t, admin, member, memberId } = await setupTeam();
 	const request = (key: string, body?: unknown) =>
-		t.fetch(body === undefined ? '/api/v1/runs' : '/api/v1/changes', {
+		t.fetch(body === undefined ? '/v1/runs' : '/v1/changes', {
 			method: body === undefined ? 'GET' : 'POST',
 			headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
 			body: body === undefined ? undefined : JSON.stringify(body),

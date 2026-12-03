@@ -178,7 +178,7 @@ app.openAPIRegistry.registerComponent('securitySchemes', 'apiKey', {
 
 const listRuns = createRoute({
 	method: 'get',
-	path: '/api/v1/runs',
+	path: '/v1/runs',
 	operationId: 'listRuns',
 	tags: ['Runs'],
 	summary: "List the team's runs and their files",
@@ -195,7 +195,7 @@ app.openapi(listRuns, async (c) => {
 
 const applyChanges = createRoute({
 	method: 'post',
-	path: '/api/v1/changes',
+	path: '/v1/changes',
 	operationId: 'applyChanges',
 	tags: ['Runs'],
 	summary: "Change the team's runs and files, in order",
@@ -230,13 +230,14 @@ app.openapi(applyChanges, async (c) => {
 	return c.json({ ok: true as const }, 200);
 });
 
-app.doc31('/api/v1/openapi.json', {
+app.doc31('/v1/openapi.json', {
 	openapi: '3.1.0',
 	info: {
 		title: 'DogLog Cloud API',
 		version: '1.0.0',
 		description: "Add and change a team's runs and files in Cloud, for the team's own tools.",
 	},
+	servers: [{ url: 'https://api.doglog.studio' }],
 	security: [{ apiKey: [] }],
 });
 
