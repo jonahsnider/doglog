@@ -210,15 +210,21 @@
  * step plays, so labels that are already shown, like when expanding the peeking sidebar, stay put. Fading out is a step
  * shorter and holds the labels until the sidebar is nearly closed, since its width moves the most at the start. Peeking
  * fades them with the sidebar's surface instead, see above.
+ *
+ * Each selector names the menu button or label on its own rather than in an `:is()`, so browsers can skip elements
+ * outside the sidebar before checking `:has(svg)`. Nested, it ran against every element on the page, about half of the
+ * style time when a dashboard opens.
  */
-:is([data-collapsible='icon'], [data-animation='collapse'])
-	:is([data-sidebar='menu-button'] > :not(svg, :has(svg)), [data-sidebar-label]) {
+:is([data-collapsible='icon'], [data-animation='collapse']) [data-sidebar='menu-button'] > :not(svg, :has(svg)),
+:is([data-collapsible='icon'], [data-animation='collapse']) [data-sidebar-label] {
 	opacity: 0;
 }
-[data-animation='collapse'] :is([data-sidebar='menu-button'] > :not(svg, :has(svg)), [data-sidebar-label]) {
+[data-animation='collapse'] [data-sidebar='menu-button'] > :not(svg, :has(svg)),
+[data-animation='collapse'] [data-sidebar-label] {
 	transition: opacity var(--duration-exit) var(--ease-exit);
 }
-[data-animation='expand'] :is([data-sidebar='menu-button'] > :not(svg, :has(svg)), [data-sidebar-label]) {
+[data-animation='expand'] [data-sidebar='menu-button'] > :not(svg, :has(svg)),
+[data-animation='expand'] [data-sidebar-label] {
 	transition: opacity var(--duration-fast-max) var(--ease-entrance);
 
 	/* Labels the rail hides, and the app's name, are shown again as it starts */
