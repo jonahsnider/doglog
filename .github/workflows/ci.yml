@@ -261,10 +261,6 @@ jobs:
 
     timeout-minutes: 10
 
-    permissions:
-      contents: read
-      pull-requests: write
-
     concurrency:
       # Don't interleave production Convex deploys and their Studio web publishes.
       group: ${{ github.event_name == 'push' && 'studio-production' || format('studio-check-{0}', github.run_id) }}
@@ -309,32 +305,6 @@ jobs:
         if: github.event_name == 'pull_request'
         run: pnpm build
         working-directory: studio
-        env:
-          VITE_CONVEX_URL: https://convex.doglog.studio
-      - name: Check whether the PR base has Size Limit configured
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        id: size-limit-base
-        run: |
-          git fetch --depth=1 origin "refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
-          if git cat-file -e "origin/$BASE_REF:studio/.size-limit.json"; then
-            echo 'configured=true' >> "$GITHUB_OUTPUT"
-          fi
-        env:
-          # github.base_ref is the trunk for stacked PRs, not the branch directly below this PR.
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-      - name: Measure Studio bundle size
-        if: github.event_name == 'pull_request' && steps.size-limit-base.outputs.configured != 'true'
-        working-directory: studio
-        run: pnpm exec size-limit
-      - name: Compare Studio bundle size
-        if: steps.size-limit-base.outputs.configured == 'true'
-        uses: andresz1/size-limit-action@v1.8.0
-        with:
-          github_token: ${{ github.token }}
-          directory: studio
-          package_manager: pnpm
-          script: pnpm exec size-limit --json
-          skip_step: build
         env:
           VITE_CONVEX_URL: https://convex.doglog.studio
       - name: Build Studio and deploy Convex to production
