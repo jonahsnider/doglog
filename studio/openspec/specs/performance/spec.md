@@ -6,6 +6,15 @@ Define performance targets that keep Studio fast and responsive when loading lar
 
 ## Requirements
 
+### Requirement: Web bundles exclude native APIs
+
+Studio's production web build MUST NOT ship native desktop API packages in its JavaScript, including lazy chunks and workers.
+
+#### Scenario: A native dependency survives tree shaking
+
+- **WHEN** a production web build would emit code from a native desktop API package
+- **THEN** the build fails and identifies the module that would ship
+
 ### Requirement: Fast log loading
 
 Studio SHALL make a 100 MB log ready to browse within about 3 seconds.

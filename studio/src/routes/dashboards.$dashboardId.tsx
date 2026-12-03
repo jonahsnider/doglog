@@ -205,7 +205,7 @@ function PanesColumn({ dashboard, dashboards }: { dashboard: Dashboard; dashboar
 				</section>
 				{exporting && <TimelineBar />}
 			</div>
-			{exporting && <VideoExportBar />}
+			{STUDIO_DESKTOP && exporting && <VideoExportBar />}
 		</div>
 	);
 }

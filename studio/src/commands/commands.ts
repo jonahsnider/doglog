@@ -45,7 +45,9 @@ export async function showNewDashboard(router: RegisteredRouter, id: string): Pr
 
 /** Open another Studio window, desktop only */
 export function newWindow(): void {
-	void invoke('new_window');
+	if (STUDIO_DESKTOP) {
+		void invoke('new_window');
+	}
 }
 
 /** On desktop, closes the window once there's no dashboard left to close */

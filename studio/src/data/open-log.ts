@@ -146,6 +146,9 @@ async function openTakenLog(): Promise<void> {
 
 /** Open a log from the desktop app's file system, and add it to the recent logs. Returns whether it started loading. */
 export async function openLogPath(path: string, onError?: (message: string) => void): Promise<boolean> {
+	if (!STUDIO_DESKTOP) {
+		return false;
+	}
 	const fileName = path.split(/[/\\]/u).at(-1)!;
 	let contents: ArrayBuffer;
 	try {

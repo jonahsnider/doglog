@@ -236,6 +236,28 @@ const commitHash = getCommitHash();
 // Tauri sets this for its frontend dev and build hooks. Use the constant directly in platform-only branches so
 // Rolldown can drop their imports before splitting chunks.
 const isDesktop = process.env['TAURI_ENV_PLATFORM'] !== undefined;
+const nativeModule = /\/node_modules\/@tauri-apps\//u;
+
+function noNativeWebCode(): Plugin {
+	return {
+		name: 'doglog-no-native-web-code',
+		apply: 'build',
+		generateBundle(_options, bundle) {
+			for (const output of Object.values(bundle)) {
+				if (output.type !== 'chunk') {
+					continue;
+				}
+				const native = Object.entries(output.modules).find(
+					([id, module]) => nativeModule.test(id) && module.renderedLength > 0,
+				);
+				if (native !== undefined) {
+					this.error(`Native module ${native[0]} is in ${output.fileName}. Guard its use with STUDIO_DESKTOP.`);
+				}
+			}
+		},
+	};
+}
+
 // Desktop releases match the Rust SDK's `doglog-studio@<version>`; web deploys on every push to main, so include the
 // commit hash to tell deploys apart
 const sentryRelease =
@@ -477,6 +499,7 @@ export default defineConfig({
 		startupPreloadPlugin(),
 		!isDesktop && startupChunkPlugin(),
 		appShellPlugin(),
+		!isDesktop && noNativeWebCode(),
 		isDesktop && {
 			name: 'doglog-desktop-entry',
 			transformIndexHtml: {
@@ -605,6 +628,8 @@ export default defineConfig({
 		sourcemap: !isDesktop,
 		modulePreload: { polyfill: false },
 		rolldownOptions: {
+			// Native APIs initialize enums and classes at import time. On the web, discard them when no exports are used.
+			treeshake: isDesktop ? undefined : { moduleSideEffects: [{ test: nativeModule, sideEffects: false }] },
 			output: {
 				codeSplitting: {
 					groups: [
@@ -622,6 +647,7 @@ export default defineConfig({
 	},
 	worker: {
 		format: 'es',
+		plugins: () => (isDesktop ? [] : [noNativeWebCode()]),
 	},
 	test: {
 		benchmark: {

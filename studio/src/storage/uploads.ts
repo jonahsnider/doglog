@@ -223,11 +223,14 @@ async function updateRunFile(upload: Upload, storage: ReturnType<typeof createSt
 	let summary;
 	if (!upload.name.endsWith('.hoot')) {
 		try {
-			summary = await summarizeLog(
-				upload.file
-					? await upload.file.arrayBuffer()
-					: await invoke<ArrayBuffer>('read_log', { path: upload.localPath }),
-			);
+			const contents = upload.file
+				? await upload.file.arrayBuffer()
+				: STUDIO_DESKTOP
+					? await invoke<ArrayBuffer>('read_log', { path: upload.localPath })
+					: undefined;
+			if (contents !== undefined) {
+				summary = await summarizeLog(contents);
+			}
 		} catch {
 			// The run file still lists the log, its summary is left out
 		}

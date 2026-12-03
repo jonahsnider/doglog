@@ -76,6 +76,9 @@ export function RunsSection({
 	const { ref: dropRef, over: dropOver } = useFileDropTarget(
 		(name) => reachable && view === 'runs' && isAddable(name),
 		(paths) => {
+			if (!STUDIO_DESKTOP) {
+				return;
+			}
 			const add = async () => {
 				const videos = uploadLogs(await filesFromPaths(paths));
 				if (videos.length > 0) {

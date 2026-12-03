@@ -41,6 +41,9 @@ function afterPaint(): Promise<void> {
 }
 
 export async function copyDashboardImage(router: RegisteredRouter, dashboardId: string): Promise<void> {
+	if (!STUDIO_DESKTOP) {
+		return;
+	}
 	try {
 		await capture(await showDashboard(router, dashboardId));
 	} catch (error) {
@@ -49,7 +52,7 @@ export async function copyDashboardImage(router: RegisteredRouter, dashboardId: 
 }
 
 export async function copyImage(target: Element | null): Promise<void> {
-	if (!(target instanceof HTMLElement) || !target.isConnected || capturing) {
+	if (!STUDIO_DESKTOP || !(target instanceof HTMLElement) || !target.isConnected || capturing) {
 		return;
 	}
 	try {

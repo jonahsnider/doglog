@@ -49,6 +49,9 @@ async function readSource(source: UploadSource, start: number, end: number): Pro
 	if (source.file) {
 		return new Uint8Array(await source.file.slice(start, end).arrayBuffer());
 	}
+	if (!STUDIO_DESKTOP) {
+		throw new StorageError('Choose the file again to upload it.');
+	}
 	return new Uint8Array(
 		await invoke<ArrayBuffer>('read_file_range', { path: source.localPath, offset: start, length: end - start }),
 	);
@@ -453,5 +456,11 @@ export class SftpStorage implements StorageClient {
 }
 
 export function createStorage(connection: StorageConnection): S3Storage | SftpStorage {
-	return connection.kind === 's3' ? new S3Storage(connection) : new SftpStorage(connection);
+	if (connection.kind === 's3') {
+		return new S3Storage(connection);
+	}
+	if (STUDIO_DESKTOP) {
+		return new SftpStorage(connection);
+	}
+	throw new StorageError('SFTP needs the desktop app.');
 }

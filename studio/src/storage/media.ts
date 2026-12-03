@@ -15,6 +15,9 @@ async function mediaUrl(storage: S3Storage | SftpStorage, path: string, kind: 'i
 	if (storage instanceof S3Storage) {
 		return storage.presign(path);
 	}
+	if (!STUDIO_DESKTOP) {
+		throw new Error('SFTP needs the desktop app.');
+	}
 	if (kind === 'image') {
 		// A data URL, since nothing knows when an object URL could be revoked
 		return `data:image/jpeg;base64,${uint8ArrayToBase64(new Uint8Array(await storage.read(path)))}`;
