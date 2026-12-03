@@ -307,6 +307,27 @@ jobs:
         working-directory: studio
         env:
           VITE_CONVEX_URL: https://convex.doglog.studio
+      - name: Checkout Studio size comparison base
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7.0.1
+        with:
+          # Keep Knip from treating this second checkout as the job's workspace root.
+          repository: ${{ github.repository }}
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .bundle-base
+          persist-credentials: false
+      - name: Build Studio size comparison base
+        if: github.event_name == 'pull_request'
+        working-directory: .bundle-base
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir studio build
+        env:
+          VITE_CONVEX_URL: https://convex.doglog.studio
+      - name: Report Studio bundle sizes
+        if: github.event_name == 'pull_request'
+        working-directory: studio
+        run: pnpm --silent bundle:size dist ../.bundle-base/studio/dist >> "$GITHUB_STEP_SUMMARY"
       - name: Build Studio and deploy Convex to production
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: >-
