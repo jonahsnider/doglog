@@ -43,7 +43,7 @@ const styles = stylex.create({
 	steps: { display: 'flex', flexShrink: 0, alignItems: 'center' },
 	log: { minHeight: 0, flex: 1, overflow: 'auto', paddingBlock: spacingVars['--spacing-1'], lineHeight: '1rem' },
 	code: { fontFamily: typographyVars['--font-family-code'], fontSize: typeScaleVars['--text-supporting-size'] },
-	empty: { padding: spacingVars['--spacing-2'] },
+	empty: { padding: spacingVars['--spacing-2'], textWrap: 'balance' },
 	rows: { position: 'relative' },
 	selectable: { userSelect: 'text' },
 	message: { position: 'absolute', insetInline: 0, top: 0, display: 'flex', gap: spacingVars['--spacing-3'] },

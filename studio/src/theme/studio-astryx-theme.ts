@@ -15,16 +15,19 @@ export const studioTheme = defineTheme({
 		// Studio is a dense desktop app, so small controls match its 24px toolbar buttons
 		'--size-element-sm': '24px',
 	},
-	components: Object.fromEntries(
-		Object.entries(liftedParts).map(([part, styles]) => [
-			part,
-			Object.fromEntries(
-				styles.map((style) => {
-					// Per mode, to replace the Team 581 palette's lifts rather than lose to them
-					const lift = { '--color-text-secondary': `var(${liftVariable(part, style)})` };
-					return [style, { '@light': lift, '@dark': lift }];
-				}),
-			),
-		]),
-	),
+	components: {
+		...Object.fromEntries(
+			Object.entries(liftedParts).map(([part, styles]) => [
+				part,
+				Object.fromEntries(
+					styles.map((style) => {
+						// Per mode, to replace the Team 581 palette's lifts rather than lose to them
+						const lift = { '--color-text-secondary': `var(${liftVariable(part, style)})` };
+						return [style, { '@light': lift, '@dark': lift }];
+					}),
+				),
+			]),
+		),
+		'empty-state-description': { base: { textWrap: 'balance' } },
+	},
 });

@@ -76,6 +76,7 @@ const styles = stylex.create({
 		padding: spacingVars['--spacing-2'],
 		fontFamily: typographyVars['--font-family-body'],
 		color: colorVars['--color-text-secondary'],
+		textWrap: 'balance',
 	},
 });
 

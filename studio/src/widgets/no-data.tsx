@@ -24,6 +24,7 @@ const styles = stylex.create({
 	},
 	reason: {
 		fontSize: typeScaleVars['--text-supporting-size'],
+		textWrap: 'balance',
 	},
 });
 
