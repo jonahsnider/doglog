@@ -9,6 +9,7 @@ import {
 import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex';
 import * as stylex from '@stylexjs/stylex';
 import type { SyntheticEvent } from 'react';
+import { useSidebar } from '@/sidebar/sidebar-context';
 import { sectionLabelMarker } from './markers.stylex';
 
 const styles = stylex.create({
@@ -101,9 +102,10 @@ export function DashboardsDivider({
 	line: boolean;
 	onCloseAll: (() => void) | undefined;
 }) {
+	const { isMobile } = useSidebar();
 	return (
 		<div data-sidebar="group-label" {...stylex.props(styles.divider, !line && styles.noLine, sectionLabelMarker)}>
-			{onCloseAll && (
+			{!isMobile && onCloseAll && (
 				<span {...stylex.props(styles.closeAllSlot)}>
 					<span {...stylex.props(styles.closeAllClip)}>
 						<button

@@ -437,11 +437,17 @@ Like browser tabs, a dashboard's menus SHALL offer to close every other dashboar
 
 ### Requirement: Close all dashboards
 
-The divider above the Dashboards section SHALL end in a **Close all** button when the section has dashboards to close. On devices with hover, it SHALL only show while the divider is hovered or focused. **Close all** MUST close the section's dashboards and folders, leave shared dashboards open, and keep the open dashboard until it's the last one left in the section, so choosing it again closes that dashboard too.
+Outside the phone layout, the divider above the Dashboards section SHALL end in a **Close all** button when the section has dashboards to close. On devices with hover, it SHALL only show while the divider is hovered or focused. **Close all** MUST close the section's dashboards and folders, leave shared dashboards open, and keep the open dashboard until it's the last one left in the section, so choosing it again closes that dashboard too.
+
+#### Scenario: Dashboards in the phone sidebar
+
+- **GIVEN** the phone layout and dashboards in the Dashboards section
+- **WHEN** the user opens the sidebar
+- **THEN** **Close all** is not available on the divider
 
 #### Scenario: Close all on devices with hover
 
-- **GIVEN** a device with hover
+- **GIVEN** a device with hover outside the phone layout
 - **WHEN** the divider above the Dashboards section isn't hovered or focused
 - **THEN** **Close all** is hidden and the divider's line reaches its end
 
