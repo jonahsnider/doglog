@@ -157,6 +157,12 @@ Hovering the timeline bar's track SHALL show a tooltip of what was happening at 
 - **THEN** the tooltip shows "Teleop" with "1:02.76 / 2:14.90" on the right, above "2:34.94 – 4:49.84"
 - **AND** below that, "Battery voltage low" with "1:20.78 / 2:44.62" on the right, above "2:16.92 – 5:01.54"
 
+#### Scenario: Select an alert name
+
+- **GIVEN** the timeline tooltip shows an alert
+- **WHEN** the user moves into the tooltip and drags across the alert name
+- **THEN** they can select the name without moving the playhead
+
 #### Scenario: Nothing known
 
 - **GIVEN** a log's Driver Station data starts 4 seconds in, and no alerts are active before then

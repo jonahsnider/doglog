@@ -64,6 +64,11 @@ const styles = stylex.create({
 		flexDirection: 'column',
 		gap: spacingVars['--spacing-1-5'],
 	},
+	alertName: {
+		cursor: 'text',
+		WebkitUserSelect: 'text',
+		userSelect: 'text',
+	},
 	separated: {
 		paddingTop: spacingVars['--spacing-2'],
 		borderTopWidth: 1,
@@ -128,7 +133,7 @@ function TooltipItem({
 	color: string;
 	/** Outlined like the timeline's hub shifts */
 	shift?: boolean;
-	label: string;
+	label: ReactNode;
 	from: number;
 	to: number;
 	hoverTime: number;
@@ -208,7 +213,7 @@ export function HoverTooltip({
 						<li key={`${alert.start}:${alert.level}:${alert.text}`}>
 							<TooltipItem
 								color={alertFills[alert.level]}
-								label={alert.text}
+								label={<span {...stylex.props(styles.alertName)}>{alert.text}</span>}
 								from={alert.start}
 								to={alert.end}
 								hoverTime={hoverTime}

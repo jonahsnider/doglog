@@ -11,4 +11,5 @@
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-element);
 	box-shadow: var(--shadow-med);
+	cursor: default;
 }
