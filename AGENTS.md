@@ -3,6 +3,15 @@
 DogLog is a logging library for FRC teams using Java.
 DogLog Studio is a web and desktop app for reviewing and analyzing logs.
 
+## Commits
+
+Use conventional commits with proper scopes.
+
+- `feat`, `perf`, and `fix` for user facing changes
+- `docs` for comments and internal docs
+- `test` for testing and benchmark changes
+- `refactor`, `build`, `style`, and `chore` for other changes
+
 ## DogLog
 
 - Prioritize reliability, performance, simplicity, and usability in that order.
