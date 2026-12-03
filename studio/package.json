@@ -144,7 +144,7 @@
 		"@vite-pwa/assets-generator": "2.0.0",
 		"@vitejs/devtools": "0.9.1",
 		"@vitejs/devtools-rolldown": "0.9.1",
-		"@vitejs/plugin-react": "6.3.0",
+		"@vitejs/plugin-react": "6.3.1",
 		"cloudflare": "7.3.0",
 		"html-minifier-next": "9.1.2",
 		"oxc-transform-react": "0.158.0",
