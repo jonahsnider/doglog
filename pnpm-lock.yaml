@@ -680,8 +680,8 @@ importers:
         specifier: 7.3.0
         version: 7.3.0
       html-minifier-next:
-        specifier: 9.1.2
-        version: 9.1.2
+        specifier: 9.1.3
+        version: 9.1.3
       oxc-transform-react:
         specifier: 0.158.0
         version: 0.158.0
@@ -8145,8 +8145,8 @@ packages:
   html-escaper@3.0.3:
     resolution: {integrity: sha512-RuMffC89BOWQoY0WKGpIhn5gX3iI54O6nRA0yC124NYVtzjmFWBIiFd8M0x+ZdX0P9R4lADg1mgP8C7PxGOWuQ==}
 
-  html-minifier-next@9.1.2:
-    resolution: {integrity: sha512-51a1Thb6AiyDf4Bj0ulPFk0IEsTnKAr5wuTxM5K6KOVl8cEiL1BNTQzw8sXwA1CbIkL6rMIOa9AtwA/LjAnKaA==}
+  html-minifier-next@9.1.3:
+    resolution: {integrity: sha512-RXHFUFqKz3GzGQxffqC+8VsNFo+N0ITMyIYwnrvQlihsgYol+jQYm46sWHpcfMOaMEIy9U9X3M1EwI++AhNlkg==}
     engines: {node: '>=22.13'}
     hasBin: true
     peerDependencies:
@@ -18008,7 +18008,7 @@ snapshots:
 
   html-escaper@3.0.3: {}
 
-  html-minifier-next@9.1.2:
+  html-minifier-next@9.1.3:
     dependencies:
       commander: 15.1.0
       entities: 9.0.0
