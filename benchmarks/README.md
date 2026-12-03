@@ -40,6 +40,8 @@ For desktop log checks, use macOS 14.2 or newer in English and grant the termina
 
 Chrome configures its own graphs and streams WPILOGs over loopback HTTP. HOOT runs on desktop only.
 
+The Chrome checks also time switching between Studio pages with the first WPILOG open: Logs, Settings, a one-graph dashboard, and two twelve-pane dashboards. AdvantageScope Lite has no equivalent pages, so this check runs Studio only.
+
 ## Run a subset
 
 ```sh
@@ -47,6 +49,7 @@ pnpm --filter @doglog/benchmarks suite --only macos --runs 3 --fixtures /path/to
 pnpm --filter @doglog/benchmarks suite --only chrome --fixtures /path/to/fixtures.json
 pnpm --filter @doglog/benchmarks suite --only wpilog-local --fixtures /path/to/fixtures.json
 pnpm --filter @doglog/benchmarks suite --only field
+pnpm --filter @doglog/benchmarks suite --only navigation --synthetic
 pnpm --filter @doglog/benchmarks suite --only size
 pnpm --filter @doglog/benchmarks suite --help
 ```

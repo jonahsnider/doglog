@@ -9,7 +9,8 @@ type Benchmark =
 	| 'wpilog:chrome'
 	| 'wpilog:macos'
 	| 'hoot:macos'
-	| 'field:chrome';
+	| 'field:chrome'
+	| 'navigation:chrome';
 type MetricKey =
 	| 'firstWindowMs'
 	| 'readyMs'
@@ -26,7 +27,12 @@ type MetricKey =
 	| 'openGraphMaxRafGapMs'
 	| 'playClickToPauseControlMs'
 	| 'firstFieldMs'
-	| 'timelineReadyMs';
+	| 'timelineReadyMs'
+	| 'logsToSimpleMs'
+	| 'simpleToComplexMs'
+	| 'complexToComplexMs'
+	| 'settingsToComplexMs'
+	| 'complexToSettingsMs';
 type Metric = { key: MetricKey; label: string; unit?: 'ms' | 'bytes'; compare?: true };
 type Sample = Partial<Record<MetricKey, number | null>> & {
 	benchmark: Benchmark;
@@ -100,6 +106,17 @@ const benchmarks: Record<Benchmark, { title: string; baseline: string; metrics: 
 		baseline: 'AdvantageScope Lite',
 		metrics: [{ key: 'firstFieldMs', label: 'Open 3D view to first field model draw', unit: 'ms', compare: true }],
 	},
+	'navigation:chrome': {
+		title: 'Chrome page switching',
+		baseline: 'AdvantageScope Lite',
+		metrics: [
+			{ key: 'logsToSimpleMs', label: 'Logs to one-graph dashboard', unit: 'ms' },
+			{ key: 'simpleToComplexMs', label: 'One-graph to twelve-pane dashboard', unit: 'ms' },
+			{ key: 'complexToComplexMs', label: 'Twelve-pane to another twelve-pane dashboard', unit: 'ms' },
+			{ key: 'settingsToComplexMs', label: 'Settings to twelve-pane dashboard', unit: 'ms' },
+			{ key: 'complexToSettingsMs', label: 'Twelve-pane dashboard to Settings', unit: 'ms' },
+		],
+	},
 	'size:macos': {
 		title: 'macOS size',
 		baseline: 'AdvantageScope',
@@ -136,6 +153,7 @@ function readSample(line: string): Sample {
 	}
 	if (
 		(sample.benchmark === 'wpilog:chrome' ||
+			sample.benchmark === 'navigation:chrome' ||
 			sample.benchmark === 'wpilog:macos' ||
 			sample.benchmark === 'hoot:macos') &&
 		(!sample.logName || !sample.logBytes || !sample.logSha256 || !sample.signal)
@@ -301,6 +319,12 @@ async function reportSection(file: string) {
 		section.push(
 			'',
 			'Animation callback gaps measure main-thread cadence, not GPU FPS. The Play check measures the control’s DOM update, not presentation or INP.',
+		);
+	}
+	if (first.benchmark === 'navigation:chrome') {
+		section.push(
+			'',
+			`Log: \`${first.logName}\` (${(first.logBytes! / 2 ** 20).toFixed(1)} MiB), open in Studio only. Times run from releasing the click on a sidebar link to the end of the frame that first shows the page, after visiting each page once. The twelve-pane dashboards have graphs, tables, a histogram, a field, swerve, console, and controller.`,
 		);
 	}
 	if (first.benchmark === 'field:chrome') {

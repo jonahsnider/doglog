@@ -21,7 +21,7 @@ const defaultLite = { run: '45524166211', version: 'v27.0.0-beta-1' };
 const macApps = ['/Applications/DogLog Studio.app', '/Applications/AdvantageScope.app'];
 
 const usage = `Usage: pnpm --filter @doglog/benchmarks suite [options]
-  --only macos|chrome|size|wpilog|wpilog-local|field  Run just one group of checks
+  --only macos|chrome|size|wpilog|wpilog-local|field|navigation  Run just one group of checks
   --runs <count>           Timed samples per app (default: 10)
   --wpilog <path>          WPILOG fixture for open-to-graph checks
   --signal <entry>         Full numeric entry path in that log (required with --wpilog)
@@ -162,6 +162,7 @@ async function suite() {
 	const synthetic = values.synthetic === true;
 	const chromeStartup = only === undefined || only === 'chrome';
 	const chromeField = chromeStartup || only === 'field';
+	const chromeNavigation = chromeStartup || only === 'navigation';
 	const macStartup = darwin && (only === undefined || only === 'macos');
 	const macLocal =
 		only === 'wpilog-local' ||
@@ -179,7 +180,8 @@ async function suite() {
 	const liteRun = values['lite-run'] ?? defaultLite.run;
 	const liteVersion = values['lite-version'] ?? defaultLite.version;
 	if (
-		(only !== undefined && !['macos', 'chrome', 'size', 'wpilog', 'wpilog-local', 'field'].includes(only)) ||
+		(only !== undefined &&
+			!['macos', 'chrome', 'size', 'wpilog', 'wpilog-local', 'field', 'navigation'].includes(only)) ||
 		(only !== undefined && values['local-file'] === true) ||
 		!/^[1-9]\d*$/u.test(runs) ||
 		!Number.isSafeInteger(Number(runs)) ||
@@ -215,9 +217,11 @@ async function suite() {
 					? [{ path: resolve(cwd, wpilog), signal, scopeSignal: signal }]
 					: [];
 	const chromeLogs =
-		chromeStartup || only === 'wpilog' ? fixtures.filter(({ path }) => extname(path) === '.wpilog') : [];
+		chromeStartup || only === 'wpilog' || only === 'navigation'
+			? fixtures.filter(({ path }) => extname(path) === '.wpilog')
+			: [];
 	if (
-		(only === 'wpilog' && !chromeLogs.length) ||
+		((only === 'wpilog' || only === 'navigation') && !chromeLogs.length) ||
 		(macLocal && !fixtures.length) ||
 		(fixtures.length && !macLocal && !chromeLogs.length)
 	) {
@@ -241,7 +245,7 @@ async function suite() {
 		skips.push('Log workloads require --fixtures, --synthetic, or --wpilog with --signal.');
 
 	async function measure(
-		mode: 'macos' | 'chrome' | 'wpilog' | 'wpilog-local' | 'field',
+		mode: 'macos' | 'chrome' | 'wpilog' | 'wpilog-local' | 'field' | 'navigation',
 		args: string[],
 		file = `${mode}-startup`,
 	) {
@@ -300,6 +304,7 @@ async function suite() {
 		}
 	}
 	if (chromeField || chromeLogs.length) {
+		// Field and startup checks run without logs, page switching needs one
 		await attempt('Chrome setup', async () => {
 			await checkPort(studioPort);
 			await checkPort(litePort);
@@ -364,8 +369,16 @@ async function suite() {
 				if (chromeStartup) await attempt('Chrome startup', () => measure('chrome', targets));
 				if (chromeField) await attempt('Chrome 3D field', () => measure('field', targets, 'chrome-field'));
 				for (const [i, { path, signal }] of chromeLogs.entries()) {
+					if (only === 'navigation') continue;
 					await attempt(`Chrome URL: ${basename(path)}`, () =>
 						measure('wpilog', [path, signal, ...targets], `chrome-wpilog-${i + 1}`),
+					);
+				}
+				// Switching pages doesn't depend much on the log's size, so it uses the first one
+				const navigationLog = chromeLogs[0];
+				if (chromeNavigation && navigationLog) {
+					await attempt(`Chrome page switching: ${basename(navigationLog.path)}`, () =>
+						measure('navigation', [navigationLog.path, navigationLog.signal, ...targets], 'chrome-navigation'),
 					);
 				}
 			} finally {

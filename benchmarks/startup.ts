@@ -99,10 +99,10 @@ try {
 		throw new Error(usage);
 	} else if (mode === 'macos' || mode === 'wpilog-local') {
 		await macOS();
-	} else if (mode === 'chrome' || mode === 'wpilog' || mode === 'field') {
+	} else if (mode === 'chrome' || mode === 'wpilog' || mode === 'field' || mode === 'navigation') {
 		const { chromeTargets, measureChromeStartup } = await import('./chrome-startup.ts');
 		const [path, signal] = inputs;
-		const targets = chromeTargets(mode === 'wpilog' ? inputs.slice(2) : inputs);
+		const targets = chromeTargets(mode === 'wpilog' || mode === 'navigation' ? inputs.slice(2) : inputs);
 		const { chromium } = await import('playwright-core');
 		// Chrome for Testing works too, ex. on Linux where Chrome isn't installed
 		const executablePath = process.env['CHROME_PATH'];
@@ -135,6 +135,27 @@ try {
 								graphs.set(target.app, graph);
 							}
 							return measureOpenGraph(browser, target, url, graph);
+						},
+					);
+				} finally {
+					await once(server.close(), 'close');
+				}
+			} else if (mode === 'navigation') {
+				if (!path || !signal) throw new Error(usage);
+				// Only Studio has pages to switch between
+				const studio = browserTargets.filter(({ app }) => app === 'studio');
+				const { serveWpilogFixture } = await import('./chrome-open-graph.ts');
+				const { measureNavigation, prepareNavigation } = await import('./chrome-navigation.ts');
+				const { bytes, ...fixture } = await readLogFixture(path, signal);
+				const { url, server } = await serveWpilogFixture(bytes, studio);
+				try {
+					let prepared: Awaited<ReturnType<typeof prepareNavigation>> | undefined;
+					await runSamples(
+						'navigation:chrome',
+						studio.map((target) => ({ ...target, ...fixture })),
+						async (target) => {
+							prepared ??= await prepareNavigation(browser, target, url, signal);
+							return measureNavigation(browser, target, url, prepared);
 						},
 					);
 				} finally {
