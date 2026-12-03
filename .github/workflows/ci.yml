@@ -320,7 +320,8 @@ jobs:
             echo 'configured=true' >> "$GITHUB_OUTPUT"
           fi
         env:
-          BASE_REF: ${{ github.base_ref }}
+          # github.base_ref is the trunk for stacked PRs, not the branch directly below this PR.
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
       - name: Measure Studio bundle size
         if: github.event_name == 'pull_request' && steps.size-limit-base.outputs.configured != 'true'
         working-directory: studio
