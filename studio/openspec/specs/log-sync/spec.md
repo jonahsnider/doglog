@@ -78,8 +78,16 @@ Sync SHALL use the robot connection setting shared with Connect, and log in to a
 
 - **GIVEN** sync is on
 - **WHEN** the robot is off or not on the computer's network
-- **THEN** the Logs page shows that sync is waiting for the robot
+- **THEN** the Logs page shows that sync is waiting for the robot without displaying a connection error inline
+- **AND** an info button reveals details about the last failed attempt
 - **AND** sync keeps trying until the robot is reachable
+
+#### Scenario: Live data works but log sync fails
+
+- **GIVEN** sync is on and the window's live data source is connected to the same robot that sync checks
+- **WHEN** Studio can't list the robot's logs
+- **THEN** the Logs page warns that Studio couldn't read the robot's logs instead of saying sync is waiting for the robot
+- **AND** the technical error stays behind the info button and sync keeps trying
 
 ### Requirement: Which logs sync
 

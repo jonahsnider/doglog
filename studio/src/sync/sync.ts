@@ -180,7 +180,12 @@ async function showSavedLogs(): Promise<void> {
 async function syncOnce(host: string): Promise<number> {
 	const backend = currentBackend();
 	const stopped = () => isPaused() || currentBackend() !== backend;
-	if (!['syncing', 'up-to-date', 'error'].includes(statusStore.get().type)) {
+	const lastStatus = statusStore.get();
+	// Keep the last connection details available while retrying the same host.
+	if (
+		!['syncing', 'up-to-date', 'error'].includes(lastStatus.type) &&
+		(lastStatus.type !== 'waiting' || lastStatus.host !== host)
+	) {
 		statusStore.set({ type: 'waiting', host, error: undefined });
 	}
 

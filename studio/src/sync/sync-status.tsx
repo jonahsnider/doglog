@@ -1,5 +1,7 @@
 import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
+import { InfoTip } from '@astryxdesign/core/InfoTip';
+import { useSelector } from '@tanstack/react-store';
 import AppWindowIcon from 'lucide-react/icons/app-window';
 import CheckIcon from 'lucide-react/icons/check';
 import CloudUploadIcon from 'lucide-react/icons/cloud-upload';
@@ -13,6 +15,7 @@ import TriangleAlertIcon from 'lucide-react/icons/triangle-exclamation-point';
 import type { LucideIcon } from 'lucide-react/types';
 import type { ReactNode } from 'react';
 import { TextMorph } from '@/components/text-morph';
+import { sourcesStore } from '@/data/source-store';
 import { type BoardLog, SyncBoard } from '@/sync/sync-board';
 import { formatSize, logLabel } from '@/sync/format';
 import { SyncRow } from '@/sync/sync-row';
@@ -33,7 +36,7 @@ function timeLeft(seconds: number): string {
 	return seconds < 60 ? 'less than a minute left' : `about ${minutesFormat.format(Math.round(seconds / 60))} left`;
 }
 
-function viewFor(status: SyncStatus): StatusView {
+function viewFor(status: SyncStatus, liveHost: string | undefined): StatusView {
 	switch (status.type) {
 		case 'paused':
 			return { icon: PauseIcon, title: 'Downloads are paused' };
@@ -45,13 +48,17 @@ function viewFor(status: SyncStatus): StatusView {
 			};
 		case 'other-app':
 			return { icon: AppWindowIcon, title: 'Downloading in another Studio window' };
-		case 'waiting':
+		case 'waiting': {
+			if (status.error === undefined) {
+				return { icon: LoaderCircleIcon, spin: true, title: 'Looking for the robot', detail: `Trying ${status.host}` };
+			}
+			const liveConnected = liveHost === status.host;
 			return {
-				icon: LoaderCircleIcon,
-				spin: true,
-				title: 'Looking for the robot',
-				detail: status.error ?? `Trying ${status.host}`,
+				icon: liveConnected ? TriangleAlertIcon : HourglassIcon,
+				title: liveConnected ? 'Can’t read logs' : 'Waiting for the robot',
+				action: <InfoTip label="Robot connection details" content={status.error} />,
 			};
+		}
 		case 'robot-enabled':
 			return { icon: HourglassIcon, title: 'Waiting for the robot to be disabled' };
 		case 'syncing':
@@ -106,7 +113,8 @@ export function RobotRow({
 	squares: BoardLog[];
 	onOpen: (name: string) => void;
 }) {
-	const view = viewFor(status);
+	const liveHost = useSelector(sourcesStore, ({ live }) => (live?.status === 'connected' ? live.host : undefined));
+	const view = viewFor(status, liveHost);
 	return (
 		<SyncRow
 			icon={view.icon}
