@@ -10,7 +10,7 @@ import { setAgentRouter } from './agent/dashboard-handlers.ts';
 import { registerWebMcpTools } from './agent/webmcp.ts';
 import { setUpAppMenu } from './desktop/app-menu.ts';
 import { trackHistory } from './commands/history.ts';
-import { handleOpenedDashboardLinks } from './dashboards/open-dashboard-link.ts';
+import { handleOpenedLinks } from './lib/studio-links.ts';
 import { handleDroppedLogPaths, handleLaunchedLogFiles, handleOpenedLogFiles } from './data/open-log.ts';
 import { restoreLive } from './data/restore-live.ts';
 import { isSourceWindow, startSourceWindows } from './desktop/source-windows.ts';
@@ -122,7 +122,7 @@ setAgentRouter(router);
 if (STUDIO_DESKTOP) {
 	void setUpAppMenu(router);
 	void serveAgents(router);
-	void handleOpenedDashboardLinks(router);
+	void handleOpenedLinks(router);
 } else {
 	registerWebMcpTools();
 }

@@ -1,0 +1,19 @@
+import { logLinkPreview } from '@doglog/studio/link-previews/log-link-preview.ts';
+import { renderPreviewImage } from '@doglog/studio/link-previews/preview-image.tsx';
+import { defineHandler } from 'void';
+
+const genericImageUrl = 'https://doglog.studio/og.png';
+
+/** Previews of links to runs and files in a team's storage, made from the path in the link alone */
+export const GET = defineHandler(async (c) => {
+	const path = c.req.query('path') ?? '';
+	if (path === '' || path.length > 1024) {
+		return c.redirect(genericImageUrl);
+	}
+	const { title, ...rest } = logLinkPreview(path);
+	return c.body(await renderPreviewImage(title, rest), 200, {
+		'Content-Type': 'image/png',
+		// A day, so changes to how previews look reach link previewers' caches
+		'Cache-Control': 'public, max-age=86400',
+	});
+});

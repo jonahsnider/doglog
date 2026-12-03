@@ -17,6 +17,7 @@ import { type DragEvent, type SubmitEvent, useState } from 'react';
 import { ConfirmCloudDialog } from '@/cloud/confirm-cloud-action';
 import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
 import { toastManager } from '@/components/toast';
+import { copyLogLink } from '@/storage/log-links';
 import { chooseFiles } from '@/storage/choose-files';
 import { type StorageFile, createStorage } from '@/storage/client';
 import { joinPath } from '@/storage/connection';
@@ -271,8 +272,14 @@ function EntryRow({ entry, menu, onOpen }: { entry: Entry; menu: MenuEntry[]; on
 }
 
 /** Browse the team's storage, upload to any folder, create folders, and rename, move, and delete anything */
-export function FilesView({ files }: { files: readonly StorageFile[] }) {
-	const [folder, setFolder] = useState('');
+export function FilesView({
+	files,
+	initialFolder = '',
+}: {
+	files: readonly StorageFile[];
+	initialFolder?: string | undefined;
+}) {
+	const [folder, setFolder] = useState(initialFolder);
 	const [created, setCreated] = useState<string[]>([]);
 	const [dialog, setDialog] = useState<{ type: 'new-folder' } | { type: 'rename' | 'move' | 'delete'; entry: Entry }>();
 	const entries = entriesIn(files, folder, created);
@@ -283,6 +290,8 @@ export function FilesView({ files }: { files: readonly StorageFile[] }) {
 		addUploads(chosen.map((file) => Object.assign(file, { path: joinPath(folder, file.name) })));
 	};
 	const menuFor = (entry: Entry): MenuEntry[] => [
+		{ label: 'Copy link', onSelect: () => void copyLogLink(entry.path) },
+		'separator',
 		{ label: 'Rename…', onSelect: () => setDialog({ type: 'rename', entry }) },
 		{ label: 'Move…', onSelect: () => setDialog({ type: 'move', entry }) },
 		{ label: 'Delete…', onSelect: () => setDialog({ type: 'delete', entry }) },
@@ -294,6 +303,9 @@ export function FilesView({ files }: { files: readonly StorageFile[] }) {
 		return entry
 			? menuFor(entry)
 			: [
+					...(folder === ''
+						? []
+						: [{ label: 'Copy link', onSelect: () => void copyLogLink(folder) }, 'separator' as const]),
 					{ label: 'New folder…', onSelect: () => setDialog({ type: 'new-folder' }) },
 					{ label: 'Upload…', onSelect: () => void upload() },
 				];

@@ -7,14 +7,14 @@ import { cloudScope } from '@/cloud/session';
 import { CloudSignIn } from '@/cloud/sign-in';
 import { DashboardLinkError } from '@/dashboards/dashboard-link-error';
 import { getSharing, idsStore, useDashboards } from '@/dashboards/dashboards';
-import { openDashboardLinkInDesktop } from '@/dashboards/open-dashboard-link';
 import { dashboardIdPattern } from '@/link-previews/dashboard-link-preview';
+import { openLinkInDesktop } from '@/lib/studio-links';
 import { api } from '../../../cloud/convex/_generated/api.js';
 
 export const Route = createFileRoute('/shared/$dashboardId')({
 	beforeLoad: ({ params: { dashboardId }, preload }) => {
 		if (!STUDIO_DESKTOP && !preload && dashboardIdPattern.test(dashboardId)) {
-			openDashboardLinkInDesktop(dashboardId);
+			openLinkInDesktop(`/shared/${dashboardId}`);
 		}
 	},
 	component: SharedDashboardLink,

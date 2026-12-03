@@ -12,6 +12,7 @@ const { tokens } = team581Palette;
 export const colors = {
 	pane: tokens['--color-background-surface']![1],
 	text: tokens['--color-text-primary']![1],
+	secondaryText: tokens['--color-text-secondary']![1],
 };
 
 // Quoted, since CSS can't parse an unquoted family name ending in a number

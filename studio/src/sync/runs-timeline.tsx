@@ -17,10 +17,12 @@ import type { LucideIcon } from 'lucide-react/types';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { type ReactNode, useRef, useState } from 'react';
 import { shortcuts } from '@/commands/commands';
+import { AppActionMenu, AppContextMenu } from '@/components/app-context-menu';
 import { Shortcut } from '@/components/shortcut';
 import { TextMorph } from '@/components/text-morph';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { youtubeId } from '@/storage/format';
+import { runMenu } from '@/storage/log-links';
 import { useStorageUrl } from '@/storage/media';
 import { isUploaded } from '@/storage/runs';
 import type { UploadStatus } from '@/storage/uploads';
@@ -41,6 +43,7 @@ const styles = stylex.create({
 	title: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1-5'], minWidth: 0 },
 	meta: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: spacingVars['--spacing-2'] },
 	status: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1'] },
+	end: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'] },
 });
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
@@ -117,8 +120,11 @@ function RunRow({
 	const time = run.logs.length === 0 || run.start === 0 ? undefined : timeFormat.format(run.start);
 	const name = run.match ?? time ?? run.videos[0]?.angle ?? '';
 	const badge = runBadge(run, hasStorage, upload);
+	const menu = runMenu(run, hasStorage);
 	return (
 		<ListItem
+			// Tells the timeline's context menu which run was right-clicked
+			data-run={run.folder}
 			onClick={() => onOpen(run)}
 			startContent={hasThumbnail ? <Thumbnail run={run} /> : undefined}
 			label={
@@ -140,23 +146,28 @@ function RunRow({
 				</Text>
 			}
 			endContent={
-				isOpening ? (
-					<Text type="supporting" color="secondary">
-						<span {...stylex.props(styles.status)}>
-							<Spinner size="sm" shade="subtle" aria-hidden />
-							Opening…
-						</span>
-					</Text>
-				) : (
-					badge && (
-						<Text type="supporting" color="secondary" hasTabularNumbers>
+				<span {...stylex.props(styles.end)}>
+					{isOpening ? (
+						<Text type="supporting" color="secondary">
 							<span {...stylex.props(styles.status)}>
-								<badge.icon size={12} aria-hidden />
-								<TextMorph as="span">{badge.label}</TextMorph>
+								<Spinner size="sm" shade="subtle" aria-hidden />
+								Opening…
 							</span>
 						</Text>
-					)
-				)
+					) : (
+						badge && (
+							<Text type="supporting" color="secondary" hasTabularNumbers>
+								<span {...stylex.props(styles.status)}>
+									<badge.icon size={12} aria-hidden />
+									<TextMorph as="span">{badge.label}</TextMorph>
+								</span>
+							</Text>
+						)
+					)}
+					{menu.length > 0 && (
+						<AppActionMenu label="Options" accessibleLabel={`Options for ${name}`} items={() => menu} />
+					)}
+				</span>
 			}
 		/>
 	);
@@ -234,41 +245,52 @@ export function RunsTimeline({
 			{shown.length === 0 && (
 				<Text color="secondary">{runs.length === 0 ? 'No runs yet' : 'No runs match the search'}</Text>
 			)}
-			{[...days].map(([day, dayRuns]) => {
-				const dayEvents = [...new Set(dayRuns.flatMap((run) => (run.event === undefined ? [] : [run.event])))];
-				const hasVideo = dayRuns.some((run) => run.videos.length > 0);
-				return (
-					<List
-						key={day}
-						density="compact"
-						edge="outset"
-						header={
-							<Text as="h2" type="label" color="secondary">
-								{day}
-								{dayEvents.length > 0 && (
-									<Text type="supporting" color="secondary">
-										{' · '}
-										{dayEvents.join(', ')}
+			<AppContextMenu
+				label="Run actions"
+				items={(target) => {
+					const folder = target.closest<HTMLElement>('[data-run]')?.dataset['run'];
+					const run = shown.find((other) => other.folder === folder);
+					return run ? runMenu(run, hasStorage) : [];
+				}}
+			>
+				<VStack gap={6}>
+					{[...days].map(([day, dayRuns]) => {
+						const dayEvents = [...new Set(dayRuns.flatMap((run) => (run.event === undefined ? [] : [run.event])))];
+						const hasVideo = dayRuns.some((run) => run.videos.length > 0);
+						return (
+							<List
+								key={day}
+								density="compact"
+								edge="outset"
+								header={
+									<Text as="h2" type="label" color="secondary">
+										{day}
+										{dayEvents.length > 0 && (
+											<Text type="supporting" color="secondary">
+												{' · '}
+												{dayEvents.join(', ')}
+											</Text>
+										)}
 									</Text>
-								)}
-							</Text>
-						}
-					>
-						{dayRuns.map((run) => (
-							<RunRow
-								key={run.folder}
-								run={run}
-								// Only days with a video make room for frames, so days of practice runs stay compact
-								hasThumbnail={hasVideo}
-								hasStorage={hasStorage}
-								upload={upload}
-								isOpening={run.folder === opening?.folder}
-								onOpen={onOpen}
-							/>
-						))}
-					</List>
-				);
-			})}
+								}
+							>
+								{dayRuns.map((run) => (
+									<RunRow
+										key={run.folder}
+										run={run}
+										// Only days with a video make room for frames, so days of practice runs stay compact
+										hasThumbnail={hasVideo}
+										hasStorage={hasStorage}
+										upload={upload}
+										isOpening={run.folder === opening?.folder}
+										onOpen={onOpen}
+									/>
+								))}
+							</List>
+						);
+					})}
+				</VStack>
+			</AppContextMenu>
 		</VStack>
 	);
 }

@@ -30,6 +30,15 @@ A Cloud dashboard link SHALL show the owning team's name centered in the preview
 - **WHEN** a chat app fetches the preview without signing in
 - **THEN** the image shows the team name and Studio branding, without the team number, dashboard name, entry name, pane layout, or sharer
 
+### Requirement: Log link preview
+
+A link to a run or file in a team's storage SHALL show what it points to centered in the preview, with "Shared run", "Shared file", or "Shared folder" in the upper-left corner and the Studio logo and wordmark in the lower-left corner like Cloud dashboard links. A run MUST show as its match or start time, and a file as its name under its run. Previews SHALL be made from the link alone, without reaching storage or Cloud, so they MUST NOT show the team or anything not in the link.
+
+#### Scenario: Paste a link to a match
+
+- **WHEN** a chat app fetches the preview of `https://doglog.studio/logs/2027/CAPH/Q18/stands.mp4`
+- **THEN** the image shows "CAPH Q18" with `stands.mp4` under it, labeled "Shared file"
+
 ### Requirement: Preview appearance
 
 Preview images SHALL be 1200 by 630 pixels, in dark mode with the default theme color, since they can't know the viewer's theme. Link previewers MUST be told to show them as large images.
@@ -42,7 +51,7 @@ Preview images SHALL be 1200 by 630 pixels, in dark mode with the default theme 
 
 ### Requirement: Privacy
 
-Link previews SHALL be made from public metadata without decrypting dashboard data. Dashboard links MUST NOT be stored or logged by the servers that make their previews. Opening a Cloud dashboard link MUST NOT publish a dashboard to Cloud or a robot.
+Link previews SHALL be made from public metadata without decrypting dashboard data. Dashboard and log links MUST NOT be stored or logged by the servers that make their previews. Opening a Cloud dashboard link MUST NOT publish a dashboard to Cloud or a robot.
 
 #### Scenario: Preview a link
 

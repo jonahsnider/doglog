@@ -106,9 +106,10 @@ fn take_opened_log(window: WebviewWindow, opened_log: State<OpenedLog>) -> Optio
     opened_log.0.lock().unwrap().remove(window.label())
 }
 
-/// The dashboard ID from the last `doglog://shared/<dashboard-id>` link sent to each window, until its frontend takes it
+/// The page from the last `doglog://shared/<dashboard-id>` or `doglog://logs/<path>` link sent to each window, ex.
+/// `/logs/2027/CAPH/Q18`, until its frontend takes it
 #[derive(Default)]
-struct OpenedDashboardLink(Mutex<HashMap<String, String>>);
+struct OpenedLink(Mutex<HashMap<String, String>>);
 
 /// Handle a `doglog://` deep link the OS asked Studio to open
 fn handle_deep_link(app: &AppHandle, url: &tauri::Url) {
@@ -116,16 +117,13 @@ fn handle_deep_link(app: &AppHandle, url: &tauri::Url) {
         return;
     }
     match url.host_str() {
-        Some("shared") => {
-            let dashboard_id = url.path().trim_start_matches('/').to_owned();
+        Some(host @ ("shared" | "logs")) => {
+            // Still percent-encoded, the frontend's routes decode it
+            let page = format!("/{host}{}", url.path());
             let label = new_window::last_focused(app);
-            app.state::<OpenedDashboardLink>()
-                .0
-                .lock()
-                .unwrap()
-                .insert(label.clone(), dashboard_id);
+            app.state::<OpenedLink>().0.lock().unwrap().insert(label.clone(), page);
             // Before the frontend is listening this is dropped, it takes the link when it starts instead
-            let _ = app.emit_to(label, "dashboard-link-opened", ());
+            let _ = app.emit_to(label, "link-opened", ());
         }
         Some("sign-in") => cloud_sign_in::forward_link(app, url),
         Some("open") => {
@@ -172,7 +170,7 @@ fn open_log_url_deep_link(app: &AppHandle, url: String) {
 }
 
 #[tauri::command]
-fn take_opened_dashboard_link(window: WebviewWindow, opened_link: State<OpenedDashboardLink>) -> Option<String> {
+fn take_opened_link(window: WebviewWindow, opened_link: State<OpenedLink>) -> Option<String> {
     opened_link.0.lock().unwrap().remove(window.label())
 }
 
@@ -427,7 +425,7 @@ pub fn run() -> ExitCode {
         .plugin(window_state::plugin())
         .manage(OpenedLog::default())
         .manage(WindowHasSource::default())
-        .manage(OpenedDashboardLink::default())
+        .manage(OpenedLink::default())
         .manage(camera_stream::ActiveCameraStreams::default())
         .manage(log_url::ActiveUrlDownloads::default())
         .manage(sync::RobotConnection::default())
@@ -457,11 +455,7 @@ pub fn run() -> ExitCode {
                 log_url::cancel_for_window(app, window.label());
                 app.state::<OpenedLog>().0.lock().unwrap().remove(window.label());
                 app.state::<WindowHasSource>().0.lock().unwrap().remove(window.label());
-                app.state::<OpenedDashboardLink>()
-                    .0
-                    .lock()
-                    .unwrap()
-                    .remove(window.label());
+                app.state::<OpenedLink>().0.lock().unwrap().remove(window.label());
             }
             _ => {}
         })
@@ -473,7 +467,7 @@ pub fn run() -> ExitCode {
             cloud_sign_in::macos::native_passkey,
             set_window_has_source,
             set_crash_report_identity,
-            take_opened_dashboard_link,
+            take_opened_link,
             read_file,
             read_file_range,
             read_log,

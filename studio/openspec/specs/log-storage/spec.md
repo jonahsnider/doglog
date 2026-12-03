@@ -280,6 +280,26 @@ The Logs page SHALL have a Files view of the folders and files in the team's sto
 - **WHEN** a member drags it to the right run's folder in Files
 - **THEN** the log moves there, and the timeline shows it in the right run
 
+### Requirement: Link to a run or file
+
+Members SHALL be able to copy a link to a run in storage, or to any folder or file in Files, from its menu. Links MUST name the path relative to the root folder, ex. `https://doglog.studio/logs/2027/CAPH/Q18`, without credentials. Opening a link to a run or log SHALL open it like the timeline does, and a link to anything else SHALL show its folder in Files. Signed-out users MUST sign in first, and a link to something moved, deleted, or from another team MUST say it couldn't be opened.
+
+#### Scenario: Share a match with a teammate
+
+- **GIVEN** CAPH Q18 is in the team's storage
+- **WHEN** a member copies its link and a teammate opens it
+- **THEN** the teammate's Studio opens CAPH Q18's logs
+
+#### Scenario: Link to a video
+
+- **WHEN** a teammate opens a link to `2027/CAPH/Q18/stands.mp4`
+- **THEN** Files shows the `2027/CAPH/Q18` folder
+
+#### Scenario: Run only on this computer
+
+- **GIVEN** CAPH Q19 was synced but isn't uploaded yet
+- **THEN** its menu doesn't offer to copy a link
+
 ### Requirement: Upload logs and videos
 
 Members SHALL be able to upload logs and videos by dropping them on the timeline or choosing them. Logs MUST upload without asking, to the run folder their file names call for. For a video, Studio MUST suggest the run whose log was enabled when it was recorded, from its capture time, and start its sync from that time, which the user MUST confirm or change. When no run fits clearly, the video MUST go in Unsorted. Linking a video in Unsorted to a run later MUST move it into the run's folder.

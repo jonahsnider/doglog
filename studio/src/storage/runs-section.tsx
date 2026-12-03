@@ -50,6 +50,7 @@ export function RunsSection({
 	localRuns,
 	view,
 	onView,
+	folder,
 	adding,
 	onAdd,
 	onOpen,
@@ -57,6 +58,8 @@ export function RunsSection({
 	localRuns: readonly Run[];
 	view: RunsView;
 	onView: (view: RunsView) => void;
+	/** The folder Files starts in */
+	folder?: string | undefined;
 	adding: AddFiles | undefined;
 	onAdd: (add: AddFiles | undefined) => void;
 	onOpen: (run: Run) => Promise<void>;
@@ -149,7 +152,7 @@ export function RunsSection({
 			{view === 'files' && reachable ? (
 				<VStack gap={4}>
 					{viewControl}
-					<FilesView files={listing.data?.files ?? []} />
+					<FilesView files={listing.data?.files ?? []} initialFolder={folder} />
 				</VStack>
 			) : (
 				<div

@@ -12,13 +12,14 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CloudRouteImport } from './routes/cloud'
 import { Route as DesktopSignInRouteImport } from './routes/desktop-sign-in'
-import { Route as LogsRouteImport } from './routes/logs'
 import { Route as OpenRouteImport } from './routes/open'
 import { Route as RobotEditorRouteImport } from './routes/robot-editor'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TuningRouteImport } from './routes/tuning'
 import { Route as DashboardsDashboardIdRouteImport } from './routes/dashboards.$dashboardId'
 import { Route as ImportLinkRouteImport } from './routes/import.$link'
+import { Route as LogsIndexRouteImport } from './routes/logs.index'
+import { Route as LogsSplatRouteImport } from './routes/logs.$'
 import { Route as SharedDashboardIdRouteImport } from './routes/shared.$dashboardId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -34,11 +35,6 @@ const CloudRoute = CloudRouteImport.update({
 const DesktopSignInRoute = DesktopSignInRouteImport.update({
   id: '/desktop-sign-in',
   path: '/desktop-sign-in',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LogsRoute = LogsRouteImport.update({
-  id: '/logs',
-  path: '/logs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OpenRoute = OpenRouteImport.update({
@@ -71,6 +67,16 @@ const ImportLinkRoute = ImportLinkRouteImport.update({
   path: '/import/$link',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LogsIndexRoute = LogsIndexRouteImport.update({
+  id: '/logs/',
+  path: '/logs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LogsSplatRoute = LogsSplatRouteImport.update({
+  id: '/logs/$',
+  path: '/logs/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SharedDashboardIdRoute = SharedDashboardIdRouteImport.update({
   id: '/shared/$dashboardId',
   path: '/shared/$dashboardId',
@@ -81,41 +87,44 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/cloud': typeof CloudRoute
   '/desktop-sign-in': typeof DesktopSignInRoute
-  '/logs': typeof LogsRoute
   '/open': typeof OpenRoute
   '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
   '/tuning': typeof TuningRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/import/$link': typeof ImportLinkRoute
+  '/logs/$': typeof LogsSplatRoute
   '/shared/$dashboardId': typeof SharedDashboardIdRoute
+  '/logs/': typeof LogsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/cloud': typeof CloudRoute
   '/desktop-sign-in': typeof DesktopSignInRoute
-  '/logs': typeof LogsRoute
   '/open': typeof OpenRoute
   '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
   '/tuning': typeof TuningRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/import/$link': typeof ImportLinkRoute
+  '/logs/$': typeof LogsSplatRoute
   '/shared/$dashboardId': typeof SharedDashboardIdRoute
+  '/logs': typeof LogsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/cloud': typeof CloudRoute
   '/desktop-sign-in': typeof DesktopSignInRoute
-  '/logs': typeof LogsRoute
   '/open': typeof OpenRoute
   '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
   '/tuning': typeof TuningRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/import/$link': typeof ImportLinkRoute
+  '/logs/$': typeof LogsSplatRoute
   '/shared/$dashboardId': typeof SharedDashboardIdRoute
+  '/logs/': typeof LogsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -123,54 +132,58 @@ export interface FileRouteTypes {
     | '/'
     | '/cloud'
     | '/desktop-sign-in'
-    | '/logs'
     | '/open'
     | '/robot-editor'
     | '/settings'
     | '/tuning'
     | '/dashboards/$dashboardId'
     | '/import/$link'
+    | '/logs/$'
     | '/shared/$dashboardId'
+    | '/logs/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/cloud'
     | '/desktop-sign-in'
-    | '/logs'
     | '/open'
     | '/robot-editor'
     | '/settings'
     | '/tuning'
     | '/dashboards/$dashboardId'
     | '/import/$link'
+    | '/logs/$'
     | '/shared/$dashboardId'
+    | '/logs'
   id:
     | '__root__'
     | '/'
     | '/cloud'
     | '/desktop-sign-in'
-    | '/logs'
     | '/open'
     | '/robot-editor'
     | '/settings'
     | '/tuning'
     | '/dashboards/$dashboardId'
     | '/import/$link'
+    | '/logs/$'
     | '/shared/$dashboardId'
+    | '/logs/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CloudRoute: typeof CloudRoute
   DesktopSignInRoute: typeof DesktopSignInRoute
-  LogsRoute: typeof LogsRoute
   OpenRoute: typeof OpenRoute
   RobotEditorRoute: typeof RobotEditorRoute
   SettingsRoute: typeof SettingsRoute
   TuningRoute: typeof TuningRoute
   DashboardsDashboardIdRoute: typeof DashboardsDashboardIdRoute
   ImportLinkRoute: typeof ImportLinkRoute
+  LogsSplatRoute: typeof LogsSplatRoute
   SharedDashboardIdRoute: typeof SharedDashboardIdRoute
+  LogsIndexRoute: typeof LogsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -194,13 +207,6 @@ declare module '@tanstack/react-router' {
       path: '/desktop-sign-in'
       fullPath: '/desktop-sign-in'
       preLoaderRoute: typeof DesktopSignInRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/logs': {
-      id: '/logs'
-      path: '/logs'
-      fullPath: '/logs'
-      preLoaderRoute: typeof LogsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/open': {
@@ -245,6 +251,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ImportLinkRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/logs/': {
+      id: '/logs/'
+      path: '/logs'
+      fullPath: '/logs/'
+      preLoaderRoute: typeof LogsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/logs/$': {
+      id: '/logs/$'
+      path: '/logs/$'
+      fullPath: '/logs/$'
+      preLoaderRoute: typeof LogsSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/shared/$dashboardId': {
       id: '/shared/$dashboardId'
       path: '/shared/$dashboardId'
@@ -259,14 +279,15 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CloudRoute: CloudRoute,
   DesktopSignInRoute: DesktopSignInRoute,
-  LogsRoute: LogsRoute,
   OpenRoute: OpenRoute,
   RobotEditorRoute: RobotEditorRoute,
   SettingsRoute: SettingsRoute,
   TuningRoute: TuningRoute,
   DashboardsDashboardIdRoute: DashboardsDashboardIdRoute,
   ImportLinkRoute: ImportLinkRoute,
+  LogsSplatRoute: LogsSplatRoute,
   SharedDashboardIdRoute: SharedDashboardIdRoute,
+  LogsIndexRoute: LogsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

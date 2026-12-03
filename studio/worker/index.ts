@@ -1,10 +1,25 @@
-// Missing assets return 404 while client-side routes serve `index.html`. Shared links get team-only preview images.
+// Missing assets return 404 while client-side routes serve `index.html`. Shared links get their own preview images.
 import { handleTunnelRequest } from '@sentry/core';
 import { sentryDsn, sentryTunnelPath } from '../src/lib/sentry-config.ts';
 import { dashboardIdPattern } from '../src/link-previews/dashboard-link-preview.ts';
+import { logLinkTarget } from '../src/link-previews/log-link-preview.ts';
 
 const linkPrefix = '/shared/';
 const maxEnvelopeBytes = 2 * 1024 * 1024;
+
+/** The preview image for a dashboard link or a link to a run or file in storage */
+function previewImageUrl(pathname: string): string | undefined {
+	if (pathname.startsWith(linkPrefix)) {
+		const dashboardId = pathname.slice(linkPrefix.length).replace(/\/$/u, '');
+		return dashboardIdPattern.test(dashboardId)
+			? `https://cloud.doglog.dev/dashboard-links/${dashboardId}/preview.png`
+			: undefined;
+	}
+	const path = logLinkTarget(pathname);
+	return path === undefined
+		? undefined
+		: `https://cloud.doglog.dev/log-links/preview.png?${new URLSearchParams({ path })}`;
+}
 
 function isMissingAsset(request: Request, url: URL): boolean {
 	if (url.pathname.startsWith('/assets/')) {
@@ -42,18 +57,15 @@ export default {
 
 		// The app's `index.html`, which routes the path on the client
 		const page = await env.ASSETS.fetch(new Request(new URL('/', url), { method: request.method }));
-		if (!url.pathname.startsWith(linkPrefix)) {
-			return page;
-		}
-		const dashboardId = url.pathname.slice(linkPrefix.length).replace(/\/$/u, '');
-		if (!dashboardIdPattern.test(dashboardId)) {
+		const image = previewImageUrl(url.pathname);
+		if (image === undefined) {
 			return page;
 		}
 
 		return new HTMLRewriter()
 			.on('meta[property="og:image"]', {
 				element(element) {
-					element.setAttribute('content', `https://cloud.doglog.dev/dashboard-links/${dashboardId}/preview.png`);
+					element.setAttribute('content', image);
 				},
 			})
 			.transform(page);

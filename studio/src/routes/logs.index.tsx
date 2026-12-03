@@ -30,7 +30,11 @@ import { type Run, groupRuns, runSquares } from '@/sync/runs';
 import { type SyncFolder, usePlannedLogs, useSyncFolder, useSyncStatus } from '@/sync/sync';
 import { updateSyncSettings, useSyncSettings } from '@/sync/sync-settings';
 
-export const Route = createFileRoute('/logs')({
+export const Route = createFileRoute('/logs/')({
+	// A folder to show in Files, from a link to a folder or a file that isn't a log
+	validateSearch: (search: Record<string, unknown>): { folder?: string } => ({
+		folder: typeof search['folder'] === 'string' ? search['folder'] : undefined,
+	}),
 	component: Logs,
 });
 
@@ -75,7 +79,8 @@ function Logs() {
 /** The team's runs in the web app, which can't copy from the robot */
 function WebLogs() {
 	const navigate = useNavigate();
-	const [view, setView] = useState<RunsView>('runs');
+	const { folder: linkedFolder } = Route.useSearch();
+	const [view, setView] = useState<RunsView>(linkedFolder === undefined ? 'runs' : 'files');
 	const [adding, setAdding] = useState<AddFiles>();
 	return (
 		<UtilityPage title="Logs" actions={view === 'runs' && <UploadButton onAdd={setAdding} />}>
@@ -93,6 +98,7 @@ function WebLogs() {
 					localRuns={[]}
 					view={view}
 					onView={setView}
+					folder={linkedFolder}
 					adding={adding}
 					onAdd={setAdding}
 					onOpen={async (run) => {
@@ -123,7 +129,8 @@ function SyncOverview() {
 	const storage = useTeamStorage();
 	const reachable = useCanReachStorage();
 	const navigate = useNavigate();
-	const [view, setView] = useState<RunsView>('runs');
+	const { folder: linkedFolder } = Route.useSearch();
+	const [view, setView] = useState<RunsView>(linkedFolder === undefined ? 'runs' : 'files');
 	const [adding, setAdding] = useState<AddFiles>();
 
 	const saved = new Map(folder?.logs.map((log) => [log.name, log.size]));
@@ -243,6 +250,7 @@ function SyncOverview() {
 					localRuns={localRuns}
 					view={view}
 					onView={setView}
+					folder={linkedFolder}
 					adding={adding}
 					onAdd={setAdding}
 					onOpen={open}
