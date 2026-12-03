@@ -1,6 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import { createDashboard, deleteDashboard, getDashboard, undoDashboard } from '@/dashboards/dashboards';
-import { dropDashboardEntry, splitDashboardPane } from '@/dashboards/panes';
+import { dropDashboardEntry } from '@/dashboards/entry-drop';
+import { splitDashboardPane } from '@/dashboards/panes';
 import { DataSet } from '@/data/data-set';
 import { setActiveData } from '@/data/data-store';
 import { groupEntries } from '@/entries/edited-widget';
@@ -54,4 +55,31 @@ test('dropping a collapsed group adds only new compatible entries in one undo st
 	undoDashboard(id);
 	await Promise.resolve();
 	expect(bound()).toEqual(['/Arm/Angle']);
+});
+
+test('dropping a group on an empty pane shows the default widget of most of its entries', async ({
+	onTestFinished,
+}) => {
+	const data = new DataSet(() => {});
+	data.addEntry('/Arm/Aliases', 'string[]');
+	data.addEntry('/Arm/Angle', 'double');
+	data.addEntry('/Arm/Enabled', 'boolean');
+	setActiveData(data);
+
+	const pane = createPane();
+	const { id } = createDashboard('top', { layout: pane });
+	onTestFinished(() => {
+		deleteDashboard(id);
+		setActiveData(undefined);
+	});
+	const view = entryTreeView(buildEntryTree(data.snapshot.list), [], '');
+	const group = groupEntries(view.items).get('/Arm')!;
+	// The table the first entry would be shown in isn't what most of them would be
+	expect(group[0]?.name).toBe('/Arm/Aliases');
+
+	dropDashboardEntry(id, { name: '/Arm', group }, { paneId: pane.id });
+	await Promise.resolve();
+	const widget = findPane(getDashboard(id)!.layout, pane.id)?.widget;
+	expect(widget?.type).toBe('graph');
+	expect(widgetBindings(widget).map(({ name }) => name)).toEqual(['/Arm/Angle', '/Arm/Enabled']);
 });

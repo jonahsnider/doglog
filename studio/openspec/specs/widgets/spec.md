@@ -117,6 +117,22 @@ Users SHALL be able to bind an entry by dragging it from the entry browser onto 
 - **WHEN** the user drags `/Arm/Angle` onto it from the entry browser or another widget
 - **THEN** the widget shows `/Arm/Angle` twice
 
+### Requirement: Drop entries on empty panes
+
+Dropping an entry on an empty pane SHALL show the entry's default widget there, the same one double-clicking it adds. A group MUST use the default widget of most of its entries, the first entry's on ties, and bind the entries under it that widget can show. While dragged over an empty pane, the pane MUST say which widget it will show. An entry dragged out of a widget MUST be moved out of it, like dropping it on another widget.
+
+#### Scenario: Drop on an empty pane
+
+- **GIVEN** an empty pane
+- **WHEN** the user drags a `struct:Pose2d` entry onto it
+- **THEN** the pane shows a field widget bound to the entry
+
+#### Scenario: Drop a group on an empty pane
+
+- **GIVEN** an empty pane and an `Arm` group with a `string[]` entry, a `double` entry, and a `boolean` entry
+- **WHEN** the user drags `Arm` onto the pane
+- **THEN** the pane shows a graph bound to the `double` and `boolean` entries
+
 ### Requirement: Drag entries out of widgets
 
 The part of a widget that shows an entry, such as a table column header or swerve legend item, SHALL be draggable. Dropping it on another entry of the same widget MUST move it to that entry's position, and dropping it on another widget MUST move it after that widget's entries. Rows whose other parts have their own interactions, such as selecting values, MUST be dragged by the entry name. Widgets that don't show entries individually, such as the console, are exempt.

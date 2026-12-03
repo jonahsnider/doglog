@@ -296,7 +296,7 @@ export function PaneView({
 				</div>
 				<div {...stylex.props(styles.content)}>
 					{widget === undefined ? (
-						<AddWidgetPrompt onAdd={setWidget} focused={focused} />
+						<AddWidgetPrompt paneId={pane.id} onAdd={setWidget} focused={focused} />
 					) : type ? (
 						<WidgetView dashboardId={dashboardId} paneId={pane.id} type={type} bindings={bindings} options={options} />
 					) : (

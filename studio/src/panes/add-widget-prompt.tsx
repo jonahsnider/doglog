@@ -8,9 +8,12 @@ import {
 	spacingVars,
 	textSizeVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
+import { useDroppable } from '@dnd-kit/react';
 import * as stylex from '@stylexjs/stylex';
 import { useHotkeys } from '@tanstack/react-hotkeys';
 import { InlineShortcut } from '@/components/shortcut';
+import { type EntryDropData, entryDragType } from '@/entries/drag';
+import { DropFeedback } from '@/panes/drop-feedback';
 import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
 import { getWidgetType, widgetTypes } from '@/widgets/registry';
 import type { WidgetType } from '@/widgets/widget-type';
@@ -21,6 +24,7 @@ const narrow = '@container add-widget (width < 20rem)';
 const tiny = '@container add-widget (height < 11rem)';
 
 const styles = stylex.create({
+	view: { position: 'relative', height: '100%' },
 	prompt: {
 		display: 'flex',
 		flexDirection: 'column',
@@ -98,47 +102,66 @@ const styles = stylex.create({
 	},
 });
 
-/** Shown in empty panes, its hotkeys only work while the pane is focused */
-export function AddWidgetPrompt({ onAdd, focused }: { onAdd: (type: WidgetType) => void; focused: boolean }) {
+/**
+ * Shown in empty panes, its hotkeys only work while the pane is focused. Entries dropped on it show their default
+ * widget, see `dropDashboardEntry()`.
+ */
+export function AddWidgetPrompt({
+	paneId,
+	onAdd,
+	focused,
+}: {
+	paneId: string;
+	onAdd: (type: WidgetType) => void;
+	focused: boolean;
+}) {
 	const swipe = usePaneSidebarSwipe();
+	const { ref } = useDroppable<EntryDropData>({
+		id: paneId,
+		accept: (draggable) => draggable.type === entryDragType,
+		data: { paneId },
+	});
 	useHotkeys(
 		widgetTypes.flatMap((type) => (type.hotkey ? [{ hotkey: type.hotkey, callback: () => onAdd(type) }] : [])),
 		{ enabled: focused },
 	);
 
 	return (
-		<div
-			{...swipe}
-			{...stylex.props(styles.prompt)}
-			onDoubleClick={(event) => {
-				// Double-clicking a widget tile shouldn't also add the default widget
-				if (!(event.target instanceof Element && event.target.closest('button'))) {
-					onAdd(getWidgetType('graph')!);
-				}
-			}}
-		>
-			<div {...stylex.props(styles.title)}>
-				<Heading level={2}>Add widget</Heading>
+		<div ref={ref} {...stylex.props(styles.view)}>
+			<div
+				{...swipe}
+				{...stylex.props(styles.prompt)}
+				onDoubleClick={(event) => {
+					// Double-clicking a widget tile shouldn't also add the default widget
+					if (!(event.target instanceof Element && event.target.closest('button'))) {
+						onAdd(getWidgetType('graph')!);
+					}
+				}}
+			>
+				<div {...stylex.props(styles.title)}>
+					<Heading level={2}>Add widget</Heading>
+				</div>
+				<div {...stylex.props(styles.grid)}>
+					{widgetTypes.map((type) => (
+						<button
+							key={type.id}
+							type="button"
+							aria-label={type.name}
+							{...stylex.props(styles.tile)}
+							onClick={() => onAdd(type)}
+						>
+							<span {...stylex.props(styles.preview)}>
+								<type.icon {...stylex.props(styles.icon)} />
+							</span>
+							<span {...stylex.props(styles.label)}>
+								<span>{type.name}</span>
+								{type.hotkey && <InlineShortcut hotkey={type.hotkey} />}
+							</span>
+						</button>
+					))}
+				</div>
 			</div>
-			<div {...stylex.props(styles.grid)}>
-				{widgetTypes.map((type) => (
-					<button
-						key={type.id}
-						type="button"
-						aria-label={type.name}
-						{...stylex.props(styles.tile)}
-						onClick={() => onAdd(type)}
-					>
-						<span {...stylex.props(styles.preview)}>
-							<type.icon {...stylex.props(styles.icon)} />
-						</span>
-						<span {...stylex.props(styles.label)}>
-							<span>{type.name}</span>
-							{type.hotkey && <InlineShortcut hotkey={type.hotkey} />}
-						</span>
-					</button>
-				))}
-			</div>
+			<DropFeedback paneId={paneId} />
 		</div>
 	);
 }

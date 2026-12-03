@@ -9,6 +9,7 @@ import type { Draggable, Droppable } from '@dnd-kit/dom';
 import { useDragOperation } from '@dnd-kit/react';
 import * as stylex from '@stylexjs/stylex';
 import { getEntry } from '@/data/data-store';
+import { droppedWidget } from '@/dashboards/entry-drop';
 import { formatEntryType } from '@/data/samples';
 import {
 	droppedEntryName,
@@ -18,6 +19,7 @@ import {
 	isEntryDrag,
 } from '@/entries/drag';
 import { boundEntryCount, maxWidgetEntries, unboundEntryNames, widgetEntryLimitMessage } from '@/widgets/bindings';
+import { getWidgetType } from '@/widgets/registry';
 import { acceptsDrop, type WidgetBinding, type WidgetType } from '@/widgets/widget-type';
 
 type ReorderPosition = { left: number; top: number; width: number; height: number };
@@ -65,15 +67,20 @@ const styles = stylex.create({
 	}),
 });
 
-/** Shows where a dragged entry will go: a message over the widget about dropping it, or a line where it's reordered to */
+const noBindings: readonly WidgetBinding[] = [];
+
+/**
+ * Shows where a dragged entry will go: a message over the widget about dropping it, or a line where it's reordered to.
+ * Without a widget, the message says which widget the pane will show.
+ */
 export function DropFeedback({
 	paneId,
 	type,
-	bindings,
+	bindings = noBindings,
 }: {
 	paneId: string;
-	type: WidgetType;
-	bindings: readonly WidgetBinding[];
+	type?: WidgetType | undefined;
+	bindings?: readonly WidgetBinding[];
 }) {
 	const { source, target } = useDragOperation<
 		EntryDragData | EntryDropData,
@@ -96,7 +103,7 @@ export function DropFeedback({
 		return undefined;
 	}
 
-	const { accepted, message } = entryDropFeedback(type, dragged, bindings);
+	const { accepted, message } = type ? entryDropFeedback(type, dragged, bindings) : emptyPaneDropFeedback(dragged);
 	return <div {...stylex.props(styles.feedback, accepted ? styles.accepted : styles.rejected)}>{message}</div>;
 }
 
@@ -131,6 +138,32 @@ function entryDropFeedback(type: WidgetType, dragged: EntryDragData, bindings: r
 			: entry
 				? `${type.name} doesn't accept ${formatEntryType(entry.type)} entries`
 				: `${type.name} doesn't accept ${name}`,
+	};
+}
+
+function emptyPaneDropFeedback(dragged: EntryDragData) {
+	const widget = droppedWidget(dragged);
+	const type = widget && getWidgetType(widget.type);
+	if (!type) {
+		return {
+			accepted: false,
+			message: dragged.group ? 'No widget can show the entries in this group' : `No widget can show ${dragged.name}`,
+		};
+	}
+	if (!dragged.group) {
+		return { accepted: true, message: `Drop to show ${dragged.field ?? dragged.name} in ${type.name}` };
+	}
+	const count = droppedGroupNames(type, dragged.group).length;
+	if (count > maxWidgetEntries) {
+		return { accepted: false, message: widgetEntryLimitMessage };
+	}
+	return {
+		accepted: true,
+		// Widgets that don't take entries, ex. a controller's, show the group instead
+		message:
+			count === 0
+				? `Drop to show ${type.name}`
+				: `Drop to show ${count} ${count === 1 ? 'entry' : 'entries'} in ${type.name}`,
 	};
 }
 

@@ -1,6 +1,6 @@
 import { createContext } from 'react';
 import { toastManager } from '@/components/toast';
-import { addEntries, dropEntry, type EntryDrop, widgetBindings, WidgetEntryLimitError } from '@/widgets/bindings';
+import { addEntries, widgetBindings, WidgetEntryLimitError } from '@/widgets/bindings';
 import {
 	createDashboard,
 	type Dashboard,
@@ -14,7 +14,6 @@ import {
 import { focusPane, zoomPane } from '@/dashboards/pane-state';
 import { allowsLayout } from '@/dashboards/unlisted';
 import { canShareDashboards, placeDashboard, shareDashboards } from '@/dashboards/sharing';
-import { getEntry } from '@/data/data-store';
 import { isMobileLayout } from '@/lib/mobile-layout';
 import {
 	canJoinLayouts,
@@ -36,9 +35,8 @@ import {
 	type Widget,
 } from '@/panes/layout';
 import { getWidgetType } from '@/widgets/registry';
-import { optionValues, setWidgetOption, withInitialOptions } from '@/widgets/options';
-import { droppedEntryName, droppedGroupNames, type EntryDragData } from '@/entries/drag';
-import { acceptsDrop, bindsEntries } from '@/widgets/widget-type';
+import { optionValues, withInitialOptions } from '@/widgets/options';
+import { bindsEntries } from '@/widgets/widget-type';
 
 /** The layout of the dashboard showing a widget, so widgets can follow others, see `WidgetProps.layout` */
 export const DashboardLayoutContext = createContext<PaneNode>(createPane());
@@ -64,30 +62,6 @@ function updateDashboardEntries(id: string, update: (dashboard: Dashboard) => Da
 		}
 		toastManager.add({ type: 'warning', title: 'Couldn’t add to widget', description: error.message });
 	}
-}
-
-/**
- * Bind the entries dropped on a pane's widget, or pick its option when a single entry is dropped (see `optionFromEntry`).
- */
-export function dropDashboardEntry(id: string, dragged: EntryDragData, to: EntryDrop): void {
-	updateLayout(id, (layout) => {
-		const widget = findPane(layout, to.paneId)?.widget;
-		const type = widget && getWidgetType(widget.type);
-		if (!type) {
-			return layout;
-		}
-		if (dragged.group) {
-			return addEntries(layout, to.paneId, droppedGroupNames(type, dragged.group));
-		}
-		const name = droppedEntryName(type, dragged);
-		if (!acceptsDrop(type, name, getEntry(name))) {
-			return layout;
-		}
-		const { paneId, bindingId } = dragged;
-		const from = paneId !== undefined && bindingId !== undefined ? { paneId, bindingId } : undefined;
-		const option = type.optionFromEntry?.(name);
-		return option ? setWidgetOption(layout, to.paneId, option.id, option.value) : dropEntry(layout, { name, from }, to);
-	});
 }
 
 /** The pane that keyboard shortcuts act on, the first pane if the focused pane is gone */

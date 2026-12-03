@@ -1,5 +1,5 @@
 import type { MenuAction, MenuEntry } from '@/components/app-context-menu';
-import { dropDashboardEntry } from '@/dashboards/panes';
+import { dropDashboardEntry } from '@/dashboards/entry-drop';
 import { getDashboard } from '@/dashboards/dashboards';
 import { toastManager } from '@/components/toast';
 import { type Entry, getVisibleEntry } from '@/data/data-store';
