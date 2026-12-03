@@ -4,6 +4,10 @@
 		"path": "dist/assets/startup-*.js"
 	},
 	{
+		"name": "Embed startup chunk",
+		"path": "dist/embed/assets/startup-*.js"
+	},
+	{
 		"name": "Loro WASM",
 		"path": "dist/assets/loro_wasm_bg-*.wasm"
 	},
