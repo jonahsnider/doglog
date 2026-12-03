@@ -20,7 +20,7 @@ const styles = stylex.create({
 		alignItems: 'center',
 		gap: spacingVars['--spacing-1-5'],
 		height: 28,
-		paddingInline: '1.125rem',
+		paddingInline: spacingVars['--spacing-2'],
 	},
 	rows: {
 		minHeight: 0,

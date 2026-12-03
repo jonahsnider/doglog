@@ -1,0 +1,25 @@
+[data-entry-row] {
+	padding-inline-end: calc(var(--spacing-1) + var(--size-element-sm) + var(--spacing-1-5));
+
+	& > [data-entry-actions] {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-end: var(--spacing-1);
+		display: flex;
+		align-items: center;
+		transition: opacity calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard);
+	}
+
+	@media (hover: hover) {
+		&:not(:hover, :focus-within, :has(> [data-entry-actions] button[aria-expanded='true'])) {
+			padding-inline-end: var(--spacing-1);
+
+			& > [data-entry-actions] {
+				opacity: 0;
+				pointer-events: none;
+				/* Give the space back immediately without fading over the newly visible content. */
+				transition: none;
+			}
+		}
+	}
+}

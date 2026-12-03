@@ -673,6 +673,8 @@ The entry row's menu SHALL offer **Add to widget…** alongside **Add to dashboa
 
 The row's `…` button SHALL open the same actions as the context menu. On devices that support hover, it SHALL show while the row is hovered, focused, or its menu is open. On devices without hover, it SHALL always show. Only the button of the row focused last SHALL be a tab stop, so the tree adds one tab stop at most.
 
+The row's name and value SHALL use the button's space while it is hidden. When the button is visible, it MUST NOT cover the name or value.
+
 #### Scenario: Open actions while editing
 
 - **GIVEN** the entry browser is editing a widget's entries

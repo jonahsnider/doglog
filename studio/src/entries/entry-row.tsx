@@ -17,21 +17,22 @@ import type { EntryTreeNode, EntryTreeRow } from '@/entries/tree';
 import { ContainsBoundMark, IndentGuides, PartialSourcesMark, RowIndicator, RowLabel } from '@/entries/entry-row-parts';
 import { entryRowMarker } from './markers.stylex';
 import { defaultWidget } from '@/widgets/registry';
+import './entry-row.css';
 
 // Use Astryx's visual tokens. Fixed-height, gapless rows keep virtual scroll offsets simple.
 // Tighter indents and type icons in place of empty chevron slots leave room for names and values.
 export const rowHeight = 28;
 
 const styles = stylex.create({
-	// Inset and rounded like the sidebar's items, with the leading icons lined up with the search box's
+	// The fill extends past the search field's edge; the first icon starts at that edge.
 	row: {
 		position: 'absolute',
-		insetInline: spacingVars['--spacing-2'],
+		insetInline: spacingVars['--spacing-1'],
 		display: 'flex',
 		alignItems: 'center',
 		gap: spacingVars['--spacing-1-5'],
 		borderRadius: radiusVars['--radius-element'],
-		paddingInlineEnd: '0.625rem',
+		paddingInlineEnd: spacingVars['--spacing-1'],
 		fontSize: typeScaleVars['--text-label-size'],
 		lineHeight: typeScaleVars['--text-label-leading'],
 		// Keep the ring inside the row so the scroller doesn't clip it at the top.
@@ -76,17 +77,6 @@ const styles = stylex.create({
 	entryLabel: {
 		minWidth: 'min(7.5rem, 65%)',
 		overflow: 'hidden',
-	},
-	actions: {
-		flexShrink: 0,
-		marginInlineEnd: `calc(-1 * ${spacingVars['--spacing-1-5']})`,
-		opacity: {
-			default: 0,
-			'@media (hover: none)': 1,
-			':is([aria-expanded=true])': 1,
-			[stylex.when.ancestor(':hover', entryRowMarker)]: 1,
-			[stylex.when.ancestor(':focus-within', entryRowMarker)]: 1,
-		},
 	},
 });
 
@@ -183,6 +173,7 @@ export const EntryRowView = memo(function EntryRowView({
 				render={check === 'partial' ? (props) => <div {...props} aria-checked="mixed" /> : undefined}
 				// Tells the tree which row has focus, see `EntryRows`
 				data-value={node.value}
+				data-entry-row=""
 				ref={ref}
 				{...focusOutlineProps.focusVisible(entryRowMarker, styles.row, dropTarget && styles.dropTarget, styles.entry)}
 				style={style}
@@ -198,16 +189,17 @@ export const EntryRowView = memo(function EntryRowView({
 				<PartialSourcesMark node={node} />
 				{node.children && <GroupMark path={node.value} />}
 				{entry && <EntryRowValue entry={entry} field={field} />}
-				<AppActionMenu
-					items={menuItems}
-					label="Entry actions"
-					accessibleLabel={`Actions for ${node.value}`}
-					// Only the focused row's button is a tab stop, so Tab doesn't stop at every row's
-					isFocusable={focused}
-					finalFocus={rowElement}
-					deferred={!menuReady}
-					triggerXstyle={styles.actions}
-				/>
+				<div data-entry-actions="">
+					<AppActionMenu
+						items={menuItems}
+						label="Entry actions"
+						accessibleLabel={`Actions for ${node.value}`}
+						// Only the focused row's button is a tab stop, so Tab doesn't stop at every row's
+						isFocusable={focused}
+						finalFocus={rowElement}
+						deferred={!menuReady}
+					/>
+				</div>
 			</TreeItem>
 		</AppContextMenu>
 	);
@@ -289,5 +281,5 @@ function EntryRowLabel({
 }
 
 function rowStyle(top: number, level: number) {
-	return { top, height: rowHeight, paddingInlineStart: 10 + (level - 1) * 12 };
+	return { top, height: rowHeight, paddingInlineStart: `calc(${spacingVars['--spacing-1']} + ${(level - 1) * 12}px)` };
 }

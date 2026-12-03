@@ -17,6 +17,8 @@ import { PartialEntriesContext } from '@/entries/entry-sources';
 import { entryBrowserMarker } from './markers.stylex';
 import type { EntryTreeNode } from '@/entries/tree';
 
+const guideStart = `calc(${spacingVars['--spacing-1']} + 0.4375rem)`;
+
 const styles = stylex.create({
 	partial: {
 		flexShrink: 0,
@@ -27,7 +29,7 @@ const styles = stylex.create({
 	guides: {
 		position: 'absolute',
 		insetBlock: 0,
-		insetInlineStart: '1.0625rem',
+		insetInlineStart: guideStart,
 		pointerEvents: 'none',
 		backgroundImage: `repeating-linear-gradient(to right, ${colorVars['--color-border']} 0 1px, transparent 1px 12px)`,
 		opacity: { default: 0, [stylex.when.ancestor(':hover', entryBrowserMarker)]: 1 },
@@ -64,8 +66,7 @@ const styles = stylex.create({
 	name: {
 		flex: 1,
 		minWidth: 0,
-		overflow: 'hidden',
-		textOverflow: 'ellipsis',
+		'--overflow-fade-width': `min(${spacingVars['--spacing-8']}, 50%)`,
 		whiteSpace: 'nowrap',
 	},
 	unsupported: {
@@ -89,7 +90,7 @@ export function IndentGuides({ level, active }: { level: number; active: number 
 					<span
 						aria-hidden
 						{...stylex.props(styles.activeGuide)}
-						style={{ insetInlineStart: 17 + (active - 1) * 12 }}
+						style={{ insetInlineStart: `calc(${guideStart} + ${(active - 1) * 12}px)` }}
 					/>
 				)}
 			</>
@@ -127,9 +128,10 @@ export function RowLabel({
 	unsupported: boolean;
 	bound: boolean;
 }) {
+	const nameStyle = stylex.props(styles.name, unsupported && styles.unsupported, bound && styles.bound);
 	return (
 		<Tooltip content={node.value} hasHoverIndication={false}>
-			<span {...stylex.props(styles.name, unsupported && styles.unsupported, bound && styles.bound)}>
+			<span {...nameStyle} className={`${nameStyle.className} overflow-fade`}>
 				{/* The tops of pinned and hidden entries and groups are labeled with their full paths */}
 				{node.label === node.value ? (
 					<EntryName name={node.value} ranges={highlights} />

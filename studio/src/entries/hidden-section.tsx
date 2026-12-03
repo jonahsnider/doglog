@@ -27,8 +27,8 @@ const styles = stylex.create({
 		alignItems: 'center',
 		gap: spacingVars['--spacing-1-5'],
 		height: 28,
-		marginInline: spacingVars['--spacing-2'],
-		paddingInline: '0.625rem',
+		marginInline: spacingVars['--spacing-1'],
+		paddingInline: spacingVars['--spacing-1'],
 		borderRadius: radiusVars['--radius-element'],
 		outline: 'none',
 		backgroundColor: {
