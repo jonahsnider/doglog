@@ -62,7 +62,7 @@ jobs:
         continue-on-error: true
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@v10.4.1
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           working-directory: studio/scripts/field3d
           cache-dependency-glob: uv.lock
