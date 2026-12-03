@@ -20,7 +20,7 @@ expression[@isGroup=Expression] {
 
 NumberLiteral { Number Unit? }
 
-EntryReference { Entry Unit? }
+EntryReference { (Entry | Path) Unit? }
 
 Variable { Identifier }
 
@@ -51,10 +51,12 @@ kw<term> { @specialize[@name={term}]<Identifier, term> }
 	space { $[ \t\r]+ }
 	lineEnd { "\n" | ";" }
 	Identifier { $[a-zA-Z_] $[a-zA-Z_0-9]* }
+	Path { Identifier ("." $[a-zA-Z_0-9]+)+ }
 	Number { (@digit+ ("." @digit*)? | "." @digit+) ($[eE] $[+\-]? @digit+)? }
 	Entry { "`" (![`\\\n] | "\\" ![\n])* "`" }
 	Unit { "[" ![\]\n]* "]" }
 	CompareOp { "<" | "<=" | ">" | ">=" | "==" | "!=" }
 	"(" ")" "," "=" "+" "-" "*" "/" "^" "!" "&&" "||"
 	@precedence { CompareOp, "=", "!" }
+	@precedence { Path, Identifier }
 }

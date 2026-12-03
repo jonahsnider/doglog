@@ -175,7 +175,11 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 			case 'name': {
 				const checked = names.get(expression.name);
 				if (checked === undefined) {
-					throw new CheckError('undefined-name', `\`${expression.name}\` isn't defined.`, expression);
+					throw new CheckError(
+						'undefined-name',
+						`\`${expression.name}\` isn't defined. Entries are written with dots, ex. Drive.Velocity, or in backticks.`,
+						expression,
+					);
 				}
 				return checked;
 			}

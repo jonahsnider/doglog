@@ -1,7 +1,7 @@
 [
 	{
 		"name": "tracking-error-in-inches",
-		"formula": "abs(`/Arm/Position` - `/Arm/Target`) - 2[in]",
+		"formula": "abs(Arm.Position - Arm.Target) - 2[in]",
 		"units": {
 			"/Arm/Position": "m",
 			"/Arm/Target": "m"
@@ -22,7 +22,7 @@
 	},
 	{
 		"name": "inputs-hold-their-latest-value",
-		"formula": "`/Shooter/Target` - `/Shooter/Measured`",
+		"formula": "Shooter.Target - Shooter.Measured",
 		"inputs": {
 			"/Shooter/Target": [[1000000, 3000]],
 			"/Shooter/Measured": [
@@ -38,7 +38,7 @@
 	},
 	{
 		"name": "derivative",
-		"formula": "derivative(`/Drive/Velocity`)",
+		"formula": "derivative(Drive.Velocity)",
 		"units": {
 			"/Drive/Velocity": "m/s"
 		},
@@ -58,7 +58,7 @@
 	},
 	{
 		"name": "integral",
-		"formula": "integral(`/Drive/Speed`)",
+		"formula": "integral(Drive.Speed)",
 		"units": {
 			"/Drive/Speed": "m/s"
 		},
@@ -78,7 +78,7 @@
 	},
 	{
 		"name": "integral-starts-over-after-a-gap",
-		"formula": "integral(`/Drive/Speed`)",
+		"formula": "integral(Drive.Speed)",
 		"units": {
 			"/Drive/Speed": "m/s"
 		},
@@ -100,7 +100,7 @@
 	},
 	{
 		"name": "integral-pauses-outside-ranges",
-		"formula": "integral(`/Drive/Speed`)",
+		"formula": "integral(Drive.Speed)",
 		"units": {
 			"/Drive/Speed": "m/s"
 		},
@@ -152,7 +152,7 @@
 	},
 	{
 		"name": "unwrap",
-		"formula": "unwrap(`/Gyro/Yaw`[deg])",
+		"formula": "unwrap(Gyro.Yaw[deg])",
 		"inputs": {
 			"/Gyro/Yaw": [
 				[0, 170],
@@ -169,7 +169,7 @@
 	},
 	{
 		"name": "wrap",
-		"formula": "wrap(`/Turret/Angle`[deg])",
+		"formula": "wrap(Turret.Angle[deg])",
 		"inputs": {
 			"/Turret/Angle": [
 				[0, 180],
@@ -207,7 +207,7 @@
 	},
 	{
 		"name": "temperature-difference",
-		"formula": "`/Motor/Temp`[°C] - `/Ambient`[°C]",
+		"formula": "Motor.Temp[°C] - `/Ambient`[°C]",
 		"inputs": {
 			"/Motor/Temp": [[0, 30]],
 			"/Ambient": [[0, 20]]
@@ -217,7 +217,7 @@
 	},
 	{
 		"name": "comparison-converts-units",
-		"formula": "`/Arm/Error`[m] < 2[in]",
+		"formula": "Arm.Error[m] < 2[in]",
 		"inputs": {
 			"/Arm/Error": [
 				[0, 0.04],
@@ -233,7 +233,7 @@
 	},
 	{
 		"name": "bare-numbers-compare-in-the-other-unit",
-		"formula": "`/Arm/Error`[in] >= 2",
+		"formula": "Arm.Error[in] >= 2",
 		"inputs": {
 			"/Arm/Error": [
 				[0, 1],
@@ -249,7 +249,7 @@
 	},
 	{
 		"name": "logical-operators",
-		"formula": "`/Intake/HasPiece` && !`/Shooter/Ready`",
+		"formula": "Intake.HasPiece && !Shooter.Ready",
 		"types": {
 			"/Intake/HasPiece": "boolean",
 			"/Shooter/Ready": "boolean"
@@ -275,7 +275,7 @@
 	},
 	{
 		"name": "not-wraps-comparisons",
-		"formula": "!(`/Arm/Error` > 2) || `/Override`",
+		"formula": "!(Arm.Error > 2) || `/Override`",
 		"types": {
 			"/Override": "boolean"
 		},
@@ -316,7 +316,7 @@
 	},
 	{
 		"name": "near",
-		"formula": "near(`/Arm/Position`, `/Arm/Target`, 1[in])",
+		"formula": "near(Arm.Position, Arm.Target, 1[in])",
 		"units": {
 			"/Arm/Position": "m",
 			"/Arm/Target": "m"
@@ -373,13 +373,23 @@
 		"outputType": "boolean"
 	},
 	{
+		"name": "struct-array-elements",
+		"formula": "Drive.Modules.0.velocity - Drive.Modules.1.velocity",
+		"inputs": {
+			"/Drive/Modules/0/velocity": [[0, 3]],
+			"/Drive/Modules/1/velocity": [[0, 1]]
+		},
+		"output": [[0, 2]],
+		"outputUnit": null
+	},
+	{
 		"name": "temperatures-cant-multiply",
-		"formula": "`/Motor/Temp`[°C] * 2",
+		"formula": "Motor.Temp[°C] * 2",
 		"errors": [
 			{
 				"code": "unit",
 				"from": 0,
-				"to": 21
+				"to": 18
 			}
 		]
 	},
@@ -499,6 +509,17 @@
 				"code": "unit",
 				"from": 0,
 				"to": 17
+			}
+		]
+	},
+	{
+		"name": "names-arent-entries",
+		"formula": "Velocity * 2",
+		"errors": [
+			{
+				"code": "undefined-name",
+				"from": 0,
+				"to": 8
 			}
 		]
 	}

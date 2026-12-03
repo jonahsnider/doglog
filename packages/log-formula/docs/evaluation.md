@@ -6,7 +6,7 @@
 - An operation or function has a value at each time any entry it uses was logged, once all of them have a value.
 - Samples of different entries at the same time give one value.
 
-`` `Target` - `Measured` `` has a value whenever either entry was logged. ``derivative(`Measured`)`` only has values
+`Shooter.Target - Shooter.Measured` has a value whenever either entry was logged. `derivative(Shooter.Measured)` only has values
 when `Measured` was logged.
 
 A non-finite input, or a result that isn't defined, ex. dividing by zero, makes the value undefined. The output stores

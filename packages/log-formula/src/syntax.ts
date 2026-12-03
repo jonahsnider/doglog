@@ -119,7 +119,11 @@ export function parse(text: string): ParseResult {
 			case 'NumberLiteral':
 				return { type: 'number', value: Number(slice(node.getChild('Number')!)), ...unitOf(node), ...span };
 			case 'EntryReference': {
-				const path = slice(node.getChild('Entry')!).slice(1, -1).replaceAll(/\\(.)/gu, '$1');
+				const dotted = node.getChild('Path');
+				const path =
+					dotted === null
+						? slice(node.getChild('Entry')!).slice(1, -1).replaceAll(/\\(.)/gu, '$1')
+						: slice(dotted).replaceAll('.', '/');
 				return { type: 'entry', path: normalizePath(path), ...unitOf(node), ...span };
 			}
 			case 'Variable':
@@ -168,6 +172,9 @@ export function parse(text: string): ParseResult {
 		throw error;
 	}
 }
+
+/** Paths written with dots, ex. `/Arm/Position` as `Arm.Position`, see the `Path` token in `formula.grammar` */
+const dottedPath = /^\/[a-z_]\w*(?:\/\w+)+$/iu;
 
 const precedence = {
 	'||': 1,
@@ -218,8 +225,12 @@ function formatExpression(expression: Expression): string {
 	switch (expression.type) {
 		case 'number':
 			return `${String(expression.value)}${formatUnit(expression.unit)}`;
-		case 'entry':
-			return `\`${expression.path.replaceAll(/[`\\]/gu, '\\$&')}\`${formatUnit(expression.unit)}`;
+		case 'entry': {
+			const path = dottedPath.test(expression.path)
+				? expression.path.slice(1).replaceAll('/', '.')
+				: `\`${expression.path.replaceAll(/[`\\]/gu, '\\$&')}\``;
+			return `${path}${formatUnit(expression.unit)}`;
+		}
 		case 'name':
 			return expression.name;
 		case 'call':

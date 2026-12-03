@@ -11,3 +11,8 @@ test('logical words are read as their symbols, which are canonical', () => {
 test('logical words are reserved', () => {
 	expect(parse('and = `A`\nand').errors).toEqual([expect.objectContaining({ code: 'syntax' })]);
 });
+
+test('entry paths are written with dots when every segment fits, and backticks otherwise', () => {
+	const formula = parse('`Arm/Position` + `Drive/Modules/0/x` + `Velocity` + `Odd Name/X` + Gyro.Yaw[deg]').formula!;
+	expect(format(formula)).toBe('Arm.Position + Drive.Modules.0.x + `/Velocity` + `/Odd Name/X` + Gyro.Yaw[deg]');
+});

@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.StringJoiner;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.wpilib.units.Measure;
 import org.wpilib.units.MultUnit;
@@ -43,6 +44,9 @@ public final class Formula {
   private static final int NEGATION = 7;
   private static final int POWER = 8;
   static final int ATOM = 9;
+
+  /** Paths written with dots, ex. {@code /Arm/Position} as {@code Arm.Position}. */
+  private static final Pattern DOTTED_PATH = Pattern.compile("/[A-Za-z_]\\w*(?:/\\w+)+");
 
   /** The name of WPILib's unit for numbers without a unit. */
   private static final String NO_UNIT = "<?>";
@@ -89,6 +93,9 @@ public final class Formula {
    */
   public static Formula entry(String key) {
     var path = key.startsWith("/") ? key : "/" + key;
+    if (DOTTED_PATH.matcher(path).matches()) {
+      return new Formula(path.substring(1).replace('/', '.'), ATOM);
+    }
     return new Formula('`' + path.replace("\\", "\\\\").replace("`", "\\`") + '`', ATOM);
   }
 

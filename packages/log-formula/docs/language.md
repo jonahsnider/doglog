@@ -3,8 +3,8 @@
 A formula is one or more lines. Every line but the last names a value, and the last line is the result.
 
 ```text
-gyro = integral(abs(derivative(unwrap(`Main/RobotHeading`[deg]))))
-wheels = integral(abs(`Main/AngularVelocity`[deg/s]))
+gyro = integral(abs(derivative(unwrap(Main.RobotHeading[deg]))))
+wheels = integral(abs(Main.AngularVelocity[deg/s]))
 gyro / wheels
 ```
 
@@ -23,18 +23,20 @@ unary      = "-" unary | power ;
 power      = atom [ "^" unary ] ;
 atom       = number [ unit ] | entry [ unit ] | name | call | "(" expression ")" ;
 call       = name "(" expression { "," expression } ")" ;
-entry      = "`" path "`" ;
+entry      = segment "." segment { "." segment } | "`" path "`" ;
 unit       = "[" unit-text "]" ;
 ```
 
-| Element | Rules                                                                                                    |
-| ------- | -------------------------------------------------------------------------------------------------------- |
-| Number  | Decimal with an optional exponent: `2`, `.5`, `9.81e0`.                                                  |
-| Entry   | A path in backticks. The leading `/` is optional. `\` escapes a backtick or backslash.                   |
-| Name    | Letters, digits, and `_`, not starting with a digit. Defined once, before use. Can't be a function name. |
-| Word    | `and`, `or`, and `not` mean `&&`, `\|\|`, and `!`, and can't be names.                                   |
-| Unit    | In brackets, only after a number or entry: `2[in]`, `` `Gyro/Yaw`[deg] ``.                               |
-| Newline | `;` also ends a line.                                                                                    |
+| Element | Rules                                                                                                          |
+| ------- | -------------------------------------------------------------------------------------------------------------- |
+| Number  | Decimal with an optional exponent: `2`, `.5`, `9.81e0`.                                                        |
+| Entry   | Segments joined by `.`: `Arm.Position` is `/Arm/Position`. Needs at least one `.` and no spaces.               |
+| Segment | Letters, digits, and `_`. Only the first can't start with a digit: `Drive.Modules.0.angle`.                    |
+| Path    | Any entry in backticks, ex. `` `Velocity` ``. `/` separates segments, and `\` escapes a backtick or backslash. |
+| Name    | Letters, digits, and `_`, not starting with a digit. Defined once, before use. Can't be a function name.       |
+| Word    | `and`, `or`, and `not` mean `&&`, `\|\|`, and `!`, and can't be names.                                         |
+| Unit    | In brackets, only after a number or entry: `2[in]`, `Gyro.Yaw[deg]`.                                           |
+| Newline | `;` also ends a line.                                                                                          |
 
 `^` binds tightest and is right-associative, then unary `-`, then `* /`, then `+ -`, then comparisons, then `!`, then
 `&&`, then `||`. `-2^2` is `-4`, and `!a < b` is `!(a < b)`. Comparisons don't chain: `a < b < c` is an error.
@@ -46,7 +48,7 @@ A formula must use at least one entry. It has no comments, conditionals, or `tru
 Logs store formulas in canonical text, which `format()` returns:
 
 - One line, with no names.
-- Entry paths start with `/`.
+- Entries with dots when every segment fits, otherwise in backticks starting with `/`.
 - One space around binary operators and after commas.
 - `&&`, `||`, and `!`, not the words.
 - Parentheses only where precedence needs them, and around comparisons, `&&`, and `||` after `!`.
@@ -54,7 +56,7 @@ Logs store formulas in canonical text, which `format()` returns:
 - Units in canonical form, ex. `m/s^2`.
 
 ```text
-abs(`/Arm/Position` - `/Arm/Target`) - 2[in]
+abs(Arm.Position - Arm.Target) - 2[in]
 ```
 
 ## Units
@@ -99,8 +101,8 @@ Combining known units of different dimensions is an error.
 
 ### Unknown units
 
-An entry's unit comes from the formula, ex. `` `Gyro/Yaw`[deg] ``, then from the caller. When neither gives one, its
-unit is unknown. Callers can read the units of WPILib struct fields, ex. a pose's `` `Drive/Pose/translation/x` `` in
+An entry's unit comes from the formula, ex. `Gyro.Yaw[deg]`, then from the caller. When neither gives one, its
+unit is unknown. Callers can read the units of WPILib struct fields, ex. a pose's `Drive.Pose.translation.x` in
 `m`, with `structFieldUnit()`.
 
 - An unknown unit isn't converted and combines with any unit.
@@ -108,8 +110,8 @@ unit is unknown. Callers can read the units of WPILib struct fields, ex. a pose'
 - Other operations on an unknown unit give an unknown unit.
 - Angle functions on an unknown unit are an error.
 
-Numbers without a unit take the unit of what they're added to or compared with, so `` `Arm/Position`[m] + 0.1 `` adds
-0.1 m. Multiplying or dividing by them only scales, so `` `Arm/Position`[ft] * 2 `` is in `ft`.
+Numbers without a unit take the unit of what they're added to or compared with, so `Arm.Position[m] + 0.1` adds
+0.1 m. Multiplying or dividing by them only scales, so `Arm.Position[ft] * 2` is in `ft`.
 
 ### The result's unit
 
@@ -128,7 +130,7 @@ result is true or false has no unit.
 - A missing value makes the result missing, even when the other side of `&&` or `||` decides it.
 
 ```text
-`Intake/HasPiece` && near(`Arm/Position`, `Arm/Target`, 1[in])
+Intake.HasPiece && near(Arm.Position, Arm.Target, 1[in])
 ```
 
 ## Functions

@@ -72,6 +72,9 @@ class FormulaTest {
               "near-with-a-negative-tolerance-is-missing",
               entry("A").isNear(of(0), entry("Tolerance"))),
           Map.entry(
+              "struct-array-elements",
+              entry("Drive/Modules/0/velocity").minus(entry("Drive/Modules/1/velocity"))),
+          Map.entry(
               "missing-inputs-make-logic-missing",
               entry("A").greaterThan(0).or(Condition.entry("B"))));
 
@@ -107,8 +110,12 @@ class FormulaTest {
   }
 
   @Test
-  void entryPathsAreEscaped() {
+  void entryPathsUseDotsOrBackticks() {
     assertThat(entry("/Odd`Name\\")).hasToString("`/Odd\\`Name\\\\`");
+    // A path needs a dot, and every segment needs to fit
+    assertThat(entry("Velocity")).hasToString("`/Velocity`");
+    assertThat(entry("Shooter/Top RPM")).hasToString("`/Shooter/Top RPM`");
+    assertThat(entry("0/Speed")).hasToString("`/0/Speed`");
   }
 
   @Test

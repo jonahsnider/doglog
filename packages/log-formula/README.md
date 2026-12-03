@@ -15,7 +15,7 @@ npm install @team581/log-formula
 ```ts
 import { check, createEvaluator, parse } from '@team581/log-formula';
 
-const { formula, errors } = parse('derivative(`Drive/Velocity`)');
+const { formula, errors } = parse('derivative(Drive.Velocity)');
 const plan = check(formula, { units: (path) => (path === '/Drive/Velocity' ? 'm/s' : undefined) });
 plan.unit; // m/s^2
 
