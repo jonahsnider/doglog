@@ -158,7 +158,11 @@ export function createPlot(
 			],
 		},
 		facetedData(series.map(() => ({ xs: [], ys: [] }))),
-		target,
+		(plot, init) => {
+			target.append(plot.root);
+			// Otherwise uPlot queues drawing the empty plot, which then draws again after `drawPlot()` already has
+			plot.batch(init);
+		},
 	);
 }
 
