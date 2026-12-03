@@ -1,3 +1,7 @@
+:root:not(.dark) [data-pane-id] {
+	box-shadow: none;
+}
+
 .pane-controls-on-interaction {
 	transition: opacity calc(var(--duration-fast-min) * var(--motion-scale)) var(--ease-standard);
 }
