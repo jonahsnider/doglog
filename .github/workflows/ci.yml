@@ -119,6 +119,9 @@ jobs:
           version-file: packages/log-formula/package.json
           cache: true
           cache-save: false
+      # Finish rewriting parser.ts before the parallel checks read it.
+      - name: Check the generated parser is up to date
+        run: pnpm grammar && git diff --exit-code src/parser.ts
       - parallel:
           - name: Lint, format, and type check
             run: vp check
@@ -126,8 +129,6 @@ jobs:
             run: vp test run
           - name: Build and check API report
             run: vp pack && pnpm api:check
-          - name: Check the generated parser is up to date
-            run: pnpm grammar && git diff --exit-code src/parser.ts
   doglog-studio-embed:
     name: doglog-studio-embed
 
