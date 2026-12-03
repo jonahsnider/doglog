@@ -5,6 +5,7 @@ export default defineConfig({
 		singleQuote: true,
 		useTabs: true,
 		printWidth: 120,
+		ignorePatterns: ['CHANGELOG.md'],
 	},
 	lint: {
 		options: {
