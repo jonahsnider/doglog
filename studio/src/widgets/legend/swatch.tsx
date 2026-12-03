@@ -157,6 +157,9 @@ export function LegendSwatch({ item }: { item: LegendItem }) {
 	const widget = use(WidgetBindingsContext);
 	const swatch = useRef<HTMLButtonElement>(null);
 	const [pickingColor, setPickingColor] = useState(false);
+	// Mounted once it's first opened and kept for its closing animation, since every legend entry has one and a
+	// dashboard mounts them all at once
+	const [pickerMounted, setPickerMounted] = useState(false);
 	return (
 		<>
 			{/* Hidden bindings show a hollow swatch, unlike dimmed ones that just have no value */}
@@ -176,6 +179,7 @@ export function LegendSwatch({ item }: { item: LegendItem }) {
 						? (event) => {
 								event.preventDefault();
 								event.stopPropagation();
+								setPickerMounted(true);
 								setPickingColor(true);
 							}
 						: undefined
@@ -187,7 +191,7 @@ export function LegendSwatch({ item }: { item: LegendItem }) {
 					<span {...stylex.props(styles.icon, binding.hidden && styles.hiddenIcon)}>{item.icon}</span>
 				)}
 			</button>
-			{item.icon === undefined && (
+			{item.icon === undefined && pickerMounted && (
 				<ColorPicker
 					binding={binding}
 					anchor={swatch}

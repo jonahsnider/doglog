@@ -12,7 +12,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Selector } from '@astryxdesign/core/Selector';
 import SettingsIcon from 'lucide-react/icons/settings';
 import { useSelector } from '@tanstack/react-store';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import type { Widget } from '@/panes/layout';
 import { paneIconSize } from '@/panes/pane-button';
@@ -38,6 +38,12 @@ export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange }
 	const values = optionValues(type, widget, bindings, mobile);
 	const open = useSelector(widgetOptionsPane, (shown) => shown === paneId);
 	const setOpen = (next: boolean) => widgetOptionsPane.set(next ? paneId : undefined);
+	// The controls mount once it's first opened and stay for its closing animation, since a dashboard mounts every pane's
+	// at once
+	const [opened, setOpened] = useState(open);
+	if (open && !opened) {
+		setOpened(true);
+	}
 	return (
 		<Popover
 			isOpen={open}
@@ -46,37 +52,39 @@ export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange }
 			alignment="end"
 			width={320}
 			content={
-				<VStack gap={3}>
-					{options.map((option) =>
-						option.kind === 'text' ? (
-							option.control && (
-								<option.control
+				opened && (
+					<VStack gap={3}>
+						{options.map((option) =>
+							option.kind === 'text' ? (
+								option.control && (
+									<option.control
+										key={option.id}
+										paneId={paneId}
+										values={values}
+										setOption={onOptionChange}
+										closeOptions={() => setOpen(false)}
+									/>
+								)
+							) : option.menu ? (
+								<MenuOptionControl
 									key={option.id}
-									paneId={paneId}
-									values={values}
-									setOption={onOptionChange}
-									closeOptions={() => setOpen(false)}
+									option={option}
+									menu={option.menu}
+									value={values[option.id] ?? option.default}
+									onChange={(value) => onOptionChange(option.id, value)}
 								/>
-							)
-						) : option.menu ? (
-							<MenuOptionControl
-								key={option.id}
-								option={option}
-								menu={option.menu}
-								value={values[option.id] ?? option.default}
-								onChange={(value) => onOptionChange(option.id, value)}
-							/>
-						) : (
-							<OptionControl
-								key={option.id}
-								option={option}
-								picked={pickedOption(widget, option)}
-								inferred={inferredOption(option, bindings, values, mobile)}
-								onChange={(value) => onOptionChange(option.id, value)}
-							/>
-						),
-					)}
-				</VStack>
+							) : (
+								<OptionControl
+									key={option.id}
+									option={option}
+									picked={pickedOption(widget, option)}
+									inferred={inferredOption(option, bindings, values, mobile)}
+									onChange={(value) => onOptionChange(option.id, value)}
+								/>
+							),
+						)}
+					</VStack>
+				)
 			}
 		>
 			<IconButton
