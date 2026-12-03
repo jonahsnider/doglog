@@ -1,0 +1,27 @@
+name: Studio Size Limit
+
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  studio-size-limit:
+    name: Studio bundle size
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VITE_CONVEX_URL: https://convex.doglog.studio
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/setup@v3.2.0
+        with:
+          install: false
+      - uses: andresz1/size-limit-action@v1.8.0
+        with:
+          github_token: ${{ github.token }}
+          directory: studio
+          package_manager: pnpm
+          script: pnpm exec size-limit --json
