@@ -28,10 +28,9 @@ import {
 	playbackSpeeds,
 	setSpeed,
 	step,
-	type Timeline,
 	TimelineCursorContext,
 	togglePlayback,
-	useTimeline,
+	useTimelineBarState,
 } from '@/timeline/timeline';
 import { seekHotkeys, skip } from '@/timeline/seek';
 import './fade-in.css';
@@ -142,13 +141,13 @@ function TimelineControls({
 	fadeIn,
 	range,
 	source,
-	timeline,
 }: {
 	fadeIn: boolean;
 	range: SourcesRange | undefined;
 	source: Source;
-	timeline: Timeline;
 }) {
+	// Read here rather than in the bar, so a cursor move or Play doesn't re-render the bar's animation around them
+	const timeline = useTimelineBarState();
 	const present = useIsPresent();
 	const { time, playback, speed } = timeline;
 	const [speedOpen, setSpeedOpen] = useState(false);
@@ -204,9 +203,9 @@ function TimelineControls({
 /** Playback controls and scrubber for the global time cursor, shown while a source is active */
 export function TimelineBar() {
 	const source = useSource();
-	// Pass these in so the exiting controls still show the last cursor and range after the source clears them.
+	// Pass this in so the exiting controls still show the last range after the source clears it, see
+	// `useTimelineBarState()` for the cursor
 	const range = useTimeRange();
-	const timeline = useTimeline();
 	const loading = source?.type === 'log' && source.status === 'loading';
 	const enter = useMotionTransition({ duration: duration.medium, ease: easing.entrance });
 	const exit = useMotionTransition({ duration: duration.exit, ease: easing.exit });
@@ -233,7 +232,7 @@ export function TimelineBar() {
 						{loading ? (
 							<LogProgress id={source.id} fileName={source.fileName} cancelable={source.cancelable} />
 						) : (
-							<TimelineControls fadeIn={showedProgress} range={range} source={source} timeline={timeline} />
+							<TimelineControls fadeIn={showedProgress} range={range} source={source} />
 						)}
 					</m.div>
 				)}

@@ -204,6 +204,16 @@ export function useTimeline(): Timeline {
 	return useSelector(store);
 }
 
+/**
+ * Like `useTimeline()`, but keeps the last placed cursor once the timeline starts over without one, which only happens
+ * while the timeline bar animates out after its source closes
+ */
+export function useTimelineBarState(): Timeline {
+	return useSelector(store, undefined, {
+		compare: (shown, next) => shown.time !== undefined && next.time === undefined,
+	});
+}
+
 export const useLiveFollow = () => useSelector(store, ({ playback }) => playback === 'following');
 
 /** The cursor time (µs), `undefined` until the source has data. @public */
