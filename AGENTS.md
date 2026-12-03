@@ -60,6 +60,9 @@ Use `agent-device` or the Safari WebDriver MCP to test on mobile device simulato
 - Sign in with a passkey, Apple and Google are disabled locally (but dev credentials can be setup if needed)
   - When automating a browser, add a virtual authenticator first, ex. `playwright-cli run-code` with CDP's `WebAuthn.enable` and `WebAuthn.addVirtualAuthenticator` (`protocol: 'ctap2'`, `transport: 'internal'`, and `hasResidentKey`, `hasUserVerification`, `isUserVerified`, `automaticPresenceSimulation` all true)
 - Use `pnpm exec convex <command>` in `cloud` to inspect it while it runs, ex. `convex data teams`
+- `pnpm dev:local` also runs a local S3 server (`versitygw`, installed by mise) at an HTTPS `*.localhost` address, and prints its endpoint, bucket, and keys
+  - Connect it from the Cloud page as Other S3-compatible, after creating a team
+  - Run `pnpm seed:storage` in `cloud` to add generated logs to it in several folder layouts, its files are in `cloud/.convex/s3`
 
 ## General development
 

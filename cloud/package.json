@@ -10,6 +10,7 @@
 		"deploy": "void deploy --platform cloudflare",
 		"dev": "vp dev",
 		"dev:local": "node scripts/dev-local.ts",
+		"seed:storage": "node scripts/seed-storage.ts",
 		"test:convex": "vp test run --config vitest.config.ts"
 	},
 	"dependencies": {

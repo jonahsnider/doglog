@@ -338,6 +338,10 @@ export function syntheticLog(size: number): Uint8Array<ArrayBuffer> {
 	byte(1, 'GamePieceCount', sparse);
 	add('/Robot/Autos/Marker', 'struct:Marker', sparse, (id) => (t) => log.raw(id, t, new Uint8Array()));
 
+	// Disabled for a second, then 15 seconds of auto and teleop after, like a match
+	add('/DS:enabled', 'boolean', hz1, (id) => (t, loop) => log.raw(id, t, Uint8Array.of(loop >= hz1 ? 1 : 0)));
+	add('/DS:autonomous', 'boolean', hz1, (id) => (t, loop) => log.raw(id, t, Uint8Array.of(loop < 16 * hz1 ? 1 : 0)));
+
 	structs(1, 'TrackedObject', hz25, 0);
 	structs(1, 'Pose2d', hz25, 0);
 	structs(1, 'SwerveModuleState', hz25, 4);
