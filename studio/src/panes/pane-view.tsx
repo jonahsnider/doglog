@@ -13,10 +13,13 @@ import { Toolbar } from '@astryxdesign/core/Toolbar';
 import * as stylex from '@stylexjs/stylex';
 import XIcon from 'lucide-react/icons/x';
 import { useMemo, useState } from 'react'; // oxlint-disable studio/no-manual-memo -- React Compiler doesn't memoize `bindings` or `options` on its own
+// react-doctor-disable-next-line react-doctor/no-flush-sync -- A pane's tooltips attach before the pointer reaches its buttons
+import { flushSync } from 'react-dom';
 import { AddWidgetPrompt } from '@/panes/add-widget-prompt';
 import { AppContextMenu, type MenuCheckbox, type MenuEntry, type MenuPoint } from '@/components/app-context-menu';
 import { WidgetButtons } from '@/panes/widget-buttons';
 import { PaneButton } from '@/panes/pane-button';
+import { PaneTooltipsContext } from '@/panes/pane-tooltips';
 import { PaneTitle } from '@/panes/pane-title';
 import { PaneLayoutButtons } from '@/panes/pane-layout-buttons';
 import { layoutMenuItems } from '@/panes/split-menu';
@@ -155,6 +158,8 @@ export function PaneView({
 		focusEditingPane(dashboardId, pane.id, type !== undefined && bindsEntries(type), target);
 	};
 	const remove = (bindingId: string) => update((layout) => removeBinding(layout, pane.id, bindingId));
+	// Without hover, buttons can be pressed before anything else in the pane, so they get their tooltips right away
+	const [tooltips, setTooltips] = useState(() => matchMedia('(hover: none)').matches);
 
 	const menuItems = (target: Element, point?: MenuPoint): MenuEntry[] => {
 		const targetId = bindingIdAt(target);
@@ -222,7 +227,16 @@ export function PaneView({
 				data-zoom-filling={pane.id === zoomFillingPaneId || undefined}
 				// Capturing, so clicks that widgets handle themselves still focus the pane, right-clicks included
 				onPointerDownCapture={(event) => focus(event.target)}
-				onFocusCapture={(event) => focus(event.target)}
+				onFocusCapture={(event) => {
+					setTooltips(true);
+					focus(event.target);
+				}}
+				// Before the pointer reaches a button in the same move, which React would otherwise render after
+				onPointerEnter={() => {
+					if (!tooltips) {
+						flushSync(() => setTooltips(true));
+					}
+				}}
 				// Middle-clicking a binding removes it
 				onAuxClick={(event) => {
 					const bindingId = event.button === 1 ? bindingIdAt(event.target) : undefined;
@@ -261,7 +275,7 @@ export function PaneView({
 						xstyle={styles.controls}
 						className={!mobile && !focused ? 'capture-hidden pane-controls-on-interaction' : 'capture-hidden'}
 						endContent={
-							<>
+							<PaneTooltipsContext value={tooltips}>
 								{type && (
 									<WidgetButtons
 										dashboardId={dashboardId}
@@ -290,7 +304,7 @@ export function PaneView({
 										icon={XIcon}
 									/>
 								)}
-							</>
+							</PaneTooltipsContext>
 						}
 					/>
 				</div>

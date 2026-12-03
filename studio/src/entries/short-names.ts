@@ -78,3 +78,21 @@ export function shortenableSegments(name: string, distinctFrom: readonly string[
 	const end = distinctFrom ? lastSegmentsStart(name, distinctSegments(name, distinctFrom)) : 0;
 	return { common, segments: name.slice(common.length, end).match(/\/?[^/]+/gu) ?? [] };
 }
+
+/** The text `EntryName` shows with `shortenedSegments` of the segments shortened, without the letters it hides */
+export function shortenedName(
+	name: string,
+	distinctFrom: readonly string[] | undefined,
+	shortenedSegments: number,
+): string {
+	const { common, segments } = shortenableSegments(name, distinctFrom);
+	const shortened = segments.slice(0, shortenedSegments);
+	const full = distinctFrom ? ambiguousSegments(name, distinctFrom) : new Set<number>();
+	let start = common.length;
+	const prefix = shortened.map((segment) => {
+		const shown = full.has(start) ? segment : abbreviate(segment);
+		start += segment.length;
+		return shown;
+	});
+	return abbreviate(common) + prefix.join('') + name.slice(start);
+}

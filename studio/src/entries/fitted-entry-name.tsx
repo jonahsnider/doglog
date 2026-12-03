@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import { useResizeObserver } from 'usehooks-ts';
 import { MarqueeText } from '@/components/marquee-text';
 import { EntryName } from '@/entries/entry-name';
-import { shortenableSegments } from '@/entries/short-names';
+import { shortenableSegments, shortenedName } from '@/entries/short-names';
 
 const styles = stylex.create({
 	grid: { display: 'grid', gridTemplateColumns: 'minmax(0, auto)' },
@@ -61,8 +61,7 @@ export function FittedEntryName({
 	onShortestWidth?: (width: number) => void;
 }) {
 	const grid = useRef<HTMLSpanElement>(null!);
-	const full = useRef<HTMLSpanElement>(null!);
-	const shortenedForms = useRef<(HTMLSpanElement | null)[]>([]);
+	const forms = useRef<(HTMLSpanElement | null)[]>([]);
 	const [shortened, setShortened] = useState(0);
 	const { length } = shortenableSegments(name, distinctFrom).segments;
 
@@ -72,7 +71,7 @@ export function FittedEntryName({
 		if (room === undefined) {
 			return undefined;
 		}
-		const widths = [full.current, ...shortenedForms.current.slice(0, length)].map((form) => form?.scrollWidth ?? 0);
+		const widths = forms.current.slice(0, length + 1).map((form) => form?.scrollWidth ?? 0);
 		const fits = widths.findIndex((width) => width <= room);
 		return () => {
 			setShortened(fits === -1 ? length : fits);
@@ -85,20 +84,20 @@ export function FittedEntryName({
 
 	return (
 		<span ref={grid} {...stylex.props(styles.grid)}>
-			{/* Never shown, so it stays as wide as the full name, and it's expanded again once there's room */}
-			<span ref={full} {...stylex.props(styles.hidden)}>
-				<EntryName name={name} />
-			</span>
-			{/* Each shortened form, never shown, to pick the longest that fits */}
-			{Array.from({ length }, (_, index) => (
+			{/*
+			 * Each form's text, never shown, to pick the longest that fits. The first stays as wide as the full name, so it's
+			 * expanded again once there's room. Plain text is as wide as the name it shows, since only its color differs, and
+			 * every legend row has these.
+			 */}
+			{Array.from({ length: length + 1 }, (_, index) => (
 				<span
 					key={index}
 					ref={(element) => {
-						shortenedForms.current[index] = element;
+						forms.current[index] = element;
 					}}
 					{...stylex.props(styles.hidden)}
 				>
-					<EntryName name={name} distinctFrom={distinctFrom} shortenedSegments={index + 1} />
+					{shortenedName(name, distinctFrom, index)}
 				</span>
 			))}
 			<MarqueeText xstyle={styles.shown}>

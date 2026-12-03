@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { ambiguousSegments, distinctSegments, shortenableSegments } from '@/entries/short-names';
+import { ambiguousSegments, distinctSegments, shortenableSegments, shortenedName } from '@/entries/short-names';
 
 test('names are shortened to the last segments that tell them apart', () => {
 	const names = ['/Robot/Drive/Velocity', '/Robot/Arm/Velocity', '/Robot/Arm/Angle'];
@@ -41,4 +41,18 @@ test('hyphenated segments clash only when the letters after the hyphens also mat
 
 	expect(ambiguousSegments(left, [left, right, lower])).toEqual(new Set([6]));
 	expect(ambiguousSegments(right, [left, right, lower])).toEqual(new Set());
+});
+
+test('each shortened form of a name keeps the first letters of its segments and the segments that clash', () => {
+	const left = '/Robot/Drive/Modules/FrontLeft/State';
+	const names = [left, '/Robot/Drive/Modules/FrontRight/State'];
+	expect([0, 1, 2].map((count) => shortenedName(left, names, count))).toEqual([
+		'/R/Drive/Modules/FrontLeft/State',
+		'/R/D/Modules/FrontLeft/State',
+		'/R/D/M/FrontLeft/State',
+	]);
+	expect(shortenedName('/DS:joystick0/axes/0', ['/DS:joystick0/axes/0', '/DS:joystick0/axes/1'], 2)).toBe('/DS:0/a/0');
+	// `Swerve` would shorten the same as `Shooter` beside it
+	const swerve = '/Robot/Swerve/Speed';
+	expect(shortenedName(swerve, [swerve, '/Robot/Shooter/Angle'], 1)).toBe('/R/Swerve/Speed');
 });

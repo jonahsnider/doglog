@@ -3,7 +3,9 @@ import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import type { Hotkey } from '@tanstack/react-hotkeys';
 import type { LucideIcon } from 'lucide-react/types';
+import { use, useId, useRef } from 'react';
 import { TooltipLabel } from '@/components/tooltip-label';
+import { PaneTooltipsContext } from '@/panes/pane-tooltips';
 
 /** Pane toolbar icons match the pane title's icon and text, smaller than Astryx's 16px button icons */
 export const paneIconSize = 14;
@@ -25,13 +27,28 @@ export function PaneButton({
 	onClick: () => void;
 	icon: LucideIcon;
 }) {
+	const tooltips = use(PaneTooltipsContext);
+	const button = useRef<HTMLButtonElement>(null);
+	const descriptionId = useId();
 	const icon = <Icon size={paneIconSize} aria-hidden />;
+	const content = <TooltipLabel label={label} shortcut={shortcut} />;
+	// Until the tooltip attaches to the button, it describes the button the same way
+	const describedBy = tooltips ? undefined : descriptionId;
 	return (
-		<Tooltip content={<TooltipLabel label={label} shortcut={shortcut} />}>
+		<>
 			{pressed === undefined ? (
-				<IconButton label={label} icon={icon} variant="ghost" isDisabled={disabled} onClick={onClick} />
+				<IconButton
+					ref={button}
+					label={label}
+					icon={icon}
+					variant="ghost"
+					isDisabled={disabled}
+					onClick={onClick}
+					aria-describedby={describedBy}
+				/>
 			) : (
 				<ToggleButton
+					ref={button}
 					label={label}
 					icon={icon}
 					isIconOnly
@@ -40,8 +57,16 @@ export function PaneButton({
 					isPressed={pressed}
 					isDisabled={disabled}
 					onPressedChange={onClick}
+					aria-describedby={describedBy}
 				/>
 			)}
-		</Tooltip>
+			{tooltips ? (
+				<Tooltip anchorRef={button} content={content} />
+			) : (
+				<span id={descriptionId} hidden>
+					{content}
+				</span>
+			)}
+		</>
 	);
 }
