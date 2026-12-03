@@ -1,0 +1,11 @@
+# Changelog
+
+## 1.0.0 (2026-12-03)
+
+
+### Features
+
+* **formula:** add booleans, comparisons, and WPILib struct field units ([9e3fea6](https://github.com/jonahsnider/doglog/commit/9e3fea6bbc6f65e285dace8a1fa063e2eadce4b5))
+* **formula:** add the @team581/log-formula library ([#538](https://github.com/jonahsnider/doglog/issues/538)) ([cc4d257](https://github.com/jonahsnider/doglog/commit/cc4d25733830646d4fb86133f1a0f4ee44bb4608))
+* **formula:** write entries as dotted paths, ex. Arm.Position ([98249a7](https://github.com/jonahsnider/doglog/commit/98249a7452b36a1825493078a8acb333fcac0725))
+* **studio:** edit computed entries in Studio ([8847f6b](https://github.com/jonahsnider/doglog/commit/8847f6b4ac9ddfdbbb6c275195f28b6e1feefd22))
