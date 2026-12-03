@@ -108,12 +108,12 @@ declare global {
 
 // The shell's own parts. Its containers reuse the frame's styles, so their CSS is already in the app's stylesheet.
 // The app fades in over it, see `main.tsx`. Its frame matches the shell's, and in the desktop app both are transparent,
-// so only their content fades. Astryx's entrance easing changes the opacity within a frame or two of starting, which
-// looks like no fade when the app's first frames are slow.
+// so only their content fades. Start just above zero so WebKit can paint the app's layer before the fade starts.
+// Astryx's entrance easing changes the opacity within a frame or two, which looks instant on slow frames.
 const shellCss = `
 [data-app-shell]{position:fixed;inset:0}
-#root[data-fade]{position:relative;z-index:1}
-#root[data-fade='start']{opacity:0}
+#root[data-fade]{position:relative;z-index:1;will-change:opacity}
+#root[data-fade='start']{opacity:0.01}
 #root[data-fade='end']{transition:opacity calc(var(--duration-fast-min) * var(--motion-scale)) ease-out}
 [data-app-shell-sidebar]{flex-shrink:0;width:var(--sidebar-width)}
 [data-sidebar-collapsed] [data-app-shell-sidebar]{width:var(--sidebar-width-icon)}
