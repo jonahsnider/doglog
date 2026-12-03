@@ -306,8 +306,10 @@ async function suite() {
 	if (chromeField || chromeLogs.length) {
 		// Field and startup checks run without logs, page switching needs one
 		await attempt('Chrome setup', async () => {
+			// Page switching runs Studio alone, since Lite has no pages to switch between
+			const withLite = only !== 'navigation';
 			await checkPort(studioPort);
-			await checkPort(litePort);
+			if (withLite) await checkPort(litePort);
 			scratch = mkdtempDisposableSync(join(tmpdir(), 'doglog-benchmark-suite-'));
 			const distDir = join(scratch.path, 'studio');
 			const liteDir = join(scratch.path, 'lite');
@@ -317,11 +319,15 @@ async function suite() {
 				encoding: 'utf8',
 			}).trim();
 			console.log('Building Studio for production.');
-			await run('pnpm', ['build', '--outDir', distDir, '--emptyOutDir', '--logLevel', 'warn'], { cwd: studioDir, env });
-			if (liteSource !== undefined) {
+			// Only the app, `build` would pass the options to the embed build alone
+			await run('pnpm', ['build:app', '--outDir', distDir, '--emptyOutDir', '--logLevel', 'warn'], {
+				cwd: studioDir,
+				env,
+			});
+			if (withLite && liteSource !== undefined) {
 				console.log(`Using local AdvantageScope Lite ${liteVersion}.`);
 				await cp(resolve(cwd, liteSource), liteDir, { recursive: true });
-			} else {
+			} else if (withLite) {
 				console.log(`Downloading AdvantageScope Lite ${liteVersion} (run ${liteRun}).`);
 				await run('gh', [
 					'run',
@@ -337,11 +343,13 @@ async function suite() {
 			}
 
 			const liteServer = join(liteDir, 'lite_server.py');
-			const source = await readFile(liteServer, 'utf8');
-			// The downloaded server listens on all interfaces and has no CLI option for the address.
-			const bind = 'socketserver.ThreadingTCPServer(("", PORT),';
-			if (!source.includes(bind)) throw new Error('The Lite server no longer uses the expected listen address.');
-			await writeFile(liteServer, source.replace(bind, `socketserver.ThreadingTCPServer(("${host}", PORT),`));
+			if (withLite) {
+				const source = await readFile(liteServer, 'utf8');
+				// The downloaded server listens on all interfaces and has no CLI option for the address.
+				const bind = 'socketserver.ThreadingTCPServer(("", PORT),';
+				if (!source.includes(bind)) throw new Error('The Lite server no longer uses the expected listen address.');
+				await writeFile(liteServer, source.replace(bind, `socketserver.ThreadingTCPServer(("${host}", PORT),`));
+			}
 
 			const studioUrl = `http://${host}:${studioPort}/`;
 			const liteUrl = `http://${host}:${litePort}/`;
@@ -358,14 +366,17 @@ async function suite() {
 				);
 				servers.push(studio);
 				await waitForServer(studio, studioUrl);
-				const lite = start('uv', ['run', '--no-project', '--with', 'multipart==1.3.0', 'python', 'lite_server.py'], {
-					cwd: liteDir,
-					stdout: liteLog.fd,
-					stderr: liteLog.fd,
-				});
-				servers.push(lite);
-				await waitForServer(lite, liteUrl);
-				const targets = ['studio', studioVersion, studioUrl, 'lite', liteVersion, liteUrl];
+				const targets = ['studio', studioVersion, studioUrl];
+				if (withLite) {
+					const lite = start('uv', ['run', '--no-project', '--with', 'multipart==1.3.0', 'python', 'lite_server.py'], {
+						cwd: liteDir,
+						stdout: liteLog.fd,
+						stderr: liteLog.fd,
+					});
+					servers.push(lite);
+					await waitForServer(lite, liteUrl);
+					targets.push('lite', liteVersion, liteUrl);
+				}
 				if (chromeStartup) await attempt('Chrome startup', () => measure('chrome', targets));
 				if (chromeField) await attempt('Chrome 3D field', () => measure('field', targets, 'chrome-field'));
 				for (const [i, { path, signal }] of chromeLogs.entries()) {

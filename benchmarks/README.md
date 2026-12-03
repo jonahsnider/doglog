@@ -5,7 +5,7 @@
 Run from the repo root with Node 26 and the repo's pinned pnpm. For the full suite, use a logged-in macOS desktop session.
 
 - **Desktop:** Install the Xcode command-line tools and put both apps in `/Applications`. Clear first-launch prompts, disconnect live sources, select the same lightweight layout in both apps (such as an empty line graph), and quit them before running.
-- **Chrome:** Install Chrome and `uv`, and authenticate `gh` unless using `--lite-dir`. Keep Chrome visible and leave ports 4173 and 5808 free. The loopback URL below satisfies the build without a running Convex backend or Studio account.
+- **Chrome:** Install Chrome and `uv`, and authenticate `gh` unless using `--lite-dir` or `--only navigation`. Keep Chrome visible and leave ports 4173 and 5808 free. The loopback URL below satisfies the build without a running Convex backend or Studio account.
 
 ```sh
 pnpm install --frozen-lockfile
