@@ -115,6 +115,8 @@ type SidebarMenuButtonProps = Omit<HTMLAttributes<HTMLElement>, 'ref' | 'classNa
 		size?: 'sm' | 'md' | 'lg';
 		/** Shown in a tooltip while the sidebar only shows icons */
 		tooltip?: ReactNode;
+		/** Also shows the tooltip above the row in the expanded sidebar, ex. while the label is clipped */
+		isTooltipEnabled?: boolean;
 		/** Extra triggers, ex. for menus that also open from the button */
 		'aria-haspopup'?: HTMLAttributes<HTMLElement>['aria-haspopup'];
 	};
@@ -128,6 +130,7 @@ export function SidebarMenuButton({
 	isHighlighted = false,
 	size = 'md',
 	tooltip,
+	isTooltipEnabled = false,
 	xstyle,
 	children,
 	...props
@@ -167,7 +170,13 @@ export function SidebarMenuButton({
 		return element;
 	}
 	return (
-		<Tooltip content={tooltip} placement="end" isEnabled={collapsed && !isMobile}>
+		<Tooltip
+			content={tooltip}
+			// Over the label it completes in the expanded sidebar, clear of previews beside the row
+			placement={collapsed ? 'end' : 'above'}
+			alignment={collapsed ? 'center' : 'start'}
+			isEnabled={(collapsed || isTooltipEnabled) && !isMobile}
+		>
 			{element}
 		</Tooltip>
 	);

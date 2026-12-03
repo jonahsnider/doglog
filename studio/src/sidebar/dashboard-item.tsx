@@ -149,6 +149,14 @@ export function DashboardItem({
 		present,
 	);
 	const name = dashboardName(dashboard);
+	// Long names fade out at the end, so the tooltip shows them in full. The label's width changes whenever the name
+	// starts or stops fitting, ex. as the sidebar is resized. A ref callback, since renaming replaces the label.
+	const [clipped, setClipped] = useState(false);
+	const labelRef = (label: HTMLSpanElement) => {
+		const observer = new ResizeObserver(() => setClipped(label.scrollWidth > label.clientWidth));
+		observer.observe(label);
+		return () => observer.disconnect();
+	};
 	// Only previews other dashboards, the selected one is already on screen. A single empty pane has nothing to preview.
 	// On the link itself rather than `<HoverCard>`, whose trigger would be the tooltip's wrapper, which has no box to anchor to.
 	const preview = useHoverCard({
@@ -234,9 +242,10 @@ export function DashboardItem({
 								}}
 								{...prerenderProps(dashboard.id, active)}
 								tooltip={<TooltipLabel label={name} shortcut={shortcut} />}
+								isTooltipEnabled={clipped}
 							>
 								<Icon />
-								<span>{name}</span>
+								<span ref={labelRef}>{name}</span>
 							</SidebarMenuButton>
 							{preview.renderHoverCard(
 								<DashboardPreview
