@@ -6,11 +6,14 @@ import { connectLive } from '@/data/live-source';
 import { parseLog } from '@/data/log-reader';
 import { Recorder, type RecordingEvent } from '@/data/recorder';
 import { closeLive, disconnect as disconnectSource, getSources } from '@/data/source';
+import { sourceState, updateSources } from '@/data/source-store';
 import { adoptLive } from '@/data/source-transfer';
 import type { NtClient, NtListener, NtLivePriority, NtSubscribeOptions } from '@/nt/client';
 import { createPane } from '@/panes/layout';
 import { settingsStore, updateSettings } from '@/settings';
+import { getTimeline, seek } from '@/timeline/timeline';
 import { createWidget, setBoundEntries } from '@/widgets/bindings';
+import { getViewRange, resetView, zoomTime } from '@/widgets/graph/view';
 import { getWidgetType } from '@/widgets/registry';
 
 test.for([
@@ -39,6 +42,34 @@ test.for([
 		expect(getSources().live?.status).toBe(remainingStatus);
 	},
 );
+
+test('clearing live data keeps the graph window fixed while seeking in the remaining log', ({ onTestFinished }) => {
+	// oxlint-disable-next-line landmines/no-test-doubles -- Publishing source data needs a browser frame in Node tests
+	vi.stubGlobal('requestAnimationFrame', queueMicrotask);
+	const live = new DataSet(() => {});
+	live.extendTimeRange(10_000_000, 70_000_000);
+	adoptLive({ live: { type: 'live', host: 'localhost', status: 'disconnected' }, data: live.toTransfer() });
+	const log = new DataSet(() => {});
+	log.extendTimeRange(10_000_000, 130_000_000);
+	sourceState.logData.set('reference', log);
+	updateSources({ logs: [{ type: 'log', id: 'reference', fileName: 'reference.wpilog', status: 'loaded' }] });
+	onTestFinished(() => {
+		closeLive();
+		sourceState.logData.delete('reference');
+		updateSources({ logs: [] });
+		resetView();
+		vi.unstubAllGlobals();
+	});
+	zoomTime(70_000_000, 2 / 3);
+
+	closeLive();
+
+	expect(getTimeline()).toMatchObject({ time: 70_000_000, playback: 'paused' });
+	expect(getViewRange()).toEqual({ start: 60_000_000, end: 80_000_000 });
+	seek(105_000_000);
+	expect(getTimeline().time).toBe(105_000_000);
+	expect(getViewRange()).toEqual({ start: 60_000_000, end: 80_000_000 });
+});
 
 /** An NT client that's connected once a microtask passes, with the subscriptions live sessions make and the priority they set */
 function fakeNt() {

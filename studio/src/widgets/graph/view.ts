@@ -17,15 +17,15 @@ type View = {
 	liveWidth: number;
 	/** The data the range was picked in, other data shows its default range */
 	data: DataSet | undefined;
-	/** How much time was shown before switching to a log, it's shown around the cursor until a range is picked */
-	logWidth: number | undefined;
+	/** The view carried over to a log, centered on where the cursor was when the time base changed */
+	logRange: TimeRange | undefined;
 };
 
 const viewStore = createAtom<View>({
 	range: undefined,
 	liveWidth: defaultLiveWidth,
 	data: undefined,
-	logWidth: undefined,
+	logRange: undefined,
 });
 
 function clampRange(start: number, end: number, source: TimeRange): TimeRange {
@@ -42,37 +42,38 @@ export function getViewRange(): TimeRange | undefined {
 		return undefined;
 	}
 
-	const { range, liveWidth, data, logWidth } = viewStore.get();
+	const { range, liveWidth, data, logRange } = viewStore.get();
 	const picked = data === getSourceData() ? range : undefined;
-	const { live, playback, time } = getTimeline();
+	const { live, playback } = getTimeline();
 	if (live && (playback === 'following' || picked === undefined)) {
 		return clampRange(source.end - liveWidth, source.end, source);
 	}
-	if (picked) {
-		return clampRange(picked.start, picked.end, source);
-	}
-	if (logWidth !== undefined && time !== undefined) {
-		return clampRange(time - logWidth / 2, time + logWidth / 2, source);
-	}
-	return clampRange(source.start, source.end, source);
+	const shown = picked ?? logRange ?? source;
+	return clampRange(shown.start, shown.end, source);
 }
 
 function setRange(range: TimeRange): void {
 	viewStore.set((view) => ({ ...view, range, data: getSourceData() }));
 }
 
-/** Keep showing as much time when switching between the log and live session, call it before switching */
+/** Keep the zoom when the time base changes, centering a log's view on the cursor at the handoff. Call before switching. */
 export function keepViewWidth(): void {
 	const view = getViewRange();
 	if (view !== undefined) {
 		const width = view.end - view.start;
-		viewStore.set((current) => ({ ...current, range: undefined, data: undefined, liveWidth: width, logWidth: width }));
+		const { time } = getTimeline();
+		viewStore.set({
+			range: undefined,
+			data: undefined,
+			liveWidth: width,
+			logRange: time === undefined ? view : { start: time - width / 2, end: time + width / 2 },
+		});
 	}
 }
 
 /** Show all of the next log, ex. a log that was just opened */
 export function showWholeSource(): void {
-	viewStore.set((view) => ({ ...view, range: undefined, data: undefined, logWidth: undefined }));
+	viewStore.set((view) => ({ ...view, range: undefined, data: undefined, logRange: undefined }));
 }
 
 /** Show the time range graphs start with again, the whole log or the newest 30 s of a live source */
@@ -82,7 +83,7 @@ export function resetView(): void {
 		range: undefined,
 		data: undefined,
 		liveWidth: defaultLiveWidth,
-		logWidth: undefined,
+		logRange: undefined,
 	}));
 }
 

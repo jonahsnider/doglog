@@ -290,6 +290,13 @@ All graphs SHALL show the same time range. A log opened as the window's only sou
 - **WHEN** the user opens `reference.wpilog`
 - **THEN** graphs still show the newest 10 seconds, with `reference.wpilog` drawn dashed
 
+#### Scenario: Clear the live session with a log open
+
+- **GIVEN** graphs are zoomed in and a log is open beside the live session
+- **WHEN** the user clears the live session
+- **THEN** the graphs keep their zoom around the cursor, within the log's range
+- **AND** seeking in the log moves the cursor without moving the graph window or its highlight on the timeline
+
 ### Requirement: Zoom and pan
 
 Scrolling vertically or pinching SHALL zoom the time axis toward the pointer, and scrolling sideways or dragging with Shift held MUST pan it. Whether a scroll pans or zooms MUST follow its recent direction, so a mostly sideways swipe never zooms, and turning it switches without lifting. Holding Shift while scrolling, or scrolling over a y-axis, MUST zoom that y-axis instead. Zooming MUST stop at the whole range of the visible sources and at 1 ms.
