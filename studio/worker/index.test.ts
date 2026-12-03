@@ -78,3 +78,22 @@ test('only the embed page can be framed by other sites', async () => {
 	expect(await policy('/settings')).toBe("frame-ancestors 'self'");
 	expect(await policy('/embedded')).toBe("frame-ancestors 'self'");
 });
+
+test('the service worker can precache the app shell after /index.html redirects to /', async () => {
+	const shell = '<html>Studio</html>';
+	const assets = {
+		fetch: () => Promise.resolve(new Response(shell, { headers: { 'content-type': 'text/html' } })),
+		connect: unavailable,
+	};
+	const precache = (path: string) =>
+		worker.fetch(new Request(`https://doglog.studio${path}`, { headers: { 'Sec-Fetch-Dest': 'empty' } }), {
+			ASSETS: assets,
+		});
+
+	const response = await precache('/');
+	expect(response.status).toBe(200);
+	expect(response.headers.get('Content-Security-Policy')).toBe("frame-ancestors 'self'");
+	await expect(response.text()).resolves.toBe(shell);
+	expect((await precache('/assets/missing.js')).status).toBe(404);
+	expect((await precache('/missing.webmanifest')).status).toBe(404);
+});

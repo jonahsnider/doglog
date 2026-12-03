@@ -63,7 +63,8 @@ export default {
 		if (request.method !== 'GET' && request.method !== 'HEAD') {
 			return new Response(null, { status: 405 });
 		}
-		if (isMissingAsset(request, url)) {
+		// The service worker's precache fetch for /index.html redirects to / without a navigation destination.
+		if (url.pathname !== '/' && isMissingAsset(request, url)) {
 			return new Response(null, { status: 404 });
 		}
 
