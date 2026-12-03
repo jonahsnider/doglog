@@ -205,6 +205,7 @@ patchedDependencies:
   '@ntcore-ts/client@2.0.0': b4b041ac763b9a71d9e531e3e830be404ff26b31993ae630849fd68770331107
   '@tanstack/store': 64cb2afef9922ab9d26a86b6f2d286c58682094f87d219b442a01fe7f92dc1b7
   js-aruco2@2.0.0: 0d3780b292d104d27be84cdd204d07eaa7b88244665cd591e94b049632bb45bc
+  react-resizable-panels@4.27.0: bd64da67cdde2491bdb162b7f82f345ece832c08a11b0f6e35a331fa3efa99c0
   three@0.187.0: bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c
 
 importers:
@@ -551,7 +552,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       react-resizable-panels:
         specifier: 4.27.0
-        version: 4.27.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 4.27.0(patch_hash=bd64da67cdde2491bdb162b7f82f345ece832c08a11b0f6e35a331fa3efa99c0)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       shiki:
         specifier: 4.6.0
         version: 4.6.0
@@ -19841,7 +19842,7 @@ snapshots:
 
   react-is@17.0.2: {}
 
-  react-resizable-panels@4.27.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  react-resizable-panels@4.27.0(patch_hash=bd64da67cdde2491bdb162b7f82f345ece832c08a11b0f6e35a331fa3efa99c0)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
