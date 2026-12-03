@@ -14,7 +14,6 @@
 		"astryx": "astryx",
 		"bench": "vp test bench --reporter=verbose",
 		"build": "vp build",
-		"bundle:size": "node scripts/bundle-size.ts",
 		"check": "vp check && tsc -b && node scripts/agent-schema.ts --check",
 		"check:dev": "pnpm check && react-doctor --no-telemetry --scope files --include-untracked",
 		"check:fix": "vp check --fix",
