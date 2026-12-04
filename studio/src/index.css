@@ -97,25 +97,29 @@
 	pre {
 		font-family: 'IBM Plex Mono', ui-monospace, monospace;
 	}
+	/*
+	 * Selector lists in these resets are written out instead of grouped in `:is()`, which Chrome tests against every
+	 * element instead of only the ones with a matching tag or attribute.
+	 */
 	/* WebKit won't let you type in fields inside `user-select: none` */
-	:is(input, textarea, [contenteditable]) {
+	input,
+	textarea,
+	[contenteditable] {
 		user-select: text;
 		-webkit-user-select: text;
 	}
-	:is(
-		button,
-		select,
-		summary,
-		[role='button'],
-		[role='checkbox'],
-		[role='radio'],
-		[role='switch'],
-		[role='tab'],
-		[role='option'],
-		[role='menuitem'],
-		[role='menuitemcheckbox'],
-		[role='menuitemradio']
-	):not(:disabled, [aria-disabled='true'], [data-disabled]) {
+	button:not(:disabled, [aria-disabled='true'], [data-disabled]),
+	select:not(:disabled, [aria-disabled='true'], [data-disabled]),
+	summary:not(:disabled, [aria-disabled='true'], [data-disabled]),
+	[role='button']:not(:disabled, [aria-disabled='true'], [data-disabled]),
+	[role='checkbox']:not(:disabled, [aria-disabled='true'], [data-disabled]),
+	[role='radio']:not(:disabled, [aria-disabled='true'], [data-disabled]),
+	[role='switch']:not(:disabled, [aria-disabled='true'], [data-disabled]),
+	[role='tab']:not(:disabled, [aria-disabled='true'], [data-disabled]),
+	[role='option']:not(:disabled, [aria-disabled='true'], [data-disabled]),
+	[role='menuitem']:not(:disabled, [aria-disabled='true'], [data-disabled]),
+	[role='menuitemcheckbox']:not(:disabled, [aria-disabled='true'], [data-disabled]),
+	[role='menuitemradio']:not(:disabled, [aria-disabled='true'], [data-disabled]) {
 		cursor: pointer;
 	}
 }
