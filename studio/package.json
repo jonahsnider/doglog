@@ -122,6 +122,7 @@
 		"@astryxdesign/build": "0.7.18",
 		"@astryxdesign/cli": "0.7.18",
 		"@babel/core": "8.1.5",
+		"@bubblewrap/cli": "1.28.1",
 		"@cloudflare/workers-types": "5.20261202.1",
 		"@codspeed/vitest-plugin": "6.1.1",
 		"@fission-ai/openspec": "2.3.0",

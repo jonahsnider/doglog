@@ -16,15 +16,8 @@ await writeFile(
 );
 
 execFileSync(
-	'pnpm',
-	[
-		'dlx',
-		'@bubblewrap/cli@1.28.1',
-		'update',
-		'--skipVersionUpgrade',
-		'--manifest=../twa-manifest.json',
-		'--config=bubblewrap-config.json',
-	],
+	'bubblewrap',
+	['update', '--skipVersionUpgrade', '--manifest=../twa-manifest.json', '--config=bubblewrap-config.json'],
 	{ cwd: buildDirectory, stdio: 'inherit' },
 );
 
