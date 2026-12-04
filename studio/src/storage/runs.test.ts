@@ -71,6 +71,23 @@ test("a run without details starts when its log's name says, and shows its missi
 	expect(missingFiles(practice!)).toMatchObject([{ camera: 'pit.mov', missing: true }]);
 });
 
+test('treats wrapped durations from older builds as missing without dropping valid long runs', () => {
+	const runs = cloudRuns(
+		cloud(
+			[run('wrapped', { duration: 18_446_744_071_709 }), run('long', { duration: 91_245.6 })],
+			[
+				file('q18', 'wrapped', { kind: 'log', path: `2027/CAPH/Q18/${q18}` }),
+				file('q19', 'long', { kind: 'log', path: `2027/CAPH/Q19/${q19}` }),
+			],
+		),
+		undefined,
+	);
+	expect(runs.map(({ id, duration }) => [id, duration])).toEqual([
+		['long', 91_245.6],
+		['wrapped', undefined],
+	]);
+});
+
 test('merges local runs into runs in Cloud by log name, even when moved in storage', () => {
 	const stored = cloudRuns(
 		cloud([run('q18')], [file('a', 'q18', { kind: 'log', path: `misplaced/${q18}`, size: 100 })]),

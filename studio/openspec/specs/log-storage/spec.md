@@ -247,6 +247,12 @@ For each run with a log, Cloud SHALL keep its start time with its UTC offset, it
 - **WHEN** a member opens CAPH Q21
 - **THEN** its duration shows in every member's timeline
 
+#### Scenario: Invalid saved duration
+
+- **GIVEN** a run has a saved duration outside the signed log timestamp range
+- **WHEN** a member opens the Logs page
+- **THEN** the run appears without a duration and can have its details filled in from its log
+
 ### Requirement: Fill in run details
 
 Members SHALL be able to fill in the details of selected runs at once (see Select runs), for runs Cloud doesn't have details for. Studio MUST download their robot logs one at a time without saving them, show its progress, and let the member stop it.
@@ -357,7 +363,14 @@ Studio SHALL keep changes to the team's runs that it can't save to Cloud yet, in
 
 ### Requirement: Runs timeline
 
-The Logs page SHALL show every run from the sync folder and from Cloud in one table, newest first, grouped by day with each day's events. Each run MUST be one row showing its match or start time, its duration, and how many WPILOGs, HOOT logs, and videos it has, with a frame from its first video when hovering its name. A run that's only on this computer MUST show that it isn't uploaded yet, and a run that's uploading MUST show its progress. Runs that are already in storage MUST NOT show a status.
+The Logs page SHALL show runs from the sync folder and Cloud in one table, newest first, grouped by day with each day's events. Each row MUST show the run's match or start time, its approximate duration, and its log and video counts. Hovering the name MUST show a frame from its first video. Local runs MUST show when they aren't uploaded or how far their upload has progressed. Runs already in storage MUST NOT show a status.
+
+#### Scenario: Inspect a duration
+
+- **GIVEN** a run lasted 142.123 seconds
+- **THEN** the row shows `~2 minutes`
+- **WHEN** a member hovers over or focuses the duration label
+- **THEN** its tooltip shows `142.123 seconds`
 
 #### Scenario: Offline at an event
 

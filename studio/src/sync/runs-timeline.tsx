@@ -69,6 +69,7 @@ const styles = stylex.create({
 		backgroundColor: colorVars['--color-background-muted'],
 	},
 	title: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1-5'], minWidth: 0 },
+	duration: { whiteSpace: 'normal' },
 	status: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1'] },
 	// Day rows are quiet dividers, not data, so they don't take the hover fill
 	dayRow: { backgroundColor: 'transparent' },
@@ -89,6 +90,15 @@ const styles = stylex.create({
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+const secondFormat = new Intl.NumberFormat('en', {
+	style: 'unit',
+	unit: 'second',
+	unitDisplay: 'long',
+	maximumFractionDigits: 20,
+});
+const minuteFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'minute', unitDisplay: 'long' });
+const hourFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'hour', unitDisplay: 'long' });
+const dayDurationFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'day', unitDisplay: 'long' });
 
 const kinds = [
 	{ value: 'qualification', label: 'Qualification' },
@@ -98,8 +108,15 @@ const kinds = [
 ];
 
 function formatDuration(seconds: number): string {
-	const whole = Math.round(seconds);
-	return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+	if (seconds < 30) {
+		return 'less than 30 seconds';
+	}
+	const minutes = Math.round(seconds / 60);
+	if (minutes < 60) {
+		return `~${minuteFormat.format(minutes)}`;
+	}
+	const hours = Math.round(seconds / 3600);
+	return hours < 24 ? `~${hourFormat.format(hours)}` : `~${dayDurationFormat.format(Math.round(seconds / 86_400))}`;
 }
 
 /**
@@ -133,10 +150,9 @@ const dayOf = (run: Run) => (run.start === 0 ? 'No date' : dayFormat.format(run.
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
-/** How many of each kind of file the run has, ex. `2 WPILOGs, 1 HOOT log, 1 video` */
+/** How many logs and videos the run has, ex. `2 logs, 1 video` */
 function fileCounts(run: Run): string {
-	const hoots = run.logs.filter((log) => log.name.endsWith('.hoot')).length;
-	return [count(run.logs.length - hoots, 'WPILOG'), count(hoots, 'HOOT log'), count(run.videos.length, 'video')]
+	return [count(run.logs.length, 'log'), count(run.videos.length, 'video')]
 		.filter((text) => !text.startsWith('0 '))
 		.join(', ');
 }
@@ -478,7 +494,7 @@ export function RunsTimeline({
 		{
 			key: 'name',
 			header: selectedRuns.length > 0 ? `${count(selectedRuns.length, 'run')} selected` : 'Run',
-			width: proportional(2, { minWidth: mobile ? 80 : 120 }),
+			width: mobile ? proportional(1, { minWidth: 70 }) : proportional(2),
 			renderCell: ({ run }) => <RunName run={run} onOpen={onOpen} />,
 		},
 		...(mobile
@@ -495,9 +511,14 @@ export function RunsTimeline({
 		{
 			key: 'duration',
 			header: 'Duration',
-			width: pixel(mobile ? 64 : 80),
+			width: mobile ? proportional(1, { minWidth: 70 }) : pixel(156),
 			align: 'end',
-			renderCell: ({ run }) => (run.duration === undefined ? undefined : formatDuration(run.duration)),
+			renderCell: ({ run }) =>
+				run.duration === undefined ? undefined : (
+					<div {...stylex.props(styles.duration)}>
+						<Tooltip content={secondFormat.format(run.duration)}>{formatDuration(run.duration)}</Tooltip>
+					</div>
+				),
 		},
 		...(mobile
 			? []

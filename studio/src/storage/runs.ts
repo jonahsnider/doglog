@@ -53,6 +53,9 @@ export function cloudRuns(cloud: CloudRuns, listing: Listing | undefined): Run[]
 		const fromPath = folderDate(folder) ?? Number.POSITIVE_INFINITY;
 		const fromLogs = fromNames.length > 0 ? Math.min(...fromNames) : fromPath;
 		const start = Number.isNaN(fromDetails) ? fromLogs : fromDetails;
+		// Older parsers read negative timestamps as unsigned 64-bit microseconds. A duration outside the signed
+		// timestamp range is missing, so it can be filled in again from the log.
+		const duration = info.duration !== undefined && info.duration < 2 ** 63 / 1_000_000 ? info.duration : undefined;
 		runs.push({
 			id: info.id,
 			folder,
@@ -73,7 +76,7 @@ export function cloudRuns(cloud: CloudRuns, listing: Listing | undefined): Run[]
 				}))
 				.toSorted(compareRunLogs),
 			videos,
-			duration: info.duration,
+			duration,
 		});
 	}
 	return runs.toSorted(compareRuns);
