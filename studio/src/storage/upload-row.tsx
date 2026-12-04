@@ -9,6 +9,7 @@ import type { LucideIcon } from 'lucide-react/types';
 import type { ReactNode } from 'react';
 import { TextMorph } from '@/components/text-morph';
 import { DownloadButton } from '@/desktop/download-button';
+import { isMobileDevice } from '@/lib/mobile-layout';
 import { useTeamStorage } from '@/storage/team-storage';
 import { type UploadStatus, useUploadStatus } from '@/storage/uploads';
 import { formatSize, logLabel } from '@/sync/format';
@@ -74,7 +75,10 @@ export function UploadRow() {
 			progress={status.type === 'uploading' ? { value: status.uploaded, max: status.size } : undefined}
 			actions={
 				status.type === 'desktop-only' ? (
-					<DownloadButton size="sm" />
+					// Phones and tablets can't run the desktop app
+					isMobileDevice() ? undefined : (
+						<DownloadButton size="sm" />
+					)
 				) : (
 					<IconButton
 						label={uploadsEnabled ? 'Pause uploads' : 'Resume uploads'}

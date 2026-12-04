@@ -22,6 +22,12 @@ Copying logs from the robot SHALL only be available in the desktop app. The web 
 - **WHEN** the user opens the Logs page in the web app
 - **THEN** the page says robot downloads need the desktop app, above the team's runs
 
+#### Scenario: Logs page in the browser with storage it can't reach
+
+- **GIVEN** the user's team stores logs on an SFTP server
+- **WHEN** the user opens the Logs page in the web app on a computer
+- **THEN** one row says robot downloads and the team's storage need the desktop app, with one download of it, in place of the upload row
+
 #### Scenario: Logs page on a phone with team storage
 
 - **GIVEN** the user's team has storage the web app can reach

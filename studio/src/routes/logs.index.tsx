@@ -80,17 +80,26 @@ function WebLogs() {
 	const [view, setView] = useState<RunsView>(linkedFolder === undefined ? 'runs' : 'files');
 	const [adding, setAdding] = useState<AddFiles>();
 	const reachable = useCanReachStorage();
+	// Phones and tablets can't run the desktop app
+	const offersDownload = !isMobileDevice();
 	return (
 		<UtilityPage title="Logs" actions={reachable && view === 'runs' && <UploadButton onAdd={setAdding} />}>
 			<VStack gap={8}>
 				<SyncRows>
-					{/* Phones and tablets can't run the desktop app */}
-					{!isMobileDevice() && (
-						<SyncRow icon={MonitorDownIcon} title="Robot downloads need the desktop app">
+					{offersDownload && (
+						<SyncRow
+							icon={MonitorDownIcon}
+							title={
+								reachable
+									? 'Robot downloads need the desktop app'
+									: 'Robot downloads and the team’s storage need the desktop app'
+							}
+						>
 							<DownloadButton size="sm" />
 						</SyncRow>
 					)}
-					<UploadRow />
+					{/* The row above already says when the storage needs the desktop app */}
+					{(reachable || !offersDownload) && <UploadRow />}
 				</SyncRows>
 				<RunsSection
 					localRuns={[]}
