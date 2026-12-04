@@ -149,3 +149,7 @@ export const remove = mutation({
 		await ctx.db.delete('users', userId);
 	},
 });
+
+// Stubs for Studio installs from before team secrets, which crash without them and so can't update. Remove soon.
+export const getMyEncryptionKey = query({ args: {}, handler: () => null });
+export const getAttestationKey = query({ args: {}, handler: () => null });

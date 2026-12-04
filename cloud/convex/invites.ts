@@ -80,3 +80,6 @@ export const preview = query({
 		return team ? { teamName: team.name } : null;
 	},
 });
+
+// Stub for Studio installs from before team secrets, which crash without it and so can't update. Remove soon.
+export const listPending = query({ args: {}, handler: () => [] });
