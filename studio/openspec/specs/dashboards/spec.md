@@ -448,8 +448,10 @@ Outside the phone layout, the divider above the Dashboards section SHALL end in 
 #### Scenario: Close all on devices with hover
 
 - **GIVEN** a device with hover outside the phone layout
-- **WHEN** the divider above the Dashboards section isn't hovered or focused
-- **THEN** **Close all** is hidden and the divider's line reaches its end
+- **WHEN** the divider above the Dashboards section is hovered or focused
+- **THEN** **Close all** appears without animation
+- **WHEN** the divider is neither hovered nor focused
+- **THEN** **Close all** disappears without animation and the divider's line reaches its end
 
 #### Scenario: Close all dashboards
 

@@ -40,7 +40,7 @@ const styles = stylex.create({
 			transitionTimingFunction: easeVars['--ease-exit'],
 		},
 	},
-	// On devices with hover, Close all grows out of nothing while the divider is hovered or focused, so the line reaches
+	// On devices with hover, Close all only takes up space while the divider is hovered or focused, so the line reaches
 	// the end until then. Pulled into the divider's padding, so its text ends with the line.
 	closeAllSlot: {
 		display: 'grid',
@@ -69,11 +69,8 @@ const styles = stylex.create({
 				[stylex.when.ancestor(':focus-within', sectionLabelMarker)]: 1,
 			},
 		},
-		transitionDuration: `calc(${durationVars['--duration-fast-max']} * var(--motion-scale))`,
-		transitionProperty: 'grid-template-columns, margin-inline-end, opacity',
-		transitionTimingFunction: easeVars['--ease-move'],
 	},
-	// Clips the button while it grows, with room inside for its focus ring
+	// Clips the button when hidden, with room inside for its focus ring when visible
 	closeAllClip: {
 		display: 'flex',
 		alignItems: 'center',
