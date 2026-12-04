@@ -1,7 +1,7 @@
 import { useVirtualizer } from '@tanstack/react-virtual'; // oxlint-disable studio/no-manual-memo -- React Compiler skips this component, because of `useVirtualizer()` and the `react-hooks/exhaustive-deps` suppression
 import { colorVars, spacingVars, textSizeVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDataVersion, useTimeRange } from '@/data/data-store';
 import { formatValue } from '@/data/format-value';
 import { formatTime, seek, useCursorTime, useTimeline } from '@/timeline/timeline';
@@ -101,7 +101,7 @@ const styles = stylex.create({
 
 export function TableWidget({ bindings }: WidgetProps) {
 	const noData = useNoData(bindings);
-	useDataVersion();
+	const dataVersion = useDataVersion();
 	const time = useCursorTime();
 	const range = useTimeRange();
 	const { seekRevision } = useTimeline();
@@ -118,7 +118,13 @@ export function TableWidget({ bindings }: WidgetProps) {
 			return next;
 		});
 
-	const { columns, leaves } = tableColumns(bindings, expanded, time);
+	// The same columns while the virtualizer re-renders, so cells only re-render when their row or values change. Samples
+	// are mutated in place, so new data makes new columns.
+	const { columns, leaves } = useMemo(
+		() => tableColumns(bindings, expanded, time),
+		// oxlint-disable-next-line react-hooks/exhaustive-deps
+		[bindings, expanded, time, dataVersion],
+	);
 	const headerRows = Math.max(...columns.map((column) => column.depth)) + 1;
 
 	const sources = useMemo(
@@ -146,8 +152,8 @@ export function TableWidget({ bindings }: WidgetProps) {
 		overscan: 10,
 		scrollMargin: headerHeight,
 		scrollPaddingStart: headerHeight,
-		// Start with the cursor's row at the bottom, where it's scrolled to on mount, so the first frame isn't blank
-		initialRect: { width: 0, height: window.innerHeight },
+		// No rows until the virtualizer measures the table on mount and re-renders before the first frame, since rows for a
+		// guessed size are mostly thrown away
 		initialOffset: () => Math.max((cursorRow + 1) * rowHeight - window.innerHeight, 0),
 	});
 
@@ -263,7 +269,13 @@ export function TableWidget({ bindings }: WidgetProps) {
 }
 
 /** A column's value at a row, dimmed unless the entry logged a different value at that row's time */
-function ValueCell({ column: { samples, fields, align }, time }: { column: Column; time: number }) {
+const ValueCell = memo(function ValueCell({
+	column: { samples, fields, align },
+	time,
+}: {
+	column: Column;
+	time: number;
+}) {
 	const index = samples?.indexAtOrBefore(time) ?? -1;
 	if (!samples || index < 0) {
 		return <span {...stylex.props(styles.cell)} />;
@@ -273,4 +285,4 @@ function ValueCell({ column: { samples, fields, align }, time }: { column: Colum
 		samples.timestamps[index] === time &&
 		(index === 0 || formatValue(fieldAt(samples.value(index - 1), fields)) !== text);
 	return <span {...stylex.props(styles.cell, align === 'end' && styles.end, !changed && styles.held)}>{text}</span>;
-}
+});
