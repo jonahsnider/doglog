@@ -3,6 +3,7 @@ import { VStack } from '@astryxdesign/core/Layout';
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useSelector } from '@tanstack/react-store';
 import { join } from '@tauri-apps/api/path';
 import { mkdir } from '@tauri-apps/plugin-fs';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
@@ -15,6 +16,8 @@ import type { BoardLog } from '@/sync/sync-board';
 import { SyncRow } from '@/sync/sync-row';
 import { SyncSettingsDrawer } from '@/sync/sync-settings-drawer';
 import { RobotRow } from '@/sync/sync-status';
+import { NeedsSecret } from '@/cloud/add-device';
+import { teamCodecStore } from '@/cloud/team-secret';
 import { PageEmptyState } from '@/components/page-empty-state';
 import { UtilityPage } from '@/components/utility-page';
 import { DownloadButton } from '@/desktop/download-button';
@@ -56,8 +59,17 @@ function SyncRows({ children }: { children: ReactNode }) {
 
 function Logs() {
 	const storage = useTeamStorage();
+	const needsSecret = useSelector(teamCodecStore) === 'needs-secret';
 	if (STUDIO_DESKTOP) {
-		return <SyncOverview />;
+		return <SyncOverview needsSecret={needsSecret} />;
+	}
+	// The team's runs and storage need the team secret, see the team-secret spec
+	if (needsSecret) {
+		return (
+			<UtilityPage title="Logs">
+				<NeedsSecret />
+			</UtilityPage>
+		);
 	}
 	// Storage the web app can't reach still shows the team's runs, see the log-storage spec
 	if (storage) {
@@ -128,7 +140,7 @@ async function syncedRuns(folder: SyncFolder | undefined, unfinished: ReadonlySe
 	);
 }
 
-function SyncOverview() {
+function SyncOverview({ needsSecret }: { needsSecret: boolean }) {
 	const status = useSyncStatus();
 	const { enabled, days, demo } = useSyncSettings();
 	const planned = usePlannedLogs();
@@ -249,6 +261,7 @@ function SyncOverview() {
 			}
 		>
 			<VStack gap={8}>
+				{needsSecret && <NeedsSecret />}
 				<SyncRows>
 					<RobotRow status={status} enabled={enabled} squares={squares} onOpen={(name) => void openSquare(name)} />
 					<UploadRow />

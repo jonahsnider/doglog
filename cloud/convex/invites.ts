@@ -1,6 +1,5 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
-import type { Id } from './_generated/dataModel';
 import { type DatabaseReader, mutation, query, type QueryCtx } from './_generated/server';
 import { getMembership } from './teams';
 
@@ -55,6 +54,7 @@ export const revoke = mutation({
 	},
 });
 
+// Joins right away, the team secret travels in the link's fragment with end-to-end encryption, see the team-secret spec
 export const accept = mutation({
 	args: { token: v.string() },
 	handler: async (ctx, { token }) => {
@@ -65,25 +65,11 @@ export const accept = mutation({
 		if (await getMembership(ctx.db, userId)) {
 			throw new ConvexError('You already belong to a team.');
 		}
-		if (!(await getInvitedTeam(ctx.db, token))) {
+		const team = await getInvitedTeam(ctx.db, token);
+		if (!team) {
 			throw new ConvexError('This team invite is no longer valid.');
 		}
-		const pending = await ctx.db
-			.query('pendingJoins')
-			.withIndex('by_user_and_invite', (q) => q.eq('userId', userId).eq('inviteToken', token))
-			.unique();
-		return pending?._id ?? ctx.db.insert('pendingJoins', { userId, inviteToken: token });
-	},
-});
-
-export const cancel = mutation({
-	args: { pendingJoinId: v.id('pendingJoins') },
-	handler: async (ctx, { pendingJoinId }) => {
-		const userId = await getAuthUserId(ctx);
-		const pending = await ctx.db.get('pendingJoins', pendingJoinId);
-		if (userId && pending?.userId === userId) {
-			await ctx.db.delete('pendingJoins', pendingJoinId);
-		}
+		await ctx.db.insert('memberships', { userId, teamId: team._id, role: 'member' });
 	},
 });
 
@@ -92,30 +78,5 @@ export const preview = query({
 	handler: async (ctx, { token }) => {
 		const team = await getInvitedTeam(ctx.db, token);
 		return team ? { teamName: team.name } : null;
-	},
-});
-
-export async function getPendingInvites(db: DatabaseReader, userId: Id<'users'>) {
-	const joins = await db
-		.query('pendingJoins')
-		.withIndex('by_user_and_invite', (q) => q.eq('userId', userId))
-		.collect();
-	const teams = await Promise.all(
-		joins.map(async (join) => {
-			const team = await getInvitedTeam(db, join.inviteToken);
-			return team ? [{ id: join._id, teamName: team.name }] : [];
-		}),
-	);
-	return teams.flat();
-}
-
-export const listPending = query({
-	args: {},
-	handler: async (ctx) => {
-		const userId = await getAuthUserId(ctx);
-		if (!userId || (await getMembership(ctx.db, userId))) {
-			return [];
-		}
-		return getPendingInvites(ctx.db, userId);
 	},
 });

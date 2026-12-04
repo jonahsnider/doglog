@@ -15,6 +15,8 @@ const stateSchema = z
 			pushed: z.string().optional(),
 			/** The membership local edits were made under, they're only uploaded while it lasts */
 			membershipId: z.string(),
+			/** The team's epoch when this device last synced it, see `teams.setEncryption` in Cloud */
+			epoch: z.number().optional(),
 		}),
 	)
 	.catch({});
@@ -33,18 +35,6 @@ export function setSyncState(id: string, state: SyncState | undefined): void {
 		const others = Object.fromEntries(Object.entries(states).filter(([other]) => other !== id));
 		return state ? { ...others, [id]: state } : others;
 	});
-}
-
-/**
- * Upload this device's copies of Cloud dashboards in full on the next sync, and download them again, ex. after an
- * account key reset deleted the team's Cloud dashboards
- */
-export function reuploadAll(): void {
-	syncStateStore.set((states) =>
-		Object.fromEntries(
-			Object.entries(states).map(([id, state]) => [id, { ...state, pulledSeq: 0, pushed: undefined }]),
-		),
-	);
 }
 
 /** Drop a local copy whose edits can't be uploaded, it's downloaded again from Cloud */

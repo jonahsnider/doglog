@@ -35,12 +35,7 @@ async function setupTeam() {
 	const outsider = await signIn(t);
 	const teamId = await admin.client.mutation(api.teams.create, { name: 'Robodogs' });
 	const memberId = await t.run(async (ctx) => {
-		await ctx.db.insert('storageConnections', {
-			teamId,
-			keyVersion: 1,
-			iv: new ArrayBuffer(12),
-			ciphertext: new ArrayBuffer(8),
-		});
+		await ctx.db.insert('storageConnections', { teamId, connection: '{}' });
 		return ctx.db.insert('memberships', { userId: member.userId, teamId, role: 'member' });
 	});
 	return { t, admin, member, memberId, outsider, teamId };

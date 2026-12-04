@@ -1,12 +1,11 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 import { replaceApiKey } from './apiKeys';
-import { deleteTeamDashboards } from './cloudDashboards';
+import { deleteTeamDashboards, replaceTeamDashboards } from './cloudDashboards';
 import type { Doc, Id } from './_generated/dataModel';
-import { type DatabaseReader, mutation, type MutationCtx, query } from './_generated/server';
-import { getPendingInvites } from './invites';
+import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server';
 import { deleteTeamRuns } from './runs';
-import { deleteTeamStorage } from './storage';
+import { deleteTeamStorage, replaceConnection, vConnection } from './storage';
 
 export function getMembership(db: DatabaseReader, userId: Id<'users'>) {
 	return db
@@ -32,55 +31,87 @@ async function hasOtherAdmin(db: DatabaseReader, membership: Doc<'memberships'>)
 	return otherAdmin !== null;
 }
 
-// Removes the account's key grants, so a remaining member's Studio publishes a fresh team key
-async function revokeGrants(ctx: MutationCtx, { teamId, userId }: Doc<'memberships'>) {
-	const grants = ctx.db
-		.query('teamKeys')
-		.withIndex('by_team_user_and_version', (q) => q.eq('teamId', teamId).eq('userId', userId));
-	for await (const grant of grants) {
-		await ctx.db.delete('teamKeys', grant._id);
-	}
-	const team = await ctx.db.get('teams', teamId);
-	if (team?.keyVersion !== undefined) {
-		await ctx.db.patch('teams', team._id, { rotationPending: true });
-	}
-}
-
-// Deletes the team key and everything Cloud keeps encrypted with it
-async function deleteTeamKeyData(ctx: MutationCtx, teamId: Id<'teams'>) {
-	const keys = ctx.db.query('teamKeys').withIndex('by_team_user_and_version', (q) => q.eq('teamId', teamId));
-	for await (const key of keys) {
-		await ctx.db.delete('teamKeys', key._id);
-	}
-	await deleteTeamDashboards(ctx, teamId);
-	await deleteTeamStorage(ctx, teamId);
-}
-
-// Removes the account's membership and key grants, and replaces the API key they could read from the team's storage.
-// A former member is treated like one who never joined.
+// Removes the account's membership, and replaces the API key they could read from the team's storage. A former member is
+// treated like one who never joined. The team secret stays, see the team-secret spec's removing a member.
 async function endMembership(ctx: MutationCtx, membership: Doc<'memberships'>) {
 	await ctx.db.delete('memberships', membership._id);
-	await revokeGrants(ctx, membership);
 	await replaceApiKey(ctx, membership.teamId);
 }
 
-/**
- * Called when an account replaces its encryption key, since its grants are sealed to the old one. Teammates' Studios
- * rotate the team key to every member's current key. With no teammates, nobody can share the key again, so the team
- * starts over without its Cloud dashboards and storage connection, and the member's Studio publishes a fresh key.
- */
-export async function resetGrants(ctx: MutationCtx, userId: Id<'users'>) {
-	const membership = await getMembership(ctx.db, userId);
-	if (!membership) {
-		return;
-	}
-	if (await isOnlyTeamMember(ctx.db, membership.teamId)) {
-		await deleteTeamKeyData(ctx, membership.teamId);
-		await ctx.db.patch('teams', membership.teamId, { keyVersion: undefined, rotationPending: undefined });
-	} else {
-		await revokeGrants(ctx, membership);
+async function revokeInvites(ctx: MutationCtx, teamId: Id<'teams'>) {
+	const admins = ctx.db.query('memberships').withIndex('by_team', (q) => q.eq('teamId', teamId));
+	for await (const member of admins) {
+		if (member.role === 'admin' && member.inviteToken !== undefined) {
+			await ctx.db.patch('memberships', member._id, { inviteToken: undefined });
+		}
 	}
 }
+
+async function getAdminTeam(ctx: QueryCtx, epoch: number) {
+	const userId = await getAuthUserId(ctx);
+	const membership = userId ? await getMembership(ctx.db, userId) : null;
+	if (membership?.role !== 'admin') {
+		throw new ConvexError('Only team admins can change end-to-end encryption.');
+	}
+	const team = await ctx.db.get('teams', membership.teamId);
+	if (team?.epoch !== epoch) {
+		throw new ConvexError('Your team’s end-to-end encryption changed. Try again.');
+	}
+	return team;
+}
+
+const secretCheckLength = 32;
+
+/**
+ * Turn end-to-end encryption on or off, or replace the team secret, see the team-secret spec. The admin's Studio sends
+ * every Cloud dashboard as one snapshot and the storage connection, both encoded for the new mode. `secretCheck` is set
+ * for a new secret, `null` to turn it off. A new secret revokes every invite link, since they carry the old one.
+ */
+export const setEncryption = mutation({
+	args: {
+		epoch: v.number(),
+		secretCheck: v.union(v.bytes(), v.null()),
+		dashboards: v.array(
+			v.object({ dashboardId: v.string(), seq: v.number(), iv: v.optional(v.bytes()), data: v.bytes() }),
+		),
+		storage: v.optional(vConnection),
+	},
+	handler: async (ctx, { epoch, secretCheck, dashboards, storage }) => {
+		const team = await getAdminTeam(ctx, epoch);
+		if (secretCheck !== null && secretCheck.byteLength !== secretCheckLength) {
+			throw new ConvexError('Invalid team secret.');
+		}
+		if (secretCheck === null && team.secretCheck === undefined) {
+			return;
+		}
+		const changes = { epoch: epoch + 1, secretCheck: secretCheck ?? undefined };
+		await ctx.db.patch('teams', team._id, changes);
+		const updated = { ...team, ...changes };
+		await replaceTeamDashboards(ctx, updated, dashboards);
+		await replaceConnection(ctx, updated, storage);
+		if (secretCheck !== null) {
+			await revokeInvites(ctx, team._id);
+		}
+	},
+});
+
+/**
+ * Replace the team secret when no admin's device has it. Nobody can read the team's Cloud dashboards and storage
+ * connection anymore, so they're deleted, but not its runs. Devices with copies of the dashboards upload them again.
+ */
+export const resetSecret = mutation({
+	args: { epoch: v.number(), secretCheck: v.bytes() },
+	handler: async (ctx, { epoch, secretCheck }) => {
+		const team = await getAdminTeam(ctx, epoch);
+		if (team.secretCheck === undefined || secretCheck.byteLength !== secretCheckLength) {
+			throw new ConvexError('Invalid team secret.');
+		}
+		await ctx.db.patch('teams', team._id, { epoch: epoch + 1, secretCheck });
+		await deleteTeamDashboards(ctx, team._id);
+		await deleteTeamStorage(ctx, team._id);
+		await revokeInvites(ctx, team._id);
+	},
+});
 
 export const create = mutation({
 	args: { name: v.string() },
@@ -92,14 +123,11 @@ export const create = mutation({
 		if (await getMembership(ctx.db, userId)) {
 			throw new ConvexError('You already belong to a team.');
 		}
-		if ((await getPendingInvites(ctx.db, userId)).length > 0) {
-			throw new ConvexError('You can’t create a team while you have a pending team invite.');
-		}
 		const name = args.name.trim();
 		if (!name) {
 			throw new ConvexError('Enter a team name.');
 		}
-		const teamId = await ctx.db.insert('teams', { name });
+		const teamId = await ctx.db.insert('teams', { name, epoch: 0 });
 		await ctx.db.insert('memberships', { userId, teamId, role: 'admin' });
 		return teamId;
 	},
@@ -114,7 +142,8 @@ export const remove = mutation({
 			throw new ConvexError('You can only delete a team when you’re its only member and an admin.');
 		}
 		await ctx.db.delete('memberships', membership._id);
-		await deleteTeamKeyData(ctx, teamId);
+		await deleteTeamDashboards(ctx, teamId);
+		await deleteTeamStorage(ctx, teamId);
 		await deleteTeamRuns(ctx, teamId);
 		await ctx.db.delete('teams', teamId);
 	},
@@ -273,6 +302,8 @@ export const getMine = query({
 					name: team.name,
 					role: membership.role,
 					defaults: { teamNumber: team.defaults?.teamNumber ?? null },
+					epoch: team.epoch,
+					secretCheck: team.secretCheck ?? null,
 					canDelete: membership.role === 'admin' && onlyMember,
 					canLeave: !onlyMember && (membership.role === 'member' || (await hasOtherAdmin(ctx.db, membership))),
 				}

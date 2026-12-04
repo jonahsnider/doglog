@@ -2,24 +2,23 @@ import { ConvexAuthProvider } from '@convex-dev/auth/react';
 import * as Sentry from '@sentry/react';
 import { useSelector } from '@tanstack/react-store';
 import { invoke } from '@tauri-apps/api/core';
-import { useAction, useConvex, useConvexAuth, useQuery } from 'convex/react';
-import { type ReactNode, useEffect } from 'react';
+import { useConvex, useConvexAuth, useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
+import { base64ToUint8Array, uint8ArrayToBase64 } from 'uint8array-extras';
+import { type ReactNode, useEffect, useState } from 'react';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
-import { unlockAccountKey } from './account-key';
 import { startCloudSync } from './cloud-sync';
 import { cloudClient } from './deployment';
+import { cloudAccountStore, type CloudSession, cloudReadyStore, cloudSessionStore, teamDefaultsStore } from './session';
 import {
-	accountKeyAttemptStore,
-	accountKeyStore,
-	cloudAccountStore,
-	type CloudSession,
-	cloudReadyStore,
-	cloudSessionStore,
-	type TeamKey,
-	teamDefaultsStore,
-} from './session';
-import { useTeamKey } from './team-keys';
+	isCurrentSecret,
+	plainCodec,
+	secretCodec,
+	type TeamCodec,
+	teamCodecStore,
+	teamSecretStore,
+} from './team-secret';
 import { clearTeamStorage, teamStorageStore, useTeamStorage } from '@/storage/team-storage';
 import { CloudRunsSync } from '@/storage/cloud-runs-sync';
 import { TeamStorageSync } from '@/storage/team-storage-sync';
@@ -33,7 +32,7 @@ function setNativeCrashIdentity(userId: Id<'users'> | null, teamId: Id<'teams'> 
 	}
 }
 
-/** Signs in to Cloud for the whole app, and keeps the team's keys and dashboards available while signed in */
+/** Signs in to Cloud for the whole app, and keeps the team's dashboards and storage available while signed in */
 export function CloudProvider({ children }: { children: ReactNode }) {
 	return (
 		<ConvexAuthProvider client={cloudClient} api={api.auth} ambientSignIns={ambientSignIns}>
@@ -51,6 +50,7 @@ function CloudBackground() {
 			cloudAccountStore.set(null);
 			cloudSessionStore.set(null);
 			teamDefaultsStore.set(null);
+			teamSecretStore.set(null);
 			clearTeamStorage();
 		}
 	}, [isAuthenticated, isLoading]);
@@ -63,8 +63,7 @@ function SignedIn() {
 	const userId = account?.id;
 	const teamId = userId === undefined ? undefined : team?.id;
 	const identitySettled = account === null || (userId !== undefined && team !== undefined);
-	// Unlocking again, ex. after pairing, starts over with a fresh component
-	const attempt = useSelector(accountKeyAttemptStore);
+	const signedInSession = useSelector(cloudSessionStore);
 	useEffect(() => {
 		Sentry.setUser(userId === undefined ? null : { id: userId });
 		Sentry.setTag('cloud.team_id', teamId);
@@ -86,6 +85,7 @@ function SignedIn() {
 		if (account === null || team === null) {
 			cloudSessionStore.set(null);
 			teamDefaultsStore.set(null);
+			teamSecretStore.set(null);
 			clearTeamStorage();
 		} else if (account && team) {
 			const storageTeam = teamStorageStore.get()?.teamId;
@@ -104,65 +104,71 @@ function SignedIn() {
 			);
 		}
 	}, [account, team]);
-	return account ? <AccountKey key={`${account.id}:${attempt}`} userId={account.id} /> : null;
+	return team && account && signedInSession?.userId === account.id && signedInSession.teamId === team.id ? (
+		<TeamAccess team={team} session={signedInSession} />
+	) : null;
 }
 
-function AccountKey({ userId }: { userId: Id<'users'> }) {
-	const { url } = useConvex();
-	const registeredKey = useQuery(api.users.getMyEncryptionKey);
-	const register = useAction(api.users.registerEncryptionKey);
-	const state = useSelector(accountKeyStore);
-	const session = useSelector(cloudSessionStore);
+type Team = NonNullable<FunctionReturnType<typeof api.teams.getMine>>;
+
+/** How this device reads and sends the team's dashboards and storage, see the team-secret spec */
+async function teamCodec(
+	teamId: string,
+	epoch: number,
+	check: string | null,
+	secret: string | undefined,
+): Promise<TeamCodec | 'needs-secret'> {
+	if (check === null) {
+		return plainCodec(epoch);
+	}
+	if (secret === undefined || !(await isCurrentSecret(teamId, secret, base64ToUint8Array(check).buffer))) {
+		return 'needs-secret';
+	}
+	return secretCodec(teamId, secret, epoch);
+}
+
+function TeamAccess({ team, session }: { team: Team; session: CloudSession }) {
+	const stored = useSelector(teamSecretStore);
+	const secret = stored?.teamId === team.id ? stored.secret : undefined;
+	const { id: teamId, epoch } = team;
+	// Compared as text, since the team's query gives a new buffer on every change
+	const check = team.secretCheck && uint8ArrayToBase64(team.secretCheck);
+	const key = JSON.stringify([teamId, epoch, check, secret]);
+	const [result, setResult] = useState<{ key: string; codec: TeamCodec | 'needs-secret' }>();
+	const codec = result?.key === key ? result.codec : undefined;
+	const hasOtherSecret = stored !== null && secret === undefined;
 
 	useEffect(() => {
 		let active = true;
-		async function unlock() {
-			if (registeredKey === undefined) {
+		const resolve = async () => {
+			const resolved = await teamCodec(teamId, epoch, check, secret);
+			if (!active) {
 				return;
 			}
-			try {
-				const key = await unlockAccountKey(url, userId, registeredKey?.publicKey ?? null, async (publicKey) => {
-					if (active) {
-						await register({ userId, publicKey });
-					}
-				});
-				if (active) {
-					accountKeyStore.set(key ? { status: 'ready', key } : { status: 'missing' });
-				}
-			} catch {
-				if (active) {
-					accountKeyStore.set({ status: 'error' });
-				}
+			// A secret for another team, or one the team stopped using or replaced, is deleted
+			if (hasOtherSecret || (secret !== undefined && (resolved === 'needs-secret' || !resolved.encrypted))) {
+				teamSecretStore.set(null);
 			}
-		}
-		void unlock();
+			// Without the secret, the device doesn't show the storage, see the team-secret spec
+			if (resolved === 'needs-secret') {
+				clearTeamStorage();
+			}
+			setResult({ key: JSON.stringify([teamId, epoch, check, secret]), codec: resolved });
+		};
+		void resolve();
 		return () => {
 			active = false;
 		};
-	}, [registeredKey, register, url, userId]);
-	useEffect(() => () => accountKeyStore.set({ status: 'loading' }), []);
+	}, [check, epoch, hasOtherSecret, secret, teamId]);
+	useEffect(() => {
+		teamCodecStore.set(codec);
+	}, [codec]);
+	useEffect(() => () => teamCodecStore.set(undefined), []);
 
-	return state.status === 'ready' && session?.userId === userId ? (
-		<TeamKeys session={session} accountKey={state.key} />
-	) : null;
+	return typeof codec === 'object' ? <CloudSync session={session} codec={codec} /> : null;
 }
 
-function TeamKeys({ session, accountKey }: { session: CloudSession; accountKey: CryptoKey }) {
-	const teamKey = useTeamKey(session.userId, accountKey);
-	return teamKey?.teamId === session.teamId ? (
-		<CloudSync session={session} teamKey={teamKey} accountKey={accountKey} />
-	) : null;
-}
-
-function CloudSync({
-	session,
-	teamKey,
-	accountKey,
-}: {
-	session: CloudSession;
-	teamKey: TeamKey;
-	accountKey: CryptoKey;
-}) {
+function CloudSync({ session, codec }: { session: CloudSession; codec: TeamCodec }) {
 	const client = useConvex();
 	const storage = useTeamStorage();
 
@@ -186,7 +192,7 @@ function CloudSync({
 				{ signal: controller.signal },
 				() =>
 					new Promise<void>((resolve) => {
-						stop = startCloudSync(client, session, teamKey, accountKey);
+						stop = startCloudSync(client, session, codec);
 						controller.signal.addEventListener('abort', () => resolve(), { once: true });
 					}),
 			)
@@ -197,11 +203,11 @@ function CloudSync({
 			controller.abort();
 			stop?.();
 		};
-	}, [accountKey, client, session, teamKey]);
+	}, [client, codec, session]);
 
 	return (
 		<>
-			<TeamStorageSync teamKey={teamKey} />
+			<TeamStorageSync teamId={session.teamId} codec={codec} />
 			{storage?.teamId === session.teamId && <CloudRunsSync teamId={session.teamId} />}
 		</>
 	);

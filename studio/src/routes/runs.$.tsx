@@ -49,7 +49,7 @@ function RunLink() {
 	);
 }
 
-/** Cloud sends the storage connection and runs once this device can unlock the team's key */
+/** Cloud sends the storage connection and runs once this device can read them, see the team-secret spec */
 function WaitForRuns() {
 	const [timedOut, setTimedOut] = useState(false);
 	useEffect(() => {

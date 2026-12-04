@@ -2,14 +2,12 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { MoreMenu } from '@astryxdesign/core/MoreMenu';
 import { Heading, Text } from '@astryxdesign/core/Text';
-import { useSelector } from '@tanstack/react-store';
 import { useMutation } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useState } from 'react';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import { ConfirmCloudDialog } from './confirm-cloud-action';
 import { CreateTeam } from './create-team';
-import { teamKeyStore } from './session';
 
 export function TeamPanel({
 	team,
@@ -62,13 +60,12 @@ export function TeamPanel({
 			{invite !== undefined && (
 				<Banner status="info" title="You’re already on a team, so you can’t join another with this invite." />
 			)}
-			<TeamKeyStatus />
 			<ConfirmCloudDialog
 				open={confirming === 'leave'}
 				onOpenChange={() => setConfirming(undefined)}
 				label="Leave team"
 				title={`Leave ${team.name}?`}
-				description="You’ll lose access to the team’s Cloud dashboards. Your Cloud account and local dashboards aren’t affected. You can rejoin later with an invite link."
+				description="You’ll lose access to the team’s Cloud dashboards and storage on every device. Your Cloud account and local dashboards aren’t affected. You can rejoin later with an invite link."
 				failureMessage="Couldn’t leave the team. Try again."
 				destructive
 				onConfirm={leaveTeam}
@@ -85,19 +82,4 @@ export function TeamPanel({
 			/>
 		</>
 	);
-}
-
-function TeamKeyStatus() {
-	const state = useSelector(teamKeyStore);
-	if (state === 'waiting') {
-		return (
-			<Banner
-				status="info"
-				title="You’ll get access to your team’s Cloud dashboards when a teammate next opens DogLog Studio."
-			/>
-		);
-	}
-	return state === 'failed' ? (
-		<Banner status="error" role="alert" title="Couldn’t unlock your team’s encryption key on this device." />
-	) : null;
 }

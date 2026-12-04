@@ -1,14 +1,13 @@
-// Syncs a team's Cloud dashboards. Cloud stores each dashboard as encrypted Loro updates in order, and a snapshot
-// periodically replaces the updates before it, see `cloud/convex/cloudDashboards.ts`.
+// Syncs a team's Cloud dashboards. Cloud stores each dashboard as Loro updates in order, encrypted with the team secret
+// when the team uses end-to-end encryption, and a snapshot periodically replaces the updates before it, see
+// `cloud/convex/cloudDashboards.ts`.
 import type { ConvexReactClient } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { LoroDoc } from 'loro-crdt';
 import { getDoc, getSharing, idsStore, subscribeDashboards } from '@/dashboards/dashboards';
 import { readSharing, saveDashboardDoc } from '@/dashboards/doc';
 import { api } from '../../../cloud/convex/_generated/api.js';
-import { decryptUpdate, encryptUpdate } from './dashboard-crypto';
-import { createKeyring } from './keyring';
-import { type CloudSession, cloudScope, type TeamKey } from './session';
+import { type CloudSession, cloudScope } from './session';
 import {
 	decodeVersion,
 	discard,
@@ -18,6 +17,7 @@ import {
 	includeUpdate,
 	setSyncState,
 } from './sync-state';
+import type { TeamCodec } from './team-secret';
 
 /** Matches the page size of `cloudDashboards.pull` */
 const pullLimit = 100;
@@ -34,20 +34,16 @@ type ListedDashboard = NonNullable<FunctionReturnType<typeof api.cloudDashboards
  * Keep the team's Cloud dashboards in sync with Cloud until the returned function is called. Only one window per
  * device should sync, the others follow its changes through local storage.
  */
-export function startCloudSync(
-	client: ConvexReactClient,
-	session: CloudSession,
-	teamKey: TeamKey,
-	accountKey: CryptoKey,
-): () => void {
+export function startCloudSync(client: ConvexReactClient, session: CloudSession, codec: TeamCodec): () => void {
 	const { teamId } = session;
+	const { epoch } = codec;
 	const scope = cloudScope(teamId);
 	let stopped = false;
 	const queues = new Map<string, Promise<void>>();
 	const pulls = new Map<string, { after: number; unsubscribe: () => void }>();
 	/** Dashboards being downloaded for the first time, saved once caught up so they don't show half loaded */
 	const incoming = new Map<string, { doc: LoroDoc; pulledSeq: number }>();
-	/** Dashboards with updates this device couldn't decrypt, which a snapshot from here would drop */
+	/** Dashboards with updates this device couldn't read, which a snapshot from here would drop */
 	const incomplete = new Set<string>();
 	const compacting = new Set<string>();
 	let listed = new Map<string, ListedDashboard>();
@@ -62,8 +58,6 @@ export function startCloudSync(
 		queues.set(id, settled);
 		return next;
 	}
-
-	const getDashboardKey = createKeyring(client, session, teamKey, accountKey);
 
 	/** Whether a local dashboard is one of this team's, so a dashboard with the same ID is never merged into it */
 	function isLocal(id: string): boolean {
@@ -100,20 +94,11 @@ export function startCloudSync(
 		handle();
 	}
 
-	async function decryptAll(id: string, updates: Update[]): Promise<Uint8Array<ArrayBuffer>[]> {
-		const decrypted = await Promise.all(
-			updates.map(async (update) => {
-				const key = await getDashboardKey(id, update.keyVersion);
-				try {
-					return key
-						? await decryptUpdate(key, { teamId, dashboardId: id, keyVersion: update.keyVersion }, update)
-						: undefined;
-				} catch {
-					return undefined;
-				}
-			}),
+	async function decodeAll(id: string, updates: Update[]): Promise<Uint8Array<ArrayBuffer>[]> {
+		const decoded = await Promise.all(
+			updates.map((update) => codec.decode(`dashboard:${id}`, update).catch(() => undefined)),
 		);
-		const readable = decrypted.filter((bytes) => bytes !== undefined);
+		const readable = decoded.filter((bytes) => bytes !== undefined);
 		if (readable.length !== updates.length) {
 			incomplete.add(id);
 		}
@@ -126,7 +111,7 @@ export function startCloudSync(
 		if ((pending?.pulledSeq ?? getSyncState(id)?.pulledSeq ?? 0) !== after || !last) {
 			return;
 		}
-		const bytes = await decryptAll(id, updates);
+		const bytes = await decodeAll(id, updates);
 		const doc = pending?.doc ?? getDoc(id).doc;
 		try {
 			doc.importBatch(bytes);
@@ -143,6 +128,7 @@ export function startCloudSync(
 			const state = getSyncState(id);
 			setSyncState(id, {
 				pulledSeq: last.seq,
+				epoch,
 				membershipId: state?.membershipId ?? session.membershipId,
 				pushed:
 					state?.pushed === undefined
@@ -163,7 +149,12 @@ export function startCloudSync(
 		}
 		// Saved first so loading it doesn't start it with an empty layout
 		saveDashboardDoc(id, doc);
-		setSyncState(id, { pulledSeq, membershipId: session.membershipId, pushed: encodeVersion(doc.oplogVersion()) });
+		setSyncState(id, {
+			pulledSeq,
+			epoch,
+			membershipId: session.membershipId,
+			pushed: encodeVersion(doc.oplogVersion()),
+		});
 		getDoc(id);
 		idsStore.set((ids) => (ids.includes(id) ? ids : [...ids, id]));
 	}
@@ -182,23 +173,18 @@ export function startCloudSync(
 		}
 		const snapshot = from === undefined;
 		const bytes = from ? doc.export({ mode: 'update', from }) : doc.export({ mode: 'snapshot' });
-		const keyVersion = teamKey.keyVersion;
-		const key = await getDashboardKey(id, keyVersion);
-		if (!key) {
-			throw new Error('Couldn’t derive the dashboard key.');
-		}
-		const encrypted = await encryptUpdate(key, { teamId, dashboardId: id, keyVersion }, bytes);
 		const seq = await client.mutation(api.cloudDashboards.push, {
 			membershipId: session.membershipId,
+			epoch,
 			dashboardId: id,
-			keyVersion,
-			...encrypted,
+			...(await codec.encode(`dashboard:${id}`, bytes)),
 			// A snapshot includes every update this device imported, so it can replace them
 			replacesThrough: snapshot && !incomplete.has(id) ? (replacesThrough ?? state?.pulledSeq ?? 0) : undefined,
 		});
 		const pulledSeq = getSyncState(id)?.pulledSeq ?? 0;
 		setSyncState(id, {
 			membershipId: session.membershipId,
+			epoch,
 			pushed: encodeVersion(version),
 			// Skip downloading this upload again unless others uploaded in between
 			pulledSeq: seq === pulledSeq + 1 ? seq : pulledSeq,
@@ -222,13 +208,11 @@ export function startCloudSync(
 		}
 	}
 
-	/** Replace a dashboard's updates with a snapshot under the current key, once this device has all of them */
+	/** Replace a dashboard's updates with a snapshot, once this device has all of them */
 	function maybeCompact(id: string): void {
 		const info = listed.get(id);
 		const caughtUp = info !== undefined && isLocal(id) && getSyncState(id)?.pulledSeq === info.seq;
-		const due =
-			caughtUp &&
-			(info.compactedKeyVersion !== teamKey.keyVersion || info.seq - (info.compactedSeq ?? 0) >= compactAfter);
+		const due = caughtUp && info.seq - (info.compactedSeq ?? 0) >= compactAfter;
 		if (!due || incomplete.has(id) || compacting.has(id)) {
 			return;
 		}
@@ -242,6 +226,15 @@ export function startCloudSync(
 
 	function handleList(dashboards: ListedDashboard[]): void {
 		listed = new Map(dashboards.map((dashboard) => [dashboard.dashboardId, dashboard]));
+		// Replacing a team secret nobody had deleted the team's Cloud dashboards, so copies from before it upload again,
+		// see the team-secret spec's nobody has the team secret
+		for (const id of idsStore.get()) {
+			const state = getSyncState(id);
+			if (isLocal(id) && state && state.epoch !== epoch && state.pulledSeq > 0 && !listed.has(id)) {
+				setSyncState(id, { ...state, epoch, pulledSeq: 0, pushed: undefined });
+				schedulePush(0);
+			}
+		}
 		for (const { dashboardId: id } of dashboards) {
 			watchPull(id);
 			maybeCompact(id);

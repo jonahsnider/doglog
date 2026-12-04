@@ -118,9 +118,9 @@ When saving an S3-compatible connection, the desktop app SHALL set the bucket's 
 - **WHEN** the check can't reach the bucket because of CORS
 - **THEN** Studio says what the rule must allow and that checking once from the desktop app adds it, without showing config to paste
 
-### Requirement: Credentials stay with the team
+### Requirement: Credentials on every member's device
 
-The admin's Studio SHALL encrypt the connection's credentials with the team key, so Cloud can't read them, and every member's Studio MUST keep them on the device so storage works without reaching Cloud. When the team key rotates, Studio MUST encrypt the credentials with the new key. Signing out or leaving the team MUST delete the credentials and the team's runs from the device, but not logs in the sync folder.
+Cloud SHALL keep the connection's credentials, encrypted with the team secret when the team uses end-to-end encryption (see the team-secret spec). Every member's Studio MUST keep them on the device so storage works without reaching Cloud. Signing out or leaving the team MUST delete the credentials and the team's runs from the device, but not logs in the sync folder.
 
 #### Scenario: Upload at practice without internet
 
@@ -168,7 +168,7 @@ A run SHALL be one robot log, with its parts if WPILib split it into several fil
 
 ### Requirement: Cloud keeps the runs
 
-Cloud SHALL keep the team's runs: which files in storage belong to each run, by their paths, and what Studio shows about them, so every member sees changes as they happen without reading anything from storage. Storage MUST only hold the files, and Cloud MUST NOT keep copies of them. The team's runs in Cloud aren't encrypted, so Cloud can read them, but it MUST NOT receive the storage credentials or what's in the logs and videos.
+Cloud SHALL keep the team's runs: which files in storage belong to each run, by their paths, and what Studio shows about them, so every member sees changes as they happen without reading anything from storage. Storage MUST only hold the files, and Cloud MUST NOT keep copies of them. The team's runs in Cloud aren't encrypted, so Cloud can read them, but it MUST NOT receive what's in the logs and videos.
 
 #### Scenario: A teammate uploads a match
 
@@ -180,7 +180,7 @@ Cloud SHALL keep the team's runs: which files in storage belong to each run, by 
 
 - **GIVEN** CAPH Q18 is in the team's storage
 - **THEN** Cloud has its file names, start time, duration, and the sync of its stands video
-- **AND** Cloud doesn't have the storage's secret key or what's in its logs and video
+- **AND** Cloud doesn't have what's in its logs and video
 
 ### Requirement: Sync only changes
 

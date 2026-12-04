@@ -1,11 +1,11 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
-import type { Id } from './_generated/dataModel';
+import type { Doc, Id } from './_generated/dataModel';
 import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server';
 import { getMembership } from './teams';
 
 // Leaves room under Convex's 1 MiB document limit
-const maxCiphertextLength = 900_000;
+export const maxUpdateLength = 900_000;
 const maxReplaced = 1000;
 const pullLimit = 100;
 
@@ -50,11 +50,10 @@ export const list = query({
 			.query('cloudDashboards')
 			.withIndex('by_team_and_dashboard', (q) => q.eq('teamId', membership.teamId))
 			.collect();
-		return dashboards.map(({ dashboardId, seq, compactedSeq, compactedKeyVersion }) => ({
+		return dashboards.map(({ dashboardId, seq, compactedSeq }) => ({
 			dashboardId,
 			seq,
 			compactedSeq: compactedSeq ?? null,
-			compactedKeyVersion: compactedKeyVersion ?? null,
 		}));
 	},
 });
@@ -72,47 +71,52 @@ export const pull = query({
 			.query('dashboardUpdates')
 			.withIndex('by_dashboard_and_seq', (q) => q.eq('dashboardId', dashboard._id).gt('seq', after))
 			.take(pullLimit);
-		return updates.map(({ seq, keyVersion, iv, ciphertext }) => ({ seq, keyVersion, iv, ciphertext }));
+		return updates.map(({ seq, iv, data }) => ({ seq, iv: iv ?? null, data }));
 	},
 });
 
-async function checkUpload(ctx: MutationCtx, membershipId: Id<'memberships'>, keyVersion: number) {
+/** Whether an update is encrypted exactly when the team uses end-to-end encryption, and fits in a document */
+export function checkUpdate(team: Doc<'teams'>, iv: ArrayBuffer | undefined, data: ArrayBuffer) {
+	const encrypted = team.secretCheck !== undefined;
+	if (data.byteLength > maxUpdateLength || (iv === undefined ? encrypted : !encrypted || iv.byteLength !== 12)) {
+		throw new ConvexError('Invalid dashboard update.');
+	}
+}
+
+async function checkUpload(ctx: MutationCtx, membershipId: Id<'memberships'>, epoch: number) {
 	const membership = await getCallerMembership(ctx);
 	// Edits made under an ended membership are rejected, even if the account rejoined since
 	if (membership?._id !== membershipId) {
 		throw new ConvexError('You’re no longer on the team these edits were made in.');
 	}
 	const team = await ctx.db.get('teams', membership.teamId);
-	if (team?.keyVersion !== keyVersion || team.rotationPending) {
-		throw new ConvexError('The team key changed. Try again.');
+	// Edits made before end-to-end encryption was turned on or off, or its secret replaced, are rejected too
+	if (team?.epoch !== epoch) {
+		throw new ConvexError('Your team’s end-to-end encryption changed. Try again.');
 	}
-	return membership;
+	return team;
 }
 
 /**
- * Add an encrypted update to a team dashboard, sharing the dashboard if it's new. A snapshot sets `replacesThrough` to
- * the last update it includes, and the updates it replaces are deleted. This keeps dashboards small and readable with
- * only the current key.
+ * Add an update to a team dashboard, sharing the dashboard if it's new. A snapshot sets `replacesThrough` to the last
+ * update it includes, and the updates it replaces are deleted, which keeps dashboards small.
  */
 export const push = mutation({
 	args: {
 		membershipId: v.id('memberships'),
+		epoch: v.number(),
 		dashboardId: v.string(),
-		keyVersion: v.number(),
-		iv: v.bytes(),
-		ciphertext: v.bytes(),
+		iv: v.optional(v.bytes()),
+		data: v.bytes(),
 		replacesThrough: v.optional(v.number()),
 	},
-	handler: async (ctx, { membershipId, dashboardId, keyVersion, iv, ciphertext, replacesThrough }) => {
-		if (
-			iv.byteLength !== 12 ||
-			ciphertext.byteLength > maxCiphertextLength ||
-			dashboardId.length === 0 ||
-			dashboardId.length > 64
-		) {
+	handler: async (ctx, { membershipId, epoch, dashboardId, iv, data, replacesThrough }) => {
+		if (dashboardId.length === 0 || dashboardId.length > 64) {
 			throw new ConvexError('Invalid dashboard update.');
 		}
-		const { teamId } = await checkUpload(ctx, membershipId, keyVersion);
+		const team = await checkUpload(ctx, membershipId, epoch);
+		checkUpdate(team, iv, data);
+		const teamId = team._id;
 		const existing = await getDashboard(ctx.db, teamId, dashboardId);
 		const previous = existing?.seq ?? 0;
 		const seq = previous + 1;
@@ -127,15 +131,46 @@ export const push = mutation({
 			// Only a snapshot that includes every earlier update can stand in for them
 			compacted = replacesThrough === previous && replaced.length <= maxReplaced;
 		}
-		await ctx.db.patch(
-			'cloudDashboards',
-			id,
-			compacted ? { seq, compactedSeq: seq, compactedKeyVersion: keyVersion } : { seq },
-		);
-		await ctx.db.insert('dashboardUpdates', { dashboardId: id, seq, keyVersion, iv, ciphertext });
+		await ctx.db.patch('cloudDashboards', id, compacted ? { seq, compactedSeq: seq } : { seq });
+		await ctx.db.insert('dashboardUpdates', { dashboardId: id, seq, iv, data });
 		return seq;
 	},
 });
+
+/**
+ * Replace each of the team's dashboards with one snapshot, ex. encrypted with a new team secret. `replacements` must
+ * cover every dashboard at its latest update, so no edit is lost.
+ */
+export async function replaceTeamDashboards(
+	ctx: MutationCtx,
+	team: Doc<'teams'>,
+	replacements: { dashboardId: string; seq: number; iv?: ArrayBuffer; data: ArrayBuffer }[],
+) {
+	const dashboards = await ctx.db
+		.query('cloudDashboards')
+		.withIndex('by_team_and_dashboard', (q) => q.eq('teamId', team._id))
+		.collect();
+	const byId = new Map(replacements.map((replacement) => [replacement.dashboardId, replacement]));
+	if (
+		byId.size !== dashboards.length ||
+		dashboards.some(({ dashboardId, seq }) => byId.get(dashboardId)?.seq !== seq)
+	) {
+		throw new ConvexError('Your team’s dashboards changed. Try again.');
+	}
+	for (const dashboard of dashboards) {
+		const { iv, data } = byId.get(dashboard.dashboardId)!;
+		checkUpdate(team, iv, data);
+		const updates = ctx.db
+			.query('dashboardUpdates')
+			.withIndex('by_dashboard_and_seq', (q) => q.eq('dashboardId', dashboard._id));
+		for await (const update of updates) {
+			await ctx.db.delete('dashboardUpdates', update._id);
+		}
+		const seq = dashboard.seq + 1;
+		await ctx.db.patch('cloudDashboards', dashboard._id, { seq, compactedSeq: seq });
+		await ctx.db.insert('dashboardUpdates', { dashboardId: dashboard._id, seq, iv, data });
+	}
+}
 
 export async function deleteTeamDashboards(ctx: MutationCtx, teamId: Id<'teams'>) {
 	const dashboards = ctx.db.query('cloudDashboards').withIndex('by_team_and_dashboard', (q) => q.eq('teamId', teamId));

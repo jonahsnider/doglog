@@ -1,6 +1,7 @@
 // A team's storage connection, see the log-storage spec. Admins set it up on the Cloud page, and every member's Studio
-// gets it encrypted with the team key.
+// gets it from Cloud, encrypted with the team secret when the team uses end-to-end encryption.
 import * as z from 'zod';
+import type { TeamCodec } from '@/cloud/team-secret';
 
 export const s3Providers = ['r2', 'b2', 'aws', 'gcs', 'other'] as const;
 export type S3Provider = (typeof s3Providers)[number];
@@ -37,6 +38,26 @@ export const connectionSchema = z.discriminatedUnion('kind', [s3Schema, sftpSche
 export type StorageConnection = z.infer<typeof connectionSchema>;
 export type S3Connection = z.infer<typeof s3Schema>;
 export type SftpConnection = z.infer<typeof sftpSchema>;
+
+/** A connection as Cloud keeps it, see `cloud/convex/storage.ts` */
+export type StoredConnection = { connection: string } | { iv: ArrayBuffer; ciphertext: ArrayBuffer };
+
+export async function encodeConnection(codec: TeamCodec, connection: StorageConnection): Promise<StoredConnection> {
+	const json = JSON.stringify(connection);
+	if (!codec.encrypted) {
+		return { connection: json };
+	}
+	const { iv, data } = await codec.encode('storage', new TextEncoder().encode(json));
+	return { iv: iv!, ciphertext: data };
+}
+
+export async function decodeConnection(codec: TeamCodec, stored: StoredConnection): Promise<StorageConnection> {
+	const json =
+		'connection' in stored
+			? stored.connection
+			: new TextDecoder().decode(await codec.decode('storage', { iv: stored.iv, data: stored.ciphertext }));
+	return connectionSchema.parse(JSON.parse(json));
+}
 
 /** What each S3-compatible provider needs, and how Studio fills in the rest */
 export const s3Presets: Record<S3Provider, { label: string; region: string; endpointHint: string }> = {

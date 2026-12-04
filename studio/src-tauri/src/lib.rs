@@ -3,7 +3,6 @@ mod camera_stream;
 #[cfg(any(target_os = "macos", windows))]
 mod capture;
 mod cli;
-mod cloud_keychain;
 mod cloud_sign_in;
 mod live_export;
 mod log_url;
@@ -461,7 +460,6 @@ pub fn run() -> ExitCode {
         })
         .invoke_handler(tauri::generate_handler![
             take_opened_log,
-            cloud_keychain::cloud_account_wrapping_key,
             cloud_sign_in::native_passkeys,
             #[cfg(target_os = "macos")]
             cloud_sign_in::macos::native_passkey,

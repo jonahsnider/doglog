@@ -6,7 +6,7 @@ import { deleteApiKeys, replaceApiKey } from './apiKeys';
 import { getMembership } from './teams';
 
 // A connection is a few hundred bytes of JSON, a private key for SFTP a few KB
-const maxCiphertextLength = 64_000;
+const maxConnectionLength = 64_000;
 
 async function getCaller(ctx: QueryCtx) {
 	const userId = await getAuthUserId(ctx);
@@ -22,81 +22,78 @@ function getConnection(db: DatabaseReader, teamId: Id<'teams'>) {
 		.unique();
 }
 
-// Only a member holding the current team key can encrypt a connection every member can read
-async function requireCurrentKey(
-	ctx: MutationCtx,
-	{ membership, team }: { membership: Doc<'memberships'>; team: Doc<'teams'> },
-	keyVersion: number,
-) {
-	const grant =
-		team.keyVersion === undefined
-			? null
-			: await ctx.db
-					.query('teamKeys')
-					.withIndex('by_team_user_and_version', (q) =>
-						q.eq('teamId', team._id).eq('userId', membership.userId).eq('keyVersion', keyVersion),
-					)
-					.unique();
-	if (team.keyVersion !== keyVersion || team.rotationPending || !grant) {
-		throw new ConvexError('The team key changed. Try again.');
-	}
-}
+/** A connection as JSON, or encrypted with the team secret with end-to-end encryption, see the team-secret spec */
+export const vConnection = v.union(
+	v.object({ connection: v.string() }),
+	v.object({ iv: v.bytes(), ciphertext: v.bytes() }),
+);
 
-function checkCiphertext(iv: ArrayBuffer, ciphertext: ArrayBuffer) {
-	if (iv.byteLength !== 12 || ciphertext.byteLength === 0 || ciphertext.byteLength > maxCiphertextLength) {
+export type StoredConnection = typeof vConnection.type;
+
+/** Whether a connection is encrypted exactly when the team uses end-to-end encryption, and isn't too big */
+export function checkConnection(team: Doc<'teams'>, stored: StoredConnection) {
+	const encrypted = team.secretCheck !== undefined;
+	const valid =
+		'connection' in stored
+			? !encrypted && stored.connection.length > 0 && stored.connection.length <= maxConnectionLength
+			: encrypted &&
+				stored.iv.byteLength === 12 &&
+				stored.ciphertext.byteLength > 0 &&
+				stored.ciphertext.byteLength <= maxConnectionLength;
+	if (!valid) {
 		throw new ConvexError('Invalid storage connection.');
 	}
 }
 
-/** The team's encrypted storage connection, `null` without one or outside a team */
+/** Replace the team's connection with the same one encoded another way, ex. encrypted with a new team secret */
+export async function replaceConnection(ctx: MutationCtx, team: Doc<'teams'>, stored: StoredConnection | undefined) {
+	const existing = await getConnection(ctx.db, team._id);
+	if (!existing) {
+		return;
+	}
+	if (!stored) {
+		throw new ConvexError('Your team’s storage changed. Try again.');
+	}
+	checkConnection(team, stored);
+	await ctx.db.replace('storageConnections', existing._id, { teamId: team._id, ...stored });
+}
+
+/** The team's storage connection, `null` without one or outside a team */
 export const get = query({
 	args: {},
 	handler: async (ctx) => {
 		const caller = await getCaller(ctx);
-		const connection = caller ? await getConnection(ctx.db, caller.team._id) : null;
-		return connection && { keyVersion: connection.keyVersion, iv: connection.iv, ciphertext: connection.ciphertext };
+		const existing = caller ? await getConnection(ctx.db, caller.team._id) : null;
+		if (!existing) {
+			return null;
+		}
+		return 'connection' in existing
+			? { connection: existing.connection }
+			: { iv: existing.iv, ciphertext: existing.ciphertext };
 	},
 });
 
 /** Set up or replace the team's storage connection. Admins only. */
 export const save = mutation({
-	args: { keyVersion: v.number(), iv: v.bytes(), ciphertext: v.bytes() },
-	handler: async (ctx, { keyVersion, iv, ciphertext }) => {
+	args: { epoch: v.number(), stored: vConnection },
+	handler: async (ctx, { epoch, stored }) => {
 		const caller = await getCaller(ctx);
 		if (caller?.membership.role !== 'admin') {
 			throw new ConvexError('Only team admins can change the team’s storage.');
 		}
-		checkCiphertext(iv, ciphertext);
-		await requireCurrentKey(ctx, caller, keyVersion);
-		const existing = await getConnection(ctx.db, caller.team._id);
+		const { team } = caller;
+		if (team.epoch !== epoch) {
+			throw new ConvexError('Your team’s end-to-end encryption changed. Try again.');
+		}
+		checkConnection(team, stored);
+		const existing = await getConnection(ctx.db, team._id);
 		if (existing) {
-			await ctx.db.patch('storageConnections', existing._id, { keyVersion, iv, ciphertext });
+			await ctx.db.replace('storageConnections', existing._id, { teamId: team._id, ...stored });
 			// Whoever could read the old credentials could read the API key in storage
-			await replaceApiKey(ctx, caller.team._id);
+			await replaceApiKey(ctx, team._id);
 		} else {
-			await ctx.db.insert('storageConnections', { teamId: caller.team._id, keyVersion, iv, ciphertext });
+			await ctx.db.insert('storageConnections', { teamId: team._id, ...stored });
 		}
-	},
-});
-
-/**
- * Re-encrypt the connection with the current team key after a rotation. Any member holding the current key can, since
- * it doesn't change the connection, and only a connection encrypted with an older key is replaced.
- */
-export const reencrypt = mutation({
-	args: { fromKeyVersion: v.number(), keyVersion: v.number(), iv: v.bytes(), ciphertext: v.bytes() },
-	handler: async (ctx, { fromKeyVersion, keyVersion, iv, ciphertext }) => {
-		const caller = await getCaller(ctx);
-		if (!caller) {
-			throw new ConvexError('You’re not on a team.');
-		}
-		checkCiphertext(iv, ciphertext);
-		await requireCurrentKey(ctx, caller, keyVersion);
-		const existing = await getConnection(ctx.db, caller.team._id);
-		if (existing?.keyVersion !== fromKeyVersion || fromKeyVersion >= keyVersion) {
-			return;
-		}
-		await ctx.db.patch('storageConnections', existing._id, { keyVersion, iv, ciphertext });
 	},
 });
 

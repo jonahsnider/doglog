@@ -41,8 +41,7 @@ export function TeamMembers() {
 
 /** What removing a member does, see the log-storage spec's removed members keep credentials */
 function removeDescription(hasStorage: boolean): string {
-	const description =
-		'They’ll lose access to the team’s Cloud dashboards, and the team’s encryption key will be replaced.';
+	const description = 'They’ll lose access to the team’s Cloud dashboards.';
 	return hasStorage
 		? `${description} They may still be able to reach the team’s storage until you replace its credentials in Storage below.`
 		: description;

@@ -71,7 +71,7 @@ function WaitForStorage() {
 	return <WaitForTeamStorage />;
 }
 
-/** Cloud sends the storage connection once this device can unlock the team's key */
+/** Cloud sends the storage connection once this device can read it, see the team-secret spec */
 function WaitForTeamStorage() {
 	const stored = useQuery(api.storage.get);
 	const [timedOut, setTimedOut] = useState(false);
@@ -83,7 +83,9 @@ function WaitForTeamStorage() {
 		return <LogLinkError description="Your team doesn’t have storage, or you aren’t on the team this link is from." />;
 	}
 	if (timedOut) {
-		return <LogLinkError description="Check your connection and device approval in Cloud, then try again." />;
+		return (
+			<LogLinkError description="Check your connection, and that this device was added to your team in Cloud, then try again." />
+		);
 	}
 	return <Opening />;
 }

@@ -8,9 +8,6 @@ import { v } from 'convex/values';
 const app = defineApp({
 	env: {
 		STUDIO_ORIGIN: v.string(),
-		// Base64-encoded PKCS#8 P-256 key. Use a separate signing key per deployment.
-		// openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -outform DER | openssl base64 -A
-		ATTESTATION_PRIVATE_KEY: v.optional(v.string()),
 		// Sign in with Apple: the deployment's Services ID, the developer team, and its own key's ID and `.p8` contents
 		AUTH_APPLE_CLIENT_ID: v.string(),
 		AUTH_APPLE_TEAM_ID: v.string(),

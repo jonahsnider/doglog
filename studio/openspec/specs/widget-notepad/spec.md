@@ -42,7 +42,7 @@ Notepads on the same dashboard SHALL show the same notes. Notes MUST be saved wi
 
 ### Requirement: Notes follow dashboard sharing
 
-Notes SHALL sync through the dashboard's sharing connection and stay on this device for a private dashboard. Cloud MUST store and relay notes as part of the encrypted dashboard document.
+Notes SHALL sync through the dashboard's sharing connection and stay on this device for a private dashboard. Cloud MUST store and relay notes as part of the dashboard document, encrypted when the team uses end-to-end encryption (see the team-secret spec).
 
 #### Scenario: Edit a team dashboard
 

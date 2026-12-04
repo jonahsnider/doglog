@@ -38,21 +38,7 @@ export const teamDefaultsStore = createPersistedAtom(
 	null,
 );
 
-export interface TeamKey {
-	teamId: Id<'teams'>;
-	keyVersion: number;
-	key: ArrayBuffer;
-}
-
-export type AccountKeyState = { status: 'loading' | 'missing' | 'error' } | { status: 'ready'; key: CryptoKey };
-
-/** This browser's account private key, unlocked in memory while signed in */
-export const accountKeyStore = createAtom<AccountKeyState>({ status: 'loading' });
-/** Bumped to unlock the account key again, ex. after pairing */
-export const accountKeyAttemptStore = createAtom(0);
-/** The current team key, whether it couldn't be unlocked, or whether a teammate needs to grant it after a key reset */
-export const teamKeyStore = createAtom<TeamKey | 'waiting' | 'failed' | undefined>(undefined);
-/** Whether this window is connected to Cloud with the current team key, so team dashboards can be shared and closed */
+/** Whether this window is connected to Cloud and can read the team's dashboards, so they can be shared and closed */
 export const cloudReadyStore = createAtom(false);
 
 /** The sharing scope of a team's Cloud dashboards, see `DashboardSharing` */

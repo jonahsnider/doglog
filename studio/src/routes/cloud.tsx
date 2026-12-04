@@ -15,7 +15,7 @@ import { ConvexError } from 'convex/values';
 import LogOutIcon from 'lucide-react/icons/log-out';
 import Trash2Icon from 'lucide-react/icons/trash-2';
 import { type SubmitEvent, useState } from 'react';
-import { AccountStatus, ResetAccountKey } from '@/cloud/account-encryption';
+import { PasteLink, SecretFromLink } from '@/cloud/add-device';
 import { ConfirmCloudAction } from '@/cloud/confirm-cloud-action';
 import { InviteLink } from '@/cloud/invite-link';
 import { JoinTeam } from '@/cloud/join-team';
@@ -23,6 +23,7 @@ import { CloudSignIn, displayNameMaxLength } from '@/cloud/sign-in';
 import { SignInMethods } from '@/cloud/sign-in-methods';
 import { TeamDefaults } from '@/cloud/team-defaults';
 import { TeamMembers } from '@/cloud/team-members';
+import { TeamEncryption } from '@/cloud/team-encryption';
 import { TeamPanel } from '@/cloud/team-panel';
 import { SettingsGroup } from '@/components/settings-group';
 import { UtilityPage, UtilityPageSection } from '@/components/utility-page';
@@ -59,7 +60,6 @@ function SignedIn() {
 	const { signOut } = useAuthActions();
 	const account = useQuery(api.users.getCurrent);
 	const team = useQuery(api.teams.getMine);
-	const pendingInvites = useQuery(api.invites.listPending, team === null ? {} : 'skip');
 	const deleteAccount = useMutation(api.users.remove);
 	const { invite } = Route.useSearch();
 	const [signingOut, setSigningOut] = useState(false);
@@ -91,9 +91,12 @@ function SignedIn() {
 	return (
 		<VStack gap={8}>
 			<UtilityPageSection title="Team">
-				{team === null && <JoinTeam invite={invite} pending={pendingInvites} />}
-				{(team !== null || pendingInvites?.length === 0) && <TeamPanel team={team} invite={invite} />}
+				<SecretFromLink team={team} invite={invite} />
+				{team === null && invite !== undefined && <JoinTeam invite={invite} />}
+				<TeamPanel team={team} invite={invite} />
+				{team && <TeamEncryption team={team} />}
 				{team && <TeamMembers />}
+				{STUDIO_DESKTOP && team !== undefined && <PasteLink />}
 			</UtilityPageSection>
 
 			<Divider />
@@ -110,8 +113,6 @@ function SignedIn() {
 			<Divider />
 
 			<UtilityPageSection title="Account">
-				{account && <AccountStatus account={account} />}
-				<ResetAccountKey />
 				<SignInMethods />
 				<SettingsGroup>
 					<ListItem

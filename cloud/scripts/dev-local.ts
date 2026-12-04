@@ -2,7 +2,6 @@
 // connect as a team's storage. The first run creates the deployment in `.convex` and `.env.local`, later runs reuse
 // it. Storage files are in `.convex/s3`, see `seed-storage.ts`.
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -68,7 +67,7 @@ if (convex.exitCode !== null || url === undefined) {
 	process.exit();
 }
 
-// Only fill in missing variables, so restarting doesn't replace the attestation key accounts were registered with
+// Only fill in missing variables, so restarting doesn't replace ones set by hand
 const existing = new Set(
 	execFileSync('pnpm', ['exec', 'convex', 'env', 'list', '--names-only'], { cwd: cloud, encoding: 'utf8' }).split(
 		/\s+/u,
@@ -80,10 +79,6 @@ const portless = (args: string[]) =>
 const studioOrigin = portless(['get', 'doglog.studio']);
 const defaults: Record<string, () => string> = {
 	STUDIO_ORIGIN: () => studioOrigin,
-	ATTESTATION_PRIVATE_KEY: () =>
-		generateKeyPairSync('ec', { namedCurve: 'P-256' })
-			.privateKey.export({ type: 'pkcs8', format: 'der' })
-			.toString('base64'),
 	// Apple and Google sign-in can't redirect to a local backend, use a passkey instead
 	AUTH_APPLE_CLIENT_ID: () => 'unused',
 	AUTH_APPLE_TEAM_ID: () => 'unused',

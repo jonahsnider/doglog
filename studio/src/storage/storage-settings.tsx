@@ -30,7 +30,8 @@ import { groupBy } from '@/lib/group-by';
 import CircleXIcon from 'lucide-react/icons/circle-x';
 import { type SubmitEvent, useState } from 'react';
 import { ConfirmCloudDialog } from '@/cloud/confirm-cloud-action';
-import { type TeamKey, accountKeyStore, teamKeyStore } from '@/cloud/session';
+import { NeedsSecret } from '@/cloud/add-device';
+import { type TeamCodec, teamCodecStore } from '@/cloud/team-secret';
 import { UtilityPageSection } from '@/components/utility-page';
 import { DownloadButton } from '@/desktop/download-button';
 import { bucketSetup } from '@/storage/bucket-setup';
@@ -38,15 +39,16 @@ import { type CheckProblem, type CheckResult, type CheckStep, checkConnection } 
 import {
 	type S3Provider,
 	type StorageConnection,
+	type StoredConnection,
 	connectionKind,
+	encodeConnection,
 	presetEndpoint,
 	reachableFromWeb,
 	s3Presets,
 	s3Providers,
 } from '@/storage/connection';
-import { encryptConnection } from '@/storage/connection-crypto';
 import { ProviderIcon } from '@/storage/provider-icon';
-import { useTeamStorage } from '@/storage/team-storage';
+import { storageDialogStore, useTeamStorage } from '@/storage/team-storage';
 import { type CloudRuns, type ListedFile, useCloudRuns } from '@/storage/cloud-runs';
 import { api } from '../../../cloud/convex/_generated/api.js';
 
@@ -248,47 +250,11 @@ function CheckButton({ draft, isUnlocked }: { draft: Draft; isUnlocked: boolean 
 			type="submit"
 			label="Check connection"
 			variant="primary"
-			// The key's banner explains itself, so the tooltip only names the blank fields
+			// The secret's banner explains itself, so the tooltip only names the blank fields
 			tooltip={missing.length > 0 ? `Fill in the ${listFormat.format(missing)}` : undefined}
 			isDisabled={missing.length > 0 || !isUnlocked}
 		/>
 	);
-}
-
-/** Why the connection can't be saved from this device yet, since it's encrypted with a team key the device must hold */
-function KeyBlocker({ teamKey }: { teamKey: TeamKey | 'failed' | 'waiting' | undefined }) {
-	const { status } = useSelector(accountKeyStore);
-	if (typeof teamKey === 'object') {
-		return null;
-	}
-	if (teamKey === 'waiting') {
-		return (
-			<Banner
-				status="info"
-				title="Waiting for your team’s encryption key"
-				description="You’ll get the key when a teammate next opens Studio."
-			/>
-		);
-	}
-	if (status === 'missing') {
-		return (
-			<Banner
-				status="warning"
-				title="Approve this device first"
-				description="On a device that’s already signed in, open Cloud and choose Approve under Account."
-			/>
-		);
-	}
-	if (status === 'error' || teamKey === 'failed') {
-		return (
-			<Banner
-				status="error"
-				title="Couldn’t unlock your team’s encryption key on this device"
-				description="Try again under Account."
-			/>
-		);
-	}
-	return <Banner status="info" title="Unlocking your team’s encryption key on this device…" />;
 }
 
 // The fields hold an API key, not a login, and 1Password's menu for them takes focus from the field as it's clicked
@@ -461,16 +427,14 @@ function CheckProblemDetails({ problem }: { problem: CheckProblem }) {
 	);
 }
 
-/** Encrypt a connection with the team key so Cloud can't read it, returns why saving failed */
-async function encryptForSave(
-	teamKey: TeamKey,
+/** Save a connection, encrypted with the team secret with end-to-end encryption, returns why saving failed */
+async function encodeForSave(
+	codec: TeamCodec,
 	connection: StorageConnection,
-	save: (args: { keyVersion: number; iv: ArrayBuffer; ciphertext: ArrayBuffer }) => Promise<unknown>,
+	save: (args: { epoch: number; stored: StoredConnection }) => Promise<unknown>,
 ): Promise<string | undefined> {
 	try {
-		const { teamId, keyVersion, key } = teamKey;
-		const { iv, ciphertext } = await encryptConnection(key, { teamId, keyVersion }, connection);
-		await save({ keyVersion, iv, ciphertext });
+		await save({ epoch: codec.epoch, stored: await encodeConnection(codec, connection) });
 		return undefined;
 	} catch (cause) {
 		return cause instanceof Error ? cause.message : String(cause);
@@ -632,7 +596,7 @@ function ConnectionDialog({
 	onClose: () => void;
 }) {
 	const save = useMutation(api.storage.save);
-	const teamKey = useSelector(teamKeyStore);
+	const codec = useSelector(teamCodecStore);
 	// Setting up and replacing credentials are paused separately, and only for the team they were started for
 	const pauseKey = `${teamId}:${initial ? 'replace' : 'set-up'}`;
 	const [resumed] = useState(() => {
@@ -645,7 +609,7 @@ function ConnectionDialog({
 	const [page, setPage] = useState(() => resumed?.page ?? fresh().page);
 	const [run, setRun] = useState<Run>({ state: 'running', step: 'list' });
 	const update = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }));
-	const unlocked = typeof teamKey === 'object' ? teamKey : undefined;
+	const unlocked = typeof codec === 'object' ? codec : undefined;
 	const running = page === 2 && run.state === 'running';
 	const webSftp = draft.kind === 'sftp' && !STUDIO_DESKTOP;
 	const close = () => {
@@ -676,7 +640,7 @@ function ConnectionDialog({
 			return;
 		}
 		setRun({ state: 'running', step: 'save' });
-		const error = await encryptForSave(unlocked, connection, save);
+		const error = await encodeForSave(unlocked, connection, save);
 		setRun(error === undefined ? { state: 'done', cors: checked.cors } : { state: 'save-failed', error });
 	}
 
@@ -702,7 +666,7 @@ function ConnectionDialog({
 	} else if (page === 1) {
 		content = (
 			<VStack gap={4}>
-				{!webSftp && <KeyBlocker teamKey={teamKey} />}
+				{!webSftp && codec === 'needs-secret' && <NeedsSecret />}
 				<ConnectionFields draft={draft} update={update} showSetup={initial === undefined} />
 			</VStack>
 		);
@@ -845,6 +809,7 @@ function ExportRunsButton() {
 /** The connected storage's kind and location, with admins' buttons to replace its credentials, export, or disconnect */
 function ConnectedStorage({ isAdmin, onReplace }: { isAdmin: boolean; onReplace: () => void }) {
 	const team = useTeamStorage();
+	const codec = useSelector(teamCodecStore);
 	const remove = useMutation(api.storage.remove);
 	const [disconnecting, setDisconnecting] = useState(false);
 	const connection = team?.connection;
@@ -865,8 +830,10 @@ function ConnectedStorage({ isAdmin, onReplace }: { isAdmin: boolean; onReplace:
 									</MetadataListItem>
 								))}
 							</MetadataList>
+						) : codec === 'needs-secret' ? (
+							<Text color="secondary">Add this device to your team, as described under Team, to see the storage.</Text>
 						) : (
-							<Text color="secondary">Unlocking the connection on this device…</Text>
+							<Text color="secondary">Loading the connection on this device…</Text>
 						)}
 					</VStack>
 				</Card>
@@ -896,7 +863,7 @@ function ConnectedStorage({ isAdmin, onReplace }: { isAdmin: boolean; onReplace:
 export function TeamStorageSettings({ team }: { team: FunctionReturnType<typeof api.teams.getMine> | undefined }) {
 	const stored = useQuery(api.storage.get);
 	const local = useTeamStorage();
-	const [dialog, setDialog] = useState<'set-up' | 'replace'>();
+	const dialog = useSelector(storageDialogStore);
 	if (!team || stored === undefined) {
 		return null;
 	}
@@ -907,21 +874,25 @@ export function TeamStorageSettings({ team }: { team: FunctionReturnType<typeof 
 				<UtilityPageSection title="Storage" description={sectionDescription}>
 					{isAdmin ? (
 						<HStack>
-							<Button label="Configure remote storage" variant="primary" onClick={() => setDialog('set-up')} />
+							<Button
+								label="Configure remote storage"
+								variant="primary"
+								onClick={() => storageDialogStore.set('set-up')}
+							/>
 						</HStack>
 					) : (
 						<Text color="secondary">Your team doesn’t have storage yet. A team admin can set it up here.</Text>
 					)}
 				</UtilityPageSection>
 			) : (
-				<ConnectedStorage isAdmin={isAdmin} onReplace={() => setDialog('replace')} />
+				<ConnectedStorage isAdmin={isAdmin} onReplace={() => storageDialogStore.set('replace')} />
 			)}
 			{/* Kept here so the dialog stays open while the section switches to the saved connection */}
 			{dialog && (
 				<ConnectionDialog
 					teamId={team.id}
 					initial={dialog === 'replace' ? local?.connection : undefined}
-					onClose={() => setDialog(undefined)}
+					onClose={() => storageDialogStore.set(undefined)}
 				/>
 			)}
 			<Divider />

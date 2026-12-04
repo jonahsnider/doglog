@@ -110,6 +110,7 @@
 		"torph": "0.1.4",
 		"uint8array-extras": "1.6.0",
 		"uplot": "1.6.32",
+		"uqr": "0.1.3",
 		"usehooks-ts": "3.1.1",
 		"wpilib-protobuf": "1.0.1",
 		"wpilib-struct": "1.1.1",

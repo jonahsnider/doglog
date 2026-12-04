@@ -4,7 +4,6 @@ import { v } from 'convex/values';
 export default defineSchema({
 	users: defineTable({
 		displayName: v.optional(v.string()),
-		encryptionKey: v.optional(v.object({ publicKey: v.bytes(), signature: v.bytes() })),
 		// Set once the account signs up with or links the provider
 		apple: v.optional(v.literal(true)),
 		google: v.optional(v.literal(true)),
@@ -19,16 +18,17 @@ export default defineSchema({
 		.index('by_state_hash', ['stateHash'])
 		.index('by_user', ['userId'])
 		.index('by_finishing', ['finishing']),
-	// keyVersion is unset until the creator's Studio publishes the first team key. rotationPending is set when a
-	// membership ends, until a remaining member's Studio publishes a fresh key. defaults are settings every member's
-	// Studio uses until they set their own.
+	// defaults are settings every member's Studio uses until they set their own.
 	// apiKeyNeeded is set when the team's API key must be replaced, until a member's Studio writes a new one to storage.
+	// secretCheck is set while the team uses end-to-end encryption, see the team-secret spec. It's derived from the team
+	// secret, so Studio can tell whether its copy is current, but can't be used to decrypt anything. epoch goes up each
+	// time end-to-end encryption is turned on or off or the secret is replaced, and Cloud refuses edits made before.
 	teams: defineTable({
 		name: v.string(),
 		defaults: v.optional(v.object({ teamNumber: v.optional(v.number()) })),
-		keyVersion: v.optional(v.number()),
-		rotationPending: v.optional(v.literal(true)),
 		apiKeyNeeded: v.optional(v.literal(true)),
+		epoch: v.number(),
+		secretCheck: v.optional(v.bytes()),
 	}),
 	memberships: defineTable(
 		v.union(
@@ -44,46 +44,31 @@ export default defineSchema({
 		.index('by_user', ['userId'])
 		.index('by_team', ['teamId'])
 		.index('by_invite_token', ['inviteToken']),
-	pendingJoins: defineTable({
-		userId: v.id('users'),
-		inviteToken: v.string(),
-	})
-		.index('by_user_and_invite', ['userId', 'inviteToken'])
-		.index('by_invite_token', ['inviteToken']),
-	// The team key, encrypted to one member's account key.
-	teamKeys: defineTable({
-		teamId: v.id('teams'),
-		userId: v.id('users'),
-		keyVersion: v.number(),
-		wrappedKey: v.bytes(),
-	}).index('by_team_user_and_version', ['teamId', 'userId', 'keyVersion']),
 	// A dashboard shared with a team. seq is the last sequence number given to one of its updates. compactedSeq is the
-	// latest snapshot that replaced every update before it, and compactedKeyVersion the key it's encrypted with.
+	// latest snapshot that replaced every update before it.
 	cloudDashboards: defineTable({
 		teamId: v.id('teams'),
 		dashboardId: v.string(),
 		seq: v.number(),
 		compactedSeq: v.optional(v.number()),
-		compactedKeyVersion: v.optional(v.number()),
 	})
 		.index('by_team_and_dashboard', ['teamId', 'dashboardId'])
 		.index('by_dashboard', ['dashboardId']),
-	// An encrypted Loro update or snapshot. Cloud can't read it, only order and relay it.
+	// A Loro update or snapshot. With end-to-end encryption, data is encrypted with the team secret and iv is set, so
+	// Cloud can only order and relay it. Every update is from the team's current epoch, see `teams.setEncryption`.
 	dashboardUpdates: defineTable({
 		dashboardId: v.id('cloudDashboards'),
 		seq: v.number(),
-		keyVersion: v.number(),
-		iv: v.bytes(),
-		ciphertext: v.bytes(),
+		iv: v.optional(v.bytes()),
+		data: v.bytes(),
 	}).index('by_dashboard_and_seq', ['dashboardId', 'seq']),
-	// The team's storage connection, encrypted with the team key so Cloud can't read its credentials. keyVersion is the
-	// team key it's encrypted with, Studio re-encrypts it with the current key after a rotation.
-	storageConnections: defineTable({
-		teamId: v.id('teams'),
-		keyVersion: v.number(),
-		iv: v.bytes(),
-		ciphertext: v.bytes(),
-	}).index('by_team', ['teamId']),
+	// The team's storage connection as JSON, or encrypted with the team secret with end-to-end encryption.
+	storageConnections: defineTable(
+		v.union(
+			v.object({ teamId: v.id('teams'), connection: v.string() }),
+			v.object({ teamId: v.id('teams'), iv: v.bytes(), ciphertext: v.bytes() }),
+		),
+	).index('by_team', ['teamId']),
 	// A run in the team's storage, see the log-storage spec. key is what Studio groups the run's files by, so devices
 	// adding files to the same run at once don't make two. The rest are the run's details, unset until someone says.
 	// updatedAt is the commit timestamp of the last change, so devices can sync only what changed. Runs and files from
@@ -139,14 +124,4 @@ export default defineSchema({
 	})
 		.index('by_team', ['teamId'])
 		.index('by_hash', ['hash']),
-	pairings: defineTable({
-		userId: v.id('users'),
-		expiresAt: v.number(),
-		newDeviceKey: v.bytes(),
-		approverKey: v.optional(v.bytes()),
-		commitment: v.optional(v.bytes()),
-		newDeviceNonce: v.optional(v.bytes()),
-		approverNonce: v.optional(v.bytes()),
-		credential: v.optional(v.object({ iv: v.bytes(), ciphertext: v.bytes() })),
-	}).index('by_user', ['userId']),
 });

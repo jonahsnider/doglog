@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define Cloud's HTTP API, which a team's own tools, such as one that records and uploads match videos, use to add runs and files to the team's runs in Cloud without Studio (see the log-storage spec). Tools upload files to the team's storage themselves, since Cloud can't reach it.
+Define Cloud's HTTP API, which a team's own tools, such as one that records and uploads match videos, use to add runs and files to the team's runs in Cloud without Studio (see the log-storage spec). Tools upload files to the team's storage themselves, since Cloud doesn't read or write it.
 
 ## Requirements
 
@@ -64,7 +64,7 @@ The API SHALL let tools list, read, add, change, and remove runs and files: add 
 
 ### Requirement: Files the API adds and removes
 
-A file added without a run SHALL join one like a file Studio finds in storage (see the log-storage spec's group files found in storage). A file added before it's in storage MUST show as missing until Studio finds it there. Removing a file MUST only remove it from Cloud, since Cloud can't reach storage.
+A file added without a run SHALL join one like a file Studio finds in storage (see the log-storage spec's group files found in storage). A file added before it's in storage MUST show as missing until Studio finds it there. Removing a file MUST only remove it from Cloud, since Cloud doesn't read or write storage.
 
 #### Scenario: Added before uploading
 
