@@ -18,7 +18,8 @@ export function useDashboardSelection(dashboards: Dashboard[]) {
 	const selected = dashboards.filter((dashboard) => selectedIds.has(dashboard.id));
 	const ids = selected.map((dashboard) => dashboard.id);
 	const clear = () => {
-		setSelectedIds(new Set());
+		// Keeps the empty set, otherwise opening a dashboard re-renders every dashboard in the sidebar
+		setSelectedIds((current) => (current.size === 0 ? current : new Set()));
 		setAnchorId(undefined);
 	};
 	useHotkey('Escape', clear, { enabled: selected.length > 0 });
