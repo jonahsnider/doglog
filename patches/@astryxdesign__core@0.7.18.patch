@@ -1,16 +1,16 @@
 diff --git a/dist/Tooltip/useTooltip.js b/dist/Tooltip/useTooltip.js
-index c8013ccd335dc3ef1723bbe25d3498f6a7bf9113..fad28f86861312c9669c415ed1a4484f8e042857 100644
+index 345512b..da13640 100644
 --- a/dist/Tooltip/useTooltip.js
 +++ b/dist/Tooltip/useTooltip.js
-@@ -29,6 +29,7 @@ import { registerLayerSurface } from "../Layer/layerSurfacePress.js";
+@@ -33,6 +33,7 @@ import { registerLayerSurface } from "../Layer/layerSurfacePress.js";
  import { noteOutsideDismissal } from "../Layer/outsidePress.js";
  import { useLayerDismissal } from "../Layer/useLayerDismissal.js";
  import { themeProps } from "../utils/themeProps.js";
 +import { KEYBOARD_HINT_SHOW_EVENT } from "../hooks/anchoredHint.js";
  import "../theme/tokens.stylex.js";
  import { colorVars, radiusVars, spacingVars, typographyVars, typeScaleVars } from "../theme/tokens.stylex.js";
- 
-@@ -537,6 +538,13 @@ export function useTooltip(options = {}) {
+ import { tooltipDescriptionProps } from "../privateAttributes/tooltipDescription.stylex.js";
+@@ -674,6 +675,13 @@ export function useTooltip(options = {}) {
      };
      // A held tooltip's own focus-leave close, whatever `focusTrigger` is.
      const onHeldFocusOut = e => latest().handleHeldFocusOut(e);
@@ -23,16 +23,16 @@ index c8013ccd335dc3ef1723bbe25d3498f6a7bf9113..fad28f86861312c9669c415ed1a4484f
 +    };
      el.addEventListener('pointerenter', onPointerEnter);
      el.addEventListener('mouseenter', onMouseEnter);
-     el.addEventListener('mouseleave', onMouseLeave);
-@@ -544,6 +552,7 @@ export function useTooltip(options = {}) {
+     el.addEventListener('pointermove', onPointerMove);
+@@ -683,6 +691,7 @@ export function useTooltip(options = {}) {
      el.addEventListener('focusin', onFocusIn);
      el.addEventListener('focusout', onFocusOut);
      el.addEventListener('focusout', onHeldFocusOut);
 +    el.addEventListener(KEYBOARD_HINT_SHOW_EVENT, onKeyboardHint);
      triggerRef.current = el;
+     syncMouseMoveHold();
  
-     // A trigger that attaches again after its wiring was removed
-@@ -589,6 +598,7 @@ export function useTooltip(options = {}) {
+@@ -732,6 +741,7 @@ export function useTooltip(options = {}) {
        el.removeEventListener('focusin', onFocusIn);
        el.removeEventListener('focusout', onFocusOut);
        el.removeEventListener('focusout', onHeldFocusOut);
@@ -41,10 +41,10 @@ index c8013ccd335dc3ef1723bbe25d3498f6a7bf9113..fad28f86861312c9669c415ed1a4484f
        if (triggerRef.current === el) {
          triggerRef.current = null;
 diff --git a/dist/hooks/anchoredHint.js b/dist/hooks/anchoredHint.js
-index 1119473e4fec6c3243887719446146580289a23d..bfb1b9efdee172e491b57f46ce63c329fc50ffae 100644
+index cd684ca..3c8e006 100644
 --- a/dist/hooks/anchoredHint.js
 +++ b/dist/hooks/anchoredHint.js
-@@ -60,6 +60,12 @@ const styles = {
+@@ -63,6 +63,12 @@ const styles = {
    }
  };
  
@@ -58,24 +58,30 @@ index 1119473e4fec6c3243887719446146580289a23d..bfb1b9efdee172e491b57f46ce63c329
  export const anchoredHintStyles = {
    keys: styles.keys,
 diff --git a/dist/hooks/useAnnounceRenderedText.js b/dist/hooks/useAnnounceRenderedText.js
-index 4875881e7aa31177c211d47d70e8ca3a71215b32..72ae017f81a7a0b0d47ef10d28d1d6f00edfaab0 100644
+index c09601a..7a868a5 100644
 --- a/dist/hooks/useAnnounceRenderedText.js
 +++ b/dist/hooks/useAnnounceRenderedText.js
-@@ -131,43 +131,50 @@ export function useAnnounceRenderedText(ref, isShown, occasion, {
+@@ -135,53 +135,60 @@ export function useAnnounceRenderedText(ref, isShown, occasion, {
    // without a prop that this hook sees. One text read per render is cheap, and
    // the dedupe below makes later renders no-ops.
    useEffect(() => {
 -    const isFirstRun = isFirstRunRef.current;
 -    isFirstRunRef.current = false;
 -    const element = ref.current;
--    if (!isShown || element?.closest(HIDDEN) || element?.checkVisibility?.() === false) {
+-    if (!isShown || element?.closest(HIDDEN)) {
 -      spokenRef.current = null;
 -      return;
 -    }
 -    if (!element) {
 -      return;
 -    }
+-    // A live container speaks its own content. The ancestor walk is cheap, so
+-    // it comes before the visibility read, which forces a style update.
 -    if (skipFirstRender && element.parentElement?.closest(LIVE_CONTAINER)) {
+-      return;
+-    }
+-    if (element.checkVisibility?.() === false) {
+-      spokenRef.current = null;
 -      return;
 -    }
 -    let text = skipFirstRender ? blockText(element, exclude) : renderedText(element, exclude);
@@ -97,6 +103,10 @@ index 4875881e7aa31177c211d47d70e8ca3a71215b32..72ae017f81a7a0b0d47ef10d28d1d6f0
 -      return;
 -    }
 -    spokenRef.current = spoken;
+-    if (isOncePerOccasion && announcedOccasionRef.current === occasion) {
+-      return;
+-    }
+-    announcedOccasionRef.current = occasion;
 -    const isPageLoad = isFirstRun && renderedWithPage || document.readyState !== 'complete';
 -    if (skipFirstRender && isPageLoad) {
 -      // Part of the page the person arrived at: remember it, say nothing.
@@ -111,14 +121,20 @@ index 4875881e7aa31177c211d47d70e8ca3a71215b32..72ae017f81a7a0b0d47ef10d28d1d6f0
 +      const isFirstRun = isFirstRunRef.current;
 +      isFirstRunRef.current = false;
 +      const element = ref.current;
-+      if (!isShown || element?.closest(HIDDEN) || element?.checkVisibility?.() === false) {
++      if (!isShown || element?.closest(HIDDEN)) {
 +        spokenRef.current = null;
 +        return;
 +      }
 +      if (!element) {
 +        return;
 +      }
++      // A live container speaks its own content. The ancestor walk is cheap, so
++      // it comes before the visibility read, which forces a style update.
 +      if (skipFirstRender && element.parentElement?.closest(LIVE_CONTAINER)) {
++        return;
++      }
++      if (element.checkVisibility?.() === false) {
++        spokenRef.current = null;
 +        return;
 +      }
 +      let text = skipFirstRender ? blockText(element, exclude) : renderedText(element, exclude);
@@ -140,6 +156,10 @@ index 4875881e7aa31177c211d47d70e8ca3a71215b32..72ae017f81a7a0b0d47ef10d28d1d6f0
 +        return;
 +      }
 +      spokenRef.current = spoken;
++      if (isOncePerOccasion && announcedOccasionRef.current === occasion) {
++        return;
++      }
++      announcedOccasionRef.current = occasion;
 +      const isPageLoad = isFirstRun && renderedWithPage || document.readyState !== 'complete';
 +      if (skipFirstRender && isPageLoad) {
 +        // Part of the page the person arrived at: remember it, say nothing.
@@ -152,19 +172,19 @@ index 4875881e7aa31177c211d47d70e8ca3a71215b32..72ae017f81a7a0b0d47ef10d28d1d6f0
  }
 \ No newline at end of file
 diff --git a/dist/hooks/useKeyboardHint.js b/dist/hooks/useKeyboardHint.js
-index d15175d78572fc1370a6281954d342467ae7ea3b..7ed3a325d54e0cec2aa5bcaf7d9ff1732373e576 100644
+index c6b4365..224ed8a 100644
 --- a/dist/hooks/useKeyboardHint.js
 +++ b/dist/hooks/useKeyboardHint.js
-@@ -24,7 +24,7 @@ import { useLayer } from "../Layer/useLayer.js";
+@@ -24,7 +24,7 @@ import { noInvoker, useLayerInternal } from "../Layer/useLayer.js";
  import { useLayerDismissal } from "../Layer/useLayerDismissal.js";
  import { registerEnglishFallback, useComponentTranslator } from "../i18n/useComponentTranslator.js";
  import english from "../i18n/generated-english/hooks/useKeyboardHint.generated.js";
 -import { anchoredHintStyles, renderAnchoredHint } from "./anchoredHint.js";
 +import { anchoredHintStyles, KEYBOARD_HINT_SHOW_EVENT, renderAnchoredHint } from "./anchoredHint.js";
+ import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
  import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  registerEnglishFallback(english);
- 
-@@ -122,6 +122,9 @@ export function useKeyboardHint(options = {}) {
+@@ -130,6 +130,9 @@ export function useKeyboardHint(options = {}) {
      layerAnchorRef.current(anchor);
      setIsShowing(true);
      layer.show();
@@ -175,10 +195,10 @@ index d15175d78572fc1370a6281954d342467ae7ea3b..7ed3a325d54e0cec2aa5bcaf7d9ff173
      if (dismissAfterMs != null) {
        timeoutRef.current = setTimeout(() => {
 diff --git a/dist/theme/generateThemeRules.js b/dist/theme/generateThemeRules.js
-index e34dbe8da5bb49f236f42ffd6bb34acb9f6d0ee4..57e04ad080c8ab8026025c19008acb938868433c 100644
+index 471ad4f..eb4ab02 100644
 --- a/dist/theme/generateThemeRules.js
 +++ b/dist/theme/generateThemeRules.js
-@@ -1139,7 +1139,7 @@ function expandComponentDeclarations(component, props, resetInheritedPaddingSpec
+@@ -1153,7 +1153,7 @@ function expandComponentDeclarations(component, props, resetInheritedPaddingSpec
   * sit below all component styles in the cascade.
   */
  function generateProseRules(val, parts) {
@@ -187,7 +207,7 @@ index e34dbe8da5bb49f236f42ffd6bb34acb9f6d0ee4..57e04ad080c8ab8026025c19008acb93
      font-family: var(--font-family-heading);
      color: var(--color-text-primary);
    }`);
-@@ -1163,7 +1163,7 @@ function generateProseRules(val, parts) {
+@@ -1177,7 +1177,7 @@ function generateProseRules(val, parts) {
      line-height: ${val('--text-supporting-leading')};
      color: var(--color-text-secondary);
    }`);
@@ -197,10 +217,10 @@ index e34dbe8da5bb49f236f42ffd6bb34acb9f6d0ee4..57e04ad080c8ab8026025c19008acb93
      font-size: ${val('--text-code-size')};
      line-height: ${val('--text-code-leading')};
 diff --git a/src/Tooltip/useTooltip.tsx b/src/Tooltip/useTooltip.tsx
-index a454ff142bb58e98a195cfed27577d7b42c25e85..3c239776d46a927af6af0e477f8cbed468366c05 100644
+index f545fe4..629d168 100644
 --- a/src/Tooltip/useTooltip.tsx
 +++ b/src/Tooltip/useTooltip.tsx
-@@ -46,6 +46,7 @@ import {registerLayerSurface} from '../Layer/layerSurfacePress';
+@@ -59,6 +59,7 @@ import {registerLayerSurface} from '../Layer/layerSurfacePress';
  import {noteOutsideDismissal} from '../Layer/outsidePress';
  import {useLayerDismissal} from '../Layer/useLayerDismissal';
  import {themeProps} from '../utils/themeProps';
@@ -208,7 +228,7 @@ index a454ff142bb58e98a195cfed27577d7b42c25e85..3c239776d46a927af6af0e477f8cbed4
  import {
    colorVars,
    radiusVars,
-@@ -794,6 +795,13 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
+@@ -968,6 +969,13 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
        };
        // A held tooltip's own focus-leave close, whatever `focusTrigger` is.
        const onHeldFocusOut = (e: FocusEvent) => latest().handleHeldFocusOut(e);
@@ -221,16 +241,16 @@ index a454ff142bb58e98a195cfed27577d7b42c25e85..3c239776d46a927af6af0e477f8cbed4
 +      };
        el.addEventListener('pointerenter', onPointerEnter);
        el.addEventListener('mouseenter', onMouseEnter);
-       el.addEventListener('mouseleave', onMouseLeave);
-@@ -801,6 +809,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
+       el.addEventListener('pointermove', onPointerMove);
+@@ -977,6 +985,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
        el.addEventListener('focusin', onFocusIn);
        el.addEventListener('focusout', onFocusOut);
        el.addEventListener('focusout', onHeldFocusOut);
 +      el.addEventListener(KEYBOARD_HINT_SHOW_EVENT, onKeyboardHint);
        triggerRef.current = el;
+       syncMouseMoveHold();
  
-       // A trigger that attaches again after its wiring was removed
-@@ -861,6 +870,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
+@@ -1041,6 +1050,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
          el.removeEventListener('focusin', onFocusIn);
          el.removeEventListener('focusout', onFocusOut);
          el.removeEventListener('focusout', onHeldFocusOut);
@@ -239,10 +259,10 @@ index a454ff142bb58e98a195cfed27577d7b42c25e85..3c239776d46a927af6af0e477f8cbed4
          if (triggerRef.current === el) {
            triggerRef.current = null;
 diff --git a/src/hooks/anchoredHint.tsx b/src/hooks/anchoredHint.tsx
-index 8bce3d6afb9df49bf4f5314f1b27d5d215a20a7e..abcf0f4a58722bd99a60e92ca6ed7a4810cf00b7 100644
+index 43bde15..04b041e 100644
 --- a/src/hooks/anchoredHint.tsx
 +++ b/src/hooks/anchoredHint.tsx
-@@ -77,6 +77,12 @@ const styles = stylex.create({
+@@ -85,6 +85,12 @@ const styles = stylex.create({
    },
  });
  
@@ -256,28 +276,30 @@ index 8bce3d6afb9df49bf4f5314f1b27d5d215a20a7e..abcf0f4a58722bd99a60e92ca6ed7a48
  export const anchoredHintStyles = {
    keys: styles.keys,
 diff --git a/src/hooks/useAnnounceRenderedText.ts b/src/hooks/useAnnounceRenderedText.ts
-index d8b4cbccbfe9de7c7fa451a9b62690d8d37f4780..355202a3278fd55511ead7e2c09fab69ed79aa37 100644
+index 26984c9..6a47301 100644
 --- a/src/hooks/useAnnounceRenderedText.ts
 +++ b/src/hooks/useAnnounceRenderedText.ts
-@@ -187,56 +187,63 @@ export function useAnnounceRenderedText(
+@@ -196,62 +196,69 @@ export function useAnnounceRenderedText(
    // without a prop that this hook sees. One text read per render is cheap, and
    // the dedupe below makes later renders no-ops.
    useEffect(() => {
 -    const isFirstRun = isFirstRunRef.current;
 -    isFirstRunRef.current = false;
 -    const element = ref.current;
--    if (
--      !isShown ||
--      element?.closest(HIDDEN) ||
--      element?.checkVisibility?.() === false
--    ) {
+-    if (!isShown || element?.closest(HIDDEN)) {
 -      spokenRef.current = null;
 -      return;
 -    }
 -    if (!element) {
 -      return;
 -    }
+-    // A live container speaks its own content. The ancestor walk is cheap, so
+-    // it comes before the visibility read, which forces a style update.
 -    if (skipFirstRender && element.parentElement?.closest(LIVE_CONTAINER)) {
+-      return;
+-    }
+-    if (element.checkVisibility?.() === false) {
+-      spokenRef.current = null;
 -      return;
 -    }
 -    let text = skipFirstRender
@@ -307,6 +329,10 @@ index d8b4cbccbfe9de7c7fa451a9b62690d8d37f4780..355202a3278fd55511ead7e2c09fab69
 -      return;
 -    }
 -    spokenRef.current = spoken;
+-    if (isOncePerOccasion && announcedOccasionRef.current === occasion) {
+-      return;
+-    }
+-    announcedOccasionRef.current = occasion;
 -    const isPageLoad =
 -      (isFirstRun && renderedWithPage) || document.readyState !== 'complete';
 -    if (skipFirstRender && isPageLoad) {
@@ -322,18 +348,20 @@ index d8b4cbccbfe9de7c7fa451a9b62690d8d37f4780..355202a3278fd55511ead7e2c09fab69
 +      const isFirstRun = isFirstRunRef.current;
 +      isFirstRunRef.current = false;
 +      const element = ref.current;
-+      if (
-+        !isShown ||
-+        element?.closest(HIDDEN) ||
-+        element?.checkVisibility?.() === false
-+      ) {
++      if (!isShown || element?.closest(HIDDEN)) {
 +        spokenRef.current = null;
 +        return;
 +      }
 +      if (!element) {
 +        return;
 +      }
++      // A live container speaks its own content. The ancestor walk is cheap, so
++      // it comes before the visibility read, which forces a style update.
 +      if (skipFirstRender && element.parentElement?.closest(LIVE_CONTAINER)) {
++        return;
++      }
++      if (element.checkVisibility?.() === false) {
++        spokenRef.current = null;
 +        return;
 +      }
 +      let text = skipFirstRender
@@ -363,6 +391,10 @@ index d8b4cbccbfe9de7c7fa451a9b62690d8d37f4780..355202a3278fd55511ead7e2c09fab69
 +        return;
 +      }
 +      spokenRef.current = spoken;
++      if (isOncePerOccasion && announcedOccasionRef.current === occasion) {
++        return;
++      }
++      announcedOccasionRef.current = occasion;
 +      const isPageLoad =
 +        (isFirstRun && renderedWithPage) || document.readyState !== 'complete';
 +      if (skipFirstRender && isPageLoad) {
@@ -375,7 +407,7 @@ index d8b4cbccbfe9de7c7fa451a9b62690d8d37f4780..355202a3278fd55511ead7e2c09fab69
    });
  }
 diff --git a/src/hooks/useKeyboardHint.tsx b/src/hooks/useKeyboardHint.tsx
-index d8840a08c5ed67ead36d03e77d84d1af6a213e2d..b52edd126663d794659dbc50145f6debe961b585 100644
+index d680692..af55da2 100644
 --- a/src/hooks/useKeyboardHint.tsx
 +++ b/src/hooks/useKeyboardHint.tsx
 @@ -34,7 +34,11 @@ import {
@@ -388,10 +420,10 @@ index d8840a08c5ed67ead36d03e77d84d1af6a213e2d..b52edd126663d794659dbc50145f6deb
 +  KEYBOARD_HINT_SHOW_EVENT,
 +  renderAnchoredHint,
 +} from './anchoredHint';
+ import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
  
  registerEnglishFallback(english);
- 
-@@ -204,6 +208,7 @@ export function useKeyboardHint(
+@@ -212,6 +216,7 @@ export function useKeyboardHint(
        layerAnchorRef.current(anchor);
        setIsShowing(true);
        layer.show();
@@ -400,7 +432,7 @@ index d8840a08c5ed67ead36d03e77d84d1af6a213e2d..b52edd126663d794659dbc50145f6deb
        clearDismissTimeout();
        if (dismissAfterMs != null) {
 diff --git a/src/reset.css b/src/reset.css
-index 205c9c4b2aad4fcd724b25c01646204655023566..00568b1dd5c943e50e7285c7153d86a0d67ac915 100644
+index 205c9c4..00568b1 100644
 --- a/src/reset.css
 +++ b/src/reset.css
 @@ -110,7 +110,7 @@
@@ -521,10 +553,10 @@ index 205c9c4b2aad4fcd724b25c01646204655023566..00568b1dd5c943e50e7285c7153d86a0
      color: var(--color-text-secondary, light-dark(#445564, #B0B5BB));
    }
 diff --git a/src/theme/generateThemeRules.ts b/src/theme/generateThemeRules.ts
-index 7a4c27753ab995c80a9d569371782c9b239f5eee..9006aeefe7e55fa6f4ea5fc961f0d90c740919c5 100644
+index fbdf4f9..b5b3a30 100644
 --- a/src/theme/generateThemeRules.ts
 +++ b/src/theme/generateThemeRules.ts
-@@ -1620,7 +1620,7 @@ function generateProseRules(
+@@ -1633,7 +1633,7 @@ function generateProseRules(
    val: (key: string) => string,
    parts: string[],
  ): void {
@@ -533,7 +565,7 @@ index 7a4c27753ab995c80a9d569371782c9b239f5eee..9006aeefe7e55fa6f4ea5fc961f0d90c
      font-family: var(--font-family-heading);
      color: var(--color-text-primary);
    }`);
-@@ -1648,7 +1648,7 @@ function generateProseRules(
+@@ -1661,7 +1661,7 @@ function generateProseRules(
      color: var(--color-text-secondary);
    }`);
  
