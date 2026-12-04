@@ -39,6 +39,7 @@ type Sample = Partial<Record<MetricKey, number | null>> & {
 	arch: string;
 	cpu?: string;
 	browserVersion?: string;
+	headless?: boolean;
 	bundleID?: string;
 	bundleArch?: string;
 	build?: string;
@@ -224,12 +225,24 @@ function environment({
 	arch,
 	cpu,
 	browserVersion,
+	headless,
 	logBytes,
 	logSha256,
 	signal,
 	baselineSignal,
 }: Sample) {
-	return JSON.stringify([benchmark, os, arch, cpu, browserVersion, logBytes, logSha256, signal, baselineSignal]);
+	return JSON.stringify([
+		benchmark,
+		os,
+		arch,
+		cpu,
+		browserVersion,
+		headless,
+		logBytes,
+		logSha256,
+		signal,
+		baselineSignal,
+	]);
 }
 
 function target({ app, version, build, url, bundleArch, installer }: Sample) {
@@ -265,7 +278,12 @@ async function reportSection(file: string) {
 		app.push(sample);
 	}
 
-	const machine = [first.cpu, first.os, first.arch, first.browserVersion && `Chrome ${first.browserVersion}`]
+	const machine = [
+		first.cpu,
+		first.os,
+		first.arch,
+		first.browserVersion && `Chrome ${first.browserVersion}${first.headless ? ' (headless)' : ''}`,
+	]
 		.filter(Boolean)
 		.join(' · ');
 	const section = [

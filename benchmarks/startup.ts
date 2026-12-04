@@ -12,6 +12,7 @@ const count = Number(runs);
 const usage = `Usage from the repo root:
   pnpm --silent --filter @doglog/benchmarks startup:macos <runs> <app.app> [<app.app> ...]
   pnpm --silent --filter @doglog/benchmarks startup:chrome <runs> <studio|lite> <version> <url> [<studio|lite> <version> <url> ...]
+  Chrome runs headless; set HEADED=1 to show its windows.
   See suite --help for the WPILOG benchmarks.`;
 
 function command(executable: string, args: string[]) {
@@ -106,12 +107,13 @@ try {
 		const { chromium } = await import('playwright-core');
 		// Chrome for Testing works too, ex. on Linux where Chrome isn't installed
 		const executablePath = process.env['CHROME_PATH'];
+		const headless = process.env['HEADED'] !== '1';
 		const browser = await chromium.launch({
 			...(executablePath ? { executablePath } : { channel: 'chrome' }),
-			headless: false,
+			headless,
 		});
 		try {
-			const browserTargets = targets.map((target) => ({ ...target, browserVersion: browser.version() }));
+			const browserTargets = targets.map((target) => ({ ...target, browserVersion: browser.version(), headless }));
 			if (mode === 'wpilog') {
 				if (!path || !signal || !targets.length) throw new Error(usage);
 				const { measureOpenGraph, prepareGraph, serveWpilogFixture } = await import('./chrome-open-graph.ts');

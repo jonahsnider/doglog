@@ -5,7 +5,7 @@
 Run from the repo root with Node 26 and the repo's pinned pnpm. For the full suite, use a logged-in macOS desktop session.
 
 - **Desktop:** Install the Xcode command-line tools and put both apps in `/Applications`. Clear first-launch prompts, disconnect live sources, select the same lightweight layout in both apps (such as an empty line graph), and quit them before running.
-- **Chrome:** Install Chrome and `uv`, and authenticate `gh` unless using `--lite-dir` or `--only navigation`. Keep Chrome visible and leave ports 4173 and 5808 free. The loopback URL below satisfies the build without a running Convex backend or Studio account.
+- **Chrome:** Install Chrome and `uv`, and authenticate `gh` unless using `--lite-dir` or `--only navigation`. Leave ports 4173 and 5808 free. The loopback URL below satisfies the build without a running Convex backend or Studio account.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -13,7 +13,9 @@ export VITE_CONVEX_URL=http://127.0.0.1:3210
 pnpm --filter @doglog/benchmarks suite --fixtures /path/to/fixtures.json
 ```
 
-The Chrome checks also run on Linux. Without Chrome installed, set `CHROME_PATH` to a Chrome for Testing binary. Without a display, wrap the command in `xvfb-run -a`, since Chrome runs headed.
+Chrome runs headless, so the checks don't open windows or take focus. Headless Chrome still draws WebGL on the GPU, but it paces frames at 60 Hz instead of the display's rate, so frame gaps and paint times differ by a frame or so from a visible window. The Play click also lands at a different point in Studio's work after opening a log, so it can miss a delay a visible window shows. Pass `--headed` to show Chrome instead, and only compare results from the same mode; the report labels headless runs.
+
+The Chrome checks also run on Linux. Without Chrome installed, set `CHROME_PATH` to a Chrome for Testing binary.
 
 Each run writes `benchmark-report.md` and raw JSONL under a new `benchmarks/results/` folder. The default is 10 samples per app and workload, and one size measurement per installed bundle. The macOS size check also reports the allocated disk space in `~/Library/Application Support/AdvantageScope` separately, if the directory exists. Use `--runs 1` to check your setup. Omit `--fixtures` and `--synthetic` to run startup, size, and the Chrome stock 3D field check without opening logs.
 

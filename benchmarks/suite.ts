@@ -28,6 +28,7 @@ const usage = `Usage: pnpm --filter @doglog/benchmarks suite [options]
   --fixtures <json>        Run a list of WPILOG and HOOT fixtures; includes local-file runs on macOS
   --synthetic              Like --fixtures, with generated 50, 100, and 150 MB WPILOGs
   --local-file             Include macOS local-file WPILOG in a full suite run
+  --headed                 Show Chrome windows instead of running Chrome headless
   --studio-dmg <path>      Studio installer matching the installed app
   --advantagescope-dmg <path>  AdvantageScope installer matching the installed app
   --studio-exe <path>      Studio Windows installer; matches the installed app on Windows
@@ -142,6 +143,7 @@ async function suite() {
 			fixtures: { type: 'string' },
 			synthetic: { type: 'boolean' },
 			'local-file': { type: 'boolean' },
+			headed: { type: 'boolean' },
 			'studio-dmg': { type: 'string' },
 			'advantagescope-dmg': { type: 'string' },
 			'studio-exe': { type: 'string' },
@@ -252,7 +254,10 @@ async function suite() {
 		const path = join(outputDir, `${file}.jsonl`);
 		await using output = await open(path, 'w');
 		try {
-			await run(process.execPath, [join(benchmarkDir, 'startup.ts'), mode, runs, ...args], { stdout: output.fd });
+			await run(process.execPath, [join(benchmarkDir, 'startup.ts'), mode, runs, ...args], {
+				stdout: output.fd,
+				env: { ...process.env, HEADED: values.headed ? '1' : '' },
+			});
 		} finally {
 			if ((await output.stat()).size > 0) files.push(path);
 		}
