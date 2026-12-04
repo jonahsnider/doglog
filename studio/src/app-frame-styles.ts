@@ -1,12 +1,6 @@
-import {
-	borderVars,
-	colorVars,
-	durationVars,
-	easeVars,
-	radiusVars,
-	shadowVars,
-} from '@astryxdesign/core/theme/tokens.stylex';
+import { borderVars, colorVars, durationVars, easeVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import { frameConsts } from './app-frame.stylex';
 
 /** The app frame's layout, shared by the root route and the shell prerendered into `index.html`, see `app-shell.tsx` */
 export const frameStyles = stylex.create({
@@ -70,7 +64,7 @@ export const frameStyles = stylex.create({
 		borderColor: colorVars['--color-border'],
 		borderRadius: radiusVars['--radius-element'],
 		backgroundColor: colorVars['--color-background-surface'],
-		boxShadow: shadowVars['--shadow-low'],
+		boxShadow: frameConsts.cardShadow,
 	},
 	// Panes fill the screen's width themselves, see `PhonePanes`
 	mobilePanes: {

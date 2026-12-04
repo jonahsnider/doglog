@@ -21,7 +21,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 ## Layout and styling
 
 - The app sits on a darker frame (`--color-background-body`) where panes/pages are cards on it, separated by gaps instead of divider lines
-  - Panes are bordered `Card`s with `low` elevation in dark mode and no shadow in light mode. Pages use the same border and `--shadow-low`. Don't clip the containers around them, or their shadows get cut off in the gaps
+  - Panes are bordered `Card`s, and pages use the same border and shadow
   - The sidebars and timeline sit directly on the frame
   - A page built around a 3D view lets the view fill the page and floats its panels over it as cards (`--shadow-low`), only as tall as their content
   - In the phone layout, pages and panes fill the screen below the top bar instead, without a gap or rounded corners, reaching the screen's sides in landscape while their content stays out of the safe areas
@@ -36,6 +36,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 - Don't use `:has()` on the root, like `:root:has(x) y`, or in StyleX's `when.ancestor()`
   - Chromium then restyles the whole page each time an element is added, which slows down every update
   - Use a sibling selector or app state instead.
+- Import `.stylex.ts` files with relative paths, not the `@/` alias, which StyleX's compiler can't resolve. Type checks pass either way, but the dev server fails
 
 ## Color
 

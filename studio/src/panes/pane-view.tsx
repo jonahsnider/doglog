@@ -15,6 +15,7 @@ import XIcon from 'lucide-react/icons/x';
 import { useMemo, useState } from 'react'; // oxlint-disable studio/no-manual-memo -- React Compiler doesn't memoize `bindings` or `options` on its own
 // react-doctor-disable-next-line react-doctor/no-flush-sync -- A pane's tooltips and entry dragging attach before the pointer reaches them
 import { flushSync } from 'react-dom';
+import { frameConsts } from '../app-frame.stylex';
 import { AddWidgetPrompt } from '@/panes/add-widget-prompt';
 import { AppContextMenu, type MenuCheckbox, type MenuEntry, type MenuPoint } from '@/components/app-context-menu';
 import { WidgetButtons } from '@/panes/widget-buttons';
@@ -81,10 +82,11 @@ const styles = stylex.create({
 		flexDirection: 'column',
 		// `PhonePanes` makes panes fill the screen's width instead
 		paddingInline: 'var(--pane-padding-inline)',
-		// Corners and background match pages instead of Card's own, `PhonePanes` removes the border and corners
+		// Corners, background, and shadow match pages instead of Card's own, `PhonePanes` removes the border and corners
 		borderWidth: `var(--pane-border-width, ${borderVars['--border-width']})`,
 		borderRadius: `var(--pane-radius, ${radiusVars['--radius-element']})`,
 		backgroundColor: colorVars['--color-background-surface'],
+		boxShadow: frameConsts.cardShadow,
 		transition: `opacity ${durationVars['--duration-fast']} ${easeVars['--ease-standard']}`,
 	},
 	dragged: { opacity: 0.4 },
@@ -220,7 +222,6 @@ export function PaneView({
 			<Card
 				ref={dropRef}
 				padding={0}
-				elevation="low"
 				xstyle={[styles.fill, styles.pane, isDragging && styles.dragged]}
 				// Lets `addDashboardWidget()` pick a split direction from the pane's size
 				data-pane-id={pane.id}
