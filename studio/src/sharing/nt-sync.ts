@@ -1,22 +1,22 @@
-import * as z from 'zod';
-import { getDashboard, subscribeDashboards } from '@/dashboards/dashboards';
-import { getFocusedPane } from '@/dashboards/panes';
+import type * as z from 'zod';
+import { subscribeDashboards } from '@/dashboards/dashboards';
 import { getSharedDocs, receiveSharedDashboard } from '@/dashboards/sharing';
 import { studioTopicPrefix } from '@/data/samples';
 import type { NtClient } from '@/nt/client';
-import { displayNameStore, sessionId, userIdStore } from '@/sharing/identity';
-import { localActivityStore, type Session, sessionsStore } from '@/sharing/presence';
+import { sessionId, userIdStore } from '@/sharing/identity';
+import {
+	getLocalPresence,
+	getSessions,
+	presenceSchema,
+	type Session,
+	setSessions,
+	watchLocalPresence,
+} from '@/sharing/presence';
 
 // Topics are `/DogLogStudio/{dashboard ID}/doc/{session ID}`, a snapshot of the dashboard's Loro document,
 // and `/DogLogStudio/{dashboard ID}/presence/{user ID}/{session ID}`, a JSON `presenceSchema`.
 const docTopicPattern = /^\/DogLogStudio\/([^/]+)\/doc\/([^/]+)$/u;
 const presenceTopicPattern = /^\/DogLogStudio\/([^/]+)\/presence\/([^/]+)\/([^/]+)$/u;
-
-const presenceSchema = z.object({
-	name: z.string(),
-	paneId: z.string().optional(),
-	lastActiveAt: z.number(),
-});
 
 /** Changes are batched, so dragging a split or typing a name doesn't send a snapshot for every step */
 const docDelay = 250;
@@ -80,11 +80,38 @@ function parsePresence(value: unknown): z.infer<typeof presenceSchema> | undefin
 	}
 }
 
-function setSessions(update: (sessions: Map<string, Session>) => void): void {
-	sessionsStore.set((sessions) => {
-		const updated = new Map(sessions);
-		update(updated);
-		return updated;
+function updateSessions(update: (sessions: Map<string, Session>) => void): void {
+	const updated = new Map(getSessions('robot'));
+	update(updated);
+	setSessions('robot', updated);
+}
+
+/** Receive another session's dashboard or presence */
+function receive(name: string, value: unknown): void {
+	const doc = docTopicPattern.exec(name);
+	if (doc?.[1] !== undefined && doc[2] !== sessionId && value instanceof Uint8Array) {
+		receiveSharedDashboard(doc[1], value);
+		return;
+	}
+
+	const [, dashboardId, sessionUserId, otherSessionId] = presenceTopicPattern.exec(name) ?? [];
+	// This user's other sessions aren't shown
+	if (
+		dashboardId === undefined ||
+		sessionUserId === undefined ||
+		otherSessionId === undefined ||
+		sessionUserId === userIdStore.get() ||
+		otherSessionId === sessionId
+	) {
+		return;
+	}
+	const parsed = parsePresence(value);
+	updateSessions((sessions) => {
+		if (parsed) {
+			sessions.set(name, { ...parsed, userId: sessionUserId, sessionId: otherSessionId, dashboardId });
+		} else {
+			sessions.delete(name);
+		}
 	});
 }
 
@@ -93,34 +120,6 @@ function setSessions(update: (sessions: Map<string, Session>) => void): void {
  * `onConnectedChange` is called when the connection opens or drops. Returns a function that disconnects and closes `nt`.
  */
 export function connectSharing(nt: NtClient, onConnectedChange: (connected: boolean) => void): () => void {
-	const userId = userIdStore.get();
-
-	const receive = (name: string, value: unknown) => {
-		const doc = docTopicPattern.exec(name);
-		if (doc?.[1] !== undefined && doc[2] !== sessionId && value instanceof Uint8Array) {
-			receiveSharedDashboard(doc[1], value);
-			return;
-		}
-
-		const [, dashboardId, sessionUserId, otherSessionId] = presenceTopicPattern.exec(name) ?? [];
-		// This user's other sessions aren't shown
-		if (
-			dashboardId === undefined ||
-			sessionUserId === undefined ||
-			otherSessionId === undefined ||
-			sessionUserId === userId
-		) {
-			return;
-		}
-		const parsed = parsePresence(value);
-		setSessions((sessions) => {
-			if (parsed) {
-				sessions.set(name, { ...parsed, userId: sessionUserId, sessionId: otherSessionId, dashboardId });
-			} else {
-				sessions.delete(name);
-			}
-		});
-	};
 	nt.subscribe(
 		studioTopicPrefix,
 		{},
@@ -128,8 +127,8 @@ export function connectSharing(nt: NtClient, onConnectedChange: (connected: bool
 			value: (name, _type, value) => receive(name, value),
 			// Sessions are gone once they stop publishing, ex. when their window closes or disconnects
 			unannounce: (name) => {
-				if (sessionsStore.get().has(name)) {
-					setSessions((sessions) => {
+				if (getSessions('robot').has(name)) {
+					updateSessions((sessions) => {
 						sessions.delete(name);
 					});
 				}
@@ -176,50 +175,33 @@ export function connectSharing(nt: NtClient, onConnectedChange: (connected: bool
 	};
 
 	let presence: { name: string; publisher: Publisher; value: string | undefined } | undefined;
-	let presenceTimer: ReturnType<typeof setTimeout> | undefined;
-	let presenceSentAt = 0;
 	const sendPresence = () => {
-		clearTimeout(presenceTimer);
-		presenceTimer = undefined;
 		if (!nt.isConnected()) {
 			return;
 		}
-		presenceSentAt = Date.now();
-		const { dashboardId, lastActiveAt } = localActivityStore.get();
-		const dashboard = dashboardId === undefined ? undefined : getDashboard(dashboardId);
+		const local = getLocalPresence();
 		const name =
-			dashboard?.shared === true ? `${studioTopicPrefix}${dashboard.id}/presence/${userId}/${sessionId}` : undefined;
+			local === undefined
+				? undefined
+				: `${studioTopicPrefix}${local.dashboardId}/presence/${userIdStore.get()}/${sessionId}`;
 		if (presence?.name !== name) {
 			presence?.publisher.close();
 			presence =
 				name === undefined ? undefined : { name, publisher: createPublisher(nt, name, 'string'), value: undefined };
 		}
-		if (!presence || !dashboard) {
+		if (!presence || !local) {
 			return;
 		}
 
-		const value = JSON.stringify({
-			name: displayNameStore.get(),
-			// The first pane until another is focused, like keyboard shortcuts
-			paneId: getFocusedPane(dashboard).id,
-			lastActiveAt,
-		} satisfies z.input<typeof presenceSchema>);
+		const value = JSON.stringify(local.presence);
 		if (presence.value !== value) {
 			presence.value = value;
 			presence.publisher.set(value);
 		}
 	};
-	const schedulePresence = () => {
-		presenceTimer ??= setTimeout(sendPresence, Math.max(0, presenceSentAt + presenceInterval - Date.now()));
-	};
+	const stopPresence = watchLocalPresence(presenceInterval, sendPresence);
 
-	const unsubscribeDashboards = subscribeDashboards(() => {
-		scheduleDocs();
-		// Includes focusing another pane
-		schedulePresence();
-	});
-	const activitySubscription = localActivityStore.subscribe(schedulePresence);
-	const nameSubscription = displayNameStore.subscribe(schedulePresence);
+	const unsubscribeDashboards = subscribeDashboards(scheduleDocs);
 	let wasConnected = false;
 	// Notified right away, since the data source or another window might have connected already
 	nt.onConnectedChange((connected) => {
@@ -236,15 +218,13 @@ export function connectSharing(nt: NtClient, onConnectedChange: (connected: bool
 
 	return () => {
 		clearTimeout(docTimer);
-		clearTimeout(presenceTimer);
+		stopPresence();
 		unsubscribeDashboards();
-		activitySubscription.unsubscribe();
-		nameSubscription.unsubscribe();
 		for (const { publisher } of docPublishers.values()) {
 			publisher.close();
 		}
 		presence?.publisher.close();
 		nt.close();
-		sessionsStore.set(new Map());
+		setSessions('robot', new Map());
 	};
 }

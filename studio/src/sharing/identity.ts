@@ -1,13 +1,19 @@
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import * as z from 'zod';
-import { cloudAccountStore } from '@/cloud/session';
+import { cloudAccountStore, cloudSessionStore } from '@/cloud/session';
 import { createPersistedAtom } from '@/lib/persisted-store';
 import { createId } from '@/lib/random-id';
 import { settingsStore } from '@/settings';
 
-/** Tells this device's user apart from others, and groups their sessions in several tabs and windows */
-export const userIdStore = createPersistedAtom('user-id', z.string().min(1), createId());
+/** Tells this device's user apart from others while they aren't on a Cloud team */
+const deviceUserIdStore = createPersistedAtom('user-id', z.string().min(1), createId());
+
+/**
+ * Groups a user's sessions in several tabs, windows, and devices. A Cloud member is their account on every device and
+ * connection, so a window that shares presence through both Cloud and a robot shows once.
+ */
+export const userIdStore = createAtom(() => cloudSessionStore.get()?.userId ?? deviceUserIdStore.get());
 
 /** This tab or window */
 export const sessionId = createId();

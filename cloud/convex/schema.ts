@@ -62,6 +62,20 @@ export default defineSchema({
 		iv: v.optional(v.bytes()),
 		data: v.bytes(),
 	}).index('by_dashboard_and_seq', ['dashboardId', 'seq']),
+	// A Studio window viewing one of the team's Cloud dashboards, see `presence.ts`. data is who's viewing it and which
+	// pane they're on, encrypted with the team secret and iv set with end-to-end encryption, like dashboard updates.
+	presence: defineTable({
+		teamId: v.id('teams'),
+		dashboardId: v.string(),
+		userId: v.id('users'),
+		sessionId: v.string(),
+		epoch: v.number(),
+		iv: v.optional(v.bytes()),
+		data: v.bytes(),
+		expiresAt: v.number(),
+	})
+		.index('by_team', ['teamId'])
+		.index('by_session', ['sessionId']),
 	// The team's storage connection as JSON, or encrypted with the team secret with end-to-end encryption.
 	storageConnections: defineTable(
 		v.union(

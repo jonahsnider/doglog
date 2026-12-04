@@ -8,6 +8,7 @@ import { base64ToUint8Array, uint8ArrayToBase64 } from 'uint8array-extras';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
+import { startCloudPresence } from './cloud-presence';
 import { startCloudSync } from './cloud-sync';
 import { cloudClient } from './deployment';
 import { cloudAccountStore, type CloudSession, cloudReadyStore, cloudSessionStore, teamDefaultsStore } from './session';
@@ -204,6 +205,9 @@ function CloudSync({ session, codec }: { session: CloudSession; codec: TeamCodec
 			stop?.();
 		};
 	}, [client, codec, session]);
+
+	// Every window shares its own presence
+	useEffect(() => startCloudPresence(client, session, codec), [client, codec, session]);
 
 	return (
 		<>

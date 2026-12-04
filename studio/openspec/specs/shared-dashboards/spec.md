@@ -507,42 +507,59 @@ Studio SHALL connect to the configured robot for sharing whenever the app is ope
 - **WHEN** a user types an IP address into the robot connection setting
 - **THEN** sharing stays connected until the address is complete
 
-### Requirement: Cloud presence
+### Requirement: Presence
 
-Studio SHALL show one sidebar avatar per other team member with a live session on the dashboard, not per window or pane. The avatar SHALL disappear when the last session leaves or expires. Cloud MUST check current team membership on presence reads and writes.
-
-Cloud MAY keep one last-disconnected timestamp per account and dashboard. Studio MUST NOT show offline members or last-seen times. Cloud MUST NOT keep or replay a history of presence changes.
+Studio SHALL show who else has a shared dashboard open, the same way whether it's shared through Cloud or a robot. The sidebar MUST show one avatar per other user, not per window or pane, and each pane header MUST show an avatar for each other window whose last focused pane it is. Only each user's last focused or used window SHALL look active. Studio MUST NOT show the user's own windows, offline users, or last-seen times.
 
 #### Scenario: A teammate has two Cloud windows open
 
-- **GIVEN** a teammate is viewing the same Cloud dashboard in two active windows
+- **GIVEN** a teammate is viewing the same Cloud dashboard in two windows
 - **WHEN** one window closes
-- **THEN** other viewers still see exactly one avatar for the teammate
-- **AND** the avatar disappears when the remaining session leaves or expires
+- **THEN** other viewers still see exactly one sidebar avatar for the teammate
 
-### Requirement: Robot presence
+#### Scenario: Several windows
 
-On a robot-shared dashboard, Studio SHALL show each other tab or window as a stacked sidebar avatar and on its last-used pane header. Only each user's last focused or used window SHALL look active. Avatars MUST disappear when a session closes, disconnects, or leaves. Robot presence MUST NOT be saved or replayed.
+- **GIVEN** a user has a shared dashboard open in two windows, each focused on a different pane
+- **WHEN** they click in one window
+- **THEN** others see that window's pane avatar as active and the other window's grayed out
 
-The bridge SHALL relay dashboard edits, not presence. Cloud and robot viewers MUST only see presence from their own connection.
+### Requirement: Presence connections
+
+Each window SHALL share its presence on every connection it has to the dashboard, Cloud or the robot, and the bridge MUST NOT relay it. A signed-in member MUST count as one user on every device and connection, and a window seen through both connections MUST show once. Cloud MUST check current team membership on presence reads and writes. With end-to-end encryption on, Studio MUST encrypt Cloud presence like dashboard edits.
+
+#### Scenario: A member on both connections
+
+- **GIVEN** two members are viewing a Cloud dashboard bridged to a linked robot, each connected to Cloud and the robot
+- **WHEN** one of them focuses another pane
+- **THEN** the other sees one avatar for them, on that pane
 
 #### Scenario: A robot guest edits a bridged dashboard
 
 - **GIVEN** Studio is bridging a shared dashboard between Cloud and a linked robot
 - **WHEN** a robot guest edits a pane
 - **THEN** other robot viewers see the guest's presence on that pane
-- **AND** Cloud viewers receive the edit without seeing the guest's avatar
+- **AND** members only on Cloud receive the edit without seeing the guest's avatar
 
-#### Scenario: Several windows
+#### Scenario: A member is removed
 
-- **GIVEN** a user has a dashboard shared through a robot open in two windows
-- **WHEN** they click in one window
-- **THEN** others see that window's avatar as active and the other window's avatar grayed out
+- **GIVEN** a member is viewing a Cloud dashboard
+- **WHEN** an admin removes them from the team
+- **THEN** their avatar disappears for the team right away
+
+### Requirement: Presence lifetime
+
+Avatars MUST disappear when a window closes, leaves the dashboard, or disconnects. A Cloud window that stops without leaving MUST disappear within about a minute. Presence MUST NOT be saved or replayed, and Cloud MUST NOT keep a history of it.
 
 #### Scenario: Close a window
 
-- **WHEN** a user closes a window showing a dashboard shared through a robot
-- **THEN** its avatar disappears for others
+- **WHEN** a user closes a window showing a shared dashboard
+- **THEN** its avatars disappear for others
+
+#### Scenario: A laptop goes to sleep
+
+- **GIVEN** a member is viewing a Cloud dashboard
+- **WHEN** their laptop goes to sleep without closing Studio
+- **THEN** their avatar disappears for the team within about a minute
 
 ### Requirement: Identity
 

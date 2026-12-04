@@ -1,23 +1,48 @@
+// Presence is shared the same way through a robot and through Cloud, see the shared-dashboards spec. Each connection
+// sends this window's `getLocalPresence()` with `watchLocalPresence()`, and adds other users' sessions to `sessionsStore`.
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
+import * as z from 'zod';
+import { getDashboard, subscribeDashboards } from '@/dashboards/dashboards';
+import { getFocusedPane } from '@/dashboards/panes';
+import { displayNameStore, userIdStore } from '@/sharing/identity';
+
+/** What a session shows others, sent as JSON */
+export const presenceSchema = z.object({
+	name: z.string(),
+	/** The pane they last interacted with */
+	paneId: z.string().optional(),
+	/** When they last focused or used the session, in milliseconds since the epoch */
+	lastActiveAt: z.number(),
+});
+
+export type Presence = z.infer<typeof presenceSchema>;
 
 /** A tab or window of another user, viewing a shared dashboard */
-export type Session = {
+export type Session = Presence & {
 	userId: string;
 	sessionId: string;
-	name: string;
 	dashboardId: string;
-	/** The pane they last interacted with */
-	paneId?: string | undefined;
-	/** When they last focused or used the session, in milliseconds since the epoch */
-	lastActiveAt: number;
 };
 
-/** Other users' sessions, by the NT topic they publish them on */
-export const sessionsStore = createAtom<ReadonlyMap<string, Session>>(new Map());
+type Connection = 'robot' | 'cloud';
+
+/** Other users' sessions on each connection, by a key unique to that connection */
+const sessionsStore = createAtom<Readonly<Record<Connection, ReadonlyMap<string, Session>>>>({
+	robot: new Map(),
+	cloud: new Map(),
+});
+
+export function getSessions(connection: Connection): ReadonlyMap<string, Session> {
+	return sessionsStore.get()[connection];
+}
+
+export function setSessions(connection: Connection, sessions: ReadonlyMap<string, Session>): void {
+	sessionsStore.set((current) => ({ ...current, [connection]: sessions }));
+}
 
 /** The dashboard this window shows, and when the user last focused or used it */
-export const localActivityStore = createAtom<{ dashboardId: string | undefined; lastActiveAt: number }>({
+const localActivityStore = createAtom<{ dashboardId: string | undefined; lastActiveAt: number }>({
 	dashboardId: undefined,
 	lastActiveAt: Date.now(),
 });
@@ -44,10 +69,72 @@ export function trackActivity(): void {
 	}
 }
 
+/** What this window shows others, or `undefined` while it doesn't show a shared dashboard */
+export function getLocalPresence(): { dashboardId: string; presence: Presence } | undefined {
+	const { dashboardId, lastActiveAt } = localActivityStore.get();
+	const dashboard = dashboardId === undefined ? undefined : getDashboard(dashboardId);
+	if (dashboard?.shared !== true) {
+		return undefined;
+	}
+	return {
+		dashboardId: dashboard.id,
+		presence: {
+			name: displayNameStore.get(),
+			// The first pane until another is focused, like keyboard shortcuts
+			paneId: getFocusedPane(dashboard).id,
+			lastActiveAt,
+		},
+	};
+}
+
+/**
+ * Call `send` when this window's presence may have changed, at most once per `interval`.
+ * Returns a function that stops watching.
+ */
+export function watchLocalPresence(interval: number, send: () => void): () => void {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let sentAt = 0;
+	const run = () => {
+		timer = undefined;
+		sentAt = Date.now();
+		send();
+	};
+	const schedule = () => {
+		timer ??= setTimeout(run, Math.max(0, sentAt + interval - Date.now()));
+	};
+
+	// Includes focusing another pane
+	const unsubscribeDashboards = subscribeDashboards(schedule);
+	const subscriptions = [
+		localActivityStore.subscribe(schedule),
+		displayNameStore.subscribe(schedule),
+		userIdStore.subscribe(schedule),
+	];
+	return () => {
+		clearTimeout(timer);
+		unsubscribeDashboards();
+		for (const subscription of subscriptions) {
+			subscription.unsubscribe();
+		}
+	};
+}
+
 /** A session shown in a shared dashboard. Only each user's most recently active session is active. */
 export type PresentSession = Session & { active: boolean };
 
-function presentSessions(sessions: ReadonlyMap<string, Session>, dashboardId: string): PresentSession[] {
+function presentSessions(
+	connections: Readonly<Record<Connection, ReadonlyMap<string, Session>>>,
+	dashboardId: string,
+): PresentSession[] {
+	// A session sharing through both a robot and Cloud shows once, as of its latest activity
+	const sessions = new Map<string, Session>();
+	for (const session of [...connections.robot.values(), ...connections.cloud.values()]) {
+		const other = sessions.get(session.sessionId);
+		if (!other || session.lastActiveAt > other.lastActiveAt) {
+			sessions.set(session.sessionId, session);
+		}
+	}
+
 	// Users can have sessions in several dashboards, their active one might be elsewhere
 	const latest = new Map<string, number>();
 	for (const session of sessions.values()) {

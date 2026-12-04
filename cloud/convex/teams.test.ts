@@ -441,3 +441,76 @@ test('turning on end-to-end encryption replaces every dashboard and the storage,
 	await expect(member.client.query(api.teams.getMine)).resolves.toMatchObject({ epoch: 3, secretCheck: null });
 	await expect(admin.client.query(api.invites.getMine)).resolves.toBe(newToken);
 });
+
+test('presence is shown only to current teammates, and deleted when a window leaves or stops refreshing it', async () => {
+	vi.useFakeTimers();
+	try {
+		const t = setup();
+		const admin = await signIn(t);
+		const member = await signIn(t);
+		const outsider = await signIn(t);
+		const dashboardId = 'aQ73MgP6J9k2YrX4';
+		const teamId = await admin.client.mutation(api.teams.create, { name: 'Robodogs' });
+		await outsider.client.mutation(api.teams.create, { name: 'Space Dogs' });
+		const memberMembership = await t.run((ctx) =>
+			ctx.db.insert('memberships', { userId: member.userId, teamId, role: 'member' }),
+		);
+		const presence = (sessionId: string, data: number, extra: object = {}) => ({
+			sessionId,
+			dashboardId,
+			epoch: 0,
+			data: new Uint8Array([data]).buffer,
+			...extra,
+		});
+		const listed = async (client: typeof admin.client) =>
+			(await client.query(api.presence.list))?.map(({ userId, sessionId, data }) => [
+				userId,
+				sessionId,
+				new Uint8Array(data)[0],
+			]);
+
+		// Not saved until the dashboard is in Cloud
+		await expect(member.client.mutation(api.presence.update, presence('member-window', 1))).resolves.toBe(false);
+		await admin.client.mutation(api.cloudDashboards.push, {
+			membershipId: await membershipOf(t, admin.userId),
+			epoch: 0,
+			dashboardId,
+			data: bytes(4),
+		});
+		await expect(member.client.mutation(api.presence.update, presence('member-window', 1))).resolves.toBe(true);
+		await expect(
+			member.client.mutation(api.presence.update, presence('member-window', 1, { iv: bytes(12) })),
+		).rejects.toThrow('Invalid');
+		// Another account can't take over a window
+		await expect(admin.client.mutation(api.presence.update, presence('member-window', 2))).rejects.toThrow('Invalid');
+		await expect(outsider.client.mutation(api.presence.update, presence('outsider-window', 3))).resolves.toBe(false);
+		await expect(listed(admin.client)).resolves.toEqual([[member.userId, 'member-window', 1]]);
+		await expect(listed(outsider.client)).resolves.toEqual([]);
+		await expect(t.query(api.presence.list)).resolves.toBeNull();
+
+		// Refreshing keeps it past the first expiry
+		await admin.client.mutation(api.presence.update, presence('admin-window', 4));
+		vi.advanceTimersByTime(60_000);
+		await member.client.mutation(api.presence.update, presence('member-window', 5));
+		vi.advanceTimersByTime(20_000);
+		await t.finishInProgressScheduledFunctions();
+		await expect(listed(member.client)).resolves.toEqual([[member.userId, 'member-window', 5]]);
+		vi.advanceTimersByTime(60_000);
+		await t.finishInProgressScheduledFunctions();
+		await expect(listed(admin.client)).resolves.toEqual([]);
+
+		// A removed account disappears right away, and can't share presence anymore
+		await member.client.mutation(api.presence.update, presence('member-window', 6));
+		await admin.client.mutation(api.presence.update, presence('admin-window', 7));
+		await admin.client.mutation(api.teams.removeMember, { membershipId: memberMembership });
+		await expect(listed(admin.client)).resolves.toEqual([[admin.userId, 'admin-window', 7]]);
+		await expect(member.client.mutation(api.presence.update, presence('member-window', 8))).rejects.toThrow(
+			'no longer on a team',
+		);
+
+		await admin.client.mutation(api.presence.leave, { sessionId: 'admin-window' });
+		await expect(listed(admin.client)).resolves.toEqual([]);
+	} finally {
+		vi.useRealTimers();
+	}
+});
