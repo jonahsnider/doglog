@@ -32,6 +32,8 @@ const styles = stylex.create({
 		minHeight: 0,
 		flex: 1,
 		flexDirection: 'column',
+	},
+	interactive: {
 		cursor: 'crosshair',
 		touchAction: 'none',
 	},
@@ -85,6 +87,7 @@ export function Graph({ bindings }: WidgetProps) {
 			: [];
 	});
 	const bandEntries = discrete.map((binding) => binding.entry);
+	const hasData = bindings.some((binding) => binding.entry !== undefined);
 	const hasPlot = plotted.length > 0;
 	const hasRight = series.some((line) => line.axis === 'y2');
 	const insets = { left: hasPlot ? axisWidth : edgeInset, right: hasRight ? axisWidth : edgeInset };
@@ -112,7 +115,7 @@ export function Graph({ bindings }: WidgetProps) {
 	const plotTop = units.axes.y === undefined && units.axes.y2 === undefined ? edgeInset : 20;
 	// The timeline bar marks the time graphs show
 	useGraphShown();
-	const graph = useGraphDrawing(elements, series, bandEntries, bandPalette, assignments, plotTop);
+	const graph = useGraphDrawing(elements, series, bandEntries, bandPalette, assignments, plotTop, hasData);
 	useWidgetMenu(() => ({
 		actions: [
 			{
@@ -132,6 +135,7 @@ export function Graph({ bindings }: WidgetProps) {
 		bandsRef,
 		graph,
 		rowHeight,
+		hasData,
 	);
 	/**
 	 * Where the graph is in the window when hovered, clicked, or resized while the tooltip is pinned, since the tooltip is
@@ -181,15 +185,16 @@ export function Graph({ bindings }: WidgetProps) {
 		};
 	}, [measureOrigin, pinned]);
 
+	const measurePointerOrigin = hasData ? measureOrigin : undefined;
 	return (
 		<div {...stylex.props(styles.graph)}>
 			<GraphLegend plotted={plotted} onHighlight={(bindingId) => graph.current.highlight(bindingId)} />
 			<div
 				ref={body}
-				{...stylex.props(styles.body)}
+				{...stylex.props(styles.body, hasData && styles.interactive)}
 				{...handlers}
-				onPointerDownCapture={measureOrigin}
-				onPointerMoveCapture={measureOrigin}
+				onPointerDownCapture={measurePointerOrigin}
+				onPointerMoveCapture={measurePointerOrigin}
 			>
 				{hasPlot && (
 					// Contained so uPlot resizing its elements, then measuring, doesn't lay out the whole page again every frame
@@ -244,11 +249,7 @@ export function Graph({ bindings }: WidgetProps) {
 				/>
 				<DropZones bandsHeight={discrete.length * rowHeight} />
 			</div>
-			<TimeAxis
-				leftInset={insets.left}
-				rightInset={insets.right}
-				empty={series.length === 0 && bandEntries.every((entry) => entry === undefined)}
-			/>
+			<TimeAxis leftInset={insets.left} rightInset={insets.right} empty={!hasData} />
 		</div>
 	);
 }

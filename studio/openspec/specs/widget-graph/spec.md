@@ -104,12 +104,18 @@ The graph SHALL show a legend at the top, with left axis entries on the left and
 
 ### Requirement: Empty plot
 
-When none of a graph's entries has data, the graph SHALL draw its plot with faint gridlines and no axis labels, and "No data" and why centered over it. The time axis MUST NOT show its labels or robot mode strip until the graph has data.
+When none of a graph's entries has data, the graph SHALL draw its plot with faint gridlines and no axis labels, and "No data" and why centered over it. The time axis MUST NOT show its labels or robot mode strip until the graph has data. The empty plot MUST NOT show a crosshair cursor or respond to gestures for zooming, panning, seeking, or measuring.
 
 #### Scenario: Graph before a log is open
 
 - **GIVEN** a graph bound to `/Arm/Angle` and no open source
 - **THEN** the plot shows gridlines without labels and "No data" in its center
+
+#### Scenario: Missing entry with a log open
+
+- **GIVEN** a log is open but has none of the graph's bound entries
+- **WHEN** the user scrolls over its plot or drags its y-axis
+- **THEN** the shared time range and the y-axis range stay unchanged
 
 ### Requirement: Graph controls in the empty state
 

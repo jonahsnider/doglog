@@ -35,6 +35,7 @@ export function useGraphPointer(
 	bands: RefObject<HTMLCanvasElement | null>,
 	graph: RefObject<GraphPlot>,
 	bandRowHeight: number,
+	hasData: boolean,
 ) {
 	const drag = useRef<Drag>(undefined);
 	const gesture = useRef<Gesture>(undefined);
@@ -49,7 +50,7 @@ export function useGraphPointer(
 			setSelection(undefined);
 			setPinned(false);
 		},
-		{ enabled: selection !== undefined || pinned, ignoreInputs: false, conflictBehavior: 'allow' },
+		{ enabled: hasData && (selection !== undefined || pinned), ignoreInputs: false, conflictBehavior: 'allow' },
 	);
 
 	/** Time under `clientX`, `undefined` outside the area between the y-axes */
@@ -94,6 +95,9 @@ export function useGraphPointer(
 	};
 
 	const onWheel = (event: WheelEvent) => {
+		if (!hasData) {
+			return;
+		}
 		event.preventDefault();
 		const delta = event.deltaY === 0 ? event.deltaX : event.deltaY;
 		const axes = yAxisAt(event.clientX, event.clientY, event.shiftKey);
@@ -173,14 +177,15 @@ export function useGraphPointer(
 	};
 
 	return {
-		bandHover,
-		pointerAt,
-		selection,
-		pinned,
+		bandHover: hasData ? bandHover : undefined,
+		pointerAt: hasData ? pointerAt : undefined,
+		selection: hasData ? selection : undefined,
+		pinned: hasData && pinned,
 		handlers: {
 			onPointerDown: (event: PointerEvent) => {
 				// Labels are dragged to reorder or move entries
 				if (
+					!hasData ||
 					event.button !== 0 ||
 					!isInGraph(event) ||
 					(event.target instanceof Element && event.target.closest('[data-graph-label]'))
@@ -202,6 +207,10 @@ export function useGraphPointer(
 				event.currentTarget.setPointerCapture(event.pointerId);
 			},
 			onPointerMove: (event: PointerEvent) => {
+				if (!hasData) {
+					drag.current = undefined;
+					return;
+				}
 				const current = drag.current;
 				if (current?.kind === 'press' && Math.abs(event.clientX - current.x) > dragThreshold) {
 					drag.current = current.shift
@@ -231,7 +240,7 @@ export function useGraphPointer(
 			onPointerUp: () => {
 				const current = drag.current;
 				drag.current = undefined;
-				if (current?.kind === 'press') {
+				if (hasData && current?.kind === 'press') {
 					click(snapToCursor(current.time));
 				}
 			},

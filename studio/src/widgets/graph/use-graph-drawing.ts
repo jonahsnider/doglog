@@ -57,6 +57,7 @@ export function useGraphDrawing(
 	assignments: ColorAssignments,
 	/** Room above the plot, ex. for unit labels */
 	plotTop: number,
+	hasData: boolean,
 ): RefObject<GraphPlot> {
 	// Kept while the plot is made again for other entries, so lines stay muted, ex. when another entry is added
 	const highlighted = useRef<string>(undefined);
@@ -85,7 +86,6 @@ export function useGraphDrawing(
 		// Kept up to date by the resize observer below, so drawing doesn't lay out the page again after uPlot changes it
 		let width = area.clientWidth;
 		// An empty plot's gridlines span `emptyView`, so it isn't drawn again as the view changes, ex. while a log opens
-		const hasData = series.length > 0 || bandEntries.some((entry) => entry !== undefined);
 		const shown = () =>
 			hasData ? { view: getViewRange(), range: getTimeRange() } : { view: emptyView, range: emptyView };
 		const dots = { current: [] as number[][] };
@@ -286,7 +286,7 @@ export function useGraphDrawing(
 			plot?.destroy();
 			current.plot = undefined;
 		};
-	}, [elements, series, bandEntries, palette, assignments, plotTop]);
+	}, [elements, series, bandEntries, palette, assignments, plotTop, hasData]);
 
 	return state;
 }
