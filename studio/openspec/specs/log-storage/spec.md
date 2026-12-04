@@ -367,10 +367,9 @@ The Logs page SHALL show runs from the sync folder and Cloud in one table, newes
 
 #### Scenario: Inspect a duration
 
-- **GIVEN** a run lasted 142.123 seconds
-- **THEN** the row shows `~2 minutes`
+- **GIVEN** a run lasted 1,143.107 seconds and its row shows `~19 minutes`
 - **WHEN** a member hovers over or focuses the duration label
-- **THEN** its tooltip shows `142.123 seconds`
+- **THEN** its tooltip shows `19:03.11`, rounded to hundredths, with an hours field for durations of one hour or more after rounding
 
 #### Scenario: Offline at an event
 

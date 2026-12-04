@@ -58,6 +58,7 @@ import { isUploaded, missingFiles } from '@/storage/runs';
 import type { UploadStatus } from '@/storage/uploads';
 import { matchIcons } from '@/sync/match-icons';
 import type { Run, RunVideo } from '@/sync/runs';
+import { formatTime } from '@/timeline/format-time';
 
 const styles = stylex.create({
 	thumbnail: {
@@ -90,12 +91,6 @@ const styles = stylex.create({
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
-const secondFormat = new Intl.NumberFormat('en', {
-	style: 'unit',
-	unit: 'second',
-	unitDisplay: 'long',
-	maximumFractionDigits: 20,
-});
 const minuteFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'minute', unitDisplay: 'long' });
 const hourFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'hour', unitDisplay: 'long' });
 const dayDurationFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'day', unitDisplay: 'long' });
@@ -516,7 +511,7 @@ export function RunsTimeline({
 			renderCell: ({ run }) =>
 				run.duration === undefined ? undefined : (
 					<div {...stylex.props(styles.duration)}>
-						<Tooltip content={secondFormat.format(run.duration)}>{formatDuration(run.duration)}</Tooltip>
+						<Tooltip content={formatTime(run.duration * 1_000_000, 0, 'clock')}>{formatDuration(run.duration)}</Tooltip>
 					</div>
 				),
 		},

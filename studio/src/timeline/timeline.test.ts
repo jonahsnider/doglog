@@ -2,7 +2,7 @@
 import { afterEach, expect, test, vi } from 'vite-plus/test';
 import { DataSet } from '@/data/data-set';
 import { setActiveData, setVisibleData } from '@/data/data-store';
-import { formatDuration } from './format-time';
+import { formatDuration, formatTime } from './format-time';
 import { registerPlaybackVideo } from './playback-clock';
 import { getTimeline, resetTimeline, seek, setSpeed, setVideoRange, togglePlayback } from './timeline';
 
@@ -12,8 +12,19 @@ test.each([
 	[59_994_000, '59.99 s'],
 	[59_995_000, '1:00.00'],
 	[65_250_000, '1:05.25'],
+	[3_662_123_000, '61:02.12'],
 ])('formats %i microseconds as %s', (duration, label) => {
 	expect(formatDuration(duration)).toBe(label);
+});
+
+test.each([
+	[5_125_000, '00:05.13'],
+	[1_143_107_000, '19:03.11'],
+	[3_599_994_000, '59:59.99'],
+	[3_599_995_000, '01:00:00.00'],
+	[91_245_625_000, '25:20:45.63'],
+])('formats %i microseconds as %s in clock style', (duration, label) => {
+	expect(formatTime(duration, 0, 'clock')).toBe(label);
 });
 
 afterEach(() => {
