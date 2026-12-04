@@ -1,5 +1,5 @@
 import { getDashboard, getDashboards, subscribeDashboards } from '@/dashboards/dashboards';
-import { getEntryKind, isStudioEntry, withoutNtPrefix } from '@/data/samples';
+import { getEntryKind, isStudioEntry, systemcorePrefix, withoutNtPrefix } from '@/data/samples';
 import type { NtClient } from '@/nt/client';
 import { panes } from '@/panes/layout';
 import { settingsStore } from '@/settings';
@@ -12,6 +12,7 @@ export const builtInPrefixes = [
 	'/DriverStation/',
 	'/AdvantageKit/DriverStation/',
 	'/DS:',
+	`${systemcorePrefix}/Netcomm/Control/`,
 	...tunablesPrefixes,
 ];
 
@@ -26,8 +27,14 @@ export function boundEntryNames(): string[] {
 		.filter((name) => name.startsWith('/') && !isStudioEntry(name));
 }
 
-/** Keep the faster NT4 subscriptions in sync with dashboard bindings and topics discovered on this connection. */
-export function prioritizeLiveTopics(nt: NtClient) {
+/**
+ * Keep the faster NT4 subscriptions in sync with dashboard bindings and topics discovered on this connection. Topics are
+ * named as the live session names them, with `prefix` before the server's names, ex. `/Systemcore` for Systemcore's.
+ */
+export function prioritizeLiveTopics(nt: NtClient, prefix = '') {
+	/** Only this server's names, as it names them */
+	const toServer = (names: Iterable<string>) =>
+		[...names].filter((name) => name.startsWith(`${prefix}/`)).map((name) => name.slice(prefix.length));
 	const announced = new Map<string, string>();
 	const groups = new Map<string, 'Alerts' | 'Mechanism2d'>();
 	let queued = false;
@@ -73,7 +80,7 @@ export function prioritizeLiveTopics(nt: NtClient) {
 				const kind = getEntryKind(announced.get(root) ?? '');
 				topics.add(kind === 'struct' || kind.endsWith('[]') ? root : name);
 			}
-			nt.setLivePriority({ topics: [...topics], prefixes: [...prefixes] });
+			nt.setLivePriority({ topics: toServer(topics), prefixes: toServer(prefixes) });
 		});
 	};
 	const unsubscribe = subscribeDashboards(refresh);

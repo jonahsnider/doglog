@@ -19,7 +19,9 @@ const tieTolerance = 1000;
 
 function periodsOf(data: DataSet): readonly ModePeriod[] {
 	const range = data.timeRange ?? (data.start === undefined ? undefined : { start: data.start, end: data.end! });
-	return range === undefined ? [] : getModePeriods(range, (name) => findEntry(data.entries, name));
+	return range === undefined
+		? []
+		: getModePeriods(range, (name) => findEntry(data.entries, name), data.disconnectedTimes());
 }
 
 const isEnabled = (mode: RobotMode) => mode !== 'disabled' && mode !== 'estop';

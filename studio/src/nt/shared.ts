@@ -75,12 +75,12 @@ function send(request: NtWorkerRequest): void {
 }
 
 /** A client of the NT4 server at `host` through a shared worker, which shares one connection with other tabs and windows */
-export function openSharedNt(host: string): NtClient {
+export function openSharedNt(host: string, serverPort: number): NtClient {
 	const id = nextId++;
 	const client: Client = { connected: false, clockOffset: undefined, connectionListeners: new Set() };
 	clients.set(id, client);
 	const subscriptions = new Set<number>();
-	send({ type: 'open', client: id, host });
+	send({ type: 'open', client: id, host, port: serverPort });
 
 	return {
 		isConnected: () => client.connected,

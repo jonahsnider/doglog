@@ -255,6 +255,11 @@ export function getGaps(): readonly TimeRange[] {
 	return active.gaps;
 }
 
+/** When robot code wasn't connected to the time base, see `DataSet.disconnectedTimes()` */
+export function getDisconnectedTimes(): readonly TimeRange[] {
+	return active.disconnectedTimes();
+}
+
 /**
  * Call `listener` at most once per frame when new samples arrive or the time range changes, and when the active source
  * changes. Useful for widgets that draw outside React, ex. on a canvas.

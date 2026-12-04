@@ -45,6 +45,9 @@ const styles = stylex.create({
 	reconnecting: {
 		color: colorVars['--color-text-error'],
 	},
+	noRobotCode: {
+		color: colorVars['--color-text-warning'],
+	},
 	sample: {
 		display: 'flex',
 		flexShrink: 0,
@@ -175,12 +178,7 @@ export function SourceRow({
 								}}
 							>
 								<SourceIcon source={source} />
-								<SourceLabels
-									name={name}
-									detail={detail}
-									live={source.type === 'live'}
-									reconnecting={source.status === 'reconnecting'}
-								/>
+								<SourceLabels name={name} detail={detail} live={source.type === 'live'} status={source.status} />
 								{!hidden && sampled && (
 									<span {...stylex.props(styles.sample)}>
 										<LineSample index={visibleIndex} />
@@ -202,18 +200,25 @@ export function SourceLabels({
 	name,
 	detail,
 	live = false,
-	reconnecting = false,
+	status,
 }: {
 	name: string;
 	detail: string;
 	live?: boolean;
-	reconnecting?: boolean;
+	status?: Source['status'];
 }) {
 	return (
 		<span {...stylex.props(styles.labels)}>
 			<span {...stylex.props(styles.name)}>{name}</span>
 			{live ? (
-				<FittedText text={detail} xstyle={[styles.detail, reconnecting && styles.reconnecting]} />
+				<FittedText
+					text={detail}
+					xstyle={[
+						styles.detail,
+						status === 'reconnecting' && styles.reconnecting,
+						status === 'no-robot-code' && styles.noRobotCode,
+					]}
+				/>
 			) : (
 				<span {...stylex.props(styles.detail)}>{detail}</span>
 			)}

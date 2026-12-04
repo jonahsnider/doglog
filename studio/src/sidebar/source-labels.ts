@@ -7,6 +7,7 @@ const statusLabels: Record<Source['status'], string> = {
 	loaded: 'Log file',
 	connecting: 'Connecting…',
 	connected: 'Connected',
+	'no-robot-code': 'No robot code',
 	reconnecting: 'Reconnecting…',
 	disconnected: 'Disconnected',
 };
@@ -65,6 +66,7 @@ export function shortSourceLabel(source: Source): string {
 export const liveColors: Record<LiveSource['status'], string> = {
 	connecting: 'var(--color-icon-secondary)',
 	connected: 'var(--color-icon-success)',
+	'no-robot-code': 'var(--color-icon-warning)',
 	reconnecting: 'var(--color-icon-error)',
 	disconnected: 'var(--color-icon-secondary)',
 };

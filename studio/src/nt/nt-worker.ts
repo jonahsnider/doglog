@@ -6,7 +6,7 @@ import { openLocalNt } from '@/nt/local';
 export type NtWorkerRequest =
 	/** The Web Lock the tab or window holds until it closes */
 	| { type: 'hello'; lock: string }
-	| { type: 'open'; client: number; host: string }
+	| { type: 'open'; client: number; host: string; port: number }
 	| { type: 'subscribe'; client: number; subscription: number; prefix: string; options: NtSubscribeOptions }
 	| { type: 'unsubscribe'; client: number; subscription: number }
 	| { type: 'live-priority'; client: number; priority: NtLivePriority }
@@ -61,7 +61,7 @@ addEventListener('connect', (event) => {
 			return;
 		}
 		if (request.type === 'open') {
-			const nt = openLocalNt(request.host);
+			const nt = openLocalNt(request.host, request.port);
 			clients.set(request.client, { nt, subscriptions: new Map() });
 			nt.onConnectedChange((connected) =>
 				send({ type: 'connected', client: request.client, connected, serverTime: nt.serverTime() }),

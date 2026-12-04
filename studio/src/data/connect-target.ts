@@ -1,13 +1,14 @@
 import type { Source } from '@/data/source';
+import { robotCodePort, systemcorePort } from '@/nt/client';
 import { simulatorHost } from '@/robot-target';
 
 const probeTimeout = 1000;
 
 /** Whether an NT4 server at `host` accepts a WebSocket connection. The connection is closed right away. */
-export async function isReachable(host: string): Promise<boolean> {
+export async function isReachable(host: string, port = robotCodePort): Promise<boolean> {
 	let socket: WebSocket;
 	try {
-		socket = new WebSocket(`ws://${host}:5810/nt/doglog-studio`, [
+		socket = new WebSocket(`ws://${host}:${port}/nt/doglog-studio`, [
 			'v4.1.networktables.first.wpi.edu',
 			'networktables.first.wpi.edu',
 		]);
@@ -29,6 +30,18 @@ export async function isReachable(host: string): Promise<boolean> {
 	return reachable;
 }
 
+/**
+ * Whether Studio can connect to `host`: its robot code's NT4 server, or for a robot, Systemcore's own server too, which
+ * is up while robot code isn't running
+ */
+export async function canConnect(host: string): Promise<boolean> {
+	if (host === simulatorHost) {
+		return isReachable(host);
+	}
+	const reachable = await Promise.all([isReachable(host), isReachable(host, systemcorePort)]);
+	return reachable.includes(true);
+}
+
 const retryDelay = 1000;
 
 /**
@@ -39,7 +52,7 @@ export function findReachable(hosts: readonly string[], onReachable: (host: stri
 	let stopped = false;
 	let retryTimer: ReturnType<typeof setTimeout> | undefined;
 	const attempt = async () => {
-		const reachable = await Promise.all(hosts.map((host) => isReachable(host)));
+		const reachable = await Promise.all(hosts.map((host) => canConnect(host)));
 		if (stopped) {
 			return;
 		}
@@ -82,7 +95,7 @@ export type ConnectTarget = 'robot' | 'simulator';
  */
 export async function findConnectTarget(robotHost: string | undefined): Promise<ConnectTarget | undefined> {
 	const [robot, simulator] = await Promise.all([
-		robotHost !== undefined && (await canConnectWithoutPrompt('local-network')) && isReachable(robotHost),
+		robotHost !== undefined && (await canConnectWithoutPrompt('local-network')) && canConnect(robotHost),
 		(await canConnectWithoutPrompt('loopback-network')) && isReachable(simulatorHost),
 	]);
 	if (robot) {

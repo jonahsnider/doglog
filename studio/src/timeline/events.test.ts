@@ -95,3 +95,51 @@ test.each(['/DS:controlWord', '/DriverStation/ControlWord', '/NT:/DriverStation/
 		expect(getModePeriods({ start: 0, end: 100 })).toEqual(periods);
 	},
 );
+
+/** Systemcore's own control data, as its packed `control_word`: enabled, then the robot mode, then e-stop */
+function addSystemcoreControlData(data: DataSet, words: readonly (readonly [number, number])[]) {
+	const entry = data.addEntry('/Systemcore/Netcomm/Control/ControlData', 'proto:mrc.proto.ProtobufControlData');
+	for (const [time, word] of words) {
+		data.addSample(entry, time, { control_word: word, match_time: 0 });
+	}
+}
+
+test('robot mode periods from Systemcore without robot code', () => {
+	const data = new DataSet(() => {});
+	addSystemcoreControlData(data, [
+		[10, 0b0000],
+		// Autonomous, then enabled
+		[20, 0b0010],
+		[30, 0b0011],
+		// Teleop, then utility
+		[45, 0b0101],
+		[70, 0b0111],
+		// E-stopped and disabled
+		[85, 0b1110],
+	]);
+	setActiveData(data);
+
+	expect(getModePeriods({ start: 0, end: 100 })).toEqual(periods);
+});
+
+test("robot mode comes from Systemcore while robot code isn't connected", () => {
+	const data = new DataSet(() => {});
+	// Robot code was last heard in teleop, and crashed at 40
+	const controlWord = data.addEntry('/DriverStation/ControlWord', 'struct:ControlWord');
+	data.addSample(controlWord, 10, { robotMode: 2n, enabled: true, eStop: false });
+	// The robot was disabled while robot code restarted, and robot code is back at 60, before Systemcore says so
+	addSystemcoreControlData(data, [
+		[10, 0b0101],
+		[45, 0b0000],
+		[65, 0b0101],
+	]);
+	data.disconnect(40);
+	data.connect(60);
+	setActiveData(data);
+
+	expect(getModePeriods({ start: 0, end: 100 })).toEqual([
+		{ mode: 'teleop', start: 10, end: 45 },
+		{ mode: 'disabled', start: 45, end: 60 },
+		{ mode: 'teleop', start: 60, end: 100 },
+	]);
+});

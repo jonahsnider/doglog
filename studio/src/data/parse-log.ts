@@ -10,7 +10,7 @@ import {
 	parseStructSpecification,
 	type StructDeclaration,
 } from 'wpilog-parser';
-import { isRecordingEntry, readRecordingValue, type RecordingInfo } from '@/data/read-recording';
+import { isRecordingEntry, readRecordingValue, type RecordingInfo, recordingStart } from '@/data/read-recording';
 import {
 	createSamples,
 	embeddedLogFormat,
@@ -298,7 +298,7 @@ export class LogAccumulator {
 		const hasData = this.start <= this.end;
 		const start = hasData ? this.start : undefined;
 		const end = hasData ? this.end : undefined;
-		const connectedAt = this.recording?.connections[0]?.start;
+		const connectedAt = this.recording && recordingStart(this.recording);
 		if (connectedAt !== undefined) {
 			return { start: connectedAt, end: Math.max(end ?? connectedAt, this.recording!.end) };
 		}
@@ -313,7 +313,7 @@ export class LogAccumulator {
 		// They're the values at the start of the log, unless the entry was logged again right as it started
 		const first = this.start <= this.end ? this.start : 0;
 		// A recorded live session starts when it first connected, values from before then are its values at the start
-		const connectedAt = this.recording?.connections[0]?.start;
+		const connectedAt = this.recording && recordingStart(this.recording);
 		for (const { samples } of entries) {
 			if (this.finished.has(samples)) {
 				continue;

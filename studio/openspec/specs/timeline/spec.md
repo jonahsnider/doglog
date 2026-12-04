@@ -94,6 +94,11 @@ When the source has Driver Station data, the timeline bar's track SHALL be color
 - **GIVEN** a log or live session from a robot using WPILib 2027, which has a `ControlWord` struct (`/DS:controlWord` in logs, `/DriverStation/ControlWord` in NetworkTables) instead of the earlier Driver Station flags and `/FMSInfo/FMSControlData`
 - **THEN** the timeline shows the robot's mode from the control word's `enabled`, `eStop`, and `robotMode` fields, with `utility` shown as test
 
+#### Scenario: Robot code not connected to Systemcore
+
+- **GIVEN** a live session or recording from a Systemcore, with times robot code wasn't connected
+- **THEN** the timeline shows the robot's mode at those times from Systemcore's control data (see the data-sources spec's Systemcore Driver Station data)
+
 ### Requirement: Alerts on the timeline
 
 The timeline bar SHALL show when WPILib error and warning alerts were active, from entries in groups with a `.type` of `Alerts`, as bars above the track from when each alert became active until it cleared. Info alerts MUST NOT be shown. An alert that clears and becomes active again within 5 seconds MUST be shown as staying active, so flapping alerts don't clutter the timeline. Alerts too short to see SHALL still be drawn as a dot.

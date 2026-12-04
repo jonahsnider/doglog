@@ -113,6 +113,9 @@ export function isSchemaEntry(name: string): boolean {
 	return name.startsWith('/.schema/');
 }
 
+/** Where live sessions put the topics of Systemcore's own NT4 server, ex. `/Systemcore/sys/cpu` for its `/sys/cpu` */
+export const systemcorePrefix = '/Systemcore';
+
 /** Topics Studio uses to share dashboards, see `@/sharing/nt-sync` */
 export const studioTopicPrefix = '/DogLogStudio/';
 

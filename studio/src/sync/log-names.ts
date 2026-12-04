@@ -88,8 +88,9 @@ export function parseLogName(name: string): LogName | undefined {
 export const compareLogNames = (a: string, b: string): number =>
 	(parseLogName(a)?.part ?? 1) - (parseLogName(b)?.part ?? 1) || a.localeCompare(b);
 
-// Where logs keep the Driver Station's match info: NetworkTables' FMSInfo when NT is logged, or AdvantageKit's inputs
-const matchInfoPrefixes = ['/FMSInfo/', '/DriverStation/'];
+// Where logs keep the Driver Station's match info: NetworkTables' FMSInfo when NT is logged, or AdvantageKit's inputs,
+// then Systemcore's own when robot code had none, ex. in a live session's recording
+const matchInfoPrefixes = ['/FMSInfo/', '/DriverStation/', '/Systemcore/Netcomm/Control/MatchInfo/'];
 // The Driver Station's match type numbers, 0 is outside of matches
 const matchTypeNumbers: Record<number, { type: MatchType; letter: string }> = {
 	1: { type: 'practice', letter: 'P' },

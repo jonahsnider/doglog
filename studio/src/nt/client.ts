@@ -55,16 +55,21 @@ export interface NtClient {
 	close(): void;
 }
 
+/** The port of robot code's NT4 server */
+export const robotCodePort = 5810;
+/** The port of Systemcore's own NT4 server, which has its diagnostics */
+export const systemcorePort = 6810;
+
 /**
  * Open a client of the NT4 server at `host`. Tabs and windows share one connection to each server through a shared
  * worker, so a robot isn't sent the same data once for each of them. Without shared workers, each has its own.
  */
-export async function openNt(host: string): Promise<NtClient> {
+export async function openNt(host: string, port = robotCodePort): Promise<NtClient> {
 	// The NT4 client is large, only load it where it's used
 	if (typeof SharedWorker !== 'undefined' && 'locks' in navigator) {
 		const { openSharedNt } = await import('@/nt/shared');
-		return openSharedNt(host);
+		return openSharedNt(host, port);
 	}
 	const { openLocalNt } = await import('@/nt/local');
-	return openLocalNt(host);
+	return openLocalNt(host, port);
 }

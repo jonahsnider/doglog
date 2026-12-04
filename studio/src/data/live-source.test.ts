@@ -209,3 +209,42 @@ test('a live session decodes protobuf values that arrived before their schema, a
 	).toEqual([decoded]);
 	expect(recordsOf(bytes, schemaName)).toHaveLength(1);
 });
+
+test("Systemcore's own server is read under /Systemcore, and the session is disconnected until robot code connects", async ({
+	onTestFinished,
+}) => {
+	const data = new DataSet(() => {});
+	const recording = { record: () => {} };
+	const before = settingsStore.get().reduceLiveBandwidth;
+	updateSettings({ reduceLiveBandwidth: true });
+	const pane = {
+		...createPane(),
+		widget: createWidget(getWidgetType('graph')!, ['/Systemcore/sys/cpu', '/Arm/Angle']),
+	};
+	const dashboard = createDashboard('top', { layout: pane });
+	const systemcore = fakeNt();
+	const stopSystemcore = connectLive(systemcore.nt, data, recording, () => {}, true);
+	onTestFinished(() => {
+		stopSystemcore();
+		deleteDashboard(dashboard.id);
+		updateSettings({ reduceLiveBandwidth: before });
+	});
+	await Promise.resolve();
+
+	const { listener } = systemcore.subscriptions.get('/')!;
+	listener.value?.('/sys/cpu', 'double', 12, 1);
+	await Promise.resolve();
+	expect(data.entries.get('/Systemcore/sys/cpu')?.samples.values()).toEqual([12]);
+	expect(data.entries.has('/sys/cpu')).toBe(false);
+	// Asked for by the names Systemcore's server uses, and only its own
+	expect(systemcore.state.priority).toMatchObject({ topics: ['/sys/cpu'], prefixes: ['/Netcomm/Control/'] });
+	expect(data.disconnectedTimes()).toEqual([{ start: data.start, end: Number.POSITIVE_INFINITY }]);
+
+	const robotCode = fakeNt();
+	const stopRobotCode = connectLive(robotCode.nt, data, recording, () => {});
+	onTestFinished(stopRobotCode);
+	await Promise.resolve();
+	expect(data.gaps).toHaveLength(1);
+	expect(data.gaps[0]!.start).toBe(data.start);
+	expect(data.disconnectedTimes()).toEqual(data.gaps);
+});

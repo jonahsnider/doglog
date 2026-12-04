@@ -1,4 +1,4 @@
-import { type Entry, getEntry, getGaps, type TimeRange } from '@/data/data-store';
+import { type Entry, getDisconnectedTimes, getEntry, getGaps, type TimeRange } from '@/data/data-store';
 import { type ModePeriod, readModePeriods } from '@/data/robot-modes';
 import { settingsStore } from '@/settings';
 
@@ -16,13 +16,14 @@ export type AlertSpan = {
 
 /**
  * The robot's mode over time, from the Driver Station data in a log or NetworkTables. Empty without that data.
- * Reads the time base's entries unless `find` reads another source's.
+ * Reads the time base's entries unless `find` reads another source's, whose `disconnected` times are needed too.
  */
 export function getModePeriods(
 	range: TimeRange,
 	find: (name: string) => Entry | undefined = getEntry,
+	disconnected: readonly TimeRange[] = getDisconnectedTimes(),
 ): readonly ModePeriod[] {
-	return readModePeriods(range, find);
+	return readModePeriods(range, find, disconnected);
 }
 
 const alertLevels: readonly { level: AlertLevel; suffix: string }[] = [
