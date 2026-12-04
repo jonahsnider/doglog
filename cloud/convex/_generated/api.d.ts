@@ -14,6 +14,7 @@ import type * as cloudDashboards from "../cloudDashboards.js";
 import type * as crons from "../crons.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
+import type * as migrations from "../migrations.js";
 import type * as runs from "../runs.js";
 import type * as storage from "../storage.js";
 import type * as teams from "../teams.js";
@@ -32,6 +33,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   http: typeof http;
   invites: typeof invites;
+  migrations: typeof migrations;
   runs: typeof runs;
   storage: typeof storage;
   teams: typeof teams;
