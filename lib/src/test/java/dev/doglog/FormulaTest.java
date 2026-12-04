@@ -1,10 +1,13 @@
 package dev.doglog;
 
 import static dev.doglog.Formula.abs;
+import static dev.doglog.Formula.avgOverTime;
 import static dev.doglog.Formula.derivative;
 import static dev.doglog.Formula.entry;
 import static dev.doglog.Formula.integral;
+import static dev.doglog.Formula.maxOverTime;
 import static dev.doglog.Formula.min;
+import static dev.doglog.Formula.minOverTime;
 import static dev.doglog.Formula.of;
 import static dev.doglog.Formula.unwrap;
 import static dev.doglog.Formula.wrap;
@@ -16,6 +19,7 @@ import static org.wpilib.units.Units.Gs;
 import static org.wpilib.units.Units.Inches;
 import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.MetersPerSecondPerSecond;
+import static org.wpilib.units.Units.Milliseconds;
 import static org.wpilib.units.Units.NewtonMeters;
 import static org.wpilib.units.Units.Percent;
 import static org.wpilib.units.Units.RotationsPerMinute;
@@ -45,6 +49,19 @@ class FormulaTest {
           Map.entry("integral", integral(entry("Drive/Speed"))),
           Map.entry("integral-starts-over-after-a-gap", integral(entry("Drive/Speed"))),
           Map.entry("integral-pauses-outside-ranges", integral(entry("Drive/Speed"))),
+          Map.entry("avg-over-time-weights-by-time", avgOverTime(entry("Drive/Speed"))),
+          Map.entry("avg-over-time-skips-gaps", avgOverTime(entry("Drive/Speed"))),
+          Map.entry(
+              "avg-over-time-window", avgOverTime(entry("Drive/Speed"), Milliseconds.of(150))),
+          Map.entry("avg-over-time-temperature", avgOverTime(entry("Motor/Temp", Celsius))),
+          Map.entry("avg-over-time-of-a-boolean", avgOverTime(Condition.entry("DS/enabled"))),
+          Map.entry(
+              "avg-over-time-holds-values-logged-rarely",
+              avgOverTime(Condition.entry("DS/autonomous"))),
+          Map.entry(
+              "max-over-time-includes-the-current-value", maxOverTime(entry("Motor/Current"))),
+          Map.entry(
+              "min-over-time-window", minOverTime(entry("Battery/Voltage"), Milliseconds.of(150))),
           Map.entry("division-by-zero", entry("A").div(entry("B"))),
           Map.entry("unwrap", unwrap(entry("Gyro/Yaw", Degrees))),
           Map.entry("wrap", wrap(entry("Turret/Angle", Degrees))),

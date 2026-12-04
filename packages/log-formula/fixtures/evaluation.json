@@ -135,6 +135,189 @@
 		"outputUnit": "m"
 	},
 	{
+		"name": "avg-over-time-weights-by-time",
+		"formula": "avg_over_time(Drive.Speed)",
+		"units": {
+			"/Drive/Speed": "m/s"
+		},
+		"inputs": {
+			"/Drive/Speed": [
+				[0, 1],
+				[100000, 3],
+				[400000, 0],
+				[500000, 5]
+			]
+		},
+		"output": [
+			[0, 1],
+			[100000, 1],
+			[400000, 2.5],
+			[500000, 2]
+		],
+		"outputUnit": "m/s"
+	},
+	{
+		"name": "avg-over-time-skips-gaps",
+		"formula": "avg_over_time(Drive.Speed)",
+		"units": {
+			"/Drive/Speed": "m/s"
+		},
+		"options": {
+			"gaps": [
+				{
+					"start": 300000,
+					"end": 1100000
+				}
+			]
+		},
+		"inputs": {
+			"/Drive/Speed": [
+				[0, 2],
+				[200000, 4],
+				[1200000, 10],
+				[1300000, 0]
+			]
+		},
+		"output": [
+			[0, 2],
+			[200000, 2],
+			[1200000, 2],
+			[1300000, 4.666666666666667]
+		],
+		"outputUnit": "m/s"
+	},
+	{
+		"name": "avg-over-time-holds-values-logged-rarely",
+		"formula": "avg_over_time(DS.autonomous)",
+		"types": {
+			"/DS/autonomous": "boolean"
+		},
+		"inputs": {
+			"/DS/autonomous": [
+				[0, 1],
+				[1000000, 1],
+				[2000000, 0],
+				[3000000, 0],
+				[4000000, 0]
+			]
+		},
+		"output": [
+			[0, 1],
+			[1000000, 1],
+			[2000000, 1],
+			[3000000, 0.6666666666666666],
+			[4000000, 0.5]
+		],
+		"outputUnit": ""
+	},
+	{
+		"name": "avg-over-time-window",
+		"formula": "avg_over_time(Drive.Speed, 150[ms])",
+		"units": {
+			"/Drive/Speed": "m/s"
+		},
+		"inputs": {
+			"/Drive/Speed": [
+				[0, 1],
+				[100000, 3],
+				[200000, 5],
+				[300000, 0]
+			]
+		},
+		"output": [
+			[0, null],
+			[100000, null],
+			[200000, 2.3333333333333335],
+			[300000, 4.333333333333333]
+		],
+		"outputUnit": "m/s"
+	},
+	{
+		"name": "avg-over-time-temperature",
+		"formula": "avg_over_time(Motor.Temp[°C])",
+		"inputs": {
+			"/Motor/Temp": [
+				[0, 20],
+				[100000, 40],
+				[400000, 0]
+			]
+		},
+		"output": [
+			[0, 20],
+			[100000, 20],
+			[400000, 35]
+		],
+		"outputUnit": "°C"
+	},
+	{
+		"name": "avg-over-time-of-a-boolean",
+		"formula": "avg_over_time(DS.enabled)",
+		"types": {
+			"/DS/enabled": "boolean"
+		},
+		"inputs": {
+			"/DS/enabled": [
+				[0, 1],
+				[100000, 0],
+				[400000, 1],
+				[500000, 1]
+			]
+		},
+		"output": [
+			[0, 1],
+			[100000, 1],
+			[400000, 0.25],
+			[500000, 0.4]
+		],
+		"outputUnit": ""
+	},
+	{
+		"name": "max-over-time-includes-the-current-value",
+		"formula": "max_over_time(Motor.Current)",
+		"units": {
+			"/Motor/Current": "A"
+		},
+		"inputs": {
+			"/Motor/Current": [
+				[0, 5],
+				[100000, 20],
+				[200000, 10],
+				[300000, 30]
+			]
+		},
+		"output": [
+			[0, 5],
+			[100000, 20],
+			[200000, 20],
+			[300000, 30]
+		],
+		"outputUnit": "A"
+	},
+	{
+		"name": "min-over-time-window",
+		"formula": "min_over_time(Battery.Voltage, 150[ms])",
+		"units": {
+			"/Battery/Voltage": "V"
+		},
+		"inputs": {
+			"/Battery/Voltage": [
+				[0, 12],
+				[100000, 9],
+				[200000, 11],
+				[300000, 12],
+				[400000, 12.5]
+			]
+		},
+		"output": [
+			[0, null],
+			[100000, null],
+			[200000, 9],
+			[300000, 9],
+			[400000, 11]
+		],
+		"outputUnit": "V"
+	},
+	{
 		"name": "division-by-zero",
 		"formula": "`/A` / `/B`",
 		"inputs": {
@@ -423,6 +606,42 @@
 				"code": "unit",
 				"from": 0,
 				"to": 9
+			}
+		]
+	},
+	{
+		"name": "avg-over-time-window-without-a-unit",
+		"formula": "avg_over_time(Drive.Speed, 2)",
+		"errors": [
+			{
+				"code": "unit",
+				"from": 0,
+				"to": 29
+			}
+		]
+	},
+	{
+		"name": "avg-over-time-window-from-an-entry",
+		"formula": "avg_over_time(Drive.Speed, Window.Length[s])",
+		"errors": [
+			{
+				"code": "arguments",
+				"from": 27,
+				"to": 43
+			}
+		]
+	},
+	{
+		"name": "max-over-time-of-a-boolean",
+		"formula": "max_over_time(Intake.HasPiece)",
+		"types": {
+			"/Intake/HasPiece": "boolean"
+		},
+		"errors": [
+			{
+				"code": "type",
+				"from": 0,
+				"to": 30
 			}
 		]
 	},

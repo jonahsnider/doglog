@@ -51,9 +51,10 @@ type Checked = {
 };
 
 const kelvin = parseUnit('K')!;
-/** Functions that compare values, which work with units that have an offset like `°C` */
-const comparisons = new Set(['min', 'max', 'clamp']);
-const offsetMessage = '°C and °F can only be added, subtracted, compared, or passed to min(), max(), or clamp()';
+/** Functions that work with units that have an offset like `°C` */
+const offsetFunctions = new Set(['min', 'max', 'clamp', 'avg_over_time', 'min_over_time', 'max_over_time']);
+const offsetMessage =
+	'°C and °F can only be added, subtracted, compared, or passed to min(), max(), clamp(), or the _over_time() functions';
 const isMissing = (values: readonly number[]) => values.some((value) => Number.isNaN(value));
 const tests = {
 	'<': (a: number, b: number) => a < b,
@@ -296,14 +297,30 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 			);
 		}
 		const args = expression.arguments.map(visit);
-		expectType(args, 'number', expression, `passed to ${definition.name}()`);
+		expectType(
+			args.filter((_, index) => !definition.booleans?.includes(index)),
+			'number',
+			expression,
+			`passed to ${definition.name}()`,
+		);
+		for (const index of definition.constants ?? []) {
+			if (index < count && constantOf(args[index]!.node) === undefined) {
+				throw new CheckError(
+					'arguments',
+					`Argument ${index + 1} of ${definition.name}() can't use entries.`,
+					expression.arguments[index]!,
+				);
+			}
+		}
 		const bare = args.every((arg) => arg.bare);
 		const type = definition.result ?? 'number';
-		if (!comparisons.has(definition.name)) {
+		if (!offsetFunctions.has(definition.name)) {
 			rejectOffset(args, expression);
 		}
 		let children = args.map(({ node }) => node);
-		let units = args.map(({ unit, bare: argBare }) => (argBare ? noUnit : unit));
+		let units = args.map(({ unit, bare: argBare, type: argType }) =>
+			argBare || argType === 'boolean' ? noUnit : unit,
+		);
 		if (definition.sameDimension) {
 			const same = sameUnits(args, expression, `${definition.name}() can't combine`, false);
 			children = same.nodes;
@@ -322,7 +339,13 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 		if (children.every((child) => nodes[child]!.inputs.length === 0)) {
 			throw new CheckError('no-entries', `${definition.name}() needs a value from an entry.`, expression);
 		}
-		const node = add({ kind: 'state', children, create: definition.create, inputs: inputsOf(children) });
+		const node = add({
+			kind: 'state',
+			children,
+			create: definition.create,
+			ignoresMaxGap: definition.ignoresMaxGap === true,
+			inputs: inputsOf(children),
+		});
 		return { node, unit: type === 'boolean' ? undefined : result, bare: false, type };
 	};
 

@@ -38,11 +38,14 @@ turning left then right adds up instead of cancelling.
      Without it, the result has the first argument's unit.
    - `sameDimension: true` requires every argument to measure the same thing, and converts them to the first one's
      unit, like `min()`.
+   - `constants` lists the indexes of arguments that can't use entries, ex. `[1]` for a window's length.
+   - `booleans` lists the indexes of arguments that can be true or false, passed as `1` or `0` without a unit.
    - `step` gets each value's time (µs) and arguments, and returns the result. Values are in base units: `m`, `kg`,
      `s`, `A`, `K`, and `rad`. Values with an unknown unit are passed as they are.
-   - `reset` is called at each [gap](evaluation.md#gaps).
+   - `reset` is called at each [gap](evaluation.md#gaps). With `ignoresMaxGap: true`, only the caller's gaps and
+     undefined values are gaps, not `maxGap` between values.
    - A function without state has `apply(args)` instead of `create`.
-   - `result: 'boolean'` makes it return true or false, as `1` or `0`. Arguments are always numbers.
+   - `result: 'boolean'` makes it return true or false, as `1` or `0`.
 
 2. Pass it when checking formulas:
 

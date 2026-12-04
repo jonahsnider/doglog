@@ -117,12 +117,15 @@ export type FormulaFunction = {
         readonly max?: number;
     };
     readonly sameDimension?: boolean;
+    readonly constants?: readonly number[];
+    readonly booleans?: readonly number[];
     readonly unit?: (units: readonly (Unit | undefined)[]) => Unit | undefined | string;
     readonly result?: ValueType;
 } & ({
     readonly apply: (args: readonly number[]) => number;
 } | {
     readonly create: () => FunctionState;
+    readonly ignoresMaxGap?: boolean;
 });
 
 // @public

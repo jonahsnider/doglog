@@ -106,8 +106,9 @@ export function createEvaluator(plan: Plan, options: EvaluateOptions = {}): Eval
 	};
 	reset();
 
-	const crossesGap = (from: number, to: number) =>
-		gaps.some((gap) => gap.start < to && gap.end > from) || context.secondsInRanges(from, to) * 1_000_000 > maxGap;
+	const crossesGap = (from: number, to: number, ignoresMaxGap: boolean) =>
+		gaps.some((gap) => gap.start < to && gap.end > from) ||
+		(!ignoresMaxGap && context.secondsInRanges(from, to) * 1_000_000 > maxGap);
 
 	const push = (time: number, value: number) => {
 		if (length === timestamps.length) {
@@ -156,7 +157,7 @@ export function createEvaluator(plan: Plan, options: EvaluateOptions = {}): Eval
 						nodeValues[index] = Number.NaN;
 						break;
 					}
-					if (!Number.isNaN(stepped[index]!) && crossesGap(stepped[index]!, time)) {
+					if (!Number.isNaN(stepped[index]!) && crossesGap(stepped[index]!, time, node.ignoresMaxGap)) {
 						state.reset?.();
 					}
 					stepped[index] = time;

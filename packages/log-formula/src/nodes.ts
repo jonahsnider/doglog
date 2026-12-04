@@ -21,7 +21,13 @@ export type PlanNode = (
 	| { readonly kind: 'constant'; readonly value: number }
 	/** A value from its children's values alone */
 	| { readonly kind: 'map'; readonly children: readonly number[]; readonly apply: (args: readonly number[]) => number }
-	| { readonly kind: 'state'; readonly children: readonly number[]; readonly create: () => FunctionState }
+	| {
+			readonly kind: 'state';
+			readonly children: readonly number[];
+			readonly create: () => FunctionState;
+			/** Whether only the caller's gaps reset it, see `FormulaFunction` */
+			readonly ignoresMaxGap: boolean;
+	  }
 ) & {
 	/** Indexes of the inputs it depends on, it only changes when one of them is logged */
 	readonly inputs: readonly number[];

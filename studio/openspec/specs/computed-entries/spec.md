@@ -67,6 +67,38 @@ Functions of change over time, `derivative` and `integral`, SHALL use the time b
 - **WHEN** the connection drops for 10 s while the robot is moving and then reconnects
 - **THEN** `/Drive/Distance` starts over from 0 after the gap instead of adding the 10 s
 
+### Requirement: Aggregates over time
+
+`avg_over_time`, `min_over_time`, and `max_over_time` SHALL use every value since the first, or with a window, the values held during the last `window` of time, and have no value until a full window has passed. A value MUST count until the input's next sample however long that takes, so inputs logged only when they change work. Disconnects MUST NOT count, and MUST NOT start these functions over.
+
+#### Scenario: Lowest value over a window
+
+- **GIVEN** `/Battery/Low` has the formula `min_over_time(Battery.Voltage, 150[ms])`
+- **AND** `/Battery/Voltage` was logged as 12, 9, 11, 12, and 12.5 V at 0, 0.1, 0.2, 0.3, and 0.4 s
+- **THEN** `/Battery/Low` has no value at 0 s and 0.1 s, and is 9 V at 0.2 s and 0.3 s and 11 V at 0.4 s
+
+#### Scenario: Moving average over a window
+
+- **GIVEN** `/Drive/AvgSpeed` has the formula `avg_over_time(Drive.Speed, 150[ms])`
+- **AND** `/Drive/Speed` was logged as 1, 3, 5, and 0 m/s at 0, 0.1, 0.2, and 0.3 s
+- **THEN** `/Drive/AvgSpeed` has no value at 0 s and 0.1 s, and is about 2.33 m/s at 0.2 s and 4.33 m/s at 0.3 s
+
+### Requirement: Averages weighted by time
+
+`avg_over_time` SHALL weight each value by the time until the input's next sample, so values logged more often don't count more. It MUST average true or false values as 1 and 0, giving the fraction of the time they were true.
+
+#### Scenario: Average of unevenly logged values
+
+- **GIVEN** `/Drive/AvgSpeed` has the formula `avg_over_time(Drive.Speed)`
+- **AND** `/Drive/Speed` was logged as 1 m/s at 0 s, 3 m/s at 0.1 s, and 0 m/s at 0.4 s
+- **THEN** `/Drive/AvgSpeed` is 2.5 m/s at 0.4 s
+
+#### Scenario: Fraction of time a boolean was true
+
+- **GIVEN** `/DS/AutoFraction` has the formula `avg_over_time(DS.autonomous)`
+- **AND** `/DS/autonomous` was logged once a second, true at 0 s and 1 s and false from 2 s
+- **THEN** `/DS/AutoFraction` is 1 at 2 s, about 0.67 at 3 s, and 0.5 at 4 s
+
 ### Requirement: Undefined results
 
 When a formula's result is undefined, ex. dividing by zero, the computed entry's value at that time SHALL be `NaN` instead of `0` or its previous value. Graphs MUST break the line at any value that isn't finite, logged or computed, until the next value.

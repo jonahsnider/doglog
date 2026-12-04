@@ -43,6 +43,23 @@ starting them over:
 - `derivative` is undefined at the first value of each range.
 - `unwrap` continues from the next value.
 
+### Over time
+
+`avg_over_time`, `min_over_time`, and `max_over_time` use the values since the first one, or over the last `window`.
+Like `integral`, a value counts from its time until the argument's next value.
+
+| Function                               | First value | Each later value                                                                        |
+| -------------------------------------- | ----------- | --------------------------------------------------------------------------------------- |
+| `avg_over_time(x)`                     | The value   | Each value weighted by how long it was held, so ones logged more often don't count more |
+| `min_over_time(x)`, `max_over_time(x)` | The value   | The smallest or largest value, including the current one                                |
+| With a `window`                        | Undefined   | The same over the last `window`, undefined until a full one passes                      |
+
+- `window` needs a unit of time and can't use entries, ex. `500[ms]`. The result is undefined when it's `0` or less.
+- `avg_over_time` of true or false values is the fraction of the time they were true.
+- Gaps the caller passes in `gaps`, undefined values, and time outside `ranges` don't count, but don't start these
+  functions over. A window reaches back past them to earlier values.
+- `maxGap` doesn't apply, so values logged rarely or only when they change still count until the next one.
+
 ## Incremental evaluation
 
 `sync()` calculates values for new samples and keeps earlier output. Inputs must only grow.

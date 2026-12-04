@@ -16,6 +16,10 @@ export type FormulaFunction = {
 	 * first known unit.
 	 */
 	readonly sameDimension?: boolean;
+	/** Indexes of arguments that can't use entries, ex. a window's length */
+	readonly constants?: readonly number[];
+	/** Indexes of arguments that can be true or false, passed as 1 or 0 without a unit */
+	readonly booleans?: readonly number[];
 	/**
 	 * The result's unit from the arguments' units, `undefined` when unknown, or a message saying why they don't work.
 	 * Defaults to the first argument's unit.
@@ -31,6 +35,8 @@ export type FormulaFunction = {
 	| {
 			/** State for one evaluation, for a function whose result depends on earlier values */
 			readonly create: () => FunctionState;
+			/** Whether only the caller's gaps reset it, not `maxGap` between values, ex. for values logged when they change */
+			readonly ignoresMaxGap?: boolean;
 	  }
 );
 
@@ -40,6 +46,7 @@ export function defineFunction<T extends FormulaFunction>(definition: T): T {
 }
 
 const rad = parseUnit('rad')!;
+const second = parseUnit('s')!;
 const fullTurn = 2 * Math.PI;
 
 /** `angle` (rad) from -π up to but not including π */
@@ -68,6 +75,168 @@ const map = (
 ): FormulaFunction => ({ name, arguments: 1, apply, ...rest });
 
 const variadic = { arguments: { min: 2 }, sameDimension: true } as const;
+
+/** A first in, first out queue that can also drop its newest items */
+class Queue<T> {
+	private items: T[] = [];
+	private head = 0;
+
+	get length(): number {
+		return this.items.length - this.head;
+	}
+
+	get first(): T | undefined {
+		return this.items[this.head];
+	}
+
+	get last(): T | undefined {
+		return this.length === 0 ? undefined : this.items.at(-1);
+	}
+
+	push(item: T): void {
+		this.items.push(item);
+	}
+
+	shift(): void {
+		this.head++;
+		if (this.head > 1024 && this.head * 2 > this.items.length) {
+			this.items.splice(0, this.head);
+			this.head = 0;
+		}
+	}
+
+	pop(): void {
+		this.items.pop();
+	}
+}
+
+/** A value and the seconds it was held */
+type Held = { readonly value: number; readonly seconds: number };
+
+/** What a function of values held over time keeps track of, see `overTime()` */
+type Summary = {
+	/** A value was held, the newest one */
+	add(held: Held): void;
+	/** A value left the window, the oldest one */
+	drop(held: Held): void;
+	/**
+	 * The result at the current value, from the values held for `seconds`. With a window, the oldest value was held for
+	 * `seconds - window` before it.
+	 */
+	result(value: number, seconds: number, window: number | undefined, oldest: Held | undefined): number;
+};
+
+/**
+ * A function of the values held over time, since the first value or over the last `window`, see
+ * `docs/evaluation.md#over-time`. `summary` gets whether there's a window.
+ */
+function overTime(
+	{ name, description, booleans }: { name: string; description: string; booleans?: readonly number[] },
+	summary: (windowed: boolean) => Summary,
+): FormulaFunction {
+	return {
+		name,
+		signature: `${name}(x, window?)`,
+		description: `${description} since the start, or over the last window, ex. 2[s]`,
+		arguments: { min: 1, max: 2 },
+		constants: [1],
+		ignoresMaxGap: true,
+		...(booleans !== undefined && { booleans }),
+		unit: ([unit, window]) =>
+			window === undefined || sameDimension(window, second)
+				? unit
+				: `${name}() needs a window of time, ex. 2[s], not ${describeUnit(window)}`,
+		create: () => {
+			let state: Summary | undefined;
+			let previous: { time: number; value: number } | undefined;
+			// Seconds of the values held in the window, oldest first
+			let seconds = 0;
+			const held = new Queue<Held>();
+			return {
+				step: (time, [value, window], context: TimeContext) => {
+					state ??= summary(window !== undefined);
+					if (previous !== undefined) {
+						const entry = { value: previous.value, seconds: context.secondsInRanges(previous.time, time) };
+						seconds += entry.seconds;
+						state.add(entry);
+						if (window !== undefined) {
+							held.push(entry);
+						}
+					}
+					previous = { time, value: value! };
+					if (window === undefined) {
+						return state.result(value!, seconds, undefined, undefined);
+					}
+					if (!(window > 0)) {
+						return Number.NaN;
+					}
+					// Drop values held entirely before the window
+					while (held.length > 0 && seconds - held.first!.seconds >= window) {
+						seconds -= held.first!.seconds;
+						state.drop(held.first!);
+						held.shift();
+					}
+					return seconds < window ? Number.NaN : state.result(value!, seconds, window, held.first);
+				},
+				// Gaps don't count, but don't start it over
+				reset: () => {
+					previous = undefined;
+				},
+			};
+		},
+	};
+}
+
+/** Each value weighted by the seconds it was held */
+const average = (): Summary => {
+	let area = 0;
+	return {
+		add: ({ value, seconds }) => {
+			area += value * seconds;
+		},
+		drop: ({ value, seconds }) => {
+			area -= value * seconds;
+		},
+		result: (value, seconds, window, oldest) => {
+			if (window === undefined) {
+				return seconds === 0 ? value : area / seconds;
+			}
+			// The oldest value was partly held before the window
+			return (area - oldest!.value * (seconds - window)) / window;
+		},
+	};
+};
+
+/** The largest or smallest value, including the current one */
+const extreme =
+	(largest: boolean) =>
+	(windowed: boolean): Summary => {
+		const better = (a: number, b: number) => (largest ? a > b : a < b);
+		let best = Number.NaN;
+		// With a window, the values that can still be the best, best first
+		const candidates = new Queue<Held>();
+		return {
+			add: (held) => {
+				if (!windowed) {
+					best = Number.isNaN(best) || better(held.value, best) ? held.value : best;
+					return;
+				}
+				while (candidates.length > 0 && !better(candidates.last!.value, held.value)) {
+					candidates.pop();
+				}
+				candidates.push(held);
+			},
+			drop: (held) => {
+				if (candidates.first === held) {
+					candidates.shift();
+				}
+			},
+			result: (value) => {
+				const found = windowed ? (candidates.first?.value ?? Number.NaN) : best;
+				return Number.isNaN(found) || better(value, found) ? value : found;
+			},
+		};
+	};
 
 /** Functions every formula can use, see `docs/language.md` */
 export const builtInFunctions: readonly FormulaFunction[] = [
@@ -217,4 +386,7 @@ export const builtInFunctions: readonly FormulaFunction[] = [
 			};
 		},
 	},
+	overTime({ name: 'avg_over_time', description: 'Average', booleans: [0] }, average),
+	overTime({ name: 'min_over_time', description: 'Smallest value' }, extreme(false)),
+	overTime({ name: 'max_over_time', description: 'Largest value' }, extreme(true)),
 ];

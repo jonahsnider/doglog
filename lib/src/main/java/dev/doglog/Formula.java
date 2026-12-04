@@ -11,6 +11,7 @@ import org.wpilib.units.Measure;
 import org.wpilib.units.MultUnit;
 import org.wpilib.units.PerUnit;
 import org.wpilib.units.Unit;
+import org.wpilib.units.measure.Time;
 
 /**
  * A formula that DogLog Studio calculates a computed entry with, from the values of other entries.
@@ -59,6 +60,32 @@ public final class Formula {
   /** The angle of the point ({@code x}, {@code y}) from the X axis, in radians. */
   public static Formula atan2(Formula y, Formula x) {
     return call("atan2", y, x);
+  }
+
+  /** The fraction of the time since the first value that the condition was true, from 0 to 1. */
+  public static Formula avgOverTime(Condition value) {
+    return avgOverTime(new Formula(value.toString(), ATOM));
+  }
+
+  /**
+   * The fraction of the last {@code window} that the condition was true, from 0 to 1. It has no
+   * value until a full window was logged.
+   */
+  public static Formula avgOverTime(Condition value, Time window) {
+    return avgOverTime(new Formula(value.toString(), ATOM), window);
+  }
+
+  /** The average since the first value, weighted by how long each value was held. */
+  public static Formula avgOverTime(Formula value) {
+    return call("avg_over_time", value);
+  }
+
+  /**
+   * The average over the last {@code window}, weighted by how long each value was held, ex. a
+   * moving average. It has no value until a full window was logged.
+   */
+  public static Formula avgOverTime(Formula value, Time window) {
+    return call("avg_over_time", value, of(window));
   }
 
   /** The value rounded up, for numbers without a unit. */
@@ -131,9 +158,35 @@ public final class Formula {
     return call("max", first, second, rest);
   }
 
+  /** The largest value since the first one, including the current value. */
+  public static Formula maxOverTime(Formula value) {
+    return call("max_over_time", value);
+  }
+
+  /**
+   * The largest value over the last {@code window}, including the current value. It has no value
+   * until a full window was logged.
+   */
+  public static Formula maxOverTime(Formula value, Time window) {
+    return call("max_over_time", value, of(window));
+  }
+
   /** The smallest value, in the first value's unit. */
   public static Formula min(Formula first, Formula second, Formula... rest) {
     return call("min", first, second, rest);
+  }
+
+  /** The smallest value since the first one, including the current value. */
+  public static Formula minOverTime(Formula value) {
+    return call("min_over_time", value);
+  }
+
+  /**
+   * The smallest value over the last {@code window}, including the current value. It has no value
+   * until a full window was logged.
+   */
+  public static Formula minOverTime(Formula value, Time window) {
+    return call("min_over_time", value, of(window));
   }
 
   /** A number without a unit. */

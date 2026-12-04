@@ -83,22 +83,26 @@ DogLog.computed(
 
 ## Functions
 
-| Function                    | Result                                                          |
-| --------------------------- | --------------------------------------------------------------- |
-| `abs`, `sign`, `sqrt`       | Absolute value, sign (-1, 0, or 1), square root                 |
-| `floor`, `ceil`, `round`    | Rounded, for numbers without a unit                             |
-| `min`, `max`, `hypot`       | Smallest, largest, or vector length of two or more values       |
-| `clamp(value, low, high)`   | The value limited to `low` through `high`                       |
-| `deadband(value, width)`    | 0 when the value is within `width` of 0                         |
-| `sin`, `cos`, `atan2(y, x)` | Trigonometry, angles need a known unit                          |
-| `wrap`, `unwrap`            | An angle wrapped to a half turn either way, or counting past it |
-| `derivative`, `integral`    | Rate of change per second, or sum over time in seconds          |
-| `isNear(other, tolerance)`  | Whether two values are less than `tolerance` apart              |
+| Function                                                            | Result                                                                                                |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `abs`, `sign`, `sqrt`                                               | Absolute value, sign (-1, 0, or 1), square root                                                       |
+| `floor`, `ceil`, `round`                                            | Rounded, for numbers without a unit                                                                   |
+| `min`, `max`, `hypot`                                               | Smallest, largest, or vector length of two or more values                                             |
+| `clamp(value, low, high)`                                           | The value limited to `low` through `high`                                                             |
+| `deadband(value, width)`                                            | 0 when the value is within `width` of 0                                                               |
+| `sin`, `cos`, `atan2(y, x)`                                         | Trigonometry, angles need a known unit                                                                |
+| `wrap`, `unwrap`                                                    | An angle wrapped to a half turn either way, or counting past it                                       |
+| `derivative`, `integral`                                            | Rate of change per second, or sum over time in seconds                                                |
+| `avgOverTime(value)`                                                | Average since the start, weighted by time. A `Condition` averages to the fraction of time it was true |
+| `minOverTime`, `maxOverTime`                                        | Smallest or largest value since the start                                                             |
+| Any of these with a window, ex. `avgOverTime(value, Seconds.of(2))` | The same over the last window                                                                         |
+| `isNear(other, tolerance)`                                          | Whether two values are less than `tolerance` apart                                                    |
 
 ## How values are calculated
 
 - A computed entry has a value each time one of its inputs is logged, once every input has been logged. Inputs hold their latest value between samples.
 - `derivative` and `integral` start over after a gap longer than 0.5 s, or a disconnect in a live session.
+- `avgOverTime`, `minOverTime`, and `maxOverTime` skip disconnects instead of starting over, and count a value until the next sample however long that is, so entries logged only when they change work. With a window, they have no value until a full window of samples was logged.
 - Undefined results, like dividing by zero, have no value, and graphs break the line there. A condition keeps its previous value until it's defined again.
 - Computed entries can use other computed entries.
 

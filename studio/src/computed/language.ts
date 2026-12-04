@@ -152,11 +152,12 @@ function typedSignature(fn: FormulaFunction): HTMLElement {
 		span.textContent = text;
 		code.append(span);
 	};
-	// Every argument is a number for now, see `FormulaFunction`
+	// Arguments are numbers, or also booleans when the function says so, see `FormulaFunction`
 	const parameters = (/\((?<list>.*)\)/u.exec(fn.signature ?? '')?.groups?.['list'] ?? '')
 		.split(',')
 		.map((parameter) => parameter.trim())
 		.filter((parameter) => parameter !== '');
+	const booleans = new Set(fn.booleans);
 	add(fn.name, 'function');
 	add('(');
 	for (const [index, parameter] of parameters.entries()) {
@@ -166,7 +167,7 @@ function typedSignature(fn: FormulaFunction): HTMLElement {
 		const rest = parameter === '…';
 		add(rest ? '...rest' : parameter, 'parameter');
 		add(': ');
-		add(rest ? 'number[]' : 'number', 'type');
+		add(rest ? 'number[]' : booleans.has(index) ? 'number | boolean' : 'number', 'type');
 	}
 	add('): ');
 	add(fn.result ?? 'number', 'type');
