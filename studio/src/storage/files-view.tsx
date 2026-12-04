@@ -1,5 +1,6 @@
 // oxlint-disable max-lines -- The Files view's rows, dialogs, and drag and drop share its helpers
 // The folders and files in the team's storage, see the log-storage spec's files
+import { BreadcrumbItem, Breadcrumbs } from '@astryxdesign/core/Breadcrumbs';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { HStack, Layout, LayoutContent, LayoutFooter, VStack } from '@astryxdesign/core/Layout';
@@ -8,7 +9,6 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex';
 import * as stylex from '@stylexjs/stylex';
-import ChevronRightIcon from 'lucide-react/icons/chevron-right';
 import FileIcon from 'lucide-react/icons/file';
 import FolderIcon from 'lucide-react/icons/folder';
 import FolderPlusIcon from 'lucide-react/icons/folder-plus';
@@ -31,7 +31,6 @@ import { addUploads } from '@/storage/uploads';
 import { formatSize } from '@/sync/format';
 
 const styles = stylex.create({
-	crumbs: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-1'] },
 	list: { display: 'flex', flexDirection: 'column', margin: 0, padding: 0, listStyle: 'none' },
 	row: {
 		display: 'flex',
@@ -248,12 +247,27 @@ function useMoveTarget(folder: string) {
 	};
 }
 
-function Crumb({ label, path, onOpen }: { label: string; path: string; onOpen: (path: string) => void }) {
+function Crumb({
+	label,
+	path,
+	isCurrent,
+	onOpen,
+}: {
+	label: string;
+	path: string;
+	isCurrent: boolean;
+	onOpen: (path: string) => void;
+}) {
 	const { over, props } = useMoveTarget(path);
 	return (
-		<span {...props} {...stylex.props(over && styles.dropTarget)}>
-			<Button label={label} variant="ghost" size="sm" onClick={() => onOpen(path)} />
-		</span>
+		<BreadcrumbItem
+			{...props}
+			xstyle={over && styles.dropTarget}
+			isCurrent={isCurrent}
+			onClick={isCurrent ? undefined : () => onOpen(path)}
+		>
+			{label}
+		</BreadcrumbItem>
 	);
 }
 
@@ -342,15 +356,13 @@ export function FilesView({
 			<AppContextMenu items={contextMenu} label="File actions">
 				<VStack gap={3}>
 					<HStack gap={2} vAlign="center" wrap="wrap">
-						<nav aria-label="Folder" {...stylex.props(styles.crumbs)}>
-							<Crumb label="Storage" path="" onOpen={setFolder} />
-							{parts.map((part, index) => (
-								<HStack key={parts.slice(0, index + 1).join('/')} gap={1} vAlign="center">
-									<ChevronRightIcon size={14} aria-hidden />
-									<Crumb label={part} path={parts.slice(0, index + 1).join('/')} onOpen={setFolder} />
-								</HStack>
-							))}
-						</nav>
+						<Breadcrumbs label="Folder">
+							<Crumb label="Storage" path="" isCurrent={folder === ''} onOpen={setFolder} />
+							{parts.map((part, index) => {
+								const path = parts.slice(0, index + 1).join('/');
+								return <Crumb key={path} label={part} path={path} isCurrent={path === folder} onOpen={setFolder} />;
+							})}
+						</Breadcrumbs>
 						<HStack gap={2} hAlign="end" wrap="wrap">
 							<Button
 								label="New folder"
