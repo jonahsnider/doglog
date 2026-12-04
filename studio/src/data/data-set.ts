@@ -261,6 +261,13 @@ export class DataSet {
 		this.changed();
 	}
 
+	/** When robot code wasn't connected to the live session, including from when it dropped if it's still gone */
+	disconnectedTimes(): TimeRange[] {
+		return this.disconnectedAt === undefined
+			? this.gaps
+			: [...this.gaps, { start: this.disconnectedAt, end: Number.POSITIVE_INFINITY }];
+	}
+
 	/** Record that the live connection dropped at `time` */
 	disconnect(time: number): void {
 		this.disconnectedAt ??= time;

@@ -434,13 +434,19 @@ Double-clicking a bindable entry SHALL add it to the open dashboard using the en
 
 ### Requirement: Known groups
 
-The entry browser SHALL mark groups that a known device or library logs (controllers, Limelights, PhotonVision, Team 581's Spot and Trailblazer, and DogLog's tunable values) with an icon at the end of the group's row, where entries show their values, and MUST show what the group is in a tooltip. Brand logos MUST be drawn in a single color like the other icons.
+The entry browser SHALL mark groups that a known device or library logs (controllers, Limelights, Systemcore, PhotonVision, Team 581's Spot and Trailblazer, and DogLog's tunable values) with an icon at the end of the group's row, where entries show their values, and MUST show what the group is in a tooltip. Brand logos MUST be drawn in a single color like the other icons.
 
 #### Scenario: Limelight group
 
 - **GIVEN** the source has entries in `/NT:/limelight-front`
 - **THEN** the `limelight-front` row shows Limelight's logo at its end
 - **AND** hovering the logo shows `Limelight`
+
+#### Scenario: Systemcore group
+
+- **GIVEN** the source has Systemcore's topics in `/Systemcore` (see the data-sources spec's Systemcore diagnostics)
+- **THEN** the `Systemcore` row shows Limelight's logo at its end, since Limelight makes Systemcore
+- **AND** hovering the logo shows `Systemcore`
 
 #### Scenario: Controller groups
 

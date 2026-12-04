@@ -270,16 +270,49 @@ function setLive(host: string, status: LiveStatus): void {
 export async function connectToHost(host: string, status: LiveStatus): Promise<void> {
 	setLive(host, status);
 	const requestedAt = sourceState.liveGeneration;
-	const [{ connectLive }, { openNt }] = await Promise.all([import('@/data/live-source'), import('@/nt/client')]);
-	const nt = await openNt(host);
-	if (sourceState.liveGeneration !== requestedAt || sourceState.liveData === undefined) {
+	const [{ connectLive }, { openNt, systemcorePort }] = await Promise.all([
+		import('@/data/live-source'),
+		import('@/nt/client'),
+	]);
+	// A robot may be a Systemcore, whose own server has its diagnostics, and is up while robot code isn't running
+	const [nt, systemcoreNt] = await Promise.all([
+		openNt(host),
+		host === simulatorHost ? undefined : openNt(host, systemcorePort),
+	]);
+	const data = sourceState.liveData;
+	if (sourceState.liveGeneration !== requestedAt || data === undefined) {
 		// Replaced while loading
 		nt.close();
+		systemcoreNt?.close();
 		return;
 	}
-	sourceState.stopLive = connectLive(nt, sourceState.liveData, recordLive(host), (liveStatus) => {
-		setLive(host, liveStatus);
+	const recording = recordLive(host);
+	let robotCodeStatus: LiveStatus = status;
+	let systemcoreConnected = false;
+	const update = () => {
+		// A robot without Systemcore never connects to it, so it's only mentioned once it did
+		setLive(host, robotCodeStatus !== 'connected' && systemcoreConnected ? 'no-robot-code' : robotCodeStatus);
+	};
+	const stopRobotCode = connectLive(nt, data, recording, (liveStatus) => {
+		robotCodeStatus = liveStatus;
+		update();
 	});
+	const stopSystemcore =
+		systemcoreNt &&
+		connectLive(
+			systemcoreNt,
+			data,
+			recording,
+			(liveStatus) => {
+				systemcoreConnected = liveStatus === 'connected';
+				update();
+			},
+			true,
+		);
+	sourceState.stopLive = () => {
+		stopRobotCode();
+		stopSystemcore?.();
+	};
 }
 
 /** Stop reconnecting the live session, keeping its data. A session that never connected is closed, since it has no data. */

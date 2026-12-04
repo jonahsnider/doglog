@@ -6,6 +6,7 @@ import {
 	controlWordEntries,
 	controlWordModes,
 	driverStationEntries,
+	systemcoreControlDataName,
 } from '@/data/driver-station';
 
 export type RobotMode = 'disabled' | 'auto' | 'teleop' | 'test' | 'estop';
@@ -26,13 +27,17 @@ function modeOf(enabled: unknown, autonomous: unknown, test: unknown, estop: unk
 	return autonomous === true ? 'auto' : 'teleop';
 }
 
+/** Reads the robot's mode at any time from some entries, which change when the mode can */
+type ModeReader = { readonly entries: readonly Entry[]; readonly modeAt: (time: number) => RobotMode };
+
 function toPeriods(
-	sources: readonly Entry[],
-	modeAt: (time: number) => RobotMode,
+	{ entries, modeAt }: ModeReader,
 	range: TimeRange,
+	/** Other times the mode can change */
+	extraTimes: readonly number[] = [],
 ): readonly ModePeriod[] {
-	const changeTimes = new Set<number>();
-	for (const { samples } of sources) {
+	const changeTimes = new Set<number>(extraTimes.filter((time) => time >= range.start && time < range.end));
+	for (const { samples } of entries) {
 		for (let i = 0; i < samples.length; i++) {
 			if (i === 0 || samples.value(i) !== samples.value(i - 1)) {
 				changeTimes.add(samples.timestamps[i]!);
@@ -57,10 +62,8 @@ function toPeriods(
 	return periods;
 }
 
-/**
- * The robot's mode over time, from the Driver Station data in a log or NetworkTables. Empty without that data.
- */
-export function readModePeriods(range: TimeRange, find: (name: string) => Entry | undefined): readonly ModePeriod[] {
+/** The robot's mode from robot code's Driver Station data, the first kind the source has */
+function robotCodeModes(find: (name: string) => Entry | undefined): ModeReader | undefined {
 	for (const [enabledName, autoName, testName, estopName, modeName] of driverStationEntries) {
 		const [enabled, autonomous, test, estop] = [enabledName, autoName, testName, estopName].map((name) => {
 			const entry = find(name);
@@ -72,9 +75,9 @@ export function readModePeriods(range: TimeRange, find: (name: string) => Entry 
 		}
 		const mode = modeName === undefined ? undefined : find(modeName);
 		const robotMode = mode?.kind === 'string' ? mode : undefined;
-		return toPeriods(
-			robotMode ? [...flags, robotMode] : flags,
-			(time) => {
+		return {
+			entries: robotMode ? [...flags, robotMode] : flags,
+			modeAt: (time) => {
 				// The 2027 Driver Station logs a mode name instead of separate auto and test flags.
 				const selected = robotMode?.samples.valueAt(time);
 				return modeOf(
@@ -84,17 +87,16 @@ export function readModePeriods(range: TimeRange, find: (name: string) => Entry 
 					estop?.samples.valueAt(time),
 				);
 			},
-			range,
-		);
+		};
 	}
 
 	const controlWord = controlWordEntries
 		.map((name) => find(name))
 		.find((entry) => entry?.type === 'struct:ControlWord' && entry.samples.length > 0);
 	if (controlWord) {
-		return toPeriods(
-			[controlWord],
-			(time) => {
+		return {
+			entries: [controlWord],
+			modeAt: (time) => {
 				const value = controlWord.samples.valueAt(time);
 				const word = typeof value === 'object' && !Array.isArray(value) ? value : undefined;
 				const robotMode = Number(word?.['robotMode']);
@@ -105,15 +107,14 @@ export function readModePeriods(range: TimeRange, find: (name: string) => Entry 
 					word?.['eStop'],
 				);
 			},
-			range,
-		);
+		};
 	}
 
 	const controlData = find(controlDataName);
 	if (controlData?.kind === 'number') {
-		return toPeriods(
-			[controlData],
-			(time) => {
+		return {
+			entries: [controlData],
+			modeAt: (time) => {
 				const bits = Number(controlData.samples.valueAt(time));
 				return modeOf(
 					(bits & controlBits.enabled) !== 0,
@@ -122,9 +123,53 @@ export function readModePeriods(range: TimeRange, find: (name: string) => Entry 
 					(bits & controlBits.estop) !== 0,
 				);
 			},
-			range,
-		);
+		};
 	}
 
-	return [];
+	return undefined;
+}
+
+/** The robot's mode from Systemcore's own control data, see `systemcoreControlDataName` */
+function systemcoreModes(find: (name: string) => Entry | undefined): ModeReader | undefined {
+	const controlData = find(systemcoreControlDataName);
+	if (controlData === undefined || controlData.samples.length === 0) {
+		return undefined;
+	}
+	return {
+		entries: [controlData],
+		modeAt: (time) => {
+			const value = controlData.samples.valueAt(time);
+			const word = typeof value === 'object' && !Array.isArray(value) ? value?.['control_word'] : undefined;
+			// A 64-bit integer is a bigint
+			const bits = typeof word === 'bigint' || typeof word === 'number' ? Number(word) : 0;
+			const robotMode = (bits >> 1) & 0b11;
+			return modeOf((bits & 0b1) !== 0, robotMode === 1, robotMode === 3, (bits & 0b1000) !== 0);
+		},
+	};
+}
+
+/**
+ * The robot's mode over time, from the Driver Station data in a log or NetworkTables. Empty without that data.
+ * Robot code's is used, except while it wasn't connected (`disconnected`), when Systemcore's own is if the source has it.
+ */
+export function readModePeriods(
+	range: TimeRange,
+	find: (name: string) => Entry | undefined,
+	disconnected: readonly TimeRange[] = [],
+): readonly ModePeriod[] {
+	const robotCode = robotCodeModes(find);
+	const systemcore = systemcoreModes(find);
+	if (robotCode === undefined || systemcore === undefined) {
+		const reader = robotCode ?? systemcore;
+		return reader === undefined ? [] : toPeriods(reader, range);
+	}
+	const isDisconnected = (time: number) => disconnected.some((gap) => gap.start <= time && time < gap.end);
+	return toPeriods(
+		{
+			entries: [...robotCode.entries, ...systemcore.entries],
+			modeAt: (time) => (isDisconnected(time) ? systemcore : robotCode).modeAt(time),
+		},
+		range,
+		disconnected.flatMap((gap) => [gap.start, gap.end]),
+	);
 }

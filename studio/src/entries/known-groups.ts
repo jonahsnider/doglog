@@ -4,7 +4,7 @@ import SlidersHorizontalIcon from 'lucide-react/icons/sliders-horizontal';
 import type { ComponentType, SVGProps } from 'react';
 import LimelightIcon from '@/entries/logos/limelight.svg?react';
 import PhotonVisionIcon from '@/entries/logos/photonvision.svg?react';
-import { withoutNtPrefix } from '@/data/samples';
+import { systemcorePrefix, withoutNtPrefix } from '@/data/samples';
 import SpotIcon from '@/entries/logos/spot.svg?react';
 import { controllerPort } from '@/widgets/controller/data';
 
@@ -37,6 +37,11 @@ export function knownGroup(path: string): KnownGroup | undefined {
 	// Limelights publish to `/limelight`, or `/limelight-<name>` once they're named
 	if (/^limelight(?:-|$)/iu.test(segment)) {
 		return { name: 'Limelight', icon: LimelightIcon };
+	}
+
+	// Limelight makes Systemcore
+	if (path === systemcorePrefix) {
+		return { name: 'Systemcore', icon: LimelightIcon };
 	}
 
 	if (segment.toLowerCase() === 'photonvision') {

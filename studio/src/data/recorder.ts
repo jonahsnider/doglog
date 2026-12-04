@@ -14,6 +14,10 @@ export const hiddenEntries = {
 	studioTime: `${recordingPrefix}StudioTime`,
 	/** The server's clock (µs) when each connection was made */
 	serverTime: `${recordingPrefix}ServerTime`,
+	/** Like `status`, for the connection to Systemcore's own server, see `systemcore` in `connectLive()` */
+	systemcoreStatus: `${recordingPrefix}Systemcore/Status`,
+	systemcoreStudioTime: `${recordingPrefix}Systemcore/StudioTime`,
+	systemcoreServerTime: `${recordingPrefix}Systemcore/ServerTime`,
 };
 
 const structSchemaPrefix = '/.schema/struct:';
@@ -24,13 +28,16 @@ const textDecoder = new TextDecoder();
 /** A server clock that jumps more than this between connections was reset, ex. the robot was power cycled */
 const resetThreshold = 1_000_000;
 
-/** What `Recorder` writes. Times are µs, `liveTime` on Studio's clock and `serverTime` on the server's. */
+/**
+ * What `Recorder` writes. Times are µs, `liveTime` on Studio's clock and `serverTime` on the server's. The recording is on
+ * robot code's server's clock, `server` is `systemcore` for Systemcore's own server, whose values come with `liveTime`.
+ */
 export type RecordingEvent =
-	| { type: 'connected'; liveTime: number; serverTime: number }
-	| { type: 'status'; status: 'reconnecting' | 'disconnected'; liveTime: number }
+	| { type: 'connected'; liveTime: number; serverTime: number; server?: 'systemcore' }
+	| { type: 'status'; status: 'reconnecting' | 'disconnected'; liveTime: number; server?: 'systemcore' }
 	| { type: 'announce'; name: string; topicType: string; properties: Record<string, unknown>; liveTime: number }
 	| { type: 'properties'; name: string; update: Record<string, unknown>; liveTime: number }
-	| { type: 'value'; name: string; topicType: string; value: NtValue; serverTime: number };
+	| { type: 'value'; name: string; topicType: string; value: NtValue; serverTime: number; liveTime?: number };
 
 /** How the recording's clock relates to the others at the latest connection: `shift` from the server's, and `offset` from Studio's to the server's */
 export type RecordingClock = { shift: number; offset: number };
@@ -54,7 +61,11 @@ export class Recorder {
 
 	record(event: RecordingEvent): void {
 		if (event.type === 'connected') {
-			this.connect(event.liveTime, event.serverTime);
+			if (event.server === undefined || this.clock === undefined) {
+				this.connect(event.liveTime, event.serverTime, event.server);
+			} else {
+				this.connectSystemcore(event.liveTime, event.serverTime, this.fromLive(event.liveTime));
+			}
 			return;
 		}
 		const { clock } = this;
@@ -63,8 +74,15 @@ export class Recorder {
 		}
 		switch (event.type) {
 			case 'status':
-				this.connectedAt = undefined;
-				this.appendHidden(hiddenEntries.status, 'string', event.status, this.fromLive(event.liveTime));
+				if (event.server === undefined) {
+					this.connectedAt = undefined;
+				}
+				this.appendHidden(
+					event.server === undefined ? hiddenEntries.status : hiddenEntries.systemcoreStatus,
+					'string',
+					event.status,
+					this.fromLive(event.liveTime),
+				);
 				break;
 			case 'announce':
 				if (!event.name.startsWith(structSchemaPrefix)) {
@@ -86,10 +104,14 @@ export class Recorder {
 			}
 			case 'value': {
 				// Values cached before the server knew when they changed are sent with time 0
-				const time =
-					event.serverTime === 0 && this.connectedAt !== undefined
-						? this.connectedAt
-						: Math.round(event.serverTime + clock.shift);
+				let time: number;
+				if (event.liveTime !== undefined) {
+					time = this.fromLive(event.liveTime);
+				} else if (event.serverTime === 0 && this.connectedAt !== undefined) {
+					time = this.connectedAt;
+				} else {
+					time = Math.round(event.serverTime + clock.shift);
+				}
 				// Schemas are received by more than one subscription, and a schema file never changes
 				if (event.name.startsWith(protobufSchemaPrefix)) {
 					if (this.protobufSchemas.has(event.name)) {
@@ -114,7 +136,8 @@ export class Recorder {
 		}
 	}
 
-	private connect(liveTime: number, serverTime: number): void {
+	/** A connection to robot code's server, or the first to Systemcore's, whose clock is used until robot code connects */
+	private connect(liveTime: number, serverTime: number, server: 'systemcore' | undefined): void {
 		const offset = liveTime - serverTime;
 		const previous = this.clock;
 		let shift = previous?.shift ?? 0;
@@ -123,13 +146,23 @@ export class Recorder {
 		}
 		this.clock = { shift, offset };
 		const time = Math.round(serverTime + shift);
-		this.connectedAt = time;
 		if (previous === undefined) {
 			this.appendHidden(hiddenEntries.host, 'string', this.host, time);
 		}
+		if (server === 'systemcore') {
+			this.connectSystemcore(liveTime, serverTime, time);
+			return;
+		}
+		this.connectedAt = time;
 		this.appendHidden(hiddenEntries.status, 'string', 'connected', time);
 		this.appendHidden(hiddenEntries.studioTime, 'int64', Math.round(liveTime), time);
 		this.appendHidden(hiddenEntries.serverTime, 'int64', Math.round(serverTime), time);
+	}
+
+	private connectSystemcore(liveTime: number, serverTime: number, time: number): void {
+		this.appendHidden(hiddenEntries.systemcoreStatus, 'string', 'connected', time);
+		this.appendHidden(hiddenEntries.systemcoreStudioTime, 'int64', Math.round(liveTime), time);
+		this.appendHidden(hiddenEntries.systemcoreServerTime, 'int64', Math.round(serverTime), time);
 	}
 
 	/** The recording's time for a time on Studio's clock */

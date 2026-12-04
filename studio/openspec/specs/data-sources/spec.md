@@ -99,7 +99,7 @@ The source list at the top of the sidebar SHALL show one row per source, with th
 #### Scenario: Live source shown
 
 - **GIVEN** the user is connected to `10.5.81.2`
-- **THEN** the live session's row shows the address and the connection state (connecting, connected, reconnecting, or disconnected)
+- **THEN** the live session's row shows the address and the connection state (connecting, connected, no robot code, reconnecting, or disconnected)
 
 #### Scenario: Close a log
 
@@ -455,6 +455,81 @@ Users SHALL be able to connect to a robot or simulator over NT4 with a single Co
 - **GIVEN** the robot is not reachable and a simulator is running
 - **WHEN** the user chooses Connect
 - **THEN** Studio connects to an NT4 server on localhost
+
+### Requirement: Systemcore diagnostics
+
+When Studio connects to a robot, it SHALL also connect to Systemcore's own NT4 server on port 6810 at the same address, and show its topics in the live session under `/Systemcore/`, ex. `/Systemcore/sys/cpu` for its `/sys/cpu`. Connect MUST connect to the robot when either server is reachable. Studio MUST NOT try Systemcore's server for a simulator, and MUST NOT tell the user when a robot doesn't have one, ex. a roboRIO.
+
+#### Scenario: Connect to Systemcore
+
+- **GIVEN** Settings has team number 581, and the robot is a Systemcore running robot code
+- **WHEN** the user chooses Connect
+- **THEN** the entry browser shows robot code's topics, and Systemcore's under `/Systemcore/`
+
+#### Scenario: Robot code isn't running
+
+- **GIVEN** the robot is a Systemcore that isn't running robot code
+- **WHEN** the user chooses Connect
+- **THEN** Studio connects and shows Systemcore's topics under `/Systemcore/`
+- **WHEN** robot code starts
+- **THEN** robot code's topics are added
+
+#### Scenario: Connect to a roboRIO
+
+- **GIVEN** the robot is a roboRIO
+- **WHEN** the user chooses Connect
+- **THEN** Studio connects to robot code like it does without Systemcore
+- **AND** there's no `/Systemcore/` group and no message about it
+
+### Requirement: Systemcore is read-only
+
+Studio MUST NOT publish anything to Systemcore's server, since robot code commands devices through it, so its topics are never offered as tunable values.
+
+#### Scenario: Tuning ignores Systemcore
+
+- **GIVEN** Studio is connected to a Systemcore
+- **WHEN** the user picks values to tune
+- **THEN** no `/Systemcore/` topic is offered
+
+### Requirement: Systemcore topics like robot code's
+
+Systemcore's topics SHALL otherwise be handled like robot code's, including the shared connection, reduced bandwidth, reconnecting, and recording. A recording keeps them under `/Systemcore/`, on the same clock as robot code's topics, and its entries for when each connection started and ended MUST say which server they're for.
+
+#### Scenario: Record Systemcore's topics
+
+- **GIVEN** Studio is connected to a Systemcore
+- **WHEN** the user opens the live session's recording later
+- **THEN** it has Systemcore's topics under `/Systemcore/`, and when each server was connected
+
+### Requirement: Live status with Systemcore
+
+The live session's row SHALL show one state for both connections: connected while robot code's server is connected, `No robot code` in a warning color while only Systemcore's is, and connecting, reconnecting, or disconnected while neither is. Time without robot code MUST count as disconnected, ex. on the timeline.
+
+#### Scenario: Robot code stops
+
+- **GIVEN** Studio is connected to a Systemcore running robot code
+- **WHEN** robot code stops
+- **THEN** the live session's row shows `No robot code` in a warning color
+- **AND** Systemcore's topics keep updating
+- **WHEN** robot code starts again
+- **THEN** the row shows that it's connected
+- **AND** the timeline marks the time without robot code as disconnected
+
+### Requirement: Systemcore Driver Station data
+
+Robot code's Driver Station data SHALL be preferred over Systemcore's. For times robot code's server wasn't connected, the robot's mode SHALL come from the `control_word` of `/Systemcore/Netcomm/Control/ControlData`: bit 0 is enabled, bits 1-2 are the mode (1 autonomous, 2 teleop, 3 utility, shown as test), and bit 3 is e-stopped. A log's match SHALL come from `/Systemcore/Netcomm/Control/MatchInfo/` when robot code's data has none.
+
+#### Scenario: Robot code crashes during a match
+
+- **GIVEN** Studio is connected to a Systemcore, and robot code crashes 40 s into teleop and restarts 10 s later
+- **THEN** the timeline shows those 10 s as teleop, from Systemcore's control data
+- **AND** the rest of the match's mode comes from robot code's Driver Station data
+
+#### Scenario: Recording without robot code's match info
+
+- **GIVEN** a recording from a Systemcore whose robot code didn't publish match info, and Systemcore's says qualification 12 at `CAPH`
+- **WHEN** the user opens it
+- **THEN** its row shows that it is for `CAPH Q12`
 
 ### Requirement: Reduced live bandwidth
 

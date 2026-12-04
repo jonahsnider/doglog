@@ -21,7 +21,7 @@ export function previewTimes(data: DataSet, live: boolean): number[] {
 		return [];
 	}
 	const range = live ? { start: Math.max(timeRange.start, timeRange.end - liveWindow), end: timeRange.end } : timeRange;
-	const enabled = readModePeriods(range, (name) => findEntry(data.entries, name))
+	const enabled = readModePeriods(range, (name) => findEntry(data.entries, name), data.disconnectedTimes())
 		.filter(({ mode }) => mode !== 'disabled' && mode !== 'estop')
 		.map(({ start, end }) => ({ start: Math.max(start, range.start), end: Math.min(end, range.end) }))
 		.filter(({ start, end }) => end > start);

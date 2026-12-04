@@ -9,7 +9,7 @@ import { type Entry, flushData, getTimeRange, getVisibleEntries } from '@/data/d
 import { saveLiveExport } from '@/data/export-live';
 import { openLogPath } from '@/data/open-log';
 import { openLogUrl } from '@/data/open-log-url';
-import { isReachable } from '@/data/connect-target';
+import { canConnect } from '@/data/connect-target';
 import {
 	closeSource,
 	connect,
@@ -188,7 +188,7 @@ export const handlers: Handlers = {
 			const robotHost = getRobotHost(robotTargetStore.get());
 			const hosts = robotHost === undefined ? [simulatorHost] : [robotHost, simulatorHost];
 			// Connecting retries until a server answers, agents are told right away instead
-			if (!(await Promise.all(hosts.map((host) => isReachable(host)))).includes(true)) {
+			if (!(await Promise.all(hosts.map((host) => canConnect(host)))).includes(true)) {
 				throw new AgentError(`Couldn't reach ${hosts.join(' or ')}. Check that the robot or simulator is running.`);
 			}
 			await connect(robotHost);

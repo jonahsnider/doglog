@@ -107,6 +107,15 @@ export function TuningWidget({ bindings }: WidgetProps) {
 	return <Tunables bindings={bindings} status={source.status} />;
 }
 
+/** Why values can't be applied while the robot code isn't connected */
+const notConnectedLabels: Record<LiveStatus, string> = {
+	connecting: 'Disconnected',
+	connected: 'Connected',
+	'no-robot-code': 'No robot code',
+	reconnecting: 'Reconnecting',
+	disconnected: 'Disconnected',
+};
+
 function Tunables({ bindings, status }: Pick<WidgetProps, 'bindings'> & { status: LiveStatus }) {
 	const connected = status === 'connected';
 	useDataVersion();
@@ -245,7 +254,7 @@ function Tunables({ bindings, status }: Pick<WidgetProps, 'bindings'> & { status
 						notes={[
 							stagedCount > 0 && { text: `${stagedCount} staged`, morphKey: 'staged' },
 							stale.size > 0 && { text: `${stale.size} changed`, morphKey: 'changed', warning: true },
-							!connected && { text: status === 'reconnecting' ? 'Reconnecting' : 'Disconnected' },
+							!connected && { text: notConnectedLabels[status] },
 						]}
 					/>
 				</span>

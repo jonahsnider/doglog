@@ -105,9 +105,11 @@ export function watchLiveLineUp(): void {
 		return;
 	}
 	lastLiveCheck = now;
-	const enabled = getModePeriods(live.timeRange, (name) => findEntry(live.entries, name)).some(
-		(period) => period.mode !== 'disabled' && period.mode !== 'estop',
-	);
+	const enabled = getModePeriods(
+		live.timeRange,
+		(name) => findEntry(live.entries, name),
+		live.disconnectedTimes(),
+	).some((period) => period.mode !== 'disabled' && period.mode !== 'estop');
 	if (liveLineUp === 'data' || enabled) {
 		liveLineUp = enabled ? 'done' : 'enable';
 		lineUpWithLatestEnable(false);

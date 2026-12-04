@@ -132,3 +132,48 @@ test('a restored recording has the live times, and continues in the same file', 
 		{ start: 341 * second, end: 400 * second },
 	]);
 });
+
+test("a recording that starts on Systemcore's own server keeps its topics, and when robot code wasn't connected", async () => {
+	const writer = new DataLogWriter();
+	const recorder = new Recorder(writer, '10.5.81.2');
+	// Both servers are on the robot's clock, which was at 100 s
+	const at = (time: number) => studioStart + time - 100 * second;
+	recorder.record({ type: 'connected', liveTime: at(100 * second), serverTime: 100 * second, server: 'systemcore' });
+	const cpu = (value: number, time: number) =>
+		recorder.record({
+			type: 'value',
+			name: '/Systemcore/sys/cpu',
+			topicType: 'double',
+			value,
+			serverTime: time,
+			liveTime: at(time),
+		});
+	cpu(10, 101 * second);
+	// Robot code starts, then crashes
+	recorder.record({ type: 'connected', liveTime: at(110 * second), serverTime: 110 * second });
+	recorder.record({ type: 'value', name: '/Arm/Angle', topicType: 'double', value: 1, serverTime: 111 * second });
+	recorder.record({ type: 'status', status: 'reconnecting', liveTime: at(120 * second) });
+	cpu(20, 125 * second);
+	const bytes = await bytesOf(writer);
+
+	const { entries, recording, start, end } = parseLog(bytes, () => {});
+	const times = (name: string) => [
+		...entries.get(name)!.samples.timestamps.subarray(0, entries.get(name)!.samples.length),
+	];
+	expect(start).toBe(100 * second);
+	expect(times('/Systemcore/sys/cpu')).toEqual([101 * second, 125 * second]);
+	expect(recordedGaps(recording!, end!)).toEqual([
+		{ start: 100 * second, end: 110 * second },
+		{ start: 120 * second, end: 125 * second },
+	]);
+
+	const restored = toLiveTimes(entries.values(), recording!, end!)!;
+	expect(restored.start).toBe(studioStart);
+	expect(times('/Systemcore/sys/cpu')).toEqual([at(101 * second), at(125 * second)]);
+	expect(times('/Arm/Angle')).toEqual([at(111 * second)]);
+	expect(restored.gaps).toEqual([
+		{ start: studioStart, end: at(110 * second) },
+		{ start: at(120 * second), end: at(125 * second) },
+	]);
+	expect(restored.disconnectedAt).toBe(at(125 * second));
+});
