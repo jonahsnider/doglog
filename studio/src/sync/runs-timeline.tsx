@@ -33,7 +33,15 @@ import TriangleAlertIcon from 'lucide-react/icons/triangle-alert';
 import type { LucideIcon } from 'lucide-react/types';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { type HTMLAttributes, type MouseEvent, type ReactNode, type SyntheticEvent, useRef, useState } from 'react';
+import {
+	type HTMLAttributes,
+	type MouseEvent,
+	type ReactNode,
+	type RefObject,
+	type SyntheticEvent,
+	useRef,
+	useState,
+} from 'react';
 import { shortcuts } from '@/commands/commands';
 import { AppActionMenu, AppContextMenu } from '@/components/app-context-menu';
 import { Shortcut } from '@/components/shortcut';
@@ -49,19 +57,17 @@ import { savableLogs, saveRuns } from '@/storage/save-runs';
 import { isUploaded, missingFiles } from '@/storage/runs';
 import type { UploadStatus } from '@/storage/uploads';
 import { matchIcons } from '@/sync/match-icons';
-import type { Run } from '@/sync/runs';
+import type { Run, RunVideo } from '@/sync/runs';
 
 const styles = stylex.create({
 	thumbnail: {
-		position: 'relative',
 		display: 'block',
 		width: 192,
 		aspectRatio: '16 / 9',
-		overflow: 'hidden',
+		objectFit: 'cover',
 		borderRadius: radiusVars['--radius-element'],
 		backgroundColor: colorVars['--color-background-muted'],
 	},
-	thumbnailImage: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' },
 	title: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1-5'], minWidth: 0 },
 	status: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1'] },
 	// Day rows are quiet dividers, not data, so they don't take the hover fill
@@ -135,16 +141,17 @@ function fileCounts(run: Run): string {
 		.join(', ');
 }
 
-/** A frame from the run's first video, shown in a tooltip on its name */
-function Thumbnail({ run }: { run: Run }) {
-	const first = run.videos[0];
-	const stored = useStorageUrl(first?.poster, 'image');
-	const youtube = first?.youtube === undefined ? undefined : youtubeId(first.youtube);
+/** A frame from the run's first video, beside its name so it doesn't cover neighboring names */
+function RunPreview({ video, anchor }: { video: RunVideo; anchor: RefObject<HTMLElement | null> }) {
+	const stored = useStorageUrl(video.poster, 'image');
+	const youtube = video.youtube === undefined ? undefined : youtubeId(video.youtube);
 	const src = stored ?? (youtube === undefined ? undefined : `https://i.ytimg.com/vi/${youtube}/mqdefault.jpg`);
-	return (
-		<span {...stylex.props(styles.thumbnail)}>
-			{src !== undefined && <img src={src} alt="" {...stylex.props(styles.thumbnailImage)} />}
-		</span>
+	return src === undefined ? null : (
+		<Tooltip
+			anchorRef={anchor}
+			placement="end"
+			content={<img src={src} alt="" {...stylex.props(styles.thumbnail)} />}
+		/>
 	);
 }
 
@@ -168,15 +175,15 @@ const isRunRow = (item: RunItem) => item.day === undefined && item.spacer === un
 /** The run's match icon and name, which opens it, with a frame from its first video in a tooltip */
 function RunName({ run, onOpen }: { run: Run; onOpen: (run: Run) => void }) {
 	const matchIcon = run.kind === 'other' ? undefined : matchIcons[run.kind];
-	const link = (
-		<Link onClick={() => onOpen(run)} type="inherit">
-			{runName(run)}
-		</Link>
-	);
+	const link = useRef<HTMLAnchorElement | HTMLButtonElement>(null);
+	const [video] = run.videos;
 	return (
 		<span {...stylex.props(styles.title)}>
 			{matchIcon && <matchIcon.icon aria-label={matchIcon.label} size={14} />}
-			{run.videos.length > 0 ? <Tooltip content={<Thumbnail run={run} />}>{link}</Tooltip> : link}
+			<Link ref={link} onClick={() => onOpen(run)} type="inherit">
+				{runName(run)}
+			</Link>
+			{video && <RunPreview video={video} anchor={link} />}
 		</span>
 	);
 }
