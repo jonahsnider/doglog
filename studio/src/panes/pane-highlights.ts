@@ -80,7 +80,7 @@ export function placeBarHighlight(root: HTMLElement, position: number): void {
 	if (!Object.hasOwn(bar.dataset, 'placed')) {
 		const strip = bar.querySelector('.astryx-tab-strip');
 		if (strip) {
-			getComputedStyle(strip, '::before').width;
+			getComputedStyle(strip, '::before').getPropertyValue('width');
 		}
 		bar.dataset['placed'] = '';
 	}

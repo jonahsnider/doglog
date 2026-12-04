@@ -5,7 +5,7 @@ import { HStack, Layout, LayoutContent, LayoutFooter, StackItem, VStack } from '
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { toastManager } from '@/components/toast';
 import type { ChosenFile } from '@/storage/choose-files';
 import { createStorage } from '@/storage/client';
@@ -99,16 +99,20 @@ export function AddFilesDialog({ add, runs, onClose }: { add: AddFiles; runs: re
 	);
 	const [saving, setSaving] = useState(false);
 
-	// Suggest a run for each video once its length is known
-	const videoKey = videos.map((file) => `${file.name}:${file.modified}`).join('\n');
+	// Snapshot the runs for each selection so storage refreshes don't overwrite the user's choices.
+	const runsForSuggestion = useEffectEvent(() => withLogs);
 	useEffect(() => {
+		if (add.type !== 'files') {
+			return undefined;
+		}
+		const candidateRuns = runsForSuggestion();
 		let active = true;
 		const suggest = async () => {
 			const found = await Promise.all(
-				videos.map(async (file) => {
+				add.files.map(async (file) => {
 					const { duration } = await inspectVideo('file' in file ? { file: file.file } : { localPath: file.localPath });
 					const start = file.modified - (duration ?? 0) * 1000;
-					const run = duration === undefined ? undefined : suggestRun(withLogs, start, file.modified);
+					const run = duration === undefined ? undefined : suggestRun(candidateRuns, start, file.modified);
 					return [
 						file.name,
 						{ run: run ? runValue(run) : unsorted, camera: cameraFromName(file.name), start },
@@ -123,9 +127,7 @@ export function AddFilesDialog({ add, runs, onClose }: { add: AddFiles; runs: re
 		return () => {
 			active = false;
 		};
-		// The runs change as the storage is listed again, the suggestion is kept once made
-		// oxlint-disable-next-line react-hooks/exhaustive-deps -- See above
-	}, [videoKey]);
+	}, [add]);
 
 	const options = [
 		...withLogs.map((run) => ({

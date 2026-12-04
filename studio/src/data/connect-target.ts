@@ -95,8 +95,9 @@ export type ConnectTarget = 'robot' | 'simulator';
  */
 export async function findConnectTarget(robotHost: string | undefined): Promise<ConnectTarget | undefined> {
 	const [robot, simulator] = await Promise.all([
-		robotHost !== undefined && (await canConnectWithoutPrompt('local-network')) && canConnect(robotHost),
-		(await canConnectWithoutPrompt('loopback-network')) && isReachable(simulatorHost),
+		robotHost !== undefined &&
+			canConnectWithoutPrompt('local-network').then((allowed) => allowed && canConnect(robotHost)),
+		canConnectWithoutPrompt('loopback-network').then((allowed) => allowed && isReachable(simulatorHost)),
 	]);
 	if (robot) {
 		return 'robot';
