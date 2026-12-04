@@ -13,13 +13,12 @@ import { CloudProvider } from '@/cloud/cloud-background';
 import { CommandPaletteDialog } from '@/commands/command-palette';
 import { KeyboardShortcutsDialog } from '@/commands/keyboard-shortcuts-dialog';
 import { AboutDialog } from '@/components/about-dialog';
+import { CrashScreen } from '@/components/crash-screen';
 import { DragProvider } from '@/components/drag-provider';
 import { OpenLogUrlDialog } from '@/components/open-log-url-dialog';
 import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state';
 import { RouterLink } from '@/components/router-link';
 import { LogDropOverlay } from '@/components/log-drop-overlay';
-import { flushPendingToasts } from '@/components/toast';
-import { Toasts } from '@/components/toasts';
 import { embedded } from '@/embed/mode';
 import { useEmbedParts } from '@/embed/options';
 import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
@@ -32,6 +31,7 @@ import { useWindowTitle } from '@/window-title';
 
 export const Route = createRootRoute({
 	component: RootLayout,
+	errorComponent: CrashScreen,
 	notFoundComponent: NotFound,
 });
 
@@ -154,7 +154,6 @@ function RootLayout() {
 						</div>
 					</DragProvider>
 					<AppDialogs />
-					<Toasts onReady={flushPendingToasts} />
 				</Cloud>
 			</QueryClientProvider>
 		</LinkProvider>

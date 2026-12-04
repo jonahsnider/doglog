@@ -10,6 +10,8 @@ import { setAgentRouter } from './agent/dashboard-handlers.ts';
 import { registerWebMcpTools } from './agent/webmcp.ts';
 import { setUpAppMenu } from './desktop/app-menu.ts';
 import { trackHistory } from './commands/history.ts';
+import { flushPendingToasts } from './components/toast.tsx';
+import { Toasts } from './components/toasts.tsx';
 import { handleOpenedLinks } from './lib/studio-links.ts';
 import { startEmbed } from './embed/host.ts';
 import { embedded } from './embed/mode.ts';
@@ -181,6 +183,8 @@ if (!framed) {
 		<StrictMode>
 			<StudioTheme>
 				<RouterProvider router={router} />
+				{/* Keep update notifications available when the router replaces the app with the crash screen. */}
+				<Toasts onReady={flushPendingToasts} />
 			</StudioTheme>
 		</StrictMode>,
 	);

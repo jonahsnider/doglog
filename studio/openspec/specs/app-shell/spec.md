@@ -267,6 +267,17 @@ Opening a URL that matches no page SHALL show a "Page not found" empty state in 
 - **WHEN** the user selects "Back to dashboards"
 - **THEN** the dashboards are shown, replacing the broken link in the history
 
+### Requirement: App crash recovery
+
+If an error escapes a route while it loads or renders, Studio SHALL replace the app layout with a recovery screen. The screen SHALL explain what happened, offer to reload Studio, and show selectable error details on demand, including a stack trace when available. Outside embeds, it SHALL also offer to check for updates using the same download and restart steps as About.
+
+#### Scenario: A route crashes
+
+- **WHEN** a route throws an error that isn't handled in the route
+- **THEN** the recovery screen replaces the app layout and offers to reload Studio
+- **AND** opening Error details shows the error and its available stack trace
+- **AND** outside an embed, checking for updates shows the result even though the normal app layout isn't shown
+
 ### Requirement: Dashboard view chrome
 
 When a dashboard is shown, the main area SHALL show the dashboard's panes and a collapsible entry browser panel on the right.
