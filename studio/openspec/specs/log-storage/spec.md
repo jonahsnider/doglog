@@ -373,13 +373,24 @@ The Logs page SHALL show every run from the sync folder and from Cloud in one ta
 
 ### Requirement: Select runs
 
-Members SHALL be able to select runs in the timeline, one at a time or every run the search shows, and act on the selected runs at once from a menu in the table's header: save them to this computer, fill in their details, and remove their missing files. Changing the search MUST clear the selection.
+Members SHALL be able to select one run, a range, or all search results. The table header SHALL offer actions for the selection: save to this computer, fill in details, and remove missing files. Changing the search MUST clear the selection and its range anchor.
+
+#### Scenario: Toggle a run without opening it
+
+- **WHEN** a member Command-clicks or Ctrl-clicks a run
+- **THEN** that run's selection toggles without opening it or changing the other selected runs
+
+#### Scenario: Select a range across days
+
+- **GIVEN** a member checked a run's checkbox
+- **WHEN** they Shift-click a run on another day
+- **THEN** both runs and all intervening runs on expanded days are selected, even if some are scrolled out of view
 
 #### Scenario: Save an event's matches
 
 - **GIVEN** the timeline is searched for CAPH
-- **WHEN** a member selects every run it shows
-- **THEN** Studio offers to save the selected runs to this computer
+- **WHEN** a member presses Command+A on macOS or Ctrl+A elsewhere while not editing text
+- **THEN** Studio selects every matching run and offers to save the selected runs to this computer
 
 ### Requirement: Search and filter runs
 

@@ -23,6 +23,7 @@ import {
 import { Text } from '@astryxdesign/core/Text';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { mergeRefs } from '@astryxdesign/core/utils';
 import * as stylex from '@stylexjs/stylex';
 import ChevronRightIcon from 'lucide-react/icons/chevron-right';
 import ClockIcon from 'lucide-react/icons/clock';
@@ -32,7 +33,7 @@ import TriangleAlertIcon from 'lucide-react/icons/triangle-alert';
 import type { LucideIcon } from 'lucide-react/types';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { type HTMLAttributes, type ReactNode, type SyntheticEvent, useRef, useState } from 'react';
+import { type HTMLAttributes, type MouseEvent, type ReactNode, type SyntheticEvent, useRef, useState } from 'react';
 import { shortcuts } from '@/commands/commands';
 import { AppActionMenu, AppContextMenu } from '@/components/app-context-menu';
 import { Shortcut } from '@/components/shortcut';
@@ -162,13 +163,7 @@ type RunItem = {
 /** Rows are about this tall in the compact table, the virtualizer measures the rows it renders */
 const rowHeight = 29;
 
-/** Tells the timeline's context menu which run was right-clicked */
-const runAttribute: TablePlugin<RunItem> = {
-	transformBodyRow(props, item) {
-		const htmlProps: HTMLAttributes<HTMLTableRowElement> = { ...props.htmlProps, ['data-run' as string]: item.key };
-		return { ...props, htmlProps };
-	},
-};
+const isRunRow = (item: RunItem) => item.day === undefined && item.spacer === undefined;
 
 /** The run's match icon and name, which opens it, with a frame from its first video in a tooltip */
 function RunName({ run, onOpen }: { run: Run; onOpen: (run: Run) => void }) {
@@ -279,7 +274,7 @@ function useWindowedRows(rows: RunItem[], columnCount: number) {
 				// Measured in case rows are taller than the estimate, ex. with larger text
 				return {
 					...props,
-					ref: virtualizer.measureElement,
+					ref: mergeRefs(props.ref, virtualizer.measureElement),
 					htmlProps: { ...props.htmlProps, ['data-index' as string]: firstIndex + index },
 				};
 			}
@@ -292,6 +287,101 @@ function useWindowedRows(rows: RunItem[], columnCount: number) {
 		},
 	};
 	return { tableBox, windowed, windowing };
+}
+
+/** Checkbox and shortcut selection over the search results, with ranges following expanded days in table order. */
+function useRunSelection(shown: RunItem[], rows: RunItem[]) {
+	const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
+	const anchor = useRef<string>(undefined);
+	const ctrlClickHandled = useRef(false);
+	const { selectionConfig, selectionState } = useTableSelectionState({
+		data: shown,
+		idKey: 'key',
+		selectedKeys,
+		setSelectedKeys,
+	});
+	const clearSelection = () => {
+		anchor.current = undefined;
+		selectionState.clearSelection();
+	};
+	const selectAll: typeof selectionConfig.onSelectAll = (event) => {
+		anchor.current = undefined;
+		selectionConfig.onSelectAll(event);
+	};
+	useHotkey('Mod+A', () => selectAll({ isAllSelected: true }), { enabled: shown.length > 0, ignoreInputs: true });
+
+	const selectItem: typeof selectionConfig.onSelectItem = (event) => {
+		anchor.current = event.item.key;
+		selectionConfig.onSelectItem(event);
+	};
+	const selection = useTableSelection({
+		...selectionConfig,
+		onSelectAll: selectAll,
+		onSelectItem: selectItem,
+		getIsItemSelectable: isRunRow,
+		getRowLabel: ({ run }) => runName(run),
+	});
+	const selectRun = (event: MouseEvent<HTMLTableRowElement>, item: RunItem) => {
+		// On macOS a Ctrl-left-click can fire contextmenu instead of click. Leave actual right-clicks alone.
+		if (
+			event.button !== 0 ||
+			(event.type === 'contextmenu' && !event.ctrlKey) ||
+			!(event.shiftKey || event.metaKey || event.ctrlKey) ||
+			!(event.target instanceof Element) ||
+			!event.currentTarget.contains(event.target) ||
+			event.target.closest('[aria-haspopup="menu"]')
+		) {
+			return;
+		}
+		// Handle the gesture before the run name opens or a checkbox toggles the same row.
+		event.preventDefault();
+		event.stopPropagation();
+		if (event.type === 'contextmenu') {
+			ctrlClickHandled.current = true;
+		} else if (event.ctrlKey && ctrlClickHandled.current) {
+			// WebKit sends a click too; the contextmenu already handled this press.
+			return;
+		}
+		if (!event.shiftKey) {
+			selectItem({ item, isSelected: !selectedKeys.has(item.key) });
+			return;
+		}
+		const from = rows.findIndex((row) => row.key === anchor.current);
+		if (from === -1) {
+			anchor.current = item.key;
+			setSelectedKeys(new Set([item.key]));
+			return;
+		}
+		const to = rows.findIndex((row) => row.key === item.key);
+		setSelectedKeys(
+			new Set(
+				rows
+					.slice(Math.min(from, to), Math.max(from, to) + 1)
+					.filter((row) => isRunRow(row))
+					.map((row) => row.key),
+			),
+		);
+	};
+	const runActions: TablePlugin<RunItem> = {
+		rowModel: 'flat',
+		transformBodyRow(props, item) {
+			if (!isRunRow(item)) {
+				return props;
+			}
+			const htmlProps: HTMLAttributes<HTMLTableRowElement> = {
+				...props.htmlProps,
+				['data-run' as string]: item.key,
+				onPointerDownCapture: () => {
+					ctrlClickHandled.current = false;
+				},
+				onClickCapture: (event) => selectRun(event, item),
+				onContextMenuCapture: (event) => selectRun(event, item),
+			};
+			return { ...props, htmlProps };
+		},
+	};
+	const selectedRuns = shown.filter(({ key }) => selectedKeys.has(key)).map(({ run }) => run);
+	return { selection, runActions, selectedRuns, clearSelection };
 }
 
 /** Runs newest first, grouped by the day they started, with a search over them next to `tools` */
@@ -328,7 +418,6 @@ export function RunsTimeline({
 		{ key: 'files', type: 'string_list', label: 'File name' },
 	] as const);
 	const [filters, setFilters] = useState<readonly PowerSearchFilter[]>([]);
-	const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
 	const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
 	const search = useRef<PowerSearchHandle>(null);
 	useHotkey(shortcuts.searchRuns, () => search.current?.focusTypeahead());
@@ -376,18 +465,7 @@ export function RunsTimeline({
 		}
 	}
 
-	const { selectionConfig } = useTableSelectionState({
-		data: shown,
-		idKey: 'key',
-		selectedKeys,
-		setSelectedKeys,
-	});
-	const selection = useTableSelection({
-		...selectionConfig,
-		getIsItemSelectable: (item) => item.day === undefined && item.spacer === undefined,
-		getRowLabel: ({ run }) => runName(run),
-	});
-	const selectedRuns = runs.filter((run) => selectedKeys.has(runId(run)));
+	const { selection, runActions, selectedRuns, clearSelection } = useRunSelection(shown, rows);
 
 	const columns: TableColumn<RunItem>[] = [
 		{
@@ -447,9 +525,7 @@ export function RunsTimeline({
 		},
 		{
 			key: 'actions',
-			header: (
-				<BulkMenu runs={selectedRuns} onRemoveMissing={onRemoveMissing} onDone={() => setSelectedKeys(new Set())} />
-			),
+			header: <BulkMenu runs={selectedRuns} onRemoveMissing={onRemoveMissing} onDone={clearSelection} />,
 			width: pixel(48),
 			align: 'end',
 			renderCell: ({ run }) => {
@@ -527,7 +603,7 @@ export function RunsTimeline({
 								}
 							}
 							// Actions only apply to runs the search shows
-							setSelectedKeys(new Set());
+							clearSelection();
 						}}
 						label="Search runs"
 						placeholder="Search by match, event, date, or file"
@@ -544,7 +620,7 @@ export function RunsTimeline({
 						data={windowed}
 						idKey="key"
 						columns={columns}
-						plugins={{ selection, days, windowing, runAttribute }}
+						plugins={{ selection, days, windowing, runActions }}
 						density="compact"
 						textOverflow="truncate"
 						hasHover
