@@ -16,9 +16,38 @@
 	&[data-animation] {
 		transition: inline-size calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move);
 	}
-	/* The main area moves below the title bar's strip before the sidebar collapses */
-	&[data-animation='enter-strip'] {
-		inline-size: var(--sidebar-width);
+	/* macOS animates the main area's visible bounds instead of the space reserved here. */
+	[data-sidebar-layout] & {
+		inline-size: var(--sidebar-layout-width);
+		transition: none;
+	}
+}
+
+[data-sidebar-layout='expanded'] {
+	--sidebar-layout-width: var(--sidebar-width);
+}
+[data-sidebar-layout='collapsed'] {
+	--sidebar-layout-width: var(--sidebar-width-icon);
+}
+/* Resolve the lengths to pixels for the main area's scale calculation. */
+@property --sidebar-width-change {
+	syntax: '<length>';
+	inherits: false;
+	initial-value: 0px;
+}
+@property --title-bar-strip-offset {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
+}
+[data-sidebar-motion] {
+	--sidebar-width-change: calc(var(--sidebar-width) - var(--sidebar-width-icon));
+
+	transform-origin: right bottom;
+	transition: scale calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move);
+
+	&:is([data-sidebar-motion='enter-strip'], [data-sidebar-motion='leave-strip']) {
+		transition-duration: calc(var(--duration-fast) * var(--motion-scale));
 	}
 }
 

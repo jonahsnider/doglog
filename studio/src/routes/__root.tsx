@@ -3,7 +3,7 @@ import * as stylex from '@stylexjs/stylex';
 import { Outlet, createRootRoute, useMatches } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import FileQuestionMarkIcon from 'lucide-react/icons/file-question-mark';
 import { frameStyles as styles } from '@/app-frame-styles';
 import { useGlobalShortcuts } from '@/commands/app-commands';
@@ -23,8 +23,8 @@ import { embedded } from '@/embed/mode';
 import { useEmbedParts } from '@/embed/options';
 import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
 import { useMobileLayout } from '@/lib/mobile-layout';
-import { useTitleBarStrip } from '@/desktop/title-bar';
-import { requestSidebarToggle, sidebarAnimationStore } from '@/sidebar/sidebar';
+import { overlayTitleBar, useTrafficLights } from '@/desktop/title-bar';
+import { requestSidebarToggle, sidebarAnimationStore, sidebarCollapsedStore } from '@/sidebar/sidebar';
 import { queryClient } from '@/storage/listing';
 import { TimelineBar } from '@/timeline/timeline-bar';
 import { useWindowTitle } from '@/window-title';
@@ -102,6 +102,39 @@ function BottomBar() {
 	);
 }
 
+/** Keeps the macOS main area at its last settled size while its visible bounds follow the sidebar and title bar. */
+function useSidebarLayout() {
+	const trafficLights = useTrafficLights();
+	const animation = useSelector(sidebarAnimationStore);
+	const collapsed = useSelector(sidebarCollapsedStore);
+	const motion = overlayTitleBar && animation !== 'peek' && animation !== 'unpeek' ? animation : undefined;
+	const [layoutCollapsed, setLayoutCollapsed] = useState(collapsed);
+	if (!motion && layoutCollapsed !== collapsed) {
+		setLayoutCollapsed(collapsed);
+	}
+	const layoutStrip = trafficLights && layoutCollapsed;
+	const mainRef = useRef<HTMLElement>(null);
+	useLayoutEffect(() => {
+		const main = mainRef.current!;
+		if (!motion) {
+			main.style.removeProperty('scale');
+			return;
+		}
+		// Move only the visible bounds until the last step ends; resizing the panes on every frame stalls WebKit.
+		const style = getComputedStyle(main);
+		const widthChange = Number(motion === 'collapse') - Number(layoutCollapsed);
+		const heightChange = Number(layoutStrip) - Number(trafficLights && motion !== 'leave-strip');
+		const widthShift = Number(style.getPropertyValue('--sidebar-width-change').replace('px', ''));
+		const heightShift = Number(style.getPropertyValue('--title-bar-strip-offset').replace('px', ''));
+		const x = 1 + (widthChange * widthShift) / (main.offsetWidth || 1);
+		const y = 1 + (heightChange * heightShift) / (main.offsetHeight || 1);
+		main.style.scale = `${x} ${y}`;
+	}, [layoutCollapsed, layoutStrip, motion, trafficLights]);
+
+	const layout = overlayTitleBar ? (layoutCollapsed ? 'collapsed' : 'expanded') : undefined;
+	return { layout, layoutStrip, mainRef, motion };
+}
+
 function RootLayout() {
 	useGlobalShortcuts();
 	useWindowTitle();
@@ -111,8 +144,7 @@ function RootLayout() {
 	const dashboard = route === '/dashboards/$dashboardId';
 	// Dashboards and Tuning lay out their own panes and entry browser on the frame, other pages are one container
 	const panes = dashboard || route === '/tuning';
-	const strip = useTitleBarStrip();
-	const animation = useSelector(sidebarAnimationStore);
+	const { layout, layoutStrip, mainRef, motion } = useSidebarLayout();
 	const exporting = useVideoExport() !== undefined;
 	const mobile = useMobileLayout();
 	const pageSwipe = useSwipeToOpen(
@@ -135,16 +167,17 @@ function RootLayout() {
 							data-app-frame=""
 							{...stylex.props(styles.frame, mobile && styles.mobileFrame, !STUDIO_DESKTOP && styles.webFrame)}
 						>
-							<div {...stylex.props(styles.body, mobile && styles.mobileBody)}>
+							<div data-sidebar-layout={layout} {...stylex.props(styles.body, mobile && styles.mobileBody)}>
 								<SidebarSlot inert={exporting} mobile={mobile} hasEntryBrowser={panes} />
 								<main
+									ref={mainRef}
+									data-sidebar-motion={motion}
 									{...pageSwipe}
 									{...stylex.props(
 										styles.main,
 										!panes && styles.page,
 										mobile && (panes ? styles.mobilePanes : styles.mobilePage),
-										strip && (panes ? styles.belowStripPanes : styles.belowStripPage),
-										animation !== undefined && styles.animated,
+										layoutStrip && (panes ? styles.belowStripPanes : styles.belowStripPage),
 									)}
 								>
 									<Outlet />

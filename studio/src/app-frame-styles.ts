@@ -1,4 +1,4 @@
-import { borderVars, colorVars, durationVars, easeVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { borderVars, colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { frameConsts } from './app-frame.stylex';
 
@@ -7,6 +7,7 @@ export const frameStyles = stylex.create({
 	frame: {
 		'--sidebar-width': '17.25rem',
 		'--sidebar-width-icon': '2.625rem',
+		'--title-bar-strip-offset': '2.25rem',
 		display: 'flex',
 		flexDirection: 'column',
 		height: '100svh',
@@ -85,15 +86,9 @@ export const frameStyles = stylex.create({
 	},
 	// Below the title bar's strip, lined up with the rail
 	belowStripPanes: {
-		marginTop: '2.25rem',
+		marginTop: 'var(--title-bar-strip-offset)',
 	},
 	belowStripPage: {
-		marginTop: '2.625rem',
-	},
-	// Moves below the strip before the sidebar collapses, and back up after it expands
-	animated: {
-		transitionDuration: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
-		transitionProperty: 'margin',
-		transitionTimingFunction: easeVars['--ease-move'],
+		marginTop: 'calc(var(--title-bar-strip-offset) + 0.375rem)',
 	},
 });

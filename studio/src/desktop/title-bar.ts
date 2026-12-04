@@ -4,7 +4,7 @@ import { createAtom } from '@tanstack/store';
 import { sidebarAnimationStore, sidebarCollapsedStore } from '@/sidebar/sidebar';
 
 /** Whether the macOS window controls are drawn over the app instead of a title bar, see `titleBarStyle` in `tauri.conf.json` */
-const overlayTitleBar = STUDIO_DESKTOP && navigator.userAgent.includes('Mac');
+export const overlayTitleBar = STUDIO_DESKTOP && navigator.userAgent.includes('Mac');
 
 /** Lets the window be dragged from an element, like a title bar. Buttons and other controls inside it still get clicks. */
 export const dragRegion = overlayTitleBar ? { 'data-tauri-drag-region': 'deep' } : {};
