@@ -8,7 +8,7 @@ import { HTTPException } from 'hono/http-exception';
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import type { ActionCtx } from './_generated/server';
-import type { Change } from './runs';
+import { type Change, maxListed } from './runs';
 
 type AppEnv = { Bindings: { [K in keyof ActionCtx]: ActionCtx[K] }; Variables: Record<never, never> };
 
@@ -181,16 +181,49 @@ const listRuns = createRoute({
 	path: '/v1/runs',
 	operationId: 'listRuns',
 	tags: ['Runs'],
-	summary: "List the team's runs and their files",
+	summary: "List the team's files and the runs they're in, a page at a time",
+	description:
+		"Files come in path order, with the runs they're in. A run whose files span pages is in each of them. Pass `nextCursor` as `cursor` to get the next page, until it's `null`.",
 	middleware: [authenticate] as const,
+	request: {
+		query: z.object({
+			cursor: z.string().optional().openapi({ description: "The previous page's `nextCursor`" }),
+			limit: z.coerce
+				.number()
+				.int()
+				.min(1)
+				.max(maxListed)
+				.default(100)
+				.openapi({ description: `Most files in the page, up to ${maxListed}` }),
+		}),
+	},
 	responses: {
-		200: jsonResponse(z.object({ runs: z.array(run), files: z.array(file) }), "The team's runs and files"),
+		200: jsonResponse(
+			z.object({
+				runs: z.array(run),
+				files: z.array(file),
+				nextCursor: z.string().nullable().openapi({ description: 'Gets the next page, `null` on the last' }),
+			}),
+			"A page of the team's files and their runs",
+		),
+		400: jsonResponse(errorResponse, 'The limit or cursor is invalid'),
 		401: jsonResponse(errorResponse, 'Missing or wrong API key'),
 	},
 });
 
 app.openapi(listRuns, async (c) => {
-	return c.json(await c.env.runQuery(internal.runs.listForTeam, { teamId: c.var.teamId }), 200);
+	const { cursor, limit } = c.req.valid('query');
+	try {
+		return c.json(
+			await c.env.runQuery(internal.runs.listForTeam, { teamId: c.var.teamId, cursor: cursor ?? null, limit }),
+			200,
+		);
+	} catch (error) {
+		if (error instanceof ConvexError) {
+			return c.json(validationError(String(error.data)), 400);
+		}
+		throw error;
+	}
 });
 
 const applyChanges = createRoute({

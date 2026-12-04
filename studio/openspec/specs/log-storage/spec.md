@@ -182,6 +182,38 @@ Cloud SHALL keep the team's runs: which files in storage belong to each run, by 
 - **THEN** Cloud has its file names, start time, duration, and the sync of its stands video
 - **AND** Cloud doesn't have the storage's secret key or what's in its logs and video
 
+### Requirement: Sync only changes
+
+Studio SHALL keep a copy of the team's runs on the device, and after its first sync MUST only read the runs, files, and removals that changed since, so a change costs the same however many runs the team has. Cloud MUST remember removals for 30 days. A device that hasn't synced for longer MUST sync its recent runs again, in pages, and MUST keep showing its old copy until that's done.
+
+#### Scenario: A teammate changes one run
+
+- **GIVEN** the team has 2,000 runs, and a member has the Logs page open
+- **WHEN** a teammate fills in the details of CAPH Q18
+- **THEN** the member's Studio reads CAPH Q18 from Cloud, not the other runs
+
+#### Scenario: Back after the off-season
+
+- **GIVEN** a member last opened Studio 2 months ago
+- **WHEN** they open it again
+- **THEN** Studio syncs the team's recent runs from the start, showing the runs it had until that's done
+
+### Requirement: Recent runs
+
+Studio SHALL only sync the runs with files in this season's and last season's folders, or outside the season folders, so a device doesn't download every season the team has. Studio MUST load older runs when they're needed: a page at a time from the timeline, when a search matches them, and when a link, upload, or change in Files names them. Older runs Studio loaded MUST stay on the device and get changes like recent runs. Searches for older runs MUST match their files' paths.
+
+#### Scenario: A new laptop
+
+- **GIVEN** the team has runs from 2023 to 2027, and it's 2027
+- **WHEN** a member signs in on a new laptop
+- **THEN** the timeline shows the runs from 2026 and 2027, with a button that loads older runs
+
+#### Scenario: Search an old event
+
+- **GIVEN** a member's Studio only has recent runs
+- **WHEN** they search for `CAFR`
+- **THEN** the timeline shows CAFR matches from 2023 too
+
 ### Requirement: Folder layout
 
 Studio SHALL upload each run to its own folder, inside the root folder:
@@ -253,7 +285,7 @@ A camera MAY record several clips of one run. Each clip SHALL be its own video w
 
 ### Requirement: Find changes in storage
 
-Studio SHALL list the storage to find changes made outside Studio and Cloud's API, such as in the provider's console, and save them to Cloud. It MUST list the storage when the Logs page opens, when its window is focused, and after it uploads something. Only a complete listing MUST change the team's runs, and a listing that fails partway MUST NOT change anything.
+Studio SHALL list the storage to find changes made outside Studio and Cloud's API, such as in the provider's console, and save them to Cloud. It MUST list the storage when the Logs page opens, when its window is focused, and after it uploads something, and MUST only compare files in recent runs' folders (see recent runs). Only a complete listing MUST change the team's runs, and a listing that fails partway MUST NOT change anything.
 
 #### Scenario: Listing fails partway
 

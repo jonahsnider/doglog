@@ -43,7 +43,13 @@ Removing a member and replacing the storage's credentials SHALL make a new API k
 
 ### Requirement: Runs and files
 
-The API SHALL let tools list, read, add, change, and remove runs and files: add a file by its path, size, and kind, link it to a run, and set a video's camera, sync, and YouTube link, and a run's details (see the log-storage spec's run details). Run details MUST be optional, since Studio works them out when a member opens the run.
+The API SHALL let tools list, read, add, change, and remove runs and files: add a file by its path, size, and kind, link it to a run, and set a video's camera, sync, and YouTube link, and a run's details (see the log-storage spec's run details). Run details MUST be optional, since Studio works them out when a member opens the run. The API MUST list files a page of at most 500 at a time, with the runs they're in, so no request reads every season of a team's runs.
+
+#### Scenario: List a team's files
+
+- **GIVEN** the team has 2,000 files in storage
+- **WHEN** a tool lists them through the API
+- **THEN** it gets them a page at a time, each with the runs its files are in and a cursor for the next page
 
 #### Scenario: Upload a match video
 

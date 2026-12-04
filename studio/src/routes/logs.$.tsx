@@ -10,6 +10,7 @@ import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state'
 import { logLinkTarget } from '@/link-previews/log-link-preview';
 import { openLinkInDesktop } from '@/lib/studio-links';
 import { type CloudRuns, useCloudRuns } from '@/storage/cloud-runs';
+import { fetchRunsAt } from '@/storage/cloud-runs-fetch';
 import { type Listing, canReach, useListing } from '@/storage/listing';
 import { openRun } from '@/storage/open-run';
 import { cloudRuns } from '@/storage/runs';
@@ -91,7 +92,14 @@ function OpenLogLink({ target }: { target: string }) {
 	const listing = useListing();
 	const cloud = useCloudRuns();
 	const navigate = useNavigate();
-	const found = listing.data && cloud && resolve(cloud, listing.data, target);
+	// Older runs aren't on every device, so the runs at the link's path load first
+	const [fetched, setFetched] = useState(false);
+	useEffect(() => {
+		fetchRunsAt(target)
+			.catch(() => {})
+			.finally(() => setFetched(true));
+	}, [target]);
+	const found = fetched && listing.data && cloud ? resolve(cloud, listing.data, target) : undefined;
 	const opened = useRef(false);
 	useEffect(() => {
 		if (found?.type !== 'run' || opened.current) {
@@ -108,7 +116,7 @@ function OpenLogLink({ target }: { target: string }) {
 	if (listing.error) {
 		return <LogLinkError description={`Couldn’t list your team’s storage: ${listing.error.message}`} />;
 	}
-	if (listing.data && cloud && !found) {
+	if (fetched && listing.data && cloud && !found) {
 		return <LogLinkError description="It was moved or deleted from your team’s storage." />;
 	}
 	if (found?.type === 'folder') {

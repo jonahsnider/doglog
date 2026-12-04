@@ -16,20 +16,63 @@ export interface CloudRuns {
 	files: ListedFile[];
 }
 
+/** How far this device's copy is synced with each of Cloud's tables, by commit timestamp */
+export type SyncPosition = Record<'runs' | 'runFiles' | 'runDeletions', bigint>;
+
+/** The team's runs as Cloud last sent them, and how far they're synced */
+export interface SyncedRuns extends CloudRuns {
+	position: SyncPosition;
+	/** When this device was last caught up with Cloud, in milliseconds since the Unix epoch */
+	syncedAt: number;
+}
+
 /** The team's runs as Cloud last sent them, kept so the Logs page works without reaching Cloud */
-export const cloudRunsStore = createAtom<CloudRuns | undefined>(undefined);
+export const cloudRunsStore = createAtom<SyncedRuns | undefined>(undefined);
 const cacheKey = 'cloud-runs';
 async function loadCached(): Promise<void> {
-	const cached = await get<CloudRuns>(cacheKey, listingCache);
-	if (cached && cloudRunsStore.get() === undefined) {
+	const cached = await get<SyncedRuns | CloudRuns>(cacheKey, listingCache);
+	// Copies from before Studio synced only changes don't say how far they're synced, so they're synced again
+	if (cached && 'position' in cached && cloudRunsStore.get() === undefined) {
 		cloudRunsStore.set(cached);
 	}
 }
-void loadCached();
+/** Resolves once the copy kept on this device is loaded */
+export const cachedCloudRuns = loadCached();
 
-export function setCloudRuns(runs: CloudRuns | undefined): void {
+export function setCloudRuns(runs: SyncedRuns | undefined): void {
 	cloudRunsStore.set(runs);
 	void set(cacheKey, runs, listingCache);
+}
+
+/**
+ * Where recent runs start in path order: last season's folder, ex. `2026/`. Devices sync the runs with files from there
+ * on, which is this season and last in the folder layout, and load others when they're needed. See the log-storage
+ * spec's recent runs.
+ */
+export const recentFrom = () => `${new Date().getFullYear() - 1}/`;
+
+/** Runs, with every file in them, and files that aren't in a run, added to `state` */
+export function withRuns(state: CloudRuns, { runs, files }: Pick<CloudRuns, 'runs' | 'files'>): CloudRuns {
+	if (runs.length + files.length === 0) {
+		return state;
+	}
+	const byId = new Map(state.runs.map((run) => [run.id, run]));
+	const filesById = new Map(state.files.map((file) => [file.id, file]));
+	for (const run of runs) {
+		byId.set(run.id, run);
+	}
+	for (const file of files) {
+		filesById.set(file.id, file);
+	}
+	return { ...state, runs: [...byId.values()], files: [...filesById.values()] };
+}
+
+/** Keep runs Cloud sent for something on this device, ex. older runs, on it from now on */
+export function holdRuns(teamId: string, found: Pick<CloudRuns, 'runs' | 'files'>): void {
+	const current = cloudRunsStore.get();
+	if (current?.teamId === teamId) {
+		setCloudRuns({ ...current, ...withRuns(current, found) });
+	}
 }
 
 /** Changes to the team's runs that Cloud hasn't confirmed, kept after Studio restarts. Shared by every window. */

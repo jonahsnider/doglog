@@ -22,6 +22,7 @@ import { chooseFiles } from '@/storage/choose-files';
 import { type StorageFile, createStorage } from '@/storage/client';
 import { joinPath } from '@/storage/connection';
 import { cloudRunsStore, queueChanges } from '@/storage/cloud-runs';
+import { fetchRunsAt } from '@/storage/cloud-runs-fetch';
 import { isStudioFile } from '@/storage/format';
 import { refreshListing } from '@/storage/listing';
 import { moveChanges } from '@/storage/reconcile';
@@ -130,6 +131,7 @@ function cloudPathsAt(path: string): string[] {
 async function removeEntry(path: string): Promise<void> {
 	try {
 		await storage().remove(path);
+		await fetchRunsAt(path);
 		// Deleted in Studio, so they don't show as missing
 		queueChanges(cloudPathsAt(path).map((file) => ({ type: 'remove', file: { path: file } })));
 	} finally {
@@ -140,6 +142,8 @@ async function removeEntry(path: string): Promise<void> {
 /** Move a file or folder to `to`, and its files in Cloud with it */
 async function moveEntry(from: string, to: string): Promise<void> {
 	await storage().rename(from, to);
+	// Older runs aren't on every device, the ones moving and the ones they join load first
+	await Promise.all([fetchRunsAt(from), fetchRunsAt(to)]);
 	const cloud = cloudRunsStore.get();
 	if (cloud) {
 		const moves = new Map(cloudPathsAt(from).map((path) => [path, to + path.slice(from.length)]));

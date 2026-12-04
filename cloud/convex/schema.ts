@@ -86,8 +86,11 @@ export default defineSchema({
 	}).index('by_team', ['teamId']),
 	// A run in the team's storage, see the log-storage spec. key is what Studio groups the run's files by, so devices
 	// adding files to the same run at once don't make two. The rest are the run's details, unset until someone says.
+	// updatedAt is the commit timestamp of the last change, so devices can sync only what changed. Runs and files from
+	// before it was added don't have one, devices get them when they sync everything.
 	runs: defineTable({
 		teamId: v.id('teams'),
+		updatedAt: v.optional(v.commitTs()),
 		key: v.optional(v.string()),
 		start: v.optional(v.string()),
 		duration: v.optional(v.number()),
@@ -98,7 +101,8 @@ export default defineSchema({
 		teleop: v.optional(v.boolean()),
 	})
 		.index('by_team', ['teamId'])
-		.index('by_team_and_key', ['teamId', 'key']),
+		.index('by_team_and_key', ['teamId', 'key'])
+		.index('by_team_and_updatedAt', ['teamId', 'updatedAt']),
 	// A log or video in a run, by its path in storage. A YouTube video has no path. runId is unset for a file added
 	// through the API without a run, until a member's Studio groups it. missing is set when a complete listing of the
 	// storage didn't have it, and changedAt is when its path last changed, so listings from before don't count.
@@ -113,9 +117,19 @@ export default defineSchema({
 		youtube: v.optional(v.string()),
 		missing: v.optional(v.literal(true)),
 		changedAt: v.number(),
+		updatedAt: v.optional(v.commitTs()),
 	})
 		.index('by_team_and_path', ['teamId', 'path'])
-		.index('by_run', ['runId']),
+		.index('by_run', ['runId'])
+		.index('by_team_and_updatedAt', ['teamId', 'updatedAt'])
+		.searchIndex('search_path', { searchField: 'path', filterFields: ['teamId'] }),
+	// A run or file that was deleted, so devices that synced it remove it too. Kept for a while, see `forgetDeletions`.
+	runDeletions: defineTable({
+		teamId: v.id('teams'),
+		table: v.union(v.literal('runs'), v.literal('runFiles')),
+		id: v.string(),
+		updatedAt: v.commitTs(),
+	}).index('by_team_and_updatedAt', ['teamId', 'updatedAt']),
 	// The team's API key, by its SHA-256 hash. A pending key works once it's confirmed written to storage, which
 	// replaces the current one, see the cloud-api spec.
 	apiKeys: defineTable({

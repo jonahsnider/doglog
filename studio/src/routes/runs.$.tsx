@@ -10,6 +10,7 @@ import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state'
 import { runLinkTarget } from '@/link-previews/log-link-preview';
 import { openLinkInDesktop } from '@/lib/studio-links';
 import { useCloudRuns } from '@/storage/cloud-runs';
+import { fetchRuns } from '@/storage/cloud-runs-fetch';
 import { canReach, useListing } from '@/storage/listing';
 import { openRun } from '@/storage/open-run';
 import { cloudRuns } from '@/storage/runs';
@@ -67,6 +68,18 @@ function OpenRunLink({ id }: { id: string }) {
 	const listing = useListing();
 	const navigate = useNavigate();
 	const run = cloud && cloudRuns(cloud, listing.data).find((candidate) => candidate.id === id);
+	// Older runs aren't on every device, so a link to one loads it first
+	const [fetched, setFetched] = useState(false);
+	const hasCloud = cloud !== undefined;
+	const found = run !== undefined;
+	useEffect(() => {
+		if (!hasCloud || found) {
+			return;
+		}
+		fetchRuns([id])
+			.catch(() => {})
+			.finally(() => setFetched(true));
+	}, [found, hasCloud, id]);
 	const opened = useRef(false);
 	useEffect(() => {
 		if (!run || opened.current) {
@@ -80,7 +93,7 @@ function OpenRunLink({ id }: { id: string }) {
 		void open();
 	}, [navigate, run]);
 
-	if (cloud && !run) {
+	if (cloud && !run && fetched) {
 		return <RunLinkError description="It was removed from your team’s runs, or it’s from another team." />;
 	}
 	return <Opening />;

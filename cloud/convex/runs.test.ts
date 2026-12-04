@@ -1,7 +1,9 @@
 import { registerCore, sessionIdentity } from '@convex-dev/auth/test';
+import type { FunctionReturnType } from 'convex/server';
 import { convexTest, type TestConvex } from 'convex-test';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
 import { api, components } from './_generated/api';
+import type { ListedFile, ListedRun } from './runs';
 import schema from './schema';
 
 const modules = import.meta.glob('./**/*.ts');
@@ -41,7 +43,50 @@ async function setupTeam() {
 		});
 		return ctx.db.insert('memberships', { userId: member.userId, teamId, role: 'member' });
 	});
-	return { t, admin, member, memberId, outsider };
+	return { t, admin, member, memberId, outsider, teamId };
+}
+
+type Client = Awaited<ReturnType<typeof signIn>>['client'];
+
+/**
+ * Follows the team's runs through `changes` like Studio does: each call gets what changed since the last, a page of
+ * one at a time, and returns every run and file. `null` outside a team.
+ */
+function follow(client: Client) {
+	const runs = new Map<string, ListedRun>();
+	const files = new Map<string, ListedFile>();
+	const after: { runs?: bigint; runFiles?: bigint; runDeletions?: bigint } = {};
+	return async () => {
+		for (const table of ['runs', 'runFiles', 'runDeletions'] as const) {
+			let cursor: string | null = null;
+			for (;;) {
+				const page: FunctionReturnType<typeof api.runs.changes> = await client.query(api.runs.changes, {
+					table,
+					after: after[table],
+					paginationOpts: { numItems: 1, cursor },
+					snapshot: true,
+				});
+				if (!page) {
+					return null;
+				}
+				for (const run of page.runs) {
+					runs.set(run.id, run);
+				}
+				for (const file of page.files) {
+					files.set(file.id, file);
+				}
+				for (const deletion of page.deletions) {
+					(deletion.table === 'runs' ? runs : files).delete(deletion.id);
+				}
+				if (page.isDone) {
+					after[table] = page.snapshotTs;
+					break;
+				}
+				cursor = page.continueCursor;
+			}
+		}
+		return { runs: [...runs.values()], files: [...files.values()] };
+	};
 }
 
 const q18 = 'WPILIB_20270313_231204_CAPH_Q18.wpilog';
@@ -57,11 +102,12 @@ test('devices adding files to a run by its key make one run, which goes with its
 		changes: [{ type: 'add', kind: 'log', path: `2027/CAPH/Q18/${hoot}`, size: 50, run }],
 	});
 
-	const listed = await member.client.query(api.runs.list);
+	const sync = follow(member.client);
+	const listed = await sync();
 	expect(listed?.runs).toHaveLength(1);
 	expect(listed?.runs[0]).toMatchObject({ duration: 154.2 });
 	expect(listed?.files.map((file) => file.runId)).toEqual([listed?.runs[0]?.id, listed?.runs[0]?.id]);
-	await expect(outsider.client.query(api.runs.list)).resolves.toBeNull();
+	await expect(follow(outsider.client)()).resolves.toBeNull();
 
 	await admin.client.mutation(api.runs.apply, {
 		changes: [
@@ -69,7 +115,26 @@ test('devices adding files to a run by its key make one run, which goes with its
 			{ type: 'remove', file: { path: `2027/CAPH/Q18/${hoot}` } },
 		],
 	});
-	await expect(member.client.query(api.runs.list)).resolves.toEqual({ runs: [], files: [] });
+	// Devices that synced the run learn it's gone
+	await expect(sync()).resolves.toEqual({ runs: [], files: [] });
+});
+
+test('syncing everything includes runs and files from before changes were tracked', async () => {
+	const { t, admin, teamId } = await setupTeam();
+	await t.run(async (ctx) => {
+		const runId = await ctx.db.insert('runs', { teamId, key: 'q17' });
+		await ctx.db.insert('runFiles', { teamId, runId, kind: 'log', path: '2027/CAPH/Q17/a.wpilog', changedAt: 0 });
+	});
+	const sync = follow(admin.client);
+	expect((await sync())?.files.map((file) => file.path)).toEqual(['2027/CAPH/Q17/a.wpilog']);
+
+	await admin.client.mutation(api.runs.apply, {
+		changes: [{ type: 'add', kind: 'log', path: `2027/CAPH/Q18/${q18}`, size: 100, run: { key: 'q18' } }],
+	});
+	expect((await sync())?.files.map((file) => file.path).toSorted()).toEqual([
+		'2027/CAPH/Q17/a.wpilog',
+		`2027/CAPH/Q18/${q18}`,
+	]);
 });
 
 test('only listings started well after a file changed count it missing, and moving it back finds it', async () => {
@@ -79,7 +144,8 @@ test('only listings started well after a file changed count it missing, and movi
 	await admin.client.mutation(api.runs.apply, {
 		changes: [{ type: 'add', kind: 'video', path, size: 10, run: { key: 'q18' }, camera: 'Stands', offset: -3.42 }],
 	});
-	const missing = async () => (await admin.client.query(api.runs.list))?.files[0]?.missing;
+	const sync = follow(admin.client);
+	const missing = async () => (await sync())?.files[0]?.missing;
 
 	// A listing that started just before the upload doesn't know about it yet
 	await admin.client.mutation(api.runs.apply, { changes: [{ type: 'missing', path, listedAt: Date.now() }] });
@@ -93,7 +159,7 @@ test('only listings started well after a file changed count it missing, and movi
 	await admin.client.mutation(api.runs.apply, {
 		changes: [{ type: 'move', from: path, to: `2027/CAPH/Q19/stands.mp4`, run: { key: 'q19' } }],
 	});
-	const listed = await admin.client.query(api.runs.list);
+	const listed = await sync();
 	expect(listed?.files).toMatchObject([{ path: '2027/CAPH/Q19/stands.mp4', camera: 'Stands', offset: -3.42 }]);
 	expect(listed?.files[0]?.missing).toBeUndefined();
 	expect(listed?.runs.map((run) => run.key)).toEqual(['q19']);
@@ -106,8 +172,8 @@ async function sha256(text: string) {
 
 test('the API key works once it is in storage, until removing a member replaces it', async () => {
 	const { t, admin, member, memberId } = await setupTeam();
-	const request = (key: string, body?: unknown) =>
-		t.fetch(body === undefined ? '/v1/runs' : '/v1/changes', {
+	const request = (key: string, body?: unknown, list = '/v1/runs') =>
+		t.fetch(body === undefined ? list : '/v1/changes', {
 			method: body === undefined ? 'GET' : 'POST',
 			headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
 			body: body === undefined ? undefined : JSON.stringify(body),
@@ -131,7 +197,7 @@ test('the API key works once it is in storage, until removing a member replaces 
 	});
 	expect(refused.status).toBe(400);
 	expect(await refused.json()).toMatchObject({ message: expect.stringContaining('confidence') });
-	expect(await (await request('first')).json()).toMatchObject({ files: [{ camera: 'Stands' }] });
+	expect(await (await request('first')).json()).toMatchObject({ files: [{ camera: 'Stands' }], nextCursor: null });
 
 	await admin.client.mutation(api.teams.removeMember, { membershipId: memberId });
 	await expect(admin.client.query(api.apiKeys.needed)).resolves.toBe(true);
@@ -141,4 +207,69 @@ test('the API key works once it is in storage, until removing a member replaces 
 	await admin.client.mutation(api.apiKeys.confirm, { id: second });
 	expect((await request('first')).status).toBe(401);
 	expect((await request('second')).status).toBe(200);
+});
+
+test('the API lists files a page at a time, with the runs they are in', async () => {
+	const { t, admin } = await setupTeam();
+	const key = await admin.client.mutation(api.apiKeys.propose, { hash: await sha256('key') });
+	await admin.client.mutation(api.apiKeys.confirm, { id: key });
+	const list = async (query: string) => t.fetch(`/v1/runs${query}`, { headers: { Authorization: 'Bearer key' } });
+	const paths = ['2027/CAPH/Q17/a.wpilog', '2027/CAPH/Q18/b.wpilog', '2027/CAPH/Q18/c.mp4'];
+	await admin.client.mutation(api.runs.apply, {
+		changes: paths.map((path) => ({
+			type: 'add' as const,
+			kind: path.endsWith('.mp4') ? ('video' as const) : ('log' as const),
+			path,
+			size: 1,
+			run: { key: path.split('/').slice(0, 3).join('/') },
+		})),
+	});
+
+	const first = await (await list('?limit=2')).json();
+	expect(first.files.map((file: { path: string }) => file.path)).toEqual(paths.slice(0, 2));
+	expect(first.runs.map((run: { key: string }) => run.key)).toEqual(['2027/CAPH/Q17', '2027/CAPH/Q18']);
+	const second = await (await list(`?limit=2&cursor=${encodeURIComponent(first.nextCursor)}`)).json();
+	// Q18 has files on both pages, so it's on both
+	expect(second).toMatchObject({ files: [{ path: paths[2] }], runs: [{ key: '2027/CAPH/Q18' }], nextCursor: null });
+
+	expect((await list('?limit=501')).status).toBe(400);
+	expect((await list('?cursor=nope')).status).toBe(400);
+});
+
+test('pages of files by path come as whole runs, and runs load by ID', async () => {
+	const { admin, outsider } = await setupTeam();
+	await admin.client.mutation(api.runs.apply, {
+		changes: [
+			{ type: 'add', kind: 'log', path: '2025/CAPH/Q1/a.wpilog', size: 1, run: { key: 'old' } },
+			// A run whose files are on both sides of where recent runs start
+			{ type: 'add', kind: 'log', path: '2025/CAPH/Q2/b.wpilog', size: 1, run: { key: 'split' } },
+			{ type: 'add', kind: 'video', path: '2026/CAPH/Q2/c.mp4', size: 1, run: { key: 'split' } },
+			{ type: 'add', kind: 'log', path: '2026/CAPH/Q3/d.wpilog', size: 1, run: { key: 'recent' } },
+		],
+	});
+	const recent = await admin.client.query(api.runs.page, {
+		from: '2026/',
+		order: 'asc',
+		paginationOpts: { numItems: 10, cursor: null },
+	});
+	expect(recent?.runs.map((run) => run.key).toSorted()).toEqual(['recent', 'split']);
+	// Its run comes with every file, including the one before 2026
+	expect(recent?.files.map((file) => file.path).toSorted()).toEqual([
+		'2025/CAPH/Q2/b.wpilog',
+		'2026/CAPH/Q2/c.mp4',
+		'2026/CAPH/Q3/d.wpilog',
+	]);
+
+	const older = await admin.client.query(api.runs.page, {
+		to: '2026/',
+		order: 'desc',
+		paginationOpts: { numItems: 1, cursor: null },
+	});
+	expect(older).toMatchObject({ runs: [{ key: 'split' }], isDone: false });
+
+	const old = recent?.runs.find((run) => run.key === 'split')?.id;
+	await expect(admin.client.query(api.runs.get, { runs: [old!, 'not-an-id'] })).resolves.toMatchObject({
+		runs: [{ key: 'split' }],
+	});
+	await expect(outsider.client.query(api.runs.get, { runs: [old!] })).resolves.toBeNull();
 });

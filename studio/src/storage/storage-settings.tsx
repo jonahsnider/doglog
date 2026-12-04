@@ -47,6 +47,7 @@ import {
 import { encryptConnection } from '@/storage/connection-crypto';
 import { ProviderIcon } from '@/storage/provider-icon';
 import { useTeamStorage } from '@/storage/team-storage';
+import { type CloudRuns, type ListedFile, useCloudRuns } from '@/storage/cloud-runs';
 import { api } from '../../../cloud/convex/_generated/api.js';
 
 type Kind = S3Provider | 'sftp';
@@ -786,22 +787,21 @@ const styles = stylex.create({
 	selectable: { userSelect: 'text' },
 });
 
-type ListedRuns = NonNullable<FunctionReturnType<typeof api.runs.list>>;
+const exported = (file: ListedFile) => ({
+	kind: file.kind,
+	path: file.path,
+	size: file.size,
+	camera: file.camera,
+	offset: file.offset,
+	youtube: file.youtube,
+	missing: file.missing,
+});
 
 /**
  * Everything Cloud has about the team's runs, by the paths of their files, see the log-storage spec's export runs.
  * Files that aren't in a run yet, ex. ones another tool added without one, are listed on their own.
  */
-function exportRuns({ runs, files }: ListedRuns): Blob {
-	const exported = (file: ListedRuns['files'][number]) => ({
-		kind: file.kind,
-		path: file.path,
-		size: file.size,
-		camera: file.camera,
-		offset: file.offset,
-		youtube: file.youtube,
-		missing: file.missing,
-	});
+function exportRuns({ runs, files }: CloudRuns): Blob {
 	const byRun = groupBy(files, (file) => file.runId);
 	const body = {
 		version: 1,
@@ -822,7 +822,7 @@ function exportRuns({ runs, files }: ListedRuns): Blob {
 }
 
 function ExportRunsButton() {
-	const runs = useQuery(api.runs.list);
+	const runs = useCloudRuns();
 	return (
 		<Button
 			label="Export runs"

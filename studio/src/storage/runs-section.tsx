@@ -1,6 +1,8 @@
 // The team's runs from the sync folder and Cloud on the Logs page, see the log-storage spec's runs timeline and files
 import { Button } from '@astryxdesign/core/Button';
+import { Center } from '@astryxdesign/core/Center';
 import { VStack } from '@astryxdesign/core/Layout';
+import { useSelector } from '@tanstack/react-store';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { useHotkey } from '@tanstack/react-hotkeys';
@@ -19,6 +21,7 @@ import { FilesView } from '@/storage/files-view';
 import { isAddable } from '@/storage/format';
 import { ConfirmCloudDialog } from '@/cloud/confirm-cloud-action';
 import { type Change, queueChanges, useCloudRuns } from '@/storage/cloud-runs';
+import { loadOlderRuns, olderRunsStore, searchRuns } from '@/storage/cloud-runs-fetch';
 import { useCanReachStorage, useListing } from '@/storage/listing';
 import { cloudRuns, mergeRuns, missingFiles } from '@/storage/runs';
 import { uploadLogs, useUploadStatus } from '@/storage/uploads';
@@ -46,6 +49,31 @@ function removeMissing(runs: readonly Run[]): void {
 				file.fileId === undefined ? [] : [{ type: 'remove', file: { id: file.fileId } }],
 			);
 		}),
+	);
+}
+
+/** Finds runs in Cloud that match a search, since older runs aren't on every device. Does nothing without Cloud. */
+const search = (text: string) => void searchRuns(text).catch(() => {});
+
+/** Loads the team's runs from before last season, which aren't on every device, see the log-storage spec's recent runs */
+function OlderRuns() {
+	const { done, loading } = useSelector(olderRunsStore);
+	const cloud = useCloudRuns();
+	if (done || !cloud) {
+		return null;
+	}
+	return (
+		<Center>
+			<Button
+				label="Load older runs"
+				variant="ghost"
+				size="sm"
+				isLoading={loading}
+				onClick={() =>
+					void loadOlderRuns().catch(() => toastManager.add({ type: 'error', title: 'Couldn’t load older runs' }))
+				}
+			/>
+		</Center>
 	);
 }
 
@@ -214,7 +242,9 @@ export function RunsSection({
 						tools={reachable && viewControl}
 						onOpen={open}
 						onRemoveMissing={cloud && setRemoving}
+						onSearch={search}
 					/>
+					<OlderRuns />
 				</div>
 			)}
 		</VStack>

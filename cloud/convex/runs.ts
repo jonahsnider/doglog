@@ -2,7 +2,9 @@
 // shows about them, but never reaches the storage: Studio lists it and works out how files group into runs, and Cloud
 // applies the changes Studio and the team's API key send.
 import { getAuthUserId } from '@convex-dev/auth/server';
+import { type PaginationResult, paginationOptsValidator } from 'convex/server';
 import { ConvexError, type Infer, v } from 'convex/values';
+import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import {
 	type DatabaseReader,
@@ -20,6 +22,8 @@ const listingMargin = 5 * 60 * 1000;
 const maxChanges = 500;
 const maxPathLength = 1024;
 const maxTextLength = 200;
+/** How long Cloud remembers deleted runs and files, devices that haven't synced for longer sync everything again */
+const deletionsKept = 30 * 24 * 60 * 60 * 1000;
 
 const details = v.object({
 	/** When the run started, with its UTC offset, ex. `2027-03-13T16:12:04-07:00` */
@@ -73,6 +77,21 @@ async function getCallerTeam(ctx: QueryCtx): Promise<Id<'teams'> | null> {
 
 function invalid(message: string): never {
 	throw new ConvexError(message);
+}
+
+/** Marks a write to a run or file as a change devices sync */
+const stamp = (ctx: MutationCtx) => ({ updatedAt: ctx.db.vars.commitTs });
+
+/** Delete a file, and remember it was deleted for devices that synced it */
+async function deleteFile(ctx: MutationCtx, file: Doc<'runFiles'>) {
+	await ctx.db.delete('runFiles', file._id);
+	await ctx.db.insert('runDeletions', { teamId: file.teamId, table: 'runFiles', id: file._id, ...stamp(ctx) });
+}
+
+/** Delete a run, and remember it was deleted for devices that synced it */
+async function deleteRunDoc(ctx: MutationCtx, run: Doc<'runs'>) {
+	await ctx.db.delete('runs', run._id);
+	await ctx.db.insert('runDeletions', { teamId: run.teamId, table: 'runs', id: run._id, ...stamp(ctx) });
 }
 
 function checkPath(path: string): void {
@@ -181,13 +200,13 @@ async function resolveRun(ctx: MutationCtx, teamId: Id<'teams'>, ref: RunRef): P
 		.query('runs')
 		.withIndex('by_team_and_key', (q) => q.eq('teamId', teamId).eq('key', ref.key))
 		.first();
-	return existing?._id ?? ctx.db.insert('runs', { teamId, key: ref.key });
+	return existing?._id ?? ctx.db.insert('runs', { teamId, key: ref.key, ...stamp(ctx) });
 }
 
 async function setDetails(ctx: MutationCtx, runId: Id<'runs'>, value: Infer<typeof details>) {
 	const changes = Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined));
 	if (Object.keys(changes).length > 0) {
-		await ctx.db.patch('runs', runId, changes);
+		await ctx.db.patch('runs', runId, { ...changes, ...stamp(ctx) });
 	}
 }
 
@@ -220,6 +239,7 @@ export async function applyChanges(ctx: MutationCtx, teamId: Id<'teams'>, change
 						missing: undefined,
 						changedAt: now,
 						...(runId ? { runId } : {}),
+						...stamp(ctx),
 					});
 				} else {
 					await ctx.db.insert('runFiles', {
@@ -229,6 +249,7 @@ export async function applyChanges(ctx: MutationCtx, teamId: Id<'teams'>, change
 						...(item.path === undefined ? {} : { path: item.path, size: item.size }),
 						...(runId ? { runId } : {}),
 						changedAt: now,
+						...stamp(ctx),
 					});
 				}
 				const target = runId ?? existing?.runId;
@@ -240,7 +261,7 @@ export async function applyChanges(ctx: MutationCtx, teamId: Id<'teams'>, change
 			case 'update': {
 				const file = await getFile(ctx.db, teamId, item.file);
 				if (file) {
-					await ctx.db.patch('runFiles', file._id, videoFields(item));
+					await ctx.db.patch('runFiles', file._id, { ...videoFields(item), ...stamp(ctx) });
 				}
 				break;
 			}
@@ -259,7 +280,7 @@ export async function applyChanges(ctx: MutationCtx, teamId: Id<'teams'>, change
 				// Moving over a file replaces it
 				const replaced = await fileAt(ctx.db, teamId, item.to);
 				if (replaced) {
-					await ctx.db.delete('runFiles', replaced._id);
+					await deleteFile(ctx, replaced);
 					if (replaced.runId) {
 						touched.add(replaced.runId);
 					}
@@ -273,6 +294,7 @@ export async function applyChanges(ctx: MutationCtx, teamId: Id<'teams'>, change
 					missing: undefined,
 					changedAt: now,
 					...(runId ? { runId } : {}),
+					...stamp(ctx),
 				});
 				break;
 			}
@@ -283,28 +305,28 @@ export async function applyChanges(ctx: MutationCtx, teamId: Id<'teams'>, change
 					if (file.runId) {
 						touched.add(file.runId);
 					}
-					await ctx.db.patch('runFiles', file._id, { runId });
+					await ctx.db.patch('runFiles', file._id, { runId, ...stamp(ctx) });
 				}
 				break;
 			}
 			case 'missing': {
 				const file = await fileAt(ctx.db, teamId, item.path);
 				if (file && !file.missing && file.changedAt < item.listedAt - listingMargin) {
-					await ctx.db.patch('runFiles', file._id, { missing: true });
+					await ctx.db.patch('runFiles', file._id, { missing: true, ...stamp(ctx) });
 				}
 				break;
 			}
 			case 'found': {
 				const file = await fileAt(ctx.db, teamId, item.path);
 				if (file?.missing) {
-					await ctx.db.patch('runFiles', file._id, { missing: undefined });
+					await ctx.db.patch('runFiles', file._id, { missing: undefined, ...stamp(ctx) });
 				}
 				break;
 			}
 			case 'remove': {
 				const file = await getFile(ctx.db, teamId, item.file);
 				if (file) {
-					await ctx.db.delete('runFiles', file._id);
+					await deleteFile(ctx, file);
 					if (file.runId) {
 						touched.add(file.runId);
 					}
@@ -314,7 +336,7 @@ export async function applyChanges(ctx: MutationCtx, teamId: Id<'teams'>, change
 			case 'removeRun': {
 				const run = await ctx.db.get('runs', item.run);
 				if (run?.teamId === teamId) {
-					await deleteRun(ctx, run._id);
+					await deleteRun(ctx, run);
 				}
 				break;
 			}
@@ -326,51 +348,216 @@ export async function applyChanges(ctx: MutationCtx, teamId: Id<'teams'>, change
 			.query('runFiles')
 			.withIndex('by_run', (q) => q.eq('runId', runId))
 			.first();
-		if (!file && (await ctx.db.get('runs', runId))) {
-			await ctx.db.delete('runs', runId);
+		const run = file ? null : await ctx.db.get('runs', runId);
+		if (run) {
+			await deleteRunDoc(ctx, run);
 		}
 	}
 }
 
-async function deleteRun(ctx: MutationCtx, runId: Id<'runs'>) {
-	for await (const file of ctx.db.query('runFiles').withIndex('by_run', (q) => q.eq('runId', runId))) {
-		await ctx.db.delete('runFiles', file._id);
+async function deleteRun(ctx: MutationCtx, run: Doc<'runs'>) {
+	for await (const file of ctx.db.query('runFiles').withIndex('by_run', (q) => q.eq('runId', run._id))) {
+		await deleteFile(ctx, file);
 	}
-	await ctx.db.delete('runs', runId);
+	await deleteRunDoc(ctx, run);
 }
 
-export type ListedRun = Omit<Doc<'runs'>, '_id' | '_creationTime' | 'teamId'> & { id: Id<'runs'> };
-export type ListedFile = Omit<Doc<'runFiles'>, '_id' | '_creationTime' | 'teamId' | 'changedAt'> & {
+export type ListedRun = Omit<Doc<'runs'>, '_id' | '_creationTime' | 'teamId' | 'updatedAt'> & { id: Id<'runs'> };
+export type ListedFile = Omit<Doc<'runFiles'>, '_id' | '_creationTime' | 'teamId' | 'changedAt' | 'updatedAt'> & {
 	id: Id<'runFiles'>;
 };
+/** A run or file that was deleted */
+export interface ListedDeletion {
+	table: 'runs' | 'runFiles';
+	id: string;
+}
 
-/** Every run and file of a team */
-export async function listRuns(db: DatabaseReader, teamId: Id<'teams'>) {
-	const [runs, files] = await Promise.all([
-		db
-			.query('runs')
-			.withIndex('by_team', (q) => q.eq('teamId', teamId))
-			.collect(),
-		db
-			.query('runFiles')
-			.withIndex('by_team_and_path', (q) => q.eq('teamId', teamId))
-			.collect(),
-	]);
+const listedRun = ({ _id, _creationTime, teamId: _teamId, updatedAt: _updatedAt, ...run }: Doc<'runs'>): ListedRun => ({
+	id: _id,
+	...run,
+});
+const listedFile = ({
+	_id,
+	_creationTime,
+	teamId: _teamId,
+	changedAt: _changedAt,
+	updatedAt: _updatedAt,
+	...file
+}: Doc<'runFiles'>): ListedFile => ({ id: _id, ...file });
+
+/** The commit timestamp a document's change resolved to */
+const committed = (doc: { updatedAt?: unknown } | undefined) =>
+	typeof doc?.updatedAt === 'bigint' ? doc.updatedAt : undefined;
+
+/**
+ * A page of the team's runs, files, or deletions that changed after `after`, a commit timestamp, or of all of them
+ * without it, `null` outside a team. See the log-storage spec's sync only changes. Pages are in commit order, so
+ * something that changes while a device pages through moves past where it's up to and shows up in a later page.
+ *
+ * `last` is the commit timestamp of the page's last change. `snapshotTs`, sent when asked for, is the database time
+ * the page was read at, so a device that read the last page has every change up to it. It's opt-in since it stops
+ * Convex from caching the result, like `Date.now()` does.
+ */
+export const changes = query({
+	args: {
+		table: v.union(v.literal('runs'), v.literal('runFiles'), v.literal('runDeletions')),
+		after: v.optional(v.int64()),
+		paginationOpts: paginationOptsValidator,
+		snapshot: v.optional(v.boolean()),
+	},
+	handler: async (ctx, { table, after, paginationOpts, snapshot }) => {
+		const teamId = await getCallerTeam(ctx);
+		if (!teamId) {
+			return null;
+		}
+		const empty = { runs: [] as ListedRun[], files: [] as ListedFile[], deletions: [] as ListedDeletion[] };
+		const snapshotTs = snapshot ? ctx.meta.getSnapshotTs() : undefined;
+		const position = <T extends { updatedAt?: unknown }>(result: PaginationResult<T>) => ({
+			isDone: result.isDone,
+			continueCursor: result.continueCursor,
+			last: committed(result.page.at(-1)),
+			snapshotTs,
+		});
+		if (table === 'runs') {
+			const result = await ctx.db
+				.query('runs')
+				.withIndex('by_team_and_updatedAt', (q) =>
+					after === undefined ? q.eq('teamId', teamId) : q.eq('teamId', teamId).gt('updatedAt', after),
+				)
+				.paginate(paginationOpts);
+			return { ...empty, runs: result.page.map(listedRun), ...position(result) };
+		}
+		if (table === 'runFiles') {
+			const result = await ctx.db
+				.query('runFiles')
+				.withIndex('by_team_and_updatedAt', (q) =>
+					after === undefined ? q.eq('teamId', teamId) : q.eq('teamId', teamId).gt('updatedAt', after),
+				)
+				.paginate(paginationOpts);
+			return { ...empty, files: result.page.map(listedFile), ...position(result) };
+		}
+		const result = await ctx.db
+			.query('runDeletions')
+			.withIndex('by_team_and_updatedAt', (q) =>
+				after === undefined ? q.eq('teamId', teamId) : q.eq('teamId', teamId).gt('updatedAt', after),
+			)
+			.paginate(paginationOpts);
+		const deletions = result.page.map(({ table: deleted, id }): ListedDeletion => ({ table: deleted, id }));
+		return { ...empty, deletions, ...position(result) };
+	},
+});
+
+/** Most runs or files a page or search reads at once */
+const maxPage = 200;
+
+/** The runs with every file in them, and the files in `files` that aren't in a run, for devices that hold whole runs */
+async function wholeRuns(
+	db: DatabaseReader,
+	teamId: Id<'teams'>,
+	runIds: Iterable<Id<'runs'>>,
+	files: Doc<'runFiles'>[],
+) {
+	const runs = await Promise.all([...new Set(runIds)].map((id) => db.get('runs', id)));
+	const ours = runs.filter((run): run is Doc<'runs'> => run?.teamId === teamId);
+	const inRuns = await Promise.all(
+		ours.map((run) =>
+			db
+				.query('runFiles')
+				.withIndex('by_run', (q) => q.eq('runId', run._id))
+				.collect(),
+		),
+	);
 	return {
-		runs: runs.map(({ _id, _creationTime, teamId: _teamId, ...run }): ListedRun => ({ id: _id, ...run })),
-		files: files.map(({ _id, _creationTime, teamId: _teamId, changedAt: _changedAt, ...file }): ListedFile => ({
-			id: _id,
-			...file,
-		})),
+		runs: ours.map(listedRun),
+		files: [...files.filter((file) => file.runId === undefined), ...inRuns.flat()].map(listedFile),
 	};
 }
 
-/** The team's runs and their files, `null` outside a team */
-export const list = query({
+const runIdsOf = (files: Doc<'runFiles'>[]) => files.flatMap((file) => (file.runId === undefined ? [] : [file.runId]));
+
+/**
+ * A page of the team's files with paths from `from` up to `to`, as whole runs, `null` outside a team. Devices use it to
+ * sync the runs in recent seasons' folders, and to load others when they're needed. See the log-storage spec's recent
+ * runs. Files without a path, ex. YouTube videos, sort before every path. `snapshotTs` is as in `changes`.
+ */
+export const page = query({
+	args: {
+		from: v.optional(v.string()),
+		to: v.optional(v.string()),
+		order: v.union(v.literal('asc'), v.literal('desc')),
+		paginationOpts: paginationOptsValidator,
+		snapshot: v.optional(v.boolean()),
+	},
+	handler: async (ctx, { from, to, order, paginationOpts, snapshot }) => {
+		const teamId = await getCallerTeam(ctx);
+		if (!teamId) {
+			return null;
+		}
+		const snapshotTs = snapshot ? ctx.meta.getSnapshotTs() : undefined;
+		const result = await ctx.db
+			.query('runFiles')
+			.withIndex('by_team_and_path', (q) => {
+				const team = q.eq('teamId', teamId);
+				if (from === undefined) {
+					return to === undefined ? team : team.lt('path', to);
+				}
+				return to === undefined ? team.gte('path', from) : team.gte('path', from).lt('path', to);
+			})
+			.order(order)
+			.paginate({ ...paginationOpts, numItems: Math.min(paginationOpts.numItems, maxPage) });
+		return {
+			...(await wholeRuns(ctx.db, teamId, runIdsOf(result.page), result.page)),
+			isDone: result.isDone,
+			continueCursor: result.continueCursor,
+			snapshotTs,
+		};
+	},
+});
+
+/** The team's runs with these IDs, with every file in them, `null` outside a team. IDs of no run are left out. */
+export const get = query({
+	args: { runs: v.array(v.string()) },
+	handler: async (ctx, { runs }) => {
+		const teamId = await getCallerTeam(ctx);
+		if (runs.length > maxPage) {
+			invalid(`Ask for at most ${maxPage} runs at once.`);
+		}
+		// Links name runs, so an ID can be anything
+		const ids = runs.flatMap((id) => ctx.db.normalizeId('runs', id) ?? []);
+		return teamId ? wholeRuns(ctx.db, teamId, ids, []) : null;
+	},
+});
+
+/** The team's runs with a file whose path matches `text`, with every file in them, `null` outside a team */
+export const search = query({
+	args: { text: v.string() },
+	handler: async (ctx, { text }) => {
+		const teamId = await getCallerTeam(ctx);
+		if (!teamId) {
+			return null;
+		}
+		const files = await ctx.db
+			.query('runFiles')
+			.withSearchIndex('search_path', (q) => q.search('path', text).eq('teamId', teamId))
+			.take(50);
+		return wholeRuns(ctx.db, teamId, runIdsOf(files), files);
+	},
+});
+
+/** Forget deletions older than `deletionsKept`, a batch at a time */
+export const forgetDeletions = internalMutation({
 	args: {},
 	handler: async (ctx) => {
-		const teamId = await getCallerTeam(ctx);
-		return teamId ? listRuns(ctx.db, teamId) : null;
+		const old = await ctx.db
+			.query('runDeletions')
+			.withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - deletionsKept))
+			.take(1000);
+		for (const deletion of old) {
+			await ctx.db.delete('runDeletions', deletion._id);
+		}
+		if (old.length === 1000) {
+			await ctx.scheduler.runAfter(0, internal.runs.forgetDeletions, {});
+		}
 	},
 });
 
@@ -386,9 +573,30 @@ export const apply = mutation({
 	},
 });
 
+/** Most files the API lists at once */
+export const maxListed = 500;
+
+/**
+ * A page of the team's files in path order, with the runs they're in, for the API. `nextCursor` continues it, `null`
+ * once it's done. A run whose files span pages is in each of them.
+ */
 export const listForTeam = internalQuery({
-	args: { teamId: v.id('teams') },
-	handler: (ctx, { teamId }) => listRuns(ctx.db, teamId),
+	args: { teamId: v.id('teams'), cursor: v.union(v.string(), v.null()), limit: v.number() },
+	handler: async (ctx, { teamId, cursor, limit }) => {
+		const page = ctx.db
+			.query('runFiles')
+			.withIndex('by_team_and_path', (q) => q.eq('teamId', teamId))
+			.paginate({ cursor, numItems: Math.min(limit, maxListed) });
+		// Cursors come from the API's callers, so one that isn't from a page is their mistake
+		const result = await page.catch(() => invalid('Invalid cursor, use `nextCursor` from the previous page.'));
+		const runIds = [...new Set(result.page.flatMap((file) => (file.runId === undefined ? [] : [file.runId])))];
+		const runs = await Promise.all(runIds.map((id) => ctx.db.get('runs', id)));
+		return {
+			runs: runs.flatMap((run) => (run ? [listedRun(run)] : [])),
+			files: result.page.map(listedFile),
+			nextCursor: result.isDone ? null : result.continueCursor,
+		};
+	},
 });
 
 export const applyForTeam = internalMutation({
@@ -403,5 +611,10 @@ export async function deleteTeamRuns(ctx: MutationCtx, teamId: Id<'teams'>) {
 	}
 	for await (const file of ctx.db.query('runFiles').withIndex('by_team_and_path', (q) => q.eq('teamId', teamId))) {
 		await ctx.db.delete('runFiles', file._id);
+	}
+	for await (const deletion of ctx.db
+		.query('runDeletions')
+		.withIndex('by_team_and_updatedAt', (q) => q.eq('teamId', teamId))) {
+		await ctx.db.delete('runDeletions', deletion._id);
 	}
 }

@@ -11,6 +11,7 @@
 import type * as apiKeys from "../apiKeys.js";
 import type * as auth from "../auth.js";
 import type * as cloudDashboards from "../cloudDashboards.js";
+import type * as crons from "../crons.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
 import type * as pairings from "../pairings.js";
@@ -30,6 +31,7 @@ declare const fullApi: ApiFromModules<{
   apiKeys: typeof apiKeys;
   auth: typeof auth;
   cloudDashboards: typeof cloudDashboards;
+  crons: typeof crons;
   http: typeof http;
   invites: typeof invites;
   pairings: typeof pairings;

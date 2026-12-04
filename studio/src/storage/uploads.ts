@@ -15,7 +15,8 @@ import { type UploadSource, createStorage } from '@/storage/client';
 import { joinPath } from '@/storage/connection';
 import { type Listing, canReach, listingQuery, queryClient, refreshListing, storedLogs } from '@/storage/listing';
 import { isAddable, isLogFileName, isVideoFile, unsortedFolder } from '@/storage/format';
-import { type Change, cloudRunsStore, queueChanges } from '@/storage/cloud-runs';
+import { type Change, cloudRunsStore, queueChanges, recentFrom } from '@/storage/cloud-runs';
+import { fetchRunsAt } from '@/storage/cloud-runs-fetch';
 import { type RunRef, groupFiles } from '@/storage/reconcile';
 import { logDetails, summarizeLog } from '@/storage/run-details';
 import { writePoster } from '@/storage/video-files';
@@ -289,6 +290,12 @@ async function uploadOnce(): Promise<number> {
 	const storage = createStorage(team.connection);
 	// Logs uploaded together group with each other, ex. a HOOT log with the robot log it overlaps. A log Cloud already
 	// has, ex. a bigger copy replacing a smaller one, stays in its run.
+	// Older runs aren't on every device, so ones in the folders logs upload to load first
+	const from = recentFrom();
+	const folders = new Set(
+		uploads.flatMap((upload) => (upload.path < from ? [upload.path.split('/').slice(0, -1).join('/')] : [])),
+	);
+	await Promise.all([...folders].map((folder) => fetchRunsAt(folder).catch(() => {})));
 	const cloud = cloudRunsStore.get();
 	const known = cloud?.teamId === team.teamId ? cloud : { teamId: team.teamId, runs: [], files: [] };
 	const inCloud = new Set(known.files.map((file) => file.path));

@@ -303,6 +303,7 @@ export function RunsTimeline({
 	tools,
 	onOpen,
 	onRemoveMissing,
+	onSearch,
 }: {
 	runs: readonly Run[];
 	hasStorage: boolean;
@@ -313,6 +314,8 @@ export function RunsTimeline({
 	onOpen: (run: Run) => void;
 	/** Remove runs' missing files from Cloud, after confirming */
 	onRemoveMissing?: (runs: Run[]) => void;
+	/** Find runs that match text searched for, which aren't here yet */
+	onSearch?: ((text: string) => void) | undefined;
 }) {
 	const events = [...new Set(runs.flatMap((run) => (run.event === undefined ? [] : [run.event])))].toSorted();
 	const { config, applyFilters } = usePowerSearchConfig([
@@ -505,6 +508,12 @@ export function RunsTimeline({
 						filters={filters}
 						onChange={(changed) => {
 							setFilters(changed);
+							for (const { field, value } of changed) {
+								const texts = value.type === 'string' || value.type === 'string_list' ? [value.value].flat() : [];
+								for (const text of field === 'text' || field === 'files' ? texts : []) {
+									onSearch?.(text);
+								}
+							}
 							// Actions only apply to runs the search shows
 							setSelectedKeys(new Set());
 						}}
