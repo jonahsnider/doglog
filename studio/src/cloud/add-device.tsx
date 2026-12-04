@@ -88,6 +88,7 @@ export function PasteLink() {
 		} catch {
 			url = undefined;
 		}
+		// react-doctor-disable-next-line react-doctor/url-prefilled-privileged-action -- Opens the invite like its link does, joining still takes a click and Cloud checks the invite
 		const invite = url?.searchParams.get('invite') ?? undefined;
 		const secret = url && linkSecret(url.hash);
 		if (url?.pathname !== '/cloud' || (invite === undefined && secret === undefined)) {
