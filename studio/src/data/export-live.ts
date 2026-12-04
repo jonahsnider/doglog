@@ -1,13 +1,14 @@
-import { detectPlatform, type Hotkey } from '@tanstack/react-hotkeys';
+import { detectPlatform } from '@tanstack/react-hotkeys';
 import { invoke } from '@tauri-apps/api/core';
 import { save } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
+import { shortcuts } from '@/commands/shortcuts';
 import { toastManager } from '@/components/toast';
 import { getLiveRecording } from '@/data/recording';
 import { downloadFile } from '@/lib/download-file';
 
 /** Exports like saving in other apps, on the web too since saving the page isn't useful */
-export const exportLiveShortcut = 'Mod+S' satisfies Hotkey;
+export const exportLiveShortcut = shortcuts.exportLive;
 
 /** Whether the live session has data to export, it has none until it first connects */
 export function canExportLive(): boolean {

@@ -1,52 +1,65 @@
-import { detectPlatform, getKeyStateTracker, type Hotkey, matchesHeldModifiers } from '@tanstack/react-hotkeys';
+import {
+	detectPlatform,
+	getKeyStateTracker,
+	type Hotkey,
+	type HotkeyChord,
+	matchesHeldModifiers,
+} from '@tanstack/react-hotkeys';
 import { useSelector } from '@tanstack/react-store';
 import { useDebounceValue } from 'usehooks-ts';
-import { updateShortcut } from '@/updater';
+import menuCommands from './menu-commands.json';
 
 const desktop = STUDIO_DESKTOP;
-/** macOS already uses ⌘W for its default Close Window menu item, so the desktop-only shortcuts are menu items there */
+/** The macOS menu handles the primary shortcuts for its commands */
 export const nativeMenu = desktop && detectPlatform() === 'mac';
+
+function menuShortcut(command: { shortcut: string }): HotkeyChord {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- JSON imports widen the shortcut literals to string
+	return command.shortcut as HotkeyChord;
+}
 
 /** Browsers reserve the ⌘ versions of these, so the web app only has the Alt versions */
 export const shortcuts = {
-	newWindow: 'Mod+N',
-	newDashboard: desktop ? 'Mod+T' : 'Alt+T',
-	close: desktop ? 'Mod+W' : 'Alt+W',
-	closeDashboard: desktop ? 'Mod+Shift+W' : 'Alt+Shift+W',
-	reopenDashboard: desktop ? 'Mod+Shift+T' : 'Alt+Shift+T',
-	copyDashboardLink: 'Mod+Shift+C',
+	newWindow: menuShortcut(menuCommands.newWindow),
+	newDashboard: desktop ? menuShortcut(menuCommands.newDashboard) : 'Alt+T',
+	close: desktop ? menuShortcut(menuCommands.close) : 'Alt+W',
+	closeDashboard: desktop ? menuShortcut(menuCommands.closeDashboard) : 'Alt+Shift+W',
+	reopenDashboard: desktop ? menuShortcut(menuCommands.reopenDashboard) : 'Alt+Shift+T',
+	copyDashboardLink: menuShortcut(menuCommands.copyDashboardLink),
 	copyDashboardImage: 'Mod+C',
-	exportVideo: 'Mod+R',
-	settings: desktop ? 'Mod+,' : 'Alt+,',
-	logs: desktop ? 'Mod+L' : 'Alt+L',
-	back: desktop ? 'Mod+[' : 'Alt+[',
-	forward: desktop ? 'Mod+]' : 'Alt+]',
-	connect: 'Mod+K',
-	splitRight: 'Mod+D',
-	splitDown: 'Mod+Shift+D',
+	exportVideo: menuShortcut(menuCommands.exportVideo),
+	settings: desktop ? menuShortcut(menuCommands.settings) : 'Alt+,',
+	logs: desktop ? menuShortcut(menuCommands.logs) : 'Alt+L',
+	back: desktop ? menuShortcut(menuCommands.back) : 'Alt+[',
+	forward: desktop ? menuShortcut(menuCommands.forward) : 'Alt+]',
+	connect: menuShortcut(menuCommands.connect),
+	splitRight: menuShortcut(menuCommands.splitRight),
+	splitDown: menuShortcut(menuCommands.splitDown),
 	splitLeft: 'Mod+Shift+ArrowLeft',
 	splitUp: 'Mod+Shift+ArrowUp',
-	splitBestFit: 'Mod+Enter',
-	zoom: 'Mod+Shift+Enter',
-	zoomInPage: 'Mod+=',
-	zoomOutPage: 'Mod+-',
-	resetPageZoom: 'Mod+0',
-	editEntries: 'Mod+E',
-	openLog: 'Mod+O',
-	openLogUrl: 'Mod+Shift+O',
+	splitBestFit: menuShortcut(menuCommands.splitBestFit),
+	zoom: menuShortcut(menuCommands.zoom),
+	zoomInPage: menuShortcut(menuCommands.zoomInPage),
+	zoomOutPage: menuShortcut(menuCommands.zoomOutPage),
+	resetPageZoom: menuShortcut(menuCommands.resetPageZoom),
+	editEntries: menuShortcut(menuCommands.editEntries),
+	openLog: menuShortcut(menuCommands.openLog),
+	openLogUrl: menuShortcut(menuCommands.openLogUrl),
+	exportLive: menuShortcut(menuCommands.exportLive),
 	save: 'Mod+S',
-	undo: 'Mod+Z',
-	redo: 'Mod+Shift+Z',
-	toggleSidebar: 'Mod+B',
-	toggleEntryBrowser: 'Mod+Alt+B',
-	keyboardShortcuts: 'Mod+/',
-	commandPalette: 'Mod+P',
-	findInConsole: 'Mod+F',
+	undo: menuShortcut(menuCommands.undo),
+	redo: menuShortcut(menuCommands.redo),
+	toggleSidebar: menuShortcut(menuCommands.toggleSidebar),
+	toggleEntryBrowser: menuShortcut(menuCommands.toggleEntryBrowser),
+	keyboardShortcuts: menuShortcut(menuCommands.keyboardShortcuts),
+	commandPalette: menuShortcut(menuCommands.commandPalette),
+	findInConsole: menuShortcut(menuCommands.findInConsole),
 	searchEntries: '/',
 	searchRuns: 'Mod+F',
 	showRuns: 'R',
 	showFiles: 'F',
-	update: updateShortcut,
+	// Some browsers reserve the Mod version for Read Aloud.
+	update: desktop ? menuShortcut(menuCommands.update) : 'Alt+Shift+U',
 } as const satisfies Record<string, Hotkey>;
 
 /** Windows and Linux also redo with Ctrl+Y */

@@ -1,8 +1,8 @@
 import { embedded } from '@/embed/mode';
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
-import type { Hotkey } from '@tanstack/react-hotkeys';
 import { createElement } from 'react';
+import { shortcuts } from '@/commands/shortcuts';
 import { toastManager, type ToastOptions } from '@/components/toast';
 import { findDesktopUpdate } from '@/desktop/updater';
 import { installedReleaseChannel, settingsStore } from '@/settings';
@@ -33,9 +33,6 @@ const downloadPercentStore = createAtom<number | undefined>(undefined);
 /** Every update toast shares this ID, so checking or installing again replaces the one that's shown */
 const updateToastId = 'update';
 
-/** Checks for a newer version, then downloads it and restarts into it as it's pressed again. Browsers reserve some ⌘ shortcuts, ex. Edge's Read Aloud, so the web app uses Alt. */
-export const updateShortcut = (STUDIO_DESKTOP ? 'Mod+Shift+U' : 'Alt+Shift+U') satisfies Hotkey;
-
 function showUpdateToast({ title, ...options }: Omit<ToastOptions, 'title'> & { title: string | undefined }): void {
 	toastManager.update(updateToastId, {
 		...options,
@@ -58,7 +55,7 @@ function offerUpdate(update: Update | undefined): void {
 		actionProps: {
 			children: 'Download',
 			onClick: () => void checkOrInstallUpdate(),
-			shortcut: updateShortcut,
+			shortcut: shortcuts.update,
 		},
 		timeout: 0,
 	});
@@ -246,7 +243,7 @@ async function downloadUpdate(update: Update): Promise<void> {
 		actionProps: {
 			children: STUDIO_DESKTOP ? 'Relaunch' : 'Reload',
 			onClick: () => void checkOrInstallUpdate(),
-			shortcut: updateShortcut,
+			shortcut: shortcuts.update,
 		},
 		timeout: 0,
 	});

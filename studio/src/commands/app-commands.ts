@@ -84,6 +84,7 @@ import {
 } from '@/commands/dashboard-commands';
 import { canGoInHistory, goInHistory } from '@/commands/history';
 import { toggleKeyboardShortcutsDialog } from '@/commands/keyboard-shortcuts-dialog-handle';
+import menuCommands from '@/commands/menu-commands.json';
 import { closedStore } from '@/dashboards/dashboards';
 import { canExportLive, exportLive, exportLiveShortcut } from '@/data/export-live';
 import { chooseLog } from '@/data/open-log';
@@ -112,8 +113,6 @@ export interface AppCommand {
 	shortcut?: Hotkey;
 	/** Hotkeys that also run it, even where the macOS menu bar handles `shortcut` */
 	alternates?: readonly Hotkey[];
-	/** Asks for more before it acts, so the macOS menu bar shows `…` after its label */
-	ellipsis?: true;
 	/** Whether this platform has it at all */
 	available?: boolean;
 	/** Its shortcut is handled where it's used instead of app-wide, and the menu bar doesn't show it */
@@ -137,14 +136,14 @@ function reservedAlternate(hotkey: Hotkey): Hotkey[] {
 /** Every command with a shortcut, except ones with `ownHotkey` or `notInMenuBar`, must be in the macOS menu bar, which handles it there */
 export const commands = {
 	newWindow: {
-		label: 'New window',
+		label: menuCommands.newWindow.label,
 		icon: AppWindowIcon,
 		shortcut: shortcuts.newWindow,
 		available: desktop,
 		run: newWindow,
 	},
 	newDashboard: {
-		label: 'New dashboard',
+		label: menuCommands.newDashboard.label,
 		icon: PlusIcon,
 		shortcut: shortcuts.newDashboard,
 		alternates: reservedAlternate('Alt+T'),
@@ -158,7 +157,7 @@ export const commands = {
 		run: () => newComputed(),
 	},
 	close: {
-		label: 'Close pane',
+		label: menuCommands.close.label,
 		icon: XIcon,
 		keywords: desktop ? ['dashboard', 'window'] : ['dashboard'],
 		shortcut: shortcuts.close,
@@ -168,7 +167,7 @@ export const commands = {
 		run: closeFocused,
 	},
 	closeDashboard: {
-		label: 'Close dashboard',
+		label: menuCommands.closeDashboard.label,
 		icon: SquareXIcon,
 		shortcut: shortcuts.closeDashboard,
 		alternates: reservedAlternate('Alt+Shift+W'),
@@ -176,7 +175,7 @@ export const commands = {
 		run: closeCurrentDashboard,
 	},
 	reopenDashboard: {
-		label: 'Reopen closed dashboard',
+		label: menuCommands.reopenDashboard.label,
 		icon: HistoryIcon,
 		shortcut: shortcuts.reopenDashboard,
 		alternates: reservedAlternate('Alt+Shift+T'),
@@ -184,7 +183,7 @@ export const commands = {
 		run: reopenDashboard,
 	},
 	undo: {
-		label: 'Undo',
+		label: menuCommands.undo.label,
 		icon: Undo2Icon,
 		shortcut: shortcuts.undo,
 		ignoreInputs: true,
@@ -192,7 +191,7 @@ export const commands = {
 		run: (router) => undoOrRedo(router, 'undo'),
 	},
 	redo: {
-		label: 'Redo',
+		label: menuCommands.redo.label,
 		icon: Redo2Icon,
 		shortcut: shortcuts.redo,
 		alternates: redoAlternate === undefined ? [] : [redoAlternate],
@@ -202,29 +201,27 @@ export const commands = {
 	},
 	update: {
 		// Like its shortcut, it downloads the update once one is found, then restarts into it
-		label: 'Check for updates',
+		label: menuCommands.update.label,
 		icon: RefreshCwIcon,
 		keywords: ['install', 'version'],
 		shortcut: shortcuts.update,
-		ellipsis: true,
 		run: () => void checkOrInstallUpdate(),
 	},
 	commandPalette: {
-		label: 'Command palette',
+		label: menuCommands.commandPalette.label,
 		icon: SearchIcon,
 		shortcut: shortcuts.commandPalette,
-		ellipsis: true,
 		run: toggleCommandPalette,
 	},
 	keyboardShortcuts: {
-		label: 'Keyboard shortcuts',
+		label: menuCommands.keyboardShortcuts.label,
 		icon: KeyboardIcon,
 		keywords: ['hotkeys', 'keybindings'],
 		shortcut: shortcuts.keyboardShortcuts,
 		run: toggleKeyboardShortcutsDialog,
 	},
 	back: {
-		label: 'Back',
+		label: menuCommands.back.label,
 		icon: ArrowLeftIcon,
 		shortcut: shortcuts.back,
 		alternates: reservedAlternate('Alt+['),
@@ -232,7 +229,7 @@ export const commands = {
 		run: (router) => goInHistory(router, -1),
 	},
 	forward: {
-		label: 'Forward',
+		label: menuCommands.forward.label,
 		icon: ArrowRightIcon,
 		shortcut: shortcuts.forward,
 		alternates: reservedAlternate('Alt+]'),
@@ -240,7 +237,7 @@ export const commands = {
 		run: (router) => goInHistory(router, 1),
 	},
 	logs: {
-		label: 'Logs',
+		label: menuCommands.logs.label,
 		icon: FolderSyncIcon,
 		page: true,
 		shortcut: shortcuts.logs,
@@ -273,23 +270,22 @@ export const commands = {
 		run: (router) => void router.navigate({ to: '/cloud' }),
 	},
 	settings: {
-		label: 'Settings',
+		label: menuCommands.settings.label,
 		icon: SettingsIcon,
 		page: true,
 		keywords: ['preferences'],
 		shortcut: shortcuts.settings,
 		alternates: reservedAlternate('Alt+,'),
-		ellipsis: true,
 		run: openSettings,
 	},
 	toggleSidebar: {
-		label: 'Toggle sidebar',
+		label: menuCommands.toggleSidebar.label,
 		icon: PanelLeftIcon,
 		shortcut: shortcuts.toggleSidebar,
 		run: requestSidebarToggle,
 	},
 	toggleEntryBrowser: {
-		label: 'Toggle entry browser',
+		label: menuCommands.toggleEntryBrowser.label,
 		icon: PanelRightOpenIcon,
 		shortcut: shortcuts.toggleEntryBrowser,
 		passThrough: true,
@@ -306,24 +302,23 @@ export const commands = {
 		run: focusEntrySearch,
 	},
 	findInConsole: {
-		label: 'Find in Console',
+		label: menuCommands.findInConsole.label,
 		icon: TextSearchIcon,
 		keywords: ['search', 'filter', 'messages'],
 		shortcut: shortcuts.findInConsole,
-		ellipsis: true,
 		passThrough: true,
 		canRun: canFindInConsole,
 		run: findInConsole,
 	},
 	splitRight: {
-		label: 'Split right',
+		label: menuCommands.splitRight.label,
 		icon: Columns2Icon,
 		shortcut: shortcuts.splitRight,
 		canRun: (router) => canSplitFocused(router, 'row'),
 		run: (router) => splitFocused(router, 'row'),
 	},
 	splitDown: {
-		label: 'Split down',
+		label: menuCommands.splitDown.label,
 		icon: Rows2Icon,
 		shortcut: shortcuts.splitDown,
 		canRun: (router) => canSplitFocused(router, 'column'),
@@ -350,7 +345,7 @@ export const commands = {
 		run: (router) => splitFocused(router, 'column', true),
 	},
 	splitBestFit: {
-		label: 'Split best fit',
+		label: menuCommands.splitBestFit.label,
 		icon: LayoutGridPlusIcon,
 		keywords: ['auto', 'automatic'],
 		shortcut: shortcuts.splitBestFit,
@@ -358,14 +353,14 @@ export const commands = {
 		run: splitFocusedBestFit,
 	},
 	balanceSplits: {
-		label: 'Balance splits',
+		label: menuCommands.balanceSplits.label,
 		icon: Columns3Icon,
 		keywords: ['equalize', 'evenly', 'reset', 'resize', 'sizes'],
 		canRun: canBalancePanes,
 		run: balancePanes,
 	},
 	zoom: {
-		label: 'Zoom or restore pane',
+		label: menuCommands.zoom.label,
 		icon: Maximize2Icon,
 		keywords: ['maximize'],
 		shortcut: shortcuts.zoom,
@@ -373,7 +368,7 @@ export const commands = {
 		run: toggleFocusedZoom,
 	},
 	zoomInPage: {
-		label: 'Zoom in',
+		label: menuCommands.zoomInPage.label,
 		icon: ZoomInIcon,
 		shortcut: shortcuts.zoomInPage,
 		// A shifted = can reach the webview as either = or +.
@@ -382,14 +377,14 @@ export const commands = {
 		run: () => zoomPage(1),
 	},
 	zoomOutPage: {
-		label: 'Zoom out',
+		label: menuCommands.zoomOutPage.label,
 		icon: ZoomOutIcon,
 		shortcut: shortcuts.zoomOutPage,
 		available: desktop,
 		run: () => zoomPage(-1),
 	},
 	resetPageZoom: {
-		label: 'Actual size',
+		label: menuCommands.resetPageZoom.label,
 		icon: Maximize2Icon,
 		keywords: ['reset', 'zoom', '100%'],
 		shortcut: shortcuts.resetPageZoom,
@@ -397,46 +392,43 @@ export const commands = {
 		run: () => zoomPage(0),
 	},
 	editEntries: {
-		label: 'Edit entries',
+		label: menuCommands.editEntries.label,
 		icon: ListTodoIcon,
 		shortcut: shortcuts.editEntries,
 		canRun: canEditFocusedEntries,
 		run: toggleFocusedEditing,
 	},
 	openLog: {
-		label: 'Open log',
+		label: menuCommands.openLog.label,
 		icon: FolderOpenIcon,
 		keywords: ['wpilog', 'file'],
 		shortcut: shortcuts.openLog,
-		ellipsis: true,
 		run: chooseLog,
 	},
 	openLogUrl: {
-		label: 'Open from URL',
+		label: menuCommands.openLogUrl.label,
 		icon: GlobeIcon,
 		keywords: ['log', 'link'],
 		shortcut: shortcuts.openLogUrl,
-		ellipsis: true,
 		run: openLogUrlPrompt,
 	},
 	exportLive: {
-		label: 'Export live data as WPILOG',
+		label: menuCommands.exportLive.label,
 		icon: DownloadIcon,
 		keywords: ['save'],
 		shortcut: exportLiveShortcut,
-		ellipsis: true,
 		canRun: canExportLive,
 		run: () => void exportLive(),
 	},
 	connect: {
-		label: 'Connect',
+		label: menuCommands.connect.label,
 		icon: RadioTowerIcon,
 		keywords: ['robot', 'simulator', 'live', 'networktables'],
 		shortcut: shortcuts.connect,
 		run: startConnect,
 	},
 	copyDashboardLink: {
-		label: 'Copy dashboard link',
+		label: menuCommands.copyDashboardLink.label,
 		icon: LinkIcon,
 		keywords: ['share', 'url'],
 		shortcut: shortcuts.copyDashboardLink,
@@ -447,7 +439,7 @@ export const commands = {
 		},
 	},
 	copyDashboardImage: {
-		label: 'Copy dashboard image',
+		label: menuCommands.copyDashboardImage.label,
 		icon: ImageIcon,
 		keywords: ['screenshot', 'capture'],
 		shortcut: shortcuts.copyDashboardImage,
@@ -458,11 +450,10 @@ export const commands = {
 		run: copyCurrentDashboardImage,
 	},
 	exportVideo: {
-		label: 'Export dashboard video',
+		label: menuCommands.exportVideo.label,
 		icon: VideoIcon,
 		keywords: ['record', 'capture'],
 		shortcut: shortcuts.exportVideo,
-		ellipsis: true,
 		available: canCapture,
 		canRun: canExportCurrentDashboardVideo,
 		run: exportCurrentDashboardVideo,

@@ -269,7 +269,14 @@ The desktop app SHALL zoom the whole page with ⌘+ or ⌘= and ⌘-, and reset 
 
 ### Requirement: Menu bar
 
-On macOS, the desktop app SHALL show its commands in the menu bar. Each item MUST show its shortcut, except Copy dashboard image, because Copy keeps ⌘C. Menu commands MUST act on the focused window.
+On macOS, the desktop app SHALL show the Studio menu bar before the webview is ready, without showing a default menu first. Webview commands MUST stay disabled until the focused window can receive them. The app MUST update the existing menu in place as commands become available or focus moves between Studio windows. Items with shortcuts MUST display them, except Copy dashboard image, because Copy keeps ⌘C. Menu commands MUST act on the focused window.
+
+#### Scenario: Open the menu while the webview is loading
+
+- **GIVEN** the Studio app has launched on macOS but the webview is still loading
+- **WHEN** the user opens the File menu
+- **THEN** it already lists New Window and Open Log…, both disabled
+- **AND** when the webview is ready, those items become enabled in the same menu
 
 #### Scenario: Open a log from the menu
 

@@ -1,4 +1,6 @@
 mod agent;
+#[cfg(target_os = "macos")]
+mod app_menu;
 mod camera_stream;
 #[cfg(any(target_os = "macos", windows))]
 mod capture;
@@ -388,7 +390,10 @@ pub fn run() -> ExitCode {
         builder.plugin(tauri_plugin_single_instance::init(open_started_window))
     };
     #[cfg(target_os = "macos")]
-    let builder = builder.plugin(tauri_plugin_macos_fps::init());
+    let builder = builder
+        .menu(app_menu::build)
+        .on_menu_event(app_menu::on_action)
+        .plugin(tauri_plugin_macos_fps::init());
     #[cfg(any(target_os = "macos", windows))]
     let builder = builder.append_invoke_initialization_script("\nwindow.__DOGLOG_CAPTURE__ = true;");
     #[cfg(target_os = "macos")]
@@ -441,13 +446,18 @@ pub fn run() -> ExitCode {
                 window_backdrop::set_active(window, *focused);
                 if *focused {
                     new_window::set_focused(window.app_handle(), window.label());
+                    #[cfg(target_os = "macos")]
+                    app_menu::window_changed(window.app_handle(), None);
                 }
             }
             WindowEvent::Destroyed => {
                 let app = window.app_handle();
                 agent::window::close(app, window.label());
                 #[cfg(target_os = "macos")]
-                window_backdrop::remove(window.label());
+                {
+                    window_backdrop::remove(window.label());
+                    app_menu::window_changed(app, Some(window.label()));
+                }
                 #[cfg(any(target_os = "macos", windows))]
                 video::cancel_window_video(app, window.label());
                 camera_stream::cancel_for_window(app, window.label());
@@ -464,6 +474,8 @@ pub fn run() -> ExitCode {
             #[cfg(target_os = "macos")]
             cloud_sign_in::macos::native_passkey,
             set_window_has_source,
+            #[cfg(target_os = "macos")]
+            app_menu::update_app_menu,
             set_crash_report_identity,
             take_opened_link,
             read_file,
