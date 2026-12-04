@@ -32,7 +32,7 @@ import TriangleAlertIcon from 'lucide-react/icons/triangle-alert';
 import type { LucideIcon } from 'lucide-react/types';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { type HTMLAttributes, type ReactNode, useRef, useState } from 'react';
+import { type HTMLAttributes, type ReactNode, type SyntheticEvent, useRef, useState } from 'react';
 import { shortcuts } from '@/commands/commands';
 import { AppActionMenu, AppContextMenu } from '@/components/app-context-menu';
 import { Shortcut } from '@/components/shortcut';
@@ -498,6 +498,18 @@ export function RunsTimeline({
 		},
 	};
 
+	const runActionsAt = (target: Element) => {
+		const id = target.closest<HTMLElement>('[data-run]')?.dataset['run'];
+		const run = id === undefined ? undefined : runs.find((other) => runId(other) === id);
+		return run ? runMenu(run, onRemoveMissing) : [];
+	};
+	const skipEmptyMenu = (event: SyntheticEvent) => {
+		// ContextMenu opens even without entries. Keep the native behavior outside actionable run rows.
+		if (!(event.target instanceof Element) || runActionsAt(event.target).length === 0) {
+			event.stopPropagation();
+		}
+	};
+
 	return (
 		<VStack gap={4}>
 			<HStack gap={2} vAlign="center" wrap="wrap">
@@ -526,15 +538,8 @@ export function RunsTimeline({
 					/>
 				</StackItem>
 			</HStack>
-			<AppContextMenu
-				label="Run actions"
-				items={(target) => {
-					const id = target.closest<HTMLElement>('[data-run]')?.dataset['run'];
-					const run = runs.find((other) => runId(other) === id);
-					return run ? runMenu(run, onRemoveMissing) : [];
-				}}
-			>
-				<div ref={tableBox}>
+			<AppContextMenu label="Run actions" items={runActionsAt}>
+				<div ref={tableBox} onContextMenu={skipEmptyMenu} onTouchStart={skipEmptyMenu}>
 					<Table
 						data={windowed}
 						idKey="key"
