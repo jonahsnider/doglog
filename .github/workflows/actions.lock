@@ -32,6 +32,12 @@ workflows:
         - 'pnpm/setup@v3.2.0'
         - 'voidzero-dev/setup-vp@v1.22.0'
         - 'wpilibsuite/vendor-json-repo@main'
+    '.github/workflows/studio-android.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-java@v6.3.0'
+        - 'google-github-actions/auth@v3.0.0'
+        - 'pnpm/setup@v3.2.0'
+        - 'r0adkll/upload-google-play@v1.1.5'
     '.github/workflows/studio-desktop.yml':
         - 'actions-rust-lang/setup-rust-toolchain@v2.0.1'
         - 'actions/checkout@v7.0.1'
@@ -131,6 +137,11 @@ dependencies:
         uses:
             - 'actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7'
             - 'actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd'
+    'google-github-actions/auth@v3.0.0':
+        ref: 'v3.0.0'
+        commit: 'sha1-7c6bc770dae815cd3e89ee6cdf493a5fab2cc093'
+        owner_id: 71461757
+        repo_id: 407242578
     'googleapis/release-please-action@v5.0.0':
         ref: 'v5.0.0'
         commit: 'sha1-45996ed1f6d02564a971a2fa1b5860e934307cf7'
@@ -156,6 +167,11 @@ dependencies:
         commit: 'sha1-731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1'
         owner_id: 21320719
         repo_id: 1235693694
+    'r0adkll/upload-google-play@v1.1.5':
+        ref: 'v1.1.5'
+        commit: 'sha1-e738b9dd8f2476ea806d921b64aacd24f34515a5'
+        owner_id: 1237372
+        repo_id: 220583833
     'swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0':
         ref: 'v2.9.3'
         commit: 'sha1-d1527c8f67ef9af357290475d4af4b0fab8f12e0'

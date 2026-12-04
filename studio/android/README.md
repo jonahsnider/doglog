@@ -15,14 +15,14 @@ pnpm android:build
 
 Bubblewrap regenerates the Gradle project in the ignored `android/build/` directory. Change `android/twa-manifest.json`, not the generated files. Gradle signs the APK with the local debug key. The site won't trust that key, so the test APK opens in a browser Custom Tab with an address bar. Uninstall the debug APK before installing a copy signed with a release key.
 
-## Prepare a Play release
+## Release on Play
 
-Increment `appVersionCode` for each new Play upload and update `appVersion` in `android/twa-manifest.json`. From `studio/`, generate a release bundle and sign it with the Play upload key:
+Testers get Studio updates from the website, so the Play package only needs a new release when `android/twa-manifest.json` changes. Update `appVersion`, the version name testers see, in the same commit. CI sets `appVersionCode` from the workflow's run number, so leave it at 1. When the change reaches `main`, the `Studio Android` workflow builds the bundle, signs it with the Play upload key, and releases it to internal testing. Check it there, then promote the release to closed testing in Play Console.
 
-```sh
-pnpm android:generate
-android/build/gradlew -p android/build bundleRelease
-"$JAVA_HOME/bin/jarsigner" -keystore "~/keystores/upload-keystore.jks" \
-  -signedjar android/build/doglog-studio.aab \
-  android/build/app/build/outputs/bundle/release/app-release.aab "upload"
-```
+The workflow signs with these repository secrets:
+
+- `ANDROID_UPLOAD_KEYSTORE`: the base64-encoded upload keystore, with the key under the `upload` alias
+- `ANDROID_UPLOAD_KEYSTORE_PASSWORD`: the keystore password
+- `ANDROID_UPLOAD_KEY_PASSWORD`: the `upload` key's password
+
+It uploads as the `play-publisher@doglog-515716.iam.gserviceaccount.com` service account, which has release permissions in Play Console. Workflows on `main` impersonate it through the `github` workload identity pool in the `doglog-515716` Google Cloud project, so no service account key is stored.
