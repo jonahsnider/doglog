@@ -135,10 +135,10 @@ export function DashboardItem({
 	const router = useRouter();
 	// Closed dashboards stay rendered while they slide away, but can't be selected or dragged
 	const present = useIsPresent();
-	// Follows navigations as soon as they start, so the selection changes in the same frame as the list
-	const pathname = useLocation({ select: (location) => location.pathname });
 	const href = `/dashboards/${dashboard.id}`;
-	const active = present && pathname === href;
+	// Follows navigations as soon as they start, so the selection changes in the same frame as the list. Only the
+	// dashboards that open or close re-render.
+	const active = useLocation({ select: (location) => location.pathname === href }) && present;
 	const [renaming, setRenaming] = useState(false);
 	const [landing] = useState(() => (appear ? undefined : dropLanding(dashboard.id)));
 	const copy = useDashboardCopyItems(dashboard, router, active);

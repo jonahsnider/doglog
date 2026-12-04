@@ -1,6 +1,7 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
-import { useParams, useRouter } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { type MouseEvent, useState } from 'react';
+import { currentDashboard } from '@/commands/dashboard-commands';
 import type { MenuAction } from '@/components/app-context-menu';
 import { type Dashboard, deleteDashboards, duplicateDashboards } from '@/dashboards/dashboards';
 import { splitDashboards } from '@/dashboards/panes';
@@ -12,7 +13,6 @@ import { canJoinLayouts } from '@/panes/layout';
  */
 export function useDashboardSelection(dashboards: Dashboard[]) {
 	const router = useRouter();
-	const { dashboardId: openId } = useParams({ strict: false });
 	const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
 	const [anchorId, setAnchorId] = useState<string>();
 	const selected = dashboards.filter((dashboard) => selectedIds.has(dashboard.id));
@@ -32,6 +32,8 @@ export function useDashboardSelection(dashboards: Dashboard[]) {
 
 	/** Handles a click on a dashboard, returns whether it changed the selection instead of opening the dashboard */
 	const click = (event: MouseEvent, dashboard: Dashboard): boolean => {
+		// Read on click rather than subscribed to, so navigating doesn't re-render every dashboard in the sidebar
+		const openId = currentDashboard(router)?.id;
 		if (event.shiftKey) {
 			const all = dashboards.map((other) => other.id);
 			const from = all.indexOf(anchorId ?? openId ?? dashboard.id);
