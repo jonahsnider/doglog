@@ -23,7 +23,7 @@
 	},
 	"devDependencies": {
 		"@doglog/studio": "workspace:*",
-		"convex-test": "0.0.75",
+		"convex-test": "0.0.76",
 		"typescript": "7.1.0-dev.20261202.1",
 		"vite": "catalog:",
 		"vite-plus": "catalog:",
