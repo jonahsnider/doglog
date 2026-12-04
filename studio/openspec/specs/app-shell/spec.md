@@ -251,6 +251,23 @@ Selecting a page or dashboard SHALL mark it as the selected sidebar item right a
 - **AND** selecting it then shows it sooner than selecting it without pointing at it first
 - **AND** moving the pointer or focus away discards what was prepared, unless the dashboard was selected
 
+### Requirement: Selecting on press
+
+A mouse SHALL select a sidebar page or dashboard when its button is pressed, not when it's released, and dragging a dashboard from that press MUST still reorder it. Presses with a modifier key or another button MUST keep their own meaning, ex. selecting several dashboards or opening the context menu. Touches and pens MUST select on release, so they can still scroll the sidebar, and the keyboard MUST still select with Enter.
+
+#### Scenario: Press a dashboard
+
+- **GIVEN** the Logs page is shown
+- **WHEN** the user presses the mouse button on a dashboard in the sidebar
+- **THEN** that dashboard starts opening before the button is released
+
+#### Scenario: Drag a dashboard that isn't open
+
+- **GIVEN** the Logs page is shown
+- **WHEN** the user presses a dashboard in the sidebar and drags it to another spot in its section
+- **THEN** that dashboard opens when it's pressed
+- **AND** it's moved to the spot it's dropped on
+
 ### Requirement: Unknown pages
 
 Opening a URL that matches no page SHALL show a "Page not found" empty state in the main area, with the sidebar still shown and an action that goes back to dashboards. Unknown asset paths, like missing `/assets/*` files, MUST still return a 404 status instead of the app.

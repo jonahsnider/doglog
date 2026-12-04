@@ -4,7 +4,8 @@ import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex';
 import { interactionOverlayStyles } from '@astryxdesign/core/utils/interactionOverlay.stylex';
 import * as stylex from '@stylexjs/stylex';
-import type { ComponentProps, HTMLAttributes, ReactNode } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { type ComponentProps, type HTMLAttributes, type ReactNode, useRef } from 'react';
 import { RouterLink } from '@/components/router-link';
 import { useSidebar } from '@/sidebar/sidebar-context';
 import './sidebar-ui.css';
@@ -136,6 +137,9 @@ export function SidebarMenuButton({
 	...props
 }: SidebarMenuButtonProps) {
 	const { collapsed, isMobile } = useSidebar();
+	const router = useRouter();
+	// Whether the last press opened the link, so the click it ends with doesn't open it again
+	const openedOnPress = useRef(false);
 	const sx = focusOutlineProps.focusVisible(
 		navItemStyles.item,
 		interactionOverlayStyles.backgroundColor,
@@ -161,7 +165,36 @@ export function SidebarMenuButton({
 				{children}
 			</button>
 		) : (
-			<RouterLink ref={ref} href={href} aria-current={isActive ? 'page' : undefined} {...shared}>
+			<RouterLink
+				ref={ref}
+				href={href}
+				aria-current={isActive ? 'page' : undefined}
+				{...shared}
+				// Opens on press like a tab, so the page starts switching before the button is released. Dragging a dashboard
+				// from there still reorders it. Touches open on release so they can scroll the sidebar, and modified clicks
+				// keep their meaning, ex. selecting dashboards. The mobile drawer closes once the page opens, so the release
+				// would land on the page below.
+				onPointerDown={(event) => {
+					props.onPointerDown?.(event);
+					openedOnPress.current =
+						event.pointerType === 'mouse' &&
+						event.button === 0 &&
+						!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) &&
+						!isActive &&
+						!isMobile;
+					if (openedOnPress.current) {
+						void router.navigate({ href });
+					}
+				}}
+				onClick={(event) => {
+					props.onClick?.(event);
+					// Keyboard and assistive technology clicks have no presses, and always open the link
+					if (openedOnPress.current && event.detail > 0) {
+						event.preventDefault();
+					}
+					openedOnPress.current = false;
+				}}
+			>
 				{children}
 			</RouterLink>
 		);
