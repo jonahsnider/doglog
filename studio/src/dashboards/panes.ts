@@ -46,6 +46,12 @@ export const DashboardLayoutContext = createContext<PaneNode>(createPane());
 export const DashboardIdContext = createContext('');
 
 /**
+ * Whether widgets draw their bodies yet. A dashboard that opens in view shows its panes first and fills in their widgets
+ * after that frame, see `DashboardPanes`.
+ */
+export const WidgetBodiesShownContext = createContext(true);
+
+/**
  * Change a dashboard's pane layout from the UI, showing feedback if the widget entry limit rejects the change.
  * @example updateLayout(dashboardId, (layout) => setPaneWidget(layout, paneId, widget))
  */

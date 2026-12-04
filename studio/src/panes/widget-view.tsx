@@ -1,8 +1,9 @@
 import { useDroppable } from '@dnd-kit/react';
+import { durationVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import ListPlusIcon from 'lucide-react/icons/list-plus';
 import TriangleAlertIcon from 'lucide-react/icons/triangle-exclamation-point';
-import { Component, type ReactNode, Suspense, use } from 'react';
+import { Component, type ReactNode, Suspense, use, useState } from 'react';
 import { shortcuts } from '@/commands/shortcuts';
 import { InlineShortcut } from '@/components/shortcut';
 import { Button } from '@astryxdesign/core/Button';
@@ -13,7 +14,7 @@ import {
 	setBindingRole,
 	toggleBindingHidden,
 } from '@/widgets/bindings';
-import { DashboardIdContext, DashboardLayoutContext, updateLayout } from '@/dashboards/panes';
+import { DashboardIdContext, DashboardLayoutContext, updateLayout, WidgetBodiesShownContext } from '@/dashboards/panes';
 import { type EntryDropData, entryDragType, type WidgetBindings, WidgetBindingsContext } from '@/entries/drag';
 import { startEditing } from '@/entries/editing';
 import { DropFeedback } from '@/panes/drop-feedback';
@@ -23,9 +24,17 @@ import { rememberRobot } from '@/three/robot-projects';
 import { setWidgetOption } from '@/widgets/options';
 import type { OptionValues, WidgetBinding, WidgetType } from '@/widgets/widget-type';
 
+const fadeIn = stylex.keyframes({ from: { opacity: 0 } });
+
 const styles = stylex.create({
 	view: { position: 'relative', height: '100%' },
 	scroller: { height: '100%', overflow: 'auto' },
+	// Like the app fading in over the app shell
+	fadeIn: {
+		animationName: fadeIn,
+		animationDuration: `calc(${durationVars['--duration-fast-min']} * var(--motion-scale))`,
+		animationTimingFunction: 'ease-out',
+	},
 });
 
 /** Renders a widget with its bindings, handles the shared "no entries" state, and shows where dragged entries will be dropped */
@@ -43,6 +52,9 @@ export function WidgetView({
 	options: OptionValues;
 }) {
 	const dashboardLayout = use(DashboardLayoutContext);
+	const bodiesShown = use(WidgetBodiesShownContext);
+	// Widgets filled in after their dashboard's panes fade in, rather than appearing at once
+	const [staged] = useState(!bodiesShown);
 	// Accepts every entry so rejected ones can explain why they can't be dropped. Entries from this widget are reordered by dropping them on each other instead.
 	const { ref } = useDroppable<EntryDropData>({
 		id: paneId,
@@ -83,8 +95,11 @@ export function WidgetView({
 	);
 
 	let content: ReactNode;
-	// Widgets show their own state without data, so they're already built when it arrives
-	if (type.rendersEmpty === true || bindings.length > 0) {
+	if (!bodiesShown) {
+		// Blank until the next frame, and captures wait for it
+		content = <div data-capture-pending />;
+	} else if (type.rendersEmpty === true || bindings.length > 0) {
+		// Widgets show their own state without data, so they're already built when it arrives
 		content = widget;
 	} else {
 		content = (
@@ -108,7 +123,7 @@ export function WidgetView({
 	return (
 		<div ref={ref} {...stylex.props(styles.view)}>
 			<WidgetBindingsContext value={widgetBindings}>
-				<div {...stylex.props(styles.scroller)}>
+				<div {...stylex.props(styles.scroller, staged && bodiesShown && styles.fadeIn)}>
 					{/* A widget that crashes only replaces itself, and tries again when its entries or options change */}
 					<WidgetErrorBoundary resetKey={bindings}>
 						<Suspense

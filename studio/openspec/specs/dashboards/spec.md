@@ -137,6 +137,23 @@ When switching between dashboards, the app SHALL keep at most one inactive dashb
 - **WHEN** the user switches to another dashboard and back
 - **THEN** the 3D view reuses its existing scene instead of opening a new one
 
+### Requirement: Show a large dashboard's panes first
+
+When a dashboard with more than four widgets opens without having been prepared in the background, the app SHALL show its panes with their headers and controls first, then fill in its widgets after that frame, fading them in. Dashboards with four or fewer widgets, and dashboards prepared while their sidebar link was hovered or focused, MUST show their widgets in the same frame as their panes. Pane sizes and headers MUST NOT move when the widgets appear.
+
+#### Scenario: Open a large dashboard
+
+- **GIVEN** a dashboard with twelve widgets that isn't prepared in the background
+- **WHEN** the user opens it
+- **THEN** its panes and headers appear first, with empty bodies
+- **AND** its widgets fade in on a following frame without moving the panes
+
+#### Scenario: Open a small dashboard
+
+- **GIVEN** a dashboard with one graph
+- **WHEN** the user opens it
+- **THEN** the graph appears in the same frame as its pane
+
 ### Requirement: Preview a dashboard
 
 Hovering a dashboard in the sidebar SHALL show a miniature of its pane layout, with each pane showing its widget's icon. The preview MUST stay open when the pointer moves onto it, and clicking it MUST open that dashboard and dismiss the preview. The selected dashboard MUST NOT show a preview, since it's already on screen. A dashboard whose layout is a single empty pane MUST NOT show a preview.

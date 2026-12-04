@@ -56,6 +56,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 - On startup, fade the app in over the app shell (`src/app-shell.tsx`) in `calc(var(--duration-fast-min) * var(--motion-scale))` with `ease-out`, rather than showing it at once
   - The shell's frame and containers match the app's, so only their content appears to fade, even where the desktop app's frame is transparent
   - Astryx's entrance easing does most of its change in the first frame or two, so it looks instant when those frames are slow
+- Widgets filled in after their dashboard's panes fade in the same way, so the empty panes don't snap to full widgets
 - Use `TextMorph` from `@/components/text-morph` for changing counts and short state labels
   - Avoid for values that change quickly or should immediately reflect current state (ex. tooltips on a graph, progress bar percentages)
   - Fade longer status messages as a whole so matching letters cannot split a word across lines

@@ -1,22 +1,26 @@
 import type { Draggable, Droppable } from '@dnd-kit/dom';
 import { useDragDropMonitor } from '@dnd-kit/react';
 import * as stylex from '@stylexjs/stylex';
-import { useRef, useState } from 'react';
+import { startTransition, useEffect, useRef, useState } from 'react';
 import { PaneView } from '@/panes/pane-view';
 import { dropDashboardEntry } from '@/dashboards/entry-drop';
-import { DashboardLayoutContext, getFocusedPane, getZoomedPane } from '@/dashboards/panes';
+import { DashboardLayoutContext, getFocusedPane, getZoomedPane, WidgetBodiesShownContext } from '@/dashboards/panes';
 import type { Dashboard } from '@/dashboards/dashboards';
 import { type EntryDragData, type EntryDropData, type EntrySectionDropData, entryDragType } from '@/entries/drag';
 import { useMinWindowSize } from '@/desktop/window-size';
 import { useSize } from '@/hooks/use-size';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { PaneNodeView } from '@/panes/docked-panes';
+import { panes } from '@/panes/layout';
 import { usePaneHosts } from '@/panes/pane-hosts';
 import { PanePortal } from '@/panes/pane-slot';
 import { minPaneSizeIn } from '@/panes/pane-size';
 import { createSwipes, PaneSwipeContext } from '@/panes/pane-swipe';
 import { PhonePanes } from '@/panes/phone-panes';
 import { useZoomAnimation } from '@/panes/zoom-animation';
+
+/** The most widgets a dashboard can show in the same frame as its panes, see `DashboardPanes` */
+const instantWidgets = 4;
 
 const styles = stylex.create({
 	panes: { height: '100%' },
@@ -58,46 +62,67 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 	const { hosts, shown } = usePaneHosts(layout);
 	// Pane headers pass swipes to `PhonePanes` through context, since the panes stay in one place in the tree to keep their state
 	const [swipes] = useState(createSwipes);
+	// A dashboard that opens in view shows its panes first, then fills in their widgets once that frame is painted. Parked and
+	// prerendered dashboards build everything while hidden, and dashboards with a few widgets are quick enough to show at once.
+	const [bodiesShown, setBodiesShown] = useState(
+		() => parked || panes(layout).filter(({ widget }) => widget !== undefined).length <= instantWidgets,
+	);
+	useEffect(() => {
+		if (bodiesShown) {
+			return undefined;
+		}
+		let timeout: ReturnType<typeof setTimeout> | undefined;
+		// A task queued from an animation frame runs after that frame is painted
+		const frame = requestAnimationFrame(() => {
+			timeout = setTimeout(() => startTransition(() => setBodiesShown(true)));
+		});
+		return () => {
+			cancelAnimationFrame(frame);
+			clearTimeout(timeout);
+		};
+	}, [bodiesShown]);
 	return (
 		<div ref={container} {...stylex.props(styles.panes)} data-dashboard-panes data-zooming={zooming || undefined}>
 			<DashboardLayoutContext value={layout}>
-				{mobile ? (
-					<PhonePanes
-						dashboardId={dashboard.id}
-						layout={layout}
-						focusedPaneId={focusedPaneId}
-						hosts={hosts}
-						swipes={swipes}
-						parked={parked}
-					/>
-				) : (
-					<PaneNodeView
-						dashboardId={dashboard.id}
-						dashboardLayout={layout}
-						zoomedPaneId={zoomedPaneId}
-						hiddenBy={zooming ? undefined : zoomedPaneId}
-						zooming={zooming}
-						minPaneSizes={minPaneSizes}
-						hosts={hosts}
-						node={layout}
-					/>
-				)}
-				<PaneSwipeContext value={mobile ? swipes.emit : undefined}>
-					{shown.map((pane) => (
-						<PanePortal key={pane.id} hosts={hosts} paneId={pane.id}>
-							<PaneView
-								dashboardId={dashboard.id}
-								dashboardLayout={layout}
-								focusedPaneId={focusedPaneId}
-								zoomedPaneId={zoomedPaneId}
-								zoomFillingPaneId={zoom?.zoomingIn === true ? zoom.paneId : undefined}
-								pane={pane}
-								// Closing the only pane does nothing unless there's a widget to remove
-								closable={layout.kind === 'split' || pane.widget !== undefined}
-							/>
-						</PanePortal>
-					))}
-				</PaneSwipeContext>
+				<WidgetBodiesShownContext value={bodiesShown}>
+					{mobile ? (
+						<PhonePanes
+							dashboardId={dashboard.id}
+							layout={layout}
+							focusedPaneId={focusedPaneId}
+							hosts={hosts}
+							swipes={swipes}
+							parked={parked}
+						/>
+					) : (
+						<PaneNodeView
+							dashboardId={dashboard.id}
+							dashboardLayout={layout}
+							zoomedPaneId={zoomedPaneId}
+							hiddenBy={zooming ? undefined : zoomedPaneId}
+							zooming={zooming}
+							minPaneSizes={minPaneSizes}
+							hosts={hosts}
+							node={layout}
+						/>
+					)}
+					<PaneSwipeContext value={mobile ? swipes.emit : undefined}>
+						{shown.map((pane) => (
+							<PanePortal key={pane.id} hosts={hosts} paneId={pane.id}>
+								<PaneView
+									dashboardId={dashboard.id}
+									dashboardLayout={layout}
+									focusedPaneId={focusedPaneId}
+									zoomedPaneId={zoomedPaneId}
+									zoomFillingPaneId={zoom?.zoomingIn === true ? zoom.paneId : undefined}
+									pane={pane}
+									// Closing the only pane does nothing unless there's a widget to remove
+									closable={layout.kind === 'split' || pane.widget !== undefined}
+								/>
+							</PanePortal>
+						))}
+					</PaneSwipeContext>
+				</WidgetBodiesShownContext>
 			</DashboardLayoutContext>
 		</div>
 	);
