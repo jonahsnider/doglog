@@ -31,6 +31,7 @@ import SearchIcon from 'lucide-react/icons/search';
 import TriangleAlertIcon from 'lucide-react/icons/triangle-alert';
 import type { LucideIcon } from 'lucide-react/types';
 import { useHotkey } from '@tanstack/react-hotkeys';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { type HTMLAttributes, type ReactNode, useRef, useState } from 'react';
 import { shortcuts } from '@/commands/commands';
 import { AppActionMenu, AppContextMenu } from '@/components/app-context-menu';
@@ -64,6 +65,7 @@ const styles = stylex.create({
 	status: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1'] },
 	// Day rows are quiet dividers, not data, so they don't take the hover fill
 	dayRow: { backgroundColor: 'transparent' },
+	spacer: { padding: 0, borderWidth: 0 },
 	dayToggle: {
 		display: 'flex',
 		alignItems: 'center',
@@ -146,10 +148,19 @@ function Thumbnail({ run }: { run: Run }) {
 }
 
 /**
- * A row of the table: a run and the key it's selected by, or a day's divider, which carries the day's first run so the
- * columns stay typed by run
+ * A row of the table: a run and the key it's selected by, a day's divider, or a spacer standing in for the rows scrolled
+ * out of view. Dividers and spacers carry a run so the columns stay typed by run.
  */
-type RunItem = { key: string; run: Run; day?: { label: string; count: number; collapsed: boolean } };
+type RunItem = {
+	key: string;
+	run: Run;
+	day?: { label: string; count: number; collapsed: boolean };
+	/** The spacer's height */
+	spacer?: number;
+};
+
+/** Rows are about this tall in the compact table, the virtualizer measures the rows it renders */
+const rowHeight = 29;
 
 /** Tells the timeline's context menu which run was right-clicked */
 const runAttribute: TablePlugin<RunItem> = {
@@ -223,6 +234,64 @@ function BulkMenu({
 			items={items}
 		/>
 	);
+}
+
+/**
+ * The rows near the page's scroll position, with spacers standing in for the rest, since teams can have thousands of
+ * runs. `windowing` draws the spacers and measures the rows, it goes after plugins that replace a row's cells.
+ */
+function useWindowedRows(rows: RunItem[], columnCount: number) {
+	const tableBox = useRef<HTMLDivElement>(null);
+	const body = tableBox.current?.querySelector('tbody');
+	const scroller = body?.closest('[data-page-scroll]');
+	// Where the rows start in the page, below the search and the table's header
+	const scrollMargin =
+		body && scroller ? body.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop : 0;
+	// react-doctor-disable-next-line react-hooks-js/incompatible-library -- React Compiler skips this hook rather than memoizing the mutable virtualizer
+	const virtualizer = useVirtualizer({
+		count: rows.length,
+		getScrollElement: () => tableBox.current?.closest('[data-page-scroll]') ?? null,
+		getItemKey: (index) => rows[index]!.key,
+		estimateSize: () => rowHeight,
+		overscan: 10,
+		scrollMargin,
+		// The page isn't measured on the first frame, so it shows a screen of rows instead of none
+		initialRect: { width: 0, height: window.innerHeight },
+		useFlushSync: false,
+	});
+	const virtualRows = virtualizer.getVirtualItems();
+	const before = (virtualRows[0]?.start ?? scrollMargin) - scrollMargin;
+	const after = virtualizer.getTotalSize() - ((virtualRows.at(-1)?.end ?? scrollMargin) - scrollMargin);
+	const spacerRow = (key: string, height: number): RunItem[] =>
+		height > 0 && rows.length > 0 ? [{ key, run: rows[0]!.run, spacer: height }] : [];
+	const windowed = [
+		...spacerRow('spacer:before', before),
+		...virtualRows.map(({ index }) => rows[index]!),
+		...spacerRow('spacer:after', after),
+	];
+	// The index in `rows` of the first row given to the table
+	const firstIndex = (virtualRows[0]?.index ?? 0) - (before > 0 ? 1 : 0);
+
+	const windowing: TablePlugin<RunItem> = {
+		rowModel: 'flat',
+		transformBodyRow(props, { spacer }, index) {
+			if (spacer === undefined) {
+				// Measured in case rows are taller than the estimate, ex. with larger text
+				return {
+					...props,
+					ref: virtualizer.measureElement,
+					htmlProps: { ...props.htmlProps, ['data-index' as string]: firstIndex + index },
+				};
+			}
+			return {
+				...props,
+				htmlProps: { ...props.htmlProps, 'aria-hidden': true },
+				xstyle: props.xstyle.concat(styles.dayRow),
+				children: <TableCell colSpan={columnCount} xstyle={styles.spacer} style={{ height: spacer }} />,
+			};
+		},
+	};
+	return { tableBox, windowed, windowing };
 }
 
 /** Runs newest first, grouped by the day they started, with a search over them next to `tools` */
@@ -312,7 +381,7 @@ export function RunsTimeline({
 	});
 	const selection = useTableSelection({
 		...selectionConfig,
-		getIsItemSelectable: (item) => item.day === undefined,
+		getIsItemSelectable: (item) => item.day === undefined && item.spacer === undefined,
 		getRowLabel: ({ run }) => runName(run),
 	});
 	const selectedRuns = runs.filter((run) => selectedKeys.has(runId(run)));
@@ -391,6 +460,8 @@ export function RunsTimeline({
 		},
 	];
 
+	const { tableBox, windowed, windowing } = useWindowedRows(rows, columns.length + 1);
+
 	/** Day dividers span the table, following Astryx's custom row example. The selection column counts too. */
 	const days: TablePlugin<RunItem> = {
 		rowModel: 'flat',
@@ -454,16 +525,18 @@ export function RunsTimeline({
 					return run ? runMenu(run, onRemoveMissing) : [];
 				}}
 			>
-				<Table
-					data={rows}
-					idKey="key"
-					columns={columns}
-					plugins={{ selection, days, runAttribute }}
-					density="compact"
-					textOverflow="truncate"
-					hasHover
-					emptyState={<Text color="secondary">{runs.length === 0 ? 'No runs yet' : 'No runs match the search'}</Text>}
-				/>
+				<div ref={tableBox}>
+					<Table
+						data={windowed}
+						idKey="key"
+						columns={columns}
+						plugins={{ selection, days, windowing, runAttribute }}
+						density="compact"
+						textOverflow="truncate"
+						hasHover
+						emptyState={<Text color="secondary">{runs.length === 0 ? 'No runs yet' : 'No runs match the search'}</Text>}
+					/>
+				</div>
 			</AppContextMenu>
 		</VStack>
 	);
