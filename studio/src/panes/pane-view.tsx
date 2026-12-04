@@ -13,13 +13,13 @@ import { Toolbar } from '@astryxdesign/core/Toolbar';
 import * as stylex from '@stylexjs/stylex';
 import XIcon from 'lucide-react/icons/x';
 import { useMemo, useState } from 'react'; // oxlint-disable studio/no-manual-memo -- React Compiler doesn't memoize `bindings` or `options` on its own
-// react-doctor-disable-next-line react-doctor/no-flush-sync -- A pane's tooltips attach before the pointer reaches its buttons
+// react-doctor-disable-next-line react-doctor/no-flush-sync -- A pane's tooltips and entry dragging attach before the pointer reaches them
 import { flushSync } from 'react-dom';
 import { AddWidgetPrompt } from '@/panes/add-widget-prompt';
 import { AppContextMenu, type MenuCheckbox, type MenuEntry, type MenuPoint } from '@/components/app-context-menu';
 import { WidgetButtons } from '@/panes/widget-buttons';
 import { PaneButton } from '@/panes/pane-button';
-import { PaneTooltipsContext } from '@/panes/pane-tooltips';
+import { PaneInteractedContext } from '@/panes/pane-interaction';
 import { PaneTitle } from '@/panes/pane-title';
 import { PaneLayoutButtons } from '@/panes/pane-layout-buttons';
 import { layoutMenuItems } from '@/panes/split-menu';
@@ -158,8 +158,8 @@ export function PaneView({
 		focusEditingPane(dashboardId, pane.id, type !== undefined && bindsEntries(type), target);
 	};
 	const remove = (bindingId: string) => update((layout) => removeBinding(layout, pane.id, bindingId));
-	// Without hover, buttons can be pressed before anything else in the pane, so they get their tooltips right away
-	const [tooltips, setTooltips] = useState(() => matchMedia('(hover: none)').matches);
+	// Without hover, the pane can be used before anything else in it is, so it's ready right away, see `PaneInteractedContext`
+	const [interacted, setInteracted] = useState(() => matchMedia('(hover: none)').matches);
 
 	const menuItems = (target: Element, point?: MenuPoint): MenuEntry[] => {
 		const targetId = bindingIdAt(target);
@@ -228,13 +228,13 @@ export function PaneView({
 				// Capturing, so clicks that widgets handle themselves still focus the pane, right-clicks included
 				onPointerDownCapture={(event) => focus(event.target)}
 				onFocusCapture={(event) => {
-					setTooltips(true);
+					setInteracted(true);
 					focus(event.target);
 				}}
 				// Before the pointer reaches a button in the same move, which React would otherwise render after
 				onPointerEnter={() => {
-					if (!tooltips) {
-						flushSync(() => setTooltips(true));
+					if (!interacted) {
+						flushSync(() => setInteracted(true));
 					}
 				}}
 				// Middle-clicking a binding removes it
@@ -245,81 +245,89 @@ export function PaneView({
 					}
 				}}
 			>
-				<div
-					ref={header}
-					{...dragRegion}
-					{...stylex.props(styles.header, editing && styles.editing)}
-					data-pane-header
-					// Middle-clicking the header closes the pane, like a browser tab
-					onAuxClick={(event) => {
-						if (event.button === 1 && closable) {
-							close();
-						}
-					}}
-				>
-					<span {...stylex.props(styles.title)}>
-						<PaneTitle
-							dragRef={dragRef}
-							movable={movable}
-							isDragging={isDragging}
-							type={type}
-							name={type ? widgetTitle(type, options) : widget?.type}
-							onEdit={() => startEditing(dashboardId, pane.id)}
+				<PaneInteractedContext value={interacted}>
+					<div
+						ref={header}
+						{...dragRegion}
+						{...stylex.props(styles.header, editing && styles.editing)}
+						data-pane-header
+						// Middle-clicking the header closes the pane, like a browser tab
+						onAuxClick={(event) => {
+							if (event.button === 1 && closable) {
+								close();
+							}
+						}}
+					>
+						<span {...stylex.props(styles.title)}>
+							<PaneTitle
+								dragRef={dragRef}
+								movable={movable}
+								isDragging={isDragging}
+								type={type}
+								name={type ? widgetTitle(type, options) : widget?.type}
+								onEdit={() => startEditing(dashboardId, pane.id)}
+							/>
+						</span>
+						<PanePresence dashboardId={dashboardId} paneId={pane.id} />
+						<Toolbar
+							label="Pane controls"
+							size="sm"
+							gap={0.5}
+							xstyle={styles.controls}
+							className={!mobile && !focused ? 'capture-hidden pane-controls-on-interaction' : 'capture-hidden'}
+							endContent={
+								<>
+									{type && (
+										<WidgetButtons
+											dashboardId={dashboardId}
+											paneId={pane.id}
+											type={type}
+											widget={widget}
+											bindings={bindings}
+											editing={editing}
+										/>
+									)}
+									<PaneLayoutButtons
+										splittable={allowed.splittable}
+										canSplitRight={allowed.splitRight}
+										canSplitDown={allowed.splitDown}
+										canZoom={dashboardLayout.kind === 'split'}
+										zoomed={zoomed}
+										onSplit={split}
+										onZoom={zoom}
+									/>
+									{allowed.closable && (
+										<PaneButton
+											label="Close pane"
+											shortcut={shortcuts.close}
+											disabled={!closable}
+											onClick={close}
+											icon={XIcon}
+										/>
+									)}
+								</>
+							}
 						/>
-					</span>
-					<PanePresence dashboardId={dashboardId} paneId={pane.id} />
-					<Toolbar
-						label="Pane controls"
-						size="sm"
-						gap={0.5}
-						xstyle={styles.controls}
-						className={!mobile && !focused ? 'capture-hidden pane-controls-on-interaction' : 'capture-hidden'}
-						endContent={
-							<PaneTooltipsContext value={tooltips}>
-								{type && (
-									<WidgetButtons
-										dashboardId={dashboardId}
-										paneId={pane.id}
-										type={type}
-										widget={widget}
-										bindings={bindings}
-										editing={editing}
-									/>
-								)}
-								<PaneLayoutButtons
-									splittable={allowed.splittable}
-									canSplitRight={allowed.splitRight}
-									canSplitDown={allowed.splitDown}
-									canZoom={dashboardLayout.kind === 'split'}
-									zoomed={zoomed}
-									onSplit={split}
-									onZoom={zoom}
-								/>
-								{allowed.closable && (
-									<PaneButton
-										label="Close pane"
-										shortcut={shortcuts.close}
-										disabled={!closable}
-										onClick={close}
-										icon={XIcon}
-									/>
-								)}
-							</PaneTooltipsContext>
-						}
-					/>
-				</div>
-				<div {...stylex.props(styles.content)}>
-					{widget === undefined ? (
-						<AddWidgetPrompt paneId={pane.id} onAdd={setWidget} focused={focused} />
-					) : type ? (
-						<WidgetView dashboardId={dashboardId} paneId={pane.id} type={type} bindings={bindings} options={options} />
-					) : (
-						<Text as="p" color="secondary" xstyle={styles.unknown}>
-							Unknown widget type {widget.type}.
-						</Text>
-					)}
-				</div>
-				{isDropTarget && <PaneDropIndicator layout={dashboardLayout} paneId={pane.id} />}
+					</div>
+					<div {...stylex.props(styles.content)}>
+						{widget === undefined ? (
+							<AddWidgetPrompt paneId={pane.id} onAdd={setWidget} focused={focused} />
+						) : type ? (
+							<WidgetView
+								dashboardId={dashboardId}
+								paneId={pane.id}
+								type={type}
+								bindings={bindings}
+								options={options}
+							/>
+						) : (
+							<Text as="p" color="secondary" xstyle={styles.unknown}>
+								Unknown widget type {widget.type}.
+							</Text>
+						)}
+					</div>
+					{isDropTarget && <PaneDropIndicator layout={dashboardLayout} paneId={pane.id} />}
+				</PaneInteractedContext>
 			</Card>
 		</AppContextMenu>
 	);

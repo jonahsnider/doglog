@@ -68,41 +68,48 @@ export function LegendEntry({
 }) {
 	const { binding } = item;
 	const widget = use(WidgetBindingsContext);
-	const { ref, handleRef } = useBindingDrag(binding, { orientation: vertical ? 'vertical' : 'horizontal', dropRole });
+	const { ref, handleRef, handleProps, registration } = useBindingDrag(binding, {
+		orientation: vertical ? 'vertical' : 'horizontal',
+		dropRole,
+	});
 	return (
-		<li
-			ref={ref}
-			{...entryStyles(item)}
-			// Rows are the same height, so connections can be drawn between them
-			style={vertical ? { height: rowHeight } : undefined}
-			// Right-clicking the item offers to remove its binding, middle-clicking removes it
-			data-binding-id={binding.id}
-			data-robot-model={item.robot}
-		>
-			<LegendSwatch item={item} />
-			<LegendName
-				name={binding.name}
-				distinctFrom={distinctFrom}
-				handleRef={handleRef}
-				xstyle={binding.hidden && styles.secondary}
-			/>
-			{vertical && <span {...stylex.props(styles.spacer)} />}
-			{/* Robots pick their role with their robot */}
-			{roles && binding.roleLabel !== undefined && item.robot === undefined && (
-				<RoleLabel binding={binding} onPick={(role) => widget?.setRole(binding.id, role)} />
-			)}
-			{item.robot !== undefined && <RobotPicker binding={binding} robot={item.robot} />}
-			{item.follow === undefined ? (
-				followable && <span {...stylex.props(styles.followSpace)} />
-			) : (
-				<FollowPicker binding={binding} follow={item.follow} />
-			)}
-			<SourceTags item={item} />
-			{item.note !== undefined && <MarqueeText xstyle={styles.note}>{item.note}</MarqueeText>}
-			{item.controls}
-			{item.error !== undefined && <span {...stylex.props(styles.error)}>{item.error}</span>}
-			{handle}
-		</li>
+		<>
+			<li
+				ref={ref}
+				{...entryStyles(item)}
+				// Rows are the same height, so connections can be drawn between them
+				style={vertical ? { height: rowHeight } : undefined}
+				// Right-clicking the item offers to remove its binding, middle-clicking removes it
+				data-binding-id={binding.id}
+				data-robot-model={item.robot}
+			>
+				<LegendSwatch item={item} />
+				<LegendName
+					name={binding.name}
+					distinctFrom={distinctFrom}
+					handleRef={handleRef}
+					handleProps={handleProps}
+					xstyle={binding.hidden && styles.secondary}
+				/>
+				{vertical && <span {...stylex.props(styles.spacer)} />}
+				{/* Robots pick their role with their robot */}
+				{roles && binding.roleLabel !== undefined && item.robot === undefined && (
+					<RoleLabel binding={binding} onPick={(role) => widget?.setRole(binding.id, role)} />
+				)}
+				{item.robot !== undefined && <RobotPicker binding={binding} robot={item.robot} />}
+				{item.follow === undefined ? (
+					followable && <span {...stylex.props(styles.followSpace)} />
+				) : (
+					<FollowPicker binding={binding} follow={item.follow} />
+				)}
+				<SourceTags item={item} />
+				{item.note !== undefined && <MarqueeText xstyle={styles.note}>{item.note}</MarqueeText>}
+				{item.controls}
+				{item.error !== undefined && <span {...stylex.props(styles.error)}>{item.error}</span>}
+				{handle}
+			</li>
+			{registration}
+		</>
 	);
 }
 
@@ -111,17 +118,19 @@ function LegendName({
 	name,
 	distinctFrom,
 	handleRef,
+	handleProps,
 	xstyle,
 }: {
 	name: string;
 	distinctFrom: readonly string[];
 	handleRef: (element: Element | null) => void;
+	handleProps: ReturnType<typeof useBindingDrag>['handleProps'];
 	xstyle: stylex.StyleXStyles;
 }) {
 	const [shortest, setShortest] = useState(0);
 	return (
 		// Dragged by the name to reorder it, so its handle can be dragged to connect it
-		<span ref={handleRef} {...stylex.props(styles.name(shortest), xstyle)}>
+		<span ref={handleRef} {...handleProps} {...stylex.props(styles.name(shortest), xstyle)}>
 			<FittedEntryName name={name} distinctFrom={distinctFrom} onShortestWidth={setShortest} />
 		</span>
 	);

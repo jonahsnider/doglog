@@ -5,7 +5,7 @@ import type { Hotkey } from '@tanstack/react-hotkeys';
 import type { LucideIcon } from 'lucide-react/types';
 import { use, useId, useRef } from 'react';
 import { TooltipLabel } from '@/components/tooltip-label';
-import { PaneTooltipsContext } from '@/panes/pane-tooltips';
+import { PaneInteractedContext } from '@/panes/pane-interaction';
 
 /** Pane toolbar icons match the pane title's icon and text, smaller than Astryx's 16px button icons */
 export const paneIconSize = 14;
@@ -27,7 +27,7 @@ export function PaneButton({
 	onClick: () => void;
 	icon: LucideIcon;
 }) {
-	const tooltips = use(PaneTooltipsContext);
+	const tooltips = use(PaneInteractedContext);
 	const button = useRef<HTMLButtonElement>(null);
 	const descriptionId = useId();
 	const icon = <Icon size={paneIconSize} aria-hidden />;

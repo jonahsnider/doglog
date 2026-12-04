@@ -83,57 +83,67 @@ export function ColumnHeader({
 }) {
 	// Fields' columns are part of their entry's column, only the entry's own column can be dragged or dropped on
 	const own = column.depth === 0 && !column.extra;
-	const { ref, handleRef } = useBindingDrag(column.binding, { orientation: 'horizontal', disabled: !own });
+	const { ref, handleRef, handleProps, registration } = useBindingDrag(column.binding, {
+		orientation: 'horizontal',
+		disabled: !own,
+	});
 	const isParent = column.children.length > 0;
 	return (
-		<div
-			ref={own ? ref : undefined}
-			// Right-clicking the column offers to remove its binding, middle-clicking removes it
-			data-binding-id={column.binding.id}
-			{...stylex.props(
-				styles.headerCell,
-				isParent && styles.parentCell,
-				!isParent && alignStyles[column.align],
-				styles.placement(
-					`${column.start + 2} / span ${column.span}`,
-					isParent ? String(column.depth + 1) : `${column.depth + 1} / ${headerRows + 1}`,
-				),
-			)}
-		>
-			<div {...stylex.props(styles.name)}>
-				{column.expandable && (
-					<IconButton
-						label={`${expanded ? 'Collapse' : 'Expand'} ${column.label}`}
-						icon={<ChevronRightIcon {...stylex.props(styles.chevron, expanded && styles.chevronExpanded)} />}
-						variant="ghost"
-						size="sm"
-						aria-expanded={expanded}
-						xstyle={styles.expandButton}
-						onClick={onToggle}
-					/>
+		<>
+			<div
+				ref={own ? ref : undefined}
+				// Right-clicking the column offers to remove its binding, middle-clicking removes it
+				data-binding-id={column.binding.id}
+				{...stylex.props(
+					styles.headerCell,
+					isParent && styles.parentCell,
+					!isParent && alignStyles[column.align],
+					styles.placement(
+						`${column.start + 2} / span ${column.span}`,
+						isParent ? String(column.depth + 1) : `${column.depth + 1} / ${headerRows + 1}`,
+					),
 				)}
-				{column.depth === 0 ? (
-					// Only the name starts a drag, not the expand button
-					<span ref={own ? handleRef : undefined} {...stylex.props(styles.label, own && styles.grab)}>
-						<EntryName name={column.label} />
-					</span>
-				) : (
-					<span {...stylex.props(styles.label)}>{column.label}</span>
-				)}
-				{column.source !== undefined && <span {...stylex.props(styles.source)}>{column.source}</span>}
-			</div>
-			{column.depth === 0 && (
-				<div {...stylex.props(styles.type)}>
-					{column.type === undefined ? (
-						<NoData />
-					) : (
-						<>
-							<EntryTypeIcon type={column.type} {...stylex.props(styles.typeIcon)} />
-							{formatEntryType(column.type)}
-						</>
+			>
+				<div {...stylex.props(styles.name)}>
+					{column.expandable && (
+						<IconButton
+							label={`${expanded ? 'Collapse' : 'Expand'} ${column.label}`}
+							icon={<ChevronRightIcon {...stylex.props(styles.chevron, expanded && styles.chevronExpanded)} />}
+							variant="ghost"
+							size="sm"
+							aria-expanded={expanded}
+							xstyle={styles.expandButton}
+							onClick={onToggle}
+						/>
 					)}
+					{column.depth === 0 ? (
+						// Only the name starts a drag, not the expand button
+						<span
+							ref={own ? handleRef : undefined}
+							{...handleProps}
+							{...stylex.props(styles.label, own && styles.grab)}
+						>
+							<EntryName name={column.label} />
+						</span>
+					) : (
+						<span {...stylex.props(styles.label)}>{column.label}</span>
+					)}
+					{column.source !== undefined && <span {...stylex.props(styles.source)}>{column.source}</span>}
 				</div>
-			)}
-		</div>
+				{column.depth === 0 && (
+					<div {...stylex.props(styles.type)}>
+						{column.type === undefined ? (
+							<NoData />
+						) : (
+							<>
+								<EntryTypeIcon type={column.type} {...stylex.props(styles.typeIcon)} />
+								{formatEntryType(column.type)}
+							</>
+						)}
+					</div>
+				)}
+			</div>
+			{registration}
+		</>
 	);
 }

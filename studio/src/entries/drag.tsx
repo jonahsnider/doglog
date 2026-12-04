@@ -1,8 +1,10 @@
 import { type Draggable, PointerActivationConstraints } from '@dnd-kit/dom';
-import { KeyboardSensor, PointerSensor, useDraggable, useDroppable } from '@dnd-kit/react';
-import { createContext, use, useId } from 'react';
+import { KeyboardSensor, PointerSensor } from '@dnd-kit/react';
+import { BindingDragRegistration } from '@/entries/binding-drag-registration';
+import { createContext, use, useRef } from 'react';
 import { getVisibleEntry } from '@/data/data-store';
 import type { EntrySection } from '@/entries/sections';
+import { PaneInteractedContext } from '@/panes/pane-interaction';
 import type { EntryDrop } from '@/widgets/bindings';
 import { acceptsDrop, acceptsEntry, type WidgetBinding, type WidgetType } from '@/widgets/widget-type';
 
@@ -46,7 +48,7 @@ export function droppedGroupNames(type: WidgetType, group: readonly EntryDragIte
 	return [...names];
 }
 
-type EntryOrientation = 'vertical' | 'horizontal';
+export type EntryOrientation = 'vertical' | 'horizontal';
 
 /** Data of a widget, or of a widget's bound entry, that entries can be dropped on */
 export type EntryDropData = EntryDrop & {
@@ -104,52 +106,50 @@ export type WidgetBindings = {
 
 export const WidgetBindingsContext = createContext<WidgetBindings | undefined>(undefined);
 
+type BindingDragOptions = {
+	orientation?: EntryOrientation;
+	disabled?: boolean;
+	/** The role an entry dropped on this one takes, ex. the section of a graph it's in */
+	dropRole?: string;
+};
+
 /**
  * Lets the element showing a binding, ex. a table row, be dragged to reorder it or move it to another widget.
- * Attach `ref` to the element, and `handleRef` to the part it's dragged by if the whole element shouldn't be (ex. so values stay selectable).
+ * Attach `ref` to the element, and `handleRef` and `handleProps` to the part it's dragged by if the whole element
+ * shouldn't be (ex. so values stay selectable). Render `registration` right after the element, as its sibling, so its
+ * refs are attached when it registers.
  */
 export function useBindingDrag(
 	binding: Pick<WidgetBinding, 'id' | 'name'>,
-	{
-		orientation = 'vertical',
-		disabled = false,
-		dropRole,
-	}: {
-		orientation?: EntryOrientation;
-		disabled?: boolean;
-		/** The role an entry dropped on this one takes, ex. the section of a graph it's in */
-		dropRole?: string;
-	} = {},
+	{ orientation = 'vertical', disabled = false, dropRole }: BindingDragOptions = {},
 ) {
 	const widget = use(WidgetBindingsContext);
-	const paneId = widget?.paneId ?? '';
 	const enabled = widget !== undefined && !disabled;
-	const id = useId();
-	const { ref: dragRef, handleRef } = useDraggable<EntryDragData>({
-		id,
-		type: entryDragType,
-		disabled: !enabled,
-		// Pass the constraint on the source so other draggables can't reset it in the shared sensor registry.
-		sensors: bindingSensors,
-		data: { name: binding.name, paneId, bindingId: binding.id },
-	});
-	const { ref: dropRef } = useDroppable<EntryDropData>({
-		id,
-		// Entries dragged from elsewhere are added after the widget's other entries instead
-		accept: (source) => source.type === entryDragType && source.data['paneId'] === paneId,
-		// dnd-kit's `CollisionPriority.High`, above the widget's own drop target that contains it
-		collisionPriority: 3,
-		disabled: !enabled,
-		data: {
-			paneId,
-			index: widget?.bindings.findIndex((other) => other.id === binding.id) ?? -1,
-			orientation,
-			role: dropRole,
+	// Registering every entry of a dashboard's widgets is a large part of opening it, so it waits until the pane's hovered
+	// or focused. Its entries can't be dragged before then, and they only take drops from the same pane.
+	const interacted = use(PaneInteractedContext);
+	const element = useRef<Element>(null);
+	const handle = useRef<Element>(null);
+	return {
+		ref: (node: Element | null) => {
+			element.current = node;
 		},
-	});
-	const ref = (element: Element | null) => {
-		dragRef(element);
-		dropRef(element);
+		handleRef: (node: Element | null) => {
+			handle.current = node;
+		},
+		// What dnd-kit adds once it's registered, so the handle can be reached and is announced the same way before then
+		handleProps: enabled ? ({ tabIndex: 0, role: 'button', 'aria-roledescription': 'draggable' } as const) : {},
+		registration: enabled && interacted && (
+			<BindingDragRegistration
+				binding={binding}
+				widget={widget}
+				element={element}
+				handle={handle}
+				orientation={orientation}
+				dropRole={dropRole}
+				type={entryDragType}
+				sensors={bindingSensors}
+			/>
+		),
 	};
-	return { ref, handleRef };
 }

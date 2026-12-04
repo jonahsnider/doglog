@@ -44,26 +44,29 @@ export function BandRow({
 	row: number;
 	insets: { left: number; right: number };
 }) {
-	const { ref, handleRef } = useBindingDrag(binding, { dropRole: 'discrete' });
+	const { ref, handleRef, handleProps, registration } = useBindingDrag(binding, { dropRole: 'discrete' });
 	return (
-		<div
-			ref={ref}
-			{...stylex.props(styles.row)}
-			style={{ top: row * rowHeight, height: rowHeight, left: insets.left, right: insets.right }}
-			// Right-clicking the row offers to remove its binding, middle-clicking removes it
-			data-binding-id={binding.id}
-		>
-			<div {...stylex.props(styles.label)} data-graph-label>
-				{/* Dragged by the name, dragging the band pans. Numbers can be moved back to an axis from the context menu. */}
-				<span ref={handleRef} {...stylex.props(styles.name)}>
-					<EntryName name={binding.name} />
-				</span>
-			</div>
-			{!binding.entry && (
-				<div {...stylex.props(styles.noData)} style={{ height: bandHeight, marginTop: bandTop - labelHeight - 2 }}>
-					<NoData />
+		<>
+			<div
+				ref={ref}
+				{...stylex.props(styles.row)}
+				style={{ top: row * rowHeight, height: rowHeight, left: insets.left, right: insets.right }}
+				// Right-clicking the row offers to remove its binding, middle-clicking removes it
+				data-binding-id={binding.id}
+			>
+				<div {...stylex.props(styles.label)} data-graph-label>
+					{/* Dragged by the name, dragging the band pans. Numbers can be moved back to an axis from the context menu. */}
+					<span ref={handleRef} {...handleProps} {...stylex.props(styles.name)}>
+						<EntryName name={binding.name} />
+					</span>
 				</div>
-			)}
-		</div>
+				{!binding.entry && (
+					<div {...stylex.props(styles.noData)} style={{ height: bandHeight, marginTop: bandTop - labelHeight - 2 }}>
+						<NoData />
+					</div>
+				)}
+			</div>
+			{registration}
+		</>
 	);
 }
