@@ -613,8 +613,8 @@ importers:
         specifier: 6.1.1
         version: 6.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(@vitejs/devtools@0.9.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(typescript@7.1.0-dev.20261202.1)(yaml@2.9.1))(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)(tinybench@6.2.3)(vitest@5.1.1)
       '@fission-ai/openspec':
-        specifier: 2.2.0
-        version: 2.2.0(@types/node@26.6.11)
+        specifier: 2.3.0
+        version: 2.3.0(@types/node@26.6.11)
       '@fontsource-variable/ibm-plex-sans':
         specifier: 5.3.0
         version: 5.3.0
@@ -2936,8 +2936,8 @@ packages:
   '@expressive-code/plugin-text-markers@0.44.2':
     resolution: {integrity: sha512-SNI7EgUSiADqbqUzzMbj1ZeC/r2pa5eg3KyFOGAd3a7EsIA4qzjXQLp+ODWQtHVDKFCdGs4J3ovSJUqvKIK96g==}
 
-  '@fission-ai/openspec@2.2.0':
-    resolution: {integrity: sha512-tSLMp9NhjF8zqNI53lZcaeVOFxE25pmMA7WZDsHZbK1Rds4R6nXeCm3mSxvBN1DdiDbKPBHuEkoJrBzF3PVacA==}
+  '@fission-ai/openspec@2.3.0':
+    resolution: {integrity: sha512-WhV/S7DBDKW0ukNjfIXV8nNpmUCK6u/1xGvpudWBgztnBNbwMsBCjuwL56InmIwhXQI9iEC8IWo9wrfrcLs6VQ==}
     engines: {node: '>=22.20.0'}
     hasBin: true
 
@@ -7323,6 +7323,10 @@ packages:
     resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
     engines: {node: '>= 8'}
 
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
+    engines: {node: '>= 8'}
+
   crossws@0.3.5:
     resolution: {integrity: sha512-ojKiDvcmByhwa8YYqbQI/hg7MEU0NC03+pSdEq4ZUnZR9xXpwk7E43SMNGkn+JxJGPFtNvQ48+vV2p+P1ml5PA==}
 
@@ -9949,8 +9953,8 @@ packages:
     engines: {node: ^22.19.0 || ^24.5.0 || >=26.0.0}
     hasBin: true
 
-  skills@1.8.1:
-    resolution: {integrity: sha512-QK3wlZ5j8wcpLPUOXt7+1Gu1f9JKpv7lBpO0zmqKa5VBrt45/woVo8Max1x4wha3pCNafNHiiodYK6Xi/0alQQ==}
+  skills@1.9.0:
+    resolution: {integrity: sha512-8p27fa6SnpDLrGIpqbhNIHg8+uukR2lg/0qDoKPk85pU3/zyXiU67tEjvXHLrzybBefIAWpWZ2Oc+enlvSSVqg==}
     engines: {node: '>=22.20.0'}
     hasBin: true
 
@@ -13383,18 +13387,18 @@ snapshots:
     dependencies:
       '@expressive-code/core': 0.44.2
 
-  '@fission-ai/openspec@2.2.0(@types/node@26.6.11)':
+  '@fission-ai/openspec@2.3.0(@types/node@26.6.11)':
     dependencies:
       '@inquirer/core': 12.1.0(@types/node@26.6.11)
       '@inquirer/prompts': 8.8.0(@types/node@26.6.11)
       brace-expansion: 5.0.13
       chalk: 6.0.1
       commander: 14.0.3
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       diff: 9.0.0
       ora: 9.4.1
       picomatch: 4.0.7
-      skills: 1.8.1
+      skills: 1.9.0
       tinyglobby: 0.2.17
       yaml: 2.9.1
       zod: 4.6.7
@@ -17135,6 +17139,12 @@ snapshots:
       shebang-command: 2.0.0
       which: 2.0.2
 
+  cross-spawn@7.1.2:
+    dependencies:
+      path-key: 3.1.1
+      shebang-command: 2.0.0
+      which: 2.0.2
+
   crossws@0.3.5:
     dependencies:
       uncrypto: 0.1.3
@@ -20398,7 +20408,7 @@ snapshots:
       lilconfig: 3.1.5
       nanospinner: 1.2.2
 
-  skills@1.8.1:
+  skills@1.9.0:
     dependencies:
       nostics: 1.4.0
       tar: 7.5.23
