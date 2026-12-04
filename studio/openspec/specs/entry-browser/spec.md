@@ -663,7 +663,7 @@ Users SHALL be able to drag entries and groups between the Pinned section, the H
 
 Right-clicking an entry SHALL open a context menu with Add to dashboard, Copy name, Copy value, Export original log for entries with a log embedded in them, and actions to pin or unpin and hide or unhide it. Right-clicking a group SHALL open a context menu with the pin and hide actions.
 
-The row's menu SHALL show `P` for Pin or Unpin and `H` for Hide or Unhide when those actions are available. Pressing either key MUST select its action only while the row's menu is open.
+The row's menu SHALL show `P` beside Pin or Unpin and `H` beside Hide or Unhide, except in the phone layout. Pressing either key MUST select its action only while the row's menu is open.
 
 #### Scenario: Pin from the row's actions
 

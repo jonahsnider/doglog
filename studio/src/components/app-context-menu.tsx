@@ -18,6 +18,7 @@ import { type ComponentProps, type ReactNode, type RefObject, useEffect, useRef,
 import { useEventListener } from 'usehooks-ts';
 import { Shortcut } from '@/components/shortcut';
 import { TooltipLabel } from '@/components/tooltip-label';
+import { useMobileLayout } from '@/lib/mobile-layout';
 
 export type MenuAction = {
 	label: string;
@@ -105,6 +106,7 @@ export function MenuEntries({ items }: { items: readonly MenuEntry[] }) {
 }
 
 function MenuItems({ items, elements }: { items: readonly MenuEntry[]; elements: Map<string, HTMLElement> }) {
+	const mobile = useMobileLayout();
 	return items.map((item, index, all) => {
 		if (item === 'separator') {
 			const previous = all[index - 1];
@@ -161,7 +163,7 @@ function MenuItems({ items, elements }: { items: readonly MenuEntry[]; elements:
 				isDisabled={item.disabled ?? false}
 				variant={item.destructive === true ? 'destructive' : undefined}
 				endContent={
-					shortcut === undefined ? undefined : (
+					mobile || shortcut === undefined ? undefined : (
 						<span aria-hidden={item.accessKey !== undefined || undefined}>
 							<Shortcut hotkey={shortcut} />
 						</span>

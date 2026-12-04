@@ -15,6 +15,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 ### Keyboard shortcuts
 
 - Show keys with `Shortcut` from `@/components/shortcut`, not Astryx's `Kbd`
+- In the phone layout, omit shortcut badges and their trailing slot from context and action menus without changing what the keys do
 - Define app-wide commands with an icon in `commands` in `src/commands/app-commands.ts`. Reuse these definitions for shortcut handling and wherever the commands are listed
 - Label commands in sentence case; only the macOS menu bar uses title case and `…`, which it makes from the label
 

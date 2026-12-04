@@ -166,12 +166,19 @@ Every control with a keyboard shortcut SHALL show the shortcut in its tooltip, f
 
 ### Requirement: Shortcuts in menus
 
-Every menu item with a keyboard shortcut SHALL show the shortcut on the right of the item, formatted for the user's platform.
+Outside the phone layout, every menu item with a keyboard shortcut SHALL show the shortcut on the right of the item, formatted for the user's platform. In the phone layout, context menus, action menus, and their submenus MUST hide shortcut and access-key badges without disabling the keys.
 
 #### Scenario: Open a dashboard's options
 
+- **GIVEN** the desktop layout is active
 - **WHEN** the user opens a dashboard's options menu
 - **THEN** Close dashboard shows ⇧⌘W, or Alt+Shift+W on the web
+
+#### Scenario: Open a dashboard's options on a phone
+
+- **GIVEN** the phone layout is active
+- **WHEN** the user opens a dashboard's options menu
+- **THEN** Close dashboard is shown without a shortcut badge
 
 ### Requirement: Navigation shortcuts
 
@@ -207,7 +214,7 @@ While the user holds the modifier for switching dashboards (⌘ in the desktop a
 
 ### Requirement: Inline shortcut hints on phones
 
-The phone layout SHALL hide persistent shortcut badges in the widget picker, entry search, Field widget, and tuning controls. This MUST NOT disable the shortcuts or remove their labels from menus, tooltips, or the keyboard shortcuts dialog.
+The phone layout SHALL hide persistent shortcut badges in the widget picker, entry search, Field widget, and tuning controls. This MUST NOT disable the shortcuts or remove their labels from tooltips or the keyboard shortcuts dialog.
 
 #### Scenario: Use the widget picker on a phone
 
