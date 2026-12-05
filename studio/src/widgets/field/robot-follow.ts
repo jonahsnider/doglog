@@ -14,6 +14,7 @@ import {
 	driverStations,
 } from '@/widgets/field/driver-stations';
 import type { FieldCoordinates } from '@/widgets/field/geometry';
+import type { FieldSeason } from '@/widgets/field/seasons';
 import { isRobotBinding } from '@/widgets/field/robots';
 import type { FollowControls } from '@/widgets/legend/follow-context';
 import type { WidgetBinding, WidgetProps } from '@/widgets/widget-type';
@@ -41,6 +42,7 @@ export function useRobotFollow(
 	bindings: WidgetProps['bindings'],
 	valueOf: (binding: WidgetBinding) => Value | undefined,
 	coordinates: FieldCoordinates,
+	season: FieldSeason,
 	cameraMatched: boolean,
 	time: number | undefined,
 ) {
@@ -52,7 +54,7 @@ export function useRobotFollow(
 		setFollow(undefined);
 	}
 	const followedValue = followed && valueOf(followed);
-	const [x, y, z] = followedValue === undefined ? [] : robotPosition(followedValue, coordinates).toArray();
+	const [x, y, z] = followedValue === undefined ? [] : robotPosition(followedValue, coordinates, season).toArray();
 	const from = follow?.from;
 	const lastFollowed = useRef<Follow>(undefined);
 	useEffect(() => {
@@ -62,8 +64,8 @@ export function useRobotFollow(
 			lastFollowed.current = follow;
 			scene.current?.follow(undefined);
 		}
-		scene.current?.follow(x === undefined ? undefined : new Vector3(x, y, z), from && driverEye(from));
-	}, [scene, lastFollowed, follow, from, x, y, z]);
+		scene.current?.follow(x === undefined ? undefined : new Vector3(x, y, z), from && driverEye(from, season));
+	}, [scene, lastFollowed, follow, from, season, x, y, z]);
 
 	const followMenuItems = (binding: WidgetBinding | undefined): MenuEntry[] => {
 		// Hidden robots can't be followed

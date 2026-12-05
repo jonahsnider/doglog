@@ -17,7 +17,7 @@ import {
 	snapTo45,
 	toBlueWall,
 } from '@/widgets/field/geometry';
-import { FieldImage, Minimap } from '@/widgets/field/image';
+import { FieldImage, Minimap, UnavailableNote } from '@/widgets/field/image';
 import { preloadField3d } from '@/widgets/field/load-3d';
 import { MeasurementDrawing, MeasurementLabel, PencilDrawing } from '@/widgets/field/measure';
 import { type FieldTool, usePencil } from '@/widgets/field/pencil';
@@ -26,6 +26,8 @@ import { fieldLegendItems } from '@/widgets/field/legend-items';
 import { IdleHidden, Readout } from '@/widgets/field/readout';
 import { useCopyPosition2d } from '@/widgets/field/copy-position';
 import { fieldDrawings } from '@/widgets/field/roles';
+import { useSeasonFile } from '@/widgets/field/season-files';
+import { fieldSeason } from '@/widgets/field/seasons';
 import { useFieldBox } from '@/widgets/field/use-field-box';
 import { useFieldZoom } from '@/widgets/field/zoom';
 import { SceneControls } from '@/widgets/scene-controls';
@@ -53,13 +55,15 @@ const minMeasurePixels = 8;
 
 export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: FieldViewProps) {
 	useEffect(() => setCameraMatch(paneId, undefined), [paneId]);
+	const season = fieldSeason(options['season']);
 	// three.js and the field's model load in the background, so switching to 3D doesn't wait for them
 	useEffect(() => {
-		const timeout = setTimeout(preloadField3d, preloadDelay);
+		const timeout = setTimeout(() => preloadField3d(season), preloadDelay);
 		return () => clearTimeout(timeout);
-	}, []);
+	}, [season]);
+	const image = useSeasonFile(season, 'image');
 	const coordinates: FieldCoordinates = options['coordinates'] === 'center' ? 'center' : 'blue-wall';
-	const field = orientedField(options['orientation']);
+	const field = orientedField(options['orientation'], season);
 	const { bounds, vertical } = field;
 	const time = useCursorTime();
 	// Values at the cursor change as samples arrive
@@ -106,7 +110,7 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 	const restorePointer = useEffectEvent(() => {
 		const point = pointerIn(boxRef.current);
 		if (point) {
-			setPointer(toBlueWall(projectPointer()(point), coordinates));
+			setPointer(toBlueWall(projectPointer()(point), coordinates, season));
 			setHovered(true);
 		}
 	});
@@ -128,7 +132,7 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 	};
 	/** Where a field point is in the field's box, as fractions of its width and height */
 	const toFraction = (point: FieldPoint) => {
-		const { x, y } = field.toSvg(toBlueWall(point, coordinates));
+		const { x, y } = field.toSvg(toBlueWall(point, coordinates, season));
 		return {
 			x: (zoom.scale * x + zoom.x - view.x) / view.width,
 			y: (zoom.scale * y + zoom.y - view.y) / view.height,
@@ -184,13 +188,13 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 						}
 						event.currentTarget.setPointerCapture(event.pointerId);
 						measuring.current = true;
-						const position = toBlueWall(point, coordinates);
+						const position = toBlueWall(point, coordinates, season);
 						setMeasurement({ tool, from: position, to: position });
 					}}
 					onPointerMove={(event) => {
 						const pointAt = projectPointer();
 						const fieldPoint = pointAt(event);
-						const point = toBlueWall(fieldPoint, coordinates);
+						const point = toBlueWall(fieldPoint, coordinates, season);
 						setPointer(point);
 						setHovered(true);
 						// The minimap only switches sides past the middle, so it doesn't flicker while the pointer is near it
@@ -239,7 +243,7 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 						{...stylex.props(styles.svg)}
 						viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
 						role="img"
-						aria-label="Robot poses on the 2026 field"
+						aria-label={`Robot poses on the ${season.year} field`}
 					>
 						<clipPath id={clipId}>
 							<rect {...bounds} />
@@ -247,9 +251,9 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 						{/* The field is cut off at the view's margin, so the driver stations don't show in the spare room */}
 						<g ref={fieldRef} transform={transform} clipPath={`url(#${clipId})`}>
 							<g transform={field.transform}>
-								<FieldImage />
+								<FieldImage size={season} image={image.url} />
 								<g transform="scale(1 -1)">
-									<g transform={coordinatesTransform(coordinates)}>
+									<g transform={coordinatesTransform(coordinates, season)}>
 										{fieldDrawings(bindings, valueOf, options['robot']!)}
 										{measurement && <MeasurementDrawing measurement={measurement} />}
 									</g>
@@ -260,10 +264,17 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 					</svg>
 					{label && <MeasurementLabel text={label.text} position={toPercent(label.at)} />}
 					<div {...stylex.props(styles.area)} style={area}>
-						<Minimap shown={shown} visible={zoom.scale > 1 && active} left={minimapLeft} field={field} />
+						<Minimap
+							shown={shown}
+							visible={zoom.scale > 1 && active}
+							left={minimapLeft}
+							field={field}
+							image={image.url}
+						/>
 					</div>
 				</div>
 				<FieldLegend ref={legendRef} items={legend} isUnderZoom={underLegend} />
+				{image.failed && <UnavailableNote year={season.year} />}
 				{unbound && <SceneControls view="2d" visible={controls.visible} xstyle={styles.controls} />}
 			</div>
 			<Readout pointer={pointer} hovered={hovered} copied={copied} tool={tool} onToggle={toggleTool}>

@@ -5,6 +5,7 @@ import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { team581Palette } from '@team581/astryx-theme/colors';
 import { execFileSync } from 'node:child_process';
 import { minify } from 'html-minifier-next';
+import { readdirSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
@@ -230,6 +231,36 @@ function getCommitHash(): string | null {
 	} catch {
 		return null;
 	}
+}
+
+/**
+ * Whether a built file is a past season's field, which the app downloads when it's used instead of having it offline
+ * from the start, see `src/widgets/field/seasons.ts`. The newest season with a module is the current one.
+ */
+const isPastSeasonFile = (() => {
+	const years = readdirSync(new URL('src/widgets/field/seasons', import.meta.url)).flatMap(
+		(file) => /^(\d{4})\.ts$/u.exec(file)?.[1] ?? [],
+	);
+	const current = String(Math.max(...years.map(Number)));
+	return (fileName: string) => {
+		const year = /^assets\/field-(\d{4})-/u.exec(fileName)?.[1];
+		return year !== undefined && year !== current;
+	};
+})();
+
+/** Leaves past seasons' fields out of the desktop app, which downloads them from the website */
+function noPastSeasonsPlugin(): Plugin {
+	return {
+		name: 'doglog-no-past-seasons',
+		apply: 'build',
+		generateBundle(_options, bundle) {
+			for (const fileName of Object.keys(bundle)) {
+				if (isPastSeasonFile(fileName)) {
+					delete bundle[fileName];
+				}
+			}
+		},
+	};
 }
 
 const commitHash = getCommitHash();
@@ -501,6 +532,7 @@ export default defineConfig({
 		!isDesktop && startupChunkPlugin(),
 		appShellPlugin(),
 		!isDesktop && noNativeWebCode(),
+		isDesktop && noPastSeasonsPlugin(),
 		isDesktop && {
 			name: 'doglog-desktop-entry',
 			transformIndexHtml: {
@@ -586,6 +618,10 @@ export default defineConfig({
 						// The PWA plugin adds the web manifest itself; a second revision breaks precaching.
 						// Only the browser's install dialog shows the manifest's screenshots
 						globIgnores: ['**/_headers', '**/*.map', '**/*.woff', 'og.png', 'manifest.webmanifest', 'screenshots/**'],
+						// Past seasons' fields are downloaded when they're used
+						manifestTransforms: [
+							(entries) => ({ manifest: entries.filter(({ url }) => !isPastSeasonFile(url)), warnings: [] }),
+						],
 						// Loro's WASM is about 3.6 MB, and dashboards need it to load offline
 						maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 						cleanupOutdatedCaches: true,

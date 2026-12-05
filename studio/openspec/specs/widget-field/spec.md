@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define the field widget, which draws robots and other field-relative poses on the current season's FRC field, in a top-down 2D view or a 3D view, so teams can see where the robot was and where it was trying to go. 3D adds what 2D can't show: robot height and tilt, game pieces and vision poses above the floor, and the robot's CAD and mechanisms on the field. The widget works without any settings: each entry's role is inferred, and MAY be changed from the legend.
+Define the field widget, which draws robots and other field-relative poses on the FRC field of the log's season, in a top-down 2D view or a 3D view, so teams can see where the robot was and where it was trying to go. 3D adds what 2D can't show: robot height and tilt, game pieces and vision poses above the floor, and the robot's CAD and mechanisms on the field. The widget works without any settings: each entry's role is inferred, and MAY be changed from the legend.
 
 ## Requirements
 
@@ -55,7 +55,7 @@ Single `Pose3d` entries SHALL also offer a Camera role, and [part roles](../widg
 
 ### Requirement: Field view
 
-In 2D, the field widget SHALL draw the 2026 FRC field from a top-down render, fit to the widget. The view MUST fill the space the widget has for it at any shape, rather than keeping the field's shape, so the room around the field can be used when zoomed in. The field MUST show its boundary with the same small margin on every side, cropping the driver station areas. The field SHALL have the same neutral gray background in every theme.
+In 2D, the field widget SHALL draw its [season](#requirement-field-season)'s FRC field from a top-down render, at that field's size, fit to the widget. The view MUST fill the space the widget has for it at any shape, rather than keeping the field's shape, so the room around the field can be used when zoomed in. The field MUST show its boundary with the same small margin on every side, cropping the driver station areas. The field SHALL have the same neutral gray background in every theme.
 
 #### Scenario: Tall widget
 
@@ -67,6 +67,60 @@ In 2D, the field widget SHALL draw the 2026 FRC field from a top-down render, fi
 
 - **GIVEN** a field widget with no bound entries, or no source
 - **THEN** the field is drawn instead of an empty state
+
+### Requirement: Field season
+
+The field widget SHALL have a Season option listing each season's year from 2023 through the current season, the newest one Studio has. It MUST be inferred from the year the source is from: the date of the log's wall clock or file name, or now for a live session. A year newer than the current season, before 2023, or unknown MUST infer the current season. Each season MUST use its own field's size, render, and 3D model, of its welded field where there were two.
+
+#### Scenario: Log from a past season
+
+- **GIVEN** a log recorded in March 2024
+- **THEN** the Season option is "Auto (2024)"
+- **AND** the field is the 2024 field
+
+#### Scenario: Live session
+
+- **WHEN** the user connects to a robot
+- **THEN** the Season option is the current season
+
+#### Scenario: Log from before 2023
+
+- **GIVEN** a log recorded in 2022
+- **THEN** the Season option is the current season
+
+#### Scenario: Pick a season
+
+- **GIVEN** a field widget showing a log recorded in 2025
+- **WHEN** the user picks 2024 for Season
+- **THEN** the 2024 field is drawn, at its size, and poses keep their field coordinates
+
+### Requirement: Past seasons offline
+
+The current season's field SHALL be available offline wherever Studio is. A past season's field SHALL be downloaded the first time a field widget shows it, and MUST then stay available offline on that device until 30 days after a field widget last showed it.
+
+#### Scenario: Review last season's logs at an event
+
+- **GIVEN** the user opened a 2025 log in a field widget a week ago, while online
+- **WHEN** they open another 2025 log with no internet connection
+- **THEN** the 2025 field is drawn in 2D and 3D
+
+#### Scenario: Unused past season
+
+- **GIVEN** a field widget last showed the 2024 field 31 days ago
+- **THEN** the 2024 field isn't kept on the device anymore
+
+### Requirement: Unavailable field
+
+When a season's render or 3D model isn't available, ex. a past season offline before it was ever shown, the field widget SHALL draw that season's field boundary at its size on the gray background, flat in 3D, with the widget's drawings on it as usual. When loading failed, it MUST say the season's field isn't available offline, and it MUST draw the field once it can load it.
+
+#### Scenario: Offline without a past season
+
+- **GIVEN** the device is offline and has never shown the 2023 field
+- **WHEN** the user opens a 2023 log in a field widget
+- **THEN** robots are drawn on the 2023 field's boundary
+- **AND** the widget says the 2023 field isn't available offline
+- **WHEN** the device goes back online
+- **THEN** the 2023 field is drawn
 
 ### Requirement: View
 
@@ -502,7 +556,7 @@ In 3D, the field widget SHALL draw a 3D model of the same season's field as 2D, 
 
 #### Scenario: Field elements
 
-- **GIVEN** a field widget in 3D
+- **GIVEN** a field widget in 3D showing the 2026 field
 - **THEN** the field's elements, like the hubs and bumps, are drawn at their height
 
 ### Requirement: AprilTags in 3D
@@ -511,7 +565,7 @@ In 3D, each of the field's AprilTags SHALL show its 36h11 pattern, readable by A
 
 #### Scenario: Zoom to a hub
 
-- **GIVEN** a field widget in 3D
+- **GIVEN** a field widget in 3D showing the 2026 field
 - **WHEN** the user zooms in on the side of the blue hub facing the scoring table
 - **THEN** tags 27 and 18 are drawn on it, left to right, each with its ID below it
 
@@ -521,7 +575,7 @@ In 3D, the driver station glass, the field perimeter's other clear plastic, and 
 
 #### Scenario: See-through border
 
-- **GIVEN** a field widget in 3D
+- **GIVEN** a field widget in 3D showing the 2026 field
 - **WHEN** the user picks See-through for Field border
 - **THEN** the guardrails and alliance walls are faint and the field and robots behind them are clearly visible
 - **AND** the hubs, towers, and outposts are drawn as before
@@ -538,7 +592,7 @@ The field widget SHALL have a Staged game pieces option, on by default, that dra
 
 ### Requirement: Loading the 3D field
 
-The app MUST bundle the 3D field model for offline use. When opening a dashboard with a 3D field, the model and renderer SHALL start loading in parallel without blocking the dashboard. In 2D, the widget SHALL start loading both shortly after it appears. If the model is still loading when the 3D scene can draw, the scene SHALL draw the top-down field render on its floor.
+The current season's 3D field model MUST be available offline, see [Past seasons offline](#requirement-past-seasons-offline) for others. When opening a dashboard with a 3D field, the model and renderer SHALL start loading in parallel without blocking the dashboard. In 2D, the widget SHALL start loading both shortly after it appears. If the model is still loading when the 3D scene can draw, the scene SHALL draw the top-down field render on its floor.
 
 #### Scenario: Switch to 3D
 
@@ -654,10 +708,16 @@ In 3D, a robot's or ghost's context menu SHALL also offer to follow it from any 
 
 #### Scenario: Watch from the driver station
 
-- **GIVEN** a log where FMSInfo says the robot is in Red 1
+- **GIVEN** a field widget showing the 2026 field, and a log where FMSInfo says the robot is in Red 1
 - **WHEN** the user follows `/Drive/Pose` from the robot's driver station
 - **THEN** the field is seen from behind the red alliance wall, on its scoring table side
 - **AND** the camera turns as the robot drives so it stays in the center of the view
+
+#### Scenario: Driver stations of a mirrored field
+
+- **GIVEN** a field widget showing the 2024 field, whose red half mirrors blue's
+- **WHEN** the user follows `/Drive/Pose` from Red 1
+- **THEN** the field is seen from behind the red alliance wall, on the side away from the scoring table, across from Blue 1
 
 #### Scenario: Zoom to stop following
 

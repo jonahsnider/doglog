@@ -5,7 +5,8 @@ import { numberField, structField } from '@/data/struct-fields';
 import type { Value } from '@/data/samples';
 import { poseMatrix } from '@/three/poses';
 import type { DriverStation } from '@/widgets/field/driver-stations';
-import { type FieldCoordinates, fieldLength, fieldWidth } from '@/widgets/field/geometry';
+import type { FieldSeason } from '@/widgets/field/seasons';
+import type { FieldCoordinates, FieldSize } from '@/widgets/field/geometry';
 
 /** Drawings on the floor are lifted this many meters, so they don't flicker into the carpet */
 export const floorOffset = 0.01;
@@ -14,9 +15,9 @@ const robotCenterHeight = 0.15;
 export const identity = new Matrix4();
 
 /** WPILib 2027's coordinates are turned a half turn around the field's center from 2026's */
-export const centerCoordinates = new Matrix4()
-	.makeTranslation(fieldLength / 2, fieldWidth / 2, 0)
-	.multiply(new Matrix4().makeRotationZ(Math.PI));
+export function centerCoordinates({ length, width }: FieldSize): Matrix4 {
+	return new Matrix4().makeTranslation(length / 2, width / 2, 0).multiply(new Matrix4().makeRotationZ(Math.PI));
+}
 
 export const items = (value: Value): readonly unknown[] => (Array.isArray(value) ? value : [value]);
 
@@ -39,8 +40,8 @@ export function fieldPoseMatrix(value: unknown): Matrix4 {
 export const isPose = (value: unknown) => structField(value, 'rotation') !== undefined;
 
 /** Where a robot is on the field, in the field's model's coordinates, ex. for the camera to follow it */
-export function robotPosition(value: Value, coordinates: FieldCoordinates): Vector3 {
-	return anchor(value, 'robot').applyMatrix4(coordinates === 'center' ? centerCoordinates : identity);
+export function robotPosition(value: Value, coordinates: FieldCoordinates, size: FieldSize): Vector3 {
+	return anchor(value, 'robot').applyMatrix4(coordinates === 'center' ? centerCoordinates(size) : identity);
 }
 
 /** Where a drawing's lines start and end: a point's center, or about the center of a robot */
@@ -56,19 +57,20 @@ export function lifted(position: Vector3): Vector3 {
 	return position.z < floorOffset ? position.setZ(floorOffset) : position;
 }
 
-/**
- * The centers of the blue driver stations' glass across the field, 1 to 3, from the field's CAD. They aren't evenly
- * spaced, the tower is between 2 and 3. Red's are turned a half turn around the field's center.
- */
-const blueStationYs = [7.115, 5.285, 2.205] as const;
 /** Where drivers' eyes are, this many meters behind the alliance wall and above the carpet */
 const driverEyeDistance = 1;
 const driverEyeHeight = 1.6;
 
-/** Where a driver at `station` sees the field from, in the field's model's coordinates */
-export function driverEye({ alliance, number }: DriverStation): Vector3 {
-	const y = blueStationYs[number - 1]!;
+/**
+ * Where a driver at `station` sees the field from, in the field's model's coordinates. Red's stations mirror blue's or
+ * are turned a half turn around the field's center, as the season's field is.
+ */
+export function driverEye(
+	{ alliance, number }: DriverStation,
+	{ length, width, driverStations, mirrored }: FieldSeason,
+): Vector3 {
+	const y = driverStations[number - 1]!;
 	return alliance === 'blue'
 		? new Vector3(-driverEyeDistance, y, driverEyeHeight)
-		: new Vector3(fieldLength + driverEyeDistance, fieldWidth - y, driverEyeHeight);
+		: new Vector3(length + driverEyeDistance, mirrored ? y : width - y, driverEyeHeight);
 }

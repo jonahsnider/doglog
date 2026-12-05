@@ -88,7 +88,7 @@ Time-series widgets SHALL render at 60 frames per second while scrubbing or stre
 
 ### Requirement: Light 3D field
 
-The 3D field model SHALL add at most about 1 MB to the app as downloaded, and a field widget in 3D SHALL render at 60 frames per second while playing back on a typical school laptop with integrated graphics.
+Each season's 3D field model SHALL be at most about 1 MB as downloaded, and a field widget in 3D SHALL render at 60 frames per second while playing back on a typical school laptop with integrated graphics.
 
 #### Scenario: Play back in 3D
 

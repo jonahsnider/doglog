@@ -38,8 +38,6 @@ const config: KnipConfig = {
 			entry: [
 				// Knip has no React Doctor plugin
 				'doctor.config.ts',
-				// Run by hand once a season
-				'scripts/field-model.ts',
 				// The build prerenders it into `index.html` by its path, see `appShellPlugin()` in `vite.config.ts`
 				'src/app-shell.tsx',
 			],

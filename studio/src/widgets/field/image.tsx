@@ -1,11 +1,16 @@
-import { durationVars, easeVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import {
+	colorVars,
+	durationVars,
+	easeVars,
+	radiusVars,
+	spacingVars,
+	typeScaleVars,
+} from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useState } from 'react';
-import { fieldBackground, type FieldView, image, pixelsPerMeterX, pixelsPerMeterY } from '@/widgets/field/geometry';
+import { fieldBackground, type FieldSize, type FieldView } from '@/widgets/field/geometry';
+import { fieldMargin } from '@/widgets/field/seasons/season';
 import type { Bounds } from '@/widgets/field/zoom';
-// Rendered from the official field CAD by Cameron (Juniormunk) on Chief Delphi, without the background or fuel:
-// https://www.chiefdelphi.com/t/2026-rebuilt-high-resolution-field-image/510611
-import fieldImage from '@/widgets/field/2026-rebuilt.webp';
 
 const styles = stylex.create({
 	minimap: {
@@ -33,6 +38,22 @@ const styles = stylex.create({
 		transitionTimingFunction: easeVars['--ease-exit'],
 	},
 	image: { display: 'block', width: '100%', height: '100%' },
+	note: {
+		pointerEvents: 'none',
+		position: 'absolute',
+		bottom: spacingVars['--spacing-2'],
+		left: '50%',
+		maxWidth: `calc(100% - 2 * ${spacingVars['--spacing-2']})`,
+		transform: 'translateX(-50%)',
+		paddingInline: spacingVars['--spacing-1-5'],
+		paddingBlock: spacingVars['--spacing-0-5'],
+		borderRadius: radiusVars['--radius-element'],
+		backgroundColor: colorVars['--color-background-surface'],
+		color: colorVars['--color-text-secondary'],
+		fontSize: typeScaleVars['--text-supporting-size'],
+		lineHeight: '1rem',
+		textAlign: 'center',
+	},
 	outline: {
 		position: 'absolute',
 		borderWidth: 1.5,
@@ -42,19 +63,50 @@ const styles = stylex.create({
 	},
 });
 
-/** The field image on its background, in SVG coordinates */
-export function FieldImage() {
-	const [loading, setLoading] = useState(true);
-	const loaded = () => setLoading(false);
+/** Width of the field's boundary in meters, drawn without its image */
+const boundaryWidth = 0.05;
+
+/**
+ * The season's top-down render on its background, in SVG coordinates with blue on the left, or only the field's
+ * boundary while there's no image, see the widget-field spec's unavailable field
+ */
+export function FieldImage({ size: { length, width }, image }: { size: FieldSize; image: string | undefined }) {
+	const [loaded, setLoaded] = useState<string>();
+	const done = () => setLoaded(image);
+	const covered = {
+		x: -fieldMargin,
+		y: -width - fieldMargin,
+		width: length + fieldMargin * 2,
+		height: width + fieldMargin * 2,
+	};
 	return (
-		<g
-			data-capture-pending={loading ? '' : undefined}
-			transform={`translate(${image.right / pixelsPerMeterX} ${image.top / pixelsPerMeterY}) scale(${-1 / pixelsPerMeterX} ${-1 / pixelsPerMeterY})`}
-		>
-			<rect width={image.width} height={image.height} fill={fieldBackground} />
-			{/* oxlint-disable-next-line react/no-unknown-property -- SVG image elements fire load and error events. */}
-			<image href={fieldImage} width={image.width} height={image.height} onLoad={loaded} onError={loaded} />
+		<g data-capture-pending={image !== undefined && loaded !== image ? '' : undefined}>
+			<rect {...covered} fill={fieldBackground} />
+			{image === undefined ? (
+				<rect
+					x={0}
+					y={-width}
+					width={length}
+					height={width}
+					fill="none"
+					stroke="rgb(255 255 255 / 0.6)"
+					strokeWidth={boundaryWidth}
+				/>
+			) : (
+				// oxlint-disable-next-line react/no-unknown-property -- SVG image elements fire load and error events.
+				<image href={image} {...covered} preserveAspectRatio="none" onLoad={done} onError={done} />
+			)}
 		</g>
+	);
+}
+
+/** Says a season's field couldn't be downloaded, over the bottom of the field, see `useSeasonFile()` */
+export function UnavailableNote({ year }: { year: number }) {
+	const note = stylex.props(styles.note);
+	return (
+		<div className={`${note.className} capture-invisible`} role="status">
+			{year} field isn’t available offline
+		</div>
 	);
 }
 
@@ -75,11 +127,13 @@ export function Minimap({
 	visible,
 	left,
 	field,
+	image,
 }: {
 	shown: Bounds;
 	visible: boolean;
 	left: boolean;
 	field: FieldView;
+	image: string | undefined;
 }) {
 	const { bounds, aspectRatio, viewBox, transform } = field;
 	// The outlined part's insets from each edge, as fractions of the minimap
@@ -96,7 +150,7 @@ export function Minimap({
 		>
 			<svg {...stylex.props(styles.image)} viewBox={viewBox}>
 				<g transform={transform}>
-					<FieldImage />
+					<FieldImage size={field.size} image={image} />
 				</g>
 			</svg>
 			<div

@@ -1,6 +1,10 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The desktop app downloads past seasons' fields from here
+/assets/field-*
+  Access-Control-Allow-Origin: *
+
 /embed/assets/*
   Cache-Control: public, max-age=31536000, immutable
 

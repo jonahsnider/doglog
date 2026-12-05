@@ -67,6 +67,7 @@ The web app SHALL be an installable PWA that works offline after the first visit
 - **GIVEN** the user visited Studio before
 - **WHEN** they open it with no internet connection
 - **THEN** Studio loads and can open logs
+- **AND** field widgets draw the current season's field, and past seasons' fields they showed in the last 30 days
 
 #### Scenario: New version deployed while Studio is open
 

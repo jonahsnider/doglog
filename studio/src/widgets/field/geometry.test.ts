@@ -1,11 +1,14 @@
 import { expect, test } from 'vite-plus/test';
 import { fieldLayout, orientedField, wpilibCoordinates, xAxisAngle } from '@/widgets/field/geometry';
 
+/** The 2026 field */
+const size = { length: 16.541, width: 8.069 };
+
 test('portrait orientations place the alliances at opposite ends without changing field coordinates', () => {
-	const blueTop = orientedField('blue-top');
-	const redTop = orientedField('red-top');
-	expect(blueTop.bounds.width).toBeCloseTo(orientedField('blue-left').bounds.height);
-	expect(blueTop.bounds.height).toBeCloseTo(orientedField('blue-left').bounds.width);
+	const blueTop = orientedField('blue-top', size);
+	const redTop = orientedField('red-top', size);
+	expect(blueTop.bounds.width).toBeCloseTo(orientedField('blue-left', size).bounds.height);
+	expect(blueTop.bounds.height).toBeCloseTo(orientedField('blue-left', size).bounds.width);
 
 	// (2, 3) is 2 m from the blue wall and 3 m from the scoring-table side.
 	for (const [field, svg] of [
@@ -33,7 +36,7 @@ test.each([
 ] as const)(
 	'%s orientation with %s coordinates draws +X at %f radians on screen',
 	(orientation, coordinates, angle) => {
-		const actual = xAxisAngle(orientedField(orientation), coordinates);
+		const actual = xAxisAngle(orientedField(orientation, size), coordinates);
 		expect(Math.cos(actual)).toBeCloseTo(Math.cos(angle), 5);
 		expect(Math.sin(actual)).toBeCloseTo(Math.sin(angle), 5);
 	},

@@ -99,6 +99,8 @@ Sentry.init({
 
 syncTheme();
 syncTeamColors();
+// Loaded separately, since it isn't needed to start
+void import('./widgets/field/season-files.ts').then(({ removeUnusedSeasons }) => removeUnusedSeasons()).catch(() => {});
 // Embeds only show what the host page gives them, see the embedding spec
 if (!embedded) {
 	syncMediaSession();

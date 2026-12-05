@@ -8,13 +8,14 @@ import * as stylex from '@stylexjs/stylex';
 import { useDataVersion } from '@/data/data-store';
 import { useWidgetMenu } from '@/panes/widget-menu';
 import { FieldDrawings, type FieldDrawingProps } from '@/three/field-drawings';
-import { FieldImageFloor, FieldModel, FloorPointer, type FloorProjection, FloorSketch } from '@/three/field-scene';
+import { FieldFloor, FieldModel, FloorPointer, type FloorProjection, FloorSketch } from '@/three/field-scene';
 import { useRobotProjects } from '@/three/robot-projects';
 import { Scene3d, type Scene3dHandle } from '@/three/scene';
 import { useCursorTime } from '@/timeline/timeline';
 import { setCameraMatch, useCameraMatch } from '@/widgets/field/camera-match';
 import type { FieldViewProps } from '@/widgets/field/field';
-import { type FieldCoordinates, type FieldPoint, fieldLength, fieldWidth, toBlueWall } from '@/widgets/field/geometry';
+import { type FieldCoordinates, type FieldPoint, type FieldSize, toBlueWall } from '@/widgets/field/geometry';
+import { UnavailableNote } from '@/widgets/field/image';
 import { fieldLegendItems, usePartGroups } from '@/widgets/field/legend-items';
 import { robotDrawings } from '@/widgets/field/robot-drawings';
 import { IdleHidden, Readout } from '@/widgets/field/readout';
@@ -22,6 +23,8 @@ import { useCopyPosition } from '@/widgets/field/copy-position';
 import { isRobotBinding, missingRobotNotes } from '@/widgets/field/robots';
 import { useRobotFollow } from '@/widgets/field/robot-follow';
 import { isAttachedRole } from '@/widgets/field/roles';
+import { useSeasonFile } from '@/widgets/field/season-files';
+import { type FieldSeason, fieldSeason } from '@/widgets/field/seasons';
 import { useFieldCameras } from '@/widgets/field/use-field-cameras';
 import { useFloorPencil } from '@/widgets/field/use-floor-pencil';
 import { widgetOptions } from '@/widgets/widget-info';
@@ -74,11 +77,11 @@ const azimuths: Readonly<Record<string, number>> = {
 
 const defaultFov = Number(widgetOptions.field.fov.default);
 
-/** The field the scene draws, seen from the orientation and field of view in the widget's options */
-function sceneField(options: OptionValues) {
+/** The field the scene draws, of `size`, seen from the orientation and field of view in the widget's options */
+function sceneField(options: OptionValues, { length, width }: FieldSize) {
 	return {
-		length: fieldLength,
-		width: fieldWidth,
+		length,
+		width,
 		azimuth: azimuths[options['orientation'] ?? ''] ?? -Math.PI / 2,
 		fov: Number(options['fov']) || defaultFov,
 	};
@@ -86,13 +89,33 @@ function sceneField(options: OptionValues) {
 
 const isAttached = (binding: WidgetBinding) => isAttachedRole(binding.role?.id);
 
+/** The season's field model, or its floor while the model loads or when it isn't available */
+function SeasonField({ season, options }: { season: FieldSeason; options: OptionValues }) {
+	const model = useSeasonFile(season, 'model');
+	const image = useSeasonFile(season, 'image');
+	const floor = <FieldFloor size={season} image={image.url} />;
+	return model.url === undefined ? (
+		floor
+	) : (
+		<Suspense fallback={floor}>
+			<FieldModel
+				url={model.url}
+				stagedGamePieces={options['stagedGamePieces'] !== 'hidden'}
+				seeThroughBorder={options['fieldBorder'] === 'see-through'}
+			/>
+		</Suspense>
+	);
+}
+
 export function Field3d({ bindings, options, paneId, layout, viewToggle, pointerIn }: FieldViewProps) {
 	const time = useCursorTime();
 	// Values at the cursor change as samples arrive
 	useDataVersion();
 	const scene = useRef<Scene3dHandle>(null);
 	const sceneElement = useRef<HTMLDivElement>(null);
-	const field = sceneField(options);
+	const season = fieldSeason(options['season']);
+	const model = useSeasonFile(season, 'model');
+	const field = sceneField(options, season);
 	const coordinates: FieldCoordinates = options['coordinates'] === 'center' ? 'center' : 'blue-wall';
 	const mechanisms = useMechanisms(bindings);
 	const projects = useRobotProjects();
@@ -114,7 +137,7 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 	const movePointer = (point: FieldPoint | undefined) => {
 		// The last position stays shown while it fades out
 		if (point) {
-			setPointer(toBlueWall(point, coordinates));
+			setPointer(toBlueWall(point, coordinates, season));
 		}
 		setOverField(point !== undefined);
 	};
@@ -143,12 +166,12 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 		label: followLabel,
 		stopFollowing,
 		followMenuItems,
-	} = useRobotFollow(scene, bindings, valueOf, coordinates, cameraMatched, time);
+	} = useRobotFollow(scene, bindings, valueOf, coordinates, season, cameraMatched, time);
 	useWidgetMenu((binding, target, point) => ({
 		contextual: [
 			...copyMenuItems(sceneElement.current, target, point, (origin) => {
 				const position = projectFloor.current?.()(origin);
-				return position && toBlueWall(position, coordinates);
+				return position && toBlueWall(position, coordinates, season);
 			}),
 			...followMenuItems(binding),
 		],
@@ -211,22 +234,17 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 					<Scene3d
 						ref={scene}
 						field={field}
-						label="Robot poses on the 2026 field"
+						label={`Robot poses on the ${season.year} field`}
 						following={following}
 						onStopFollowing={stopFollowing}
 						viewKey={paneId}
 						cameraMatch={cameraMatch}
 						onExitCameraMatch={exitCameraMatch}
 					>
-						<Suspense fallback={<FieldImageFloor />}>
-							<FieldModel
-								stagedGamePieces={options['stagedGamePieces'] !== 'hidden'}
-								seeThroughBorder={options['fieldBorder'] === 'see-through'}
-							/>
-						</Suspense>
-						<FieldDrawings coordinates={coordinates} drawings={drawings} />
+						<SeasonField season={season} options={options} />
+						<FieldDrawings coordinates={coordinates} size={season} drawings={drawings} />
 						<FloorSketch points={pencil.points} />
-						<FloorPointer ref={projectFloor} pointerIn={pointerIn} onMove={movePointer} />
+						<FloorPointer ref={projectFloor} size={season} pointerIn={pointerIn} onMove={movePointer} />
 					</Scene3d>
 				</div>
 				<div {...stylex.props(styles.overlay)}>
@@ -239,6 +257,7 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 					</FollowContext>
 					<SceneControls view="3d" visible={controls.visible} disabled={!showControls} />
 				</div>
+				{model.failed && <UnavailableNote year={season.year} />}
 				{followLabel !== undefined && (
 					<div className={`${followBadge.className} capture-invisible`}>
 						<span {...stylex.props(styles.followLabel)}>{followLabel}</span>

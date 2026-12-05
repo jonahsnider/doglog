@@ -1,25 +1,18 @@
 // The field widget's 3D scene: the field's model, which poses are drawn on, see `@/three/field-drawings`
 import { Line, useTexture } from '@react-three/drei';
 import { useLoader, useThree } from '@react-three/fiber';
-import { type Ref, useEffect, useEffectEvent, useImperativeHandle, useMemo } from 'react';
+import { type ReactNode, type Ref, Suspense, useEffect, useEffectEvent, useImperativeHandle, useMemo } from 'react';
 import { Material, type Mesh, Plane, Raycaster, SRGBColorSpace, Vector2, Vector3 } from 'three';
 import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
 import { addAprilTags } from '@/three/apriltags';
 import { floorOffset } from '@/three/field-poses';
 import { gltfLoader } from '@/three/gltf-loader';
 import { isMesh } from '@/three/robot-loading';
-import fieldImage from '@/widgets/field/2026-rebuilt.webp';
-import fieldModel from '@/widgets/field/2026-rebuilt.glb?url';
 import type { PointerInField } from '@/widgets/field/field';
-import {
-	type FieldPoint,
-	fieldLength,
-	fieldWidth,
-	image,
-	pixelsPerMeterX,
-	pixelsPerMeterY,
-} from '@/widgets/field/geometry';
+import { fieldBackground, type FieldPoint, type FieldSize, isOnField } from '@/widgets/field/geometry';
 import type { PencilPointAt } from '@/widgets/field/pencil';
+import { currentSeason } from '@/widgets/field/seasons';
+import { fieldMargin } from '@/widgets/field/seasons/season';
 
 /** Name of the node in the field's model holding the game pieces staged at the start of a match */
 const stagedGamePiecesNode = 'StagedGamePieces';
@@ -33,8 +26,11 @@ const glassOpacity = 0.08;
 const seeThroughOpacity = 0.12;
 const seeThroughGlassOpacity = 0.03;
 
-// Loads as soon as the field's 3D view is imported, which a field in 2D does in the background
-useLoader.preload(gltfLoader, fieldModel);
+// Loads as soon as the field's 3D view is imported, which a field in 2D does in the background. Past seasons' models
+// are downloaded first, see `prefetchSeasonModel()`.
+if (currentSeason.model !== undefined) {
+	useLoader.preload(gltfLoader, currentSeason.model);
+}
 
 /**
  * Finding what's under the pointer, ex. to zoom toward it, only tests the triangles near it instead of all of them.
@@ -46,13 +42,15 @@ function accelerateRaycasts(mesh: Mesh): void {
 }
 
 export function FieldModel({
+	url,
 	stagedGamePieces,
 	seeThroughBorder,
 }: {
+	url: string;
 	stagedGamePieces: boolean;
 	seeThroughBorder: boolean;
 }) {
-	const { scene } = useLoader(gltfLoader, fieldModel);
+	const { scene } = useLoader(gltfLoader, url);
 	// Models can only be in one scene, each widget draws its own copy
 	const model = addAprilTags(scene.clone());
 	// Each copy's perimeter has its own materials, since each widget can make it see-through
@@ -115,26 +113,58 @@ export function FieldModel({
 	return <primitive object={model} />;
 }
 
-/** The 2D field's top-down render on the floor, shown while the model loads */
-export function FieldImageFloor() {
-	const texture = useTexture(fieldImage, (loaded) => {
+/**
+ * The 2D field's top-down render on the floor, shown while the model loads, or only the field's boundary while the
+ * render does too or isn't available, see the widget-field spec's unavailable field
+ */
+export function FieldFloor({ size, image }: { size: FieldSize; image: string | undefined }) {
+	const boundary = <BoundaryFloor size={size} />;
+	return image === undefined ? (
+		boundary
+	) : (
+		<Suspense fallback={boundary}>
+			<ImageFloor size={size} image={image} />
+		</Suspense>
+	);
+}
+
+/** Where the render goes on the floor: it covers the field and its margin, with blue on the left like the 2D view */
+function FloorPlane({ size: { length, width }, children }: { size: FieldSize; children: ReactNode }) {
+	return (
+		<mesh position={[length / 2, width / 2, 0]}>
+			<planeGeometry args={[length + fieldMargin * 2, width + fieldMargin * 2]} />
+			{children}
+		</mesh>
+	);
+}
+
+function ImageFloor({ size, image }: { size: FieldSize; image: string }) {
+	const texture = useTexture(image, (loaded) => {
 		loaded.colorSpace = SRGBColorSpace;
 	});
-	// The image has red on the left, so it's turned a half turn, with its field boundary on the field's
-	const width = image.width / pixelsPerMeterX;
-	const height = image.height / pixelsPerMeterY;
 	return (
-		<mesh
-			position={[
-				fieldLength - (image.width / 2 - image.left) / pixelsPerMeterX,
-				(image.height / 2 - image.top) / pixelsPerMeterY,
-				0,
-			]}
-			rotation={[0, 0, Math.PI]}
-		>
-			<planeGeometry args={[width, height]} />
+		<FloorPlane size={size}>
 			<meshBasicMaterial map={texture} transparent alphaTest={0.05} />
-		</mesh>
+		</FloorPlane>
+	);
+}
+
+function BoundaryFloor({ size }: { size: FieldSize }) {
+	const { length, width } = size;
+	const corners = [
+		[0, 0, floorOffset],
+		[length, 0, floorOffset],
+		[length, width, floorOffset],
+		[0, width, floorOffset],
+		[0, 0, floorOffset],
+	] as const;
+	return (
+		<>
+			<FloorPlane size={size}>
+				<meshBasicMaterial color={fieldBackground} />
+			</FloorPlane>
+			<Line points={corners} color="white" transparent opacity={0.6} lineWidth={2} />
+		</>
 	);
 }
 
@@ -154,10 +184,12 @@ export type FloorProjection = () => PencilPointAt;
 /** Reports the field position under the pointer, where its line of sight meets the floor, if it's on the field */
 export function FloorPointer({
 	ref,
+	size,
 	pointerIn,
 	onMove,
 }: {
 	ref: Ref<FloorProjection>;
+	size: FieldSize;
 	pointerIn: PointerInField;
 	onMove: (point: FieldPoint | undefined) => void;
 }) {
@@ -183,11 +215,10 @@ export function FloorPointer({
 					camera,
 				);
 				const hit = raycaster.ray.intersectPlane(floor, position);
-				const onField = hit !== null && hit.x >= 0 && hit.x <= fieldLength && hit.y >= 0 && hit.y <= fieldWidth;
-				return onField ? { x: hit.x, y: hit.y } : undefined;
+				return hit !== null && isOnField(hit, size) ? { x: hit.x, y: hit.y } : undefined;
 			};
 		};
-	}, [element, get]);
+	}, [element, get, size]);
 	useImperativeHandle(ref, () => project, [project]);
 	const report = useEffectEvent(onMove);
 	const lastPointerIn = useEffectEvent(pointerIn);

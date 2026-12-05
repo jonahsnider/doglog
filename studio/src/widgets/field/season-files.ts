@@ -1,0 +1,77 @@
+// Past seasons' fields, downloaded when a field widget shows them and kept on the device until they go unused for 30
+// days, see the widget-field spec's past seasons offline. The current season is bundled, so it's used as is.
+import { useQuery } from '@tanstack/react-query';
+import { createStore, delMany, entries, get, set } from 'idb-keyval';
+import { queryClient } from '@/storage/listing';
+import { currentSeason, type FieldSeason } from '@/widgets/field/seasons';
+
+/** Files by URL, which have their content's hash, so a rebuilt file is a new one and the old one ages out */
+const store = createStore('doglog-field-seasons', 'files');
+const keptFor = 30 * 24 * 60 * 60 * 1000;
+
+type Kept = { readonly file: Blob; readonly lastUsed: number };
+
+/** An object URL for a past season's file, from the device, or downloaded and kept */
+async function loadFile(url: string): Promise<string> {
+	const kept = await get<Kept>(url, store).catch(() => undefined);
+	let file = kept?.file;
+	if (!file) {
+		const response = await fetch(url);
+		if (!response.ok) {
+			throw new Error(`Couldn't download ${url}: ${response.status}`);
+		}
+		file = await response.blob();
+	}
+	// Kept for another 30 days, failing to keep it only means downloading it again
+	await set(url, { file, lastUsed: Date.now() } satisfies Kept, store).catch(() => undefined);
+	// react-doctor-disable-next-line react-doctor/no-create-object-url-without-revoke -- Kept for the session, the query caches one URL per file for every widget
+	return URL.createObjectURL(file);
+}
+
+function fileQuery(url: string) {
+	return {
+		queryKey: ['field-season-file', url],
+		queryFn: () => loadFile(url),
+		staleTime: Infinity,
+		gcTime: Infinity,
+		retry: false,
+		// Kept files load offline, and missing ones fail there instead of waiting, then load once back online. The
+		// `always` network mode doesn't refetch on reconnect unless it's asked to.
+		networkMode: 'always',
+		refetchOnReconnect: true,
+	} as const;
+}
+
+export type SeasonFile = { readonly url: string | undefined; readonly failed: boolean };
+
+/** A season's model or image, `failed` when it couldn't be downloaded, ex. offline before the season was ever shown */
+export function useSeasonFile(season: FieldSeason, kind: 'model' | 'image'): SeasonFile {
+	const url = season[kind];
+	const past = url !== undefined && season !== currentSeason;
+	const { data, isError } = useQuery({ ...fileQuery(url ?? ''), enabled: past });
+	return past ? { url: data, failed: isError } : { url, failed: false };
+}
+
+/** A URL of a season's model to fetch, ex. from a worker, downloading and keeping a past season's */
+export function seasonModelUrl(season: FieldSeason): Promise<string | undefined> {
+	return season.model === undefined || season === currentSeason
+		? Promise.resolve(season.model)
+		: queryClient.query(fileQuery(season.model));
+}
+
+/** Starts downloading a past season's model, so switching to 3D doesn't wait for it */
+export function prefetchSeasonModel(season: FieldSeason): void {
+	if (season.model !== undefined && season !== currentSeason) {
+		queryClient.query(fileQuery(season.model)).catch(() => undefined);
+	}
+}
+
+/** Removes the files no field widget has shown in 30 days */
+export async function removeUnusedSeasons(): Promise<void> {
+	const now = Date.now();
+	const unused = (await entries<string, Kept>(store)).filter(([, { lastUsed }]) => now - lastUsed > keptFor);
+	await delMany(
+		unused.map(([url]) => url),
+		store,
+	);
+}

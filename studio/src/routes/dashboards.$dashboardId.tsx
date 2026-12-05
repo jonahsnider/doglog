@@ -27,9 +27,11 @@ import { useSelector } from '@tanstack/react-store';
 import { useNamePrompt } from '@/sharing/name-prompt';
 import { resolveBindings, widgetBindings } from '@/widgets/bindings';
 import { preloadField3d } from '@/widgets/field/load-3d';
+import { fieldSeason } from '@/widgets/field/seasons';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { optionValues } from '@/widgets/options';
 import { getWidgetType } from '@/widgets/registry';
+import type { OptionValues } from '@/widgets/widget-type';
 import './dashboards.$dashboardId.css';
 
 const styles = stylex.create({
@@ -70,23 +72,26 @@ declare module '@tanstack/react-router' {
 	}
 }
 
-function has3dWidget(dashboard: Dashboard, kind: 'field' | 'robot'): boolean {
+/** The options of each of the dashboard's `kind` widgets in 3D */
+function widgets3d(dashboard: Dashboard, kind: 'field' | 'robot'): OptionValues[] {
 	const type = getWidgetType(kind)!;
-	return panes(dashboard.layout).some(({ widget }) => {
+	return panes(dashboard.layout).flatMap(({ widget }) => {
 		if (widget?.type !== kind) {
-			return false;
+			return [];
 		}
-		const bindings = resolveBindings(type, widgetBindings(widget), getEntry);
-		return optionValues(type, widget, bindings)['view'] === '3d';
+		const options = optionValues(type, widget, resolveBindings(type, widgetBindings(widget), getEntry));
+		return options['view'] === '3d' ? [options] : [];
 	});
 }
+
+const has3dWidget = (dashboard: Dashboard, kind: 'field' | 'robot') => widgets3d(dashboard, kind).length > 0;
 
 export const Route = createFileRoute('/dashboards/$dashboardId')({
 	loader: async ({ params }) => {
 		const dashboard = getDashboard(params.dashboardId);
 		if (dashboard) {
-			if (has3dWidget(dashboard, 'field')) {
-				preloadField3d();
+			for (const season of new Set(widgets3d(dashboard, 'field').map((options) => fieldSeason(options['season'])))) {
+				preloadField3d(season);
 			}
 			const loaders = new Set(
 				panes(dashboard.layout).map(({ widget }) => widget && getWidgetType(widget.type)?.preload),

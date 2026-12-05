@@ -2,7 +2,6 @@ import { AR } from 'js-aruco2';
 import { Quaternion, Vector3 } from 'three';
 import * as z from 'zod';
 import { aprilTagPatterns } from '@/three/apriltag-patterns';
-import fieldModel from '@/widgets/field/2026-rebuilt.glb?url';
 import type { CameraMatch } from '@/widgets/field/camera-match';
 import { estimateCamera } from '@/widgets/video/estimate-camera';
 
@@ -25,9 +24,12 @@ const modelSchema = z.object({
 	),
 });
 
+/** The frame to match, and the URL of the 3D model of the season's field it's from */
+export type CameraMatchRequest = { image: ImageData; model: string };
+
 /** Read the same official tag poses the field renders, without decoding the model's meshes or textures. */
-async function fieldTags() {
-	const response = await fetch(fieldModel);
+async function fieldTags(model: string) {
+	const response = await fetch(model);
 	if (!response.ok) {
 		throw new Error('Could not load the field model');
 	}
@@ -47,14 +49,14 @@ async function fieldTags() {
 	return tags;
 }
 
-async function matchFrame(image: ImageData): Promise<CameraMatchResult> {
+async function matchFrame({ image, model }: CameraMatchRequest): Promise<CameraMatchResult> {
 	// Don't count the same ID twice if concentric contours decoded as the same tag. Keep the better decode.
 	const detected = detector.detect(image).toSorted((a, b) => b.hammingDistance - a.hammingDistance);
 	const unique = new Map(detected.map((tag) => [tag.id, tag]));
 	if (unique.size < 2) {
 		return { failure: 'tags' };
 	}
-	const layout = await fieldTags();
+	const layout = await fieldTags(model);
 	const observations = [...unique.values()].flatMap(({ id, corners }) => {
 		const pose = layout.get(id);
 		return pose ? [{ ...pose, corners }] : [];
@@ -66,7 +68,7 @@ async function matchFrame(image: ImageData): Promise<CameraMatchResult> {
 	return match ? { match } : { failure: 'pose' };
 }
 
-addEventListener('message', (event: MessageEvent<ImageData>) => {
+addEventListener('message', (event: MessageEvent<CameraMatchRequest>) => {
 	void matchFrame(event.data).then(
 		(result) => postMessage(result),
 		() => postMessage({ failure: 'analysis' } satisfies CameraMatchResult),

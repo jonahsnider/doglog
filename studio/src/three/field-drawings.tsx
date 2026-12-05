@@ -16,7 +16,7 @@ import { useRobotDimensions, useRobotProject } from '@/three/robot-projects';
 import { SwerveDrivebase } from '@/three/swerve-drivebase';
 import { useThemeColor } from '@/three/theme';
 import { readShape } from '@/widgets/field/data';
-import type { FieldCoordinates } from '@/widgets/field/geometry';
+import type { FieldCoordinates, FieldSize } from '@/widgets/field/geometry';
 import { defaultRobot } from '@/widgets/field/robots';
 import { bindingColor } from '@/widgets/series-color';
 import type { WidgetBinding } from '@/widgets/widget-type';
@@ -184,16 +184,18 @@ function FieldDrawing({
 
 export type FieldDrawingProps = Parameters<typeof FieldDrawing>[0];
 
-/** Each binding's drawing, in the field `coordinates` poses are logged in */
+/** Each binding's drawing, in the field `coordinates` poses are logged in, on a field of `size` */
 export function FieldDrawings({
 	coordinates,
+	size,
 	drawings,
 }: {
 	coordinates: FieldCoordinates;
+	size: FieldSize;
 	drawings: readonly FieldDrawingProps[];
 }) {
 	return (
-		<group matrix={coordinates === 'center' ? centerCoordinates : identity} matrixAutoUpdate={false}>
+		<group matrix={coordinates === 'center' ? centerCoordinates(size) : identity} matrixAutoUpdate={false}>
 			{drawings.map((drawing) => (
 				<FieldDrawing key={drawing.binding.id} {...drawing} />
 			))}

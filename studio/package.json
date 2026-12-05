@@ -27,6 +27,7 @@
 		"preview": "vp preview",
 		"prune:prerelease-bundles": "node scripts/prune-studio-bundles.ts",
 		"react-doctor": "react-doctor --no-telemetry --verbose",
+		"field": "node scripts/field.ts",
 		"store:images": "node scripts/store-images.ts",
 		"tauri": "tauri",
 		"test": "vp test run"
@@ -154,6 +155,7 @@
 		"portless": "0.19.0",
 		"react-doctor": "0.9.23",
 		"sentry": "0.51.0",
+		"sharp": "0.35.6",
 		"size-limit": "14.3.0",
 		"typescript": "7.1.0-dev.20261202.1",
 		"vite": "catalog:",

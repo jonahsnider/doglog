@@ -1,4 +1,4 @@
-# Converts FIRST's field CAD for the field widget's 3D model, run by `scripts/field-model.ts`
+# Converts FIRST's field CAD for the field widget's 3D model, run by `scripts/field.ts`
 [project]
 name = "field3d"
 version = "0.0.0"

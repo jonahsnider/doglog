@@ -7,8 +7,7 @@ import {
 	type FieldCoordinates,
 	type FieldPoint,
 	type FieldView,
-	fieldLength,
-	fieldWidth,
+	isOnField,
 	toBlueWall,
 } from '@/widgets/field/geometry';
 
@@ -88,8 +87,7 @@ export function useCopyPosition2d(
 				return undefined;
 			}
 			const projected = field.fromSvg(new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse()));
-			const { x, y } = projected;
-			return x >= 0 && x <= fieldLength && y >= 0 && y <= fieldWidth ? toBlueWall(projected, coordinates) : undefined;
+			return isOnField(projected, field.size) ? toBlueWall(projected, coordinates, field.size) : undefined;
 		}),
 	}));
 	return { copied, fieldRef };

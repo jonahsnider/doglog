@@ -1,10 +1,13 @@
 import { getEntry } from '@/data/data-store';
+import { getSource } from '@/data/source-store';
+import { getSourceYear } from '@/timeline/shifts';
 import { getLastRobot } from '@/three/robot-projects';
 import { panes, type PaneNode } from '@/panes/layout';
 import { widgetBindings } from '@/widgets/bindings';
 import { orientedField, wpilibCoordinates, xAxisAngle } from '@/widgets/field/geometry';
 import { isListedBinding } from '@/widgets/config-bindings';
 import { is3dRole } from '@/widgets/field/roles';
+import { fieldSeason } from '@/widgets/field/seasons';
 import { optionValues } from '@/widgets/options';
 import { type WidgetTypeId, widgetOptions } from '@/widgets/widget-info';
 import type { WidgetOption } from '@/widgets/widget-type';
@@ -35,6 +38,16 @@ export const fieldOptions: readonly WidgetOption[] = [
 			// Not counting the parts listed from the robots' configs, which aren't drawn in 2D
 			bindings.some(({ id, role }) => !isListedBinding(id) && is3dRole(role?.id)) ? '3d' : undefined,
 	},
+	// Years without a season's field use the default, the newest season
+	{
+		...widgetOptions.field.season,
+		dropdown: true,
+		infer: () => {
+			const source = getSource();
+			const year = source && getSourceYear(source);
+			return year === undefined ? undefined : String(year);
+		},
+	},
 	{ ...widgetOptions.field.coordinates, infer: () => wpilibCoordinates(wpilibVersion()) },
 	// Keep logged +X pointing right in landscape or down in portrait, in either coordinate convention.
 	{
@@ -63,10 +76,10 @@ export function fieldXAxisAngle(layout: PaneNode, entryName: string, mobile: boo
 	if (widget === undefined) {
 		return undefined;
 	}
-	// Neither option is inferred from bindings
+	// None of these options are inferred from bindings
 	const options = optionValues({ options: fieldOptions }, widget, [], mobile);
 	return xAxisAngle(
-		orientedField(options['orientation']),
+		orientedField(options['orientation'], fieldSeason(options['season'])),
 		options['coordinates'] === 'center' ? 'center' : 'blue-wall',
 	);
 }

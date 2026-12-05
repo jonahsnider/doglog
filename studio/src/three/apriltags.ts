@@ -71,7 +71,7 @@ const aprilTagSheet = new PlaneGeometry(sheetSize, sheetSize)
 	.applyMatrix4(new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)))
 	.translate(0.001, 0, 0);
 
-/** Draws a sheet with its pattern and ID on each of the field model's AprilTag nodes, see `scripts/field-model.ts` */
+/** Draws a sheet with its pattern and ID on each of the field model's AprilTag nodes, see `scripts/field.ts` */
 export function addAprilTags(model: Object3D) {
 	const tags: [Object3D, number][] = [];
 	model.traverse((object) => {

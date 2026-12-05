@@ -1,39 +1,35 @@
 // Field widget math, in field meters with +Y up
 
+import { fieldMargin, type FieldSize } from '@/widgets/field/seasons/season';
 import type { Bounds } from '@/widgets/field/zoom';
 
-// 2026 field, in meters. Drawings use WPILib's 2026 convention: the origin is the blue alliance wall's right corner, as
-// seen from the blue driver stations, +X points toward red, and +Y points left from the blue driver stations.
-export const fieldLength = 16.541;
-export const fieldWidth = 8.069;
-/**
- * Image size and the field boundary's edges in image pixels, measured where the image turns opaque at the inside faces
- * of the alliance walls and guardrails. The image has red on the left.
- */
-export const image = { width: 3901, height: 1583, left: 523, top: 94, right: 3377, bottom: 1489 };
-export const pixelsPerMeterX = (image.right - image.left) / fieldLength;
-export const pixelsPerMeterY = (image.bottom - image.top) / fieldWidth;
-/** Behind the transparent image in every theme, close to the render's own background */
+// Drawings use WPILib's 2026 convention: the origin is the blue alliance wall's right corner, as seen from the blue
+// driver stations, +X points toward red, and +Y points left from the blue driver stations. Each season's field has its
+// own size, see `@/widgets/field/seasons`.
+export type { FieldSize };
+
+/** Behind the image in every theme, close to the renders' own backgrounds */
 export const fieldBackground = '#6f6f6f';
 
 // The view shows blue on the left, so +X points right, +Y points up, and the origin is the boundary's bottom left.
-// SVG coordinates are field meters with Y flipped, the image is rotated a half turn to put blue on the left.
-/** Shown around the field boundary on every side, the guardrails' margin in the image, so the driver stations are cropped */
-const margin = image.top / pixelsPerMeterY;
-
+// SVG coordinates are field meters with Y flipped. The image covers the field and its margin, which crops the driver
+// stations, see `scripts/field.ts`.
 function viewBounds(width: number, height: number) {
-	return { x: -margin, y: -height - margin, width: width + margin * 2, height: height + margin * 2 };
+	return {
+		x: -fieldMargin,
+		y: -height - fieldMargin,
+		width: width + fieldMargin * 2,
+		height: height + fieldMargin * 2,
+	};
 }
-
-const landscape = viewBounds(fieldLength, fieldWidth);
-const portrait = viewBounds(fieldWidth, fieldLength);
 
 /** A quarter-turn matrix shared by the SVG, pointer positions, and measurement labels. Points in blue-wall coordinates
  * have +Y up, while SVG points have +Y down. */
-function fieldView(cos: number, sin: number, offsetX: number, offsetY: number) {
+function fieldView(size: FieldSize, cos: number, sin: number, offsetX: number, offsetY: number) {
 	const vertical = sin !== 0;
-	const bounds = vertical ? portrait : landscape;
+	const bounds = vertical ? viewBounds(size.width, size.length) : viewBounds(size.length, size.width);
 	return {
+		size,
 		bounds,
 		vertical,
 		aspectRatio: bounds.width / bounds.height,
@@ -52,15 +48,25 @@ function fieldView(cos: number, sin: number, offsetX: number, offsetY: number) {
 
 export type FieldView = ReturnType<typeof fieldView>;
 
-const blueLeft = fieldView(1, 0, 0, 0);
-const fieldViews = new Map([
-	['red-left', fieldView(-1, 0, fieldLength, -fieldWidth)],
-	['blue-top', fieldView(0, 1, 0, -fieldLength)],
-	['red-top', fieldView(0, -1, fieldWidth, 0)],
-]);
+/** Views by orientation and field size, kept so each widget's view stays the same object between renders */
+const fieldViews = new Map<string, FieldView>();
 
-export function orientedField(orientation: string | undefined): FieldView {
-	return fieldViews.get(orientation ?? '') ?? blueLeft;
+export function orientedField(orientation: string | undefined, size: FieldSize): FieldView {
+	const { length, width } = size;
+	const key = `${orientation}:${length}:${width}`;
+	let view = fieldViews.get(key);
+	if (!view) {
+		view =
+			orientation === 'red-left'
+				? fieldView(size, -1, 0, length, -width)
+				: orientation === 'blue-top'
+					? fieldView(size, 0, 1, 0, -length)
+					: orientation === 'red-top'
+						? fieldView(size, 0, -1, width, 0)
+						: fieldView(size, 1, 0, 0, 0);
+		fieldViews.set(key, view);
+	}
+	return view;
 }
 
 /** The field widget's box, which spans the widget, and the legend over its top-left corner, in pixels */
@@ -104,19 +110,24 @@ export function fieldLayout(
 export type FieldCoordinates = 'blue-wall' | 'center';
 
 /** Rotates SVG content in `center` coordinates into `blue-wall` ones, inside the flip that makes +Y point up */
-export function coordinatesTransform(coordinates: FieldCoordinates): string | undefined {
-	return coordinates === 'center' ? `translate(${fieldLength / 2} ${fieldWidth / 2}) rotate(180)` : undefined;
+export function coordinatesTransform(coordinates: FieldCoordinates, { length, width }: FieldSize): string | undefined {
+	return coordinates === 'center' ? `translate(${length / 2} ${width / 2}) rotate(180)` : undefined;
 }
 
 /** Converts between a point in `coordinates` and a `blue-wall` one, the same either way since it's a half turn */
-export function toBlueWall(point: FieldPoint, coordinates: FieldCoordinates): FieldPoint {
-	return coordinates === 'center' ? { x: fieldLength / 2 - point.x, y: fieldWidth / 2 - point.y } : point;
+export function toBlueWall(point: FieldPoint, coordinates: FieldCoordinates, { length, width }: FieldSize): FieldPoint {
+	return coordinates === 'center' ? { x: length / 2 - point.x, y: width / 2 - point.y } : point;
+}
+
+/** Whether a blue-wall point is on the field */
+export function isOnField({ x, y }: FieldPoint, { length, width }: FieldSize): boolean {
+	return x >= 0 && x <= length && y >= 0 && y <= width;
 }
 
 /** Counterclockwise angle on screen of the +X axis poses are logged in, in radians, ex. 0 when it points right */
 export function xAxisAngle(field: FieldView, coordinates: FieldCoordinates): number {
-	const origin = field.toSvg(toBlueWall({ x: 0, y: 0 }, coordinates));
-	const end = field.toSvg(toBlueWall({ x: 1, y: 0 }, coordinates));
+	const origin = field.toSvg(toBlueWall({ x: 0, y: 0 }, coordinates, field.size));
+	const end = field.toSvg(toBlueWall({ x: 1, y: 0 }, coordinates, field.size));
 	// SVG +Y points down
 	return Math.atan2(origin.y - end.y, end.x - origin.x);
 }
