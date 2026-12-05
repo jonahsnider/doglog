@@ -113,7 +113,7 @@ Studio SHALL be available as a desktop app for Windows, macOS, and Linux with ev
 
 ### Requirement: Open logs from the OS
 
-The desktop app SHALL register itself as an app for `.wpilog`, `.wpilogxz`, and `.hoot` files, so opening one from the OS opens it in Studio. The installed web app SHALL do the same in browsers that support file handling, ex. Chrome and Edge.
+The desktop app SHALL register itself as an app for `.wpilog`, `.wpilogxz`, and `.hoot` files, so opening one from the OS opens it in Studio. The installed web app SHALL do the same in browsers that support file handling, ex. Chrome and Edge. The Android app SHALL offer to open logs from other apps, which Android matches by MIME type, so it MUST accept `application/octet-stream`.
 
 #### Scenario: Log icons in Finder
 
