@@ -59,7 +59,7 @@
 		"@sentry/core": "11.23.0",
 		"@sentry/react": "11.23.0",
 		"@sindresorhus/fnv1a": "4.0.0",
-		"@smithy/core": "3.41.1",
+		"@smithy/core": "3.42.0",
 		"@smithy/fetch-http-handler": "5.8.1",
 		"@stylexjs/stylex": "0.19.2",
 		"@tanstack/react-hotkeys": "0.29.9",
