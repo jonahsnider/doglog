@@ -45,12 +45,10 @@ export default defineSchema({
 		.index('by_team', ['teamId'])
 		.index('by_invite_token', ['inviteToken']),
 	// A dashboard shared with a team. Its sequence numbers come from its updates, so this only changes when it's shared
-	// or deleted. seq and compactedSeq are left from before, until `migrations.removeDashboardSeqs` runs in production.
+	// or deleted.
 	cloudDashboards: defineTable({
 		teamId: v.id('teams'),
 		dashboardId: v.string(),
-		seq: v.optional(v.number()),
-		compactedSeq: v.optional(v.number()),
 	})
 		.index('by_team_and_dashboard', ['teamId', 'dashboardId'])
 		.index('by_dashboard', ['dashboardId']),
