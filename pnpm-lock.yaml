@@ -208,6 +208,7 @@ patchedDependencies:
   js-aruco2@2.0.0: 0d3780b292d104d27be84cdd204d07eaa7b88244665cd591e94b049632bb45bc
   react-resizable-panels@4.27.0: bd64da67cdde2491bdb162b7f82f345ece832c08a11b0f6e35a331fa3efa99c0
   three@0.187.0: bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c
+  torph@0.1.4: 31c6eecb9cd1aa1658d79f5d5a7fb4f24df39d10c37bfb0c58c3b5af316f757b
 
 importers:
 
@@ -614,7 +615,7 @@ importers:
         version: 0.10.0(@types/three@0.187.0)(three@0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c))
       torph:
         specifier: 0.1.4
-        version: 0.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.1.4(patch_hash=31c6eecb9cd1aa1658d79f5d5a7fb4f24df39d10c37bfb0c58c3b5af316f757b)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       uint8array-extras:
         specifier: 1.6.0
         version: 1.6.0
@@ -22500,7 +22501,7 @@ snapshots:
       '@tokenizer/token': 0.3.0
       ieee754: 1.2.1
 
-  torph@0.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  torph@0.1.4(patch_hash=31c6eecb9cd1aa1658d79f5d5a7fb4f24df39d10c37bfb0c58c3b5af316f757b)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     optionalDependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
