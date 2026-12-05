@@ -12,14 +12,14 @@
 	],
 	"type": "module",
 	"scripts": {
-		"format": "oxfmt --check",
-		"format:write": "oxfmt",
+		"format": "vp fmt --check",
+		"format:write": "vp fmt",
 		"knip": "pnpm --filter @doglog/cloud exec void prepare && knip"
 	},
 	"devDependencies": {
 		"@astrojs/compiler-rs": "0.5.3",
 		"knip": "6.51.0",
-		"oxfmt": "0.81.0"
+		"vite-plus": "catalog:"
 	},
 	"devEngines": {
 		"runtime": {

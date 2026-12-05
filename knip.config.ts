@@ -16,6 +16,10 @@ const config: KnipConfig = {
 		css: (text: string) => [...text.matchAll(/(?<=@)import[^;]+/g)].join('\n'),
 	},
 	workspaces: {
+		'.': {
+			// An optional peer of Vite+'s Oxfmt, which formats `.astro` files with it, see `astro` in `vite.config.ts`
+			ignoreDependencies: ['@astrojs/compiler-rs'],
+		},
 		'packages/doglog-studio-embed': {
 			// `vp pack` loads it to generate types with `dts.generator: 'tsgo'`
 			ignoreDependencies: ['@typescript/native-preview'],

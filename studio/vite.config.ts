@@ -282,12 +282,6 @@ export default defineConfig({
 	base,
 	// The embed page uses the full app's public files, ex. `/logo.svg`
 	publicDir: isEmbed ? false : 'public',
-	fmt: {
-		singleQuote: true,
-		useTabs: true,
-		printWidth: 120,
-		ignorePatterns,
-	},
 	lint: {
 		plugins: ['eslint', 'typescript', 'unicorn', 'oxc', 'react', 'jsx-a11y', 'import', 'promise', 'vitest'],
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- JSON imports widen severities like 'error' to string

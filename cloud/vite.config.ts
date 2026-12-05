@@ -4,12 +4,6 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 const generated = ['.void/', '.void-wrangler.jsonc', '.cloudflare/', 'dist/', 'convex/_generated/'];
 
 export default defineConfig({
-	fmt: {
-		singleQuote: true,
-		useTabs: true,
-		printWidth: 120,
-		ignorePatterns: [...generated, 'void.lock.json'],
-	},
 	lint: {
 		ignorePatterns: generated,
 	},

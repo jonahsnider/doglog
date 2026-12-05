@@ -1,12 +1,6 @@
 import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
-	fmt: {
-		singleQuote: true,
-		useTabs: true,
-		printWidth: 120,
-		ignorePatterns: ['CHANGELOG.md'],
-	},
 	lint: {
 		options: {
 			typeAware: true,
