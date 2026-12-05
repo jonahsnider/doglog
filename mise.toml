@@ -5,7 +5,7 @@ pkl = "0.33.1"
 uv = "0.13.13"
 # Local S3-compatible storage for testing Cloud, see `cloud/scripts/dev-local.ts`
 "github:versity/versitygw" = "1.11.0"
-vale = "3.29.0"
+vale = "3.30.0"
 
 [settings]
 idiomatic_version_file_enable_tools = ["node", "pnpm", "python", "rust"]
