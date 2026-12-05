@@ -5,7 +5,7 @@
 Run from the repo root with Node 26 and the repo's pinned pnpm. For the full suite, use a logged-in macOS desktop session.
 
 - **Desktop:** Install the Xcode command-line tools and put both apps in `/Applications`. Clear first-launch prompts, disconnect live sources, select the same lightweight layout in both apps (such as an empty line graph), and quit them before running.
-- **Chrome:** Install Chrome and `uv`, and authenticate `gh` unless using `--lite-dir` or `--only navigation`. Leave ports 4173 and 5808 free. The loopback URL below satisfies the build without a running Convex backend or Studio account.
+- **Chrome:** Install Chrome. For runs that include AdvantageScope Lite, also install `uv` and authenticate `gh` unless using `--lite-dir`. Leave ports 4173 (Studio) and 5808 (Lite) free for the apps being tested. The loopback URL below satisfies the build without a running Convex backend or Studio account.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -13,9 +13,9 @@ export VITE_CONVEX_URL=http://127.0.0.1:3210
 pnpm --filter @doglog/benchmarks suite --fixtures /path/to/fixtures.json
 ```
 
-Chrome runs headless, so the checks don't open windows or take focus. Headless Chrome still draws WebGL on the GPU, but it paces frames at 60 Hz instead of the display's rate, so frame gaps and paint times differ by a frame or so from a visible window. The Play click also lands at a different point in Studio's work after opening a log, so it can miss a delay a visible window shows. Pass `--headed` to show Chrome instead, and only compare results from the same mode; the report labels headless runs.
+Chrome runs headless, so the checks don't open windows or take focus. Headless Chrome can use either a GPU or a software WebGL renderer. Its frame pacing can differ from a visible window's, and the Play click can land at a different point in Studio's work after opening a log. Pass `--headed` to show Chrome instead, and only compare results from the same mode; the report labels headless runs.
 
-The Chrome checks also run on Linux. Without Chrome installed, set `CHROME_PATH` to a Chrome for Testing binary.
+The Chrome checks also run on Linux. Without Chrome installed, set `CHROME_PATH` to a Chrome for Testing binary. Use the same machine and Chrome mode for comparable runs.
 
 Each run writes `benchmark-report.md` and raw JSONL under a new `benchmarks/results/` folder. The default is 10 samples per app and workload, and one size measurement per installed bundle. The macOS size check also reports the allocated disk space in `~/Library/Application Support/AdvantageScope` separately, if the directory exists. Use `--runs 1` to check your setup. Omit `--fixtures` and `--synthetic` to run startup, size, and the Chrome stock 3D field check without opening logs.
 
@@ -52,6 +52,7 @@ pnpm --filter @doglog/benchmarks suite --only chrome --fixtures /path/to/fixture
 pnpm --filter @doglog/benchmarks suite --only wpilog-local --fixtures /path/to/fixtures.json
 pnpm --filter @doglog/benchmarks suite --only field
 pnpm --filter @doglog/benchmarks suite --only navigation --synthetic
+pnpm --filter @doglog/benchmarks suite --only widgets --runs 3
 pnpm --filter @doglog/benchmarks suite --only size
 pnpm --filter @doglog/benchmarks suite --help
 ```
@@ -65,3 +66,23 @@ For macOS installer size, add both `--studio-dmg /path/to/Studio.dmg` and `--adv
 ```sh
 pnpm --filter @doglog/benchmarks report /path/to/results/*.jsonl
 ```
+
+## Widget stress
+
+`suite --only widgets` builds Studio for Chrome and generates its own deterministic WPILOGs. It doesn't need `--synthetic`, a downloaded comparison app, or GitHub credentials. Each timed visit opens a single-widget dashboard with the log already loaded in a fresh browser context. The report compares these workloads side by side:
+
+| Widget     | What grows from baseline to stress                                                                                                                    | Interaction after opening                                 |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Graph      | 2,000 → 250,000 samples per numeric series; separately, 4 → 30 series; separately, 8 → 50,000 distinct values across the same 50,000 discrete samples | Wheel zoom on the time axis range                         |
+| Table      | 8,000 → 400,000 distinct row timestamps; separately, 4 → 30 columns with 2,000 staggered samples each                                                 | Playback following the cursor                             |
+| Histogram  | 8,000 → 1 million unsorted values across four series                                                                                                  | Wheel zoom on the time axis range, recomputing statistics |
+| Console    | 5,000 → 250,000 messages across two entries                                                                                                           | Text filter matching 10% of messages                      |
+| Field (2D) | 32 → 4,096 each of markers and path points per update                                                                                                 | Playback                                                  |
+| Field (3D) | 32 → 256 markers and 32 → 4,096 path points per update                                                                                                | Playback                                                  |
+| Robot (2D) | 8 → 256 animated mechanism ligaments                                                                                                                  | Playback                                                  |
+| Swerve     | 2 → 16 four-module traces and 3,000 → 20,000 samples per trace                                                                                        | Playback                                                  |
+| Controller | 5,000 → 250,000 samples each of buttons and axes                                                                                                      | Playback                                                  |
+
+Opening, zooming, and filtering use the browser's input timestamp and the next render opportunity after the expected output appears. Playback reports p95 and maximum gaps between main-thread animation callbacks over at least 1.5 seconds; these are not GPU frame times. Check the reported renderer and use GPU-backed Chrome to judge 3D performance on target hardware. `--runs 1` verifies setup; use repeated runs for comparisons, not fixed pass/fail thresholds. The raw JSONL keeps failed samples as well as successful ones.
+
+Console rows are virtualized, but initial merge and filtering still touch every message. Camera and Video need resolution, frame rate, decode, or clip-count workloads rather than larger log histories. Notepad needs a document-size workload, and Tuning is a separate live-only page. This benchmark doesn't cover those workloads, live ingestion, or raw CAD performance in the Robot widget.

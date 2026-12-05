@@ -13,7 +13,7 @@ const usage = `Usage from the repo root:
   pnpm --silent --filter @doglog/benchmarks startup:macos <runs> <app.app> [<app.app> ...]
   pnpm --silent --filter @doglog/benchmarks startup:chrome <runs> <studio|lite> <version> <url> [<studio|lite> <version> <url> ...]
   Chrome runs headless; set HEADED=1 to show its windows.
-  See suite --help for the WPILOG benchmarks.`;
+  See suite --help for the WPILOG and widget benchmarks.`;
 
 function command(executable: string, args: string[]) {
 	const result = spawnSync(executable, args, { encoding: 'utf8', timeout: 45_000 });
@@ -100,7 +100,13 @@ try {
 		throw new Error(usage);
 	} else if (mode === 'macos' || mode === 'wpilog-local') {
 		await macOS();
-	} else if (mode === 'chrome' || mode === 'wpilog' || mode === 'field' || mode === 'navigation') {
+	} else if (
+		mode === 'chrome' ||
+		mode === 'wpilog' ||
+		mode === 'field' ||
+		mode === 'navigation' ||
+		mode === 'widgets'
+	) {
 		const { chromeTargets, measureChromeStartup } = await import('./chrome-startup.ts');
 		const [path, signal] = inputs;
 		const targets = chromeTargets(mode === 'wpilog' || mode === 'navigation' ? inputs.slice(2) : inputs);
@@ -162,6 +168,30 @@ try {
 					);
 				} finally {
 					await once(server.close(), 'close');
+				}
+			} else if (mode === 'widgets') {
+				const { measureWidget } = await import('./chrome-widgets.ts');
+				const { widgetFixture, widgetScales, widgetWorkloads } = await import('./widget-fixtures.ts');
+				const studio = browserTargets.find(({ app }) => app === 'studio');
+				if (!studio) throw new Error('The widget benchmark requires a Studio target.');
+				const session = await browser.newBrowserCDPSession();
+				const { gpu } = await session.send('SystemInfo.getInfo');
+				await session.detach();
+				const renderer: unknown = gpu.auxAttributes?.['glRenderer'];
+				for (const workload of widgetWorkloads) {
+					console.error(`  ${workload}`);
+					const fixtures = new Map(widgetScales.map((scale) => [scale, widgetFixture(workload, scale)]));
+					await runSamples(
+						'widgets:chrome',
+						widgetScales.map((scale) => ({
+							...studio,
+							workload,
+							scale,
+							load: fixtures.get(scale)!.load,
+							...(typeof renderer === 'string' && { renderer }),
+						})),
+						(target) => measureWidget(browser, target, fixtures.get(target.scale)!),
+					);
 				}
 			} else if (mode === 'field') {
 				const { measureChromeField } = await import('./chrome-field.ts');

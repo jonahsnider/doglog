@@ -21,7 +21,7 @@ const defaultLite = { run: '45524166211', version: 'v27.0.0-beta-1' };
 const macApps = ['/Applications/DogLog Studio.app', '/Applications/AdvantageScope.app'];
 
 const usage = `Usage: pnpm --filter @doglog/benchmarks suite [options]
-  --only macos|chrome|size|wpilog|wpilog-local|field|navigation  Run just one group of checks
+  --only macos|chrome|size|wpilog|wpilog-local|field|navigation|widgets  Run just one group of checks
   --runs <count>           Timed samples per app (default: 10)
   --wpilog <path>          WPILOG fixture for open-to-graph checks
   --signal <entry>         Full numeric entry path in that log (required with --wpilog)
@@ -165,6 +165,7 @@ async function suite() {
 	const chromeStartup = only === undefined || only === 'chrome';
 	const chromeField = chromeStartup || only === 'field';
 	const chromeNavigation = chromeStartup || only === 'navigation';
+	const chromeWidgets = only === 'widgets';
 	const macStartup = darwin && (only === undefined || only === 'macos');
 	const macLocal =
 		only === 'wpilog-local' ||
@@ -183,7 +184,7 @@ async function suite() {
 	const liteVersion = values['lite-version'] ?? defaultLite.version;
 	if (
 		(only !== undefined &&
-			!['macos', 'chrome', 'size', 'wpilog', 'wpilog-local', 'field', 'navigation'].includes(only)) ||
+			!['macos', 'chrome', 'size', 'wpilog', 'wpilog-local', 'field', 'navigation', 'widgets'].includes(only)) ||
 		(only !== undefined && values['local-file'] === true) ||
 		!/^[1-9]\d*$/u.test(runs) ||
 		!Number.isSafeInteger(Number(runs)) ||
@@ -202,6 +203,9 @@ async function suite() {
 	}
 	if (!darwin && (only === 'macos' || (only === 'size' && !windowsSize) || macLocal)) {
 		throw new Error('Desktop benchmarks require a logged-in macOS session, except Windows size checks.');
+	}
+	if (chromeWidgets && (wpilog || signal || fixtureList || synthetic)) {
+		throw new Error('The widget benchmark generates its own baseline and stress fixtures; omit log options.');
 	}
 	if (
 		((fixtureList !== undefined || synthetic) && (wpilog !== undefined || signal !== undefined)) ||
@@ -247,7 +251,7 @@ async function suite() {
 		skips.push('Log workloads require --fixtures, --synthetic, or --wpilog with --signal.');
 
 	async function measure(
-		mode: 'macos' | 'chrome' | 'wpilog' | 'wpilog-local' | 'field' | 'navigation',
+		mode: 'macos' | 'chrome' | 'wpilog' | 'wpilog-local' | 'field' | 'navigation' | 'widgets',
 		args: string[],
 		file = `${mode}-startup`,
 	) {
@@ -308,11 +312,10 @@ async function suite() {
 			);
 		}
 	}
-	if (chromeField || chromeLogs.length) {
-		// Field and startup checks run without logs, page switching needs one
+	if (chromeField || chromeLogs.length || chromeWidgets) {
 		await attempt('Chrome setup', async () => {
-			// Page switching runs Studio alone, since Lite has no pages to switch between
-			const withLite = only !== 'navigation';
+			// Page switching and widget stress use Studio alone.
+			const withLite = only !== 'navigation' && !chromeWidgets;
 			await checkPort(studioPort);
 			if (withLite) await checkPort(litePort);
 			scratch = mkdtempDisposableSync(join(tmpdir(), 'doglog-benchmark-suite-'));
@@ -384,6 +387,7 @@ async function suite() {
 				}
 				if (chromeStartup) await attempt('Chrome startup', () => measure('chrome', targets));
 				if (chromeField) await attempt('Chrome 3D field', () => measure('field', targets, 'chrome-field'));
+				if (chromeWidgets) await attempt('Chrome widget stress', () => measure('widgets', targets, 'chrome-widgets'));
 				for (const [i, { path, signal }] of chromeLogs.entries()) {
 					if (only === 'navigation') continue;
 					await attempt(`Chrome URL: ${basename(path)}`, () =>

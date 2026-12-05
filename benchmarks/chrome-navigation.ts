@@ -15,7 +15,7 @@ type AgentWindow = typeof globalThis & {
 type Listed = { name: string; type: string; kind: string };
 
 /** Studio offers its agent commands with WebMCP. This stands in for the browser's agent, so the benchmark can call them. */
-function installAgent() {
+export function installAgent() {
 	const tools = new Map<string, { execute: (input: object) => Promise<unknown> }>();
 	Object.defineProperty(document, 'modelContext', {
 		value: {
@@ -31,7 +31,7 @@ function installAgent() {
 	};
 }
 
-function agent<T>(page: Page, name: string, input: object) {
+export function agent<T>(page: Page, name: string, input: object) {
 	return page.evaluate(({ name, input }) => (globalThis as AgentWindow).__doglogAgent(name, input), {
 		name,
 		input,

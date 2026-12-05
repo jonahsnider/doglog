@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
+import { type WidgetScale, type WidgetWorkload, widgetScales, widgetWorkloads } from './widget-fixtures.ts';
 
 type Benchmark =
 	| 'startup:macos'
@@ -10,6 +11,7 @@ type Benchmark =
 	| 'wpilog:macos'
 	| 'hoot:macos'
 	| 'field:chrome'
+	| 'widgets:chrome'
 	| 'navigation:chrome';
 type MetricKey =
 	| 'firstWindowMs'
@@ -27,6 +29,11 @@ type MetricKey =
 	| 'openGraphMaxRafGapMs'
 	| 'playClickToPauseControlMs'
 	| 'firstFieldMs'
+	| 'widgetReadyMs'
+	| 'widgetZoomMs'
+	| 'widgetFilterMs'
+	| 'playbackP95GapMs'
+	| 'playbackMaxGapMs'
 	| 'timelineReadyMs'
 	| `${'logsToSimple' | 'simpleToComplex' | 'complexToComplex' | 'settingsToComplex' | 'complexToSettings'}${'Ms' | 'HoveredMs' | 'HoverFrameGapMs'}`;
 type Metric = { key: MetricKey; label: string; unit?: 'ms' | 'bytes'; compare?: true };
@@ -39,6 +46,7 @@ type Sample = Partial<Record<MetricKey, number | null>> & {
 	arch: string;
 	cpu?: string;
 	browserVersion?: string;
+	renderer?: string;
 	headless?: boolean;
 	bundleID?: string;
 	bundleArch?: string;
@@ -50,6 +58,9 @@ type Sample = Partial<Record<MetricKey, number | null>> & {
 	logSha256?: string;
 	signal?: string;
 	baselineSignal?: string;
+	workload?: WidgetWorkload;
+	scale?: WidgetScale;
+	load?: string;
 	error?: string;
 };
 
@@ -102,6 +113,17 @@ const benchmarks: Record<Benchmark, { title: string; baseline: string; metrics: 
 		title: 'Chrome 3D field',
 		baseline: 'AdvantageScope Lite',
 		metrics: [{ key: 'firstFieldMs', label: 'Open 3D view to first field model draw', unit: 'ms', compare: true }],
+	},
+	'widgets:chrome': {
+		title: 'Chrome widget stress',
+		baseline: 'Baseline workload',
+		metrics: [
+			{ key: 'widgetReadyMs', label: 'Open dashboard', unit: 'ms' },
+			{ key: 'widgetZoomMs', label: 'Time zoom', unit: 'ms' },
+			{ key: 'widgetFilterMs', label: 'Apply filter', unit: 'ms' },
+			{ key: 'playbackP95GapMs', label: 'Playback p95 callback gap', unit: 'ms' },
+			{ key: 'playbackMaxGapMs', label: 'Playback max callback gap', unit: 'ms' },
+		],
 	},
 	'navigation:chrome': {
 		title: 'Chrome page switching',
@@ -162,6 +184,17 @@ function readSample(line: string): Sample {
 		(!sample.logName || !sample.logBytes || !sample.logSha256 || !sample.signal)
 	) {
 		throw new Error('Log samples require the log name, size, SHA-256, and signal.');
+	}
+	if (
+		sample.benchmark === 'widgets:chrome' &&
+		(sample.app !== 'studio' ||
+			!sample.workload ||
+			!widgetWorkloads.includes(sample.workload) ||
+			!sample.scale ||
+			!widgetScales.includes(sample.scale) ||
+			typeof sample.load !== 'string')
+	) {
+		throw new Error('Widget samples require a Studio target, workload, scale, and load description.');
 	}
 	return sample;
 }
@@ -225,6 +258,7 @@ function environment({
 	arch,
 	cpu,
 	browserVersion,
+	renderer,
 	headless,
 	logBytes,
 	logSha256,
@@ -237,6 +271,7 @@ function environment({
 		arch,
 		cpu,
 		browserVersion,
+		renderer,
 		headless,
 		logBytes,
 		logSha256,
@@ -256,6 +291,49 @@ function versionLabel(name: string, sample: Sample | undefined) {
 	return `${name} ${sample.version}${build}${architecture}`;
 }
 
+function widgetSection(file: string, first: Sample, samples: Sample[], machine: string) {
+	const { title, metrics } = benchmarks['widgets:chrome'];
+	const setup = environment(first);
+	const build = target(first);
+	if (samples.some((sample) => environment(sample) !== setup || target(sample) !== build)) {
+		throw new Error(`${file}: mixed benchmark, environment, or app builds.`);
+	}
+	const lines = [
+		`## ${title} (${basename(file)})`,
+		'',
+		machine,
+		'',
+		...(first.renderer ? [`Renderer: ${first.renderer}`, ''] : []),
+		versionLabel('Studio', first),
+		'',
+		'| Workload | Metric | Baseline | Stress |',
+		'| --- | --- | --- | --- |',
+	];
+	for (const workload of widgetWorkloads) {
+		const group = samples.filter((sample) => sample.workload === workload);
+		if (!group.length) continue;
+		const baseline = group.filter((sample) => sample.scale === 'baseline');
+		const stress = group.filter((sample) => sample.scale === 'stress');
+		if ([baseline, stress].some((side) => side.some((sample) => sample.load !== side[0]?.load))) {
+			throw new Error(`${file}: mixed fixture sizes for ${workload}.`);
+		}
+		lines.push(`| **${workload}** | Fixture | ${baseline[0]?.load ?? 'Not run'} | ${stress[0]?.load ?? 'Not run'} |`);
+		for (const metric of metrics) {
+			if (metric.key !== 'widgetReadyMs' && !group.some((sample) => sample[metric.key] !== undefined)) continue;
+			lines.push(`| | ${metric.label} | ${describe(baseline, metric).label} | ${describe(stress, metric).label} |`);
+		}
+	}
+	lines.push(
+		'',
+		'Widget timings start after log import and use the first render opportunity with the expected result, not compositor presentation or INP. Playback samples animation callback gaps for at least 1.5 seconds, not GPU FPS.',
+	);
+	for (const { error, workload, scale, run } of samples) {
+		if (error !== undefined)
+			lines.push('', `- **Failed:** ${workload}, ${scale}, run ${run}: ${error.split('\n', 1)[0]}`);
+	}
+	return lines.join('\n');
+}
+
 async function reportSection(file: string) {
 	const samples = (await readFile(file, 'utf8')).split('\n').flatMap((line, i) => {
 		if (!line.trim()) return [];
@@ -267,6 +345,16 @@ async function reportSection(file: string) {
 	});
 	const first = samples[0];
 	if (!first) throw new Error(`${file}: no samples`);
+	const machine = [
+		first.cpu,
+		first.os,
+		first.arch,
+		first.browserVersion && `Chrome ${first.browserVersion}${first.headless ? ' (headless)' : ''}`,
+	]
+		.filter(Boolean)
+		.join(' · ');
+	if (first.benchmark === 'widgets:chrome') return widgetSection(file, first, samples, machine);
+
 	const { title, baseline: baselineName, metrics } = benchmarks[first.benchmark];
 	const setup = environment(first);
 	const byApp: Record<ReturnType<typeof appSide>, Sample[]> = { studio: [], baseline: [] };
@@ -278,14 +366,6 @@ async function reportSection(file: string) {
 		app.push(sample);
 	}
 
-	const machine = [
-		first.cpu,
-		first.os,
-		first.arch,
-		first.browserVersion && `Chrome ${first.browserVersion}${first.headless ? ' (headless)' : ''}`,
-	]
-		.filter(Boolean)
-		.join(' · ');
 	const section = [
 		`## ${title} (${basename(file)})`,
 		'',

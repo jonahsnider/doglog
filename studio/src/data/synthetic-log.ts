@@ -13,7 +13,8 @@ function byteLength(value: number): number {
 	return length;
 }
 
-class LogWriter {
+/** Shared by the match-shaped and widget stress fixtures. */
+export class LogWriter {
 	readonly bytes: Uint8Array<ArrayBuffer>;
 	readonly view: DataView;
 	offset = 0;
