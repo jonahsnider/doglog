@@ -194,7 +194,7 @@ catalogs:
       version: 1.9.0
 
 overrides:
-  '@sentry/bundler-plugins>sentry': 0.51.0
+  '@sentry/bundler-plugins>sentry': 4.0.1
   '@react-three/drei>three-mesh-bvh': 0.10.0
 
 packageExtensionsChecksum: sha256-OxAKNAr6Las4d5pj+Dw/QVb3MWbKIx3U1a12i1ItCTA=
@@ -3797,8 +3797,8 @@ packages:
       react:
         optional: true
 
-  '@maxim_mazurok/gapi.client.androidpublisher-v3@0.5.20261202':
-    resolution: {integrity: sha512-Lp6ZV094c2ZTVHZpMv2v/U6A+npya+ReCm4/d0gifinNGnPtjct7e4bNz6iEyVy6KnnfLwMdBAU499Tw9xu4TQ==}
+  '@maxim_mazurok/gapi.client.androidpublisher-v3@0.5.20261203':
+    resolution: {integrity: sha512-Tt896Yiloa3JNWAgaaxxI3eriHvMmSqZVNtlYrWFFSdzScfVH9kFV0h1inrInviu+n7zhrRgPlyj5IgKLxA2qg==}
 
   '@maxim_mazurok/gapi.client.discovery-v1@0.7.20200806':
     resolution: {integrity: sha512-riyqpg72xKEGq/J0537prHI8MBKW7EnXrtoOkqWR+MJ+INP5v84GLIIt/NNZn8njtjO7UQyyisCa58YgQXJYGg==}
@@ -10719,6 +10719,11 @@ packages:
     engines: {node: '>=20.0'}
     hasBin: true
 
+  sentry@4.0.1:
+    resolution: {integrity: sha512-mejWqzXi5I2N2k7FcKSsxKc9uhYYlpmw1k7rSs04CMwDOoB91mT+vVQnWAGprv/yi35Qa4kSFtf3uQW6OPWFhA==}
+    engines: {node: '>=20.0'}
+    hasBin: true
+
   serialize-javascript@7.1.4:
     resolution: {integrity: sha512-FqlEuoTq/zRmA4Lg6aOqyH3lCHbUtCB0bmHCeFniX2GBdDqMJM3FwdvEhlE5Pim1dlt2FfBdVPmUNNiGhhKqpw==}
     engines: {node: '>=20.0.0'}
@@ -15217,7 +15222,7 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
 
-  '@maxim_mazurok/gapi.client.androidpublisher-v3@0.5.20261202':
+  '@maxim_mazurok/gapi.client.androidpublisher-v3@0.5.20261203':
     dependencies:
       '@types/gapi.client': 1.0.8
       '@types/gapi.client.discovery-v1': 0.0.4
@@ -16470,7 +16475,7 @@ snapshots:
       glob: 14.0.6
       magic-string: 1.4.5
       oxc-parser: 0.152.0
-      sentry: 0.51.0
+      sentry: 4.0.1
     optionalDependencies:
       rollup: 4.68.3
 
@@ -17116,7 +17121,7 @@ snapshots:
 
   '@types/gapi.client.androidpublisher@3.0.2':
     dependencies:
-      '@maxim_mazurok/gapi.client.androidpublisher-v3': 0.5.20261202
+      '@maxim_mazurok/gapi.client.androidpublisher-v3': 0.5.20261203
 
   '@types/gapi.client.discovery-v1@0.0.4':
     dependencies:
@@ -21907,6 +21912,8 @@ snapshots:
   semver@7.8.6: {}
 
   sentry@0.51.0: {}
+
+  sentry@4.0.1: {}
 
   serialize-javascript@7.1.4: {}
 
