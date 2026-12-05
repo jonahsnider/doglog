@@ -114,6 +114,28 @@ function isEmpty(dashboard: Dashboard): boolean {
 	return dashboard.layout.kind === 'pane' && dashboard.layout.widget === undefined;
 }
 
+/**
+ * The hover card previewing a dashboard's layout. Only previews other dashboards, the selected one is already on
+ * screen. A single empty pane has nothing to preview.
+ */
+function useDashboardPreview(
+	dashboard: Dashboard,
+	name: string,
+	{ present, active, isDragSource }: { present: boolean; active: boolean; isDragSource: boolean },
+) {
+	// On the link itself rather than `<HoverCard>`, whose trigger would be the tooltip's wrapper, which has no box to anchor to.
+	return useHoverCard({
+		label: `${name} preview`,
+		placement: 'end',
+		alignment: 'start',
+		isEnabled: present && !active && !isEmpty(dashboard),
+		// Closed while the dashboard is dragged, since the trigger moves with the pointer and the preview would follow it.
+		// Closed once it's selected too, since `isEnabled` only stops new hovers and leaves an open preview up.
+		// Left uncontrolled otherwise, since a controlled `false` keeps hovering from opening it.
+		isOpen: isDragSource || active ? false : undefined,
+	});
+}
+
 export function DashboardItem({
 	dashboard,
 	dashboards,
@@ -157,17 +179,7 @@ export function DashboardItem({
 		observer.observe(label);
 		return () => observer.disconnect();
 	};
-	// Only previews other dashboards, the selected one is already on screen. A single empty pane has nothing to preview.
-	// On the link itself rather than `<HoverCard>`, whose trigger would be the tooltip's wrapper, which has no box to anchor to.
-	const preview = useHoverCard({
-		label: `${name} preview`,
-		placement: 'end',
-		alignment: 'start',
-		isEnabled: present && !active && !isEmpty(dashboard),
-		// Closed while the dashboard is dragged, since the trigger moves with the pointer and the preview would follow it.
-		// Left uncontrolled otherwise, since a controlled `false` keeps hovering from opening it.
-		isOpen: isDragSource ? false : undefined,
-	});
+	const preview = useDashboardPreview(dashboard, name, { present, active, isDragSource });
 	const transition = useMotionTransition({ duration: duration.fastMax, ease: easing.entrance });
 	const exitTransition = useMotionTransition({ duration: duration.exit, ease: easing.exit });
 	// Its spot closes along with the Shared heading when it was the last shared dashboard. Dashboards dragged out of their
