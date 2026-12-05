@@ -302,13 +302,21 @@ export const getMine = query({
 			return null;
 		}
 		const team = await ctx.db.get('teams', membership.teamId);
-		const onlyMember = await isOnlyTeamMember(ctx.db, membership.teamId);
+		// Lets the Cloud page reserve the members list's rows before `listMembers` loads
+		const memberCount = (
+			await ctx.db
+				.query('memberships')
+				.withIndex('by_team', (q) => q.eq('teamId', membership.teamId))
+				.collect()
+		).length;
+		const onlyMember = memberCount === 1;
 		return team
 			? {
 					id: team._id,
 					membershipId: membership._id,
 					name: team.name,
 					role: membership.role,
+					memberCount,
 					defaults: { teamNumber: team.defaults?.teamNumber ?? null },
 					epoch: team.epoch,
 					secretCheck: team.secretCheck ?? null,

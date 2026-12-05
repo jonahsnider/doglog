@@ -44,6 +44,7 @@ test('simultaneous creates leave the account as admin of just one team', async (
 		name,
 		membershipId: expect.any(String),
 		role: 'admin',
+		memberCount: 1,
 		defaults: { teamNumber: null },
 		epoch: 0,
 		secretCheck: null,
@@ -68,6 +69,7 @@ test('team lookup is scoped to the signed-in account', async () => {
 		name: 'Robodogs',
 		membershipId: expect.any(String),
 		role: 'admin',
+		memberCount: 1,
 		defaults: { teamNumber: null },
 		epoch: 0,
 		secretCheck: null,
@@ -79,6 +81,7 @@ test('team lookup is scoped to the signed-in account', async () => {
 		name: 'Space Dogs',
 		membershipId: expect.any(String),
 		role: 'admin',
+		memberCount: 1,
 		defaults: { teamNumber: null },
 		epoch: 0,
 		secretCheck: null,
@@ -97,7 +100,7 @@ test('only a solo admin can delete their team and its invite, without deleting t
 	await expect(invitee.mutation(api.teams.remove, { teamId })).rejects.toThrow('only member');
 
 	const membershipId = await t.run((ctx) => ctx.db.insert('memberships', { userId, teamId, role: 'member' }));
-	await expect(admin.query(api.teams.getMine)).resolves.toMatchObject({ canDelete: false });
+	await expect(admin.query(api.teams.getMine)).resolves.toMatchObject({ memberCount: 2, canDelete: false });
 	await expect(admin.mutation(api.teams.remove, { teamId })).rejects.toThrow('only member');
 	await expect(member.mutation(api.teams.remove, { teamId })).rejects.toThrow('only member');
 	await expect(t.mutation(api.users.remove)).rejects.toThrow('Sign in');
