@@ -12,6 +12,7 @@ import {
 	moveDashboard,
 	updateDashboard,
 } from '@/dashboards/dashboards';
+import { closeDashboards } from '@/dashboards/close-dashboards';
 import { focusPane, zoomPane } from '@/dashboards/pane-state';
 import { allowsLayout } from '@/dashboards/unlisted';
 import { canShareDashboards, placeDashboard, shareDashboards } from '@/dashboards/sharing';
@@ -273,7 +274,7 @@ export function closeFocusedPane(id: string): void {
 	}
 
 	if (dashboard.layout.kind === 'pane' && dashboard.layout.widget === undefined) {
-		deleteDashboard(id);
+		closeDashboards([id]);
 	} else {
 		closeDashboardPane(id, getFocusedPane(dashboard).id);
 	}

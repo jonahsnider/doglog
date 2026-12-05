@@ -244,21 +244,24 @@ function setDeletedAt(id: string, deletedAt: number | undefined): void {
 	doc.commit();
 }
 
+/** Whether dashboards can be closed, telling the user why not */
+export function canDeleteDashboards(ids: readonly string[]): boolean {
+	// Closing team dashboards closes them for everyone, which can't be queued until Studio reconnects
+	return (
+		canEditDashboards() &&
+		requireCloud(
+			ids.some((id) => isCloudScope(getSharing(id).scope)),
+			'close team dashboards',
+		)
+	);
+}
+
 /**
  * Close dashboards, they can be brought back with `reopenClosedDashboards()`.
  * Shared dashboards are deleted for everyone, and stay in the list hidden so this device keeps telling others.
  */
 export function deleteDashboards(ids: readonly string[]): void {
-	if (!canEditDashboards()) {
-		return;
-	}
-	// Closing team dashboards closes them for everyone, which can't be queued until Studio reconnects
-	if (
-		!requireCloud(
-			ids.some((id) => isCloudScope(getSharing(id).scope)),
-			'close team dashboards',
-		)
-	) {
+	if (!canDeleteDashboards(ids)) {
 		return;
 	}
 	const removed = new Set(ids);

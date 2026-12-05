@@ -16,6 +16,7 @@ import { AboutDialog } from '@/components/about-dialog';
 import { CrashScreen } from '@/components/crash-screen';
 import { DragProvider } from '@/components/drag-provider';
 import { OpenLogUrlDialog } from '@/components/open-log-url-dialog';
+import { CloseDashboardsDialog } from '@/dashboards/close-dashboards-dialog';
 import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state';
 import { RouterLink } from '@/components/router-link';
 import { LogDropOverlay } from '@/components/log-drop-overlay';
@@ -61,6 +62,7 @@ function AppDialogs() {
 			<LogDropOverlay />
 			<AboutDialog />
 			<OpenLogUrlDialog />
+			<CloseDashboardsDialog />
 			<KeyboardShortcutsDialog />
 			<CommandPaletteDialog />
 		</>

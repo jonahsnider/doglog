@@ -19,7 +19,8 @@ import { dropLanding } from '@/sidebar/drag';
 import { useDashboardSortable } from '@/sidebar/dashboard-sortable';
 import { dashboardName, mainWidgetType } from '@/dashboards/label';
 import { widgetIcons } from '@/widgets/icons';
-import { type Dashboard, deleteDashboard, deleteDashboards } from '@/dashboards/dashboards';
+import type { Dashboard } from '@/dashboards/dashboards';
+import { closeDashboards } from '@/dashboards/close-dashboards';
 import type { DashboardSelection } from '@/sidebar/selection';
 import { DashboardPresence } from '@/sharing/presence-avatars';
 import { prerenderProps } from '@/dashboards/prerender';
@@ -84,9 +85,8 @@ function dashboardMenu({
 	copy: (MenuAction | 'separator')[];
 	rename: () => void;
 }): (MenuAction | 'separator')[] {
-	const closeOthers = () =>
-		deleteDashboards(dashboards.filter((other) => other !== dashboard).map((other) => other.id));
-	const closeBelow = () => deleteDashboards(dashboards.slice(index + 1).map((other) => other.id));
+	const closeOthers = () => closeDashboards(dashboards.filter((other) => other !== dashboard).map((other) => other.id));
+	const closeBelow = () => closeDashboards(dashboards.slice(index + 1).map((other) => other.id));
 	return [
 		{ label: 'Rename', onSelect: rename },
 		{ label: 'Duplicate', onSelect: () => selection.duplicate([dashboard.id]) },
@@ -101,7 +101,7 @@ function dashboardMenu({
 		{
 			label: 'Close',
 			shortcut: shortcuts.closeDashboard,
-			onSelect: () => deleteDashboard(dashboard.id),
+			onSelect: () => closeDashboards([dashboard.id]),
 		},
 		// Disabled rather than hidden like in a browser's tab menu, so the close actions don't shift
 		{ label: 'Close other dashboards', disabled: dashboards.length === 1, onSelect: closeOthers },
@@ -249,7 +249,7 @@ export function DashboardItem({
 								onAuxClick={(event) => {
 									if (event.button === 1) {
 										event.preventDefault();
-										deleteDashboard(dashboard.id);
+										closeDashboards([dashboard.id]);
 									}
 								}}
 								{...prerenderProps(dashboard.id, active)}

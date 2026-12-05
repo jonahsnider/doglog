@@ -394,7 +394,7 @@ Dropping a pane on the sidebar's dashboards SHALL move it into a new dashboard. 
 
 ### Requirement: Close a dashboard
 
-Closing a dashboard SHALL remove it from the sidebar without asking for confirmation, since it can be reopened. Closing a shared dashboard requires an active sharing connection and removes it for everyone (see the shared-dashboards spec). Like browser tabs, middle-clicking a dashboard in the sidebar SHALL close it where closing is available.
+Closing a dashboard SHALL remove it from the sidebar without asking for confirmation, since it can be reopened. Closing a shared dashboard requires an active sharing connection, asks for confirmation, and removes it for everyone (see the shared-dashboards spec). Like browser tabs, middle-clicking a dashboard in the sidebar SHALL close it where closing is available.
 
 #### Scenario: Close a dashboard
 
@@ -416,7 +416,7 @@ Closing a dashboard SHALL remove it from the sidebar without asking for confirma
 
 ### Requirement: Close a folder
 
-A folder's menu SHALL offer Close folder, which closes the folder and everything in it together, without asking for confirmation, so it can be reopened. Closing a shared folder requires an active sharing connection and closes it for everyone (see the shared-dashboards spec). If the open dashboard was in the folder, the dashboard below the folder in the sidebar MUST be selected, or the one above it if it was last.
+A folder's menu SHALL offer Close folder, which closes the folder and everything in it together, without asking for confirmation, so it can be reopened. Closing a shared folder requires an active sharing connection, asks for confirmation, and closes it for everyone (see the shared-dashboards spec). If the open dashboard was in the folder, the dashboard below the folder in the sidebar MUST be selected, or the one above it if it was last.
 
 #### Scenario: Close a folder
 

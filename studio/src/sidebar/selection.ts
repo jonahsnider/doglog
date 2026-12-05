@@ -3,7 +3,8 @@ import { useRouter } from '@tanstack/react-router';
 import { type MouseEvent, useState } from 'react';
 import { currentDashboard } from '@/commands/dashboard-commands';
 import type { MenuAction } from '@/components/app-context-menu';
-import { type Dashboard, deleteDashboards, duplicateDashboards } from '@/dashboards/dashboards';
+import { type Dashboard, duplicateDashboards } from '@/dashboards/dashboards';
+import { closeDashboards } from '@/dashboards/close-dashboards';
 import { splitDashboards } from '@/dashboards/panes';
 import { canJoinLayouts } from '@/panes/layout';
 
@@ -70,7 +71,7 @@ export function useDashboardSelection(dashboards: Dashboard[]) {
 		{
 			label: `Close ${ids.length} dashboards`,
 			onSelect: () => {
-				deleteDashboards(ids);
+				closeDashboards(ids);
 				clear();
 			},
 		},

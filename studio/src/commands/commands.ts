@@ -4,9 +4,9 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { confirm } from '@tauri-apps/plugin-dialog';
 import type { RegisteredRouter } from '@tanstack/react-router';
 import { closeFocusedPane } from '@/dashboards/panes';
+import { closeDashboards } from '@/dashboards/close-dashboards';
 import {
 	createDashboard,
-	deleteDashboard,
 	getDashboards,
 	getDoc,
 	redoDashboard,
@@ -76,7 +76,7 @@ async function closeWindow(): Promise<void> {
 export function closeCurrentDashboard(router: RegisteredRouter): void {
 	const dashboard = currentDashboard(router);
 	if (dashboard) {
-		deleteDashboard(dashboard.id);
+		closeDashboards([dashboard.id]);
 	}
 }
 

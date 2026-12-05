@@ -400,7 +400,7 @@ Closing a shared dashboard SHALL remove it from Shared for everyone, including w
 #### Scenario: Close and reopen
 
 - **GIVEN** a dashboard is shared with another laptop
-- **WHEN** a user closes it, then reopens it
+- **WHEN** a user closes it and confirms, then reopens it
 - **THEN** it disappears from the other laptop, then comes back
 
 #### Scenario: A guest closes a Cloud dashboard
@@ -414,13 +414,23 @@ Closing a shared dashboard SHALL remove it from Shared for everyone, including w
 
 - **GIVEN** a user has a cached shared dashboard open with neither sharing path connected for it
 - **WHEN** they try to close the dashboard
-- **THEN** Studio does not close it or queue a close for later
+- **THEN** Studio does not ask for confirmation, close it, or queue a close for later
 
 #### Scenario: Closed while away
 
 - **GIVEN** a laptop with a robot-only dashboard is turned off
 - **WHEN** someone closes the dashboard, and the laptop reconnects to the robot the next day
 - **THEN** the dashboard disappears from that laptop instead of coming back for everyone
+
+### Requirement: Confirm closing shared dashboards
+
+Studio MUST ask for confirmation before the user closes shared dashboards, including when they're closed along with dashboards on the device, since they close for everyone. Closing only dashboards on the device MUST NOT ask.
+
+#### Scenario: Cancel closing
+
+- **GIVEN** a user selected a shared dashboard and a dashboard on their device
+- **WHEN** they choose Close 2 dashboards, then cancel the confirmation
+- **THEN** both dashboards stay open
 
 ### Requirement: Shared on a robot
 
