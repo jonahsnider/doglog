@@ -84,11 +84,6 @@ export function parseVideo(value: string): VideoSource | undefined {
 	return parseYouTubeLink(trimmed) ?? { kind: 'unsupported' };
 }
 
-/** Whether text is a YouTube link the video widget can play */
-export function isYouTubeLink(text: string): boolean {
-	return parseYouTubeLink(text.trim()) !== undefined;
-}
-
 export function youTubeUrl(id: string): string {
 	return `https://www.youtube.com/watch?v=${id}`;
 }

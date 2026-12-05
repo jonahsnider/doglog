@@ -69,7 +69,7 @@ export function Video({ options, setOption, paneId }: WidgetProps) {
 	}
 	let content: ReactNode;
 	if (video === undefined) {
-		content = <AddVideo paneId={paneId} setOption={setOption} choose={choose} />;
+		content = <AddVideo paneId={paneId} setOption={setOption} />;
 	} else if (video.kind === 'unsupported' || (embedded && video.kind === 'run')) {
 		content = (
 			<WidgetEmpty

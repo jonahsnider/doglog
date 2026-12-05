@@ -17,7 +17,7 @@ The video widget SHALL NOT accept any entries, and MUST NOT offer Edit entries o
 
 ### Requirement: Add a video
 
-A video widget without a video SHALL offer to paste a YouTube link or choose a video file, shown as one or the other, and MUST accept a video file dropped on it. Adding a video MUST start Sync mode. Links to anything other than a YouTube video MUST NOT be added.
+A video widget without a video SHALL offer to paste a YouTube link, choose a video file, or pick a run's video, with the same controls its options use to replace the video, and MUST accept a video file dropped on it. Adding a video MUST start Sync mode. Links to anything other than a YouTube video MUST NOT be added.
 
 #### Scenario: Paste a YouTube link
 
@@ -58,6 +58,16 @@ A video widget SHALL offer to play a run's video instead of one video, chosen by
 - **GIVEN** a video widget playing the Stands video of the run whose log is the time base, CAPH Q17
 - **WHEN** the user opens CAPH Q18 and drags its log to the top of the source list
 - **THEN** the widget plays CAPH Q18's Stands video, lined up with its log
+
+### Requirement: Change a run video's camera
+
+Widget options SHALL offer to play a run's video from another camera, showing the camera the widget plays.
+
+#### Scenario: Change the camera
+
+- **GIVEN** a video widget playing the run's Stands video
+- **WHEN** the user picks Field under Run video in its options
+- **THEN** the widget plays the run's Field video
 
 ### Requirement: Clips from one camera
 
