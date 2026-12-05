@@ -24,7 +24,7 @@ export const widgetRoles = {
 	graph: {
 		left: { id: 'left', label: 'Left axis' },
 		right: { id: 'right', label: 'Right axis' },
-		discrete: { id: 'discrete', label: 'Bands' },
+		bands: { id: 'bands', label: 'Bands' },
 	},
 	swerve: {
 		states: { id: 'states', label: 'Module states' },
@@ -86,6 +86,8 @@ type TextOptionInfo = {
 
 /** The Driver Station's joystick ports */
 export const controllerPorts = [0, 1, 2, 3, 4, 5] as const;
+
+export const swerveDrivebaseId = 'swerve-drivebase';
 
 /** The options of each widget that has them, see `WidgetType.options` */
 export const widgetOptions = {
@@ -153,8 +155,7 @@ export const widgetOptions = {
 			kind: 'text',
 			id: 'robot',
 			label: 'Robot',
-			description:
-				'What robots and ghosts are drawn as in 3D when neither they nor the first robot pick a `robot`: `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Set when the widget is added, to the robot the user picked last.',
+			description: `What robots and ghosts are drawn as in 3D when neither they nor the first robot pick a \`robot\`: \`${swerveDrivebaseId}\` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Set when the widget is added, to the robot the user picked last.`,
 			pattern: /\S/u,
 			default: '',
 		},
@@ -174,8 +175,8 @@ export const widgetOptions = {
 			kind: 'choice',
 			id: 'robot',
 			label: 'Robot',
-			choices: [{ id: 'swerve', label: 'Swerve drivebase' }],
-			default: 'swerve',
+			choices: [{ id: swerveDrivebaseId, label: 'Swerve drivebase' }],
+			default: swerveDrivebaseId,
 			openChoices: true,
 		},
 	},
@@ -276,7 +277,7 @@ export const widgetInfos = [
 		id: 'graph',
 		name: 'Graph',
 		description:
-			"Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`discrete`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's.",
+			"Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's.",
 		accepts: ['number', 'boolean', 'string'],
 		roles: Object.values(widgetRoles.graph),
 		options: [],
@@ -293,8 +294,7 @@ export const widgetInfos = [
 	{
 		id: 'robot',
 		name: 'Robot',
-		description:
-			"The robot in 2D or 3D. Mechanism2d entries are drawn on a plane of the robot: `side` (XZ, the default), `front` (YZ), or `top` (XY). A Pose3d entry moves one part of a robot project's CAD model (`part:` and the part's name), as does a number (or a Rotation2d for an angle) for a part with an axis in its config, and the widget lists the entries of the robot's parts on its own. A Pose3d[] entry places the parts by index (`parts`). The `view` option defaults to 2D when only a mechanism is bound. The `robot` option is `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device.",
+		description: `The robot in 2D or 3D. Mechanism2d entries are drawn on a plane of the robot: \`side\` (XZ, the default), \`front\` (YZ), or \`top\` (XY). A Pose3d entry moves one part of a robot project's CAD model (\`part:\` and the part's name), as does a number (or a Rotation2d for an angle) for a part with an axis in its config, and the widget lists the entries of the robot's parts on its own. A Pose3d[] entry places the parts by index (\`parts\`). The \`view\` option defaults to 2D when only a mechanism is bound. The \`robot\` option is \`${swerveDrivebaseId}\` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device.`,
 		accepts: ['mechanism2d', 'struct', 'struct[]', 'number'],
 		roles: Object.values(widgetRoles.robot),
 		options: Object.values(widgetOptions.robot),

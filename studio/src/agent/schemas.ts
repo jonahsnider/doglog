@@ -1,7 +1,13 @@
 // Input schemas shared by agent commands, see `@/agent/commands`. Only Zod and other modules without React or the DOM.
 import * as z from 'zod';
 import { chartCount, themePresets, themes } from '../theme/choices.ts';
-import { type WidgetInfo, type WidgetOptionInfo, widgetInfos, type WidgetTypeId } from '../widgets/widget-info.ts';
+import {
+	swerveDrivebaseId,
+	type WidgetInfo,
+	type WidgetOptionInfo,
+	widgetInfos,
+	type WidgetTypeId,
+} from '../widgets/widget-info.ts';
 
 export const dashboardId = z.string().describe("The dashboard's ID, from `dashboard_list`");
 export const paneId = z.string().describe("The pane's ID, from `dashboard_get`");
@@ -36,7 +42,7 @@ export const robot = z
 	.string()
 	.min(1)
 	.describe(
-		"A robot or ghost's robot in 3D: `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device",
+		`A robot or ghost's robot in 3D: \`${swerveDrivebaseId}\` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device`,
 	);
 
 function optionSchema(option: WidgetOptionInfo) {

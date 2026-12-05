@@ -14,12 +14,12 @@ import { useSwipeToClose } from '@/hooks/use-swipe-to-close';
 import { getRobotHost } from '@/robot-target';
 import { useRobotTarget } from '@/settings';
 import { addDemoMatch, resetDemo, updateDemo, useDemo } from '@/sync/demo';
-import { syncNow, useSyncFolder } from '@/sync/sync';
+import { checkForNewLogs, useSyncFolder } from '@/sync/sync';
 import { updateSyncSettings, useSyncSettings } from '@/sync/sync-settings';
 import { useTeamStorage } from '@/storage/team-storage';
 
-/** A button that opens the log sync settings in a drawer */
-export function SyncSettingsDrawer() {
+/** A button that opens the download settings in a drawer */
+export function DownloadSettingsDrawer() {
 	const [open, setOpen] = useState(false);
 	const drawerRef = useRef<HTMLDialogElement>(null);
 	useSwipeToClose(drawerRef, { isOpen: open, side: 'end', onClose: () => setOpen(false) });
@@ -37,7 +37,7 @@ export function SyncSettingsDrawer() {
 					header={<DrawerHeader title="Download settings" subtitle={<RobotSummary />} onOpenChange={setOpen} />}
 					content={
 						<LayoutContent>
-							<SyncSettingsForm />
+							<DownloadSettingsForm />
 						</LayoutContent>
 					}
 				/>
@@ -65,7 +65,7 @@ function RobotSummary() {
 	);
 }
 
-function SyncSettingsForm() {
+function DownloadSettingsForm() {
 	const { folder, days, officialOnly, capGb, onlyDeleteUploaded, demo } = useSyncSettings();
 	const folderPath = useSyncFolder()?.path;
 	const hasStorage = useTeamStorage() !== null;
@@ -79,7 +79,7 @@ function SyncSettingsForm() {
 
 	return (
 		<VStack gap={6}>
-			<Field label="Folder" inputID="sync-folder" isGroupLabel>
+			<Field label="Folder" inputID="download-folder" isGroupLabel>
 				<VStack gap={2}>
 					<Text type="code" color="secondary" maxLines={1}>
 						{folderPath ?? ''}
@@ -178,7 +178,7 @@ function DemoControls() {
 					size="sm"
 					onClick={() => {
 						addDemoMatch();
-						syncNow();
+						checkForNewLogs();
 					}}
 				/>
 				<Button
@@ -193,7 +193,7 @@ function DemoControls() {
 					size="sm"
 					onClick={() => {
 						resetDemo();
-						syncNow();
+						checkForNewLogs();
 					}}
 				/>
 			</HStack>

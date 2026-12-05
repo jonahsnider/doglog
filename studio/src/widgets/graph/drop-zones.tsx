@@ -123,7 +123,7 @@ export function DropZones({ bandsHeight }: { bandsHeight: number }) {
 				</div>
 			)}
 			<div {...stylex.props(styles.row, !plottable && styles.fill)} style={{ height: Math.max(bandsHeight, 48) }}>
-				{zone('discrete', 'Bands')}
+				{zone('bands', 'Bands')}
 			</div>
 		</div>
 	);

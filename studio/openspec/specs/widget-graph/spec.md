@@ -8,7 +8,7 @@ Define the graph widget, which plots numeric entries as lines and shows boolean,
 
 ### Requirement: Sections
 
-The graph SHALL accept numeric, boolean, and string entries and show each in one of three sections, picked as its role: the left axis, the right axis, or the discrete bands. Numeric entries MUST default to the left axis, or to the right axis when their unit's measure differs from the left axis's. Boolean and string entries MUST only be shown as discrete bands, and numeric entries MAY be moved to any section.
+The graph SHALL accept numeric, boolean, and string entries and show each in one of three sections, picked as its role: Left axis, Right axis, or Bands. Numeric entries MUST default to the left axis, or to the right axis when their unit's measure differs from the left axis's. Boolean and string entries MUST only be shown as bands, and numeric entries MAY be moved to any section.
 
 #### Scenario: Mixed entries
 
@@ -63,9 +63,9 @@ Where many samples fall in one pixel column, the line SHALL span their minimum a
 - **THEN** each logged sample has a dot
 - **AND** dots stay on their lines as either y-axis adjusts during zooming or panning
 
-### Requirement: Discrete bands
+### Requirement: Bands
 
-Each discrete entry SHALL show its name above a row with a band per period of unchanged value, labeled with the value when it fits. Bands MUST NOT mark individual samples. Hovering a band SHALL show its value, time range, and a swatch matching the band color. Where a value changes more than once within a pixel, the band MUST be hatched in a neutral color and the tooltip MUST show a change count instead of a value or swatch.
+Each entry in Bands SHALL show its name above a row with a band per period of unchanged value, labeled with the value when it fits. Bands MUST NOT mark individual samples. Hovering a band SHALL show its value, time range, and a swatch matching the band color. Where a value changes more than once within a pixel, the band MUST be hatched in a neutral color and the tooltip MUST show a change count instead of a value or swatch.
 
 #### Scenario: Enum-like string entry
 
@@ -95,9 +95,9 @@ String values SHALL use Astryx's categorical data colors in order. True uses the
 
 ### Requirement: Layout
 
-The graph SHALL show a legend at the top, with left axis entries on the left and right axis entries on the right, each side wrapping within up to half the width, then the plot, then the discrete rows, and a time axis at the bottom labeled like the timeline. Gridlines MUST be faint, with a stronger line at zero, and the first and last time labels MUST NOT be cut off. The plot MUST be left out when no entries are plotted, and the discrete rows when there are none.
+The graph SHALL show a legend at the top, with left axis entries on the left and right axis entries on the right, each side wrapping within up to half the width, then the plot, then the band rows, and a time axis at the bottom labeled like the timeline. Gridlines MUST be faint, with a stronger line at zero, and the first and last time labels MUST NOT be cut off. The plot MUST be left out when no entries are plotted, and the band rows when there are none.
 
-#### Scenario: Only discrete entries
+#### Scenario: Only band rows
 
 - **GIVEN** the graph only shows boolean entries
 - **THEN** it shows their bands and the time axis without a plot

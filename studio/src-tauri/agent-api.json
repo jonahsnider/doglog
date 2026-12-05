@@ -195,7 +195,7 @@
 																	"enum": [
 																		"left",
 																		"right",
-																		"discrete"
+																		"bands"
 																	]
 																}
 															},
@@ -210,7 +210,7 @@
 													"type"
 												],
 												"additionalProperties": false,
-												"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`discrete`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's."
+												"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's."
 											},
 											{
 												"type": "object",
@@ -318,7 +318,7 @@
 																]
 															},
 															"robot": {
-																"description": "Robot: What robots and ghosts are drawn as in 3D when neither they nor the first robot pick a `robot`: `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Set when the widget is added, to the robot the user picked last. `null` unsets it.",
+																"description": "Robot: What robots and ghosts are drawn as in 3D when neither they nor the first robot pick a `robot`: `swerve-drivebase` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Set when the widget is added, to the robot the user picked last. `null` unsets it.",
 																"anyOf": [
 																	{
 																		"type": "string",
@@ -371,7 +371,7 @@
 																	]
 																},
 																"robot": {
-																	"description": "A robot or ghost's robot in 3D: `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Left out, it's the first robot's.",
+																	"description": "A robot or ghost's robot in 3D: `swerve-drivebase` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Left out, it's the first robot's.",
 																	"type": "string",
 																	"minLength": 1
 																},
@@ -424,12 +424,12 @@
 																]
 															},
 															"robot": {
-																"description": "Robot, `swerve` by default. `null` goes back to inferring it or the default.",
+																"description": "Robot, `swerve-drivebase` by default. `null` goes back to inferring it or the default.",
 																"anyOf": [
 																	{
 																		"type": "string",
 																		"minLength": 1,
-																		"description": "`swerve`, or another choice from the user's device"
+																		"description": "`swerve-drivebase`, or another choice from the user's device"
 																	},
 																	{
 																		"type": "null"
@@ -482,7 +482,7 @@
 													"type"
 												],
 												"additionalProperties": false,
-												"description": "Robot: The robot in 2D or 3D. Mechanism2d entries are drawn on a plane of the robot: `side` (XZ, the default), `front` (YZ), or `top` (XY). A Pose3d entry moves one part of a robot project's CAD model (`part:` and the part's name), as does a number (or a Rotation2d for an angle) for a part with an axis in its config, and the widget lists the entries of the robot's parts on its own. A Pose3d[] entry places the parts by index (`parts`). The `view` option defaults to 2D when only a mechanism is bound. The `robot` option is `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device."
+												"description": "Robot: The robot in 2D or 3D. Mechanism2d entries are drawn on a plane of the robot: `side` (XZ, the default), `front` (YZ), or `top` (XY). A Pose3d entry moves one part of a robot project's CAD model (`part:` and the part's name), as does a number (or a Rotation2d for an angle) for a part with an axis in its config, and the widget lists the entries of the robot's parts on its own. A Pose3d[] entry places the parts by index (`parts`). The `view` option defaults to 2D when only a mechanism is bound. The `robot` option is `swerve-drivebase` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device."
 											},
 											{
 												"type": "object",
@@ -495,12 +495,12 @@
 														"type": "object",
 														"properties": {
 															"robot": {
-																"description": "Robot, `swerve` by default. `null` goes back to inferring it or the default.",
+																"description": "Robot, `swerve-drivebase` by default. `null` goes back to inferring it or the default.",
 																"anyOf": [
 																	{
 																		"type": "string",
 																		"minLength": 1,
-																		"description": "`swerve`, or another choice from the user's device"
+																		"description": "`swerve-drivebase`, or another choice from the user's device"
 																	},
 																	{
 																		"type": "null"
@@ -1068,7 +1068,7 @@
 													"enum": [
 														"left",
 														"right",
-														"discrete"
+														"bands"
 													]
 												}
 											},
@@ -1083,7 +1083,7 @@
 									"type"
 								],
 								"additionalProperties": false,
-								"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`discrete`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's."
+								"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's."
 							},
 							{
 								"type": "object",
@@ -1191,7 +1191,7 @@
 												]
 											},
 											"robot": {
-												"description": "Robot: What robots and ghosts are drawn as in 3D when neither they nor the first robot pick a `robot`: `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Set when the widget is added, to the robot the user picked last. `null` unsets it.",
+												"description": "Robot: What robots and ghosts are drawn as in 3D when neither they nor the first robot pick a `robot`: `swerve-drivebase` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Set when the widget is added, to the robot the user picked last. `null` unsets it.",
 												"anyOf": [
 													{
 														"type": "string",
@@ -1244,7 +1244,7 @@
 													]
 												},
 												"robot": {
-													"description": "A robot or ghost's robot in 3D: `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Left out, it's the first robot's.",
+													"description": "A robot or ghost's robot in 3D: `swerve-drivebase` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Left out, it's the first robot's.",
 													"type": "string",
 													"minLength": 1
 												},
@@ -1297,12 +1297,12 @@
 												]
 											},
 											"robot": {
-												"description": "Robot, `swerve` by default. `null` goes back to inferring it or the default.",
+												"description": "Robot, `swerve-drivebase` by default. `null` goes back to inferring it or the default.",
 												"anyOf": [
 													{
 														"type": "string",
 														"minLength": 1,
-														"description": "`swerve`, or another choice from the user's device"
+														"description": "`swerve-drivebase`, or another choice from the user's device"
 													},
 													{
 														"type": "null"
@@ -1355,7 +1355,7 @@
 									"type"
 								],
 								"additionalProperties": false,
-								"description": "Robot: The robot in 2D or 3D. Mechanism2d entries are drawn on a plane of the robot: `side` (XZ, the default), `front` (YZ), or `top` (XY). A Pose3d entry moves one part of a robot project's CAD model (`part:` and the part's name), as does a number (or a Rotation2d for an angle) for a part with an axis in its config, and the widget lists the entries of the robot's parts on its own. A Pose3d[] entry places the parts by index (`parts`). The `view` option defaults to 2D when only a mechanism is bound. The `robot` option is `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device."
+								"description": "Robot: The robot in 2D or 3D. Mechanism2d entries are drawn on a plane of the robot: `side` (XZ, the default), `front` (YZ), or `top` (XY). A Pose3d entry moves one part of a robot project's CAD model (`part:` and the part's name), as does a number (or a Rotation2d for an angle) for a part with an axis in its config, and the widget lists the entries of the robot's parts on its own. A Pose3d[] entry places the parts by index (`parts`). The `view` option defaults to 2D when only a mechanism is bound. The `robot` option is `swerve-drivebase` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device."
 							},
 							{
 								"type": "object",
@@ -1368,12 +1368,12 @@
 										"type": "object",
 										"properties": {
 											"robot": {
-												"description": "Robot, `swerve` by default. `null` goes back to inferring it or the default.",
+												"description": "Robot, `swerve-drivebase` by default. `null` goes back to inferring it or the default.",
 												"anyOf": [
 													{
 														"type": "string",
 														"minLength": 1,
-														"description": "`swerve`, or another choice from the user's device"
+														"description": "`swerve-drivebase`, or another choice from the user's device"
 													},
 													{
 														"type": "null"
@@ -1775,7 +1775,7 @@
 											"type"
 										],
 										"additionalProperties": false,
-										"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`discrete`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's."
+										"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's."
 									},
 									{
 										"type": "object",
@@ -1883,7 +1883,7 @@
 														]
 													},
 													"robot": {
-														"description": "Robot: What robots and ghosts are drawn as in 3D when neither they nor the first robot pick a `robot`: `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Set when the widget is added, to the robot the user picked last. `null` unsets it.",
+														"description": "Robot: What robots and ghosts are drawn as in 3D when neither they nor the first robot pick a `robot`: `swerve-drivebase` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Set when the widget is added, to the robot the user picked last. `null` unsets it.",
 														"anyOf": [
 															{
 																"type": "string",
@@ -1930,12 +1930,12 @@
 														]
 													},
 													"robot": {
-														"description": "Robot, `swerve` by default. `null` goes back to inferring it or the default.",
+														"description": "Robot, `swerve-drivebase` by default. `null` goes back to inferring it or the default.",
 														"anyOf": [
 															{
 																"type": "string",
 																"minLength": 1,
-																"description": "`swerve`, or another choice from the user's device"
+																"description": "`swerve-drivebase`, or another choice from the user's device"
 															},
 															{
 																"type": "null"
@@ -1950,7 +1950,7 @@
 											"type"
 										],
 										"additionalProperties": false,
-										"description": "Robot: The robot in 2D or 3D. Mechanism2d entries are drawn on a plane of the robot: `side` (XZ, the default), `front` (YZ), or `top` (XY). A Pose3d entry moves one part of a robot project's CAD model (`part:` and the part's name), as does a number (or a Rotation2d for an angle) for a part with an axis in its config, and the widget lists the entries of the robot's parts on its own. A Pose3d[] entry places the parts by index (`parts`). The `view` option defaults to 2D when only a mechanism is bound. The `robot` option is `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device."
+										"description": "Robot: The robot in 2D or 3D. Mechanism2d entries are drawn on a plane of the robot: `side` (XZ, the default), `front` (YZ), or `top` (XY). A Pose3d entry moves one part of a robot project's CAD model (`part:` and the part's name), as does a number (or a Rotation2d for an angle) for a part with an axis in its config, and the widget lists the entries of the robot's parts on its own. A Pose3d[] entry places the parts by index (`parts`). The `view` option defaults to 2D when only a mechanism is bound. The `robot` option is `swerve-drivebase` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device."
 									},
 									{
 										"type": "object",
@@ -1963,12 +1963,12 @@
 												"type": "object",
 												"properties": {
 													"robot": {
-														"description": "Robot, `swerve` by default. `null` goes back to inferring it or the default.",
+														"description": "Robot, `swerve-drivebase` by default. `null` goes back to inferring it or the default.",
 														"anyOf": [
 															{
 																"type": "string",
 																"minLength": 1,
-																"description": "`swerve`, or another choice from the user's device"
+																"description": "`swerve-drivebase`, or another choice from the user's device"
 															},
 															{
 																"type": "null"
@@ -2388,12 +2388,12 @@
 						"description": "Listed in the legend but not drawn"
 					},
 					"robot": {
-						"description": "A robot or ghost's robot in 3D: `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. `null` uses the first robot's again.",
+						"description": "A robot or ghost's robot in 3D: `swerve-drivebase` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. `null` uses the first robot's again.",
 						"anyOf": [
 							{
 								"type": "string",
 								"minLength": 1,
-								"description": "A robot or ghost's robot in 3D: `swerve` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device"
+								"description": "A robot or ghost's robot in 3D: `swerve-drivebase` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device"
 							},
 							{
 								"type": "null"

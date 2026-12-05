@@ -34,7 +34,7 @@ const styles = stylex.create({
 	},
 });
 
-/** A discrete entry's name above its bands, which are drawn on a canvas behind it */
+/** An entry's name above its bands, which are drawn on a canvas behind it */
 export function BandRow({
 	binding,
 	row,
@@ -44,7 +44,7 @@ export function BandRow({
 	row: number;
 	insets: { left: number; right: number };
 }) {
-	const { ref, handleRef, handleProps, registration } = useBindingDrag(binding, { dropRole: 'discrete' });
+	const { ref, handleRef, handleProps, registration } = useBindingDrag(binding, { dropRole: 'bands' });
 	return (
 		<>
 			<div

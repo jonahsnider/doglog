@@ -40,7 +40,7 @@ const robotPose = '/Robot/Localization/EstimatedPose';
 const shooterBindings = [
 	{ entry: '/Robot/Shooter/TopLeft/RPM' },
 	{ entry: '/Robot/Shooter/RpmSetpoint' },
-	{ entry: '/Robot/Shooter/State', role: 'discrete' },
+	{ entry: '/Robot/Shooter/State', role: 'bands' },
 ];
 /** While the robot shoots from far away, with its hood all the way up */
 const shotTime = 348.5;

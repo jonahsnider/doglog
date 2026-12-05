@@ -200,19 +200,19 @@ Studio SHALL keep a copy of the team's runs on the device, and after its first s
 
 ### Requirement: Recent runs
 
-Studio SHALL only sync the runs with files in this season's and last season's folders, or outside the season folders, so a device doesn't download every season the team has. Studio MUST load older runs when they're needed: a page at a time from the timeline, when a search matches them, and when a link, upload, or change in Files names them. Older runs Studio loaded MUST stay on the device and get changes like recent runs. Searches for older runs MUST match their files' paths.
+Studio SHALL only sync the runs with files in this season's and last season's folders, or outside the season folders, so a device doesn't download every season the team has. Studio MUST load older runs when they're needed: a page at a time from the runs table, when a search matches them, and when a link, upload, or change in Files names them. Older runs Studio loaded MUST stay on the device and get changes like recent runs. Searches for older runs MUST match their files' paths.
 
 #### Scenario: A new laptop
 
 - **GIVEN** the team has runs from 2023 to 2027, and it's 2027
 - **WHEN** a member signs in on a new laptop
-- **THEN** the timeline shows the runs from 2026 and 2027, with a button that loads older runs
+- **THEN** the runs table shows the runs from 2026 and 2027, with a button that loads older runs
 
 #### Scenario: Search an old event
 
 - **GIVEN** a member's Studio only has recent runs
 - **WHEN** they search for `CAFR`
-- **THEN** the timeline shows CAFR matches from 2023 too
+- **THEN** the runs table shows CAFR matches from 2023 too
 
 ### Requirement: Folder layout
 
@@ -243,9 +243,9 @@ For each run with a log, Cloud SHALL keep its start time with its UTC offset, it
 
 - **GIVEN** another tool uploaded `WPILIB_20270313_233512_CAPH_Q21.wpilog` without its duration
 - **WHEN** a member opens the Logs page
-- **THEN** CAPH Q21 is in the timeline without a duration
+- **THEN** CAPH Q21 is in the runs table without a duration
 - **WHEN** a member opens CAPH Q21
-- **THEN** its duration shows in every member's timeline
+- **THEN** its duration shows in every member's runs table
 
 #### Scenario: Invalid saved duration
 
@@ -260,8 +260,8 @@ Members SHALL be able to fill in the details of selected runs at once (see Selec
 #### Scenario: Connect a bucket of old logs
 
 - **GIVEN** an admin connected a bucket with a season of logs Studio never uploaded
-- **WHEN** a member filters the timeline to runs missing details, selects them, and fills in their details
-- **THEN** Studio downloads each run's robot log in turn, and every member's timeline shows their durations as they're saved
+- **WHEN** a member filters the runs table to runs missing details, selects them, and fills in their details
+- **THEN** Studio downloads each run's robot log in turn, and every member's runs table shows their durations as they're saved
 
 ### Requirement: Videos
 
@@ -327,7 +327,7 @@ When a listing no longer has a path Cloud has, but has a file with the same name
 
 ### Requirement: Missing files
 
-A file Cloud has that a complete listing doesn't SHALL show as missing, and Studio MUST NOT remove it from Cloud on its own. A run with some files missing MUST show a warning on its row, and opening it MUST open the logs still in storage and name the missing ones. A run with every file missing MUST stay in the timeline, marked missing. Files deleted in Studio MUST be removed from Cloud too, so they never show as missing.
+A file Cloud has that a complete listing doesn't SHALL show as missing, and Studio MUST NOT remove it from Cloud on its own. A run with some files missing MUST show a warning on its row, and opening it MUST open the logs still in storage and name the missing ones. A run with every file missing MUST stay in the runs table, marked missing. Files deleted in Studio MUST be removed from Cloud too, so they never show as missing.
 
 #### Scenario: Deleted in the provider's console
 
@@ -348,7 +348,7 @@ Members SHALL be able to remove missing files and runs from Cloud, one at a time
 #### Scenario: Clear out an old season
 
 - **GIVEN** an admin deleted the `2025` folder in the provider's console
-- **WHEN** a member filters the timeline to missing runs, selects every run from 2025, and removes them
+- **WHEN** a member filters the runs table to missing runs, selects every run from 2025, and removes them
 - **THEN** Studio asks to confirm, naming how many runs it will remove, before removing them from Cloud
 
 ### Requirement: Changes without Cloud
@@ -361,7 +361,7 @@ Studio SHALL keep changes to the team's runs that it can't save to Cloud yet, in
 - **WHEN** a member uploads logs to the NAS and syncs a video, closes Studio, and opens it again at home
 - **THEN** the logs and the video's sync show up for the rest of the team
 
-### Requirement: Runs timeline
+### Requirement: Runs table
 
 The Logs page SHALL show runs from the sync folder and Cloud in one table, newest first, grouped by day with each day's events. Each row MUST show the run's match or start time, its approximate duration, and its log and video counts. Hovering the name MUST show a frame from its first video. Local runs MUST show when they aren't uploaded or how far their upload has progressed. Runs already in storage MUST NOT show a status.
 
@@ -381,7 +381,7 @@ The Logs page SHALL show runs from the sync folder and Cloud in one table, newes
 
 - **GIVEN** a member uploaded `phone.mov` to a folder without a date in its path
 - **WHEN** the user opens the Logs page
-- **THEN** it shows first, under a heading saying it has no date, instead of at the end of the timeline
+- **THEN** it shows first, under a heading saying it has no date, instead of at the end of the runs table
 
 ### Requirement: Select runs
 
@@ -400,18 +400,18 @@ Members SHALL be able to select one run, a range, or all search results. The tab
 
 #### Scenario: Save an event's matches
 
-- **GIVEN** the timeline is searched for CAPH
+- **GIVEN** the runs table is searched for CAPH
 - **WHEN** a member presses Command+A on macOS or Ctrl+A elsewhere while not editing text
 - **THEN** Studio selects every matching run and offers to save the selected runs to this computer
 
 ### Requirement: Search and filter runs
 
-The timeline SHALL have a search field matching event, match, date, and file names, and filters for event, kind of run (qualification, elimination, practice match, or other), runs with video, runs with missing files, and runs missing details.
+The runs table SHALL have a search field matching event, match, date, and file names, and filters for event, kind of run (qualification, elimination, practice match, or other), runs with video, runs with missing files, and runs missing details.
 
 #### Scenario: Find a match
 
 - **WHEN** the user types `q18` in the search field
-- **THEN** the timeline only shows CAPH Q18 and other runs matching it
+- **THEN** the runs table only shows CAPH Q18 and other runs matching it
 
 ### Requirement: Open a run
 
@@ -420,13 +420,13 @@ Opening a run SHALL add its logs to the window as sources, like opening them one
 #### Scenario: Open a run from storage
 
 - **GIVEN** CAPH Q18 is only in storage
-- **WHEN** the user clicks it in the timeline
+- **WHEN** the user clicks it in the runs table
 - **THEN** its row shows that it's opening and a toast shows how much of it has downloaded, then the workspace shows its logs loading
 
 #### Scenario: Compare two matches
 
 - **GIVEN** CAPH Q17 is open
-- **WHEN** the user opens CAPH Q18 from the timeline
+- **WHEN** the user opens CAPH Q18 from the runs table
 - **THEN** both runs' logs are open, lined up with each other
 
 ### Requirement: Files
@@ -437,7 +437,7 @@ The Logs page SHALL have a Files view of the folders and files in the team's sto
 
 - **GIVEN** a log was uploaded to the wrong run
 - **WHEN** a member drags it to the right run's folder in Files
-- **THEN** the log moves there, and the timeline shows it in the right run
+- **THEN** the log moves there, and the runs table shows it in the right run
 
 ### Requirement: Save runs to this computer
 
@@ -446,7 +446,7 @@ Members SHALL be able to save the logs of one run or many from storage, without 
 #### Scenario: Review matches on the bus
 
 - **GIVEN** CAPH Q17 and Q18 are only in storage
-- **WHEN** a member selects both runs in the timeline and saves them to their laptop in the desktop app
+- **WHEN** a member selects both runs in the runs table and saves them to their laptop in the desktop app
 - **THEN** the runs open without internet
 
 #### Scenario: Save from the web app
@@ -462,7 +462,7 @@ Members SHALL be able to save the logs of one run or many from storage, without 
 
 ### Requirement: Link to a run
 
-Members SHALL be able to copy a link to a run in Cloud from its menu. The link MUST name the run's ID in Cloud, followed by its match or start time, ex. `https://doglog.studio/runs/<id>/CAPH-Q18`, so it keeps working after its files move. Opening it SHALL open the run like the timeline does. Signed-out users MUST sign in first, and a link to a run removed from Cloud or from another team MUST say it couldn't be opened.
+Members SHALL be able to copy a link to a run in Cloud from its menu. The link MUST name the run's ID in Cloud, followed by its match or start time, ex. `https://doglog.studio/runs/<id>/CAPH-Q18`, so it keeps working after its files move. Opening it SHALL open the run like the runs table does. Signed-out users MUST sign in first, and a link to a run removed from Cloud or from another team MUST say it couldn't be opened.
 
 #### Scenario: Share a match with a teammate
 
@@ -483,7 +483,7 @@ Members SHALL be able to copy a link to a run in Cloud from its menu. The link M
 
 ### Requirement: Link to a file or folder
 
-Members SHALL be able to copy a link to any folder or file in Files from its menu. The link MUST name its path relative to the root folder, ex. `https://doglog.studio/logs/2027/CAPH/Q18/stands.mp4`, without credentials. Opening a link to a log SHALL open its run like the timeline does, and a link to anything else SHALL show its folder in Files. Signed-out users MUST sign in first, and a link to something moved, deleted, or from another team MUST say it couldn't be opened.
+Members SHALL be able to copy a link to any folder or file in Files from its menu. The link MUST name its path relative to the root folder, ex. `https://doglog.studio/logs/2027/CAPH/Q18/stands.mp4`, without credentials. Opening a link to a log SHALL open its run like the runs table does, and a link to anything else SHALL show its folder in Files. Signed-out users MUST sign in first, and a link to something moved, deleted, or from another team MUST say it couldn't be opened.
 
 #### Scenario: Link to a video
 
@@ -492,12 +492,12 @@ Members SHALL be able to copy a link to any folder or file in Files from its men
 
 ### Requirement: Upload logs and videos
 
-Members SHALL be able to upload logs and videos by dropping them on the timeline or choosing them. Logs MUST upload without asking, to the run folder their file names call for. For a video, Studio MUST suggest the run whose log was enabled when it was recorded, from its capture time, and start its sync from that time, which the user MUST confirm or change. When no run fits clearly, the video MUST go in Unsorted. Linking a video in Unsorted to a run later MUST move it into the run's folder.
+Members SHALL be able to upload logs and videos by dropping them on the runs table or choosing them. Logs MUST upload without asking, to the run folder their file names call for. For a video, Studio MUST suggest the run whose log was enabled when it was recorded, from its capture time, and start its sync from that time, which the user MUST confirm or change. When no run fits clearly, the video MUST go in Unsorted. Linking a video in Unsorted to a run later MUST move it into the run's folder.
 
 #### Scenario: Upload a stands video
 
 - **GIVEN** a member recorded CAPH Q18 from the stands on their phone
-- **WHEN** they drop the video on the timeline
+- **WHEN** they drop the video on the runs table
 - **THEN** Studio suggests CAPH Q18, and uploads it there once they confirm
 
 #### Scenario: Video from an unknown time

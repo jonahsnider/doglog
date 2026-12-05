@@ -19,7 +19,7 @@ import { sourcesStore } from '@/data/source-store';
 import { type BoardLog, SyncBoard } from '@/sync/sync-board';
 import { formatSize, logLabel } from '@/sync/format';
 import { SyncRow } from '@/sync/sync-row';
-import { type SyncStatus, syncNow } from '@/sync/sync';
+import { checkForNewLogs, type SyncStatus } from '@/sync/sync';
 import { updateSyncSettings } from '@/sync/sync-settings';
 
 const minutesFormat = new Intl.NumberFormat(undefined, { style: 'unit', unit: 'minute', unitDisplay: 'long' });
@@ -85,7 +85,7 @@ function viewFor(status: SyncStatus, liveHost: string | undefined): StatusView {
 						tooltip="Check for new logs"
 						variant="ghost"
 						icon={<RefreshCwIcon />}
-						onClick={syncNow}
+						onClick={checkForNewLogs}
 					/>
 				),
 			};
@@ -96,7 +96,7 @@ function viewFor(status: SyncStatus, liveHost: string | undefined): StatusView {
 				icon: TriangleAlertIcon,
 				title: 'Couldn’t download logs',
 				detail: status.message,
-				action: <Button label="Try again" size="sm" icon={<RefreshCwIcon />} onClick={syncNow} />,
+				action: <Button label="Try again" size="sm" icon={<RefreshCwIcon />} onClick={checkForNewLogs} />,
 			};
 	}
 }

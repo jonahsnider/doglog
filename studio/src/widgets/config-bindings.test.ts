@@ -49,7 +49,7 @@ test("field robots list their robot's part entries from their own source, and gh
 		{ id: 'robot', name: '/Drive/Pose' },
 		{ id: 'ghost', name: '/Drive/Setpoint', role: 'ghost' },
 		{ id: 'q18', name: '/Drive/Pose', pin: 'qual18.wpilog' },
-		{ id: 'swerve', name: '/Opponent/Pose', robot: 'swerve' },
+		{ id: 'opponent', name: '/Opponent/Pose', robot: 'swerve-drivebase' },
 	];
 	const pane = { ...createPane(), widget: { type: 'field', config: { bindings, options: { robot: '581 2026' } } } };
 	const listed = (layout: PaneNode) =>

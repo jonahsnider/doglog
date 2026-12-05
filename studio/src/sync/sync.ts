@@ -76,11 +76,11 @@ let syncing = false;
 /** Whether this window shows what another window that syncs is doing */
 let following = false;
 
-/** Windows of this app share the state of the window that syncs, and ask it to sync now */
+/** Windows of this app share the state of the window that syncs, and ask it to check for new logs */
 type Message =
 	| { type: 'hello' }
 	| { type: 'state'; status: SyncStatus; planned: PlannedLogs; folder: SyncFolder | undefined }
-	| { type: 'sync-now' }
+	| { type: 'check-for-new-logs' }
 	/** Another window saved logs to the sync folder, see `saveToSyncFolder()` */
 	| { type: 'folder-changed' };
 
@@ -108,11 +108,11 @@ export function usePlannedLogs(): PlannedLogs {
 }
 
 /** Check the robot for new logs now instead of waiting for the next check */
-export function syncNow(): void {
+export function checkForNewLogs(): void {
 	if (syncing) {
 		wake();
 	} else {
-		post({ type: 'sync-now' });
+		post({ type: 'check-for-new-logs' });
 	}
 }
 
@@ -343,7 +343,7 @@ export async function runLogSync(): Promise<void> {
 			folderStore.set(data.folder);
 		} else if (data.type === 'hello' && syncing) {
 			postState();
-		} else if (data.type === 'sync-now' && syncing) {
+		} else if (data.type === 'check-for-new-logs' && syncing) {
 			wake();
 		} else if (data.type === 'folder-changed' && syncing) {
 			void refreshFolder();

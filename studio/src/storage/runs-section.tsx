@@ -1,4 +1,4 @@
-// The team's runs from the sync folder and Cloud on the Logs page, see the log-storage spec's runs timeline and files
+// The team's runs from the sync folder and Cloud on the Logs page, see the log-storage spec's runs table and files
 import { Button } from '@astryxdesign/core/Button';
 import { Center } from '@astryxdesign/core/Center';
 import { VStack } from '@astryxdesign/core/Layout';
@@ -24,9 +24,9 @@ import { type Change, queueChanges, useCloudRuns } from '@/storage/cloud-runs';
 import { loadOlderRuns, olderRunsStore, searchRuns } from '@/storage/cloud-runs-fetch';
 import { useCanReachStorage, useListing } from '@/storage/listing';
 import { cloudRuns, mergeRuns, missingFiles } from '@/storage/runs';
+import { RunsTable } from '@/storage/runs-table';
 import { uploadLogs, useUploadStatus } from '@/storage/uploads';
 import type { Run } from '@/sync/runs';
-import { RunsTimeline } from '@/sync/runs-timeline';
 
 const styles = stylex.create({
 	dropZone: { borderRadius: radiusVars['--radius-container'], outlineOffset: 8 },
@@ -91,7 +91,7 @@ export function UploadButton({ onAdd }: { onAdd: (add: AddFiles) => void }) {
 export type RunsView = 'runs' | 'files';
 
 /**
- * The runs timeline, or the Files view while the team has storage. Logs and videos dropped on it upload to runs, through
+ * The runs table, or the Files view while the team has storage. Logs and videos dropped on it upload to runs, through
  * `adding`, which the page's Upload button also sets.
  */
 export function RunsSection({
@@ -234,7 +234,7 @@ export function RunsSection({
 					{...dropProps}
 					{...stylex.props(styles.dropZone, (webDragging || dropOver) && styles.dragging)}
 				>
-					<RunsTimeline
+					<RunsTable
 						runs={runs}
 						hasStorage={cloud !== undefined}
 						upload={upload}

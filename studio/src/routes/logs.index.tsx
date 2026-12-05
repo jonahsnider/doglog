@@ -12,9 +12,9 @@ import FolderSyncIcon from 'lucide-react/icons/folder-sync';
 import MonitorDownIcon from 'lucide-react/icons/monitor-down';
 import PlayIcon from 'lucide-react/icons/play';
 import { type ReactNode, useEffect, useState } from 'react';
+import { DownloadSettingsDrawer } from '@/sync/download-settings-drawer';
 import type { BoardLog } from '@/sync/sync-board';
 import { SyncRow } from '@/sync/sync-row';
-import { SyncSettingsDrawer } from '@/sync/sync-settings-drawer';
 import { RobotRow } from '@/sync/sync-status';
 import { NeedsSecret } from '@/cloud/add-device';
 import { teamCodecStore } from '@/cloud/team-secret';
@@ -236,7 +236,7 @@ function SyncOverview({ needsSecret }: { needsSecret: boolean }) {
 							icon={<PlayIcon />}
 							onClick={() => updateSyncSettings({ enabled: true, started: true })}
 						/>
-						<SyncSettingsDrawer />
+						<DownloadSettingsDrawer />
 					</>
 				}
 			/>
@@ -256,7 +256,7 @@ function SyncOverview({ needsSecret }: { needsSecret: boolean }) {
 						icon={<FolderOpenIcon />}
 						onClick={() => void openFolder()}
 					/>
-					<SyncSettingsDrawer />
+					<DownloadSettingsDrawer />
 				</>
 			}
 		>

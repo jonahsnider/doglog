@@ -1,4 +1,4 @@
-// oxlint-disable max-lines -- The timeline's columns, search, and actions share its helpers
+// oxlint-disable max-lines -- The table's columns, search, and actions share its helpers
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
 import { MoreMenu } from '@astryxdesign/core/MoreMenu';
@@ -138,7 +138,7 @@ function runBadge(
 	return isUploaded(run) ? undefined : { icon: ClockIcon, label: 'Not uploaded' };
 }
 
-/** Identifies a run in the timeline, runs only on this computer don't have an ID in Cloud */
+/** Identifies a run in the table, runs only on this computer don't have an ID in Cloud */
 const runId = (run: Run) => run.id ?? `local:${run.folder}`;
 
 const dayOf = (run: Run) => (run.start === 0 ? 'No date' : dayFormat.format(run.start));
@@ -403,7 +403,7 @@ function useRunSelection(shown: RunItem[], rows: RunItem[]) {
 }
 
 /** Runs newest first, grouped by the day they started, with a search over them next to `tools` */
-export function RunsTimeline({
+export function RunsTable({
 	runs,
 	hasStorage,
 	upload,

@@ -70,8 +70,8 @@ test('dropping on a part of a widget with a role gives the entry that role', () 
 	);
 	expect(widgetBindings(findPane(moved, left)?.widget)).toEqual([a, { ...b, role: 'right' }]);
 
-	const added = dropEntry(layout, { name: '/c' }, { paneId: left, index: 0, role: 'discrete' });
-	expect(widgetBindings(findPane(added, left)?.widget)[0]).toMatchObject({ name: '/c', role: 'discrete' });
+	const added = dropEntry(layout, { name: '/c' }, { paneId: left, index: 0, role: 'bands' });
+	expect(widgetBindings(findPane(added, left)?.widget)[0]).toMatchObject({ name: '/c', role: 'bands' });
 });
 
 test('an entry the widget already shows can be dropped again', () => {

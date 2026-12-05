@@ -3,20 +3,20 @@ import { inferUnit, sameDimension } from '@/data/units';
 import { widgetRoles } from '@/widgets/widget-info';
 import type { RoleOption, WidgetBinding } from '@/widgets/widget-type';
 
-export type GraphSection = 'left' | 'right' | 'discrete';
+export type GraphSection = (typeof widgetRoles.graph)[keyof typeof widgetRoles.graph]['id'];
 
-const { left, right, discrete } = widgetRoles.graph;
+const { left, right, bands } = widgetRoles.graph;
 
 /** Numbers are plotted on an axis unless moved, booleans and strings can only be bands */
 export function graphRoles(entry: Entry): readonly RoleOption[] {
 	if (entry.kind === 'number') {
-		return [left, right, discrete];
+		return [left, right, bands];
 	}
-	return entry.kind === 'boolean' || entry.kind === 'string' ? [discrete] : [];
+	return entry.kind === 'boolean' || entry.kind === 'string' ? [bands] : [];
 }
 
 export function graphSection(role: RoleOption | undefined): GraphSection {
-	return role?.id === 'right' || role?.id === 'discrete' ? role.id : 'left';
+	return role?.id === right.id || role?.id === bands.id ? role.id : left.id;
 }
 
 /** Numbers go on the right axis when they measure something else than the left axis, ex. amps beside meters per second */

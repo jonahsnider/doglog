@@ -61,9 +61,9 @@ export function Graph({ bindings }: WidgetProps) {
 	const [assignments] = useState<ColorAssignments>(() => new Map());
 
 	// oxlint-disable-next-line studio/no-manual-memo -- React Compiler skips the component without it
-	const { plotted, discrete } = useMemo(() => {
-		const lines = bindings.filter((binding) => graphSection(binding.role) !== 'discrete');
-		return { plotted: lines, discrete: bindings.filter((binding) => graphSection(binding.role) === 'discrete') };
+	const { plotted, bandBindings } = useMemo(() => {
+		const lines = bindings.filter((binding) => graphSection(binding.role) !== 'bands');
+		return { plotted: lines, bandBindings: bindings.filter((binding) => graphSection(binding.role) === 'bands') };
 	}, [bindings]);
 	const units = seriesUnits(plotted);
 	const series = plotted.flatMap((binding, index): PlotSeries[] => {
@@ -86,7 +86,7 @@ export function Graph({ bindings }: WidgetProps) {
 				]
 			: [];
 	});
-	const bandEntries = discrete.map((binding) => binding.entry);
+	const bandEntries = bandBindings.map((binding) => binding.entry);
 	const hasData = bindings.some((binding) => binding.entry !== undefined);
 	const hasPlot = plotted.length > 0;
 	const hasRight = series.some((line) => line.axis === 'y2');
@@ -204,8 +204,8 @@ export function Graph({ bindings }: WidgetProps) {
 				{hasPlot && <WidgetNoData bindings={bindings} overlay />}
 				{hasPlot && <AxisUnit label={units.axes.y} side="left" />}
 				{hasRight && <AxisUnit label={units.axes.y2} side="right" />}
-				<div {...stylex.props(styles.bands)} style={{ height: discrete.length * rowHeight }}>
-					{discrete.map((binding, row) => (
+				<div {...stylex.props(styles.bands)} style={{ height: bandBindings.length * rowHeight }}>
+					{bandBindings.map((binding, row) => (
 						<BandRow key={binding.id} binding={binding} row={row} insets={insets} />
 					))}
 					<canvas
@@ -215,7 +215,7 @@ export function Graph({ bindings }: WidgetProps) {
 						style={{
 							left: insets.left,
 							width: `calc(100% - ${insets.left + insets.right}px)`,
-							height: discrete.length * rowHeight,
+							height: bandBindings.length * rowHeight,
 						}}
 					/>
 				</div>
@@ -233,11 +233,11 @@ export function Graph({ bindings }: WidgetProps) {
 					units={units.units}
 					insets={insets}
 					deltaHidden={!pointerAt || selection !== undefined}
-					deltaBottom={(hasPlot ? discrete.length * rowHeight : 0) + 8}
+					deltaBottom={(hasPlot ? bandBindings.length * rowHeight : 0) + 8}
 				/>
 				<GraphTooltip
 					bandHover={bandHover}
-					bandEntry={bandHover && discrete[bandHover.row]?.entry}
+					bandEntry={bandHover && bandBindings[bandHover.row]?.entry}
 					palette={bandPalette}
 					assignments={assignments}
 					at={pointerAt}
@@ -247,7 +247,7 @@ export function Graph({ bindings }: WidgetProps) {
 					units={units.units}
 					insets={insets}
 				/>
-				<DropZones bandsHeight={discrete.length * rowHeight} />
+				<DropZones bandsHeight={bandBindings.length * rowHeight} />
 			</div>
 			<TimeAxis leftInset={insets.left} rightInset={insets.right} empty={!hasData} />
 		</div>

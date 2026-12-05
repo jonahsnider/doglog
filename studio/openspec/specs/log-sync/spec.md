@@ -14,7 +14,7 @@ Copying logs from the robot SHALL only be available in the desktop app. The web 
 
 - **WHEN** the user opens the Logs page in the web app
 - **THEN** the page says robot downloads need the desktop app
-- **AND** no sync settings are shown
+- **AND** Download settings is not shown
 
 #### Scenario: Logs page in the browser with team storage
 
@@ -51,10 +51,10 @@ Sync SHALL be off until the user starts it from the Logs page. While it's on, St
 - **WHEN** a match ends and the robot is reachable from the computer
 - **THEN** the log from the match is copied to the sync folder without the user doing anything
 
-#### Scenario: Sync now
+#### Scenario: Check for new logs
 
 - **GIVEN** sync is on and up to date
-- **WHEN** the user clicks Sync now
+- **WHEN** the user clicks Check for new logs
 - **THEN** Studio checks the robot for new logs right away
 
 #### Scenario: Pause
@@ -140,7 +140,7 @@ Sync SHALL copy one log at a time, newest first, including every file of a log W
 
 ### Requirement: Logs page header
 
-The Logs page SHALL lead with two rows above the runs timeline (see the log-storage spec): the robot's row for copying from the robot, and while the team has storage, the upload row for uploading to it. Each row MUST show what it's doing, its progress, and a Pause or Resume button, without text that repeats what its icon and title say. Download settings MUST be in a panel opened from the Logs page.
+The Logs page SHALL lead with two rows above the runs table (see the log-storage spec): the robot's row for copying from the robot, and while the team has storage, the upload row for uploading to it. Each row MUST show what it's doing, its progress, and a Pause or Resume button, without text that repeats what its icon and title say. Download settings MUST be in a panel opened from the Logs page.
 
 #### Scenario: Offline at an event
 
@@ -177,7 +177,7 @@ Sync MUST NOT copy logs from the robot while the robot is enabled, and MUST stop
 
 ### Requirement: Sync folder
 
-Logs SHALL be copied to `DogLog/Logs` in the user's Documents folder, and the sync settings MUST let the user choose a different folder. The sync folder MUST use the same folders as storage (see the log-storage spec's folder layout), so each run's logs are together, and the Logs page MUST show them in the runs timeline. The Logs page MUST offer a button that opens the sync folder in the computer's file manager.
+Logs SHALL be copied to `DogLog/Logs` in the user's Documents folder, and Download settings MUST let the user choose a different folder. The sync folder MUST use the same folders as storage (see the log-storage spec's folder layout), so each run's logs are together, and the Logs page MUST show them in the runs table. The Logs page MUST offer a button that opens the sync folder in the computer's file manager.
 
 #### Scenario: Open a synced log
 
@@ -229,7 +229,7 @@ While the team has storage, the storage limit SHALL have an Only delete uploaded
 
 ### Requirement: One window syncs
 
-When several Studio windows are open, only one SHALL sync logs and upload them. Every other window's Logs page MUST show the same status, progress, and logs as the window that syncs, and pausing, resuming, Sync now, and sync settings MUST work from any window. When the window that syncs closes, another open window MUST take over. When another copy of Studio on the computer is syncing, the Logs page MUST say so.
+When several Studio windows are open, only one SHALL sync logs and upload them. Every other window's Logs page MUST show the same status, progress, and logs as the window that syncs. Pausing, resuming, checking for new logs, and changing download settings MUST work from any window. When the window that syncs closes, another open window MUST take over. When another copy of Studio on the computer is syncing, the Logs page MUST say so.
 
 #### Scenario: Two windows
 
