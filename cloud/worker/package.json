@@ -1,0 +1,29 @@
+{
+	"name": "@doglog/cloud-worker",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "vp build",
+		"check": "void prepare && vp check && tsc",
+		"deploy": "void deploy --platform cloudflare",
+		"dev": "vp dev"
+	},
+	"dependencies": {
+		"convex": "1.51.1"
+	},
+	"devDependencies": {
+		"@doglog/studio": "workspace:*",
+		"typescript": "7.1.0-dev.20261202.1",
+		"vite": "catalog:",
+		"vite-plus": "catalog:",
+		"void": "1.13.1"
+	},
+	"devEngines": {
+		"runtime": {
+			"name": "node",
+			"version": "26.x",
+			"onFail": "warn"
+		}
+	}
+}

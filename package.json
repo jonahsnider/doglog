@@ -5,6 +5,7 @@
 	"workspaces": [
 		"benchmarks",
 		"cloud",
+		"cloud/worker",
 		"lib",
 		"packages/*",
 		"studio",
@@ -14,7 +15,7 @@
 	"scripts": {
 		"format": "vp fmt --check",
 		"format:write": "vp fmt",
-		"knip": "pnpm --filter @doglog/cloud exec void prepare && knip"
+		"knip": "pnpm --filter @doglog/cloud-worker exec void prepare && knip"
 	},
 	"devDependencies": {
 		"@astrojs/compiler-rs": "0.5.3",

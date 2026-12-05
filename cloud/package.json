@@ -4,11 +4,8 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"build": "vp build",
-		"check": "void prepare && vp check && tsc",
+		"check": "vp check",
 		"check:convex": "tsc -p convex",
-		"deploy": "void deploy --platform cloudflare",
-		"dev": "vp dev",
 		"dev:local": "node scripts/dev-local.ts",
 		"seed:storage": "node scripts/seed-storage.ts",
 		"test:convex": "vp test run --config vitest.config.ts"
@@ -22,12 +19,9 @@
 		"zod": "4.6.7"
 	},
 	"devDependencies": {
-		"@doglog/studio": "workspace:*",
 		"convex-test": "0.0.76",
 		"typescript": "7.1.0-dev.20261202.1",
-		"vite": "catalog:",
-		"vite-plus": "catalog:",
-		"void": "1.13.1"
+		"vite-plus": "catalog:"
 	},
 	"devEngines": {
 		"runtime": {

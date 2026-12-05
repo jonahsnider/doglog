@@ -1,12 +1,12 @@
 {
 	// Studio's settings, since routes import Studio's code
-	"extends": "../studio/tsconfig.app.json",
+	"extends": "../../studio/tsconfig.app.json",
 	"compilerOptions": {
 		"incremental": true,
 		"tsBuildInfoFile": "./node_modules/.tmp/tsconfig.tsbuildinfo",
 		"types": ["vite/client"],
 		"paths": {
-			"@/*": ["../studio/src/*"],
+			"@/*": ["../../studio/src/*"],
 			"void/routes": ["./.void/routes.d.ts"]
 		}
 	},

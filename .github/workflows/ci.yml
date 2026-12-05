@@ -385,17 +385,20 @@ jobs:
         with:
           cache: true
           save-cache: false
-      - name: Lint, format, and type check
+      - name: Lint and format Convex
         run: pnpm check
         working-directory: cloud
+      - name: Lint, format, and type check the Worker
+        run: pnpm check
+        working-directory: cloud/worker
       - name: Build
         run: pnpm build
-        working-directory: cloud
+        working-directory: cloud/worker
       - name: Publish Cloud to Cloudflare Workers
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         # `pnpm deploy` is a built-in pnpm command. Void builds again before deploying.
         run: pnpm run deploy
-        working-directory: cloud
+        working-directory: cloud/worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   studio-benchmarks:

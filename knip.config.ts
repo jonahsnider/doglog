@@ -28,7 +28,7 @@ const config: KnipConfig = {
 			// `vp pack` loads it to generate types with `dts.generator: 'tsgo'`
 			ignoreDependencies: ['@typescript/native-preview'],
 		},
-		cloud: {
+		'cloud/worker': {
 			// Void loads routes by their file paths
 			entry: ['routes/**/*.ts', 'void.config.ts'],
 			// Loading the Vite config runs Void's plugin, which writes project files relative to the working directory

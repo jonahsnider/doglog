@@ -2,7 +2,7 @@ import { dashboardIdPattern } from '@doglog/studio/link-previews/dashboard-link-
 import { renderPreviewImage } from '@doglog/studio/link-previews/preview-image.tsx';
 import { ConvexHttpClient } from 'convex/browser';
 import { defineHandler } from 'void';
-import { api } from '../../../convex/_generated/api';
+import { api } from '../../../../convex/_generated/api';
 
 const convexUrl = import.meta.env['VITE_CONVEX_URL'] ?? 'https://convex.doglog.studio';
 const genericImageUrl = 'https://doglog.studio/og.png';

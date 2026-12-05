@@ -1,0 +1,16 @@
+import { voidPlugin } from 'void';
+import { defineConfig, lazyPlugins } from 'vite-plus';
+
+const generated = ['.void/', '.void-wrangler.jsonc', '.cloudflare/', 'dist/'];
+
+export default defineConfig({
+	lint: {
+		ignorePatterns: generated,
+	},
+	// Lazy since `voidPlugin()` reads and writes project files as soon as it's called, which linting doesn't need
+	plugins: lazyPlugins(() => [voidPlugin()]),
+	resolve: {
+		// Studio's code imports its own modules with `@/`
+		tsconfigPaths: true,
+	},
+});

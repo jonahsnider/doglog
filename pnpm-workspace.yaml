@@ -6,6 +6,7 @@ saveExact: true
 packages:
   - 'benchmarks'
   - 'cloud'
+  - 'cloud/worker'
   - 'lib'
   - 'packages/*'
   - 'studio'
