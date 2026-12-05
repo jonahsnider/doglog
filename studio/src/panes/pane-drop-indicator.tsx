@@ -35,7 +35,7 @@ const styles = stylex.create({
 	side: (inset: string) => ({ inset }),
 });
 
-/** Highlights the half of the pane that a pane dragged over it will take, following the pointer to the nearest side. It jumps between sides without animating. */
+/** Highlights the half of the pane that a pane dragged over it will take, following the pointer to the nearest side. It jumps between sides without animating, and hides as soon as the pane is dropped. */
 export function PaneDropIndicator({ layout, paneId }: { layout: PaneNode; paneId: string }) {
 	const [drop, setDrop] = useState<{ side: PaneSide; allowed: boolean }>();
 	useDragDropMonitor({
@@ -51,6 +51,8 @@ export function PaneDropIndicator({ layout, paneId }: { layout: PaneNode; paneId
 				setDrop({ side, allowed });
 			}
 		},
+		// dnd-kit only clears the drop target after the pane moves, which would show this in its old spot for a frame
+		onDragEnd: () => setDrop(undefined),
 	});
 
 	return (
