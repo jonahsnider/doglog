@@ -805,8 +805,8 @@ importers:
         version: 7.1.0-dev.20261202.1
     devDependencies:
       '@unplugin-pwa/core':
-        specifier: ^0.0.12
-        version: 0.0.12(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(magicast@0.5.5)(rolldown@1.4.0)(typescript@7.1.0-dev.20261202.1)(vite@8.4.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+        specifier: ^0.0.13
+        version: 0.0.13(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(magicast@0.5.5)(rolldown@1.4.0)(typescript@7.1.0-dev.20261202.1)(vite@8.4.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
       '@vite-pwa/assets-generator':
         specifier: ^2.0.0
         version: 2.0.0(@types/node@24.13.3)
@@ -6606,8 +6606,8 @@ packages:
       vite:
         optional: true
 
-  '@unplugin-pwa/core@0.0.12':
-    resolution: {integrity: sha512-T+o/Y9/owFG6ha6tIIvyGWmFTAMvtF130KB+Ta0txR6wO0iJB7690kcXgSOd+WtRygTurNA1XXkcWhRFUUufEw==}
+  '@unplugin-pwa/core@0.0.13':
+    resolution: {integrity: sha512-dkWs9xopob/26pSJtwVkb6FbJSlO93VRaqAdKL4IVsGYTD7vv6iGn+JFzZA63oVy3vWkx7UrULFaNl42TrHEGA==}
     engines: {node: '>=22.14.0'}
     peerDependencies:
       '@vite-pwa/assets-generator': ^1.0.0 || ^2.0.0
@@ -17316,7 +17316,7 @@ snapshots:
       - typescript
       - webpack
 
-  '@unplugin-pwa/core@0.0.12(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(magicast@0.5.5)(rolldown@1.4.0)(typescript@7.1.0-dev.20261202.1)(vite@8.4.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))':
+  '@unplugin-pwa/core@0.0.13(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(magicast@0.5.5)(rolldown@1.4.0)(typescript@7.1.0-dev.20261202.1)(vite@8.4.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
       '@types/trusted-types': 2.0.7
       '@vite-pwa/workbox-build': 8.0.15(magicast@0.5.5)(rolldown@1.4.0)(typescript@7.1.0-dev.20261202.1)(vite@8.4.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
