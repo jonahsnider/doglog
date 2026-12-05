@@ -3,35 +3,65 @@ import type { ConvexReactClient } from 'convex/react';
 import { LoroDoc } from 'loro-crdt';
 import { decodeConnection, encodeConnection } from '@/storage/connection';
 import { api } from '../../../cloud/convex/_generated/api.js';
+import type { Id } from '../../../cloud/convex/_generated/dataModel';
 import { projectPurpose } from './cloud-robot-sync';
+import { joinEncoded, openDashboardSocket, splitEncoded } from './dashboard-socket';
 import { createTeamSecret, plainCodec, secretCheck, secretCodec, type TeamCodec, teamSecretStore } from './team-secret';
-
-/** Matches the page size of `cloudDashboards.pull` */
-const pullLimit = 100;
 
 interface Team {
 	id: string;
+	membershipId: Id<'memberships'>;
 	epoch: number;
 }
 
-/** A dashboard as one snapshot from every update Cloud has, and the last of them, which it must still be */
-async function readDashboard(client: ConvexReactClient, codec: TeamCodec, dashboardId: string) {
+const changedError = 'Your team’s dashboards changed. Try again.';
+
+/**
+ * Stage a dashboard for the next epoch as one snapshot of every update Cloud has, encoded with `next`. Returns the
+ * receipt `teams.setEncryption` needs. Uploads to it pause until the change finishes or its receipt expires.
+ */
+async function stageDashboard(
+	client: ConvexReactClient,
+	team: Team,
+	current: TeamCodec,
+	next: TeamCodec,
+	dashboardId: string,
+): Promise<string> {
 	const doc = new LoroDoc();
-	let after = 0;
-	for (;;) {
-		// react-doctor-disable-next-line react-doctor/async-await-in-loop -- Each page starts after the last
-		const page = await client.query(api.cloudDashboards.pull, { dashboardId, after }); // oxlint-disable-line no-await-in-loop
-		if (!page || page.length === 0) {
-			break;
+	let seq = 0;
+	let caughtUp!: () => void;
+	let failed!: (error: Error) => void;
+	const ready = new Promise<void>((resolve, reject) => {
+		caughtUp = resolve;
+		failed = reject;
+	});
+	const socket = await openDashboardSocket(client, team.membershipId, team.epoch, dashboardId, {
+		after: () => 0,
+		async update(updateSeq, data) {
+			// An update this device can't read closes the connection, so it isn't left out
+			doc.import(await current.decode(`dashboard:${dashboardId}`, splitEncoded(current, data)));
+			seq = updateSeq;
+		},
+		ready: () => caughtUp(),
+		close: () => failed(new Error(changedError)),
+	});
+	try {
+		await ready;
+		// Read together, so the snapshot has exactly the updates through `baseSeq`
+		const baseSeq = seq;
+		const snapshot = doc.export({ mode: 'snapshot' });
+		const reply = await socket.request({
+			type: 'stage',
+			baseSeq,
+			data: joinEncoded(await next.encode(`dashboard:${dashboardId}`, snapshot)),
+		});
+		if (reply.type !== 'staged') {
+			throw new Error(changedError);
 		}
-		// oxlint-disable-next-line no-await-in-loop
-		doc.importBatch(await Promise.all(page.map((update) => codec.decode(`dashboard:${dashboardId}`, update))));
-		after = page.at(-1)!.seq;
-		if (page.length < pullLimit) {
-			break;
-		}
+		return reply.receipt;
+	} finally {
+		socket.close();
 	}
-	return { snapshot: doc.export({ mode: 'snapshot' }), seq: after };
 }
 
 /**
@@ -42,13 +72,9 @@ async function changeTo(client: ConvexReactClient, team: Team, current: TeamCode
 	const epoch = team.epoch + 1;
 	const next = secret === null ? plainCodec(epoch) : await secretCodec(team.id, secret, epoch);
 	const listed = (await client.query(api.cloudDashboards.list, {})) ?? [];
-	const dashboards = await Promise.all(
-		listed.map(async ({ dashboardId }) => {
-			// Cloud refuses the change if the dashboard changed since
-			const { snapshot, seq } = await readDashboard(client, current, dashboardId);
-			const { iv, data } = await next.encode(`dashboard:${dashboardId}`, snapshot);
-			return { dashboardId, seq, iv, data };
-		}),
+	// Cloud refuses the change if a dashboard changed since
+	const receipts = await Promise.all(
+		listed.map(({ dashboardId }) => stageDashboard(client, team, current, next, dashboardId)),
 	);
 	const listedProjects = (await client.query(api.robotProjects.list, {})) ?? [];
 	const robotProjects = await Promise.all(
@@ -67,7 +93,7 @@ async function changeTo(client: ConvexReactClient, team: Team, current: TeamCode
 	await client.mutation(api.teams.setEncryption, {
 		epoch: team.epoch,
 		secretCheck: secret === null ? null : await secretCheck(team.id, secret),
-		dashboards,
+		receipts,
 		robotProjects,
 		storage,
 	});

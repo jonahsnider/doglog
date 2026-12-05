@@ -1,7 +1,7 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 import { replaceApiKey } from './apiKeys';
-import { deleteTeamDashboards, replaceTeamDashboards } from './cloudDashboards';
+import { checkReceipts, deleteTeamDashboards, revokeDashboardAccess } from './cloudDashboards';
 import type { Doc, Id } from './_generated/dataModel';
 import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server';
 import { deleteTeamRobotProjects, replaceTeamRobotProjects } from './robotProjects';
@@ -32,10 +32,12 @@ async function hasOtherAdmin(db: DatabaseReader, membership: Doc<'memberships'>)
 	return otherAdmin !== null;
 }
 
-// Removes the account's membership, and replaces the API key they could read from the team's storage. A former member is
-// treated like one who never joined. The team secret stays, see the team-secret spec's removing a member.
+// Removes the account's membership, closes its connections to the team's dashboards, and replaces the API key they could
+// read from the team's storage. A former member is treated like one who never joined. The team secret stays, see the
+// team-secret spec's removing a member.
 async function endMembership(ctx: MutationCtx, membership: Doc<'memberships'>) {
 	await ctx.db.delete('memberships', membership._id);
+	await revokeDashboardAccess(ctx, membership);
 	await replaceApiKey(ctx, membership.teamId);
 }
 
@@ -64,24 +66,23 @@ async function getAdminTeam(ctx: QueryCtx, epoch: number) {
 const secretCheckLength = 32;
 
 /**
- * Turn end-to-end encryption on or off, or replace the team secret, see the team-secret spec. The admin's Studio sends
- * every Cloud dashboard as one snapshot, every robot project, and the storage connection, all encoded for the new mode. `secretCheck` is set
- * for a new secret, `null` to turn it off. A new secret revokes every invite link, since they carry the old one.
+ * Turn end-to-end encryption on or off, or replace the team secret, see the team-secret spec. The admin's Studio stages
+ * every Cloud dashboard as one snapshot encoded for the new mode and sends their receipts, see `checkReceipts`, along
+ * with every robot project and the storage connection encoded for it. `secretCheck` is set for a new secret, `null` to
+ * turn it off. A new secret revokes every invite link, since they carry the old one.
  */
 export const setEncryption = mutation({
 	args: {
 		epoch: v.number(),
 		secretCheck: v.union(v.bytes(), v.null()),
-		dashboards: v.array(
-			v.object({ dashboardId: v.string(), seq: v.number(), iv: v.optional(v.bytes()), data: v.bytes() }),
-		),
+		receipts: v.array(v.string()),
 		// Optional for Studio from before robot projects, which can't change a team that has them
 		robotProjects: v.optional(
 			v.array(v.object({ projectId: v.string(), revision: v.number(), iv: v.optional(v.bytes()), data: v.bytes() })),
 		),
 		storage: v.optional(vConnection),
 	},
-	handler: async (ctx, { epoch, secretCheck, dashboards, robotProjects = [], storage }) => {
+	handler: async (ctx, { epoch, secretCheck, receipts, robotProjects = [], storage }) => {
 		const team = await getAdminTeam(ctx, epoch);
 		if (secretCheck !== null && secretCheck.byteLength !== secretCheckLength) {
 			throw new ConvexError('Invalid team secret.');
@@ -89,10 +90,10 @@ export const setEncryption = mutation({
 		if (secretCheck === null && team.secretCheck === undefined) {
 			return;
 		}
+		await checkReceipts(ctx, team, receipts);
 		const changes = { epoch: epoch + 1, secretCheck: secretCheck ?? undefined };
 		await ctx.db.patch('teams', team._id, changes);
 		const updated = { ...team, ...changes };
-		await replaceTeamDashboards(ctx, updated, dashboards);
 		await replaceTeamRobotProjects(ctx, updated, robotProjects);
 		await replaceConnection(ctx, updated, storage);
 		if (secretCheck !== null) {
@@ -113,7 +114,8 @@ export const resetSecret = mutation({
 			throw new ConvexError('Invalid team secret.');
 		}
 		await ctx.db.patch('teams', team._id, { epoch: epoch + 1, secretCheck });
-		await deleteTeamDashboards(ctx, team._id);
+		// Copies devices upload again under the new secret stay
+		await deleteTeamDashboards(ctx, team._id, epoch + 1);
 		await deleteTeamRobotProjects(ctx, team._id);
 		await deleteTeamStorage(ctx, team._id);
 		await revokeInvites(ctx, team._id);
@@ -149,7 +151,7 @@ export const remove = mutation({
 			throw new ConvexError('You can only delete a team when you’re its only member and an admin.');
 		}
 		await ctx.db.delete('memberships', membership._id);
-		await deleteTeamDashboards(ctx, teamId);
+		await deleteTeamDashboards(ctx, teamId, Number.MAX_SAFE_INTEGER);
 		await deleteTeamRobotProjects(ctx, teamId);
 		await deleteTeamStorage(ctx, teamId);
 		await deleteTeamRuns(ctx, teamId);

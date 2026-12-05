@@ -1,24 +1,37 @@
+// A team's Cloud dashboards. Convex keeps which dashboards each team shares, and vouches for members' connections to the
+// object that stores each dashboard's updates, see `cloud/worker/durable-objects/dashboard-sync.ts`.
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
+import {
+	pipeline,
+	withBaseUrl,
+	withHeaders,
+	withHttpError,
+	withJsonBody,
+	withJsonResponse,
+	withTimeout,
+} from 'fetch-extras';
+import type { z } from 'zod';
+import { type AdminPath, adminApi } from '../worker/dashboard-sync/admin-api';
+import { signToken, verifyToken } from '../worker/dashboard-sync/tokens';
+import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
-import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server';
+import {
+	type DatabaseReader,
+	env,
+	internalAction,
+	mutation,
+	type MutationCtx,
+	query,
+	type QueryCtx,
+} from './_generated/server';
 import { getMembership } from './teams';
 
-// Leaves room under Convex's 1 MiB document limit
-export const maxUpdateLength = 900_000;
-const maxReplaced = 1000;
-const pullLimit = 100;
-/** Ask for a snapshot once a dashboard keeps this many updates after its oldest */
-const compactAfter = 50;
+const maxNotifyAttempts = 8;
 
 async function getCallerMembership(ctx: QueryCtx) {
 	const userId = await getAuthUserId(ctx);
 	return userId ? getMembership(ctx.db, userId) : null;
-}
-
-/** A dashboard's updates in order. Its latest seq is the last one's, there's no counter to update. */
-function getUpdates(db: DatabaseReader, id: Id<'cloudDashboards'>) {
-	return db.query('dashboardUpdates').withIndex('by_dashboard_and_seq', (q) => q.eq('dashboardId', id));
 }
 
 function getDashboard(db: DatabaseReader, teamId: Id<'teams'>, dashboardId: string) {
@@ -26,6 +39,19 @@ function getDashboard(db: DatabaseReader, teamId: Id<'teams'>, dashboardId: stri
 		.query('cloudDashboards')
 		.withIndex('by_team_and_dashboard', (q) => q.eq('teamId', teamId).eq('dashboardId', dashboardId))
 		.unique();
+}
+
+async function getTeamDashboardIds(db: DatabaseReader, teamId: Id<'teams'>) {
+	const dashboards = await db
+		.query('cloudDashboards')
+		.withIndex('by_team_and_dashboard', (q) => q.eq('teamId', teamId))
+		.collect();
+	return dashboards.map(({ dashboardId }) => dashboardId);
+}
+
+/** The Worker that stores dashboards, and the secret that signs what Convex vouches for */
+function syncConfig() {
+	return { url: env.DASHBOARD_SYNC_URL, secret: env.DASHBOARD_SYNC_SECRET };
 }
 
 /** A link preview exposes only the team name, without reading dashboard updates or account information. */
@@ -61,31 +87,6 @@ export const list = query({
 	},
 });
 
-// Updates after `after` in order, a page at a time. Studio advances `after` as it imports them.
-export const pull = query({
-	args: { dashboardId: v.string(), after: v.number() },
-	handler: async (ctx, { dashboardId, after }) => {
-		const membership = await getCallerMembership(ctx);
-		const dashboard = membership ? await getDashboard(ctx.db, membership.teamId, dashboardId) : null;
-		if (!dashboard) {
-			return null;
-		}
-		const updates = await ctx.db
-			.query('dashboardUpdates')
-			.withIndex('by_dashboard_and_seq', (q) => q.eq('dashboardId', dashboard._id).gt('seq', after))
-			.take(pullLimit);
-		return updates.map(({ seq, iv, data }) => ({ seq, iv: iv ?? null, data }));
-	},
-});
-
-/** Whether an update is encrypted exactly when the team uses end-to-end encryption, and fits in a document */
-export function checkUpdate(team: Doc<'teams'>, iv: ArrayBuffer | undefined, data: ArrayBuffer) {
-	const encrypted = team.secretCheck !== undefined;
-	if (data.byteLength > maxUpdateLength || (iv === undefined ? encrypted : !encrypted || iv.byteLength !== 12)) {
-		throw new ConvexError('Invalid dashboard update.');
-	}
-}
-
 export async function checkUpload(ctx: MutationCtx, membershipId: Id<'memberships'>, epoch: number) {
 	const membership = await getCallerMembership(ctx);
 	// Edits made under an ended membership are rejected, even if the account rejoined since
@@ -97,92 +98,137 @@ export async function checkUpload(ctx: MutationCtx, membershipId: Id<'membership
 	if (team?.epoch !== epoch) {
 		throw new ConvexError('Your team’s end-to-end encryption changed. Try again.');
 	}
-	return team;
+	return { team, membership };
 }
 
 /**
- * Add an update to a team dashboard, sharing the dashboard if it's new. A snapshot sets `replacesThrough` to the last
- * update it includes, and the updates it replaces are deleted, which keeps dashboards small.
- *
- * Returns the update's seq, and whether enough updates have built up that the device should replace them with a
- * snapshot. Only devices that upload are asked, so a team's other devices don't all compact at once.
+ * A ticket to sync a team dashboard, sharing the dashboard if it's new. Like an upload, it's refused under an ended
+ * membership or an earlier epoch. Studio gets a new one before it expires, see `cloud-sync.ts`.
  */
-export const push = mutation({
-	args: {
-		membershipId: v.id('memberships'),
-		epoch: v.number(),
-		dashboardId: v.string(),
-		iv: v.optional(v.bytes()),
-		data: v.bytes(),
-		replacesThrough: v.optional(v.number()),
-	},
-	handler: async (ctx, { membershipId, epoch, dashboardId, iv, data, replacesThrough }) => {
+export const connect = mutation({
+	args: { membershipId: v.id('memberships'), epoch: v.number(), dashboardId: v.string() },
+	handler: async (ctx, { membershipId, epoch, dashboardId }) => {
 		if (dashboardId.length === 0 || dashboardId.length > 64) {
-			throw new ConvexError('Invalid dashboard update.');
+			throw new ConvexError('Invalid dashboard.');
 		}
-		const team = await checkUpload(ctx, membershipId, epoch);
-		checkUpdate(team, iv, data);
-		const teamId = team._id;
+		const { team, membership } = await checkUpload(ctx, membershipId, epoch);
 		// The dashboard's row only changes when it's shared or deleted, so `list` doesn't rerun for every edit
-		const id =
-			(await getDashboard(ctx.db, teamId, dashboardId))?._id ??
-			(await ctx.db.insert('cloudDashboards', { teamId, dashboardId }));
-		const seq = ((await getUpdates(ctx.db, id).order('desc').first())?.seq ?? 0) + 1;
-		if (replacesThrough !== undefined) {
-			const replaced = await ctx.db
-				.query('dashboardUpdates')
-				.withIndex('by_dashboard_and_seq', (q) => q.eq('dashboardId', id).lte('seq', replacesThrough))
-				.take(maxReplaced);
-			await Promise.all(replaced.map((update) => ctx.db.delete('dashboardUpdates', update._id)));
+		if (!(await getDashboard(ctx.db, team._id, dashboardId))) {
+			await ctx.db.insert('cloudDashboards', { teamId: team._id, dashboardId });
 		}
-		await ctx.db.insert('dashboardUpdates', { dashboardId: id, seq, iv, data });
-		const first = await getUpdates(ctx.db, id).first();
-		return { seq, compact: seq - (first?.seq ?? seq) >= compactAfter };
+		const { url, secret } = syncConfig();
+		const { token: ticket, expires } = await signToken(secret, 'ticket', {
+			teamId: team._id,
+			dashboardId,
+			membershipId,
+			epoch,
+			encrypted: team.secretCheck !== undefined,
+			admin: membership.role === 'admin',
+		});
+		return { url: `${url}/dashboard-sync/${encodeURIComponent(dashboardId)}`, ticket, expires };
 	},
 });
 
 /**
- * Replace each of the team's dashboards with one snapshot, ex. encrypted with a new team secret. `replacements` must
- * cover every dashboard at its latest update, so no edit is lost.
+ * Check that every one of the team's dashboards staged a snapshot for its next epoch, see `teams.setEncryption`. The
+ * dashboards swap them in once Convex hands out tickets for that epoch, so no edit is lost.
  */
-export async function replaceTeamDashboards(
-	ctx: MutationCtx,
-	team: Doc<'teams'>,
-	replacements: { dashboardId: string; seq: number; iv?: ArrayBuffer; data: ArrayBuffer }[],
-) {
-	const dashboards = await ctx.db
-		.query('cloudDashboards')
-		.withIndex('by_team_and_dashboard', (q) => q.eq('teamId', team._id))
-		.collect();
-	const byId = new Map(replacements.map((replacement) => [replacement.dashboardId, replacement]));
-	if (byId.size !== dashboards.length) {
+export async function checkReceipts(ctx: MutationCtx, team: Doc<'teams'>, receipts: string[]) {
+	const { secret } = syncConfig();
+	// Expired receipts are refused, since a dashboard only keeps a staged snapshot until its receipt expires
+	const staged = await Promise.all(receipts.map((receipt) => verifyToken(secret, 'receipt', receipt)));
+	const dashboardIds = new Set(await getTeamDashboardIds(ctx.db, team._id));
+	const stagedIds = new Set(
+		staged.map((receipt) =>
+			receipt?.teamId === team._id && receipt.epoch === team.epoch + 1 ? receipt.dashboardId : undefined,
+		),
+	);
+	if (stagedIds.size !== dashboardIds.size || ![...dashboardIds].every((id) => stagedIds.has(id))) {
 		throw new ConvexError('Your team’s dashboards changed. Try again.');
-	}
-	for (const dashboard of dashboards) {
-		const replacement = byId.get(dashboard.dashboardId);
-		const last = await getUpdates(ctx.db, dashboard._id).order('desc').first();
-		if (replacement === undefined || replacement.seq !== (last?.seq ?? 0)) {
-			throw new ConvexError('Your team’s dashboards changed. Try again.');
-		}
-		checkUpdate(team, replacement.iv, replacement.data);
-		for await (const update of getUpdates(ctx.db, dashboard._id)) {
-			await ctx.db.delete('dashboardUpdates', update._id);
-		}
-		await ctx.db.insert('dashboardUpdates', {
-			dashboardId: dashboard._id,
-			seq: replacement.seq + 1,
-			iv: replacement.iv,
-			data: replacement.data,
-		});
 	}
 }
 
-export async function deleteTeamDashboards(ctx: MutationCtx, teamId: Id<'teams'>) {
-	const dashboards = ctx.db.query('cloudDashboards').withIndex('by_team_and_dashboard', (q) => q.eq('teamId', teamId));
-	for await (const dashboard of dashboards) {
-		for await (const update of getUpdates(ctx.db, dashboard._id)) {
-			await ctx.db.delete('dashboardUpdates', update._id);
-		}
-		await ctx.db.delete('cloudDashboards', dashboard._id);
+type SyncChange = { type: 'revoke'; membershipId: string } | { type: 'delete'; before: number };
+
+/** Tell the team's dashboards about a change, ex. a member leaving. Retried, since this is outside the transaction. */
+export async function notifyDashboards(
+	ctx: MutationCtx,
+	teamId: Id<'teams'>,
+	dashboardIds: string[],
+	change: SyncChange,
+) {
+	if (dashboardIds.length > 0) {
+		await ctx.scheduler.runAfter(0, internal.cloudDashboards.notify, { teamId, dashboardIds, change, attempt: 0 });
 	}
 }
+
+/** Close a former member's connections to the team's dashboards, see the shared-dashboards spec's remove a member */
+export async function revokeDashboardAccess(ctx: MutationCtx, membership: Doc<'memberships'>) {
+	await notifyDashboards(ctx, membership.teamId, await getTeamDashboardIds(ctx.db, membership.teamId), {
+		type: 'revoke',
+		membershipId: membership._id,
+	});
+}
+
+/** Delete the team's dashboards stored before epoch `before`. A copy uploaded under a later epoch stays. */
+export async function deleteTeamDashboards(ctx: MutationCtx, teamId: Id<'teams'>, before: number) {
+	const dashboardIds = await getTeamDashboardIds(ctx.db, teamId);
+	for await (const dashboard of ctx.db
+		.query('cloudDashboards')
+		.withIndex('by_team_and_dashboard', (q) => q.eq('teamId', teamId))) {
+		await ctx.db.delete('cloudDashboards', dashboard._id);
+	}
+	await notifyDashboards(ctx, teamId, dashboardIds, { type: 'delete', before });
+}
+
+/**
+ * Call the dashboard sync Worker, see `cloud/worker/dashboard-sync/admin-api.ts`. Throws when it can't be reached or
+ * responds with an error.
+ */
+export async function callDashboardSync<P extends AdminPath>(
+	path: P,
+	body: z.input<(typeof adminApi)[P]['body']>,
+): Promise<z.output<(typeof adminApi)[P]['response']>> {
+	const { url, secret } = syncConfig();
+	const { token } = await signToken(secret, 'admin', {});
+	const call = pipeline(
+		fetch,
+		withTimeout(30_000),
+		withBaseUrl(`${url}/dashboard-sync/admin/`),
+		withHeaders({ Authorization: `Bearer ${token}` }),
+		withJsonBody(),
+		withHttpError(),
+		withJsonResponse({ schema: adminApi[path].response }),
+	);
+	return call(path, { method: 'POST', body }) as Promise<z.output<(typeof adminApi)[P]['response']>>;
+}
+
+export const notify = internalAction({
+	args: {
+		teamId: v.id('teams'),
+		dashboardIds: v.array(v.string()),
+		change: v.union(
+			v.object({ type: v.literal('revoke'), membershipId: v.string() }),
+			v.object({ type: v.literal('delete'), before: v.number() }),
+		),
+		attempt: v.number(),
+	},
+	handler: async (ctx, { teamId, dashboardIds, change, attempt }) => {
+		try {
+			await (change.type === 'revoke'
+				? callDashboardSync('revoke', { teamId, dashboardIds, membershipId: change.membershipId })
+				: callDashboardSync('delete', { teamId, dashboardIds, before: change.before }));
+		} catch (error) {
+			// A connection that isn't closed still ends when its ticket expires
+			if (attempt + 1 >= maxNotifyAttempts) {
+				throw error;
+			}
+			await ctx.scheduler.runAfter(1000 * 2 ** attempt, internal.cloudDashboards.notify, {
+				teamId,
+				dashboardIds,
+				change,
+				attempt: attempt + 1,
+			});
+		}
+	},
+});

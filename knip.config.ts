@@ -29,8 +29,8 @@ const config: KnipConfig = {
 			ignoreDependencies: ['@typescript/native-preview'],
 		},
 		'cloud/worker': {
-			// Void loads routes by their file paths
-			entry: ['routes/**/*.ts', 'void.config.ts'],
+			// Void loads routes, middleware, and Durable Objects by their file paths
+			entry: ['routes/**/*.ts', 'middleware/*.ts', 'durable-objects/*.ts', 'env.ts', 'void.config.ts'],
 			// Loading the Vite config runs Void's plugin, which writes project files relative to the working directory
 			vite: false,
 		},

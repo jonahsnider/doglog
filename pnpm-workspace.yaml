@@ -113,6 +113,8 @@ permissions:
     skills: true
   '@ui-sdk/core':
     skills: true
+  drizzle-kit:
+    skills: true
   void:
     skills: true
   wpilog-parser:

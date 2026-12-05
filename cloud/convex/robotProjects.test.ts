@@ -91,7 +91,7 @@ test('end-to-end encryption replaces every robot project at its latest revision'
 		revision: null,
 		data: bytes(8),
 	});
-	const turnOn = { epoch: 0, secretCheck: bytes(32), dashboards: [] };
+	const turnOn = { epoch: 0, secretCheck: bytes(32), receipts: [] };
 	const encrypted = (revision: number) => ({ projectId, revision, iv: bytes(12), data: bytes(24) });
 
 	await expect(admin.client.mutation(api.teams.setEncryption, turnOn)).rejects.toThrow('robot projects changed');

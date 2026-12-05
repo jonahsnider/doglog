@@ -15,6 +15,10 @@ const app = defineApp({
 		AUTH_APPLE_PRIVATE_KEY: v.string(),
 		AUTH_GOOGLE_CLIENT_ID: v.string(),
 		AUTH_GOOGLE_CLIENT_SECRET: v.string(),
+		// The Worker that stores dashboards, ex. `https://cloud.doglog.dev`, and the secret it shares with Convex, see
+		// `cloudDashboards.ts`
+		DASHBOARD_SYNC_URL: v.string(),
+		DASHBOARD_SYNC_SECRET: v.string(),
 	},
 });
 

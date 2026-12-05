@@ -36,6 +36,8 @@ type Env = {
   readonly AUTH_APPLE_TEAM_ID: string;
   readonly AUTH_GOOGLE_CLIENT_ID: string;
   readonly AUTH_GOOGLE_CLIENT_SECRET: string;
+  readonly DASHBOARD_SYNC_SECRET: string;
+  readonly DASHBOARD_SYNC_URL: string;
   readonly STUDIO_ORIGIN: string;
 };
 

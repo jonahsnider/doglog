@@ -187,6 +187,13 @@ Admins SHALL be able to remove any other team member, including another admin. L
 - **WHEN** an admin removes them before Cloud receives the edit
 - **THEN** the edit does not sync when the former member reconnects
 
+#### Scenario: Removed while editing
+
+- **GIVEN** a member has a Cloud dashboard open and connected
+- **WHEN** an admin removes them
+- **THEN** their Studio stops receiving the team's edits to it right away
+- **AND** edits they make afterwards do not sync
+
 #### Scenario: Rejoin with unsynced edits
 
 - **GIVEN** an account has unsynced edits from before it was removed from the team

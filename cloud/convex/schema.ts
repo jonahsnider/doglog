@@ -44,16 +44,16 @@ export default defineSchema({
 		.index('by_user', ['userId'])
 		.index('by_team', ['teamId'])
 		.index('by_invite_token', ['inviteToken']),
-	// A dashboard shared with a team. Its sequence numbers come from its updates, so this only changes when it's shared
-	// or deleted.
+	// A dashboard shared with a team. Its updates are stored by the dashboard sync Worker, see `cloudDashboards.ts`, so
+	// this only changes when it's shared or deleted.
 	cloudDashboards: defineTable({
 		teamId: v.id('teams'),
 		dashboardId: v.string(),
 	})
 		.index('by_team_and_dashboard', ['teamId', 'dashboardId'])
 		.index('by_dashboard', ['dashboardId']),
-	// A Loro update or snapshot. With end-to-end encryption, data is encrypted with the team secret and iv is set, so
-	// Cloud can only order and relay it. Every update is from the team's current epoch, see `teams.setEncryption`.
+	// Dashboard updates from before the dashboard sync Worker stored them. `migrations.moveDashboardUpdates` copies them
+	// there, and this is removed once it runs in production.
 	dashboardUpdates: defineTable({
 		dashboardId: v.id('cloudDashboards'),
 		seq: v.number(),

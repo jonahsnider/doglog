@@ -66,6 +66,9 @@ Use `agent-device` or the Safari WebDriver MCP to test on mobile device simulato
 - Cloud's Convex functions are in `cloud/convex` and have a few helper scripts
   - Run `pnpm test:convex` and `pnpm check:convex` to run tests and check types
   - Run `pnpm dev:local` as a long-running process to start a local Convex backend for quick testing.
+    - It also runs the Worker in `cloud/worker`, with the secret it shares with Convex from the local deployment's environment variables
+- Cloud's Worker is its own package in `cloud/worker`
+  - Run `pnpm test` and `pnpm check` in it, `test` covers the dashboard sync Durable Object
 - Sign in with a passkey, Apple and Google are disabled locally (but dev credentials can be setup if needed)
   - When automating a browser, add a virtual authenticator first, ex. `playwright-cli run-code` with CDP's `WebAuthn.enable` and `WebAuthn.addVirtualAuthenticator` (`protocol: 'ctap2'`, `transport: 'internal'`, and `hasResidentKey`, `hasUserVerification`, `isUserVerified`, `automaticPresenceSimulation` all true)
 - Use `pnpm exec convex <command>` in `cloud` to inspect it while it runs, ex. `convex data teams`

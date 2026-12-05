@@ -1,16 +1,26 @@
 import { registerCore, sessionIdentity } from '@convex-dev/auth/test';
 import { convexTest, type TestConvex } from 'convex-test';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
+import { receiptTtl, ticketTtl } from '../worker/dashboard-sync/protocol';
+import { signToken, verifyToken } from '../worker/dashboard-sync/tokens';
 import { api, components } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import schema from './schema';
 
 const modules = import.meta.glob('./**/*.ts');
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+	vi.unstubAllEnvs();
+	vi.unstubAllGlobals();
+});
+
+const syncUrl = 'https://sync.example.test';
+const syncSecret = 'test secret';
 
 function setup() {
 	vi.stubEnv('CONVEX_CLOUD_URL', 'https://convex.example.test');
+	vi.stubEnv('DASHBOARD_SYNC_URL', syncUrl);
+	vi.stubEnv('DASHBOARD_SYNC_SECRET', syncSecret);
 	const t = convexTest(schema, modules);
 	registerCore(t);
 	return t;
@@ -269,198 +279,194 @@ async function membershipOf(t: TestConvex<typeof schema>, userId: Id<'users'>) {
 	return membership!._id;
 }
 
-test('dashboard updates are ordered per team, gated on membership, and replaced by snapshots', async () => {
-	const t = setup();
-	const admin = await signIn(t);
-	const member = await signIn(t);
-	const outsider = await signIn(t);
-	const dashboardId = 'aQ73MgP6J9k2YrX4';
-	const teamId = await admin.client.mutation(api.teams.create, { name: 'Robodogs' });
-	await outsider.client.mutation(api.teams.create, { name: 'Space Dogs' });
-	const memberMembership = await t.run((ctx) =>
-		ctx.db.insert('memberships', { userId: member.userId, teamId, role: 'member' }),
+/** The Worker's side of Convex's calls, see `cloud/worker/dashboard-sync/admin-api.ts` */
+function stubSync(responses: (() => Response)[] = []) {
+	const requests: { path: string; body: unknown }[] = [];
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			const request = new Request(input, init);
+			const token = request.headers.get('Authorization')?.replace(/^Bearer /u, '') ?? '';
+			expect(await verifyToken(syncSecret, 'admin', token)).toBeDefined();
+			const path = request.url.replace(`${syncUrl}/dashboard-sync/admin/`, '');
+			requests.push({ path, body: await request.json() });
+			return responses.shift()?.() ?? Response.json({ ok: true });
+		}),
 	);
-	const adminMembership = await membershipOf(t, admin.userId);
-	const update = (data: number, extra: object = {}) => ({
-		membershipId: adminMembership,
-		epoch: 0,
-		dashboardId,
-		data: new Uint8Array([data]).buffer,
-		...extra,
-	});
+	return requests;
+}
 
-	// Without end-to-end encryption, updates are readable
-	await expect(admin.client.mutation(api.cloudDashboards.push, update(1, { iv: bytes(12) }))).rejects.toThrow(
-		'Invalid',
-	);
-	await expect(
-		member.client.mutation(api.cloudDashboards.push, update(1, { membershipId: adminMembership })),
-	).rejects.toThrow('no longer on the team');
-	await expect(admin.client.mutation(api.cloudDashboards.push, update(1))).resolves.toEqual({ seq: 1, compact: false });
-	await expect(
-		member.client.mutation(api.cloudDashboards.push, update(2, { membershipId: memberMembership })),
-	).resolves.toEqual({ seq: 2, compact: false });
-	await expect(admin.client.mutation(api.cloudDashboards.push, update(3))).resolves.toEqual({ seq: 3, compact: false });
-	await expect(member.client.query(api.cloudDashboards.list)).resolves.toEqual([{ dashboardId }]);
-	await expect(t.query(api.cloudDashboards.linkPreview, { dashboardId })).resolves.toEqual({
-		name: 'Robodogs',
-	});
-	await expect(t.query(api.cloudDashboards.pull, { dashboardId, after: 0 })).resolves.toBeNull();
-	await expect(outsider.client.query(api.cloudDashboards.list)).resolves.toEqual([]);
-	await expect(outsider.client.query(api.cloudDashboards.pull, { dashboardId, after: 0 })).resolves.toBeNull();
-	const pulled = await member.client.query(api.cloudDashboards.pull, { dashboardId, after: 1 });
-	expect(pulled?.map(({ seq, iv, data }) => [seq, iv, new Uint8Array(data)[0]])).toEqual([
-		[2, null, 2],
-		[3, null, 3],
-	]);
+/** Run the scheduled requests to the Worker, including retries */
+async function sendScheduled(t: TestConvex<typeof schema>) {
+	await t.finishAllScheduledFunctions(() => vi.runAllTimers());
+}
 
-	// A snapshot that missed update 3 keeps it
-	await admin.client.mutation(api.cloudDashboards.push, update(4, { replacesThrough: 2 }));
-	const pulledAfterMissed = await member.client.query(api.cloudDashboards.pull, { dashboardId, after: 0 });
-	expect(pulledAfterMissed?.map(({ seq }) => seq)).toEqual([3, 4]);
-	await admin.client.mutation(api.cloudDashboards.push, update(5, { replacesThrough: 4 }));
-	const compacted = await member.client.query(api.cloudDashboards.pull, { dashboardId, after: 0 });
-	expect(compacted?.map(({ seq }) => seq)).toEqual([5]);
+test('dashboard tickets are gated on membership and epoch, and a removed member is disconnected', async () => {
+	vi.useFakeTimers();
+	try {
+		const t = setup();
+		const requests = stubSync([() => new Response(null, { status: 503 })]);
+		const admin = await signIn(t);
+		const member = await signIn(t);
+		const outsider = await signIn(t);
+		const dashboardId = 'aQ73MgP6J9k2YrX4';
+		const teamId = await admin.client.mutation(api.teams.create, { name: 'Robodogs' });
+		await outsider.client.mutation(api.teams.create, { name: 'Space Dogs' });
+		const memberMembership = await t.run((ctx) =>
+			ctx.db.insert('memberships', { userId: member.userId, teamId, role: 'member' }),
+		);
+		const adminMembership = await membershipOf(t, admin.userId);
+		const connect = (client: typeof admin.client, membershipId: Id<'memberships'>, epoch = 0) =>
+			client.mutation(api.cloudDashboards.connect, { membershipId, epoch, dashboardId });
 
-	// The upload that brings it to 50 updates after its oldest asks for a snapshot, until one replaces enough of them
-	for (let seq = 6; seq < 55; seq++) {
-		await expect(admin.client.mutation(api.cloudDashboards.push, update(seq))).resolves.toEqual({
-			seq,
-			compact: false,
-		});
-	}
-	await expect(admin.client.mutation(api.cloudDashboards.push, update(55))).resolves.toEqual({
-		seq: 55,
-		compact: true,
-	});
-	await expect(admin.client.mutation(api.cloudDashboards.push, update(56, { replacesThrough: 5 }))).resolves.toEqual({
-		seq: 56,
-		compact: true,
-	});
-	await expect(admin.client.mutation(api.cloudDashboards.push, update(57, { replacesThrough: 56 }))).resolves.toEqual({
-		seq: 57,
-		compact: false,
-	});
-
-	// The removed account's edits stay out, even after it rejoins
-	await admin.client.mutation(api.teams.removeMember, { membershipId: memberMembership });
-	await expect(
-		member.client.mutation(api.cloudDashboards.push, update(5, { membershipId: memberMembership })),
-	).rejects.toThrow('no longer on the team');
-	await expect(member.client.query(api.cloudDashboards.pull, { dashboardId, after: 0 })).resolves.toBeNull();
-	const rejoined = await t.run((ctx) =>
-		ctx.db.insert('memberships', { userId: member.userId, teamId, role: 'member' }),
-	);
-	await expect(
-		member.client.mutation(api.cloudDashboards.push, update(5, { membershipId: memberMembership })),
-	).rejects.toThrow('no longer on the team');
-	expect(rejoined).not.toBe(memberMembership);
-
-	await t.run((ctx) => ctx.db.delete('memberships', rejoined));
-	await admin.client.mutation(api.teams.remove, { teamId });
-	await expect(t.query(api.cloudDashboards.linkPreview, { dashboardId })).resolves.toBeNull();
-	await expect(t.run((ctx) => ctx.db.query('dashboardUpdates').collect())).resolves.toEqual([]);
-	await expect(t.run((ctx) => ctx.db.query('cloudDashboards').collect())).resolves.toEqual([]);
-});
-
-test('turning on end-to-end encryption replaces every dashboard and the storage, and refuses older edits', async () => {
-	const t = setup();
-	const admin = await signIn(t);
-	const member = await signIn(t);
-	const teamId = await admin.client.mutation(api.teams.create, { name: 'Robodogs' });
-	const memberMembership = await t.run((ctx) =>
-		ctx.db.insert('memberships', { userId: member.userId, teamId, role: 'member' }),
-	);
-	const adminMembership = await membershipOf(t, admin.userId);
-	const push = (dashboardId: string, extra: object = {}) =>
-		admin.client.mutation(api.cloudDashboards.push, {
+		await expect(connect(member.client, adminMembership)).rejects.toThrow('no longer on the team');
+		await expect(connect(admin.client, adminMembership, 1)).rejects.toThrow('encryption changed');
+		const { url, ticket, expires } = await connect(admin.client, adminMembership);
+		expect(url).toBe(`${syncUrl}/dashboard-sync/${dashboardId}`);
+		const verified = await verifyToken(syncSecret, 'ticket', ticket);
+		expect(verified).toEqual({
+			teamId,
+			dashboardId,
 			membershipId: adminMembership,
 			epoch: 0,
-			dashboardId,
-			data: bytes(4),
-			...extra,
+			encrypted: false,
+			admin: true,
+			issued: expect.closeTo(Date.now(), -4),
+			expires,
 		});
-	await push('first');
-	await push('first');
-	await push('second');
-	await admin.client.mutation(api.storage.save, { epoch: 0, stored: { connection: '{"kind":"s3"}' } });
-	const token = await admin.client.mutation(api.invites.issue);
-	const secretCheck = bytes(32);
-	const encrypted = (dashboardId: string, seq: number) => ({ dashboardId, seq, iv: bytes(12), data: bytes(8) });
-	const turnOn = { epoch: 0, secretCheck, storage: { iv: bytes(12), ciphertext: bytes(64) } };
-
-	await expect(
-		member.client.mutation(api.teams.setEncryption, {
-			...turnOn,
-			dashboards: [encrypted('first', 2), encrypted('second', 1)],
-		}),
-	).rejects.toThrow('Only team admins');
-	// Every dashboard must be replaced at its latest update, encrypted, along with the storage
-	for (const dashboards of [[encrypted('first', 2)], [encrypted('first', 1), encrypted('second', 1)]]) {
-		await expect(admin.client.mutation(api.teams.setEncryption, { ...turnOn, dashboards })).rejects.toThrow(
-			'dashboards changed',
+		expect(expires - verified!.issued).toBe(ticketTtl);
+		await expect(verifyToken('another secret', 'ticket', ticket)).resolves.toBeUndefined();
+		await expect(verifyToken(syncSecret, 'receipt', ticket)).resolves.toBeUndefined();
+		const memberTicket = await verifyToken(
+			syncSecret,
+			'ticket',
+			(await connect(member.client, memberMembership)).ticket,
 		);
+		expect(memberTicket).toMatchObject({ membershipId: memberMembership, admin: false });
+
+		// Connecting shares the dashboard once
+		await expect(member.client.query(api.cloudDashboards.list)).resolves.toEqual([{ dashboardId }]);
+		await expect(t.query(api.cloudDashboards.linkPreview, { dashboardId })).resolves.toEqual({ name: 'Robodogs' });
+		await expect(outsider.client.query(api.cloudDashboards.list)).resolves.toEqual([]);
+
+		// The Worker is told to close the removed member's connections, retrying when it can't be reached
+		await admin.client.mutation(api.teams.removeMember, { membershipId: memberMembership });
+		await sendScheduled(t);
+		const revoke = { path: 'revoke', body: { teamId, dashboardIds: [dashboardId], membershipId: memberMembership } };
+		expect(requests).toEqual([revoke, revoke]);
+		await expect(connect(member.client, memberMembership)).rejects.toThrow('no longer on the team');
+		// Rejoining doesn't bring back tickets for the old membership
+		const rejoined = await t.run((ctx) =>
+			ctx.db.insert('memberships', { userId: member.userId, teamId, role: 'member' }),
+		);
+		await expect(connect(member.client, memberMembership)).rejects.toThrow('no longer on the team');
+		await t.run((ctx) => ctx.db.delete('memberships', rejoined));
+
+		requests.length = 0;
+		await admin.client.mutation(api.teams.remove, { teamId });
+		await sendScheduled(t);
+		expect(requests).toEqual([
+			{ path: 'delete', body: { teamId, dashboardIds: [dashboardId], before: Number.MAX_SAFE_INTEGER } },
+		]);
+		await expect(t.query(api.cloudDashboards.linkPreview, { dashboardId })).resolves.toBeNull();
+		await expect(t.run((ctx) => ctx.db.query('cloudDashboards').collect())).resolves.toEqual([]);
+	} finally {
+		vi.useRealTimers();
 	}
-	await expect(
-		admin.client.mutation(api.teams.setEncryption, {
-			...turnOn,
-			dashboards: [encrypted('first', 2), { dashboardId: 'second', seq: 1, data: bytes(8) }],
-		}),
-	).rejects.toThrow('Invalid dashboard update');
-	await expect(
-		admin.client.mutation(api.teams.setEncryption, {
-			...turnOn,
-			storage: undefined,
-			dashboards: [encrypted('first', 2), encrypted('second', 1)],
-		}),
-	).rejects.toThrow('storage changed');
-	await admin.client.mutation(api.teams.setEncryption, {
-		...turnOn,
-		dashboards: [encrypted('first', 2), encrypted('second', 1)],
-	});
-	await expect(admin.client.mutation(api.teams.setEncryption, { ...turnOn, dashboards: [] })).rejects.toThrow(
-		'encryption changed',
-	);
+});
 
-	await expect(member.client.query(api.teams.getMine)).resolves.toMatchObject({ epoch: 1, secretCheck });
-	await expect(member.client.query(api.storage.get)).resolves.toEqual(turnOn.storage);
-	await expect(member.client.query(api.cloudDashboards.list)).resolves.toEqual([
-		{ dashboardId: 'first' },
-		{ dashboardId: 'second' },
-	]);
-	const pulled = await member.client.query(api.cloudDashboards.pull, { dashboardId: 'first', after: 0 });
-	expect(pulled?.map(({ seq, iv }) => [seq, iv?.byteLength])).toEqual([[3, 12]]);
-	await expect(admin.client.query(api.invites.getMine)).resolves.toBeNull();
-	const { client: invitee } = await signIn(t);
-	await expect(invitee.mutation(api.invites.accept, { token })).rejects.toThrow('no longer valid');
+test('changing end-to-end encryption needs a recent receipt from every dashboard, and refuses older edits', async () => {
+	vi.useFakeTimers();
+	try {
+		const t = setup();
+		const requests = stubSync();
+		const admin = await signIn(t);
+		const member = await signIn(t);
+		const teamId = await admin.client.mutation(api.teams.create, { name: 'Robodogs' });
+		const memberMembership = await t.run((ctx) =>
+			ctx.db.insert('memberships', { userId: member.userId, teamId, role: 'member' }),
+		);
+		const adminMembership = await membershipOf(t, admin.userId);
+		const connect = (dashboardId: string, epoch: number) =>
+			admin.client.mutation(api.cloudDashboards.connect, { membershipId: adminMembership, epoch, dashboardId });
+		await connect('first', 0);
+		await connect('second', 0);
+		await admin.client.mutation(api.storage.save, { epoch: 0, stored: { connection: '{"kind":"s3"}' } });
+		const token = await admin.client.mutation(api.invites.issue);
+		const secretCheck = bytes(32);
+		const receipt = async (dashboardId: string, extra: object = {}, secret = syncSecret, stagedAt = Date.now()) =>
+			(await signToken(secret, 'receipt', { teamId, dashboardId, epoch: 1, baseSeq: 3, ...extra }, stagedAt)).token;
+		const turnOn = async (receipts: Promise<string>[], extra: object = {}) =>
+			admin.client.mutation(api.teams.setEncryption, {
+				epoch: 0,
+				secretCheck,
+				receipts: await Promise.all(receipts),
+				storage: { iv: bytes(12), ciphertext: bytes(64) },
+				...extra,
+			});
 
-	// Edits from before are refused, and new ones must be encrypted
-	await expect(
-		member.client.mutation(api.cloudDashboards.push, {
-			membershipId: memberMembership,
-			epoch: 0,
-			dashboardId: 'first',
-			iv: bytes(12),
-			data: bytes(8),
-		}),
-	).rejects.toThrow('encryption changed');
-	await expect(push('first', { epoch: 1 })).rejects.toThrow('Invalid dashboard update');
-	await expect(push('first', { epoch: 1, iv: bytes(12) })).resolves.toEqual({ seq: 4, compact: false });
-	await expect(
-		admin.client.mutation(api.storage.save, { epoch: 1, stored: { connection: '{"kind":"s3"}' } }),
-	).rejects.toThrow('Invalid storage connection');
+		await expect(
+			member.client.mutation(api.teams.setEncryption, {
+				epoch: 0,
+				secretCheck,
+				receipts: await Promise.all([receipt('first'), receipt('second')]),
+			}),
+		).rejects.toThrow('Only team admins');
+		// Each dashboard must have staged a snapshot for the next epoch, recently, with the secret the Worker shares
+		for (const receipts of [
+			[receipt('first')],
+			[receipt('first'), receipt('first')],
+			[receipt('first'), receipt('second', { epoch: 2 })],
+			[receipt('first'), receipt('second', { teamId: 'another team' })],
+			[receipt('first'), receipt('second', {}, syncSecret, Date.now() - receiptTtl)],
+			[receipt('first'), receipt('second', {}, 'another secret')],
+		]) {
+			await expect(turnOn(receipts)).rejects.toThrow('dashboards changed');
+		}
+		await expect(turnOn([receipt('first'), receipt('second')], { storage: undefined })).rejects.toThrow(
+			'storage changed',
+		);
+		await turnOn([receipt('first'), receipt('second', {}, syncSecret, Date.now() - receiptTtl + 1000)]);
+		await expect(turnOn([])).rejects.toThrow('encryption changed');
 
-	// Losing the secret deletes what it protects, but not the team's invites or members
-	await admin.client.mutation(api.teams.resetSecret, { epoch: 1, secretCheck: bytes(32) });
-	await expect(member.client.query(api.cloudDashboards.list)).resolves.toEqual([]);
-	await expect(member.client.query(api.storage.get)).resolves.toBeNull();
-	await expect(member.client.query(api.teams.getMine)).resolves.toMatchObject({ epoch: 2 });
+		await expect(member.client.query(api.teams.getMine)).resolves.toMatchObject({ epoch: 1, secretCheck });
+		await expect(member.client.query(api.cloudDashboards.list)).resolves.toEqual([
+			{ dashboardId: 'first' },
+			{ dashboardId: 'second' },
+		]);
+		await expect(admin.client.query(api.invites.getMine)).resolves.toBeNull();
+		const { client: invitee } = await signIn(t);
+		await expect(invitee.mutation(api.invites.accept, { token })).rejects.toThrow('no longer valid');
 
-	// Turning it off keeps invite links
-	const newToken = await admin.client.mutation(api.invites.issue);
-	await admin.client.mutation(api.teams.setEncryption, { epoch: 2, secretCheck: null, dashboards: [] });
-	await expect(member.client.query(api.teams.getMine)).resolves.toMatchObject({ epoch: 3, secretCheck: null });
-	await expect(admin.client.query(api.invites.getMine)).resolves.toBe(newToken);
+		// Tickets for the old epoch are refused, and new ones say updates are encrypted
+		await expect(
+			member.client.mutation(api.cloudDashboards.connect, {
+				membershipId: memberMembership,
+				epoch: 0,
+				dashboardId: 'first',
+			}),
+		).rejects.toThrow('encryption changed');
+		await expect(verifyToken(syncSecret, 'ticket', (await connect('first', 1)).ticket)).resolves.toMatchObject({
+			epoch: 1,
+			encrypted: true,
+		});
+
+		// Losing the secret deletes what it protects, but not copies uploaded again under the new one
+		await admin.client.mutation(api.teams.resetSecret, { epoch: 1, secretCheck: bytes(32) });
+		await expect(member.client.query(api.cloudDashboards.list)).resolves.toEqual([]);
+		await expect(member.client.query(api.storage.get)).resolves.toBeNull();
+		await expect(member.client.query(api.teams.getMine)).resolves.toMatchObject({ epoch: 2 });
+		await sendScheduled(t);
+		expect(requests).toEqual([{ path: 'delete', body: { teamId, dashboardIds: ['first', 'second'], before: 2 } }]);
+
+		// Turning it off keeps invite links
+		const newToken = await admin.client.mutation(api.invites.issue);
+		await admin.client.mutation(api.teams.setEncryption, { epoch: 2, secretCheck: null, receipts: [] });
+		await expect(member.client.query(api.teams.getMine)).resolves.toMatchObject({ epoch: 3, secretCheck: null });
+		await expect(admin.client.query(api.invites.getMine)).resolves.toBe(newToken);
+	} finally {
+		vi.useRealTimers();
+	}
 });
 
 test('presence is shown only to current teammates, and deleted when a window leaves or stops refreshing it', async () => {
@@ -492,11 +498,10 @@ test('presence is shown only to current teammates, and deleted when a window lea
 
 		// Not saved until the dashboard is in Cloud
 		await expect(member.client.mutation(api.presence.update, presence('member-window', 1))).resolves.toBe(false);
-		await admin.client.mutation(api.cloudDashboards.push, {
+		await admin.client.mutation(api.cloudDashboards.connect, {
 			membershipId: await membershipOf(t, admin.userId),
 			epoch: 0,
 			dashboardId,
-			data: bytes(4),
 		});
 		await expect(member.client.mutation(api.presence.update, presence('member-window', 1))).resolves.toBe(true);
 		await expect(

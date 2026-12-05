@@ -1,4 +1,5 @@
 # pnpm
+/drizzle
 /migrate-from-react-router
 /migrate-vite-cloudflare-to-void
 /react-hotkeys

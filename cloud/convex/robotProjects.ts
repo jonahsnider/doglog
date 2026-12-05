@@ -5,8 +5,11 @@ import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server';
-import { checkUpload, maxUpdateLength } from './cloudDashboards';
+import { checkUpload } from './cloudDashboards';
 import { getMembership } from './teams';
+
+// Leaves room under Convex's 1 MiB document limit
+export const maxProjectLength = 900_000;
 
 async function getCallerTeamId(ctx: QueryCtx) {
 	const userId = await getAuthUserId(ctx);
@@ -25,7 +28,7 @@ function checkProject(team: Doc<'teams'>, iv: ArrayBuffer | undefined, data: Arr
 	const encrypted = team.secretCheck !== undefined;
 	if (
 		data.byteLength === 0 ||
-		data.byteLength > maxUpdateLength ||
+		data.byteLength > maxProjectLength ||
 		(iv === undefined ? encrypted : !encrypted || iv.byteLength !== 12)
 	) {
 		throw new ConvexError('Invalid robot project.');
@@ -74,7 +77,7 @@ export const save = mutation({
 		if (!/^[0-9A-Za-z]{16}$/u.test(projectId)) {
 			throw new ConvexError('Invalid robot project.');
 		}
-		const team = await checkUpload(ctx, membershipId, epoch);
+		const { team } = await checkUpload(ctx, membershipId, epoch);
 		checkProject(team, iv, data);
 		const existing = await getProject(ctx.db, team._id, projectId);
 		if ((existing?.revision ?? null) !== revision) {

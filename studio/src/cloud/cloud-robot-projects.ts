@@ -28,7 +28,7 @@ import { type CloudSession, cloudReadyStore, cloudSessionStore } from './session
 import { projectPurpose, teamProjects } from './cloud-robot-sync';
 import { type TeamCodec, teamCodecStore } from './team-secret';
 
-/** Matches `maxUpdateLength` in `cloud/convex/cloudDashboards.ts` */
+/** Matches `maxProjectLength` in `cloud/convex/robotProjects.ts` */
 const maxDataLength = 900_000;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

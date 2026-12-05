@@ -391,6 +391,9 @@ jobs:
       - name: Lint, format, and type check the Worker
         run: pnpm check
         working-directory: cloud/worker
+      - name: Test
+        run: pnpm test
+        working-directory: cloud/worker
       - name: Build
         run: pnpm build
         working-directory: cloud/worker
