@@ -46,9 +46,10 @@ function EntryValue({ entry, field }: { entry: Entry; field: Entry | undefined }
 	useDataVersion();
 	const preview = time === undefined ? undefined : formatStructPreview(entry, time, getStructSchemas());
 	const value = time === undefined || preview !== undefined ? undefined : (field ?? entry).samples.valueAt(time);
-	const text = formatValue(value);
+	// Brackets and separators alone take two characters per item in a nonempty array.
+	const text = Array.isArray(value) && value.length * 2 > maxValueLength ? undefined : formatValue(value);
 	// A truncated array says little, and its elements are listed under it
-	const count = Array.isArray(value) && text.length > maxValueLength;
+	const count = Array.isArray(value) && (text === undefined || text.length > maxValueLength);
 
 	return (
 		<span {...stylex.props(styles.value, preview !== undefined && styles.preview, count && styles.muted)}>
