@@ -8,6 +8,8 @@ export default defineConfig({
 		name: 'doglog-cloud',
 		routes: [{ pattern: 'cloud.doglog.dev', custom_domain: true }],
 		workers_dev: false,
+		// Set explicitly, since changing a secret drops what Void recorded from the last deploy
+		preview_urls: false,
 		upload_source_maps: true,
 		// Request telemetry must not log dashboard links.
 		observability: {
