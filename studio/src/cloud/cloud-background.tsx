@@ -9,6 +9,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
 import { startCloudPresence } from './cloud-presence';
+import { startCloudRobotSync } from './cloud-robot-sync';
 import { startCloudSync } from './cloud-sync';
 import { cloudClient } from './deployment';
 import { cloudAccountStore, type CloudSession, cloudReadyStore, cloudSessionStore, teamDefaultsStore } from './session';
@@ -22,6 +23,7 @@ import {
 } from './team-secret';
 import { clearTeamStorage, teamStorageStore, useTeamStorage } from '@/storage/team-storage';
 import { CloudRunsSync } from '@/storage/cloud-runs-sync';
+import { clearCloudProjects, cloudProjectsStore } from '@/three/cloud-robots';
 import { TeamStorageSync } from '@/storage/team-storage-sync';
 
 // The desktop sign-in page sends the OAuth code to the app, so the website mustn't redeem it itself.
@@ -53,6 +55,7 @@ function CloudBackground() {
 			teamDefaultsStore.set(null);
 			teamSecretStore.set(null);
 			clearTeamStorage();
+			clearCloudProjects();
 		}
 	}, [isAuthenticated, isLoading]);
 	return isAuthenticated ? <SignedIn /> : null;
@@ -88,10 +91,15 @@ function SignedIn() {
 			teamDefaultsStore.set(null);
 			teamSecretStore.set(null);
 			clearTeamStorage();
+			clearCloudProjects();
 		} else if (account && team) {
 			const storageTeam = teamStorageStore.get()?.teamId;
 			if (storageTeam !== undefined && storageTeam !== team.id) {
 				clearTeamStorage();
+			}
+			const robotsTeam = cloudProjectsStore.get()?.teamId;
+			if (robotsTeam !== undefined && robotsTeam !== team.id) {
+				clearCloudProjects();
 			}
 			const { teamNumber } = team.defaults;
 			teamDefaultsStore.set((current) => (current?.teamNumber === teamNumber ? current : { teamNumber }));
@@ -208,6 +216,8 @@ function CloudSync({ session, codec }: { session: CloudSession; codec: TeamCodec
 
 	// Every window shares its own presence
 	useEffect(() => startCloudPresence(client, session, codec), [client, codec, session]);
+	// Every window keeps the robot projects in memory, one downloads their models, see `@/three/cloud-robots`
+	useEffect(() => startCloudRobotSync(client, session, codec), [client, codec, session]);
 
 	return (
 		<>

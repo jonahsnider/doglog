@@ -4,6 +4,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useBlocker } from '@tanstack/react-router';
+import { useSelector } from '@tanstack/react-store';
 import { useState } from 'react';
 import { shortcuts } from '@/commands/shortcuts';
 import { TextMorph } from '@/components/text-morph';
@@ -32,6 +33,7 @@ export function LeaveDialog() {
 }
 
 export function SaveButton({ unsaved }: { unsaved: boolean }) {
+	const cloud = useSelector(sessionAtom, (session) => session?.project.cloud !== undefined);
 	const [replacing, setReplacing] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const save = async (replace: boolean) => {
@@ -78,7 +80,11 @@ export function SaveButton({ unsaved }: { unsaved: boolean }) {
 				isOpen={replacing}
 				onOpenChange={setReplacing}
 				title="The config changed"
-				description="doglog.jsonc was changed outside the editor since it was opened. Saving replaces the robots you edited, keeping other changes where they don't overlap."
+				description={
+					cloud
+						? "Someone saved this Cloud project since it was opened. Saving replaces the robots you edited, keeping other changes where they don't overlap."
+						: "doglog.jsonc was changed outside the editor since it was opened. Saving replaces the robots you edited, keeping other changes where they don't overlap."
+				}
 				actionLabel="Save anyway"
 				isActionLoading={saving}
 				onAction={() => void save(true)}

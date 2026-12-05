@@ -4,6 +4,7 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import CloudIcon from 'lucide-react/icons/cloud';
 import Redo2Icon from 'lucide-react/icons/redo-2';
 import Undo2Icon from 'lucide-react/icons/undo-2';
 import { shortcuts } from '@/commands/shortcuts';
@@ -24,6 +25,7 @@ const styles = stylex.create({
 	},
 	title: { margin: 0, fontSize: typeScaleVars['--text-label-size'], fontWeight: 600 },
 	status: { color: colorVars['--color-text-secondary'], fontSize: typeScaleVars['--text-supporting-size'] },
+	cloud: { flexShrink: 0, color: colorVars['--color-text-secondary'] },
 	end: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1'], marginInlineStart: 'auto' },
 });
 
@@ -56,6 +58,11 @@ export function EditorHeader({
 					}
 				}}
 			/>
+			{session.project.cloud && (
+				<Tooltip content="Saves to your team's Cloud project">
+					<CloudIcon aria-label="Cloud robot" size={16} {...stylex.props(styles.cloud)} />
+				</Tooltip>
+			)}
 			<RobotMenu models={models} onModelSaved={onModelSaved} />
 			{preparing && <span {...stylex.props(styles.status)}>Preparing to highlight nodes…</span>}
 			<div {...stylex.props(styles.end)}>

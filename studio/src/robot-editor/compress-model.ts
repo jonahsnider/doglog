@@ -44,7 +44,10 @@ async function compress(
 	}
 }
 
-/** Export a smaller copy of the model. Returns whether the desktop app saved a file. */
+/**
+ * Export a smaller copy of the model, or replace a Cloud robot's model with it. Returns whether the desktop app saved a
+ * file or the Cloud model was replaced.
+ */
 export async function compressRobotModel(project: RobotProject, file: string): Promise<boolean> {
 	const filename = file.split(/[/\\]/u).at(-1)!;
 	const description = createAtom('Reading model file (1/4)');
@@ -65,6 +68,21 @@ export async function compressRobotModel(project: RobotProject, file: string): P
 		if (bytes.byteLength >= originalSize) {
 			toastManager.update(toast, { title: 'No smaller copy created', description: filename });
 			return false;
+		}
+		// A Cloud robot's model is replaced in the team's storage, see the cloud-robot-projects spec
+		if (project.cloud) {
+			const { replaceCloudModel } = await import('@/cloud/cloud-robot-models');
+			await replaceCloudModel(
+				project.cloud,
+				file,
+				bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+			);
+			toastManager.update(toast, {
+				type: 'success',
+				title: 'Replaced the model with a compressed copy',
+				description: `${filename} · ${formatSize(originalSize)} → ${formatSize(bytes.byteLength)}`,
+			});
+			return true;
 		}
 		const destination = `${file.replace(/\.glb$/iu, '')}_compressed.glb`;
 		let outputName = destination.split(/[/\\]/u).at(-1)!;

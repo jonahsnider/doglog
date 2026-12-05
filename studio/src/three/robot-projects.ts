@@ -12,6 +12,13 @@ import { get, set } from 'idb-keyval';
 import * as z from 'zod';
 import { toastManager } from '@/components/toast';
 import { createPersistedAtom } from '@/lib/persisted-store';
+import {
+	type CloudProject,
+	cloudFileReader,
+	cloudProjectsStore,
+	latestCloudProject,
+	loadCloudProjects,
+} from '@/three/cloud-robots';
 import type { ListProjectFolders, ReadProjectFile } from '@/three/robot-config';
 import { type DeviceNames, defaultRobotDimensions, type RobotDimensions } from '@/three/project-schema';
 import { loadRobotDevices, robotDevicesStore, saveRobotDevices } from '@/three/robot-devices';
@@ -26,6 +33,8 @@ export type RobotProject = {
 	readonly path?: string;
 	/** The project folder on the web */
 	readonly handle?: FileSystemDirectoryHandle;
+	/** The team's Cloud project, see the cloud-robot-projects spec */
+	readonly cloud?: CloudProject;
 };
 
 /** The robots of one project folder */
@@ -54,7 +63,8 @@ export function getLastRobot(): string | undefined {
 }
 
 function isSameFolder(a: RobotProject, b: RobotProject): Promise<boolean> {
-	if (a.path !== b.path) {
+	// A Cloud project that changed is a new object, so its robots load again
+	if (a.path !== b.path || a.cloud !== b.cloud) {
 		return Promise.resolve(false);
 	}
 	return a.handle === undefined || b.handle === undefined
@@ -76,7 +86,16 @@ async function savedProjectsWithout(project: RobotProject, names: readonly strin
 
 async function loadProjects(): Promise<void> {
 	// Embeds don't use projects added to Studio on the device, see the embedding spec
-	const saved = embedded ? [] : ((await get<RobotProject[]>(storageKey)) ?? []);
+	const [local] = await Promise.all([
+		embedded ? Promise.resolve([]) : get<RobotProject[]>(storageKey).then((saved) => saved ?? []),
+		loadCloudProjects(),
+	]);
+	// Robots in projects added on the device are used instead of Cloud robots with the same names
+	const localNames = new Set(local.map(({ name }) => name));
+	const cloud = (cloudProjectsStore.get()?.projects ?? []).flatMap((project) =>
+		project.robots.map((name): RobotProject => ({ name, cloud: project })),
+	);
+	const saved = [...local, ...cloud.filter(({ name }) => !localNames.has(name))];
 	const current = projectsStore.get() ?? [];
 	// Unchanged projects keep their objects, so their loaded models are kept, see `useLoadedRobot()`
 	const projects = await Promise.all(
@@ -92,12 +111,24 @@ async function loadProjects(): Promise<void> {
 	);
 	const folders: [RobotProject, ...RobotProject[]][] = [];
 	for (const [index, project] of projects.entries()) {
+		if (project.cloud !== undefined) {
+			continue;
+		}
 		const earlier = projects[sameAsEarlier[index]!.indexOf(true)];
 		const folder = earlier && folders.find((other) => other.includes(earlier));
 		if (folder) {
 			folder.push(project);
 		} else {
 			folders.push([project]);
+		}
+	}
+	// Cloud projects are listed with every robot, even ones used from added projects
+	for (const project of cloudProjectsStore.get()?.projects ?? []) {
+		const [first, ...rest] = project.robots.map(
+			(name) => projects.find((other) => other.cloud === project && other.name === name) ?? { name, cloud: project },
+		);
+		if (first) {
+			folders.push([first, ...rest]);
 		}
 	}
 	foldersStore.set(folders);
@@ -118,8 +149,15 @@ async function refreshRobotConfigs(): Promise<void> {
 	const read = new Map<string, DeviceNames | undefined>();
 	const savedParts = robotPartsStore.get();
 	const parts: Record<string, PartEntry[]> = {};
+	const used = new Set(projectsStore.get());
 	await Promise.all(
-		(foldersStore.get() ?? []).map(async (folder) => {
+		(foldersStore.get() ?? []).map(async (all) => {
+			// Cloud robots used from added projects are read from those
+			const [first, ...rest] = all.filter((project) => used.has(project));
+			if (first === undefined) {
+				return;
+			}
+			const folder: ProjectFolder = [first, ...rest];
 			for (const { name } of folder) {
 				if (savedParts[name] !== undefined) {
 					parts[name] = savedParts[name];
@@ -162,6 +200,7 @@ export function watchRobotProjects(): void {
 		loading = true;
 		void refreshRobotConfigs();
 		window.addEventListener('focus', () => void refreshRobotConfigs());
+		cloudProjectsStore.subscribe(() => void refreshRobotConfigs());
 	}
 }
 
@@ -187,10 +226,17 @@ export function useRobotProjectFolders(): readonly ProjectFolder[] | undefined {
 	return useSelector(foldersStore);
 }
 
-/** A project by its robot's name, `null` if there's none, or `undefined` while projects load */
-export function useRobotProject(name: string): RobotProject | null | undefined {
+/**
+ * A project by its robot's name, `null` if there's none, or `undefined` while projects load. `cloud` finds the team's
+ * Cloud project with it, even when an added project's robot with the same name is used instead.
+ */
+export function useRobotProject(name: string, cloud = false): RobotProject | null | undefined {
 	useEffect(watchRobotProjects, []);
 	const projects = useSelector(projectsStore);
+	const folders = useSelector(foldersStore);
+	if (cloud) {
+		return folders && (folders.flat().find((project) => project.cloud !== undefined && project.name === name) ?? null);
+	}
 	return projects && (projects.find((project) => project.name === name) ?? null);
 }
 
@@ -249,7 +295,10 @@ export const cantAddRobotProjects = embedded
 export class ProjectAccessError extends Error {}
 
 export function projectFileReader(project: RobotProject): ReadProjectFile {
-	const { path, handle } = project;
+	const { path, handle, cloud } = project;
+	if (cloud !== undefined) {
+		return cloudFileReader(cloud);
+	}
 	if (STUDIO_DESKTOP && path !== undefined) {
 		return async (file) => {
 			try {
@@ -311,8 +360,8 @@ function projectFolderLister({ path, handle }: Omit<RobotProject, 'name'>): List
 }
 
 /** The name of a project's folder, ex. `robot-2026` */
-export function folderName({ path, handle }: Omit<RobotProject, 'name'>): string {
-	return path?.split(/[/\\]/u).findLast((segment) => segment !== '') ?? handle?.name ?? '';
+export function folderName({ path, handle, cloud }: Omit<RobotProject, 'name'>): string {
+	return cloud?.folder ?? path?.split(/[/\\]/u).findLast((segment) => segment !== '') ?? handle?.name ?? '';
 }
 
 /** Ask to read a project's folder again, call it from a click */
@@ -377,10 +426,15 @@ async function createRobotConfig({ path, handle }: Omit<RobotProject, 'name'>, c
 
 /** Replace a project's config file, the web app asks to change the folder, so call it from a click */
 export async function writeRobotConfig(
-	{ path, handle }: RobotProject,
+	{ path, handle, cloud }: RobotProject,
 	file: 'doglog.jsonc' | 'doglog.json',
 	contents: string,
 ): Promise<void> {
+	if (cloud !== undefined) {
+		const { saveCloudConfig } = await import('@/cloud/cloud-robot-projects');
+		await saveCloudConfig(cloud, contents);
+		return;
+	}
 	if (STUDIO_DESKTOP && path !== undefined) {
 		await invoke('write_robot_config', { folder: path, file, contents });
 		return;
@@ -390,6 +444,36 @@ export async function writeRobotConfig(
 	}
 	const writable = await (await handle!.getFileHandle(file)).createWritable();
 	await writable.write(contents);
+	await writable.close();
+}
+
+/**
+ * Write a model into a project's folder, creating the folders it's in, ex. a Cloud project's model saved to the folder.
+ * The web app asks to change the folder, so call it from a click.
+ */
+export async function writeProjectModel(
+	{ path, handle }: RobotProject,
+	file: string,
+	bytes: ArrayBuffer,
+): Promise<void> {
+	if (STUDIO_DESKTOP && path !== undefined) {
+		await invoke('write_project_model', new Uint8Array(bytes), {
+			headers: { 'doglog-folder': encodeURIComponent(path), 'doglog-file': encodeURIComponent(file) },
+		});
+		return;
+	}
+	if ((await handle?.requestPermission({ mode: 'readwrite' })) !== 'granted') {
+		throw new Error(`Studio needs to be allowed to change the folder to save ${file}`);
+	}
+	const segments = file.split('/');
+	const name = segments.pop()!;
+	let folder = handle!;
+	for (const segment of segments) {
+		// oxlint-disable-next-line no-await-in-loop -- Each folder is found inside the one before it
+		folder = await folder.getDirectoryHandle(segment, { create: true });
+	}
+	const writable = await (await folder.getFileHandle(name, { create: true })).createWritable();
+	await writable.write(bytes);
 	await writable.close();
 }
 
@@ -464,7 +548,12 @@ async function addProjectFolder(project: Omit<RobotProject, 'name'>, remember = 
 }
 
 /** Add a project's folder again after its config changed, ex. renaming a robot, so robots reload with the changes */
-export async function reloadProjectFolder({ path, handle }: RobotProject): Promise<void> {
+export async function reloadProjectFolder({ path, handle, cloud }: RobotProject): Promise<void> {
+	if (cloud !== undefined) {
+		// Saving put the new config in `cloudProjectsStore`, which reads the robots again
+		await refreshRobotConfigs();
+		return;
+	}
 	await addProjectFolder(path === undefined ? { handle } : { path }, false);
 }
 
@@ -473,6 +562,11 @@ const skippedFolders = new Set(['node_modules', 'build', 'bin', 'out', 'target',
 
 /** The `.glb` models in a project's folder and the folders a few levels into it, by their paths in the folder */
 export async function listModelFiles(project: RobotProject): Promise<string[]> {
+	if (project.cloud !== undefined) {
+		return latestCloudProject(project.cloud)
+			.models.map(({ path }) => path)
+			.toSorted();
+	}
 	const lister = projectFolderLister(project);
 	const filesIn = async (folder: string): Promise<string[]> => {
 		if (STUDIO_DESKTOP && project.path !== undefined) {
@@ -565,7 +659,8 @@ async function addProjectFolderWithToast(project: Omit<RobotProject, 'name'>): P
 /** Remove the project of the robot named `name`, with all its robots */
 export async function removeRobotProject(name: string): Promise<void> {
 	const project = getRobotProjects().find((other) => other.name === name);
-	if (project !== undefined) {
+	// Cloud projects are removed from Cloud instead, see `removeCloudProject()`
+	if (project !== undefined && project.cloud === undefined) {
 		const kept = await savedProjectsWithout(project);
 		await saveProjects(kept);
 		if (!kept.some((other) => other.name === lastRobotStore.get())) {

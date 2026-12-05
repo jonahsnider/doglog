@@ -171,7 +171,7 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 	const robotName = robot?.json.name;
 	useEffect(() => {
 		if (robotName !== undefined) {
-			void navigate({ to: '/robot-editor', search: { robot: robotName }, replace: true });
+			void navigate({ to: '/robot-editor', search: (search) => ({ ...search, robot: robotName }), replace: true });
 		}
 	}, [navigate, robotName]);
 	// A robot whose model was just picked is placed by guessing once its model loads

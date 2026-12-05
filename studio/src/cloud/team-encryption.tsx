@@ -261,7 +261,7 @@ export function TeamEncryption({ team }: { team: Team }) {
 				description={
 					hasSecret
 						? 'Every other device needs a new Add a device link or invite link, and current invite links stop working.'
-						: 'Nobody can read your team’s Cloud dashboards without the secret, so replacing it deletes them and the storage connection, but not your runs. DogLog support can’t recover them. Devices with copies of the dashboards upload them again once they’re added.'
+						: 'Nobody can read your team’s Cloud dashboards without the secret, so replacing it deletes them, its Cloud robot projects, and the storage connection, but not your runs or the models in storage. DogLog support can’t recover them. Devices with copies of the dashboards upload them again once they’re added.'
 				}
 				failureMessage="Couldn’t replace the team secret. Try again."
 				onConfirm={() =>

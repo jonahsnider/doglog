@@ -1,4 +1,5 @@
-// The Robot editor's robot actions: adding and deleting robots, and exporting a smaller copy of a model
+// The Robot editor's robot actions: adding and deleting robots, exporting a smaller copy of a model, and a Cloud robot's
+// models
 import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
@@ -9,10 +10,48 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { useSelector } from '@tanstack/react-store';
 import { type SubmitEvent, useState } from 'react';
 import { compressRobotModel } from '@/robot-editor/compress-model';
+import { uploadModel } from '@/robot-editor/cloud-model-actions';
+import { RemoveModelDialog } from '@/robot-editor/cloud-models';
 import { addRobot, deleteRobot, editedRobot, sessionAtom } from '@/robot-editor/editor-state';
+import { cantReachModels, latestCloudProject } from '@/three/cloud-robots';
+
+/** Uploading and removing a Cloud robot's models, `unreachable` says why the team's storage can't be reached */
+function cloudModelItems(unreachable: string | undefined, onModelSaved: () => void, remove: () => void) {
+	return [
+		{
+			label: 'Upload model…',
+			isDisabled: unreachable !== undefined,
+			description: unreachable ?? 'Add a .glb model from this device to the project',
+			onClick: () => void uploadModel(onModelSaved),
+		},
+		{ label: 'Remove model…', isDisabled: unreachable !== undefined, description: unreachable, onClick: remove },
+	];
+}
+
+/** What Compress model says it does, or why it can't */
+function compressDescription(
+	compressing: boolean,
+	model: string | undefined,
+	cloud: boolean,
+	unreachable: string | undefined,
+): string {
+	if (compressing) {
+		return 'Compression in progress';
+	}
+	if (model === undefined) {
+		return 'This robot has no model';
+	}
+	if (cloud) {
+		return unreachable ?? "Replace it in your team's storage with a smaller copy";
+	}
+	return STUDIO_DESKTOP
+		? 'Save a smaller copy without changing the robot'
+		: 'Download a smaller copy without changing the robot';
+}
 
 function NewRobotDialog({ models, onClose }: { models: readonly string[] | undefined; onClose: () => void }) {
 	const names = useSelector(sessionAtom, (session) => session?.draft.map(({ json }) => json.name) ?? []);
+	const cloud = useSelector(sessionAtom, (session) => session?.project.cloud !== undefined);
 	const [name, setName] = useState('');
 	const [model, setModel] = useState<string>();
 	const picked = model ?? models?.[0];
@@ -47,7 +86,9 @@ function NewRobotDialog({ models, onClose }: { models: readonly string[] | undef
 								/>
 								<Selector
 									label="Model"
-									description="A glTF binary model in the project's folder"
+									description={
+										cloud ? 'A glTF binary model in the Cloud project' : "A glTF binary model in the project's folder"
+									}
 									hasSearch
 									isDisabled={models === undefined || models.length === 0}
 									placeholder={models?.length === 0 ? "The folder doesn't have any .glb models" : 'Finding models…'}
@@ -86,13 +127,19 @@ export function RobotMenu({
 	onModelSaved: () => void;
 }) {
 	const session = useSelector(sessionAtom);
-	const [dialog, setDialog] = useState<'new' | 'delete'>();
+	const [dialog, setDialog] = useState<'new' | 'delete' | 'compress' | 'remove-model'>();
 	const [compressing, setCompressing] = useState(false);
 	if (!session) {
 		return null;
 	}
 	const robot = editedRobot(session);
 	const model = robot.json.model;
+	const { cloud } = session.project;
+	// A draft's models are uploaded when it's saved
+	const unreachable = cloud && latestCloudProject(cloud).revision > 0 ? cantReachModels() : undefined;
+	const used = new Set(
+		[...session.saved, ...session.draft].flatMap(({ json }) => (json.model === undefined ? [] : [json.model])),
+	);
 	const compress = async () => {
 		if (model === undefined || compressing) {
 			return;
@@ -112,17 +159,13 @@ export function RobotMenu({
 				alignment="end"
 				items={[
 					{ label: 'New robot…', onClick: () => setDialog('new') },
+					...(cloud ? cloudModelItems(unreachable, onModelSaved, () => setDialog('remove-model')) : []),
 					{
-						label: STUDIO_DESKTOP ? 'Compress model…' : 'Compress model',
-						isDisabled: model === undefined || compressing,
-						description: compressing
-							? 'Compression in progress'
-							: model === undefined
-								? 'This robot has no model'
-								: STUDIO_DESKTOP
-									? 'Save a smaller copy without changing the robot'
-									: 'Download a smaller copy without changing the robot',
-						onClick: () => void compress(),
+						label: STUDIO_DESKTOP || cloud ? 'Compress model…' : 'Compress model',
+						isDisabled: model === undefined || compressing || unreachable !== undefined,
+						description: compressDescription(compressing, model, cloud !== undefined, unreachable),
+						// A Cloud robot's model is replaced, so it asks first
+						onClick: () => (cloud ? setDialog('compress') : void compress()),
 					},
 					{
 						label: 'Delete robot…',
@@ -133,11 +176,33 @@ export function RobotMenu({
 				]}
 			/>
 			{dialog === 'new' && <NewRobotDialog models={models} onClose={() => setDialog(undefined)} />}
+			{dialog === 'remove-model' && (
+				<RemoveModelDialog
+					models={(models ?? []).filter((file) => !used.has(file))}
+					onClose={() => setDialog(undefined)}
+					onRemoved={onModelSaved}
+				/>
+			)}
+			<AlertDialog
+				isOpen={dialog === 'compress'}
+				onOpenChange={(open) => !open && setDialog(undefined)}
+				title={`Replace ${model ?? 'the model'} with a compressed copy?`}
+				description="Every member's Studio uses the smaller model. The original can't be recovered from Cloud, but copies in robot project folders aren't changed."
+				actionLabel="Compress and replace"
+				onAction={() => {
+					setDialog(undefined);
+					void compress();
+				}}
+			/>
 			<AlertDialog
 				isOpen={dialog === 'delete'}
 				onOpenChange={(open) => !open && setDialog(undefined)}
 				title={`Delete ${robot.json.name}?`}
-				description="It's removed from doglog.jsonc when you save. Its model stays in the folder."
+				description={
+					cloud
+						? "It's removed from the Cloud project when you save. Its model stays in the project."
+						: "It's removed from doglog.jsonc when you save. Its model stays in the folder."
+				}
 				actionLabel="Delete robot"
 				onAction={() => {
 					deleteRobot();

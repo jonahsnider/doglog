@@ -6,6 +6,7 @@ import { createId } from '@/lib/random-id';
 import type { ScreenBox } from '@/robot-editor/box-hits';
 import { type ConfigFile, type DraftRobot, editConfig, loadPrettier } from '@/robot-editor/config-edits';
 import { sweptAxes } from '@/robot-editor/motion';
+import { draftConfig, latestCloudProject } from '@/three/cloud-robots';
 import { projectSchema, type RobotJson } from '@/three/project-schema';
 import { projectFileReader, reloadProjectFolder, type RobotProject, writeRobotConfig } from '@/three/robot-projects';
 
@@ -79,22 +80,40 @@ function robotsIn(text: string): RobotJson[] {
 
 /** Start editing a project's robot, throws when its config can't be read */
 export async function openEditor(project: RobotProject): Promise<void> {
-	const config = await readConfig(project);
-	if (config === undefined) {
-		throw new Error(`${project.name}'s project doesn't have a doglog.jsonc to edit`);
-	}
-	const saved = robotsIn(config.text).map((json) => ({ key: createId(), json }));
 	// Saving formats with it, so it's ready before a save needs it
 	void loadPrettier();
-	sessionAtom.set({
-		project,
-		...config,
-		saved,
-		past: [],
-		draft: saved,
-		future: [],
-		robot: saved.find(({ json }) => json.name === project.name)?.key ?? saved[0]!.key,
-	});
+	const draft = project.cloud && latestCloudProject(project.cloud);
+	if (draft?.revision === 0) {
+		// A Cloud robot set up from a model, which saving creates, see `CloudDraft`
+		const key = createId();
+		const robot = { key, json: { name: project.name, model: draft.models[0]!.path } };
+		sessionAtom.set({
+			project,
+			file: draft.file,
+			text: draftConfig,
+			saved: [],
+			past: [],
+			draft: [robot],
+			future: [],
+			robot: key,
+			orient: key,
+		});
+	} else {
+		const config = await readConfig(project);
+		if (config === undefined) {
+			throw new Error(`${project.name}'s project doesn't have a doglog.jsonc to edit`);
+		}
+		const saved = robotsIn(config.text).map((json) => ({ key: createId(), json }));
+		sessionAtom.set({
+			project,
+			...config,
+			saved,
+			past: [],
+			draft: saved,
+			future: [],
+			robot: saved.find(({ json }) => json.name === project.name)?.key ?? saved[0]!.key,
+		});
+	}
 	selectionAtom.set({ nodes: [], part: undefined });
 	hoverAtom.set(undefined);
 	snapAtom.set(undefined);

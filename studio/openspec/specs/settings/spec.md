@@ -99,6 +99,16 @@ Settings SHALL list the robot projects added on the device, one row per project 
 - **WHEN** the user removes its project in Settings
 - **THEN** the swerve drivebase is drawn, with a note that "581 2026" isn't added on this device
 
+### Requirement: Cloud robot projects setting
+
+The robot projects list SHALL also list the team's Cloud robot projects, as the cloud-robot-projects spec's [Cloud projects in Settings](../cloud-robot-projects/spec.md#requirement-cloud-projects-in-settings) says.
+
+#### Scenario: Member of a team with a Cloud project
+
+- **GIVEN** a member of a team that shared "581 2026"
+- **WHEN** they open Settings
+- **THEN** the robot projects list has the Cloud project with a cloud icon
+
 ### Requirement: Drop robot projects on Settings
 
 The Settings page SHALL be a drop target for project folders: while a folder is dragged over it, the robot projects list MUST be highlighted with a label saying dropping adds a robot project, scrolled into view, in place of the window's drop overlay. A folder dropped anywhere on the page MUST be added as "Add project" does, saying why when it can't be, even when it has logs or isn't recognized as a robot project. Logs dropped on it MUST still open.

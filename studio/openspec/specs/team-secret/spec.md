@@ -23,6 +23,16 @@ With end-to-end encryption off, Cloud SHALL keep the team's Cloud dashboards, fo
 - **WHEN** DogLog support opens it from Cloud
 - **THEN** they can read the whole dashboard
 
+### Requirement: Cloud robot projects
+
+Cloud robot projects' configs and their models' paths SHALL be kept like dashboards: readable with end-to-end encryption off, and encrypted with the team secret with it on, including when it's turned on or off or the secret is replaced. Their models stay in the team's storage, which Studio doesn't encrypt, like logs. Replacing the secret when nobody has it MUST delete the team's Cloud robot projects, but not their models in the storage.
+
+#### Scenario: Unreleased robot
+
+- **GIVEN** a team with end-to-end encryption on shares a robot named "Secret Climber" with a part named `Hook`
+- **WHEN** an operator inspects Cloud's database
+- **THEN** they cannot read the robot's name, its parts, or its models' paths
+
 ### Requirement: End-to-end encryption setting
 
 The Team section of the Cloud page SHALL have an End-to-end encryption switch, off for new teams, and creating a team MUST NOT ask about it. Every member SHALL see whether it's on, with one sentence under it saying what Cloud can read, but only admins MUST be able to change it. Changing it MUST need a live Cloud connection. Studio MUST NOT call the team secret anything but end-to-end encryption in the UI.

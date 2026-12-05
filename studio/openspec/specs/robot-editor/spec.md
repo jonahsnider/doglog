@@ -26,6 +26,16 @@ The Robot editor SHALL be a page of its own, like Tuning, that MUST NOT be liste
 - **WHEN** the user picks "Edit robot…" from its Robot option
 - **THEN** the Robot editor opens with "581 2026"
 
+### Requirement: Cloud robots in the editor
+
+The Robot editor SHALL edit Cloud robots, saving them to their Cloud project, and replace a Cloud robot's model when compressing it, as the cloud-robot-projects spec's [edit Cloud robots](../cloud-robot-projects/spec.md#requirement-edit-cloud-robots) and [models in Cloud projects](../cloud-robot-projects/spec.md#requirement-models-in-cloud-projects) say.
+
+#### Scenario: Edit a Cloud robot
+
+- **GIVEN** a Cloud robot "581 2026"
+- **WHEN** a member changes its arm's pivot in the Robot editor and saves
+- **THEN** every member's robot widgets draw the arm at its new pivot
+
 ### Requirement: Editor on phones
 
 The Robot editor MUST NOT be offered in the phone layout. Opening it there, ex. from a link, MUST say to use a bigger window instead.

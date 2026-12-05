@@ -7,19 +7,26 @@ import { RobotEditor } from '@/robot-editor/robot-editor';
 import { useSelector } from '@tanstack/react-store';
 import { useState } from 'react';
 import { sessionAtom } from '@/robot-editor/editor-state';
+import { cloudDraftStore } from '@/three/cloud-robots';
 import { type RobotProject, useRobotProject } from '@/three/robot-projects';
 
 export const Route = createFileRoute('/robot-editor')({
-	validateSearch: (search: Record<string, unknown>): { robot?: string } => ({
+	// `cloud` opens the team's Cloud project with the robot, even when an added project has one with its name
+	validateSearch: (search: Record<string, unknown>): { robot?: string; cloud?: true } => ({
 		robot: typeof search['robot'] === 'string' ? search['robot'] : undefined,
+		cloud: search['cloud'] === true ? true : undefined,
 	}),
 	component: RobotEditorRoute,
 });
 
 function RobotEditorRoute() {
-	const { robot = '' } = Route.useSearch();
+	const { robot = '', cloud = false } = Route.useSearch();
 	const mobile = useMobileLayout();
-	const project = useRobotProject(robot);
+	const saved = useRobotProject(robot, cloud);
+	// A Cloud robot set up from a model isn't in Cloud until it's saved
+	const draft = useSelector(cloudDraftStore);
+	const project: RobotProject | null | undefined =
+		cloud && draft?.name === robot ? { name: draft.name, cloud: draft.project } : saved;
 	// The project it opened, kept while its robots are edited, renamed, deleted, and saved, which reloads the project's
 	// robots. Only going to another project's robot opens it again, the URL names a deleted robot until the editor
 	// replaces it.

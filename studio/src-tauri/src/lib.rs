@@ -23,20 +23,23 @@ mod window_backdrop;
 mod window_state;
 
 use liblzma::bufread::XzDecoder;
+use percent_encoding::percent_decode;
 use sentry::protocol::{Event, User};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
     fs::File,
     io::{BufRead, BufReader, Read, Seek, SeekFrom, Write},
     ops::ControlFlow,
-    path::PathBuf,
+    path::{Component, Path, PathBuf},
     process::ExitCode,
     sync::Mutex,
 };
 use tauri::{
-    AppHandle, Emitter, Manager, RunEvent, State, WebviewWindow, WindowEvent, async_runtime::spawn_blocking,
-    ipc::Response, window::Effect,
+    AppHandle, Emitter, Manager, RunEvent, State, WebviewWindow, WindowEvent,
+    async_runtime::spawn_blocking,
+    ipc::{InvokeBody, Request, Response},
+    window::Effect,
 };
 use tauri_plugin_deep_link::DeepLinkExt;
 
@@ -302,6 +305,48 @@ fn write_robot_config(folder: PathBuf, file: String, contents: String) -> Result
     std::fs::write(folder.join(file), contents).map_err(|error| error.to_string())
 }
 
+/// Write a model into a robot project's folder, creating the folders it's in, ex. a Cloud robot project's model when
+/// Settings saves it to the folder.
+/// `invoke('write_project_model', bytes, { headers: { 'doglog-folder': encodeURIComponent(folder),
+/// 'doglog-file': encodeURIComponent(file) } })`, where `file` is a `.glb` path inside the folder.
+#[tauri::command]
+async fn write_project_model(request: Request<'_>) -> Result<(), String> {
+    let header = |name: &str| {
+        let value = request
+            .headers()
+            .get(name)
+            .ok_or_else(|| format!("Missing the {name} header"))?;
+        percent_decode(value.as_bytes())
+            .decode_utf8()
+            .map(|value| value.into_owned())
+            .map_err(|error| format!("Couldn't read the {name} header: {error}"))
+    };
+    let folder = PathBuf::from(header("doglog-folder")?);
+    let file = header("doglog-file")?;
+    let relative = Path::new(&file);
+    let inside = relative
+        .components()
+        .all(|component| matches!(component, Component::Normal(_)));
+    if !inside || !file.to_lowercase().ends_with(".glb") {
+        return Err(format!("{file} isn't a model in the project's folder"));
+    }
+    // The IPC fallback sends the body as a JSON array of bytes
+    let bytes = match request.body() {
+        InvokeBody::Raw(bytes) => bytes.clone(),
+        InvokeBody::Json(value) => Vec::<u8>::deserialize(value).map_err(|error| error.to_string())?,
+    };
+    let path = folder.join(relative);
+    spawn_blocking(move || {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(path, bytes)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+    .map_err(|error| error.to_string())
+}
+
 /// Let the webview play the video widget's video at `path` from `asset://`, erroring when it isn't a file. Not added to
 /// the asset protocol's scope by default, since videos can be anywhere, and `read_file()` can read any file anyway.
 #[tauri::command]
@@ -485,6 +530,7 @@ pub fn run() -> ExitCode {
             subfolders,
             create_robot_config,
             write_robot_config,
+            write_project_model,
             allow_video,
             camera_stream::start_camera_stream,
             camera_stream::read_camera_stream,

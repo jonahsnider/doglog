@@ -3,6 +3,7 @@ import type { ConvexReactClient } from 'convex/react';
 import { LoroDoc } from 'loro-crdt';
 import { decodeConnection, encodeConnection } from '@/storage/connection';
 import { api } from '../../../cloud/convex/_generated/api.js';
+import { projectPurpose } from './cloud-robot-sync';
 import { createTeamSecret, plainCodec, secretCheck, secretCodec, type TeamCodec, teamSecretStore } from './team-secret';
 
 /** Matches the page size of `cloudDashboards.pull` */
@@ -34,7 +35,7 @@ async function readDashboard(client: ConvexReactClient, codec: TeamCodec, dashbo
 }
 
 /**
- * Replace every Cloud dashboard and the storage connection with copies for a new mode: encrypted with `secret`, or
+ * Replace every Cloud dashboard, robot project, and the storage connection with copies for a new mode: encrypted with `secret`, or
  * readable when it's `null`. This device keeps the new secret.
  */
 async function changeTo(client: ConvexReactClient, team: Team, current: TeamCodec, secret: string | null) {
@@ -51,12 +52,25 @@ async function changeTo(client: ConvexReactClient, team: Team, current: TeamCode
 			return { dashboardId, seq, iv, data };
 		}),
 	);
+	const listedProjects = (await client.query(api.robotProjects.list, {})) ?? [];
+	const robotProjects = await Promise.all(
+		listedProjects.map(async ({ projectId, revision }) => {
+			const project = await client.query(api.robotProjects.get, { projectId });
+			if (project?.revision !== revision) {
+				throw new Error('Your team’s robot projects changed. Try again.');
+			}
+			const bytes = await current.decode(projectPurpose(projectId), project);
+			const { iv, data } = await next.encode(projectPurpose(projectId), bytes);
+			return { projectId, revision, iv, data };
+		}),
+	);
 	const stored = await client.query(api.storage.get, {});
 	const storage = stored ? await encodeConnection(next, await decodeConnection(current, stored)) : undefined;
 	await client.mutation(api.teams.setEncryption, {
 		epoch: team.epoch,
 		secretCheck: secret === null ? null : await secretCheck(team.id, secret),
 		dashboards,
+		robotProjects,
 		storage,
 	});
 	teamSecretStore.set(secret === null ? null : { teamId: team.id, secret });

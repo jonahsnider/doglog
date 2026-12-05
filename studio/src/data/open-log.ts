@@ -14,8 +14,12 @@ import {
 } from '@/data/recent-logs';
 import { openLog } from '@/data/source';
 import { handleFileDrops } from '@/desktop/file-drop';
+import { cloudSessionStore } from '@/cloud/session';
+import { embedded } from '@/embed/mode';
+import { isMobileLayout } from '@/lib/mobile-layout';
 import {
 	addDroppedRobotProject,
+	cantAddRobotProjects,
 	isRobotConfig,
 	isRobotProjectFolder,
 	offerRobotConfig,
@@ -245,8 +249,25 @@ type DroppedItem =
 	| { file: File; handle: Promise<FileSystemHandle | null> | undefined }
 	| { folder: FileSystemDirectoryEntry; handle: Promise<FileSystemHandle | null> | undefined };
 
-/** Open dropped logs and the logs in dropped folders, unless a widget has already handled the drop */
-export function handleLogFileDrop(event: DragEvent): void {
+/**
+ * Whether a dropped `.glb` model offers to set up a Cloud robot: for members in browsers that can't add robot projects,
+ * outside the phone layout, see the cloud-robot-projects spec's make a Cloud robot from a model
+ */
+function offersCloudRobot(name: string | undefined): boolean {
+	return (
+		(name === undefined || /\.glb$/iu.test(name)) &&
+		cantAddRobotProjects !== undefined &&
+		!embedded &&
+		cloudSessionStore.get() !== null &&
+		!isMobileLayout()
+	);
+}
+
+/**
+ * Open dropped logs and the logs in dropped folders, unless a widget has already handled the drop. Dropped models are
+ * passed to `offerModel` when Studio offers to set up a Cloud robot from them, see `offersCloudRobot()`.
+ */
+export function handleLogFileDrop(event: DragEvent, offerModel: (file: File) => void): void {
 	const transfer = event.dataTransfer;
 	if (event.defaultPrevented || transfer?.types.includes('Files') !== true) {
 		return;
@@ -268,6 +289,9 @@ export function handleLogFileDrop(event: DragEvent): void {
 		const file = item.getAsFile();
 		if (file && isRobotConfig(file.name)) {
 			showDroppedConfigError(file.name);
+		}
+		if (file && offersCloudRobot(file.name)) {
+			offerModel(file);
 		}
 		return file && isLogFile(file.name) ? [{ file, handle }] : [];
 	});

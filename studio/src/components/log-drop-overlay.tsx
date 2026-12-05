@@ -6,11 +6,14 @@ import {
 	typeScaleVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import { useNavigate } from '@tanstack/react-router';
 import FileUpIcon from 'lucide-react/icons/file-up';
 import { useRef, useState } from 'react';
 import { useEventListener } from 'usehooks-ts';
 import { draggedFileType, handleLogFileDrop, isLogFile } from '@/data/open-log';
+import { toastManager } from '@/components/toast';
 import { useDraggedFile } from '@/desktop/file-drop';
+import { createCloudDraft } from '@/three/cloud-robots';
 import { isRobotConfig } from '@/three/robot-projects';
 
 const styles = stylex.create({
@@ -46,8 +49,33 @@ function isLogDrop(path: string): boolean {
 	return isLogFile(path) || !path.split(/[/\\]/u).at(-1)!.includes('.');
 }
 
+/**
+ * Offer to set up a Cloud robot from a dropped model, in browsers that can't add robot projects, see the
+ * cloud-robot-projects spec's make a Cloud robot from a model
+ */
+function offerCloudRobot(file: File, open: (robot: string) => void): void {
+	const setUp = async () => {
+		try {
+			open((await createCloudDraft(file.name, await file.arrayBuffer())).name);
+		} catch (error) {
+			toastManager.add({
+				type: 'error',
+				title: "Couldn't open the model",
+				description: error instanceof Error ? error.message : String(error),
+			});
+		}
+	};
+	toastManager.add({
+		title: 'Set up a Cloud robot?',
+		description: `Set up a robot for your team from ${file.name}`,
+		actionProps: { children: 'Set up', onClick: () => void setUp() },
+		timeout: 0,
+	});
+}
+
 /** Covers the window while a potential log file, or folder of them, is dragged over it */
 export function LogDropOverlay() {
+	const navigate = useNavigate();
 	const [dragging, setDragging] = useState(false);
 	// The desktop app gets file drags from Tauri instead of the browser's drag events
 	const draggedFile = useDraggedFile();
@@ -86,7 +114,9 @@ export function LogDropOverlay() {
 	useEventListener('drop', (event) => {
 		depth.current = 0;
 		setDragging(false);
-		handleLogFileDrop(event);
+		handleLogFileDrop(event, (file) =>
+			offerCloudRobot(file, (robot) => void navigate({ to: '/robot-editor', search: { robot, cloud: true } })),
+		);
 	});
 
 	const project = draggedFile !== undefined && isRobotConfig(draggedFile);

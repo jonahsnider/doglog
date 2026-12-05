@@ -235,6 +235,16 @@ The robot widget SHALL have a Robot option, whose default is "Swerve drivebase":
 - **WHEN** a teammate who hasn't added that robot's project opens it
 - **THEN** the swerve drivebase is drawn, with a note that "581 2026" isn't added on this device
 
+### Requirement: Cloud robots
+
+The Robot option SHALL also offer the robots of the team's [Cloud robot projects](../cloud-robot-projects/spec.md), with a cloud icon.
+
+#### Scenario: Pick a Cloud robot
+
+- **GIVEN** a member of a team with a Cloud project with "581 2026", who hasn't added its project on the device
+- **WHEN** they open a robot widget's Robot option
+- **THEN** "581 2026" is offered with a cloud icon
+
 ### Requirement: Last picked robot
 
 A new robot widget SHALL start with the robot picked last on the device, from a Robot option, a field robot's legend row or Robot model menu, or adding a project, saved in the widget so others see the same robot. Before a robot is picked, or after that robot's project is removed, it MUST start with the swerve drivebase.
