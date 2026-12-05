@@ -10,7 +10,13 @@ import { PaneSlot } from '@/panes/pane-slot';
 import { SplitDivider } from '@/panes/split-divider';
 import { dividerSize, minNodeSize } from '@/panes/pane-size';
 import { SplitPanel, type SplitPanelAnimation } from '@/panes/split-panel';
-import { closingSplit, percentages, type SplitAnimation, splitAnimation } from '@/panes/split-animation';
+import {
+	closingSplit,
+	percentages,
+	replacedChildren,
+	type SplitAnimation,
+	splitAnimation,
+} from '@/panes/split-animation';
 
 // The docked layout's panes, laid out in splits whose dividers resize them
 
@@ -25,17 +31,22 @@ type NodeProps = Pick<PaneNodeProps, 'dashboardId' | 'dashboardLayout' | 'zoomed
 	minPaneSizes: Record<SplitDirection, number> | undefined;
 };
 
-export function PaneNodeView({ node, ...props }: NodeProps & { node: PaneNode }) {
+/** @param replaced The child of the same split this node took the place of, which it animates from */
+export function PaneNodeView({ node, replaced, ...props }: NodeProps & { node: PaneNode; replaced?: PaneNode }) {
 	const { zoomedPaneId } = props;
-	const [previous, setPrevious] = useState({ node, zoomedPaneId });
+	const [previous, setPrevious] = useState(() => ({ node: replaced ?? node, zoomedPaneId }));
 	const [animation, setAnimation] = useState<SplitAnimation>();
+	// Children that take another's place mount with a new key, so they're passed the child they replaced
+	const [replacements, setReplacements] = useState<Record<string, PaneNode>>({});
 	if (previous.node !== node || previous.zoomedPaneId !== zoomedPaneId) {
 		setPrevious({ node, zoomedPaneId });
-		const changed = previous.node === node ? undefined : splitAnimation(previous.node, node, props.dashboardLayout);
-		// Closing a pane restores the zoomed pane's dashboard, which already animates the other panes back in
-		if (changed && !(changed.kind === 'close' && previous.zoomedPaneId !== undefined)) {
+		// Splitting or closing a pane restores the zoomed pane's dashboard, which already animates the other panes back in
+		const animates = previous.node !== node && previous.zoomedPaneId === undefined;
+		const changed = animates ? splitAnimation(previous.node, node, props.dashboardLayout) : undefined;
+		if (changed) {
 			setAnimation(changed);
 		}
+		setReplacements(animates ? replacedChildren(previous.node, node, props.dashboardLayout) : {});
 	}
 
 	if (animation?.kind === 'close') {
@@ -45,6 +56,7 @@ export function PaneNodeView({ node, ...props }: NodeProps & { node: PaneNode })
 				{...props}
 				split={closingSplit(animation, node)}
 				animation={animation}
+				replacements={replacements}
 				onAnimationEnd={() => setAnimation(undefined)}
 			/>
 		);
@@ -59,6 +71,7 @@ export function PaneNodeView({ node, ...props }: NodeProps & { node: PaneNode })
 			{...props}
 			split={node}
 			animation={animation?.split.id === node.id ? animation : undefined}
+			replacements={replacements}
 			onAnimationEnd={() => setAnimation(undefined)}
 		/>
 	);
@@ -72,10 +85,16 @@ function minSize(child: PaneNode, direction: SplitDirection, paneSize: number | 
 function SplitView({
 	split,
 	animation,
+	replacements,
 	onAnimationEnd,
 	minPaneSizes,
 	...props
-}: NodeProps & { split: Split; animation: SplitAnimation | undefined; onAnimationEnd: () => void }) {
+}: NodeProps & {
+	split: Split;
+	animation: SplitAnimation | undefined;
+	replacements: Record<string, PaneNode>;
+	onAnimationEnd: () => void;
+}) {
 	const { dashboardId, hiddenBy, zooming } = props;
 	const row = split.direction === 'row';
 	const groupRef = useGroupRef();
@@ -132,8 +151,8 @@ function SplitView({
 			closing,
 			size: ((role === 'leave' ? from[childId] : targets[childId]) ?? 0) / 100,
 			dividers: role === 'leave' ? animation.split.children.length - 1 : dividers - (closing ? 1 : 0),
-			// The children before the moving one are pinned to their start, the ones after it to their end
-			pin: index === moving ? (index === 0 ? 'end' : 'start') : index < moving ? 'start' : 'end',
+			// Beside the child before it, or after it for the first
+			pin: index === 0 ? 'end' : 'start',
 		};
 	};
 
@@ -213,7 +232,7 @@ function SplitView({
 						}
 					}}
 				>
-					<PaneNodeView {...props} minPaneSizes={minPaneSizes} node={child} />
+					<PaneNodeView {...props} minPaneSizes={minPaneSizes} node={child} replaced={replacements[child.id]} />
 				</SplitPanel>,
 			])}
 		</Group>

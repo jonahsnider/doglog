@@ -45,6 +45,25 @@ export function splitAnimation(previous: PaneNode, node: PaneNode, layout: PaneN
 	return undefined;
 }
 
+/**
+ * The children of `node` that took the place of one in `previous` and animate from it, by ID, ex. a pane split the other
+ * way into a new split, or the pane left when the split it was in closes
+ */
+export function replacedChildren(previous: PaneNode, node: PaneNode, layout: PaneNode): Record<string, PaneNode> {
+	if (previous.kind !== 'split' || node.kind !== 'split' || previous.id !== node.id) {
+		return {};
+	}
+
+	const removed = previous.children.filter((child) => !node.children.some((other) => other.id === child.id));
+	const added = node.children.filter((child) => !previous.children.some((other) => other.id === child.id));
+	return Object.fromEntries(
+		added.flatMap((child) => {
+			const replaced = removed.find((other) => splitAnimation(other, child, layout) !== undefined);
+			return replaced ? [[child.id, replaced]] : [];
+		}),
+	);
+}
+
 /** Each child's share of a split as a percentage by ID, at least its share of `minimum(child)` */
 export function percentages(split: Split, minimum: (child: PaneNode) => number): Record<string, number> {
 	const sizes = fitSizes(

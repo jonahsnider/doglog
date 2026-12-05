@@ -587,7 +587,8 @@ A dashboard SHALL be a layout of panes, each holding exactly one widget. Users M
 - **WHEN** the user splits a pane right
 - **THEN** the new pane grows in from the right edge as the divider slides to the middle
 - **AND** a closed pane shrinks away as the remaining pane expands into its space
-- **AND** the remaining pane's content takes its new size right away instead of resizing as the divider moves
+- **AND** splitting or closing a pane beside others animates the same way, ex. splitting one of two side-by-side panes down
+- **AND** the other panes resize as the divider moves, so they stay next to the pane growing in or shrinking away
 - **AND** every pane keeps showing its widget throughout, including when the animation finishes, instead of the widget starting over, ex. a 3D field going blank until it draws again
 - **AND** panes appear and disappear instantly when the system is set to reduce motion
 
@@ -749,6 +750,7 @@ Users SHALL be able to zoom a pane so it fills the dashboard, hiding the other p
 - **GIVEN** a zoomed pane
 - **WHEN** the user presses ⇧⌘D
 - **THEN** the other panes are restored and the pane splits down
+- **AND** the pane shrinks into its place above the new pane as the other panes slide back in
 
 ### Requirement: Empty states
 

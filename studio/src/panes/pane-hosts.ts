@@ -32,9 +32,13 @@ export function usePaneHosts(layout: PaneNode): { hosts: PaneHosts; shown: Pane[
 	}
 	// oxlint-disable-next-line studio/no-manual-memo -- Effects depend on it, and `react-hooks/exhaustive-deps` can't tell that React Compiler memoizes it
 	const release = useCallback(() => {
-		setTracked((current) => {
-			const kept = current.leaving.filter((pane) => elements.get(pane.id)?.isConnected === true);
-			return kept.length === current.leaving.length ? current : { ...current, leaving: kept };
+		// Checked once every slot in the commit has changed, since React can run the update right away. A closed pane whose
+		// slot moved, ex. into the split shown while it shrinks away, is out of the document until its new slot takes it.
+		queueMicrotask(() => {
+			setTracked((current) => {
+				const kept = current.leaving.filter((pane) => elements.get(pane.id)?.isConnected === true);
+				return kept.length === current.leaving.length ? current : { ...current, leaving: kept };
+			});
 		});
 	}, [elements]);
 	return { hosts: { elements, release }, shown: [...panes(layout), ...leaving] };

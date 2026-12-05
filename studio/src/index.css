@@ -239,32 +239,23 @@
 
 /*
  * A split's children resizing as a new one grows in from nothing or a closed one shrinks away, from their shares before
- * (`--split-from`) to the ones the library sets inline, see `SplitView`
+ * (`--split-from`) to the ones they end at (`--split-to`), see `SplitView`. Both are percentages, so they keep adding up
+ * to the split, and they're held at the end until the animation is removed.
  */
 [data-split-animation] {
-	animation: split-resize calc(var(--duration-medium-min) * var(--motion-scale)) var(--ease-move);
+	animation: split-resize calc(var(--duration-medium-min) * var(--motion-scale)) var(--ease-move) forwards;
 }
 /* Closing is quicker and accelerates, every child needs the same timing to add up to the split */
 [data-split-closing] {
 	animation-duration: calc(var(--duration-exit) * var(--motion-scale));
 	animation-timing-function: var(--ease-exit);
 }
-/* Held at the end until the closed pane is removed */
-[data-split-animation='leave'] {
-	animation-name: split-leave;
-	animation-fill-mode: forwards;
-}
 @keyframes split-resize {
 	from {
 		flex-grow: var(--split-from);
 	}
-}
-@keyframes split-leave {
-	from {
-		flex-grow: var(--split-from);
-	}
 	to {
-		flex-grow: 0;
+		flex-grow: var(--split-to);
 	}
 }
 /* Dialogs scale in from the center instead of from the control that opened them, the library sets the offset inline */
