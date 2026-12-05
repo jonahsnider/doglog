@@ -48,7 +48,9 @@ const convex = run('convex', ['dev'], { cwd: cloud, env: { CONVEX_AGENT_MODE: 'a
 /** `convex dev` writes the URL each time it starts, and serves it once the backend starts */
 async function convexUrl(): Promise<string> {
 	for (;;) {
-		const url = convexEnv()['VITE_CONVEX_URL'];
+		const env = convexEnv();
+		// Named after the framework `convex dev` finds in package.json when it creates the file, so older files use VITE_
+		const url = env['CONVEX_URL'] ?? env['VITE_CONVEX_URL'];
 		// oxlint-disable-next-line no-await-in-loop -- Polled until the backend starts
 		if (url !== undefined && (await fetch(`${url}/version`).catch(() => undefined))?.ok) {
 			return url;
