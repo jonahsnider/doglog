@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/jonahsnider/doglog/compare/log-formula-v1.0.0...log-formula-v1.1.0) (2026-12-05)
+
+
+### Features
+
+* **formula:** add avg_over_time, min_over_time, and max_over_time ([9c0b8d2](https://github.com/jonahsnider/doglog/commit/9c0b8d24491d666d907c790000cfaa40ff8e4116))
+
 ## 1.0.0 (2026-12-03)
 
 
