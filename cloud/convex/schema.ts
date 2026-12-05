@@ -52,14 +52,6 @@ export default defineSchema({
 	})
 		.index('by_team_and_dashboard', ['teamId', 'dashboardId'])
 		.index('by_dashboard', ['dashboardId']),
-	// Dashboard updates from before the dashboard sync Worker stored them. `migrations.moveDashboardUpdates` copies them
-	// there, and this is removed once it runs in production.
-	dashboardUpdates: defineTable({
-		dashboardId: v.id('cloudDashboards'),
-		seq: v.number(),
-		iv: v.optional(v.bytes()),
-		data: v.bytes(),
-	}).index('by_dashboard_and_seq', ['dashboardId', 'seq']),
 	// A robot project shared with a team, see the cloud-robot-projects spec. data is Studio's JSON with the project's
 	// config, its folder in the team's storage, and its models, encrypted with the team secret and iv set with end-to-end
 	// encryption, like dashboard updates. Studio matches robot names, since Cloud can't read them. revision goes up with
