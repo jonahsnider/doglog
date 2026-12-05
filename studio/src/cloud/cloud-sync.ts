@@ -21,8 +21,6 @@ import type { TeamCodec } from './team-secret';
 
 /** Matches the page size of `cloudDashboards.pull` */
 const pullLimit = 100;
-/** Replace a dashboard's updates with a snapshot once this many have built up */
-const compactAfter = 50;
 /** Changes are batched, so dragging a split or typing a name doesn't upload every step */
 const pushDelay = 250;
 const retryDelay = 5000;
@@ -45,6 +43,8 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 	const incoming = new Map<string, { doc: LoroDoc; pulledSeq: number }>();
 	/** Dashboards with updates this device couldn't read, which a snapshot from here would drop */
 	const incomplete = new Set<string>();
+	/** Dashboards Cloud asked this device to replace with a snapshot, see `cloudDashboards.push` */
+	const compactDue = new Set<string>();
 	const compacting = new Set<string>();
 	let listed = new Map<string, ListedDashboard>();
 	let pushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -173,7 +173,7 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 		}
 		const snapshot = from === undefined;
 		const bytes = from ? doc.export({ mode: 'update', from }) : doc.export({ mode: 'snapshot' });
-		const seq = await client.mutation(api.cloudDashboards.push, {
+		const { seq, compact } = await client.mutation(api.cloudDashboards.push, {
 			membershipId: session.membershipId,
 			epoch,
 			dashboardId: id,
@@ -189,6 +189,11 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 			// Skip downloading this upload again unless others uploaded in between
 			pulledSeq: seq === pulledSeq + 1 ? seq : pulledSeq,
 		});
+		if (compact) {
+			compactDue.add(id);
+		} else {
+			compactDue.delete(id);
+		}
 		watchPull(id);
 		maybeCompact(id);
 	}
@@ -208,12 +213,11 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 		}
 	}
 
-	/** Replace a dashboard's updates with a snapshot, once this device has all of them */
+	/** Replace a dashboard's updates with a snapshot when Cloud asked for one, once this device has all of them */
 	function maybeCompact(id: string): void {
 		const info = listed.get(id);
 		const caughtUp = info !== undefined && isLocal(id) && getSyncState(id)?.pulledSeq === info.seq;
-		const due = caughtUp && info.seq - (info.compactedSeq ?? 0) >= compactAfter;
-		if (!due || incomplete.has(id) || compacting.has(id)) {
+		if (!caughtUp || !compactDue.has(id) || incomplete.has(id) || compacting.has(id)) {
 			return;
 		}
 		compacting.add(id);

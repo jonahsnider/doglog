@@ -296,14 +296,12 @@ test('dashboard updates are ordered per team, gated on membership, and replaced 
 	await expect(
 		member.client.mutation(api.cloudDashboards.push, update(1, { membershipId: adminMembership })),
 	).rejects.toThrow('no longer on the team');
-	await expect(admin.client.mutation(api.cloudDashboards.push, update(1))).resolves.toBe(1);
+	await expect(admin.client.mutation(api.cloudDashboards.push, update(1))).resolves.toEqual({ seq: 1, compact: false });
 	await expect(
 		member.client.mutation(api.cloudDashboards.push, update(2, { membershipId: memberMembership })),
-	).resolves.toBe(2);
-	await expect(admin.client.mutation(api.cloudDashboards.push, update(3))).resolves.toBe(3);
-	await expect(member.client.query(api.cloudDashboards.list)).resolves.toEqual([
-		{ dashboardId, seq: 3, compactedSeq: null },
-	]);
+	).resolves.toEqual({ seq: 2, compact: false });
+	await expect(admin.client.mutation(api.cloudDashboards.push, update(3))).resolves.toEqual({ seq: 3, compact: false });
+	await expect(member.client.query(api.cloudDashboards.list)).resolves.toEqual([{ dashboardId, seq: 3 }]);
 	await expect(t.query(api.cloudDashboards.linkPreview, { dashboardId })).resolves.toEqual({
 		name: 'Robodogs',
 	});
@@ -318,11 +316,31 @@ test('dashboard updates are ordered per team, gated on membership, and replaced 
 
 	// A snapshot that missed update 3 keeps it and doesn't count as compacted
 	await admin.client.mutation(api.cloudDashboards.push, update(4, { replacesThrough: 2 }));
-	await expect(member.client.query(api.cloudDashboards.list)).resolves.toMatchObject([{ seq: 4, compactedSeq: null }]);
+	const pulledAfterMissed = await member.client.query(api.cloudDashboards.pull, { dashboardId, after: 0 });
+	expect(pulledAfterMissed?.map(({ seq }) => seq)).toEqual([3, 4]);
 	await admin.client.mutation(api.cloudDashboards.push, update(5, { replacesThrough: 4 }));
-	await expect(member.client.query(api.cloudDashboards.list)).resolves.toMatchObject([{ seq: 5, compactedSeq: 5 }]);
 	const compacted = await member.client.query(api.cloudDashboards.pull, { dashboardId, after: 0 });
 	expect(compacted?.map(({ seq }) => seq)).toEqual([5]);
+
+	// The upload that brings it to 50 updates since that snapshot asks for another, until one replaces them
+	for (let seq = 6; seq < 55; seq++) {
+		await expect(admin.client.mutation(api.cloudDashboards.push, update(seq))).resolves.toEqual({
+			seq,
+			compact: false,
+		});
+	}
+	await expect(admin.client.mutation(api.cloudDashboards.push, update(55))).resolves.toEqual({
+		seq: 55,
+		compact: true,
+	});
+	await expect(admin.client.mutation(api.cloudDashboards.push, update(56, { replacesThrough: 54 }))).resolves.toEqual({
+		seq: 56,
+		compact: true,
+	});
+	await expect(admin.client.mutation(api.cloudDashboards.push, update(57, { replacesThrough: 56 }))).resolves.toEqual({
+		seq: 57,
+		compact: false,
+	});
 
 	// The removed account's edits stay out, even after it rejoins
 	await admin.client.mutation(api.teams.removeMember, { membershipId: memberMembership });
@@ -407,8 +425,8 @@ test('turning on end-to-end encryption replaces every dashboard and the storage,
 	await expect(member.client.query(api.teams.getMine)).resolves.toMatchObject({ epoch: 1, secretCheck });
 	await expect(member.client.query(api.storage.get)).resolves.toEqual(turnOn.storage);
 	await expect(member.client.query(api.cloudDashboards.list)).resolves.toEqual([
-		{ dashboardId: 'first', seq: 3, compactedSeq: 3 },
-		{ dashboardId: 'second', seq: 2, compactedSeq: 2 },
+		{ dashboardId: 'first', seq: 3 },
+		{ dashboardId: 'second', seq: 2 },
 	]);
 	const pulled = await member.client.query(api.cloudDashboards.pull, { dashboardId: 'first', after: 0 });
 	expect(pulled?.map(({ seq, iv }) => [seq, iv?.byteLength])).toEqual([[3, 12]]);
@@ -427,7 +445,7 @@ test('turning on end-to-end encryption replaces every dashboard and the storage,
 		}),
 	).rejects.toThrow('encryption changed');
 	await expect(push('first', { epoch: 1 })).rejects.toThrow('Invalid dashboard update');
-	await expect(push('first', { epoch: 1, iv: bytes(12) })).resolves.toBe(4);
+	await expect(push('first', { epoch: 1, iv: bytes(12) })).resolves.toEqual({ seq: 4, compact: false });
 	await expect(
 		admin.client.mutation(api.storage.save, { epoch: 1, stored: { connection: '{"kind":"s3"}' } }),
 	).rejects.toThrow('Invalid storage connection');

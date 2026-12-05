@@ -8,6 +8,8 @@ import { getMembership } from './teams';
 export const maxUpdateLength = 900_000;
 const maxReplaced = 1000;
 const pullLimit = 100;
+/** Ask for a snapshot once this many updates have built up since the last one */
+const compactAfter = 50;
 
 async function getCallerMembership(ctx: QueryCtx) {
 	const userId = await getAuthUserId(ctx);
@@ -50,11 +52,7 @@ export const list = query({
 			.query('cloudDashboards')
 			.withIndex('by_team_and_dashboard', (q) => q.eq('teamId', membership.teamId))
 			.collect();
-		return dashboards.map(({ dashboardId, seq, compactedSeq }) => ({
-			dashboardId,
-			seq,
-			compactedSeq: compactedSeq ?? null,
-		}));
+		return dashboards.map(({ dashboardId, seq }) => ({ dashboardId, seq }));
 	},
 });
 
@@ -100,6 +98,9 @@ export async function checkUpload(ctx: MutationCtx, membershipId: Id<'membership
 /**
  * Add an update to a team dashboard, sharing the dashboard if it's new. A snapshot sets `replacesThrough` to the last
  * update it includes, and the updates it replaces are deleted, which keeps dashboards small.
+ *
+ * Returns the update's seq, and whether enough updates have built up that the device should replace them with a
+ * snapshot. Only devices that upload are asked, so a team's other devices don't all compact at once.
  */
 export const push = mutation({
 	args: {
@@ -133,7 +134,8 @@ export const push = mutation({
 		}
 		await ctx.db.patch('cloudDashboards', id, compacted ? { seq, compactedSeq: seq } : { seq });
 		await ctx.db.insert('dashboardUpdates', { dashboardId: id, seq, iv, data });
-		return seq;
+		const compactedSeq = compacted ? seq : (existing?.compactedSeq ?? 0);
+		return { seq, compact: seq - compactedSeq >= compactAfter };
 	},
 });
 
