@@ -83,7 +83,7 @@ export function checkUpdate(team: Doc<'teams'>, iv: ArrayBuffer | undefined, dat
 	}
 }
 
-async function checkUpload(ctx: MutationCtx, membershipId: Id<'memberships'>, epoch: number) {
+export async function checkUpload(ctx: MutationCtx, membershipId: Id<'memberships'>, epoch: number) {
 	const membership = await getCallerMembership(ctx);
 	// Edits made under an ended membership are rejected, even if the account rejoined since
 	if (membership?._id !== membershipId) {

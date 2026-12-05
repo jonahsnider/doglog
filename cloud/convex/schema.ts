@@ -62,6 +62,17 @@ export default defineSchema({
 		iv: v.optional(v.bytes()),
 		data: v.bytes(),
 	}).index('by_dashboard_and_seq', ['dashboardId', 'seq']),
+	// A robot project shared with a team, see the cloud-robot-projects spec. data is Studio's JSON with the project's
+	// config, its folder in the team's storage, and its models, encrypted with the team secret and iv set with end-to-end
+	// encryption, like dashboard updates. Studio matches robot names, since Cloud can't read them. revision goes up with
+	// each save, so a save made over someone else's is refused.
+	robotProjects: defineTable({
+		teamId: v.id('teams'),
+		projectId: v.string(),
+		revision: v.number(),
+		iv: v.optional(v.bytes()),
+		data: v.bytes(),
+	}).index('by_team_and_project', ['teamId', 'projectId']),
 	// A Studio window viewing one of the team's Cloud dashboards, see `presence.ts`. data is who's viewing it and which
 	// pane they're on, encrypted with the team secret and iv set with end-to-end encryption, like dashboard updates.
 	presence: defineTable({

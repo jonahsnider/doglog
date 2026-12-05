@@ -16,6 +16,7 @@ import type * as http from "../http.js";
 import type * as invites from "../invites.js";
 import type * as pairings from "../pairings.js";
 import type * as presence from "../presence.js";
+import type * as robotProjects from "../robotProjects.js";
 import type * as runs from "../runs.js";
 import type * as storage from "../storage.js";
 import type * as teamKeys from "../teamKeys.js";
@@ -37,6 +38,7 @@ declare const fullApi: ApiFromModules<{
   invites: typeof invites;
   pairings: typeof pairings;
   presence: typeof presence;
+  robotProjects: typeof robotProjects;
   runs: typeof runs;
   storage: typeof storage;
   teamKeys: typeof teamKeys;
