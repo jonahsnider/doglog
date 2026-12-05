@@ -90,7 +90,7 @@ export type Evaluator = {
 };
 
 // @public (undocumented)
-export type Expression = NumberLiteral | EntryReference | NameReference | Call | Negation | Not | BinaryOperation;
+export type Expression = NumberLiteral | StringLiteral | EntryReference | NameReference | Call | Negation | Not | BinaryOperation;
 
 // @public
 export function format(formula: Formula): string;
@@ -200,7 +200,7 @@ export function sameDimension(a: Unit, b: Unit): boolean;
 // @public
 export type Series = {
     readonly timestamps: ArrayLike<number>;
-    readonly values: ArrayLike<number>;
+    readonly values: ArrayLike<number | string>;
     readonly length: number;
 };
 
@@ -208,6 +208,12 @@ export type Series = {
 export type Span = {
     readonly from: number;
     readonly to: number;
+};
+
+// @public
+export type StringLiteral = Span & {
+    readonly type: 'string';
+    readonly value: string;
 };
 
 // @public
@@ -235,7 +241,7 @@ export type Unit = {
 };
 
 // @public
-export type ValueType = 'number' | 'boolean';
+export type ValueType = 'number' | 'boolean' | 'string';
 
 // (No @packageDocumentation comment for this package)
 

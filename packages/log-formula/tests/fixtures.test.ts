@@ -10,7 +10,7 @@ type Fixture = {
 	types?: Record<string, ValueType>;
 	unit?: string;
 	options?: EvaluateOptions;
-	inputs?: Record<string, [number, number | null][]>;
+	inputs?: Record<string, [number, number | string | null][]>;
 	output?: [number, number | null][];
 	outputUnit?: string | null;
 	outputType?: ValueType;

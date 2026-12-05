@@ -9,7 +9,7 @@ import { styleTags, tags } from '@lezer/highlight';
 import { builtInFunctions, type FormulaFunction, normalizePath, parser } from '@team581/log-formula';
 import type { ComputedProblem } from '@/computed/check';
 import { checkTarget, formulaPath, splitTarget } from '@/computed/target';
-import { ComputedEntry, findInput } from '@/data/computed-entry';
+import { ComputedEntry, findInput, formulaInputType } from '@/data/computed-entry';
 import type { Entry } from '@/data/data-store';
 import { formatValue } from '@/data/format-value';
 import { inferUnit } from '@/data/units';
@@ -18,6 +18,7 @@ const formulaParser = parser.configure({
 	props: [
 		styleTags({
 			Number: tags.number,
+			String: tags.special(tags.string),
 			Unit: tags.unit,
 			'Entry Path': tags.string,
 			'Call/Identifier': tags.function(tags.variableName),
@@ -72,7 +73,7 @@ const targetHighlight = EditorView.decorations.compute(['doc'], (state) => {
 
 // Colors from the theme, so they follow light and dark mode
 const highlightStyle = HighlightStyle.define([
-	{ tag: tags.number, color: 'var(--color-text-accent)' },
+	{ tag: [tags.number, tags.special(tags.string)], color: 'var(--color-text-accent)' },
 	{ tag: tags.unit, color: 'var(--color-text-secondary)' },
 	{ tag: tags.string, color: 'var(--color-text-success)' },
 	{ tag: tags.function(tags.variableName), color: 'var(--color-text-warning)' },
@@ -185,9 +186,7 @@ function completions(context: FormulaContext) {
 		if (from === undefined || (from === completion.pos && !completion.explicit)) {
 			return null;
 		}
-		const entries = [...context.entries().values()].filter(
-			(entry) => entry.kind === 'number' || entry.kind === 'boolean',
-		);
+		const entries = [...context.entries().values()].filter((entry) => formulaInputType(entry) !== undefined);
 		const options: Completion[] = [
 			...builtInFunctions.map((fn) => ({
 				label: fn.name,

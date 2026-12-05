@@ -23,6 +23,7 @@ export {
 	type ParseResult,
 	parse,
 	type Span,
+	type StringLiteral,
 } from './syntax.ts';
 export { parser } from './parser.ts';
 export { structFieldUnit } from './structs.ts';

@@ -21,10 +21,11 @@ sum        = product { ("+" | "-") product } ;
 product    = unary { ("*" | "/") unary } ;
 unary      = "-" unary | power ;
 power      = atom [ "^" unary ] ;
-atom       = number [ unit ] | entry [ unit ] | name | call | "(" expression ")" ;
+atom       = number [ unit ] | string | entry [ unit ] | name | call | "(" expression ")" ;
 call       = name "(" expression { "," expression } ")" ;
 entry      = segment "." segment { "." segment } | "`" path "`" ;
 unit       = "[" unit-text "]" ;
+string     = '"' text '"' ;
 ```
 
 | Element | Rules                                                                                                          |
@@ -32,6 +33,7 @@ unit       = "[" unit-text "]" ;
 | Number  | Decimal with an optional exponent: `2`, `.5`, `9.81e0`.                                                        |
 | Entry   | Segments joined by `.`: `Arm.Position` is `/Arm/Position`. Needs at least one `.` and no spaces.               |
 | Segment | Letters, digits, and `_`. Only the first can't start with a digit: `Drive.Modules.0.angle`.                    |
+| String  | Text in double quotes, ex. `"SCORE"`. `\` escapes a double quote or backslash.                                 |
 | Path    | Any entry in backticks, ex. `` `Velocity` ``. `/` separates segments, and `\` escapes a backtick or backslash. |
 | Name    | Letters, digits, and `_`, not starting with a digit. Defined once, before use. Can't be a function name.       |
 | Word    | `and`, `or`, and `not` mean `&&`, `\|\|`, and `!`, and can't be names.                                         |
@@ -54,6 +56,7 @@ Logs store formulas in canonical text, which `format()` returns:
 - Parentheses only where precedence needs them, and around comparisons, `&&`, and `||` after `!`.
 - Numbers in the shortest form that reads back as the same double.
 - Units in canonical form, ex. `m/s^2`.
+- Strings in double quotes, with only `"` and `\` escaped.
 
 ```text
 abs(Arm.Position - Arm.Target) - 2[in]
@@ -119,19 +122,26 @@ Numbers without a unit take the unit of what they're added to or compared with, 
 When the caller gives a unit for the result, the result is converted to it. Otherwise it's in the unit the rules above
 give, which may be unknown.
 
-## Booleans
+## Booleans and strings
 
 Comparisons, `&&`, `||`, `!`, and `near` give true or false, as do entries the caller says are booleans. A formula whose
 result is true or false has no unit.
 
 - `&&`, `||`, and `!` only take true or false values, and arithmetic, comparisons other than `==` and `!=`, and
   functions other than these only take numbers. `avg_over_time` also takes true or false, as `1` or `0`.
-- `==` and `!=` compare two numbers or two booleans, so `!=` on booleans is exclusive or.
+- `==` and `!=` compare two numbers, two booleans, or two strings, so `!=` on booleans is exclusive or.
 - `==` is exact. Use `near(a, b, tolerance)` to compare measured values.
 - A missing value makes the result missing, even when the other side of `&&` or `||` decides it.
 
 ```text
 Intake.HasPiece && near(Arm.Position, Arm.Target, 1[in])
+```
+
+Strings are entries the caller says are strings, ex. a state machine's state, and text in double quotes. They can only
+be compared with `==` and `!=`, which match exactly, including case. A formula's result can't be a string.
+
+```text
+Shooter.State == "SCORE"
 ```
 
 ## Functions

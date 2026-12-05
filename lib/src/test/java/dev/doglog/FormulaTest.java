@@ -62,6 +62,7 @@ class FormulaTest {
               "max-over-time-includes-the-current-value", maxOverTime(entry("Motor/Current"))),
           Map.entry(
               "min-over-time-window", minOverTime(entry("Battery/Voltage"), Milliseconds.of(150))),
+          Map.entry("string-escapes", Condition.entryEquals("Driver/Note", "say \"hi\" \\o/")),
           Map.entry("division-by-zero", entry("A").div(entry("B"))),
           Map.entry("unwrap", unwrap(entry("Gyro/Yaw", Degrees))),
           Map.entry("wrap", wrap(entry("Turret/Angle", Degrees))),

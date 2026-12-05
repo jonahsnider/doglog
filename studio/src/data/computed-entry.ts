@@ -82,8 +82,23 @@ type Compiled = {
 	readonly evaluator: Evaluator | undefined;
 };
 
-/** A boolean input's values as numbers, see `ComputedEntry.numbersOf()` */
+/** A boolean input's values as numbers, see `ComputedEntry.valuesOf()` */
 type BooleanNumbers = { numbers: Float64Array<ArrayBuffer>; length: number; rewrites: number };
+
+/** A string input's values, see `ComputedEntry.valuesOf()` */
+type Strings = { values: string[]; rewrites: number };
+
+/** How a formula reads an entry, `undefined` when it can't */
+export function formulaInputType(entry: Entry | undefined): ValueType | undefined {
+	switch (entry?.kind) {
+		case 'number':
+		case 'boolean':
+		case 'string':
+			return entry.kind;
+		default:
+			return undefined;
+	}
+}
 
 function unitMetadata(metadata: Readonly<Record<string, unknown>>): string | undefined {
 	const { unit } = metadata;
@@ -105,6 +120,7 @@ export class ComputedEntry implements Entry {
 	private readonly data: Pick<DataSet, 'entries' | 'gaps'>;
 	private output: Samples = new NumberSamples();
 	private readonly booleans = new Map<string, BooleanNumbers>();
+	private readonly strings = new Map<string, Strings>();
 	private parsed: Parsed | undefined;
 	private compiled: Compiled | undefined;
 	// What `output` was calculated with, and the `rewrites` of each input then
@@ -183,7 +199,7 @@ export class ComputedEntry implements Entry {
 		let rewritten = false;
 		for (const [index, path] of compiled.parsed.paths.entries()) {
 			const samples = compiled.inputs[index]!.samples;
-			inputs[path] = { timestamps: samples.timestamps, values: this.numbersOf(path, samples), length: samples.length };
+			inputs[path] = { timestamps: samples.timestamps, values: this.valuesOf(path, samples), length: samples.length };
 			// Samples were trimmed, shifted, or inserted out of order
 			if (this.rewrites.has(path) && this.rewrites.get(path) !== samples.rewrites) {
 				rewritten = true;
@@ -212,11 +228,24 @@ export class ComputedEntry implements Entry {
 		return this.output;
 	}
 
-	/** An input's values as numbers, booleans are 1 or 0 */
-	private numbersOf(path: string, samples: Samples): ArrayLike<number> {
+	/** An input's values for the evaluator, booleans are 1 or 0 */
+	private valuesOf(path: string, samples: Samples): ArrayLike<number | string> {
 		// Numeric entries always have `NumberSamples`, see `createSamples()`
 		if (samples instanceof NumberSamples) {
 			return samples.numbers;
+		}
+		const kind = findInput(this.data.entries, this.name, path)?.kind;
+		if (kind === 'string') {
+			let strings = this.strings.get(path);
+			if (strings?.rewrites !== samples.rewrites || strings.values.length > samples.length) {
+				strings = { values: [], rewrites: samples.rewrites };
+				this.strings.set(path, strings);
+			}
+			for (let index = strings.values.length; index < samples.length; index++) {
+				const value = samples.value(index);
+				strings.values.push(typeof value === 'string' ? value : '');
+			}
+			return strings.values;
 		}
 		let booleans = this.booleans.get(path);
 		if (booleans?.rewrites !== samples.rewrites || booleans.length > samples.length) {
@@ -317,7 +346,7 @@ export class ComputedEntry implements Entry {
 				const input = findInput(this.data.entries, this.name, path);
 				return input && inferUnit(input);
 			},
-			types: (path) => (findInput(this.data.entries, this.name, path)?.kind === 'boolean' ? 'boolean' : undefined),
+			types: (path) => formulaInputType(findInput(this.data.entries, this.name, path)),
 			unit: unitMetadata(this.logged),
 		});
 		const [error] = plan.errors;
@@ -348,8 +377,8 @@ export class ComputedEntry implements Entry {
 			if (input instanceof ComputedEntry && input.problem !== undefined) {
 				return `\`${input.name}\` can't be calculated.`;
 			}
-			if (input.kind !== 'number' && input.kind !== 'boolean') {
-				return `\`${input.name}\` isn't a number or true or false.`;
+			if (formulaInputType(input) === undefined) {
+				return `\`${input.name}\` isn't a number, true or false, or text.`;
 			}
 		}
 		return undefined;

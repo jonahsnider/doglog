@@ -318,6 +318,25 @@
 		"outputUnit": "V"
 	},
 	{
+		"name": "string-escapes",
+		"formula": "Driver.Note == \"say \\\"hi\\\" \\\\o/\"",
+		"types": {
+			"/Driver/Note": "string"
+		},
+		"inputs": {
+			"/Driver/Note": [
+				[0, "say \"hi\" \\o/"],
+				[100000, "say hi"]
+			]
+		},
+		"output": [
+			[0, 1],
+			[100000, 0]
+		],
+		"outputUnit": null,
+		"outputType": "boolean"
+	},
+	{
 		"name": "division-by-zero",
 		"formula": "`/A` / `/B`",
 		"inputs": {
@@ -739,6 +758,34 @@
 				"code": "undefined-name",
 				"from": 0,
 				"to": 8
+			}
+		]
+	},
+	{
+		"name": "text-cant-be-added",
+		"formula": "Shooter.State + 1",
+		"types": {
+			"/Shooter/State": "string"
+		},
+		"errors": [
+			{
+				"code": "type",
+				"from": 0,
+				"to": 17
+			}
+		]
+	},
+	{
+		"name": "result-cant-be-text",
+		"formula": "Shooter.State",
+		"types": {
+			"/Shooter/State": "string"
+		},
+		"errors": [
+			{
+				"code": "type",
+				"from": 0,
+				"to": 13
 			}
 		]
 	}

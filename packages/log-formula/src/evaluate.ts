@@ -1,10 +1,10 @@
 import { compiledPlans, type Plan } from './check.ts';
 import type { FunctionState, TimeContext } from './nodes.ts';
 
-/** Samples as columns, timestamps in µs and sorted */
+/** Samples as columns, timestamps in µs and sorted. Values are strings for string entries, see `CheckOptions.types`. */
 export type Series = {
 	readonly timestamps: ArrayLike<number>;
-	readonly values: ArrayLike<number>;
+	readonly values: ArrayLike<number | string>;
 	readonly length: number;
 };
 
@@ -71,6 +71,8 @@ export function createEvaluator(plan: Plan, options: EvaluateOptions = {}): Eval
 		throw new Error(plan.errors[0]?.message ?? "The plan wasn't made by check().");
 	}
 	const { nodes, inputCount, scale, offset } = compiled;
+	// Strings from inputs get IDs after the formula's own
+	const strings = new Map(compiled.strings);
 	const { maxGap = 500_000, gaps = [], ranges } = options;
 	const context = timeContext(ranges);
 	const result = nodes.length - 1;
@@ -80,7 +82,7 @@ export function createEvaluator(plan: Plan, options: EvaluateOptions = {}): Eval
 	let length = 0;
 	// Per input: samples read, its latest value, and whether it was logged at the time being calculated
 	let read: number[];
-	let latest: number[];
+	let latest: (number | string)[];
 	let seen: boolean[];
 	const changed: boolean[] = Array.from({ length: inputCount }, () => false);
 	// Per node: its latest value, and its state and when it last stepped for functions of change over time
@@ -137,7 +139,16 @@ export function createEvaluator(plan: Plan, options: EvaluateOptions = {}): Eval
 			switch (node.kind) {
 				case 'input': {
 					const value = latest[node.input]!;
-					nodeValues[index] = Number.isFinite(value) ? value * node.scale + node.offset : Number.NaN;
+					if (typeof value === 'string') {
+						let id = strings.get(value);
+						if (id === undefined) {
+							id = strings.size;
+							strings.set(value, id);
+						}
+						nodeValues[index] = id;
+					} else {
+						nodeValues[index] = Number.isFinite(value) ? value * node.scale + node.offset : Number.NaN;
+					}
 					break;
 				}
 				case 'map':

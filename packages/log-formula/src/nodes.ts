@@ -40,4 +40,6 @@ export type CompiledPlan = {
 	/** Converts the result from base units to the plan's unit as `(value - offset) / scale` */
 	readonly scale: number;
 	readonly offset: number;
+	/** The ID of each string in the formula, string inputs are converted to IDs so they compare as numbers */
+	readonly strings: ReadonlyMap<string, number>;
 };

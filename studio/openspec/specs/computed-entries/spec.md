@@ -99,6 +99,16 @@ Functions of change over time, `derivative` and `integral`, SHALL use the time b
 - **AND** `/DS/autonomous` was logged once a second, true at 0 s and 1 s and false from 2 s
 - **THEN** `/DS/AutoFraction` is 1 at 2 s, about 0.67 at 3 s, and 0.5 at 4 s
 
+### Requirement: String inputs
+
+Logged string entries, ex. a state machine's state, MAY be a formula's inputs, and SHALL only be compared with text in double quotes or other string entries using `==` and `!=`, matching exactly.
+
+#### Scenario: Comparing a state
+
+- **GIVEN** `/Shooter/Scoring` has the formula `Shooter.State == "SCORE"` where `/Shooter/State` is a logged string
+- **AND** `/Shooter/State` was logged as `IDLE`, `SCORE`, then `IDLE`
+- **THEN** `/Shooter/Scoring` is false, true, then false
+
 ### Requirement: Undefined results
 
 When a formula's result is undefined, ex. dividing by zero, the computed entry's value at that time SHALL be `NaN` instead of `0` or its previous value. Graphs MUST break the line at any value that isn't finite, logged or computed, until the next value.
@@ -242,7 +252,7 @@ The entry browser's Computed section SHALL list the shown dashboard's computed e
 
 ### Requirement: Entries in the editor
 
-Next to the formula, the editor SHALL list the number and boolean entries a formula can use, searchable like the entry browser. Choosing one MUST write it where the cursor is.
+Next to the formula, the editor SHALL list the number, boolean, and string entries a formula can use, searchable like the entry browser. Choosing one MUST write it where the cursor is.
 
 #### Scenario: Write an entry from the list
 

@@ -9,6 +9,7 @@ function source(): DataSet {
 	samples.push(0, 1);
 	data.addEntry('/Telemetry/Arm/Position', 'double', samples, { unit: 'm' });
 	data.addEntry('/Telemetry/Arm/Name', 'string');
+	data.addEntry('/Telemetry/Arm/Setpoints', 'double[]');
 	return data;
 }
 
@@ -33,7 +34,11 @@ test('missing inputs are warnings at their place in the formula, other problems 
 	expect(missing.errors).toEqual([]);
 	expect(missing.warnings).toMatchObject([{ code: 'missing-entry', from: 4, to: 16, text: 'Arm.Velocity' }]);
 
-	const wrong = checkComputed(data.entries, { name: '/Telemetry/Arm/Name', formula: 'Arm.Name', unit: 'furlongs' });
+	const wrong = checkComputed(data.entries, {
+		name: '/Telemetry/Arm/Name',
+		formula: 'Arm.Setpoints',
+		unit: 'furlongs',
+	});
 	expect(wrong.errors.map(({ code, field }) => [code, field])).toEqual([
 		['name', 'name'],
 		['unit', 'unit'],

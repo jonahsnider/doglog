@@ -13,7 +13,7 @@ Test cases shared by this library and DogLog's Java builders. Each JSON file is 
 	"types": {},
 	"unit": "in",
 	"options": {},
-	// Each input's samples as [time in µs, value], booleans are 1 or 0 and `null` is missing
+	// Each input's samples as [time in µs, value], booleans are 1 or 0, strings are strings, and `null` is missing
 	"inputs": {
 		"/Arm/Position": [[0, 1]],
 		"/Arm/Target": [

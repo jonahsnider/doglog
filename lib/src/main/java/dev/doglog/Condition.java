@@ -24,6 +24,34 @@ public final class Condition {
     return new Condition(Formula.entry(key).toString(), Formula.ATOM);
   }
 
+  /**
+   * Whether a logged enum entry's value is {@code value}, ex. {@code entryEquals("Shooter/State",
+   * ShooterState.SCORE)}.
+   *
+   * @param key The entry's key, ex. {@code "Shooter/State"}.
+   */
+  public static Condition entryEquals(String key, Enum<?> value) {
+    return entryEquals(key, value.name());
+  }
+
+  /**
+   * Whether a logged string entry's value is exactly {@code value}, ex. a state machine's state.
+   *
+   * @param key The entry's key, ex. {@code "Shooter/State"}.
+   */
+  public static Condition entryEquals(String key, String value) {
+    var literal = '"' + value.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+    return new Condition(
+        Formula.binary(
+            Formula.entry(key).toString(),
+            Formula.ATOM,
+            "==",
+            Formula.COMPARISON,
+            literal,
+            Formula.ATOM),
+        Formula.COMPARISON);
+  }
+
   private final String text;
 
   private final int precedence;

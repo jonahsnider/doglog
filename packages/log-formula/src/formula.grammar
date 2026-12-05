@@ -9,6 +9,7 @@ Definition { Identifier "=" expression }
 
 expression[@isGroup=Expression] {
 	NumberLiteral |
+	StringLiteral |
 	EntryReference |
 	Variable |
 	Call |
@@ -19,6 +20,8 @@ expression[@isGroup=Expression] {
 }
 
 NumberLiteral { Number Unit? }
+
+StringLiteral { String }
 
 EntryReference { (Entry | Path) Unit? }
 
@@ -54,6 +57,7 @@ kw<term> { @specialize[@name={term}]<Identifier, term> }
 	Path { Identifier ("." $[a-zA-Z_0-9]+)+ }
 	Number { (@digit+ ("." @digit*)? | "." @digit+) ($[eE] $[+\-]? @digit+)? }
 	Entry { "`" (![`\\\n] | "\\" ![\n])* "`" }
+	String { '"' (!["\\\n] | "\\" ![\n])* '"' }
 	Unit { "[" ![\]\n]* "]" }
 	CompareOp { "<" | "<=" | ">" | ">=" | "==" | "!=" }
 	"(" ")" "," "=" "+" "-" "*" "/" "^" "!" "&&" "||"

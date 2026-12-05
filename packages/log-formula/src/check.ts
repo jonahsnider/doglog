@@ -3,13 +3,13 @@ import type { CompiledPlan, PlanNode } from './nodes.ts';
 import { type Expression, type Formula, type FormulaError, isComparison, type Span } from './syntax.ts';
 import { describeUnit, noUnit, parseUnit, sameDimension, type Unit, unitOf } from './units.ts';
 
-/** What a formula's values are, booleans are 1 for true and 0 for false */
-export type ValueType = 'number' | 'boolean';
+/** What a formula's values are, booleans are 1 for true and 0 for false. A formula's result is never a string. */
+export type ValueType = 'number' | 'boolean' | 'string';
 
 export type CheckOptions = {
 	/** The unit of an entry by its path, which starts with `/`, ex. from its metadata. `undefined` when it isn't known. */
 	readonly units?: (path: string) => Unit | string | undefined;
-	/** The type of an entry by its path, numbers when `undefined` */
+	/** The type of an entry by its path, numbers when `undefined`. A string entry's samples are strings. */
 	readonly types?: (path: string) => ValueType | undefined;
 	/** The unit to convert the result to */
 	readonly unit?: Unit | string;
@@ -79,6 +79,8 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 
 	const nodes: PlanNode[] = [];
 	const inputs: string[] = [];
+	// Strings are compared by an ID, see `CompiledPlan`
+	const strings = new Map<string, number>();
 	const names = new Map<string, Checked>();
 
 	const add = (node: PlanNode): number => nodes.push(node) - 1;
@@ -133,9 +135,14 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 	};
 
 	const expectType = (args: readonly Checked[], type: ValueType, span: Span, what: string) => {
-		if (args.some((arg) => arg.type !== type)) {
-			const message =
-				type === 'number' ? `True or false values can't be ${what}.` : `Only true or false values can be ${what}.`;
+		const wrong = args.find((arg) => arg.type !== type);
+		if (wrong !== undefined) {
+			let message = `Only true or false values can be ${what}.`;
+			if (wrong.type === 'string') {
+				message = `Text can't be ${what}, only compared with == or !=.`;
+			} else if (type === 'number') {
+				message = `True or false values can't be ${what}.`;
+			}
 			throw new CheckError('type', message, span);
 		}
 	};
@@ -151,17 +158,27 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 				const value = unit === undefined ? expression.value : expression.value * unit.scale + unit.offset;
 				return { node: add({ kind: 'constant', value, inputs: [] }), unit, bare: unit === undefined, type: 'number' };
 			}
+			case 'string': {
+				let id = strings.get(expression.value);
+				if (id === undefined) {
+					id = strings.size;
+					strings.set(expression.value, id);
+				}
+				return { node: add({ kind: 'constant', value: id, inputs: [] }), unit: undefined, bare: false, type: 'string' };
+			}
 			case 'entry': {
 				let input = inputs.indexOf(expression.path);
 				if (input === -1) {
 					input = inputs.push(expression.path) - 1;
 				}
-				if (options.types?.(expression.path) === 'boolean') {
+				const type = options.types?.(expression.path) ?? 'number';
+				if (type !== 'number') {
 					if (expression.unit !== undefined) {
-						throw new CheckError('type', `\`${expression.path}\` is true or false, it can't have a unit.`, expression);
+						const what = type === 'boolean' ? 'true or false' : 'text';
+						throw new CheckError('type', `\`${expression.path}\` is ${what}, it can't have a unit.`, expression);
 					}
 					const node = add({ kind: 'input', input, scale: 1, offset: 0, inputs: [input] });
-					return { node, unit: undefined, bare: false, type: 'boolean' };
+					return { node, unit: undefined, bare: false, type };
 				}
 				const given = options.units?.(expression.path);
 				const unit =
@@ -215,9 +232,15 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 			const node = addTest([left.node, right.node], tests[operator]);
 			return { node, unit: undefined, bare: false, type: 'boolean' };
 		}
-		if ((operator === '==' || operator === '!=') && left.type === 'boolean' && right.type === 'boolean') {
+		if ((operator === '==' || operator === '!=') && left.type !== 'number' && left.type === right.type) {
 			const node = addTest([left.node, right.node], tests[operator]);
 			return { node, unit: undefined, bare: false, type: 'boolean' };
+		}
+		if (left.type === 'string' || right.type === 'string') {
+			const message = isComparison(operator)
+				? 'Text can only be compared with other text, using == or !=.'
+				: `Text can't be used with ${operator}, only compared with == or !=.`;
+			throw new CheckError('type', message, expression);
 		}
 		if (left.type === 'boolean' || right.type === 'boolean') {
 			const message = isComparison(operator)
@@ -359,6 +382,13 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 			names.set(definition.name, visit(definition.value));
 		}
 		const result = visit(formula.result);
+		if (result.type === 'string') {
+			throw new CheckError(
+				'type',
+				'The result is text, compare it to get true or false, ex. Shooter.State == "SCORE".',
+				formula.result,
+			);
+		}
 		if (nodes[result.node]!.inputs.length === 0) {
 			throw new CheckError('no-entries', 'A formula needs at least one entry.', formula.result);
 		}
@@ -385,7 +415,7 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 		const scale = result.unit === undefined ? 1 : (unit?.scale ?? 1);
 		const offset = result.unit === undefined ? 0 : (unit?.offset ?? 0);
 		const plan: Plan = { inputs, unit, type: result.type, errors: [] };
-		compiledPlans.set(plan, { nodes, inputCount: inputs.length, scale, offset });
+		compiledPlans.set(plan, { nodes, inputCount: inputs.length, scale, offset, strings });
 		return plan;
 	} catch (error) {
 		if (error instanceof CheckError) {

@@ -69,6 +69,7 @@ DogLog.computed(
 - Compare with `lessThan()`, `lessThanOrEqualTo()`, `greaterThan()`, `greaterThanOrEqualTo()`, `isEqualTo()`, and `isNotEqualTo()`. Values are converted to the same unit first, like with `plus()`.
 - `isNear(other, tolerance)` is true when the values are less than `tolerance` apart. Use it instead of `isEqualTo()` for measured values. Angles aren't wrapped, so compare `wrap(a.minus(b))` with 0 to handle ±180°.
 - `Condition.entry()` reads a logged boolean, and `and()`, `or()`, and `not()` combine conditions.
+- `Condition.entryEquals(key, value)` is true when a logged string or enum is `value`, ex. `Condition.entryEquals("Shooter/State", ShooterState.SCORE)`.
 
 ## Struct fields
 

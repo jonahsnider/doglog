@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import { check, createEvaluator, defineFunction, parse, type Series } from '../src/index.ts';
 
-function series(samples: [number, number][]): Series {
+function series(samples: [number, number | string][]): Series {
 	return {
 		timestamps: samples.map(([time]) => time),
 		values: samples.map(([, value]) => value),
@@ -56,6 +56,27 @@ test('a sample older than the latest output starts over', () => {
 	});
 	expect(result).toEqual({ restarted: true });
 	expect(output(evaluator)).toEqual([[10, 19]]);
+});
+
+test('string entries compare with each other and with strings in the formula', () => {
+	const types = () => 'string' as const;
+	const evaluator = createEvaluator(plan('Shooter.State == Shooter.Goal && Shooter.Goal != "IDLE"', { types }));
+	evaluator.sync({
+		'/Shooter/State': series([
+			[0, 'IDLE'],
+			[1, 'SCORE'],
+			[2, 'AIM'],
+		]),
+		'/Shooter/Goal': series([
+			[0, 'IDLE'],
+			[1, 'SCORE'],
+		]),
+	});
+	expect(output(evaluator)).toEqual([
+		[0, 0],
+		[1, 1],
+		[2, 0],
+	]);
 });
 
 test('custom functions get values in base units', () => {

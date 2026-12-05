@@ -8,6 +8,9 @@ export type Span = { readonly from: number; readonly to: number };
 /** A number, ex. `2` or `2[in]` */
 export type NumberLiteral = Span & { readonly type: 'number'; readonly value: number; readonly unit?: string };
 
+/** Text in double quotes, ex. `"SCORE"` */
+export type StringLiteral = Span & { readonly type: 'string'; readonly value: string };
+
 /** An entry by its path, which always starts with `/`, with an optional unit */
 export type EntryReference = Span & { readonly type: 'entry'; readonly path: string; readonly unit?: string };
 
@@ -35,7 +38,15 @@ export type BinaryOperation = Span & {
 	readonly right: Expression;
 };
 
-export type Expression = NumberLiteral | EntryReference | NameReference | Call | Negation | Not | BinaryOperation;
+export type Expression =
+	| NumberLiteral
+	| StringLiteral
+	| EntryReference
+	| NameReference
+	| Call
+	| Negation
+	| Not
+	| BinaryOperation;
 
 /** A line that names a value, ex. `gyro = 2 * x` */
 export type Definition = Span & { readonly name: string; readonly value: Expression };
@@ -118,6 +129,8 @@ export function parse(text: string): ParseResult {
 		switch (node.name) {
 			case 'NumberLiteral':
 				return { type: 'number', value: Number(slice(node.getChild('Number')!)), ...unitOf(node), ...span };
+			case 'StringLiteral':
+				return { type: 'string', value: slice(node).slice(1, -1).replaceAll(/\\(.)/gu, '$1'), ...span };
 			case 'EntryReference': {
 				const dotted = node.getChild('Path');
 				const path =
@@ -225,6 +238,8 @@ function formatExpression(expression: Expression): string {
 	switch (expression.type) {
 		case 'number':
 			return `${String(expression.value)}${formatUnit(expression.unit)}`;
+		case 'string':
+			return `"${expression.value.replaceAll(/["\\]/gu, '\\$&')}"`;
 		case 'entry': {
 			const path = dottedPath.test(expression.path)
 				? expression.path.slice(1).replaceAll('/', '.')

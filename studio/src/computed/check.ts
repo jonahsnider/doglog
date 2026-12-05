@@ -8,7 +8,7 @@ import {
 	parseUnit,
 	type ValueType,
 } from '@team581/log-formula';
-import { ComputedEntry, findInput } from '@/data/computed-entry';
+import { ComputedEntry, findInput, formulaInputType } from '@/data/computed-entry';
 import type { Entry } from '@/data/data-store';
 import { inferUnit } from '@/data/units';
 
@@ -122,9 +122,15 @@ export function checkComputed(
 		inputs.set(path, input);
 		if (input === undefined) {
 			warnings.push(problem(formula, 'missing-entry', `${path} isn't in this source.`, reference.from, reference.to));
-		} else if (input.kind !== 'number' && input.kind !== 'boolean') {
+		} else if (formulaInputType(input) === undefined) {
 			errors.push(
-				problem(formula, 'input-type', `${input.name} isn't a number or true or false.`, reference.from, reference.to),
+				problem(
+					formula,
+					'input-type',
+					`${input.name} isn't a number, true or false, or text.`,
+					reference.from,
+					reference.to,
+				),
 			);
 		}
 	}
@@ -134,7 +140,7 @@ export function checkComputed(
 			const input = inputs.get(path);
 			return input && inferUnit(input);
 		},
-		types: (path) => (inputs.get(path)?.kind === 'boolean' ? 'boolean' : undefined),
+		types: (path) => formulaInputType(inputs.get(path)),
 		...(unit !== undefined && parseUnit(unit) !== undefined && { unit }),
 	});
 	errors.push(...plan.errors.map((error) => problem(formula, error.code, error.message, error.from, error.to)));
