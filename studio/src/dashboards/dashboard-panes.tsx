@@ -114,7 +114,7 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 									dashboardLayout={layout}
 									focusedPaneId={focusedPaneId}
 									zoomedPaneId={zoomedPaneId}
-									zoomFillingPaneId={zoom?.zoomingIn === true ? zoom.paneId : undefined}
+									zoomFillingPaneId={zoom?.paneId}
 									pane={pane}
 									// Closing the only pane does nothing unless there's a widget to remove
 									closable={layout.kind === 'split' || pane.widget !== undefined}

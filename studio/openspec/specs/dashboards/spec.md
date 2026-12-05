@@ -723,7 +723,7 @@ Users SHALL be able to zoom a pane so it fills the dashboard, hiding the other p
 
 - **GIVEN** a dashboard with two panes
 - **WHEN** the user presses Zoom pane in the first pane's header
-- **THEN** the second pane slides away, uncovering the first pane, which already fills the dashboard
+- **THEN** the first pane grows to fill the dashboard as the second pane slides away beside it
 - **AND** its header only shows its widget's buttons, a highlighted Restore pane button, and close
 
 #### Scenario: Restore a zoomed pane
@@ -731,7 +731,7 @@ Users SHALL be able to zoom a pane so it fills the dashboard, hiding the other p
 - **GIVEN** a zoomed pane
 - **WHEN** the user presses Restore pane or ⇧⌘↩
 - **THEN** the other panes slide back in to their previous sizes
-- **AND** the restored pane takes its previous size right away
+- **AND** the restored pane shrinks back to its previous size beside them
 
 #### Scenario: Restore the right-most of four panes
 

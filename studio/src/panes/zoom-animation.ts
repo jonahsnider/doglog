@@ -15,7 +15,8 @@ export type Zoom = { paneId: string; zoomingIn: boolean };
  * by where they are rather than how they're split, so all the panes left of the zoomed pane move together.
  *
  * Returns the zoom while it plays. Meanwhile the panes are laid out as if nothing is zoomed, and `index.css` lets them
- * move outside their splits. When zooming in, the zoomed pane already fills the dashboard beneath the others.
+ * move outside their splits. The zoomed pane is placed over the dashboard beneath the others, and resizes between its
+ * panel and the dashboard's edges.
  */
 export function useZoomAnimation(
 	container: RefObject<HTMLElement | null>,
@@ -67,11 +68,25 @@ export function useZoomAnimation(
 			return `translate(${x}px, ${y}px)`;
 		});
 
+		// The zoomed pane grows from its panel to the dashboard's edges, or shrinks back, with the same timing as the panes
+		// beside it, so they stay next to it. Its widget is laid out again at each size.
+		const wrapper = zoomed.parentElement!;
+		const inPanel = [
+			target.top - bounds.top,
+			bounds.right - target.right,
+			bounds.bottom - target.bottom,
+			target.left - bounds.left,
+		]
+			.map((edge) => `${edge}px`)
+			.join(' ');
 		const transition = zoom.zoomingIn ? zoomIn : zoomOut;
-		const animations = panes.map((pane, index) => {
-			const away = offsets[index] ?? 'none';
-			return animate(pane, { transform: zoom.zoomingIn ? ['none', away] : [away, 'none'] }, transition);
-		});
+		const animations = [
+			animate(wrapper, { inset: zoom.zoomingIn ? [inPanel, '0px'] : ['0px', inPanel] }, transition),
+			...panes.map((pane, index) => {
+				const away = offsets[index] ?? 'none';
+				return animate(pane, { transform: zoom.zoomingIn ? ['none', away] : [away, 'none'] }, transition);
+			}),
+		];
 		let stopped = false;
 		void Promise.all(animations).then(() => {
 			if (!stopped) {
@@ -89,6 +104,7 @@ export function useZoomAnimation(
 			for (const pane of panes) {
 				pane.style.removeProperty('transform');
 			}
+			wrapper.style.removeProperty('inset');
 		};
 	}, [container, zoom, zoomIn, zoomOut]);
 

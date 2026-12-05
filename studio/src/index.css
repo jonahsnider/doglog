@@ -281,7 +281,7 @@
 	flex-grow: 1 !important;
 }
 
-/* While a zoom animates, the zoomed pane fills the dashboard beneath the other panes as they slide, see `useZoomAnimation()` */
+/* While a zoom animates, the zoomed pane resizes over the dashboard beneath the other panes as they slide, see `useZoomAnimation()` */
 [data-zooming] {
 	position: relative;
 	overflow: clip;
@@ -290,10 +290,12 @@
 		z-index: 1;
 		background-color: var(--color-background-surface);
 	}
-	/* Position the menu wrapper, so the pane fills the dashboard and not its wrapper's old split. */
+	/* Position the menu wrapper against the dashboard and not its wrapper's split, its inset is animated */
 	& [data-context-menu]:has(> [data-zoom-filling]) {
 		position: absolute;
 		inset: 0;
+		width: auto;
+		height: auto;
 		z-index: 0;
 	}
 	& [data-separator] {

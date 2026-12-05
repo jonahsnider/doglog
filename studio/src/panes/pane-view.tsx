@@ -65,7 +65,7 @@ export type PaneNodeProps = {
 	focusedPaneId: string;
 	/** The pane filling the dashboard while the others are hidden */
 	zoomedPaneId: string | undefined;
-	/** The pane zooming in, which fills the dashboard beneath the others as they slide away, see `useZoomAnimation()` */
+	/** The pane zooming in or out, which resizes over the dashboard beneath the others as they slide, see `useZoomAnimation()` */
 	zoomFillingPaneId: string | undefined;
 };
 
@@ -111,8 +111,8 @@ const styles = stylex.create({
 });
 
 /** Whether the pane is in the dashboard's top left, where it's notched for the macOS title bar, see `app-sidebar.css` */
-function topLeft(paneId: string, layout: PaneNode, zoomFillingPaneId: string | undefined): '' | undefined {
-	return paneId === (zoomFillingPaneId ?? firstPane(layout).id) ? '' : undefined;
+function topLeft(paneId: string, layout: PaneNode): '' | undefined {
+	return paneId === firstPane(layout).id ? '' : undefined;
 }
 
 export function PaneView({
@@ -231,7 +231,7 @@ export function PaneView({
 				xstyle={[styles.fill, styles.pane, isDragging && styles.dragged]}
 				// Lets `addDashboardWidget()` pick a split direction from the pane's size
 				data-pane-id={pane.id}
-				data-title-bar-notch={topLeft(pane.id, dashboardLayout, zoomFillingPaneId)}
+				data-title-bar-notch={topLeft(pane.id, dashboardLayout)}
 				data-zoom-filling={pane.id === zoomFillingPaneId || undefined}
 				// Capturing, so clicks that widgets handle themselves still focus the pane, right-clicks included
 				onPointerDownCapture={(event) => focus(event.target)}
@@ -259,7 +259,7 @@ export function PaneView({
 						{...dragRegion}
 						{...stylex.props(styles.header, editing && styles.editing)}
 						data-pane-header
-						data-title-bar-inset={topLeft(pane.id, dashboardLayout, zoomFillingPaneId)}
+						data-title-bar-inset={topLeft(pane.id, dashboardLayout)}
 						// Middle-clicking the header closes the pane, like a browser tab
 						onAuxClick={(event) => {
 							if (event.button === 1 && closable) {
