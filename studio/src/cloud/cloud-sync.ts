@@ -26,7 +26,6 @@ const pushDelay = 250;
 const retryDelay = 5000;
 
 type Update = NonNullable<FunctionReturnType<typeof api.cloudDashboards.pull>>[number];
-type ListedDashboard = NonNullable<FunctionReturnType<typeof api.cloudDashboards.list>>[number];
 
 /**
  * Keep the team's Cloud dashboards in sync with Cloud until the returned function is called. Only one window per
@@ -45,8 +44,10 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 	const incomplete = new Set<string>();
 	/** Dashboards Cloud asked this device to replace with a snapshot, see `cloudDashboards.push` */
 	const compactDue = new Set<string>();
+	/** Dashboards this device had every update of when it last pulled, until it learns of one it missed */
+	const caughtUp = new Set<string>();
 	const compacting = new Set<string>();
-	let listed = new Map<string, ListedDashboard>();
+	let listed = new Set<string>();
 	let pushTimer: ReturnType<typeof setTimeout> | undefined;
 
 	/** Tasks for one dashboard run one at a time, so a pull and a push never see each other half done */
@@ -108,9 +109,15 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 	async function receive(id: string, after: number, updates: Update[]): Promise<void> {
 		const pending = incoming.get(id);
 		const last = updates.at(-1);
-		if ((pending?.pulledSeq ?? getSyncState(id)?.pulledSeq ?? 0) !== after || !last) {
+		if ((pending?.pulledSeq ?? getSyncState(id)?.pulledSeq ?? 0) !== after) {
 			return;
 		}
+		if (!last) {
+			caughtUp.add(id);
+			maybeCompact(id);
+			return;
+		}
+		caughtUp.delete(id);
 		const bytes = await decodeAll(id, updates);
 		const doc = pending?.doc ?? getDoc(id).doc;
 		try {
@@ -137,7 +144,6 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 			});
 		}
 		watchPull(id);
-		maybeCompact(id);
 	}
 
 	function finishIncoming(id: string, { doc, pulledSeq }: { doc: LoroDoc; pulledSeq: number }): void {
@@ -159,15 +165,15 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 		idsStore.set((ids) => (ids.includes(id) ? ids : [...ids, id]));
 	}
 
-	/** Upload local changes, or a snapshot replacing the updates through `replacesThrough` */
-	async function push(id: string, replacesThrough?: number): Promise<void> {
+	/** Upload local changes, or with `replace`, a snapshot replacing every update this device imported */
+	async function push(id: string, replace = false): Promise<void> {
 		if (!isLocal(id) || incoming.has(id)) {
 			return;
 		}
 		const state = getSyncState(id);
 		const { doc } = getDoc(id);
 		const version = doc.oplogVersion();
-		const from = replacesThrough === undefined && state?.pushed !== undefined ? decodeVersion(state.pushed) : undefined;
+		const from = !replace && state?.pushed !== undefined ? decodeVersion(state.pushed) : undefined;
 		if (from && (version.compare(from) ?? 1) <= 0) {
 			return;
 		}
@@ -179,7 +185,7 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 			dashboardId: id,
 			...(await codec.encode(`dashboard:${id}`, bytes)),
 			// A snapshot includes every update this device imported, so it can replace them
-			replacesThrough: snapshot && !incomplete.has(id) ? (replacesThrough ?? state?.pulledSeq ?? 0) : undefined,
+			replacesThrough: snapshot && !incomplete.has(id) ? (state?.pulledSeq ?? 0) : undefined,
 		});
 		const pulledSeq = getSyncState(id)?.pulledSeq ?? 0;
 		setSyncState(id, {
@@ -189,6 +195,9 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 			// Skip downloading this upload again unless others uploaded in between
 			pulledSeq: seq === pulledSeq + 1 ? seq : pulledSeq,
 		});
+		if (seq !== pulledSeq + 1) {
+			caughtUp.delete(id);
+		}
 		if (compact) {
 			compactDue.add(id);
 		} else {
@@ -215,21 +224,19 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 
 	/** Replace a dashboard's updates with a snapshot when Cloud asked for one, once this device has all of them */
 	function maybeCompact(id: string): void {
-		const info = listed.get(id);
-		const caughtUp = info !== undefined && isLocal(id) && getSyncState(id)?.pulledSeq === info.seq;
-		if (!caughtUp || !compactDue.has(id) || incomplete.has(id) || compacting.has(id)) {
+		if (!isLocal(id) || !caughtUp.has(id) || !compactDue.has(id) || incomplete.has(id) || compacting.has(id)) {
 			return;
 		}
 		compacting.add(id);
-		void enqueue(id, () => push(id, info.seq))
+		void enqueue(id, () => push(id, true))
 			.catch(() => undefined)
 			.finally(() => {
 				compacting.delete(id);
 			});
 	}
 
-	function handleList(dashboards: ListedDashboard[]): void {
-		listed = new Map(dashboards.map((dashboard) => [dashboard.dashboardId, dashboard]));
+	function handleList(ids: string[]): void {
+		listed = new Set(ids);
 		// Replacing a team secret nobody had deleted the team's Cloud dashboards, so copies from before it upload again,
 		// see the team-secret spec's nobody has the team secret
 		for (const id of idsStore.get()) {
@@ -239,9 +246,8 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 				schedulePush(0);
 			}
 		}
-		for (const { dashboardId: id } of dashboards) {
+		for (const id of ids) {
 			watchPull(id);
-			maybeCompact(id);
 		}
 	}
 
@@ -262,7 +268,7 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 		try {
 			const dashboards = listWatch.localQueryResult();
 			if (dashboards) {
-				handleList(dashboards);
+				handleList(dashboards.map(({ dashboardId }) => dashboardId));
 			}
 		} catch {
 			// Retried on the next update
@@ -275,7 +281,7 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 	const unsubscribeConnection = client.subscribeToConnectionState(({ isWebSocketConnected }) => {
 		if (isWebSocketConnected && !wasConnected) {
 			schedulePush(0);
-			handleList([...listed.values()]);
+			handleList([...listed]);
 		}
 		wasConnected = isWebSocketConnected;
 	});

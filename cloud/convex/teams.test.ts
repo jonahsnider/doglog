@@ -301,7 +301,7 @@ test('dashboard updates are ordered per team, gated on membership, and replaced 
 		member.client.mutation(api.cloudDashboards.push, update(2, { membershipId: memberMembership })),
 	).resolves.toEqual({ seq: 2, compact: false });
 	await expect(admin.client.mutation(api.cloudDashboards.push, update(3))).resolves.toEqual({ seq: 3, compact: false });
-	await expect(member.client.query(api.cloudDashboards.list)).resolves.toEqual([{ dashboardId, seq: 3 }]);
+	await expect(member.client.query(api.cloudDashboards.list)).resolves.toEqual([{ dashboardId }]);
 	await expect(t.query(api.cloudDashboards.linkPreview, { dashboardId })).resolves.toEqual({
 		name: 'Robodogs',
 	});
@@ -314,7 +314,7 @@ test('dashboard updates are ordered per team, gated on membership, and replaced 
 		[3, null, 3],
 	]);
 
-	// A snapshot that missed update 3 keeps it and doesn't count as compacted
+	// A snapshot that missed update 3 keeps it
 	await admin.client.mutation(api.cloudDashboards.push, update(4, { replacesThrough: 2 }));
 	const pulledAfterMissed = await member.client.query(api.cloudDashboards.pull, { dashboardId, after: 0 });
 	expect(pulledAfterMissed?.map(({ seq }) => seq)).toEqual([3, 4]);
@@ -322,7 +322,7 @@ test('dashboard updates are ordered per team, gated on membership, and replaced 
 	const compacted = await member.client.query(api.cloudDashboards.pull, { dashboardId, after: 0 });
 	expect(compacted?.map(({ seq }) => seq)).toEqual([5]);
 
-	// The upload that brings it to 50 updates since that snapshot asks for another, until one replaces them
+	// The upload that brings it to 50 updates after its oldest asks for a snapshot, until one replaces enough of them
 	for (let seq = 6; seq < 55; seq++) {
 		await expect(admin.client.mutation(api.cloudDashboards.push, update(seq))).resolves.toEqual({
 			seq,
@@ -333,7 +333,7 @@ test('dashboard updates are ordered per team, gated on membership, and replaced 
 		seq: 55,
 		compact: true,
 	});
-	await expect(admin.client.mutation(api.cloudDashboards.push, update(56, { replacesThrough: 54 }))).resolves.toEqual({
+	await expect(admin.client.mutation(api.cloudDashboards.push, update(56, { replacesThrough: 5 }))).resolves.toEqual({
 		seq: 56,
 		compact: true,
 	});
@@ -425,8 +425,8 @@ test('turning on end-to-end encryption replaces every dashboard and the storage,
 	await expect(member.client.query(api.teams.getMine)).resolves.toMatchObject({ epoch: 1, secretCheck });
 	await expect(member.client.query(api.storage.get)).resolves.toEqual(turnOn.storage);
 	await expect(member.client.query(api.cloudDashboards.list)).resolves.toEqual([
-		{ dashboardId: 'first', seq: 3 },
-		{ dashboardId: 'second', seq: 2 },
+		{ dashboardId: 'first' },
+		{ dashboardId: 'second' },
 	]);
 	const pulled = await member.client.query(api.cloudDashboards.pull, { dashboardId: 'first', after: 0 });
 	expect(pulled?.map(({ seq, iv }) => [seq, iv?.byteLength])).toEqual([[3, 12]]);

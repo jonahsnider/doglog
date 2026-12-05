@@ -8,12 +8,17 @@ import { getMembership } from './teams';
 export const maxUpdateLength = 900_000;
 const maxReplaced = 1000;
 const pullLimit = 100;
-/** Ask for a snapshot once this many updates have built up since the last one */
+/** Ask for a snapshot once a dashboard keeps this many updates after its oldest */
 const compactAfter = 50;
 
 async function getCallerMembership(ctx: QueryCtx) {
 	const userId = await getAuthUserId(ctx);
 	return userId ? getMembership(ctx.db, userId) : null;
+}
+
+/** A dashboard's updates in order. Its latest seq is the last one's, there's no counter to update. */
+function getUpdates(db: DatabaseReader, id: Id<'cloudDashboards'>) {
+	return db.query('dashboardUpdates').withIndex('by_dashboard_and_seq', (q) => q.eq('dashboardId', id));
 }
 
 function getDashboard(db: DatabaseReader, teamId: Id<'teams'>, dashboardId: string) {
@@ -52,7 +57,7 @@ export const list = query({
 			.query('cloudDashboards')
 			.withIndex('by_team_and_dashboard', (q) => q.eq('teamId', membership.teamId))
 			.collect();
-		return dashboards.map(({ dashboardId, seq }) => ({ dashboardId, seq }));
+		return dashboards.map(({ dashboardId }) => ({ dashboardId }));
 	},
 });
 
@@ -118,24 +123,21 @@ export const push = mutation({
 		const team = await checkUpload(ctx, membershipId, epoch);
 		checkUpdate(team, iv, data);
 		const teamId = team._id;
-		const existing = await getDashboard(ctx.db, teamId, dashboardId);
-		const previous = existing?.seq ?? 0;
-		const seq = previous + 1;
-		const id = existing?._id ?? (await ctx.db.insert('cloudDashboards', { teamId, dashboardId, seq }));
-		let compacted = false;
+		// The dashboard's row only changes when it's shared or deleted, so `list` doesn't rerun for every edit
+		const id =
+			(await getDashboard(ctx.db, teamId, dashboardId))?._id ??
+			(await ctx.db.insert('cloudDashboards', { teamId, dashboardId }));
+		const seq = ((await getUpdates(ctx.db, id).order('desc').first())?.seq ?? 0) + 1;
 		if (replacesThrough !== undefined) {
 			const replaced = await ctx.db
 				.query('dashboardUpdates')
 				.withIndex('by_dashboard_and_seq', (q) => q.eq('dashboardId', id).lte('seq', replacesThrough))
-				.take(maxReplaced + 1);
-			await Promise.all(replaced.slice(0, maxReplaced).map((update) => ctx.db.delete('dashboardUpdates', update._id)));
-			// Only a snapshot that includes every earlier update can stand in for them
-			compacted = replacesThrough === previous && replaced.length <= maxReplaced;
+				.take(maxReplaced);
+			await Promise.all(replaced.map((update) => ctx.db.delete('dashboardUpdates', update._id)));
 		}
-		await ctx.db.patch('cloudDashboards', id, compacted ? { seq, compactedSeq: seq } : { seq });
 		await ctx.db.insert('dashboardUpdates', { dashboardId: id, seq, iv, data });
-		const compactedSeq = compacted ? seq : (existing?.compactedSeq ?? 0);
-		return { seq, compact: seq - compactedSeq >= compactAfter };
+		const first = await getUpdates(ctx.db, id).first();
+		return { seq, compact: seq - (first?.seq ?? seq) >= compactAfter };
 	},
 });
 
@@ -153,34 +155,32 @@ export async function replaceTeamDashboards(
 		.withIndex('by_team_and_dashboard', (q) => q.eq('teamId', team._id))
 		.collect();
 	const byId = new Map(replacements.map((replacement) => [replacement.dashboardId, replacement]));
-	if (
-		byId.size !== dashboards.length ||
-		dashboards.some(({ dashboardId, seq }) => byId.get(dashboardId)?.seq !== seq)
-	) {
+	if (byId.size !== dashboards.length) {
 		throw new ConvexError('Your team’s dashboards changed. Try again.');
 	}
 	for (const dashboard of dashboards) {
-		const { iv, data } = byId.get(dashboard.dashboardId)!;
-		checkUpdate(team, iv, data);
-		const updates = ctx.db
-			.query('dashboardUpdates')
-			.withIndex('by_dashboard_and_seq', (q) => q.eq('dashboardId', dashboard._id));
-		for await (const update of updates) {
+		const replacement = byId.get(dashboard.dashboardId);
+		const last = await getUpdates(ctx.db, dashboard._id).order('desc').first();
+		if (replacement === undefined || replacement.seq !== (last?.seq ?? 0)) {
+			throw new ConvexError('Your team’s dashboards changed. Try again.');
+		}
+		checkUpdate(team, replacement.iv, replacement.data);
+		for await (const update of getUpdates(ctx.db, dashboard._id)) {
 			await ctx.db.delete('dashboardUpdates', update._id);
 		}
-		const seq = dashboard.seq + 1;
-		await ctx.db.patch('cloudDashboards', dashboard._id, { seq, compactedSeq: seq });
-		await ctx.db.insert('dashboardUpdates', { dashboardId: dashboard._id, seq, iv, data });
+		await ctx.db.insert('dashboardUpdates', {
+			dashboardId: dashboard._id,
+			seq: replacement.seq + 1,
+			iv: replacement.iv,
+			data: replacement.data,
+		});
 	}
 }
 
 export async function deleteTeamDashboards(ctx: MutationCtx, teamId: Id<'teams'>) {
 	const dashboards = ctx.db.query('cloudDashboards').withIndex('by_team_and_dashboard', (q) => q.eq('teamId', teamId));
 	for await (const dashboard of dashboards) {
-		const updates = ctx.db
-			.query('dashboardUpdates')
-			.withIndex('by_dashboard_and_seq', (q) => q.eq('dashboardId', dashboard._id));
-		for await (const update of updates) {
+		for await (const update of getUpdates(ctx.db, dashboard._id)) {
 			await ctx.db.delete('dashboardUpdates', update._id);
 		}
 		await ctx.db.delete('cloudDashboards', dashboard._id);

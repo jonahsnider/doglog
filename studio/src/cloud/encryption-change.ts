@@ -43,12 +43,10 @@ async function changeTo(client: ConvexReactClient, team: Team, current: TeamCode
 	const next = secret === null ? plainCodec(epoch) : await secretCodec(team.id, secret, epoch);
 	const listed = (await client.query(api.cloudDashboards.list, {})) ?? [];
 	const dashboards = await Promise.all(
-		listed.map(async ({ dashboardId, seq }) => {
-			const read = await readDashboard(client, current, dashboardId);
-			if (read.seq !== seq) {
-				throw new Error('Your team’s dashboards changed. Try again.');
-			}
-			const { iv, data } = await next.encode(`dashboard:${dashboardId}`, read.snapshot);
+		listed.map(async ({ dashboardId }) => {
+			// Cloud refuses the change if the dashboard changed since
+			const { snapshot, seq } = await readDashboard(client, current, dashboardId);
+			const { iv, data } = await next.encode(`dashboard:${dashboardId}`, snapshot);
 			return { dashboardId, seq, iv, data };
 		}),
 	);
