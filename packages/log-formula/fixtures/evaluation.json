@@ -318,6 +318,124 @@
 		"outputUnit": "V"
 	},
 	{
+		"name": "count",
+		"formula": "count(Intake.HasPiece)",
+		"types": {
+			"/Intake/HasPiece": "boolean"
+		},
+		"inputs": {
+			"/Intake/HasPiece": [
+				[0, 1],
+				[100000, 1],
+				[200000, 0],
+				[300000, 1],
+				[400000, null],
+				[500000, 1],
+				[600000, 0],
+				[1700000, 1]
+			]
+		},
+		"output": [
+			[0, 1],
+			[100000, 1],
+			[200000, 1],
+			[300000, 2],
+			[400000, null],
+			[500000, 2],
+			[600000, 2],
+			[1700000, 3]
+		],
+		"outputUnit": ""
+	},
+	{
+		"name": "time-of-each-time",
+		"formula": "time(Shooter.State == \"SCORE\")",
+		"types": {
+			"/Shooter/State": "string"
+		},
+		"inputs": {
+			"/Shooter/State": [
+				[0, "IDLE"],
+				[500000, "SCORE"],
+				[1000000, "SCORE"],
+				[1300000, "IDLE"],
+				[2000000, "SCORE"],
+				[2200000, "IDLE"],
+				[3000000, "IDLE"]
+			]
+		},
+		"output": [
+			[0, 0],
+			[500000, 0],
+			[1000000, 0.5],
+			[1300000, 0.8],
+			[2000000, 0],
+			[2200000, 0.2],
+			[3000000, 0.2]
+		],
+		"outputUnit": "s"
+	},
+	{
+		"name": "total-time",
+		"formula": "total_time(Shooter.State == \"SCORE\")",
+		"types": {
+			"/Shooter/State": "string"
+		},
+		"inputs": {
+			"/Shooter/State": [
+				[0, "IDLE"],
+				[500000, "SCORE"],
+				[1000000, "SCORE"],
+				[1300000, "IDLE"],
+				[2000000, "SCORE"],
+				[2200000, "IDLE"],
+				[3000000, "IDLE"]
+			]
+		},
+		"output": [
+			[0, 0],
+			[500000, 0],
+			[1000000, 0.5],
+			[1300000, 0.8],
+			[2000000, 0.8],
+			[2200000, 1],
+			[3000000, 1]
+		],
+		"outputUnit": "s"
+	},
+	{
+		"name": "time-holds-rare-values-and-skips-gaps",
+		"formula": "time(DS.enabled)",
+		"types": {
+			"/DS/enabled": "boolean"
+		},
+		"options": {
+			"gaps": [
+				{
+					"start": 1200000,
+					"end": 1500000
+				}
+			]
+		},
+		"inputs": {
+			"/DS/enabled": [
+				[0, 1],
+				[1000000, 1],
+				[2000000, 1],
+				[2500000, 0],
+				[3000000, 1]
+			]
+		},
+		"output": [
+			[0, 0],
+			[1000000, 1],
+			[2000000, 1],
+			[2500000, 1.5],
+			[3000000, 0]
+		],
+		"outputUnit": "s"
+	},
+	{
 		"name": "string-escapes",
 		"formula": "Driver.Note == \"say \\\"hi\\\" \\\\o/\"",
 		"types": {
@@ -758,6 +876,17 @@
 				"code": "undefined-name",
 				"from": 0,
 				"to": 8
+			}
+		]
+	},
+	{
+		"name": "count-needs-a-condition",
+		"formula": "count(Shooter.Speed)",
+		"errors": [
+			{
+				"code": "type",
+				"from": 0,
+				"to": 20
 			}
 		]
 	},

@@ -60,6 +60,24 @@ Like `integral`, a value counts from its time until the argument's next value.
   functions over. A window reaches back past them to earlier values.
 - `maxGap` doesn't apply, so values logged rarely or only when they change still count until the next one.
 
+## Conditions over time
+
+`count`, `time`, and `total_time` read the times a condition was true. Like `integral`, a value counts from its time
+until the argument's next value.
+
+| Function                | First value                  | Each later value                                                                     |
+| ----------------------- | ---------------------------- | ------------------------------------------------------------------------------------ |
+| `count(condition)`      | `1` when true, otherwise `0` | Adds `1` each time `condition` changes from false to true                            |
+| `time(condition)`       | `0`                          | Seconds since `condition` became true, then that time's length until it's true again |
+| `total_time(condition)` | `0`                          | Adds the seconds `condition` was true                                                |
+
+- `time` keeps a time's length after it ends, so `time(Shooter.State == "SCORE")` is how long the latest score took.
+  To check how long a condition has been true right now, also check the condition, ex.
+  `Motor.Stalled && time(Motor.Stalled) > 0.5[s]`.
+- `maxGap` doesn't apply, so values logged only when they change count until the next one.
+- Gaps the caller passes in `gaps`, undefined values, and time outside `ranges` don't count, but don't start these
+  functions over. A condition that's true on both sides of a gap is the same time, and isn't counted again.
+
 ## Incremental evaluation
 
 `sync()` calculates values for new samples and keeps earlier output. Inputs must only grow.

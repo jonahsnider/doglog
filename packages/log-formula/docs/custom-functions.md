@@ -40,6 +40,7 @@ turning left then right adds up instead of cancelling.
      unit, like `min()`.
    - `constants` lists the indexes of arguments that can't use entries, ex. `[1]` for a window's length.
    - `booleans` lists the indexes of arguments that can be true or false, passed as `1` or `0` without a unit.
+     `conditions` lists the ones that must be.
    - `step` gets each value's time (µs) and arguments, and returns the result. Values are in base units: `m`, `kg`,
      `s`, `A`, `K`, and `rad`. Values with an unknown unit are passed as they are.
    - `reset` is called at each [gap](evaluation.md#gaps). With `ignoresMaxGap: true`, only the caller's gaps and

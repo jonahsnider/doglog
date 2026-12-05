@@ -159,6 +159,7 @@ function typedSignature(fn: FormulaFunction): HTMLElement {
 		.map((parameter) => parameter.trim())
 		.filter((parameter) => parameter !== '');
 	const booleans = new Set(fn.booleans);
+	const conditions = new Set(fn.conditions);
 	add(fn.name, 'function');
 	add('(');
 	for (const [index, parameter] of parameters.entries()) {
@@ -168,7 +169,15 @@ function typedSignature(fn: FormulaFunction): HTMLElement {
 		const rest = parameter === '…';
 		add(rest ? '...rest' : parameter, 'parameter');
 		add(': ');
-		add(rest ? 'number[]' : booleans.has(index) ? 'number | boolean' : 'number', 'type');
+		let type = 'number';
+		if (rest) {
+			type = 'number[]';
+		} else if (conditions.has(index)) {
+			type = 'boolean';
+		} else if (booleans.has(index)) {
+			type = 'number | boolean';
+		}
+		add(type, 'type');
 	}
 	add('): ');
 	add(fn.result ?? 'number', 'type');

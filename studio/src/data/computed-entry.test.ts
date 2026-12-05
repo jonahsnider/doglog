@@ -123,6 +123,28 @@ describe('computed entries', () => {
 		expect(ready.metadata).toEqual(formula);
 	});
 
+	test('logged strings compare with text, including samples that arrive live', () => {
+		const data = new DataSet(() => {});
+		const state = data.addEntry('/Shooter/State', 'string');
+		data.addEntry('/Shooter/ScoreTime', 'string', formulas('time(Shooter.State == "SCORE")'), formula);
+		data.addSample(state, 0, 'SCORE');
+		data.addSample(state, 500_000, 'SCORE');
+
+		const scoreTime = computed(data, '/Shooter/ScoreTime');
+		expect(scoreTime.metadata).toEqual({ ...formula, unit: 's' });
+		expect(valuesOf(scoreTime.samples)).toEqual([
+			[0, 0],
+			[500_000, 0.5],
+		]);
+
+		data.addSample(state, 800_000, 'IDLE');
+		data.addSample(state, 1_000_000, 'SCORE');
+		expect(valuesOf(scoreTime.samples).slice(2)).toEqual([
+			[800_000, 0.8],
+			[1_000_000, 0],
+		]);
+	});
+
 	test('fields of WPILib structs are in their units', () => {
 		const data = new DataSet(() => {});
 		data.addStructSchema('Pose2d', parseStructSpecification('Translation2d translation;Rotation2d rotation'));

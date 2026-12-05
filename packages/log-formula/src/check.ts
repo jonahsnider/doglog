@@ -320,9 +320,17 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 			);
 		}
 		const args = expression.arguments.map(visit);
+		const either = (index: number) => definition.booleans?.includes(index) === true;
+		const condition = (index: number) => definition.conditions?.includes(index) === true;
 		expectType(
-			args.filter((_, index) => !definition.booleans?.includes(index)),
+			args.filter((_, index) => !either(index) && !condition(index)),
 			'number',
+			expression,
+			`passed to ${definition.name}()`,
+		);
+		expectType(
+			args.filter((_, index) => condition(index)),
+			'boolean',
 			expression,
 			`passed to ${definition.name}()`,
 		);

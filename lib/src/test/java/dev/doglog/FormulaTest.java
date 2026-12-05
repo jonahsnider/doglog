@@ -2,6 +2,7 @@ package dev.doglog;
 
 import static dev.doglog.Formula.abs;
 import static dev.doglog.Formula.avgOverTime;
+import static dev.doglog.Formula.count;
 import static dev.doglog.Formula.derivative;
 import static dev.doglog.Formula.entry;
 import static dev.doglog.Formula.integral;
@@ -9,6 +10,8 @@ import static dev.doglog.Formula.maxOverTime;
 import static dev.doglog.Formula.min;
 import static dev.doglog.Formula.minOverTime;
 import static dev.doglog.Formula.of;
+import static dev.doglog.Formula.time;
+import static dev.doglog.Formula.totalTime;
 import static dev.doglog.Formula.unwrap;
 import static dev.doglog.Formula.wrap;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +39,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 class FormulaTest {
+  private enum ShooterState {
+    SCORE
+  }
+
   /** A formula or condition for each case in the shared fixtures without errors, by its name. */
   private static final Map<String, Object> BUILDERS =
       Map.ofEntries(
@@ -62,6 +69,12 @@ class FormulaTest {
               "max-over-time-includes-the-current-value", maxOverTime(entry("Motor/Current"))),
           Map.entry(
               "min-over-time-window", minOverTime(entry("Battery/Voltage"), Milliseconds.of(150))),
+          Map.entry("count", count(Condition.entry("Intake/HasPiece"))),
+          Map.entry(
+              "time-of-each-time",
+              time(Condition.entryEquals("Shooter/State", ShooterState.SCORE))),
+          Map.entry("total-time", totalTime(Condition.entryEquals("Shooter/State", "SCORE"))),
+          Map.entry("time-holds-rare-values-and-skips-gaps", time(Condition.entry("DS/enabled"))),
           Map.entry("string-escapes", Condition.entryEquals("Driver/Note", "say \"hi\" \\o/")),
           Map.entry("division-by-zero", entry("A").div(entry("B"))),
           Map.entry("unwrap", unwrap(entry("Gyro/Yaw", Degrees))),

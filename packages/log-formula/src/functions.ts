@@ -20,6 +20,8 @@ export type FormulaFunction = {
 	readonly constants?: readonly number[];
 	/** Indexes of arguments that can be true or false, passed as 1 or 0 without a unit */
 	readonly booleans?: readonly number[];
+	/** Indexes of arguments that must be true or false, passed as 1 or 0 without a unit */
+	readonly conditions?: readonly number[];
 	/**
 	 * The result's unit from the arguments' units, `undefined` when unknown, or a message saying why they don't work.
 	 * Defaults to the first argument's unit.
@@ -238,6 +240,43 @@ const extreme =
 		};
 	};
 
+/**
+ * Seconds a condition was true, each time it became true when `eachTime` or since the start otherwise. A true value
+ * counts until the next one, see `docs/evaluation.md#conditions-over-time`.
+ */
+function timeTrue({ name, description }: { name: string; description: string }, eachTime: boolean): FormulaFunction {
+	return {
+		name,
+		signature: `${name}(condition)`,
+		description,
+		arguments: 1,
+		conditions: [0],
+		unit: () => second,
+		ignoresMaxGap: true,
+		create: () => {
+			let total = 0;
+			// Kept through gaps so a condition that's true on both sides is the same time, without its time
+			let previous: { time: number | undefined; value: number } | undefined;
+			return {
+				step: (time, [value], context: TimeContext) => {
+					if (previous?.value === 1 && previous.time !== undefined) {
+						total += context.secondsInRanges(previous.time, time);
+					} else if (eachTime && value === 1 && previous?.value !== 1) {
+						total = 0;
+					}
+					previous = { time, value: value! };
+					return total;
+				},
+				reset: () => {
+					if (previous !== undefined) {
+						previous = { time: undefined, value: previous.value };
+					}
+				},
+			};
+		},
+	};
+}
+
 /** Functions every formula can use, see `docs/language.md` */
 export const builtInFunctions: readonly FormulaFunction[] = [
 	map('abs', ([x]) => Math.abs(x!), { signature: 'abs(x)', description: 'Absolute value' }),
@@ -389,4 +428,33 @@ export const builtInFunctions: readonly FormulaFunction[] = [
 	overTime({ name: 'avg_over_time', description: 'Average', booleans: [0] }, average),
 	overTime({ name: 'min_over_time', description: 'Smallest value' }, extreme(false)),
 	overTime({ name: 'max_over_time', description: 'Largest value' }, extreme(true)),
+	{
+		name: 'count',
+		signature: 'count(condition)',
+		description: 'How many times the condition became true',
+		arguments: 1,
+		conditions: [0],
+		unit: () => noUnit,
+		// Values logged only when they change still count
+		ignoresMaxGap: true,
+		create: () => {
+			// Kept through gaps, so a condition that's true on both sides isn't counted again
+			let previous = 0;
+			let total = 0;
+			return {
+				step: (_time, [value]) => {
+					if (value === 1 && previous === 0) {
+						total++;
+					}
+					previous = value!;
+					return total;
+				},
+			};
+		},
+	},
+	timeTrue(
+		{ name: 'time', description: 'Seconds the condition was true the latest time, counting up while it is' },
+		true,
+	),
+	timeTrue({ name: 'total_time', description: 'Seconds the condition was true since the start' }, false),
 ];

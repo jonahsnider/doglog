@@ -98,12 +98,15 @@ DogLog.computed(
 | `minOverTime`, `maxOverTime`                                        | Smallest or largest value since the start                                                             |
 | Any of these with a window, ex. `avgOverTime(value, Seconds.of(2))` | The same over the last window                                                                         |
 | `isNear(other, tolerance)`                                          | Whether two values are less than `tolerance` apart                                                    |
+| `count(condition)`                                                  | How many times a `Condition` became true, ex. game pieces intaken                                     |
+| `time(condition)`                                                   | Seconds a `Condition` was true the latest time, counting up while it's true                           |
+| `totalTime(condition)`                                              | Seconds a `Condition` was true since the start                                                        |
 
 ## How values are calculated
 
 - A computed entry has a value each time one of its inputs is logged, once every input has been logged. Inputs hold their latest value between samples.
 - `derivative` and `integral` start over after a gap longer than 0.5 s, or a disconnect in a live session.
-- `avgOverTime`, `minOverTime`, and `maxOverTime` skip disconnects instead of starting over, and count a value until the next sample however long that is, so entries logged only when they change work. With a window, they have no value until a full window of samples was logged.
+- `count`, `time`, `totalTime`, `avgOverTime`, `minOverTime`, and `maxOverTime` skip disconnects instead of starting over, and count a value until the next sample however long that is, so entries logged only when they change work. With a window, they have no value until a full window of samples was logged.
 - Undefined results, like dividing by zero, have no value, and graphs break the line there. A condition keeps its previous value until it's defined again.
 - Computed entries can use other computed entries.
 

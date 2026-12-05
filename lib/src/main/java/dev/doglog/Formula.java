@@ -103,6 +103,14 @@ public final class Formula {
     return call("cos", angle);
   }
 
+  /**
+   * How many times the condition became true, ex. game pieces intaken. It counts 1 when the
+   * condition is true at its first value.
+   */
+  public static Formula count(Condition condition) {
+    return call("count", new Formula(condition.toString(), ATOM));
+  }
+
   /** 0 when the value is within {@code width} of 0, otherwise the value. */
   public static Formula deadband(Formula value, Formula width) {
     return call("deadband", value, width);
@@ -231,6 +239,20 @@ public final class Formula {
   /** The square root, its unit's powers are halved. */
   public static Formula sqrt(Formula value) {
     return call("sqrt", value);
+  }
+
+  /**
+   * The seconds the condition was true the latest time, counting up while it is and keeping that
+   * time's length after it ends, ex. {@code time(Condition.entryEquals("Shooter/State",
+   * ShooterState.SCORE))} for how long scoring took.
+   */
+  public static Formula time(Condition condition) {
+    return call("time", new Formula(condition.toString(), ATOM));
+  }
+
+  /** The seconds the condition was true since the first value, ex. time spent defending. */
+  public static Formula totalTime(Condition condition) {
+    return call("total_time", new Formula(condition.toString(), ATOM));
   }
 
   /** An angle that keeps counting past a full turn instead of wrapping, ex. a gyro's heading. */

@@ -109,6 +109,37 @@ Logged string entries, ex. a state machine's state, MAY be a formula's inputs, a
 - **AND** `/Shooter/State` was logged as `IDLE`, `SCORE`, then `IDLE`
 - **THEN** `/Shooter/Scoring` is false, true, then false
 
+### Requirement: Conditions over time
+
+`count(condition)` SHALL be how many times a true or false value became true, counting a true first value. `time(condition)` SHALL be the seconds it was true the latest time, counting up while it's true and keeping that length after it ends, and `total_time(condition)` SHALL be the seconds it was true since the start.
+
+#### Scenario: Counting events
+
+- **GIVEN** `/Intake/Pieces` has the formula `count(Intake.HasPiece)`
+- **AND** `/Intake/HasPiece` was logged as true, false, true, false, and true
+- **THEN** `/Intake/Pieces` is 1, 1, 2, 2, and 3
+
+#### Scenario: How long each time took
+
+- **GIVEN** `/Shooter/ScoreTime` has the formula `time(Shooter.State == "SCORE")`
+- **AND** `/Shooter/State` was logged as `SCORE` at 0.5 s, `IDLE` at 1.3 s, `SCORE` at 2 s, and `IDLE` at 2.2 s
+- **THEN** `/Shooter/ScoreTime` is 0 at 0.5 s, 0.8 s at 1.3 s, 0 at 2 s, and 0.2 s at 2.2 s
+
+#### Scenario: Total time
+
+- **GIVEN** `/Shooter/ScoringTotal` has the formula `total_time(Shooter.State == "SCORE")` with the same `/Shooter/State`
+- **THEN** `/Shooter/ScoringTotal` is 0.8 s at 2 s and 1 s at 2.2 s
+
+### Requirement: Conditions across gaps
+
+`count`, `time`, and `total_time` MUST count a value until the input's next sample however long that takes, so inputs logged only when they change work. Disconnects MUST NOT count, and MUST NOT start these functions over, so a condition that's true on both sides of one isn't counted again.
+
+#### Scenario: Enabled across a disconnect
+
+- **GIVEN** `/DS/EnabledTime` has the formula `time(DS.enabled)`
+- **AND** `/DS/enabled` was logged true at 0 s, 1 s, and 2 s, with a disconnect from 1.2 s to 1.5 s
+- **THEN** `/DS/EnabledTime` is 1 s at 1 s and 2 s, since the time until the disconnect isn't counted after it
+
 ### Requirement: Undefined results
 
 When a formula's result is undefined, ex. dividing by zero, the computed entry's value at that time SHALL be `NaN` instead of `0` or its previous value. Graphs MUST break the line at any value that isn't finite, logged or computed, until the next value.

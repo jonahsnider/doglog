@@ -119,6 +119,7 @@ export type FormulaFunction = {
     readonly sameDimension?: boolean;
     readonly constants?: readonly number[];
     readonly booleans?: readonly number[];
+    readonly conditions?: readonly number[];
     readonly unit?: (units: readonly (Unit | undefined)[]) => Unit | undefined | string;
     readonly result?: ValueType;
 } & ({

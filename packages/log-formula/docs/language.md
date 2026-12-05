@@ -92,6 +92,8 @@ ignore case and plurals, and `per` means `/`.
 | `^`                                               | A power without a unit, an integer number when the base has a unit | Each power multiplied            |
 | `sqrt`                                            | Even powers                                                        | Each power halved                |
 | `integral`, `derivative`                          | Any                                                                | Multiplied or divided by `s`     |
+| `time`, `total_time`                              | True or false                                                      | `s`                              |
+| `count`                                           | True or false                                                      | None                             |
 | `avg_over_time`, `min_over_time`, `max_over_time` | Any, and a window of time                                          | The first argument's             |
 | `sin`, `cos`                                      | An angle                                                           | None                             |
 | `atan2`                                           | Same dimension                                                     | `rad`                            |
@@ -128,7 +130,8 @@ Comparisons, `&&`, `||`, `!`, and `near` give true or false, as do entries the c
 result is true or false has no unit.
 
 - `&&`, `||`, and `!` only take true or false values, and arithmetic, comparisons other than `==` and `!=`, and
-  functions other than these only take numbers. `avg_over_time` also takes true or false, as `1` or `0`.
+  functions other than these only take numbers. `avg_over_time` also takes true or false, as `1` or `0`, and `count`,
+  `time`, and `total_time` only take true or false.
 - `==` and `!=` compare two numbers, two booleans, or two strings, so `!=` on booleans is exclusive or.
 - `==` is exact. Use `near(a, b, tolerance)` to compare measured values.
 - A missing value makes the result missing, even when the other side of `&&` or `||` decides it.
@@ -141,34 +144,37 @@ Strings are entries the caller says are strings, ex. a state machine's state, an
 be compared with `==` and `!=`, which match exactly, including case. A formula's result can't be a string.
 
 ```text
-Shooter.State == "SCORE"
+time(Shooter.State == "SCORE")
 ```
 
 ## Functions
 
-| Function                                               | Result                                                                                |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `abs(x)`                                               | Absolute value                                                                        |
-| `sign(x)`                                              | `-1`, `0`, or `1`                                                                     |
-| `sqrt(x)`                                              | Square root, undefined below `0`                                                      |
-| `floor(x)`, `ceil(x)`                                  | Rounded down or up                                                                    |
-| `round(x)`                                             | Rounded to the nearest integer, halves away from `0`                                  |
-| `min(a, b, …)`                                         | Smallest of two or more values                                                        |
-| `max(a, b, …)`                                         | Largest of two or more values                                                         |
-| `clamp(x, low, high)`                                  | `x` limited to `low` through `high`, undefined when `low` > `high`                    |
-| `deadband(x, width)`                                   | `0` when `abs(x)` ≤ `width`, otherwise `x`                                            |
-| `near(a, b, tolerance)`                                | Whether `abs(a - b)` < `tolerance`, undefined when `tolerance` < `0`                  |
-| `hypot(a, b, …)`                                       | Square root of the sum of squares                                                     |
-| `sin(angle)`, `cos(angle)`                             | Sine and cosine                                                                       |
-| `atan2(y, x)`                                          | Angle of the point `(x, y)`                                                           |
-| `wrap(angle)`                                          | The same angle in [-180°, 180°)                                                       |
-| `unwrap(angle)`                                        | The angle without jumps at ±180°                                                      |
-| `derivative(x)`                                        | Rate of change, see [Evaluation](evaluation.md#change-over-time)                      |
-| `integral(x)`                                          | Running total over time, see [Evaluation](evaluation.md#change-over-time)             |
-| `avg_over_time(x)`                                     | Average since the start, see [Evaluation](evaluation.md#over-time)                    |
-| `avg_over_time(x, window)`                             | Average over the last `window`, ex. `2[s]`, see [Evaluation](evaluation.md#over-time) |
-| `min_over_time(x)`, `max_over_time(x)`                 | Smallest or largest value since the start                                             |
-| `min_over_time(x, window)`, `max_over_time(x, window)` | Smallest or largest value over the last `window`                                      |
+| Function                                               | Result                                                                                       |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `abs(x)`                                               | Absolute value                                                                               |
+| `sign(x)`                                              | `-1`, `0`, or `1`                                                                            |
+| `sqrt(x)`                                              | Square root, undefined below `0`                                                             |
+| `floor(x)`, `ceil(x)`                                  | Rounded down or up                                                                           |
+| `round(x)`                                             | Rounded to the nearest integer, halves away from `0`                                         |
+| `min(a, b, …)`                                         | Smallest of two or more values                                                               |
+| `max(a, b, …)`                                         | Largest of two or more values                                                                |
+| `clamp(x, low, high)`                                  | `x` limited to `low` through `high`, undefined when `low` > `high`                           |
+| `deadband(x, width)`                                   | `0` when `abs(x)` ≤ `width`, otherwise `x`                                                   |
+| `near(a, b, tolerance)`                                | Whether `abs(a - b)` < `tolerance`, undefined when `tolerance` < `0`                         |
+| `hypot(a, b, …)`                                       | Square root of the sum of squares                                                            |
+| `sin(angle)`, `cos(angle)`                             | Sine and cosine                                                                              |
+| `atan2(y, x)`                                          | Angle of the point `(x, y)`                                                                  |
+| `wrap(angle)`                                          | The same angle in [-180°, 180°)                                                              |
+| `unwrap(angle)`                                        | The angle without jumps at ±180°                                                             |
+| `derivative(x)`                                        | Rate of change, see [Evaluation](evaluation.md#change-over-time)                             |
+| `integral(x)`                                          | Running total over time, see [Evaluation](evaluation.md#change-over-time)                    |
+| `avg_over_time(x)`                                     | Average since the start, see [Evaluation](evaluation.md#over-time)                           |
+| `avg_over_time(x, window)`                             | Average over the last `window`, ex. `2[s]`, see [Evaluation](evaluation.md#over-time)        |
+| `min_over_time(x)`, `max_over_time(x)`                 | Smallest or largest value since the start                                                    |
+| `min_over_time(x, window)`, `max_over_time(x, window)` | Smallest or largest value over the last `window`                                             |
+| `count(condition)`                                     | How many times `condition` became true, see [Evaluation](evaluation.md#conditions-over-time) |
+| `time(condition)`                                      | Seconds `condition` was true the latest time, counting up while it is                        |
+| `total_time(condition)`                                | Seconds `condition` was true since the start                                                 |
 
 Apps can add functions, see [Add a custom function](custom-functions.md). Logged formulas only use the functions above.
 
