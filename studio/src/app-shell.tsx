@@ -34,7 +34,7 @@ function AppShell() {
  * In the desktop app it also sets up the window the way `main.tsx` and `settings.ts` would, then shows and reveals it
  * once the shell paints, see `window_state.rs`.
  */
-function applySavedLayout(shell: HTMLElement, desktop: boolean, stripPageClass: string, mobileQuery: string): void {
+function applySavedLayout(shell: HTMLElement, desktop: boolean, mobileQuery: string): void {
 	// oxlint-disable-next-line unicorn/consistent-function-scoping -- The page runs this function's source on its own
 	const read = (key: string): unknown => {
 		try {
@@ -43,8 +43,7 @@ function applySavedLayout(shell: HTMLElement, desktop: boolean, stripPageClass: 
 			return null;
 		}
 	};
-	const collapsed = read('sidebar-collapsed') === true;
-	if (collapsed) {
+	if (read('sidebar-collapsed') === true) {
 		shell.dataset['sidebarCollapsed'] = '';
 	}
 	// Dashboards and Tuning have the entry browser at the end, or its rail when it's closed. `/` opens a dashboard.
@@ -68,13 +67,6 @@ function applySavedLayout(shell: HTMLElement, desktop: boolean, stripPageClass: 
 	if (nativeBackdrop) {
 		root.dataset['nativeBackdrop'] = '';
 	}
-	// The traffic lights get a strip across the top when the sidebar is collapsed, see `useTitleBarStrip()`. Windows
-	// don't open in fullscreen, which hides them.
-	const page = shell.querySelector<HTMLElement>('[data-app-shell-page]')!;
-	if (collapsed && navigator.userAgent.includes('Mac')) {
-		page.className = stripPageClass;
-	}
-
 	const internals = window['__TAURI_INTERNALS__'];
 	const dark = root.classList.contains('dark');
 	// The native backdrop is tinted with colors `settings.ts` saved, without them it would change color once the app
@@ -125,8 +117,7 @@ const shellCss = `
 /** The shell's markup, placed after `#root`, and its stylesheet: the shell's parts, the app's theme, and the default palette */
 export function renderAppShell(): { html: string; css: string } {
 	const { component } = generateThemeCSS(studioTheme);
-	const stripPageClass = stylex.props(frameStyles.main, frameStyles.page, frameStyles.belowStripPage).className ?? '';
-	const args = [STUDIO_DESKTOP, stripPageClass, mobileLayoutQuery].map((arg) => JSON.stringify(arg)).join(',');
+	const args = [STUDIO_DESKTOP, mobileLayoutQuery].map((arg) => JSON.stringify(arg)).join(',');
 	return {
 		html: `${renderToStaticMarkup(<AppShell />)}<script>(${applySavedLayout.toString()})(document.currentScript.previousElementSibling,${args})</script>`,
 		// In the lowest layer, so the saved palette the head script adds, which has no layer, takes precedence

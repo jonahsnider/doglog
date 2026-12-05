@@ -39,7 +39,6 @@ Studio SHALL paint the shape of its frame, the sidebar and page containers witho
 - **GIVEN** the user collapsed the sidebar
 - **WHEN** they open Studio
 - **THEN** the first paint already has the narrow sidebar
-- **AND** in the macOS app, the page is already below the title bar's strip
 
 #### Scenario: Reduced motion
 

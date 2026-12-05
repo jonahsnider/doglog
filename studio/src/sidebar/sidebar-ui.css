@@ -132,8 +132,8 @@
 	display: none;
 }
 
-/* Room for the title bar above the sidebar, which is in the window's strip instead when it has one. The items stay where they are in the rail below the strip, so they don't move when the sidebar expands. */
-:is([data-sidebar='header'][data-below-title-bar], [data-animation='enter-strip'] [data-sidebar='header']) {
+/* Room for the title bar above the sidebar */
+[data-sidebar='header'][data-below-title-bar] {
 	padding-block-start: 3.125rem;
 }
 

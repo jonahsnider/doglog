@@ -25,6 +25,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 - The app sits on a darker frame (`--color-background-body`) where panes/pages are cards on it, separated by gaps instead of divider lines
   - Panes are bordered `Card`s, and pages use the same border and shadow
   - The sidebars and timeline sit directly on the frame
+  - On macOS with the sidebar collapsed, the top left pane or page is notched around the window controls and title bar buttons, which sit on the frame (see `app-sidebar.css`)
   - A page built around a 3D view lets the view fill the page and floats its panels over it as cards (`--shadow-low`), only as tall as their content
   - In the phone layout, pages and panes fill the screen below the top bar instead, without a gap or rounded corners, reaching the screen's sides in landscape while their content stays out of the safe areas
   - Phone top bar has page navigation, similar to a dashboard's pane tabs

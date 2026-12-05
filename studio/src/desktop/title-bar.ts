@@ -1,7 +1,7 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
-import { sidebarAnimationStore, sidebarCollapsedStore } from '@/sidebar/sidebar';
+import { sidebarCollapsedStore } from '@/sidebar/sidebar';
 
 /** Whether the macOS window controls are drawn over the app instead of a title bar, see `titleBarStyle` in `tauri.conf.json` */
 export const overlayTitleBar = STUDIO_DESKTOP && navigator.userAgent.includes('Mac');
@@ -25,11 +25,10 @@ export function useTrafficLights(): boolean {
 }
 
 /**
- * Whether the traffic lights and the buttons after them get a strip across the top of the window, since they're wider than the collapsed sidebar.
- * It stays while the sidebar expands, so the main area moves up after the sidebar is out of its way instead of under the title bar.
+ * Whether the traffic lights and the buttons after them are over the top left of the main area, since they're wider
+ * than the collapsed sidebar. The header there makes room for them, see `data-title-bar-inset` in `app-sidebar.css`.
  */
-export function useTitleBarStrip(): boolean {
+export function useTitleBarOverlay(): boolean {
 	const sidebarCollapsed = useSelector(sidebarCollapsedStore);
-	const sidebarAnimation = useSelector(sidebarAnimationStore);
-	return useTrafficLights() && (sidebarCollapsed || sidebarAnimation === 'expand');
+	return useTrafficLights() && sidebarCollapsed;
 }

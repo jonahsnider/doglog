@@ -22,7 +22,8 @@ export function UtilityPage({ title, actions, children }: { title: string; actio
 		<Layout
 			contentWidth={896}
 			header={
-				<LayoutHeader {...dragRegion} hasDivider>
+				// Leaves room for the macOS title bar, see `app-sidebar.css`
+				<LayoutHeader {...dragRegion} data-title-bar-inset="centered" hasDivider>
 					<HStack vAlign="center" wrap="wrap" gap={2}>
 						<StackItem size="fill">
 							<Heading level={1}>{title}</Heading>

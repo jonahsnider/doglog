@@ -1,7 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { useTitleBarStrip, useTrafficLights } from '@/desktop/title-bar';
 import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
 import { useMotionTransition } from '@/lib/motion';
 import { MobileAppSidebar } from '@/sidebar/mobile-app-sidebar';
@@ -41,8 +40,6 @@ function DesktopAppSidebar() {
 	const contentRef = useRef<HTMLDivElement>(null);
 	const railCopyRef = useRef<HTMLDivElement>(null);
 	const iconOnly = collapsed && !peeking;
-	const strip = useTitleBarStrip();
-	const trafficLights = useTrafficLights();
 	const animation = useSelector(sidebarAnimationStore);
 	// Collapsing is expanding in reverse: the sidebar keeps its full layout while it shrinks, clipped like when it expands,
 	// and only shows icons once it's done. Peeking ends the same way, but slides out at its full width instead of shrinking.
@@ -81,7 +78,7 @@ function DesktopAppSidebar() {
 		cancelPeek();
 		sidebarPeekingStore.set(false);
 		setAnimated(animate);
-		toggleSidebarCollapsed(animate, trafficLights);
+		toggleSidebarCollapsed(animate);
 	};
 
 	const peek = () => {
@@ -192,7 +189,6 @@ function DesktopAppSidebar() {
 				ref={containerRef}
 				data-sidebar-frame=""
 				data-collapsed={collapsed ? '' : undefined}
-				data-strip={strip ? '' : undefined}
 				data-animation={animation}
 			>
 				<TitleBar collapsed={collapsed} iconOnly={iconOnly} onToggle={() => toggle(!reduceMotion)} />
@@ -217,13 +213,7 @@ function DesktopAppSidebar() {
 				>
 					<div data-sidebar-surface="" />
 					<div ref={contentRef} data-sidebar-content="">
-						<SidebarItems
-							// Leaves room for the title bar, which is above the sidebar when it has its own strip
-							belowTitleBar={!strip}
-							expanded={!iconLayout}
-							closing={iconOnly && !iconLayout}
-							onShow={peek}
-						/>
+						<SidebarItems belowTitleBar expanded={!iconLayout} closing={iconOnly && !iconLayout} onShow={peek} />
 					</div>
 				</div>
 				<div ref={railCopyRef} aria-hidden inert data-sidebar="rail-copy" data-collapsible="icon" />

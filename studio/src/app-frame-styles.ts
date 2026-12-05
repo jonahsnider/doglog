@@ -7,7 +7,6 @@ export const frameStyles = stylex.create({
 	frame: {
 		'--sidebar-width': '17.25rem',
 		'--sidebar-width-icon': '2.625rem',
-		'--title-bar-strip-offset': '2.25rem',
 		display: 'flex',
 		flexDirection: 'column',
 		height: '100svh',
@@ -83,12 +82,5 @@ export const frameStyles = stylex.create({
 		borderWidth: 0,
 		borderRadius: 0,
 		boxShadow: 'none',
-	},
-	// Below the title bar's strip, lined up with the rail
-	belowStripPanes: {
-		marginTop: 'var(--title-bar-strip-offset)',
-	},
-	belowStripPage: {
-		marginTop: 'calc(var(--title-bar-strip-offset) + 0.375rem)',
 	},
 });

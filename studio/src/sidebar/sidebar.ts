@@ -22,47 +22,42 @@ export function subscribeSidebarToggle(listener: () => void): () => void {
 	return toggleRequestStore.subscribe(listener).unsubscribe;
 }
 
-type SidebarAnimation = 'enter-strip' | 'collapse' | 'expand' | 'leave-strip' | 'peek' | 'unpeek';
+type SidebarAnimation = 'collapse' | 'expand' | 'peek' | 'unpeek';
 
 /**
  * The step playing after the sidebar's toggle is clicked, see `toggleSidebarCollapsed()`, or while the collapsed sidebar
- * starts or stops peeking, see `animateSidebarPeek()`. Collapsing plays expanding's steps in reverse. With the macOS title
- * bar's strip, the main area moves below the strip before the sidebar collapses, and the sidebar expands before the main
- * area moves back up, so the main area goes around the title bar instead of under it.
+ * starts or stops peeking, see `animateSidebarPeek()`.
  */
 export const sidebarAnimationStore = createAtom<SidebarAnimation | undefined>(undefined);
 
-/** Whether `animation` is one of the steps of collapsing or of peeking ending, which keep the sidebar's full layout */
+/** Whether `animation` is collapsing or peeking ending, which keep the sidebar's full layout */
 export function isCollapsing(animation: SidebarAnimation | undefined): boolean {
-	return animation === 'enter-strip' || animation === 'collapse' || animation === 'unpeek';
+	return animation === 'collapse' || animation === 'unpeek';
 }
 
 /** How long the sidebar takes to expand, like its width transition */
 const resizeDuration = duration.fastMax * 1000;
-/** How long the main area takes to move to or from below the title bar's strip */
-const stripDuration = duration.fast * 1000;
 let animationTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** Plays each timed step in order. AppSidebar clears an untimed final step when its width transitions finish. */
-function playSteps(steps: (readonly [SidebarAnimation, number?])[]): void {
+/** Plays a step, which ends after `length`. AppSidebar ends an untimed step when its transitions finish. */
+function playStep(step: SidebarAnimation | undefined, length?: number): void {
 	clearTimeout(animationTimer);
-	const [step, ...rest] = steps;
-	sidebarAnimationStore.set(step?.[0]);
-	if (step?.[1] !== undefined) {
-		animationTimer = setTimeout(() => playSteps(rest), step[1]);
+	sidebarAnimationStore.set(step);
+	if (length !== undefined) {
+		animationTimer = setTimeout(() => sidebarAnimationStore.set(undefined), length);
 	}
 }
 
-/** Collapses or expands the sidebar, in steps when `animate`, which include moving the main area when there's a `strip` */
-export function toggleSidebarCollapsed(animate: boolean, strip: boolean): void {
+/** Collapses or expands the sidebar, animated when `animate` */
+export function toggleSidebarCollapsed(animate: boolean): void {
 	const expanding = sidebarCollapsedStore.get();
 	sidebarCollapsedStore.set(!expanding);
 	if (!animate) {
-		playSteps([]);
+		playStep(undefined);
 	} else if (expanding) {
-		playSteps([['expand', resizeDuration], ...(strip ? [['leave-strip', stripDuration] as const] : [])]);
+		playStep('expand', resizeDuration);
 	} else {
-		playSteps([...(strip ? [['enter-strip', stripDuration] as const] : []), ['collapse']]);
+		playStep('collapse');
 	}
 }
 
@@ -86,5 +81,5 @@ export function copyToRail(railCopy: Element, content: Element, selector?: strin
 
 /** Plays the collapsed sidebar's step for starting to peek over the main area when `shown`, or for stopping */
 export function animateSidebarPeek(shown: boolean): void {
-	playSteps([[shown ? 'peek' : 'unpeek']]);
+	playStep(shown ? 'peek' : 'unpeek');
 }

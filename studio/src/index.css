@@ -155,7 +155,7 @@
 	inherits: true;
 	initial-value: 0;
 }
-/* The title bar above it, without its own strip, is clipped to its edge, past the sidebar toggle. It has its own `--peek`. */
+/* The title bar above it, unless it's over the main area, is clipped to its edge, past the sidebar toggle. It has its own `--peek`. */
 :is([data-animation='peek'], [data-animation='unpeek']) > [data-peek-clip] {
 	clip-path: inset(0 calc(100% - max(var(--sidebar-width-icon), var(--peek) * var(--sidebar-width))) 0 0);
 }

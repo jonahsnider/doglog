@@ -11,25 +11,23 @@ import type { ReactNode } from 'react';
 import { shortcuts } from '@/commands/commands';
 import { goInHistory, type HistoryStep, useCanGoInHistory } from '@/commands/history';
 import { TooltipLabel } from '@/components/tooltip-label';
-import { dragRegion, useTitleBarStrip, useTrafficLights } from '@/desktop/title-bar';
+import { dragRegion, useTitleBarOverlay, useTrafficLights } from '@/desktop/title-bar';
 import { sidebarAnimationStore } from '@/sidebar/sidebar';
 
 const styles = stylex.create({
-	// As far from the icons as they are from each other, since they have padding around them
+	// As far from the icons as they are from each other, since they have padding around them. Kept at its full width, so
+	// it's clipped instead of truncated while it shrinks away.
 	name: {
-		minWidth: 0,
+		display: 'block',
+		width: 'max-content',
 		marginInline: spacingVars['--spacing-1-5'],
-		overflow: 'hidden',
 		fontFamily: typographyVars['--font-family-heading'],
 		fontSize: typeScaleVars['--text-label-size'],
 		fontWeight: fontWeightVars['--font-weight-semibold'],
-		textOverflow: 'ellipsis',
 		whiteSpace: 'nowrap',
 	},
-	// Clipped instead of truncated while the sidebar animates, so the ellipsis doesn't move every frame
-	animating: {
-		flexShrink: 0,
-	},
+	nameClip: { minWidth: 0, overflow: 'hidden' },
+	nameCell: { minWidth: 0 },
 });
 
 function TitleBarButton({
@@ -60,9 +58,25 @@ function HistoryButton({ step }: { step: HistoryStep }) {
 }
 
 /**
+ * The app's name, which fades with the sidebar's labels, see `index.css`. Beside the traffic lights it's covered by
+ * Back and Forward instead while `hidden`, which move over to the toggle, see `app-sidebar.css`.
+ */
+function AppName({ shrinks, hidden }: { shrinks: boolean; hidden: boolean }) {
+	return (
+		<span data-title-bar-name="" aria-hidden={hidden || undefined} {...stylex.props(styles.nameCell)}>
+			<span {...stylex.props(styles.nameClip)}>
+				<span {...stylex.props(styles.name)} data-sidebar-label={shrinks ? undefined : ''}>
+					DogLog Studio
+				</span>
+			</span>
+		</span>
+	);
+}
+
+/**
  * The sidebar toggle at the top of the sidebar, beside the macOS traffic lights, then the app's name and Back and Forward when there's room.
  * It's kept outside the sidebar so the toggle isn't clipped by the collapsed rail, since the traffic lights are wider than it.
- * Then it spans the window in a strip above the rail and the main area, see `useTitleBarStrip()`.
+ * Then it's over the top left of the main area without the app's name, see `useTitleBarOverlay()`.
  */
 export function TitleBar({
 	collapsed,
@@ -75,18 +89,18 @@ export function TitleBar({
 	onToggle: () => void;
 }) {
 	const trafficLights = useTrafficLights();
-	const strip = useTitleBarStrip();
+	const overlay = useTitleBarOverlay();
 	const animating = useSelector(sidebarAnimationStore) !== undefined;
 	const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
 	return (
 		<div
 			{...dragRegion}
 			// Uncovered by the peeking sidebar's edge as it slides, like the rest of it, see `index.css`
-			data-peek-clip={strip ? undefined : ''}
+			data-peek-clip={overlay ? undefined : ''}
 			data-title-bar=""
-			data-strip={strip ? '' : undefined}
+			data-overlay={overlay ? '' : undefined}
 			data-traffic-lights={trafficLights ? '' : undefined}
-			data-icon-only={iconOnly && !strip ? '' : undefined}
+			data-icon-only={iconOnly && !overlay ? '' : undefined}
 			data-peek={collapsed && !iconOnly ? '' : undefined}
 		>
 			<TitleBarButton
@@ -96,16 +110,7 @@ export function TitleBar({
 				icon={<PanelLeftIcon />}
 				onClick={onToggle}
 			/>
-			{(!iconOnly || strip || animating) && (
-				// The sidebar and the strip are wide enough for it beside the traffic lights and buttons
-				<span
-					{...stylex.props(styles.name, animating && styles.animating)}
-					// Fades with the sidebar's labels, unless the strip keeps it, see `index.css`
-					data-sidebar-label={strip ? undefined : ''}
-				>
-					DogLog Studio
-				</span>
-			)}
+			{(!iconOnly || trafficLights || animating) && <AppName shrinks={trafficLights} hidden={overlay} />}
 			{trafficLights && (
 				<>
 					<HistoryButton step={-1} />

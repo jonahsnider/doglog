@@ -16,39 +16,95 @@
 	&[data-animation] {
 		transition: inline-size calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move);
 	}
-	/* macOS animates the main area's visible bounds instead of the space reserved here. */
-	[data-sidebar-layout] & {
-		inline-size: var(--sidebar-layout-width);
-		transition: none;
+}
+
+[data-app-frame] {
+	/* The title bar beside the traffic lights without the app's name: the toggle, Back, and Forward */
+	--title-bar-overlay-width: calc(5.5625rem + 3 * var(--size-element-sm) + 2 * var(--spacing-0-5) + var(--spacing-2));
+	/* How far it reaches past the rail and the gap into the main area's top left pane or page */
+	--title-bar-notch-width: calc(var(--title-bar-overlay-width) - var(--sidebar-width-icon) - 0.375rem);
+}
+/*
+ * On macOS, panes and pages resize with the sidebar, but what's in them keeps the collapsed layout's size until the
+ * sidebar settles, clipped by them, see `useSidebarLayout()`. Laying widgets out again on every frame stalls WebKit.
+ */
+[data-sidebar-motion] {
+	& [data-pane-id] {
+		overflow: clip;
+	}
+	& [data-sidebar-frozen] {
+		contain: strict;
 	}
 }
 
-[data-sidebar-layout='expanded'] {
-	--sidebar-layout-width: var(--sidebar-width);
+/*
+ * The pane or page in the main area's top left has a notch cut out of its corner for the title bar while the sidebar is
+ * collapsed, so the traffic lights and buttons are on the window's backdrop instead of over it. Its background is the
+ * border's color with the surface inset by the border over it, both cut by the same shape, so the border goes around
+ * the notch. The notch grows and shrinks with the title bar's width over it while the sidebar animates.
+ */
+[data-title-bar-notches] [data-title-bar-notch] {
+	--notch-radius: min(var(--radius-element), var(--title-bar-notch) / 2);
+	/* Down to the bottom of the title bar, past the gap above the pane or page */
+	--notch-height: calc(2.625rem - 0.375rem);
+	/* The notch, with rounded corners, everything else extends past the edges to keep the shadow */
+	--notch-shape: shape(
+		from calc(var(--title-bar-notch) + var(--notch-radius)) -100vmax,
+		hline to calc(100% + 100vmax),
+		vline to calc(100% + 100vmax),
+		hline to -100vmax,
+		vline to calc(var(--notch-height) + var(--notch-radius)),
+		hline to 0,
+		arc to var(--notch-radius) var(--notch-height) of var(--notch-radius) cw,
+		hline to calc(var(--title-bar-notch) - var(--notch-radius)),
+		arc to var(--title-bar-notch) calc(var(--notch-height) - var(--notch-radius)) of var(--notch-radius) ccw,
+		vline to var(--notch-radius),
+		arc to calc(var(--title-bar-notch) + var(--notch-radius)) 0 of var(--notch-radius) cw,
+		close
+	);
+
+	/* Like a border, which is over the surface */
+	background: linear-gradient(var(--color-border), var(--color-border)) var(--color-background-surface);
+	border-color: transparent;
+	clip-path: var(--notch-shape);
+
+	&::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		border-radius: calc(var(--radius-element) - var(--border-width));
+		background-color: var(--color-background-surface);
+		clip-path: var(--notch-shape);
+		pointer-events: none;
+	}
 }
-[data-sidebar-layout='collapsed'] {
-	--sidebar-layout-width: var(--sidebar-width-icon);
+[data-title-bar-overlay] [data-title-bar-notch] {
+	--title-bar-notch: var(--title-bar-notch-width);
 }
-/* Resolve the lengths to pixels for the main area's scale calculation. */
-@property --sidebar-width-change {
+[data-sidebar-motion]:is([data-title-bar-notch]),
+[data-sidebar-motion] [data-title-bar-notch] {
+	transition: --title-bar-notch calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move);
+}
+@property --title-bar-notch {
 	syntax: '<length>';
 	inherits: false;
 	initial-value: 0px;
 }
-@property --title-bar-strip-offset {
-	syntax: '<length>';
-	inherits: true;
-	initial-value: 0px;
-}
-[data-sidebar-motion] {
-	--sidebar-width-change: calc(var(--sidebar-width) - var(--sidebar-width-icon));
 
-	transform-origin: right bottom;
-	transition: scale calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move);
+/* The header in the notched corner starts after it, moving with it while the sidebar animates */
+[data-title-bar-overlay] [data-title-bar-inset] {
+	padding-inline-start: calc(var(--title-bar-notch-width) + var(--spacing-2));
 
-	&:is([data-sidebar-motion='enter-strip'], [data-sidebar-motion='leave-strip']) {
-		transition-duration: calc(var(--duration-fast) * var(--motion-scale));
+	/* A centered header keeps lined up with the content below it, only narrow windows bring its title past the notch */
+	&[data-title-bar-inset='centered'] {
+		padding-inline-end: calc(var(--title-bar-notch-width) + var(--spacing-2));
 	}
+}
+[data-sidebar-motion] [data-title-bar-inset] {
+	transition-property: padding-inline-start, padding-inline-end;
+	transition-duration: calc(var(--duration-fast-max) * var(--motion-scale));
+	transition-timing-function: var(--ease-move);
 }
 
 [data-sidebar-frame] > [data-sidebar='sidebar'] {
@@ -72,10 +128,6 @@
 	transition-duration: calc(var(--duration-fast-max) * var(--motion-scale));
 	transition-timing-function: var(--ease-move);
 
-	/* Below the title bar's strip, lined up with the main area's panes and pages, which have a gap above them */
-	[data-strip] > & {
-		inset-block-start: 2.625rem;
-	}
 	&[data-icon-only] {
 		inline-size: var(--sidebar-width-icon);
 	}
@@ -100,11 +152,6 @@
 	/* The footer takes up the gap below it, so its icons stay where they are in the rail */
 	:is(&[data-peeking], [data-animation='unpeek'] > &) [data-sidebar='footer'] {
 		padding-block-end: calc(var(--spacing-2) - 0.375rem);
-	}
-	/* Stays put until the main area is below the strip, then collapses */
-	[data-animation='enter-strip'] > & {
-		inset-block-start: 0;
-		inline-size: var(--sidebar-width);
 	}
 	/* Toggling with the keyboard skips the animation */
 	&[data-instant] {
@@ -161,9 +208,6 @@
 	visibility: hidden;
 	pointer-events: none;
 
-	[data-strip] > & {
-		inset-block-start: 2.625rem;
-	}
 	[data-peeking] ~ &,
 	[data-animation='unpeek'] > & {
 		visibility: visible;
@@ -208,12 +252,29 @@
 	&[data-peek] {
 		--peek: 1;
 	}
-	/* Spans the window in its own strip, see `useTitleBarStrip()` */
-	&[data-strip] {
-		inline-size: 100vw;
+	/* Over the main area without the app's name, see `useTitleBarOverlay()` */
+	&[data-overlay] {
+		inline-size: var(--title-bar-overlay-width);
 	}
 	:is([data-animation='collapse'], [data-animation='expand']) > & {
 		transition-property: inline-size;
+	}
+}
+/* Shrinks away beside the traffic lights while the title bar is over the main area, see `TitleBar` */
+[data-title-bar-name] {
+	display: grid;
+	grid-template-columns: 1fr;
+
+	/* Takes up its gap to Back too */
+	[data-overlay] > & {
+		grid-template-columns: 0fr;
+		margin-inline-end: calc(-1 * var(--spacing-0-5));
+	}
+	/* The name stays put, uncovered or covered as Back and Forward move */
+	:is([data-animation='collapse'], [data-animation='expand']) > [data-title-bar] > & {
+		transition:
+			grid-template-columns calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move),
+			margin-inline-end calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move);
 	}
 }
 

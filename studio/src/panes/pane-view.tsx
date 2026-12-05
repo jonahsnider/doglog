@@ -52,7 +52,7 @@ import { usePaneDrag } from '@/panes/drag';
 import { usePaneSwipeArea } from '@/panes/pane-swipe';
 import { bindingMenuItems } from '@/panes/binding-menu';
 import { widgetMenuItems } from '@/panes/widget-menu';
-import { type Pane, type PaneNode, setPaneWidget, type SplitDirection } from '@/panes/layout';
+import { firstPane, type Pane, type PaneNode, setPaneWidget, type SplitDirection } from '@/panes/layout';
 import { getWidgetType, widgetTypes } from '@/widgets/registry';
 import { PanePresence } from '@/sharing/presence-avatars';
 import { initialOptions, optionValues } from '@/widgets/options';
@@ -76,6 +76,7 @@ const bindingIdAt = (target: EventTarget) =>
 const styles = stylex.create({
 	// The pane and the menu wrapping it fill its place in the layout
 	fill: { width: '100%', height: '100%' },
+	dropArea: { position: 'relative' },
 	pane: {
 		position: 'relative',
 		display: 'flex',
@@ -108,6 +109,11 @@ const styles = stylex.create({
 	content: { flex: 1, minHeight: 0 },
 	unknown: { padding: spacingVars['--spacing-3'] },
 });
+
+/** Whether the pane is in the dashboard's top left, where it's notched for the macOS title bar, see `app-sidebar.css` */
+function topLeft(paneId: string, layout: PaneNode, zoomFillingPaneId: string | undefined): '' | undefined {
+	return paneId === (zoomFillingPaneId ?? firstPane(layout).id) ? '' : undefined;
+}
 
 export function PaneView({
 	dashboardId,
@@ -217,7 +223,7 @@ export function PaneView({
 			label="Pane actions"
 			disabled={exporting}
 			onOpenChange={onMenuOpenChange}
-			triggerXstyle={styles.fill}
+			triggerXstyle={[styles.fill, styles.dropArea]}
 		>
 			<Card
 				ref={dropRef}
@@ -225,6 +231,7 @@ export function PaneView({
 				xstyle={[styles.fill, styles.pane, isDragging && styles.dragged]}
 				// Lets `addDashboardWidget()` pick a split direction from the pane's size
 				data-pane-id={pane.id}
+				data-title-bar-notch={topLeft(pane.id, dashboardLayout, zoomFillingPaneId)}
 				data-zoom-filling={pane.id === zoomFillingPaneId || undefined}
 				// Capturing, so clicks that widgets handle themselves still focus the pane, right-clicks included
 				onPointerDownCapture={(event) => focus(event.target)}
@@ -252,6 +259,7 @@ export function PaneView({
 						{...dragRegion}
 						{...stylex.props(styles.header, editing && styles.editing)}
 						data-pane-header
+						data-title-bar-inset={topLeft(pane.id, dashboardLayout, zoomFillingPaneId)}
 						// Middle-clicking the header closes the pane, like a browser tab
 						onAuxClick={(event) => {
 							if (event.button === 1 && closable) {
@@ -310,7 +318,8 @@ export function PaneView({
 							}
 						/>
 					</div>
-					<div {...stylex.props(styles.content)}>
+					{/* Keeps its size while the macOS sidebar animates, see `useSidebarLayout()` */}
+					<div data-pane-content="" {...stylex.props(styles.content)}>
 						{widget === undefined ? (
 							<AddWidgetPrompt paneId={pane.id} onAdd={setWidget} focused={focused} />
 						) : type ? (
@@ -327,9 +336,10 @@ export function PaneView({
 							</Text>
 						)}
 					</div>
-					{isDropTarget && <PaneDropIndicator layout={dashboardLayout} paneId={pane.id} />}
 				</PaneInteractedContext>
 			</Card>
+			{/* Beside the pane, so it isn't cut by the notch for the macOS title bar */}
+			{isDropTarget && <PaneDropIndicator layout={dashboardLayout} paneId={pane.id} />}
 		</AppContextMenu>
 	);
 }

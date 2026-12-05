@@ -44,7 +44,8 @@ export function EditorHeader({
 	preparing: boolean;
 }) {
 	return (
-		<div {...dragRegion} {...stylex.props(styles.header)}>
+		// Leaves room for the macOS title bar, see `app-sidebar.css`
+		<div {...dragRegion} data-title-bar-inset {...stylex.props(styles.header)}>
 			<h1 {...stylex.props(styles.title)}>Robot editor</h1>
 			<Selector
 				label="Robot"

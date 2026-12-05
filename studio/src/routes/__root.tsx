@@ -3,7 +3,7 @@ import * as stylex from '@stylexjs/stylex';
 import { Outlet, createRootRoute, useMatches } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import FileQuestionMarkIcon from 'lucide-react/icons/file-question-mark';
 import { frameStyles as styles } from '@/app-frame-styles';
 import { useGlobalShortcuts } from '@/commands/app-commands';
@@ -102,37 +102,92 @@ function BottomBar() {
 	);
 }
 
-/** Keeps the macOS main area at its last settled size while its visible bounds follow the sidebar and title bar. */
-function useSidebarLayout() {
+/**
+ * Freezes what's in the panes or the page at the collapsed layout's size, the wider one, see `app-sidebar.css`. Starting
+ * to collapse lays the main area out collapsed for a moment to measure it, then starts the sidebar's frame from expanded.
+ */
+function freezeContent(main: HTMLElement, panes: boolean, collapsing: boolean): void {
+	const frame = main.parentElement!.querySelector<HTMLElement>('[data-sidebar-frame]')!;
+	// The entry browser keeps its pixel width, which its panel group only sets once it sees the resize, so it's pinned
+	// while measuring and the panel beside it takes the rest
+	const pinned = collapsing
+		? [...main.querySelectorAll<HTMLElement>('[data-panel]:not(:has([data-pane-content]))')].flatMap((panel) =>
+				[...panel.parentElement!.querySelectorAll<HTMLElement>(':scope > [data-panel]')].map(
+					(element) =>
+						[
+							element,
+							element.style.flex,
+							element === panel ? `0 0 ${panel.getBoundingClientRect().width}px` : '1 1 0px',
+						] as const,
+				),
+			)
+		: [];
+	for (const [panel, , flex] of pinned) {
+		panel.style.flex = flex;
+	}
+	if (collapsing) {
+		frame.style.transition = 'none';
+	}
+	// Measured before any are frozen, so they're laid out once
+	const sizes = [...main.querySelectorAll<HTMLElement>(panes ? '[data-pane-content]' : ':scope > *')].map(
+		(element) => [element, element.getBoundingClientRect()] as const,
+	);
+	for (const [element, { width, height }] of sizes) {
+		if (width > 0) {
+			element.dataset['sidebarFrozen'] = '';
+			element.style.cssText += `width: ${width}px; height: ${height}px;`;
+		}
+	}
+	for (const [panel, flex] of pinned) {
+		panel.style.flex = flex;
+	}
+	if (collapsing) {
+		frame.style.inlineSize = 'var(--sidebar-width)';
+		frame.getBoundingClientRect();
+		frame.style.removeProperty('inline-size');
+		frame.style.removeProperty('transition');
+	}
+}
+
+function unfreezeContent(main: HTMLElement): void {
+	for (const element of main.querySelectorAll<HTMLElement>('[data-sidebar-frozen]')) {
+		delete element.dataset['sidebarFrozen'];
+		element.style.removeProperty('width');
+		element.style.removeProperty('height');
+	}
+}
+
+/**
+ * The macOS main area resizes with the sidebar while what's in it keeps one size, so widgets are laid out again once,
+ * when collapsing starts or expanding ends. Laying them out again on every frame stalls WebKit.
+ */
+function useSidebarLayout(panes: boolean) {
 	const trafficLights = useTrafficLights();
 	const animation = useSelector(sidebarAnimationStore);
 	const collapsed = useSelector(sidebarCollapsedStore);
-	const motion = overlayTitleBar && animation !== 'peek' && animation !== 'unpeek' ? animation : undefined;
-	const [layoutCollapsed, setLayoutCollapsed] = useState(collapsed);
-	if (!motion && layoutCollapsed !== collapsed) {
-		setLayoutCollapsed(collapsed);
-	}
-	const layoutStrip = trafficLights && layoutCollapsed;
+	const motion = overlayTitleBar && (animation === 'collapse' || animation === 'expand') ? animation : undefined;
 	const mainRef = useRef<HTMLElement>(null);
+	const moving = useRef(false);
 	useLayoutEffect(() => {
 		const main = mainRef.current!;
 		if (!motion) {
-			main.style.removeProperty('scale');
-			return;
+			unfreezeContent(main);
+		} else if (!moving.current) {
+			// Toggling again partway through keeps the sizes, which are the collapsed layout's either way
+			freezeContent(main, panes, motion === 'collapse');
 		}
-		// Move only the visible bounds until the last step ends; resizing the panes on every frame stalls WebKit.
-		const style = getComputedStyle(main);
-		const widthChange = Number(motion === 'collapse') - Number(layoutCollapsed);
-		const heightChange = Number(layoutStrip) - Number(trafficLights && motion !== 'leave-strip');
-		const widthShift = Number(style.getPropertyValue('--sidebar-width-change').replace('px', ''));
-		const heightShift = Number(style.getPropertyValue('--title-bar-strip-offset').replace('px', ''));
-		const x = 1 + (widthChange * widthShift) / (main.offsetWidth || 1);
-		const y = 1 + (heightChange * heightShift) / (main.offsetHeight || 1);
-		main.style.scale = `${x} ${y}`;
-	}, [layoutCollapsed, layoutStrip, motion, trafficLights]);
+		moving.current = motion !== undefined;
+	}, [motion, panes]);
 
-	const layout = overlayTitleBar ? (layoutCollapsed ? 'collapsed' : 'expanded') : undefined;
-	return { layout, layoutStrip, mainRef, motion };
+	return {
+		body: {
+			// The title bar is over the main area once collapsed, and the notch for it stays while expanding shrinks it away
+			'data-title-bar-overlay': trafficLights && collapsed ? '' : undefined,
+			'data-title-bar-notches': trafficLights && (collapsed || motion !== undefined) ? '' : undefined,
+		},
+		// Pages are in the top left, dashboards and Tuning notch their top left pane
+		main: { ref: mainRef, 'data-sidebar-motion': motion, 'data-title-bar-notch': panes ? undefined : '' },
+	};
 }
 
 function RootLayout() {
@@ -144,7 +199,7 @@ function RootLayout() {
 	const dashboard = route === '/dashboards/$dashboardId';
 	// Dashboards and Tuning lay out their own panes and entry browser on the frame, other pages are one container
 	const panes = dashboard || route === '/tuning';
-	const { layout, layoutStrip, mainRef, motion } = useSidebarLayout();
+	const sidebarLayout = useSidebarLayout(panes);
 	const exporting = useVideoExport() !== undefined;
 	const mobile = useMobileLayout();
 	const pageSwipe = useSwipeToOpen(
@@ -167,17 +222,15 @@ function RootLayout() {
 							data-app-frame=""
 							{...stylex.props(styles.frame, mobile && styles.mobileFrame, !STUDIO_DESKTOP && styles.webFrame)}
 						>
-							<div data-sidebar-layout={layout} {...stylex.props(styles.body, mobile && styles.mobileBody)}>
+							<div {...sidebarLayout.body} {...stylex.props(styles.body, mobile && styles.mobileBody)}>
 								<SidebarSlot inert={exporting} mobile={mobile} hasEntryBrowser={panes} />
 								<main
-									ref={mainRef}
-									data-sidebar-motion={motion}
+									{...sidebarLayout.main}
 									{...pageSwipe}
 									{...stylex.props(
 										styles.main,
 										!panes && styles.page,
 										mobile && (panes ? styles.mobilePanes : styles.mobilePage),
-										layoutStrip && (panes ? styles.belowStripPanes : styles.belowStripPage),
 									)}
 								>
 									<Outlet />

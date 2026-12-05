@@ -354,7 +354,7 @@ Outside the phone layout, users SHALL be able to collapse the sidebar to a narro
 - **WHEN** the user collapses the sidebar
 - **THEN** it shrinks to an icon-only rail
 - **AND** the dashboard area grows to use the freed space as the sidebar shrinks, without passing under the app's name above the sidebar
-- **AND** on macOS, where the window controls get a strip across the top of the window while the sidebar is collapsed, the dashboard area moves below the strip before the sidebar shrinks, and back up after it expands
+- **AND** the dashboard area only changes width, including on macOS where the window controls stay in its top left corner
 - **AND** collapsing animates like expanding in reverse: labels fade and are clipped as the sidebar shrinks, and the layout switches to icons only after it reaches the rail width
 - **AND** the toggle stays at the top, with a tooltip reading "Expand sidebar"
 
@@ -513,7 +513,7 @@ Like a browser, Back and Forward SHALL move through the pages the user visited i
 
 ### Requirement: macOS title bar
 
-The macOS desktop app SHALL draw the window controls over the top of the sidebar instead of showing a title bar. The sidebar toggle MUST be shown beside the window controls, along with Back and Forward buttons, and the top of the sidebar MUST be draggable like a title bar. The expanded sidebar MUST be wide enough to show the app's name between the toggle and Back. While the sidebar is collapsed, they MUST be in a strip across the top of the window, since they're wider than the rail.
+The macOS desktop app SHALL draw the window controls over the top of the sidebar instead of showing a title bar. The sidebar toggle MUST be shown beside the window controls, along with Back and Forward buttons, and the top of the sidebar MUST be draggable like a title bar. The expanded sidebar MUST be wide enough to show the app's name between the toggle and Back. While the sidebar is collapsed, they MUST stay in the main area's top left corner without the app's name.
 
 #### Scenario: Sidebar expanded
 
@@ -532,15 +532,17 @@ The macOS desktop app SHALL draw the window controls over the top of the sidebar
 
 - **GIVEN** the user is using the desktop app on macOS
 - **WHEN** the user collapses the sidebar
-- **THEN** the window controls, the sidebar toggle, the app's name, Back, and Forward are shown in a strip across the top of the window
-- **AND** the rail and the main area start below the strip, with their tops lined up
-- **AND** the sidebar's items stay in place when it expands and the strip is removed
+- **THEN** the window controls, the sidebar toggle, Back, and Forward stay at the top left of the window, and the app's name is hidden
+- **AND** the main area keeps its height, and the top left widget or the page has a notch cut out of its corner around them, with its border following the notch, so nothing is drawn under the window controls
+- **AND** the title in that widget's or page's header starts after the notch
+- **AND** while the sidebar collapses or expands, the notch grows or shrinks with them and the title stays just after it, as the app's name shrinks or grows without being truncated
+- **AND** the sidebar's items stay in place when it expands
 
 #### Scenario: Fullscreen
 
 - **GIVEN** the user is using the desktop app on macOS
 - **WHEN** the window is fullscreen
-- **THEN** the space for the window controls is removed, including the strip while the sidebar is collapsed
+- **THEN** the space for the window controls is removed, and the collapsed sidebar's toggle is shown in the rail instead of over the main area
 
 ### Requirement: Context menus
 
