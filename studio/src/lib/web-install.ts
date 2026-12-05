@@ -14,9 +14,19 @@ declare global {
 
 export const webInstallPrompt = createAtom<InstallPromptEvent | undefined>(undefined);
 
+const standaloneQuery = '(display-mode: standalone)';
+
+/** Safari's home screen web apps */
+function isHomeScreenApp(): boolean {
+	return 'standalone' in navigator && navigator.standalone === true;
+}
+
 export function useInstalledWebApp(): boolean {
-	const standalone = useMediaQuery('(display-mode: standalone)');
-	return standalone || ('standalone' in navigator && navigator.standalone === true);
+	return useMediaQuery(standaloneQuery) || isHomeScreenApp();
+}
+
+export function isInstalledWebApp(): boolean {
+	return matchMedia(standaloneQuery).matches || isHomeScreenApp();
 }
 
 /** Capture the event at startup, even if the sidebar has not been opened yet. */

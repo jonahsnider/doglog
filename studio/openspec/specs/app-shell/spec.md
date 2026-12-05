@@ -251,6 +251,40 @@ Selecting a page or dashboard SHALL mark it as the selected sidebar item right a
 - **AND** selecting it then shows it sooner than selecting it without pointing at it first
 - **AND** moving the pointer or focus away discards what was prepared, unless the dashboard was selected
 
+### Requirement: Reopen the last page
+
+Opening the desktop app or installed web app to its start page SHALL show the page or dashboard the user was last on in any of its windows. Only dashboards, Logs, Tuning, the robot editor, Settings, and Cloud MUST be remembered, not pages that act on a link. Visits to the start page from inside Studio MUST still show the first dashboard. The website MUST NOT reopen the last page, and pages visited on it MUST NOT change where the installed web app reopens.
+
+#### Scenario: Reopen Studio on Tuning
+
+- **GIVEN** the user was on Tuning when they closed Studio
+- **WHEN** they open Studio again
+- **THEN** Tuning is shown
+
+#### Scenario: Remembered dashboard was closed
+
+- **GIVEN** the last dashboard the user was on has since been closed
+- **WHEN** they open Studio again
+- **THEN** the first dashboard is shown
+
+#### Scenario: Reopen Studio after an invite link
+
+- **GIVEN** the user opened a Cloud invite link and was still on Cloud when they closed Studio
+- **WHEN** they open Studio again
+- **THEN** Cloud is shown without the invite
+
+#### Scenario: Open the website
+
+- **GIVEN** the user was on Tuning in the website
+- **WHEN** they open the website's root again
+- **THEN** the first dashboard is shown
+
+#### Scenario: Go back to dashboards after reopening
+
+- **GIVEN** Studio reopened to Settings
+- **WHEN** the user selects "Back to dashboards" from a page that wasn't found
+- **THEN** the first dashboard is shown
+
 ### Requirement: Selecting on press
 
 A mouse SHALL select a sidebar page or dashboard when its button is pressed, not when it's released, and dragging a dashboard from that press MUST still reorder it. Presses with a modifier key or another button MUST keep their own meaning, ex. selecting several dashboards or opening the context menu. Touches and pens MUST select on release, so they can still scroll the sidebar, and the keyboard MUST still select with Enter.

@@ -12,6 +12,7 @@ import { setUpAppMenu } from './desktop/app-menu.ts';
 import { trackHistory } from './commands/history.ts';
 import { flushPendingToasts } from './components/toast.tsx';
 import { Toasts } from './components/toasts.tsx';
+import { restoreLastPage, trackLastPage } from './last-page.ts';
 import { handleOpenedLinks } from './lib/studio-links.ts';
 import { startEmbed } from './embed/host.ts';
 import { embedded } from './embed/mode.ts';
@@ -21,7 +22,7 @@ import { isSourceWindow, startSourceWindows } from './desktop/source-windows.ts'
 import { getSources, reopenDevLog, subscribeSource } from './data/source.ts';
 import { reducesMotion } from './lib/motion.ts';
 import { sentryDsn, sentryTunnelPath } from './lib/sentry-config.ts';
-import { trackWebInstallPrompt } from './lib/web-install.ts';
+import { isInstalledWebApp, trackWebInstallPrompt } from './lib/web-install.ts';
 import { syncMediaSession } from './timeline/media-session.ts';
 import { routeTree } from './routeTree.gen.ts';
 import { hasFrostedFrame, hasNativeBackdrop, syncTheme } from './settings.ts';
@@ -147,6 +148,12 @@ if (import.meta.env.DEV && !embedded) {
 	void reopenDevLog();
 }
 
+// Only apps reopen to the last page, the website shares their storage and shouldn't change where they reopen
+const reopensLastPage = !embedded && (STUDIO_DESKTOP || isInstalledWebApp());
+if (reopensLastPage) {
+	restoreLastPage();
+}
+
 // An embed's page stays at `/embed` so reloading it is still an embed
 const router = createRouter({
 	routeTree,
@@ -169,6 +176,9 @@ if (STUDIO_DESKTOP) {
 	startEmbed(router);
 } else {
 	registerWebMcpTools();
+}
+if (reopensLastPage) {
+	trackLastPage(router);
 }
 
 // Only the embed page can be shown in another site's frame, other pages refuse to load in a frame, see the embedding spec.
