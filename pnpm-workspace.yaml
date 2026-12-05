@@ -103,6 +103,7 @@ patchedDependencies:
   react-resizable-panels@4.27.0: patches/react-resizable-panels@4.27.0.patch
   three@0.187.0: patches/three@0.187.0.patch
   torph@0.1.4: patches/torph@0.1.4.patch
+  void@1.13.1: patches/void@1.13.1.patch
 permissions:
   '@tanstack/react-hotkeys':
     skills: true
