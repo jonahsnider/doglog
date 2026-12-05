@@ -1,7 +1,7 @@
 import { Banner } from '@astryxdesign/core/Banner';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { MoreMenu } from '@astryxdesign/core/MoreMenu';
-import { Heading, Text } from '@astryxdesign/core/Text';
+import { Heading } from '@astryxdesign/core/Text';
 import { useMutation } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useState } from 'react';
@@ -13,19 +13,12 @@ export function TeamPanel({
 	team,
 	invite,
 }: {
-	team: FunctionReturnType<typeof api.teams.getMine> | undefined;
+	team: FunctionReturnType<typeof api.teams.getMine>;
 	invite: string | undefined;
 }) {
 	const deleteTeam = useMutation(api.teams.remove);
 	const leaveTeam = useMutation(api.teams.leave);
 	const [confirming, setConfirming] = useState<'leave' | 'delete'>();
-	if (team === undefined) {
-		return (
-			<Text role="status" color="secondary">
-				Loading your team…
-			</Text>
-		);
-	}
 	if (team === null) {
 		return <CreateTeam />;
 	}

@@ -122,12 +122,12 @@ export function PasteLink() {
  * Keeps the team secret from an invite or Add a device link once the account is on the team, then takes it out of the
  * address. A link for another team, or with a secret the team replaced, is ignored.
  */
-export function SecretFromLink({ team, invite }: { team: Team | undefined; invite: string | undefined }) {
+export function SecretFromLink({ team, invite }: { team: Team; invite: string | undefined }) {
 	const navigate = useNavigate();
 	const secret = linkSecret(useLocation({ select: (location) => location.hash }));
 	const [problem, setProblem] = useState<string>();
 	// Joining with the invite comes first, see `JoinTeam`
-	const waiting = team === undefined || (team === null && invite !== undefined);
+	const waiting = team === null && invite !== undefined;
 
 	useEffect(() => {
 		if (secret === undefined || waiting) {

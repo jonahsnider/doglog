@@ -34,6 +34,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 - Use `text-wrap: balance` for short empty-state descriptions instead of hard line breaks. Leave confirmation dialogs on default wrapping.
 - Fade the end of overflowing sidebar labels, entry names, and pane titles, leaving the start readable even when space is tight
 - Fade scrollable widget legend rows only at edges with more rows beyond them. Keep the legend surface and scrollbar visible.
+- Keep content that loads after the page from moving what's below it. Show `Skeleton` rows the size of the loaded ones, counted from data the page already has. Cap lists that can grow long with `SettingsGroup`'s `maxHeight`, so they scroll inside their card (see `src/cloud/team-members.tsx`).
 - Hide controls and hover marks from captures and video exports with the capture classes in `src/index.css`
 - Don't use `:has()` on the root, like `:root:has(x) y`, or in StyleX's `when.ancestor()`
   - Chromium then restyles the whole page each time an element is added, which slows down every update

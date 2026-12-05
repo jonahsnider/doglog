@@ -860,7 +860,7 @@ function ConnectedStorage({ isAdmin, onReplace }: { isAdmin: boolean; onReplace:
 }
 
 /** The team's storage: set up and managed by admins, described to members without its credentials */
-export function TeamStorageSettings({ team }: { team: FunctionReturnType<typeof api.teams.getMine> | undefined }) {
+export function TeamStorageSettings({ team }: { team: FunctionReturnType<typeof api.teams.getMine> }) {
 	const stored = useQuery(api.storage.get);
 	const local = useTeamStorage();
 	const dialog = useSelector(storageDialogStore);

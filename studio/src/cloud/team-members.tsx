@@ -1,26 +1,54 @@
-import { List, ListItem } from '@astryxdesign/core/List';
+import { ListItem } from '@astryxdesign/core/List';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Text } from '@astryxdesign/core/Text';
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
+import * as stylex from '@stylexjs/stylex';
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useState } from 'react';
 import { AppActionMenu, type MenuAction } from '@/components/app-context-menu';
+import { SettingsGroup } from '@/components/settings-group';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import { ConfirmCloudDialog } from './confirm-cloud-action';
 
 type Roster = NonNullable<FunctionReturnType<typeof api.teams.listMembers>>;
 
-export function TeamMembers() {
+const styles = stylex.create({
+	// Sits on the text's line, so a placeholder row is as tall as a loaded one
+	line: { display: 'inline-block', verticalAlign: 'middle' },
+});
+
+const placeholderWidths = ['9em', '7em', '11em'];
+
+/** Reserves `memberCount` rows while the roster loads, and scrolls past a few rows, so the page below doesn't move */
+export function TeamMembers({ memberCount }: { memberCount: number }) {
 	const roster = useQuery(api.teams.listMembers);
 	if (roster === null) {
 		return null;
 	}
 	return (
-		<List header="Team members" hasDividers edge="flush">
-			{roster === undefined ? (
-				<ListItem label={<Text role="status">Loading team members…</Text>} />
-			) : (
-				<>
-					{roster.members.map((member) => (
+		// Cuts the 7th row in half, so it's clear the list scrolls
+		<SettingsGroup title="Team members" maxHeight="26.5rem">
+			{roster === undefined
+				? Array.from({ length: memberCount }, (_, index) => (
+						<ListItem
+							key={index}
+							label={
+								<>
+									{index === 0 && <VisuallyHidden role="status">Loading team members…</VisuallyHidden>}
+									<Skeleton
+										width={placeholderWidths[index % placeholderWidths.length]}
+										height="1em"
+										radius={1}
+										index={index}
+										xstyle={styles.line}
+									/>
+								</>
+							}
+							description={<Skeleton width="4em" height="1em" radius={1} index={index} xstyle={styles.line} />}
+						/>
+					))
+				: roster.members.map((member) => (
 						<ListItem
 							key={member.id}
 							label={
@@ -33,9 +61,7 @@ export function TeamMembers() {
 							endContent={<MemberOptions roster={roster} member={member} />}
 						/>
 					))}
-				</>
-			)}
-		</List>
+		</SettingsGroup>
 	);
 }
 

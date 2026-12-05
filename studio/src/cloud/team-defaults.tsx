@@ -12,7 +12,7 @@ import { UtilityPageSection } from '@/components/utility-page';
 import { api } from '../../../cloud/convex/_generated/api.js';
 
 /** Settings every member's Studio uses until they set their own, which only admins can change */
-export function TeamDefaults({ team }: { team: FunctionReturnType<typeof api.teams.getMine> | undefined }) {
+export function TeamDefaults({ team }: { team: FunctionReturnType<typeof api.teams.getMine> }) {
 	if (!team) {
 		return null;
 	}

@@ -11,6 +11,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { useAuthActions } from '@convex-dev/auth/react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
 import { ConvexError } from 'convex/values';
 import LogOutIcon from 'lucide-react/icons/log-out';
 import Trash2Icon from 'lucide-react/icons/trash-2';
@@ -37,37 +38,39 @@ export const Route = createFileRoute('/cloud')({
 	component: CloudPage,
 });
 
+type Team = FunctionReturnType<typeof api.teams.getMine>;
+
 function CloudPage() {
 	const { isLoading, isAuthenticated } = useConvexAuth();
-	if (isLoading) {
+	// Waits for what decides which sections show, so they don't move the page as they load
+	const team = useQuery(api.teams.getMine, isAuthenticated ? {} : 'skip');
+	const storage = useQuery(api.storage.get, isAuthenticated ? {} : 'skip');
+	if (isLoading || (isAuthenticated && (team === undefined || storage === undefined))) {
 		return (
 			<Center height="100%" role="status">
-				<Spinner size="lg" label="Checking Cloud sign-in…" />
+				<Spinner size="lg" label={isLoading ? 'Checking Cloud sign-in…' : 'Loading your team…'} />
 			</Center>
 		);
 	}
-	if (!isAuthenticated) {
+	if (!isAuthenticated || team === undefined) {
 		return <CloudSignIn />;
 	}
 	return (
 		<UtilityPage title="Cloud">
-			<SignedIn />
+			<SignedIn team={team} />
 		</UtilityPage>
 	);
 }
 
-function SignedIn() {
+function SignedIn({ team }: { team: Team }) {
 	const { signOut } = useAuthActions();
 	const account = useQuery(api.users.getCurrent);
-	const team = useQuery(api.teams.getMine);
 	const deleteAccount = useMutation(api.users.remove);
 	const { invite } = Route.useSearch();
 	const [signingOut, setSigningOut] = useState(false);
 	const [signOutError, setSignOutError] = useState(false);
 	let deleteAccountDisabledReason: string | undefined;
-	if (team === undefined) {
-		deleteAccountDisabledReason = 'Checking your team membership…';
-	} else if (team !== null) {
+	if (team !== null) {
 		if (team.canDelete) {
 			deleteAccountDisabledReason = 'Delete your team first.';
 		} else if (team.canLeave) {
@@ -95,8 +98,8 @@ function SignedIn() {
 				{team === null && invite !== undefined && <JoinTeam invite={invite} />}
 				<TeamPanel team={team} invite={invite} />
 				{team && <TeamEncryption team={team} />}
-				{team && <TeamMembers />}
-				{STUDIO_DESKTOP && team !== undefined && <PasteLink />}
+				{team && <TeamMembers memberCount={team.memberCount} />}
+				{STUDIO_DESKTOP && <PasteLink />}
 			</UtilityPageSection>
 
 			<Divider />
