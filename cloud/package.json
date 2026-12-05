@@ -27,7 +27,7 @@
 		"typescript": "7.1.0-dev.20261202.1",
 		"vite": "catalog:",
 		"vite-plus": "catalog:",
-		"void": "1.13.0"
+		"void": "1.13.1"
 	},
 	"devEngines": {
 		"runtime": {
