@@ -13,8 +13,9 @@ function samples(...values: Value[]): Samples {
 
 test('analyzes only finite numeric recordings in the index slice without dropping repeats', () => {
 	const raw = samples(30, 20, 10, 10, Number.NaN, Infinity, -Infinity, '40', true, [30], 40);
-	const analysis = analyzeSamples(raw, 1, 10);
-	expect(analysis).toMatchObject({ values: [10, 10, 20], count: 3, min: 10, max: 20, median: 10 });
+	const analysis = analyzeSamples(raw, 1, 10)!;
+	expect([...analysis.values]).toEqual([10, 10, 20]);
+	expect(analysis).toMatchObject({ count: 3, min: 10, max: 20, median: 10 });
 	expect(raw.values().slice(0, 4)).toEqual([30, 20, 10, 10]);
 	expect(analyzeSamples(raw, 4, 10)).toBeUndefined();
 	expect(analyzeSamples(raw, 1, 1)).toBeUndefined();
@@ -29,9 +30,10 @@ test('uses interpolated sample percentiles, including between the two middle sam
 	expect(analyzeSamples(samples(20), 0, 1)).toMatchObject({ mean: 20, median: 20, p95: 20, p99: 20 });
 });
 
-test('converts recorded values before analyzing them', () => {
-	const analysis = analyzeSamples(samples(0.01, 0.02, Number.NaN), 0, 3, (value) => value * 1000)!;
-	expect(analysis).toMatchObject({ values: [10, 20], min: 10, max: 20, mean: 15 });
+test('converts recorded values before analyzing them and excludes non-finite conversions', () => {
+	const analysis = analyzeSamples(samples(0.02, Number.MAX_VALUE, 0.01, Number.NaN), 0, 4, (value) => value * 1000)!;
+	expect([...analysis.values]).toEqual([10, 20]);
+	expect(analysis).toMatchObject({ count: 2, min: 10, max: 20, mean: 15 });
 });
 
 test('counts samples on interior edges in the next bin and includes both outer edges', () => {

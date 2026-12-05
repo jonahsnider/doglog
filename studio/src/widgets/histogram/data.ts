@@ -1,7 +1,7 @@
 import type { Samples } from '@/data/samples';
 
 export type Analysis = {
-	readonly values: readonly number[];
+	readonly values: Readonly<Float64Array>;
 	readonly count: number;
 	readonly min: number;
 	readonly max: number;
@@ -19,13 +19,13 @@ function interpolate(start: number, end: number, fraction: number): number {
 	return Number.isFinite(span) ? start + span * fraction : start * (1 - fraction) + end * fraction;
 }
 
-function percentile(values: readonly number[], fraction: number): number {
+function percentile(values: Analysis['values'], fraction: number): number {
 	const position = (values.length - 1) * fraction;
 	const lower = Math.floor(position);
 	return interpolate(values[lower]!, values[Math.ceil(position)]!, position - lower);
 }
 
-function mean(values: readonly number[], min: number, max: number): number {
+function mean(values: Analysis['values'], min: number, max: number): number {
 	if (min === max) {
 		return min;
 	}
@@ -55,21 +55,26 @@ export function analyzeSamples(
 	end: number,
 	convert: (value: number) => number = (value) => value,
 ): Analysis | undefined {
-	const values: number[] = [];
+	if (start >= end) {
+		return undefined;
+	}
+	const buffer = new Float64Array(end - start);
+	let count = 0;
 	for (let index = start; index < end; index++) {
 		const value = samples.value(index);
 		if (typeof value === 'number' && Number.isFinite(value)) {
 			const converted = convert(value);
 			if (Number.isFinite(converted)) {
-				values.push(converted);
+				buffer[count++] = converted;
 			}
 		}
 	}
-	const count = values.length;
 	if (count === 0) {
 		return undefined;
 	}
-	values.sort((a, b) => a - b);
+	// Typed arrays sort numerically without calling back into JavaScript for each comparison.
+	// oxlint-disable-next-line unicorn/no-array-sort -- Sort the new buffer in place to avoid a second allocation.
+	const values = buffer.subarray(0, count).sort();
 	const min = values[0]!;
 	const max = values[count - 1]!;
 	return {
@@ -84,7 +89,7 @@ export function analyzeSamples(
 	};
 }
 
-function valueIndex(values: readonly number[], edge: number, afterEqual = false): number {
+function valueIndex(values: Analysis['values'], edge: number, afterEqual = false): number {
 	let low = 0;
 	let high = values.length;
 	while (low < high) {
