@@ -98,7 +98,7 @@ DogLog.computed(
 | `minOverTime`, `maxOverTime`                                        | Smallest or largest value since the start                                                             |
 | Any of these with a window, ex. `avgOverTime(value, Seconds.of(2))` | The same over the last window                                                                         |
 | `isNear(other, tolerance)`                                          | Whether two values are less than `tolerance` apart                                                    |
-| `count(condition)`                                                  | How many times a `Condition` became true, ex. game pieces intaken                                     |
+| `count(condition)`                                                  | How many times a `Condition` became true, ex. game pieces collected                                   |
 | `time(condition)`                                                   | Seconds a `Condition` was true the latest time, counting up while it's true                           |
 | `totalTime(condition)`                                              | Seconds a `Condition` was true since the start                                                        |
 

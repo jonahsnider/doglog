@@ -1,8 +1,8 @@
 amends "package://github.com/jdx/hk/releases/download/v2.12.0/hk@2.12.0#/Config.pkl"
 import "package://github.com/jdx/hk/releases/download/v2.12.0/hk@2.12.0#/Builtins.pkl"
 
-// Studio checks that CI runs, on the whole project so cross-file errors are caught unless noted
-local studio = new Mapping<String, Step> {
+local checks = new Mapping<String, Step> {
+  // Check the whole Studio project unless noted, so cross-file errors are caught
   ["studio:check"] {
     dir = "studio"
     glob = "**/*"
@@ -43,6 +43,10 @@ local studio = new Mapping<String, Step> {
     glob = List("studio/**/*", ".github/workflows/*", "knip.config.ts", "package.json", "pnpm-workspace.yaml")
     check = "pnpm knip"
   }
+  ["vale"] {
+    glob = List("web/src/content/docs/**/*.{md,mdoc}", ".vale.ini", ".vale/**/*")
+    check = "vale --no-global --output=line web/src/content/docs"
+  }
   ["format"] {
     glob = "**/*"
     check = "pnpm format"
@@ -54,7 +58,7 @@ hooks {
     // Only check, never fix, so there are no unstaged changes to stash and restore
     fix = false
     stash = "none"
-    steps = studio
+    steps = checks
   }
   ["commit-msg"] {
     steps {
