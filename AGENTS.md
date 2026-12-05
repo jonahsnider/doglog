@@ -19,6 +19,8 @@ Use conventional commits with proper scopes.
 ## DogLog Studio
 
 - Studio is pre-launch, so don't concern yourself with backwards compatibility or migration paths
+  - Released Studio builds keep running against Cloud though, ex. a phone that hasn't updated
+  - When a change removes or incompatibly changes a Convex function or dashboard sync message that released Studio uses, bump `cloudCompatibility` in `cloud/convex/compatibility.ts` in the same change, so older Studio stops syncing and asks to update instead of acting on the team's data
 - We use OpenSpec to describe features and expectations for the app
   - Run the validator with `--strict`
 - Our workflow is fairly standard, but we don't use their change tracking feature

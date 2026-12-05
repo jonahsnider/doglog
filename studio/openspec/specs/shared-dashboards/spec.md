@@ -352,6 +352,17 @@ A signed-in member who can open the team's dashboards on the device SHALL be abl
 - **AND** the offline member reconnects with access to the dashboard
 - **THEN** both members see the split and the widget edit
 
+### Requirement: Outdated Studio
+
+Cloud SHALL tell Studio which versions it still syncs with. A version it no longer syncs with MUST NOT sync, and MUST offer to update Studio. Until it's updated, it MUST work like offline Cloud editing, and changes that need a live Cloud connection MUST say to update Studio.
+
+#### Scenario: Open an old version
+
+- **GIVEN** Cloud changed since the version of Studio on a member's phone
+- **WHEN** they open Studio on the phone
+- **THEN** Studio says to update it and doesn't sync the team's dashboards
+- **AND** closing a Cloud dashboard says to update Studio, and the dashboard stays open for the team
+
 ### Requirement: Signing out
 
 Signing out SHALL immediately hide the dashboards available through that account, including offline. Studio MUST keep pending Cloud edits separate from other accounts. Studio MUST only resume upload of those edits when the same account signs in again and still has the membership under which it made them. Signing out MUST NOT affect local dashboards or access as a robot guest.

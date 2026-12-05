@@ -8,11 +8,19 @@ import { base64ToUint8Array, uint8ArrayToBase64 } from 'uint8array-extras';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
+import { cloudCompatibility } from '../../../cloud/convex/compatibility';
 import { startCloudPresence } from './cloud-presence';
 import { startCloudRobotSync } from './cloud-robot-sync';
 import { startCloudSync } from './cloud-sync';
 import { cloudClient } from './deployment';
-import { cloudAccountStore, type CloudSession, cloudReadyStore, cloudSessionStore, teamDefaultsStore } from './session';
+import {
+	cloudAccountStore,
+	cloudOutdatedStore,
+	type CloudSession,
+	cloudReadyStore,
+	cloudSessionStore,
+	teamDefaultsStore,
+} from './session';
 import {
 	isCurrentSecret,
 	plainCodec,
@@ -25,6 +33,10 @@ import { clearTeamStorage, teamStorageStore, useTeamStorage } from '@/storage/te
 import { CloudRunsSync } from '@/storage/cloud-runs-sync';
 import { clearCloudProjects, cloudProjectsStore } from '@/three/cloud-robots';
 import { TeamStorageSync } from '@/storage/team-storage-sync';
+import { toastManager } from '@/components/toast';
+import { checkOrInstallUpdate } from '@/updater';
+
+const outdatedToastId = 'cloud-outdated';
 
 // The desktop sign-in page sends the OAuth code to the app, so the website mustn't redeem it itself.
 const ambientSignIns = location.pathname === '/desktop-sign-in' ? [] : undefined;
@@ -174,7 +186,29 @@ function TeamAccess({ team, session }: { team: Team; session: CloudSession }) {
 	}, [codec]);
 	useEffect(() => () => teamCodecStore.set(undefined), []);
 
-	return typeof codec === 'object' ? <CloudSync session={session} codec={codec} /> : null;
+	const minimum = useQuery(api.compatibility.get);
+	const outdated = minimum !== undefined && minimum > cloudCompatibility;
+	useEffect(() => {
+		cloudOutdatedStore.set(outdated);
+		if (outdated) {
+			toastManager.update(outdatedToastId, {
+				type: 'warning',
+				title: 'Update Studio to keep syncing with DogLog Cloud',
+				description: 'Your team’s dashboards won’t sync until you update.',
+				actionProps: { children: 'Update', onClick: () => void checkOrInstallUpdate() },
+				timeout: 0,
+			});
+		}
+		return () => {
+			cloudOutdatedStore.set(false);
+			toastManager.close(outdatedToastId);
+		};
+	}, [outdated]);
+
+	// Syncing waits until Cloud says it works with this version, see `cloudCompatibility`
+	return typeof codec === 'object' && minimum !== undefined && !outdated ? (
+		<CloudSync session={session} codec={codec} />
+	) : null;
 }
 
 function CloudSync({ session, codec }: { session: CloudSession; codec: TeamCodec }) {

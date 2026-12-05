@@ -41,6 +41,9 @@ export const teamDefaultsStore = createPersistedAtom(
 /** Whether this window is connected to Cloud and can read the team's dashboards, so they can be shared and closed */
 export const cloudReadyStore = createAtom(false);
 
+/** Whether Cloud no longer syncs with this version of Studio, which treats it as disconnected until it's updated */
+export const cloudOutdatedStore = createAtom(false);
+
 /** The sharing scope of a team's Cloud dashboards, see `DashboardSharing` */
 export function cloudScope(teamId: string): string {
 	return `cloud:${teamId}`;
@@ -51,7 +54,10 @@ export function requireCloud(needed: boolean, action: string): boolean {
 	if (!needed || cloudReadyStore.get()) {
 		return true;
 	}
-	toastManager.add({ type: 'error', title: `Connect to DogLog Cloud to ${action}` });
+	toastManager.add({
+		type: 'error',
+		title: cloudOutdatedStore.get() ? `Update Studio to ${action}` : `Connect to DogLog Cloud to ${action}`,
+	});
 	return false;
 }
 
