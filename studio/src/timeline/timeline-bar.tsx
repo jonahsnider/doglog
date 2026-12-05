@@ -220,6 +220,8 @@ export function TimelineBar() {
 			<AnimatePresence initial={false}>
 				{source && (
 					<m.div
+						// The peeking sidebar stops above it, see `app-sidebar.css`
+						data-timeline-bar=""
 						{...stylex.props(styles.present)}
 						// The panes resize with the bar while its fixed-height contents slide past the bottom edge.
 						// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Makes room for the bar as it slides in

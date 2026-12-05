@@ -140,18 +140,21 @@
 
 		box-shadow: var(--shadow-high);
 	}
-	/* Kept lined up with the panes for the whole slide in and out */
 	&[data-peeking],
 	[data-animation='unpeek'] > & {
-		inset-block-end: 0.375rem;
 		translate: calc((var(--peek) - 1) * 100%) 0;
 	}
 	[data-animation='unpeek'] > & {
 		inline-size: var(--sidebar-width);
 	}
-	/* The footer takes up the gap below it, so its icons stay where they are in the rail */
-	:is(&[data-peeking], [data-animation='unpeek'] > &) [data-sidebar='footer'] {
-		padding-block-end: calc(var(--spacing-2) - 0.375rem);
+	/* Kept lined up with the panes above the timeline for the whole slide in and out, without one it reaches the bottom */
+	[data-app-frame]:has(> [data-timeline-bar]) :is(&[data-peeking], [data-animation='unpeek'] > &) {
+		inset-block-end: 0.375rem;
+
+		/* The footer takes up the gap below it, so its icons stay where they are in the rail */
+		& [data-sidebar='footer'] {
+			padding-block-end: calc(var(--spacing-2) - 0.375rem);
+		}
 	}
 	/* Toggling with the keyboard skips the animation */
 	&[data-instant] {

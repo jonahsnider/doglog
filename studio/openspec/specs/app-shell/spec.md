@@ -369,7 +369,7 @@ Outside the phone layout, users SHALL be able to collapse the sidebar to a narro
 - **GIVEN** the sidebar is collapsed
 - **WHEN** the user hovers the rail
 - **THEN** the full sidebar slides in over the rail and the dashboard from the window's edge, as an opaque drawer
-- **AND** the drawer's lower edge lines up with the dashboard panes, leaving their gap above the timeline when it is visible
+- **AND** the drawer's lower edge lines up with the dashboard panes, leaving their gap above the timeline when it is visible, and reaches the window's bottom edge otherwise
 - **AND** the dashboard layout does not change
 - **AND** the rail stays where it is under the drawer
 - **AND** the rail also peeks when the sidebar collapses under the pointer, even if the pointer stays still
