@@ -72,7 +72,7 @@ jobs:
         with:
           workload_identity_provider: projects/554638415917/locations/global/workloadIdentityPools/github/providers/doglog
           service_account: play-publisher@doglog-515716.iam.gserviceaccount.com
-      - name: Upload to Play internal testing
+      - name: Upload to Play internal and closed testing
         if: github.event_name != 'pull_request'
         uses: r0adkll/upload-google-play@v1.1.5
         with:
@@ -80,5 +80,6 @@ jobs:
           packageName: studio.doglog
           releaseFiles: studio/android/build/doglog-studio.aab
           mappingFile: studio/android/build/app/build/outputs/mapping/release/mapping.txt
-          track: internal
+          # alpha is the closed testing track. Play reviews its releases before testers get them.
+          tracks: internal,alpha
           status: completed

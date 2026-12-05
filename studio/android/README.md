@@ -17,7 +17,7 @@ Bubblewrap regenerates the Gradle project in the ignored `android/build/` direct
 
 ## Release on Play
 
-Testers get Studio updates from the website, so the Play package only needs a new release when `android/twa-manifest.json` changes. Update `appVersion`, the version name testers see, in the same commit. CI sets `appVersionCode` from the workflow's run number, so leave it at 1. When the change reaches `main`, the `Studio Android` workflow builds the bundle, signs it with the Play upload key, and releases it to internal testing. Check it there, then promote the release to closed testing in Play Console.
+Testers get Studio updates from the website, so the Play package only needs a new release when `android/twa-manifest.json` changes. Update `appVersion`, the version name testers see, in the same commit. CI sets `appVersionCode` from the workflow's run number, so leave it at 1. When the change reaches `main`, the `Studio Android` workflow builds the bundle, signs it with the Play upload key, and releases it to internal and closed testing. Internal testers get it within minutes. Closed testers get it after Play reviews the release.
 
 The workflow signs with these repository secrets:
 
