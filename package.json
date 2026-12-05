@@ -19,7 +19,7 @@
 	},
 	"devDependencies": {
 		"@astrojs/compiler-rs": "0.5.3",
-		"knip": "6.51.0",
+		"knip": "6.51.1",
 		"vite-plus": "catalog:"
 	},
 	"devEngines": {
