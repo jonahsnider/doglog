@@ -247,8 +247,8 @@ importers:
         specifier: 2.1.0
         version: 2.1.0(patch_hash=df8ebdd7112e66d3d21fdd9fdb0742e3fce502dd098904fa441ff2548c67239a)(@standard-schema/spec@1.1.0)(convex-test@0.0.76(convex@1.51.1(react@19.3.1)))(convex@1.51.1(react@19.3.1))(hono@4.13.23)(prettier@3.10.2)(react@19.3.1)(typescript@7.1.0-dev.20261202.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(zod@4.6.7)
       '@hono/zod-openapi':
-        specifier: 1.6.3
-        version: 1.6.3(hono@4.13.23)(zod@4.6.7)
+        specifier: 1.6.4
+        version: 1.6.4(hono@4.13.23)(zod@4.6.7)
       convex:
         specifier: 1.51.1
         version: 1.51.1(react@19.3.1)
@@ -3044,8 +3044,8 @@ packages:
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
 
-  '@hono/zod-openapi@1.6.3':
-    resolution: {integrity: sha512-VYR82Y60plu8g3pN60OUXMVKpmxh3R04Qs++3DY9vtwZ9/sA/BRY0PcRIR+Z37/3itWtM7pYwT9bKiH9JhqV6Q==}
+  '@hono/zod-openapi@1.6.4':
+    resolution: {integrity: sha512-lovYu5WjAAKLZA+wuTfEqQUpdLJK5TSlBQoQmNscoUd+Z0W1jf9cBBtS839oA/KXhLrUKQ/DN+70U5t20slzmw==}
     engines: {node: '>=16.0.0'}
     peerDependencies:
       hono: '>=4.10.0'
@@ -14536,7 +14536,7 @@ snapshots:
 
   '@hexagon/base64@1.1.28': {}
 
-  '@hono/zod-openapi@1.6.3(hono@4.13.23)(zod@4.6.7)':
+  '@hono/zod-openapi@1.6.4(hono@4.13.23)(zod@4.6.7)':
     dependencies:
       '@asteasolutions/zod-to-openapi': 9.1.0(zod@4.6.7)
       '@hono/zod-validator': 0.9.1(hono@4.13.23)(zod@4.6.7)
