@@ -194,7 +194,7 @@ catalogs:
       version: 1.9.0
 
 overrides:
-  '@sentry/bundler-plugins>sentry': 4.0.1
+  '@sentry/bundler-plugins>sentry': 4.2.0
   '@react-three/drei>three-mesh-bvh': 0.10.0
 
 packageExtensionsChecksum: sha256-OxAKNAr6Las4d5pj+Dw/QVb3MWbKIx3U1a12i1ItCTA=
@@ -10725,6 +10725,11 @@ packages:
     engines: {node: '>=20.0'}
     hasBin: true
 
+  sentry@4.2.0:
+    resolution: {integrity: sha512-1ze/Jdq2ZiV/OmTnR561kWhL8afGeVaIKJrfDDYVOxk964L2Osidi+4Qed0bxbAETTSXhaXQ7qcRuyeRsRaqhQ==}
+    engines: {node: '>=20.0'}
+    hasBin: true
+
   serialize-javascript@7.1.4:
     resolution: {integrity: sha512-FqlEuoTq/zRmA4Lg6aOqyH3lCHbUtCB0bmHCeFniX2GBdDqMJM3FwdvEhlE5Pim1dlt2FfBdVPmUNNiGhhKqpw==}
     engines: {node: '>=20.0.0'}
@@ -16476,7 +16481,7 @@ snapshots:
       glob: 14.0.6
       magic-string: 1.4.5
       oxc-parser: 0.152.0
-      sentry: 4.0.1
+      sentry: 4.2.0
     optionalDependencies:
       rollup: 4.68.3
 
@@ -21915,6 +21920,8 @@ snapshots:
   semver@7.8.6: {}
 
   sentry@4.0.1: {}
+
+  sentry@4.2.0: {}
 
   serialize-javascript@7.1.4: {}
 
