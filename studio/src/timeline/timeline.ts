@@ -216,6 +216,9 @@ export function useTimelineBarState(): Timeline {
 
 export const useLiveFollow = () => useSelector(store, ({ playback }) => playback === 'following');
 
+/** Whether the log is playing, when widgets move poses smoothly between samples, see `valueBetween()` */
+export const usePlaying = () => useSelector(store, ({ playback }) => playback === 'playing');
+
 /** The cursor time (µs), `undefined` until the source has data. @public */
 export function useCursorTime(): number | undefined {
 	return useSelector(store, (timeline) => timeline.time);

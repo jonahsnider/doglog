@@ -278,7 +278,7 @@ A binding with a color picker on its swatch SHALL also offer a **Color** submenu
 
 ### Requirement: Follow the cursor
 
-Value-style widgets SHALL show the latest value at or before the global time cursor, and time-series widgets MUST mark the cursor position. The Histogram widget uses a time range instead of the cursor (see widget-histogram). The Camera widget shows only live frames while the timeline is following live data (see widget-camera).
+Value-style widgets SHALL show the latest value at or before the global time cursor, and time-series widgets MUST mark the cursor position. The Histogram widget uses a time range instead of the cursor (see widget-histogram). The Camera widget shows only live frames while the timeline is following live data (see widget-camera). While a log plays, the field and swerve widgets move poses between samples instead (see their smooth playback requirements).
 
 #### Scenario: Latest value at cursor
 

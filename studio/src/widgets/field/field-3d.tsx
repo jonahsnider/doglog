@@ -11,10 +11,11 @@ import { FieldDrawings, type FieldDrawingProps } from '@/three/field-drawings';
 import { FieldFloor, FieldModel, FloorPointer, type FloorProjection, FloorSketch } from '@/three/field-scene';
 import { useRobotProjects } from '@/three/robot-projects';
 import { Scene3d, type Scene3dHandle } from '@/three/scene';
-import { useCursorTime } from '@/timeline/timeline';
+import { useCursorTime, usePlaying } from '@/timeline/timeline';
 import { setCameraMatch, useCameraMatch } from '@/widgets/field/camera-match';
 import type { FieldViewProps } from '@/widgets/field/field';
 import { type FieldCoordinates, type FieldPoint, type FieldSize, toBlueWall } from '@/widgets/field/geometry';
+import { fieldValueAt } from '@/widgets/field/data';
 import { UnavailableNote } from '@/widgets/field/image';
 import { fieldLegendItems, usePartGroups } from '@/widgets/field/legend-items';
 import { robotDrawings } from '@/widgets/field/robot-drawings';
@@ -109,6 +110,7 @@ function SeasonField({ season, options }: { season: FieldSeason; options: Option
 
 export function Field3d({ bindings, options, paneId, layout, viewToggle, pointerIn }: FieldViewProps) {
 	const time = useCursorTime();
+	const playing = usePlaying();
 	// Values at the cursor change as samples arrive
 	useDataVersion();
 	const scene = useRef<Scene3dHandle>(null);
@@ -147,7 +149,7 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 	const valueOf = (binding: WidgetBinding) =>
 		binding.hidden || binding.entry === undefined || time === undefined
 			? undefined
-			: binding.entry.samples.valueAt(time);
+			: fieldValueAt(binding.entry, time, playing);
 
 	// Parts and mechanisms are drawn on the robots they're connected to, or on the only robot
 	const robotDrawing = robotDrawings(bindings, valueOf, mechanisms, widgetRobot);

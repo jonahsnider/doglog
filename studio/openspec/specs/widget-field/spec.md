@@ -401,6 +401,33 @@ In 2D, shapes SHALL be drawn under paths, paths under connections, connections u
 - **GIVEN** a field widget showing `/Auto/Trajectory` as a path and `/Drive/Pose` as a robot on it
 - **THEN** the robot is drawn on top of the path
 
+### Requirement: Smooth playback
+
+While the log plays, the field widget SHALL draw single `Pose2d`, `Pose3d`, `Translation2d`, and `Translation3d` entries, and number and `Rotation2d` entries in part axis roles, between the samples around the cursor, so robots and their parts move at the display's frame rate. Positions MUST move in a straight line and rotations MUST turn the shorter way around. While paused, scrubbing, or stepping, the widget MUST draw the latest value at or before the cursor.
+
+#### Scenario: Between two odometry samples
+
+- **GIVEN** `/Drive/Pose` is drawn as a robot, at x = 1 m and heading 170° at 1.000 s, and x = 1.1 m and heading -170° at 1.020 s
+- **WHEN** the log plays through 1.005 s
+- **THEN** the robot is drawn at x = 1.025 m with heading 175°
+- **AND** when the log is paused at 1.005 s, it's drawn at x = 1 m with heading 170°
+
+### Requirement: Jumps during smooth playback
+
+During [smooth playback](#requirement-smooth-playback), a value MUST NOT be interpolated when the samples around the cursor are more than 100 ms apart, or when it moves faster than 10 m/s or turns faster than 6 turns a second between them, ex. when odometry is reset to a new pose. The earlier sample's value SHALL be drawn until the next sample instead. Arrays MUST NOT be interpolated, since their items can change from one sample to the next.
+
+#### Scenario: Pose reset
+
+- **GIVEN** `/Drive/Pose` jumps from the middle of the field to the starting line between two samples 20 ms apart
+- **WHEN** the log plays between them
+- **THEN** the robot stays in the middle of the field until the second sample, without sliding across the field
+
+#### Scenario: Sparse vision estimates
+
+- **GIVEN** `/Vision/EstimatedPose` is drawn as a point, with samples 300 ms apart
+- **WHEN** the log plays between two of them
+- **THEN** the point stays at the earlier estimate
+
 ### Requirement: Colors and legend
 
 The field widget SHALL color each entry from the shared chart colors in binding order, and MUST show a legend listing each bound entry, one per line, with its color. Entries with no value at or before the cursor MUST be dimmed in the legend and not drawn.

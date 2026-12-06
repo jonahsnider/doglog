@@ -4,11 +4,12 @@ import CompassIcon from 'lucide-react/icons/compass';
 import type { ReactNode } from 'react';
 import type { Value } from '@/data/samples';
 import { type Entry, useDataVersion } from '@/data/data-store';
+import { entryValueAt } from '@/data/interpolate';
 import { angleUnitLabels, inferAngleUnit, toRadians } from '@/data/units';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
 import { useRobotDimensions } from '@/three/robot-projects';
-import { useCursorTime } from '@/timeline/timeline';
+import { useCursorTime, usePlaying } from '@/timeline/timeline';
 import { numberField, structField } from '@/data/struct-fields';
 import { readPose } from '@/widgets/field/data';
 import { fieldXAxisAngle } from '@/widgets/field/options';
@@ -144,6 +145,7 @@ function drivetrainRotation(
 
 export function Swerve({ bindings, layout, options }: WidgetProps) {
 	const time = useCursorTime();
+	const playing = usePlaying();
 	const mobile = useMobileLayout();
 	const swipe = usePaneSidebarSwipe();
 	const chassis = chassisHalf(useRobotDimensions(options['robot']!));
@@ -154,7 +156,10 @@ export function Swerve({ bindings, layout, options }: WidgetProps) {
 	// Values at the cursor and the arrow scale change as samples arrive
 	useDataVersion();
 
-	const valueOf = (entry: Entry | undefined) => (entry && time !== undefined ? entry.samples.valueAt(time) : undefined);
+	// Headings, module states, and speeds move between samples while the log plays, except number headings, since a
+	// heading in degrees could wrap around from 359 to 0
+	const valueOf = (entry: Entry | undefined) =>
+		entry && time !== undefined ? entryValueAt(entry, time, playing && entry.kind !== 'number') : undefined;
 	// Hidden headings are skipped, so hiding the first heading uses the next one
 	const headingBinding = bindings.find((binding) => !binding.hidden && swerveRole(binding) === 'heading');
 	const headingEntry = headingBinding?.entry;

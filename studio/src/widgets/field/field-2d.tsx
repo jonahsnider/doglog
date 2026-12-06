@@ -3,8 +3,9 @@ import * as stylex from '@stylexjs/stylex';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { type PointerEvent, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { type Entry, useDataVersion } from '@/data/data-store';
-import { useCursorTime } from '@/timeline/timeline';
+import { useCursorTime, usePlaying } from '@/timeline/timeline';
 import { setCameraMatch } from '@/widgets/field/camera-match';
+import { fieldValueAt } from '@/widgets/field/data';
 import type { FieldViewProps } from '@/widgets/field/field';
 import {
 	type FieldCoordinates,
@@ -66,6 +67,7 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 	const field = orientedField(options['orientation'], season);
 	const { bounds, vertical } = field;
 	const time = useCursorTime();
+	const playing = usePlaying();
 	// Values at the cursor change as samples arrive
 	useDataVersion();
 
@@ -158,7 +160,8 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 		return { left: `${x * 100}%`, top: `${y * 100}%` };
 	};
 
-	const valueOf = (entry: Entry | undefined) => (entry && time !== undefined ? entry.samples.valueAt(time) : undefined);
+	const valueOf = (entry: Entry | undefined) =>
+		entry && time !== undefined ? fieldValueAt(entry, time, playing) : undefined;
 	const mechanisms = useMechanisms(bindings);
 	const legend = fieldLegendItems(bindings, { view: '2d', time, mechanisms });
 

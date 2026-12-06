@@ -342,7 +342,8 @@ class ValueSamples extends Samples {
 class StructSamples extends ValueSamples {
 	private structs: PackedStructs | undefined;
 	private registry: StructRegistry | undefined;
-	private cached: { index: number; value: StructPayload | StructPayload[] } | undefined;
+	/** The last two values decoded, ex. the samples around the cursor while playback interpolates between them */
+	private cached: { index: number; value: StructPayload | StructPayload[] }[] = [];
 
 	constructor(timestamps: Float64Array<ArrayBuffer>, length: number, structs: PackedStructs) {
 		super(timestamps);
@@ -357,8 +358,9 @@ class StructSamples extends ValueSamples {
 		if (!this.has(index)) {
 			return undefined;
 		}
-		if (this.cached?.index === index) {
-			return this.cached.value;
+		const cached = this.cached.find((item) => item.index === index);
+		if (cached) {
+			return cached.value;
 		}
 		const { bytes, offsets, name, schemas, array } = this.structs;
 		if (!this.registry) {
@@ -373,7 +375,7 @@ class StructSamples extends ValueSamples {
 		if (typeof value === 'string') {
 			return undefined;
 		}
-		this.cached = { index, value };
+		this.cached = [{ index, value }, ...this.cached.slice(0, 1)];
 		return value;
 	}
 
@@ -398,7 +400,7 @@ class StructSamples extends ValueSamples {
 			}
 			this.structs = undefined;
 			this.registry = undefined;
-			this.cached = undefined;
+			this.cached = [];
 		}
 	}
 

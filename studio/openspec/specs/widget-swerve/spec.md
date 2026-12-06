@@ -186,6 +186,22 @@ When the heading entry is a pose, or a field of one such as `/Drive/Pose/rotatio
 - **WHEN** the field widget stops showing `/Drive/Pose`
 - **THEN** field +X points up in the swerve widget again
 
+### Requirement: Smooth playback
+
+While the log plays, the swerve widget SHALL draw `Rotation2d`, `Pose2d`, and `Pose3d` headings, module states and positions, and chassis speeds between the samples around the cursor, with the [field widget's limits](../widget-field/spec.md#requirement-jumps-during-smooth-playback), but module arrays of the same length are interpolated. Number headings MUST NOT be, since their unit is inferred. While paused, scrubbing, or stepping, it MUST draw the latest values at or before the cursor.
+
+#### Scenario: Module turning
+
+- **GIVEN** `/Drive/ModuleStates` has a module at 0° at 1.000 s and 20° at 1.040 s
+- **WHEN** the log plays through 1.030 s
+- **THEN** that module's wheel is drawn at 15°
+
+#### Scenario: Module flipping direction
+
+- **GIVEN** a module turns 180° and reverses its speed between two samples 20 ms apart
+- **WHEN** the log plays between them
+- **THEN** the module's wheel stays at its first angle until the second sample, without spinning through the angles between
+
 ### Requirement: Colors and legend
 
 The swerve widget SHALL color each drawn entry from the shared chart colors in binding order, and MUST show a legend naming each bound entry with its color. The heading entry's legend item SHALL show its inferred angle unit. Entries with no value at or before the cursor MUST be dimmed in the legend and not drawn.

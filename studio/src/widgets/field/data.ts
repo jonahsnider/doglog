@@ -1,4 +1,16 @@
+import type { Entry } from '@/data/data-store';
+import { entryValueAt } from '@/data/interpolate';
+import type { Value } from '@/data/samples';
 import { numberField, quaternionYaw, structField } from '@/data/struct-fields';
+
+/**
+ * The value of a field binding's `entry` at `time`. While the log is `playing`, single poses, translations, and the
+ * numbers and rotations that move parts move between samples, but arrays don't, since their items can change from one
+ * sample to the next, ex. the tags a camera sees.
+ */
+export function fieldValueAt(entry: Entry, time: number, playing: boolean): Value | undefined {
+	return entryValueAt(entry, time, playing && !entry.type.endsWith('[]'));
+}
 
 /** Field-relative position in meters, with `heading` in radians counterclockwise from +X, `undefined` for translations */
 export type Pose = { x: number; y: number; heading: number | undefined };
