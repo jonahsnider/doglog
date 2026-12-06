@@ -11,6 +11,23 @@
 			"command": "/usr/bin/safaridriver",
 			"args": ["--mcp"],
 			"env": {}
+		},
+		"convex": {
+			"type": "stdio",
+			"command": "pnpm",
+			"args": [
+				"--silent",
+				"--dir",
+				"cloud",
+				"exec",
+				"convex",
+				"mcp",
+				"start",
+				"--project-dir",
+				".",
+				"--cautiously-allow-production-pii"
+			],
+			"env": {}
 		}
 	}
 }
