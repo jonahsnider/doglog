@@ -84,7 +84,7 @@ function packGeometries(sources: readonly BufferGeometry[]): PackedGeometries {
 }
 
 /** A model's meshes as instances for `merge-worker.ts`, with their geometries and materials by number */
-function collectInstances(model: Object3D, include: (material: Material) => boolean, nodeOf?: (mesh: Mesh) => number) {
+function collectInstances(model: Object3D, nodeOf?: (mesh: Mesh) => number) {
 	model.updateMatrixWorld(true);
 	const geometries = new Map<BufferGeometry, number>();
 	const materials = new Map<Material, number>();
@@ -92,7 +92,7 @@ function collectInstances(model: Object3D, include: (material: Material) => bool
 	model.traverse((object) => {
 		// Typed, since `instanceof Mesh` types a mesh's geometry and material as `any`
 		const mesh: Mesh | undefined = object instanceof Mesh ? object : undefined;
-		if (mesh === undefined || Array.isArray(mesh.material) || !include(mesh.material)) {
+		if (mesh === undefined || Array.isArray(mesh.material)) {
 			return;
 		}
 		if (!geometries.has(mesh.geometry)) {
@@ -154,27 +154,13 @@ function meshesOf(merged: readonly MergedMesh[], materials: readonly Material[])
 const newWorker = () => new Worker(new URL('./merge-worker.ts', import.meta.url), { type: 'module' });
 
 /**
- * Merge a model's opaque meshes into one mesh per material, simplified in a worker, so a CAD export with tens of
- * thousands of parts draws in a few hundred draw calls. See-through meshes are kept as they are, since three.js sorts
- * them back to front by object.
+ * Merge a model's meshes into one mesh per material, simplified in a worker, so a CAD export with tens of thousands of
+ * parts draws in a few hundred draw calls. See-through materials don't write depth (see `loadModelFile()`), so their
+ * merged triangles look nearly the same in whatever order they're drawn.
  */
 export async function mergeModel(model: Object3D): Promise<Object3D> {
-	const { geometries, materials, instances } = collectInstances(model, (material) => !material.transparent);
+	const { geometries, materials, instances } = collectInstances(model);
 	const merged = new Group();
-	const seeThrough: Mesh[] = [];
-	model.traverse((object) => {
-		// Typed, since `instanceof Mesh` types a mesh's geometry and material as `any`
-		const mesh: Mesh | undefined = object instanceof Mesh ? object : undefined;
-		if (mesh !== undefined && !Array.isArray(mesh.material) && mesh.material.transparent) {
-			seeThrough.push(mesh);
-		}
-	});
-	// Moved after traversing, since adding a mesh to `merged` removes it from the model
-	for (const mesh of seeThrough) {
-		mesh.matrix.copy(mesh.matrixWorld);
-		mesh.matrixAutoUpdate = false;
-		merged.add(mesh);
-	}
 	if (instances.length === 0) {
 		return merged;
 	}
@@ -201,7 +187,7 @@ export class ModelMerger {
 	#queue: Promise<unknown>;
 
 	constructor(model: Object3D, nodeOf: (mesh: Mesh) => number) {
-		const { geometries, materials, instances } = collectInstances(model, () => true, nodeOf);
+		const { geometries, materials, instances } = collectInstances(model, nodeOf);
 		this.#materials = materials;
 		this.#instances = instances;
 		// Simplifies the geometries at the scales they're drawn at, see `compactGeometries()`

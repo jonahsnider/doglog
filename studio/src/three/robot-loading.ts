@@ -58,6 +58,8 @@ function prepare(model: Object3D, srgbColors: boolean): Object3D {
 			// flickering against the plate it's mounted to
 			if (copy.transparent) {
 				copy.side = FrontSide;
+				// Parts behind see-through ones are still drawn, in any order, so they can be merged into one mesh
+				copy.depthWrite = false;
 			}
 			// Two depth buffer steps, a few micrometers, for each size. Offsetting by the face's slope too would move parts
 			// a pixel or more forward, letting hardware behind plates show through.
