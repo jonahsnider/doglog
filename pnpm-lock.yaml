@@ -646,8 +646,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@astryxdesign/build':
-        specifier: 0.7.18
-        version: 0.7.18(@babel/core@8.1.5)(@stylexjs/babel-plugin@0.19.2(supports-color@10.2.2))(@stylexjs/unplugin@0.19.2(supports-color@10.2.2)(unplugin@2.3.11))(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@vitejs/devtools@0.9.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@7.1.0-dev.20261202.1)(yaml@2.9.1))(postcss@8.5.33)
+        specifier: 0.7.19
+        version: 0.7.19(@babel/core@8.1.5)(@stylexjs/babel-plugin@0.19.2(supports-color@10.2.2))(@stylexjs/unplugin@0.19.2(supports-color@10.2.2)(unplugin@2.3.11))(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@vitejs/devtools@0.9.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@7.1.0-dev.20261202.1)(yaml@2.9.1))(postcss@8.5.33)
       '@astryxdesign/cli':
         specifier: 0.7.19
         version: 0.7.19(@astryxdesign/core@0.7.18(patch_hash=f9bb1caeba22a1b3e0a75e6cee9109e80c0b8c37e45f8c296f02c97d63876d23)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
@@ -1001,8 +1001,8 @@ packages:
     peerDependencies:
       vite: ^8.3.3
 
-  '@astryxdesign/build@0.7.18':
-    resolution: {integrity: sha512-NWyChYC/8K7i8+wus3UGp1iz5Ud0DTZVXg+kNAIyXK3Qva5Ofv5OfM0nlrEzCWzWmq2HfXcZ5pOk2dWR5tESzQ==}
+  '@astryxdesign/build@0.7.19':
+    resolution: {integrity: sha512-X3uUoUO3/dVzYvuAcBQUWc5aX7iWEePTZ/dzOz5guMu+Cvcc8QM68+JwBoC3UwZIDXHJ4E8uTqMa2hAactOZsw==}
     peerDependencies:
       '@babel/core': '>=7.0.0'
       '@stylexjs/babel-plugin': '>=0.18.0'
@@ -12260,7 +12260,7 @@ snapshots:
       vite: 8.4.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
       zod: 4.6.7
 
-  '@astryxdesign/build@0.7.18(@babel/core@8.1.5)(@stylexjs/babel-plugin@0.19.2(supports-color@10.2.2))(@stylexjs/unplugin@0.19.2(supports-color@10.2.2)(unplugin@2.3.11))(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@vitejs/devtools@0.9.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@7.1.0-dev.20261202.1)(yaml@2.9.1))(postcss@8.5.33)':
+  '@astryxdesign/build@0.7.19(@babel/core@8.1.5)(@stylexjs/babel-plugin@0.19.2(supports-color@10.2.2))(@stylexjs/unplugin@0.19.2(supports-color@10.2.2)(unplugin@2.3.11))(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@vitejs/devtools@0.9.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@7.1.0-dev.20261202.1)(yaml@2.9.1))(postcss@8.5.33)':
     dependencies:
       '@babel/core': 8.1.5
       '@stylexjs/babel-plugin': 0.19.2(supports-color@10.2.2)
