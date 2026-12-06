@@ -6,7 +6,9 @@ import {
 	type InterleavedBufferAttribute,
 	type Material,
 	Mesh,
+	MeshStandardMaterial,
 	type Object3D,
+	Texture,
 } from 'three';
 import type { MergeInstance, MergedMesh } from '@/three/merge-meshes';
 import type { MergeRequest, MergeResponse, PackedGeometries } from '@/three/merge-worker';
@@ -83,11 +85,40 @@ function packGeometries(sources: readonly BufferGeometry[]): PackedGeometries {
 	return packed;
 }
 
+/**
+ * A copy of `material` that takes its color from its vertices, shared by the materials that only differ from it in
+ * color, so CAD exports with a material for each color merge into a few meshes. `undefined` for materials with
+ * textures or their own vertex colors.
+ */
+function vertexColored(
+	material: Material,
+	shared: Map<string, MeshStandardMaterial>,
+): { material: MeshStandardMaterial; color: number[] } | undefined {
+	if (
+		!(material instanceof MeshStandardMaterial) ||
+		material.vertexColors ||
+		Object.values(material).some((value) => value instanceof Texture)
+	) {
+		return undefined;
+	}
+	// Left out of the key, `JSON.stringify()` skips them
+	const key = JSON.stringify({ ...material.toJSON(), uuid: undefined, name: undefined, color: undefined });
+	let copy = shared.get(key);
+	if (copy === undefined) {
+		copy = material.clone();
+		copy.color.setRGB(1, 1, 1);
+		copy.vertexColors = true;
+		shared.set(key, copy);
+	}
+	return { material: copy, color: material.color.toArray() };
+}
+
 /** A model's meshes as instances for `merge-worker.ts`, with their geometries and materials by number */
 function collectInstances(model: Object3D, nodeOf?: (mesh: Mesh) => number) {
 	model.updateMatrixWorld(true);
 	const geometries = new Map<BufferGeometry, number>();
 	const materials = new Map<Material, number>();
+	const shared = new Map<string, MeshStandardMaterial>();
 	const instances: MergeInstance[] = [];
 	model.traverse((object) => {
 		// Typed, since `instanceof Mesh` types a mesh's geometry and material as `any`
@@ -98,14 +129,17 @@ function collectInstances(model: Object3D, nodeOf?: (mesh: Mesh) => number) {
 		if (!geometries.has(mesh.geometry)) {
 			geometries.set(mesh.geometry, geometries.size);
 		}
-		if (!materials.has(mesh.material)) {
-			materials.set(mesh.material, materials.size);
+		const colored = mesh.geometry.hasAttribute('color') ? undefined : vertexColored(mesh.material, shared);
+		const material = colored?.material ?? mesh.material;
+		if (!materials.has(material)) {
+			materials.set(material, materials.size);
 		}
 		instances.push({
 			geometry: geometries.get(mesh.geometry)!,
-			material: materials.get(mesh.material)!,
+			material: materials.get(material)!,
 			matrix: mesh.matrixWorld.toArray(),
 			node: nodeOf?.(mesh),
+			color: colored?.color,
 		});
 	});
 	return { geometries: [...geometries.keys()], materials: [...materials.keys()], instances };
