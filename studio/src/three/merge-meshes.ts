@@ -25,6 +25,8 @@ export type MergeInstance = {
 	readonly group?: number;
 	/** Each vertex records it as its `node` attribute, ex. to tell which node of a model was clicked */
 	readonly node?: number;
+	/** Linear RGB each vertex records as its color, for a material that takes its color from its vertices */
+	readonly color?: readonly number[];
 };
 
 export type MergedMesh = {
@@ -100,19 +102,25 @@ export function mergeCompacted(
 ): MergedMesh[] {
 	const byKey = new Map<
 		string,
-		{ group: number; material: number; parts: { geometry: Compacted; matrix: Matrix4; node?: number }[] }
+		{
+			group: number;
+			material: number;
+			parts: { geometry: Compacted; matrix: Matrix4; node?: number; color?: readonly number[] }[];
+		}
 	>();
-	for (const { geometry, material, matrix, group = 0, node } of instances) {
+	for (const { geometry, material, matrix, group = 0, node, color } of instances) {
 		const key = `${group} ${material}`;
 		const merged = byKey.get(key) ?? { group, material, parts: [] };
-		merged.parts.push({ geometry: compacted.get(geometry)!, matrix: new Matrix4().fromArray(matrix), node });
+		merged.parts.push({ geometry: compacted.get(geometry)!, matrix: new Matrix4().fromArray(matrix), node, color });
 		byKey.set(key, merged);
 	}
 	return [...byKey.values()].map(({ group, material, parts }) => {
 		// Every geometry of a material has to have an attribute for the merged mesh to have it
 		const uv = parts.every(({ geometry }) => geometry.uv !== undefined);
-		const colorSize = parts[0]!.geometry.color?.itemSize;
-		const color = colorSize !== undefined && parts.every(({ geometry }) => geometry.color?.itemSize === colorSize);
+		const tinted = parts.every(({ color }) => color !== undefined);
+		const colorSize = tinted ? 3 : parts[0]!.geometry.color?.itemSize;
+		const color =
+			colorSize !== undefined && (tinted || parts.every(({ geometry }) => geometry.color?.itemSize === colorSize));
 		const vertexCount = parts.reduce((sum, { geometry }) => sum + geometry.vertices, 0);
 		const indexCount = parts.reduce((sum, { geometry }) => sum + geometry.index.length, 0);
 		const nodes = parts.every(({ node }) => node !== undefined);
@@ -130,7 +138,7 @@ export function mergeCompacted(
 		let vertexStart = 0;
 		let indexStart = 0;
 		const normalMatrix = new Matrix3();
-		for (const { geometry, matrix, node } of parts) {
+		for (const { geometry, matrix, node, color: tint } of parts) {
 			const m = matrix.elements;
 			const n = normalMatrix.getNormalMatrix(matrix).elements;
 			for (let vertex = 0; vertex < geometry.vertices; vertex++) {
@@ -151,7 +159,13 @@ export function mergeCompacted(
 			}
 			merged.node?.fill(node!, vertexStart, vertexStart + geometry.vertices);
 			merged.uv?.set(geometry.uv!, vertexStart * 2);
-			merged.color?.array.set(geometry.color!.array, vertexStart * colorSize!);
+			if (tint === undefined) {
+				merged.color?.array.set(geometry.color!.array, vertexStart * colorSize!);
+			} else {
+				for (let vertex = vertexStart; vertex < vertexStart + geometry.vertices; vertex++) {
+					merged.color!.array.set(tint, vertex * 3);
+				}
+			}
 			// A mirrored instance turns its triangles inside out, which three.js undoes per object. Merged, each triangle's
 			// winding is flipped instead.
 			const mirrored = matrix.determinant() < 0;
