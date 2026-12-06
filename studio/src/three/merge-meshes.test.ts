@@ -87,3 +87,19 @@ test('merges by material and simplifies without changing the shape', () => {
 	const points = new Set([...square.index].map((i) => [...square.position.subarray(i * 3, i * 3 + 3)].join(',')));
 	expect(['0,0,2', '0,1,2', '1,0,2', '1,1,2'].every((corner) => points.has(corner))).toBe(true);
 });
+
+test("gives each instance's vertices its color", () => {
+	const [mesh, ...others] = mergeMeshes(
+		[triangle],
+		[
+			{ geometry: 0, material: 0, matrix: new Matrix4().toArray(), color: [1, 0.5, 0] },
+			{ geometry: 0, material: 0, matrix: new Matrix4().makeTranslation(5, 0, 0).toArray(), color: [0, 0.25, 1] },
+		],
+	);
+
+	expect(others).toEqual([]);
+	expect(mesh!.color?.itemSize).toBe(3);
+	expect([...mesh!.color!.array]).toEqual([1, 0.5, 0, 1, 0.5, 0, 1, 0.5, 0, 0, 0.25, 1, 0, 0.25, 1, 0, 0.25, 1]);
+	// Each color stays with its own instance's triangle
+	expect(mesh!.position[mesh!.index[3]! * 3]).toBeGreaterThanOrEqual(5);
+});
