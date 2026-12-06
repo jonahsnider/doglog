@@ -63,5 +63,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 - Widgets filled in after their dashboard's panes fade in the same way, so the empty panes don't snap to full widgets
 - Use `TextMorph` from `@/components/text-morph` for changing counts and short state labels
   - Avoid for values that change quickly or should immediately reflect current state (ex. tooltips on a graph, progress bar percentages)
-  - Fade longer status messages as a whole so matching letters cannot split a word across lines
+  - Pass `plugins` to leave out parts of torph's default look that don't fit the text
+    - Morph longer status messages by word with `[words(), groups(), fade()]`, so matching letters cannot split a word across lines
+    - Leave out `numbers()` with `[groups(), fade()]` where digits aren't a value, like addresses, so they don't roll by place value
   - Keep log source labels as plain text with CSS ellipses so completing an import doesn't force layout for text animation
