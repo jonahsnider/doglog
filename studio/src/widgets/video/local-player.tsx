@@ -24,16 +24,36 @@ export function LocalPlayer({ url, muted, ref, onInfo }: PlayerProps & { url: st
 		if (!video?.requestVideoFrameCallback) {
 			return undefined;
 		}
+		// Only while playing, since a pending callback has the webview update the page every frame, even while paused
+		let frame: number | undefined;
 		const onFrame: VideoFrameRequestCallback = (now, { mediaTime }) => {
 			if (!video.seeking && pendingSeek.current === undefined) {
 				const last = presented.current;
 				const interval = last && mediaTime > last.time ? mediaTime - last.time : frameLength;
 				presented.current = { time: mediaTime, drawnAt: now, interval: Math.min(interval, maxInterval) };
 			}
+			frame = video.paused ? undefined : video.requestVideoFrameCallback(onFrame);
+		};
+		const stop = () => {
+			if (frame !== undefined) {
+				video.cancelVideoFrameCallback(frame);
+				frame = undefined;
+			}
+		};
+		const start = () => {
+			stop();
 			frame = video.requestVideoFrameCallback(onFrame);
 		};
-		let frame = video.requestVideoFrameCallback(onFrame);
-		return () => video.cancelVideoFrameCallback(frame);
+		if (!video.paused) {
+			start();
+		}
+		video.addEventListener('play', start);
+		video.addEventListener('pause', stop);
+		return () => {
+			stop();
+			video.removeEventListener('play', start);
+			video.removeEventListener('pause', stop);
+		};
 	}, []);
 
 	// Captures wait for the frame being seeked to. Set on the element right away, the seek event comes after a capture checks.
