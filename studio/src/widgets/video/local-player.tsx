@@ -1,25 +1,34 @@
 import { useEffect, useImperativeHandle, useRef } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import { type Player, type PlayerProps, videoStyles } from '@/widgets/video/player';
+import { frameLength } from '@/widgets/video/state';
 
 const macDesktop = STUDIO_DESKTOP && navigator.userAgent.includes('Mac');
+/** Longest time (s) between frames the cursor moves on from a presented frame, ex. when frames were skipped */
+const maxInterval = 0.25;
 
 /** Plays a video file at `url` */
 export function LocalPlayer({ url, muted, ref, onInfo }: PlayerProps & { url: string }) {
 	const videoRef = useRef<HTMLVideoElement>(null);
 	// Where to seek once the current seek is done, so fast scrubbing doesn't queue up seeks
 	const pendingSeek = useRef<number>(undefined);
-	const presentedTime = useRef<number>(undefined);
+	/**
+	 * The last frame presented: its time (s), the animation frame (ms) it's drawn in, so it's on screen with what the
+	 * page draws then, and how far (s) it was from the frame before it
+	 */
+	const presented = useRef<{ time: number; drawnAt: number; interval: number }>(undefined);
 
 	useEffect(() => {
-		presentedTime.current = undefined;
+		presented.current = undefined;
 		const video = videoRef.current;
 		if (!video?.requestVideoFrameCallback) {
 			return undefined;
 		}
-		const onFrame: VideoFrameRequestCallback = (_, { mediaTime }) => {
+		const onFrame: VideoFrameRequestCallback = (now, { mediaTime }) => {
 			if (!video.seeking && pendingSeek.current === undefined) {
-				presentedTime.current = mediaTime;
+				const last = presented.current;
+				const interval = last && mediaTime > last.time ? mediaTime - last.time : frameLength;
+				presented.current = { time: mediaTime, drawnAt: now, interval: Math.min(interval, maxInterval) };
 			}
 			frame = video.requestVideoFrameCallback(onFrame);
 		};
@@ -32,7 +41,7 @@ export function LocalPlayer({ url, muted, ref, onInfo }: PlayerProps & { url: st
 		const video = videoRef.current;
 		if (video) {
 			if (pending) {
-				presentedTime.current = undefined;
+				presented.current = undefined;
 				video.dataset['capturePending'] = '';
 			} else {
 				delete video.dataset['capturePending'];
@@ -58,7 +67,14 @@ export function LocalPlayer({ url, muted, ref, onInfo }: PlayerProps & { url: st
 				if (video.seeking || pendingSeek.current !== undefined) {
 					return null;
 				}
-				return video.ended ? video.duration : (presentedTime.current ?? null);
+				const frame = presented.current;
+				if (video.ended || !frame) {
+					return video.ended ? video.duration : null;
+				}
+				// Moves on from the presented frame as the video plays, so the cursor doesn't step at the video's frame
+				// rate, but not past the next frame, so it still waits when the video does
+				const elapsed = (Math.max(0, performance.now() - frame.drawnAt) / 1000) * video.playbackRate;
+				return frame.time + Math.min(elapsed, frame.interval);
 			},
 			seek: (time) => {
 				const video = videoRef.current;

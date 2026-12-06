@@ -105,6 +105,7 @@ Outside Sync mode, the video SHALL show the moment lined up with the cursor, and
 - **GIVEN** the dashboard is showing one synced local video during regular log playback at a speed the video supports
 - **WHEN** the video starts or waits for another frame
 - **THEN** the timeline holds until the video presents the next frame, without pausing the video or seeking to make it catch up
+- **AND** between frames the cursor moves on at the video's rate, every display frame, up to the time of the next frame
 - **AND** the timeline advances on its own again outside the video's time range or when a second video is shown
 
 #### Scenario: Play faster than YouTube can
