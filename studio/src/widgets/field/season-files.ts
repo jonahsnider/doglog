@@ -9,23 +9,27 @@ import { currentSeason, type FieldSeason } from '@/widgets/field/seasons';
 const store = createStore('doglog-field-seasons', 'files');
 const keptFor = 30 * 24 * 60 * 60 * 1000;
 
-type Kept = { readonly file: Blob; readonly lastUsed: number };
+/**
+ * Kept as bytes, not a `Blob`: WebKit deletes the file behind a `Blob` read from IndexedDB when it's written back to
+ * its record, which keeping it for another 30 days does, and then it can't be read
+ */
+type Kept = { readonly bytes: ArrayBuffer; readonly lastUsed: number };
 
 /** An object URL for a past season's file, from the device, or downloaded and kept */
 async function loadFile(url: string): Promise<string> {
 	const kept = await get<Kept>(url, store).catch(() => undefined);
-	let file = kept?.file;
-	if (!file) {
+	let bytes = kept?.bytes;
+	if (!bytes) {
 		const response = await fetch(url);
 		if (!response.ok) {
 			throw new Error(`Couldn't download ${url}: ${response.status}`);
 		}
-		file = await response.blob();
+		bytes = await response.arrayBuffer();
 	}
 	// Kept for another 30 days, failing to keep it only means downloading it again
-	await set(url, { file, lastUsed: Date.now() } satisfies Kept, store).catch(() => undefined);
+	await set(url, { bytes, lastUsed: Date.now() } satisfies Kept, store).catch(() => undefined);
 	// react-doctor-disable-next-line react-doctor/no-create-object-url-without-revoke -- Kept for the session, the query caches one URL per file for every widget
-	return URL.createObjectURL(file);
+	return URL.createObjectURL(new Blob([bytes]));
 }
 
 function fileQuery(url: string) {
