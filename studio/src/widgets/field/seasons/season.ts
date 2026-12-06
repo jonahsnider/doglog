@@ -33,6 +33,15 @@ type CadParts = {
 	 * `Tape_GridFront_Red`, or else by the alliance whose half of the field it's in
 	 */
 	readonly allianceTape?: RegExp;
+	/**
+	 * Clear plastic the CAD colors opaque, for STEP files without transparency, ex. 2023's and 2025's, drawn see-through
+	 * so the parts behind it show
+	 */
+	readonly clear?: RegExp;
+	/** Netting the CAD draws as a solid sheet, drawn see-through like the real net, ex. 2025's barge net */
+	readonly netting?: RegExp;
+	/** Parts the CAD colors differently from the real field, ex. 2025's reefs, recolored as sRGB hex */
+	readonly colors?: readonly { readonly part: RegExp; readonly color: `#${string}` }[];
 	/** Left out of the model, ex. the scoring table and the AprilTags' stickers, which the widget draws itself */
 	readonly hidden: RegExp;
 	/** The AprilTags' stickers, used to check the model lines up with WPILib's layout */

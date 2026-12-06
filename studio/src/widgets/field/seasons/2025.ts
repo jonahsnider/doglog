@@ -20,6 +20,17 @@ export default {
 		],
 		// The barge's and alliance areas' tape, and the reefs' and processors', which are named the same for both alliances
 		allianceTape: /^tape_(?:Truss[12]|AllianceStationSmall)_|^tape_goal$|^Processor (?:Trip )?Tape$/u,
+		// The polycarbonate of the guardrails, coral stations, processors, barge, and reefs
+		clear:
+			/^(?:Extra Wall Panel Briweld|FE-000(?:0[89]|10|44)|GE-250(?:0[7-9]|17|2[01])|GE-251(?:0[58]|1[15]|2[12])|GE-2520[78]|GE-25209-Vinyl|GE-25210|GE-25211_Vinyl|GE-25306)$/u,
+		// The barge's net
+		netting: /^GE-25228$/u,
+		colors: [
+			// The reefs' branches, purple instead of gray
+			{ part: /^GE-25301$/u, color: '#b850b4' },
+			// The reefs' base and trough panels, black instead of gray
+			{ part: /^GE-2530[24]$|^GE-2531[13-6]$/u, color: '#141416' },
+		],
 		hidden: /^Scoring Table$|^FE-00083-Vinyl/u,
 		aprilTags: /^FE-00083-Vinyl/u,
 	},

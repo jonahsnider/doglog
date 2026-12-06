@@ -13,6 +13,8 @@ export default {
 		carpet: /carpet/iu,
 		perimeter: /^FE-2026-02: Welded Perimeter Assy/u,
 		gamePieces: [{ part: /^GE-26900: Fuel/u, shape: 'sphere' }],
+		// The hubs' nets
+		netting: /^GE-26318: Hub Net/u,
 		// Placeholder blocks outside the field, which hide the field from the default view, and tape under the carpet
 		hidden: /scoring table|seaming tape|apriltag vinyl/iu,
 		aprilTags: /apriltag vinyl/iu,

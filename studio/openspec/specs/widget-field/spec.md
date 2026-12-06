@@ -559,6 +559,21 @@ In 3D, the field widget SHALL draw a 3D model of the same season's field as 2D, 
 - **GIVEN** a field widget in 3D showing the 2026 field
 - **THEN** the field's elements, like the hubs and bumps, are drawn at their height
 
+### Requirement: Field element colors in 3D
+
+In 3D, field elements SHALL look like they do on the real field, even where the field's CAD differs: clear plastic and netting MUST be see-through, so what's behind them shows, aluminum MUST be gray rather than white, and parts the CAD colors wrong MUST be drawn in their real colors.
+
+#### Scenario: Charge station
+
+- **GIVEN** a field widget in 3D showing the 2023 field
+- **THEN** the charge stations' polycarbonate top and ramps are see-through, showing the gray aluminum frame under them
+
+#### Scenario: Reef and barge
+
+- **GIVEN** a field widget in 3D showing the 2025 field
+- **THEN** the reefs have purple branches on a black base
+- **AND** the field behind the barge can be seen through its net
+
 ### Requirement: AprilTags in 3D
 
 In 3D, each of the field's AprilTags SHALL show its 36h11 pattern, readable by AprilTag detectors, with its ID printed below it, at its pose in WPILib's AprilTag layout for the field, so the tags a robot's cameras see can be found on the field.

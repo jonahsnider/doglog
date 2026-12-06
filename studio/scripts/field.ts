@@ -102,6 +102,10 @@ const decal = /vinyl/iu;
 const flatHeight = 0.001;
 /** The 2D field's background, see `fieldBackground` in `@/widgets/field/geometry` */
 const carpetColor: Color = [0x6f / 255, 0x6f / 255, 0x6f / 255];
+/** Opacity of the parts `CadParts.clear` matches, what CADs that keep transparency give polycarbonate */
+const clearOpacity = 0.1;
+/** Opacity of the parts `CadParts.netting` matches, which the CAD draws as solid sheets */
+const nettingOpacity = 0.3;
 /** Meters the simplified model can move from the CAD, too little to see on the field */
 const simplifyError = 0.003;
 /** Spherical game pieces are drawn as these spheres, so they can share one mesh */
@@ -157,6 +161,22 @@ function linearChannel(value: number): number {
 function linear([red, green, blue]: Color): Color {
 	return [linearChannel(red), linearChannel(green), linearChannel(blue)];
 }
+
+/** An sRGB hex color, ex. `#43b1a4`, as a linear color */
+function linearHex(hex: string): Color {
+	const [red = 0, green = 0, blue = 0] = [1, 3, 5].map(
+		(start) => Number.parseInt(hex.slice(start, start + 2), 16) / 255,
+	);
+	return linear([red, green, blue]);
+}
+
+/**
+ * The colors CAD tools give aluminum, as sRGB hex. They're how bare metal looks lit, but STEP files don't keep that it's
+ * metal, and drawn matte they're near white, so they're replaced with `aluminumColor`.
+ */
+const aluminumColors = ['#e5eaed', '#cad1ee', '#e6e6e6'].map((hex) => linearHex(hex));
+/** Aluminum's gray on the field, drawn matte like everything else */
+const aluminumColor = linearHex('#9ea3a8');
 
 function kilobytes(bytes: number): string {
 	return `${Math.round(bytes / 1024)} KB`;
@@ -306,6 +326,14 @@ function regroup(document: Document, cad: Cad): Regrouped {
 	// CAD colors are base colors of matte parts, glTF materials default to metal
 	for (const material of document.getRoot().listMaterials()) {
 		material.setMetallicFactor(0);
+		const color = material.getBaseColorFactor();
+		// See-through parts in the same color are clear plastic, ex. 2026's driver station acrylic
+		if (
+			material.getAlphaMode() === 'OPAQUE' &&
+			aluminumColors.some((metal) => metal.every((channel, i) => Math.abs(channel - color[i]!) < 0.002))
+		) {
+			material.setBaseColorFactor([...aluminumColor, color[3]]);
+		}
 	}
 	const field = document.createNode('Field');
 	const staged = document.createNode(stagedGamePiecesNode);
@@ -325,17 +353,29 @@ function regroup(document: Document, cad: Cad): Regrouped {
 		}
 		return found;
 	};
-	/** Game pieces' materials by color, see `CadParts.gamePieces` */
+	/**
+	 * See-through copies of the materials of parts `CadParts.clear` and `CadParts.netting` match, by opacity, other parts
+	 * keep theirs
+	 */
+	const seeThroughMaterials = new Map<Material, Map<number, Material>>();
+	const seeThroughMaterial = (material: Material, opacity: number) => {
+		const copies = seeThroughMaterials.get(material) ?? new Map<number, Material>();
+		seeThroughMaterials.set(material, copies);
+		let found = copies.get(opacity);
+		if (!found) {
+			found = material.clone().setAlpha(opacity).setAlphaMode('BLEND');
+			copies.set(opacity, found);
+		}
+		return found;
+	};
+	/** Materials by color, see `CadParts.colors` and `CadParts.gamePieces` */
 	const recoloredMaterials = new Map<string, Material>();
 	const recolored = (color: string) => {
 		let material = recoloredMaterials.get(color);
 		if (!material) {
-			const [red = 0, green = 0, blue = 0] = [1, 3, 5].map(
-				(start) => Number.parseInt(color.slice(start, start + 2), 16) / 255,
-			);
 			material = document
 				.createMaterial(color)
-				.setBaseColorFactor([...linear([red, green, blue]), 1])
+				.setBaseColorFactor([...linearHex(color), 1])
 				.setMetallicFactor(0);
 			recoloredMaterials.set(color, material);
 		}
@@ -410,6 +450,9 @@ function regroup(document: Document, cad: Cad): Regrouped {
 		}
 		const { min: partMin, max: partMax } = meshBounds(bake(document, node));
 		const isCarpet = cad.carpet.test(name);
+		const isClear = cad.clear !== undefined && matches(cad.clear);
+		const isNetting = cad.netting !== undefined && matches(cad.netting);
+		const color = cad.colors?.find(({ part }) => matches(part))?.color;
 		const isAllianceTape = cad.allianceTape !== undefined && matches(cad.allianceTape);
 		if (isAllianceTape) {
 			const named = names
@@ -438,8 +481,17 @@ function regroup(document: Document, cad: Cad): Regrouped {
 			}
 			if (isCarpet) {
 				primitive.setMaterial(carpetMaterial);
-			} else if (decal.test(name)) {
+			}
+			if (color !== undefined) {
+				primitive.setMaterial(recolored(color));
+			}
+			if (decal.test(name)) {
 				primitive.setMaterial(decalMaterial(primitive.getMaterial()!));
+			}
+			if (isClear) {
+				primitive.setMaterial(seeThroughMaterial(primitive.getMaterial()!, clearOpacity));
+			} else if (isNetting) {
+				primitive.setMaterial(seeThroughMaterial(primitive.getMaterial()!, nettingOpacity));
 			}
 		}
 		if (isCarpet) {
