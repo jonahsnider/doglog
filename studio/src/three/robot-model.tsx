@@ -131,7 +131,11 @@ export function RobotModel({
 }) {
 	// Models can only be in one scene, each robot draws its own copy. Ghosts share their geometry instead.
 	const body = ghost === undefined ? drawnCopy(robot.body) : robot.body;
-	const parts = robot.parts.map((model) => (ghost === undefined ? drawnCopy(model) : model));
+	// oxlint-disable-next-line studio/no-manual-memo -- Without it, React Compiler copies the parts again whenever `poses` changes
+	const parts = useMemo(
+		() => robot.parts.map((model) => (ghost === undefined ? drawnCopy(model) : model)),
+		[robot.parts, ghost],
+	);
 	// oxlint-disable-next-line studio/no-manual-memo -- Without it, React Compiler copies the parts' meshes again whenever `poses` changes
 	const placements = useMemo(() => placeRobotParts(robot.config.parts, poses), [robot.config.parts, poses]);
 	const draw = (model: Object3D) => (

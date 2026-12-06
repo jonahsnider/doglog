@@ -35,7 +35,9 @@ export function MarqueeText({ xstyle, children }: { xstyle?: stylex.StyleXStyles
 		let direction = 1;
 		let pausedUntil = performance.now() + pause;
 		let previous = performance.now();
-		let frame = requestAnimationFrame(function step(now) {
+		// 0 while stopped, frame IDs are above 0
+		let frame = 0;
+		const step = (now: number) => {
 			// Measured every frame since the content can change size, ex. an entry name's prefix growing on hover
 			const distance = element.scrollWidth - element.clientWidth;
 			if (now >= pausedUntil) {
@@ -47,10 +49,27 @@ export function MarqueeText({ xstyle, children }: { xstyle?: stylex.StyleXStyles
 			}
 			previous = now;
 			element.scrollLeft = position;
-			frame = requestAnimationFrame(step);
-		});
+			// Text that fits stops measuring until a transition or resize changes its size, so a pointer resting on it is idle
+			const resizing = element.getAnimations({ subtree: true }).some((animation) => animation instanceof CSSTransition);
+			frame = 0;
+			if (distance > 0 || resizing) {
+				frame = requestAnimationFrame(step);
+			}
+		};
+		const start = () => {
+			if (frame === 0) {
+				previous = performance.now();
+				frame = requestAnimationFrame(step);
+			}
+		};
+		start();
+		element.addEventListener('transitionrun', start);
+		const observer = new ResizeObserver(start);
+		observer.observe(element);
 
 		return () => {
+			observer.disconnect();
+			element.removeEventListener('transitionrun', start);
 			cancelAnimationFrame(frame);
 			element.scrollLeft = 0;
 		};

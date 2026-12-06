@@ -1,7 +1,7 @@
 import type { Draggable, Droppable } from '@dnd-kit/dom';
 import { useDragDropMonitor } from '@dnd-kit/react';
 import * as stylex from '@stylexjs/stylex';
-import { startTransition, useEffect, useRef, useState } from 'react';
+import { Activity, startTransition, useEffect, useRef, useState } from 'react';
 import { PaneView } from '@/panes/pane-view';
 import { dropDashboardEntry } from '@/dashboards/entry-drop';
 import { DashboardLayoutContext, getFocusedPane, getZoomedPane, WidgetBodiesShownContext } from '@/dashboards/panes';
@@ -37,6 +37,8 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 	const size = useSize(container);
 	const zoom = useZoomAnimation(container, layout, zoomedPaneId);
 	const zooming = zoom !== undefined;
+	// The zoomed pane once it fills the dashboard, which hides the other panes
+	const hiddenBy = zooming ? undefined : zoomedPaneId;
 
 	useMinWindowSize(layout, size);
 	const minPaneSizes = size && {
@@ -99,7 +101,7 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 							dashboardId={dashboard.id}
 							dashboardLayout={layout}
 							zoomedPaneId={zoomedPaneId}
-							hiddenBy={zooming ? undefined : zoomedPaneId}
+							hiddenBy={hiddenBy}
 							zooming={zooming}
 							minPaneSizes={minPaneSizes}
 							hosts={hosts}
@@ -109,16 +111,19 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 					<PaneSwipeContext value={mobile ? swipes.emit : undefined}>
 						{shown.map((pane) => (
 							<PanePortal key={pane.id} hosts={hosts} paneId={pane.id}>
-								<PaneView
-									dashboardId={dashboard.id}
-									dashboardLayout={layout}
-									focusedPaneId={focusedPaneId}
-									zoomedPaneId={zoomedPaneId}
-									zoomFillingPaneId={zoom?.paneId}
-									pane={pane}
-									// Closing the only pane does nothing unless there's a widget to remove
-									closable={layout.kind === 'split' || pane.widget !== undefined}
-								/>
+								{/* Panes hidden by the zoomed pane stop following the cursor and playing videos until they're shown */}
+								<Activity mode={hiddenBy !== undefined && pane.id !== hiddenBy ? 'hidden' : 'visible'}>
+									<PaneView
+										dashboardId={dashboard.id}
+										dashboardLayout={layout}
+										focusedPaneId={focusedPaneId}
+										zoomedPaneId={zoomedPaneId}
+										zoomFillingPaneId={zoom?.paneId}
+										pane={pane}
+										// Closing the only pane does nothing unless there's a widget to remove
+										closable={layout.kind === 'split' || pane.widget !== undefined}
+									/>
+								</Activity>
 							</PanePortal>
 						))}
 					</PaneSwipeContext>

@@ -86,6 +86,27 @@ Time-series widgets SHALL render at 60 frames per second while scrubbing or stre
 - **WHEN** the user scrubs the timeline with several graphs open
 - **THEN** the graphs update at 60 frames per second
 
+### Requirement: Idle while paused
+
+So a dashboard left open doesn't drain a laptop's battery, Studio MUST NOT draw frames, run timers, or poll while playback is paused and the pointer isn't moving, including while the pointer rests on a widget. While playing, a widget MUST NOT redraw when nothing it shows changed.
+
+#### Scenario: Paused dashboard
+
+- **GIVEN** a dashboard with a 3D field, graph, video, and swerve widget, paused
+- **WHEN** the user leaves it open without moving the pointer
+- **THEN** Studio doesn't draw frames or run timers, even with the pointer resting on a legend entry's name
+
+### Requirement: Hidden panes stay idle
+
+Panes hidden by a zoomed pane MUST NOT update or play their videos, or their videos' sound, until they're shown.
+
+#### Scenario: Zoomed pane while playing
+
+- **GIVEN** a zoomed field pane on a dashboard with a video widget
+- **WHEN** the user plays back a match
+- **THEN** the hidden panes don't update, and the hidden video doesn't play
+- **AND** restoring the panes shows the video at the cursor, playing along
+
 ### Requirement: Light 3D field
 
 Each season's 3D field model SHALL be at most about 1 MB as downloaded, and a field widget in 3D SHALL render at 60 frames per second while playing back on a typical school laptop with integrated graphics.

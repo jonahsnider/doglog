@@ -6,6 +6,7 @@ import { getEntry } from '@/data/data-store';
 import type { Value } from '@/data/samples';
 import { bindingLabel } from '@/widgets/bindings';
 import { driverEye, robotPosition } from '@/three/field-poses';
+import { getCursorTime } from '@/timeline/timeline';
 import type { Scene3dHandle } from '@/three/scene';
 import {
 	type DriverStation,
@@ -98,7 +99,8 @@ export function useRobotFollow(
 	const controls: FollowControls = {
 		follow: (id, station) => setFollow({ id, ...(station && { from: station }) }),
 		stop: stopFollowing,
-		robotStation: () => robotDriverStation(time),
+		// Reads the cursor when called, so the controls and the legend's pickers don't change at every cursor move
+		robotStation: () => robotDriverStation(getCursorTime()),
 	};
 	if (followed === undefined) {
 		// Robots can't be followed while the camera is matched to video
