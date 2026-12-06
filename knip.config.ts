@@ -8,6 +8,8 @@ const config: KnipConfig = {
 		'build',
 		// Run from the studio workspace with `pnpm --dir studio exec`
 		'wrangler',
+		// Run from the cloud workspace with `pnpm --dir cloud exec` by the Convex MCP server in `.mcp.json`
+		'convex',
 		// Runs the field model's Python project in CI, see `studio/scripts/field3d`
 		'uv',
 	],
