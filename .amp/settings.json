@@ -6,6 +6,21 @@
 		"safari": {
 			"command": "/usr/bin/safaridriver",
 			"args": ["--mcp"]
+		},
+		"convex": {
+			"command": "pnpm",
+			"args": [
+				"--silent",
+				"--dir",
+				"cloud",
+				"exec",
+				"convex",
+				"mcp",
+				"start",
+				"--project-dir",
+				".",
+				"--cautiously-allow-production-pii"
+			]
 		}
 	}
 }
