@@ -366,7 +366,8 @@ function regroup(document: Document, cad: Cad): Regrouped {
 			tags.push([0, 1, 2].map((axis) => (min[axis]! + max[axis]!) / 2));
 		}
 		if (driverStationPart.test(name)) {
-			const { min, max } = meshBounds(bake(document, node));
+			// Not baked, which a kept part is once below, and baking twice applies its placement twice
+			const { min, max } = getBounds(node);
 			stations.push([0, 1].map((axis) => (min[axis]! + max[axis]!) / 2));
 		}
 		if (matches(hardware) || matches(cad.hidden)) {
