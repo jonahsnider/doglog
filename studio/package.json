@@ -47,7 +47,7 @@
 		"@dnd-kit/dom": "0.5.3",
 		"@dnd-kit/react": "0.5.3",
 		"@fontsource-variable/source-sans-3": "5.3.1",
-		"@fontsource/ibm-plex-mono": "5.3.0",
+		"@fontsource/ibm-plex-mono": "5.3.1",
 		"@gltf-transform/core": "4.5.1",
 		"@gltf-transform/extensions": "4.5.1",
 		"@gltf-transform/functions": "4.5.1",

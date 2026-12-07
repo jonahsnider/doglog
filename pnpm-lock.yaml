@@ -432,8 +432,8 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource/ibm-plex-mono':
-        specifier: 5.3.0
-        version: 5.3.0
+        specifier: 5.3.1
+        version: 5.3.1
       '@gltf-transform/core':
         specifier: 4.5.1
         version: 4.5.1
@@ -3022,8 +3022,8 @@ packages:
   '@fontsource-variable/source-sans-3@5.3.1':
     resolution: {integrity: sha512-u0p5Z/PM2e1uxYOMiodLM6NVzxHwULcB6Oi7QSr2WU/sdoLBFP/BeOZ3YYHeJ6rHsjPZA1nZweZVaV7sf2MAyQ==}
 
-  '@fontsource/ibm-plex-mono@5.3.0':
-    resolution: {integrity: sha512-eTgnZjZEGk1QtD3ZstF+Vclo2HLAni8YMy34/DxllwZvyz1lR/1RF/xTiAquOBO7MvqBx8D2Ig2WCPMVfdZu7Q==}
+  '@fontsource/ibm-plex-mono@5.3.1':
+    resolution: {integrity: sha512-Y8C3OK9OHlrPB1qiUnDBifrvI8sey52qhoXKep3A5ab/MuUtYNPgTQFlq2D48Ld/lqdtAkQwO0wUQbCcOXkOZQ==}
 
   '@formatjs/fast-memoize@3.1.7':
     resolution: {integrity: sha512-zXfhLpvA6T7+efdt9JLbBwZ00tT7NsBMDVnDu8rpHeNNv8KfRZAMo2gkG0k9lK/Nzc//3kJ9pImsfuJxk3KhUA==}
@@ -10720,11 +10720,6 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
-  sentry@4.5.0:
-    resolution: {integrity: sha512-NIWtNDsd0b+QrFiWWvgvgu54v4C9k6Y5QIpSxv1jih8/oHe6vSPqGxr9mTahcogxVxPmnt+Z/AxKLhEKCoCg3w==}
-    engines: {node: '>=20.0'}
-    hasBin: true
-
   sentry@4.6.0:
     resolution: {integrity: sha512-zAzHofbwH2Z2/hHcuYuf8c84b5dlN4vAusQ311op6M7HR1rul/R+jOt6AJdfKPriDrz8X6ODg0yFrk0j45E2fw==}
     engines: {node: '>=20.0'}
@@ -14515,7 +14510,7 @@ snapshots:
 
   '@fontsource-variable/source-sans-3@5.3.1': {}
 
-  '@fontsource/ibm-plex-mono@5.3.0': {}
+  '@fontsource/ibm-plex-mono@5.3.1': {}
 
   '@formatjs/fast-memoize@3.1.7': {}
 
@@ -17012,7 +17007,7 @@ snapshots:
       '@astryxdesign/core': 0.7.19(patch_hash=5668c7a68c9274a2d43e46441b7c203f310a72d884070ee4cd5d5581c4da4266)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/ibm-plex-sans': 5.3.0
       '@fontsource-variable/source-sans-3': 5.3.1
-      '@fontsource/ibm-plex-mono': 5.3.0
+      '@fontsource/ibm-plex-mono': 5.3.1
       lucide-react: 1.88.0(@types/react@19.3.3)(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
@@ -21918,8 +21913,6 @@ snapshots:
   semver@7.8.5: {}
 
   semver@7.8.6: {}
-
-  sentry@4.5.0: {}
 
   sentry@4.6.0: {}
 
