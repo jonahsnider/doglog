@@ -8,7 +8,7 @@ import { formatValue } from '@/data/format-value';
 import { useWidgetMenu } from '@/panes/widget-menu';
 import { type SeriesUnit, seriesUnits } from '@/widgets/graph/axis-units';
 import { axisWidth } from '@/widgets/graph/plot';
-import { type Gesture, scrollTime, wheelListenerOptions } from '@/widgets/graph/scroll';
+import { type Gesture, scrollTime, useMiddleDragPan, wheelListenerOptions } from '@/widgets/graph/scroll';
 import { TimeAxis } from '@/widgets/graph/time-axis';
 import { resetView, useGraphShown, useViewRange } from '@/widgets/graph/view';
 import { type Analysis, analyzeSamples, histogramBins } from '@/widgets/histogram/data';
@@ -195,17 +195,19 @@ export function Histogram({ bindings }: WidgetProps) {
 		],
 	}));
 
-	// Scrolling the histogram or its time axis zooms and pans the time range, like scrolling a graph. The plot spans the
-	// same time as the axis below it.
+	// Scrolling the histogram or its time axis zooms and pans the time range, like scrolling a graph, and so does dragging
+	// with the middle button. The plot spans the same time as the axis below it.
 	const body = useRef<HTMLDivElement>(null!);
 	const timeAxis = useRef<HTMLDivElement>(null!);
 	const gesture = useRef<Gesture>(undefined);
+	// The axis's own element, inset like the plot
+	const timeAxisRect = () => timeAxis.current.firstElementChild!.getBoundingClientRect();
+	const middleDragPan = useMiddleDragPan(timeAxisRect);
 	useEventListener(
 		'wheel',
 		(event) => {
 			event.preventDefault();
-			// The axis's own element, inset like the plot
-			scrollTime(event, timeAxis.current.firstElementChild!.getBoundingClientRect(), gesture);
+			scrollTime(event, timeAxisRect(), gesture);
 		},
 		body,
 		wheelListenerOptions,
@@ -271,7 +273,7 @@ export function Histogram({ bindings }: WidgetProps) {
 					</table>
 				</div>
 			)}
-			<div ref={body} {...stylex.props(styles.body)}>
+			<div ref={body} {...stylex.props(styles.body)} {...middleDragPan}>
 				{histogram || noData ? (
 					// Without data, an empty chart is shown until there is
 					<HistogramPlot

@@ -14,9 +14,9 @@ import { zoomedSpan } from '@/widgets/graph/y-range';
 /** Pointer moves shorter than this are clicks */
 const dragThreshold = 3;
 
-/** A press that's a click until it moves, then selects a range to measure, or pans with Shift held */
+/** A press that's a click until it moves, then selects a range to measure, or pans with Shift or the middle button */
 type Drag =
-	| { kind: 'press'; x: number; time: number; view: TimeRange; shift: boolean }
+	| { kind: 'press'; x: number; time: number; view: TimeRange; shift: boolean; middle: boolean }
 	| { kind: 'pan'; x: number; view: TimeRange }
 	| { kind: 'select'; from: number }
 	| { kind: 'y'; axis: 'y' | 'y2'; y: number; range: [number, number] };
@@ -183,16 +183,17 @@ export function useGraphPointer(
 		pinned: hasData && pinned,
 		handlers: {
 			onPointerDown: (event: PointerEvent) => {
+				const middle = event.button === 1;
 				// Labels are dragged to reorder or move entries
 				if (
 					!hasData ||
-					event.button !== 0 ||
+					(event.button !== 0 && !middle) ||
 					!isInGraph(event) ||
 					(event.target instanceof Element && event.target.closest('[data-graph-label]'))
 				) {
 					return;
 				}
-				const [axis] = yAxisAt(event.clientX, event.clientY, false);
+				const [axis] = middle ? [] : yAxisAt(event.clientX, event.clientY, false);
 				const plot = graph.current.plot;
 				const view = getViewRange();
 				const time = timeAt(event.clientX);
@@ -200,8 +201,14 @@ export function useGraphPointer(
 					const { min, max } = plot.scales[axis]!;
 					drag.current = { kind: 'y', axis, y: event.clientY, range: [min ?? 0, max ?? 1] };
 				} else if (view && time !== undefined) {
-					drag.current = { kind: 'press', x: event.clientX, time, view, shift: event.shiftKey };
+					drag.current = { kind: 'press', x: event.clientX, time, view, shift: event.shiftKey, middle };
 				} else {
+					return;
+				}
+				if (middle) {
+					// Instead of scrolling the page on Windows. Only captured once it pans, so a middle-click still reaches the
+					// band under it, but a pan's release goes to the graph instead of removing it.
+					event.preventDefault();
 					return;
 				}
 				event.currentTarget.setPointerCapture(event.pointerId);
@@ -213,9 +220,12 @@ export function useGraphPointer(
 				}
 				const current = drag.current;
 				if (current?.kind === 'press' && Math.abs(event.clientX - current.x) > dragThreshold) {
-					drag.current = current.shift
-						? { kind: 'pan', x: current.x, view: current.view }
-						: { kind: 'select', from: current.time };
+					if (current.shift || current.middle) {
+						drag.current = { kind: 'pan', x: current.x, view: current.view };
+						event.currentTarget.setPointerCapture(event.pointerId);
+					} else {
+						drag.current = { kind: 'select', from: current.time };
+					}
 				}
 				const dragging = drag.current;
 				if (dragging?.kind === 'pan') {
@@ -240,7 +250,7 @@ export function useGraphPointer(
 			onPointerUp: () => {
 				const current = drag.current;
 				drag.current = undefined;
-				if (hasData && current?.kind === 'press') {
+				if (hasData && current?.kind === 'press' && !current.middle) {
 					click(snapToCursor(current.time));
 				}
 			},

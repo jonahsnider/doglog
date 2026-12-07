@@ -1,4 +1,6 @@
 // Scrolling to zoom and pan, shared by widgets that show the graphs' time range
+import { type PointerEvent, useRef } from 'react';
+import type { TimeRange } from '@/data/data-store';
 import { getViewRange, panTime, zoomTime } from '@/widgets/graph/view';
 
 const gesturePauseMs = 200;
@@ -58,4 +60,33 @@ export function scrollTime(event: WheelEvent, area: DOMRect, gesture: { current:
 		const anchor = view.start + ((event.clientX - area.left) / area.width) * (view.end - view.start);
 		zoomTime(anchor, zoomFactor(event, area));
 	}
+}
+
+/** Pointer handlers that pan the time graphs show while dragging with the middle button, where `area()` spans that time */
+export function useMiddleDragPan(area: () => DOMRect) {
+	const from = useRef<{ x: number; view: TimeRange }>(undefined);
+	const end = () => {
+		from.current = undefined;
+	};
+	return {
+		onPointerDown: (event: PointerEvent) => {
+			const view = getViewRange();
+			if (event.button !== 1 || !view) {
+				return;
+			}
+			// Instead of scrolling the page on Windows
+			event.preventDefault();
+			event.currentTarget.setPointerCapture(event.pointerId);
+			from.current = { x: event.clientX, view };
+		},
+		onPointerMove: (event: PointerEvent) => {
+			const start = from.current;
+			if (start) {
+				const offset = (start.x - event.clientX) / area().width;
+				panTime(start.view, offset * (start.view.end - start.view.start));
+			}
+		},
+		onPointerUp: end,
+		onPointerCancel: end,
+	};
 }

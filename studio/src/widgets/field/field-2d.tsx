@@ -177,11 +177,12 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 					{...stylex.props(styles.box, tool === undefined ? zoom.scale > 1 && styles.pannable : styles.measuring)}
 					{...controls.handlers}
 					onPointerDown={(event) => {
-						if (event.button !== 0) {
+						// Middle-dragging pans even while a tool uses plain drags
+						if (event.button === 1 || (event.button === 0 && tool === undefined)) {
+							startPan(event);
 							return;
 						}
-						if (tool === undefined) {
-							startPan(event);
+						if (event.button !== 0 || tool === undefined) {
 							return;
 						}
 						const point = projectPointer()(event);

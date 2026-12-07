@@ -52,6 +52,17 @@ The widget SHALL use the samples in the time range graphs show (see widget-graph
 - **WHEN** a new value arrives for a bound entry and the time range advances past an older sample
 - **THEN** the widget includes the new sample and no longer includes the older one
 
+### Requirement: Middle-drag to pan
+
+Dragging over the histogram or its time axis with the middle mouse button SHALL pan the time range like middle-dragging a graph. It MUST NOT zoom the value axis.
+
+#### Scenario: Pan from the histogram
+
+- **GIVEN** a graph and a Histogram widget
+- **WHEN** the user drags right over the histogram with the middle mouse button
+- **THEN** the graph and the histogram both pan earlier in time
+- **AND** the histogram's value axis keeps its zoom
+
 ### Requirement: Recorded samples
 
 The widget SHALL include each finite numeric sample whose timestamp falls in the selected time range, including both endpoints, once. It MUST NOT count held values, infer samples between recordings, weight samples by duration, or drop equal recorded values. `NaN` and infinities MUST be ignored.

@@ -244,6 +244,17 @@ In 2D, scrolling or pinching over the field SHALL zoom in and out around the poi
 - **WHEN** the user double-clicks the field
 - **THEN** the whole field is shown again
 
+### Requirement: Middle-drag to pan
+
+In 2D, dragging the zoomed field with the middle mouse button SHALL pan it like a plain drag, even while a tool is selected. Middle-dragging over a drawing MUST NOT remove it like middle-clicking it does.
+
+#### Scenario: Pan while measuring
+
+- **GIVEN** the user has zoomed in and selected the distance tool
+- **WHEN** the user drags the field with the middle mouse button, starting on the robot drawn for `/Drive/Pose`
+- **THEN** the field pans without measuring
+- **AND** the widget still shows `/Drive/Pose`
+
 ### Requirement: Field controls reference
 
 An unbound Field SHALL show a compact, non-interactive controls reference in the lower-left of the scene. It MUST use short labels: touch gestures for a coarse primary pointer, or one set for mouse and trackpad otherwise. The reference and the scene's accessible instructions MUST omit keyboard shortcuts in the phone layout and with a coarse primary pointer. The reference MUST NOT show with any bound entries, during capture, or during a video camera match. It MAY be hidden if too narrow to read.

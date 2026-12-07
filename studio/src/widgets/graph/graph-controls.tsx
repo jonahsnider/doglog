@@ -33,7 +33,7 @@ export function GraphControls() {
 			<dd>Drag left or right</dd>
 			<dt {...action}>Pan</dt>
 			<dd>
-				<Shortcut hotkey="Shift" /> + drag or scroll sideways
+				<Shortcut hotkey="Shift" /> + drag, middle-drag, or scroll sideways
 			</dd>
 			<dt {...action}>Zoom time</dt>
 			<dd>Scroll or pinch on a trackpad</dd>

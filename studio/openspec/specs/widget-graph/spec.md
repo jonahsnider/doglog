@@ -314,6 +314,17 @@ Scrolling vertically or pinching SHALL zoom the time axis toward the pointer, an
 - **WHEN** the user turns the swipe to vertical without lifting
 - **THEN** the graph zooms
 
+### Requirement: Middle-drag to pan
+
+Dragging the plot or bands with the middle mouse button SHALL pan the time axis, like dragging with Shift held. Middle-dragging over a band MUST NOT remove it like middle-clicking it does, and a middle-click without dragging MUST NOT seek.
+
+#### Scenario: Middle-drag over a band
+
+- **GIVEN** a graph with a band for `/Robot/Mode`
+- **WHEN** the user drags left across the band with the middle mouse button
+- **THEN** the graph pans later in time
+- **AND** the band stays on the graph
+
 ### Requirement: Following live data
 
 While following a live source, the graph SHALL keep the newest data at its right edge. Zooming MUST change how much time is shown while still following, and panning back in time MUST stop following.
