@@ -1,5 +1,6 @@
 import { durationVars, easeVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import { fade, groups } from 'torph';
 import { TextMorph } from '@/components/text-morph';
 import { type LiveSource, useSources } from '@/data/source';
 import { useRobotTarget } from '@/settings';
@@ -65,7 +66,7 @@ export function SharingStatus() {
 				<TextMorph
 					key={status === undefined ? 'hidden' : 'shown'}
 					as="span"
-					numbers={false}
+					plugins={[groups(), fade()]}
 					{...stylex.props(styles.statusText)}
 				>
 					{status ?? 'Disconnected'}

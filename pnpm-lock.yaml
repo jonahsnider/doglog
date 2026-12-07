@@ -208,7 +208,7 @@ patchedDependencies:
   js-aruco2@2.0.0: 0d3780b292d104d27be84cdd204d07eaa7b88244665cd591e94b049632bb45bc
   react-resizable-panels@4.27.1: 8431b65afea5e22fb7059c80c4030579f9c136e50fb71ef08c90992b0eb247de
   three@0.187.0: bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c
-  torph@0.1.4: 31c6eecb9cd1aa1658d79f5d5a7fb4f24df39d10c37bfb0c58c3b5af316f757b
+  torph@0.2.0: 3e4cc50dfd51799d7937b1aebcfcf3dc12efcd4903f624e4120189928ef150b9
   void@1.13.1: dcf0a7495abcb5aa463c0b2018507051ec02a108e289c3ee6759caa12669d092
 
 importers:
@@ -615,8 +615,8 @@ importers:
         specifier: 'catalog:'
         version: 0.10.0(@types/three@0.187.0)(three@0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c))
       torph:
-        specifier: 0.1.4
-        version: 0.1.4(patch_hash=31c6eecb9cd1aa1658d79f5d5a7fb4f24df39d10c37bfb0c58c3b5af316f757b)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.2.0
+        version: 0.2.0(patch_hash=3e4cc50dfd51799d7937b1aebcfcf3dc12efcd4903f624e4120189928ef150b9)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       uint8array-extras:
         specifier: 1.6.0
         version: 1.6.0
@@ -11174,8 +11174,8 @@ packages:
     resolution: {integrity: sha512-6udB24Q737UD/SDsKAHI9FCRP7Bqc9D/MQUV02ORQg5iskjtLJlZJNdN4kKtcdtwCeWIwIHDGaUsTsCCAa8sFQ==}
     engines: {node: '>=10'}
 
-  torph@0.1.4:
-    resolution: {integrity: sha512-pZ/+7Ta42yjB+XmHrWQCsWvt+mii8J2OgzlJSA/vvxlQcTPdWaiZ8GeFlA+C82jM7mC6fJwNrK/LgIhs0h9Y/Q==}
+  torph@0.2.0:
+    resolution: {integrity: sha512-SrSo3Af8U2RlrO9JXxWyYqGIDQshBTtRH6oeLI33HvUW24fNkEI5vnGvVPDkY2nJtL7noSA7P9G+n4mXrr18lQ==}
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -22518,7 +22518,7 @@ snapshots:
       '@tokenizer/token': 0.3.0
       ieee754: 1.2.1
 
-  torph@0.1.4(patch_hash=31c6eecb9cd1aa1658d79f5d5a7fb4f24df39d10c37bfb0c58c3b5af316f757b)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  torph@0.2.0(patch_hash=3e4cc50dfd51799d7937b1aebcfcf3dc12efcd4903f624e4120189928ef150b9)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     optionalDependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
