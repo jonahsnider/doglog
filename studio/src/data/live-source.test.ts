@@ -43,7 +43,7 @@ test.for([
 	},
 );
 
-test('clearing live data keeps the graph window fixed while seeking in the remaining log', ({ onTestFinished }) => {
+test('after clearing live data, the graph window only pans for seeks outside it', ({ onTestFinished }) => {
 	// oxlint-disable-next-line landmines/no-test-doubles -- Publishing source data needs a browser frame in Node tests
 	vi.stubGlobal('requestAnimationFrame', queueMicrotask);
 	const live = new DataSet(() => {});
@@ -66,9 +66,14 @@ test('clearing live data keeps the graph window fixed while seeking in the remai
 
 	expect(getTimeline()).toMatchObject({ time: 70_000_000, playback: 'paused' });
 	expect(getViewRange()).toEqual({ start: 60_000_000, end: 80_000_000 });
-	seek(105_000_000);
-	expect(getTimeline().time).toBe(105_000_000);
+	seek(76_000_000);
+	expect(getTimeline().time).toBe(76_000_000);
 	expect(getViewRange()).toEqual({ start: 60_000_000, end: 80_000_000 });
+	// Seeking outside it pans it to center the cursor, keeping the zoom
+	seek(105_000_000);
+	expect(getViewRange()).toEqual({ start: 95_000_000, end: 115_000_000 });
+	seek(128_000_000);
+	expect(getViewRange()).toEqual({ start: 110_000_000, end: 130_000_000 });
 });
 
 /** An NT client that's connected once a microtask passes, with the subscriptions live sessions make and the priority they set */

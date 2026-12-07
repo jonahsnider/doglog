@@ -56,6 +56,22 @@ function setRange(range: TimeRange): void {
 	viewStore.set((view) => ({ ...view, range, data: getSourceData() }));
 }
 
+// Seeking outside the range pans it to center the cursor, keeping the zoom. Playback moving the cursor past it doesn't.
+let shownSeekRevision = getTimeline().seekRevision;
+subscribeTimeline(() => {
+	const { time, seekRevision } = getTimeline();
+	if (seekRevision === shownSeekRevision) {
+		return;
+	}
+	shownSeekRevision = seekRevision;
+	const view = getViewRange();
+	const source = getTimeRange();
+	if (time !== undefined && view !== undefined && source !== undefined && (time < view.start || time > view.end)) {
+		const width = view.end - view.start;
+		setRange(clampRange(time - width / 2, time + width / 2, source));
+	}
+});
+
 /** Keep the zoom when the time base changes, centering a log's view on the cursor at the handoff. Call before switching. */
 export function keepViewWidth(): void {
 	const view = getViewRange();

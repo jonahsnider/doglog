@@ -301,7 +301,19 @@ All graphs SHALL show the same time range. A log opened as the window's only sou
 - **GIVEN** graphs are zoomed in and a log is open beside the live session
 - **WHEN** the user clears the live session
 - **THEN** the graphs keep their zoom around the cursor, within the log's range
-- **AND** seeking in the log moves the cursor without moving the graph window or its highlight on the timeline
+- **AND** seeking in the log within the graph window moves the cursor without moving the graph window or its highlight on the timeline
+
+### Requirement: Seeking outside the range
+
+Moving the cursor outside the range graphs show, such as by clicking the timeline or jumping to a section, SHALL pan it to center the cursor, keeping how much time is shown. Moving the cursor within the range, and playback moving it past the range, MUST NOT move it.
+
+#### Scenario: Seek outside the range
+
+- **GIVEN** graphs show 0:30 to 0:40 of a log
+- **WHEN** the user clicks the timeline at 2:00
+- **THEN** graphs show 1:55 to 2:05
+- **WHEN** the user clicks the timeline at 2:03
+- **THEN** graphs still show 1:55 to 2:05
 
 ### Requirement: Zoom and pan
 
