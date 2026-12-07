@@ -1,5 +1,5 @@
 diff --git a/dist/esm/Match.js b/dist/esm/Match.js
-index a7856aff2d6dc634cb2f8bca97731b7713e1ecec..4ab7fdfe77ef3bad8a5ac2c4d1dda66635267190 100644
+index 2c99200..459dec1 100644
 --- a/dist/esm/Match.js
 +++ b/dist/esm/Match.js
 @@ -11,7 +11,7 @@ import { isNotFound, rootRouteId } from "@tanstack/router-core";
@@ -8,11 +8,11 @@ index a7856aff2d6dc634cb2f8bca97731b7713e1ecec..4ab7fdfe77ef3bad8a5ac2c4d1dda666
  import { jsx, jsxs } from "react/jsx-runtime";
 -import { useSelector } from "@tanstack/react-store";
 +import { useSelector } from "./useRouterSelector.js";
- //#region src/Match.tsx
+ // src/Match.tsx
  function renderPending(router, route) {
  	const PendingComponent = route?.options.pendingComponent ?? router.options.defaultPendingComponent;
 diff --git a/dist/esm/Matches.js b/dist/esm/Matches.js
-index df3e30a5931782cbeef1558b22eff0bea9b15e7a..e316cd4b146b07a4c116554fbea2d73d73083f66 100644
+index 088d3c4..30ae902 100644
 --- a/dist/esm/Matches.js
 +++ b/dist/esm/Matches.js
 @@ -10,7 +10,7 @@ import { rootRouteId } from "@tanstack/router-core";
@@ -21,11 +21,11 @@ index df3e30a5931782cbeef1558b22eff0bea9b15e7a..e316cd4b146b07a4c116554fbea2d73d
  import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 -import { useSelector } from "@tanstack/react-store";
 +import { useSelector } from "./useRouterSelector.js";
- //#region src/Matches.tsx
+ // src/Matches.tsx
  /**
  * Internal component that renders the router's active match tree with
 diff --git a/dist/esm/Scripts.js b/dist/esm/Scripts.js
-index b9455335eaa8704e70d0e20ebd2272f0ef9c132c..56f943853c3f51ee841faafa0cd2a47a76224d69 100644
+index 459d609..6e644df 100644
 --- a/dist/esm/Scripts.js
 +++ b/dist/esm/Scripts.js
 @@ -4,7 +4,7 @@ import { composeSsrBodyScripts, deepEqual, getSsrBodyScriptParts } from "@tansta
@@ -34,11 +34,11 @@ index b9455335eaa8704e70d0e20ebd2272f0ef9c132c..56f943853c3f51ee841faafa0cd2a47a
  import { Fragment, jsx } from "react/jsx-runtime";
 -import { useSelector } from "@tanstack/react-store";
 +import { useSelector } from "./useRouterSelector.js";
- //#region src/Scripts.tsx
+ // src/Scripts.tsx
  var routeScriptAttrs = { suppressHydrationWarning: true };
  /**
 diff --git a/dist/esm/headContentUtils.js b/dist/esm/headContentUtils.js
-index 232efd27e37eff294abc1e9245e615e0d6fd30b9..4fe6611774fb2d06d75d4fb1694b07c7ea11c214 100644
+index ad3b449..e899eb1 100644
 --- a/dist/esm/headContentUtils.js
 +++ b/dist/esm/headContentUtils.js
 @@ -2,7 +2,7 @@ import { useRouter } from "./useRouter.js";
@@ -47,11 +47,11 @@ index 232efd27e37eff294abc1e9245e615e0d6fd30b9..4fe6611774fb2d06d75d4fb1694b07c7
  import { isServer } from "@tanstack/router-core/isServer";
 -import { useSelector } from "@tanstack/react-store";
 +import { useSelector } from "./useRouterSelector.js";
- //#region src/headContentUtils.tsx
+ // src/headContentUtils.tsx
  function buildTagsFromMatches(router, nonce, matches, assetCrossOrigin) {
  	matches = _getAssetMatches(matches);
 diff --git a/dist/esm/not-found.js b/dist/esm/not-found.js
-index 9e2ec17efebea9a6f60fd1f5a5c50c844d30e88a..238dbb77199e2c31609ada338d0422b76e660869 100644
+index 71b1224..22f70ff 100644
 --- a/dist/esm/not-found.js
 +++ b/dist/esm/not-found.js
 @@ -4,7 +4,7 @@ import { isNotFound } from "@tanstack/router-core";
@@ -60,11 +60,11 @@ index 9e2ec17efebea9a6f60fd1f5a5c50c844d30e88a..238dbb77199e2c31609ada338d0422b7
  import { jsx } from "react/jsx-runtime";
 -import { useSelector } from "@tanstack/react-store";
 +import { useSelector } from "./useRouterSelector.js";
- //#region src/not-found.tsx
+ // src/not-found.tsx
  function CatchNotFound(props) {
  	const router = useRouter();
 diff --git a/dist/esm/useCanGoBack.js b/dist/esm/useCanGoBack.js
-index b3ebc19709f8737bf391da7e74edbbf1f9be6624..a18d1fb923d5ba1853847d1a5985b404effcb4c0 100644
+index 3fa6f88..057c1f0 100644
 --- a/dist/esm/useCanGoBack.js
 +++ b/dist/esm/useCanGoBack.js
 @@ -1,6 +1,6 @@
@@ -72,11 +72,11 @@ index b3ebc19709f8737bf391da7e74edbbf1f9be6624..a18d1fb923d5ba1853847d1a5985b404
  import { isServer } from "@tanstack/router-core/isServer";
 -import { useSelector } from "@tanstack/react-store";
 +import { useSelector } from "./useRouterSelector.js";
- //#region src/useCanGoBack.ts
+ // src/useCanGoBack.ts
  function useCanGoBack() {
  	const router = useRouter();
 diff --git a/dist/esm/useLocation.js b/dist/esm/useLocation.js
-index 7e5736b345e089516ec3b8ce79e4da41c64c84c8..1707238129cc72ff4fcb00218959fad564b01df8 100644
+index 7e5a812..988ed26 100644
 --- a/dist/esm/useLocation.js
 +++ b/dist/esm/useLocation.js
 @@ -2,7 +2,7 @@
@@ -85,11 +85,11 @@ index 7e5736b345e089516ec3b8ce79e4da41c64c84c8..1707238129cc72ff4fcb00218959fad5
  import { isServer } from "@tanstack/router-core/isServer";
 -import { useSelector } from "@tanstack/react-store";
 +import { useSelector } from "./useRouterSelector.js";
- //#region src/useLocation.tsx
+ // src/useLocation.tsx
  /**
  * Read the current location from the router state with optional selection.
 diff --git a/dist/esm/useMatch.js b/dist/esm/useMatch.js
-index 2c4d50063c492de3879a5080007dd0e040af77b4..bd37b1d1e808ad6a4e84a4f3abed2576b3f994da 100644
+index aa4bfa8..65d752b 100644
 --- a/dist/esm/useMatch.js
 +++ b/dist/esm/useMatch.js
 @@ -4,7 +4,7 @@ import { useRouter } from "./useRouter.js";
@@ -98,12 +98,12 @@ index 2c4d50063c492de3879a5080007dd0e040af77b4..bd37b1d1e808ad6a4e84a4f3abed2576
  import { isServer } from "@tanstack/router-core/isServer";
 -import { useSelector } from "@tanstack/react-store";
 +import { useSelector } from "./useRouterSelector.js";
- //#region src/useMatch.tsx
+ // src/useMatch.tsx
  var dummyMatch = {};
  function useStructuralSharing(opts, router) {
 diff --git a/dist/esm/useRouterSelector.js b/dist/esm/useRouterSelector.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..9fa1eac5ed6c277a7d333489ac53918c50740279
+index 0000000..9fa1eac
 --- /dev/null
 +++ b/dist/esm/useRouterSelector.js
 @@ -0,0 +1,49 @@
@@ -157,7 +157,7 @@ index 0000000000000000000000000000000000000000..9fa1eac5ed6c277a7d333489ac53918c
 +//#endregion
 +export { useSelector };
 diff --git a/dist/esm/useRouterState.js b/dist/esm/useRouterState.js
-index 531ea9313a389e6658031196d1b185a726ec16c6..3c7db6ee194eb7e1e5e411880063eeb30f936d15 100644
+index 2e27ad6..a8e722b 100644
 --- a/dist/esm/useRouterState.js
 +++ b/dist/esm/useRouterState.js
 @@ -2,7 +2,7 @@
@@ -166,6 +166,6 @@ index 531ea9313a389e6658031196d1b185a726ec16c6..3c7db6ee194eb7e1e5e411880063eeb3
  import { isServer } from "@tanstack/router-core/isServer";
 -import { useSelector } from "@tanstack/react-store";
 +import { useSelector } from "./useRouterSelector.js";
- //#region src/useRouterState.tsx
+ // src/useRouterState.tsx
  /**
  * Subscribe to the router's state store with optional selection and
