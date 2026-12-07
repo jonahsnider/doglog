@@ -8,6 +8,7 @@ export default {
 	mirrored: false,
 	aprilTagLayout:
 		'https://raw.githubusercontent.com/wpilibsuite/allwpilib/v2026.2.2/apriltag/src/main/native/resources/edu/wpi/first/apriltag/2025-reefscape-welded.json',
+	aprilTagFamily: 'tag36h11',
 	cad: {
 		source: 'https://firstfrc.blob.core.windows.net/frc2025/FieldAssets/2025Field-STEP.zip',
 		carpet: /^FE-2024-01$/u,

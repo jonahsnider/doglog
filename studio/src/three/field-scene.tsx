@@ -4,6 +4,7 @@ import { useLoader, useThree } from '@react-three/fiber';
 import { type ReactNode, type Ref, Suspense, useEffect, useEffectEvent, useImperativeHandle, useMemo } from 'react';
 import { Material, type Mesh, Plane, Raycaster, SRGBColorSpace, Vector2, Vector3 } from 'three';
 import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
+import type { AprilTagFamily } from '@/three/apriltag-patterns';
 import { addAprilTags } from '@/three/apriltags';
 import { floorOffset } from '@/three/field-poses';
 import { gltfLoader } from '@/three/gltf-loader';
@@ -43,16 +44,18 @@ function accelerateRaycasts(mesh: Mesh): void {
 
 export function FieldModel({
 	url,
+	aprilTags,
 	stagedGamePieces,
 	seeThroughBorder,
 }: {
 	url: string;
+	aprilTags: AprilTagFamily;
 	stagedGamePieces: boolean;
 	seeThroughBorder: boolean;
 }) {
 	const { scene } = useLoader(gltfLoader, url);
 	// Models can only be in one scene, each widget draws its own copy
-	const model = addAprilTags(scene.clone());
+	const model = addAprilTags(scene.clone(), aprilTags);
 	// Each copy's perimeter has its own materials, since each widget can make it see-through
 	model.getObjectByName(fieldBorderNode)?.traverse((object) => {
 		if (isMesh(object) && object.material instanceof Material) {

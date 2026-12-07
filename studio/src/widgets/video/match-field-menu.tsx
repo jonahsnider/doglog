@@ -78,7 +78,9 @@ export function MatchFieldMenu({ player }: { player: RefObject<Player | null> })
 					if (model === undefined) {
 						throw new Error(`The ${season.year} field has no model`);
 					}
-					worker.postMessage({ image, model } satisfies CameraMatchRequest, [image.data.buffer]);
+					worker.postMessage({ image, model, aprilTags: season.aprilTags.name } satisfies CameraMatchRequest, [
+						image.data.buffer,
+					]);
 					return undefined;
 				})
 				.catch(() => finish({ failure: 'analysis' }));

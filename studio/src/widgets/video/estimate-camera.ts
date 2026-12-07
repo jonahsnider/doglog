@@ -1,7 +1,6 @@
 import { levenbergMarquardt } from 'ml-levenberg-marquardt';
 import { Matrix, solve } from 'ml-matrix';
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
-import { tagSize } from '@/three/apriltag-patterns';
 import type { CameraMatch } from '@/widgets/field/camera-match';
 
 type Pixel = { x: number; y: number };
@@ -12,16 +11,11 @@ export type TagObservation = {
 	corners: readonly Pixel[];
 };
 
-const half = tagSize / 2;
-const tagCorners = [
-	[-half, half],
-	[half, half],
-	[half, -half],
-	[-half, -half],
-] as const;
+/** A tag's black border corners, right and up from its center in meters, in the order of `TagObservation`'s */
+type TagCorners = readonly (readonly [number, number])[];
 
 /** A starting pose from a single square's homography at an approximate focal length. */
-function initialPose(tag: TagObservation, pixels: readonly Pixel[], focal: number) {
+function initialPose(tag: TagObservation, tagCorners: TagCorners, pixels: readonly Pixel[], focal: number) {
 	const rows = [];
 	const values = [];
 	for (const [i, [right, up]] of tagCorners.entries()) {
@@ -50,15 +44,26 @@ function initialPose(tag: TagObservation, pixels: readonly Pixel[], focal: numbe
 const diagonal = (corners: readonly Pixel[]) =>
 	Math.hypot(corners[0]!.x - corners[2]!.x, corners[0]!.y - corners[2]!.y);
 
-/** Fits a centered, square-pixel pinhole camera to the field's known 3D corners. Positions are in meters. */
+/**
+ * Fits a centered, square-pixel pinhole camera to the field's known 3D corners, of tags whose black square is `tagSize`
+ * across. Positions are in meters.
+ */
 export function estimateCamera(
 	tags: readonly TagObservation[],
+	tagSize: number,
 	width: number,
 	height: number,
 ): CameraMatch | undefined {
 	if (tags.length < 2) {
 		return undefined;
 	}
+	const half = tagSize / 2;
+	const tagCorners: TagCorners = [
+		[-half, half],
+		[half, half],
+		[half, -half],
+		[-half, -half],
+	];
 	const observed = tags.map(({ corners }) => corners.map(({ x, y }) => ({ x: x - width / 2, y: height / 2 - y })));
 	const world = tags.flatMap(({ position, rotation }) =>
 		tagCorners.map(([right, up]) => new Vector3(0, right, up).applyQuaternion(rotation).add(position)),
@@ -70,7 +75,7 @@ export function estimateCamera(
 	const minFocal = 0.25;
 	const maxFocal = 5;
 	const fit = (guess: number, fixed?: { position: Vector3; rotation: Quaternion }) => {
-		const seed = fixed ?? initialPose(tags[anchor]!, observed[anchor]!, guess * width);
+		const seed = fixed ?? initialPose(tags[anchor]!, tagCorners, observed[anchor]!, guess * width);
 		const pose = ([x, y, z, roll, pitch, yaw]: number[]) => ({
 			position: seed.position.clone().add(new Vector3(x, y, z)),
 			rotation: seed.rotation.clone().multiply(new Quaternion().setFromEuler(new Euler(roll, pitch, yaw))),

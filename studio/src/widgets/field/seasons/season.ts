@@ -64,6 +64,8 @@ export type Season = FieldSize & {
 	readonly mirrored: boolean;
 	/** WPILib's AprilTag layout for the welded field, in WPILib 2026's coordinates. `undefined` until it's published. */
 	readonly aprilTagLayout: string | undefined;
+	/** The family of the field's AprilTags, from the game manual */
+	readonly aprilTagFamily: 'tag16h5' | 'tag36h11';
 	/** FIRST's field CAD as a STEP file, passed to `--step` */
 	readonly cad?: CadParts & { readonly source: string };
 	/** A top-down render of the field, passed to `--image` */

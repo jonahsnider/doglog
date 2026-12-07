@@ -614,13 +614,19 @@ In 3D, field elements SHALL look like they do on the real field, even where the 
 
 ### Requirement: AprilTags in 3D
 
-In 3D, each of the field's AprilTags SHALL show its 36h11 pattern, readable by AprilTag detectors, with its ID printed below it, at its pose in WPILib's AprilTag layout for the field, so the tags a robot's cameras see can be found on the field.
+In 3D, each of the field's AprilTags SHALL show its pattern from the season's tag family at the season's size, readable by AprilTag detectors, with its ID printed below it, at its pose in WPILib's AprilTag layout for the field, so the tags a robot's cameras see can be found on the field. The 2023 field's tags MUST be from the 16h5 family with a 6 in. black square, and later fields' from the 36h11 family with a 6.5 in. black square.
 
 #### Scenario: Zoom to a hub
 
 - **GIVEN** a field widget in 3D showing the 2026 field
 - **WHEN** the user zooms in on the side of the blue hub facing the scoring table
 - **THEN** tags 27 and 18 are drawn on it, left to right, each with its ID below it
+
+#### Scenario: 2023 tags
+
+- **GIVEN** a field widget in 3D showing the 2023 field
+- **WHEN** the user zooms in on a grid
+- **THEN** its tag is drawn with a 4 by 4 grid of squares inside its black border, as on the real field
 
 ### Requirement: Field border
 

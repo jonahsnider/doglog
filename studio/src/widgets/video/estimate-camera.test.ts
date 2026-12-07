@@ -4,7 +4,8 @@ import { estimateCamera } from '@/widgets/video/estimate-camera';
 
 const width = 1600;
 const height = 900;
-const half = (6.5 * 0.0254) / 2;
+const tagSize = 6.5 * 0.0254;
+const half = tagSize / 2;
 
 function observation(camera: PerspectiveCamera, position: Vector3, yaw = 0) {
 	const rotation = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), yaw);
@@ -33,6 +34,7 @@ test('recovers position, aim, roll, and field of view from differently oriented 
 			observation(camera, new Vector3(3.8, 3.8, 1.5), -0.8),
 			observation(camera, new Vector3(3.1, 2.5, 0.9), 0.2),
 		],
+		tagSize,
 		width,
 		height,
 	);
@@ -51,6 +53,6 @@ test('does not invent a position when zoom and distance cannot be distinguished'
 	camera.updateMatrixWorld();
 	const first = observation(camera, new Vector3(4, 2.3, 1.4));
 	const second = observation(camera, new Vector3(4, 3.8, 1.8));
-	expect(estimateCamera([first], width, height)).toBeUndefined();
-	expect(estimateCamera([first, second], width, height)).toBeUndefined();
+	expect(estimateCamera([first], tagSize, width, height)).toBeUndefined();
+	expect(estimateCamera([first, second], tagSize, width, height)).toBeUndefined();
 });

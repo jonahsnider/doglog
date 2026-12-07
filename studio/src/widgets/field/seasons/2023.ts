@@ -8,6 +8,7 @@ export default {
 	mirrored: true,
 	aprilTagLayout:
 		'https://raw.githubusercontent.com/wpilibsuite/allwpilib/v2026.2.2/apriltag/src/main/native/resources/edu/wpi/first/apriltag/2023-chargedup.json',
+	aprilTagFamily: 'tag16h5',
 	cad: {
 		source: 'https://firstfrc.blob.core.windows.net/frc2023/FieldAssets/CHARGEDUP2023Field-STEP.zip',
 		carpet: /^FE-2023-01$/u,

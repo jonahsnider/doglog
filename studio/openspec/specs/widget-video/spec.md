@@ -225,7 +225,7 @@ The desktop app SHALL play YouTube videos like the web app, even though its page
 
 ### Requirement: Match a field view to a video frame
 
-For a local video, the context menu SHALL offer a "Match field view to this frame" submenu with "Use full frame" and "Crop frame…" when a field widget is on the dashboard. Either option SHALL let the user choose a field widget if there are several. The match MUST use at least two known 2026 AprilTags to estimate the camera pose and field of view on the device. It MUST use only the displayed frame and leave the field unchanged if the estimate fails.
+For a local video, the context menu SHALL offer a "Match field view to this frame" submenu with "Use full frame" and "Crop frame…" when a field widget is on the dashboard. Either option SHALL let the user choose a field widget if there are several. The match MUST use at least two known AprilTags of the field widget's season to estimate the camera pose and field of view on the device. It MUST use only the displayed frame and leave the field unchanged if the estimate fails.
 
 #### Scenario: Match a frame
 

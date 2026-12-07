@@ -8,6 +8,7 @@ export default {
 	mirrored: false,
 	aprilTagLayout:
 		'https://raw.githubusercontent.com/wpilibsuite/allwpilib/v2026.2.2/apriltag/src/main/native/resources/edu/wpi/first/apriltag/2026-rebuilt-welded.json',
+	aprilTagFamily: 'tag36h11',
 	cad: {
 		source: 'https://firstfrc.blob.core.windows.net/frc2026/FieldAssets/FE-2026-rev-rebuilt-playing-field.step',
 		carpet: /carpet/iu,

@@ -1,5 +1,6 @@
 // The fields the field widget can draw, one for each season, found from the modules and files in `./seasons`, see
 // `scripts/field.ts`
+import { type AprilTagFamily, aprilTagFamilies } from '@/three/apriltag-patterns';
 import type { FieldSize, Season } from '@/widgets/field/seasons/season';
 
 const modules = import.meta.glob<Season>('./seasons/[0-9][0-9][0-9][0-9].ts', { eager: true, import: 'default' });
@@ -12,6 +13,7 @@ export type FieldSeason = FieldSize &
 		/** URLs of its 3D model and top-down image, `undefined` until they've been built */
 		readonly model: string | undefined;
 		readonly image: string | undefined;
+		readonly aprilTags: AprilTagFamily;
 	};
 
 const newestYear = Math.max(...Object.values(modules).map(({ year }) => year));
@@ -27,7 +29,7 @@ function seasonFile(url: string | undefined, year: number): string | undefined {
 }
 
 export const fieldSeasons: readonly FieldSeason[] = Object.values(modules)
-	.map(({ year, length, width, driverStations, mirrored }) => ({
+	.map(({ year, length, width, driverStations, mirrored, aprilTagFamily }) => ({
 		year,
 		length,
 		width,
@@ -35,6 +37,7 @@ export const fieldSeasons: readonly FieldSeason[] = Object.values(modules)
 		mirrored,
 		model: seasonFile(models[`./seasons/field-${year}.glb`], year),
 		image: seasonFile(images[`./seasons/field-${year}.webp`], year),
+		aprilTags: aprilTagFamilies[aprilTagFamily],
 	}))
 	.toSorted((a, b) => a.year - b.year);
 

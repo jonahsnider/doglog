@@ -101,6 +101,7 @@ function SeasonField({ season, options }: { season: FieldSeason; options: Option
 		<Suspense fallback={floor}>
 			<FieldModel
 				url={model.url}
+				aprilTags={season.aprilTags}
 				stagedGamePieces={options['stagedGamePieces'] !== 'hidden'}
 				seeThroughBorder={options['fieldBorder'] === 'see-through'}
 			/>

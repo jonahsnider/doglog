@@ -8,6 +8,7 @@ export default {
 	mirrored: true,
 	aprilTagLayout:
 		'https://raw.githubusercontent.com/wpilibsuite/allwpilib/v2026.2.2/apriltag/src/main/native/resources/edu/wpi/first/apriltag/2024-crescendo.json',
+	aprilTagFamily: 'tag36h11',
 	cad: {
 		// FIRST's STEP file has no colors, this is exported from FIRST's Onshape document by making a copy of it
 		source:

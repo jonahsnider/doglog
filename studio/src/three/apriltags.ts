@@ -1,4 +1,4 @@
-// Draws the 3D field's AprilTags, from WPILib's 36h11 family, see `@/three/field-scene`
+// Draws the 3D field's AprilTags, from the season's family, see `@/three/field-scene`
 import {
 	type BufferGeometry,
 	CanvasTexture,
@@ -11,47 +11,58 @@ import {
 	Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { aprilTagPatterns, tagSize } from '@/three/apriltag-patterns';
+import type { AprilTagFamily } from '@/three/apriltag-patterns';
 
-/** Pixels in each of the tag's squares */
-const squarePixels = 20;
+/** The polycarbonate plate each tag is printed on, 10.5 inches across, in meters */
+const plateSize = 10.5 * 0.0254;
+
 /**
- * The sheet a tag is printed on, about 10.5 inches across, in pixels. Its white margin is wider than a square, so the
- * ID fits below the tag without touching it.
+ * How a family's tags are printed on their sheets: the pixels in each of the tag's squares, and the sheet's size in
+ * pixels and meters. The tag's black square is about 160 pixels across, and the sheet about the size of the plate, its
+ * white margin wider than a square, so the ID fits below the tag without touching it.
  */
-const sheetPixels = 258;
-/** The sheet's size in meters */
-const sheetSize = (sheetPixels / (squarePixels * 8)) * tagSize;
+function sheetLayout({ size, squares, patterns }: AprilTagFamily) {
+	const squarePixels = Math.round(160 / squares);
+	const sheetPixels = Math.round(((squarePixels * squares) / size) * plateSize);
+	return {
+		squarePixels,
+		sheetPixels,
+		sheetSize: (sheetPixels / (squarePixels * squares)) * size,
+		/** Tags in each row and column of the sheet of every tag */
+		atlasColumns: Math.ceil(Math.sqrt(patterns.length)),
+	};
+}
 
-/** Tags in each row and column of the sheet of every tag */
-const atlasColumns = Math.ceil(Math.sqrt(aprilTagPatterns.length));
-
-let atlas: MeshStandardMaterial | undefined;
+const atlases = new Map<AprilTagFamily, MeshStandardMaterial>();
 
 /**
  * Every tag's sheet, with its pattern and its ID below it, side by side in one texture, so a field's tags draw
  * together. Margins are white, so the smaller copies of the texture used far away don't bleed one tag into the next.
  */
-function aprilTagMaterial(): MeshStandardMaterial {
+function aprilTagMaterial(family: AprilTagFamily): MeshStandardMaterial {
+	let atlas = atlases.get(family);
 	if (atlas === undefined) {
+		const { squares, patterns } = family;
+		const { squarePixels, sheetPixels, atlasColumns } = sheetLayout(family);
+		const payload = squares - 2;
 		const canvas = document.createElement('canvas');
 		canvas.width = sheetPixels * atlasColumns;
 		canvas.height = sheetPixels * atlasColumns;
 		const context = canvas.getContext('2d')!;
 		context.fillStyle = '#fff';
 		context.fillRect(0, 0, canvas.width, canvas.height);
-		const tagStart = (sheetPixels - squarePixels * 8) / 2;
-		const tagEnd = tagStart + squarePixels * 8;
-		for (const [id, pattern] of aprilTagPatterns.entries()) {
+		const tagStart = (sheetPixels - squarePixels * squares) / 2;
+		const tagEnd = tagStart + squarePixels * squares;
+		for (const [id, pattern] of patterns.entries()) {
 			context.save();
 			context.translate((id % atlasColumns) * sheetPixels, Math.floor(id / atlasColumns) * sheetPixels);
 			context.fillStyle = '#000';
-			context.fillRect(tagStart, tagStart, squarePixels * 8, squarePixels * 8);
+			context.fillRect(tagStart, tagStart, squarePixels * squares, squarePixels * squares);
 			context.fillStyle = '#fff';
 			for (let index = 0; index < pattern.length; index++) {
 				if (pattern[index] === '1') {
-					const column = (index % 6) + 1;
-					const row = Math.floor(index / 6) + 1;
+					const column = (index % payload) + 1;
+					const row = Math.floor(index / payload) + 1;
 					context.fillRect(tagStart + column * squarePixels, tagStart + row * squarePixels, squarePixels, squarePixels);
 				}
 			}
@@ -74,6 +85,7 @@ function aprilTagMaterial(): MeshStandardMaterial {
 			polygonOffsetFactor: -1,
 			polygonOffsetUnits: -4,
 		});
+		atlases.set(family, atlas);
 	}
 	return atlas;
 }
@@ -82,24 +94,27 @@ function aprilTagMaterial(): MeshStandardMaterial {
  * A tag's sheet, facing out of the tag's +X with its top toward +Z, like WPILib's tag poses. It's lifted off the part
  * it's on, which the model's tag poses are on the face of.
  */
-const aprilTagSheet = new PlaneGeometry(sheetSize, sheetSize)
-	.applyMatrix4(new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)))
-	.translate(0.001, 0, 0);
+const aprilTagSheet = (size: number) =>
+	new PlaneGeometry(size, size)
+		.applyMatrix4(new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)))
+		.translate(0.001, 0, 0);
 
 /**
  * Draws a sheet with its pattern and ID on each of the field model's AprilTag nodes, see `scripts/field.ts`. They're
  * one mesh, so they take one draw call instead of one each.
  */
-export function addAprilTags(model: Object3D) {
+export function addAprilTags(model: Object3D, family: AprilTagFamily) {
+	const { sheetSize, atlasColumns } = sheetLayout(family);
+	const sheetGeometry = aprilTagSheet(sheetSize);
 	model.updateMatrixWorld(true);
 	const toModel = model.matrixWorld.clone().invert();
 	const sheets: BufferGeometry[] = [];
 	model.traverse((object) => {
 		const id: unknown = object.userData['aprilTag'];
-		if (typeof id !== 'number' || aprilTagPatterns[id] === undefined) {
+		if (typeof id !== 'number' || family.patterns[id] === undefined) {
 			return;
 		}
-		const sheet = aprilTagSheet.clone().applyMatrix4(toModel.clone().multiply(object.matrixWorld));
+		const sheet = sheetGeometry.clone().applyMatrix4(toModel.clone().multiply(object.matrixWorld));
 		// The sheet's part of the texture. Its rows count down from the top, UVs up from the bottom.
 		const uv = sheet.getAttribute('uv');
 		const [column, row] = [id % atlasColumns, Math.floor(id / atlasColumns)];
@@ -108,8 +123,9 @@ export function addAprilTags(model: Object3D) {
 		}
 		sheets.push(sheet);
 	});
+	sheetGeometry.dispose();
 	if (sheets.length > 0) {
-		model.add(new Mesh(mergeGeometries(sheets), aprilTagMaterial()));
+		model.add(new Mesh(mergeGeometries(sheets), aprilTagMaterial(family)));
 		for (const sheet of sheets) {
 			sheet.dispose();
 		}
