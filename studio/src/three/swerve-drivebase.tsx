@@ -1,7 +1,20 @@
-import { Edges } from '@react-three/drei';
-import type { ReactNode } from 'react';
-import { type BufferGeometry, ExtrudeGeometry, Path, Shape, ShapeGeometry, Vector2 } from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {
+	BoxGeometry,
+	type BufferGeometry,
+	Color,
+	CylinderGeometry,
+	Euler,
+	ExtrudeGeometry,
+	Float32BufferAttribute,
+	Matrix4,
+	Path,
+	Quaternion,
+	Shape,
+	ShapeGeometry,
+	Vector2,
+	Vector3,
+} from 'three';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { defaultRobotDimensions, type RobotDimensions } from '@/three/project-schema';
 import { useThemeColor } from '@/three/theme';
 
@@ -27,7 +40,7 @@ const driveMotor = { radius: 0.03, height: 0.06 };
 const steerMotor = { radius: 0.021, height: 0.05, offset: 0.038 };
 
 const colors = { frame: '#9b9b9b', bellypan: '#c8c8c8', module: '#7c7c7c', motor: '#505050', wheel: '#3a3a3a' };
-const edgeColor = '#151515';
+const arrowColor = '#151515';
 
 /** Half of a rectangle's length along X and width along Y */
 type Half = readonly [x: number, y: number];
@@ -109,12 +122,108 @@ function arrowGeometry(): BufferGeometry {
 
 const arrow = arrowGeometry();
 
+/** One of the frame's or modules' parts, its geometry placed in the robot */
+type Part = {
+	color: string;
+	geometry: BufferGeometry;
+	position: readonly [number, number, number];
+	rotation?: readonly [number, number, number];
+	scale?: readonly [number, number, number];
+};
+
+const corners = [
+	[1, 1],
+	[1, -1],
+	[-1, 1],
+	[-1, -1],
+] as const;
+
+function framePartsOf(x: number, y: number): Part[] {
+	const box = new BoxGeometry();
+	const parts: Part[] = [
+		...[
+			{ position: [x - tubeWidth / 2, 0], size: [tubeWidth, y * 2] },
+			{ position: [-x + tubeWidth / 2, 0], size: [tubeWidth, y * 2] },
+			{ position: [0, y - tubeWidth / 2], size: [x * 2 - tubeWidth * 2, tubeWidth] },
+			{ position: [0, -y + tubeWidth / 2], size: [x * 2 - tubeWidth * 2, tubeWidth] },
+		].map(({ position: [px = 0, py = 0], size: [sx = 0, sy = 0] }): Part => ({
+			color: colors.frame,
+			geometry: box,
+			position: [px, py, frameBottom + tubeHeight / 2],
+			scale: [sx, sy, tubeHeight],
+		})),
+		{
+			color: colors.bellypan,
+			geometry: box,
+			position: [0, 0, frameBottom + bellypanThickness / 2],
+			scale: [(x - tubeWidth) * 2, (y - tubeWidth) * 2, bellypanThickness],
+		},
+	];
+	// Module centers, with their plates over the frame's corners
+	const [moduleX, moduleY] = [x - moduleSize / 2, y - moduleSize / 2];
+	const wheel = new CylinderGeometry(wheelRadius, wheelRadius, wheelWidth, 32);
+	const motors = [{ ...driveMotor, offset: 0 }, steerMotor].map(({ radius, height, offset }) => ({
+		height,
+		offset,
+		geometry: new CylinderGeometry(radius, radius, height, 32),
+	}));
+	for (const [sx, sy] of corners) {
+		const [cx, cy] = [sx * moduleX, sy * moduleY];
+		// Cylinders are along Y, which is the wheel's axle when it points forward
+		parts.push(
+			{ color: colors.wheel, geometry: wheel, position: [cx, cy, wheelRadius] },
+			{
+				color: colors.module,
+				geometry: box,
+				position: [cx, cy, frameTop + moduleThickness / 2],
+				scale: [moduleSize, moduleSize, moduleThickness],
+			},
+			// Motors stand up on the module, the steer motor toward the robot's center
+			...motors.map(({ geometry, height, offset }): Part => ({
+				color: colors.motor,
+				geometry,
+				position: [cx - sx * offset, cy - sy * offset, frameTop + moduleThickness + height / 2],
+				rotation: [Math.PI / 2, 0, 0],
+			})),
+		);
+	}
+	return parts;
+}
+
+/**
+ * The frame's and modules' parts as one mesh colored by its vertices, so they're drawn at once instead of in a draw call
+ * for each part
+ */
+function mergeParts(parts: readonly Part[]): BufferGeometry {
+	const matrix = new Matrix4();
+	const color = new Color();
+	const geometries = parts.map(({ color: hex, geometry, position, rotation = [0, 0, 0], scale = [1, 1, 1] }) => {
+		matrix.compose(
+			new Vector3(...position),
+			new Quaternion().setFromEuler(new Euler(...rotation)),
+			new Vector3(...scale),
+		);
+		const placed = geometry.clone().applyMatrix4(matrix);
+		placed.deleteAttribute('uv');
+		color.set(hex);
+		const count = placed.getAttribute('position').count;
+		placed.setAttribute(
+			'color',
+			new Float32BufferAttribute(Array.from({ length: count }, () => color.toArray()).flat(), 3),
+		);
+		return placed;
+	});
+	const geometry = mergeGeometries(geometries);
+	for (const placed of geometries) {
+		placed.dispose();
+	}
+	return geometry;
+}
+
 type Drivebase = {
 	readonly bumper: BufferGeometry;
-	readonly rails: readonly { readonly position: Half; readonly size: Half }[];
-	readonly bellypan: Half;
-	/** Module centers, with their plates over the frame's corners */
-	readonly moduleOffset: Half;
+	/** The frame and modules, see `mergeParts()` */
+	readonly parts: BufferGeometry;
 };
 
 /** Drivebases by their dimensions, robots of the same size share geometry */
@@ -127,59 +236,16 @@ function drivebaseOf({ length, width }: RobotDimensions): Drivebase {
 		// The frame's half length and width, inside the bumpers
 		const x = length / 2 - bumperThickness;
 		const y = width / 2 - bumperThickness;
-		drivebase = {
-			bumper: bumperGeometry([length / 2, width / 2], [x, y]),
-			rails: [
-				{ position: [x - tubeWidth / 2, 0], size: [tubeWidth, y * 2] },
-				{ position: [-x + tubeWidth / 2, 0], size: [tubeWidth, y * 2] },
-				{ position: [0, y - tubeWidth / 2], size: [x * 2 - tubeWidth * 2, tubeWidth] },
-				{ position: [0, -y + tubeWidth / 2], size: [x * 2 - tubeWidth * 2, tubeWidth] },
-			],
-			bellypan: [(x - tubeWidth) * 2, (y - tubeWidth) * 2],
-			moduleOffset: [x - moduleSize / 2, y - moduleSize / 2],
-		};
+		drivebase = { bumper: bumperGeometry([length / 2, width / 2], [x, y]), parts: mergeParts(framePartsOf(x, y)) };
 		drivebases.set(key, drivebase);
 	}
 	return drivebase;
-}
-
-const corners = [
-	[1, 1],
-	[1, -1],
-	[-1, 1],
-	[-1, -1],
-] as const;
-
-function Part({
-	color,
-	geometry,
-	position,
-	rotation,
-	scale,
-	opacity,
-}: {
-	color: string;
-	geometry: ReactNode;
-	position?: [number, number, number];
-	rotation?: [number, number, number];
-	scale?: [number, number, number];
-	opacity: number;
-}) {
-	return (
-		<mesh position={position} rotation={rotation} scale={scale}>
-			{geometry}
-			<meshStandardMaterial color={color} {...seeThrough(opacity)} />
-			<Edges color={edgeColor} threshold={30} {...seeThrough(opacity)} />
-		</mesh>
-	);
 }
 
 /** Material props for a see-through robot, which doesn't hide what's behind it */
 function seeThrough(opacity: number) {
 	return opacity < 1 ? { transparent: true, opacity, depthWrite: false } : {};
 }
-
-const box = <boxGeometry />;
 
 /**
  * A swerve drivebase drawn without a model, `dimensions` with its bumpers in `color` or the theme's primary color.
@@ -196,64 +262,19 @@ export function SwerveDrivebase({
 }) {
 	const primary = useThemeColor('var(--color-accent)');
 	const bumperColor = color ?? primary;
-	const { bumper, rails, bellypan, moduleOffset } = drivebaseOf(dimensions);
+	const { bumper, parts } = drivebaseOf(dimensions);
 	return (
 		<group>
 			<mesh geometry={bumper}>
 				<meshStandardMaterial color={bumperColor} {...seeThrough(opacity)} />
 			</mesh>
-			{rails.map(({ position: [x, y], size: [sx, sy] }) => (
-				<Part
-					key={`${x},${y}`}
-					opacity={opacity}
-					color={colors.frame}
-					geometry={box}
-					position={[x, y, frameBottom + tubeHeight / 2]}
-					scale={[sx, sy, tubeHeight]}
-				/>
-			))}
-			<Part
-				opacity={opacity}
-				color={colors.bellypan}
-				geometry={box}
-				position={[0, 0, frameBottom + bellypanThickness / 2]}
-				scale={[...bellypan, bellypanThickness]}
-			/>
-			<mesh geometry={arrow}>
-				<meshBasicMaterial color={edgeColor} {...seeThrough(opacity)} />
+			<mesh geometry={parts}>
+				<meshStandardMaterial vertexColors {...seeThrough(opacity)} />
 			</mesh>
-			{corners.map(([sx, sy]) => (
-				<group key={`${sx},${sy}`} position={[sx * moduleOffset[0], sy * moduleOffset[1], 0]}>
-					{/* Cylinders are along Y, which is the wheel's axle when it points forward */}
-					<Part
-						opacity={opacity}
-						color={colors.wheel}
-						geometry={<cylinderGeometry args={[wheelRadius, wheelRadius, wheelWidth, 32]} />}
-						position={[0, 0, wheelRadius]}
-					/>
-					<Part
-						opacity={opacity}
-						color={colors.module}
-						geometry={box}
-						position={[0, 0, frameTop + moduleThickness / 2]}
-						scale={[moduleSize, moduleSize, moduleThickness]}
-					/>
-					{/* Motors stand up on the module, the steer motor toward the robot's center */}
-					{[
-						{ ...driveMotor, x: 0, y: 0 },
-						{ ...steerMotor, x: -sx * steerMotor.offset, y: -sy * steerMotor.offset },
-					].map(({ radius, height, x, y }) => (
-						<Part
-							key={radius}
-							opacity={opacity}
-							color={colors.motor}
-							geometry={<cylinderGeometry args={[radius, radius, height, 32]} />}
-							position={[x, y, frameTop + moduleThickness + height / 2]}
-							rotation={[Math.PI / 2, 0, 0]}
-						/>
-					))}
-				</group>
-			))}
+			{/* See-through objects are drawn farthest first by their centers, which would blend a ghost's parts over its arrow */}
+			<mesh geometry={arrow} renderOrder={opacity < 1 ? 1 : 0}>
+				<meshBasicMaterial color={arrowColor} {...seeThrough(opacity)} />
+			</mesh>
 		</group>
 	);
 }
