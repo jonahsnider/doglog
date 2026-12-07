@@ -372,7 +372,7 @@ export const commands = {
 		icon: ZoomInIcon,
 		shortcut: shortcuts.zoomInPage,
 		// A shifted = can reach the webview as either = or +.
-		alternates: ['Mod+Shift+=', 'Mod++'],
+		alternates: ['Mod+Shift+[Equal]', 'Mod++'],
 		available: desktop,
 		run: () => zoomPage(1),
 	},
