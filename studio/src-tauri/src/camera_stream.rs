@@ -162,6 +162,7 @@ mod tests {
     };
 
     async fn camera_peer(response: &'static [u8]) -> (Url, JoinHandle<String>) {
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = camera_url(&format!("http://{}/stream.mjpg", listener.local_addr().unwrap())).unwrap();

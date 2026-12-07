@@ -403,7 +403,9 @@ pub fn run() -> ExitCode {
             }
         }
     }
-    // HTTP clients (remote log fetches, Sentry, and the updater) share this rustls crypto provider
+    // HTTP clients (remote log fetches, Sentry, and the updater) share this rustls crypto provider. ring is deprecated
+    // for lacking post-quantum key exchange, which only aws-lc-rs has.
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     // Reports panics from release builds, the frontend reports its own errors
     let _sentry = (!cfg!(debug_assertions)).then(|| {
