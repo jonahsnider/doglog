@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.0](https://github.com/jonahsnider/doglog/compare/log-formula-v1.1.0...log-formula-v1.2.0) (2026-12-07)
+
+
+### Features
+
+* **formula:** add count, time, and total_time ([3f68d11](https://github.com/jonahsnider/doglog/commit/3f68d11aedb1c5d06526d3e48ee938b9748a133e))
+* **formula:** compare string entries with text ([0ff1e1d](https://github.com/jonahsnider/doglog/commit/0ff1e1dd66f86fc2bebc89803085158f5ccfc172))
+* **formula:** make structs from numbers, ex. Pose2d(Drive.X, Drive.Y, Gyro.Yaw[deg]) ([d1f9cae](https://github.com/jonahsnider/doglog/commit/d1f9cae5a41938fbce4065630aa8abe996bd8ce2))
+
 ## [1.1.0](https://github.com/jonahsnider/doglog/compare/log-formula-v1.0.0...log-formula-v1.1.0) (2026-12-05)
 
 
