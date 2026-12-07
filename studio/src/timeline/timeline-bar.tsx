@@ -1,19 +1,16 @@
 import { useHostControlled } from '@/embed/options';
-import { DropdownMenu, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu';
-import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import * as stylex from '@stylexjs/stylex';
-import ChevronsUpDownIcon from 'lucide-react/icons/chevrons-up-down';
 import PauseIcon from 'lucide-react/icons/pause';
 import PlayIcon from 'lucide-react/icons/play';
 import { type Hotkey, type UseHotkeyDefinition, useHotkeys } from '@tanstack/react-hotkeys';
 import { AnimatePresence, domAnimation, LazyMotion, m, useIsPresent } from 'motion/react';
 import { type ReactNode, type RefObject, useRef, useState } from 'react';
-import { TextMorph } from '@/components/text-morph';
 import { CursorTime } from '@/timeline/cursor-time';
 import { LogProgress } from '@/timeline/log-progress';
+import { SpeedMenu } from '@/timeline/speed-menu';
 import { TimelineOptions } from '@/timeline/timeline-options';
 import { Duration, TimelineTrack } from '@/timeline/timeline-track';
 import { TooltipLabel } from '@/components/tooltip-label';
@@ -24,15 +21,7 @@ import { useMediaQuery } from '@/hooks/use-media-query';
 import { useSize } from '@/hooks/use-size';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
-import {
-	changeSpeed,
-	playbackSpeeds,
-	setSpeed,
-	step,
-	TimelineCursorContext,
-	togglePlayback,
-	useTimelineBarState,
-} from '@/timeline/timeline';
+import { changeSpeed, step, TimelineCursorContext, togglePlayback, useTimelineBarState } from '@/timeline/timeline';
 import { seekHotkeys, skip } from '@/timeline/seek';
 import './fade-in.css';
 
@@ -53,9 +42,6 @@ const hotkeys: UseHotkeyDefinition[] = [
 ];
 
 const styles = stylex.create({
-	speed: {
-		fontVariantNumeric: 'tabular-nums',
-	},
 	bar: {
 		display: 'flex',
 		height: '3.5rem',
@@ -76,12 +62,20 @@ const styles = stylex.create({
 		flexWrap: 'wrap',
 		rowGap: 0,
 	},
-	// The track's row overlaps the controls' row, so it's still easy to grab but sits closer to them
+	// Rows the size of what's drawn in them, the track's marks and the controls' icons, so the padding and the gap between
+	// them are what's seen. The track and buttons overflow their rows to stay easy to grab.
 	stackedBar: {
-		height: '5rem',
+		height: `calc(${spacingVars['--spacing-4']} * 2 + 1.5rem + ${spacingVars['--spacing-2']} + 1rem)`,
+	},
+	stackedControls: {
+		display: 'grid',
+		gridTemplateColumns: 'auto auto auto 1fr auto',
+		gridTemplateRows: '1.5rem 1rem',
+		rowGap: spacingVars['--spacing-2'],
+		paddingBlock: spacingVars['--spacing-4'],
 	},
 	stackedTrack: {
-		marginBlockEnd: '-0.5rem',
+		gridColumn: '1 / -1',
 	},
 	// Follows the current time, since neither lines up with the track's ends
 	stackedDuration: {
@@ -124,42 +118,6 @@ function PlayButton({ paused }: { paused: boolean }) {
 	);
 }
 
-/** The speed's button, which phones in landscape have in the timeline options instead */
-function SpeedMenu({ speed, onOpenChange }: { speed: number; onOpenChange: (open: boolean) => void }) {
-	return (
-		<Tooltip content={<TooltipLabel label="Playback speed" shortcut={['[', ']']} />}>
-			<DropdownMenu
-				// A ghost button like its neighbors, since it's rarely used and a bordered select stands out
-				button={{
-					label: 'Playback speed',
-					variant: 'ghost',
-					className: 'capture-hidden',
-					endContent: <Icon icon={ChevronsUpDownIcon} size="sm" />,
-					// Just the number, so it rolls by place value instead of morphing as a word
-					children: (
-						<span {...stylex.props(styles.speed)}>
-							<TextMorph as="span">{speed}</TextMorph>x
-						</span>
-					),
-				}}
-				hasChevron={false}
-				placement="above"
-				onOpenChange={onOpenChange}
-			>
-				<DropdownMenuRadioGroup
-					label="Playback speed"
-					value={String(speed)}
-					onChange={(value) => setSpeed(Number(value))}
-				>
-					{playbackSpeeds.map((value) => (
-						<DropdownMenuRadioItem key={value} value={String(value)} label={`${value}x`} />
-					))}
-				</DropdownMenuRadioGroup>
-			</DropdownMenu>
-		</Tooltip>
-	);
-}
-
 /**
  * A narrow window on a computer wraps the track onto its own row below the controls. Phones in portrait raise it above
  * them like native players, keeping it off the screen's bottom edge, and short phones in landscape keep one row with the
@@ -179,6 +137,7 @@ function useBarLayout(bar: RefObject<HTMLElement | null>) {
 		wrapped,
 		speedInMenu: mobile && !stacked,
 		barStyle: [styles.bar, wrapped && styles.compactBar, stacked && styles.stackedBar],
+		controlsStyle: [styles.controls, wrapped && styles.compactControls, stacked && styles.stackedControls],
 		trackStyle: stacked && styles.stackedTrack,
 	};
 }
@@ -199,7 +158,7 @@ function TimelineControls({
 	const [speedOpen, setSpeedOpen] = useState(false);
 	const [optionsOpen, setOptionsOpen] = useState(false);
 	const bar = useRef<HTMLElement>(null);
-	const { mobile, compact, stacked, wrapped, speedInMenu, barStyle, trackStyle } = useBarLayout(bar);
+	const { mobile, compact, stacked, wrapped, speedInMenu, barStyle, controlsStyle, trackStyle } = useBarLayout(bar);
 	const capture = useCaptureFrame();
 	const shortcutsEnabled = present && !speedOpen;
 
@@ -239,7 +198,7 @@ function TimelineControls({
 			{...stylex.props(barStyle)}
 			style={capture?.timelinePadding}
 		>
-			<div data-fade-in={fadeIn || undefined} {...stylex.props(styles.controls, wrapped && styles.compactControls)}>
+			<div data-fade-in={fadeIn || undefined} {...stylex.props(controlsStyle)}>
 				{stacked && track}
 				<PlayButton paused={playback === 'paused'} />
 				{!speedInMenu && <SpeedMenu speed={speed} onOpenChange={setSpeedOpen} />}
