@@ -40,12 +40,18 @@ A new console widget SHALL bind WPILib's `console` and `messages` entries by def
 
 ### Requirement: Cursor position
 
-The console SHALL only show messages at or before the global cursor.
+The console SHALL only show messages at or before the global cursor. Moving the cursor, such as by clicking the timeline or scrubbing, SHALL scroll the console to its latest message, even when the user scrolled away from it. While playback moves the cursor, the console SHALL keep its latest message in view only while scrolled to the bottom, so the user can scroll away from it.
 
 #### Scenario: Scrubbing back
 
 - **WHEN** the user moves the cursor to 30 s
 - **THEN** the console's last visible message is the latest one at or before 30 s
+
+#### Scenario: Seek after scrolling up
+
+- **GIVEN** the user scrolled the console up to read older messages
+- **WHEN** the user clicks the timeline at 2:00
+- **THEN** the console scrolls to show the latest message at or before 2:00 at its bottom
 
 ### Requirement: Text filter
 

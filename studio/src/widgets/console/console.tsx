@@ -68,7 +68,7 @@ export function Console({ bindings, paneId }: WidgetProps) {
 	useDataVersion();
 	const time = useCursorTime();
 	const range = useTimeRange();
-	const { playback } = useTimeline();
+	const { playback, seekRevision } = useTimeline();
 	const [filter, setFilter] = useState('');
 	const [options, setOptions] = useState<SearchOptions>({ caseSensitive: false, wholeWord: false, regex: false });
 	const [minimumLevel, setMinimumLevel] = useState<MessageLevel>('info');
@@ -118,14 +118,17 @@ export function Console({ bindings, paneId }: WidgetProps) {
 		initialOffset: () => Math.max(count * rowHeight - window.innerHeight, 0),
 	});
 
-	// Keep the newest message in view while scrolled to the bottom, and always while following live data
+	// Keep the newest message in view while scrolled to the bottom, and always while following live data. Moving the
+	// cursor, ex. clicking the timeline, scrolls back to the bottom to show the messages at it.
 	const stickToBottom = useRef(true);
 	const lastScrollTop = useRef(0);
+	const shownSeekRevision = useRef(seekRevision);
 	useLayoutEffect(() => {
 		const element = scrollElement.current;
-		if (playback === 'following') {
+		if (playback === 'following' || shownSeekRevision.current !== seekRevision) {
 			stickToBottom.current = true;
 		}
+		shownSeekRevision.current = seekRevision;
 		if (element && stickToBottom.current) {
 			element.scrollTop = element.scrollHeight;
 			lastScrollTop.current = element.scrollTop;
@@ -150,7 +153,6 @@ export function Console({ bindings, paneId }: WidgetProps) {
 
 	const seekMessage = (target: number | undefined) => {
 		if (target !== undefined) {
-			stickToBottom.current = true;
 			seek(target);
 			setFlashTime(target);
 		}
