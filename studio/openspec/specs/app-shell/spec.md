@@ -483,7 +483,13 @@ Panels that slide in over Studio, like the sidebar and entry browser in the phon
 
 ### Requirement: Navigation history
 
-Like a browser, Back and Forward SHALL move through the pages the user visited in the window. They MUST always change the page, skipping dashboards that have since been closed and visits to the page already shown, and be disabled when there's nowhere to go.
+Like a browser, Back and Forward SHALL move through the pages the user visited in the window. They MUST always change the page, skipping dashboards that have since been closed and visits to the page already shown, and be disabled when there's nowhere to go. The desktop app SHALL show Back and Forward buttons after the app's name at the top of the expanded sidebar, since it has no browser buttons.
+
+#### Scenario: Buttons on Windows and Linux
+
+- **GIVEN** the user is using the desktop app on Windows or Linux
+- **WHEN** the sidebar is expanded
+- **THEN** Back and Forward are shown after the app's name at the top of the sidebar
 
 #### Scenario: Go back
 

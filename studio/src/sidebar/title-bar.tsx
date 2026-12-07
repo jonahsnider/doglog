@@ -74,7 +74,8 @@ function AppName({ shrinks, hidden }: { shrinks: boolean; hidden: boolean }) {
 }
 
 /**
- * The sidebar toggle at the top of the sidebar, beside the macOS traffic lights, then the app's name and Back and Forward when there's room.
+ * The sidebar toggle at the top of the sidebar, beside the macOS traffic lights, then the app's name and the desktop app's
+ * Back and Forward when there's room.
  * It's kept outside the sidebar so the toggle isn't clipped by the collapsed rail, since the traffic lights are wider than it.
  * Then it's over the top left of the main area without the app's name, see `useTitleBarOverlay()`.
  */
@@ -92,6 +93,7 @@ export function TitleBar({
 	const overlay = useTitleBarOverlay();
 	const animating = useSelector(sidebarAnimationStore) !== undefined;
 	const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+	const showName = !iconOnly || trafficLights || animating;
 	return (
 		<div
 			{...dragRegion}
@@ -110,8 +112,9 @@ export function TitleBar({
 				icon={<PanelLeftIcon />}
 				onClick={onToggle}
 			/>
-			{(!iconOnly || trafficLights || animating) && <AppName shrinks={trafficLights} hidden={overlay} />}
-			{trafficLights && (
+			{showName && <AppName shrinks={trafficLights} hidden={overlay} />}
+			{/* The web app has the browser's */}
+			{STUDIO_DESKTOP && showName && (
 				<>
 					<HistoryButton step={-1} />
 					<HistoryButton step={1} />
