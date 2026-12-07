@@ -27,6 +27,8 @@ export type MergeInstance = {
 	readonly node?: number;
 	/** Linear RGB each vertex records as its color, for a material that takes its color from its vertices */
 	readonly color?: readonly number[];
+	/** Each vertex records it as its `depthOffset` attribute, for a material that offsets depth by its vertices */
+	readonly depthOffset?: number;
 };
 
 export type MergedMesh = {
@@ -34,6 +36,8 @@ export type MergedMesh = {
 	readonly group: number;
 	/** The `node` of each vertex's instance, when its instances have one */
 	readonly node: Float32Array | undefined;
+	/** The `depthOffset` of each vertex's instance, when its instances have one */
+	readonly depthOffset: Float32Array | undefined;
 	readonly position: Float32Array;
 	readonly normal: Float32Array;
 	readonly uv: Float32Array | undefined;
@@ -105,13 +109,25 @@ export function mergeCompacted(
 		{
 			group: number;
 			material: number;
-			parts: { geometry: Compacted; matrix: Matrix4; node?: number; color?: readonly number[] }[];
+			parts: {
+				geometry: Compacted;
+				matrix: Matrix4;
+				node?: number;
+				color?: readonly number[];
+				depthOffset?: number;
+			}[];
 		}
 	>();
-	for (const { geometry, material, matrix, group = 0, node, color } of instances) {
+	for (const { geometry, material, matrix, group = 0, node, color, depthOffset } of instances) {
 		const key = `${group} ${material}`;
 		const merged = byKey.get(key) ?? { group, material, parts: [] };
-		merged.parts.push({ geometry: compacted.get(geometry)!, matrix: new Matrix4().fromArray(matrix), node, color });
+		merged.parts.push({
+			geometry: compacted.get(geometry)!,
+			matrix: new Matrix4().fromArray(matrix),
+			node,
+			color,
+			depthOffset,
+		});
 		byKey.set(key, merged);
 	}
 	return [...byKey.values()].map(({ group, material, parts }) => {
@@ -124,10 +140,12 @@ export function mergeCompacted(
 		const vertexCount = parts.reduce((sum, { geometry }) => sum + geometry.vertices, 0);
 		const indexCount = parts.reduce((sum, { geometry }) => sum + geometry.index.length, 0);
 		const nodes = parts.every(({ node }) => node !== undefined);
+		const offsets = parts.every(({ depthOffset }) => depthOffset !== undefined);
 		const merged = {
 			material,
 			group,
 			node: nodes ? new Float32Array(vertexCount) : undefined,
+			depthOffset: offsets ? new Float32Array(vertexCount) : undefined,
 			position: new Float32Array(vertexCount * 3),
 			normal: new Float32Array(vertexCount * 3),
 			uv: uv ? new Float32Array(vertexCount * 2) : undefined,
@@ -138,7 +156,7 @@ export function mergeCompacted(
 		let vertexStart = 0;
 		let indexStart = 0;
 		const normalMatrix = new Matrix3();
-		for (const { geometry, matrix, node, color: tint } of parts) {
+		for (const { geometry, matrix, node, color: tint, depthOffset } of parts) {
 			const m = matrix.elements;
 			const n = normalMatrix.getNormalMatrix(matrix).elements;
 			for (let vertex = 0; vertex < geometry.vertices; vertex++) {
@@ -158,6 +176,7 @@ export function mergeCompacted(
 				merged.normal[to + 2] = tz / length;
 			}
 			merged.node?.fill(node!, vertexStart, vertexStart + geometry.vertices);
+			merged.depthOffset?.fill(depthOffset!, vertexStart, vertexStart + geometry.vertices);
 			merged.uv?.set(geometry.uv!, vertexStart * 2);
 			if (tint === undefined) {
 				merged.color?.array.set(geometry.color!.array, vertexStart * colorSize!);

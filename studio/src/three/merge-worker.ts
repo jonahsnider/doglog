@@ -52,8 +52,8 @@ function unpack({ position, normal, uv, color, index, layout }: PackedGeometries
 }
 
 function buffersOf(meshes: readonly MergedMesh[]): ArrayBufferLike[] {
-	return meshes.flatMap(({ position, normal, uv, color, index, node }) =>
-		[position, normal, uv, color?.array, index, node]
+	return meshes.flatMap(({ position, normal, uv, color, index, node, depthOffset }) =>
+		[position, normal, uv, color?.array, index, node, depthOffset]
 			.filter((array) => array !== undefined)
 			.map(({ buffer }) => buffer),
 	);

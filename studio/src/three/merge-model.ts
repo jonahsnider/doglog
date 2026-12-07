@@ -85,32 +85,66 @@ function packGeometries(sources: readonly BufferGeometry[]): PackedGeometries {
 	return packed;
 }
 
+/** How far a polygon offset unit moves a vertex's depth from -1 to 1, a step of a 24-bit depth buffer */
+const depthUnit = 2 ** -23;
+
 /**
- * A copy of `material` that takes its color from its vertices, shared by the materials that only differ from it in
- * color, so CAD exports with a material for each color merge into a few meshes. `undefined` for materials with
- * textures or their own vertex colors.
+ * Offsets depth by each vertex's `depthOffset` attribute, in polygon offset units, so parts offset by different amounts
+ * can share a material. Like `polygonOffsetUnits`, without the slope `polygonOffsetFactor` adds.
  */
-function vertexColored(
+function offsetDepthByVertex(material: Material): void {
+	material.customProgramCacheKey = () => 'vertex-depth-offset';
+	material.onBeforeCompile = (shader) => {
+		shader.vertexShader = shader.vertexShader
+			.replace('#include <common>', '#include <common>\nattribute float depthOffset;')
+			.replace(
+				'#include <project_vertex>',
+				`#include <project_vertex>\ngl_Position.z += depthOffset * ${depthUnit} * gl_Position.w;`,
+			);
+	};
+}
+
+/**
+ * A copy of `material` that takes its color and depth offset from its vertices, shared by the materials that only
+ * differ from it in those, so CAD exports with a material for each color and part size merge into a few meshes, see
+ * `prepare()` in `robot-loading.ts`. `undefined` for materials with textures or their own vertex colors.
+ */
+function sharedMaterial(
 	material: Material,
 	shared: Map<string, MeshStandardMaterial>,
-): { material: MeshStandardMaterial; color: number[] } | undefined {
+): { material: MeshStandardMaterial; color: number[]; depthOffset: number } | undefined {
 	if (
 		!(material instanceof MeshStandardMaterial) ||
 		material.vertexColors ||
+		material.polygonOffsetFactor !== 0 ||
 		Object.values(material).some((value) => value instanceof Texture)
 	) {
 		return undefined;
 	}
 	// Left out of the key, `JSON.stringify()` skips them
-	const key = JSON.stringify({ ...material.toJSON(), uuid: undefined, name: undefined, color: undefined });
+	const key = JSON.stringify({
+		...material.toJSON(),
+		uuid: undefined,
+		name: undefined,
+		color: undefined,
+		polygonOffset: undefined,
+		polygonOffsetUnits: undefined,
+	});
 	let copy = shared.get(key);
 	if (copy === undefined) {
 		copy = material.clone();
 		copy.color.setRGB(1, 1, 1);
 		copy.vertexColors = true;
+		copy.polygonOffset = false;
+		copy.polygonOffsetUnits = 0;
+		offsetDepthByVertex(copy);
 		shared.set(key, copy);
 	}
-	return { material: copy, color: material.color.toArray() };
+	return {
+		material: copy,
+		color: material.color.toArray(),
+		depthOffset: material.polygonOffset ? material.polygonOffsetUnits : 0,
+	};
 }
 
 /** A model's meshes as instances for `merge-worker.ts`, with their geometries and materials by number */
@@ -129,7 +163,7 @@ function collectInstances(model: Object3D, nodeOf?: (mesh: Mesh) => number) {
 		if (!geometries.has(mesh.geometry)) {
 			geometries.set(mesh.geometry, geometries.size);
 		}
-		const colored = mesh.geometry.hasAttribute('color') ? undefined : vertexColored(mesh.material, shared);
+		const colored = mesh.geometry.hasAttribute('color') ? undefined : sharedMaterial(mesh.material, shared);
 		const material = colored?.material ?? mesh.material;
 		if (!materials.has(material)) {
 			materials.set(material, materials.size);
@@ -140,6 +174,7 @@ function collectInstances(model: Object3D, nodeOf?: (mesh: Mesh) => number) {
 			matrix: mesh.matrixWorld.toArray(),
 			node: nodeOf?.(mesh),
 			color: colored?.color,
+			depthOffset: colored?.depthOffset,
 		});
 	});
 	return { geometries: [...geometries.keys()], materials: [...materials.keys()], instances };
@@ -165,7 +200,7 @@ function mergeRequest(worker: Worker, request: MergeRequest): Promise<MergedMesh
 
 /** Meshes from the worker's merged meshes, each with its `group` in `userData` */
 function meshesOf(merged: readonly MergedMesh[], materials: readonly Material[]): Mesh[] {
-	return merged.map(({ material, group, node, position, normal, uv, color, index }) => {
+	return merged.map(({ material, group, node, depthOffset, position, normal, uv, color, index }) => {
 		const geometry = new BufferGeometry();
 		geometry.setAttribute('position', new BufferAttribute(position, 3));
 		geometry.setAttribute('normal', new BufferAttribute(normal, 3));
@@ -177,6 +212,9 @@ function meshesOf(merged: readonly MergedMesh[], materials: readonly Material[])
 		}
 		if (node !== undefined) {
 			geometry.setAttribute('node', new BufferAttribute(node, 1));
+		}
+		if (depthOffset !== undefined) {
+			geometry.setAttribute('depthOffset', new BufferAttribute(depthOffset, 1));
 		}
 		geometry.setIndex(new BufferAttribute(index, 1));
 		const mesh = new Mesh(geometry, materials[material]);

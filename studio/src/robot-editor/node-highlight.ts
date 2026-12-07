@@ -37,8 +37,12 @@ export class NodeHighlight {
 			return;
 		}
 		this.#patched.add(material);
-		material.customProgramCacheKey = () => 'node-highlight';
-		material.onBeforeCompile = (shader) => {
+		// After the material's own changes, ex. its vertices' depth offsets
+		const previous = material.onBeforeCompile.bind(material);
+		const previousKey = material.customProgramCacheKey();
+		material.customProgramCacheKey = () => `${previousKey} node-highlight`;
+		material.onBeforeCompile = (shader, renderer) => {
+			previous(shader, renderer);
 			shader.uniforms['nodeFlags'] = { value: this.#texture };
 			shader.uniforms['highlightColor'] = this.#color;
 			shader.vertexShader = shader.vertexShader
