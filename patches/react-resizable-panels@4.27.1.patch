@@ -1,8 +1,8 @@
 diff --git a/dist/react-resizable-panels.js b/dist/react-resizable-panels.js
-index a1959381bc34c1841c65127c1e6b492fee8e0b38..229a445738f1945671b8fe68dd5c91f5c67928d1 100644
+index 99542e8..19b1e36 100644
 --- a/dist/react-resizable-panels.js
 +++ b/dist/react-resizable-panels.js
-@@ -597,11 +597,10 @@ function nr(e, t) {
+@@ -622,11 +622,10 @@ function nr(e, t) {
    const n = e.compareDocumentPosition(t);
    return n & Node.DOCUMENT_POSITION_DISCONNECTED ? 0 : n & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : n & Node.DOCUMENT_POSITION_PRECEDING ? 1 : 0;
  }
@@ -10,10 +10,10 @@ index a1959381bc34c1841c65127c1e6b492fee8e0b38..229a445738f1945671b8fe68dd5c91f5
 +// Panels aren't reordered with CSS, so both orders are the same.
  function ln(e, t) {
 -  return Array.from(t).sort((n, o) => {
--    const r = e === "horizontal" ? uc(n, o) : fc(n, o);
+-    const r = e === "horizontal" ? fc(n, o) : pc(n, o);
 -    return r !== 0 ? r : nr(n.element, o.element);
 -  });
 +  return Array.from(t).sort((n, o) => nr(n.element, o.element));
  }
- function uc(e, t) {
+ function fc(e, t) {
    const n = e.element.offsetLeft - t.element.offsetLeft;
