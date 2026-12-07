@@ -194,7 +194,7 @@ catalogs:
       version: 1.9.0
 
 overrides:
-  '@sentry/bundler-plugins>sentry': 4.4.0
+  '@sentry/bundler-plugins>sentry': 4.5.0
   '@react-three/drei>three-mesh-bvh': 0.10.0
 
 packageExtensionsChecksum: sha256-OxAKNAr6Las4d5pj+Dw/QVb3MWbKIx3U1a12i1ItCTA=
@@ -10720,13 +10720,13 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
-  sentry@4.3.0:
-    resolution: {integrity: sha512-i1PoiTfSXRiIV75I17GPFuu1RHfWPRyF5GMARFG52EAy8FrHK3FUf8PeKQ8MilJiEkoatJZFOOd0YpIn8eQgIA==}
+  sentry@4.4.0:
+    resolution: {integrity: sha512-zgpR/TvlZNPyYvGMS3Pk6GuZTtGMO7bkKP47MXBF6iSO8vKx0OKrUXnD0EJv3/IGBR6nV/PM+QIgeNzbc5OEfw==}
     engines: {node: '>=20.0'}
     hasBin: true
 
-  sentry@4.4.0:
-    resolution: {integrity: sha512-zgpR/TvlZNPyYvGMS3Pk6GuZTtGMO7bkKP47MXBF6iSO8vKx0OKrUXnD0EJv3/IGBR6nV/PM+QIgeNzbc5OEfw==}
+  sentry@4.5.0:
+    resolution: {integrity: sha512-NIWtNDsd0b+QrFiWWvgvgu54v4C9k6Y5QIpSxv1jih8/oHe6vSPqGxr9mTahcogxVxPmnt+Z/AxKLhEKCoCg3w==}
     engines: {node: '>=20.0'}
     hasBin: true
 
@@ -16481,7 +16481,7 @@ snapshots:
       glob: 14.0.6
       magic-string: 1.4.5
       oxc-parser: 0.152.0
-      sentry: 4.4.0
+      sentry: 4.5.0
     optionalDependencies:
       rollup: 4.68.3
 
@@ -21919,9 +21919,9 @@ snapshots:
 
   semver@7.8.6: {}
 
-  sentry@4.3.0: {}
-
   sentry@4.4.0: {}
+
+  sentry@4.5.0: {}
 
   serialize-javascript@7.1.4: {}
 
