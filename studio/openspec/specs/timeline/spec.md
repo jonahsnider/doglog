@@ -35,7 +35,13 @@ When a dashboard is open and a source is active, the timeline bar SHALL span the
 #### Scenario: Scrub on a phone
 
 - **GIVEN** a log is open in the phone layout in portrait
-- **THEN** play, the current time, the scrubber, and timeline options share one row, like a native media player
+- **THEN** the scrubber has a full-width row above the playback controls, like a native media player, keeping drags off the screen's bottom edge
+- **AND** play, playback speed, the current time followed by the log's end time, and timeline options share the row below it
+
+#### Scenario: Scrub on a phone in landscape
+
+- **GIVEN** a log is open in the phone layout in landscape
+- **THEN** play, the current time, the scrubber, and timeline options share one row, so the panes keep their height
 - **AND** the log's end time is left out so the scrubber has room
 
 #### Scenario: Open or close the only source
@@ -280,11 +286,11 @@ For live sources, the timeline bar SHALL span at least 30 seconds, so it doesn't
 
 ### Requirement: Timeline bar controls
 
-The timeline bar SHALL have buttons for play/pause and playback speed at its start and a timeline options menu at its end, leaving the other playback controls to keyboard shortcuts so the track has room. In the phone layout, playback speed MUST be in the timeline options menu instead, so the controls fit one row with the track. Keyboard shortcuts MUST NOT act while the speed list or options menu is open.
+The timeline bar SHALL have buttons for play/pause and playback speed at its start and a timeline options menu at its end, leaving the other playback controls to keyboard shortcuts so the track has room. In the phone layout in landscape, playback speed MUST be in the timeline options menu instead, so the controls fit one row with the track. Keyboard shortcuts MUST NOT act while the speed list or options menu is open.
 
-#### Scenario: Change speed on a phone
+#### Scenario: Change speed on a phone in landscape
 
-- **GIVEN** a log is open in the phone layout
+- **GIVEN** a log is open in the phone layout in landscape
 - **WHEN** the user opens the timeline options and chooses 2x under Playback speed
 - **THEN** playback runs at 2x, and the options show Playback speed as 2x
 

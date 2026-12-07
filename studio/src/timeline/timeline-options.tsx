@@ -13,7 +13,7 @@ import { updateSettings, useSettings } from '@/settings';
 import { playbackSpeeds, setSpeed } from '@/timeline/timeline';
 
 const styles = stylex.create({
-	// Ends the first row when the controls wrap
+	// Ends the controls' row when they wrap
 	compact: { marginInlineStart: 'auto' },
 });
 

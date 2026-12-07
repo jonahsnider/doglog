@@ -10,7 +10,6 @@ import * as stylex from '@stylexjs/stylex';
 import { TextMorph } from '@/components/text-morph';
 import type { SourcesRange } from '@/data/data-store';
 import type { Source } from '@/data/source';
-import { useMobileLayout } from '@/lib/mobile-layout';
 import { useSettings } from '@/settings';
 import { getSourceYear } from '@/timeline/shifts';
 import { formatTime, goLive, type Timeline, TimelineCursorContext } from '@/timeline/timeline';
@@ -52,7 +51,7 @@ const styles = stylex.create({
 		flex: 1,
 		gap: spacingVars['--spacing-1'],
 	},
-	// Its own row under the controls
+	// Its own row, above or below the controls
 	compactTrack: {
 		height: '2.75rem',
 		flex: null,
@@ -76,25 +75,33 @@ const styles = stylex.create({
 	},
 });
 
+/** The source's length, once it has data */
+export function Duration({ range, xstyle }: { range: SourcesRange | undefined; xstyle?: stylex.StyleXStyles }) {
+	return range && <span {...stylex.props(styles.duration, xstyle)}>{formatTime(range.end, range.start)}</span>;
+}
+
 /** The scrubber, the source's length, and going live */
 export function TimelineTrack({
-	compact,
+	ownRow,
+	duration,
 	range,
 	source,
 	timeline,
+	xstyle,
 }: {
-	compact: boolean;
+	ownRow: boolean;
+	/** Whether to show the length after the scrubber */
+	duration: boolean;
 	range: SourcesRange | undefined;
 	source: Source;
 	timeline: Timeline;
+	xstyle?: stylex.StyleXStyles;
 }) {
 	const { time, playback, live, videoRange } = timeline;
 	const { timelineAlerts, timelineCompress, timelineShifts } = useSettings();
 	const following = playback === 'following';
-	// Phones leave the length out so the scrubber has room, with the cursor's time before it
-	const mobile = useMobileLayout();
 	return (
-		<div {...stylex.props(styles.track, compact && styles.compactTrack)}>
+		<div {...stylex.props(styles.track, ownRow && styles.compactTrack, xstyle)}>
 			<TimelineCursorContext value={time}>
 				{range && time !== undefined ? (
 					<Scrubber
@@ -111,7 +118,7 @@ export function TimelineTrack({
 					<div {...stylex.props(styles.emptyTrack)} />
 				)}
 			</TimelineCursorContext>
-			{range && !mobile && <span {...stylex.props(styles.duration)}>{formatTime(range.end, range.start)}</span>}
+			{duration && <Duration range={range} />}
 			{live && (
 				<Button
 					label={following ? 'Live' : 'Go live'}

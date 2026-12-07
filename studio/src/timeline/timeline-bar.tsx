@@ -10,16 +10,17 @@ import PauseIcon from 'lucide-react/icons/pause';
 import PlayIcon from 'lucide-react/icons/play';
 import { type Hotkey, type UseHotkeyDefinition, useHotkeys } from '@tanstack/react-hotkeys';
 import { AnimatePresence, domAnimation, LazyMotion, m, useIsPresent } from 'motion/react';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { TextMorph } from '@/components/text-morph';
 import { CursorTime } from '@/timeline/cursor-time';
 import { LogProgress } from '@/timeline/log-progress';
 import { TimelineOptions } from '@/timeline/timeline-options';
-import { TimelineTrack } from '@/timeline/timeline-track';
+import { Duration, TimelineTrack } from '@/timeline/timeline-track';
 import { TooltipLabel } from '@/components/tooltip-label';
 import { type SourcesRange, useTimeRange } from '@/data/data-store';
 import { type Source, useSource } from '@/data/source';
 import { useCaptureFrame } from '@/desktop/capture';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { useSize } from '@/hooks/use-size';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
@@ -75,6 +76,17 @@ const styles = stylex.create({
 		flexWrap: 'wrap',
 		rowGap: 0,
 	},
+	// The track's row overlaps the controls' row, so it's still easy to grab but sits closer to them
+	stackedBar: {
+		height: '5rem',
+	},
+	stackedTrack: {
+		marginBlockEnd: '-0.5rem',
+	},
+	// Follows the current time, since neither lines up with the track's ends
+	stackedDuration: {
+		'::before': { content: '"/ "' },
+	},
 	// Its background reaches the screen's sides, its controls stay out of their safe areas in landscape
 	present: {
 		flexShrink: 0,
@@ -101,7 +113,18 @@ function ControlButton({
 	);
 }
 
-/** The speed's button, which phones have in the timeline options instead */
+function PlayButton({ paused }: { paused: boolean }) {
+	return (
+		<ControlButton
+			label={paused ? 'Play' : 'Pause'}
+			shortcut="Space"
+			icon={paused ? <PlayIcon /> : <PauseIcon />}
+			onClick={togglePlayback}
+		/>
+	);
+}
+
+/** The speed's button, which phones in landscape have in the timeline options instead */
 function SpeedMenu({ speed, onOpenChange }: { speed: number; onOpenChange: (open: boolean) => void }) {
 	return (
 		<Tooltip content={<TooltipLabel label="Playback speed" shortcut={['[', ']']} />}>
@@ -137,6 +160,29 @@ function SpeedMenu({ speed, onOpenChange }: { speed: number; onOpenChange: (open
 	);
 }
 
+/**
+ * A narrow window on a computer wraps the track onto its own row below the controls. Phones in portrait raise it above
+ * them like native players, keeping it off the screen's bottom edge, and short phones in landscape keep one row with the
+ * speed in the options menu.
+ */
+function useBarLayout(bar: RefObject<HTMLElement | null>) {
+	const size = useSize(bar);
+	const mobile = useMobileLayout();
+	const portrait = useMediaQuery('(orientation: portrait)');
+	const stacked = mobile && portrait;
+	const compact = !mobile && size !== undefined && size.width < 480;
+	const wrapped = compact || stacked;
+	return {
+		mobile,
+		compact,
+		stacked,
+		wrapped,
+		speedInMenu: mobile && !stacked,
+		barStyle: [styles.bar, wrapped && styles.compactBar, stacked && styles.stackedBar],
+		trackStyle: stacked && styles.stackedTrack,
+	};
+}
+
 function TimelineControls({
 	fadeIn,
 	range,
@@ -153,12 +199,8 @@ function TimelineControls({
 	const [speedOpen, setSpeedOpen] = useState(false);
 	const [optionsOpen, setOptionsOpen] = useState(false);
 	const bar = useRef<HTMLElement>(null);
-	const size = useSize(bar);
+	const { mobile, compact, stacked, wrapped, speedInMenu, barStyle, trackStyle } = useBarLayout(bar);
 	const capture = useCaptureFrame();
-	// Phones keep one row like native players, with the speed in the options menu so the track has room. A narrow window
-	// on a computer wraps the track onto its own row instead.
-	const mobile = useMobileLayout();
-	const compact = !mobile && size !== undefined && size.width < 480;
 	const shortcutsEnabled = present && !speedOpen;
 
 	// Skips keys used by a focused text field, button, or menu, and keys already handled, ex. by a pane divider.
@@ -167,9 +209,26 @@ function TimelineControls({
 	const hostControlled = useHostControlled();
 	useHotkeys(hotkeys, { ignoreDefaultPrevented: true, enabled: shortcutsEnabled && !optionsOpen && !hostControlled });
 
-	// Ends the first row when the controls wrap, after the track otherwise
+	// Ends the controls' row when they wrap, after the track otherwise
 	const end = (
-		<TimelineOptions key="end" compact={compact} speed={mobile ? speed : undefined} onOpenChange={setOptionsOpen} />
+		<TimelineOptions
+			key="end"
+			compact={wrapped}
+			speed={speedInMenu ? speed : undefined}
+			onOpenChange={setOptionsOpen}
+		/>
+	);
+	// Keyed so it keeps its state when it moves above the controls
+	const track = (
+		<TimelineTrack
+			key="track"
+			ownRow={wrapped}
+			duration={!mobile}
+			range={range}
+			source={source}
+			timeline={timeline}
+			xstyle={trackStyle}
+		/>
 	);
 
 	return (
@@ -177,23 +236,20 @@ function TimelineControls({
 			ref={bar}
 			aria-label="Timeline"
 			inert={!present}
-			{...stylex.props(styles.bar, compact && styles.compactBar)}
+			{...stylex.props(barStyle)}
 			style={capture?.timelinePadding}
 		>
-			<div data-fade-in={fadeIn || undefined} {...stylex.props(styles.controls, compact && styles.compactControls)}>
-				<ControlButton
-					label={playback === 'paused' ? 'Play' : 'Pause'}
-					shortcut="Space"
-					icon={playback === 'paused' ? <PlayIcon /> : <PauseIcon />}
-					onClick={togglePlayback}
-				/>
-				{!mobile && <SpeedMenu speed={speed} onOpenChange={setSpeedOpen} />}
+			<div data-fade-in={fadeIn || undefined} {...stylex.props(styles.controls, wrapped && styles.compactControls)}>
+				{stacked && track}
+				<PlayButton paused={playback === 'paused'} />
+				{!speedInMenu && <SpeedMenu speed={speed} onOpenChange={setSpeedOpen} />}
 
 				<TimelineCursorContext value={time}>
 					<CursorTime range={range} />
 				</TimelineCursorContext>
 				{compact && end}
-				<TimelineTrack compact={compact} range={range} source={source} timeline={timeline} />
+				{!stacked && track}
+				{stacked && <Duration range={range} xstyle={styles.stackedDuration} />}
 				{!compact && end}
 			</div>
 		</footer>
