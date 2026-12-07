@@ -12,7 +12,7 @@ head:
       content: noindex
 ---
 
-A computed entry is a number, or true or false, that DogLog Studio calculates from other entries with a formula. Your robot logs only the formula, once, and Studio calculates the values when you open the log or watch a live session.
+A computed entry is a number, true or false, or a WPILib struct that DogLog Studio calculates from other entries with a formula. Your robot logs only the formula, once, and Studio calculates the values when you open the log or watch a live session.
 
 ## Logging a computed entry
 
@@ -70,6 +70,26 @@ DogLog.computed(
 - `isNear(other, tolerance)` is true when the values are less than `tolerance` apart. Use it instead of `isEqualTo()` for measured values. Angles aren't wrapped, so compare `wrap(a.minus(b))` with 0 to handle ±180°.
 - `Condition.entry()` reads a logged boolean, and `and()`, `or()`, and `not()` combine conditions.
 - `Condition.entryEquals(key, value)` is true when a logged string or enum is `value`, ex. `Condition.entryEquals("Shooter/State", ShooterState.SCORE)`.
+
+## Structs
+
+Make a WPILib struct from numbers with `StructFormula`, ex. a pose from a position and heading logged as separate numbers. Widgets show it like a logged struct, so you can drag it onto a field:
+
+```java
+DogLog.computed(
+    "Drive/Pose",
+    StructFormula.pose2d(entry("Drive/X"), entry("Drive/Y"), entry("Gyro/Yaw", Degrees)));
+```
+
+| Method                                          | Struct                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------- |
+| `translation2d(x, y)`, `translation3d(x, y, z)` | `Translation2d`, `Translation3d`                              |
+| `rotation2d(angle)`                             | `Rotation2d`                                                  |
+| `rotation3d(roll, pitch, yaw)`                  | `Rotation3d`, rotated like `new Rotation3d(roll, pitch, yaw)` |
+| `pose2d(x, y, angle)`                           | `Pose2d`                                                      |
+| `pose3d(x, y, z, roll, pitch, yaw)`             | `Pose3d`, with the rotation from `rotation3d()`               |
+
+Studio converts each argument to meters or radians. Angles need a known unit, ex. `entry("Gyro/Yaw", Degrees)`. A struct has no value while one of its arguments is missing.
 
 ## Struct fields
 

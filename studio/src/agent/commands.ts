@@ -241,7 +241,7 @@ const commands = {
 	},
 	computed_list: {
 		description:
-			"List the computed entries a dashboard defines: each one's name, formula, and output unit. Every visible source calculates the shown dashboard's computed entries from its own entries, like logged ones, so widgets can show them. Formulas logged by robot code aren't listed here, they're entries with `type` `formula` in `entry_list`.",
+			"List the computed entries a dashboard defines: each one's name, formula, and output unit. Every visible source calculates the shown dashboard's computed entries from its own entries, like logged ones, so widgets can show them. Formulas logged by robot code aren't listed here, they're entries with `type` `formula`, or the struct they make, ex. `struct:Pose2d`, in `entry_list`.",
 		input: z.strictObject({ dashboardId }),
 	},
 	computed_check: {
@@ -251,7 +251,7 @@ const commands = {
 	computed_set: {
 		description: `Add or replace one of a dashboard's computed entries, as an undo step the user can undo. Fails with the problems when the formula doesn't parse or check, saves with \`warnings\` when inputs are missing from a source. Returns the check like \`computed_check\`.
 
-Formulas combine numeric and true/false entries. Write entries as dotted paths when each part is a plain name (\`Drive.Speed\` is \`/Drive/Speed\`) and in backticks otherwise (\`\` \`/Drive/Speed (m/s)\` \`\`). Paths are also looked for under the computed entry's folders, ex. \`/Telemetry\`. A unit in brackets after an entry or number reads it in that unit, ex. \`Arm.Angle[deg]\` or \`2[in]\`, and units are converted automatically. Operators: \`+ - * / ^\`, comparisons \`< <= > >= == !=\`, and \`&& || !\` (or \`and or not\`). Earlier lines can name values, ex. \`v = Drive.Speed\` then \`abs(v)\`. Functions: ${functionList}.`,
+Formulas combine numeric and true/false entries. The result can also be a struct widgets take like a logged one, made from its fields by calling its type on the last line, ex. \`Pose2d(Drive.X, Drive.Y, Drive.Heading[deg])\`. Write entries as dotted paths when each part is a plain name (\`Drive.Speed\` is \`/Drive/Speed\`) and in backticks otherwise (\`\` \`/Drive/Speed (m/s)\` \`\`). Paths are also looked for under the computed entry's folders, ex. \`/Telemetry\`. A unit in brackets after an entry or number reads it in that unit, ex. \`Arm.Angle[deg]\` or \`2[in]\`, and units are converted automatically. Operators: \`+ - * / ^\`, comparisons \`< <= > >= == !=\`, and \`&& || !\` (or \`and or not\`). Earlier lines can name values, ex. \`v = Drive.Speed\` then \`abs(v)\`. Functions: ${functionList}.`,
 		input: z.strictObject({ dashboardId, ...computedInput }),
 	},
 	computed_delete: {

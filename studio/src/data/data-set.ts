@@ -104,11 +104,12 @@ export class DataSet {
 		// Formulas are string entries marked in their metadata, values without metadata keep what the entry is
 		const type =
 			loggedType === 'string' &&
-			(metadata === undefined ? existing?.type === formulaType : metadata[formulaProperty] === 1)
+			(metadata === undefined ? existing instanceof ComputedEntry : metadata[formulaProperty] === 1)
 				? formulaType
 				: loggedType;
-		// A logged entry replaces a field entry with the same name
-		if (existing?.type === type && !(existing instanceof FieldEntry)) {
+		// A logged entry replaces a field entry with the same name. A computed entry's type is its result's.
+		const existingType = existing instanceof ComputedEntry ? formulaType : existing?.type;
+		if (existing !== undefined && existingType === type && !(existing instanceof FieldEntry)) {
 			if (metadata !== undefined) {
 				this.setMetadata(existing, metadata);
 			}
@@ -126,7 +127,8 @@ export class DataSet {
 		this.entries.set(name, entry);
 		if (protobufMessage(type) !== undefined) {
 			this.protobufs.set(entry, { checked: 0, fields: new Map() });
-		} else if (entry.kind === 'struct') {
+		} else if (entry.kind === 'struct' && !(entry instanceof ComputedEntry)) {
+			// A computed struct's fields aren't listed as entries
 			this.unexpandedStructs.add(entry);
 		} else if (entry.kind.endsWith('[]')) {
 			this.arrays.set(entry, { checked: 0, length: 0 });

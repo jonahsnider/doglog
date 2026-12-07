@@ -106,3 +106,84 @@ test('custom functions get values in base units', () => {
 	});
 	expect(output(evaluator)[2]![1]).toBeCloseTo(Math.PI, 12);
 });
+
+test('a struct result has its fields in base units, in a row for each sample', () => {
+	const formula = plan('Pose2d(Drive.X[ft], Drive.Y, Drive.Heading[deg])', { units: () => 'm' });
+	expect(formula.type).toBe('struct');
+	expect(formula.struct?.fields.map((path) => path.join('.'))).toEqual([
+		'translation.x',
+		'translation.y',
+		'rotation.value',
+	]);
+	const evaluator = createEvaluator(formula);
+	evaluator.sync({
+		'/Drive/X': series([
+			[0, 3],
+			[30, 6],
+		]),
+		'/Drive/Y': series([[10, 2]]),
+		'/Drive/Heading': series([[20, 90]]),
+	});
+	const { timestamps, values, length } = evaluator.output;
+	expect(Array.from(timestamps.subarray(0, length))).toEqual([20, 30]);
+	const rows = [Array.from(values.subarray(0, 3)), Array.from(values.subarray(3, 6))];
+	for (const [row, x] of [0.9144, 1.8288].entries()) {
+		expect(rows[row]![0]).toBeCloseTo(x, 12);
+		expect(rows[row]![1]).toBe(2);
+		expect(rows[row]![2]).toBeCloseTo(Math.PI / 2, 12);
+	}
+});
+
+test('3D rotations are quaternions from roll, then pitch, then yaw around the fixed axes', () => {
+	const formula = plan('Pose3d(1, 2, Arm.Z, 90[deg], 0, Arm.Yaw[deg])', { units: () => 'm' });
+	expect(formula.struct?.fields.map((path) => path.join('.'))).toEqual([
+		'translation.x',
+		'translation.y',
+		'translation.z',
+		'rotation.q.w',
+		'rotation.q.x',
+		'rotation.q.y',
+		'rotation.q.z',
+	]);
+	const evaluator = createEvaluator(formula);
+	evaluator.sync({
+		'/Arm/Z': series([[0, 3]]),
+		'/Arm/Yaw': series([
+			[0, 0],
+			[1, 90],
+		]),
+	});
+	const rows = [
+		Array.from(evaluator.output.values.subarray(0, 7)),
+		Array.from(evaluator.output.values.subarray(7, 14)),
+	];
+	expect(rows[0]!.slice(0, 3)).toEqual([1, 2, 3]);
+	const half = Math.SQRT1_2;
+	// Rolling 90° is (cos 45°, sin 45°, 0, 0). Then yawing 90° around the fixed Z axis is q(yaw) * q(roll), which would
+	// have a negative y the other way around.
+	const expected = [
+		[half, half, 0, 0],
+		[0.5, 0.5, 0.5, 0.5],
+	];
+	for (const [row, quaternion] of expected.entries()) {
+		for (const [index, value] of quaternion.entries()) {
+			expect(rows[row]![3 + index]).toBeCloseTo(value, 12);
+		}
+	}
+});
+
+test('numbers without a unit and entries whose unit is unknown are in the field unit', () => {
+	const evaluator = createEvaluator(plan('Translation2d(Drive.X, 1)'));
+	evaluator.sync({ '/Drive/X': series([[0, 5]]) });
+	expect(Array.from(evaluator.output.values.subarray(0, 2))).toEqual([5, 1]);
+});
+
+test.each([
+	['Pose2d(Drive.X, Drive.Y, Drive.Heading[deg]) + 1', {}, 'can only be the result'],
+	['Pose2d(Drive.X[m], Drive.Y[m], Drive.Heading)', {}, 'angle with a known unit'],
+	['Pose2d(Drive.X[m], Drive.Y[s], Drive.Heading[deg])', {}, 'Argument 2 of Pose2d() needs length, not time.'],
+	['Translation2d(1, 2)', {}, 'needs at least one entry'],
+	['Rotation2d(Gyro.Yaw[deg])', { unit: 'deg' }, "The result is a Rotation2d, it can't be in deg."],
+])('%s is an error', (text, options, message) => {
+	expect(plan(text, options).errors[0]?.message).toContain(message);
+});

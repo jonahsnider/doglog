@@ -127,7 +127,17 @@ export type FormulaFunction = {
 } | {
     readonly create: () => FunctionState;
     readonly ignoresMaxGap?: boolean;
+} | {
+    readonly struct: FormulaStruct;
 });
+
+// @public
+export type FormulaStruct = {
+    readonly name: string;
+    readonly arguments: readonly Unit[];
+    readonly fields: readonly (readonly string[])[];
+    readonly build?: (args: readonly number[]) => readonly number[];
+};
 
 // @public
 export type FunctionState = {
@@ -191,7 +201,8 @@ export function parseUnit(text: string): Unit | undefined;
 export type Plan = {
     readonly inputs: readonly string[];
     readonly unit: Unit | undefined;
-    readonly type: ValueType;
+    readonly type: ValueType | 'struct';
+    readonly struct?: FormulaStruct;
     readonly errors: readonly FormulaError[];
 };
 

@@ -47,6 +47,9 @@ turning left then right adds up instead of cancelling.
      undefined values are gaps, not `maxGap` between values.
    - A function without state has `apply(args)` instead of `create`.
    - `result: 'boolean'` makes it return true or false, as `1` or `0`.
+   - A function that makes a struct has `struct` instead, with the struct's `name`, the unit of each of its
+     `arguments`, and the `path` of each of its `fields`. Each argument is a field, unless `build` makes the fields'
+     values from the arguments'. See [Structs](language.md#structs).
 
 2. Pass it when checking formulas:
 

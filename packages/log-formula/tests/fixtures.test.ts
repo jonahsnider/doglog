@@ -11,9 +11,10 @@ type Fixture = {
 	unit?: string;
 	options?: EvaluateOptions;
 	inputs?: Record<string, [number, number | string | null][]>;
-	output?: [number, number | null][];
+	/** A struct's output has its fields' values at each time */
+	output?: [number, number | null | (number | null)[]][];
 	outputUnit?: string | null;
-	outputType?: ValueType;
+	outputType?: ValueType | 'struct';
 	errors?: { code: string; from: number; to: number }[];
 };
 
@@ -57,14 +58,16 @@ for (const file of files) {
 				),
 			);
 			const { timestamps, values, length } = evaluator.output;
-			const output = Array.from({ length }, (_, index) => [timestamps[index]!, values[index]!] as const);
-			expect(output.map(([time]) => time)).toEqual(fixture.output!.map(([time]) => time));
+			const stride = plan.struct?.fields.length ?? 1;
+			expect(Array.from(timestamps.subarray(0, length))).toEqual(fixture.output!.map(([time]) => time));
 			for (const [index, [, expected]] of fixture.output!.entries()) {
-				const actual = output[index]![1];
-				if (expected === null) {
-					expect(actual).toBeNaN();
-				} else {
-					expect(actual).toBeCloseTo(expected, 9);
+				const row = Array.from(values.subarray(index * stride, (index + 1) * stride));
+				for (const [field, value] of (Array.isArray(expected) ? expected : [expected]).entries()) {
+					if (value === null) {
+						expect(row[field]).toBeNaN();
+					} else {
+						expect(row[field]).toBeCloseTo(value, 9);
+					}
 				}
 			}
 		});

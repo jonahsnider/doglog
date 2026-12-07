@@ -40,7 +40,23 @@ export type FormulaFunction = {
 			/** Whether only the caller's gaps reset it, not `maxGap` between values, ex. for values logged when they change */
 			readonly ignoresMaxGap?: boolean;
 	  }
+	| {
+			/** The struct it makes from its arguments. Only a formula's result can be a struct. */
+			readonly struct: FormulaStruct;
+	  }
 );
+
+/** A struct a formula's result can be, ex. WPILib's `Pose2d` */
+export type FormulaStruct = {
+	/** Its type's name, ex. `Pose2d` */
+	readonly name: string;
+	/** What each argument measures, they're converted to base units */
+	readonly arguments: readonly Unit[];
+	/** Where each of its numeric fields is, ex. `['translation', 'x']` */
+	readonly fields: readonly (readonly string[])[];
+	/** Its fields' values from the arguments' values, in base units. Without it, each argument is a field. */
+	readonly build?: (args: readonly number[]) => readonly number[];
+};
 
 /** Define a function to pass to `check()`, see `docs/custom-functions.md` */
 export function defineFunction<T extends FormulaFunction>(definition: T): T {
@@ -77,6 +93,43 @@ const map = (
 ): FormulaFunction => ({ name, arguments: 1, apply, ...rest });
 
 const variadic = { arguments: { min: 2 }, sameDimension: true } as const;
+
+const meter = parseUnit('m')!;
+
+/**
+ * A function making a WPILib struct, `fields` are the paths in it of its fields, ex. `translation.x`. Each argument is a
+ * field with the unit in `units`, unless `build` makes the fields from the arguments.
+ */
+const struct = (
+	name: string,
+	signature: string,
+	description: string,
+	units: readonly Unit[],
+	fields: readonly string[],
+	build?: (args: readonly number[]) => readonly number[],
+): FormulaFunction => ({
+	name,
+	signature,
+	description,
+	arguments: units.length,
+	struct: { name, arguments: units, fields: fields.map((path) => path.split('.')), ...(build && { build }) },
+});
+
+/**
+ * The quaternion `w`, `x`, `y`, and `z` of a rotation by `roll` around X, then `pitch` around Y, then `yaw` around Z,
+ * each around the fixed axes, as WPILib's `Rotation3d(roll, pitch, yaw)` makes it
+ */
+function quaternion([roll, pitch, yaw]: readonly number[]): number[] {
+	const [cr, sr] = [Math.cos(roll! / 2), Math.sin(roll! / 2)];
+	const [cp, sp] = [Math.cos(pitch! / 2), Math.sin(pitch! / 2)];
+	const [cy, sy] = [Math.cos(yaw! / 2), Math.sin(yaw! / 2)];
+	return [
+		cr * cp * cy + sr * sp * sy,
+		sr * cp * cy - cr * sp * sy,
+		cr * sp * cy + sr * cp * sy,
+		cr * cp * sy - sr * sp * cy,
+	];
+}
 
 /** A first in, first out queue that can also drop its newest items */
 class Queue<T> {
@@ -457,4 +510,30 @@ export const builtInFunctions: readonly FormulaFunction[] = [
 		true,
 	),
 	timeTrue({ name: 'total_time', description: 'Seconds the condition was true since the start' }, false),
+	struct('Translation2d', 'Translation2d(x, y)', 'A position on the field', [meter, meter], ['x', 'y']),
+	struct('Translation3d', 'Translation3d(x, y, z)', 'A position in 3D', [meter, meter, meter], ['x', 'y', 'z']),
+	struct('Rotation2d', 'Rotation2d(angle)', 'A rotation on the field', [rad], ['value']),
+	struct(
+		'Rotation3d',
+		'Rotation3d(roll, pitch, yaw)',
+		'A rotation in 3D, by roll around X, then pitch around Y, then yaw around Z',
+		[rad, rad, rad],
+		['q.w', 'q.x', 'q.y', 'q.z'],
+		quaternion,
+	),
+	struct(
+		'Pose2d',
+		'Pose2d(x, y, angle)',
+		'A position and heading on the field',
+		[meter, meter, rad],
+		['translation.x', 'translation.y', 'rotation.value'],
+	),
+	struct(
+		'Pose3d',
+		'Pose3d(x, y, z, roll, pitch, yaw)',
+		'A position and rotation in 3D, see Rotation3d()',
+		[meter, meter, meter, rad, rad, rad],
+		['translation.x', 'translation.y', 'translation.z', 'rotation.q.w', 'rotation.q.x', 'rotation.q.y', 'rotation.q.z'],
+		([x, y, z, ...rotation]) => [x!, y!, z!, ...quaternion(rotation)],
+	),
 ];

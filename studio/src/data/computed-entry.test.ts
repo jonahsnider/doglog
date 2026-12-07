@@ -4,6 +4,7 @@ import { ComputedEntry } from '@/data/computed-entry';
 import { DataSet } from '@/data/data-set';
 import type { EntryKind } from '@/data/entry-kind';
 import { createSamples, formulaProperty, type Samples, type Value } from '@/data/samples';
+import { readPose } from '@/widgets/field/data';
 
 const formula = { [formulaProperty]: 1 };
 
@@ -121,6 +122,25 @@ describe('computed entries', () => {
 		expect(ready.kind).toBe('boolean');
 		expect(ready.samples.values()).toEqual([true, false, false]);
 		expect(ready.metadata).toEqual(formula);
+	});
+
+	test('results that are structs make struct entries widgets take, with no value while a field is missing', () => {
+		const data = new DataSet(() => {});
+		data.addEntry('/Drive/X', 'double', numbers([0, 1], [20_000, Number.NaN], [40_000, 2]), { unit: 'm' });
+		data.addEntry('/Drive/Y', 'double', numbers([0, 12]), { unit: 'in' });
+		data.addEntry('/Drive/Heading', 'double', numbers([0, 90]), { unit: 'deg' });
+		data.addEntry('/Drive/Pose', 'string', formulas('Pose2d(Drive.X, Drive.Y, Drive.Heading)'), formula);
+
+		const pose = computed(data, '/Drive/Pose');
+		expect([pose.type, pose.kind, pose.problem]).toEqual(['struct:Pose2d', 'struct', undefined]);
+		expect(pose.samples.timestamps.subarray(0, pose.samples.length)).toEqual(new Float64Array([0, 40_000]));
+		const [first, last] = pose.samples.values().map((value) => readPose(value));
+		expect(first!.x).toBe(1);
+		expect(first!.y).toBeCloseTo(0.3048, 12);
+		expect(first!.heading).toBeCloseTo(Math.PI / 2, 12);
+		expect(last!.x).toBe(2);
+		// A sample of the formula entry without metadata keeps it computed
+		expect(data.addEntry('/Drive/Pose', 'string')).toBe(pose);
 	});
 
 	test('logged strings compare with text, including samples that arrive live', () => {

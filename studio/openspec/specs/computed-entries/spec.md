@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define computed entries: numeric or boolean entries whose values Studio calculates from other entries with a formula that robot code logs, ex. acceleration from velocity, a tracking error from a setpoint and a measurement, or whether a mechanism is at its target. Computed entries are shown, bound, and converted like logged entries, so every widget works with them. Formulas use the `@team581/log-formula` language, which defines their syntax, functions, and units.
+Define computed entries: numeric, boolean, or struct entries whose values Studio calculates from other entries with a formula that robot code logs, ex. acceleration from velocity, a tracking error from a setpoint and a measurement, or whether a mechanism is at its target. Computed entries are shown, bound, and converted like logged entries, so every widget works with them. Formulas use the `@team581/log-formula` language, which defines their syntax, functions, and units.
 
 ## Requirements
 
@@ -40,6 +40,17 @@ A computed entry whose formula's result is true or false, ex. a comparison, SHAL
 - **GIVEN** `/Arm/AtTarget` has the formula `near(Arm.Position, Arm.Target, 1[in]) && Intake.HasPiece` where `/Intake/HasPiece` is a logged boolean
 - **THEN** the entry browser lists `/Arm/AtTarget` as a computed boolean entry
 - **AND** it's true only while the arm is within 1 in of its target and the intake has a piece
+
+### Requirement: Struct computed entries
+
+A computed entry whose formula's result is a struct, ex. `Pose2d(Drive.X, Drive.Y, Gyro.Yaw[deg])`, SHALL be an entry of that struct's type, so widgets take it like a logged one. Its fields MUST be in the struct's units, converted from its inputs'. When a field is missing, ex. while an input is `NaN`, it MUST have no sample then, so its previous value is shown until the next one.
+
+#### Scenario: Pose from numbers
+
+- **GIVEN** `/Drive/Pose` has the formula `Pose2d(Drive.X, Drive.Y, Gyro.Yaw[deg])` where `/Drive/X` and `/Drive/Y` have unit metadata `m`
+- **THEN** the entry browser lists `/Drive/Pose` as a computed `Pose2d`
+- **WHEN** the user drags `/Drive/Pose` onto a field
+- **THEN** it's drawn as the robot, turned by `/Gyro/Yaw` in degrees
 
 ### Requirement: Values follow their inputs
 

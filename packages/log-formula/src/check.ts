@@ -1,9 +1,9 @@
-import { builtInFunctions, type FormulaFunction } from './functions.ts';
+import { builtInFunctions, type FormulaFunction, type FormulaStruct } from './functions.ts';
 import type { CompiledPlan, PlanNode } from './nodes.ts';
 import { type Expression, type Formula, type FormulaError, isComparison, type Span } from './syntax.ts';
 import { describeUnit, noUnit, parseUnit, sameDimension, type Unit, unitOf } from './units.ts';
 
-/** What a formula's values are, booleans are 1 for true and 0 for false. A formula's result is never a string. */
+/** What a formula's values are, booleans are 1 for true and 0 for false. A formula's result is never a string, and can be a struct, see `Plan.struct`. */
 export type ValueType = 'number' | 'boolean' | 'string';
 
 export type CheckOptions = {
@@ -21,9 +21,11 @@ export type CheckOptions = {
 export type Plan = {
 	/** Paths of the entries the formula uses, each starting with `/` */
 	readonly inputs: readonly string[];
-	/** The result's unit, `undefined` when it isn't known or the result is a boolean */
+	/** The result's unit, `undefined` when it isn't known or the result is a boolean or a struct */
 	readonly unit: Unit | undefined;
-	readonly type: ValueType;
+	readonly type: ValueType | 'struct';
+	/** The struct the result is when `type` is `struct` */
+	readonly struct?: FormulaStruct;
 	/** Why it can't be evaluated, empty when it can */
 	readonly errors: readonly FormulaError[];
 };
@@ -51,6 +53,7 @@ type Checked = {
 };
 
 const kelvin = parseUnit('K')!;
+const radian = parseUnit('rad')!;
 /** Functions that work with units that have an offset like `°C` */
 const offsetFunctions = new Set(['min', 'max', 'clamp', 'avg_over_time', 'min_over_time', 'max_over_time']);
 const offsetMessage =
@@ -299,12 +302,16 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 		}
 	};
 
-	const visitCall = (expression: Extract<Expression, { type: 'call' }>): Checked => {
-		const nameSpan = { from: expression.from, to: expression.from + expression.name.length };
+	const findFunction = (expression: Extract<Expression, { type: 'call' }>): FormulaFunction => {
 		const definition = functions.get(expression.name);
 		if (definition === undefined) {
+			const nameSpan = { from: expression.from, to: expression.from + expression.name.length };
 			throw new CheckError('unknown-function', `\`${expression.name}\` isn't a function.`, nameSpan);
 		}
+		return definition;
+	};
+
+	const visitArguments = (expression: Extract<Expression, { type: 'call' }>, definition: FormulaFunction) => {
 		const count = expression.arguments.length;
 		const { min, max } =
 			typeof definition.arguments === 'number'
@@ -319,7 +326,20 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 				expression,
 			);
 		}
-		const args = expression.arguments.map(visit);
+		return expression.arguments.map(visit);
+	};
+
+	const visitCall = (expression: Extract<Expression, { type: 'call' }>): Checked => {
+		const definition = findFunction(expression);
+		if ('struct' in definition) {
+			throw new CheckError(
+				'type',
+				`A ${definition.struct.name} can only be the result, on the formula's last line.`,
+				expression,
+			);
+		}
+		const args = visitArguments(expression, definition);
+		const count = args.length;
 		const either = (index: number) => definition.booleans?.includes(index) === true;
 		const condition = (index: number) => definition.conditions?.includes(index) === true;
 		expectType(
@@ -380,6 +400,47 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 		return { node, unit: type === 'boolean' ? undefined : result, bare: false, type };
 	};
 
+	/** The node of each field of a struct the result makes, in the order of its `fields`, see `FormulaStruct` */
+	const visitStruct = (
+		expression: Extract<Expression, { type: 'call' }>,
+		definition: Extract<FormulaFunction, { struct: FormulaStruct }>,
+	): number[] => {
+		const { struct } = definition;
+		const args = visitArguments(expression, definition);
+		expectType(args, 'number', expression, `passed to ${struct.name}()`);
+		const values = args.map(({ node, unit, bare }, index) => {
+			const field = struct.arguments[index]!;
+			const span = expression.arguments[index]!;
+			// Numbers written without a unit, and values whose unit isn't known, are in the field's unit
+			if (bare) {
+				return node;
+			}
+			if (unit === undefined) {
+				if (sameDimension(field, radian)) {
+					throw new CheckError(
+						'unit',
+						`Argument ${index + 1} of ${struct.name}() needs an angle with a known unit, ex. \`Gyro/Yaw\`[deg].`,
+						span,
+					);
+				}
+				return node;
+			}
+			if (!sameDimension(unit, field)) {
+				throw new CheckError(
+					'unit',
+					`Argument ${index + 1} of ${struct.name}() needs ${describeUnit(field)}, not ${describeUnit(unit)}.`,
+					span,
+				);
+			}
+			return node;
+		});
+		const { build } = struct;
+		if (build === undefined) {
+			return values;
+		}
+		return struct.fields.map((_, field) => addMap(values, (fieldArgs) => build(fieldArgs)[field]!));
+	};
+
 	try {
 		for (const definition of formula.definitions) {
 			const span = { from: definition.from, to: definition.from + definition.name.length };
@@ -388,6 +449,25 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 				throw new CheckError('duplicate-name', `\`${definition.name}\` is ${what}.`, span);
 			}
 			names.set(definition.name, visit(definition.value));
+		}
+		const resultCall = formula.result.type === 'call' ? formula.result : undefined;
+		const structFunction = resultCall && functions.get(resultCall.name);
+		if (resultCall !== undefined && structFunction !== undefined && 'struct' in structFunction) {
+			const fields = visitStruct(resultCall, structFunction);
+			if (inputsOf(fields).length === 0) {
+				throw new CheckError('no-entries', 'A formula needs at least one entry.', resultCall);
+			}
+			if (options.unit !== undefined) {
+				const label = typeof options.unit === 'string' ? options.unit : options.unit.label;
+				throw new CheckError(
+					'type',
+					`The result is a ${structFunction.struct.name}, it can't be in ${label}.`,
+					resultCall,
+				);
+			}
+			const plan: Plan = { inputs, unit: undefined, type: 'struct', struct: structFunction.struct, errors: [] };
+			compiledPlans.set(plan, { nodes, inputCount: inputs.length, scale: 1, offset: 0, strings, fields });
+			return plan;
 		}
 		const result = visit(formula.result);
 		if (result.type === 'string') {

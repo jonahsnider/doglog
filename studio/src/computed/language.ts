@@ -180,7 +180,7 @@ function typedSignature(fn: FormulaFunction): HTMLElement {
 		add(type, 'type');
 	}
 	add('): ');
-	add(fn.result ?? 'number', 'type');
+	add('struct' in fn ? fn.struct.name : (fn.result ?? 'number'), 'type');
 	return code;
 }
 

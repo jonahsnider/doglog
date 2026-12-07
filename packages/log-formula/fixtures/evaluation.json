@@ -917,5 +917,44 @@
 				"to": 13
 			}
 		]
+	},
+	{
+		"name": "pose2d-in-meters-and-radians",
+		"formula": "Pose2d(Drive.X[ft], Drive.Y, Gyro.Yaw[deg])",
+		"units": { "/Drive/Y": "m" },
+		"inputs": {
+			"/Drive/X": [[0, 10]],
+			"/Drive/Y": [
+				[0, 2],
+				[20000, 3]
+			],
+			"/Gyro/Yaw": [[10000, 90]]
+		},
+		"output": [
+			[10000, [3.048, 2, 1.5707963267948966]],
+			[20000, [3.048, 3, 1.5707963267948966]]
+		],
+		"outputUnit": null,
+		"outputType": "struct"
+	},
+	{
+		"name": "pose3d-rotates-by-roll-then-pitch-then-yaw",
+		"formula": "Pose3d(Drive.X, Drive.Y, 0.5, Gyro.Roll[deg], 0, Gyro.Yaw[deg])",
+		"units": { "/Drive/X": "m", "/Drive/Y": "m" },
+		"inputs": {
+			"/Drive/X": [[0, 1]],
+			"/Drive/Y": [[0, 2]],
+			"/Gyro/Roll": [[0, 90]],
+			"/Gyro/Yaw": [
+				[0, 0],
+				[20000, 90]
+			]
+		},
+		"output": [
+			[0, [1, 2, 0.5, 0.7071067811865476, 0.7071067811865476, 0, 0]],
+			[20000, [1, 2, 0.5, 0.5, 0.5, 0.5, 0.5]]
+		],
+		"outputUnit": null,
+		"outputType": "struct"
 	}
 ]

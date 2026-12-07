@@ -27,7 +27,8 @@ Test cases shared by this library and DogLog's Java builders. Each JSON file is 
 		[20000, -2],
 	],
 	"outputUnit": "in",
-	// Optional: `boolean` when the result is true or false, `number` by default
+	// Optional: `boolean` when the result is true or false, `struct` when it's a struct, `number` by default. A struct's
+	// output has an array of its fields' values at each time, ex. `[0, [1, 2, 0.5]]`.
 	"outputType": "number",
 }
 ```

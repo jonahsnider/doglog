@@ -5,6 +5,7 @@ import {
 	type Evaluator,
 	type Expression,
 	type Formula,
+	type FormulaStruct,
 	normalizePath,
 	parse,
 	type Series,
@@ -78,7 +79,9 @@ type Compiled = {
 	readonly key: string;
 	readonly problem: string | undefined;
 	readonly unit: string | undefined;
-	readonly type: ValueType;
+	readonly type: ValueType | 'struct';
+	/** The struct the result is when `type` is `struct` */
+	readonly struct: FormulaStruct | undefined;
 	readonly evaluator: Evaluator | undefined;
 };
 
@@ -105,14 +108,29 @@ function unitMetadata(metadata: Readonly<Record<string, unknown>>): string | und
 	return typeof unit === 'string' ? unit : undefined;
 }
 
+type StructObject = { [field: string]: number | StructObject };
+
+/** A struct result's value from its fields' values, see `FormulaStruct` */
+function structValue(struct: FormulaStruct, fields: Float64Array): StructObject {
+	const value: StructObject = {};
+	for (const [index, path] of struct.fields.entries()) {
+		let parent = value;
+		for (const key of path.slice(0, -1)) {
+			const child = parent[key];
+			parent = typeof child === 'object' ? child : (parent[key] = {});
+		}
+		parent[path.at(-1)!] = fields[index]!;
+	}
+	return value;
+}
+
 /**
- * A numeric or boolean entry calculated from other entries with a formula that was logged as a string entry with
- * `formulaProperty`, see the computed-entries spec. Values are calculated when they're read, and kept up to date as
- * inputs get samples.
+ * A numeric, boolean, or struct entry calculated from other entries with a formula that was logged as a string entry
+ * with `formulaProperty`, see the computed-entries spec. Values are calculated when they're read, and kept up to date
+ * as inputs get samples.
  */
 export class ComputedEntry implements Entry {
 	readonly name: string;
-	readonly type = formulaType;
 	/** The logged formulas, the latest is used for the whole source */
 	readonly formulas: Samples;
 	/** The formula entry's own metadata, see `metadata` */
@@ -154,9 +172,15 @@ export class ComputedEntry implements Entry {
 		return typeof value === 'string' ? value : undefined;
 	}
 
-	/** A number, or a boolean when its formula's result is true or false */
+	/** A number, a boolean when its formula's result is true or false, or a struct */
 	get kind(): EntryKind {
 		return this.compile().type;
+	}
+
+	/** `formulaType`, or the struct's type when its formula's result is one, ex. `struct:Pose2d`, for widgets to take */
+	get type(): string {
+		const { struct } = this.compile();
+		return struct === undefined ? formulaType : `struct:${struct.name}`;
 	}
 
 	/** Why it has no values, ex. an error in its formula or a missing input */
@@ -186,7 +210,7 @@ export class ComputedEntry implements Entry {
 			this.evaluated = compiled;
 			this.rewrites.clear();
 			this.restart();
-			if (this.output instanceof NumberSamples === (compiled.type === 'boolean')) {
+			if (this.output instanceof NumberSamples === (compiled.type !== 'number')) {
 				this.output = createSamples(compiled.type);
 			}
 		}
@@ -214,14 +238,21 @@ export class ComputedEntry implements Entry {
 			this.restart();
 		}
 		const { output } = evaluator;
-		const boolean = compiled.type === 'boolean';
+		const { type, struct } = compiled;
+		const stride = struct?.fields.length ?? 1;
 		for (let index = this.copied; index < output.length; index++) {
-			const value = output.values[index]!;
-			// A boolean can't be missing, the previous value stays until the next one
-			if (!boolean) {
-				this.output.push(output.timestamps[index]!, value);
+			const time = output.timestamps[index]!;
+			const value = output.values[index * stride]!;
+			// A boolean or struct can't be missing, the previous value stays until the next one
+			if (type === 'number') {
+				this.output.push(time, value);
+			} else if (struct !== undefined) {
+				const fields = output.values.subarray(index * stride, (index + 1) * stride);
+				if (!fields.some((field) => Number.isNaN(field))) {
+					this.output.push(time, structValue(struct, fields));
+				}
 			} else if (!Number.isNaN(value)) {
-				this.output.push(output.timestamps[index]!, value === 1);
+				this.output.push(time, value === 1);
 			}
 		}
 		this.copied = output.length;
@@ -334,6 +365,7 @@ export class ComputedEntry implements Entry {
 			problem: undefined,
 			unit: undefined,
 			type: 'number',
+			struct: undefined,
 			evaluator: undefined,
 		} as const;
 		this.compiled = { ...compiled, problem: this.findProblem(parsed, inputs, cyclic) };
@@ -357,6 +389,7 @@ export class ComputedEntry implements Entry {
 						// Numbers without a unit have an empty label
 						unit: plan.unit?.label === '' ? undefined : plan.unit?.label,
 						type: plan.type,
+						struct: plan.struct,
 						evaluator: createEvaluator(plan, { gaps: this.data.gaps }),
 					}
 				: { ...compiled, problem: error.message };

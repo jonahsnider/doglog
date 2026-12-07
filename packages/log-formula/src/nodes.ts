@@ -33,9 +33,11 @@ export type PlanNode = (
 	readonly inputs: readonly number[];
 };
 
-/** Nodes come before the nodes that use them, and the result is the last one */
+/** Nodes come before the nodes that use them, and the result is the last one unless it's a struct */
 export type CompiledPlan = {
 	readonly nodes: readonly PlanNode[];
+	/** For a struct result, the node of each of its fields, see `FormulaStruct` */
+	readonly fields?: readonly number[];
 	readonly inputCount: number;
 	/** Converts the result from base units to the plan's unit as `(value - offset) / scale` */
 	readonly scale: number;

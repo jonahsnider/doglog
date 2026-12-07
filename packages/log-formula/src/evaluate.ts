@@ -26,7 +26,10 @@ export type Evaluator = {
 	sync(inputs: Readonly<Record<string, Series>>): { readonly restarted: boolean };
 	/** Start over at the next `sync()`, ex. after an input's samples changed */
 	reset(): void;
-	/** The result in the plan's unit, `NaN` where it's undefined */
+	/**
+	 * The result in the plan's unit, `NaN` where it's undefined. A struct's fields are in a row for each sample, in the
+	 * order of `Plan.struct`'s fields, so `values` has `fields.length` values per timestamp.
+	 */
 	readonly output: { readonly timestamps: Float64Array; readonly values: Float64Array; readonly length: number };
 };
 
@@ -75,10 +78,11 @@ export function createEvaluator(plan: Plan, options: EvaluateOptions = {}): Eval
 	const strings = new Map(compiled.strings);
 	const { maxGap = 500_000, gaps = [], ranges } = options;
 	const context = timeContext(ranges);
-	const result = nodes.length - 1;
+	const results = compiled.fields ?? [nodes.length - 1];
+	const resultInputs = [...new Set(results.flatMap((node) => nodes[node]!.inputs))];
 
 	let timestamps = new Float64Array(64);
-	let values = new Float64Array(64);
+	let values = new Float64Array(64 * results.length);
 	let length = 0;
 	// Per input: samples read, its latest value, and whether it was logged at the time being calculated
 	let read: number[];
@@ -112,17 +116,20 @@ export function createEvaluator(plan: Plan, options: EvaluateOptions = {}): Eval
 		gaps.some((gap) => gap.start < to && gap.end > from) ||
 		(!ignoresMaxGap && context.secondsInRanges(from, to) * 1_000_000 > maxGap);
 
-	const push = (time: number, value: number) => {
+	const push = (time: number, inRange: boolean) => {
 		if (length === timestamps.length) {
 			const grownTimestamps = new Float64Array(length * 2);
 			grownTimestamps.set(timestamps);
 			timestamps = grownTimestamps;
-			const grownValues = new Float64Array(length * 2);
+			const grownValues = new Float64Array(length * 2 * results.length);
 			grownValues.set(values);
 			values = grownValues;
 		}
 		timestamps[length] = time;
-		values[length++] = value;
+		for (const [field, node] of results.entries()) {
+			values[length * results.length + field] = inRange ? (nodeValues[node]! - offset) / scale : Number.NaN;
+		}
+		length++;
 	};
 
 	/** Calculate the nodes whose inputs were logged at `time` */
@@ -180,8 +187,8 @@ export function createEvaluator(plan: Plan, options: EvaluateOptions = {}): Eval
 				nodeValues[index] = Number.NaN;
 			}
 		}
-		if (nodes[result]!.inputs.every((input) => seen[input])) {
-			push(time, inRange ? (nodeValues[result]! - offset) / scale : Number.NaN);
+		if (resultInputs.every((input) => seen[input])) {
+			push(time, inRange);
 		}
 	};
 

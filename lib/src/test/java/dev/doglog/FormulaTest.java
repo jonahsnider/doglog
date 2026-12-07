@@ -43,7 +43,10 @@ class FormulaTest {
     SCORE
   }
 
-  /** A formula or condition for each case in the shared fixtures without errors, by its name. */
+  /**
+   * A formula, condition, or struct formula for each case in the shared fixtures without errors, by
+   * its name.
+   */
   private static final Map<String, Object> BUILDERS =
       Map.ofEntries(
           Map.entry(
@@ -107,7 +110,20 @@ class FormulaTest {
               entry("Drive/Modules/0/velocity").minus(entry("Drive/Modules/1/velocity"))),
           Map.entry(
               "missing-inputs-make-logic-missing",
-              entry("A").greaterThan(0).or(Condition.entry("B"))));
+              entry("A").greaterThan(0).or(Condition.entry("B"))),
+          Map.entry(
+              "pose2d-in-meters-and-radians",
+              StructFormula.pose2d(
+                  entry("Drive/X", Feet), entry("Drive/Y"), entry("Gyro/Yaw", Degrees))),
+          Map.entry(
+              "pose3d-rotates-by-roll-then-pitch-then-yaw",
+              StructFormula.pose3d(
+                  entry("Drive/X"),
+                  entry("Drive/Y"),
+                  of(0.5),
+                  entry("Gyro/Roll", Degrees),
+                  of(0),
+                  entry("Gyro/Yaw", Degrees))));
 
   static Stream<Arguments> fixtures() {
     var cases =

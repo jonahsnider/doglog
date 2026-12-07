@@ -1,6 +1,6 @@
 export { type CheckOptions, check, type Plan, type ValueType } from './check.ts';
 export { createEvaluator, type EvaluateOptions, type Evaluator, type Series, type TimeRange } from './evaluate.ts';
-export { builtInFunctions, defineFunction, type FormulaFunction } from './functions.ts';
+export { builtInFunctions, defineFunction, type FormulaFunction, type FormulaStruct } from './functions.ts';
 export type { FunctionState, TimeContext } from './nodes.ts';
 export {
 	type BinaryOperation,

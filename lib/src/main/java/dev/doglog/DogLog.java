@@ -141,6 +141,22 @@ public class DogLog {
   }
 
   /**
+   * Log a computed entry that's a WPILib struct, ex. {@code DogLog.computed("Drive/Pose",
+   * StructFormula.pose2d(Formula.entry("Drive/X"), Formula.entry("Drive/Y"),
+   * Formula.entry("Gyro/Yaw", Degrees)))}. See {@link #computed(String, Formula)}.
+   *
+   * @param key The computed entry's key.
+   * @param formula How to calculate its fields, see {@link StructFormula}.
+   */
+  public static void computed(String key, @Nullable StructFormula formula) {
+    if (!enabled.get() || formula == null) {
+      return;
+    }
+
+    logFormula(key, formula.toString(), null);
+  }
+
+  /**
    * Lower the count of a fault by 1, unless it is already at 0. If there is an alert associated
    * with the fault, it will be set to inactive once the fault's count is 0.
    *

@@ -32,7 +32,7 @@ export type ComputedCheck = {
 	readonly warnings: readonly ComputedProblem[];
 	/** The entries each path it uses resolves to in this source, `undefined` when missing */
 	readonly inputs: readonly { readonly path: string; readonly entry: string | undefined }[];
-	readonly type: ValueType | undefined;
+	readonly type: ValueType | 'struct' | undefined;
 	/** `undefined` when it has no unit or it's unknown */
 	readonly unit: string | undefined;
 };

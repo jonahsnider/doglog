@@ -147,6 +147,33 @@ be compared with `==` and `!=`, which match exactly, including case. A formula's
 time(Shooter.State == "SCORE")
 ```
 
+## Structs
+
+A formula's result can be a WPILib struct, made by calling its type. Struct functions can only be the whole last line,
+not part of an expression or a named value, and their arguments are numbers.
+
+```text
+Pose2d(Drive.X, Drive.Y, Gyro.Yaw[deg])
+```
+
+| Function                            | Fields                                                                       |
+| ----------------------------------- | ---------------------------------------------------------------------------- |
+| `Translation2d(x, y)`               | `x` and `y`, lengths                                                         |
+| `Translation3d(x, y, z)`            | `x`, `y`, and `z`, lengths                                                   |
+| `Rotation2d(angle)`                 | `value`, an angle                                                            |
+| `Rotation3d(roll, pitch, yaw)`      | `q.w`, `q.x`, `q.y`, and `q.z`, a quaternion from three angles               |
+| `Pose2d(x, y, angle)`               | `translation.x` and `translation.y`, lengths, and `rotation.value`, an angle |
+| `Pose3d(x, y, z, roll, pitch, yaw)` | `translation.x`, `y`, and `z`, lengths, and `rotation` as in `Rotation3d()`  |
+
+`Rotation3d()` and `Pose3d()` rotate by `roll` around X, then `pitch` around Y, then `yaw` around Z, each around the
+fixed axes, like WPILib's `Rotation3d(roll, pitch, yaw)`.
+
+Each argument is converted to `m` or `rad`. Numbers without a unit, and lengths whose unit isn't known, are read in
+it, but an angle's unit must be known. A struct has no unit, and has no value while any of its fields is missing.
+
+The plan's `type` is `struct`, and `struct` names its fields. The evaluator's output has a row of field values for each
+timestamp, in that order.
+
 ## Functions
 
 | Function                                               | Result                                                                                       |
