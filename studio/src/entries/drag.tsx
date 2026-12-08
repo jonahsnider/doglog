@@ -93,6 +93,8 @@ export type EntrySectionDropData = { section: EntrySection };
 export type WidgetBindings = {
 	paneId: string;
 	bindings: readonly WidgetBinding[];
+	/** Whether the widget's dashboard is locked, so its bindings can be hidden but not otherwise changed */
+	locked: boolean;
 	setRole: (bindingId: string, role: string) => void;
 	connect: (sourceId: string, targetId: string) => void;
 	disconnect: (sourceId: string, targetId: string) => void;
@@ -124,7 +126,7 @@ export function useBindingDrag(
 	{ orientation = 'vertical', disabled = false, dropRole }: BindingDragOptions = {},
 ) {
 	const widget = use(WidgetBindingsContext);
-	const enabled = widget !== undefined && !disabled;
+	const enabled = widget !== undefined && !widget.locked && !disabled;
 	// Registering every entry of a dashboard's widgets is a large part of opening it, so it waits until the pane's hovered
 	// or focused. Its entries can't be dragged before then, and they only take drops from the same pane.
 	const interacted = use(PaneInteractedContext);

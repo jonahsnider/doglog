@@ -19,6 +19,8 @@ import KeyboardIcon from 'lucide-react/icons/keyboard';
 import LayoutGridPlusIcon from 'lucide-react/icons/layout-grid-plus';
 import LinkIcon from 'lucide-react/icons/link';
 import ListTodoIcon from 'lucide-react/icons/list-todo';
+import LockIcon from 'lucide-react/icons/lock';
+import LockOpenIcon from 'lucide-react/icons/lock-open';
 import Maximize2Icon from 'lucide-react/icons/maximize-2';
 import PanelLeftIcon from 'lucide-react/icons/panel-left';
 import PanelRightOpenIcon from 'lucide-react/icons/panel-right-open';
@@ -75,6 +77,7 @@ import {
 	copyCurrentDashboardLink,
 	currentDashboard,
 	exportCurrentDashboardVideo,
+	paneCommandDashboard,
 	findInConsole,
 	splitFocused,
 	splitFocusedBestFit,
@@ -85,7 +88,8 @@ import {
 import { canGoInHistory, goInHistory } from '@/commands/history';
 import { toggleKeyboardShortcutsDialog } from '@/commands/keyboard-shortcuts-dialog-handle';
 import menuCommands from '@/commands/menu-commands.json';
-import { closedStore } from '@/dashboards/dashboards';
+import { closedStore, lockDashboards } from '@/dashboards/dashboards';
+import { showLockedToast } from '@/dashboards/lock-ui';
 import { canExportLive, exportLive, exportLiveShortcut } from '@/data/export-live';
 import { chooseLog } from '@/data/open-log';
 import { canCapture } from '@/desktop/capture';
@@ -123,6 +127,8 @@ export interface AppCommand {
 	passThrough?: true;
 	/** Text fields handle its shortcut themselves */
 	ignoreInputs?: true;
+	/** Changes the dashboard pane commands act on, so a locked dashboard shows a toast instead, see `runCommand()` */
+	editsDashboard?: true;
 	/** Whether it can run right now, the menu bar disables it and the command palette hides it otherwise */
 	canRun?: (router: RegisteredRouter) => boolean;
 	run: (router: RegisteredRouter) => void;
@@ -183,6 +189,7 @@ export const commands = {
 		run: reopenDashboard,
 	},
 	undo: {
+		editsDashboard: true,
 		label: menuCommands.undo.label,
 		icon: Undo2Icon,
 		shortcut: shortcuts.undo,
@@ -191,6 +198,7 @@ export const commands = {
 		run: (router) => undoOrRedo(router, 'undo'),
 	},
 	redo: {
+		editsDashboard: true,
 		label: menuCommands.redo.label,
 		icon: Redo2Icon,
 		shortcut: shortcuts.redo,
@@ -311,6 +319,7 @@ export const commands = {
 		run: findInConsole,
 	},
 	splitRight: {
+		editsDashboard: true,
 		label: menuCommands.splitRight.label,
 		icon: Columns2Icon,
 		shortcut: shortcuts.splitRight,
@@ -318,6 +327,7 @@ export const commands = {
 		run: (router) => splitFocused(router, 'row'),
 	},
 	splitDown: {
+		editsDashboard: true,
 		label: menuCommands.splitDown.label,
 		icon: Rows2Icon,
 		shortcut: shortcuts.splitDown,
@@ -325,6 +335,7 @@ export const commands = {
 		run: (router) => splitFocused(router, 'column'),
 	},
 	splitLeft: {
+		editsDashboard: true,
 		label: 'Split left',
 		icon: Columns2Icon,
 		shortcut: shortcuts.splitLeft,
@@ -335,6 +346,7 @@ export const commands = {
 		run: (router) => splitFocused(router, 'row', true),
 	},
 	splitUp: {
+		editsDashboard: true,
 		label: 'Split up',
 		icon: Rows2Icon,
 		shortcut: shortcuts.splitUp,
@@ -345,6 +357,7 @@ export const commands = {
 		run: (router) => splitFocused(router, 'column', true),
 	},
 	splitBestFit: {
+		editsDashboard: true,
 		label: menuCommands.splitBestFit.label,
 		icon: LayoutGridPlusIcon,
 		keywords: ['auto', 'automatic'],
@@ -353,11 +366,29 @@ export const commands = {
 		run: splitFocusedBestFit,
 	},
 	balanceSplits: {
+		editsDashboard: true,
 		label: menuCommands.balanceSplits.label,
 		icon: Columns3Icon,
 		keywords: ['equalize', 'evenly', 'reset', 'resize', 'sizes'],
 		canRun: canBalancePanes,
 		run: balancePanes,
+	},
+	lockDashboard: {
+		label: 'Lock dashboard',
+		icon: LockIcon,
+		keywords: ['freeze', 'read-only'],
+		canRun: (router) => {
+			const dashboard = currentDashboard(router);
+			return dashboard !== undefined && dashboard.locked !== true;
+		},
+		run: (router) => lockCurrentDashboard(router, true),
+	},
+	unlockDashboard: {
+		label: 'Unlock dashboard',
+		icon: LockOpenIcon,
+		keywords: ['edit'],
+		canRun: (router) => currentDashboard(router)?.locked === true,
+		run: (router) => lockCurrentDashboard(router, false),
 	},
 	zoom: {
 		label: menuCommands.zoom.label,
@@ -392,6 +423,7 @@ export const commands = {
 		run: () => zoomPage(0),
 	},
 	editEntries: {
+		editsDashboard: true,
 		label: menuCommands.editEntries.label,
 		icon: ListTodoIcon,
 		shortcut: shortcuts.editEntries,
@@ -460,8 +492,36 @@ export const commands = {
 	},
 } satisfies Record<string, AppCommand>;
 
+function lockCurrentDashboard(router: RegisteredRouter, locked: boolean): void {
+	const dashboard = currentDashboard(router);
+	if (dashboard) {
+		lockDashboards([dashboard.id], locked);
+	}
+}
+
 export function canRunCommand(router: RegisteredRouter, command: AppCommand): boolean {
 	return command.available !== false && (command.canRun?.(router) ?? true);
+}
+
+/** The locked dashboard a command would edit, if it would edit one */
+function lockedDashboardFor(router: RegisteredRouter, command: AppCommand): string | undefined {
+	const dashboard = command.editsDashboard ? paneCommandDashboard(router) : undefined;
+	return dashboard?.locked === true ? dashboard.id : undefined;
+}
+
+/** Whether a command would edit a locked dashboard, which the command palette leaves out */
+export function blockedByLock(router: RegisteredRouter, command: AppCommand): boolean {
+	return lockedDashboardFor(router, command) !== undefined;
+}
+
+/** Run a command, or say the dashboard is locked instead of editing it */
+export function runCommand(router: RegisteredRouter, command: AppCommand): void {
+	const locked = lockedDashboardFor(router, command);
+	if (locked === undefined) {
+		command.run(router);
+	} else {
+		showLockedToast(locked);
+	}
 }
 
 function commandHotkeys(router: RegisteredRouter, command: AppCommand): UseHotkeyDefinition[] {
@@ -469,9 +529,10 @@ function commandHotkeys(router: RegisteredRouter, command: AppCommand): UseHotke
 		return [];
 	}
 	const callback = (event: KeyboardEvent) => {
-		if (canRunCommand(router, command)) {
+		// Checked first, since commands that edit the dashboard can't run while it's locked
+		if (blockedByLock(router, command) || canRunCommand(router, command)) {
 			event.preventDefault();
-			command.run(router);
+			runCommand(router, command);
 		} else if (!command.passThrough) {
 			event.preventDefault();
 		}

@@ -102,7 +102,7 @@ export function canSplitFocused(router: RegisteredRouter, direction: SplitDirect
 	if (!dashboard) {
 		return false;
 	}
-	const allowed = allowedActions(dashboard.id, dashboard.layout, getFocusedPane(dashboard).id);
+	const allowed = allowedActions(dashboard.id, dashboard.layout, getFocusedPane(dashboard).id, dashboard.locked);
 	return direction === 'row' ? allowed.splitRight : allowed.splitDown;
 }
 

@@ -89,7 +89,8 @@ export function PaneTitle({
 	isDragging: boolean;
 	type: WidgetType | undefined;
 	name: string | undefined;
-	onEdit: () => void;
+	/** Edits the widget's entries when the title is double-clicked, `undefined` when they can't be edited */
+	onEdit: (() => void) | undefined;
 }) {
 	const Icon = name === undefined ? LayoutDashboardIcon : type?.icon;
 	const nameStyle = stylex.props(styles.name);

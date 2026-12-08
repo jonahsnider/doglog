@@ -11,9 +11,11 @@ import {
 	loadDashboardDoc,
 	readDashboardDoc,
 	readSharing,
+	setDashboardLocked,
 	writeDashboardDoc,
 	writeSharing,
 } from '@/dashboards/doc';
+import { changesLockedParts, DashboardLockedError } from '@/dashboards/lock';
 import { cloudSessionStore, isCloudScope, requireCloud } from '@/cloud/session';
 import { isShown } from '@/dashboards/scope';
 import { allowsLayout, isUnlisted } from '@/dashboards/unlisted';
@@ -85,9 +87,9 @@ function readDashboard(id: string): Dashboard {
 		entry.dashboard.zoomedPaneId !== zoomedPaneId
 	) {
 		// Keeps the same layout when only the focus or zoom changed
-		const { name, layout } = entry.dashboard ?? readDashboardDoc(entry.doc);
+		const { name, layout, locked } = entry.dashboard ?? readDashboardDoc(entry.doc);
 		const shared = getSharing(id).scope !== undefined;
-		entry.dashboard = { id, name, layout, shared, focusedPaneId, zoomedPaneId };
+		entry.dashboard = { id, name, layout, locked, shared, focusedPaneId, zoomedPaneId };
 	}
 	return entry.dashboard;
 }
@@ -169,13 +171,19 @@ export function duplicateDashboards(ids: readonly string[]): string[] {
 	return [...copies.values()];
 }
 
-/** Change a dashboard, its contents changing is an undo step */
+/**
+ * Change a dashboard, its contents changing is an undo step.
+ * Throws a `DashboardLockedError` for a change a locked dashboard doesn't allow, see `changesLockedParts()`.
+ */
 export function updateDashboard(id: string, update: (dashboard: Dashboard) => Dashboard): void {
 	const dashboard = getDashboard(id);
 	const updated = dashboard && update(dashboard);
 	// An embed's host can keep dashboards from changing, see the embedding spec
 	if (!dashboard || !updated || !allowsLayout(id, updated.layout) || (!canEditDashboards() && !isUnlisted(id))) {
 		return;
+	}
+	if (dashboard.locked === true && changesLockedParts(dashboard, updated)) {
+		throw new DashboardLockedError();
 	}
 	const { doc } = getDoc(id);
 	writeDashboardDoc(doc, updated);
@@ -193,9 +201,13 @@ export function redoDashboard(id: string): void {
 	travel(id, 'redo');
 }
 
+/** Undo can't change a locked dashboard, its history is kept for once it's unlocked */
 function travel(id: string, direction: 'undo' | 'redo'): void {
 	if (!canEditDashboards()) {
 		return;
+	}
+	if (getDashboard(id)?.locked === true) {
+		throw new DashboardLockedError();
 	}
 	const { doc } = getDoc(id);
 	const before = readDashboardDoc(doc).layout;
@@ -203,6 +215,18 @@ function travel(id: string, direction: 'undo' | 'redo'): void {
 	if (restored !== false) {
 		focusPane(id, restored.focusedPaneId);
 		restoreIfPanesChanged(id, before, readDashboardDoc(doc).layout);
+	}
+}
+
+/** Lock or unlock dashboards for everyone they're shared with, which isn't an undo step */
+export function lockDashboards(ids: readonly string[], locked: boolean): void {
+	if (!canEditDashboards()) {
+		return;
+	}
+	for (const id of ids) {
+		if (getDashboard(id)) {
+			setDashboardLocked(getDoc(id).doc, locked);
+		}
 	}
 }
 

@@ -5,6 +5,7 @@ import {
 	getDashboardNotes,
 	loadDashboardDoc,
 	readDashboardDoc,
+	setDashboardLocked,
 	setDashboardNotes,
 	writeDashboardDoc,
 } from './doc.ts';
@@ -150,4 +151,24 @@ test('closing and undoing a Notepad pane leaves the dashboard notes intact', () 
 	expect(readDashboardDoc(doc).layout).toEqual(pane);
 	expect(dashboard.travel('undo')).toBe(false);
 	expect(getDashboardNotes(doc).toString()).toBe('Try a lower kP');
+});
+
+test("locking isn't undone, and edits made at the same time keep it locked", () => {
+	const doc = new LoroDoc();
+	const pane = createPane();
+	write(doc, { layout: pane });
+	const other = doc.fork();
+	const undoManager = new UndoManager(doc, { mergeInterval: 0, excludeOriginPrefixes: ['lock'] });
+
+	write(doc, { layout: splitPane(pane, pane.id, 'row') });
+	setDashboardLocked(doc, true);
+	// An edit from a peer that didn't know about the lock
+	write(other, { layout: setPaneWidget(pane, pane.id, graph), name: 'Arm' });
+	doc.import(other.export({ mode: 'update' }));
+	expect(readDashboardDoc(doc)).toMatchObject({ name: 'Arm', locked: true });
+
+	undoManager.undo();
+	expect(readDashboardDoc(doc).locked).toBe(true);
+	setDashboardLocked(doc, false);
+	expect(readDashboardDoc(doc).locked).toBeUndefined();
 });

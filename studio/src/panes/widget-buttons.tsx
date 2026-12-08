@@ -1,6 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
 import ListTodoIcon from 'lucide-react/icons/list-todo';
+import { use } from 'react';
 import { shortcuts } from '@/commands/commands';
+import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import { updateLayout } from '@/dashboards/panes';
 import { toggleEditing } from '@/entries/editing';
 import type { Widget } from '@/panes/layout';
@@ -13,7 +15,10 @@ const styles = stylex.create({
 	contents: { display: 'contents' },
 });
 
-/** A pane header's buttons for its widget: Edit entries, and Widget options for widgets with options */
+/**
+ * A pane header's buttons for its widget: Edit entries, and Widget options for widgets with options. A locked dashboard
+ * leaves out Edit entries, and only lets the video widget's options change, which are its video and sync.
+ */
 export function WidgetButtons({
 	dashboardId,
 	paneId,
@@ -30,9 +35,10 @@ export function WidgetButtons({
 	/** Whether the entry browser is editing this widget's entries */
 	editing: boolean;
 }) {
+	const locked = use(DashboardLockedContext);
 	return (
 		<>
-			{bindsEntries(type) && (
+			{bindsEntries(type) && !locked && (
 				// Marked so pressing it doesn't also switch editing to this pane, see `focusEditingPane()`
 				<span data-edit-entries {...stylex.props(styles.contents)}>
 					<PaneButton
@@ -50,6 +56,7 @@ export function WidgetButtons({
 					type={type}
 					widget={widget}
 					bindings={bindings}
+					disabled={locked && type.id !== 'video'}
 					onOptionChange={(id, value) =>
 						updateLayout(dashboardId, (layout) => setWidgetOption(layout, paneId, id, value))
 					}

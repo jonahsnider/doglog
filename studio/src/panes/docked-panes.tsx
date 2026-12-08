@@ -1,6 +1,7 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { use, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Group, type Layout, useGroupRef } from 'react-resizable-panels';
 import type { PaneNodeProps } from '@/panes/pane-view';
+import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import { updateLayout } from '@/dashboards/panes';
 import { useSize } from '@/hooks/use-size';
 import { dragDivider, endDrag, snapDistance, useSplitGroup } from '@/panes/divider-snap';
@@ -107,7 +108,10 @@ function SplitView({
 	const paneSize = minPaneSizes?.[split.direction];
 	const minSizes = split.children.map((child) => minSize(child, split.direction, paneSize));
 	// Every child is as small as it can be, so the dividers can't move (within a pixel of rounding)
-	const locked = extent !== undefined && extent - minSizes.reduce((sum, size) => sum + size, 0) - dividersSize < 1;
+	// A locked dashboard's dividers can't move either
+	const locked =
+		use(DashboardLockedContext) ||
+		(extent !== undefined && extent - minSizes.reduce((sum, size) => sum + size, 0) - dividersSize < 1);
 	const minimum = (child: PaneNode) =>
 		extent === undefined ? 0 : minSize(child, split.direction, paneSize) / Math.max(extent - dividersSize, 1);
 

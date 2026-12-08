@@ -19,7 +19,7 @@ The command palette shortcut (⌘P, Ctrl+P on Windows and Linux) SHALL open the 
 
 ### Requirement: Palette contents
 
-The command palette SHALL list every dashboard, the sidebar's pages, recent logs, and every app-wide command from the keyboard shortcuts list and the macOS menu bar, except timeline playback. Commands that can't run right now MUST NOT be listed, ex. Split right on the Logs page.
+The command palette SHALL list every dashboard, the sidebar's pages, recent logs, Lock dashboard or Unlock dashboard for the open dashboard, and every app-wide command from the keyboard shortcuts list and the macOS menu bar, except timeline playback. Commands that can't run right now MUST NOT be listed, ex. Split right on the Logs page.
 
 #### Scenario: Commands on the Logs page
 

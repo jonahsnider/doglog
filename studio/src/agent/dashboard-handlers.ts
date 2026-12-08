@@ -12,9 +12,11 @@ import {
 	duplicateDashboards,
 	getDashboard,
 	getDashboards,
+	lockDashboards,
 	renameDashboard,
 } from '@/dashboards/dashboards';
 import { dashboardName } from '@/dashboards/label';
+import { requireUnlocked } from '@/dashboards/lock';
 import { splitDashboards } from '@/dashboards/panes';
 import { moveDashboardToSection } from '@/dashboards/sharing';
 import { flushData, getEntry } from '@/data/data-store';
@@ -59,6 +61,7 @@ export function describeDashboard(id: string) {
 		id,
 		name: dashboardName(dashboard),
 		shared: dashboard.shared,
+		locked: dashboard.locked === true,
 		problems: sourceOpen ? undefined : ["No source is open, so bindings can't be checked against its entries."],
 		layout: describeLayout(dashboard.layout, getEntry, sourceOpen),
 	};
@@ -82,6 +85,7 @@ export const dashboardHandlers: Pick<
 			id: dashboard.id,
 			name: dashboardName(dashboard),
 			shared: dashboard.shared,
+			locked: dashboard.locked === true,
 			shown: dashboard.id === shown,
 		}));
 	},
@@ -99,10 +103,17 @@ export const dashboardHandlers: Pick<
 		return describeDashboard(id);
 	},
 
-	dashboard_update: ({ dashboardId, name, shared }) => {
+	dashboard_update: ({ dashboardId, name, locked, shared }) => {
 		const dashboard = requireDashboard(dashboardId);
+		// Unlocked before renaming and locked after, so one call can do both
+		if (locked === false) {
+			lockDashboards([dashboardId], false);
+		}
 		if (name !== undefined) {
 			renameDashboard(dashboardId, name);
+		}
+		if (locked === true) {
+			lockDashboards([dashboardId], true);
 		}
 		const id =
 			shared === undefined || shared === dashboard.shared
@@ -131,6 +142,8 @@ export const dashboardHandlers: Pick<
 		if (!canJoinLayouts(dashboards.map((dashboard) => dashboard.layout))) {
 			throw tooManyPanes('row');
 		}
+		// Checked before showing the first one, which would leave it shown for nothing
+		requireUnlocked(dashboards);
 		const [first] = dashboardIds;
 		// Shown first, like the user combining them, so closing the others doesn't show another dashboard
 		await showDashboard(first!);

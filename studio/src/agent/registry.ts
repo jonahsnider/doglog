@@ -3,6 +3,7 @@ import * as z from 'zod';
 import { AgentError } from '@/agent/agent-error';
 import { platformCommands } from '@/agent/commands';
 import { handlers } from '@/agent/handlers';
+import { DashboardLockedError } from '@/dashboards/lock';
 
 export { AgentError } from '@/agent/agent-error';
 export { agentApiVersion } from '@/agent/commands';
@@ -29,5 +30,14 @@ export async function runAgentCommand(name: string, args: unknown): Promise<unkn
 	}
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The input was just validated with the command's schema
 	const handler = handlers[name] as (input: unknown) => unknown;
-	return (await handler(input.data)) ?? null;
+	try {
+		return (await handler(input.data)) ?? null;
+	} catch (error) {
+		if (error instanceof DashboardLockedError) {
+			throw new AgentError(
+				"The dashboard is locked, so it wasn't changed. If the user asked for this edit, unlock it with `dashboard_update` and `locked: false`.",
+			);
+		}
+		throw error;
+	}
 }

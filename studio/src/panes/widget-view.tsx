@@ -15,6 +15,7 @@ import {
 	toggleBindingHidden,
 } from '@/widgets/bindings';
 import { DashboardIdContext, DashboardLayoutContext, updateLayout, WidgetBodiesShownContext } from '@/dashboards/panes';
+import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import { type EntryDropData, entryDragType, type WidgetBindings, WidgetBindingsContext } from '@/entries/drag';
 import { startEditing } from '@/entries/editing';
 import { DropFeedback } from '@/panes/drop-feedback';
@@ -52,6 +53,7 @@ export function WidgetView({
 	options: OptionValues;
 }) {
 	const dashboardLayout = use(DashboardLayoutContext);
+	const locked = use(DashboardLockedContext);
 	const bodiesShown = use(WidgetBodiesShownContext);
 	// Widgets filled in after their dashboard's panes fade in, rather than appearing at once
 	const [staged] = useState(!bodiesShown);
@@ -60,10 +62,12 @@ export function WidgetView({
 		id: paneId,
 		accept: (draggable) => draggable.type === entryDragType && draggable.data['paneId'] !== paneId,
 		data: { paneId },
+		disabled: locked,
 	});
 	const widgetBindings: WidgetBindings = {
 		paneId,
 		bindings,
+		locked,
 		setRole: (bindingId, role) =>
 			updateLayout(dashboardId, (layout) => setBindingRole(layout, paneId, bindingId, role)),
 		connect: (sourceId, targetId) =>
@@ -106,15 +110,17 @@ export function WidgetView({
 			<WidgetEmpty
 				icon={<ListPlusIcon aria-hidden />}
 				title="No entries"
-				description="Drag entries here from the entry browser."
+				description={locked ? 'Unlock the dashboard to add entries.' : 'Drag entries here from the entry browser.'}
 			>
-				<Button
-					label="Add entries"
-					data-edit-entries
-					className="capture-invisible"
-					endContent={<InlineShortcut hotkey={shortcuts.editEntries} />}
-					onClick={() => startEditing(dashboardId, paneId)}
-				/>
+				{!locked && (
+					<Button
+						label="Add entries"
+						data-edit-entries
+						className="capture-invisible"
+						endContent={<InlineShortcut hotkey={shortcuts.editEntries} />}
+						onClick={() => startEditing(dashboardId, paneId)}
+					/>
+				)}
 				{type.id === 'graph' && <GraphControls />}
 			</WidgetEmpty>
 		);

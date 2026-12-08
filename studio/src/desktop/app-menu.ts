@@ -1,7 +1,7 @@
 import type { RegisteredRouter } from '@tanstack/react-router';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { type AppCommand, canRunCommand, commands } from '@/commands/app-commands';
+import { type AppCommand, canRunCommand, commands, runCommand } from '@/commands/app-commands';
 import { nativeMenu } from '@/commands/commands';
 import menuCommands from '@/commands/menu-commands.json';
 import { aboutDialogOpen } from '@/components/about-dialog-handle';
@@ -34,7 +34,7 @@ export async function setUpAppMenu(router: RegisteredRouter): Promise<void> {
 		} else {
 			const command = actions.get(id);
 			if (command && canRunCommand(router, command)) {
-				command.run(router);
+				runCommand(router, command);
 			}
 		}
 	});

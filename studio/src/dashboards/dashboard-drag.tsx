@@ -91,7 +91,9 @@ const styles = stylex.create({
 export function DashboardSplitZones({ dashboard }: { dashboard: Dashboard }) {
 	const { source } = useDragOperation();
 	const draggedId = isDashboardDrag(source) ? source.data.dashboardId : undefined;
+	// Locked dashboards can't be combined, whether dragged or open
 	const dragged = useDashboards().find(({ id }) => id === draggedId && id !== dashboard.id);
+	const combinable = dragged !== undefined && dashboard.locked !== true && dragged.locked !== true;
 	const sidebarCollapsed = useSelector(sidebarCollapsedStore);
 	const sidebarPeeking = useSelector(sidebarPeekingStore) && sidebarCollapsed;
 	const transition = useMotionTransition({ duration: duration.fast, ease: easing.entrance });
@@ -103,7 +105,7 @@ export function DashboardSplitZones({ dashboard }: { dashboard: Dashboard }) {
 		<div {...stylex.props(styles.zones, sidebarPeeking && styles.pastPeekingSidebar)}>
 			<LazyMotion features={domAnimation} strict>
 				<AnimatePresence>
-					{dragged &&
+					{combinable &&
 						(['left', 'right'] as const).map((side) => (
 							<m.div
 								key={side}

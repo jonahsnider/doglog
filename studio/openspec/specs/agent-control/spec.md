@@ -89,7 +89,7 @@ A command SHALL return once its effect is complete, ex. once a log is fully open
 
 ### Requirement: Read a dashboard
 
-`dashboard_get` SHALL return a dashboard's name, layout, panes, widgets, options, and bindings, with the IDs other commands use to target them. It MUST also report problems that would stop a widget from showing what the agent intended: a bound entry missing from every visible source, a role that couldn't be inferred, or an entry type the widget doesn't accept.
+`dashboard_get` SHALL return a dashboard's name, whether it's locked, layout, panes, widgets, options, and bindings, with the IDs other commands use to target them. It MUST also report problems that would stop a widget from showing what the agent intended: a bound entry missing from every visible source, a role that couldn't be inferred, or an entry type the widget doesn't accept.
 
 #### Scenario: Entry missing from the source
 
@@ -116,7 +116,14 @@ A command SHALL return once its effect is complete, ex. once a log is fully open
 
 ### Requirement: Edit dashboards
 
-Agents SHALL be able to rename, share or stop sharing, duplicate, combine, and delete dashboards. `dashboard_delete` MUST close the dashboard exactly as the user would, so it can be reopened.
+Agents SHALL be able to rename, lock or unlock, share or stop sharing, duplicate, combine, and delete dashboards. `dashboard_delete` MUST close the dashboard exactly as the user would, so it can be reopened. Commands MUST reject the same edits to a locked dashboard that the user can't make (see the dashboards spec), changing nothing, with an error saying the dashboard is locked and how to unlock it.
+
+#### Scenario: Agent edits a locked dashboard
+
+- **GIVEN** the "Arm tuning" dashboard is locked
+- **WHEN** an agent calls `pane_create` on it
+- **THEN** no pane is added
+- **AND** the error says the dashboard is locked and that `dashboard_update` can unlock it
 
 #### Scenario: Agent deletes a dashboard
 

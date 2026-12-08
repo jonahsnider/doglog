@@ -3,7 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import { type MouseEvent, useState } from 'react';
 import { currentDashboard } from '@/commands/dashboard-commands';
 import type { MenuAction } from '@/components/app-context-menu';
-import { type Dashboard, duplicateDashboards } from '@/dashboards/dashboards';
+import { type Dashboard, duplicateDashboards, lockDashboards } from '@/dashboards/dashboards';
 import { closeDashboards } from '@/dashboards/close-dashboards';
 import { splitDashboards } from '@/dashboards/panes';
 import { canJoinLayouts } from '@/panes/layout';
@@ -58,15 +58,22 @@ export function useDashboardSelection(dashboards: Dashboard[]) {
 		return false;
 	};
 
+	const allLocked = selected.length > 0 && selected.every((dashboard) => dashboard.locked === true);
 	const menuItems: (MenuAction | 'separator')[] = [
 		{
 			label: 'Open as split',
-			// Panes would be narrower than a quarter of the dashboard
-			disabled: !canJoinLayouts(selected.map((dashboard) => dashboard.layout)),
+			// Panes would be narrower than a quarter of the dashboard, or a locked dashboard would change
+			disabled:
+				!canJoinLayouts(selected.map((dashboard) => dashboard.layout)) ||
+				selected.some((dashboard) => dashboard.locked === true),
 			// Opened first, otherwise closing the open dashboard selects the one below it instead
 			onSelect: () => void open(ids[0]).then(() => splitDashboards(ids)),
 		},
 		{ label: 'Duplicate dashboards', onSelect: () => void open(duplicateDashboards(ids)[0]) },
+		{
+			label: allLocked ? 'Unlock dashboards' : 'Lock dashboards',
+			onSelect: () => lockDashboards(ids, !allLocked),
+		},
 		'separator',
 		{
 			label: `Close ${ids.length} dashboards`,

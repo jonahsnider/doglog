@@ -313,7 +313,7 @@ Dragging a dashboard from the sidebar over the open dashboard SHALL show Add lef
 
 ### Requirement: Act on selected dashboards
 
-While two or more dashboards are selected, the menus of selected dashboards SHALL offer Open as split, Duplicate dashboards, and Close dashboards for the whole selection.
+While two or more dashboards are selected, the menus of selected dashboards SHALL offer Open as split, Duplicate dashboards, Lock dashboards (Unlock dashboards when every one is locked), and Close dashboards for the whole selection. Open as split MUST be disabled when any of them is locked.
 
 #### Scenario: Open as split
 
@@ -342,6 +342,94 @@ Users SHALL be able to duplicate a dashboard, or every selected dashboard, from 
 
 - **WHEN** the user chooses Duplicate on the second dashboard
 - **THEN** a copy of it is the third dashboard, and is opened
+
+### Requirement: Lock a dashboard
+
+Users SHALL be able to lock and unlock a dashboard from its menu, the menus of selected dashboards, the command palette, and the pane context menu (Unlock only). Anyone who can edit a dashboard MUST be able to lock or unlock it. New dashboards and duplicates of locked dashboards MUST start unlocked.
+
+#### Scenario: Duplicate a locked dashboard
+
+- **GIVEN** a locked dashboard
+- **WHEN** the user chooses Duplicate
+- **THEN** the copy is unlocked, and the original stays locked
+
+### Requirement: Locked dashboards don't change
+
+A locked dashboard MUST NOT change its name, pane layout, divider positions, widget types, widget options, or bindings, including binding colors and source pins. This MUST hold for every way of editing it: menus, drops, commands, shortcuts, undo, and controls inside widgets.
+
+#### Scenario: Lock a dashboard
+
+- **GIVEN** a dashboard with a graph beside a field
+- **WHEN** the user chooses Lock dashboard in its menu
+- **THEN** its panes can't be split, closed, moved, or resized, and its widgets can't be changed or rebound
+
+### Requirement: What a locked dashboard allows
+
+A locked dashboard SHALL still allow anything that doesn't change it: zooming and focusing panes, switching panes on phones, moving around inside widgets, the timeline and data source, and capturing images and videos. It SHALL also allow hiding and showing entries, editing notes, and changing which video a video widget plays and how it's synced.
+
+#### Scenario: Review a match on a locked dashboard
+
+- **GIVEN** a locked dashboard with a graph and a video widget
+- **WHEN** the user hides an entry in the graph's legend, picks the match's video, and syncs it
+- **THEN** the entry is hidden and the video plays in sync, and the dashboard stays locked
+
+### Requirement: Organize locked dashboards
+
+Locked dashboards SHALL be reordered, moved to folders, shared, made private, and closed like other dashboards. Their menus MUST leave out Rename. A locked dashboard MUST NOT be combined with other dashboards, whether it's dragged or open, or opened as a split with them, and its panes MUST NOT be moved out of it.
+
+#### Scenario: Combine with a locked dashboard
+
+- **GIVEN** dashboard A is locked and open
+- **WHEN** the user drags dashboard B over it
+- **THEN** no Add left split or Add right split zones are shown, and neither dashboard changes
+
+### Requirement: Locked dashboards in the sidebar
+
+A locked dashboard's row SHALL show a lock icon at its end, which unlocks the dashboard when clicked. On devices with hover, the icon MUST only show on the open dashboard's row and while the row is hovered or focused, and MUST slide over to make room for the row's menu button, without sliding when reducing motion. On devices without hover, it MUST only show on the open dashboard's row. Unlocked dashboards MUST NOT show an icon, and the collapsed rail MUST NOT show it.
+
+#### Scenario: Hover a locked dashboard
+
+- **GIVEN** a mouse and a locked dashboard that isn't open
+- **WHEN** the user hovers its row
+- **THEN** its lock icon shows, beside the menu button
+
+#### Scenario: Unlock from the sidebar
+
+- **GIVEN** the open dashboard is locked
+- **WHEN** the user clicks the lock icon in its row
+- **THEN** the dashboard is unlocked, and the icon goes away
+
+### Requirement: Editing controls on locked dashboards
+
+A locked dashboard's pane headers and pane context menus MUST leave out commands that edit it, such as split, close, Edit entries, and Change widget. Its Widget options popovers SHALL still open, with their controls disabled except a video widget's video and sync. It MUST NOT show drop targets for entries or panes, MUST NOT let dividers be dragged, and MUST disable Add pane on phones.
+
+#### Scenario: Drag an entry onto a locked dashboard
+
+- **GIVEN** the open dashboard is locked
+- **WHEN** the user drags an entry from the entry browser over a graph
+- **THEN** no drop target is shown, and dropping it doesn't change the graph
+
+### Requirement: Explain locked dashboards
+
+An empty pane on a locked dashboard MUST say the dashboard is locked and offer to unlock it instead of the Add widget prompt. A shortcut that would edit a locked dashboard MUST show a toast saying it's locked, with an Unlock button, instead of editing it.
+
+#### Scenario: Split shortcut on a locked dashboard
+
+- **GIVEN** the open dashboard is locked
+- **WHEN** the user presses the Split right shortcut
+- **THEN** no pane is split
+- **AND** a toast says the dashboard is locked and offers Unlock
+
+### Requirement: Undo on locked dashboards
+
+Locking and unlocking MUST NOT be undo steps. While a dashboard is locked, undo and redo MUST NOT change it, and MUST show the same toast as other edits. Unlocking MUST keep the dashboard's undo history.
+
+#### Scenario: Undo after locking
+
+- **GIVEN** the user split a pane, then locked the dashboard
+- **WHEN** the user presses Undo
+- **THEN** the split stays, and a toast offers to unlock the dashboard
+- **AND** after unlocking, Undo removes the split
 
 ### Requirement: Move panes
 
@@ -807,7 +895,7 @@ Dashboards, their order and folders, which folders are collapsed, and closed das
 
 ### Requirement: Dashboard context menu
 
-Right-clicking a dashboard in the sidebar SHALL open a context menu with Rename, Duplicate, Move to, Close dashboard, Close other dashboards, and Close dashboards below. The menu SHALL offer Copy link only for Cloud dashboards. Copy link, Copy image, and Export video, when available, MUST appear in the same group, separate from other commands. A dashboard selected along with others SHALL show the selection's menu instead.
+Right-clicking a dashboard in the sidebar SHALL open a context menu with Rename, Duplicate, Lock dashboard (Unlock dashboard while locked), Move to, Close dashboard, Close other dashboards, and Close dashboards below. The menu SHALL offer Copy link only for Cloud dashboards. Copy link, Copy image, and Export video, when available, MUST appear in the same group, separate from other commands. A dashboard selected along with others SHALL show the selection's menu instead.
 
 #### Scenario: Close from the context menu
 
@@ -925,7 +1013,7 @@ A pane's header buttons, like Edit entries, split, and close, SHALL only be show
 
 ### Requirement: Pane context menu
 
-Right-clicking or long-pressing a pane SHALL open a context menu with Split right, Split down, Zoom pane (Restore pane while zoomed), Change widget (Add widget in an empty pane), Edit entries, and Close, plus actions supplied by its widget. The phone layout MUST leave out Zoom pane. The pane header MUST NOT have a button that opens this menu.
+Right-clicking or long-pressing a pane SHALL open a context menu with Split right, Split down, Zoom pane (Restore pane while zoomed), Change widget (Add widget in an empty pane), Edit entries, and Close, plus actions supplied by its widget. On a locked dashboard, it MUST offer Unlock dashboard in place of the commands that edit it (see Editing controls on locked dashboards). The phone layout MUST leave out Zoom pane. The pane header MUST NOT have a button that opens this menu.
 
 #### Scenario: Split from the context menu
 

@@ -12,11 +12,11 @@ import {
 import { Toolbar } from '@astryxdesign/core/Toolbar';
 import * as stylex from '@stylexjs/stylex';
 import XIcon from 'lucide-react/icons/x';
-import { useMemo, useState } from 'react'; // oxlint-disable studio/no-manual-memo -- React Compiler doesn't memoize `bindings` or `options` on its own
+import { use, useMemo, useState } from 'react'; // oxlint-disable studio/no-manual-memo -- React Compiler doesn't memoize `bindings` or `options` on its own
 // react-doctor-disable-next-line react-doctor/no-flush-sync -- A pane's tooltips and entry dragging attach before the pointer reaches them
 import { flushSync } from 'react-dom';
 import { frameConsts } from '../app-frame.stylex';
-import { AddWidgetPrompt } from '@/panes/add-widget-prompt';
+import { AddWidgetPrompt, LockedPanePrompt } from '@/panes/add-widget-prompt';
 import { AppContextMenu, type MenuCheckbox, type MenuEntry, type MenuPoint } from '@/components/app-context-menu';
 import { WidgetButtons } from '@/panes/widget-buttons';
 import { PaneButton } from '@/panes/pane-button';
@@ -29,7 +29,9 @@ import { WidgetView } from '@/panes/widget-view';
 import { useBindingSources } from '@/widgets/source-entries';
 import { useRobotParts } from '@/widgets/config-bindings';
 import { shortcuts } from '@/commands/commands';
+import { lockDashboards } from '@/dashboards/dashboards';
 import { allowedActions, closeDashboardPane, splitDashboardPane, toggleZoom, updateLayout } from '@/dashboards/panes';
+import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import { focusPane } from '@/dashboards/pane-state';
 import { canCapture, copyImage } from '@/desktop/capture';
 import { useVideoExport } from '@/desktop/video-export';
@@ -56,7 +58,13 @@ import { firstPane, type Pane, type PaneNode, setPaneWidget, type SplitDirection
 import { getWidgetType, widgetTypes } from '@/widgets/registry';
 import { PanePresence } from '@/sharing/presence-avatars';
 import { initialOptions, optionValues } from '@/widgets/options';
-import { bindsEntries, type WidgetType, widgetTitle } from '@/widgets/widget-type';
+import {
+	bindsEntries,
+	type OptionValues,
+	type WidgetBinding,
+	type WidgetType,
+	widgetTitle,
+} from '@/widgets/widget-type';
 import './pane-view.css';
 
 export type PaneNodeProps = {
@@ -124,7 +132,8 @@ export function PaneView({
 	pane,
 	closable: closableHere,
 }: PaneNodeProps & { pane: Pane; closable: boolean }) {
-	const allowed = allowedActions(dashboardId, dashboardLayout, pane.id);
+	const locked = use(DashboardLockedContext);
+	const allowed = allowedActions(dashboardId, dashboardLayout, pane.id, locked);
 	const closable = closableHere && allowed.close;
 	const mobile = useMobileLayout();
 	// Dragging the header switches panes in the phone layout instead
@@ -177,6 +186,20 @@ export function PaneView({
 		const listedLabels = type ? resolveWidgetBindings(type, widget, listed, getEntry).map((b) => bindingLabel(b)) : [];
 		const boundIds = new Set(bindings.map((binding) => binding.id));
 		const { actions = [], contextual = [] } = widgetMenuItems(pane.id, targetBinding, target, point);
+		const capture: MenuEntry[] = captureTarget
+			? [{ label: 'Copy image', onSelect: () => void copyImage(captureTarget) }]
+			: [];
+		// Leaves out the commands that would edit the dashboard, see the dashboards spec
+		if (locked) {
+			return [
+				...layoutMenuItems(allowed, split, { zoomed, canZoom: dashboardLayout.kind === 'split', onZoom: zoom }),
+				...actions,
+				...contextual,
+				...capture,
+				'separator',
+				{ label: 'Unlock dashboard', onSelect: () => lockDashboards([dashboardId], false) },
+			];
+		}
 		return [
 			...layoutMenuItems(allowed, split, { zoomed, canZoom: dashboardLayout.kind === 'split', onZoom: zoom }),
 			'separator',
@@ -211,7 +234,7 @@ export function PaneView({
 				: { label: `Remove ${bindingLabel(targetBinding)}`, onSelect: () => remove(targetBinding.id) },
 			...(targetBinding ? bindingMenuItems(dashboardId, pane, bindings, targetBinding, target) : []),
 			...contextual,
-			...(captureTarget ? [{ label: 'Copy image', onSelect: () => void copyImage(captureTarget) }] : []),
+			...capture,
 			'separator',
 			{ label: 'Close', shortcut: shortcuts.close, disabled: !closable, onSelect: close },
 		];
@@ -247,7 +270,7 @@ export function PaneView({
 				}}
 				// Middle-clicking a binding removes it
 				onAuxClick={(event) => {
-					const bindingId = event.button === 1 ? bindingIdAt(event.target) : undefined;
+					const bindingId = event.button === 1 && !locked ? bindingIdAt(event.target) : undefined;
 					if (bindingId !== undefined) {
 						remove(bindingId);
 					}
@@ -274,7 +297,7 @@ export function PaneView({
 								isDragging={isDragging}
 								type={type}
 								name={type ? widgetTitle(type, options) : widget?.type}
-								onEdit={() => startEditing(dashboardId, pane.id)}
+								onEdit={locked ? undefined : () => startEditing(dashboardId, pane.id)}
 							/>
 						</span>
 						<PanePresence dashboardId={dashboardId} paneId={pane.id} />
@@ -320,21 +343,16 @@ export function PaneView({
 					</div>
 					{/* Keeps its size while the macOS sidebar animates, see `useSidebarLayout()` */}
 					<div data-pane-content="" {...stylex.props(styles.content)}>
-						{widget === undefined ? (
-							<AddWidgetPrompt paneId={pane.id} onAdd={setWidget} focused={focused} />
-						) : type ? (
-							<WidgetView
-								dashboardId={dashboardId}
-								paneId={pane.id}
-								type={type}
-								bindings={bindings}
-								options={options}
-							/>
-						) : (
-							<Text as="p" color="secondary" xstyle={styles.unknown}>
-								Unknown widget type {widget.type}.
-							</Text>
-						)}
+						<PaneBody
+							dashboardId={dashboardId}
+							pane={pane}
+							type={type}
+							bindings={bindings}
+							options={options}
+							focused={focused}
+							locked={locked}
+							onAdd={setWidget}
+						/>
 					</div>
 				</PaneInteractedContext>
 			</Card>
@@ -342,4 +360,41 @@ export function PaneView({
 			{isDropTarget && <PaneDropIndicator layout={dashboardLayout} paneId={pane.id} />}
 		</AppContextMenu>
 	);
+}
+
+/** What a pane shows under its header: its widget, or a prompt to add one */
+function PaneBody({
+	dashboardId,
+	pane,
+	type,
+	bindings,
+	options,
+	focused,
+	locked,
+	onAdd,
+}: {
+	dashboardId: string;
+	pane: Pane;
+	type: WidgetType | undefined;
+	bindings: readonly WidgetBinding[];
+	options: OptionValues;
+	focused: boolean;
+	locked: boolean;
+	onAdd: (type: WidgetType) => void;
+}) {
+	if (pane.widget === undefined) {
+		return locked ? (
+			<LockedPanePrompt dashboardId={dashboardId} />
+		) : (
+			<AddWidgetPrompt paneId={pane.id} onAdd={onAdd} focused={focused} />
+		);
+	}
+	if (!type) {
+		return (
+			<Text as="p" color="secondary" xstyle={styles.unknown}>
+				Unknown widget type {pane.widget.type}.
+			</Text>
+		);
+	}
+	return <WidgetView dashboardId={dashboardId} paneId={pane.id} type={type} bindings={bindings} options={options} />;
 }

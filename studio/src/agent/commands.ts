@@ -84,12 +84,12 @@ const commands = {
 	},
 	dashboard_list: {
 		description:
-			'List dashboards in sidebar order, with whether each is shared with everyone connected to the robot, and which one is shown.',
+			"List dashboards in sidebar order, with whether each is shared with everyone connected to the robot, whether it's locked, and which one is shown.",
 		input: empty,
 	},
 	dashboard_get: {
 		description:
-			"Get a dashboard: its name, layout, and each pane's widget, options, and bindings, with the IDs other commands take. `problems` point out what keeps a widget from showing what was meant, ex. an entry missing from the source, an entry type the widget doesn't accept, or a role that doesn't fit. Sizes are each pane or split's share of its parent split.",
+			"Get a dashboard: its name, whether it's locked, layout, and each pane's widget, options, and bindings, with the IDs other commands take. `problems` point out what keeps a widget from showing what was meant, ex. an entry missing from the source, an entry type the widget doesn't accept, or a role that doesn't fit. Sizes are each pane or split's share of its parent split.",
 		input: z.strictObject({ dashboardId }),
 	},
 	dashboard_capture: {
@@ -123,10 +123,16 @@ const commands = {
 		}),
 	},
 	dashboard_update: {
-		description: `Rename a dashboard, or share it or stop sharing it with everyone connected to the robot. Stopping sharing deletes it for everyone else and gives it a new ID. ${dashboardReturns}`,
+		description: `Rename, lock or unlock a dashboard, or share it or stop sharing it with everyone connected to the robot. Stopping sharing deletes it for everyone else and gives it a new ID. ${dashboardReturns}`,
 		input: z.strictObject({
 			dashboardId,
 			name: z.string().optional().describe('A blank name goes back to suggesting one from its contents'),
+			locked: z
+				.boolean()
+				.optional()
+				.describe(
+					"A locked dashboard's name, panes, widgets, options, and bindings can't change, for everyone it's shared with. Only unlock it when the user asked for an edit that needs it.",
+				),
 			shared: z.boolean().optional(),
 		}),
 	},

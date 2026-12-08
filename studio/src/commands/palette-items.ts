@@ -2,7 +2,7 @@ import type { Hotkey } from '@tanstack/react-hotkeys';
 import FileIcon from 'lucide-react/icons/file';
 import LayoutDashboardIcon from 'lucide-react/icons/layout-dashboard';
 import type { ComponentType, SVGProps } from 'react';
-import { type AppCommand, canRunCommand, commands } from '@/commands/app-commands';
+import { type AppCommand, blockedByLock, canRunCommand, commands, runCommand } from '@/commands/app-commands';
 import { dashboardShortcut } from '@/commands/commands';
 import type { Dashboard } from '@/dashboards/dashboards';
 import { dashboardName } from '@/dashboards/label';
@@ -64,7 +64,9 @@ const notInPalette = new Set<string>(['commandPalette', 'undo', 'redo'] satisfie
 /** The commands that can run right now, pages first */
 export function commandItems(router: RegisteredRouter): PaletteItem[] {
 	return Object.entries<AppCommand>(commands)
-		.filter(([id, command]) => !notInPalette.has(id) && canRunCommand(router, command))
+		.filter(
+			([id, command]) => !notInPalette.has(id) && canRunCommand(router, command) && !blockedByLock(router, command),
+		)
 		.toSorted(([, a], [, b]) => Number(b.page === true) - Number(a.page === true))
 		.map(([id, command]) => ({
 			id: `command:${id}`,
@@ -73,7 +75,7 @@ export function commandItems(router: RegisteredRouter): PaletteItem[] {
 			kind: command.page ? 'Page' : 'Command',
 			keywords: command.keywords,
 			shortcut: command.shortcut,
-			run: () => command.run(router),
+			run: () => runCommand(router, command),
 		}));
 }
 
@@ -211,7 +213,7 @@ export function widgetItems(
 	const target = { icon: type?.icon ?? LayoutDashboardIcon, label: detail ?? widget?.type ?? 'Empty pane' };
 	const items: PaletteItem[] = [];
 
-	if (allowedActions(dashboard.id, dashboard.layout, pane.id).changeWidget) {
+	if (allowedActions(dashboard.id, dashboard.layout, pane.id, dashboard.locked).changeWidget) {
 		items.push({
 			id: 'widget:change',
 			label: widget === undefined ? 'Add widget' : 'Change widget',
@@ -252,7 +254,8 @@ export function widgetItems(
 			run: () => widgetOptionsPane.set(pane.id),
 		});
 	}
-	for (const option of type.options ?? []) {
+	// A locked dashboard's widgets keep their choices, see the dashboards spec
+	for (const option of dashboard.locked === true ? [] : (type.options ?? [])) {
 		// Text options and ones with a menu have their own controls in the widget options
 		if (option.kind !== 'choice' || option.menu) {
 			continue;

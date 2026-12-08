@@ -1,3 +1,4 @@
+import { Button } from '@astryxdesign/core/Button';
 import { Heading } from '@astryxdesign/core/Text';
 import {
 	colorVars,
@@ -11,12 +12,15 @@ import {
 import { useDroppable } from '@dnd-kit/react';
 import * as stylex from '@stylexjs/stylex';
 import { useHotkeys } from '@tanstack/react-hotkeys';
+import LockIcon from 'lucide-react/icons/lock';
 import { InlineShortcut } from '@/components/shortcut';
 import { type EntryDropData, entryDragType } from '@/entries/drag';
+import { lockDashboards } from '@/dashboards/dashboards';
 import { DropFeedback } from '@/panes/drop-feedback';
 import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
 import { getWidgetType, widgetTypes } from '@/widgets/registry';
 import type { WidgetType } from '@/widgets/widget-type';
+import { WidgetEmpty } from '@/widgets/widget-empty';
 
 // Short or narrow panes drop the icon backgrounds, narrow ones list the widgets in one column, and tiny ones also drop the title
 const compact = '@container add-widget ((height < 30rem) or (width < 20rem))';
@@ -163,5 +167,14 @@ export function AddWidgetPrompt({
 			</div>
 			<DropFeedback paneId={paneId} />
 		</div>
+	);
+}
+
+/** Shown in empty panes of a locked dashboard instead of the Add widget prompt */
+export function LockedPanePrompt({ dashboardId }: { dashboardId: string }) {
+	return (
+		<WidgetEmpty icon={<LockIcon aria-hidden />} title="Dashboard is locked" description="Unlock it to add a widget.">
+			<Button label="Unlock" className="capture-invisible" onClick={() => lockDashboards([dashboardId], false)} />
+		</WidgetEmpty>
 	);
 }

@@ -8,6 +8,7 @@ import { useHoverCard } from '@astryxdesign/core/HoverCard';
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { AppContextMenu, type MenuAction } from '@/components/app-context-menu';
+import { DashboardLock } from '@/sidebar/dashboard-lock';
 import { DashboardOptions } from '@/sidebar/dashboard-options';
 import { useDashboardCopyItems } from '@/sidebar/dashboard-copy-items';
 import { TooltipLabel } from '@/components/tooltip-label';
@@ -19,7 +20,7 @@ import { dropLanding } from '@/sidebar/drag';
 import { useDashboardSortable } from '@/sidebar/dashboard-sortable';
 import { dashboardName, mainWidgetType } from '@/dashboards/label';
 import { widgetIcons } from '@/widgets/icons';
-import type { Dashboard } from '@/dashboards/dashboards';
+import { type Dashboard, lockDashboards } from '@/dashboards/dashboards';
 import { closeDashboards } from '@/dashboards/close-dashboards';
 import type { DashboardSelection } from '@/sidebar/selection';
 import { DashboardPresence } from '@/sharing/presence-avatars';
@@ -42,16 +43,19 @@ const styles = stylex.create({
 
 function ItemEnd({
 	dashboard,
+	active,
 	shortcut,
 	menuItems,
 }: {
 	dashboard: Dashboard;
+	active: boolean;
 	shortcut: Hotkey | undefined;
 	menuItems: readonly (MenuAction | 'separator')[];
 }) {
 	const showShortcut = useShortcutHint(shortcut);
 	return (
 		<>
+			{dashboard.locked === true && !showShortcut && <DashboardLock dashboardId={dashboard.id} active={active} />}
 			{dashboard.shared && !showShortcut && (
 				// Makes room for the menu button while the row is hovered or focused
 				<SidebarMenuBadge data-hide-on-hover="">
@@ -87,9 +91,15 @@ function dashboardMenu({
 }): (MenuAction | 'separator')[] {
 	const closeOthers = () => closeDashboards(dashboards.filter((other) => other !== dashboard).map((other) => other.id));
 	const closeBelow = () => closeDashboards(dashboards.slice(index + 1).map((other) => other.id));
+	const locked = dashboard.locked === true;
 	return [
-		{ label: 'Rename', onSelect: rename },
+		// A locked dashboard keeps its name, see the dashboards spec
+		...(locked ? [] : [{ label: 'Rename', onSelect: rename }]),
 		{ label: 'Duplicate', onSelect: () => selection.duplicate([dashboard.id]) },
+		{
+			label: locked ? 'Unlock dashboard' : 'Lock dashboard',
+			onSelect: () => lockDashboards([dashboard.id], !locked),
+		},
 		{
 			label: dashboard.shared ? 'Make private' : 'Move to Shared',
 			onSelect: () => {
@@ -244,7 +254,8 @@ export function DashboardItem({
 								}}
 								// Keeps the link a link, dnd-kit makes drag handles without a role into buttons
 								role="link"
-								onDoubleClick={() => setRenaming(true)}
+								// A locked dashboard keeps its name
+								onDoubleClick={dashboard.locked === true ? undefined : () => setRenaming(true)}
 								// Closes the dashboard like a browser tab, instead of opening the link in a new one
 								onAuxClick={(event) => {
 									if (event.button === 1) {
@@ -270,7 +281,7 @@ export function DashboardItem({
 									}}
 								/>,
 							)}
-							<ItemEnd dashboard={dashboard} shortcut={shortcut} menuItems={menuItems} />
+							<ItemEnd dashboard={dashboard} active={active} shortcut={shortcut} menuItems={menuItems} />
 						</>
 					)}
 				</m.div>

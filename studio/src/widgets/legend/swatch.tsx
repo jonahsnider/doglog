@@ -174,8 +174,9 @@ export function LegendSwatch({ item }: { item: LegendItem }) {
 				onMouseDown={(event) => event.preventDefault()}
 				onClick={() => widget?.toggleHidden(binding.id)}
 				// Instead of opening the widget's menu
+				// Locked dashboards keep their colors, see the dashboards spec
 				onContextMenu={
-					item.icon === undefined
+					item.icon === undefined && widget?.locked !== true
 						? (event) => {
 								event.preventDefault();
 								event.stopPropagation();

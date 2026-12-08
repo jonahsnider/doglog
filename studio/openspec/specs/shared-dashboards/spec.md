@@ -322,7 +322,7 @@ Dragging a folder into the Shared section SHALL share it with everything in it, 
 
 ### Requirement: Edit together
 
-Edits SHALL sync in real time over active sharing paths and within one second between peers on the same robot. Concurrent changes MUST merge without discarding independent edits. Besides the Shared section's order and folders (see Synced order and folders), only the dashboard's name, pane layout, widget settings, and bindings SHALL sync. Logs, live values, the data source, timeline cursor, focused pane, and zoomed pane MUST stay local. Undo MUST undo only the user's own edits.
+Edits SHALL sync in real time over active sharing paths and within one second between peers on the same robot. Concurrent changes MUST merge without discarding independent edits. Besides the Shared section's order and folders (see Synced order and folders), only the dashboard's name, lock, pane layout, widget settings, and bindings SHALL sync. Logs, live values, the data source, timeline cursor, focused pane, and zoomed pane MUST stay local. Undo MUST undo only the user's own edits.
 
 #### Scenario: Edit the same widget at once
 
@@ -340,6 +340,22 @@ Edits SHALL sync in real time over active sharing paths and within one second be
 - **GIVEN** two people have the same shared dashboard open, one connected live and one replaying a log
 - **WHEN** one of them edits the layout and scrubs the timeline
 - **THEN** the other sees the layout change but keeps their own data source and timeline position
+
+### Requirement: Lock shared dashboards
+
+Whether a dashboard is locked SHALL sync like its name, so locking a shared dashboard locks it for everyone it's shared with, and any member or robot guest MUST be able to unlock it (see the dashboards spec). A lock only guards against accidental edits and MUST NOT be treated as a permission: Studio MUST keep edits from other peers that it receives while a dashboard is locked, such as edits made offline before it was locked.
+
+#### Scenario: Lock a team dashboard
+
+- **GIVEN** two members have the same Cloud dashboard open
+- **WHEN** one locks it
+- **THEN** the other can't edit it until someone unlocks it
+
+#### Scenario: Offline edits to a dashboard locked meanwhile
+
+- **GIVEN** a member splits a pane in a Cloud dashboard while offline
+- **WHEN** another member locks the dashboard, then the first member reconnects
+- **THEN** both see the split, and the dashboard stays locked
 
 ### Requirement: Offline Cloud editing
 

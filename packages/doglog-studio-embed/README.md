@@ -188,7 +188,7 @@ Every time is in seconds on the time base's clock: its log's timestamps divided 
 
 ### Dashboards
 
-A dashboard has an `id`, an optional `name`, and a `layout`. A layout is a pane, `{ kind: 'pane', widget }`, or a split, `{ kind: 'split', direction: 'row' | 'column', children }`. Panes and splits take an optional `size`. A widget has a `type`, ex. `graph`, `field`, or `swerve`, plus `options` and `bindings`. These match the layouts Studio's agent commands take. Notepads aren't available in embeds.
+A dashboard has an `id`, an optional `name`, an optional `locked`, and a `layout`. A locked dashboard can't be changed until the user unlocks it. A layout is a pane, `{ kind: 'pane', widget }`, or a split, `{ kind: 'split', direction: 'row' | 'column', children }`. Panes and splits take an optional `size`. A widget has a `type`, ex. `graph`, `field`, or `swerve`, plus `options` and `bindings`. These match the layouts Studio's agent commands take. Notepads aren't available in embeds.
 
 ### Protocol
 

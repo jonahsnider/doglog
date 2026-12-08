@@ -17,6 +17,8 @@ export type DashboardContents = {
 	/** Set when the user renames the dashboard, otherwise a name is suggested from its contents with `dashboardName()` */
 	name?: string | undefined;
 	layout: PaneNode;
+	/** Keeps the dashboard from being edited, see `setDashboardLocked()` */
+	locked?: boolean | undefined;
 };
 
 /**
@@ -70,7 +72,8 @@ function readNode(node: LoroTreeNode): Record<string, unknown> | undefined {
 
 /** An empty document has an empty layout with a new pane ID each time, so `writeDashboardDoc()` a layout to new documents */
 export function readDashboardDoc(doc: LoroDoc): DashboardContents {
-	const name = getInfo(doc).get('name');
+	const info = getInfo(doc);
+	const name = info.get('name');
 	// Peers that replaced the root at once leave several roots, which are put side by side
 	const roots = getLayoutTree(doc)
 		.roots()
@@ -78,6 +81,7 @@ export function readDashboardDoc(doc: LoroDoc): DashboardContents {
 	const [first] = roots;
 	return {
 		name: typeof name === 'string' ? name : undefined,
+		locked: info.get('locked') === true || undefined,
 		layout: layoutSchema.parse(
 			first && { kind: 'split', id: `${String(first['id'])}:root`, direction: 'row', children: roots },
 		),
@@ -133,9 +137,12 @@ function writeNode(
 	}
 }
 
-/** Change a document to match `contents`, as moves and edits of the nodes it already has. Doesn't commit. */
+/**
+ * Change a document to match `contents`, as moves and edits of the nodes it already has. Doesn't commit.
+ * Leaves whether it's locked alone, so an edit can't lock or unlock it again after another peer did, see `setDashboardLocked()`.
+ */
 export function writeDashboardDoc(doc: LoroDoc, { name, layout }: DashboardContents): void {
-	setEntries(getInfo(doc), { name });
+	setEntries(getInfo(doc), { name }, 'locked');
 
 	const tree = getLayoutTree(doc);
 	const existing = new Map(tree.getNodes().map((node) => [node.data.get('id'), node]));
@@ -195,6 +202,13 @@ export function writeSharing(doc: LoroDoc, sharing: DashboardSharing): void {
 }
 
 const notesOrigin = 'notepad';
+const lockOrigin = 'lock';
+
+/** Lock or unlock a dashboard, which isn't an undo step */
+export function setDashboardLocked(doc: LoroDoc, locked: boolean): void {
+	setEntries(getInfo(doc), { locked: locked || undefined }, 'name');
+	doc.commit({ origin: lockOrigin });
+}
 
 /** Notes belong to the dashboard, not to a pane or its layout. */
 export function getDashboardNotes(doc: LoroDoc): LoroText {
@@ -246,6 +260,9 @@ export function loadDashboardDoc(
 	if (getLayoutTree(doc).roots().length === 0) {
 		writeDashboardDoc(doc, initial ?? { layout: createPane() });
 		doc.commit();
+		if (initial?.locked === true) {
+			setDashboardLocked(doc, true);
+		}
 	}
 
 	let poppedFocus: Value | undefined;
@@ -261,6 +278,7 @@ export function loadDashboardDoc(
 	});
 	// Typing in the notepad uses the text field's undo, not the dashboard's layout undo.
 	undoManager.addExcludeOriginPrefix(notesOrigin);
+	undoManager.addExcludeOriginPrefix(lockOrigin);
 
 	return {
 		doc,

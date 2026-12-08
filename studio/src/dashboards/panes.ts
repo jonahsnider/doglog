@@ -12,6 +12,8 @@ import {
 	moveDashboard,
 	updateDashboard,
 } from '@/dashboards/dashboards';
+import { DashboardLockedError, requireUnlocked } from '@/dashboards/lock';
+import { showLockedToast } from '@/dashboards/lock-ui';
 import { closeDashboards } from '@/dashboards/close-dashboards';
 import { focusPane, zoomPane } from '@/dashboards/pane-state';
 import { allowsLayout } from '@/dashboards/unlisted';
@@ -60,15 +62,18 @@ export function updateLayout(id: string, update: (layout: PaneNode) => PaneNode)
 	updateDashboardEntries(id, (dashboard) => ({ ...dashboard, layout: update(dashboard.layout) }));
 }
 
-/** Show limit feedback for user actions without committing a rejected change. */
+/** Show feedback for user actions the widget entry limit or a lock rejects, without committing them */
 function updateDashboardEntries(id: string, update: (dashboard: Dashboard) => Dashboard): void {
 	try {
 		updateDashboard(id, update);
 	} catch (error) {
-		if (!(error instanceof WidgetEntryLimitError)) {
+		if (error instanceof DashboardLockedError) {
+			showLockedToast(id);
+		} else if (error instanceof WidgetEntryLimitError) {
+			toastManager.add({ type: 'warning', title: 'Couldn’t add to widget', description: error.message });
+		} else {
 			throw error;
 		}
-		toastManager.add({ type: 'warning', title: 'Couldn’t add to widget', description: error.message });
 	}
 }
 
@@ -102,11 +107,15 @@ function canClose(id: string, layout: PaneNode, paneId: string): boolean {
 	return allowsLayout(id, closePane(layout, paneId));
 }
 
-/** What a pane's dashboard allows doing to it, ex. the Tuning page's tuning pane can't be split, closed, moved, or show another widget */
-export function allowedActions(id: string, layout: PaneNode, paneId: string) {
-	const right = allowsLayout(id, splitPane(layout, paneId, 'row'));
-	const down = allowsLayout(id, splitPane(layout, paneId, 'column'));
-	const close = canClose(id, layout, paneId);
+/**
+ * What a pane's dashboard allows doing to it, ex. the Tuning page's tuning pane can't be split, closed, moved, or show
+ * another widget, and a locked dashboard's panes can't do any of these
+ */
+export function allowedActions(id: string, layout: PaneNode, paneId: string, locked: boolean | undefined) {
+	const editable = locked !== true;
+	const right = editable && allowsLayout(id, splitPane(layout, paneId, 'row'));
+	const down = editable && allowsLayout(id, splitPane(layout, paneId, 'column'));
+	const close = editable && canClose(id, layout, paneId);
 	return {
 		splitRight: right && canSplitPane(layout, paneId, 'row'),
 		splitDown: down && canSplitPane(layout, paneId, 'column'),
@@ -117,7 +126,7 @@ export function allowedActions(id: string, layout: PaneNode, paneId: string) {
 		closable: close || right || down,
 		// Dragging a pane takes it out of its place, like closing it
 		move: close,
-		changeWidget: allowsLayout(id, setPaneWidget(layout, paneId, undefined)),
+		changeWidget: editable && allowsLayout(id, setPaneWidget(layout, paneId, undefined)),
 	};
 }
 
@@ -192,6 +201,8 @@ export function combineDashboards(id: string, otherId: string, side: 'left' | 'r
 	if (!other || !dashboard || id === otherId || !canJoinLayouts([dashboard.layout, other.layout])) {
 		return;
 	}
+	// Checked first, since closing the other dashboard would move its panes out of it
+	requireUnlocked([dashboard, other]);
 
 	updateDashboard(id, (current) => ({
 		...current,
@@ -212,6 +223,7 @@ export function splitDashboards(ids: readonly string[]): void {
 	if (!first || others.length === 0 || !canJoinLayouts(layouts)) {
 		return;
 	}
+	requireUnlocked(dashboards);
 
 	updateDashboard(first.id, (current) => ({ ...current, layout: joinLayouts(layouts) }));
 	deleteDashboards(others.map((other) => other.id));
@@ -249,6 +261,8 @@ export function movePaneToNewDashboard(id: string, paneId: string, shared: boole
 	if ((shared && !canShareDashboards()) || !canEditDashboards()) {
 		return;
 	}
+	// Checked before the new dashboard is made, so a locked dashboard's pane isn't copied
+	requireUnlocked([dashboard]);
 	const created = createDashboard();
 	if (shared) {
 		shareDashboards([created.id]);
@@ -275,6 +289,8 @@ export function closeFocusedPane(id: string): void {
 
 	if (dashboard.layout.kind === 'pane' && dashboard.layout.widget === undefined) {
 		closeDashboards([id]);
+	} else if (dashboard.locked === true) {
+		showLockedToast(id);
 	} else {
 		closeDashboardPane(id, getFocusedPane(dashboard).id);
 	}

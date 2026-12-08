@@ -1,8 +1,9 @@
 import { easeVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useSelector } from '@tanstack/react-store';
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
+import { use, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import { allowedActions, splitDashboardPane } from '@/dashboards/panes';
 import { focusPane } from '@/dashboards/pane-state';
 import { useOnScreenKeyboard } from '@/hooks/use-on-screen-keyboard';
@@ -111,6 +112,7 @@ export function PhonePanes({
 	swipes: Swipes;
 	parked: boolean;
 }) {
+	const locked = use(DashboardLockedContext);
 	const order = panes(layout);
 	const rects = paneRects(layout);
 	const index = Math.max(
@@ -214,7 +216,7 @@ export function PhonePanes({
 		}
 	};
 
-	const allowed = shown && allowedActions(dashboardId, layout, shown.id);
+	const allowed = shown && allowedActions(dashboardId, layout, shown.id, locked);
 	const direction = allowed?.splitRight === true ? 'row' : allowed?.splitDown === true ? 'column' : undefined;
 	const paneBar = (
 		<PaneBar

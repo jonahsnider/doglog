@@ -167,7 +167,7 @@ function LegendList({ items, vertical = false, dropRole, roles = true, distinctF
 					distinctFrom={names}
 					followable={followable}
 					handle={
-						connectable && item.binding.connects !== undefined ? (
+						connectable && widget?.locked !== true && item.binding.connects !== undefined ? (
 							<span
 								{...stylex.props(styles.handle, drag?.from.id === item.binding.id && styles.dragging)}
 								title="Drag to another entry to connect them"

@@ -231,7 +231,7 @@ When the host hasn't given an embed any dashboards, the embed SHALL say so, and 
 
 ### Requirement: Host dashboards
 
-The host SHALL give the embed its dashboards as a list, each with an ID the host chooses, a name, and a layout in the same form as agent commands' layouts (see the agent-control spec). The host MUST be able to choose which dashboard is shown. Dashboards the user adds in `editable` mode MUST get IDs from the embed, sent to the host with them.
+The host SHALL give the embed its dashboards as a list, each with an ID the host chooses, a name, whether it's locked, and a layout in the same form as agent commands' layouts (see the agent-control spec). Locked dashboards MUST behave in the embed as they do in Studio (see the dashboards spec). The host MUST be able to choose which dashboard is shown. Dashboards the user adds in `editable` mode MUST get IDs from the embed, sent to the host with them.
 
 #### Scenario: Show another dashboard
 

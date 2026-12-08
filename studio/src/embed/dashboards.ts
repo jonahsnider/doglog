@@ -13,6 +13,7 @@ import { isListedBinding } from '@/widgets/config-bindings';
 export const embedDashboardSchema = z.strictObject({
 	id: z.string().min(1),
 	name: z.string().optional(),
+	locked: z.boolean().optional(),
 	layout: layoutSchema.optional(),
 });
 
@@ -81,7 +82,9 @@ function exportLayout(node: PaneNode): EmbedLayout {
 
 /** Every dashboard, as the host gets them */
 function exportDashboards(): ExportedDashboard[] {
-	return getDashboards().map(({ id, name, layout }) => defined({ id, name, layout: exportLayout(layout) }));
+	return getDashboards().map(({ id, name, locked, layout }) =>
+		defined({ id, name, locked: locked === true || undefined, layout: exportLayout(layout) }),
+	);
 }
 
 /** What the host last passed, and the dashboards it gave, so passing it again before they change does nothing */
@@ -114,9 +117,10 @@ export function setHostDashboards(dashboards: readonly EmbedDashboard[]): void {
 	}
 	flushData();
 	// Every layout is checked before any dashboard changes
-	const built = dashboards.map(({ id, name, layout }) => ({
+	const built = dashboards.map(({ id, name, locked, layout }) => ({
 		id,
 		name: name?.trim() === '' ? undefined : name?.trim(),
+		locked: locked === true || undefined,
 		layout: layout ? createInputLayout(layout, getEntry) : createPane(),
 	}));
 	settingHost = true;

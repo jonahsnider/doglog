@@ -8,8 +8,10 @@ import {
 import { Field } from '@astryxdesign/core/Field';
 import { VStack } from '@astryxdesign/core/Layout';
 import { Popover } from '@astryxdesign/core/Popover';
+import { Text } from '@astryxdesign/core/Text';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Selector } from '@astryxdesign/core/Selector';
+import * as stylex from '@stylexjs/stylex';
 import SettingsIcon from 'lucide-react/icons/settings';
 import { useSelector } from '@tanstack/react-store';
 import { type ReactNode, useId, useState } from 'react';
@@ -23,16 +25,25 @@ import type { OptionMenu, WidgetBinding, WidgetOption, WidgetType } from '@/widg
 /** The Auto choice's value in the controls, no choice has an empty ID */
 const auto = '';
 
+const lockedMessage = 'Unlock the dashboard to change its options';
+
+const styles = stylex.create({
+	// Only disables the controls inside it
+	fieldset: { minWidth: 0, margin: 0, padding: 0, borderWidth: 0 },
+});
+
 type WidgetOptionsProps = {
 	paneId: string;
 	type: WidgetType;
 	widget: Widget | undefined;
 	bindings: readonly WidgetBinding[];
 	onOptionChange: (id: string, value: string | undefined) => void;
+	/** Shows the options without letting them change, for a locked dashboard */
+	disabled: boolean;
 };
 
 /** The widget options button for a pane toolbar, for widgets with options */
-export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange }: WidgetOptionsProps) {
+export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange, disabled }: WidgetOptionsProps) {
 	const { options = [] } = type;
 	const mobile = useMobileLayout();
 	const values = optionValues(type, widget, bindings, mobile);
@@ -54,16 +65,22 @@ export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange }
 			content={
 				opened && (
 					<VStack gap={3}>
+						{disabled && (
+							<Text as="p" size="sm" color="secondary">
+								{lockedMessage}.
+							</Text>
+						)}
 						{options.map((option) =>
 							option.kind === 'text' ? (
 								option.control && (
-									<option.control
-										key={option.id}
-										paneId={paneId}
-										values={values}
-										setOption={onOptionChange}
-										closeOptions={() => setOpen(false)}
-									/>
+									<fieldset key={option.id} disabled={disabled} {...stylex.props(styles.fieldset)}>
+										<option.control
+											paneId={paneId}
+											values={values}
+											setOption={onOptionChange}
+											closeOptions={() => setOpen(false)}
+										/>
+									</fieldset>
 								)
 							) : option.menu ? (
 								<MenuOptionControl
@@ -71,6 +88,7 @@ export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange }
 									option={option}
 									menu={option.menu}
 									value={values[option.id] ?? option.default}
+									disabled={disabled}
 									onChange={(value) => onOptionChange(option.id, value)}
 								/>
 							) : (
@@ -79,6 +97,7 @@ export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange }
 									option={option}
 									picked={pickedOption(widget, option)}
 									inferred={inferredOption(option, bindings, values, mobile)}
+									disabled={disabled}
 									onChange={(value) => onOptionChange(option.id, value)}
 								/>
 							),
@@ -104,11 +123,13 @@ function OptionControl({
 	option,
 	picked,
 	inferred,
+	disabled,
 	onChange,
 }: {
 	option: ChoiceOption;
 	picked: string | undefined;
 	inferred: string | undefined;
+	disabled: boolean;
 	onChange: (value: string | undefined) => void;
 }) {
 	const choices =
@@ -136,13 +157,22 @@ function OptionControl({
 				options={choices.map(({ id, label }) => ({ value: id, label }))}
 				value={value}
 				onChange={change}
+				isDisabled={disabled}
+				disabledMessage={lockedMessage}
 			/>
 		);
 	}
 
 	return (
 		<ChoiceField label={option.label}>
-			<SegmentedControl label={option.label} size="sm" value={value} onChange={change}>
+			<SegmentedControl
+				label={option.label}
+				size="sm"
+				value={value}
+				onChange={change}
+				isDisabled={disabled}
+				disabledMessage={lockedMessage}
+			>
 				{choices.map((choice) => (
 					<SegmentedControlItem key={choice.id} value={choice.id} label={choice.label} />
 				))}
@@ -166,17 +196,21 @@ function MenuOptionControl({
 	option,
 	menu,
 	value,
+	disabled,
 	onChange,
 }: {
 	option: ChoiceOption;
 	menu: OptionMenu;
 	value: string;
+	disabled: boolean;
 	onChange: (value: string | undefined) => void;
 }) {
 	const label = option.choices.find((choice) => choice.id === value)?.label ?? value;
 	return (
 		<ChoiceField label={option.label}>
-			<DropdownMenu button={{ label, width: '100%', size: 'sm', 'aria-label': `${option.label}: ${label}` }}>
+			<DropdownMenu
+				button={{ label, width: '100%', size: 'sm', 'aria-label': `${option.label}: ${label}`, isDisabled: disabled }}
+			>
 				<DropdownMenuRadioGroup
 					label={option.label}
 					value={value}

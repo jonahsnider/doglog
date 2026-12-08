@@ -89,6 +89,8 @@ export type EmbedDashboard = {
 	id: string;
 	/** Left out, Studio suggests one from its entries */
 	name?: string;
+	/** Keeps users from changing the dashboard until they unlock it, in `editable` mode */
+	locked?: boolean;
 	layout?: EmbedLayout;
 };
 

@@ -91,7 +91,64 @@
 	}
 }
 
-[data-collapsible='icon'] :is([data-sidebar='menu-badge'], [data-sidebar='menu-action']) {
+/*
+ * A locked dashboard's lock, on the open dashboard's row and while the row is hovered or focused. It sits at the end of
+ * the row, and slides over to make room for the menu button once that shows. Devices without hover always show the menu
+ * button, so only the open dashboard's row shows the lock, beside it.
+ */
+[data-sidebar='menu-lock'] {
+	--lock-shift: 0px;
+
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-end: var(--spacing-0-5);
+	display: flex;
+	align-items: center;
+	block-size: 100%;
+	visibility: hidden;
+	transform: translateX(var(--lock-shift));
+	transition: transform calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard);
+
+	&[data-active] {
+		visibility: visible;
+	}
+
+	@media (hover: hover) {
+		[data-sidebar='menu-item']:is(:hover, :focus-within) & {
+			visibility: visible;
+		}
+
+		[data-sidebar='menu-item']:is(:hover, :focus-within, :has([data-sidebar='menu-action'] [aria-expanded='true'])) & {
+			--lock-shift: calc(-1 * var(--size-element-sm));
+		}
+	}
+
+	@media not (hover: hover) {
+		--lock-shift: calc(-1 * var(--size-element-sm));
+	}
+}
+[dir='rtl'] [data-sidebar='menu-lock'] {
+	transform: translateX(calc(-1 * var(--lock-shift)));
+}
+
+/* Room for the lock as well as the menu button, and the presence avatars move over for it */
+[data-sidebar='menu-item']:has([data-sidebar='menu-lock'][data-active]) {
+	--menu-action-space: calc(var(--spacing-8) + var(--size-element-sm));
+
+	& [data-sidebar='menu-button'] {
+		padding-inline-end: var(--menu-action-space);
+	}
+	& [data-sidebar='menu-badge'] {
+		inset-inline-end: calc(var(--spacing-1) + var(--size-element-sm));
+	}
+}
+@media (hover: hover) {
+	[data-sidebar='menu-item']:has([data-sidebar='menu-lock']):is(:hover, :focus-within) {
+		--menu-action-space: calc(var(--spacing-8) + var(--size-element-sm));
+	}
+}
+
+[data-collapsible='icon'] :is([data-sidebar='menu-badge'], [data-sidebar='menu-action'], [data-sidebar='menu-lock']) {
 	display: none;
 }
 

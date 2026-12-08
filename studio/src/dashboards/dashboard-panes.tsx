@@ -5,6 +5,7 @@ import { Activity, startTransition, useEffect, useRef, useState } from 'react';
 import { PaneView } from '@/panes/pane-view';
 import { dropDashboardEntry } from '@/dashboards/entry-drop';
 import { DashboardLayoutContext, getFocusedPane, getZoomedPane, WidgetBodiesShownContext } from '@/dashboards/panes';
+import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import type { Dashboard } from '@/dashboards/dashboards';
 import { type EntryDragData, type EntryDropData, type EntrySectionDropData, entryDragType } from '@/entries/drag';
 import { useMinWindowSize } from '@/desktop/window-size';
@@ -86,48 +87,50 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 	return (
 		<div ref={container} {...stylex.props(styles.panes)} data-dashboard-panes data-zooming={zooming || undefined}>
 			<DashboardLayoutContext value={layout}>
-				<WidgetBodiesShownContext value={bodiesShown}>
-					{mobile ? (
-						<PhonePanes
-							dashboardId={dashboard.id}
-							layout={layout}
-							focusedPaneId={focusedPaneId}
-							hosts={hosts}
-							swipes={swipes}
-							parked={parked}
-						/>
-					) : (
-						<PaneNodeView
-							dashboardId={dashboard.id}
-							dashboardLayout={layout}
-							zoomedPaneId={zoomedPaneId}
-							hiddenBy={hiddenBy}
-							zooming={zooming}
-							minPaneSizes={minPaneSizes}
-							hosts={hosts}
-							node={layout}
-						/>
-					)}
-					<PaneSwipeContext value={mobile ? swipes.emit : undefined}>
-						{shown.map((pane) => (
-							<PanePortal key={pane.id} hosts={hosts} paneId={pane.id}>
-								{/* Panes hidden by the zoomed pane stop following the cursor and playing videos until they're shown */}
-								<Activity mode={hiddenBy !== undefined && pane.id !== hiddenBy ? 'hidden' : 'visible'}>
-									<PaneView
-										dashboardId={dashboard.id}
-										dashboardLayout={layout}
-										focusedPaneId={focusedPaneId}
-										zoomedPaneId={zoomedPaneId}
-										zoomFillingPaneId={zoom?.paneId}
-										pane={pane}
-										// Closing the only pane does nothing unless there's a widget to remove
-										closable={layout.kind === 'split' || pane.widget !== undefined}
-									/>
-								</Activity>
-							</PanePortal>
-						))}
-					</PaneSwipeContext>
-				</WidgetBodiesShownContext>
+				<DashboardLockedContext value={dashboard.locked === true}>
+					<WidgetBodiesShownContext value={bodiesShown}>
+						{mobile ? (
+							<PhonePanes
+								dashboardId={dashboard.id}
+								layout={layout}
+								focusedPaneId={focusedPaneId}
+								hosts={hosts}
+								swipes={swipes}
+								parked={parked}
+							/>
+						) : (
+							<PaneNodeView
+								dashboardId={dashboard.id}
+								dashboardLayout={layout}
+								zoomedPaneId={zoomedPaneId}
+								hiddenBy={hiddenBy}
+								zooming={zooming}
+								minPaneSizes={minPaneSizes}
+								hosts={hosts}
+								node={layout}
+							/>
+						)}
+						<PaneSwipeContext value={mobile ? swipes.emit : undefined}>
+							{shown.map((pane) => (
+								<PanePortal key={pane.id} hosts={hosts} paneId={pane.id}>
+									{/* Panes hidden by the zoomed pane stop following the cursor and playing videos until they're shown */}
+									<Activity mode={hiddenBy !== undefined && pane.id !== hiddenBy ? 'hidden' : 'visible'}>
+										<PaneView
+											dashboardId={dashboard.id}
+											dashboardLayout={layout}
+											focusedPaneId={focusedPaneId}
+											zoomedPaneId={zoomedPaneId}
+											zoomFillingPaneId={zoom?.paneId}
+											pane={pane}
+											// Closing the only pane does nothing unless there's a widget to remove
+											closable={layout.kind === 'split' || pane.widget !== undefined}
+										/>
+									</Activity>
+								</PanePortal>
+							))}
+						</PaneSwipeContext>
+					</WidgetBodiesShownContext>
+				</DashboardLockedContext>
 			</DashboardLayoutContext>
 		</div>
 	);
