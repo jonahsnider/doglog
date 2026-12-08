@@ -74,6 +74,12 @@ export default {
 			await env.ASSETS.fetch(new Request(new URL(embed ? '/embed/' : '/', url), { method: request.method })),
 			url,
 		);
+		// Only the home page belongs in search results, every other path shows someone's own dashboards, logs, or links
+		if (url.pathname === '/') {
+			page.headers.append('Link', '<https://doglog.studio/>; rel="canonical"');
+		} else {
+			page.headers.set('X-Robots-Tag', 'noindex');
+		}
 		const image = previewImageUrl(url.pathname);
 		if (image === undefined) {
 			return page;

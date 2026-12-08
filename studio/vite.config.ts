@@ -614,10 +614,18 @@ export default defineConfig({
 						globPatterns: ['**/*'],
 						// Only devtools fetch source maps
 						// Fontsource lists WOFF only as a fallback after WOFF2, so browsers never request it
-						// Only link previewers fetch the Open Graph image
+						// Only link previewers fetch the Open Graph image, and only crawlers fetch robots.txt
 						// The PWA plugin adds the web manifest itself; a second revision breaks precaching.
 						// Only the browser's install dialog shows the manifest's screenshots
-						globIgnores: ['**/_headers', '**/*.map', '**/*.woff', 'og.png', 'manifest.webmanifest', 'screenshots/**'],
+						globIgnores: [
+							'**/_headers',
+							'**/*.map',
+							'**/*.woff',
+							'og.png',
+							'robots.txt',
+							'manifest.webmanifest',
+							'screenshots/**',
+						],
 						// Past seasons' fields are downloaded when they're used
 						manifestTransforms: [
 							(entries) => ({ manifest: entries.filter(({ url }) => !isPastSeasonFile(url)), warnings: [] }),

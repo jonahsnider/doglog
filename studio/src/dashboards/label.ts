@@ -166,6 +166,10 @@ function widgetAreas(layout: PaneNode, area = 1): { widget: Widget; area: number
 	return layout.children.flatMap((child, index) => widgetAreas(child, area * (sizes[index] ?? 0)));
 }
 
+export function hasWidgets(layout: PaneNode): boolean {
+	return widgetAreas(layout).length > 0;
+}
+
 /** The widget type in the dashboard's biggest pane, the first one in the layout on ties. Its icon represents the dashboard. */
 export function mainWidgetType(layout: PaneNode): KnownWidgetInfo | undefined {
 	let main: KnownWidgetInfo | undefined;

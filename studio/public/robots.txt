@@ -1,0 +1,4 @@
+# Pages other than the home page are kept out of search results with `X-Robots-Tag` instead, see worker/index.ts, so
+# link previews still work for crawlers that follow this file
+User-agent: *
+Allow: /

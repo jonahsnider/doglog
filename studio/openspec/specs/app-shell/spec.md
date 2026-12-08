@@ -178,7 +178,13 @@ Each Studio tab and window SHALL be titled after what it shows, so they can be t
 - **GIVEN** a window shows no dashboard or page
 - **WHEN** a log named `match_q42.wpilog` is loaded
 - **THEN** the window is titled "match_q42 | DogLog Studio"
-- **AND** before any source is loaded, it's titled "DogLog Studio" on every platform
+- **AND** before any source is loaded, it's titled "DogLog Studio: FRC robot log viewer" on the website and "DogLog Studio" in the desktop app
+
+#### Scenario: First visit
+
+- **GIVEN** someone opens the Studio website for the first time
+- **WHEN** it shows the empty dashboard it starts with
+- **THEN** the tab is titled "DogLog Studio: FRC robot log viewer", without "Empty dashboard"
 
 #### Scenario: Rename the dashboard
 

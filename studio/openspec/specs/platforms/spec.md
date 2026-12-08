@@ -58,6 +58,22 @@ Studio SHALL be available as a website that supports opening logs in modern brow
 - **WHEN** Studio shows a toast
 - **THEN** the toast keeps its usual bottom gap above the safe area
 
+### Requirement: Search results
+
+The website's home page SHALL be listed in search results as "DogLog Studio: FRC robot log viewer" with a description of what Studio does, under the site name "DogLog Studio". Every other path MUST ask search engines not to index it, since it shows someone's own dashboards, logs, or links, without blocking crawlers that make link previews.
+
+#### Scenario: Search for an FRC log viewer
+
+- **WHEN** a search engine crawls `https://doglog.studio/`
+- **THEN** it finds the title "DogLog Studio: FRC robot log viewer", Studio's description, and the site name "DogLog Studio"
+- **AND** the page's canonical address is `https://doglog.studio/`, with or without query parameters
+
+#### Scenario: Crawl a dashboard link
+
+- **WHEN** a search engine crawls a dashboard, log, or shared link
+- **THEN** the response asks it not to index the page
+- **AND** `robots.txt` still allows the path, so chat apps can show its link preview
+
 ### Requirement: Offline web app
 
 The web app SHALL be an installable PWA that works offline after the first visit, including opening logs.

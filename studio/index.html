@@ -5,11 +5,19 @@
 		<!-- `viewport-fit=cover` makes iOS report its safe areas, which the app keeps its controls out of -->
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 		<meta name="color-scheme" content="light dark" />
-		<title>DogLog Studio</title>
+		<!-- Search engines show these for the home page, src/window-title.ts keeps the title when there's nothing to name -->
+		<title>DogLog Studio: FRC robot log viewer</title>
 		<link rel="icon" href="/favicon.ico" sizes="48x48" />
 		<link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
 		<link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
-		<meta name="description" content="Review FRC robot logs and debug robots live" />
+		<meta
+			name="description"
+			content="Review FRC robot logs and debug robots live. Open WPILOG and HOOT files in your browser, replay matches on the field, and graph any value."
+		/>
+		<!-- Names the site "DogLog Studio" in search results instead of its domain -->
+		<script type="application/ld+json">
+			{ "@context": "https://schema.org", "@type": "WebSite", "name": "DogLog Studio", "url": "https://doglog.studio/" }
+		</script>
 		<!-- Link previews, the Studio Worker (worker/index.ts) changes them for dashboard links -->
 		<meta property="og:type" content="website" />
 		<meta property="og:site_name" content="DogLog Studio" />

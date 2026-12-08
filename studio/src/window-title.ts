@@ -3,7 +3,8 @@ import { useSelector } from '@tanstack/react-store';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect } from 'react';
 import { useDashboards } from '@/dashboards/dashboards';
-import { dashboardName } from '@/dashboards/label';
+import type { DashboardContents } from '@/dashboards/doc';
+import { dashboardName, hasWidgets } from '@/dashboards/label';
 import { logFileExtension } from '@/data/log-source';
 import { sourceName, useSource } from '@/data/source';
 import { sourcesStore, visibleSources } from '@/data/source-store';
@@ -12,6 +13,13 @@ import { sourcesStore, visibleSources } from '@/data/source-store';
 const appNameInTitle = !(STUDIO_DESKTOP && navigator.userAgent.includes('Mac'));
 /** Websites conventionally separate the page from the site with a pipe, desktop windows with a dash */
 const appNameSeparator = STUDIO_DESKTOP ? '—' : '|';
+/** The website's title when there's nothing to name, which search engines show for the home page, see `index.html` */
+const appTitle = STUDIO_DESKTOP ? 'DogLog Studio' : 'DogLog Studio: FRC robot log viewer';
+
+/** An unnamed empty dashboard's suggested name says nothing, and it's what a first visit (and search engines) see */
+function titledDashboardName(dashboard: DashboardContents): string | undefined {
+	return dashboard.name !== undefined || hasWidgets(dashboard.layout) ? dashboardName(dashboard) : undefined;
+}
 
 /**
  * Title the window after the page and source it shows, ex. `Auto tuning (match_q42 +1) | DogLog Studio`, so open tabs and
@@ -29,7 +37,7 @@ export function useWindowTitle(): void {
 		dashboardMatch === false ? undefined : dashboards.find(({ id }) => id === dashboardMatch.dashboardId);
 	let page: string | undefined;
 	if (dashboard !== undefined) {
-		page = dashboardName(dashboard);
+		page = titledDashboardName(dashboard);
 	} else if (matchRoute({ to: '/logs' }) !== false) {
 		page = 'Logs';
 	} else if (matchRoute({ to: '/tuning' }) !== false) {
@@ -44,7 +52,7 @@ export function useWindowTitle(): void {
 			? undefined
 			: `${sourceName(source).replace(logFileExtension, '')}${extra > 0 ? ` +${extra}` : ''}`;
 	const details = page !== undefined && name !== undefined ? `${page} (${name})` : (page ?? name);
-	let title = 'DogLog Studio';
+	let title = appTitle;
 	if (details !== undefined) {
 		title = appNameInTitle ? `${details} ${appNameSeparator} DogLog Studio` : details;
 	}

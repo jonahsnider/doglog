@@ -97,3 +97,19 @@ test('the service worker can precache the app shell after /index.html redirects 
 	expect((await precache('/assets/missing.js')).status).toBe(404);
 	expect((await precache('/missing.webmanifest')).status).toBe(404);
 });
+
+test('only the home page can be indexed by search engines', async () => {
+	const assets = {
+		fetch: () => Promise.resolve(new Response('<html></html>', { headers: { 'content-type': 'text/html' } })),
+		connect: unavailable,
+	};
+	const headers = async (path: string) =>
+		(await worker.fetch(new Request(`https://doglog.studio${path}`), { ASSETS: assets })).headers;
+	const home = await headers('/?log=private');
+	expect(home.get('X-Robots-Tag')).toBeNull();
+	expect(home.get('Link')).toBe('<https://doglog.studio/>; rel="canonical"');
+	const others = await Promise.all(
+		['/dashboards/abc', '/shared/abc', '/embed', '/sitemap.xml'].map((path) => headers(path)),
+	);
+	expect(others.map((other) => other.get('X-Robots-Tag'))).toEqual(['noindex', 'noindex', 'noindex', 'noindex']);
+});
