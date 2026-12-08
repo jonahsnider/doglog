@@ -27,7 +27,7 @@ jobs:
       studio_embed_tag_name: ${{ steps.release.outputs['packages/doglog-studio-embed--tag_name'] }}
     steps:
       - name: Run release-please
-        uses: googleapis/release-please-action@v5.0.0
+        uses: googleapis/release-please-action@v5.0.1
         id: release
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
