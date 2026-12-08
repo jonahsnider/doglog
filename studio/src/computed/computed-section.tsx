@@ -25,7 +25,8 @@ import {
 	useComputedEdit,
 } from '@/computed/editing';
 import { useComputedEntries } from '@/dashboards/computed';
-import { DashboardIdContext, addDashboardWidget } from '@/dashboards/panes';
+import { addDashboardWidget } from '@/dashboards/add-widget';
+import { DashboardIdContext } from '@/dashboards/panes';
 import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
 import { getVisibleEntry } from '@/data/data-store';
 import { computedMenuItems, entryMenuItems } from '@/entries/entry-menu';

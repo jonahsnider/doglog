@@ -1,0 +1,55 @@
+// Kept apart from `@/dashboards/panes` since it needs the widget registry, which imports widgets that import that module
+import { addEntries, widgetBindings } from '@/widgets/bindings';
+import { getFocusedPane, splitDirectionFor, updateDashboardEntries } from '@/dashboards/panes';
+import {
+	canSplitPane,
+	createPane,
+	type Pane,
+	panes,
+	setPaneWidget,
+	type SplitDirection,
+	splitPane,
+	type Widget,
+} from '@/panes/layout';
+import { getWidgetType } from '@/widgets/registry';
+import { optionValues, withInitialOptions } from '@/widgets/options';
+import { bindsEntries } from '@/widgets/widget-type';
+
+/**
+ * Add a widget's entries to a widget of the same type (preferring the focused pane), show the widget in the focused pane
+ * if it's empty, or otherwise split the focused pane and show it in the new pane. The pane it ends up in is focused.
+ * Does nothing if the focused pane can't be split in either direction.
+ */
+export function addDashboardWidget(id: string, widget: Widget): void {
+	updateDashboardEntries(id, (dashboard) => {
+		const focused = getFocusedPane(dashboard);
+		const type = getWidgetType(widget.type);
+		// Widgets without entries are only the same when their options are, ex. controllers on the same port
+		const options = (other: Widget) => type && JSON.stringify(optionValues(type, other, []));
+		const same = (pane: Pane) =>
+			pane.widget?.type === widget.type &&
+			(type === undefined || bindsEntries(type) || options(pane.widget) === options(widget));
+		const matching = same(focused) ? focused : panes(dashboard.layout).find((pane) => same(pane));
+		if (matching?.widget !== undefined) {
+			const names = widgetBindings(widget).map((binding) => binding.name);
+			return { ...dashboard, layout: addEntries(dashboard.layout, matching.id, names), focusedPaneId: matching.id };
+		}
+
+		const added = type ? withInitialOptions(type, widget, dashboard.layout) : widget;
+		if (focused.widget === undefined) {
+			return { ...dashboard, layout: setPaneWidget(dashboard.layout, focused.id, added), focusedPaneId: focused.id };
+		}
+
+		const preferred = splitDirectionFor(focused.id);
+		const directions: SplitDirection[] = [preferred, preferred === 'row' ? 'column' : 'row'];
+		const direction = directions.find((other) => canSplitPane(dashboard.layout, focused.id, other));
+		// The focused pane's row and column are both full
+		if (direction === undefined) {
+			return dashboard;
+		}
+
+		const newPane = { ...createPane(), widget: added };
+		const layout = splitPane(dashboard.layout, focused.id, direction, newPane);
+		return { ...dashboard, layout, focusedPaneId: newPane.id };
+	});
+}
