@@ -231,7 +231,7 @@ async function renderImages(browser: Browser): Promise<void> {
 	}
 	const logo = await dataUrl(join(studioDir, 'public', 'logo.svg'), 'image/svg+xml');
 	await render(page, 'feature-graphic.png', 1024, 500, featureHtml(font, logo, shots.get('tablet-1-overview')!));
-	const icon = await dataUrl(join(studioDir, 'assets', 'logo-maskable.svg'), 'image/svg+xml');
+	const icon = await dataUrl(join(studioDir, 'assets', 'logo-play.svg'), 'image/svg+xml');
 	// Play wants a 32-bit PNG, which a canvas encodes even for an opaque icon, unlike a screenshot
 	await writeFile(join(outputDir, 'icon.png'), await encode(page, icon, 512, 512, 'image/png'));
 	console.log(`Saved to ${outputDir}`);
