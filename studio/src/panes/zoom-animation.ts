@@ -3,9 +3,9 @@ import { type RefObject, useLayoutEffect, useState } from 'react';
 import { findPane, type PaneNode } from '@/panes/layout';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
 
-// Panes leave on the exit timing and slide back in as an entrance
-const zoomInTransition = { duration: duration.exit, ease: easing.exit };
-const zoomOutTransition = { duration: duration.mediumMin, ease: easing.entrance };
+// Panes slide away faster than they slide back in
+const zoomInTransition = { duration: duration.fastMin, ease: easing.exit };
+const zoomOutTransition = { duration: duration.fastMax, ease: easing.entrance };
 
 /** A pane zooming in to fill the dashboard, or out as the others are restored */
 export type Zoom = { paneId: string; zoomingIn: boolean };
