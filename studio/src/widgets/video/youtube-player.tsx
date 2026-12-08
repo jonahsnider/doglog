@@ -13,7 +13,6 @@ import { type Player, type PlayerInfo, type PlayerProps, videoStyles } from '@/w
 // YouTube only plays videos embedded by a website, which the desktop app's pages aren't on, see `youtube-player.html`
 const playerPage =
 	STUDIO_DESKTOP && !import.meta.env.DEV ? 'https://doglog.studio/youtube-player.html' : '/youtube-player.html';
-const playerOrigin = new URL(playerPage, location.href).origin;
 
 const styles = stylex.create({
 	frame: { pointerEvents: 'none', borderWidth: 0 },
@@ -72,6 +71,7 @@ function youTubeError(code: number): NonNullable<PlayerInfo['error']> {
 
 /** Controls `youtube-player.html` in `frame` with messages, and follows what it reports */
 function createController() {
+	const playerOrigin = new URL(playerPage, location.href).origin;
 	let frame: HTMLIFrameElement | null = null;
 	let ready = false;
 	let muted = true;

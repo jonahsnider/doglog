@@ -4,6 +4,7 @@ import { lazy } from 'react';
 import { createWidget } from '@/widgets/bindings';
 import type { Entry } from '@/data/data-store';
 import type { Widget } from '@/panes/layout';
+import { Camera } from '@/widgets/camera/camera';
 import { cameraOption } from '@/widgets/camera/camera-option';
 import { inferPartRole } from '@/widgets/config-bindings';
 import { Console } from '@/widgets/console/console';
@@ -22,6 +23,7 @@ import { robotRoles, viewOption } from '@/widgets/robot/roles';
 import { Swerve } from '@/widgets/swerve/swerve';
 import { swerveRoles } from '@/widgets/swerve/data';
 import { TableWidget } from '@/widgets/table/table';
+import { Video } from '@/widgets/video/video';
 import { videoOptions } from '@/widgets/video/video-options';
 import { arrayLayouts, inferArrayLayout, isTunable } from '@/tuning/tunables';
 import { type WidgetInfo, widgetInfos, widgetOptions, type WidgetTypeId } from '@/widgets/widget-info';
@@ -39,8 +41,6 @@ function info(
 
 const loadRobot = async () => ({ default: (await import('@/widgets/robot/robot')).Robot });
 const loadNotepad = async () => ({ default: (await import('@/widgets/notepad/notepad')).Notepad });
-const loadVideo = async () => ({ default: (await import('@/widgets/video/video')).Video });
-const loadCamera = async () => ({ default: (await import('@/widgets/camera/camera')).Camera });
 const loadTuning = async () => ({ default: (await import('@/tuning/tuning-widget')).TuningWidget });
 
 const tunableRoles = [{ id: 'tunable', label: 'Tunable' }] as const;
@@ -112,15 +112,13 @@ const allWidgetTypes: readonly WidgetType[] = [
 		hotkey: 'V',
 		rendersEmpty: true,
 		options: videoOptions,
-		preload: loadVideo,
-		component: lazy(loadVideo),
+		component: Video,
 	},
 	{
 		...info('camera'),
 		rendersEmpty: true,
 		options: [cameraOption, widgetOptions.camera.rotation],
-		preload: loadCamera,
-		component: lazy(loadCamera),
+		component: Camera,
 	},
 	{
 		...info('notepad'),
