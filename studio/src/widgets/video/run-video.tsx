@@ -79,11 +79,7 @@ export function RunVideo({
 			<WidgetEmpty
 				icon={<ClapperboardIcon />}
 				title={`No ${camera} video`}
-				description={
-					run
-						? `The time base’s run doesn’t have a video from ${camera}.`
-						: 'The time base isn’t a log from one of your team’s runs.'
-				}
+				description={run ? undefined : 'Open a run from Logs and make its log the first visible source in the sidebar.'}
 			/>
 		);
 	}

@@ -48,7 +48,7 @@ export function InviteLink() {
 		return (
 			<VStack gap={2}>
 				<Text type="label">Your invite link</Text>
-				<Text color="secondary">Add this device to your team to share its invite link, which has the team secret.</Text>
+				<Text color="secondary">Add this device to your team to share its invite link.</Text>
 			</VStack>
 		);
 	}

@@ -212,15 +212,16 @@ export function RunsSection({
 					return Promise.resolve();
 				}}
 			/>
-			{listing.data?.error !== undefined && (
+			{listing.data?.error === undefined ? (
+				listing.error && (
+					<Text type="supporting" color="secondary">
+						Couldn’t refresh team storage.
+					</Text>
+				)
+			) : (
 				<Text type="supporting" color="secondary">
-					Couldn’t reach the team’s storage, missing files are from its listing on{' '}
-					{listedFormat.format(listing.data.at)}
-				</Text>
-			)}
-			{listing.error && (
-				<Text type="supporting" color="secondary">
-					Couldn’t list the team’s storage: {listing.error.message}
+					Couldn’t refresh team storage. Missing-file notices are based on the last check on{' '}
+					{listedFormat.format(listing.data.at)}.
 				</Text>
 			)}
 			{view === 'files' && reachable ? (

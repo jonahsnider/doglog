@@ -139,28 +139,27 @@ export function WidgetView({
 	);
 }
 
-type ErrorBoundaryState = { error: Error | undefined; resetKey: unknown };
+type ErrorBoundaryState = { failed: boolean; resetKey: unknown };
 
-/** Shows a widget's error instead of the widget, until the user tries again or `resetKey` changes */
+/** Shows a fallback until the user tries again or `resetKey` changes */
 class WidgetErrorBoundary extends Component<{ resetKey: unknown; children: ReactNode }, ErrorBoundaryState> {
-	override state: ErrorBoundaryState = { error: undefined, resetKey: this.props.resetKey };
+	override state: ErrorBoundaryState = { failed: false, resetKey: this.props.resetKey };
 
-	static getDerivedStateFromError(error: unknown): Partial<ErrorBoundaryState> {
-		return { error: error instanceof Error ? error : new Error('Unknown error') };
+	static getDerivedStateFromError(): Partial<ErrorBoundaryState> {
+		return { failed: true };
 	}
 
 	static getDerivedStateFromProps(props: { resetKey: unknown }, state: ErrorBoundaryState): ErrorBoundaryState | null {
-		return props.resetKey === state.resetKey ? null : { error: undefined, resetKey: props.resetKey };
+		return props.resetKey === state.resetKey ? null : { failed: false, resetKey: props.resetKey };
 	}
 
 	override render() {
-		const { error } = this.state;
-		if (error === undefined) {
+		if (!this.state.failed) {
 			return this.props.children;
 		}
 		return (
-			<WidgetEmpty icon={<TriangleAlertIcon />} title="Something went wrong" description={error.message}>
-				<Button label="Try again" onClick={() => this.setState({ error: undefined })} />
+			<WidgetEmpty icon={<TriangleAlertIcon />} title="Couldn’t display this widget">
+				<Button label="Try again" onClick={() => this.setState({ failed: false })} />
 			</WidgetEmpty>
 		);
 	}

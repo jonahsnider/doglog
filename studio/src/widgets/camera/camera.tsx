@@ -56,12 +56,7 @@ function LiveCamera({
 		return <WidgetLoading label={reconnecting ? 'Reconnecting to robot…' : 'Connecting to robot…'} />;
 	}
 	if (!name && streams.size === 0) {
-		return (
-			<CameraEmpty
-				title="No cameras advertised"
-				description="The robot isn’t publishing any compatible camera streams."
-			/>
-		);
+		return <CameraEmpty title="No cameras found" />;
 	}
 	if (!name) {
 		return (
@@ -79,7 +74,7 @@ function LiveCamera({
 	}
 	if (!urls && !reconnecting) {
 		return (
-			<CameraEmpty title="Camera not advertised" description={`The robot isn’t publishing ${name}.`}>
+			<CameraEmpty title={`${name} isn’t available`}>
 				{streams.size > 0 && <CameraPicker value={name} onChange={(next) => setOption('camera', next)} />}
 			</CameraEmpty>
 		);

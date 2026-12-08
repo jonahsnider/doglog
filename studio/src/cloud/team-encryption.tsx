@@ -180,11 +180,7 @@ function ChangeDialog({ team, onClose }: { team: Team; onClose: () => void }) {
 				header={
 					<DialogHeader
 						title={turningOn ? 'Turn on end-to-end encryption?' : 'Turn off end-to-end encryption?'}
-						subtitle={
-							turningOn
-								? 'Your team’s dashboards and storage credentials are encrypted on members’ devices with a secret DogLog Cloud never receives. Current invite links stop working.'
-								: 'Your team’s dashboards and storage credentials are sent to DogLog Cloud readable. Invite links keep working.'
-						}
+						subtitle={turningOn ? 'Current invite links stop working.' : 'Invite links keep working.'}
 						onOpenChange={close}
 						hasDivider={false}
 					/>
@@ -195,8 +191,8 @@ function ChangeDialog({ team, onClose }: { team: Team; onClose: () => void }) {
 							{!turningOn && !current && (
 								<Banner
 									status="warning"
-									title="This device doesn’t have the team secret"
-									description="Open an Add a device link or your team’s invite link on this device first, or replace the team secret."
+									title="Add this device before turning off encryption"
+									description="Open an Add a device link or your team’s invite link here, or reset end-to-end encryption first."
 								/>
 							)}
 							<Table data={rows} idKey="id" columns={columns} density="compact" />
@@ -223,7 +219,7 @@ function ChangeDialog({ team, onClose }: { team: Team; onClose: () => void }) {
 	);
 }
 
-/** The End-to-end encryption switch, Add a device, and Replace team secret */
+/** The end-to-end encryption settings and Add a device */
 export function TeamEncryption({ team }: { team: Team }) {
 	const client = useConvex();
 	const codec = useSelector(teamCodecStore);
@@ -248,22 +244,24 @@ export function TeamEncryption({ team }: { team: Team }) {
 			{(hasSecret || (on && isAdmin)) && (
 				<HStack gap={2} wrap="wrap">
 					{hasSecret && <AddDevice />}
-					{on && isAdmin && <Button label="Replace team secret" variant="ghost" onClick={() => setDialog('replace')} />}
+					{on && isAdmin && (
+						<Button label="Reset end-to-end encryption" variant="ghost" onClick={() => setDialog('replace')} />
+					)}
 				</HStack>
 			)}
 			{dialog === 'change' && <ChangeDialog team={team} onClose={() => setDialog(undefined)} />}
 			<ConfirmCloudDialog
 				open={dialog === 'replace'}
 				onOpenChange={(open) => setDialog(open ? 'replace' : undefined)}
-				label="Replace team secret"
+				label="Reset end-to-end encryption"
 				destructive={!hasSecret}
-				title="Replace the team secret?"
+				title="Reset end-to-end encryption?"
 				description={
 					hasSecret
-						? 'Every other device needs a new Add a device link or invite link, and current invite links stop working.'
-						: 'Nobody can read your team’s Cloud dashboards without the secret, so replacing it deletes them, its Cloud robot projects, and the storage connection, but not your runs or the models in storage. DogLog support can’t recover them. Devices with copies of the dashboards upload them again once they’re added.'
+						? 'Encryption stays on. Existing invite and Add a device links stop working. Add your other devices again.'
+						: 'This deletes your team’s Cloud dashboards, Cloud robot projects, and storage connection, but not your runs or models in storage. DogLog support can’t recover what’s deleted. Devices with dashboard copies upload them again after you add them back.'
 				}
-				failureMessage="Couldn’t replace the team secret. Try again."
+				failureMessage="Couldn’t reset end-to-end encryption. Try again."
 				onConfirm={() =>
 					typeof codec === 'object' && codec.encrypted
 						? encryptWithNewSecret(client, team, codec)
