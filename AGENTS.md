@@ -44,11 +44,6 @@ Ideally, most changes can be validated through the web app.
    - Safari WebDriver MCP is available for WebKit specific testing
    - `playwright-cli -s=yourfeature` is also an option
 
-### Testing through an Amp portal
-
-- From the repo root, run `amp orb services ensure` and open the printed Studio portal URL.
-- If Vite rejects the portal hostname with `403`, run `amp orb service restart studio`. Amp sets Vite's host allowlist at startup.
-
 ### Testing desktop app
 
 Testing the desktop app is necessary for some features, but should only be used when you can't run the regular dev server.
