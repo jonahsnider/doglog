@@ -223,11 +223,9 @@ async function renderImages(browser: Browser): Promise<void> {
 	for (const scene of phoneScenes) {
 		await render(page, `${scene.file}.png`, 1080, 1920, frameHtml(font, shots.get(scene.file)!, scene.caption, false));
 	}
-	// Play's 10-inch tablet screenshots need at least 1080px on their short side, and its 7-inch ones fit in 1920x1080
+	// Play's 10-inch tablet screenshots need at least 1080px on their short side
 	for (const scene of tabletScenes) {
-		const shot = shots.get(scene.file)!;
-		await render(page, `${scene.file}.png`, 2560, 1440, frameHtml(font, shot, scene.caption, true));
-		await render(page, `${scene.file}-7in.png`, 1920, 1080, frameHtml(font, shot, scene.caption, true));
+		await render(page, `${scene.file}.png`, 2560, 1440, frameHtml(font, shots.get(scene.file)!, scene.caption, true));
 	}
 	const logo = await dataUrl(join(studioDir, 'public', 'logo.svg'), 'image/svg+xml');
 	await render(page, 'feature-graphic.png', 1024, 500, featureHtml(font, logo, shots.get('tablet-1-overview')!));
