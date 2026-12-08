@@ -159,25 +159,25 @@ Each Studio tab and window SHALL be titled after what it shows, so they can be t
 
 - **GIVEN** Studio is open in two windows with the same log loaded
 - **WHEN** one window shows the Auto tuning dashboard and the other shows the Drivetrain dashboard
-- **THEN** their titles name their dashboards and the log, ex. "Auto tuning (match_q42) — DogLog Studio"
+- **THEN** their titles name their dashboards and the log, ex. "Auto tuning (match_q42) | DogLog Studio"
 
 #### Scenario: Live source
 
 - **GIVEN** a dashboard named Drivetrain is shown
 - **WHEN** the user connects to the robot at 10.5.81.2
-- **THEN** the window is titled "Drivetrain (Robot at 10.5.81.2) — DogLog Studio"
+- **THEN** the window is titled "Drivetrain (Robot at 10.5.81.2) | DogLog Studio"
 
 #### Scenario: Several sources
 
 - **GIVEN** a dashboard named Drivetrain is shown
 - **WHEN** the user opens `match_q42.wpilog`, then `match_q43.wpilog`
-- **THEN** the window is titled "Drivetrain (match_q42 +1) — DogLog Studio"
+- **THEN** the window is titled "Drivetrain (match_q42 +1) | DogLog Studio"
 
 #### Scenario: Nothing to name
 
 - **GIVEN** a window shows no dashboard or page
 - **WHEN** a log named `match_q42.wpilog` is loaded
-- **THEN** the window is titled "match_q42 — DogLog Studio"
+- **THEN** the window is titled "match_q42 | DogLog Studio"
 - **AND** before any source is loaded, it's titled "DogLog Studio" on every platform
 
 #### Scenario: Rename the dashboard
@@ -185,6 +185,12 @@ Each Studio tab and window SHALL be titled after what it shows, so they can be t
 - **GIVEN** a window shows a dashboard
 - **WHEN** the user renames it
 - **THEN** the window's title uses the new name
+
+#### Scenario: Windows and Linux desktop app
+
+- **GIVEN** the desktop app is running on Windows or Linux
+- **WHEN** a window shows the Auto tuning dashboard with `match_q42.wpilog` loaded
+- **THEN** the window is titled "Auto tuning (match_q42) — DogLog Studio", with a dash as desktop windows conventionally use instead of the web's "|"
 
 #### Scenario: macOS desktop app
 

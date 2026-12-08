@@ -10,9 +10,11 @@ import { sourcesStore, visibleSources } from '@/data/source-store';
 
 /** macOS already groups an app's windows wherever it lists them, so their titles leave out the app's name */
 const appNameInTitle = !(STUDIO_DESKTOP && navigator.userAgent.includes('Mac'));
+/** Websites conventionally separate the page from the site with a pipe, desktop windows with a dash */
+const appNameSeparator = STUDIO_DESKTOP ? '—' : '|';
 
 /**
- * Title the window after the page and source it shows, ex. `Auto tuning (match_q42 +1) — DogLog Studio`, so open tabs and
+ * Title the window after the page and source it shows, ex. `Auto tuning (match_q42 +1) | DogLog Studio`, so open tabs and
  * windows can be told apart wherever the system lists them
  */
 export function useWindowTitle(): void {
@@ -44,7 +46,7 @@ export function useWindowTitle(): void {
 	const details = page !== undefined && name !== undefined ? `${page} (${name})` : (page ?? name);
 	let title = 'DogLog Studio';
 	if (details !== undefined) {
-		title = appNameInTitle ? `${details} — DogLog Studio` : details;
+		title = appNameInTitle ? `${details} ${appNameSeparator} DogLog Studio` : details;
 	}
 
 	useEffect(() => {
