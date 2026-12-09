@@ -146,7 +146,7 @@ jobs:
         with:
           ref: refs/tags/${{ needs.release-please.outputs.log_formula_tag_name }}
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.22.0
+        uses: voidzero-dev/setup-vp@v1.22.1
         with:
           version-file: packages/log-formula/package.json
           cache: true
@@ -174,7 +174,7 @@ jobs:
         with:
           ref: refs/tags/${{ needs.release-please.outputs.studio_embed_tag_name }}
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.22.0
+        uses: voidzero-dev/setup-vp@v1.22.1
         with:
           version-file: packages/doglog-studio-embed/package.json
           cache: true
