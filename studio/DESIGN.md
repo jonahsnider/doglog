@@ -10,6 +10,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 - Let panels that slide in on touch devices close with a swipe toward their edge using `useSwipeToClose`. For swipe-to-open, use `useSwipeToOpen` on the app chrome and non-pane phone pages. Mark those pages' vertical scroll containers with `data-page-scroll`. On phones, opt in pane surfaces without competing gestures using `usePaneSidebarSwipe`. Leave screen edges to the browser or system, and keep the buttons as an alternative.
 - Put swipes that switch between views on chrome like headers and bars, never on widget content, which keeps its own drags
 - Use `MoreMenu` for standalone `…` buttons and `AppActionMenu` when sharing context-menu entries or customizing the trigger's events, focus, or labels. When opening the menu is the row's primary action, use the row itself as the trigger.
+- Show settings people can see but not change, like a locked dashboard's widget options, as read-only values (`Selector`'s `isReadOnly`) rather than disabled controls, which fade them until they're hard to read
 - Draw trees too big for `TreeList`, which have to be virtualized, like its rows: its compact row, indent, selected and hover fills, chevron, and guide lines (see `src/robot-editor/node-tree-row.tsx`)
 
 ### Keyboard shortcuts

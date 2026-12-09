@@ -401,7 +401,7 @@ A locked dashboard's row SHALL show a lock icon at its end, which unlocks the da
 
 ### Requirement: Editing controls on locked dashboards
 
-A locked dashboard's pane headers and pane context menus MUST leave out commands that edit it, such as split, close, Edit entries, and Change widget. Its Widget options popovers SHALL still open, with their controls disabled except a video widget's video and sync. It MUST NOT show drop targets for entries or panes, MUST NOT let dividers be dragged, and MUST disable Add pane on phones.
+A locked dashboard's pane headers and pane context menus MUST leave out commands that edit it, such as split, close, Edit entries, and Change widget. Its Widget options popovers SHALL still open, showing each option's value without letting it change, except a video widget's video and sync. It MUST NOT show drop targets for entries or panes, MUST NOT let dividers be dragged, and MUST disable Add pane on phones.
 
 #### Scenario: Drag an entry onto a locked dashboard
 

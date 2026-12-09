@@ -25,8 +25,6 @@ import type { OptionMenu, WidgetBinding, WidgetOption, WidgetType } from '@/widg
 /** The Auto choice's value in the controls, no choice has an empty ID */
 const auto = '';
 
-const lockedMessage = 'Unlock the dashboard to change its options';
-
 const styles = stylex.create({
 	// Only disables the controls inside it
 	fieldset: { minWidth: 0, margin: 0, padding: 0, borderWidth: 0 },
@@ -67,7 +65,7 @@ export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange, 
 					<VStack gap={3}>
 						{disabled && (
 							<Text as="p" size="sm" color="secondary">
-								{lockedMessage}.
+								Unlock the dashboard to change its options.
 							</Text>
 						)}
 						{options.map((option) =>
@@ -148,7 +146,9 @@ function OptionControl({
 			onChange(next === auto ? undefined : next);
 		}
 	};
-	if (option.dropdown) {
+	// A locked dashboard shows each choice as a read-only value, which stays legible where a disabled segmented control
+	// fades its unpicked choices
+	if (option.dropdown || disabled) {
 		return (
 			<Selector
 				label={option.label}
@@ -157,22 +157,14 @@ function OptionControl({
 				options={choices.map(({ id, label }) => ({ value: id, label }))}
 				value={value}
 				onChange={change}
-				isDisabled={disabled}
-				disabledMessage={lockedMessage}
+				isReadOnly={disabled}
 			/>
 		);
 	}
 
 	return (
 		<ChoiceField label={option.label}>
-			<SegmentedControl
-				label={option.label}
-				size="sm"
-				value={value}
-				onChange={change}
-				isDisabled={disabled}
-				disabledMessage={lockedMessage}
-			>
+			<SegmentedControl label={option.label} size="sm" value={value} onChange={change}>
 				{choices.map((choice) => (
 					<SegmentedControlItem key={choice.id} value={choice.id} label={choice.label} />
 				))}
@@ -206,11 +198,14 @@ function MenuOptionControl({
 	onChange: (value: string | undefined) => void;
 }) {
 	const label = option.choices.find((choice) => choice.id === value)?.label ?? value;
+	if (disabled) {
+		return (
+			<Selector label={option.label} size="sm" width="100%" options={[{ value, label }]} value={value} isReadOnly />
+		);
+	}
 	return (
 		<ChoiceField label={option.label}>
-			<DropdownMenu
-				button={{ label, width: '100%', size: 'sm', 'aria-label': `${option.label}: ${label}`, isDisabled: disabled }}
-			>
+			<DropdownMenu button={{ label, width: '100%', size: 'sm', 'aria-label': `${option.label}: ${label}` }}>
 				<DropdownMenuRadioGroup
 					label={option.label}
 					value={value}
