@@ -194,7 +194,7 @@ catalogs:
       version: 1.9.0
 
 overrides:
-  '@sentry/bundler-plugins>sentry': 4.6.0
+  '@sentry/bundler-plugins>sentry': 4.7.0
   '@react-three/drei>three-mesh-bvh': 0.10.0
 
 packageExtensionsChecksum: sha256-OxAKNAr6Las4d5pj+Dw/QVb3MWbKIx3U1a12i1ItCTA=
@@ -5691,6 +5691,10 @@ packages:
       webpack:
         optional: true
 
+  '@sentry/cli-sqlite-wasm@0.8.59':
+    resolution: {integrity: sha512-HIRpw5de8VcIpySK4nhkYCQgyGG6uT4LFaSLjExffzNS9Zpm8HJMQj7wzrgku6Y4J2fWFxGJeEE1TmLWpxWXiw==}
+    engines: {node: <22.15}
+
   '@sentry/conventions@0.16.0':
     resolution: {integrity: sha512-fO9PLmHdVURcSPUpWCItWAtgKiMwGdJHbovoSEyLplX5sxs2ugvI4CBPTrkkgqhObnZOD0CnWBKDzSVQYBKEyQ==}
     engines: {node: '>=14'}
@@ -9929,6 +9933,9 @@ packages:
     resolution: {integrity: sha512-zAPCKqMcnqs2nGy6nlkm7JduFseiBJy3EXHGLh+8pFR+TxGCBxxiEN21+UROU5CKwX/f4TlUcYjiM+vs/tsyxw==}
     engines: {node: '>=18'}
 
+  node-sqlite3-wasm@0.8.59:
+    resolution: {integrity: sha512-BsVATSCxLzgpdj6Ey6bZ72MzhkXTCPmb9aVCqyptiwRojo/hzCCoXILoU0SiU7av+iiSyLCTLsCrV96yNUf2/w==}
+
   normalize-path@3.0.0:
     resolution: {integrity: sha512-6eZs5Ls3WtCisHWp9S2GUy8dqkpGi4BVSz3GaqiE6ezub0512ESztXUwUB6C6IKbQkY2Pnb/mD4WYojCRwcwLA==}
     engines: {node: '>=0.10.0'}
@@ -10719,6 +10726,11 @@ packages:
 
   sentry@4.6.0:
     resolution: {integrity: sha512-zAzHofbwH2Z2/hHcuYuf8c84b5dlN4vAusQ311op6M7HR1rul/R+jOt6AJdfKPriDrz8X6ODg0yFrk0j45E2fw==}
+    engines: {node: '>=20.0'}
+    hasBin: true
+
+  sentry@4.7.0:
+    resolution: {integrity: sha512-SrC6H1DDyoFL/Bq5FQv0Bp0eC+pzuFybVeY0T3rsGwekexhZalFrmZDB/Jmig+B2kuvP+trV5zB18/WG4HD78w==}
     engines: {node: '>=20.0'}
     hasBin: true
 
@@ -16472,9 +16484,14 @@ snapshots:
       glob: 14.0.6
       magic-string: 1.4.5
       oxc-parser: 0.152.0
-      sentry: 4.6.0
+      sentry: 4.7.0
     optionalDependencies:
       rollup: 4.68.3
+
+  '@sentry/cli-sqlite-wasm@0.8.59':
+    dependencies:
+      node-sqlite3-wasm: 0.8.59
+    optional: true
 
   '@sentry/conventions@0.16.0': {}
 
@@ -20893,6 +20910,9 @@ snapshots:
 
   node-releases@2.0.64: {}
 
+  node-sqlite3-wasm@0.8.59:
+    optional: true
+
   normalize-path@3.0.0: {}
 
   nostics@1.4.0: {}
@@ -21907,6 +21927,10 @@ snapshots:
   semver@7.8.6: {}
 
   sentry@4.6.0: {}
+
+  sentry@4.7.0:
+    optionalDependencies:
+      '@sentry/cli-sqlite-wasm': 0.8.59
 
   serialize-javascript@7.1.4: {}
 
