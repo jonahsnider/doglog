@@ -1,19 +1,13 @@
-// oxlint-disable max-lines -- Appearance settings and the option cards they share are kept together
 import { Button } from '@astryxdesign/core/Button';
 import { Code } from '@astryxdesign/core/Code';
 import { Field } from '@astryxdesign/core/Field';
 import { HStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
+import { SelectableCard } from '@astryxdesign/core/SelectableCard';
+import { SelectableCardGroup } from '@astryxdesign/core/SelectableCardGroup';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
-import {
-	colorVars,
-	durationVars,
-	radiusVars,
-	spacingVars,
-	typeScaleVars,
-} from '@astryxdesign/core/theme/tokens.stylex';
-import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex';
+import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useSelector } from '@tanstack/react-store';
 import type { ReactNode } from 'react';
@@ -65,47 +59,20 @@ const styles = stylex.create({
 	},
 	card: {
 		display: 'flex',
-		position: 'relative',
 		flexDirection: 'column',
 		gap: spacingVars['--spacing-2'],
-		padding: spacingVars['--spacing-2'],
-		cursor: 'pointer',
 		color: {
 			default: colorVars['--color-text-secondary'],
 			':has(:checked)': colorVars['--color-text-primary'],
 		},
 		fontSize: typeScaleVars['--text-label-size'],
 		textAlign: 'center',
-		backgroundColor: colorVars['--color-background-card'],
-		borderWidth: 1,
-		borderStyle: 'solid',
-		borderColor: {
-			default: colorVars['--color-border'],
-			':hover': colorVars['--color-border-emphasized'],
-			':has(:checked)': colorVars['--color-accent'],
-		},
-		borderRadius: radiusVars['--radius-container'],
-		boxShadow: {
-			default: 'none',
-			':has(:checked)': `inset 0 0 0 1px ${colorVars['--color-accent']}`,
-		},
-		transitionProperty: 'border-color, box-shadow, color',
-		transitionDuration: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
 	},
 	swatches: {
 		display: 'flex',
 		justifyContent: 'center',
 		gap: spacingVars['--spacing-1'],
 		paddingBlock: spacingVars['--spacing-2'],
-	},
-	hiddenInput: {
-		position: 'absolute',
-		width: 1,
-		height: 1,
-		margin: -1,
-		overflow: 'hidden',
-		clipPath: 'inset(50%)',
-		whiteSpace: 'nowrap',
 	},
 });
 
@@ -128,40 +95,48 @@ export function AppearanceSettings() {
 
 	return (
 		<>
-			<CardGroup label="Theme" name="theme" xstyle={styles.themeCards}>
+			<SelectableCardGroup
+				label="Theme"
+				value={theme}
+				onChange={(value) => updateSettings({ theme: themes.find((choice) => choice === value) ?? theme })}
+				controlXstyle={styles.themeCards}
+			>
 				{themes.map((value) => (
-					<OptionCard
-						key={value}
-						name="theme"
-						label={themeLabels[value]}
-						isChecked={theme === value}
-						onCheck={() => updateSettings({ theme: value })}
-					>
+					<SelectableCard key={value} value={value} label={themeLabels[value]} padding={2} xstyle={styles.card}>
 						<ThemeModePreview
 							theme={value}
 							light={themePreviewColors(themePreset, inputs, false, highContrast)}
 							dark={themePreviewColors(themePreset, inputs, true, highContrast)}
 						/>
-					</OptionCard>
+						{themeLabels[value]}
+					</SelectableCard>
 				))}
-			</CardGroup>
+			</SelectableCardGroup>
 
-			<CardGroup label="Theme color" name="theme-preset" xstyle={styles.presetCards}>
+			<SelectableCardGroup
+				label="Theme color"
+				value={themePreset}
+				onChange={(value) =>
+					updateSettings({ themePreset: themePresets.find((choice) => choice === value) ?? themePreset })
+				}
+				controlXstyle={styles.presetCards}
+			>
 				{themePresets.map((value) => (
-					<OptionCard
+					<SelectableCard
 						key={value}
-						name="theme-preset"
+						value={value}
 						label={themePresetLabels[value](teamNumber)}
-						isChecked={themePreset === value}
-						onCheck={() => updateSettings({ themePreset: value })}
+						padding={2}
+						xstyle={styles.card}
 					>
 						<span {...stylex.props(styles.swatches)}>
 							<ThemeSwatch colors={themePreviewColors(value, inputs, false, highContrast)} />
 							<ThemeSwatch colors={themePreviewColors(value, inputs, true, highContrast)} />
 						</span>
-					</OptionCard>
+						{themePresetLabels[value](teamNumber)}
+					</SelectableCard>
 				))}
-			</CardGroup>
+			</SelectableCardGroup>
 
 			{themePreset === 'frc-colors' && <FrcColorsStatus />}
 
@@ -220,52 +195,6 @@ function FrcColorsStatus() {
 		<Text type="supporting" color="secondary" role="status">
 			{status}
 		</Text>
-	);
-}
-
-/**
- * Choices shown as cards with a preview, which Astryx has no single-choice component for. Each card is a native radio,
- * so the group gets arrow key navigation and one tab stop.
- */
-function CardGroup({
-	label,
-	name,
-	xstyle,
-	children,
-}: {
-	label: string;
-	name: string;
-	xstyle: stylex.StyleXStyles;
-	children: ReactNode;
-}) {
-	return (
-		<Field label={label} inputID={name} labelID={`${name}-label`} isGroupLabel>
-			<div role="radiogroup" aria-labelledby={`${name}-label`} {...stylex.props(xstyle)}>
-				{children}
-			</div>
-		</Field>
-	);
-}
-
-function OptionCard({
-	name,
-	label,
-	isChecked,
-	onCheck,
-	children,
-}: {
-	name: string;
-	label: string;
-	isChecked: boolean;
-	onCheck: () => void;
-	children: ReactNode;
-}) {
-	return (
-		<label {...focusOutlineProps.focusWithin(styles.card)}>
-			<input type="radio" name={name} checked={isChecked} onChange={onCheck} {...stylex.props(styles.hiddenInput)} />
-			{children}
-			{label}
-		</label>
 	);
 }
 
