@@ -255,8 +255,8 @@ importers:
         specifier: 1.51.1
         version: 1.51.1(react@19.3.1)
       convex-helpers:
-        specifier: 0.1.138
-        version: 0.1.138(@standard-schema/spec@1.1.0)(convex@1.51.1(react@19.3.1))(hono@5.0.0)(prettier@3.10.2)(react@19.3.1)(typescript@7.1.0-dev.20261202.1)(zod@4.6.7)
+        specifier: 0.1.139
+        version: 0.1.139(@standard-schema/spec@1.1.0)(convex@1.51.1(react@19.3.1))(hono@5.0.0)(prettier@3.10.2)(react@19.3.1)(typescript@7.1.0-dev.20261202.1)(zod@4.6.7)
       fetch-extras:
         specifier: 3.2.1
         version: 3.2.1
@@ -7589,8 +7589,8 @@ packages:
   convert@8.2.1:
     resolution: {integrity: sha512-3crshRmSB+TVs0B66s7ud9CJnDoi4ks9sBwdnjrRkYgFvUo+cByW5TFQlTGq11cGOO5TWdJra6zcch69h9I5dA==}
 
-  convex-helpers@0.1.138:
-    resolution: {integrity: sha512-tNbionLH90yhyB0OyvaKqLayBYGHKucSlaBOjPmRm4SBPHIlQpEO376M4JrXVYzn1/90OTljP9rWzKvBIWpRWg==}
+  convex-helpers@0.1.139:
+    resolution: {integrity: sha512-z+5nwqR5l8n8siCTFVC+Wii9RkPRHZJhePu+I0EsKrFeyqjgIr7yT+S/q9df5Bcyg6W1avEjfqtuR3Q+ygg2Jg==}
     hasBin: true
     peerDependencies:
       '@standard-schema/spec': ^1.0.0
@@ -13930,7 +13930,7 @@ snapshots:
   '@convex-dev/batch-worker@0.3.6(@standard-schema/spec@1.1.0)(convex@1.51.1(react@19.3.1))(hono@5.0.0)(prettier@3.10.2)(react@19.3.1)(typescript@7.1.0-dev.20261202.1)(zod@4.6.7)':
     dependencies:
       convex: 1.51.1(react@19.3.1)
-      convex-helpers: 0.1.138(@standard-schema/spec@1.1.0)(convex@1.51.1(react@19.3.1))(hono@5.0.0)(prettier@3.10.2)(react@19.3.1)(typescript@7.1.0-dev.20261202.1)(zod@4.6.7)
+      convex-helpers: 0.1.139(@standard-schema/spec@1.1.0)(convex@1.51.1(react@19.3.1))(hono@5.0.0)(prettier@3.10.2)(react@19.3.1)(typescript@7.1.0-dev.20261202.1)(zod@4.6.7)
     transitivePeerDependencies:
       - '@standard-schema/spec'
       - hono
@@ -18490,7 +18490,7 @@ snapshots:
 
   convert@8.2.1: {}
 
-  convex-helpers@0.1.138(@standard-schema/spec@1.1.0)(convex@1.51.1(react@19.3.1))(hono@5.0.0)(prettier@3.10.2)(react@19.3.1)(typescript@7.1.0-dev.20261202.1)(zod@4.6.7):
+  convex-helpers@0.1.139(@standard-schema/spec@1.1.0)(convex@1.51.1(react@19.3.1))(hono@5.0.0)(prettier@3.10.2)(react@19.3.1)(typescript@7.1.0-dev.20261202.1)(zod@4.6.7):
     dependencies:
       convex: 1.51.1(react@19.3.1)
     optionalDependencies:
