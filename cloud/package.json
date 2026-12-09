@@ -16,7 +16,7 @@
 		"convex": "1.51.1",
 		"convex-helpers": "0.1.138",
 		"fetch-extras": "3.2.1",
-		"hono": "4.13.24",
+		"hono": "5.0.0",
 		"zod": "4.6.7"
 	},
 	"devDependencies": {

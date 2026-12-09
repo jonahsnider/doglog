@@ -23,6 +23,12 @@
 			"matchUpdateTypes": ["digest", "patch", "minor", "major"]
 		},
 		{
+			"description": "The Worker's middleware runs in Void's Hono app, so it stays on the Hono major Void depends on",
+			"matchFileNames": ["cloud/worker/package.json"],
+			"matchPackageNames": ["hono"],
+			"allowedVersions": "<5"
+		},
+		{
 			"groupName": "windows-rs",
 			"matchSourceUrls": ["https://github.com/microsoft/windows-rs", "https://github.com/wravery/webview2-rs"]
 		}
