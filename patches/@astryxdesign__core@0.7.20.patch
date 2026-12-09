@@ -1,8 +1,8 @@
 diff --git a/dist/ContextMenu/ContextMenu.js b/dist/ContextMenu/ContextMenu.js
-index 024963e9c94357452abc2ca12732240752fdb1a6..89fb241b1d2800d6c21ce33c47b7f5eca0d2e5e2 100644
+index 64934b3eeed7f52f94e5450064e1c3f432311de7..aadfd9cbd43a6abfe9ade662fb6599df46cc8a0c 100644
 --- a/dist/ContextMenu/ContextMenu.js
 +++ b/dist/ContextMenu/ContextMenu.js
-@@ -627,7 +627,14 @@ export function ContextMenu({
+@@ -614,7 +614,14 @@ export function ContextMenu({
      onKeyDown: listKeyDown,
      onContextMenu: e => e.preventDefault(),
      ...menuPress.menuProps,
@@ -19,7 +19,7 @@ index 024963e9c94357452abc2ca12732240752fdb1a6..89fb241b1d2800d6c21ce33c47b7f5ec
        value: contextValue,
        children: /*#__PURE__*/_jsx(DropdownMenuRootOpenContext, {
 diff --git a/dist/DropdownMenu/DropdownMenuSubMenu.js b/dist/DropdownMenu/DropdownMenuSubMenu.js
-index 787ee03ad7b76f23f72dab93e57a79cb6cb0ba6b..362f3d6cf24f544e981fafb7bf1b9dff413c76f5 100644
+index 9e87721b9bc5a5a219802861dadf593d4fcc94c2..074f6153fd698af8f9836fec4a4b1afb236bc9fc 100644
 --- a/dist/DropdownMenu/DropdownMenuSubMenu.js
 +++ b/dist/DropdownMenu/DropdownMenuSubMenu.js
 @@ -93,6 +93,26 @@ registerEnglishFallback(english);
@@ -49,7 +49,7 @@ index 787ee03ad7b76f23f72dab93e57a79cb6cb0ba6b..362f3d6cf24f544e981fafb7bf1b9dff
  const triggerStyles = {
    root: {
      kB7OPa: "x9f619",
-@@ -1132,12 +1152,14 @@ export function DropdownMenuSubMenu(props) {
+@@ -1108,12 +1128,14 @@ export function DropdownMenuSubMenu(props) {
        ...mergeProps(themeProps('dropdown-menu', {
          presentation: 'popover'
        }), stylex.props(flyoutStyles.menu, surfaceEdgeStyles.edgeKeepingFocus, hasOverflow ? flyoutStyles.touchPanYPinchZoom : flyoutStyles.touchPinchZoom, hasOverflow && flyoutStyles.scrollable, layerAnimations.end)),
@@ -111,10 +111,10 @@ index 345512b668de30ddca3c26e79b44f590c0070634..da13640c19e39f15e9bb9af2f3b121b6
        if (triggerRef.current === el) {
          triggerRef.current = null;
 diff --git a/dist/hooks/anchoredHint.js b/dist/hooks/anchoredHint.js
-index cd684ca205385ffaf17f2bc3b988b067e236c347..3c8e006313b653b56c09dd2118c99f8a253c058b 100644
+index 4ced007b6a09692396bd8c5d0835534932c3cad7..15f29fd2ead36d82111370444436dfcf03fca719 100644
 --- a/dist/hooks/anchoredHint.js
 +++ b/dist/hooks/anchoredHint.js
-@@ -63,6 +63,12 @@ const styles = {
+@@ -75,6 +75,12 @@ const styles = {
    }
  };
  
@@ -265,10 +265,10 @@ index c6b43650503f4d7f0266a19eb1f0d8511e54b197..224ed8a55d9cfe0ab54abda987d3ce79
      if (dismissAfterMs != null) {
        timeoutRef.current = setTimeout(() => {
 diff --git a/dist/theme/generateThemeRules.js b/dist/theme/generateThemeRules.js
-index 471ad4f255f6f6ef4b97afd8ee5d65eaa65b6ada..eb4ab0292f09cf6fcaa0780c2bf7b8e9fe1a9337 100644
+index f78cdd384e4d050f21245c14d75ecb354f53f6d5..64f96edbf358ccb91eaa808e624231aa3595dc59 100644
 --- a/dist/theme/generateThemeRules.js
 +++ b/dist/theme/generateThemeRules.js
-@@ -1153,7 +1153,7 @@ function expandComponentDeclarations(component, props, resetInheritedPaddingSpec
+@@ -1150,7 +1150,7 @@ function expandComponentDeclarations(component, props, resetInheritedPaddingSpec
   * sit below all component styles in the cascade.
   */
  function generateProseRules(val, parts) {
@@ -277,7 +277,7 @@ index 471ad4f255f6f6ef4b97afd8ee5d65eaa65b6ada..eb4ab0292f09cf6fcaa0780c2bf7b8e9
      font-family: var(--font-family-heading);
      color: var(--color-text-primary);
    }`);
-@@ -1177,7 +1177,7 @@ function generateProseRules(val, parts) {
+@@ -1174,7 +1174,7 @@ function generateProseRules(val, parts) {
      line-height: ${val('--text-supporting-leading')};
      color: var(--color-text-secondary);
    }`);
@@ -287,10 +287,10 @@ index 471ad4f255f6f6ef4b97afd8ee5d65eaa65b6ada..eb4ab0292f09cf6fcaa0780c2bf7b8e9
      font-size: ${val('--text-code-size')};
      line-height: ${val('--text-code-leading')};
 diff --git a/src/ContextMenu/ContextMenu.tsx b/src/ContextMenu/ContextMenu.tsx
-index d1ecf6113690186c62f3d4dd18372f8db7071a40..e59ca07b9ca38a8bbd0d6f13ad7b804a70eec369 100644
+index 9702c109fb084982351e9038a04d268a0af653d0..b71fd55bd1d5fdb1467efbf602bec3b9361e0d27 100644
 --- a/src/ContextMenu/ContextMenu.tsx
 +++ b/src/ContextMenu/ContextMenu.tsx
-@@ -856,7 +856,12 @@ export function ContextMenu({
+@@ -839,7 +839,12 @@ export function ContextMenu({
            xstyle,
          ),
          className,
@@ -305,7 +305,7 @@ index d1ecf6113690186c62f3d4dd18372f8db7071a40..e59ca07b9ca38a8bbd0d6f13ad7b804a
        <DropdownMenuContext value={contextValue}>
          <DropdownMenuRootOpenContext value={isOpen}>
 diff --git a/src/DropdownMenu/DropdownMenuSubMenu.tsx b/src/DropdownMenu/DropdownMenuSubMenu.tsx
-index 65151bf32a58e17bfebd7ad8aeafcbf8898eaffb..5544a904b52866d04d88ba7c3ece059ab4f1b521 100644
+index c61af1f1ab2230a5b24536baad789e792c31abd3..b8aa55998cafe365dfe8bc94be1c86be51034873 100644
 --- a/src/DropdownMenu/DropdownMenuSubMenu.tsx
 +++ b/src/DropdownMenu/DropdownMenuSubMenu.tsx
 @@ -144,6 +144,27 @@ const MENU_BLOCK_CAP = '300px';
@@ -336,7 +336,7 @@ index 65151bf32a58e17bfebd7ad8aeafcbf8898eaffb..5544a904b52866d04d88ba7c3ece059a
  const triggerStyles = stylex.create({
    root: {
      boxSizing: 'border-box',
-@@ -1521,15 +1542,15 @@ export function DropdownMenuSubMenu(
+@@ -1493,15 +1514,15 @@ export function DropdownMenuSubMenu(
                        hasOverflow && flyoutStyles.scrollable,
                        layerAnimations.end,
                      ),
@@ -399,10 +399,10 @@ index f545fe4dd485ecc34e04c268ab55e086a4c25c4e..629d168f2921b6d0fc23fa9a0f4eb27c
          if (triggerRef.current === el) {
            triggerRef.current = null;
 diff --git a/src/hooks/anchoredHint.tsx b/src/hooks/anchoredHint.tsx
-index 43bde154019e190fed2e9a47ea1ffbbc4f9fe483..04b041e1d316c5d61dee273028b4b9bda6631e97 100644
+index d209bac0fa25935f325ab501343ec14b9c35a45f..d863c0877f62f1203d62f10f5d1e13c308d89115 100644
 --- a/src/hooks/anchoredHint.tsx
 +++ b/src/hooks/anchoredHint.tsx
-@@ -85,6 +85,12 @@ const styles = stylex.create({
+@@ -105,6 +105,12 @@ const styles = stylex.create({
    },
  });
  
@@ -693,7 +693,7 @@ index 205c9c4b2aad4fcd724b25c01646204655023566..00568b1dd5c943e50e7285c7153d86a0
      color: var(--color-text-secondary, light-dark(#445564, #B0B5BB));
    }
 diff --git a/src/theme/generateThemeRules.ts b/src/theme/generateThemeRules.ts
-index fbdf4f95fb7a84368593fcb8a04a1ad648581097..b5b3a303c576ee2f760324a961646f8ea5fc74aa 100644
+index 9d7f469684d22750b1e86f037be0861dcdfcd6ef..35995c7f6bb2ee14f6ed5ad83e09a18f00e898e2 100644
 --- a/src/theme/generateThemeRules.ts
 +++ b/src/theme/generateThemeRules.ts
 @@ -1633,7 +1633,7 @@ function generateProseRules(
