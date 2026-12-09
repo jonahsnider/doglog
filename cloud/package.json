@@ -14,7 +14,7 @@
 		"@convex-dev/auth": "2.1.0",
 		"@hono/zod-openapi": "1.6.4",
 		"convex": "1.51.1",
-		"convex-helpers": "0.1.138",
+		"convex-helpers": "0.1.139",
 		"fetch-extras": "3.2.1",
 		"hono": "5.0.0",
 		"zod": "4.6.7"
