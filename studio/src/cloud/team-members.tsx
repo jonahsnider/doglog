@@ -1,3 +1,4 @@
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { ListItem } from '@astryxdesign/core/List';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Text } from '@astryxdesign/core/Text';
@@ -17,6 +18,8 @@ const styles = stylex.create({
 	// Sits on the text's line, so a placeholder row is as tall as a loaded one
 	line: { display: 'inline-block', verticalAlign: 'middle' },
 });
+
+const listFormat = new Intl.ListFormat('en', { type: 'conjunction' });
 
 const placeholderWidths = ['9em', '7em', '11em'];
 
@@ -76,9 +79,7 @@ function removeDescription(hasStorage: boolean): string {
 function MemberOptions({ roster, member }: { roster: Roster; member: Roster['members'][number] }) {
 	const promote = useMutation(api.teams.promote);
 	const demote = useMutation(api.teams.demote);
-	const removeMember = useMutation(api.teams.removeMember);
 	const [confirming, setConfirming] = useState<'promote' | 'demote' | 'remove'>();
-	const hasStorage = (useQuery(api.storage.get) ?? null) !== null;
 
 	const name = member.displayName ?? 'Unnamed account';
 	const items: MenuAction[] = [];
@@ -122,16 +123,64 @@ function MemberOptions({ roster, member }: { roster: Roster; member: Roster['mem
 				failureMessage="Couldn’t change the team role. Try again."
 				onConfirm={() => demote({ membershipId: member.id })}
 			/>
-			<ConfirmCloudDialog
+			<RemoveMemberDialog
+				member={member}
+				name={name}
 				open={confirming === 'remove'}
 				onOpenChange={() => setConfirming(undefined)}
-				label="Remove"
-				title={`Remove ${name} from the team?`}
-				description={removeDescription(hasStorage)}
-				failureMessage="Couldn’t remove the member. Try again."
-				destructive
-				onConfirm={() => removeMember({ membershipId: member.id })}
 			/>
 		</>
+	);
+}
+
+function RemoveMemberDialog({
+	member,
+	name,
+	open,
+	onOpenChange,
+}: {
+	member: Roster['members'][number];
+	name: string;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}) {
+	const removeMember = useMutation(api.teams.removeMember);
+	const hasStorage = (useQuery(api.storage.get) ?? null) !== null;
+	// Team connections outlive the admin who made them, see the cloud-mcp spec
+	const teamAgents = (useQuery(api.agents.list) ?? []).filter(
+		(connection) => connection.kind === 'team' && connection.membershipId === member.id,
+	);
+	const [disconnectAgents, setDisconnectAgents] = useState(false);
+	// Unchecked each time it opens
+	const [wasOpen, setWasOpen] = useState(open);
+	if (open !== wasOpen) {
+		setWasOpen(open);
+		if (open) {
+			setDisconnectAgents(false);
+		}
+	}
+
+	return (
+		<ConfirmCloudDialog
+			open={open}
+			onOpenChange={onOpenChange}
+			label="Remove"
+			title={`Remove ${name} from the team?`}
+			description={removeDescription(hasStorage)}
+			failureMessage="Couldn’t remove the member. Try again."
+			destructive
+			onConfirm={() =>
+				removeMember({ membershipId: member.id, disconnectAgents: teamAgents.length > 0 && disconnectAgents })
+			}
+		>
+			{teamAgents.length > 0 ? (
+				<CheckboxInput
+					label={`Also disconnect ${listFormat.format(teamAgents.map((connection) => connection.clientName))}`}
+					description="Otherwise, shared agents they added keep working."
+					value={disconnectAgents}
+					onChange={setDisconnectAgents}
+				/>
+			) : undefined}
+		</ConfirmCloudDialog>
 	);
 }

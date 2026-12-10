@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CloudRouteImport } from './routes/cloud'
+import { Route as ConnectAgentRouteImport } from './routes/connect-agent'
 import { Route as DesktopSignInRouteImport } from './routes/desktop-sign-in'
 import { Route as OpenRouteImport } from './routes/open'
 import { Route as RobotEditorRouteImport } from './routes/robot-editor'
@@ -31,6 +32,11 @@ const IndexRoute = IndexRouteImport.update({
 const CloudRoute = CloudRouteImport.update({
   id: '/cloud',
   path: '/cloud',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConnectAgentRoute = ConnectAgentRouteImport.update({
+  id: '/connect-agent',
+  path: '/connect-agent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DesktopSignInRoute = DesktopSignInRouteImport.update({
@@ -92,6 +98,7 @@ const SharedDashboardIdRoute = SharedDashboardIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/cloud': typeof CloudRoute
+  '/connect-agent': typeof ConnectAgentRoute
   '/desktop-sign-in': typeof DesktopSignInRoute
   '/open': typeof OpenRoute
   '/robot-editor': typeof RobotEditorRoute
@@ -107,6 +114,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/cloud': typeof CloudRoute
+  '/connect-agent': typeof ConnectAgentRoute
   '/desktop-sign-in': typeof DesktopSignInRoute
   '/open': typeof OpenRoute
   '/robot-editor': typeof RobotEditorRoute
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/cloud': typeof CloudRoute
+  '/connect-agent': typeof ConnectAgentRoute
   '/desktop-sign-in': typeof DesktopSignInRoute
   '/open': typeof OpenRoute
   '/robot-editor': typeof RobotEditorRoute
@@ -140,6 +149,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/cloud'
+    | '/connect-agent'
     | '/desktop-sign-in'
     | '/open'
     | '/robot-editor'
@@ -155,6 +165,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/cloud'
+    | '/connect-agent'
     | '/desktop-sign-in'
     | '/open'
     | '/robot-editor'
@@ -170,6 +181,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/cloud'
+    | '/connect-agent'
     | '/desktop-sign-in'
     | '/open'
     | '/robot-editor'
@@ -186,6 +198,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CloudRoute: typeof CloudRoute
+  ConnectAgentRoute: typeof ConnectAgentRoute
   DesktopSignInRoute: typeof DesktopSignInRoute
   OpenRoute: typeof OpenRoute
   RobotEditorRoute: typeof RobotEditorRoute
@@ -213,6 +226,13 @@ declare module '@tanstack/react-router' {
       path: '/cloud'
       fullPath: '/cloud'
       preLoaderRoute: typeof CloudRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/connect-agent': {
+      id: '/connect-agent'
+      path: '/connect-agent'
+      fullPath: '/connect-agent'
+      preLoaderRoute: typeof ConnectAgentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/desktop-sign-in': {
@@ -298,6 +318,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CloudRoute: CloudRoute,
+  ConnectAgentRoute: ConnectAgentRoute,
   DesktopSignInRoute: DesktopSignInRoute,
   OpenRoute: OpenRoute,
   RobotEditorRoute: RobotEditorRoute,

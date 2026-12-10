@@ -13,6 +13,7 @@ import * as stylex from '@stylexjs/stylex';
 import { cloudAccountStore, teamDefaultsStore } from '@/cloud/session';
 import { aboutDialogOpen } from '@/components/about-dialog-handle';
 import { CliField } from '@/components/cli-field';
+import { CloudAgentsField } from '@/components/cloud-agents-field';
 import { UtilityPage, UtilityPageSection } from '@/components/utility-page';
 import { studioCommit } from '@/lib/build-info';
 import { getRobotHost } from '@/robot-target';
@@ -165,6 +166,7 @@ function Settings() {
 							/>
 						)}
 						<CliField />
+						<CloudAgentsField />
 					</UtilityPageSection>
 
 					<Divider />

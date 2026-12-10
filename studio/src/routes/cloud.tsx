@@ -18,6 +18,7 @@ import Trash2Icon from 'lucide-react/icons/trash-2';
 import { type SubmitEvent, useState } from 'react';
 import { PasteLink, SecretFromLink } from '@/cloud/add-device';
 import { ConfirmCloudAction } from '@/cloud/confirm-cloud-action';
+import { ConnectedAgents } from '@/cloud/connected-agents';
 import { InviteLink } from '@/cloud/invite-link';
 import { JoinTeam } from '@/cloud/join-team';
 import { CloudSignIn, displayNameMaxLength } from '@/cloud/sign-in';
@@ -99,6 +100,7 @@ function SignedIn({ team }: { team: Team }) {
 				<TeamPanel team={team} invite={invite} />
 				{team && <TeamEncryption team={team} />}
 				{team && <TeamMembers memberCount={team.memberCount} />}
+				{team && <ConnectedAgents />}
 				{STUDIO_DESKTOP && <PasteLink />}
 			</UtilityPageSection>
 

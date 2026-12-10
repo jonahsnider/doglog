@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Let AI agents control a running Studio so they can build dashboards for users. Agents see what's in a data source and how dashboards look, but never get its values as data: analyzing data is the job of wpilog-parser and its skill, not Studio.
+Let AI agents control a running Studio so they can build dashboards for users. Agents see what's in a data source and how dashboards look, but never get its values as data: analyzing data is the job of wpilog-parser and its skill, not Studio. Agents work with a Cloud team's data without Studio open through Cloud's hosted MCP server instead (see the cloud-mcp spec).
 
 ## Requirements
 
@@ -385,7 +385,7 @@ Studio SHALL give agents short instructions as the MCP server's instructions, wh
 
 ### Requirement: MCP config in Settings
 
-Settings SHALL show the MCP server config so the user can add it to other agents by hand. Settings MUST show neither the config nor the agent buttons until the `doglog` command is installed for that copy of Studio.
+Settings SHALL show the MCP server config so the user can add it to other agents by hand. Settings MUST show neither the config nor the agent buttons until the `doglog` command is installed for that copy of Studio. Settings shows the hosted MCP server separately (see the cloud-mcp spec).
 
 #### Scenario: Agent without an installer
 
