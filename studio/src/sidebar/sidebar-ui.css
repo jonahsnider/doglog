@@ -72,14 +72,18 @@
 
 /*
  * Leaves room for the action at the end of the row, or `--menu-action-space` for rows with more than one. On devices with
- * hover, the label uses that room until the action or a badge shows, like a browser's tabs. `:where` keeps it below the
- * rail's square, which hides the action.
+ * hover, the label uses that room until the action, a badge, or the open dashboard's lock shows, like a browser's tabs.
+ * `:where` keeps it below the rail's square, which hides them.
  */
 :where(
 		[data-sidebar='menu-item']:has([data-sidebar='menu-action']):is(
 				:hover,
 				:focus-within,
-				:has([data-sidebar='menu-action'] [aria-expanded='true'], [data-sidebar='menu-badge']:not(:empty))
+				:has(
+					[data-sidebar='menu-action'] [aria-expanded='true'],
+					[data-sidebar='menu-badge']:not(:empty),
+					[data-sidebar='menu-lock'][data-active]
+				)
 			)
 	)
 	[data-sidebar='menu-button'] {
@@ -135,9 +139,6 @@
 [data-sidebar='menu-item']:has([data-sidebar='menu-lock'][data-active]) {
 	--menu-action-space: calc(var(--spacing-8) + var(--size-element-sm));
 
-	& [data-sidebar='menu-button'] {
-		padding-inline-end: var(--menu-action-space);
-	}
 	& [data-sidebar='menu-badge'] {
 		inset-inline-end: calc(var(--spacing-1) + var(--size-element-sm));
 	}
