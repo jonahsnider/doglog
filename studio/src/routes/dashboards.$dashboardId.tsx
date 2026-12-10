@@ -39,6 +39,7 @@ const styles = stylex.create({
 	fill: { height: '100%' },
 	movingPane: { pointerEvents: 'none' },
 	column: { display: 'flex', flexDirection: 'column', height: '100%' },
+	previewTimeline: { display: 'contents' },
 	capture: {
 		display: 'flex',
 		flex: 1,
@@ -237,9 +238,14 @@ function PanesColumn({ dashboard, dashboards }: { dashboard: Dashboard; dashboar
 						))}
 					<DashboardSplitZones dashboard={dashboard} />
 				</section>
-				{exporting && <TimelineBar />}
+				{/* Slides in as the window's timeline slides out, see `RootLayout`. Styled like a capture until it's gone. */}
+				{STUDIO_DESKTOP && (
+					<div data-capturing="" {...stylex.props(styles.previewTimeline)}>
+						<TimelineBar hidden={!exporting} />
+					</div>
+				)}
 			</div>
-			{STUDIO_DESKTOP && exporting && <VideoExportBar />}
+			{STUDIO_DESKTOP && <VideoExportBar dashboard={dashboard} />}
 		</div>
 	);
 }

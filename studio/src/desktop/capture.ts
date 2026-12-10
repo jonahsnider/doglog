@@ -231,8 +231,8 @@ export async function saveVideo(
 	try {
 		// The video's own controls and any popups stay out of its frames, see the `saving-video` variant
 		root.dataset['savingVideo'] = '';
-		// Video export mode may have just opened, which changes the dashboard's size
-		await afterPaint();
+		// Video export mode may have just opened, which resizes the dashboard as its bars slide in
+		await layoutSettled(target);
 		const area = captureArea(target);
 		frame.set(area);
 		const rect = toRect(area.bounds);
@@ -261,6 +261,25 @@ export async function saveVideo(
 		frame.set(undefined);
 		capturing = false;
 	}
+}
+
+/** Let the webview paint `target`, then wait until it and its children stop changing size */
+async function layoutSettled(target: Element): Promise<void> {
+	const sizes = () =>
+		[target, ...target.children]
+			.map((element) => {
+				const { width, height } = element.getBoundingClientRect();
+				return `${width}x${height}`;
+			})
+			.join(' ');
+	let before: string;
+	let after = sizes();
+	do {
+		before = after;
+		// oxlint-disable-next-line no-await-in-loop -- Each check needs a fresh paint.
+		await afterPaint();
+		after = sizes();
+	} while (after !== before);
 }
 
 /** Let the webview paint `target`, then wait for its visible widgets to finish loading */

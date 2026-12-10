@@ -215,8 +215,11 @@ function TimelineControls({
 	);
 }
 
-/** Playback controls and scrubber for the global time cursor, shown while a source is active */
-export function TimelineBar() {
+/**
+ * Playback controls and scrubber for the global time cursor, shown while a source is active. Slides out when `hidden`,
+ * ex. while video export mode shows its own timeline.
+ */
+export function TimelineBar({ hidden = false }: { hidden?: boolean }) {
 	const source = useSource();
 	// Pass this in so the exiting controls still show the last range after the source clears it, see
 	// `useTimelineBarState()` for the cursor
@@ -232,8 +235,9 @@ export function TimelineBar() {
 
 	return (
 		<LazyMotion features={domAnimation} strict>
-			<AnimatePresence initial={false}>
-				{source && (
+			{/* Tells the exiting bar whether it was hidden, see its `exit` variant */}
+			<AnimatePresence initial={false} custom={hidden}>
+				{source && !hidden && (
 					<m.div
 						// The peeking sidebar stops above it, see `app-sidebar.css`
 						data-timeline-bar=""
@@ -243,8 +247,12 @@ export function TimelineBar() {
 						initial={{ height: 0 }}
 						// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Makes room for the bar as it slides in
 						animate={{ height: 'auto', transition: enter }}
-						// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Returns space to the panes as the bar slides out
-						exit={{ height: 0, transition: exit }}
+						variants={{
+							// A hidden bar trades places with bars sliding in, so it moves with them and the panes resize smoothly
+							// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Returns space to the panes as the bar slides out
+							exit: (wasHidden: boolean) => ({ height: 0, transition: wasHidden ? enter : exit }),
+						}}
+						exit="exit"
 					>
 						{loading ? (
 							<LogProgress id={source.id} fileName={source.fileName} cancelable={source.cancelable} />

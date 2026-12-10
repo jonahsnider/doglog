@@ -92,13 +92,13 @@ function SidebarSlot({
 }
 
 /** The timeline bar, which embeds only show when the host page turns it on */
-function BottomBar() {
+function BottomBar({ hidden }: { hidden: boolean }) {
 	if (!useEmbedParts().timelineBar) {
 		return null;
 	}
 	return (
 		<>
-			<TimelineBar />
+			<TimelineBar hidden={hidden} />
 			<div {...stylex.props(styles.bottomSafeArea)} />
 		</>
 	);
@@ -245,7 +245,8 @@ function RootLayout() {
 									<Outlet />
 								</main>
 							</div>
-							{dashboard && !exporting && <BottomBar />}
+							{/* Slides out while video export mode slides in its own timeline, see `PanesColumn` */}
+							{dashboard && <BottomBar hidden={exporting} />}
 						</div>
 					</DragProvider>
 					<AppDialogs />

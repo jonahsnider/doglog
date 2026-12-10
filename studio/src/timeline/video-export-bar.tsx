@@ -9,23 +9,28 @@ import { HStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 import { colorVars, spacingVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import { AnimatePresence, domAnimation, LazyMotion, m, useIsPresent } from 'motion/react';
 import { TooltipLabel } from '@/components/tooltip-label';
-import { useTimeRange } from '@/data/data-store';
+import { type TimeRange, useTimeRange } from '@/data/data-store';
 import { cancelSaving, exitVideoExport, exportVideo, setVideoRangeEdge, useVideoExport } from '@/desktop/video-export';
+import { duration, easing, useMotionTransition } from '@/lib/motion';
 import { formatDuration } from '@/timeline/format-time';
-import { formatTime, togglePlayback, useVideoRange, useTimeline } from '@/timeline/timeline';
+import { formatTime, togglePlayback, usePlaying, useVideoRange } from '@/timeline/timeline';
 import { ThemedProgressBar } from '@/timeline/themed-progress-bar';
 import { TimeField } from '@/timeline/time-field';
-import { useDashboards } from '@/dashboards/dashboards';
+import type { Dashboard } from '@/dashboards/dashboards';
 import { panes, type PaneNode } from '@doglog/dashboards/panes/layout';
 import { pickedOption } from '@doglog/dashboards/widgets/options';
 import { parseVideo } from '@/widgets/video/source';
 import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
 
 const styles = stylex.create({
+	bar: {
+		flexShrink: 0,
+		overflow: 'clip',
+	},
 	toolbar: {
 		display: 'flex',
-		flexShrink: 0,
 		alignItems: 'center',
 		gap: spacingVars['--spacing-3'],
 		// Same as the timeline bar above it, which also gives Monte room to ski on the progress bar
@@ -105,41 +110,83 @@ function VideoRangeField({
 	);
 }
 
-/** Video export mode's controls, under the timeline and outside the video's frame */
-export function VideoExportBar() {
+/**
+ * Video export mode's controls for `dashboard`, under the timeline and outside the video's frame. Slides in with the
+ * timeline while video export mode is open.
+ */
+export function VideoExportBar({ dashboard }: { dashboard: Dashboard }) {
 	const videoExport = useVideoExport();
 	const videoRange = useVideoRange();
 	const range = useTimeRange();
-	const { playback } = useTimeline();
-	const saving = videoExport?.saving;
-	const dashboards = useDashboards();
-	const youTube = hasYouTubeVideo(dashboards.find((dashboard) => dashboard.id === videoExport?.dashboardId)?.layout);
+	const paused = !usePlaying();
+	// Trades places with the window's timeline both ways, so it leaves as that one arrives, see `TimelineBar`
+	const transition = useMotionTransition({ duration: duration.medium, ease: easing.entrance });
+
+	return (
+		<LazyMotion features={domAnimation} strict>
+			<AnimatePresence initial={false}>
+				{videoExport?.dashboardId === dashboard.id && videoRange && range && (
+					<m.div
+						{...stylex.props(styles.bar)}
+						// Like the timeline bar, the panes resize as its fixed-height contents slide past the bottom edge
+						// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Makes room for the bar as it slides in
+						initial={{ height: 0 }}
+						// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Makes room for the bar as it slides in
+						animate={{ height: 'auto', transition }}
+						// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Returns space to the panes as the bar slides out
+						exit={{ height: 0, transition }}
+					>
+						{/* Its props keep the last range and playback while it slides out, after video export mode restores them */}
+						<VideoExportControls
+							paused={paused}
+							saving={videoExport.saving}
+							youTube={hasYouTubeVideo(dashboard.layout)}
+							videoRange={videoRange}
+							range={range}
+						/>
+					</m.div>
+				)}
+			</AnimatePresence>
+		</LazyMotion>
+	);
+}
+
+function VideoExportControls({
+	paused,
+	saving,
+	youTube,
+	videoRange,
+	range,
+}: {
+	paused: boolean;
+	saving: number | undefined;
+	youTube: boolean;
+	videoRange: TimeRange;
+	range: TimeRange;
+}) {
+	const present = useIsPresent();
 	// Text fields handle Escape themselves
 	useHotkey('Escape', () => (saving === undefined ? exitVideoExport() : cancelSaving()), {
+		enabled: present,
 		ignoreInputs: true,
 		conflictBehavior: 'allow',
 	});
 
-	if (!videoRange || !range) {
-		return null;
-	}
 	const startText = formatTime(videoRange.start, range.start);
 	const endText = formatTime(videoRange.end, range.start);
 
 	return (
-		<div role="toolbar" aria-label="Export video" {...stylex.props(styles.toolbar)}>
+		<div role="toolbar" aria-label="Export video" inert={!present} {...stylex.props(styles.toolbar)}>
 			{saving === undefined ? (
 				<>
 					{/* Remounted when the range changes, so they show the new times */}
 					<VideoRangeField key={`start-${startText}`} label="Start" edge="start" text={startText} start={range.start} />
 					<VideoRangeField key={`end-${endText}`} label="End" edge="end" text={endText} start={range.start} />
 					<span {...stylex.props(styles.duration)}>{formatDuration(videoRange.end - videoRange.start)} long</span>
-					<Tooltip
-						content={<TooltipLabel label={playback === 'paused' ? 'Preview' : 'Pause preview'} shortcut="Space" />}
-					>
+					<Tooltip content={<TooltipLabel label={paused ? 'Preview' : 'Pause preview'} shortcut="Space" />}>
 						<IconButton
-							label={playback === 'paused' ? 'Preview' : 'Pause preview'}
-							icon={playback === 'paused' ? <PlayIcon /> : <PauseIcon />}
+							label={paused ? 'Preview' : 'Pause preview'}
+							icon={paused ? <PlayIcon /> : <PauseIcon />}
 							variant="ghost"
 							onClick={togglePlayback}
 						/>

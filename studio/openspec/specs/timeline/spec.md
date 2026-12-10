@@ -51,6 +51,14 @@ When a dashboard is open and a source is active, the timeline bar SHALL span the
 - **THEN** the timeline bar slides up from or down past the bottom edge as the panes and sidebars resize
 - **AND** if the system requests reduced motion, the layout changes immediately without sliding
 
+#### Scenario: Enter or leave video export mode
+
+- **GIVEN** a dashboard is open with a loaded log
+- **WHEN** the user enters or leaves video export mode
+- **THEN** the window's timeline bar slides down past the bottom edge as the preview's timeline and video export controls slide up into place, or the reverse when leaving
+- **AND** the panes resize smoothly while they trade places
+- **AND** if the system requests reduced motion, the layout changes immediately without sliding
+
 #### Scenario: Scrub
 
 - **WHEN** the user drags along the timeline bar
