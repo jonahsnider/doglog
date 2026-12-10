@@ -15,10 +15,12 @@ export default defineConfig({
 		// Set explicitly, since changing a secret drops what Void recorded from the last deploy
 		preview_urls: false,
 		upload_source_maps: true,
-		// Request telemetry must not log dashboard links.
+		// Only Issues, which records failures without logs or traces, and drops the query strings sync tickets and log
+		// links carry. `enabled` would turn on logs, which keep every request's URL. Deploys overwrite what's set in the
+		// dashboard, so this has to match it.
 		observability: {
 			enabled: false,
-			issues: { enabled: false },
+			issues: { enabled: true },
 			logs: { enabled: false },
 			traces: { enabled: false },
 		},

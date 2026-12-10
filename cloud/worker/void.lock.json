@@ -14,7 +14,7 @@
     "observability": {
       "enabled": false,
       "issues": {
-        "enabled": false
+        "enabled": true
       },
       "logs": {
         "enabled": false
@@ -33,11 +33,12 @@
       }
     ],
     "workers_dev": false,
+    "preview_urls": false,
     "upload_source_maps": true,
     "observability": {
       "enabled": false,
       "issues": {
-        "enabled": false
+        "enabled": true
       },
       "logs": {
         "enabled": false
@@ -63,8 +64,7 @@
           "DashboardSyncDurableObject"
         ]
       }
-    ],
-    "preview_urls": false
+    ]
   },
-  "text": "{\n  \"name\": \"doglog-cloud\",\n  \"routes\": [\n    {\n      \"pattern\": \"cloud.doglog.dev\",\n      \"custom_domain\": true\n    }\n  ],\n  \"workers_dev\": false,\n  \"upload_source_maps\": true,\n  \"observability\": {\n    \"enabled\": false,\n    \"issues\": {\n      \"enabled\": false\n    },\n    \"logs\": {\n      \"enabled\": false\n    },\n    \"traces\": {\n      \"enabled\": false\n    }\n  },\n  \"account_id\": \"f68b36deba20f32b6c5c27172b7d5803\",\n  \"compatibility_date\": \"2026-02-24\",\n  \"durable_objects\": {\n    \"bindings\": [\n      {\n        \"name\": \"DASHBOARD_SYNC\",\n        \"class_name\": \"DashboardSyncDurableObject\"\n      }\n    ]\n  },\n  \"migrations\": [\n    {\n      \"tag\": \"void-durable-dashboard-sync-v1\",\n      \"new_sqlite_classes\": [\n        \"DashboardSyncDurableObject\"\n      ]\n    }\n  ],\n  \"preview_urls\": false\n}\n"
+  "text": "{\n  \"name\": \"doglog-cloud\",\n  \"routes\": [\n    {\n      \"pattern\": \"cloud.doglog.dev\",\n      \"custom_domain\": true\n    }\n  ],\n  \"workers_dev\": false,\n  \"preview_urls\": false,\n  \"upload_source_maps\": true,\n  \"observability\": {\n    \"enabled\": false,\n    \"issues\": {\n      \"enabled\": true\n    },\n    \"logs\": {\n      \"enabled\": false\n    },\n    \"traces\": {\n      \"enabled\": false\n    }\n  },\n  \"account_id\": \"f68b36deba20f32b6c5c27172b7d5803\",\n  \"compatibility_date\": \"2026-02-24\",\n  \"durable_objects\": {\n    \"bindings\": [\n      {\n        \"name\": \"DASHBOARD_SYNC\",\n        \"class_name\": \"DashboardSyncDurableObject\"\n      }\n    ]\n  },\n  \"migrations\": [\n    {\n      \"tag\": \"void-durable-dashboard-sync-v1\",\n      \"new_sqlite_classes\": [\n        \"DashboardSyncDurableObject\"\n      ]\n    }\n  ]\n}\n"
 }
