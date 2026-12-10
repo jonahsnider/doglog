@@ -358,11 +358,13 @@
 
 	/*
 	 * Hidden until the sidebar is hovered or in use, or shows the What's new card that they stay with. The open settings
-	 * page's row stays visible.
+	 * page's row stays visible. `data-pointer-over` stands in for `:hover` after the sidebar stops being inert, see
+	 * `SidebarSlot`.
 	 */
 	@media (hover: hover) {
 		[data-sidebar='sidebar']:not(
 				:hover,
+				[data-pointer-over] *,
 				:has(:focus-visible),
 				:has([aria-expanded='true']:not([data-folder-toggle])),
 				:has([data-whats-new-card])

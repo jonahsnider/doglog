@@ -3,7 +3,7 @@ import * as stylex from '@stylexjs/stylex';
 import { Outlet, createRootRoute, useMatches } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
-import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import FileQuestionMarkIcon from 'lucide-react/icons/file-question-mark';
 import { frameStyles as styles } from '@/app-frame-styles';
 import { useGlobalShortcuts } from '@/commands/app-commands';
@@ -81,11 +81,38 @@ function SidebarSlot({
 	mobile: boolean;
 	hasEntryBrowser: boolean;
 }) {
+	const slot = useRef<HTMLDivElement>(null);
+	const pointer = useRef<{ x: number; y: number }>(undefined);
+	useEffect(() => {
+		const move = ({ clientX, clientY }: PointerEvent) => {
+			pointer.current = { x: clientX, y: clientY };
+			delete slot.current?.dataset['pointerOver'];
+		};
+		const leave = () => {
+			pointer.current = undefined;
+		};
+		document.addEventListener('pointermove', move, { passive: true });
+		document.documentElement.addEventListener('pointerleave', leave);
+		return () => {
+			document.removeEventListener('pointermove', move);
+			document.documentElement.removeEventListener('pointerleave', leave);
+		};
+	}, []);
+	// WebKit only updates `:hover` when the pointer moves, so a sidebar that stops being inert under a still pointer is
+	// marked until it moves, see `sidebar-ui.css`
+	useEffect(() => {
+		const position = pointer.current;
+		const element = slot.current;
+		if (!inert && position && element?.contains(document.elementFromPoint(position.x, position.y)) === true) {
+			element.dataset['pointerOver'] = '';
+		}
+	}, [inert]);
+
 	if (!useEmbedParts().sidebar) {
 		return null;
 	}
 	return (
-		<div inert={inert} {...stylex.props(styles.contents)}>
+		<div ref={slot} inert={inert} {...stylex.props(styles.contents)}>
 			<AppSidebar mobile={mobile} hasEntryBrowser={hasEntryBrowser} />
 		</div>
 	);
