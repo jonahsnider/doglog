@@ -7,6 +7,7 @@ import { paneHandlers } from '@/agent/pane-handlers';
 import { computedHandlers } from '@/agent/computed-handlers';
 import { cloudHandlers, openCloudRun } from '@/agent/cloud-handlers';
 import { robotHandlers } from '@/agent/robot-handlers';
+import { tuningHandlers } from '@/agent/tuning-handlers';
 import { type Entry, flushData, getTimeRange, getVisibleEntries } from '@/data/data-store';
 import { saveLiveExport } from '@/data/export-live';
 import { openLogPath } from '@/data/open-log';
@@ -122,6 +123,7 @@ export const handlers: Handlers = {
 	...computedHandlers,
 	...cloudHandlers,
 	...robotHandlers,
+	...tuningHandlers,
 
 	window_update: async ({ dashboardId, focus }) => {
 		if (dashboardId !== undefined) {

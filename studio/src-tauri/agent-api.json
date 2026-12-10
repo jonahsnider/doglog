@@ -8095,6 +8095,231 @@
 			},
 			"bridge": false,
 			"capture": false
+		},
+		{
+			"name": "tunable_list",
+			"description": "List the values the robot lets you tune, published under `/Tunables` or `/Tunable`: each one's name, type, current value, the value in the robot's code, and whether the robot accepts changes. Unlike other commands, it returns values. Needs a live connection, see `source_update`.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"tunables": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"name": {
+									"type": "string"
+								},
+								"type": {
+									"type": "string",
+									"description": "Ex. `double` or `int[]`"
+								},
+								"value": {
+									"anyOf": [
+										{
+											"anyOf": [
+												{
+													"type": [
+														"number",
+														"boolean",
+														"string"
+													]
+												},
+												{
+													"readOnly": true,
+													"type": "array",
+													"items": {
+														"type": [
+															"number",
+															"boolean",
+															"string"
+														]
+													}
+												}
+											]
+										},
+										{
+											"type": "null"
+										}
+									],
+									"description": "`null` before the robot sends one"
+								},
+								"default": {
+									"description": "The value in the robot's code, when the robot sends it",
+									"anyOf": [
+										{
+											"type": [
+												"number",
+												"boolean",
+												"string"
+											]
+										},
+										{
+											"readOnly": true,
+											"type": "array",
+											"items": {
+												"type": [
+													"number",
+													"boolean",
+													"string"
+												]
+											}
+										}
+									]
+								},
+								"mutable": {
+									"type": "boolean",
+									"description": "Whether the robot accepts changes to it"
+								}
+							},
+							"required": [
+								"name",
+								"type",
+								"value",
+								"mutable"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"tunables"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "tunable_update",
+			"description": "Change tunable values on the robot right away, all together, even while it's enabled. The robot uses them until it restarts. Use it only when the user asked. Returns each value with the one it replaced.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"values": {
+						"type": "object",
+						"propertyNames": {
+							"type": "string",
+							"description": "Full entry name, ex. `/Tunables/Elevator/kP`"
+						},
+						"additionalProperties": {
+							"anyOf": [
+								{
+									"type": [
+										"number",
+										"boolean",
+										"string"
+									]
+								},
+								{
+									"readOnly": true,
+									"type": "array",
+									"items": {
+										"type": [
+											"number",
+											"boolean",
+											"string"
+										]
+									}
+								}
+							]
+						},
+						"description": "New values by entry name, ex. `{ \"/Tunables/Elevator/kP\": 0.5 }`"
+					}
+				},
+				"required": [
+					"values"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"changed": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"name": {
+									"type": "string"
+								},
+								"value": {
+									"anyOf": [
+										{
+											"type": [
+												"number",
+												"boolean",
+												"string"
+											]
+										},
+										{
+											"readOnly": true,
+											"type": "array",
+											"items": {
+												"type": [
+													"number",
+													"boolean",
+													"string"
+												]
+											}
+										}
+									]
+								},
+								"previous": {
+									"anyOf": [
+										{
+											"anyOf": [
+												{
+													"type": [
+														"number",
+														"boolean",
+														"string"
+													]
+												},
+												{
+													"readOnly": true,
+													"type": "array",
+													"items": {
+														"type": [
+															"number",
+															"boolean",
+															"string"
+														]
+													}
+												}
+											]
+										},
+										{
+											"type": "null"
+										}
+									]
+								}
+							},
+							"required": [
+								"name",
+								"value",
+								"previous"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"changed"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
 		}
 	]
 }

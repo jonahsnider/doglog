@@ -22,7 +22,7 @@ AI agents run commands through one of three connections. To set one up, see [Con
 | Studio desktop    | An MCP server and the `doglog` command | The window focused last, or one the agent picks with `window_list`, and the Cloud account Studio is signed in to |
 | Studio on the web | WebMCP                                 | The tab it runs in, and the Cloud account Studio is signed in to                                                 |
 
-Each command answers with a sentence saying what it did, then its result, if it has one. Commands don't return the values in a log, except the preview values from `computed_check` and `computed_set`.
+Each command answers with a sentence saying what it did, then its result, if it has one. Commands don't return the values in a log, except the preview values from `computed_check` and `computed_set` and the tunable values from `tunable_list`.
 
 ## Availability
 
@@ -48,6 +48,7 @@ Each command answers with a sentence saying what it did, then its result, if it 
 | `source_export`                                                                                                                           |       |       ✓        |                   |
 | `timeline_get`, `timeline_update`                                                                                                         |       |       ✓        |         ✓         |
 | `settings_get`, `settings_update`                                                                                                         |       |       ✓        |         ✓         |
+| `tunable_list`, `tunable_update`                                                                                                          |       |       ✓        |         ✓         |
 
 Agents can't create an account, sign in or out, change sign-in methods, delete the account or the team, see or disconnect connected agents, change end-to-end encryption, or change files in the team's storage.
 

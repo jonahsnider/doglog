@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Let AI agents help with anything a person does in a running Studio: build dashboards, open logs and runs, manage robot projects, and work with the user's Cloud team. Agents see what's in a data source and how dashboards look, but never get its values as data: analyzing data is the job of wpilog-parser and its skill, not Studio. Agents work with a Cloud team without Studio open through Cloud's hosted MCP server instead (see the cloud-mcp spec), which offers the same Cloud commands.
+Let AI agents help with anything a person does in a running Studio: build dashboards, open logs and runs, tune the robot, manage robot projects, and work with the user's Cloud team. Agents see what's in a data source and how dashboards look, but never get its values as data, except tunables: analyzing data is the job of wpilog-parser and its skill, not Studio. Agents work with a Cloud team without Studio open through Cloud's hosted MCP server instead (see the cloud-mcp spec), which offers the same Cloud commands.
 
 ## Requirements
 
@@ -29,6 +29,7 @@ The agent commands SHALL be these, each named `<resource>_<action>`, ex. `pane_d
 - source: get, update, delete, export
 - timeline: get, update
 - settings: get, update
+- tunable: list, update
 - robot: list, get, create, update, delete
 
 #### Scenario: Consistent names
@@ -38,7 +39,7 @@ The agent commands SHALL be these, each named `<resource>_<action>`, ex. `pane_d
 
 ### Requirement: No entry values
 
-Commands SHALL NOT return entry values or samples, except the few preview values `computed_check` and `computed_set` return so an agent can tell whether a formula does what it meant. Studio's agent instructions MUST point agents to wpilog-parser for anything that needs values.
+Commands SHALL NOT return entry values or samples, except the few preview values `computed_check` and `computed_set` return so an agent can tell whether a formula does what it meant, and the tunables' current values (see tuning). Studio's agent instructions MUST point agents to wpilog-parser for anything that needs values.
 
 #### Scenario: Agent wants to know when the arm stalled
 
@@ -110,6 +111,26 @@ The robot commands SHALL cover the team's Cloud robot projects and the projects 
 - **GIVEN** a robot project added on the desktop app
 - **WHEN** an agent calls `robot_update` on it with `shared` set
 - **THEN** every member's Studio draws its robots, as when the user shares it from Settings
+
+### Requirement: List tunables
+
+`tunable_list` SHALL list the tunables the live session has, as the Tuning page finds them, with each one's type, current value, the value in the robot's code, and whether the robot accepts changes. It MUST fail and say why without a live connection.
+
+#### Scenario: Read the elevator's constants
+
+- **GIVEN** Studio is connected to a robot that publishes `/Tunables/Elevator/kP`
+- **WHEN** an agent calls `tunable_list`
+- **THEN** it gets `/Tunables/Elevator/kP` with its current value
+
+### Requirement: Change tunables
+
+`tunable_update` SHALL send its values to the robot together right away, as Apply does, even while the robot is enabled, and return each value with the one it replaced. It MUST change nothing and say why without a live connection, or when a value is for an unknown tunable, one the robot doesn't accept changes to, or the wrong type.
+
+#### Scenario: Tune a PID constant
+
+- **GIVEN** Studio is connected to a robot that publishes `/Tunables/Elevator/kP`
+- **WHEN** an agent calls `tunable_update` with `/Tunables/Elevator/kP` set to 0.5
+- **THEN** the robot uses 0.5, and the result says it replaced the earlier value
 
 ### Requirement: Agent edits are user edits
 

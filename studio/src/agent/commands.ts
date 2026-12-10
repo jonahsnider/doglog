@@ -131,6 +131,10 @@ const robotSummary = (action: string) => (project: z.output<typeof localRobot>) 
 	return `${action} the project in ${project.folder}, with ${robots}.${problems}${warning}`;
 };
 
+const tunableScalar = z.union([z.number(), z.boolean(), z.string()]);
+const tunableValue = z.union([tunableScalar, z.array(tunableScalar).readonly()]);
+const tunableName = z.string().describe('Full entry name, ex. `/Tunables/Elevator/kP`');
+
 const localCloudCommands = {
 	...cloudCommands,
 	member_create: command({
@@ -209,6 +213,38 @@ const localCloudCommands = {
 			"Remove a Cloud project from Cloud, so members' Studios forget it, or forget a project added on this device. No files are deleted. Use it only when the user asked.",
 		input: z.strictObject({ projectId: robotProjectId }),
 		summary: () => 'Removed the robot project.',
+	}),
+
+	tunable_list: command({
+		description:
+			"List the values the robot lets you tune, published under `/Tunables` or `/Tunable`: each one's name, type, current value, the value in the robot's code, and whether the robot accepts changes. Unlike other commands, it returns values. Needs a live connection, see `source_update`.",
+		input: empty,
+		output: z.object({
+			tunables: z.array(
+				z.object({
+					name: z.string(),
+					type: z.string().describe('Ex. `double` or `int[]`'),
+					value: tunableValue.nullable().describe('`null` before the robot sends one'),
+					default: tunableValue.optional().describe("The value in the robot's code, when the robot sends it"),
+					mutable: z.boolean().describe('Whether the robot accepts changes to it'),
+				}),
+			),
+		}),
+		summary: ({ tunables }) => `The robot has ${count(tunables.length, 'tunable value')}.`,
+	}),
+	tunable_update: command({
+		description:
+			"Change tunable values on the robot right away, all together, even while it's enabled. The robot uses them until it restarts. Use it only when the user asked. Returns each value with the one it replaced.",
+		input: z.strictObject({
+			values: z
+				.record(tunableName, tunableValue)
+				.refine((values) => Object.keys(values).length > 0, 'Pass at least one value')
+				.describe('New values by entry name, ex. `{ "/Tunables/Elevator/kP": 0.5 }`'),
+		}),
+		output: z.object({
+			changed: z.array(z.object({ name: z.string(), value: tunableValue, previous: tunableValue.nullable() })),
+		}),
+		summary: ({ changed }) => `Changed ${count(changed.length, 'tunable value')} on the robot.`,
 	}),
 };
 
