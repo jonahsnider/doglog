@@ -221,6 +221,36 @@
 	}
 }
 /*
+ * The line between the shared dashboards and the others ends as far from the sidebar's edge as it does in the rail, the
+ * same way, instead of reaching the edge and jumping back when the sidebar switches to the rail. It starts two group
+ * paddings in, and the rail has no group padding at its end.
+ */
+[data-animation] [data-sidebar='sidebar'] [data-dashboards-divider]::before {
+	clip-path: inset(0 calc(100% + 3 * var(--spacing-2) - var(--sidebar-width)) 0 0);
+	animation: calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move) both;
+}
+[data-animation='collapse'] [data-sidebar='sidebar'] [data-dashboards-divider]::before {
+	animation-name: dashboards-divider-collapse;
+}
+[data-animation='expand'] [data-sidebar='sidebar'] [data-dashboards-divider]::before {
+	animation-name: dashboards-divider-expand;
+}
+:is([data-animation='peek'], [data-animation='unpeek']) [data-sidebar='sidebar'] [data-dashboards-divider]::before {
+	clip-path: inset(
+		0 calc(100% + 3 * var(--spacing-2) - max(var(--sidebar-width-icon), var(--peek) * var(--sidebar-width))) 0 0
+	);
+}
+@keyframes dashboards-divider-collapse {
+	to {
+		clip-path: inset(0 calc(100% + 3 * var(--spacing-2) - var(--sidebar-width-icon)) 0 0);
+	}
+}
+@keyframes dashboards-divider-expand {
+	from {
+		clip-path: inset(0 calc(100% + 3 * var(--spacing-2) - var(--sidebar-width-icon)) 0 0);
+	}
+}
+/*
  * Labels fade out as the sidebar collapses or stops peeking, and back in as it expands or peeks, instead of what's left
  * of them in the rail disappearing or appearing at once when it switches between labels and icons, see
  * `sidebarAnimationStore`. Only while a step plays, so labels that are already shown, like when expanding the peeking

@@ -101,7 +101,11 @@ export function DashboardsDivider({
 }) {
 	const { isMobile } = useSidebar();
 	return (
-		<div data-sidebar="group-label" {...stylex.props(styles.divider, !line && styles.noLine, sectionLabelMarker)}>
+		<div
+			data-sidebar="group-label"
+			data-dashboards-divider=""
+			{...stylex.props(styles.divider, !line && styles.noLine, sectionLabelMarker)}
+		>
 			{!isMobile && onCloseAll && (
 				<span {...stylex.props(styles.closeAllSlot)}>
 					<span {...stylex.props(styles.closeAllClip)}>
