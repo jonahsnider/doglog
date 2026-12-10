@@ -1,24 +1,43 @@
+// oxlint-disable max-lines -- Both sections share their rows, drops, and menus
 import { useEditableDashboards } from '@/embed/options';
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { useParams, useRouter } from '@tanstack/react-router';
+import { useLocation, useParams, useRouter } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import PlusIcon from 'lucide-react/icons/plus';
 import { AnimatePresence, domAnimation, LazyMotion, m } from 'motion/react';
-import { type MouseEvent, type SyntheticEvent, useRef } from 'react';
+import { type MouseEvent, type PointerEvent, type ReactNode, type SyntheticEvent, useRef, useState } from 'react';
 import { AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
 import { TooltipLabel } from '@/components/tooltip-label';
 import { DropPlaceholder } from '@/sidebar/drop-placeholder';
 import { SectionLabel } from '@/sidebar/section-label';
 import { newDashboard, reopenDashboard, shortcuts } from '@/commands/commands';
-import { closedStore, type Dashboard, deleteDashboards, useDashboards } from '@/dashboards/dashboards';
+import {
+	closedStore,
+	closeItems,
+	type Dashboard,
+	type SidebarRow,
+	useDashboards,
+	useSidebarRows,
+	useVisibleDashboards,
+} from '@/dashboards/dashboards';
+import { collapsedFoldersStore, folderPath, visibleRows } from '@/dashboards/folders';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
 import { DashboardItem } from '@/sidebar/dashboard-item';
 import { DashboardsDivider } from '@/sidebar/dashboards-divider';
-import { type DraggedKind, useDragged, useDragging, useMovingOut, useNewDashboardDrop } from '@/sidebar/drag';
+import { type DraggedKind, useDraggedKind, useDragging, useSectionDrop } from '@/sidebar/drag';
+import { descendants, moveToMenu, newSectionFolder } from '@/sidebar/folder-actions';
+import { FolderItem } from '@/sidebar/folder-item';
 import { type DashboardSelection, useDashboardSelection } from '@/sidebar/selection';
 import { SharingStatus } from '@/sidebar/sharing-status';
-import { SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
+import {
+	type BoxPart,
+	type RowBox,
+	SidebarGroup,
+	SidebarMenu,
+	SidebarMenuButton,
+	SidebarMenuItem,
+} from '@/sidebar/sidebar-ui';
 
 const styles = stylex.create({
 	// Fills the rest of the sidebar, so right-clicking anywhere under the dashboards opens their menu
@@ -69,10 +88,15 @@ function preserveRowMenu(event: SyntheticEvent<HTMLElement>): void {
 export function SidebarDashboards() {
 	const router = useRouter();
 	const dashboards = useDashboards();
-	const selection = useDashboardSelection(dashboards);
+	const visible = useVisibleDashboards();
+	const rows = useSidebarRows();
+	const collapsed = new Set(useSelector(collapsedFoldersStore));
+	const selection = useDashboardSelection(visible, (ids) => moveToMenu({ router, rows, ids, kind: 'dashboards' }));
 	const canReopen = useSelector(closedStore, (groups) => groups.length > 0);
-	const menuItems: MenuEntry[] = [
+	// Blank space in the Shared section makes shared folders
+	const menuItems = (shared: boolean): MenuEntry[] => [
 		{ label: 'New dashboard', shortcut: shortcuts.newDashboard, onSelect: () => newDashboard(router) },
+		{ label: 'New folder', onSelect: () => newSectionFolder(shared) },
 		{
 			label: 'Reopen closed dashboard',
 			shortcut: shortcuts.reopenDashboard,
@@ -83,11 +107,14 @@ export function SidebarDashboards() {
 	// Like a browser's pinned tabs, set apart once there's something in them or to drop in them. Closes as soon as what
 	// was dragged is dropped, along with it moving into its spot.
 	const dragging = useDragging();
-	const droppable = useDragged(true) !== undefined;
-	const showShared = (dragging && droppable) || dashboards.some((dashboard) => dashboard.shared);
+	const droppable = useDraggedKind() !== undefined;
+	const showShared = (dragging && droppable) || rows.shared.length > 0;
 	const props: SectionProps = {
 		dashboards,
+		visible,
+		collapsed,
 		selection,
+		allRows: rows,
 		showShared,
 		onClick: (event) => {
 			if (isEmptySpace(event.target)) {
@@ -101,53 +128,271 @@ export function SidebarDashboards() {
 		},
 	};
 	return (
-		<AppContextMenu items={menuItems} label="Dashboard section actions" triggerXstyle={styles.sections}>
-			{/* Dragged dashboards and panes are dropped by `DragProvider` */}
-			<SharedDashboards {...props} />
-			<LocalDashboards {...props} />
+		<AppContextMenu
+			items={(target) => menuItems(target.closest('[data-shared-section]') !== null)}
+			label="Dashboard section actions"
+			triggerXstyle={styles.sections}
+		>
+			{/* Dragged dashboards, folders, and panes are dropped by `DragProvider` */}
+			<SharedDashboards {...props} rows={rows.shared} />
+			<LocalDashboards {...props} rows={rows.local} />
 		</AppContextMenu>
 	);
 }
 
 type SectionProps = {
+	/** Every dashboard in sidebar order, including ones in collapsed folders */
 	dashboards: Dashboard[];
+	/** The dashboards outside collapsed folders, which ⌘1-⌘9 switch to */
+	visible: Dashboard[];
+	collapsed: ReadonlySet<string>;
 	selection: DashboardSelection;
+	/** The rows of both sections, which Move to lists */
+	allRows: { local: SidebarRow[]; shared: SidebarRow[] };
 	/** Whether the shared dashboards' heading and the line under them show */
 	showShared: boolean;
 	onClick: (event: MouseEvent) => void;
 	onDoubleClick: (event: MouseEvent) => void;
 };
 
-function useSectionItems({ dashboards, selection }: SectionProps, shared: boolean) {
+function useSectionItems(
+	{ dashboards, visible, collapsed, selection, allRows, rows }: SectionProps & { rows: SidebarRow[] },
+	shared: boolean,
+) {
+	const router = useRouter();
 	const listRef = useRef<HTMLUListElement>(null);
 	const placeholderRef = useRef<HTMLLIElement>(null);
-	// Panes dropped anywhere on the section move to a new dashboard, dashboards from the other section move here
-	const { ref, dropIndex, dragged, dropped } = useNewDashboardDrop(listRef, placeholderRef, shared);
-	// The dashboards below close the spot of one dragged to the other section, see `sidebar-ui.css`
-	const movingOut = useMovingOut(shared) ? '' : undefined;
-	const section = dashboards.filter((dashboard) => dashboard.shared === shared);
-	const items = section.map((dashboard, sectionIndex) => (
-		<DashboardItem
-			key={dashboard.id}
-			dashboard={dashboard}
-			dashboards={dashboards}
-			index={dashboards.indexOf(dashboard)}
-			sectionIndex={sectionIndex}
-			selection={selection}
-			// Dashboards dropped here show up in full in the placeholder's spot
-			appear={!dropped}
-		/>
-	));
-	if (dragged && dropIndex !== undefined) {
-		items.splice(
-			dropIndex,
-			0,
-			<DropPlaceholder key="drop-placeholder" ref={placeholderRef} dragged={dragged} shared={shared} active />,
+	const openPath = useOpenPath(rows);
+	// Dashboards, folders, and panes dropped anywhere on the section move where the pointer is
+	const { ref, drop, dropRows, dragged, crossing, hidden, dropped } = useSectionDrop(
+		listRef,
+		placeholderRef,
+		shared,
+		rows,
+		collapsed,
+	);
+	const byId = new Map(dashboards.map((dashboard) => [dashboard.id, dashboard]));
+	// Dragged rows stay rendered, since dnd-kit moves their element, but aren't counted as places to drop
+	const shown = visibleRows(rows, collapsed, hidden);
+	const dropIndexes = new Map(dropRows.map((row, index) => [row, index]));
+	const shortcutIndexes = new Map(visible.map((dashboard, index) => [dashboard, index]));
+	// Drops into a folder highlight the folder instead
+	const placeholder = drop?.into === undefined ? drop : undefined;
+	const before = placeholder && dropRows[placeholder.index];
+	const placeholderAt = dragged && placeholder ? (before ? shown.indexOf(before) : shown.length) : undefined;
+	const { boxes, boxAt, hover } = useFolderBoxes({
+		shown,
+		dropRows,
+		collapsed,
+		hidden,
+		placeholder:
+			placeholderAt === undefined || !placeholder ? undefined : { at: placeholderAt, depth: placeholder.depth },
+		dropInto: drop?.into,
+		dragging: dragged !== undefined,
+	});
+	const rowItems = shown.map((row, index) =>
+		rowElement(row, {
+			box: boxAt(index),
+			shared,
+			collapsed,
+			openPath,
+			dropInto: drop?.into,
+			rowIndex: dropIndexes.get(row),
+			appear: !dropped,
+			dashboard: byId.get(row.id),
+			dashboards,
+			shortcutIndexes,
+			selection,
+			allRows,
+			router,
+		}),
+	);
+	const items =
+		dragged && placeholder && placeholderAt !== undefined
+			? rowItems.toSpliced(
+					placeholderAt,
+					0,
+					<DropPlaceholder
+						key="drop-placeholder"
+						ref={placeholderRef}
+						dragged={dragged}
+						shared={shared}
+						crossing={crossing}
+						depth={placeholder.depth}
+						box={boxes[placeholderAt]}
+						active
+					/>,
+				)
+			: rowItems;
+	// Shown with the Shared heading, see `SharedHeading`
+	const hint = rows.length === 0 && drop === undefined && dragged ? { dragged, crossing } : undefined;
+	return { ref, listRef, items, hint, hover };
+}
+
+/**
+ * The boxes drawn around expanded folders, for each of `shown` and the drop `placeholder`, and the list's hover handlers.
+ * A nested folder's box shows while the pointer is in it, or while dragging, when it's `dropInto`.
+ */
+function useFolderBoxes({
+	shown,
+	dropRows,
+	collapsed,
+	hidden,
+	placeholder,
+	dropInto,
+	dragging,
+}: {
+	shown: readonly SidebarRow[];
+	dropRows: readonly SidebarRow[];
+	collapsed: ReadonlySet<string>;
+	hidden: string | undefined;
+	placeholder: { at: number; depth: number } | undefined;
+	dropInto: string | undefined;
+	dragging: boolean;
+}) {
+	const [hovered, setHovered] = useState<string>();
+	const expanded = (row: SidebarRow) => row.kind === 'folder' && !collapsed.has(row.id) && row.id !== hidden;
+	const entries = shown.map((row) => ({
+		depth: row.depth,
+		folderId: expanded(row) ? row.id : undefined,
+		color: row.kind === 'folder' ? row.folder.color : undefined,
+	}));
+	if (placeholder) {
+		entries.splice(placeholder.at, 0, { depth: placeholder.depth, folderId: undefined, color: undefined });
+	}
+	const boxes = folderBoxes(entries, dragging ? dropInto : hovered);
+	// The nearest colored folder around each row, or the row itself, whose color its selection takes
+	const byId = new Map(shown.map((row) => [row.id, row]));
+	const accent = (row: SidebarRow | undefined): number | undefined => {
+		let folder = row?.kind === 'folder' ? row : byId.get(row?.parentId ?? '');
+		while (folder?.kind === 'folder' && folder.folder.color === undefined) {
+			folder = byId.get(folder.parentId ?? '');
+		}
+		return folder?.kind === 'folder' ? folder.folder.color : undefined;
+	};
+	const boxAt = (index: number): RowBox => ({
+		...boxes[placeholder && index >= placeholder.at ? index + 1 : index]!,
+		accent: accent(shown[index]),
+	});
+	// Set only when the folder changes, so the rows don't render for each one the pointer passes over
+	const hover = {
+		onPointerOver: (event: PointerEvent<HTMLUListElement>) => {
+			if (event.pointerType === 'touch' || !(event.target instanceof Element)) {
+				return;
+			}
+			const index = event.target.closest<HTMLElement>('[data-row-index]')?.dataset['rowIndex'];
+			const row = index === undefined ? undefined : dropRows[Number(index)];
+			const folder = row && (expanded(row) ? row : shown.find((other) => other.id === row.parentId));
+			setHovered(folder && folder.depth > 0 ? folder.id : undefined);
+		},
+		onPointerLeave: () => setHovered(undefined),
+	};
+	return { boxes, boxAt, hover };
+}
+
+/**
+ * Where each of `entries` is in the boxes drawn around expanded folders: every top-level one, and `nestedId`, a nested
+ * one that's hovered or dropped into. `folderId` is set for expanded folders, and boxes take their folder's `color`.
+ */
+function folderBoxes(
+	entries: readonly { depth: number; folderId: string | undefined; color: number | undefined }[],
+	nestedId: string | undefined,
+): RowBox[] {
+	const parts = (starts: (entry: (typeof entries)[number]) => boolean) => {
+		let boxDepth: number | undefined;
+		let color: number | undefined;
+		return entries.map((entry, index): BoxPart | undefined => {
+			if (boxDepth !== undefined && entry.depth <= boxDepth) {
+				boxDepth = undefined;
+			}
+			const start = boxDepth === undefined && starts(entry);
+			if (start) {
+				boxDepth = entry.depth;
+				color = entry.color;
+			}
+			if (boxDepth === undefined) {
+				return undefined;
+			}
+			const next = entries[index + 1];
+			const end = next === undefined || next.depth <= boxDepth;
+			return {
+				edge: start ? (end ? 'start end' : 'start') : end ? 'end' : 'middle',
+				indent: entry.depth - boxDepth,
+				color,
+			};
+		});
+	};
+	const top = parts((entry) => entry.depth === 0 && entry.folderId !== undefined);
+	const nested = parts((entry) => nestedId !== undefined && entry.folderId === nestedId);
+	return entries.map((_, index) => ({ top: top[index], nested: nested[index] }));
+}
+
+/** The folders around the open dashboard */
+function useOpenPath(rows: readonly SidebarRow[]): readonly string[] {
+	const pathname = useLocation({ select: (location) => location.pathname });
+	const openId = pathname.startsWith('/dashboards/') ? pathname.slice('/dashboards/'.length) : undefined;
+	return openId === undefined ? [] : folderPath(rows, openId);
+}
+
+/** A folder or dashboard in a section */
+function rowElement(
+	row: SidebarRow,
+	context: {
+		box: RowBox | undefined;
+		shared: boolean;
+		collapsed: ReadonlySet<string>;
+		/** Folders around the open dashboard */
+		openPath: readonly string[];
+		/** The folder something's dragged into */
+		dropInto: string | undefined;
+		rowIndex: number | undefined;
+		appear: boolean;
+		dashboard: Dashboard | undefined;
+		dashboards: Dashboard[];
+		shortcutIndexes: ReadonlyMap<Dashboard, number>;
+		selection: DashboardSelection;
+		allRows: SectionProps['allRows'];
+		router: ReturnType<typeof useRouter>;
+	},
+): ReactNode {
+	const { shared, collapsed, rowIndex, appear, dashboard } = context;
+	const moveTo = (kind: 'dashboards' | 'folder') =>
+		moveToMenu({ router: context.router, rows: context.allRows, ids: [row.id], kind });
+	if (row.kind === 'folder') {
+		const inside = new Set(descendants(shared ? context.allRows.shared : context.allRows.local, row.id));
+		return (
+			<FolderItem
+				key={row.id}
+				row={row}
+				box={context.box}
+				dashboards={context.dashboards.filter((other) => inside.has(other.id))}
+				moveTo={moveTo('folder')}
+				shared={shared}
+				collapsed={collapsed.has(row.id)}
+				active={collapsed.has(row.id) && context.openPath.includes(row.id)}
+				dropTarget={context.dropInto === row.id}
+				rowIndex={rowIndex}
+				appear={appear}
+			/>
 		);
 	}
-	// Shown with the Shared heading, see `SharedHeading`
-	const hint = section.length === 0 && dropIndex === undefined ? dragged : undefined;
-	return { ref, listRef, items, movingOut, hint };
+	return (
+		dashboard && (
+			<DashboardItem
+				key={row.id}
+				dashboard={dashboard}
+				row={row}
+				box={context.box}
+				dashboards={context.dashboards}
+				shortcutIndex={context.shortcutIndexes.get(dashboard) ?? -1}
+				rowIndex={rowIndex}
+				selection={context.selection}
+				moveTo={moveTo('dashboards')}
+				// Dashboards dropped here show up in full in the placeholder's spot
+				appear={appear}
+			/>
+		)
+	);
 }
 
 /**
@@ -155,7 +400,7 @@ function useSectionItems({ dashboards, selection }: SectionProps, shared: boolea
  * so the dashboards below slide off and over it instead of it being cut off at the top. Animates as a whole so its parts
  * don't slide over each other.
  */
-function SharedHeading({ hint }: { hint: DraggedKind | undefined }) {
+function SharedHeading({ hint }: { hint: { dragged: DraggedKind; crossing: boolean } | undefined }) {
 	const resize = useMotionTransition({ duration: duration.mediumMin, ease: easing.move });
 	const enter = useMotionTransition({ duration: duration.fastMax, ease: easing.entrance });
 	// With the exit curve, so it's still visible while its space closes
@@ -180,7 +425,7 @@ function SharedHeading({ hint }: { hint: DraggedKind | undefined }) {
 				</SectionLabel>
 				{hint && (
 					<SidebarMenu>
-						<DropPlaceholder dragged={hint} shared active={false} />
+						<DropPlaceholder dragged={hint.dragged} shared crossing={hint.crossing} active={false} />
 					</SidebarMenu>
 				)}
 			</m.div>
@@ -189,13 +434,14 @@ function SharedHeading({ hint }: { hint: DraggedKind | undefined }) {
 }
 
 /** Above the other dashboards, like a browser's pinned tabs */
-function SharedDashboards(props: SectionProps) {
-	const { ref, listRef, items, movingOut, hint } = useSectionItems(props, true);
+function SharedDashboards(props: SectionProps & { rows: SidebarRow[] }) {
+	const { ref, listRef, items, hint, hover } = useSectionItems(props, true);
 	const dragging = useDragging();
 
 	return (
 		<SidebarGroup
 			ref={ref}
+			data-shared-section=""
 			xstyle={styles.shared}
 			onClick={props.onClick}
 			onDoubleClick={props.onDoubleClick}
@@ -206,7 +452,7 @@ function SharedDashboards(props: SectionProps) {
 				<AnimatePresence initial={false}>
 					{props.showShared && <SharedHeading key="heading" hint={hint} />}
 				</AnimatePresence>
-				<SidebarMenu ref={listRef} xstyle={dragging && styles.dragging} data-moving-out={movingOut}>
+				<SidebarMenu ref={listRef} xstyle={dragging && styles.dragging} {...hover}>
 					<AnimatePresence initial={false}>{items}</AnimatePresence>
 				</SidebarMenu>
 			</LazyMotion>
@@ -214,17 +460,23 @@ function SharedDashboards(props: SectionProps) {
 	);
 }
 
-function LocalDashboards(props: SectionProps) {
+function LocalDashboards(props: SectionProps & { rows: SidebarRow[] }) {
 	const router = useRouter();
-	const { ref, listRef, items, movingOut } = useSectionItems(props, false);
+	const { ref, listRef, items, hover } = useSectionItems(props, false);
 	const dragging = useDragging();
 	const { dashboardId } = useParams({ strict: false });
 	const local = props.dashboards.filter((dashboard) => !dashboard.shared);
 	const others = local.filter((dashboard) => dashboard.id !== dashboardId);
+	const folders = props.rows.flatMap((row) => (row.kind === 'folder' ? [{ id: row.id, scope: row.scope }] : []));
 	// Keeps the open dashboard until it's the last one left, so a second click closes it too
-	const closeAll = () => deleteDashboards((others.length > 0 ? others : local).map((dashboard) => dashboard.id));
+	const closeAll = () =>
+		closeItems(
+			(others.length > 0 ? others : local).map((dashboard) => dashboard.id),
+			folders,
+		);
 	// An embed's host can keep its dashboards from changing, see the embedding spec
 	const editable = useEditableDashboards();
+	const canCloseAll = editable && (local.length > 0 || folders.length > 0);
 
 	return (
 		<SidebarGroup
@@ -235,9 +487,9 @@ function LocalDashboards(props: SectionProps) {
 			onContextMenu={preserveRowMenu}
 			onTouchStart={preserveRowMenu}
 		>
-			<DashboardsDivider line={props.showShared} onCloseAll={local.length === 0 || !editable ? undefined : closeAll} />
+			<DashboardsDivider line={props.showShared} onCloseAll={canCloseAll ? closeAll : undefined} />
 			{/* Tooltips and previews would open on the dashboards the pointer passes over */}
-			<SidebarMenu ref={listRef} xstyle={dragging && styles.dragging} data-moving-out={movingOut}>
+			<SidebarMenu ref={listRef} xstyle={dragging && styles.dragging} {...hover}>
 				{editable && (
 					<SidebarMenuItem>
 						<SidebarMenuButton

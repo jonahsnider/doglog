@@ -7,8 +7,8 @@ import { closeFocusedPane } from '@/dashboards/panes';
 import { closeDashboards } from '@/dashboards/close-dashboards';
 import {
 	createDashboard,
-	getDashboards,
 	getDoc,
+	getVisibleDashboards,
 	redoDashboard,
 	reopenClosedDashboards,
 	undoDashboard,
@@ -127,8 +127,9 @@ export function undoOrRedo(router: RegisteredRouter, direction: 'undo' | 'redo')
 	}
 }
 
+/** Open the dashboard at `index` among the ones shown in the sidebar, outside collapsed folders */
 export function openDashboardAt(router: RegisteredRouter, index: number): void {
-	const dashboard = getDashboards()[index];
+	const dashboard = getVisibleDashboards()[index];
 	if (dashboard) {
 		void router.navigate({ to: '/dashboards/$dashboardId', params: { dashboardId: dashboard.id } });
 	}

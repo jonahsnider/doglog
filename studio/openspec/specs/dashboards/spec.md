@@ -210,7 +210,7 @@ Users SHALL be able to reorder dashboards and folders in the sidebar by dragging
 
 ### Requirement: Dashboard folders
 
-Users SHALL be able to organize dashboards into folders in either sidebar section. Folders MUST be able to hold dashboards and other folders, with no limit on how deeply they're nested. Each folder row MUST show a folder icon and the folder's name, with its contents indented below it. A folder MUST belong to one section and MUST stay until it's closed, even when empty. The sidebar order is the order of the rows with every folder expanded, so a folder's contents come right after it.
+Users SHALL be able to organize dashboards into folders in either sidebar section. Folders MUST be able to hold dashboards and other folders, with no limit on how deeply they're nested. Each folder row MUST show a caret, pointing right while it's collapsed and down while it's expanded, then the folder's name, with its contents indented below it. A folder MUST belong to one section. The sidebar order is the order of the rows with every folder expanded, so a folder's contents come right after it.
 
 #### Scenario: Make a folder
 
@@ -223,20 +223,65 @@ Users SHALL be able to organize dashboards into folders in either sidebar sectio
 - **WHEN** the user drags a "Week 1" folder holding three dashboards onto it
 - **THEN** "Week 1" and its dashboards are shown inside "2027 season", each level indented further
 
+### Requirement: Folder boxes
+
+Like a browser's tab groups, an expanded top-level folder SHALL be shown as a box around its row and its contents. An expanded nested folder SHALL show its own box inside it only while the pointer is over the folder or what's in it, or while something is dragged into it. Collapsed folders and the rail MUST NOT show boxes. Folder rows MUST NOT fill when hovered or pressed.
+
+#### Scenario: Hover a nested folder
+
+- **GIVEN** an expanded "2025" folder holding an expanded "Champs" folder
+- **WHEN** the user hovers a dashboard in "Champs"
+- **THEN** "Champs" shows a box inside the box of "2025"
+
+### Requirement: Folder colors
+
+Like a browser's tab groups, a folder's menu SHALL offer a row of colors: none, then the chart series colors. A folder's color MUST sync like its name and MUST be shown in each viewer's chart palette. A colored folder's caret and box MUST take its color, and the open dashboard in it, or the collapsed folder holding it, MUST show as selected in that color instead of the accent color. Picking a color MUST keep the menu open.
+
+#### Scenario: Color a folder
+
+- **WHEN** the user picks the second color in a folder's menu
+- **THEN** its caret and box show the second chart series color, for everyone it's shared with
+
+### Requirement: Emptied folders go away
+
+Like a browser's tab groups, a folder MUST be removed once moving dashboards or folders out of it leaves it showing nothing, and MUST close with them once closing them does, so reopening brings it back. Folders around it MUST follow the same rule. A folder made empty MUST stay until something leaves it. The removal MUST sync as part of the same change.
+
+#### Scenario: Move the last dashboard out
+
+- **GIVEN** a "Practice" folder holding only a "Drive" folder, which holds one dashboard
+- **WHEN** the user drags the dashboard out of both folders
+- **THEN** "Drive" and "Practice" are removed
+
+#### Scenario: Close the last dashboard
+
+- **GIVEN** a folder holding one dashboard
+- **WHEN** the user closes the dashboard, then chooses Reopen closed dashboard
+- **THEN** the folder closes with it, and both come back
+
+### Requirement: New folder with dashboards
+
+Like a browser's new tab group, a dashboard's menu SHALL offer **New folder with dashboard**, and the menu of a selection **New folder with dashboards**, next to Move to. Either MUST add a folder where the first of the dashboards was, move them into it in sidebar order, and start renaming it. ⌃⌘N on macOS, or Ctrl+Alt+N on Windows and Linux, MUST do the same for the selected dashboards, or the open dashboard when none are selected.
+
 #### Scenario: Move dashboards to a new folder
 
 - **GIVEN** three dashboards are selected
-- **WHEN** the user chooses Move to, then New folder, in a selected dashboard's menu
+- **WHEN** the user chooses New folder with dashboards in a selected dashboard's menu
 - **THEN** a folder is added where the first of them was, holding the three dashboards in their sidebar order
 - **AND** its name is being edited
 
+#### Scenario: New folder with the open dashboard
+
+- **GIVEN** no dashboards are selected
+- **WHEN** the user presses ⌃⌘N on macOS
+- **THEN** a folder is added where the open dashboard was, holding it
+
 ### Requirement: Rename a folder
 
-A new folder SHALL be named "New folder". Users SHALL be able to rename folders inline, the same way as dashboards: by double-clicking or with Rename in its menu, starting with the current name selected. Renaming a folder to a blank name MUST keep its previous name. Folder names in a section need not be unique.
+A new folder SHALL be named "New folder". Users SHALL be able to rename folders inline with Rename in its menu, starting with the current name selected. Double-clicking a folder MUST NOT rename it, since each click expands or collapses it. Renaming a folder to a blank name MUST keep its previous name. Folder names in a section need not be unique.
 
 #### Scenario: Rename a folder
 
-- **WHEN** the user double-clicks a folder and types "Arm tuning"
+- **WHEN** the user chooses Rename in a folder's menu and types "Arm tuning"
 - **THEN** the folder is named "Arm tuning"
 - **AND** it stays expanded or collapsed as it was
 
@@ -264,13 +309,21 @@ Clicking a folder SHALL expand or collapse it. Whether a folder is collapsed MUS
 
 ### Requirement: Move to a folder
 
-A dashboard's menu, and the menu of a selection, SHALL offer a Move to submenu listing the section's top level, each folder in the section, nested under its folder, and New folder. A folder's menu SHALL offer the same submenu without the folder itself and the folders inside it. The current location MUST be disabled.
+A dashboard's menu, and the menu of a selection, SHALL offer a Move to submenu listing Shared and its folders, then Dashboards and its folders, with a folder's folders in a submenu after the folder itself. Moving to the other section MUST share or stop sharing, like dragging there. A folder's menu SHALL offer it without the folder and the folders inside it, and with New folder, which puts the folder in a new one where it was. The current location MUST be disabled.
 
 #### Scenario: Move a dashboard with the menu
 
 - **GIVEN** a dashboard at the top level and a "Practice" folder holding a "Drive" folder
-- **WHEN** the user chooses Move to, then Drive, in the dashboard's menu
+- **WHEN** the user chooses Move to, then Practice, then Drive, in the dashboard's menu
 - **THEN** the dashboard moves to the top of the "Drive" folder
+
+#### Scenario: Share a dashboard with the menu
+
+- **GIVEN** a dashboard with no folders in either section
+- **WHEN** the user opens Move to in its menu
+- **THEN** it lists Shared and Dashboards, with Dashboards disabled
+- **WHEN** the user chooses Shared
+- **THEN** the dashboard is shared, at the top of the Shared section
 
 ### Requirement: Combine dashboards
 
@@ -352,6 +405,22 @@ Users SHALL be able to lock and unlock a dashboard from its menu, the menus of s
 - **GIVEN** a locked dashboard
 - **WHEN** the user chooses Duplicate
 - **THEN** the copy is unlocked, and the original stays locked
+
+### Requirement: Lock a folder's dashboards
+
+A folder's menu SHALL lock every dashboard in it, including in its folders, or unlock them all when any is locked. It MUST be disabled for a folder with no dashboards. Dashboards added to the folder later MUST NOT be locked because of it.
+
+#### Scenario: Archive a past season
+
+- **GIVEN** a "2025" folder whose dashboards and the dashboards in its folders are unlocked
+- **WHEN** the user chooses Lock dashboards in its menu
+- **THEN** every one of those dashboards is locked
+
+#### Scenario: Unlock a partly locked folder
+
+- **GIVEN** a folder with one locked dashboard and one unlocked dashboard
+- **WHEN** the user opens its menu
+- **THEN** it offers Unlock dashboards, which unlocks both
 
 ### Requirement: Locked dashboards don't change
 
@@ -514,7 +583,7 @@ A folder's menu SHALL offer Close folder, which closes the folder and everything
 
 ### Requirement: Close several dashboards
 
-Like browser tabs, a dashboard's menus SHALL offer to close every other dashboard, or every dashboard below it in the sidebar, including ones in collapsed folders. They MUST leave folders, even empty ones. Each option MUST be disabled when there's nothing for it to close.
+Like browser tabs, a dashboard's menus SHALL offer to close every other dashboard, or every dashboard below it in the sidebar, including ones in collapsed folders. Folders MUST only close with them when they're left showing nothing. Each option MUST be disabled when there's nothing for it to close.
 
 #### Scenario: Close other dashboards
 
@@ -904,7 +973,7 @@ Right-clicking a dashboard in the sidebar SHALL open a context menu with Rename,
 
 ### Requirement: Folder context menu
 
-Right-clicking a folder, or its `…` button, SHALL open a menu grouping New dashboard and New folder, which add them to the top of the folder, then Rename and Move to, and Close folder last.
+Right-clicking a folder, or its `…` button, SHALL open a menu starting with its colors, then Rename and Lock dashboards (Unlock dashboards), then New dashboard and New folder, which add them to the top of the folder, and Move to, and Close folder last.
 
 #### Scenario: New dashboard in a folder
 

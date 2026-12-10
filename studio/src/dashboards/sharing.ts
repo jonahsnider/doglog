@@ -1,3 +1,4 @@
+// oxlint-disable max-lines -- Sharing, unsharing, and moving dashboards and folders between scopes go together
 // Sharing dashboards with everyone connected to the robot, synced by `@/sharing/nt-sync`
 import type { RegisteredRouter } from '@tanstack/react-router';
 import { LoroDoc } from 'loro-crdt';
@@ -5,13 +6,25 @@ import {
 	closedStore,
 	deleteDashboards,
 	docs,
+	endPlacement,
 	getDashboard,
-	getDashboards,
 	getDoc,
 	getSharing,
+	getSidebarRows,
 	idsStore,
-	moveDashboard,
+	openIdsIn,
+	placeItems,
+	type SidebarTarget,
+	topPlacement,
 } from '@/dashboards/dashboards';
+import {
+	createFolder,
+	forgetItems,
+	moveOut,
+	type Placement,
+	setFolderColor,
+	setFoldersClosed,
+} from '@/dashboards/folders';
 import {
 	type DashboardSharing,
 	copyNotesAndComputed,
@@ -20,10 +33,11 @@ import {
 	saveDashboardDoc,
 	writeSharing,
 } from '@/dashboards/doc';
-import { currentCloudScope, isCloudScope, requireCloud } from '@/cloud/session';
+import { cloudReadyStore, currentCloudScope, isCloudScope, requireCloud } from '@/cloud/session';
 import { toastManager } from '@/components/toast';
 import { focusPane, zoomPane } from '@/dashboards/pane-state';
 import { sharingScope } from '@/dashboards/scope';
+import { canEditDashboards } from '@/embed/options';
 import { createId } from '@/lib/random-id';
 
 /** How long a deleted shared dashboard is kept, so devices that weren't connected when it was deleted find out */
@@ -88,28 +102,43 @@ export function canShareDashboards(): boolean {
 	return requireCloud(currentCloudScope() !== undefined, 'share dashboards with your team');
 }
 
+/** The scope newly shared dashboards go to: the team's Cloud, or the robot when signed out */
+export function defaultSharedScope(): string | undefined {
+	return currentCloudScope() ?? sharingScope();
+}
+
 /**
- * Share dashboards with the signed-in account's team, or everyone connected to the robot when signed out.
- * Returns whether they were shared, see `canShareDashboards()`.
+ * Share dashboards with the signed-in account's team, or everyone connected to the robot when signed out, at the end of
+ * the shared dashboards. Returns whether they were shared, see `canShareDashboards()`.
  */
 export function shareDashboards(ids: readonly string[]): boolean {
-	const cloudScope = currentCloudScope();
 	if (!canShareDashboards()) {
 		return false;
 	}
+	const scope = defaultSharedScope();
+	let placement = endPlacement(scope);
 	for (const id of ids) {
-		const { doc } = getDoc(id);
-		writeSharing(doc, { scope: cloudScope ?? sharingScope() });
-		doc.commit();
+		setScope(id, scope, placement);
+		placement = { parentId: placement.parentId, afterId: id };
 	}
 	return true;
+}
+
+/** Move a dashboard to another scope's tree, keeping its document */
+function setScope(id: string, scope: string | undefined, placement: Placement): void {
+	const from = getSharing(id).scope;
+	const { doc } = getDoc(id);
+	writeSharing(doc, { scope });
+	doc.commit();
+	moveOut(from, openIdsIn(from), [id]);
+	placeItems(scope, [id], placement);
 }
 
 /**
  * Stop sharing a dashboard: it's deleted for everyone, and replaced on this device by a copy that isn't shared.
  * Returns the copy's ID.
  */
-function unshareDashboard(id: string): string | undefined {
+function unshareDashboard(id: string, placement: Placement): string | undefined {
 	const dashboard = getDashboard(id);
 	if (dashboard?.shared !== true || !requireCloud(isCloudScope(getSharing(id).scope), 'close team dashboards')) {
 		return undefined;
@@ -121,52 +150,156 @@ function unshareDashboard(id: string): string | undefined {
 	copyNotesAndComputed(getDoc(id).doc, doc);
 	focusPane(copyId, dashboard.focusedPaneId);
 	zoomPane(copyId, dashboard.zoomedPaneId);
-	idsStore.set((ids) => ids.flatMap((other) => (other === id ? [copyId, id] : [other])));
+	idsStore.set((ids) => [...ids, copyId]);
+	placeItems(undefined, [copyId], placement);
 	deleteDashboards([id]);
 	return copyId;
 }
 
 /**
- * Move a dashboard to `index` among the shared dashboards or the others, sharing or unsharing it to get there.
+ * Whether something in `from` can be moved to `to`: anything can move between this device and a shared scope, and
+ * robot-only dashboards can move to the team's Cloud while connected to it, but Cloud dashboards can't move to a robot
+ */
+export function canMoveBetween(from: string | undefined, to: string | undefined): boolean {
+	return (
+		from === to ||
+		from === undefined ||
+		to === undefined ||
+		(!isCloudScope(from) && to === currentCloudScope() && cloudReadyStore.get())
+	);
+}
+
+/**
+ * Move a dashboard to `target`, sharing it, stopping sharing it, or moving it to Cloud to get there.
  * Returns its ID, which changes when it's unshared, see `unshareDashboard()`.
  */
-export function placeDashboard(id: string, shared: boolean, index: number): string | undefined {
+export function placeDashboard(id: string, { scope, placement }: SidebarTarget): string | undefined {
 	const dashboard = getDashboard(id);
 	if (!dashboard) {
 		return undefined;
 	}
 
-	let placedId = id;
-	if (shared && !dashboard.shared) {
-		if (!shareDashboards([id])) {
-			return id;
-		}
-	} else if (!shared && dashboard.shared) {
-		placedId = unshareDashboard(id) ?? id;
+	const from = getSharing(id).scope;
+	if (from === scope) {
+		placeItems(scope, [id], placement);
+		return id;
 	}
-	moveDashboard(placedId, index);
-	return placedId;
+	if (!canMoveBetween(from, scope)) {
+		return id;
+	}
+	if (scope === undefined) {
+		return unshareDashboard(id, placement) ?? id;
+	}
+	if (!requireCloud(isCloudScope(scope), 'share dashboards with your team')) {
+		return id;
+	}
+	setScope(id, scope, placement);
+	return id;
+}
+
+/** Keeps showing a dashboard that's shown, since stopping sharing replaces it with a copy */
+function keepShowing(router: RegisteredRouter, id: string, placedId: string | undefined): void {
+	const shown = router.state.matches.some(
+		(match) => match.routeId === '/dashboards/$dashboardId' && match.params.dashboardId === id,
+	);
+	if (shown && placedId !== undefined && placedId !== id) {
+		void router.navigate({ to: '/dashboards/$dashboardId', params: { dashboardId: placedId }, replace: true });
+	}
 }
 
 /**
- * Share a dashboard or stop sharing it, putting it at `index` among the shared dashboards or the others (the end or
- * the top by default). Keeps showing it if it was shown, since stopping sharing replaces it with a copy.
- * Returns its ID, see `placeDashboard()`.
+ * Move dashboards to `target` in order, see `placeDashboard()`. Without a target, they're shared at the end of the shared
+ * dashboards, or stop being shared at the top of the others. Returns their IDs.
  */
+export function moveDashboards(
+	router: RegisteredRouter,
+	ids: readonly string[],
+	shared: boolean,
+	target?: SidebarTarget,
+): (string | undefined)[] {
+	const scope = target ? target.scope : shared ? defaultSharedScope() : undefined;
+	if (!canEditDashboards() || (scope === undefined && shared && !canShareDashboards())) {
+		return [...ids];
+	}
+	let placement = target?.placement ?? (shared ? endPlacement(scope) : topPlacement);
+	return ids.map((id) => {
+		const placedId = placeDashboard(id, { scope, placement });
+		keepShowing(router, id, placedId);
+		if (placedId !== undefined && getSharing(placedId).scope === scope) {
+			placement = { parentId: placement.parentId, afterId: placedId };
+		}
+		return placedId;
+	});
+}
+
+/** Share a dashboard or stop sharing it, see `moveDashboards()`. Returns its ID. */
 export function moveDashboardToSection(
 	router: RegisteredRouter,
 	id: string,
 	shared: boolean,
-	index?: number,
+	target?: SidebarTarget,
 ): string | undefined {
-	const shown = router.state.matches.some(
-		(match) => match.routeId === '/dashboards/$dashboardId' && match.params.dashboardId === id,
-	);
-	const placedId = placeDashboard(id, shared, index ?? (shared ? getDashboards().length : 0));
-	if (shown && placedId !== undefined && placedId !== id) {
-		void router.navigate({ to: '/dashboards/$dashboardId', params: { dashboardId: placedId }, replace: true });
+	return moveDashboards(router, [id], shared, target)[0];
+}
+
+/**
+ * Move a folder and everything in it to `target`. Moving it to another scope makes a folder there with the same name and
+ * moves its contents into it, keeping their folders and order. Shared folders left behind are closed for everyone.
+ */
+export function moveFolder(
+	router: RegisteredRouter,
+	id: string,
+	from: string | undefined,
+	{ scope, placement }: SidebarTarget,
+): void {
+	if (!canEditDashboards()) {
+		return;
 	}
-	return placedId;
+	if (from === scope) {
+		placeItems(scope, [id], placement);
+		return;
+	}
+	if (
+		!canMoveBetween(from, scope) ||
+		(scope !== undefined && !canShareDashboards()) ||
+		!requireCloud(isCloudScope(from) || isCloudScope(scope), 'move team folders')
+	) {
+		return;
+	}
+	copyFolder(router, id, from, scope, placement);
+}
+
+function copyFolder(
+	router: RegisteredRouter,
+	id: string,
+	from: string | undefined,
+	to: string | undefined,
+	placement: Placement,
+): string | undefined {
+	const { local, shared } = getSidebarRows();
+	const rows = (from === undefined ? local : shared).filter((row) => row.scope === from);
+	const row = rows.find((other) => other.id === id);
+	if (row?.kind !== 'folder') {
+		return undefined;
+	}
+
+	const copyId = createFolder(to, openIdsIn(to), placement, row.folder.name);
+	setFolderColor(to, copyId, row.folder.color);
+	let after: string | undefined;
+	for (const child of rows.filter((other) => other.parentId === id)) {
+		const childPlacement = { parentId: copyId, afterId: after };
+		const placed =
+			child.kind === 'folder'
+				? copyFolder(router, child.id, from, to, childPlacement)
+				: moveDashboards(router, [child.id], to !== undefined, { scope: to, placement: childPlacement })[0];
+		after = placed ?? after;
+	}
+	if (from === undefined) {
+		forgetItems(undefined, new Set([id]));
+	} else {
+		setFoldersClosed(from, openIdsIn(from), [id], Date.now());
+	}
+	return copyId;
 }
 
 /** Forget shared dashboards that were deleted long enough ago, call once when the app starts */
@@ -176,6 +309,9 @@ export function removeExpired(): void {
 		return;
 	}
 
+	for (const scope of new Set([...expired].map((id) => getSharing(id).scope))) {
+		forgetItems(scope, expired);
+	}
 	for (const id of expired) {
 		deleteDashboardDoc(id);
 		docs.delete(id);

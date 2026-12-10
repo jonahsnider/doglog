@@ -4,7 +4,7 @@ import LayoutDashboardIcon from 'lucide-react/icons/layout-dashboard';
 import type { ComponentType, SVGProps } from 'react';
 import { type AppCommand, blockedByLock, canRunCommand, commands, runCommand } from '@/commands/app-commands';
 import { dashboardShortcut } from '@/commands/commands';
-import type { Dashboard } from '@/dashboards/dashboards';
+import { type Dashboard, getVisibleDashboards } from '@/dashboards/dashboards';
 import { dashboardName } from '@/dashboards/label';
 import { openLogPath, openRecentLogHandle } from '@/data/open-log';
 import { recentLogLabels, type useRecentLogHandles } from '@/data/recent-logs';
@@ -122,13 +122,15 @@ export function themeItems(): PaletteItem[] {
 }
 
 export function dashboardItems(router: RegisteredRouter, dashboards: readonly Dashboard[]): PaletteItem[] {
-	return dashboards.map((dashboard, index) => ({
+	// Dashboards in collapsed folders don't have a shortcut
+	const visible = getVisibleDashboards();
+	return dashboards.map((dashboard) => ({
 		id: `dashboard:${dashboard.id}`,
 		label: dashboardName(dashboard),
 		icon: LayoutDashboardIcon,
 		kind: 'Dashboard',
 		keywords: ['dashboard'],
-		shortcut: dashboardShortcut(index),
+		shortcut: dashboardShortcut(visible.indexOf(dashboard)),
 		run: () => void router.navigate({ to: '/dashboards/$dashboardId', params: { dashboardId: dashboard.id } }),
 	}));
 }

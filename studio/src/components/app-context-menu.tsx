@@ -10,7 +10,9 @@ import {
 	DropdownMenuSubMenu,
 } from '@astryxdesign/core/DropdownMenu';
 import { IconButton } from '@astryxdesign/core/IconButton';
+import { colorVars, focusVars, radiusVars, spacingVars, sizeVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
+import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
 import type { HotkeyChord } from '@tanstack/react-hotkeys';
 import EllipsisIcon from 'lucide-react/icons/ellipsis';
@@ -22,6 +24,8 @@ import { useMobileLayout } from '@/lib/mobile-layout';
 
 export type MenuAction = {
 	label: string;
+	/** Identifies the item when labels can repeat, ex. folders with the same name */
+	id?: string;
 	shortcut?: HotkeyChord;
 	/** A single key that selects the item while its menu is open, ex. `S` */
 	accessKey?: string;
@@ -40,8 +44,18 @@ export type MenuCheckbox = {
 	onCheckedChange: (checked: boolean) => void;
 };
 
+/** A row of colors like a browser's tab group colors, after none. `picked` is the picked color's index. */
+type MenuColors = {
+	label: string;
+	colors: readonly { label: string; color: string }[];
+	picked: number | undefined;
+	onPick: (color: number | undefined) => void;
+};
+
 type Submenu = {
 	label: string;
+	/** Identifies the submenu when labels can repeat */
+	id?: string;
 	disabled?: boolean;
 } & (
 	| { items: readonly MenuEntry[] }
@@ -52,7 +66,7 @@ type Submenu = {
 	  }
 );
 
-export type MenuEntry = MenuAction | MenuCheckbox | Submenu | 'separator';
+export type MenuEntry = MenuAction | MenuCheckbox | MenuColors | Submenu | 'separator';
 export type MenuPoint = Readonly<Pick<MouseEvent, 'clientX' | 'clientY'>>;
 
 /**
@@ -115,7 +129,7 @@ function MenuItems({ items, elements }: { items: readonly MenuEntry[]; elements:
 
 		if ('items' in item || 'choices' in item) {
 			return (
-				<DropdownMenuSubMenu key={item.label} label={item.label} isDisabled={item.disabled ?? false}>
+				<DropdownMenuSubMenu key={item.id ?? item.label} label={item.label} isDisabled={item.disabled ?? false}>
 					{'choices' in item ? (
 						<DropdownMenuRadioGroup label={item.label} value={item.value ?? undefined} onChange={item.onValueChange}>
 							{item.choices.map(({ value, label, icon }) => (
@@ -127,6 +141,10 @@ function MenuItems({ items, elements }: { items: readonly MenuEntry[]; elements:
 					)}
 				</DropdownMenuSubMenu>
 			);
+		}
+
+		if ('colors' in item) {
+			return <ColorRow key={item.label} {...item} />;
 		}
 
 		if ('checked' in item) {
@@ -145,7 +163,7 @@ function MenuItems({ items, elements }: { items: readonly MenuEntry[]; elements:
 		const shortcut = item.shortcut ?? (item.accessKey === undefined ? undefined : { key: item.accessKey });
 		return (
 			<DropdownMenuItem
-				key={item.label}
+				key={item.id ?? item.label}
 				ref={
 					accessKey === undefined || item.disabled === true
 						? undefined
@@ -173,6 +191,78 @@ function MenuItems({ items, elements }: { items: readonly MenuEntry[]; elements:
 			/>
 		);
 	});
+}
+
+const styles = stylex.create({
+	colors: {
+		display: 'flex',
+		gap: spacingVars['--spacing-1'],
+		paddingBlock: spacingVars['--spacing-1'],
+		paddingInline: spacingVars['--spacing-2'],
+	},
+	color: {
+		display: 'flex',
+		alignItems: 'center',
+		justifyContent: 'center',
+		width: sizeVars['--size-element-sm'],
+		height: sizeVars['--size-element-sm'],
+		padding: 0,
+		borderStyle: 'none',
+		borderRadius: radiusVars['--radius-full'],
+		backgroundColor: { default: 'transparent', ':hover': colorVars['--color-overlay-hover'] },
+		outlineStyle: { default: 'none', ':focus-visible': focusVars['--focus-outline-style'] },
+		outlineWidth: focusVars['--focus-outline-width'],
+		outlineColor: focusVars['--focus-outline-color'],
+		boxShadow: { default: null, ':is([aria-checked=true])': `inset 0 0 0 2px ${colorVars['--color-text-primary']}` },
+		cursor: 'pointer',
+	},
+	fill: (color: string) => ({
+		width: spacingVars['--spacing-4'],
+		height: spacingVars['--spacing-4'],
+		borderRadius: radiusVars['--radius-full'],
+		backgroundColor: color,
+	}),
+});
+
+/** Left and Right move along a row of colors, which the menu's Up and Down also move through */
+function moveAlongRow(event: React.KeyboardEvent<HTMLElement>) {
+	if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+		return;
+	}
+	const forward = (event.key === 'ArrowRight') !== event.currentTarget.matches(':dir(rtl)');
+	const sibling = forward ? event.currentTarget.nextElementSibling : event.currentTarget.previousElementSibling;
+	if (sibling instanceof HTMLElement) {
+		event.preventDefault();
+		event.stopPropagation();
+		sibling.focus();
+	}
+}
+
+function ColorRow({ label, colors, picked, onPick }: MenuColors) {
+	const choices = [
+		{ label: 'No color', color: 'var(--color-neutral)', index: undefined },
+		...colors.map((choice, index) => ({ ...choice, index })),
+	];
+	return (
+		<div role="group" aria-label={label} {...stylex.props(styles.colors)}>
+			{choices.map((choice) => (
+				<button
+					key={choice.label}
+					type="button"
+					role="menuitemradio"
+					aria-label={choice.label}
+					aria-checked={choice.index === picked}
+					tabIndex={-1}
+					{...stylex.props(styles.color)}
+					onKeyDown={moveAlongRow}
+					// Stays open, so other colors can be tried
+					onClick={() => onPick(choice.index)}
+				>
+					<span {...stylex.props(styles.fill(choice.color))} />
+				</button>
+			))}
+		</div>
+	);
 }
 
 /** Where the menu was opened with a pointer, `undefined` when it was opened from the keyboard */

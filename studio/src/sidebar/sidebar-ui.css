@@ -217,6 +217,75 @@
 	display: none;
 }
 
+/*
+ * Expanded top-level folders are boxes around their rows, and so is a nested folder while it's hovered or dropped into.
+ * The rows stay one list, so each draws its part of the box: back to the folder's indent, and over the gap below it
+ * until the box ends. Parts fade, so a folder's box fades as a whole while its rows slide out. A row sliding in covers
+ * its neighbor with about the box's color instead of the frame's.
+ */
+[data-sidebar='menu-item'] {
+	--row-cover-color: var(--color-background-body);
+
+	&::before,
+	&::after {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset-block: 0 calc(-1 * var(--spacing-1));
+		inset-inline-end: 0;
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard);
+	}
+	&::before {
+		inset-inline-start: calc(-1 * var(--box-indent, 0) * var(--spacing-3));
+		background-color: var(--box-fill, var(--color-overlay-hover));
+	}
+	&::after {
+		inset-inline-start: calc(-1 * var(--nested-box-indent, 0) * var(--spacing-3));
+		background-color: var(--nested-box-fill, var(--color-overlay-hover));
+	}
+	&[data-box]::before,
+	&[data-nested-box]::after {
+		opacity: 1;
+	}
+	/* Translucent, so it also shows on the peeking sidebar */
+	&:is([data-box], [data-nested-box]) {
+		--row-cover-color: var(--color-background-surface);
+	}
+	&[data-box~='start']::before,
+	&[data-nested-box~='start']::after {
+		border-start-start-radius: var(--radius-element);
+		border-start-end-radius: var(--radius-element);
+	}
+	&[data-box~='end']::before,
+	&[data-nested-box~='end']::after {
+		inset-block-end: 0;
+		border-end-start-radius: var(--radius-element);
+		border-end-end-radius: var(--radius-element);
+	}
+	/* Room under a box's last row, inside the row so it shrinks with it. A nested box ending there stays above it. */
+	&[data-box~='end'] > :first-child {
+		margin-block-end: var(--spacing-1);
+	}
+	&[data-box~='end'][data-nested-box~='end']::after {
+		inset-block-end: var(--spacing-1);
+	}
+}
+/* The open dashboard in a colored folder, or a collapsed one holding it, is selected in the folder's color */
+[data-sidebar='menu-item'][data-folder-color] [data-sidebar='menu-button'][data-active] {
+	background-color: color-mix(in srgb, var(--folder-color) 35%, var(--color-background-surface));
+}
+[data-collapsible='icon'] [data-sidebar='menu-item']::before,
+[data-collapsible='icon'] [data-sidebar='menu-item']::after {
+	display: none;
+}
+
+/* The rail only shows icons, so rows in folders aren't indented there */
+[data-collapsible='icon'] [data-sidebar='menu-item'][data-depth] {
+	margin-inline-start: 0;
+}
+
 [data-sidebar='drop-placeholder'] > svg {
 	flex-shrink: 0;
 	inline-size: 1rem;
@@ -279,8 +348,8 @@
 [data-sidebar='menu-button'] > [data-end-icon] {
 	margin-inline-start: auto;
 }
-/* A row whose menu is open stays highlighted */
-[data-sidebar='menu-button'][aria-expanded='true'] {
+/* A row whose menu is open stays highlighted, expanded folders aren't menus */
+[data-sidebar='menu-button'][aria-expanded='true']:not([data-folder-toggle]) {
 	background-color: var(--color-overlay-hover);
 }
 
@@ -295,7 +364,7 @@
 		[data-sidebar='sidebar']:not(
 				:hover,
 				:has(:focus-visible),
-				:has([aria-expanded='true']),
+				:has([aria-expanded='true']:not([data-folder-toggle])),
 				:has([data-whats-new-card])
 			)
 			&:not(:has([data-active])) {
@@ -307,13 +376,4 @@
 	:is([data-animation='collapse'], [data-animation='unpeek']) & {
 		opacity: 0 !important;
 	}
-}
-
-/* A dashboard dragged over the other section leaves its spot, so the ones below slide up over its hidden placeholder. Only
-its margin changes, since dnd-kit sizes the dragged dashboard to match it. */
-[data-sidebar='menu'] > [data-dnd-placeholder] {
-	transition: margin-block-end calc(var(--duration-medium-min) * var(--motion-scale)) var(--ease-move) !important;
-}
-[data-sidebar='menu'][data-moving-out] > [data-dnd-placeholder] {
-	margin-block-end: calc(-1 * var(--size-element-md) - var(--spacing-1)) !important;
 }

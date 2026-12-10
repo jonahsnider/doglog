@@ -16,8 +16,22 @@ import {
 	writeSharing,
 } from '@/dashboards/doc';
 import { changesLockedParts, DashboardLockedError } from '@/dashboards/lock';
-import { cloudSessionStore, isCloudScope, requireCloud } from '@/cloud/session';
-import { isShown } from '@/dashboards/scope';
+import { cloudSessionStore, currentCloudScope, isCloudScope, requireCloud } from '@/cloud/session';
+import {
+	collapsedFoldersStore,
+	folderContents,
+	foldersEmptiedBy,
+	forgetItems,
+	keepPlaces,
+	moveItems,
+	type Placement,
+	readTree,
+	setFoldersClosed,
+	type TreeRow,
+	treesChangedStore,
+	visibleRows,
+} from '@/dashboards/folders';
+import { isShown, sharingScope } from '@/dashboards/scope';
 import { allowsLayout, isUnlisted } from '@/dashboards/unlisted';
 import { embedded } from '@/embed/mode';
 import { canEditDashboards } from '@/embed/options';
@@ -39,8 +53,9 @@ export type Dashboard = DashboardContents & {
 };
 
 /**
- * Dashboard IDs in sidebar order, first launch starts with one empty dashboard, and embeds with the host page's. Includes shared dashboards that aren't
- * shown: ones shared on another robot, and ones deleted by someone, which this device keeps sending to others for a while.
+ * IDs of the dashboards on this device, first launch starts with one empty dashboard, and embeds with the host page's.
+ * Their order comes from the folder trees, see `@/dashboards/folders`. Includes shared dashboards that aren't shown: ones
+ * shared on another robot, and ones deleted by someone, which this device keeps sending to others for a while.
  */
 export const idsStore = createPersistedAtom('dashboard-ids', z.array(z.string()), embedded ? [] : [createId()]);
 
@@ -100,23 +115,88 @@ export function getSharing(id: string): DashboardSharing {
 	return entry.sharing;
 }
 
+/** A row of the sidebar, in the folder tree of `scope` */
+export type SidebarRow = TreeRow & { scope: string | undefined };
+
+/** Where moved or added dashboards and folders go in the sidebar */
+export type SidebarTarget = { scope: string | undefined; placement: Placement };
+
+/** The scopes of the Shared section's trees, Cloud's first */
+function sharedScopes(): string[] {
+	return [...new Set([currentCloudScope(), sharingScope()])].filter((scope) => scope !== undefined);
+}
+
+/** The shown dashboards with `scope`, in no particular order */
+export function openIdsIn(scope: string | undefined): string[] {
+	return idsStore.get().filter((id) => {
+		const sharing = getSharing(id);
+		return sharing.scope === scope && isShown(sharing);
+	});
+}
+
+/** The rows of the sidebar's two sections, in order with every folder expanded */
+const rowsStore = createAtom<{ local: SidebarRow[]; shared: SidebarRow[] }>({ local: [], shared: [] });
 /** Dashboards in sidebar order, shared ones first */
 const store = createAtom<Dashboard[]>([]);
+/** The dashboards shown in the sidebar, outside collapsed folders, in order */
+const visibleStore = createAtom<Dashboard[]>([]);
+
+function readRows(scope: string | undefined): SidebarRow[] {
+	return readTree(scope, openIdsIn(scope)).map((row) => Object.assign(row, { scope }));
+}
+
+function rowDashboards(rows: readonly SidebarRow[]): Dashboard[] {
+	return rows.flatMap((row) => (row.kind === 'dashboard' ? [readDashboard(row.id)] : []));
+}
 
 function refresh(): void {
-	const shown = idsStore
-		.get()
-		.filter((id) => isShown(getSharing(id)))
-		.map((id) => readDashboard(id));
-	store.set([...shown.filter((dashboard) => dashboard.shared), ...shown.filter((dashboard) => !dashboard.shared)]);
+	const rows = { local: readRows(undefined), shared: sharedScopes().flatMap((scope) => readRows(scope)) };
+	const all = [...rows.shared, ...rows.local];
+	rowsStore.set(rows);
+	store.set(rowDashboards(all));
+	visibleStore.set(rowDashboards(visibleRows(all, new Set(collapsedFoldersStore.get()))));
 }
 
 refresh();
 idsStore.subscribe(refresh);
+treesChangedStore.subscribe(refresh);
+collapsedFoldersStore.subscribe(refresh);
 settingsStore.subscribe(refresh);
 cloudSessionStore.subscribe(refresh);
 focusedPanesStore.subscribe(refresh);
 zoomedPanesStore.subscribe(refresh);
+
+export function useSidebarRows(): { local: SidebarRow[]; shared: SidebarRow[] } {
+	return useSelector(rowsStore);
+}
+
+export function getSidebarRows(): { local: SidebarRow[]; shared: SidebarRow[] } {
+	return rowsStore.get();
+}
+
+/** Dashboards outside collapsed folders, which ⌘1-⌘9 switch to */
+export function useVisibleDashboards(): Dashboard[] {
+	return useSelector(visibleStore);
+}
+
+export function getVisibleDashboards(): Dashboard[] {
+	return visibleStore.get();
+}
+
+/** Move dashboards and folders in their scope's tree, in order */
+export function placeItems(scope: string | undefined, ids: readonly string[], placement: Placement): void {
+	moveItems(scope, openIdsIn(scope), ids, placement);
+}
+
+/** The top of a scope's tree */
+export const topPlacement: Placement = { parentId: undefined, afterId: undefined };
+
+/** The end of a scope's top level */
+export function endPlacement(scope: string | undefined): Placement {
+	const rows = scope === undefined ? rowsStore.get().local : rowsStore.get().shared;
+	const last = rows.findLast((row) => row.scope === scope && row.depth === 0);
+	return { parentId: undefined, afterId: last?.id };
+}
 
 export function useDashboards(): Dashboard[] {
 	return useSelector(store);
@@ -136,13 +216,15 @@ export function subscribeDashboards(listener: () => void): () => void {
 	return () => subscription.unsubscribe();
 }
 
-/** Create a dashboard at the top or bottom of the list, empty or with `contents` */
+/** Create a dashboard at the top or bottom of the dashboards on this device, empty or with `contents` */
 export function createDashboard(position: 'top' | 'bottom' = 'top', contents?: DashboardContents): Dashboard {
 	const id = createId();
 	// Saves its document before its ID, so other windows find it
 	getDoc(id, contents);
 	const dashboard = readDashboard(id);
-	idsStore.set((ids) => (position === 'top' ? [id, ...ids] : [...ids, id]));
+	const placement = position === 'top' ? topPlacement : endPlacement(undefined);
+	idsStore.set((ids) => [...ids, id]);
+	placeItems(undefined, [id], placement);
 	return dashboard;
 }
 
@@ -162,12 +244,13 @@ export function duplicateDashboards(ids: readonly string[]): string[] {
 			copies.set(id, copyId);
 		}
 	}
-	idsStore.set((openIds) =>
-		openIds.flatMap((id) => {
-			const copyId = copies.get(id);
-			return copyId === undefined ? [id] : [id, copyId];
-		}),
-	);
+	idsStore.set((openIds) => [...openIds, ...copies.values()]);
+	// Copies aren't shared, so copies of shared dashboards go to the top of the others
+	const localRows = new Map(rowsStore.get().local.map((row) => [row.id, row]));
+	for (const [id, copyId] of copies) {
+		const row = localRows.get(id);
+		placeItems(undefined, [copyId], row ? { parentId: row.parentId, afterId: id } : topPlacement);
+	}
 	return [...copies.values()];
 }
 
@@ -236,25 +319,13 @@ export function renameDashboard(id: string, name: string): void {
 	updateDashboard(id, (dashboard) => ({ ...dashboard, name: trimmed === '' ? undefined : trimmed }));
 }
 
-/** Move a dashboard so it ends up at `index` among the shared dashboards, or the others */
-export function moveDashboard(id: string, index: number): void {
-	const dashboard = getDashboard(id);
-	if (!dashboard || !canEditDashboards()) {
-		return;
-	}
+const closedSchema = z
+	.array(z.array(z.object({ id: z.string(), folder: z.object({ scope: z.string().optional() }).optional() })))
+	.catch([]);
 
-	const section = store
-		.get()
-		.filter((other) => other.shared === dashboard.shared && other.id !== id)
-		.map((other) => other.id);
-	const order = [...section.slice(0, index), id, ...section.slice(index)];
-	const ordered = new Set(order);
-	idsStore.set((ids) => [...order, ...ids.filter((other) => !ordered.has(other))]);
-}
+type ClosedItem = z.infer<typeof closedSchema>[number][number];
 
-const closedSchema = z.array(z.array(z.object({ id: z.string(), index: z.number() }))).catch([]);
-
-/** Groups of dashboards that were closed together, oldest first, for reopening them like closed browser tabs */
+/** Groups of dashboards and folders that were closed together, oldest first, for reopening them like closed browser tabs */
 export const closedStore = createPersistedAtom('closed-dashboard-ids', closedSchema, []);
 const closedLimit = 25;
 
@@ -285,33 +356,89 @@ export function canDeleteDashboards(ids: readonly string[]): boolean {
  * Shared dashboards are deleted for everyone, and stay in the list hidden so this device keeps telling others.
  */
 export function deleteDashboards(ids: readonly string[]): void {
-	if (!canDeleteDashboards(ids)) {
-		return;
-	}
-	const removed = new Set(ids);
-	const openIds = idsStore.get();
-	const closed = openIds.flatMap((id, index) => (removed.has(id) ? [{ id, index }] : []));
-	if (closed.length === 0) {
-		return;
-	}
-
-	const groups = [...closedStore.get(), closed];
-	// Dashboards too old to reopen are deleted, shared ones once others had time to find out, see `removeExpired()`
-	for (const { id } of groups.slice(0, -closedLimit).flat()) {
-		if (getSharing(id).scope === undefined) {
-			deleteDashboardDoc(id);
-			focusPane(id, undefined);
-		}
-	}
-	closedStore.set(groups.slice(-closedLimit));
-	const shared = closed.filter(({ id }) => getSharing(id).scope !== undefined);
-	for (const { id } of shared) {
-		setDeletedAt(id, Date.now());
-	}
-	idsStore.set(openIds.filter((id) => !removed.has(id) || shared.some((other) => other.id === id)));
+	closeItems(ids, []);
 }
 
-/** Put the most recently closed dashboards back where they were, returns the first of them */
+/** Close folders and everything in them together, see `closeItems()` */
+export function closeFolders(scope: string | undefined, ids: readonly string[]): void {
+	const open = new Set(openIdsIn(scope));
+	const contents = ids.map((id) => folderContents(scope, id));
+	closeItems(
+		contents.flatMap(({ dashboards }) => dashboards.filter((id) => open.has(id))),
+		[...new Set([...ids, ...contents.flatMap(({ folders }) => folders)])].map((id) => ({ id, scope })),
+	);
+}
+
+/**
+ * Close dashboards and folders together. Their places in the folder trees are kept, so reopening puts them back where
+ * they were, in the folders they were in.
+ */
+export function closeItems(
+	ids: readonly string[],
+	folders: readonly { id: string; scope: string | undefined }[],
+): void {
+	const shown = new Set(store.get().map((dashboard) => dashboard.id));
+	const closing = [...new Set(ids)].filter((id) => shown.has(id));
+	if (
+		!canDeleteDashboards(closing) ||
+		// Like team dashboards, closing team folders can't be queued until Studio reconnects
+		!requireCloud(
+			folders.some(({ scope }) => isCloudScope(scope)),
+			'close team dashboards',
+		)
+	) {
+		return;
+	}
+	if (closing.length === 0 && folders.length === 0) {
+		return;
+	}
+
+	const scopes = new Set([...closing.map((id) => getSharing(id).scope), ...folders.map(({ scope }) => scope)]);
+	const closedFolders = [...folders];
+	for (const scope of scopes) {
+		const given = folders.filter((folder) => folder.scope === scope).map(({ id }) => id);
+		// Folders left showing nothing close with them, like a browser's tab groups
+		const emptied = foldersEmptiedBy(scope, openIdsIn(scope), [
+			...closing.filter((id) => getSharing(id).scope === scope),
+			...given,
+		]);
+		closedFolders.push(...emptied.map((id) => ({ id, scope })));
+		const scopeFolders = [...given, ...emptied];
+		if (scopeFolders.length > 0) {
+			setFoldersClosed(scope, openIdsIn(scope), scopeFolders, Date.now());
+		} else {
+			keepPlaces(scope, openIdsIn(scope));
+		}
+	}
+
+	const group: ClosedItem[] = [
+		...closing.map((id) => ({ id })),
+		...closedFolders.map(({ id, scope }) => ({ id, folder: { scope } })),
+	];
+	const groups = [...closedStore.get(), group];
+	// Dashboards too old to reopen are deleted, shared ones once others had time to find out, see `removeExpired()`
+	const expired = groups.slice(0, -closedLimit).flat();
+	const forgotten = new Set<string>();
+	for (const { id, folder } of expired) {
+		if (folder ? folder.scope === undefined : getSharing(id).scope === undefined) {
+			forgotten.add(id);
+			if (!folder) {
+				deleteDashboardDoc(id);
+				focusPane(id, undefined);
+			}
+		}
+	}
+	forgetItems(undefined, forgotten);
+	closedStore.set(groups.slice(-closedLimit));
+	const shared = new Set(closing.filter((id) => getSharing(id).scope !== undefined));
+	for (const id of shared) {
+		setDeletedAt(id, Date.now());
+	}
+	const removed = new Set(closing.filter((id) => !shared.has(id)));
+	idsStore.set((openIds) => openIds.filter((id) => !removed.has(id)));
+}
+
+/** Put the most recently closed dashboards and folders back where they were, returns the first dashboard */
 export function reopenClosedDashboards(): Dashboard | undefined {
 	const closed = closedStore.get().at(-1);
 	if (!closed || !canEditDashboards()) {
@@ -319,22 +446,21 @@ export function reopenClosedDashboards(): Dashboard | undefined {
 	}
 
 	closedStore.set((groups) => groups.slice(0, -1));
+	const dashboards = closed.filter(({ folder }) => !folder).map(({ id }) => id);
 	idsStore.set((ids) => {
-		const reopened = [...ids];
 		const open = new Set(ids);
-		// In their original order, so each index lines up with the dashboards before it
-		for (const { id, index } of closed) {
-			if (!open.has(id)) {
-				reopened.splice(index, 0, id);
-			}
-		}
-		return reopened;
+		return [...ids, ...dashboards.filter((id) => !open.has(id))];
 	});
 	// Brings them back for everyone
-	for (const { id } of closed) {
+	for (const id of dashboards) {
 		if (getSharing(id).deletedAt !== undefined) {
 			setDeletedAt(id, undefined);
 		}
 	}
-	return closed[0] && getDashboard(closed[0].id);
+	const folderScopes = new Set(closed.flatMap(({ folder }) => (folder ? [folder.scope] : [])));
+	for (const scope of folderScopes) {
+		const ids = closed.filter(({ folder }) => folder !== undefined && folder.scope === scope).map(({ id }) => id);
+		setFoldersClosed(scope, openIdsIn(scope), ids, undefined);
+	}
+	return dashboards[0] === undefined ? undefined : getDashboard(dashboards[0]);
 }

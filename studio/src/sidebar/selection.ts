@@ -1,28 +1,59 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
-import { useRouter } from '@tanstack/react-router';
-import { type MouseEvent, useState } from 'react';
+import { type RegisteredRouter, useRouter } from '@tanstack/react-router';
+import { useSelector } from '@tanstack/react-store';
+import { createAtom } from '@tanstack/store';
+import type { MouseEvent } from 'react';
 import { currentDashboard } from '@/commands/dashboard-commands';
-import type { MenuAction } from '@/components/app-context-menu';
-import { type Dashboard, duplicateDashboards, lockDashboards } from '@/dashboards/dashboards';
+import { shortcuts } from '@/commands/shortcuts';
+import type { MenuEntry } from '@/components/app-context-menu';
+import { type Dashboard, duplicateDashboards, getVisibleDashboards, lockDashboards } from '@/dashboards/dashboards';
+import { newFolderWithDashboards } from '@/sidebar/folder-actions';
 import { closeDashboards } from '@/dashboards/close-dashboards';
 import { splitDashboards } from '@/dashboards/panes';
 import { canJoinLayouts } from '@/panes/layout';
 
 /**
- * ⌘ or Ctrl-clicking dashboards selects them along with the open one, and Shift-clicking selects every dashboard
- * from the last one clicked. Their menus then act on every selected dashboard.
+ * The dashboards selected in the sidebar, and the last one ⌘ or Ctrl-clicked, which Shift-clicking selects from. Kept
+ * outside the sidebar so app commands can act on them.
  */
-export function useDashboardSelection(dashboards: Dashboard[]) {
+const selectionStore = createAtom<{ ids: ReadonlySet<string>; anchorId: string | undefined }>({
+	ids: new Set<string>(),
+	anchorId: undefined,
+});
+
+function clearSelection(): void {
+	// Keeps the empty set, otherwise opening a dashboard re-renders every dashboard in the sidebar
+	selectionStore.set((current) => (current.ids.size === 0 ? current : { ids: new Set<string>(), anchorId: undefined }));
+}
+
+/** The dashboards selected in the sidebar in sidebar order, or the open one when there isn't a selection */
+export function selectedOrOpenIds(router: RegisteredRouter): string[] {
+	const { ids } = selectionStore.get();
+	const selected = getVisibleDashboards().flatMap((dashboard) => (ids.has(dashboard.id) ? [dashboard.id] : []));
+	if (selected.length > 1) {
+		return selected;
+	}
+	const open = currentDashboard(router);
+	return open ? [open.id] : [];
+}
+
+/** Put the selected dashboards, or the open one, in a new folder, see `newFolderWithDashboards()` */
+export function newFolderWithSelected(router: RegisteredRouter): void {
+	newFolderWithDashboards(router, selectedOrOpenIds(router));
+	clearSelection();
+}
+
+/**
+ * ⌘ or Ctrl-clicking dashboards selects them along with the open one, and Shift-clicking selects every dashboard
+ * from the last one clicked. Their menus then act on every selected dashboard. `dashboards` are the ones shown in the
+ * sidebar, so ranges skip collapsed folders. `moveTo` is the selection's Move to submenu.
+ */
+export function useDashboardSelection(dashboards: Dashboard[], moveTo: (ids: readonly string[]) => MenuEntry) {
 	const router = useRouter();
-	const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
-	const [anchorId, setAnchorId] = useState<string>();
+	const { ids: selectedIds, anchorId } = useSelector(selectionStore);
 	const selected = dashboards.filter((dashboard) => selectedIds.has(dashboard.id));
 	const ids = selected.map((dashboard) => dashboard.id);
-	const clear = () => {
-		// Keeps the empty set, otherwise opening a dashboard re-renders every dashboard in the sidebar
-		setSelectedIds((current) => (current.size === 0 ? current : new Set()));
-		setAnchorId(undefined);
-	};
+	const clear = clearSelection;
 	useHotkey('Escape', clear, { enabled: selected.length > 0 });
 
 	const open = async (id: string | undefined) => {
@@ -40,7 +71,10 @@ export function useDashboardSelection(dashboards: Dashboard[]) {
 			const all = dashboards.map((other) => other.id);
 			const from = all.indexOf(anchorId ?? openId ?? dashboard.id);
 			const to = all.indexOf(dashboard.id);
-			setSelectedIds(new Set(from === -1 ? [dashboard.id] : all.slice(Math.min(from, to), Math.max(from, to) + 1)));
+			selectionStore.set({
+				ids: new Set(from === -1 ? [dashboard.id] : all.slice(Math.min(from, to), Math.max(from, to) + 1)),
+				anchorId,
+			});
 			return true;
 		}
 
@@ -49,8 +83,7 @@ export function useDashboardSelection(dashboards: Dashboard[]) {
 			if (!toggled.delete(dashboard.id)) {
 				toggled.add(dashboard.id);
 			}
-			setSelectedIds(toggled);
-			setAnchorId(dashboard.id);
+			selectionStore.set({ ids: toggled, anchorId: dashboard.id });
 			return true;
 		}
 
@@ -59,7 +92,7 @@ export function useDashboardSelection(dashboards: Dashboard[]) {
 	};
 
 	const allLocked = selected.length > 0 && selected.every((dashboard) => dashboard.locked === true);
-	const menuItems: (MenuAction | 'separator')[] = [
+	const menuItems: MenuEntry[] = [
 		{
 			label: 'Open as split',
 			// Panes would be narrower than a quarter of the dashboard, or a locked dashboard would change
@@ -76,6 +109,16 @@ export function useDashboardSelection(dashboards: Dashboard[]) {
 		},
 		'separator',
 		{
+			label: 'New folder with dashboards',
+			shortcut: shortcuts.newFolderWithDashboards,
+			onSelect: () => {
+				newFolderWithDashboards(router, ids);
+				clear();
+			},
+		},
+		moveTo(ids),
+		'separator',
+		{
 			label: `Close ${ids.length} dashboards`,
 			onSelect: () => {
 				closeDashboards(ids);
@@ -86,6 +129,8 @@ export function useDashboardSelection(dashboards: Dashboard[]) {
 
 	return {
 		isSelected: (dashboard: Dashboard) => selected.length > 1 && selectedIds.has(dashboard.id),
+		/** The selected dashboards in sidebar order */
+		ids,
 		click,
 		clear,
 		menuItems,

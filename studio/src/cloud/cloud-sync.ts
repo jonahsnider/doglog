@@ -2,11 +2,13 @@
 // Syncs a team's Cloud dashboards. Each one's updates are kept in order by its own object in Cloud's dashboard sync
 // Worker, encrypted with the team secret when the team uses end-to-end encryption, and a snapshot periodically replaces
 // the updates before it, see `cloud/worker/durable-objects/dashboard-sync.ts`. Convex lists the team's dashboards and vouches
-// for each connection, see `cloud/convex/cloudDashboards.ts`.
+// for each connection, see `cloud/convex/cloudDashboards.ts`. The team's order and folders sync the same way, as a
+// dashboard with the ID `treeSyncId()`.
 import type { ConvexReactClient } from 'convex/react';
 import { LoroDoc } from 'loro-crdt';
 import { getDoc, getSharing, idsStore, subscribeDashboards } from '@/dashboards/dashboards';
 import { readSharing, saveDashboardDoc } from '@/dashboards/doc';
+import { getTreeDoc, resetTree, saveTree, treeSyncId } from '@/dashboards/folders';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import { closeCodes, type DashboardSocket, joinEncoded, openDashboardSocket, splitEncoded } from './dashboard-socket';
 import { type CloudSession, cloudScope } from './session';
@@ -58,6 +60,8 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 	const compacting = new Set<string>();
 	let listed = new Set<string>();
 	let pushTimer: ReturnType<typeof setTimeout> | undefined;
+	/** The team's order and folders sync like a dashboard, under this ID */
+	const treeId = treeSyncId(teamId);
 
 	/** Uploads for one dashboard run one at a time */
 	function enqueue(id: string, task: () => Promise<void>): Promise<void> {
@@ -71,7 +75,16 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 
 	/** Whether a local dashboard is one of this team's, so a dashboard with the same ID is never merged into it */
 	function isLocal(id: string): boolean {
-		return idsStore.get().includes(id) && getSharing(id).scope === scope;
+		return id === treeId || (idsStore.get().includes(id) && getSharing(id).scope === scope);
+	}
+
+	function getLocalDoc(id: string): LoroDoc {
+		return id === treeId ? getTreeDoc(scope) : getDoc(id).doc;
+	}
+
+	/** This device's dashboards with the team, and its order and folders */
+	function localIds(): string[] {
+		return [treeId, ...idsStore.get()].filter((id) => isLocal(id));
 	}
 
 	function open(id: string): void {
@@ -152,7 +165,7 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 			incomplete.add(id);
 		} else {
 			try {
-				(pending?.doc ?? getDoc(id).doc).import(bytes);
+				(pending?.doc ?? getLocalDoc(id)).import(bytes);
 				connection.unsaved.push(bytes);
 			} catch {
 				incomplete.add(id);
@@ -174,7 +187,12 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 	/** Save a local dashboard and how far it synced */
 	function save(id: string, connection: Connection): void {
 		if (connection.lastSeq !== undefined && isLocal(id)) {
-			savePulled(id, getDoc(id).doc, connection.lastSeq, connection.unsaved, epoch, session.membershipId);
+			if (id === treeId) {
+				saveTree(scope);
+			} else {
+				saveDashboardDoc(id, getDoc(id).doc);
+			}
+			savePulled(id, getLocalDoc(id), connection.lastSeq, connection.unsaved, epoch, session.membershipId);
 			connection.lastSeq = undefined;
 			connection.unsaved = [];
 		}
@@ -213,8 +231,12 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 			return;
 		}
 		const state = getSyncState(id);
-		const { doc } = getDoc(id);
+		const doc = getLocalDoc(id);
 		const version = doc.oplogVersion();
+		// Nobody has organized the team's dashboards yet
+		if (id === treeId && version.toJSON().size === 0) {
+			return;
+		}
 		const from = !replace && state?.pushed !== undefined ? decodeVersion(state.pushed) : undefined;
 		if (from && (version.compare(from) ?? 1) <= 0) {
 			return;
@@ -250,11 +272,9 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 
 	function pushAll(): void {
 		pushTimer = undefined;
-		for (const id of idsStore.get()) {
-			if (isLocal(id)) {
-				open(id);
-				void enqueue(id, () => push(id)).catch(() => schedulePush(retryDelay));
-			}
+		for (const id of localIds()) {
+			open(id);
+			void enqueue(id, () => push(id)).catch(() => schedulePush(retryDelay));
 		}
 	}
 
@@ -274,7 +294,7 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 			incomplete.has(id) ||
 			compacting.has(id) ||
 			// Until then, it can't replace every update it received
-			getDoc(id).doc.exportPendingUpdates() !== undefined
+			getLocalDoc(id).exportPendingUpdates() !== undefined
 		) {
 			return;
 		}
@@ -290,9 +310,9 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 		listed = new Set(ids);
 		// Replacing a team secret nobody had deleted the team's Cloud dashboards, so copies from before it upload again,
 		// see the team-secret spec's nobody has the team secret
-		for (const id of idsStore.get()) {
+		for (const id of localIds()) {
 			const state = getSyncState(id);
-			if (isLocal(id) && state && state.epoch !== epoch && state.pulledSeq > 0 && !listed.has(id)) {
+			if (state && state.epoch !== epoch && state.pulledSeq > 0 && !listed.has(id)) {
 				setSyncState(id, { ...state, epoch, pulledSeq: 0, pushed: undefined });
 				schedulePush(0);
 			}
@@ -303,13 +323,16 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 	}
 
 	// Edits made under a membership that ended aren't uploaded, see the shared-dashboards spec
-	for (const id of idsStore.get()) {
+	for (const id of localIds()) {
 		const state = getSyncState(id);
-		if (isLocal(id) && state && state.membershipId !== session.membershipId) {
-			if (hasUnpushed(getDoc(id).doc.oplogVersion(), state.pushed)) {
-				discard(id);
-			} else {
+		if (state && state.membershipId !== session.membershipId) {
+			if (!hasUnpushed(getLocalDoc(id).oplogVersion(), state.pushed)) {
 				setSyncState(id, { ...state, membershipId: session.membershipId });
+			} else if (id === treeId) {
+				resetTree(scope);
+				setSyncState(id, undefined);
+			} else {
+				discard(id);
 			}
 		}
 	}

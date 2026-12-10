@@ -1,29 +1,35 @@
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { type ComponentType, type SVGProps, useRef, useState } from 'react';
-import { type Dashboard, renameDashboard } from '@/dashboards/dashboards';
-import { dashboardName, suggestDashboardName } from '@/dashboards/label';
 import { isEnterKey } from '@/lib/keyboard';
 
-/** Takes the place of a dashboard's row while it's renamed, saving the name when it loses focus */
+/**
+ * Takes the place of a dashboard's or folder's row while it's renamed. Calls `onSave` with the new name when it loses
+ * focus, unless the name didn't change or the user pressed Escape.
+ */
 export function RenameInput({
-	dashboard,
+	label,
+	initialName,
+	placeholder,
 	icon,
+	onSave,
 	onDone,
 }: {
-	dashboard: Dashboard;
+	label: string;
+	initialName: string;
+	placeholder?: string | undefined;
 	icon: ComponentType<SVGProps<SVGSVGElement>>;
+	onSave: (name: string) => void;
 	onDone: () => void;
 }) {
-	const [initialName] = useState(() => dashboardName(dashboard));
 	const [name, setName] = useState(initialName);
 	const cancelled = useRef(false);
 	return (
 		<TextInput
-			label="Dashboard name"
+			label={label}
 			isLabelHidden
 			value={name}
 			onChange={setName}
-			placeholder={suggestDashboardName(dashboard.layout)}
+			placeholder={placeholder}
 			startIcon={icon}
 			hasAutoFocus
 			onFocus={(event) => {
@@ -32,9 +38,8 @@ export function RenameInput({
 				}
 			}}
 			onBlur={() => {
-				// An unchanged suggested name isn't saved, so it keeps following the dashboard's contents
 				if (!cancelled.current && name !== initialName) {
-					renameDashboard(dashboard.id, name);
+					onSave(name);
 				}
 				onDone();
 			}}

@@ -2,7 +2,7 @@ import { decodeImportBlobMeta, type LoroDoc, type PeerID, VersionVector } from '
 import { base64ToUint8Array, uint8ArrayToBase64 } from 'uint8array-extras';
 import * as z from 'zod';
 import { docs, idsStore } from '@/dashboards/dashboards';
-import { deleteDashboardDoc, saveDashboardDoc } from '@/dashboards/doc';
+import { deleteDashboardDoc } from '@/dashboards/doc';
 import { createPersistedAtom } from '@/lib/persisted-store';
 
 const stateSchema = z
@@ -77,9 +77,9 @@ export function includeVersion(pushed: string | undefined, version: VersionVecto
 }
 
 /**
- * Save a Cloud dashboard after importing `updates`, through `seq`. A saved document leaves out updates waiting for one
- * it's missing, so the cursor only moves once none are, and they're downloaded again until then, ex. from a snapshot
- * that replaced the one they wait for.
+ * Record how far a Cloud dashboard synced after its document with `updates`, through `seq`, was saved. A saved document
+ * leaves out updates waiting for one it's missing, so the cursor only moves once none are, and they're downloaded again
+ * until then, ex. from a snapshot that replaced the one they wait for.
  */
 export function savePulled(
 	id: string,
@@ -89,7 +89,6 @@ export function savePulled(
 	epoch: number,
 	membershipId: string,
 ) {
-	saveDashboardDoc(id, doc);
 	const state = getSyncState(id);
 	setSyncState(id, {
 		pulledSeq: doc.exportPendingUpdates() === undefined ? seq : (state?.pulledSeq ?? 0),

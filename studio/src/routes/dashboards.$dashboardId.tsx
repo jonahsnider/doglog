@@ -17,7 +17,8 @@ import { useEmbedParts } from '@/embed/options';
 import { ComputedEditorDialog } from '@/computed/computed-section';
 import { TimelineBar } from '@/timeline/timeline-bar';
 import { useComputedEntries } from '@/dashboards/computed';
-import { type Dashboard, getDashboard, useDashboards } from '@/dashboards/dashboards';
+import { type Dashboard, getDashboard, getSidebarRows, useDashboards } from '@/dashboards/dashboards';
+import { expandFolders, folderPath } from '@/dashboards/folders';
 import { isPaneDrag } from '@/panes/drag';
 import { panes } from '@/panes/layout';
 import { minNodeSize } from '@/panes/pane-size';
@@ -119,6 +120,11 @@ function DashboardView() {
 		onDragStart: ({ operation }) => setMovingPane(isPaneDrag(operation.source)),
 		onDragEnd: () => setMovingPane(false),
 	});
+	// Opening a dashboard in a collapsed folder, ex. from the command palette, shows it in the sidebar
+	useEffect(() => {
+		const { local, shared } = getSidebarRows();
+		expandFolders(folderPath([...local, ...shared], dashboardId));
+	}, [dashboardId]);
 	// Others in a shared dashboard see this window in it
 	useEffect(() => {
 		setViewedDashboard(dashboardId);

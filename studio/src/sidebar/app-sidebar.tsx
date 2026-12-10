@@ -19,8 +19,9 @@ import { TitleBar } from '@/sidebar/title-bar';
 import './app-sidebar.css';
 
 const peekDelay = 300;
-/** Keeps the peeking sidebar open while the pointer is over a popup, renaming a dashboard, or dragging one */
-const keepPeekingSelector = '[aria-expanded="true"], [data-menu-open], input:focus, [data-dnd-dragging]';
+/** Keeps the peeking sidebar open while the pointer is over a popup, renaming a dashboard, or dragging one. Expanded folders aren't popups. */
+const keepPeekingSelector =
+	'[aria-expanded="true"]:not([data-folder-toggle]), [data-menu-open], input:focus, [data-dnd-dragging]';
 
 export function AppSidebar({ mobile, hasEntryBrowser }: { mobile: boolean; hasEntryBrowser: boolean }) {
 	return mobile ? <MobileAppSidebar hasEntryBrowser={hasEntryBrowser} /> : <DesktopAppSidebar />;

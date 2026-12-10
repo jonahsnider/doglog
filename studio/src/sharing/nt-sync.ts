@@ -1,5 +1,7 @@
 import type * as z from 'zod';
 import { subscribeDashboards } from '@/dashboards/dashboards';
+import { getTreeDoc, importTree, treeSyncId } from '@/dashboards/folders';
+import { sharingScope } from '@/dashboards/scope';
 import { getSharedDocs, receiveSharedDashboard } from '@/dashboards/sharing';
 import { studioTopicPrefix } from '@/data/samples';
 import type { NtClient } from '@/nt/client';
@@ -14,7 +16,8 @@ import {
 } from '@/sharing/presence';
 
 // Topics are `/DogLogStudio/{dashboard ID}/doc/{session ID}`, a snapshot of the dashboard's Loro document,
-// and `/DogLogStudio/{dashboard ID}/presence/{user ID}/{session ID}`, a JSON `presenceSchema`.
+// and `/DogLogStudio/{dashboard ID}/presence/{user ID}/{session ID}`, a JSON `presenceSchema`. The order and folders of
+// the robot's dashboards are a snapshot too, at `/DogLogStudio/sidebar/doc/{session ID}`, see `treeSyncId()`.
 const docTopicPattern = /^\/DogLogStudio\/([^/]+)\/doc\/([^/]+)$/u;
 const presenceTopicPattern = /^\/DogLogStudio\/([^/]+)\/presence\/([^/]+)\/([^/]+)$/u;
 
@@ -90,7 +93,11 @@ function updateSessions(update: (sessions: Map<string, Session>) => void): void 
 function receive(name: string, value: unknown): void {
 	const doc = docTopicPattern.exec(name);
 	if (doc?.[1] !== undefined && doc[2] !== sessionId && value instanceof Uint8Array) {
-		receiveSharedDashboard(doc[1], value);
+		if (doc[1] !== treeSyncId()) {
+			receiveSharedDashboard(doc[1], value);
+		} else if (sharingScope() !== undefined) {
+			importTree(sharingScope(), value);
+		}
 		return;
 	}
 
@@ -144,7 +151,11 @@ export function connectSharing(nt: NtClient, onConnectedChange: (connected: bool
 		if (!nt.isConnected()) {
 			return;
 		}
+		const scope = sharingScope();
 		const docs = getSharedDocs();
+		if (scope !== undefined) {
+			docs.push({ id: treeSyncId(), doc: getTreeDoc(scope) });
+		}
 		const ids = new Set(docs.map(({ id }) => id));
 		for (const [id, { publisher }] of docPublishers) {
 			if (!ids.has(id)) {

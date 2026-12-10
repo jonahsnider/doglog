@@ -8,6 +8,7 @@ import { useRouter } from '@tanstack/react-router';
 import { type ComponentProps, type HTMLAttributes, type ReactNode, useRef } from 'react';
 import { RouterLink } from '@/components/router-link';
 import { useSidebar } from '@/sidebar/sidebar-context';
+import { seriesColor } from '@/widgets/series-color';
 import './sidebar-ui.css';
 
 // Styled like Astryx's `SideNavItem`, since `SideNav` can't peek over the panes or animate in the steps this sidebar does
@@ -49,6 +50,10 @@ const styles = stylex.create({
 	item: {
 		position: 'relative',
 	},
+	// Rows in folders, see `sidebar-ui.css` for the rail
+	indent: (depth: number) => ({
+		marginInlineStart: `calc(${depth} * ${spacingVars['--spacing-3']})`,
+	}),
 	button: {
 		overflow: 'hidden',
 		color: 'inherit',
@@ -96,9 +101,52 @@ export function SidebarMenu({ xstyle, ...props }: Omit<ComponentProps<'ul'>, 'cl
 	return <ul data-sidebar="menu" {...props} {...stylex.props(styles.menu, xstyle)} />;
 }
 
-export function SidebarMenuItem({ xstyle, ...props }: Omit<ComponentProps<'li'>, 'className'> & XStyle) {
-	// After the styles, so motion's inline styles apply
-	return <li data-sidebar="menu-item" {...stylex.props(styles.item, xstyle)} {...props} />;
+/** A row's part of a box drawn around an expanded folder, `indent` levels deeper than the folder, in its `color` */
+export type BoxPart = { edge: 'start' | 'middle' | 'end' | 'start end'; indent: number; color: number | undefined };
+
+/** A colored folder's box, a chart series color mixed into the hover tint */
+function boxFill(part: BoxPart | undefined): string | undefined {
+	return part?.color === undefined
+		? undefined
+		: `color-mix(in srgb, ${seriesColor(part.color)} 15%, var(--color-overlay-hover))`;
+}
+/** The boxes a row is in: its top-level folder's, and a nested folder's while it's hovered or dropped into */
+export type RowBox = {
+	top: BoxPart | undefined;
+	nested: BoxPart | undefined;
+	/** The color of the nearest colored folder around the row, which its selection takes instead of the accent */
+	accent?: number | undefined;
+};
+
+/** `depth` indents rows in folders, `box` draws the boxes around expanded folders (see `sidebar-ui.css`) */
+export function SidebarMenuItem({
+	xstyle,
+	depth = 0,
+	box,
+	...props
+}: Omit<ComponentProps<'li'>, 'className'> & XStyle & { depth?: number; box?: RowBox }) {
+	const { style, ...rest } = props;
+	const sx = stylex.props(styles.item, depth > 0 && styles.indent(depth), xstyle);
+	const boxIndents = box && {
+		'--box-indent': box.top?.indent ?? 0,
+		'--nested-box-indent': box.nested?.indent ?? 0,
+		'--box-fill': boxFill(box.top),
+		'--nested-box-fill': boxFill(box.nested),
+		'--folder-color': box.accent === undefined ? undefined : seriesColor(box.accent),
+	};
+	// Motion's inline styles apply after the indent's
+	return (
+		<li
+			data-sidebar="menu-item"
+			data-depth={depth > 0 ? depth : undefined}
+			data-box={box?.top?.edge}
+			data-nested-box={box?.nested?.edge}
+			data-folder-color={box?.accent === undefined ? undefined : ''}
+			{...sx}
+			style={{ ...sx.style, ...boxIndents, ...style }}
+			{...rest}
+		/>
+	);
 }
 
 type SidebarMenuButtonProps = Omit<HTMLAttributes<HTMLElement>, 'ref' | 'className'> &
@@ -112,6 +160,8 @@ type SidebarMenuButtonProps = Omit<HTMLAttributes<HTMLElement>, 'ref' | 'classNa
 		isActive?: boolean;
 		/** Selected along with others, ex. for closing several dashboards */
 		isHighlighted?: boolean;
+		/** Whether hovering and pressing fill the row. Folders' don't, like a browser's tab groups, see `sidebar-ui.css`. */
+		hasHoverFill?: boolean;
 		/** `lg` fits two lines */
 		size?: 'sm' | 'md' | 'lg';
 		/** Shown in a tooltip while the sidebar only shows icons */
@@ -129,6 +179,7 @@ export function SidebarMenuButton({
 	disabled = false,
 	isActive = false,
 	isHighlighted = false,
+	hasHoverFill = true,
 	size = 'md',
 	tooltip,
 	isTooltipEnabled = false,
@@ -142,7 +193,7 @@ export function SidebarMenuButton({
 	const openedOnPress = useRef(false);
 	const sx = focusOutlineProps.focusVisible(
 		navItemStyles.item,
-		interactionOverlayStyles.backgroundColor,
+		hasHoverFill && interactionOverlayStyles.backgroundColor,
 		navItemStyles[size],
 		styles.button,
 		size === 'sm' && styles.sm,

@@ -10,7 +10,6 @@ import {
 import { type DropAnimationFunction, Feedback } from '@dnd-kit/dom';
 import * as stylex from '@stylexjs/stylex';
 import { DragDropProvider, DragOverlay, KeyboardSensor } from '@dnd-kit/react';
-import { isSortable } from '@dnd-kit/react/sortable';
 import LayoutDashboardIcon from 'lucide-react/icons/layout-dashboard';
 import { cubicBezier } from 'motion/react';
 import { useRouter } from '@tanstack/react-router';
@@ -18,9 +17,8 @@ import type { ReactNode } from 'react';
 import { EntryName } from '@/entries/entry-name';
 import { duration, easing, reducesMotion } from '@/lib/motion';
 import { combineDashboards, moveDashboardPane, movePaneToNewDashboard } from '@/dashboards/panes';
-import { isDashboardDrag, isSplitZone } from '@/dashboards/drag';
-import { moveDashboard } from '@/dashboards/dashboards';
-import { moveDashboardToSection } from '@/dashboards/sharing';
+import { isDashboardDrag, isFolderDrag, isSplitZone } from '@/dashboards/drag';
+import { moveDashboards, moveFolder } from '@/dashboards/sharing';
 import { entryPointerSensor, isEntryDrag, isEntryRowDrag } from '@/entries/drag';
 import { isNewDashboardDrop, isPaneDrag, isPaneDrop, nearestSide, type PaneDragData } from '@/panes/drag';
 import { getWidgetType } from '@/widgets/registry';
@@ -70,7 +68,8 @@ const sensors = [entryPointerSensor, KeyboardSensor];
 
 /**
  * Lets dashboards, panes, and entries be dragged anywhere in the app:
- * dashboards to reorder them or onto the open dashboard's split zones, panes beside other panes or onto the sidebar,
+ * dashboards and folders to move them in the sidebar, dashboards onto the open dashboard's split zones, panes beside
+ * other panes or onto the sidebar,
  * sources to reorder them or move them to other windows,
  * entries onto widgets (handled by `DashboardPanes`), and entry browser rows between its sections (handled by `EntryBrowser`).
  */
@@ -99,24 +98,24 @@ export function DragProvider({ children }: { children: ReactNode }) {
 					if (isPaneDrop(drop) && target?.element) {
 						const side = nearestSide(target.element.getBoundingClientRect(), operation.position.current);
 						moveDashboardPane(dashboardId, paneId, drop.paneId, side);
-					} else if (isNewDashboardDrop(drop)) {
-						movePaneToNewDashboard(dashboardId, paneId, drop.shared, drop.index);
+					} else if (isNewDashboardDrop(drop) && drop.target) {
+						movePaneToNewDashboard(dashboardId, paneId, drop.target);
 					}
-				} else if (isDashboardDrag(source)) {
-					const { dashboardId } = source.data;
-					if (isSplitZone(drop)) {
-						combineDashboards(drop.dashboardId, dashboardId, drop.side);
-					} else if (isNewDashboardDrop(drop)) {
-						recordDropLanding(dashboardId, source.element, target?.element);
-						moveDashboardToSection(router, dashboardId, drop.shared, drop.index);
-						// It moves in from where it was dropped, see `dropLanding()`, instead of flying back to its old spot as it's
-						// removed
+				} else if (isDashboardDrag(source) || isFolderDrag(source)) {
+					if (isDashboardDrag(source) && isSplitZone(drop)) {
+						combineDashboards(drop.dashboardId, source.data.dashboardId, drop.side);
+					} else if (isNewDashboardDrop(drop) && drop.target) {
+						if (isDashboardDrag(source)) {
+							recordDropLanding(source.data.dashboardId, source.element, target?.element);
+							moveDashboards(router, source.data.ids, drop.shared, drop.target);
+						} else {
+							moveFolder(router, source.data.folderId, source.data.scope, drop.target);
+						}
+						// It moves in from where it was dropped, see `dropLanding()`, instead of flying back to its old spot
 						const feedback = manager.registry.plugins.get(Feedback);
 						if (feedback) {
 							feedback.dropAnimation = null;
 						}
-					} else if (isSortable(source)) {
-						moveDashboard(dashboardId, source.index);
 					}
 				} else if (isSourceDrag(source) && dropSource(source, nativeEvent)) {
 					// It moves to another window, instead of flying back to its row

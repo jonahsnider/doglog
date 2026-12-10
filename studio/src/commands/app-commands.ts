@@ -11,6 +11,7 @@ import Columns2Icon from 'lucide-react/icons/columns-2';
 import Columns3Icon from 'lucide-react/icons/columns-3';
 import DownloadIcon from 'lucide-react/icons/download';
 import FolderOpenIcon from 'lucide-react/icons/folder-open';
+import FolderPlusIcon from 'lucide-react/icons/folder-plus';
 import FolderSyncIcon from 'lucide-react/icons/folder-sync';
 import GlobeIcon from 'lucide-react/icons/globe';
 import HistoryIcon from 'lucide-react/icons/history';
@@ -96,7 +97,9 @@ import { canCapture } from '@/desktop/capture';
 import { zoomPage } from '@/desktop/page-zoom';
 import { isExportingVideo } from '@/desktop/video-export';
 import { focusEntrySearch } from '@/entries/editing';
+import { canEditDashboards } from '@/embed/options';
 import { requestSidebarToggle } from '@/sidebar/sidebar';
+import { newFolderWithSelected, selectedOrOpenIds } from '@/sidebar/selection';
 import { shownTuningDashboard } from '@/tuning/dashboard';
 import { checkOrInstallUpdate } from '@/updater';
 import { mobileLayoutQuery } from '@/lib/mobile-layout';
@@ -187,6 +190,18 @@ export const commands = {
 		alternates: reservedAlternate('Alt+Shift+T'),
 		canRun: () => closedStore.get().length > 0,
 		run: reopenDashboard,
+	},
+	newFolderWithDashboards: {
+		label: 'New folder with dashboard',
+		icon: FolderPlusIcon,
+		keywords: ['group'],
+		shortcut: shortcuts.newFolderWithDashboards,
+		// Acts on the dashboards selected in the sidebar, which the macOS menu bar doesn't know about
+		notInMenuBar: true,
+		// Types characters with AltGr on some keyboard layouts
+		ignoreInputs: true,
+		canRun: (router) => canEditDashboards() && selectedOrOpenIds(router).length > 0,
+		run: newFolderWithSelected,
 	},
 	undo: {
 		editsDashboard: true,

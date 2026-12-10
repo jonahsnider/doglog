@@ -37,6 +37,9 @@ Keep feature behavior and functionality in `openspec/specs`.
 - Fade the end of overflowing sidebar labels, entry names, and pane titles, leaving the start readable even when space is tight
 - Fade scrollable widget legend rows only at edges with more rows beyond them. Keep the legend surface and scrollbar visible.
 - Keep content that loads after the page from moving what's below it. Show `Skeleton` rows the size of the loaded ones, counted from data the page already has. Cap lists that can grow long with `SettingsGroup`'s `maxHeight`, so they scroll inside their card (see `src/cloud/team-members.tsx`).
+- Indent sidebar rows in folders with `SidebarMenuItem`'s `depth`, one `--spacing-3` per level, and leave the rail unindented since it only shows icons
+  - Box an expanded top-level folder and its rows with `--color-overlay-hover`, and a nested one the same way while it's hovered, like a browser's tab groups. Each row draws its part from `SidebarMenuItem`'s `box`, so the rows stay one list. Folder rows show a caret instead of an icon and don't fill on hover (`hasHoverFill={false}`). A colored folder's caret, box, and the open dashboard's selected fill in it take its chart series color.
+- Put a row of colors in a menu with a `colors` menu entry, which keeps the menu's keyboard navigation
 - Hide controls and hover marks from captures and video exports with the capture classes in `src/index.css`
 - Don't use `:has()` on the root, like `:root:has(x) y`, or in StyleX's `when.ancestor()`
   - Chromium then restyles the whole page each time an element is added, which slows down every update

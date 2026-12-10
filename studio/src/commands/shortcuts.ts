@@ -54,6 +54,8 @@ export const shortcuts = {
 	keyboardShortcuts: menuShortcut(menuCommands.keyboardShortcuts),
 	commandPalette: menuShortcut(menuCommands.commandPalette),
 	findInConsole: menuShortcut(menuCommands.findInConsole),
+	// Like a browser's new tab group, Ctrl+Alt elsewhere since Windows and Linux have no separate ⌘
+	newFolderWithDashboards: detectPlatform() === 'mac' ? 'Control+Meta+N' : 'Control+Alt+N',
 	searchEntries: '/',
 	searchRuns: 'Mod+F',
 	showRuns: 'R',

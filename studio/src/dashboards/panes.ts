@@ -8,8 +8,7 @@ import {
 	deleteDashboard,
 	deleteDashboards,
 	getDashboard,
-	getDashboards,
-	moveDashboard,
+	type SidebarTarget,
 	updateDashboard,
 } from '@/dashboards/dashboards';
 import { DashboardLockedError, requireUnlocked } from '@/dashboards/lock';
@@ -17,7 +16,8 @@ import { showLockedToast } from '@/dashboards/lock-ui';
 import { closeDashboards } from '@/dashboards/close-dashboards';
 import { focusPane, zoomPane } from '@/dashboards/pane-state';
 import { allowsLayout } from '@/dashboards/unlisted';
-import { canShareDashboards, placeDashboard, shareDashboards } from '@/dashboards/sharing';
+import { isCloudScope, requireCloud } from '@/cloud/session';
+import { placeDashboard } from '@/dashboards/sharing';
 import { isMobileLayout } from '@/lib/mobile-layout';
 import {
 	canJoinLayouts,
@@ -195,10 +195,10 @@ export function moveDashboardPane(id: string, paneId: string, targetId: string, 
 }
 
 /**
- * Move a pane out of a dashboard into a new dashboard at `index` among the shared dashboards or the others.
+ * Move a pane out of a dashboard into a new dashboard at `target` in the sidebar.
  * The only pane moves its whole dashboard there instead.
  */
-export function movePaneToNewDashboard(id: string, paneId: string, shared: boolean, index: number): void {
+export function movePaneToNewDashboard(id: string, paneId: string, target: SidebarTarget): void {
 	const dashboard = getDashboard(id);
 	const pane = dashboard && findPane(dashboard.layout, paneId);
 	if (!dashboard || !pane || (dashboard.layout.kind === 'split' && !canClose(id, dashboard.layout, paneId))) {
@@ -206,24 +206,17 @@ export function movePaneToNewDashboard(id: string, paneId: string, shared: boole
 	}
 
 	if (dashboard.layout.kind === 'pane') {
-		// `index` counts the dashboard itself when it's already there, it's taken out of the list before it's moved
-		const from = getDashboards()
-			.filter((other) => other.shared === shared)
-			.findIndex((other) => other.id === id);
-		placeDashboard(id, shared, from !== -1 && index > from ? index - 1 : index);
+		placeDashboard(id, target);
 		return;
 	}
 
-	if ((shared && !canShareDashboards()) || !canEditDashboards()) {
+	if (!canEditDashboards() || !requireCloud(isCloudScope(target.scope), 'share dashboards with your team')) {
 		return;
 	}
 	// Checked before the new dashboard is made, so a locked dashboard's pane isn't copied
 	requireUnlocked([dashboard]);
 	const created = createDashboard();
-	if (shared) {
-		shareDashboards([created.id]);
-	}
-	moveDashboard(created.id, index);
+	placeDashboard(created.id, target);
 	updateDashboard(created.id, (other) => ({ ...other, layout: pane, focusedPaneId: pane.id }));
 	closeDashboardPane(id, paneId);
 }

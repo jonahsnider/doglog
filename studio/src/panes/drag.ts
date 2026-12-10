@@ -1,6 +1,7 @@
 import { type Draggable, PointerActivationConstraints } from '@dnd-kit/dom';
 import { KeyboardSensor, PointerSensor, useDraggable, useDroppable } from '@dnd-kit/react';
 import { useVideoExport } from '@/desktop/video-export';
+import type { SidebarTarget } from '@/dashboards/dashboards';
 import type { Pane, PaneSide } from '@/panes/layout';
 
 /** Drag type of panes, dragged by their header */
@@ -12,10 +13,11 @@ export type PaneDragData = { dashboardId: string; paneId: string; widgetType: st
 export type PaneDropData = { kind: 'pane'; paneId: string };
 
 /**
- * Data of the sidebar's shared dashboards or the others. Dropping a pane there moves it to a new dashboard at `index`,
- * dropping a dashboard from the other section moves it there, sharing or unsharing it.
+ * Data of the sidebar's shared dashboards or the others. Dropping a pane there moves it to a new dashboard at `target`,
+ * dropping a dashboard or folder moves it there, sharing or unsharing it to get there. `target` is unset where what's
+ * dragged can't go.
  */
-export type NewDashboardDropData = { kind: 'new-dashboard'; shared: boolean; index: number };
+export type NewDashboardDropData = { kind: 'new-dashboard'; shared: boolean; target: SidebarTarget | undefined };
 
 export function isPaneDrag(source: Draggable | null | undefined): source is Draggable<PaneDragData> {
 	return source?.type === paneDragType;

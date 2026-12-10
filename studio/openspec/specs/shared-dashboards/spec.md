@@ -250,7 +250,7 @@ The order and folders of Cloud dashboards SHALL be the same for every member of 
 
 ### Requirement: Merge order and folder changes
 
-Concurrent changes MUST merge without discarding independent changes. Each shared dashboard that isn't closed MUST be listed exactly once. Concurrent moves MUST NOT put a folder inside itself, and MUST NOT hide a folder or dashboard. A dashboard or folder moved into a folder that someone else closed at the same time MUST stay open, at the top of the Cloud or robot-only dashboards it belongs with.
+Concurrent changes MUST merge without discarding independent changes. Each shared dashboard that isn't closed MUST be listed exactly once. Concurrent moves MUST NOT put a folder inside itself, and MUST NOT hide a folder or dashboard. A dashboard or folder moved into a folder that someone else closed at the same time MUST stay open, shown where that folder was.
 
 #### Scenario: Move two folders into each other at once
 
@@ -262,7 +262,7 @@ Concurrent changes MUST merge without discarding independent changes. Each share
 
 - **GIVEN** a member is offline with a Cloud dashboard at the top level
 - **WHEN** they move it into the "Old" folder while another member closes "Old", then they reconnect
-- **THEN** both see the dashboard at the top of the Cloud dashboards, and "Old" stays closed
+- **THEN** both see the dashboard where "Old" was, and "Old" stays closed
 
 ### Requirement: Cloud and robot-only folders
 
@@ -283,7 +283,7 @@ The Shared section SHALL list Cloud dashboards and folders first, then robot-onl
 
 ### Requirement: Share a dashboard
 
-Users SHALL be able to share a dashboard by dragging it into the Shared section, by dropping a pane there, or with Move to Shared in the dashboard's menu. For a signed-in member, these actions SHALL share the dashboard to their team without asking them to choose a destination. A signed-out user SHALL be able to share on the connected robot without a Cloud account. A newly shared dashboard MUST appear in the Shared section of the people it is shared with without any action on their part.
+Users SHALL be able to share a dashboard by dragging it into the Shared section, by dropping a pane there, or with Move to in its menu. For a signed-in member, these actions SHALL share the dashboard to their team without asking them to choose a destination. A signed-out user SHALL be able to share on the connected robot without a Cloud account. A newly shared dashboard MUST appear in the Shared section of the people it is shared with without any action on their part.
 
 #### Scenario: Share to a team
 
@@ -295,7 +295,7 @@ Users SHALL be able to share a dashboard by dragging it into the Shared section,
 #### Scenario: Share without an account
 
 - **GIVEN** two signed-out users are connected to the same real robot for sharing
-- **WHEN** one chooses Move to Shared in a dashboard's menu
+- **WHEN** one chooses Move to, then Shared, in a dashboard's menu
 - **THEN** the dashboard shows up in the Shared section of the other
 
 #### Scenario: Drop a pane
@@ -391,7 +391,7 @@ Signing out SHALL immediately hide the dashboards available through that account
 
 ### Requirement: Stop sharing
 
-Dragging a shared dashboard out of the Shared section, or Make private in its menu, SHALL stop sharing it for everyone: it's closed for others, and the user who stopped sharing it keeps a copy on their device. Stopping sharing a Cloud dashboard closes it for the whole team, so it MUST require a live Cloud connection, like closing it. Stopping sharing a folder the same ways SHALL stop sharing everything in it, and the copies MUST keep its folders and order.
+Dragging a shared dashboard out of the Shared section, or moving it out with Move to in its menu, SHALL stop sharing it for everyone: it's closed for others, and the user who stopped sharing it keeps a copy on their device. Stopping sharing a Cloud dashboard closes it for the whole team, so it MUST require a live Cloud connection, like closing it. Stopping sharing a folder the same ways SHALL stop sharing everything in it, and the copies MUST keep its folders and order.
 
 #### Scenario: Drag a dashboard out
 
@@ -400,14 +400,14 @@ Dragging a shared dashboard out of the Shared section, or Make private in its me
 - **THEN** it's listed with their other dashboards
 - **AND** it disappears from the other laptops
 
-#### Scenario: Make a Cloud dashboard private
+#### Scenario: Stop sharing a Cloud dashboard with the menu
 
 - **GIVEN** a member is connected to Cloud and their team shares a Cloud dashboard
-- **WHEN** they choose Make private in its menu
+- **WHEN** they choose Move to, then Dashboards, in its menu
 - **THEN** it's listed with their other dashboards
 - **AND** it disappears from Shared for the rest of the team
 
-#### Scenario: Make a Cloud dashboard private while offline
+#### Scenario: Stop sharing a Cloud dashboard while offline
 
 - **GIVEN** a member isn't connected to Cloud
 - **WHEN** they drag a Cloud dashboard out of the Shared section
