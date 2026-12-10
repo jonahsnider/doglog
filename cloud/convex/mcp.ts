@@ -20,6 +20,7 @@ import {
 	storageConnection,
 } from '@doglog/dashboards/agent/cloud-commands';
 import { type DashboardCommand, type DashboardCommandName, dashboardCommands } from '../worker/agent/commands';
+import { track } from './analytics';
 import { components, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { env } from './_generated/server';
@@ -59,6 +60,62 @@ function actorOf(ctx: ToolCtx, principal: string): Promise<Actor> {
 }
 
 const notOnTeam = "You're not on a team. Join one with `member_create`, or create one with `team_create`.";
+
+/** The name an agent's app gave when it connected, ex. Claude, or the host of its client metadata document */
+async function clientName(ctx: ToolCtx, clientId: string | undefined) {
+	if (clientId === undefined) {
+		return undefined;
+	}
+	if (URL.canParse(clientId)) {
+		return new URL(clientId).hostname;
+	}
+	return (await ctx.runQuery(components.mcp.clients.get, { clientId }))?.clientName;
+}
+
+/**
+ * Run a command as the connection's actor and record the call for analytics, see `$mcp_tool_call` in `analytics.ts`.
+ * `connection` is the hosted MCP server's, `undefined` for Studio's own agent.
+ */
+async function recordCall<T>(
+	ctx: ToolCtx,
+	name: string,
+	principal: string,
+	connection: { id: string; clientId: string | undefined } | undefined,
+	call: (actor: Actor) => Promise<T>,
+): Promise<T> {
+	const start = Date.now();
+	const actor = await actorOf(ctx, principal);
+	let failed = false;
+	let refused = false;
+	try {
+		return await call(actor);
+	} catch (error) {
+		failed = true;
+		// Refusals and invalid input are the agent's to fix
+		refused = error instanceof ConvexError;
+		throw error;
+	} finally {
+		await track(
+			ctx,
+			actor.connection === 'account' ? actor.userId : actor.team.id,
+			{
+				event: '$mcp_tool_call',
+				team_id: actor.team?.id,
+				source: connection ? 'agent' : 'studio',
+				$mcp_source: 'posthog_mcp_analytics',
+				$mcp_server_name: 'doglog',
+				$session_id: connection?.id ?? principal,
+				$mcp_tool_name: name,
+				$mcp_resource_name: name,
+				$mcp_is_error: failed,
+				$mcp_error_type: failed ? (refused ? 'validation' : 'error') : undefined,
+				$mcp_duration_ms: Date.now() - start,
+				$mcp_client_name: await clientName(ctx, connection?.clientId),
+			},
+			new Date(start),
+		);
+	}
+}
 
 /** Why the actor can't run a command with `access`, see `CloudAccess` */
 function refusal(access: CloudAccess, actor: Actor): string | undefined {
@@ -427,10 +484,11 @@ function cloudTool(name: CloudCommandName): ReturnType<typeof tool> {
 		description: command.description,
 		annotations: { ...annotations[command.effect], ...(command.openWorld && { openWorldHint: true }) },
 		...schemas(command.input, command.output),
-		handler: async (ctx, args, user) => {
-			const { input, result } = await runCommand(ctx, name, args, await actorOf(ctx, user.userId));
-			return toolResult(command.summary(result, input), result);
-		},
+		handler: (ctx, args, user) =>
+			recordCall(ctx, name, user.userId, { id: user.connectionId, clientId: user.clientId }, async (actor) => {
+				const { input, result } = await runCommand(ctx, name, args, actor);
+				return toolResult(command.summary(result, input), result);
+			}),
 	});
 }
 
@@ -447,41 +505,41 @@ function dashboardTool(name: DashboardCommandName): ReturnType<typeof tool> {
 		description: command.description,
 		annotations: annotations[command.readOnly ? 'read' : command.destructive ? 'remove' : 'edit'],
 		...schemas(command.input, command.output),
-		handler: async (ctx, args, user): Promise<unknown> => {
-			if (holdsTeamSecret(args)) {
-				throw new ConvexError(secretMessage);
-			}
-			const input = command.input.safeParse(args ?? {});
-			if (!input.success) {
-				throw new ConvexError(`Invalid input for \`${name}\`:\n${z.prettifyError(input.error)}`);
-			}
-			const actor = await actorOf(ctx, user.userId);
-			const team = teamOf(actor);
-			if (team.encrypted) {
-				throw new ConvexError(encryptedMessage);
-			}
-			const reply = await callDashboardSync('agent', {
-				teamId: team.id,
-				epoch: team.epoch,
-				issued: Date.now(),
-				dashboardIds: await ctx.runQuery(internal.cloudDashboards.teamDashboardIds, { teamId: team.id }),
-				command: name,
-				input: args,
-				newDashboardId: createDashboardId(),
-			});
-			if ('error' in reply) {
-				throw new ConvexError(reply.error);
-			}
-			if (reply.created.length > 0) {
-				await ctx.runMutation(internal.cloudDashboards.addForAgent, {
+		handler: (ctx, args, user): Promise<unknown> =>
+			recordCall(ctx, name, user.userId, { id: user.connectionId, clientId: user.clientId }, async (actor) => {
+				if (holdsTeamSecret(args)) {
+					throw new ConvexError(secretMessage);
+				}
+				const input = command.input.safeParse(args ?? {});
+				if (!input.success) {
+					throw new ConvexError(`Invalid input for \`${name}\`:\n${z.prettifyError(input.error)}`);
+				}
+				const team = teamOf(actor);
+				if (team.encrypted) {
+					throw new ConvexError(encryptedMessage);
+				}
+				const reply = await callDashboardSync('agent', {
 					teamId: team.id,
 					epoch: team.epoch,
-					dashboardIds: reply.created,
+					issued: Date.now(),
+					dashboardIds: await ctx.runQuery(internal.cloudDashboards.teamDashboardIds, { teamId: team.id }),
+					command: name,
+					input: args,
+					newDashboardId: createDashboardId(),
 				});
-			}
-			const result = command.output?.parse(reply.result);
-			return toolResult(command.summary(result, input.data), result);
-		},
+				if ('error' in reply) {
+					throw new ConvexError(reply.error);
+				}
+				if (reply.created.length > 0) {
+					await ctx.runMutation(internal.cloudDashboards.addForAgent, {
+						teamId: team.id,
+						epoch: team.epoch,
+						dashboardIds: reply.created,
+					});
+				}
+				const result = command.output?.parse(reply.result);
+				return toolResult(command.summary(result, input.data), result);
+			}),
 	});
 }
 
@@ -499,7 +557,9 @@ export const run = actionGeneric({
 		if (!Object.hasOwn(cloudCommands, name)) {
 			throw new ConvexError(`There's no Cloud command \`${name}\`.`);
 		}
-		const { result } = await runCommand(ctx, name as CloudCommandName, args, await actorOf(ctx, `user:${userId}`));
+		const { result } = await recordCall(ctx, name, `user:${userId}`, undefined, (actor) =>
+			runCommand(ctx, name as CloudCommandName, args, actor),
+		);
 		return result ?? null;
 	},
 });

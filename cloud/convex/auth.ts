@@ -6,16 +6,42 @@ import type { WireCreationOptions, WireRequestOptions } from '@convex-dev/auth/m
 import { getAuthUserId, setupConvexAuth } from '@convex-dev/auth/server';
 import type { FunctionReference } from 'convex/server';
 import { ConvexError, v } from 'convex/values';
+import { track } from './analytics';
 import { api, components, internal } from './_generated/api';
 import { env, type MutationCtx, mutation } from './_generated/server';
+import { getMembership } from './teams';
 import { normalizeDisplayName } from './users';
 
 const studioUrl = new URL(env.STUDIO_ORIGIN);
-// getAuthUserId checks the session on every call, so revocation doesn't wait for the access token to expire.
-// Use the longest lifetime Convex allows to avoid a refresh every minute.
-const auth = setupConvexAuth({ component: components.auth, accessTokenTtlSeconds: 60 * 60 });
+const sessionMaxLifetimeSeconds = 30 * 24 * 60 * 60;
+// Convex Auth doesn't expose the lifetimes it resolves, so they're all set here for `refreshSession` to pass along.
+// getAuthUserId checks the session on every call, so revocation doesn't wait for the access token to expire. Use the
+// longest lifetime Convex allows to avoid a refresh every minute.
+const ttl = {
+	accessTokenTtlSeconds: 60 * 60,
+	refreshInactivityTimeoutSeconds: sessionMaxLifetimeSeconds,
+	sessionMaxLifetimeSeconds,
+};
+const auth = setupConvexAuth({ component: components.auth, ...ttl });
 
-export const { isAuthenticated, refreshSession, signOut } = auth;
+export const { isAuthenticated, signOut } = auth;
+
+/**
+ * Convex Auth's `refreshSession`, which also records that the account is active. Studio calls it when it opens with an
+ * access token that expired, and before the token expires while it stays open, so about hourly.
+ */
+export const refreshSession = mutation({
+	args: { refreshToken: v.string() },
+	handler: async (ctx, { refreshToken }) => {
+		const result = await ctx.runMutation(components.auth.public.refresh, { refreshToken, ...ttl });
+		const userId = result.kind === 'rotated' ? ctx.db.normalizeId('users', result.tokens.userId) : null;
+		if (userId) {
+			const membership = await getMembership(ctx.db, userId);
+			await track(ctx, userId, { event: 'cloud:active', team_id: membership?.teamId });
+		}
+		return result;
+	},
+});
 
 const passkey = components.authPasskey;
 const passkeySignInPurpose = 'passkey:signIn';

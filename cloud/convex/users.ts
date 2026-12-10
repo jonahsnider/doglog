@@ -166,6 +166,7 @@ export const remove = mutation({
 		}
 		await disconnectAccount(ctx, userId);
 		await ctx.db.delete('users', userId);
+		await track(ctx, userId, { event: 'cloud:account_delete' });
 	},
 });
 

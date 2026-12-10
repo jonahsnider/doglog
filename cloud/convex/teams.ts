@@ -179,6 +179,7 @@ export const remove = mutation({
 		await deleteTeamRuns(ctx, teamId);
 		await deleteTeamConnections(ctx, teamId);
 		await ctx.db.delete('teams', teamId);
+		await track(ctx, membership.userId, { event: 'cloud:team_delete', team_id: teamId, source: 'studio' });
 	},
 });
 
@@ -235,7 +236,7 @@ export const demote = mutation({
 	handler: async (ctx, { membershipId }) => demoteMember(ctx, await callerMembership(ctx), membershipId),
 });
 
-async function leaveTeam(ctx: MutationCtx, membership: Doc<'memberships'> | null) {
+async function leaveTeam(ctx: MutationCtx, membership: Doc<'memberships'> | null, source: Source) {
 	if (!membership) {
 		throw new ConvexError('You’re not on a team.');
 	}
@@ -246,11 +247,12 @@ async function leaveTeam(ctx: MutationCtx, membership: Doc<'memberships'> | null
 		throw new ConvexError('Make another member an admin before leaving.');
 	}
 	await endMembership(ctx, membership);
+	await track(ctx, membership.userId, { event: 'cloud:team_leave', team_id: membership.teamId, source });
 }
 
 export const leave = mutation({
 	args: {},
-	handler: async (ctx) => leaveTeam(ctx, await callerMembership(ctx)),
+	handler: async (ctx) => leaveTeam(ctx, await callerMembership(ctx), 'studio'),
 });
 
 async function removeTeamMember(
@@ -258,6 +260,7 @@ async function removeTeamMember(
 	caller: Doc<'memberships'> | null,
 	memberId: string,
 	disconnectAgents: boolean,
+	source: Source,
 ) {
 	if (caller?.role !== 'admin') {
 		throw new ConvexError('Only team admins can remove members.');
@@ -267,13 +270,14 @@ async function removeTeamMember(
 		throw new ConvexError('Leave the team instead of removing yourself.');
 	}
 	await endMembership(ctx, member, disconnectAgents);
+	await track(ctx, caller.userId, { event: 'cloud:member_remove', team_id: caller.teamId, source });
 }
 
 /** `disconnectAgents` also disconnects the agents they connected as the team, see the cloud-mcp spec */
 export const removeMember = mutation({
 	args: { membershipId: v.id('memberships'), disconnectAgents: v.optional(v.boolean()) },
 	handler: async (ctx, { membershipId, disconnectAgents }) =>
-		removeTeamMember(ctx, await callerMembership(ctx), membershipId, disconnectAgents === true),
+		removeTeamMember(ctx, await callerMembership(ctx), membershipId, disconnectAgents === true, 'studio'),
 });
 
 async function updateTeamDefaults(
@@ -371,10 +375,10 @@ export const agentRemove = internalMutation({
 	handler: async (ctx, { membershipId, memberId, disconnectAgents }) => {
 		const caller = await membershipOf(ctx, membershipId);
 		if (caller && ctx.db.normalizeId('memberships', memberId) === caller._id) {
-			await leaveTeam(ctx, caller);
+			await leaveTeam(ctx, caller, 'agent');
 			return true;
 		}
-		await removeTeamMember(ctx, caller, memberId, disconnectAgents);
+		await removeTeamMember(ctx, caller, memberId, disconnectAgents, 'agent');
 		return false;
 	},
 });

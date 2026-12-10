@@ -79,7 +79,19 @@ The desktop apps don't count page views.
 
 ## Cloud analytics
 
-Cloud records an event in PostHog when you create an account, create or join a team, share a dashboard with your team, connect your team's log storage, or add runs, so we can see how teams use Cloud.
+Cloud records events in PostHog so we can see how teams use Cloud.
+It records an event when you:
+
+- Create or delete your account
+- Use Studio while signed in, at most about once an hour
+- Create, join, leave, or delete a team, or remove a member
+- Create an invite link
+- Share a dashboard with your team, or stop viewing one of your team's dashboards
+- Connect or disconnect your team's log storage
+- Add or delete runs, or add videos
+- Disconnect an agent
+- Run a Cloud command through an agent, including Studio's own
+
 Each event contains your account ID, when it happened, and your team's ID if you're on a team.
 Events also record whether the change came from Studio, an agent, or your team's own tools through Cloud's API.
 Runs added through the API record your team's ID instead of an account ID.
@@ -88,13 +100,16 @@ Some events record a little more:
 
 - **Creating an account:** whether you used a passkey, Apple, or Google.
 - **Connecting storage:** whether the team uses end-to-end encryption. Without it, also the kind of storage, such as Cloudflare R2 or SFTP.
-- **Adding runs:** how many runs were added.
+- **Adding or deleting runs, or adding videos:** how many.
+- **Viewing a dashboard:** how long you viewed it, but not which dashboard.
+- **Disconnecting an agent:** whether it was connected to your account or to your team.
+- **Running a Cloud command:** the command's name, such as `run_list`, how long it took, whether it failed, and the name of the agent's app, such as "Claude". It never contains what the agent sent or got back.
 
 Events never contain your display name, team name, dashboards, storage addresses, bucket names, credentials, or the names of your logs.
 Cloud sends them from its own servers, so PostHog doesn't receive your IP address or location.
 
 So we can count accounts and teams, PostHog keeps a profile for each account and team that sends events.
-A profile contains only the account or team ID.
+A profile contains only the account or team ID and when it was last active, to the hour.
 
 ## Service providers
 

@@ -1,17 +1,30 @@
 // Which of the team's Cloud dashboards each Studio window is viewing, see the shared-dashboards spec's presence. Each
 // window keeps one row up to date while it views a Cloud dashboard, and deletes it when it stops. A window that closes
-// without saying so stops refreshing its row, which is deleted once it expires. No history is kept.
+// without saying so stops refreshing its row, which is deleted once it expires. No history is kept, but analytics record
+// how long each view lasted once it ends.
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
+import { track } from './analytics';
 import { internal } from './_generated/api';
-import type { Id } from './_generated/dataModel';
-import { internalMutation, mutation, query } from './_generated/server';
+import type { Doc, Id } from './_generated/dataModel';
+import { internalMutation, mutation, type MutationCtx, query } from './_generated/server';
 import { getMembership } from './teams';
 
 /** Studio refreshes its row well before this, see `studio/src/cloud/cloud-presence.ts` */
 const presenceTtl = 70_000;
 const maxDataLength = 4096;
 const maxListed = 200;
+
+/** Record a window's view of a dashboard once it ends, at `end`, the last time the window was seen viewing it */
+async function endView(ctx: MutationCtx, row: Doc<'presence'>, end: number) {
+	if (row.viewedSince !== undefined) {
+		await track(ctx, row.userId, {
+			event: 'cloud:dashboard_view',
+			team_id: row.teamId,
+			duration_seconds: Math.max(0, Math.round((end - row.viewedSince) / 1000)),
+		});
+	}
+}
 
 /** Every window viewing one of the caller's team's Cloud dashboards, including the caller's own */
 export const list = query({
@@ -92,6 +105,12 @@ export const update = mutation({
 		if (existing && existing.userId !== userId) {
 			throw new ConvexError('Invalid presence.');
 		}
+		const now = Date.now();
+		const live = existing !== null && existing.expiresAt > now;
+		const sameView = live && existing.dashboardId === dashboardId && existing.teamId === team._id;
+		if (existing && !sameView) {
+			await endView(ctx, existing, live ? now : existing.expiresAt - presenceTtl);
+		}
 		const row = {
 			teamId: team._id,
 			dashboardId,
@@ -100,7 +119,8 @@ export const update = mutation({
 			epoch,
 			iv,
 			data,
-			expiresAt: Date.now() + presenceTtl,
+			expiresAt: now + presenceTtl,
+			viewedSince: sameView ? existing.viewedSince : now,
 		};
 		if (existing) {
 			await ctx.db.replace('presence', existing._id, row);
@@ -122,6 +142,7 @@ export const leave = mutation({
 			.withIndex('by_session', (q) => q.eq('sessionId', sessionId))
 			.unique();
 		if (existing && existing.userId === userId) {
+			await endView(ctx, existing, Date.now());
 			await ctx.db.delete('presence', existing._id);
 		}
 	},
@@ -138,6 +159,7 @@ export const expire = internalMutation({
 		if (row.expiresAt > Date.now()) {
 			await ctx.scheduler.runAt(row.expiresAt, internal.presence.expire, { id });
 		} else {
+			await endView(ctx, row, row.expiresAt - presenceTtl);
 			await ctx.db.delete('presence', id);
 		}
 	},

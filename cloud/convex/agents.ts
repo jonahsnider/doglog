@@ -4,6 +4,7 @@
 // them can offer to disconnect it. Tools check the principal again on every call, see `actor`.
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
+import { track } from './analytics';
 import { components, internal } from './_generated/api';
 import type { DataModel, Doc, Id } from './_generated/dataModel';
 import { internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server';
@@ -118,7 +119,12 @@ async function disconnectConnection(ctx: MutationCtx, userId: Id<'users'> | null
 		principals.push(...(await teamPrincipals(ctx, membership.teamId)).map(({ principal }) => principal));
 	}
 	for (const principal of principals) {
-		if (await ctx.runMutation(components.mcp.grants.revoke, { userId: principal, grantId: id })) {
+		if (userId && (await ctx.runMutation(components.mcp.grants.revoke, { userId: principal, grantId: id }))) {
+			await track(ctx, userId, {
+				event: 'cloud:agent_disconnect',
+				team_id: membership?.teamId,
+				connection: kind === 'team' ? 'team' : 'account',
+			});
 			return;
 		}
 	}

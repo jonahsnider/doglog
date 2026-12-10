@@ -246,6 +246,8 @@ export async function applyChanges(
 	/** Runs that may have lost their last file */
 	const touched = new Set<Id<'runs'>>();
 	const created = new Set<Id<'runs'>>();
+	let addedVideos = 0;
+	let deletedRuns = 0;
 	for (const item of changes) {
 		switch (item.type) {
 			case 'add': {
@@ -264,6 +266,7 @@ export async function applyChanges(
 						...stamp(ctx),
 					});
 				} else {
+					addedVideos += item.kind === 'video' ? 1 : 0;
 					await ctx.db.insert('runFiles', {
 						teamId,
 						kind: item.kind,
@@ -359,6 +362,7 @@ export async function applyChanges(
 				const run = await ctx.db.get('runs', item.run);
 				if (run?.teamId === teamId) {
 					await deleteRun(ctx, run);
+					deletedRuns++;
 				}
 				break;
 			}
@@ -381,6 +385,22 @@ export async function applyChanges(
 			team_id: teamId,
 			source: by.source,
 			run_count: created.size,
+		});
+	}
+	if (addedVideos > 0) {
+		await track(ctx, by.distinctId, {
+			event: 'cloud:video_add',
+			team_id: teamId,
+			source: by.source,
+			video_count: addedVideos,
+		});
+	}
+	if (deletedRuns > 0) {
+		await track(ctx, by.distinctId, {
+			event: 'cloud:run_delete',
+			team_id: teamId,
+			source: by.source,
+			run_count: deletedRuns,
 		});
 	}
 }

@@ -128,11 +128,15 @@ async function saveConnection(
 	}
 }
 
-async function removeConnection(ctx: MutationCtx, caller: { membership: Doc<'memberships'> } | null) {
+async function removeConnection(ctx: MutationCtx, caller: { membership: Doc<'memberships'> } | null, source: Source) {
 	if (caller?.membership.role !== 'admin') {
 		throw new ConvexError('Only team admins can change the team’s storage.');
 	}
-	await deleteTeamStorage(ctx, caller.membership.teamId);
+	const { teamId, userId } = caller.membership;
+	if (await getConnection(ctx.db, teamId)) {
+		await track(ctx, userId, { event: 'cloud:storage_disconnect', team_id: teamId, source });
+	}
+	await deleteTeamStorage(ctx, teamId);
 }
 
 /** Set up or replace the team's storage connection. Admins only. */
@@ -144,7 +148,7 @@ export const save = mutation({
 /** Disconnect the team's storage, which doesn't change anything in the storage or the team's runs. Admins only. */
 export const remove = mutation({
 	args: {},
-	handler: async (ctx) => removeConnection(ctx, await getCaller(ctx)),
+	handler: async (ctx) => removeConnection(ctx, await getCaller(ctx), 'studio'),
 });
 
 /** The caller an agent acts as, from the membership it had when it called */
@@ -168,7 +172,7 @@ export const agentSave = internalMutation({
 
 export const agentRemove = internalMutation({
 	args: { membershipId: v.id('memberships') },
-	handler: async (ctx, { membershipId }) => removeConnection(ctx, await agentCaller(ctx, membershipId)),
+	handler: async (ctx, { membershipId }) => removeConnection(ctx, await agentCaller(ctx, membershipId), 'agent'),
 });
 
 export async function deleteTeamStorage(ctx: MutationCtx, teamId: Id<'teams'>) {

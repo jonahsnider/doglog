@@ -38,7 +38,7 @@ export const getMine = query({
 	handler: async (ctx) => (await getAdmin(ctx))?.inviteToken ?? null,
 });
 
-async function issueInvite(ctx: MutationCtx, admin: Doc<'memberships'> | null) {
+async function issueInvite(ctx: MutationCtx, admin: Doc<'memberships'> | null, source: Source) {
 	if (admin?.role !== 'admin') {
 		throw new ConvexError('Only team admins can create invite links.');
 	}
@@ -52,6 +52,7 @@ async function issueInvite(ctx: MutationCtx, admin: Doc<'memberships'> | null) {
 		}
 	).toBase64({ alphabet: 'base64url', omitPadding: true });
 	await ctx.db.patch('memberships', admin._id, { inviteToken: token });
+	await track(ctx, admin.userId, { event: 'cloud:invite_create', team_id: admin.teamId, source });
 	return token;
 }
 
@@ -81,7 +82,7 @@ async function acceptInvite(ctx: MutationCtx, userId: Id<'users'> | null, token:
 
 export const issue = mutation({
 	args: {},
-	handler: async (ctx) => issueInvite(ctx, await getAdmin(ctx)),
+	handler: async (ctx) => issueInvite(ctx, await getAdmin(ctx), 'studio'),
 });
 
 export const revoke = mutation({
@@ -119,7 +120,7 @@ export const agentGet = internalQuery({
 
 export const agentIssue = internalMutation({
 	args: { membershipId: v.id('memberships') },
-	handler: async (ctx, { membershipId }) => issueInvite(ctx, await agentAdmin(ctx, membershipId)),
+	handler: async (ctx, { membershipId }) => issueInvite(ctx, await agentAdmin(ctx, membershipId), 'agent'),
 });
 
 export const agentRevoke = internalMutation({

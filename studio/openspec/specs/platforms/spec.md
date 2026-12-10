@@ -571,7 +571,7 @@ The hosted web app MAY count page views, recording each page's path, referrer, b
 
 ### Requirement: Cloud analytics
 
-Production Cloud SHALL record an analytics event when an account is created, a team is created or joined, a dashboard is first shared with a team, a team's storage is first connected, and runs are added. Events MUST identify only the opaque account ID, or the team ID when no account made the change, and whether it came from Studio, an agent, or the API. Cloud MUST send them from its servers. Profiles the analytics service keeps for accounts and teams MUST contain only their IDs.
+Production Cloud SHALL record an analytics event when an account is created or deleted, a signed-in Studio refreshes its sign-in, team membership changes, an invite link is created, a dashboard is first shared with a team or a window stops viewing one, a team's storage is first connected or is disconnected, runs are added or deleted, videos are added, and an agent is disconnected or runs a Cloud command. Cloud MUST send events from its servers.
 
 #### Scenario: Create a team
 
@@ -592,6 +592,24 @@ Production Cloud SHALL record an analytics event when an account is created, a t
 - **GIVEN** a team member shared a dashboard with their team
 - **WHEN** they keep editing it, or a teammate opens it
 - **THEN** Cloud doesn't record another share
+
+### Requirement: Cloud analytics contents
+
+Cloud analytics events MUST identify only the account ID, or the team ID when no account made the change, and whether it came from Studio, an agent, or the API. A dashboard view MUST record only how long it lasted, not which dashboard. A Cloud command MUST record only its name, how long it took, whether it failed, and the name of the agent's app, never its input or result. Profiles the analytics service keeps for accounts and teams MUST contain only their IDs and when they were last active.
+
+#### Scenario: View a team dashboard
+
+- **GIVEN** a team member opens a team dashboard named Auto tuning
+- **WHEN** they close it 10 minutes later
+- **THEN** Cloud records a 10 minute dashboard view with their account ID and the team's ID
+- **AND** the event doesn't identify the dashboard
+
+#### Scenario: An agent runs a Cloud command
+
+- **GIVEN** an agent app named Claude connected to Alex's account
+- **WHEN** it creates a team named Robodogs
+- **THEN** Cloud records a `team_create` command from Claude, with how long it took and whether it failed
+- **AND** the command's event includes nothing the agent sent or got back, such as Robodogs
 
 ### Requirement: Cloud identity in error reports
 

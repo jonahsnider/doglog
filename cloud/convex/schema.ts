@@ -74,6 +74,8 @@ export default defineSchema({
 		iv: v.optional(v.bytes()),
 		data: v.bytes(),
 		expiresAt: v.number(),
+		/** When the window started viewing the dashboard, for analytics. Missing on rows from before it was added. */
+		viewedSince: v.optional(v.number()),
 	})
 		.index('by_team', ['teamId'])
 		.index('by_session', ['sessionId']),
