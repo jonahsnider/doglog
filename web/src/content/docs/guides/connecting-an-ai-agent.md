@@ -32,7 +32,7 @@ To work with your Cloud team, its runs, and its Cloud dashboards without Studio 
 ## Connect to Studio desktop
 
 1. On macOS, install the `doglog` command as in [Use the `doglog` command](#use-the-doglog-command).
-2. In Studio's Settings, under **Coding agents**, choose **Add to** your agent. If your agent isn't listed, copy the MCP config shown there into its settings.
+2. In Studio's Settings, under **AI agents**, choose **Local MCP**, then choose **Add to** your agent. If your agent isn't listed, copy the MCP config shown there into its settings.
 
 ## Use Studio on the web
 
@@ -42,8 +42,8 @@ Open Studio in a browser with WebMCP. Studio offers its commands to the browser'
 
 You need a Cloud account, and your agent asks you to sign in when it connects. If you aren't on a team yet, the agent can create one or join one with an invite link.
 
-1. In Studio, open Settings and find **Agents with DogLog Cloud**.
-2. Add the MCP server URL to your agent, or use the command or button there for your agent.
+1. In Studio, open Settings, and under **AI agents** choose **Remote MCP**.
+2. Add the MCP server URL to your agent, or use the button there for your agent.
 3. Your agent opens Studio to finish connecting. If you're a team admin, choose who will use it:
    - **Just me** if the agent should act as you.
    - **Everyone on** your team if the whole team shares the agent, such as a team chat bot.

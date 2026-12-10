@@ -33,12 +33,25 @@ async function installCli(): Promise<boolean> {
 	return true;
 }
 
-/** Settings to install the `doglog` command and add Studio to coding agents */
+/** Settings to install the `doglog` command and connect agents */
 export function CliField() {
+	if (!STUDIO_DESKTOP) {
+		return <AgentsField />;
+	}
 	if (canInstallCli) {
 		return <CliInstall />;
 	}
-	return STUDIO_DESKTOP ? <AgentsField /> : null;
+	return (
+		<>
+			<VStack gap={2}>
+				<Text type="label">Terminal command</Text>
+				<Text type="supporting" color="secondary">
+					Open logs from a terminal with <Code size="inherit">doglog match.wpilog</Code>
+				</Text>
+			</VStack>
+			<AgentsField />
+		</>
+	);
 }
 
 function CliInstall() {
@@ -70,7 +83,7 @@ function CliInstall() {
 				/>
 			</VStack>
 			{/* Agents run the command, so it has to open this copy of Studio */}
-			{status === 'installed' && <AgentsField />}
+			<AgentsField cliInstalled={status === 'installed'} />
 		</>
 	);
 }

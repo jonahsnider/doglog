@@ -500,7 +500,7 @@ export const run = actionGeneric({
 });
 
 export const mcp: McpServer = new McpServer(components.mcp, {
-	name: 'doglog-cloud',
+	name: 'doglog',
 	title: 'DogLog Cloud',
 	version: '1.0.0',
 	instructions,

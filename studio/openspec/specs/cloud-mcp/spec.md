@@ -328,7 +328,7 @@ The hosted MCP server SHALL always run the latest commands, without versions. Be
 
 ### Requirement: Add the hosted server to agents
 
-The agents section of Settings SHALL show the hosted MCP server's URL and buttons that add it to agents with an install link or command, but only to people signed in to Cloud. The desktop app MUST show it beside the `doglog mcp` setup (see the agent-control spec), and the web app MUST show it alone.
+Settings' AI agents setting SHALL always offer the hosted MCP server as Remote MCP (see the agent-control spec), with its URL and buttons that add it to agents with an install link, on desktop and the web, signed in to Cloud or not. Install links MUST name the server `doglog`, like Studio's own MCP server.
 
 #### Scenario: Add it from the web app
 
@@ -339,5 +339,5 @@ The agents section of Settings SHALL show the hosted MCP server's URL and button
 #### Scenario: Not signed in
 
 - **GIVEN** a user who isn't signed in to Cloud
-- **WHEN** they open Settings
-- **THEN** Settings doesn't show the hosted MCP server
+- **WHEN** they add the hosted MCP server from Settings to their agent
+- **THEN** the agent asks them to sign in to Cloud when it connects

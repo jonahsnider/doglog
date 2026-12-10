@@ -471,10 +471,20 @@ Studio SHALL give agents short instructions as the MCP server's instructions, wh
 
 ### Requirement: MCP config in Settings
 
-Settings SHALL show the MCP server config so the user can add it to other agents by hand. Settings MUST show neither the config nor the agent buttons until the `doglog` command is installed for that copy of Studio. Settings shows the hosted MCP server separately (see the cloud-mcp spec).
+Settings SHALL have an AI agents setting that shows one way to connect at a time: CLI for the `doglog` command, Local MCP for Studio's MCP server, and Remote MCP for the hosted MCP server (see the cloud-mcp spec). Studio's MCP server MUST show the agent buttons and the MCP server config so the user can add it to other agents by hand. Until the `doglog` command is installed for that copy of Studio, the first two MUST say to install it instead.
 
 #### Scenario: Agent without an installer
 
 - **GIVEN** an agent that has no command or link to add MCP servers
 - **WHEN** the user opens Settings
 - **THEN** they can copy the MCP server config to add it themselves
+
+### Requirement: Agent setup in the web app
+
+In the web app, the AI agents setting SHALL start on Remote MCP, and CLI and Local MCP MUST say they need the desktop app and offer to download it, except on phones and tablets. WebMCP needs no setting.
+
+#### Scenario: Settings in the web app
+
+- **GIVEN** a user in the web app on a computer
+- **WHEN** they choose Local MCP under AI agents in Settings
+- **THEN** it says Studio's MCP server needs the desktop app, with a button to download it
