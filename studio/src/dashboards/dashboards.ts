@@ -53,11 +53,21 @@ export type Dashboard = DashboardContents & {
 };
 
 /**
+ * Cloud's Worker loads this module for agent commands, and Workers can't make random values while modules load, so
+ * outside a window it starts with no dashboards and reads nothing until something changes, see `cloud/worker/agent`.
+ */
+const inWindow = typeof window !== 'undefined';
+
+/**
  * IDs of the dashboards on this device, first launch starts with one empty dashboard, and embeds with the host page's.
  * Their order comes from the folder trees, see `@/dashboards/folders`. Includes shared dashboards that aren't shown: ones
  * shared on another robot, and ones deleted by someone, which this device keeps sending to others for a while.
  */
-export const idsStore = createPersistedAtom('dashboard-ids', z.array(z.string()), embedded ? [] : [createId()]);
+export const idsStore = createPersistedAtom(
+	'dashboard-ids',
+	z.array(z.string()),
+	embedded || !inWindow ? [] : [createId()],
+);
 
 /** Splitting, closing, or moving panes restores the zoomed pane's dashboard */
 function restoreIfPanesChanged(id: string, before: PaneNode, after: PaneNode): void {
@@ -157,7 +167,9 @@ function refresh(): void {
 	visibleStore.set(rowDashboards(visibleRows(all, new Set(collapsedFoldersStore.get()))));
 }
 
-refresh();
+if (inWindow) {
+	refresh();
+}
 idsStore.subscribe(refresh);
 treesChangedStore.subscribe(refresh);
 collapsedFoldersStore.subscribe(refresh);

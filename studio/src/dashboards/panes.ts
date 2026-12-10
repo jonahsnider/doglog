@@ -38,7 +38,7 @@ import {
 } from '@/panes/layout';
 
 /** The layout of the dashboard showing a widget, so widgets can follow others, see `WidgetProps.layout` */
-export const DashboardLayoutContext = createContext<PaneNode>(createPane());
+export const DashboardLayoutContext = createContext<PaneNode>({ kind: 'pane', id: '' });
 
 /** The dashboard the entry browser or a widget is acting on */
 export const DashboardIdContext = createContext('');
