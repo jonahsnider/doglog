@@ -25,8 +25,8 @@
 	--title-bar-notch-width: calc(var(--title-bar-overlay-width) - var(--sidebar-width-icon) - 0.375rem);
 }
 /*
- * On macOS, panes and pages resize with the sidebar, but what's in them keeps the collapsed layout's size until the
- * sidebar settles, clipped by them, see `useSidebarLayout()`. Laying widgets out again on every frame stalls WebKit.
+ * On macOS, panes and pages resize with the sidebar, but what's in them takes the size it's moving to as it starts and
+ * keeps it, clipped by them, see `useSidebarLayout()`. Laying widgets out again on every frame stalls WebKit.
  */
 [data-sidebar-motion] {
 	& [data-pane-id] {
