@@ -9,7 +9,8 @@ import type { Widget } from '@/panes/layout';
 import { PaneButton } from '@/panes/pane-button';
 import { WidgetOptions } from '@/panes/widget-options';
 import { setWidgetOption } from '@/widgets/options';
-import { bindsEntries, type WidgetBinding, type WidgetType } from '@/widgets/widget-type';
+import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
+import { bindsEntries } from '@/widgets/widget-definition';
 
 const styles = stylex.create({
 	contents: { display: 'contents' },

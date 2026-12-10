@@ -1,14 +1,14 @@
-import type { Entry } from '@/data/data-store';
+import type { EntryInfo } from '@/data/entry-kind';
 import { inferUnit, sameDimension } from '@/data/units';
 import { widgetRoles } from '@/widgets/widget-info';
-import type { RoleOption, WidgetBinding } from '@/widgets/widget-type';
+import type { RoleOption, WidgetBinding } from '@/widgets/widget-definition';
 
 export type GraphSection = (typeof widgetRoles.graph)[keyof typeof widgetRoles.graph]['id'];
 
 const { left, right, bands } = widgetRoles.graph;
 
 /** Numbers are plotted on an axis unless moved, booleans and strings can only be bands */
-export function graphRoles(entry: Entry): readonly RoleOption[] {
+export function graphRoles(entry: EntryInfo): readonly RoleOption[] {
 	if (entry.kind === 'number') {
 		return [left, right, bands];
 	}
@@ -23,7 +23,7 @@ export function graphSection(role: RoleOption | undefined): GraphSection {
 export function inferGraphRole(
 	roles: readonly RoleOption[],
 	earlier: readonly WidgetBinding[],
-	entry: Entry,
+	entry: EntryInfo,
 ): RoleOption | undefined {
 	if (!roles.includes(right)) {
 		return undefined;

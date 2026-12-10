@@ -1,5 +1,6 @@
 import { expect, test } from 'vite-plus/test';
-import { checkBinding, createInputLayout, describeLayout } from '@/agent/layouts';
+import { describeLayout } from '@/agent/describe-layout';
+import { checkBinding, createInputLayout } from '@/agent/layouts';
 import type { LayoutInput } from '@/agent/schemas';
 import type { Entry } from '@/data/data-store';
 import { createSamples, getEntryKind } from '@/data/samples';
@@ -21,6 +22,7 @@ const entries = new Map(
 	]),
 );
 const entryOf = (name: string) => entries.get(name);
+const context = { widgetType: getWidgetType, entryOf };
 
 function split(children: LayoutInput[]): LayoutInput {
 	return { kind: 'split', direction: 'row', children };
@@ -44,7 +46,7 @@ test('layouts are created with new IDs, bindings, roles, and options', () => {
 			},
 			{ kind: 'pane', widget: { type: 'console' } },
 		]),
-		entryOf,
+		context,
 	);
 
 	const [field, console] = panes(layout);
@@ -60,17 +62,17 @@ test('layouts are created with new IDs, bindings, roles, and options', () => {
 
 test('layouts with too many panes side by side are rejected', () => {
 	const pane: LayoutInput = { kind: 'pane' };
-	expect(() => createInputLayout(split([pane, pane, pane, pane, pane]), entryOf)).toThrow('At most 4 panes');
+	expect(() => createInputLayout(split([pane, pane, pane, pane, pane]), context)).toThrow('At most 4 panes');
 	// Nested splits in the same direction count together
-	expect(() => createInputLayout(split([pane, split([pane, pane]), split([pane, pane])]), entryOf)).toThrow(
+	expect(() => createInputLayout(split([pane, split([pane, pane]), split([pane, pane])]), context)).toThrow(
 		'At most 4 panes',
 	);
-	expect(() => createInputLayout(split([pane, pane, pane, pane]), entryOf)).not.toThrow();
+	expect(() => createInputLayout(split([pane, pane, pane, pane]), context)).not.toThrow();
 });
 
 test('an agent cannot create a widget with more than 30 bindings', () => {
 	const bindings = Array.from({ length: 31 }, () => ({ entry: '/Arm/Angle' }));
-	expect(() => createInputLayout({ kind: 'pane', widget: { type: 'graph', bindings } }, entryOf)).toThrow(
+	expect(() => createInputLayout({ kind: 'pane', widget: { type: 'graph', bindings } }, context)).toThrow(
 		'up to 30 entries',
 	);
 });
@@ -90,13 +92,13 @@ test("bindings the user couldn't make are rejected", () => {
 				kind: 'pane',
 				widget: { type: 'field', bindings: [{ entry: '/Vision/Tags' }, { entry: '/Drive/Pose', connectedFrom: [0] }] },
 			},
-			entryOf,
+			context,
 		),
 	).toThrow("can't be connected from `/Vision/Tags`");
 });
 
 function bindingProblems(layout: PaneNode, sourceOpen = true): (string[] | undefined)[] {
-	const described = describeLayout(layout, entryOf, sourceOpen);
+	const described = describeLayout(layout, context, sourceOpen, false);
 	return described.kind === 'pane' && described.widget && 'bindings' in described.widget
 		? (described.widget.bindings ?? []).map((binding) => binding.problems)
 		: [];

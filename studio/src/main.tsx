@@ -28,6 +28,7 @@ import { routeTree } from './routeTree.gen.ts';
 import { hasFrostedFrame, hasNativeBackdrop, syncTheme } from './settings.ts';
 import { StudioTheme } from './theme/studio-theme.tsx';
 import { syncTeamColors } from './theme/team-colors.ts';
+import { syncRobotParts } from './three/robot-parts-store.ts';
 import { startSharing } from './sharing/sharing.ts';
 import { runLogSync } from './sync/sync.ts';
 import { runUploads } from './storage/uploads.ts';
@@ -99,6 +100,7 @@ Sentry.init({
 
 syncTheme();
 syncTeamColors();
+syncRobotParts();
 // Loaded separately, since it isn't needed to start
 void import('./widgets/field/season-files.ts').then(({ removeUnusedSeasons }) => removeUnusedSeasons()).catch(() => {});
 // Embeds only show what the host page gives them, see the embedding spec

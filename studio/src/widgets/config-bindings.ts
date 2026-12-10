@@ -1,14 +1,13 @@
 // Bindings a widget lists from its robots' configs, ex. a part's `entry`, which aren't saved until the user changes them,
 // so parts added to the robot later are listed too. See `widgetBindings()`.
-import { useSelector } from '@tanstack/react-store';
-import type { Entry } from '@/data/data-store';
+import type { EntryInfo } from '@/data/entry-kind';
 import type { Widget } from '@/panes/layout';
 import { isAngleAxis } from '@/three/project-schema';
-import { type PartEntry, type RobotParts, robotPartsStore } from '@/three/robot-parts';
+import { deviceRobotParts, type PartEntry, type RobotParts } from '@/three/robot-parts';
 import type { Binding } from '@/widgets/bindings';
 import { pickedOption } from '@/widgets/options';
 import { widgetOptions } from '@/widgets/widget-info';
-import type { RoleOption, WidgetBinding } from '@/widgets/widget-type';
+import type { RoleOption, WidgetBinding } from '@/widgets/widget-definition';
 
 /** The role that moves a part */
 const partRoleId = (part: string) => `part:${part}`;
@@ -36,9 +35,6 @@ export function listedOwner(id: string): string | undefined {
 /** The role of a `Pose3d` entry in a robot widget that isn't any part's */
 const noPart: RoleOption = { id: 'none', label: 'No part' };
 
-/** The parts of every robot, for components to list a widget's parts again when they change */
-export const useRobotParts = (): RobotParts => useSelector(robotPartsStore);
-
 /**
  * The robot each of a field widget's robot bindings is drawn as, by binding ID: its own pick, the first robot's, or the
  * widget's. Like `fieldRobot()`, but from the saved bindings, since which ones are robots isn't known without entries.
@@ -54,7 +50,7 @@ function fieldRobots(widget: Widget, saved: readonly Binding[]): Map<string, str
 export function widgetParts(
 	widget: Widget | undefined,
 	saved: readonly Binding[],
-	robotParts: RobotParts = robotPartsStore.get(),
+	robotParts: RobotParts = deviceRobotParts(),
 ): readonly PartEntry[] {
 	if (widget?.type === 'robot') {
 		const robot = pickedOption(widget, widgetOptions.robot.robot);
@@ -84,7 +80,7 @@ export function partRoleOptions(parts: readonly PartEntry[]): RoleOption[] {
  * The parts an entry can move: any part for a `Pose3d`, parts with an axis for a number, and parts that turn for a
  * `Rotation2d`. See "Part axis roles" in the robot widget's spec.
  */
-export function partsMovedBy(entry: Pick<Entry, 'kind' | 'type'>, parts: readonly PartEntry[]): PartEntry[] {
+export function partsMovedBy(entry: Pick<EntryInfo, 'kind' | 'type'>, parts: readonly PartEntry[]): PartEntry[] {
 	if (entry.type === 'struct:Pose3d') {
 		return [...parts];
 	}
@@ -117,7 +113,7 @@ export function inferPartRole(roles: readonly RoleOption[]): RoleOption | undefi
 export function configBindings(
 	widget: Widget | undefined,
 	saved: readonly Binding[],
-	robotParts: RobotParts = robotPartsStore.get(),
+	robotParts: RobotParts = deviceRobotParts(),
 ): Binding[] {
 	const withEntries = (robot: string | undefined) =>
 		(robot === undefined ? [] : (robotParts[robot] ?? [])).flatMap(({ name, entry }) =>

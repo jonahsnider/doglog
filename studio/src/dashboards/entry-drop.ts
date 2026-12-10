@@ -5,7 +5,7 @@ import { findPane, type PaneNode, setPaneWidget, type Widget } from '@/panes/lay
 import { addEntries, dropEntry, type EntryDrop, removeBinding } from '@/widgets/bindings';
 import { setWidgetOption, withInitialOptions } from '@/widgets/options';
 import { defaultWidget, getWidgetType } from '@/widgets/registry';
-import { acceptsDrop } from '@/widgets/widget-type';
+import { acceptsDrop } from '@/widgets/widget-definition';
 
 /**
  * The widget an empty pane shows when `dragged` is dropped on it: the entry's default widget, the same one

@@ -5,38 +5,32 @@ import { createWidget } from '@/widgets/bindings';
 import type { Entry } from '@/data/data-store';
 import type { Widget } from '@/panes/layout';
 import { Camera } from '@/widgets/camera/camera';
-import { cameraOption } from '@/widgets/camera/camera-option';
-import { inferPartRole } from '@/widgets/config-bindings';
+import { cameraOptions } from '@/widgets/camera/camera-option';
 import { Console } from '@/widgets/console/console';
 import { Controller } from '@/widgets/controller/controller';
-import { controllerPort } from '@/widgets/controller/data';
-import { controllerOptionFromEntry, controllerOptions, controllerTypeId } from '@/widgets/controller/options';
+import { controllerOptions } from '@/widgets/controller/options';
+import { controllerPort, controllerTypeId } from '@/widgets/controller/ports';
+import { widgetDefinitions } from '@/widgets/definitions';
+import { withDeviceOptions } from '@/widgets/device-options';
 import { Field } from '@/widgets/field/field';
 import { fieldOptions } from '@/widgets/field/options';
-import { fieldConnects, fieldRoles, inferFieldRole } from '@/widgets/field/roles';
+import { fieldRoles } from '@/widgets/field/roles';
 import { Graph } from '@/widgets/graph/graph';
 import { Histogram } from '@/widgets/histogram/histogram';
 import { widgetIcons } from '@/widgets/icons';
-import { graphRoles, inferGraphRole } from '@/widgets/graph/roles';
-import { robotOption } from '@/widgets/robot/robot-option';
-import { robotRoles, viewOption } from '@/widgets/robot/roles';
+import { robotOptionParts } from '@/widgets/robot/robot-option';
 import { Swerve } from '@/widgets/swerve/swerve';
-import { swerveRoles } from '@/widgets/swerve/data';
+import { swerveRoles } from '@/widgets/swerve/roles';
 import { TableWidget } from '@/widgets/table/table';
 import { Video } from '@/widgets/video/video';
 import { videoOptions } from '@/widgets/video/video-options';
 import { arrayLayouts, inferArrayLayout, isTunable } from '@/tuning/tunables';
-import { type WidgetInfo, widgetInfos, widgetOptions, type WidgetTypeId } from '@/widgets/widget-info';
+import type { WidgetTypeId } from '@/widgets/widget-info';
 import type { WidgetType } from '@/widgets/widget-type';
 
-/** The parts of a widget type agents and link previews know about too, see `@/widgets/widget-info` */
-function info(
-	id: WidgetTypeId,
-): Pick<WidgetType, 'id' | 'name' | 'icon' | 'accepts' | 'options' | 'defaultEntryNames' | 'title'> {
-	const { name, accepts, options, defaultEntryNames, title }: WidgetInfo = widgetInfos.find(
-		(other) => other.id === id,
-	)!;
-	return { id, name, icon: widgetIcons[id], accepts, options, defaultEntryNames, title };
+/** A widget type's definition with its icon, see `@/widgets/definitions` */
+function definition(id: WidgetTypeId) {
+	return { ...widgetDefinitions[id], icon: widgetIcons[id] };
 }
 
 const loadRobot = async () => ({ default: (await import('@/widgets/robot/robot')).Robot });
@@ -69,59 +63,30 @@ export const tuningWidgetType: WidgetType = {
  * Most used first, in related pairs since the empty pane's picker is two columns (ex. Robot next to Swerve).
  */
 const allWidgetTypes: readonly WidgetType[] = [
+	{ ...definition('graph'), hotkey: 'G', component: Graph },
+	{ ...definition('field'), hotkey: 'F', rendersEmpty: true, options: fieldOptions, component: Field },
 	{
-		...info('graph'),
-		hotkey: 'G',
-		roles: graphRoles,
-		inferRole: inferGraphRole,
-		component: Graph,
-	},
-	{
-		...info('field'),
-		hotkey: 'F',
-		roles: fieldRoles,
-		inferRole: inferFieldRole,
-		connects: fieldConnects,
-		rendersEmpty: true,
-		options: fieldOptions,
-		component: Field,
-	},
-	{
-		...info('robot'),
+		...definition('robot'),
 		hotkey: 'R',
-		roles: robotRoles,
-		inferRole: inferPartRole,
 		rendersEmpty: true,
-		options: [viewOption, robotOption],
+		options: withDeviceOptions(widgetDefinitions.robot, { robot: robotOptionParts }),
 		preload: loadRobot,
 		component: lazy(loadRobot),
 	},
-	{ ...info('swerve'), hotkey: 'S', roles: swerveRoles, options: [robotOption], component: Swerve },
-	{ ...info('histogram'), hotkey: 'H', component: Histogram },
-	{ ...info('table'), hotkey: 'T', component: TableWidget },
-	{ ...info('console'), hotkey: 'C', component: Console },
 	{
-		...info(controllerTypeId),
-		rendersEmpty: true,
-		options: controllerOptions,
-		optionFromEntry: controllerOptionFromEntry,
-		component: Controller,
+		...definition('swerve'),
+		hotkey: 'S',
+		options: withDeviceOptions(widgetDefinitions.swerve, { robot: robotOptionParts }),
+		component: Swerve,
 	},
+	{ ...definition('histogram'), hotkey: 'H', component: Histogram },
+	{ ...definition('table'), hotkey: 'T', component: TableWidget },
+	{ ...definition('console'), hotkey: 'C', component: Console },
+	{ ...definition(controllerTypeId), rendersEmpty: true, options: controllerOptions, component: Controller },
+	{ ...definition('video'), hotkey: 'V', rendersEmpty: true, options: videoOptions, component: Video },
+	{ ...definition('camera'), rendersEmpty: true, options: cameraOptions, component: Camera },
 	{
-		...info('video'),
-		hotkey: 'V',
-		rendersEmpty: true,
-		options: videoOptions,
-		component: Video,
-	},
-	{
-		...info('camera'),
-		rendersEmpty: true,
-		options: [cameraOption, widgetOptions.camera.rotation],
-		component: Camera,
-	},
-	{
-		...info('notepad'),
+		...definition('notepad'),
 		hotkey: 'N',
 		rendersEmpty: true,
 		preload: loadNotepad,

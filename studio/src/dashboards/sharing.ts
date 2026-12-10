@@ -25,14 +25,8 @@ import {
 	setFolderColor,
 	setFoldersClosed,
 } from '@/dashboards/folders';
-import {
-	type DashboardSharing,
-	copyNotesAndComputed,
-	deleteDashboardDoc,
-	readSharing,
-	saveDashboardDoc,
-	writeSharing,
-} from '@/dashboards/doc';
+import { type DashboardSharing, copyNotesAndComputed, readSharing, writeSharing } from '@/dashboards/doc';
+import { deleteDashboardDoc, saveDashboardDoc } from '@/dashboards/saved-doc';
 import { cloudReadyStore, currentCloudScope, isCloudScope, requireCloud } from '@/cloud/session';
 import { toastManager } from '@/components/toast';
 import { focusPane, zoomPane } from '@/dashboards/pane-state';

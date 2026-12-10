@@ -1,18 +1,21 @@
 import { expect, test } from 'vite-plus/test';
 import { createPane, findPane, type PaneNode } from '@/panes/layout';
-import { robotPartsStore } from '@/three/robot-parts';
+import { type RobotParts, setRobotPartsSource } from '@/three/robot-parts';
 import { removeBinding, restoreBinding, toggleBindingHidden, widgetBindings } from '@/widgets/bindings';
 import { setWidgetOption } from '@/widgets/options';
 
+let robotParts: RobotParts = {};
+setRobotPartsSource(() => robotParts);
+
 test("robot widgets list their robot's part entries, saving only what the user changes", () => {
-	robotPartsStore.set({
+	robotParts = {
 		'581 2026': [
 			{ name: 'Intake', entry: '/Robot/Intake/Pose' },
 			{ name: 'Arm', entry: '/Robot/Arm/Pose' },
 			{ name: 'Hood' },
 		],
 		'581 2026 Practice': [{ name: 'Intake', entry: '/Robot/Intake/Pose' }],
-	});
+	};
 	const own = { id: 'own', name: '/Robot/Components' };
 	const pane = {
 		...createPane(),
@@ -40,11 +43,11 @@ test("robot widgets list their robot's part entries, saving only what the user c
 	// The practice robot's bindings replace the competition robot's, except the one the user changed
 	const practice = setWidgetOption(hidden, pane.id, 'robot', '581 2026 Practice');
 	expect(shown(practice).map(({ id }) => id)).toEqual(['own', 'part:Arm', 'part:Intake']);
-	robotPartsStore.set({});
+	robotParts = {};
 });
 
 test("field robots list their robot's part entries from their own source, and ghosts don't", () => {
-	robotPartsStore.set({ '581 2026': [{ name: 'Intake', entry: '/Robot/Intake/Pose' }] });
+	robotParts = { '581 2026': [{ name: 'Intake', entry: '/Robot/Intake/Pose' }] };
 	const bindings = [
 		{ id: 'robot', name: '/Drive/Pose' },
 		{ id: 'ghost', name: '/Drive/Setpoint', role: 'ghost' },
@@ -66,5 +69,5 @@ test("field robots list their robot's part entries from their own source, and gh
 		bindings: bindings.slice(1),
 		options: { robot: '581 2026' },
 	});
-	robotPartsStore.set({});
+	robotParts = {};
 });

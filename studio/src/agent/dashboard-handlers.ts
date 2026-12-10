@@ -2,7 +2,8 @@
 import type { RegisteredRouter } from '@tanstack/react-router';
 import { AgentError } from '@/agent/agent-error';
 import type { Handlers } from '@/agent/commands';
-import { createInputLayout, describeLayout, tooManyPanes } from '@/agent/layouts';
+import { describeLayout } from '@/agent/describe-layout';
+import { createInputLayout, tooManyPanes } from '@/agent/layouts';
 import { currentDashboard } from '@/commands/dashboard-commands';
 import { showNewDashboard } from '@/commands/commands';
 import {
@@ -24,6 +25,8 @@ import { getSource } from '@/data/source';
 import { canJoinLayouts, createPane, findPane } from '@/panes/layout';
 import { saveCaptureImage } from '@/desktop/capture';
 import { canExportVideo, saveDashboardVideo } from '@/desktop/video-export';
+import { isMobileLayout } from '@/lib/mobile-layout';
+import { getWidgetType } from '@/widgets/registry';
 
 let router: RegisteredRouter | undefined;
 
@@ -52,6 +55,9 @@ export function requireDashboard(id: string): Dashboard {
 	return dashboard;
 }
 
+/** Agents' layouts are checked against Studio's widget types and the active source's entries */
+const layoutContext = { widgetType: getWidgetType, entryOf: getEntry };
+
 /** A dashboard as `dashboard_get` returns it */
 export function describeDashboard(id: string) {
 	const dashboard = requireDashboard(id);
@@ -63,7 +69,7 @@ export function describeDashboard(id: string) {
 		shared: dashboard.shared,
 		locked: dashboard.locked === true,
 		problems: sourceOpen ? undefined : ["No source is open, so bindings can't be checked against its entries."],
-		layout: describeLayout(dashboard.layout, getEntry, sourceOpen),
+		layout: describeLayout(dashboard.layout, layoutContext, sourceOpen, isMobileLayout()),
 	};
 }
 
@@ -99,7 +105,7 @@ export const dashboardHandlers: Pick<
 		const trimmed = name?.trim();
 		const { id } = createDashboard('top', {
 			name: trimmed === '' ? undefined : trimmed,
-			layout: layout ? createInputLayout(layout, getEntry) : createPane(),
+			layout: layout ? createInputLayout(layout, layoutContext) : createPane(),
 		});
 		await showNewDashboard(getRouter(), id);
 		return describeDashboard(id);

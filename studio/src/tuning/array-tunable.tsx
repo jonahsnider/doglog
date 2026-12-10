@@ -21,7 +21,7 @@ import {
 	shownDraft,
 	type Tunable,
 } from '@/tuning/tunables';
-import type { RoleOption } from '@/widgets/widget-type';
+import type { RoleOption } from '@/widgets/widget-definition';
 
 const styles = stylex.create({
 	notes: { fontWeight: fontWeightVars['--font-weight-normal'] },

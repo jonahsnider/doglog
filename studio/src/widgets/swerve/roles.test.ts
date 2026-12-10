@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import type { Entry } from '@/data/data-store';
 import { createSamples, getEntryKind } from '@/data/samples';
-import { swerveRoles } from '@/widgets/swerve/data';
+import { swerveRoles } from '@/widgets/swerve/roles';
 
 function entry(name: string, type: string): Entry {
 	return { name, type, kind: getEntryKind(type), samples: createSamples(getEntryKind(type)), metadata: {} };

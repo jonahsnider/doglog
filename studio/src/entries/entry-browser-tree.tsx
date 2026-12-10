@@ -37,7 +37,8 @@ import {
 import { isEnterKey } from '@/lib/keyboard';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { entrySearchMarker } from './markers.stylex';
-import { acceptsEntry, type WidgetType } from '@/widgets/widget-type';
+import type { WidgetType } from '@/widgets/widget-type';
+import { acceptsEntry } from '@/widgets/widget-definition';
 
 const styles = stylex.create({
 	// The header's height leaves room above, so less top padding keeps the gaps around the search box even

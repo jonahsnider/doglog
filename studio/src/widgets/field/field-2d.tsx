@@ -26,7 +26,7 @@ import { FieldLegend } from '@/widgets/field/field-legend';
 import { fieldLegendItems } from '@/widgets/field/legend-items';
 import { IdleHidden, Readout } from '@/widgets/field/readout';
 import { useCopyPosition2d } from '@/widgets/field/copy-position';
-import { fieldDrawings } from '@/widgets/field/roles';
+import { fieldDrawings } from '@/widgets/field/role-drawings';
 import { useSeasonFile } from '@/widgets/field/season-files';
 import { fieldSeason } from '@/widgets/field/seasons';
 import { useFieldBox } from '@/widgets/field/use-field-box';

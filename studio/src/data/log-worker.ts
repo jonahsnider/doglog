@@ -10,7 +10,8 @@ import { LogReader } from '@/data/log-reader';
 import type { OpenLogUrlError } from '@/data/open-log-url';
 import type { ParsedLog } from '@/data/parse-log';
 import { recordedGaps, type RestoredRecording, toLiveTimes } from '@/data/read-recording';
-import { type SamplesTransfer, transferables, withoutNtPrefix } from '@/data/samples';
+import { withoutNtPrefix } from '@/data/entry-names';
+import { type SamplesTransfer, transferables } from '@/data/samples';
 import { StreamingLogParser } from '@/data/stream-log';
 import { isXz } from '@/data/xz';
 

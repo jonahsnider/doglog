@@ -14,6 +14,10 @@ import {
 import { updateDashboard } from '@/dashboards/dashboards';
 import { closeDashboardPane, moveDashboardPane, splitDirectionFor, updateLayout } from '@/dashboards/panes';
 import { flushData, getEntry } from '@/data/data-store';
+import { getWidgetType } from '@/widgets/registry';
+
+/** Agents' layouts are checked against Studio's widget types and the active source's entries */
+const layoutContext = { widgetType: getWidgetType, entryOf: getEntry };
 
 export const paneHandlers: Pick<
 	Handlers,
@@ -24,7 +28,7 @@ export const paneHandlers: Pick<
 		flushData();
 		let paneId = '';
 		updateDashboard(input.dashboardId, (dashboard) => {
-			const created = createPaneEdit(dashboard.layout, input, getEntry, splitDirectionFor(input.paneId));
+			const created = createPaneEdit(dashboard.layout, input, layoutContext, splitDirectionFor(input.paneId));
 			paneId = created.paneId;
 			return { ...dashboard, layout: created.layout, focusedPaneId: created.paneId };
 		});
@@ -34,7 +38,7 @@ export const paneHandlers: Pick<
 	pane_update: (input) => {
 		requireDashboard(input.dashboardId);
 		flushData();
-		updateLayout(input.dashboardId, (layout) => updatePaneEdit(layout, input, getEntry));
+		updateLayout(input.dashboardId, (layout) => updatePaneEdit(layout, input, layoutContext));
 		return describeDashboard(input.dashboardId);
 	},
 
@@ -55,7 +59,7 @@ export const paneHandlers: Pick<
 		flushData();
 		let bindingIds: string[] = [];
 		updateDashboard(input.dashboardId, (dashboard) => {
-			const created = createBindingsEdit(dashboard.layout, input, getEntry);
+			const created = createBindingsEdit(dashboard.layout, input, layoutContext);
 			bindingIds = created.bindingIds;
 			return { ...dashboard, layout: created.layout };
 		});
@@ -65,7 +69,7 @@ export const paneHandlers: Pick<
 	binding_update: (input) => {
 		requireDashboard(input.dashboardId);
 		flushData();
-		updateLayout(input.dashboardId, (layout) => updateBindingEdit(layout, input, getEntry));
+		updateLayout(input.dashboardId, (layout) => updateBindingEdit(layout, input, layoutContext));
 		return describeDashboard(input.dashboardId);
 	},
 

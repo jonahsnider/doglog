@@ -7,10 +7,11 @@ import {
 	applyBindingInput,
 	checkBinding,
 	checkConnections,
+	type LayoutContext,
 	showInputWidget,
 	tooManyPanes,
 } from '@/agent/layouts';
-import type { Entry } from '@/data/data-store';
+import type { EntryInfo } from '@/data/entry-kind';
 import {
 	canMovePane,
 	canSplitPane,
@@ -36,10 +37,8 @@ import {
 	widgetBindings,
 } from '@/widgets/bindings';
 import { initialOptions, setWidgetOption } from '@/widgets/options';
-import { getWidgetType } from '@/widgets/registry';
-import type { WidgetType } from '@/widgets/widget-type';
+import type { WidgetDefinition } from '@/widgets/widget-definition';
 
-type EntryOf = (name: string) => Entry | undefined;
 type Input<Name extends keyof Handlers> = Parameters<Handlers[Name]>[0];
 
 export function requirePane(layout: PaneNode, paneId: string): Pane {
@@ -50,8 +49,8 @@ export function requirePane(layout: PaneNode, paneId: string): Pane {
 	return pane;
 }
 
-function requireWidgetType(pane: Pane): WidgetType {
-	const type = pane.widget && getWidgetType(pane.widget.type);
+function requireWidgetType<E extends EntryInfo>(pane: Pane, context: LayoutContext<E>): WidgetDefinition<E> {
+	const type = pane.widget && context.widgetType(pane.widget.type);
 	if (!type) {
 		throw new AgentError('The pane has no widget, show one with `pane_update` first.');
 	}
@@ -62,7 +61,7 @@ function requireBinding(layout: PaneNode, bindingId: string) {
 	for (const pane of panes(layout)) {
 		const binding = widgetBindings(pane.widget).find((other) => other.id === bindingId);
 		if (binding) {
-			return { pane, binding, type: requireWidgetType(pane) };
+			return { pane, binding };
 		}
 	}
 	throw new AgentError(`The dashboard has no binding \`${bindingId}\`, see \`dashboard_get\`.`);
@@ -95,10 +94,10 @@ function resizePane(layout: PaneNode, paneId: string, size: number): PaneNode {
 }
 
 /** `pane_create`, splitting along `preferred` when the agent didn't pick a direction */
-export function createPaneEdit(
+export function createPaneEdit<E extends EntryInfo>(
 	layout: PaneNode,
 	{ paneId, direction, widget }: Input<'pane_create'>,
-	entryOf: EntryOf,
+	context: LayoutContext<E>,
 	preferred: SplitDirection,
 ): { layout: PaneNode; paneId: string } {
 	requirePane(layout, paneId);
@@ -108,20 +107,24 @@ export function createPaneEdit(
 	}
 	const newPane = createPane();
 	const added = splitPane(layout, paneId, split, newPane);
-	return { layout: widget ? showInputWidget(added, newPane.id, widget, entryOf) : added, paneId: newPane.id };
+	return { layout: widget ? showInputWidget(added, newPane.id, widget, context) : added, paneId: newPane.id };
 }
 
-export function updatePaneEdit(layout: PaneNode, { paneId, widget, size }: Input<'pane_update'>, entryOf: EntryOf) {
+export function updatePaneEdit<E extends EntryInfo>(
+	layout: PaneNode,
+	{ paneId, widget, size }: Input<'pane_update'>,
+	context: LayoutContext<E>,
+) {
 	const pane = requirePane(layout, paneId);
 	let next = layout;
 	if (widget === null) {
 		next = setPaneWidget(next, paneId, undefined);
 	} else if (widget !== undefined) {
-		const type = getWidgetType(widget.type)!;
+		const type = context.widgetType(widget.type)!;
 		if (pane.widget === undefined) {
 			next = setPaneWidget(next, paneId, createWidget(type, undefined, initialOptions(type, next)));
 		} else if (pane.widget.type !== type.id) {
-			next = changeWidgetType(next, paneId, type, entryOf);
+			next = changeWidgetType(next, paneId, type, context.entryOf);
 		}
 		for (const [id, value] of Object.entries(widget.options ?? {})) {
 			next = setWidgetOption(
@@ -147,14 +150,14 @@ export function checkPaneMove(layout: PaneNode, { paneId, targetPaneId, side }: 
 	}
 }
 
-export function createBindingsEdit(
+export function createBindingsEdit<E extends EntryInfo>(
 	layout: PaneNode,
 	{ paneId, bindings }: Input<'binding_create'>,
-	entryOf: EntryOf,
+	context: LayoutContext<E>,
 ): { layout: PaneNode; bindingIds: string[] } {
-	const type = requireWidgetType(requirePane(layout, paneId));
+	const type = requireWidgetType(requirePane(layout, paneId), context);
 	for (const { entry, role } of bindings) {
-		checkBinding(type, entry, role, entryOf);
+		checkBinding(type, entry, role, context.entryOf);
 	}
 	let next = layout;
 	const bindingIds: string[] = [];
@@ -168,13 +171,14 @@ export function createBindingsEdit(
 	return { layout: next, bindingIds };
 }
 
-export function updateBindingEdit(
+export function updateBindingEdit<E extends EntryInfo>(
 	layout: PaneNode,
 	{ bindingId, role, color, hidden, robot, connectedFrom }: Input<'binding_update'>,
-	entryOf: EntryOf,
+	context: LayoutContext<E>,
 ): PaneNode {
-	const { pane, binding, type } = requireBinding(layout, bindingId);
-	checkBinding(type, binding.name, role, entryOf);
+	const { pane, binding } = requireBinding(layout, bindingId);
+	const type = requireWidgetType(pane, context);
+	checkBinding(type, binding.name, role, context.entryOf);
 	if (robot !== undefined && type.id !== 'field') {
 		throw new AgentError(`${type.name} widgets don't pick a robot for each binding.`);
 	}
@@ -197,7 +201,7 @@ export function updateBindingEdit(
 		if (skipped.length > 0) {
 			throw new AgentError(`\`${skipped.join('`, `')}\` can't be connected, since this binding is connected from it.`);
 		}
-		checkConnections(type, widgetBindings(findPane(next, pane.id)?.widget), entryOf);
+		checkConnections(type, widgetBindings(findPane(next, pane.id)?.widget), context.entryOf);
 	}
 	return next;
 }

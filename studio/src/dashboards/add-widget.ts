@@ -13,7 +13,7 @@ import {
 } from '@/panes/layout';
 import { getWidgetType } from '@/widgets/registry';
 import { optionValues, withInitialOptions } from '@/widgets/options';
-import { bindsEntries } from '@/widgets/widget-type';
+import { bindsEntries } from '@/widgets/widget-definition';
 
 /**
  * Add a widget's entries to a widget of the same type (preferring the focused pane), show the widget in the focused pane

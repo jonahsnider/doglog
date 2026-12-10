@@ -2,6 +2,7 @@
 import { StructRegistry } from 'wpilib-struct';
 import type { ProtobufPayload, ProtobufValue, StructPayload } from 'wpilog-parser';
 import type { EntryKind } from '@/data/entry-kind';
+import { ntLogPrefix, withoutNtPrefix } from '@/data/entry-names';
 
 /** A decoded value of a supported entry type */
 export type Value =
@@ -122,14 +123,6 @@ export const studioTopicPrefix = '/DogLogStudio/';
 /** Studio's own topics, and robot logs' copies of them, aren't data to show */
 export function isStudioEntry(name: string): boolean {
 	return withoutNtPrefix(name).startsWith(studioTopicPrefix);
-}
-
-/** Logs that record NetworkTables put its topics under `/NT:`, live sessions show them without it */
-const ntLogPrefix = '/NT:';
-
-/** `name` without the prefix of topics a log recorded from NetworkTables, ex. `/FMSInfo/EventName` for `/NT:/FMSInfo/EventName` */
-export function withoutNtPrefix(name: string): string {
-	return name.startsWith(`${ntLogPrefix}/`) ? name.slice(ntLogPrefix.length) : name;
 }
 
 /**

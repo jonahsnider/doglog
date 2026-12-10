@@ -1,6 +1,7 @@
 // Reads a Driver Station controller's inputs from the entries WPILib or AdvantageKit log for it.
 import type { Entry } from '@/data/data-store';
-import { type Value, withoutNtPrefix } from '@/data/samples';
+import type { Value } from '@/data/samples';
+import { advantageKitPrefixes, wpilibPrefix } from '@/widgets/controller/ports';
 
 export type ControllerLayout = 'xbox' | 'playstation';
 
@@ -25,23 +26,6 @@ export type ControllerSource = {
 	/** AdvantageKit's button count, WPILib's is the length of its buttons */
 	readonly buttonCount: Entry | undefined;
 };
-
-/** AdvantageKit's prefixes for a controller's entries, in a log and over NetworkTables */
-const advantageKitPrefixes = ['/DriverStation/Joystick', '/AdvantageKit/DriverStation/Joystick'];
-
-const wpilibPrefix = '/DS:joystick';
-
-/** The controller port an entry belongs to, ex. 2 for `/DS:joystick2/axes`, `undefined` for other entries */
-export function controllerPort(name: string): number | undefined {
-	const bare = withoutNtPrefix(name);
-	for (const prefix of [...advantageKitPrefixes, wpilibPrefix]) {
-		const match = bare.startsWith(prefix) ? /^([0-5])\//u.exec(bare.slice(prefix.length)) : null;
-		if (match) {
-			return Number(match[1]);
-		}
-	}
-	return undefined;
-}
 
 /**
  * A controller's entries, from the first of AdvantageKit's log, AdvantageKit's NetworkTables, or WPILib's Driver Station

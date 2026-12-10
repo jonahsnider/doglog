@@ -5,12 +5,11 @@ import { getLastRobot } from '@/three/robot-projects';
 import { panes, type PaneNode } from '@/panes/layout';
 import { widgetBindings } from '@/widgets/bindings';
 import { orientedField, wpilibCoordinates, xAxisAngle } from '@/widgets/field/geometry';
-import { isListedBinding } from '@/widgets/config-bindings';
-import { is3dRole } from '@/widgets/field/roles';
+import { widgetDefinitions } from '@/widgets/definitions';
+import { withDeviceOptions } from '@/widgets/device-options';
 import { fieldSeason } from '@/widgets/field/seasons';
 import { optionValues } from '@/widgets/options';
-import { type WidgetTypeId, widgetOptions } from '@/widgets/widget-info';
-import type { WidgetOption } from '@/widgets/widget-type';
+import type { WidgetTypeId } from '@/widgets/widget-info';
 
 /**
  * Where robots publish their WPILib version: WPILib's NetworkTables topic, and AdvantageKit's system stats (27.0.0-alpha-7
@@ -30,17 +29,9 @@ function wpilibVersion(): unknown {
 		?.samples.valueAt(Infinity);
 }
 
-export const fieldOptions: readonly WidgetOption[] = [
-	// Parts and mechanisms are only drawn in 3D
-	{
-		...widgetOptions.field.view,
-		infer: (bindings) =>
-			// Not counting the parts listed from the robots' configs, which aren't drawn in 2D
-			bindings.some(({ id, role }) => !isListedBinding(id) && is3dRole(role?.id)) ? '3d' : undefined,
-	},
+export const fieldOptions = withDeviceOptions(widgetDefinitions.field, {
 	// Years without a season's field use the default, the newest season
-	{
-		...widgetOptions.field.season,
+	season: {
 		dropdown: true,
 		infer: () => {
 			const source = getSource();
@@ -48,19 +39,12 @@ export const fieldOptions: readonly WidgetOption[] = [
 			return year === undefined ? undefined : String(year);
 		},
 	},
-	{ ...widgetOptions.field.coordinates, infer: () => wpilibCoordinates(wpilibVersion()) },
-	// Keep logged +X pointing right in landscape or down in portrait, in either coordinate convention.
-	{
-		...widgetOptions.field.orientation,
-		dropdown: true,
-		infer: (_, earlier, mobile) => `${earlier['coordinates'] === 'center' ? 'red' : 'blue'}-${mobile ? 'top' : 'left'}`,
-	},
-	widgetOptions.field.stagedGamePieces,
-	widgetOptions.field.fieldBorder,
-	{ ...widgetOptions.field.fov, dropdown: true },
+	coordinates: { infer: () => wpilibCoordinates(wpilibVersion()) },
+	orientation: { dropdown: true },
+	fov: { dropdown: true },
 	// Picked per robot in the legend, this is what they start as, so it has no control
-	{ ...widgetOptions.field.robot, initial: getLastRobot },
-];
+	robot: { initial: getLastRobot },
+});
 
 /**
  * Where logged +X points on the first field widget in `layout` showing `entryName` or an entry it's a field of, ex.

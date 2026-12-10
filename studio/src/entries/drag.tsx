@@ -6,7 +6,8 @@ import { getVisibleEntry } from '@/data/data-store';
 import type { EntrySection } from '@/entries/sections';
 import { PaneInteractedContext } from '@/panes/pane-interaction';
 import type { EntryDrop } from '@/widgets/bindings';
-import { acceptsDrop, acceptsEntry, type WidgetBinding, type WidgetType } from '@/widgets/widget-type';
+import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
+import { acceptsDrop, acceptsEntry } from '@/widgets/widget-definition';
 
 export type EntryDragItem = {
 	name: string;

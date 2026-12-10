@@ -4,17 +4,15 @@ import { createAtom } from '@tanstack/store';
 import * as z from 'zod';
 import {
 	type DashboardContents,
-	type DashboardDoc,
 	type DashboardSharing,
 	copyNotesAndComputed,
-	deleteDashboardDoc,
-	loadDashboardDoc,
 	readDashboardDoc,
 	readSharing,
 	setDashboardLocked,
 	writeDashboardDoc,
 	writeSharing,
 } from '@/dashboards/doc';
+import { type DashboardDoc, deleteDashboardDoc, loadDashboardDoc } from '@/dashboards/saved-doc';
 import { changesLockedParts, DashboardLockedError } from '@/dashboards/lock';
 import { cloudSessionStore, currentCloudScope, isCloudScope, requireCloud } from '@/cloud/session';
 import {

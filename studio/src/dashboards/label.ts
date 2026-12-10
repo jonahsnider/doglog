@@ -6,7 +6,7 @@ import type { PaneNode, Widget } from '@/panes/layout';
 import { childSizes } from '@/panes/split-sizes';
 import { optionValues } from '@/widgets/options';
 import { getWidgetInfo, type KnownWidgetInfo } from '@/widgets/widget-info';
-import { widgetTitle } from '@/widgets/widget-type';
+import { widgetTitle } from '@/widgets/widget-definition';
 
 /**
  * Path segments skipped when naming a dashboard after its entries, since they group entries without saying what

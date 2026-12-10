@@ -1,9 +1,7 @@
-// Turns agents' layout and widget input into dashboard layouts, and dashboards into what agents read, checking both
-// the way the user's edits are limited
+// Turns agents' layout and widget input into dashboard layouts, checking it the way the user's edits are limited
 import { AgentError } from '@/agent/agent-error';
 import type { LayoutInput, WidgetInput } from '@/agent/schemas';
-import type { Entry } from '@/data/data-store';
-import { isMobileLayout } from '@/lib/mobile-layout';
+import type { EntryInfo } from '@/data/entry-kind';
 import { createId } from '@/lib/random-id';
 import {
 	type Binding,
@@ -15,11 +13,9 @@ import {
 	toggleBindingHidden,
 	widgetBindings,
 } from '@/widgets/bindings';
-import { widgetParts, withoutStrayParts } from '@/widgets/config-bindings';
-import { initialOptions, optionValues } from '@/widgets/options';
-import { getWidgetType } from '@/widgets/registry';
+import { initialOptions } from '@/widgets/options';
 import { widgetInfos } from '@/widgets/widget-info';
-import { acceptsEntry, bindsEntries, canConnect, type WidgetType } from '@/widgets/widget-type';
+import { acceptsEntry, bindsEntries, canConnect, type WidgetDefinition } from '@/widgets/widget-definition';
 import {
 	createPane,
 	findPane,
@@ -28,11 +24,19 @@ import {
 	type PaneNode,
 	setPaneWidget,
 	type SplitDirection,
-	type Widget,
 } from '@/panes/layout';
-import { childSizes, normalize } from '@/panes/split-sizes';
+import { normalize } from '@/panes/split-sizes';
 
-type EntryOf = (name: string) => Entry | undefined;
+export type EntryOf<E extends EntryInfo> = (name: string) => E | undefined;
+
+/**
+ * The widget types and entries agents' layouts are checked against. Studio passes its widget types and the active
+ * source's entries, Cloud passes the widget definitions and no entries, see `cloud/worker/agent`.
+ */
+export type LayoutContext<E extends EntryInfo> = {
+	readonly widgetType: (id: string) => WidgetDefinition<E> | undefined;
+	readonly entryOf: EntryOf<E>;
+};
 
 const directionNames: Record<SplitDirection, string> = { row: 'side by side', column: 'stacked' };
 
@@ -53,7 +57,12 @@ function checkPanesFit(layout: PaneNode): void {
  * Checks that a widget can show an entry in a role, as the user could bind it. Entries missing from the source can be
  * bound with any of the widget's roles, in case they're loaded later.
  */
-export function checkBinding(type: WidgetType, name: string, role: string | undefined, entryOf: EntryOf): void {
+export function checkBinding<E extends EntryInfo>(
+	type: WidgetDefinition<E>,
+	name: string,
+	role: string | undefined,
+	entryOf: EntryOf<E>,
+): void {
 	if (!bindsEntries(type)) {
 		throw new AgentError(
 			type.optionFromEntry
@@ -86,7 +95,11 @@ export function checkBinding(type: WidgetType, name: string, role: string | unde
 }
 
 /** Checks that every connection between bindings is one the user could make, when both bindings' entries are known */
-export function checkConnections(type: WidgetType, bindings: readonly Binding[], entryOf: EntryOf): void {
+export function checkConnections<E extends EntryInfo>(
+	type: WidgetDefinition<E>,
+	bindings: readonly Binding[],
+	entryOf: EntryOf<E>,
+): void {
 	const resolved = resolveBindings(type, bindings, entryOf);
 	const byId = new Map(resolved.map((binding) => [binding.id, binding]));
 	for (const [index, target] of resolved.entries()) {
@@ -137,7 +150,12 @@ export function applyBindingInput(
 }
 
 /** The value saved for an option an agent set, see `WidgetOption.fromAgent` */
-export function agentOptionValue(type: WidgetType, paneId: string, id: string, value: string): string {
+export function agentOptionValue<E extends EntryInfo>(
+	type: WidgetDefinition<E>,
+	paneId: string,
+	id: string,
+	value: string,
+): string {
 	const fromAgent = type.options?.find((option) => option.id === id)?.fromAgent;
 	try {
 		return fromAgent ? fromAgent(value, paneId) : value;
@@ -147,8 +165,8 @@ export function agentOptionValue(type: WidgetType, paneId: string, id: string, v
 }
 
 /** Option picks from agent input, `null` goes back to inferring the option or its default */
-function optionPicks(
-	type: WidgetType,
+function optionPicks<E extends EntryInfo>(
+	type: WidgetDefinition<E>,
 	layout: PaneNode,
 	paneId: string,
 	options: Readonly<Record<string, string | null | undefined>> | undefined,
@@ -164,8 +182,13 @@ function optionPicks(
 	return picks;
 }
 
-export function showInputWidget(layout: PaneNode, paneId: string, input: WidgetInput, entryOf: EntryOf): PaneNode {
-	const type = getWidgetType(input.type)!;
+export function showInputWidget<E extends EntryInfo>(
+	layout: PaneNode,
+	paneId: string,
+	input: WidgetInput,
+	{ widgetType, entryOf }: LayoutContext<E>,
+): PaneNode {
+	const type = widgetType(input.type)!;
 	const { bindings } = input;
 	for (const binding of bindings ?? []) {
 		checkBinding(type, binding.entry, binding.role, entryOf);
@@ -196,7 +219,7 @@ export function showInputWidget(layout: PaneNode, paneId: string, input: WidgetI
 }
 
 /** A layout from agent input, with new IDs. Throws an `AgentError` if the user couldn't make it. */
-export function createInputLayout(input: LayoutInput, entryOf: EntryOf): PaneNode {
+export function createInputLayout<E extends EntryInfo>(input: LayoutInput, context: LayoutContext<E>): PaneNode {
 	const widgets: { paneId: string; widget: WidgetInput }[] = [];
 	const build = (node: LayoutInput): PaneNode => {
 		if (node.kind === 'pane') {
@@ -219,79 +242,7 @@ export function createInputLayout(input: LayoutInput, entryOf: EntryOf): PaneNod
 	checkPanesFit(layout);
 	// One at a time, so widgets start like they would added one after another, ex. controllers show different ports
 	for (const { paneId, widget } of widgets) {
-		layout = showInputWidget(layout, paneId, widget, entryOf);
+		layout = showInputWidget(layout, paneId, widget, context);
 	}
 	return layout;
-}
-
-/** How a binding shows in `dashboard_get` */
-function describeBindings(type: WidgetType, widget: Widget, entryOf: EntryOf, sourceOpen: boolean) {
-	const bindings = widgetBindings(widget);
-	const resolved = resolveBindings(type, bindings, entryOf, undefined, widgetParts(widget, bindings));
-	const shown = new Set(withoutStrayParts(resolved).map(({ id }) => id));
-	const described = resolved.map((binding, index) => {
-		const { role, sources } = bindings[index]!;
-		const entry = entryOf(binding.name);
-		const problems: string[] = [];
-		if (sourceOpen && entry === undefined) {
-			problems.push("The entry isn't in the active source.");
-		} else if (entry && binding.entry === undefined) {
-			problems.push(`${type.name} widgets can't show ${entry.type} entries.`);
-		} else if (binding.entry && role !== undefined && binding.role?.id !== role) {
-			problems.push(`\`${role}\` doesn't fit ${binding.entry.type} entries, so it's shown as \`${binding.role?.id}\`.`);
-		}
-		const unused = (sources ?? []).filter((id) => !binding.sources.some((source) => source.id === id));
-		if (binding.entry && unused.length > 0) {
-			problems.push(`Lines from ${unused.join(', ')} aren't drawn, they aren't a single robot, ghost, or point.`);
-		}
-		return {
-			id: binding.id,
-			entry: binding.name,
-			// The picked role is kept without an entry to infer one from
-			role: binding.role?.id ?? role,
-			color: binding.color,
-			hidden: binding.hidden ? true : undefined,
-			robot: binding.robot,
-			connectedFrom: sources,
-			problems: problems.length > 0 ? problems : undefined,
-		};
-	});
-	return described.filter(({ id }) => shown.has(id));
-}
-
-function describeWidget(widget: Widget, entryOf: EntryOf, sourceOpen: boolean) {
-	const type = getWidgetType(widget.type);
-	if (!type) {
-		return { type: widget.type, problems: ['Unknown widget type, it may be from a newer version of Studio.'] };
-	}
-	const bindings = describeBindings(type, widget, entryOf, sourceOpen);
-	const options = optionValues(type, widget, resolveBindings(type, widgetBindings(widget), entryOf), isMobileLayout());
-	return {
-		type: type.id,
-		options: Object.keys(options).length > 0 ? options : undefined,
-		bindings: bindsEntries(type) ? bindings : undefined,
-		problems: bindsEntries(type) && bindings.length === 0 ? ['No entries are bound.'] : undefined,
-	};
-}
-
-type DescribedNode =
-	| { kind: 'pane'; id: string; size?: number; widget: ReturnType<typeof describeWidget> | null }
-	| { kind: 'split'; id: string; size?: number; direction: SplitDirection; children: DescribedNode[] };
-
-/** A layout as `dashboard_get` shows it, with each node's share of its parent split, rounded to keep it readable */
-export function describeLayout(node: PaneNode, entryOf: EntryOf, sourceOpen: boolean, size?: number): DescribedNode {
-	if (node.kind === 'pane') {
-		const widget = node.widget ? describeWidget(node.widget, entryOf, sourceOpen) : null;
-		return { kind: 'pane', id: node.id, size, widget };
-	}
-	const sizes = childSizes(node);
-	return {
-		kind: 'split',
-		id: node.id,
-		size,
-		direction: node.direction,
-		children: node.children.map((child, index) =>
-			describeLayout(child, entryOf, sourceOpen, Math.round((sizes[index] ?? 0) * 1000) / 1000),
-		),
-	};
 }

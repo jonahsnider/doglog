@@ -5,7 +5,7 @@ import { setLiveValue } from '@/data/live-connection';
 import type { NtPublishType, NtValue } from '@/nt/client';
 import { inferUnit } from '@/data/units';
 import { evaluateExpression, roundNumber, typedFraction } from '@/tuning/expression';
-import type { RoleOption } from '@/widgets/widget-type';
+import type { RoleOption } from '@/widgets/widget-definition';
 
 /** Where WPILib publishes tunables in NetworkTables, including DogLog's, and where DogLog did before 2027 */
 export const tunablesPrefixes = ['/Tunables/', '/Tunable/'];

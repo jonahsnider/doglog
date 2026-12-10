@@ -1,5 +1,6 @@
 import { getDashboard, getDashboards, subscribeDashboards } from '@/dashboards/dashboards';
-import { getEntryKind, isStudioEntry, systemcorePrefix, withoutNtPrefix } from '@/data/samples';
+import { withoutNtPrefix } from '@/data/entry-names';
+import { getEntryKind, isStudioEntry, systemcorePrefix } from '@/data/samples';
 import type { NtClient } from '@/nt/client';
 import { panes } from '@/panes/layout';
 import { settingsStore } from '@/settings';

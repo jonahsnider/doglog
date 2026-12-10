@@ -34,7 +34,8 @@ import { OverlayLegend } from '@/widgets/legend/overlay-legend';
 import { SceneControls } from '@/widgets/scene-controls';
 import { useMechanisms } from '@/widgets/use-mechanisms';
 import { useSceneControls } from '@/widgets/use-scene-controls';
-import type { OptionValues, WidgetBinding } from '@/widgets/widget-type';
+import type { WidgetBinding } from '@/widgets/widget-type';
+import type { OptionValues } from '@/widgets/widget-definition';
 
 const styles = stylex.create({
 	column: { display: 'flex', height: '100%', flexDirection: 'column', gap: spacingVars['--spacing-1'] },

@@ -27,7 +27,7 @@ import { layoutMenuItems } from '@/panes/split-menu';
 import { PaneDropIndicator } from '@/panes/pane-drop-indicator';
 import { WidgetView } from '@/panes/widget-view';
 import { useBindingSources } from '@/widgets/source-entries';
-import { useRobotParts } from '@/widgets/config-bindings';
+import { useRobotParts } from '@/three/robot-parts-store';
 import { shortcuts } from '@/commands/commands';
 import { lockDashboards } from '@/dashboards/dashboards';
 import { allowedActions, closeDashboardPane, splitDashboardPane, toggleZoom, updateLayout } from '@/dashboards/panes';
@@ -58,13 +58,8 @@ import { firstPane, type Pane, type PaneNode, setPaneWidget, type SplitDirection
 import { getWidgetType, widgetTypes } from '@/widgets/registry';
 import { PanePresence } from '@/sharing/presence-avatars';
 import { initialOptions, optionValues } from '@/widgets/options';
-import {
-	bindsEntries,
-	type OptionValues,
-	type WidgetBinding,
-	type WidgetType,
-	widgetTitle,
-} from '@/widgets/widget-type';
+import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
+import { bindsEntries, type OptionValues, widgetTitle } from '@/widgets/widget-definition';
 import './pane-view.css';
 
 export type PaneNodeProps = {

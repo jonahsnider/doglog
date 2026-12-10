@@ -4,9 +4,10 @@ import SlidersHorizontalIcon from 'lucide-react/icons/sliders-horizontal';
 import type { ComponentType, SVGProps } from 'react';
 import LimelightIcon from '@/entries/logos/limelight.svg?react';
 import PhotonVisionIcon from '@/entries/logos/photonvision.svg?react';
-import { systemcorePrefix, withoutNtPrefix } from '@/data/samples';
+import { withoutNtPrefix } from '@/data/entry-names';
+import { systemcorePrefix } from '@/data/samples';
 import SpotIcon from '@/entries/logos/spot.svg?react';
-import { controllerPort } from '@/widgets/controller/data';
+import { controllerPort } from '@/widgets/controller/ports';
 
 /** A group of entries a device or library logs, marked with its icon in the entry browser */
 export type KnownGroup = {

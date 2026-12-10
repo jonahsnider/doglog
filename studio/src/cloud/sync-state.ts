@@ -2,7 +2,7 @@ import { decodeImportBlobMeta, type LoroDoc, type PeerID, VersionVector } from '
 import { base64ToUint8Array, uint8ArrayToBase64 } from 'uint8array-extras';
 import * as z from 'zod';
 import { docs, idsStore } from '@/dashboards/dashboards';
-import { deleteDashboardDoc } from '@/dashboards/doc';
+import { deleteDashboardDoc } from '@/dashboards/saved-doc';
 import { createPersistedAtom } from '@/lib/persisted-store';
 
 const stateSchema = z

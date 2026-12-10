@@ -16,7 +16,7 @@ import { getCursorTime } from '@/timeline/timeline';
 import { boundEntryCount, maxWidgetEntries, widgetBindings } from '@/widgets/bindings';
 import { optionValues } from '@/widgets/options';
 import { getWidgetType } from '@/widgets/registry';
-import { acceptsDrop, widgetTitle } from '@/widgets/widget-type';
+import { acceptsDrop, widgetTitle } from '@/widgets/widget-definition';
 
 /** Copies the value at the cursor, read when chosen since rows don't re-render as the cursor moves */
 function copyValue(entry: Entry): void {

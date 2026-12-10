@@ -1,24 +1,17 @@
 // The video widget's options, see `widgetOptions.video`
-import { widgetOptions } from '@/widgets/widget-info';
-import type { WidgetOption } from '@/widgets/widget-type';
-import { isAbsolutePath, setVideoPath } from '@/widgets/video/local-files';
+import { widgetDefinitions } from '@/widgets/definitions';
+import { withDeviceOptions } from '@/widgets/device-options';
+import { setVideoPath } from '@/widgets/video/local-files';
 import { SyncControl, VideoControl } from '@/widgets/video/options';
+import { isAbsolutePath } from '@/widgets/video/paths';
 
-export const videoOptions: readonly WidgetOption[] = [
-	{
-		...widgetOptions.video.video,
+export const videoOptions = withDeviceOptions(widgetDefinitions.video, {
+	video: {
 		control: VideoControl,
-		fromAgent: (value, paneId) => {
-			if (!isAbsolutePath(value)) {
-				return value;
-			}
-			if (!STUDIO_DESKTOP) {
-				throw new Error(
-					"Only the desktop app can open videos by path. Set the file's name, and ask the user to choose the file in the widget.",
-				);
-			}
-			return setVideoPath(paneId, value);
-		},
+		// The desktop app opens videos by path, others can only be given a file's name, see the definition
+		...(STUDIO_DESKTOP && {
+			fromAgent: (value: string, paneId: string) => (isAbsolutePath(value) ? setVideoPath(paneId, value) : value),
+		}),
 	},
-	{ ...widgetOptions.video.sync, control: SyncControl },
-];
+	sync: { control: SyncControl },
+});

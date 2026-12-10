@@ -8,7 +8,8 @@ import type { EntryTreeNode } from '@/entries/tree';
 import { findPane } from '@/panes/layout';
 import { addEntries, setBoundEntries, widgetBindings } from '@/widgets/bindings';
 import { getWidgetType } from '@/widgets/registry';
-import { bindsEntries, type WidgetType } from '@/widgets/widget-type';
+import type { WidgetType } from '@/widgets/widget-type';
+import { bindsEntries } from '@/widgets/widget-definition';
 
 /** The widget whose entries the entry browser is editing, see `startEditing()` */
 export type EditedWidget = {

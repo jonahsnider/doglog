@@ -17,7 +17,7 @@ import ZapIcon from 'lucide-react/icons/zap';
 import { paneCommandDashboard } from '@/commands/dashboard-commands';
 import type { MenuEntry } from '@/components/app-context-menu';
 import { allowedActions, getFocusedPane, updateLayout } from '@/dashboards/panes';
-import { getEntry } from '@/data/data-store';
+import { type Entry, getEntry } from '@/data/data-store';
 import { type PaneNode, setPaneWidget } from '@/panes/layout';
 import { widgetMenuItems } from '@/panes/widget-menu';
 import { widgetOptionsPane } from '@/panes/widget-options-handle';
@@ -33,7 +33,7 @@ import {
 } from '@/widgets/bindings';
 import { inferredOption, initialOptions, optionValues, pickedOption, setWidgetOption } from '@/widgets/options';
 import { getWidgetType, widgetTypes } from '@/widgets/registry';
-import { widgetTitle } from '@/widgets/widget-type';
+import { widgetTitle } from '@/widgets/widget-definition';
 
 export interface PaletteItem {
 	id: string;
@@ -197,7 +197,7 @@ function menuItems(
  */
 export function widgetItems(
 	router: RegisteredRouter,
-	sources: readonly BindingSource[],
+	sources: readonly BindingSource<Entry>[],
 	mobile: boolean,
 ): PaletteItem[] {
 	const dashboard = paneCommandDashboard(router);

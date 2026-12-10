@@ -18,7 +18,7 @@ import { balanceLayout, isBalanced, panes, type SplitDirection } from '@/panes/l
 import { shownTuningDashboard } from '@/tuning/dashboard';
 import { consoleFilterInputs } from '@/widgets/console/filter-inputs';
 import { getWidgetType } from '@/widgets/registry';
-import { bindsEntries } from '@/widgets/widget-type';
+import { bindsEntries } from '@/widgets/widget-definition';
 
 // Commands that act on the open dashboard and its focused pane, with whether each can run for the app menu
 

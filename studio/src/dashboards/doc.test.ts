@@ -3,12 +3,12 @@ import { expect, test } from 'vite-plus/test';
 import {
 	type DashboardContents,
 	getDashboardNotes,
-	loadDashboardDoc,
 	readDashboardDoc,
 	setDashboardLocked,
 	setDashboardNotes,
 	writeDashboardDoc,
 } from './doc.ts';
+import { loadDashboardDoc } from './saved-doc.ts';
 import { closePane, createPane, firstPane, paneIds, resizeSplit, setPaneWidget, splitPane } from '../panes/layout.ts';
 
 const graph = { type: 'line-graph', config: { bindings: [{ id: 'arm', name: '/Arm/Angle' }] } };

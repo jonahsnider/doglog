@@ -1,15 +1,6 @@
-import {
-	type LoroDoc,
-	LoroMap,
-	type LoroText,
-	type LoroTree,
-	type LoroTreeNode,
-	UndoManager,
-	type Value,
-} from 'loro-crdt';
+import { type LoroDoc, LoroMap, type LoroText, type LoroTree, type LoroTreeNode } from 'loro-crdt';
 import { copyComputed } from '@/dashboards/computed-doc';
 import { setEntries, writeList } from '@/lib/loro';
-import { createPersistedDoc, removeStorage, saveDoc } from '@/lib/persisted-store';
 import { createPane, type PaneNode, paneNodeSchema, type Widget } from '@/panes/layout';
 
 /** The parts of a dashboard stored in its Loro document */
@@ -26,7 +17,7 @@ export type DashboardContents = {
  * Panes keep their tree node when a split moves them, so edits made to a pane while another peer splits it aren't lost.
  * A pane's widget is a map whose `bindings` are a list of maps, so bindings edited by several peers at once are all kept.
  */
-function getLayoutTree(doc: LoroDoc): LoroTree {
+export function getLayoutTree(doc: LoroDoc): LoroTree {
 	return doc.getTree('layout');
 }
 
@@ -201,8 +192,9 @@ export function writeSharing(doc: LoroDoc, sharing: DashboardSharing): void {
 	setEntries(getSharing(doc), sharing);
 }
 
-const notesOrigin = 'notepad';
-const lockOrigin = 'lock';
+/** Changes to the notes and lock aren't layout undo steps, see `loadDashboardDoc()` */
+export const notesOrigin = 'notepad';
+export const lockOrigin = 'lock';
 
 /** Lock or unlock a dashboard, which isn't an undo step */
 export function setDashboardLocked(doc: LoroDoc, locked: boolean): void {
@@ -227,72 +219,4 @@ export function copyNotesAndComputed(from: LoroDoc, to: LoroDoc): void {
 		setDashboardNotes(to, notes);
 	}
 	copyComputed(from, to);
-}
-
-export type DashboardDoc = {
-	readonly doc: LoroDoc;
-	/**
-	 * Undo or redo this window's last change to the dashboard, changes made in other windows are left alone.
-	 * Returns the pane that was focused before the change, or `false` if there's nothing to undo or redo.
-	 */
-	travel(direction: 'undo' | 'redo'): { focusedPaneId: string | undefined } | false;
-	/** Whether this window has a change to undo or redo */
-	canTravel(direction: 'undo' | 'redo'): boolean;
-};
-
-const historyLimit = 100;
-
-function storageKey(id: string): string {
-	return `dashboard:${id}`;
-}
-
-/**
- * Load a dashboard's document, which is saved to localStorage and follows changes made in other windows.
- * A dashboard that was never saved gets the `initial` contents, which aren't an undo step. Its undo history lasts until
- * the window closes. Each undo step saves the pane from `getFocusedPaneId()` when the change is committed.
- */
-export function loadDashboardDoc(
-	id: string,
-	getFocusedPaneId: () => string | undefined,
-	initial?: DashboardContents,
-): DashboardDoc {
-	const doc = createPersistedDoc(storageKey(id));
-	if (getLayoutTree(doc).roots().length === 0) {
-		writeDashboardDoc(doc, initial ?? { layout: createPane() });
-		doc.commit();
-		if (initial?.locked === true) {
-			setDashboardLocked(doc, true);
-		}
-	}
-
-	let poppedFocus: Value | undefined;
-	const undoManager = new UndoManager(doc, {
-		// Every change is its own step
-		mergeInterval: 0,
-		maxUndoSteps: historyLimit,
-		onPush: () => ({ value: getFocusedPaneId() ?? null, cursors: [] }),
-		// Undoing calls this before pushing the redo step, which saves the focus from before undoing
-		onPop: (_isUndo, { value }) => {
-			poppedFocus = value;
-		},
-	});
-	// Typing in the notepad uses the text field's undo, not the dashboard's layout undo.
-	undoManager.addExcludeOriginPrefix(notesOrigin);
-	undoManager.addExcludeOriginPrefix(lockOrigin);
-
-	return {
-		doc,
-		travel: (direction) =>
-			undoManager[direction]() && { focusedPaneId: typeof poppedFocus === 'string' ? poppedFocus : undefined },
-		canTravel: (direction) => (direction === 'undo' ? undoManager.canUndo() : undoManager.canRedo()),
-	};
-}
-
-/** Save a document that received changes from other devices, since only local changes are saved automatically */
-export function saveDashboardDoc(id: string, doc: LoroDoc): void {
-	saveDoc(storageKey(id), doc);
-}
-
-export function deleteDashboardDoc(id: string): void {
-	removeStorage(storageKey(id));
 }

@@ -1,8 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import type { Mechanism } from '@/data/mechanism';
-
-/** Robot plane a mechanism's canvas is drawn on: seen from the robot's right, from its front, or from above */
-export type MechanismPlane = 'side' | 'front' | 'top';
+import type { MechanismPlane } from '@/widgets/robot/roles';
 
 const x = new Vector3(1, 0, 0);
 const y = new Vector3(0, 1, 0);

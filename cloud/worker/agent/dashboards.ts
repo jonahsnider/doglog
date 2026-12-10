@@ -14,7 +14,8 @@ import {
 	updateBindingEdit,
 	updatePaneEdit,
 } from '@/agent/layout-edits';
-import { createInputLayout, describeLayout, tooManyPanes } from '@/agent/layouts';
+import { describeLayout } from '@/agent/describe-layout';
+import { createInputLayout, type LayoutContext, tooManyPanes } from '@/agent/layouts';
 import {
 	copyNotesAndComputed,
 	type DashboardContents,
@@ -37,6 +38,8 @@ import {
 } from '@/panes/layout';
 import { restoreLayout, snapshotLayout } from '@/panes/layout-snapshot';
 import { childSizes } from '@/panes/split-sizes';
+import type { EntryInfo } from '@/data/entry-kind';
+import { getWidgetDefinition } from '@/widgets/definitions';
 import { type DashboardCommandName, dashboardCommands } from './commands';
 
 /** Where the team's dashboards are stored, see `DashboardSyncObject.agentRead` */
@@ -57,7 +60,8 @@ export interface DashboardCommand {
 
 export type DashboardCommandResult = { result: unknown; created: string[] } | { error: string };
 
-const noEntries = () => undefined;
+/** Cloud has no source, so layouts are checked against the widget definitions alone */
+const layoutContext: LayoutContext<EntryInfo> = { widgetType: getWidgetDefinition, entryOf: () => undefined };
 
 /** Dashboards are shown wider than they're tall, so panes split like they would on a 16:9 screen */
 const dashboardAspect = 16 / 9;
@@ -164,7 +168,7 @@ class TeamDashboards {
 			name: dashboardName(contents),
 			locked: contents.locked === true,
 			problems: [noEntriesProblem],
-			layout: describeLayout(contents.layout, noEntries, false),
+			layout: describeLayout(contents.layout, layoutContext, false, false),
 		};
 	}
 
@@ -210,7 +214,7 @@ const handlers: { [Name in DashboardCommandName]: (dashboards: TeamDashboards, i
 		const trimmed = name?.trim();
 		const { id } = dashboards.create({
 			name: trimmed === '' ? undefined : trimmed,
-			layout: layout ? createInputLayout(layout, noEntries) : createPane(),
+			layout: layout ? createInputLayout(layout, layoutContext) : createPane(),
 		});
 		return dashboards.describe(id);
 	},
@@ -268,7 +272,7 @@ const handlers: { [Name in DashboardCommandName]: (dashboards: TeamDashboards, i
 			const created = createPaneEdit(
 				contents.layout,
 				input,
-				noEntries,
+				layoutContext,
 				splitDirectionIn(contents.layout, input.paneId),
 			);
 			paneId = created.paneId;
@@ -280,7 +284,7 @@ const handlers: { [Name in DashboardCommandName]: (dashboards: TeamDashboards, i
 	pane_update: async (dashboards, input) => {
 		await dashboards.update(input.dashboardId, (contents) => ({
 			...contents,
-			layout: updatePaneEdit(contents.layout, input, noEntries),
+			layout: updatePaneEdit(contents.layout, input, layoutContext),
 		}));
 		return dashboards.describe(input.dashboardId);
 	},
@@ -304,7 +308,7 @@ const handlers: { [Name in DashboardCommandName]: (dashboards: TeamDashboards, i
 	binding_create: async (dashboards, input) => {
 		let bindingIds: string[] = [];
 		await dashboards.update(input.dashboardId, (contents) => {
-			const created = createBindingsEdit(contents.layout, input, noEntries);
+			const created = createBindingsEdit(contents.layout, input, layoutContext);
 			bindingIds = created.bindingIds;
 			return { ...contents, layout: created.layout };
 		});
@@ -314,7 +318,7 @@ const handlers: { [Name in DashboardCommandName]: (dashboards: TeamDashboards, i
 	binding_update: async (dashboards, input) => {
 		await dashboards.update(input.dashboardId, (contents) => ({
 			...contents,
-			layout: updateBindingEdit(contents.layout, input, noEntries),
+			layout: updateBindingEdit(contents.layout, input, layoutContext),
 		}));
 		return dashboards.describe(input.dashboardId);
 	},

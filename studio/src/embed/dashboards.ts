@@ -9,6 +9,7 @@ import { flushData, getEntry } from '@/data/data-store';
 import { createPane, type PaneNode, type Widget } from '@/panes/layout';
 import { widgetBindings } from '@/widgets/bindings';
 import { isListedBinding } from '@/widgets/config-bindings';
+import { getWidgetType } from '@/widgets/registry';
 
 export const embedDashboardSchema = z.strictObject({
 	id: z.string().min(1),
@@ -121,7 +122,7 @@ export function setHostDashboards(dashboards: readonly EmbedDashboard[]): void {
 		id,
 		name: name?.trim() === '' ? undefined : name?.trim(),
 		locked: locked === true || undefined,
-		layout: layout ? createInputLayout(layout, getEntry) : createPane(),
+		layout: layout ? createInputLayout(layout, { widgetType: getWidgetType, entryOf: getEntry }) : createPane(),
 	}));
 	settingHost = true;
 	try {

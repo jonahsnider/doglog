@@ -23,7 +23,8 @@ import { GraphControls } from '@/widgets/graph/graph-controls';
 import { WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
 import { rememberRobot } from '@/three/robot-projects';
 import { setWidgetOption } from '@/widgets/options';
-import type { OptionValues, WidgetBinding, WidgetType } from '@/widgets/widget-type';
+import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
+import type { OptionValues } from '@/widgets/widget-definition';
 
 const fadeIn = stylex.keyframes({ from: { opacity: 0 } });
 

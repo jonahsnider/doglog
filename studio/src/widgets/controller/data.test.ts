@@ -2,14 +2,9 @@ import { expect, test } from 'vite-plus/test';
 import type { Entry } from '@/data/data-store';
 import { createSamples, getEntryKind, type Value } from '@/data/samples';
 import { createPane, type Pane, splitPane } from '@/panes/layout';
-import {
-	controllerPort,
-	findController,
-	hasControllerData,
-	inferLayout,
-	readController,
-} from '@/widgets/controller/data';
+import { findController, hasControllerData, inferLayout, readController } from '@/widgets/controller/data';
 import { nextController } from '@/widgets/controller/options';
+import { controllerPort } from '@/widgets/controller/ports';
 
 function entry(name: string, type: string, value: Value): Entry {
 	const samples = createSamples(getEntryKind(type));

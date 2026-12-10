@@ -1,6 +1,6 @@
 // oxlint-disable max-lines -- Binding edits and their saved config share the same invariants.
 import * as z from 'zod';
-import type { Entry } from '@/data/data-store';
+import type { EntryInfo } from '@/data/entry-kind';
 import { createId } from '@/lib/random-id';
 import { findPane, type PaneNode, setPaneWidget, type Widget } from '@/panes/layout';
 import type { PartEntry, RobotParts } from '@/three/robot-parts';
@@ -19,8 +19,8 @@ import {
 	type RoleOption,
 	type SourceTag,
 	type WidgetBinding,
-	type WidgetType,
-} from '@/widgets/widget-type';
+	type WidgetDefinition,
+} from '@/widgets/widget-definition';
 
 const cameraFov = z.number().min(1).max(179).optional().catch(undefined);
 export const bindingSchema = z.object({
@@ -85,7 +85,7 @@ function withConfigBindings(
 
 /**
  * The widget's bindings, including the ones it lists from its robot's config, see `configBindings()`. Pass
- * `robotParts` from `robotPartsStore` in components, so they're listed again when they change.
+ * `robotParts` from `useRobotParts()` in components, so they're listed again when they change.
  */
 export function widgetBindings(widget: Widget | undefined, robotParts?: RobotParts): Binding[] {
 	const { bindings, removed } = configSchema.parse(widget?.config);
@@ -96,7 +96,10 @@ export function widgetBindings(widget: Widget | undefined, robotParts?: RobotPar
  * The widget's bindings, and the ones listed from its robots' configs that the user removed, to restore them. Field
  * parts are only listed for robots, which are found in the widget's `resolved` bindings, see `isStrayPart()`.
  */
-export function restorableBindings(widget: Widget | undefined, resolved: readonly WidgetBinding[]): Binding[] {
+export function restorableBindings(
+	widget: Widget | undefined,
+	resolved: readonly Pick<WidgetBinding, 'id' | 'role'>[],
+): Binding[] {
 	const { bindings, removed } = configSchema.parse(widget?.config);
 	const ids = new Set(removed);
 	return [...widgetBindings(widget), ...configBindings(widget, bindings).filter(({ id }) => ids.has(id))].filter(
@@ -122,7 +125,7 @@ const configWithoutRemoved = (widget: Widget) =>
 
 /** A new widget of a type, bound to `entryNames` or the type's default entries, with `options` picked */
 export function createWidget(
-	type: WidgetType,
+	type: Pick<WidgetDefinition, 'id' | 'defaultEntryNames'>,
 	entryNames: readonly string[] = type.defaultEntryNames ?? [],
 	options: Readonly<Record<string, string>> = {},
 ): Widget {
@@ -187,14 +190,14 @@ function updateBindings(
  * The bindings a widget shows, see `resolveBindings()`, with the parts of its robots, without parts listed for field
  * bindings that aren't robots, see `withoutStrayParts()`
  */
-export function resolveWidgetBindings(
-	type: WidgetType,
+export function resolveWidgetBindings<E extends EntryInfo>(
+	type: WidgetDefinition<E>,
 	widget: Widget | undefined,
 	bindings: readonly Binding[],
-	entryOf: (name: string) => Entry | undefined,
-	sources?: readonly BindingSource[],
+	entryOf: (name: string) => E | undefined,
+	sources?: readonly BindingSource<E>[],
 	robotParts?: RobotParts,
-): WidgetBinding[] {
+): WidgetBinding<E>[] {
 	return withoutStrayParts(
 		resolveBindings(type, bindings, entryOf, sources, widgetParts(widget, bindings, robotParts)),
 	);
@@ -298,7 +301,7 @@ export function disconnectBindings(layout: PaneNode, paneId: string, sourceId: s
 }
 
 /** Copies of an entry are told apart by their roles, ex. `/Drive/Pose (Ghost)` */
-export function bindingLabel({ name, roleLabel }: WidgetBinding): string {
+export function bindingLabel({ name, roleLabel }: Pick<WidgetBinding, 'name' | 'roleLabel'>): string {
 	return roleLabel === undefined ? name : `${name} (${roleLabel})`;
 }
 
@@ -348,11 +351,11 @@ export function dropEntry(layout: PaneNode, dragged: DraggedEntry, to: EntryDrop
  * Show another widget type in a pane, keeping the bindings it accepts with their roles. Entries missing from the source
  * might be accepted once they're loaded, so only known mismatches are unbound. Uses the type's default entries if none are kept.
  */
-export function changeWidgetType(
+export function changeWidgetType<E extends EntryInfo>(
 	layout: PaneNode,
 	paneId: string,
-	type: WidgetType,
-	entryOf: (name: string) => Entry | undefined,
+	type: WidgetDefinition<E>,
+	entryOf: (name: string) => E | undefined,
 ): PaneNode {
 	const kept = widgetBindings(findPane(layout, paneId)?.widget).filter(({ name }) => {
 		const entry = entryOf(name);
@@ -374,10 +377,10 @@ export function changeWidgetType(
  * so hiding one doesn't change the others' roles. Connections that don't fit the bindings' roles are kept but not used.
  */
 /** A visible source to find bound entries in, see `resolveBindings()` */
-export type BindingSource = SourceTag & {
+export type BindingSource<E extends EntryInfo = EntryInfo> = SourceTag & {
 	/** What a binding pinned to it is saved with, see `Binding.pin` */
 	readonly name: string;
-	readonly entryNamed: (name: string) => Entry | undefined;
+	readonly entryNamed: (name: string) => E | undefined;
 };
 
 /**
@@ -385,15 +388,15 @@ export type BindingSource = SourceTag & {
  * visible sources with the time base first, when they're given. `parts` are the parts of the widget's robot, see
  * `widgetParts()`.
  */
-export function resolveBindings(
-	type: WidgetType,
+export function resolveBindings<E extends EntryInfo>(
+	type: WidgetDefinition<E>,
 	bindings: readonly Binding[],
-	entryOf: (name: string) => Entry | undefined,
-	sources?: readonly BindingSource[],
+	entryOf: (name: string) => E | undefined,
+	sources?: readonly BindingSource<E>[],
 	parts: readonly PartEntry[] = [],
-): WidgetBinding[] {
+): WidgetBinding<E>[] {
 	const resolved = bindings.map((binding) => {
-		const candidates: readonly (BindingSource | { entryNamed: typeof entryOf; tag?: undefined })[] =
+		const candidates: readonly (BindingSource<E> | { entryNamed: typeof entryOf; tag?: undefined })[] =
 			sources === undefined
 				? [{ entryNamed: entryOf }]
 				: sources.filter((source) => binding.pin === undefined || source.name === binding.pin);
@@ -429,7 +432,7 @@ export function resolveBindings(
 	}
 
 	// Connections are added once every binding has its role, since what can be connected depends on it
-	const withRoles: Mutable<WidgetBinding>[] = [];
+	const withRoles: Mutable<WidgetBinding<E>>[] = [];
 	for (const { binding, entry, source, others: otherSources, roles, picked } of resolved) {
 		let role: RoleOption | undefined =
 			picked ?? (entry && roles.length > 0 ? type.inferRole?.(roles, withRoles, entry) : undefined);

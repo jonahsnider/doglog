@@ -1,7 +1,7 @@
 import { useSelector } from '@tanstack/react-store';
 import { useMemo } from 'react';
 import { findShownEntry } from '@/data/computed-entry';
-import { useVisibleEntries, type VisibleEntries } from '@/data/data-store';
+import { type Entry, useVisibleEntries, type VisibleEntries } from '@/data/data-store';
 import { type Source, sourceData, sourceId, sourcesStore, visibleSources } from '@/data/source-store';
 import { shortSourceLabel } from '@/sidebar/source-labels';
 import type { Binding, BindingSource } from '@/widgets/bindings';
@@ -11,8 +11,8 @@ export function pinName(source: Source): string {
 	return source.type === 'live' ? 'Live' : source.fileName;
 }
 
-function bindingSources(visible: readonly Source[], entries: VisibleEntries): BindingSource[] {
-	return visible.flatMap((source, index): BindingSource[] => {
+function bindingSources(visible: readonly Source[], entries: VisibleEntries): BindingSource<Entry>[] {
+	return visible.flatMap((source, index): BindingSource<Entry>[] => {
 		const data = sourceData(source);
 		const map = entries.find((other) => other.data === data)?.map;
 		return map
@@ -31,7 +31,7 @@ function bindingSources(visible: readonly Source[], entries: VisibleEntries): Bi
 }
 
 /** The visible sources to find bound entries in, see `resolveBindings()` */
-export function useBindingSources(bindings?: readonly Binding[]): BindingSource[] {
+export function useBindingSources(bindings?: readonly Binding[]): BindingSource<Entry>[] {
 	const sources = useSelector(sourcesStore, visibleSources, {
 		// A lone source has no visible label, so its loading state doesn't change the binding.
 		compare: (before, after) =>

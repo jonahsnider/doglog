@@ -1,4 +1,5 @@
-import { canConnect, type WidgetBinding } from '@/widgets/widget-type';
+import type { WidgetBinding } from '@/widgets/widget-type';
+import { canConnect } from '@/widgets/widget-definition';
 
 /** Height of each row of a vertical legend, so connections can be drawn between rows without measuring them */
 export const rowHeight = 24;

@@ -32,7 +32,7 @@ import { fieldSeason } from '@/widgets/field/seasons';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { optionValues } from '@/widgets/options';
 import { getWidgetType } from '@/widgets/registry';
-import type { OptionValues } from '@/widgets/widget-type';
+import type { OptionValues } from '@/widgets/widget-definition';
 import './dashboards.$dashboardId.css';
 
 const styles = stylex.create({
