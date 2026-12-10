@@ -527,7 +527,7 @@ importers:
         version: 2.7.3
       '@team581/astryx-theme':
         specifier: 1.3.0
-        version: 1.3.0(@astryxdesign/cli@0.7.21(@astryxdesign/core@0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.89.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
+        version: 1.3.0(@astryxdesign/cli@0.7.22(@astryxdesign/core@0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.89.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       '@team581/doglog-studio-embed':
         specifier: workspace:*
         version: link:../packages/doglog-studio-embed
@@ -659,8 +659,8 @@ importers:
         specifier: 0.7.21
         version: 0.7.21(@babel/core@8.1.5)(@stylexjs/babel-plugin@0.19.2(supports-color@10.2.2))(@stylexjs/unplugin@0.19.2(supports-color@10.2.2)(unplugin@2.3.11))(@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.11)(@vitejs/devtools@0.9.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsrs@7.1.0-beta.tsrs7)(tsx@4.23.15)(typescript@7.1.0-dev.20261202.1)(yaml@2.9.1))(postcss@8.5.33)
       '@astryxdesign/cli':
-        specifier: 0.7.21
-        version: 0.7.21(@astryxdesign/core@0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
+        specifier: 0.7.22
+        version: 0.7.22(@astryxdesign/core@0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
       '@babel/core':
         specifier: 8.1.5
         version: 8.1.5
@@ -1024,8 +1024,8 @@ packages:
       vite:
         optional: true
 
-  '@astryxdesign/cli@0.7.21':
-    resolution: {integrity: sha512-bBsUYY+puHCHREjA5KDNP2M39mLaDsjiLuM8ibjK9riicJaZjzcTYcHRjz52PsDrrRjGex/XIrABe90yChny+g==}
+  '@astryxdesign/cli@0.7.22':
+    resolution: {integrity: sha512-2y+bNgP4qIOWmofkFPs4zHzOeT1Rr2s6VvXp66TnE+WesNFeJods53Ys4BGGIwP4bPGGTpQ6zmcgd5mgVbKthw==}
     engines: {node: '>=22.13.0'}
     hasBin: true
     peerDependencies:
@@ -12312,7 +12312,7 @@ snapshots:
     transitivePeerDependencies:
       - postcss
 
-  '@astryxdesign/cli@0.7.21(@astryxdesign/core@0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)':
+  '@astryxdesign/cli@0.7.22(@astryxdesign/core@0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)':
     dependencies:
       '@babel/core': 7.29.7(supports-color@10.2.2)
       '@babel/parser': 7.29.8
@@ -17078,7 +17078,7 @@ snapshots:
     dependencies:
       '@tauri-apps/api': 2.12.5
 
-  '@team581/astryx-theme@1.3.0(@astryxdesign/cli@0.7.21(@astryxdesign/core@0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.89.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)':
+  '@team581/astryx-theme@1.3.0(@astryxdesign/cli@0.7.22(@astryxdesign/core@0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.89.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@astryxdesign/core': 0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/ibm-plex-sans': 5.3.1
@@ -17087,7 +17087,7 @@ snapshots:
       lucide-react: 1.89.0(@types/react@19.3.3)(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
-      '@astryxdesign/cli': 0.7.21(@astryxdesign/core@0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
+      '@astryxdesign/cli': 0.7.22(@astryxdesign/core@0.7.20(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
 
   '@team581/starlight-theme@1.1.0(@astrojs/starlight@0.43.2(astro@7.4.14(@types/node@24.13.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1))(astro@7.4.14(@types/node@24.13.3)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
