@@ -177,22 +177,20 @@ function useSectionItems(
 	const dropIndexes = new Map(dropRows.map((row, index) => [row, index]));
 	const shortcutIndexes = new Map(visible.map((dashboard, index) => [dashboard, index]));
 	// Drops into a folder highlight the folder instead
-	const placeholder = drop?.into === undefined ? drop : undefined;
+	const placeholder = dragged && drop?.into === undefined ? drop : undefined;
 	const before = placeholder && dropRows[placeholder.index];
-	const placeholderAt = dragged && placeholder ? (before ? shown.indexOf(before) : shown.length) : undefined;
+	const placeholderAt = placeholder && (before ? shown.indexOf(before) : shown.length);
 	const { boxes, boxAt, hover } = useFolderBoxes({
 		shown,
 		dropRows,
 		collapsed,
-		hidden,
-		placeholder:
-			placeholderAt === undefined || !placeholder ? undefined : { at: placeholderAt, depth: placeholder.depth },
+		placeholder,
 		dropInto: drop?.into,
 		dragging: dragged !== undefined,
 	});
-	const rowItems = shown.map((row, index) =>
+	const rowItems = shown.map((row) =>
 		rowElement(row, {
-			box: boxAt(index),
+			box: boxAt(row, dropIndexes.get(row)),
 			shared,
 			collapsed,
 			openPath,
@@ -213,13 +211,23 @@ function useSectionItems(
 					placeholderAt,
 					0,
 					<DropPlaceholder
-						key="drop-placeholder"
-						ref={placeholderRef}
+						// Keyed by the row it's before, so moving it adds a new one instead of React moving the rows between,
+						// which would take the dragged one out of the top layer dnd-kit shows it in
+						key={`drop-placeholder-${before?.id ?? ''}`}
+						ref={(element) => {
+							placeholderRef.current = element;
+							// The one it replaces is removed after it's added
+							return () => {
+								if (placeholderRef.current === element) {
+									placeholderRef.current = null;
+								}
+							};
+						}}
 						dragged={dragged}
 						shared={shared}
 						crossing={crossing}
 						depth={placeholder.depth}
-						box={boxes[placeholderAt]}
+						box={boxes[placeholder.index]}
 						active
 					/>,
 				)
@@ -230,14 +238,14 @@ function useSectionItems(
 }
 
 /**
- * The boxes drawn around expanded folders, for each of `shown` and the drop `placeholder`, and the list's hover handlers.
- * A nested folder's box shows while the pointer is in it, or while dragging, when it's `dropInto`.
+ * The boxes drawn around expanded folders, for each of `dropRows` and the drop `placeholder` before
+ * `dropRows[placeholder.index]`, and the list's hover handlers. Dragged rows in `shown` left their spot, so they're
+ * in no box. A nested folder's box shows while the pointer is in it, or while dragging, when it's `dropInto`.
  */
 function useFolderBoxes({
 	shown,
 	dropRows,
 	collapsed,
-	hidden,
 	placeholder,
 	dropInto,
 	dragging,
@@ -245,20 +253,19 @@ function useFolderBoxes({
 	shown: readonly SidebarRow[];
 	dropRows: readonly SidebarRow[];
 	collapsed: ReadonlySet<string>;
-	hidden: string | undefined;
-	placeholder: { at: number; depth: number } | undefined;
+	placeholder: { index: number; depth: number } | undefined;
 	dropInto: string | undefined;
 	dragging: boolean;
 }) {
 	const [hovered, setHovered] = useState<string>();
-	const expanded = (row: SidebarRow) => row.kind === 'folder' && !collapsed.has(row.id) && row.id !== hidden;
-	const entries = shown.map((row) => ({
+	const expanded = (row: SidebarRow) => row.kind === 'folder' && !collapsed.has(row.id);
+	const entries = dropRows.map((row) => ({
 		depth: row.depth,
 		folderId: expanded(row) ? row.id : undefined,
 		color: row.kind === 'folder' ? row.folder.color : undefined,
 	}));
 	if (placeholder) {
-		entries.splice(placeholder.at, 0, { depth: placeholder.depth, folderId: undefined, color: undefined });
+		entries.splice(placeholder.index, 0, { depth: placeholder.depth, folderId: undefined, color: undefined });
 	}
 	const boxes = folderBoxes(entries, dragging ? dropInto : hovered);
 	// The nearest colored folder around each row, or the row itself, whose color its selection takes
@@ -270,9 +277,12 @@ function useFolderBoxes({
 		}
 		return folder?.kind === 'folder' ? folder.folder.color : undefined;
 	};
-	const boxAt = (index: number): RowBox => ({
-		...boxes[placeholder && index >= placeholder.at ? index + 1 : index]!,
-		accent: accent(shown[index]),
+	/** The boxes `row` is in, given its `index` in `dropRows`, unset while it's dragged */
+	const boxAt = (row: SidebarRow, index: number | undefined): RowBox => ({
+		...(index === undefined
+			? { top: undefined, nested: undefined }
+			: boxes[placeholder && index >= placeholder.index ? index + 1 : index]!),
+		accent: accent(row),
 	});
 	// Set only when the folder changes, so the rows don't render for each one the pointer passes over
 	const hover = {
