@@ -144,6 +144,8 @@ export function FolderItem({
 	const transition = useMotionTransition({ duration: duration.fastMax, ease: easing.entrance });
 	const exitTransition = useMotionTransition({ duration: duration.exit, ease: easing.exit });
 	const afterEntry = { type: false as const, delay: transition.duration ?? 0 };
+	// Dragged to the other section, it already left its spot, see `DashboardItem`
+	const rowExit = isDragSource ? { duration: 0 } : exitTransition;
 	// A caret like a browser's tab groups, which says whether it's expanded
 	const Icon = collapsed ? ChevronRightIcon : ChevronDownIcon;
 	const menuItems = folderMenu({ router, row, dashboards, moveTo, rename: () => setRenaming(true) });
@@ -167,7 +169,7 @@ export function FolderItem({
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the rows below
 			animate={{ height: 'auto', marginBottom: '0rem', opacity: 1, zIndex: 'auto', '--row-cover': 'transparent' }}
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the rows below
-			exit={{ height: 0, marginBottom: '-0.25rem', opacity: 0, overflow: 'hidden', transition: exitTransition }}
+			exit={{ height: 0, marginBottom: '-0.25rem', opacity: 0, overflow: 'hidden', transition: rowExit }}
 			transition={{ ...transition, zIndex: afterEntry, '--row-cover': afterEntry }}
 		>
 			<AppContextMenu items={menuItems} label="Folder actions" disabled={renaming}>

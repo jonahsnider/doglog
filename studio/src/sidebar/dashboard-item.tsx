@@ -210,8 +210,8 @@ export function DashboardItem({
 	// Its spot closes along with the Shared heading when it was the last shared dashboard
 	const collapse = useMotionTransition({ duration: duration.mediumMin, ease: easing.move });
 	const afterEntry = { type: false as const, delay: transition.duration ?? 0 };
-	// Dashboards dragged to the other section are hidden right away, so only the gap they leave closes
-	const rowExit = { ...collapse, opacity: isDragSource ? { duration: 0 } : exitTransition };
+	// Dashboards dragged to the other section already left their spot, so it doesn't open again while it closes
+	const rowExit = isDragSource ? { duration: 0 } : { ...collapse, opacity: exitTransition };
 	const shortcut = dashboardShortcut(shortcutIndex);
 	const mainType = mainWidgetType(dashboard.layout);
 	const Icon = mainType ? widgetIcons[mainType.id] : LayoutDashboardIcon;

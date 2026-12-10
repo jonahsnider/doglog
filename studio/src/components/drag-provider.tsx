@@ -105,10 +105,17 @@ export function DragProvider({ children }: { children: ReactNode }) {
 					if (isDashboardDrag(source) && isSplitZone(drop)) {
 						combineDashboards(drop.dashboardId, source.data.dashboardId, drop.side);
 					} else if (isNewDashboardDrop(drop) && drop.target) {
+						// Rows moved in their own section stay the same row, see `settleDrop()`. Others show up as a new one.
 						if (isDashboardDrag(source)) {
 							recordDropLanding(source.data.dashboardId, source.element, target?.element);
+							if (source.data.shared === drop.shared) {
+								settleDrop(source.element);
+							}
 							moveDashboards(router, source.data.ids, drop.shared, drop.target);
 						} else {
+							if (source.data.scope === drop.target.scope) {
+								settleDrop(source.element);
+							}
 							moveFolder(router, source.data.folderId, source.data.scope, drop.target);
 						}
 						// It moves in from where it was dropped, see `dropLanding()`, instead of flying back to its old spot
@@ -179,6 +186,18 @@ const followDropSpot: DropAnimationFunction = async ({ element, feedbackElement,
 		requestAnimationFrame(frame);
 	});
 };
+
+/**
+ * Puts a row dropped in its own section back in the sidebar right away. dnd-kit only lets go of it after the drop's
+ * next render, but the sidebar moves it to its new spot before then, which closes the popover dnd-kit shows it in. It
+ * would be hidden, with nothing in its spot, so the rows below would jump up for a moment.
+ */
+function settleDrop(element: Element | undefined): void {
+	if (element instanceof HTMLElement) {
+		element.removeAttribute('popover');
+		delete element.dataset['dndDragging'];
+	}
+}
 
 /** Whether a preview follows the pointer while dragging `source`, instead of the source itself moving */
 function hasPreview(source: Parameters<typeof isPaneDrag>[0]): boolean {
