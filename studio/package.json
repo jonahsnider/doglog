@@ -119,7 +119,7 @@
 		"zod": "4.6.7"
 	},
 	"devDependencies": {
-		"@astryxdesign/build": "0.7.21",
+		"@astryxdesign/build": "0.7.22",
 		"@astryxdesign/cli": "0.7.22",
 		"@babel/core": "8.1.5",
 		"@bubblewrap/cli": "1.28.1",
