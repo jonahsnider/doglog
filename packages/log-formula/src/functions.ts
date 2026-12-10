@@ -41,6 +41,10 @@ export type FormulaFunction = {
 			readonly ignoresMaxGap?: boolean;
 	  }
 	| {
+			/** The result from its arguments, which are all text, ex. `contains()` */
+			readonly applyText: (args: readonly string[]) => number;
+	  }
+	| {
 			/** The struct it makes from its arguments. Only a formula's result can be a struct. */
 			readonly struct: FormulaStruct;
 	  }
@@ -412,6 +416,30 @@ export const builtInFunctions: readonly FormulaFunction[] = [
 		signature: 'wrap(angle)',
 		description: 'The same angle in [-180°, 180°)',
 	}),
+	{
+		name: 'contains',
+		signature: 'contains(text, part)',
+		description: 'Whether text has part in it, matching case',
+		arguments: 2,
+		result: 'boolean',
+		applyText: ([text, part]) => Number(text!.includes(part!)),
+	},
+	{
+		name: 'starts_with',
+		signature: 'starts_with(text, prefix)',
+		description: 'Whether text starts with prefix, matching case',
+		arguments: 2,
+		result: 'boolean',
+		applyText: ([text, prefix]) => Number(text!.startsWith(prefix!)),
+	},
+	{
+		name: 'ends_with',
+		signature: 'ends_with(text, suffix)',
+		description: 'Whether text ends with suffix, matching case',
+		arguments: 2,
+		result: 'boolean',
+		applyText: ([text, suffix]) => Number(text!.endsWith(suffix!)),
+	},
 	{
 		name: 'unwrap',
 		signature: 'unwrap(angle)',

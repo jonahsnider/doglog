@@ -25,7 +25,7 @@ const formulaParser = parser.configure({
 			'Definition/Identifier': tags.definition(tags.variableName),
 			Variable: tags.variableName,
 			'not and or': tags.operatorKeyword,
-			'CompareOp "+" "-" "*" "/" "^" "!" "&&" "||" "="': tags.operator,
+			'CompareOp "+" "-" "*" "/" "^" "!" "&&" "||" "=" "?" ":"': tags.operator,
 			'( )': tags.paren,
 		}),
 	],
@@ -153,7 +153,7 @@ function typedSignature(fn: FormulaFunction): HTMLElement {
 		span.textContent = text;
 		code.append(span);
 	};
-	// Arguments are numbers, or also booleans when the function says so, see `FormulaFunction`
+	// Arguments are numbers, text for text functions, or also booleans when the function says so, see `FormulaFunction`
 	const parameters = (/\((?<list>.*)\)/u.exec(fn.signature ?? '')?.groups?.['list'] ?? '')
 		.split(',')
 		.map((parameter) => parameter.trim())
@@ -170,7 +170,9 @@ function typedSignature(fn: FormulaFunction): HTMLElement {
 		add(rest ? '...rest' : parameter, 'parameter');
 		add(': ');
 		let type = 'number';
-		if (rest) {
+		if ('applyText' in fn) {
+			type = 'string';
+		} else if (rest) {
 			type = 'number[]';
 		} else if (conditions.has(index)) {
 			type = 'boolean';

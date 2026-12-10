@@ -23,6 +23,10 @@ undefined values as `NaN`.
 
 `unwrap` also depends on the previous value.
 
+These functions, and the others below that depend on earlier values, calculate every value of their argument even inside
+a [conditional](language.md#conditionals)'s result that isn't chosen, so `Intake.HasPiece ? integral(Intake.Current) : 0`
+is the total since the start while `HasPiece` is true, not only the time it was true.
+
 ### Gaps
 
 These functions start over after a gap:

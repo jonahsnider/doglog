@@ -1,7 +1,7 @@
 // The syntax of formulas, see `docs/language.md`. Run `pnpm grammar` after changing it to update `parser.ts`, and
 // `syntax.ts` turns the trees it parses into a `Formula`.
 
-@precedence { power @right, prefix, times @left, plus @left, compare @left, not, and @left, or @left }
+@precedence { power @right, prefix, times @left, plus @left, compare @left, not, and @left, or @left, conditional @right }
 
 @top Formula { lineEnd* (Definition lineEnd+)* expression lineEnd* }
 
@@ -16,7 +16,8 @@ expression[@isGroup=Expression] {
 	ParenthesizedExpression |
 	UnaryExpression |
 	NotExpression |
-	BinaryExpression
+	BinaryExpression |
+	ConditionalExpression
 }
 
 NumberLiteral { Number Unit? }
@@ -46,6 +47,8 @@ BinaryExpression {
 	expression !or ("||" | kw<"or">) expression
 }
 
+ConditionalExpression { expression !conditional "?" expression ":" expression }
+
 kw<term> { @specialize[@name={term}]<Identifier, term> }
 
 @skip { space }
@@ -60,7 +63,7 @@ kw<term> { @specialize[@name={term}]<Identifier, term> }
 	String { '"' (!["\\\n] | "\\" ![\n])* '"' }
 	Unit { "[" ![\]\n]* "]" }
 	CompareOp { "<" | "<=" | ">" | ">=" | "==" | "!=" }
-	"(" ")" "," "=" "+" "-" "*" "/" "^" "!" "&&" "||"
+	"(" ")" "," "=" "+" "-" "*" "/" "^" "!" "&&" "||" "?" ":"
 	@precedence { CompareOp, "=", "!" }
 	@precedence { Path, Identifier }
 }

@@ -5,6 +5,7 @@ import static dev.doglog.Formula.avgOverTime;
 import static dev.doglog.Formula.count;
 import static dev.doglog.Formula.derivative;
 import static dev.doglog.Formula.entry;
+import static dev.doglog.Formula.ifElse;
 import static dev.doglog.Formula.integral;
 import static dev.doglog.Formula.maxOverTime;
 import static dev.doglog.Formula.min;
@@ -111,6 +112,31 @@ class FormulaTest {
           Map.entry(
               "missing-inputs-make-logic-missing",
               entry("A").greaterThan(0).or(Condition.entry("B"))),
+          Map.entry(
+              "conditional-converts-both-results",
+              ifElse(
+                  Condition.entry("Intake/HasPiece"),
+                  entry("Arm/Position", Inches),
+                  entry("Arm/Stow", Meters))),
+          Map.entry(
+              "conditional-only-uses-the-chosen-result",
+              ifElse(
+                  entry("Drive/Speed").greaterThan(0.1),
+                  entry("Drive/Current").div(entry("Drive/Speed")),
+                  of(0))),
+          Map.entry(
+              "nested-conditionals-group-from-the-right",
+              ifElse(
+                      entry("Arm/A").greaterThan(0),
+                      entry("Arm/A"),
+                      ifElse(entry("Arm/B").greaterThan(0), entry("Arm/B"), of(0)))
+                  .times(2)),
+          Map.entry(
+              "starts-with-matches-case", Condition.entryStartsWith("Shooter/State", "SCORE")),
+          Map.entry(
+              "contains-and-ends-with",
+              Condition.entryContains("Shooter/State", "HIGH")
+                  .or(Condition.entryEndsWith("Shooter/State", "_LOW"))),
           Map.entry(
               "pose2d-in-meters-and-radians",
               StructFormula.pose2d(

@@ -25,6 +25,24 @@ public final class Condition {
   }
 
   /**
+   * Whether a logged string entry's value has {@code part} in it, matching case.
+   *
+   * @param key The entry's key, ex. {@code "Shooter/State"}.
+   */
+  public static Condition entryContains(String key, String part) {
+    return textCall("contains", key, part);
+  }
+
+  /**
+   * Whether a logged string entry's value ends with {@code suffix}, matching case.
+   *
+   * @param key The entry's key, ex. {@code "Shooter/State"}.
+   */
+  public static Condition entryEndsWith(String key, String suffix) {
+    return textCall("ends_with", key, suffix);
+  }
+
+  /**
    * Whether a logged enum entry's value is {@code value}, ex. {@code entryEquals("Shooter/State",
    * ShooterState.SCORE)}.
    *
@@ -40,21 +58,40 @@ public final class Condition {
    * @param key The entry's key, ex. {@code "Shooter/State"}.
    */
   public static Condition entryEquals(String key, String value) {
-    var literal = '"' + value.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
     return new Condition(
         Formula.binary(
             Formula.entry(key).toString(),
             Formula.ATOM,
             "==",
             Formula.COMPARISON,
-            literal,
+            literal(value),
             Formula.ATOM),
         Formula.COMPARISON);
   }
 
+  /**
+   * Whether a logged string entry's value starts with {@code prefix}, matching case, ex. {@code
+   * entryStartsWith("Shooter/State", "SCORE")} for every scoring state.
+   *
+   * @param key The entry's key, ex. {@code "Shooter/State"}.
+   */
+  public static Condition entryStartsWith(String key, String prefix) {
+    return textCall("starts_with", key, prefix);
+  }
+
+  /** Text in double quotes. */
+  private static String literal(String value) {
+    return '"' + value.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+  }
+
+  private static Condition textCall(String name, String key, String text) {
+    return new Condition(
+        name + "(" + Formula.entry(key) + ", " + literal(text) + ")", Formula.ATOM);
+  }
+
   private final String text;
 
-  private final int precedence;
+  final int precedence;
 
   Condition(String text, int precedence) {
     this.text = text;

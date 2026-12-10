@@ -12,7 +12,8 @@ gyro / wheels
 
 ```ebnf
 formula    = { name "=" expression newline } expression ;
-expression = or ;
+expression = conditional ;
+conditional = or [ "?" expression ":" expression ] ;
 or         = and { ("||" | "or") and } ;
 and        = not { ("&&" | "and") not } ;
 not        = ("!" | "not") not | comparison ;
@@ -41,9 +42,10 @@ string     = '"' text '"' ;
 | Newline | `;` also ends a line.                                                                                          |
 
 `^` binds tightest and is right-associative, then unary `-`, then `* /`, then `+ -`, then comparisons, then `!`, then
-`&&`, then `||`. `-2^2` is `-4`, and `!a < b` is `!(a < b)`. Comparisons don't chain: `a < b < c` is an error.
+`&&`, then `||`, then `? :`, which is right-associative. `-2^2` is `-4`, `!a < b` is `!(a < b)`, and `a ? b : c ? d : e`
+is `a ? b : (c ? d : e)`. Comparisons don't chain: `a < b < c` is an error.
 
-A formula must use at least one entry. It has no comments, conditionals, or `true` and `false` literals.
+A formula must use at least one entry. It has no comments or `true` and `false` literals.
 
 ### Canonical text
 
@@ -80,7 +82,7 @@ ignore case and plurals, and `per` means `/`.
 | Temperature | `K` (kelvin), `°C` (`C`, celsius), `°F` (`F`, fahrenheit)                           |
 | Derived     | `V` (volt), `mV`, `N` (newton), `J` (joule), `W` (watt), `Hz` (hertz), `rpm`, `rps` |
 
-`°C` and `°F` can only be added, subtracted, compared, or passed to `min`, `max`, `clamp`, and the
+`°C` and `°F` can only be added, subtracted, compared, chosen with `? :`, or passed to `min`, `max`, `clamp`, and the
 `_over_time` functions. Adding or subtracting them gives a difference in `K`.
 
 ### Operations
@@ -88,6 +90,7 @@ ignore case and plurals, and `per` means `/`.
 | Operation                                         | Arguments                                                          | Result's unit                    |
 | ------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------- |
 | `+ -`, `min`, `max`, `clamp`, `hypot`, `deadband` | Same dimension, converted to the first's unit                      | The first argument's             |
+| `? :`                                             | Both results the same dimension, converted to the first's unit     | The first result's               |
 | `*`, `/`                                          | Any                                                                | Combined, ex. `m` / `s` is `m/s` |
 | `^`                                               | A power without a unit, an integer number when the base has a unit | Each power multiplied            |
 | `sqrt`                                            | Even powers                                                        | Each power halved                |
@@ -134,18 +137,35 @@ result is true or false has no unit.
   `time`, and `total_time` only take true or false.
 - `==` and `!=` compare two numbers, two booleans, or two strings, so `!=` on booleans is exclusive or.
 - `==` is exact. Use `near(a, b, tolerance)` to compare measured values.
-- A missing value makes the result missing, even when the other side of `&&` or `||` decides it.
+- A missing value makes the result missing, even when the other side of `&&` or `||` decides it. Only
+  [conditionals](#conditionals) skip a missing value, from the result they don't choose.
 
 ```text
 Intake.HasPiece && near(Arm.Position, Arm.Target, 1[in])
 ```
 
-Strings are entries the caller says are strings, ex. a state machine's state, and text in double quotes. They can only
-be compared with `==` and `!=`, which match exactly, including case. A formula's result can't be a string.
+Strings are entries the caller says are strings, ex. a state machine's state, and text in double quotes. They can be
+compared with `==` and `!=`, chosen with `? :`, and passed to `contains`, `starts_with`, and `ends_with`, which all match
+exactly, including case. A formula's result can't be a string.
 
 ```text
 time(Shooter.State == "SCORE")
+total_time(starts_with(Shooter.State, "SCORE_"))
 ```
+
+## Conditionals
+
+`condition ? a : b` is `a` while `condition` is true, otherwise `b`. The condition must be true or false, and `a` and
+`b` must both be numbers, both true or false, or both text. Numbers must measure the same thing, and are converted to
+the first one's unit like `min()`, so a number without a unit takes the other one's.
+
+```text
+Drive.Speed > 0.1 ? Drive.Current / Drive.Speed : 0
+```
+
+Only the chosen result's value counts, so the other one being missing or undefined, ex. dividing by zero above, doesn't
+make the result missing. A missing condition does. Functions of change over time in either result still calculate every
+value, see [Evaluation](evaluation.md#change-over-time).
 
 ## Structs
 
@@ -189,6 +209,8 @@ timestamp, in that order.
 | `deadband(x, width)`                                   | `0` when `abs(x)` ≤ `width`, otherwise `x`                                                   |
 | `near(a, b, tolerance)`                                | Whether `abs(a - b)` < `tolerance`, undefined when `tolerance` < `0`                         |
 | `hypot(a, b, …)`                                       | Square root of the sum of squares                                                            |
+| `contains(text, part)`                                 | Whether `text` has `part` in it                                                              |
+| `starts_with(text, prefix)`, `ends_with(text, suffix)` | Whether `text` starts with `prefix` or ends with `suffix`                                    |
 | `sin(angle)`, `cos(angle)`                             | Sine and cosine                                                                              |
 | `atan2(y, x)`                                          | Angle of the point `(x, y)`                                                                  |
 | `wrap(angle)`                                          | The same angle in [-180°, 180°)                                                              |

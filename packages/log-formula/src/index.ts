@@ -7,6 +7,7 @@ export {
 	type BinaryOperator,
 	type Call,
 	type ComparisonOperator,
+	type Conditional,
 	type Definition,
 	type EntryReference,
 	type Expression,

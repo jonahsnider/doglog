@@ -21,6 +21,8 @@ export type PlanNode = (
 	| { readonly kind: 'constant'; readonly value: number }
 	/** A value from its children's values alone */
 	| { readonly kind: 'map'; readonly children: readonly number[]; readonly apply: (args: readonly number[]) => number }
+	/** A value from its children's text, which are IDs, see `CompiledPlan.strings` */
+	| { readonly kind: 'text'; readonly children: readonly number[]; readonly apply: (args: readonly string[]) => number }
 	| {
 			readonly kind: 'state';
 			readonly children: readonly number[];

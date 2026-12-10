@@ -3,19 +3,19 @@ import {LRParser} from "@lezer/lr"
 const spec_Identifier = {__proto__:null,not:48, and:64, or:68}
 export const parser = LRParser.deserialize({
   version: 14,
-  states: "'UOVQPOOOOQO'#DP'#DPOVQPOOOwQPO'#CaOOQO'#Cd'#CdO!xQPO'#CfO$tQPO'#CiO${QPO'#CoO${QPO'#CpO${QPO'#CrQ&[QPOOOOQO'#DW'#DWOrQPO'#DQO&cQPOOOOQO-E6}-E6}OOQO,58{,58{OOQO,59Q,59QO${QPO'#CkOOQO,59U,59UO${QPO,58xO&jQPO'#CiO&tQPO,59ZO&{QPO,59[O(_QPO,59^QrQPOOO${QPO,59aO${QPO,59aO${QPO,59aO${QPO,59aO${QPO,59aO({QPO,59lOOQO-E7O-E7OO)mQPO,59VO)wQPO1G.dOOQO1G.u1G.uO*vQPO1G.{O+QQPO1G.{O,VQPO1G.{O,^QPO1G.{O,eQPO1G.{P-RQPO'#C^O${QPO'#DRO-WQPO1G.qOOQO1G.q1G.qO-`QPO,59mOOQO-E7P-E7POOQO7+$]7+$]",
-  stateData: "-p~OxOS~ORUOUROXSOZTO[TO`VOeWOgXOhXOyPO~OV_OeTXjTXkTXlTXmTXnTXoTXpTXqTXrTXvTXyTXbTXaTX~OV`OeYXjYXkYXlYXmYXnYXoYXpYXqYXrYXvYXyYXbYXaYX~O`aOe]Xj]Xk]Xl]Xm]Xn]Xo]Xp]Xq]Xr]Xv]Xy]X~OScO~P#yORdOUROXSOZTO[TO`VOeWOgXOhXO~OejOjiOkiOliOmjOnkOolOplOqmOrmO~OyPO~P%jORUO~P%OOb]Xa]X~P#yObrO~P%jOjiOedakdaldamdandaodapdaqdardavdaydabdaada~OejOjiOkiOliOmjOnkO~Oofapfaqfarfavfayfabfaafa~P'yOyPORtaUtaXtaZta[ta`taetagtahta~OayOb{O~P%jOyQi~P%jOjiOeiimiiniioiipiiqiiriiviiyiibiiaii~Okiilii~P*OOkiOliO~P*OOejOjiOkiOliOmjOoiipiiqiiriiviiyiibiiaii~Onii~P+[OnkO~P+[OolOplOqiiriiviiyiibiiaii~P'yOScO~OayOb!OO~Oauabua~P%jOnS[Rg~",
-  goto: "#z{PP|PP!RPP!RP!RPP!R!R!cPPP!R!RP!RPP!RPPPPPPPPP!g!u!|PPPP#SV[OQ]mZOQVWX]acijklmyTbUdQQOU^QhnQhYRn[S]OQRo]QzpR}zUYOQ]QeVQfWQgXQpaQqcQsiQtjQukQvlQwmR|y",
-  nodeNames: "⚠ Formula Definition Identifier = NumberLiteral Number Unit StringLiteral String EntryReference Entry Path Variable Call ArgList ( , ) ParenthesizedExpression UnaryExpression - NotExpression ! not BinaryExpression ^ * / + CompareOp && and || or",
-  maxTerm: 42,
+  states: "'nOVQPOOOOQO'#DS'#DSOVQPOOOwQPO'#CaOOQO'#Cd'#CdO#OQPO'#CfO%TQPO'#CiO%[QPO'#CoO%[QPO'#CpO%[QPO'#CrQ&nQPOOOOQO'#DZ'#DZOrQPO'#DTO&uQPOOOOQO-E7Q-E7QOOQO,58{,58{OOQO,59Q,59QO%[QPO'#CkOOQO,59U,59UO%[QPO,58xO&|QPO'#CiO'ZQPO,59ZO'bQPO,59[O(zQPO,59^QrQPOOO%[QPO,59aO%[QPO,59aO%[QPO,59aO%[QPO,59aO%[QPO,59aO%[QPO,59kO)nQPO,59oOOQO-E7R-E7RO*`QPO,59VO*jQPO1G.dOOQO1G.u1G.uO+oQPO1G.{O+yQPO1G.{O-UQPO1G.{O-]QPO1G.{O-dQPO1G.{O.WQPO1G/VP._QPO'#C^O%[QPO'#DUO.dQPO1G.qOOQO1G.q1G.qO%[QPO7+$qO.lQPO,59pOOQO-E7S-E7SOOQO7+$]7+$]O.vQPO<<H]",
+  stateData: "/a~O{OS~ORUOUROXSOZTO[TO`VOeWOgXOhXO|PO~OV_OeTXjTXkTXlTXmTXnTXoTXpTXqTXrTXtTXyTX|TXbTXaTXuTX~OV`OeYXjYXkYXlYXmYXnYXoYXpYXqYXrYXtYXyYX|YXbYXaYXuYX~O`aOe]Xj]Xk]Xl]Xm]Xn]Xo]Xp]Xq]Xr]Xt]Xy]X|]X~OScO~P$VORdOUROXSOZTO[TO`VOeWOgXOhXO~OejOjiOkiOliOmjOnkOolOplOqmOrmOtnO~O|PO~P%yORUO~P%_Ob]Xa]Xu]X~P$VObsO~P%yOjiOedakdaldamdandaodapdaqdardatdayda|dabdaadauda~OejOjiOkiOliOmjOnkO~Oofapfaqfarfatfayfa|fabfaafaufa~P(fO|PORwaUwaXwaZwa[wa`waewagwahwa~Oa{Ob}O~P%yO|Qi~P%yOjiOeiimiiniioiipiiqiiriitiiyii|iibiiaiiuii~Okiilii~P*qOkiOliO~P*qOejOjiOkiOliOmjOoiipiiqiiriitiiyii|iibiiaiiuii~Onii~P,TOnkO~P,TOolOplOqiiriitiiyii|iibiiaiiuii~P(fOu!OO~P%yOScO~Oa{Ob!RO~Oaxabxa~P%yOysy|sybsyasyusy~P%yOnS[Rg~",
+  goto: "$V!OPP!PPP!UPP!UP!UPP!U!U!hPPP!U!UP!UPP!UPPPPPPPPP!UPP!l!z#RPPPP#XV[OQ]qZOQVWX]acijklmn{!OTbUdQQOU^QhoQhYRo[S]OQRp]Q|qR!Q|UYOQ]QeVQfWQgXQqaQrcQtiQujQvkQwlQxmQynQ!P{R!S!O",
+  nodeNames: "⚠ Formula Definition Identifier = NumberLiteral Number Unit StringLiteral String EntryReference Entry Path Variable Call ArgList ( , ) ParenthesizedExpression UnaryExpression - NotExpression ! not BinaryExpression ^ * / + CompareOp && and || or ConditionalExpression ? :",
+  maxTerm: 45,
   nodeProps: [
-    ["group", -9,5,8,10,13,14,19,20,22,25,"Expression"]
+    ["group", -10,5,8,10,13,14,19,20,22,25,35,"Expression"]
   ],
   skippedNodes: [0],
   repeatNodeCount: 3,
-  tokenData: "*t~RkXY!vYZ#U]^!vpq!vqr#Zrs#hvw$oxy$zyz%Pz{%U{|%Z|}%`}!O%e!O!P%j!P!Q&j!Q![&o!]!^#U!^!_'Q!_!`'Y!`!a'Q!c!}'b!}#O(k#Q#R)]#R#S'b#S#T)b#T#o'b#p#q*i~!{Rx~XY!v]^!vpq!v~#ZOy~~#`Pg~!_!`#c~#hOn~~#kWOY#hZr#hrs$Ts#O#h#O#P$Y#P;'S#h;'S;=`$i<%lO#h~$YOX~~$]SOY#hZ;'S#h;'S;=`$i<%lO#h~$lP;=`<%l#h~$rPvw$u~$zOo~~%PO`~~%UOb~~%ZOk~~%`Om~~%eOa~~%jOe~~%mP!Q![%p~%uRU~!Q![%p!g!h&O#X#Y&O~&RR{|&[}!O&[!Q![&b~&_P!Q![&b~&gPU~!Q![&b~&oOl~~&tSU~!O!P%p!Q![&o!g!h&O#X#Y&O~'VPn~!_!`#c~'_PS~!_!`#c~'gTR~!O!P'v!Q!['b!c!}'b#R#S'b#T#o'b~'yS!Q![(V!c!}(V#R#S(V#T#o(V~([T[~!O!P'v!Q![(V!c!}(V#R#S(V#T#o(V~(nUOY(kZ#P(k#P#Q)Q#Q;'S(k;'S;=`)V<%lO(k~)VOV~~)YP;=`<%l(k~)bOj~~)eWOY)bZ#O)b#O#P)}#P#S)b#S#T*d#T;'S)b;'S;=`*^<%lO)b~*QSOY)bZ;'S)b;'S;=`*^<%lO)b~*aP;=`<%l)b~*iOZ~~*lP#p#q*o~*tOq~",
+  tokenData: "+U~RmXY!|YZ#[]^!|pq!|qr#ars#nvw$uxy%Qyz%Vz{%[{|%a|}%f}!O%k!O!P%p!P!Q&p!Q![&u![!]'W!]!^#[!^!_']!_!`'e!`!a']!a!b'm!c!}'r!}#O({#Q#R)m#R#S'r#S#T)r#T#o'r#p#q*y~#RR{~XY!|]^!|pq!|~#aO|~~#fPg~!_!`#i~#nOn~~#qWOY#nZr#nrs$Zs#O#n#O#P$`#P;'S#n;'S;=`$o<%lO#n~$`OX~~$cSOY#nZ;'S#n;'S;=`$o<%lO#n~$rP;=`<%l#n~$xPvw${~%QOo~~%VO`~~%[Ob~~%aOk~~%fOm~~%kOa~~%pOe~~%sP!Q![%v~%{RU~!Q![%v!g!h&U#X#Y&U~&XR{|&b}!O&b!Q![&h~&eP!Q![&h~&mPU~!Q![&h~&uOl~~&zSU~!O!P%v!Q![&u!g!h&U#X#Y&U~']Ou~~'bPn~!_!`#i~'jPS~!_!`#i~'rOt~~'wTR~!O!P(W!Q!['r!c!}'r#R#S'r#T#o'r~(ZS!Q![(g!c!}(g#R#S(g#T#o(g~(lT[~!O!P(W!Q![(g!c!}(g#R#S(g#T#o(g~)OUOY({Z#P({#P#Q)b#Q;'S({;'S;=`)g<%lO({~)gOV~~)jP;=`<%l({~)rOj~~)uWOY)rZ#O)r#O#P*_#P#S)r#S#T*t#T;'S)r;'S;=`*n<%lO)r~*bSOY)rZ;'S)r;'S;=`*n<%lO)r~*qP;=`<%l)r~*yOZ~~*|P#p#q+P~+UOq~",
   tokenizers: [0],
   topRules: {"Formula":[0,1]},
   specialized: [{term: 3, get: (value: keyof typeof spec_Identifier) => spec_Identifier[value] || -1}],
-  tokenPrec: 578
+  tokenPrec: 655
 })

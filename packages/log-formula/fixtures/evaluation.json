@@ -703,6 +703,163 @@
 		"outputUnit": null
 	},
 	{
+		"name": "conditional-converts-both-results",
+		"formula": "Intake.HasPiece ? Arm.Position[in] : Arm.Stow[m]",
+		"types": {
+			"/Intake/HasPiece": "boolean"
+		},
+		"inputs": {
+			"/Intake/HasPiece": [
+				[0, 0],
+				[20000, 1],
+				[40000, 0]
+			],
+			"/Arm/Position": [[0, 10]],
+			"/Arm/Stow": [[0, 0.0254]]
+		},
+		"output": [
+			[0, 1],
+			[20000, 10],
+			[40000, 1]
+		],
+		"outputUnit": "in"
+	},
+	{
+		"name": "conditional-only-uses-the-chosen-result",
+		"formula": "Drive.Speed > 0.1 ? Drive.Current / Drive.Speed : 0",
+		"inputs": {
+			"/Drive/Speed": [
+				[0, 0],
+				[20000, 2],
+				[40000, null]
+			],
+			"/Drive/Current": [
+				[0, 5],
+				[20000, 4]
+			]
+		},
+		"output": [
+			[0, 0],
+			[20000, 2],
+			[40000, null]
+		],
+		"outputUnit": null
+	},
+	{
+		"name": "nested-conditionals-group-from-the-right",
+		"formula": "(Arm.A > 0 ? Arm.A : Arm.B > 0 ? Arm.B : 0) * 2",
+		"inputs": {
+			"/Arm/A": [
+				[0, -1],
+				[20000, 3]
+			],
+			"/Arm/B": [
+				[0, 4],
+				[10000, -2]
+			]
+		},
+		"output": [
+			[0, 8],
+			[10000, 0],
+			[20000, 6]
+		],
+		"outputUnit": null
+	},
+	{
+		"name": "starts-with-matches-case",
+		"formula": "starts_with(Shooter.State, \"SCORE\")",
+		"types": {
+			"/Shooter/State": "string"
+		},
+		"inputs": {
+			"/Shooter/State": [
+				[0, "IDLE"],
+				[1000, "SCORE_HIGH"],
+				[2000, "score_low"],
+				[3000, null]
+			]
+		},
+		"output": [
+			[0, 0],
+			[1000, 1],
+			[2000, 0],
+			[3000, null]
+		],
+		"outputUnit": null,
+		"outputType": "boolean"
+	},
+	{
+		"name": "contains-and-ends-with",
+		"formula": "contains(Shooter.State, \"HIGH\") || ends_with(Shooter.State, \"_LOW\")",
+		"types": {
+			"/Shooter/State": "string"
+		},
+		"inputs": {
+			"/Shooter/State": [
+				[0, "SCORE_HIGH"],
+				[1000, "SCORE_LOW"],
+				[2000, "LOWER"]
+			]
+		},
+		"output": [
+			[0, 1],
+			[1000, 1],
+			[2000, 0]
+		],
+		"outputUnit": null,
+		"outputType": "boolean"
+	},
+	{
+		"name": "conditions-are-true-or-false",
+		"formula": "Arm.Position ? 1 : 0",
+		"errors": [
+			{
+				"code": "type",
+				"from": 0,
+				"to": 12
+			}
+		]
+	},
+	{
+		"name": "conditional-results-must-combine",
+		"formula": "Intake.HasPiece ? Arm.Position[m] : 2[s]",
+		"types": {
+			"/Intake/HasPiece": "boolean"
+		},
+		"errors": [
+			{
+				"code": "unit",
+				"from": 0,
+				"to": 40
+			}
+		]
+	},
+	{
+		"name": "conditional-results-have-one-type",
+		"formula": "Intake.HasPiece ? 1 : \"A\"",
+		"types": {
+			"/Intake/HasPiece": "boolean"
+		},
+		"errors": [
+			{
+				"code": "type",
+				"from": 0,
+				"to": 25
+			}
+		]
+	},
+	{
+		"name": "text-functions-only-take-text",
+		"formula": "contains(Arm.Position, \"A\")",
+		"errors": [
+			{
+				"code": "type",
+				"from": 0,
+				"to": 27
+			}
+		]
+	},
+	{
 		"name": "temperatures-cant-multiply",
 		"formula": "Motor.Temp[°C] * 2",
 		"errors": [
@@ -921,7 +1078,9 @@
 	{
 		"name": "pose2d-in-meters-and-radians",
 		"formula": "Pose2d(Drive.X[ft], Drive.Y, Gyro.Yaw[deg])",
-		"units": { "/Drive/Y": "m" },
+		"units": {
+			"/Drive/Y": "m"
+		},
 		"inputs": {
 			"/Drive/X": [[0, 10]],
 			"/Drive/Y": [
@@ -940,7 +1099,10 @@
 	{
 		"name": "pose3d-rotates-by-roll-then-pitch-then-yaw",
 		"formula": "Pose3d(Drive.X, Drive.Y, 0.5, Gyro.Roll[deg], 0, Gyro.Yaw[deg])",
-		"units": { "/Drive/X": "m", "/Drive/Y": "m" },
+		"units": {
+			"/Drive/X": "m",
+			"/Drive/Y": "m"
+		},
 		"inputs": {
 			"/Drive/X": [[0, 1]],
 			"/Drive/Y": [[0, 2]],

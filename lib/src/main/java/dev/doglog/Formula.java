@@ -36,6 +36,7 @@ public final class Formula {
   static final String PROPERTY = "doglog.formula";
 
   // How tightly each kind of expression binds, see `format()` in @team581/log-formula
+  private static final int CONDITIONAL = 0;
   static final int OR = 1;
   static final int AND = 2;
   static final int NOT = 3;
@@ -154,6 +155,22 @@ public final class Formula {
   /** The square root of the sum of the values' squares, ex. the length of a vector. */
   public static Formula hypot(Formula first, Formula second, Formula... rest) {
     return call("hypot", first, second, rest);
+  }
+
+  /**
+   * {@code ifTrue} while the condition is true, otherwise {@code ifFalse}, in the first one's unit.
+   * Only the chosen value counts, so {@code ifElse(speed.greaterThan(0.1), current.div(speed),
+   * of(0))} has a value while the speed is 0.
+   */
+  public static Formula ifElse(Condition condition, Formula ifTrue, Formula ifFalse) {
+    // Conditionals group from the right, so only one in the condition needs parentheses
+    return new Formula(
+        wrap(condition.toString(), condition.precedence == CONDITIONAL)
+            + " ? "
+            + ifTrue.text
+            + " : "
+            + ifFalse.text,
+        CONDITIONAL);
   }
 
   /** The sum of the value over time in seconds, ex. distance from velocity. */

@@ -57,6 +57,11 @@ function entryReferences(expression: Expression, found: EntryReference[]): void 
 			entryReferences(expression.left, found);
 			entryReferences(expression.right, found);
 			break;
+		case 'conditional':
+			entryReferences(expression.condition, found);
+			entryReferences(expression.ifTrue, found);
+			entryReferences(expression.ifFalse, found);
+			break;
 		default:
 			break;
 	}

@@ -42,6 +42,14 @@ export type CheckOptions = {
 export type ComparisonOperator = '<' | '<=' | '>' | '>=' | '==' | '!=';
 
 // @public
+export type Conditional = Span & {
+    readonly type: 'conditional';
+    readonly condition: Expression;
+    readonly ifTrue: Expression;
+    readonly ifFalse: Expression;
+};
+
+// @public
 export function convert(value: number, from: Unit, to: Unit): number;
 
 // @public
@@ -90,7 +98,7 @@ export type Evaluator = {
 };
 
 // @public (undocumented)
-export type Expression = NumberLiteral | StringLiteral | EntryReference | NameReference | Call | Negation | Not | BinaryOperation;
+export type Expression = NumberLiteral | StringLiteral | EntryReference | NameReference | Call | Negation | Not | BinaryOperation | Conditional;
 
 // @public
 export function format(formula: Formula): string;
@@ -127,6 +135,8 @@ export type FormulaFunction = {
 } | {
     readonly create: () => FunctionState;
     readonly ignoresMaxGap?: boolean;
+} | {
+    readonly applyText: (args: readonly string[]) => number;
 } | {
     readonly struct: FormulaStruct;
 });

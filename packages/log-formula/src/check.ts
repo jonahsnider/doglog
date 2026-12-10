@@ -141,8 +141,10 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 		const wrong = args.find((arg) => arg.type !== type);
 		if (wrong !== undefined) {
 			let message = `Only true or false values can be ${what}.`;
-			if (wrong.type === 'string') {
-				message = `Text can't be ${what}, only compared with == or !=.`;
+			if (type === 'string') {
+				message = `Only text can be ${what}.`;
+			} else if (wrong.type === 'string') {
+				message = `Text can't be ${what}, only compared with == or !=, or passed to text functions like contains().`;
 			} else if (type === 'number') {
 				message = `True or false values can't be ${what}.`;
 			}
@@ -220,6 +222,8 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 			}
 			case 'binary':
 				return visitBinary(expression);
+			case 'conditional':
+				return visitConditional(expression);
 			case 'call':
 				return visitCall(expression);
 		}
@@ -302,6 +306,31 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 		}
 	};
 
+	const visitConditional = (expression: Extract<Expression, { type: 'conditional' }>): Checked => {
+		const condition = visit(expression.condition);
+		expectType([condition], 'boolean', expression.condition, 'used as a condition');
+		const ifTrue = visit(expression.ifTrue);
+		const ifFalse = visit(expression.ifFalse);
+		if (ifTrue.type !== ifFalse.type) {
+			throw new CheckError(
+				'type',
+				'Both results of a conditional must be numbers, true or false values, or text.',
+				expression,
+			);
+		}
+		// Only the chosen result's value counts, so the other one being missing doesn't make it missing
+		const choose = ([test, whenTrue, whenFalse]: readonly number[]) =>
+			Number.isNaN(test!) ? Number.NaN : test === 0 ? whenFalse! : whenTrue!;
+		if (ifTrue.type !== 'number') {
+			const node = addMap([condition.node, ifTrue.node, ifFalse.node], choose);
+			return { node, unit: undefined, bare: false, type: ifTrue.type };
+		}
+		const bare = ifTrue.bare && ifFalse.bare;
+		const same = sameUnits([ifTrue, ifFalse], expression, "A conditional can't choose between", false);
+		const node = addMap([condition.node, ...same.nodes], choose);
+		return { node, unit: bare ? undefined : same.unit, bare, type: 'number' };
+	};
+
 	const findFunction = (expression: Extract<Expression, { type: 'call' }>): FormulaFunction => {
 		const definition = functions.get(expression.name);
 		if (definition === undefined) {
@@ -339,6 +368,9 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 			);
 		}
 		const args = visitArguments(expression, definition);
+		if ('applyText' in definition) {
+			return visitTextCall(expression, definition, args);
+		}
 		const count = args.length;
 		const either = (index: number) => definition.booleans?.includes(index) === true;
 		const condition = (index: number) => definition.conditions?.includes(index) === true;
@@ -398,6 +430,26 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 			inputs: inputsOf(children),
 		});
 		return { node, unit: type === 'boolean' ? undefined : result, bare: false, type };
+	};
+
+	const visitTextCall = (
+		expression: Extract<Expression, { type: 'call' }>,
+		definition: Extract<FormulaFunction, { applyText: unknown }>,
+		args: readonly Checked[],
+	): Checked => {
+		expectType(args, 'string', expression, `passed to ${definition.name}()`);
+		const type = definition.result ?? 'number';
+		const unit = type === 'boolean' ? undefined : noUnit;
+		const children = args.map(({ node }) => node);
+		const constants = children.map(constantOf);
+		if (constants.every((value) => value !== undefined)) {
+			// IDs are given in order, see `strings`
+			const texts = [...strings.keys()];
+			const value = definition.applyText(constants.map((id) => texts[id]!));
+			return { node: add({ kind: 'constant', value, inputs: [] }), unit, bare: false, type };
+		}
+		const node = add({ kind: 'text', children, apply: definition.applyText, inputs: inputsOf(children) });
+		return { node, unit, bare: false, type };
 	};
 
 	/** The node of each field of a struct the result makes, in the order of its `fields`, see `FormulaStruct` */

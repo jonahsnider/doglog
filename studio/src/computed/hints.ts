@@ -35,6 +35,11 @@ function* entryReferences(expression: Expression): Generator<Extract<Expression,
 			yield* entryReferences(expression.left);
 			yield* entryReferences(expression.right);
 			break;
+		case 'conditional':
+			yield* entryReferences(expression.condition);
+			yield* entryReferences(expression.ifTrue);
+			yield* entryReferences(expression.ifFalse);
+			break;
 		default:
 			break;
 	}

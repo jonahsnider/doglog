@@ -112,13 +112,19 @@ Functions of change over time, `derivative` and `integral`, SHALL use the time b
 
 ### Requirement: String inputs
 
-Logged string entries, ex. a state machine's state, MAY be a formula's inputs, and SHALL only be compared with text in double quotes or other string entries using `==` and `!=`, matching exactly.
+Logged string entries, ex. a state machine's state, MAY be a formula's inputs. They SHALL only be compared with text in double quotes or other string entries using `==` and `!=`, chosen with `? :`, or checked with `contains`, `starts_with`, and `ends_with`, all matching exactly, including case.
 
 #### Scenario: Comparing a state
 
 - **GIVEN** `/Shooter/Scoring` has the formula `Shooter.State == "SCORE"` where `/Shooter/State` is a logged string
 - **AND** `/Shooter/State` was logged as `IDLE`, `SCORE`, then `IDLE`
 - **THEN** `/Shooter/Scoring` is false, true, then false
+
+#### Scenario: Matching part of a state
+
+- **GIVEN** `/Shooter/AnyScore` has the formula `starts_with(Shooter.State, "SCORE_")` where `/Shooter/State` is a logged string
+- **AND** `/Shooter/State` was logged as `SCORE_HIGH`, `IDLE`, then `SCORE_LOW`
+- **THEN** `/Shooter/AnyScore` is true, false, then true
 
 ### Requirement: Conditions over time
 
@@ -160,6 +166,12 @@ When a formula's result is undefined, ex. dividing by zero, the computed entry's
 - **GIVEN** `/Drive/Ratio` has the formula `Drive.A / Drive.B`
 - **WHEN** `/Drive/B` is 0 from 4 s to 5 s
 - **THEN** a graph of `/Drive/Ratio` has a break from 4 s to 5 s
+
+#### Scenario: A conditional avoids the undefined value
+
+- **GIVEN** `/Drive/Ratio` has the formula `Drive.B != 0 ? Drive.A / Drive.B : 0`
+- **WHEN** `/Drive/B` is 0 from 4 s to 5 s
+- **THEN** `/Drive/Ratio` is 0 from 4 s to 5 s, without a break
 
 ### Requirement: Units of computed entries
 

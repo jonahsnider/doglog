@@ -38,6 +38,14 @@ export type BinaryOperation = Span & {
 	readonly right: Expression;
 };
 
+/** `condition ? ifTrue : ifFalse` */
+export type Conditional = Span & {
+	readonly type: 'conditional';
+	readonly condition: Expression;
+	readonly ifTrue: Expression;
+	readonly ifFalse: Expression;
+};
+
 export type Expression =
 	| NumberLiteral
 	| StringLiteral
@@ -46,7 +54,8 @@ export type Expression =
 	| Call
 	| Negation
 	| Not
-	| BinaryOperation;
+	| BinaryOperation
+	| Conditional;
 
 /** A line that names a value, ex. `gyro = 2 * x` */
 export type Definition = Span & { readonly name: string; readonly value: Expression };
@@ -162,6 +171,10 @@ export function parse(text: string): ParseResult {
 				}
 				return { type: 'binary', operator, left: convert(left), right: convert(right), ...span };
 			}
+			case 'ConditionalExpression': {
+				const [condition, ifTrue, ifFalse] = expressions(node).map(convert) as [Expression, Expression, Expression];
+				return { type: 'conditional', condition, ifTrue, ifFalse, ...span };
+			}
 			default:
 				throw new Error(`Unexpected ${node.name} node`);
 		}
@@ -190,6 +203,7 @@ export function parse(text: string): ParseResult {
 const dottedPath = /^\/[a-z_]\w*(?:\/\w+)+$/iu;
 
 const precedence = {
+	conditional: 0,
 	'||': 1,
 	'&&': 2,
 	not: 3,
@@ -214,6 +228,7 @@ function precedenceOf(expression: Expression): number {
 			return precedence[expression.operator];
 		case 'negate':
 		case 'not':
+		case 'conditional':
 			return precedence[expression.type];
 		default:
 			return atom;
@@ -266,6 +281,11 @@ function formatExpression(expression: Expression): string {
 			const leftParentheses = power || isComparison(expression.operator) ? left <= own : left < own;
 			const rightParentheses = power ? right < precedence.negate : right <= own;
 			return `${wrap(expression.left, leftParentheses)} ${expression.operator} ${wrap(expression.right, rightParentheses)}`;
+		}
+		case 'conditional': {
+			// Conditionals group from the right, so only one in the condition needs parentheses
+			const condition = wrap(expression.condition, precedenceOf(expression.condition) === precedence.conditional);
+			return `${condition} ? ${formatExpression(expression.ifTrue)} : ${formatExpression(expression.ifFalse)}`;
 		}
 	}
 }

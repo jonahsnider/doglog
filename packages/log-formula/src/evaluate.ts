@@ -74,8 +74,9 @@ export function createEvaluator(plan: Plan, options: EvaluateOptions = {}): Eval
 		throw new Error(plan.errors[0]?.message ?? "The plan wasn't made by check().");
 	}
 	const { nodes, inputCount, scale, offset } = compiled;
-	// Strings from inputs get IDs after the formula's own
+	// Strings from inputs get IDs after the formula's own, and `texts` has each ID's string
 	const strings = new Map(compiled.strings);
+	const texts = [...strings.keys()];
 	const { maxGap = 500_000, gaps = [], ranges } = options;
 	const context = timeContext(ranges);
 	const results = compiled.fields ?? [nodes.length - 1];
@@ -149,7 +150,7 @@ export function createEvaluator(plan: Plan, options: EvaluateOptions = {}): Eval
 					if (typeof value === 'string') {
 						let id = strings.get(value);
 						if (id === undefined) {
-							id = strings.size;
+							id = texts.push(value) - 1;
 							strings.set(value, id);
 						}
 						nodeValues[index] = id;
@@ -161,6 +162,12 @@ export function createEvaluator(plan: Plan, options: EvaluateOptions = {}): Eval
 				case 'map':
 					nodeValues[index] = node.apply(node.children.map((child) => nodeValues[child]!));
 					break;
+				case 'text': {
+					// A missing value isn't a string's ID
+					const args = node.children.map((child) => texts[nodeValues[child]!]);
+					nodeValues[index] = args.every((arg) => arg !== undefined) ? node.apply(args) : Number.NaN;
+					break;
+				}
 				case 'state': {
 					const args = node.children.map((child) => nodeValues[child]!);
 					const state = states[index]!;
