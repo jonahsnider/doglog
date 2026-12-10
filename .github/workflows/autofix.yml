@@ -24,6 +24,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.4.1
         with:
           cache-read-only: true
+        env:
+          # Restores the CI DogLog job's cache from main, which builds the same dependencies. Without this, setup-gradle
+          # prefers this job's own entries, which go stale since it never writes them, and Maven Central rate-limits the
+          # downloads.
+          GRADLE_BUILD_ACTION_CACHE_KEY_JOB: doglog
 
       - name: Fix Error Prone issues
         run: ./gradlew assemble
