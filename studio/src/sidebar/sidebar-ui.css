@@ -161,8 +161,9 @@
 
 /*
  * A locked dashboard's lock, on the open dashboard's row and while the row is hovered or focused. It sits at the end of
- * the row, and slides over to make room for the menu button once that shows. Devices without hover always show the menu
- * button, so only the open dashboard's row shows the lock, beside it.
+ * the row, and makes room for the menu button once that shows. The open dashboard's lock is already showing, so it
+ * slides over, while other rows' locks appear in place beside the menu button. Devices without hover always show the
+ * menu button, so only the open dashboard's row shows the lock, beside it.
  */
 [data-sidebar='menu-lock'] {
 	--lock-shift: 0px;
@@ -175,10 +176,10 @@
 	block-size: 100%;
 	visibility: hidden;
 	transform: translateX(var(--lock-shift));
-	transition: transform calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard);
 
 	&[data-active] {
 		visibility: visible;
+		transition: transform calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard);
 	}
 
 	@media (hover: hover) {
