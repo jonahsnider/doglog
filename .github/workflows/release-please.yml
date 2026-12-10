@@ -55,7 +55,7 @@ jobs:
           distribution: temurin
           java-version: 25
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.1
+        uses: gradle/actions/setup-gradle@v6.5.0
       - name: Build release
         run: ./gradlew build :lib:plainJavadocJar
       - name: Check Maven Central
