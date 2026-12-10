@@ -11,7 +11,9 @@ import { env, type MutationCtx, mutation } from './_generated/server';
 import { normalizeDisplayName } from './users';
 
 const studioUrl = new URL(env.STUDIO_ORIGIN);
-const auth = setupConvexAuth({ component: components.auth });
+// getAuthUserId checks the session on every call, so revocation doesn't wait for the access token to expire.
+// Use the longest lifetime Convex allows to avoid a refresh every minute.
+const auth = setupConvexAuth({ component: components.auth, accessTokenTtlSeconds: 60 * 60 });
 
 export const { isAuthenticated, refreshSession, signOut } = auth;
 
