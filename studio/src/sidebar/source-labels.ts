@@ -20,11 +20,12 @@ export function sourceLabels(source: Source | undefined) {
 	if (source.type === 'live') {
 		return { name: source.host, detail: statusLabels[source.status] };
 	}
-	if (source.status === 'loading') {
-		return { name: source.fileName, detail: statusLabels.loading };
-	}
-
 	const parsed = parseLogName(source.fileName);
+	if (source.status === 'loading') {
+		// Named like it will be once it's loaded, apart from Driver Station data it doesn't have yet
+		const name = parsed && (parsed.match?.label ?? parsed.event ?? dateTimeFormat.format(parsed.date));
+		return { name: name ?? source.fileName, detail: statusLabels.loading };
+	}
 	// Driver Station data takes precedence over the name, which may have been edited.
 	const match = readLogMatch((name) => getLogEntry(name, source.id)) ?? parsed?.match;
 	if (parsed === undefined) {

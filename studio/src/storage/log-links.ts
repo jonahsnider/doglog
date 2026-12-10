@@ -3,9 +3,9 @@
 import type { MenuEntry } from '@/components/app-context-menu';
 import { logLinkPathname, runLinkPathname } from '@/link-previews/log-link-preview';
 import { copyStudioLink } from '@/lib/studio-links';
-import { missingFiles } from '@/storage/runs';
+import { logLocation, missingFiles, openableLogs } from '@/storage/runs';
 import { savableLogs, saveRuns } from '@/storage/save-runs';
-import type { Run } from '@/sync/runs';
+import { type Run, type RunLog, defaultRunLogs } from '@/sync/runs';
 
 /** Copy the link to a folder or file in storage, relative to its root folder */
 export function copyLogLink(path: string): Promise<void> {
@@ -26,12 +26,39 @@ function runLinkLabel(run: Run): string {
 }
 
 /**
- * A run's actions, for its menu and context menu. Only runs in Cloud have a link teammates can open, a run whose logs
- * are only on this computer doesn't. Runs with logs only in storage offer to save them, and runs with missing files offer
- * to remove them from Cloud.
+ * A run's actions, for its menu and context menu. Runs with HOOT logs offer to open them too, or any one log. Only runs
+ * in Cloud have a link teammates can open, a run whose logs are only on this computer doesn't. Runs with logs only in
+ * storage offer to save them, and runs with missing files offer to remove them from Cloud.
  */
-export function runMenu(run: Run, onRemoveMissing?: (runs: Run[]) => void): MenuEntry[] {
+export function runMenu(
+	run: Run,
+	{
+		onOpen,
+		onRemoveMissing,
+	}: {
+		onOpen?: ((run: Run, logs: readonly RunLog[]) => void) | undefined;
+		onRemoveMissing?: ((runs: Run[]) => void) | undefined;
+	},
+): MenuEntry[] {
 	const entries: MenuEntry[] = [];
+	const logs = openableLogs(run);
+	if (onOpen && logs.length > 1) {
+		const opened = new Set(defaultRunLogs(run));
+		if (logs.some((log) => !opened.has(log))) {
+			entries.push({ label: 'Open with all logs', onSelect: () => onOpen(run, logs) });
+		}
+		entries.push(
+			{
+				label: 'Open one log',
+				items: logs.map((log) => ({
+					label: log.name,
+					description: logLocation(log),
+					onSelect: () => onOpen(run, [log]),
+				})),
+			},
+			'separator',
+		);
+	}
 	if (run.id !== undefined) {
 		const pathname = runLinkPathname(run.id, runLinkLabel(run));
 		entries.push({

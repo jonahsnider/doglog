@@ -3,7 +3,7 @@ import { IconButton } from '@astryxdesign/core/IconButton';
 import { spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import PlusIcon from 'lucide-react/icons/plus';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { MenuEntries, type MenuAction, type MenuEntry } from '@/components/app-context-menu';
 import { openLogUrlPrompt, shortcuts, startConnect } from '@/commands/commands';
 import { useVisibleEntries } from '@/data/data-store';
@@ -24,6 +24,7 @@ import {
 	visibleSources,
 } from '@/data/source';
 import { lineUpWithLatestEnable } from '@/data/source-line-up';
+import { useMoreRunLogs } from '@/storage/open-run';
 import { getRobotHost, simulatorHost } from '@/robot-target';
 import { robotTargetStore } from '@/settings';
 import { setSourceListElement } from '@/desktop/source-windows';
@@ -34,6 +35,7 @@ import { useSidebar } from '@/sidebar/sidebar-context';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
 import { SourceIcon } from '@/sidebar/source-icon';
 import { SourceOffset } from '@/sidebar/source-offset';
+import { MoreRunLogs } from '@/sidebar/more-run-logs';
 import { SourceLabels, SourceRow } from '@/sidebar/source-row';
 import { sectionLabelMarker } from './markers.stylex';
 
@@ -167,6 +169,8 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 	];
 
 	const shown = collapsed ? list.slice(0, list.length > railSources ? railSources - 1 : railSources) : list;
+	// Each run's logs that aren't open, below its last open log, apart from in the rail
+	const moreLogsAfter = useMoreRunLogs(collapsed ? [] : shown);
 	return (
 		<div {...stylex.props(styles.section)}>
 			<SectionLabel label="Sources">
@@ -233,18 +237,21 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 						...(move === undefined ? [] : [move, 'separator' as const]),
 						{ label: 'Close log', onSelect: () => closeLog(source.id) },
 					];
+					const more = moreLogsAfter.get(source.id);
 					return (
-						<SourceRow
-							key={source.id}
-							source={source}
-							visibleIndex={index === -1 ? undefined : index}
-							sampled={visible.length > 1}
-							logIndex={logs.indexOf(source)}
-							menuItems={items}
-							header={
-								source.status === 'loaded' && <SourceOffset id={source.id} manual={source.manualOffset === true} />
-							}
-						/>
+						<Fragment key={source.id}>
+							<SourceRow
+								source={source}
+								visibleIndex={index === -1 ? undefined : index}
+								sampled={visible.length > 1}
+								logIndex={logs.indexOf(source)}
+								menuItems={items}
+								header={
+									source.status === 'loaded' && <SourceOffset id={source.id} manual={source.manualOffset === true} />
+								}
+							/>
+							{more && more.logs.length > 0 && <MoreRunLogs run={more.run} logs={more.logs} />}
+						</Fragment>
 					);
 				})}
 				{shown.length < list.length && (

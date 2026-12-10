@@ -26,7 +26,7 @@ import { useCanReachStorage, useListing } from '@/storage/listing';
 import { cloudRuns, mergeRuns, missingFiles } from '@/storage/runs';
 import { RunsTable } from '@/storage/runs-table';
 import { uploadLogs, useUploadStatus } from '@/storage/uploads';
-import type { Run } from '@/sync/runs';
+import type { Run, RunLog } from '@/sync/runs';
 
 const styles = stylex.create({
 	dropZone: { borderRadius: radiusVars['--radius-container'], outlineOffset: 8 },
@@ -110,7 +110,8 @@ export function RunsSection({
 	folder?: string | undefined;
 	adding: AddFiles | undefined;
 	onAdd: (add: AddFiles | undefined) => void;
-	onOpen: (run: Run) => Promise<void>;
+	/** Open a run's logs, its robot logs unless `logs` names others */
+	onOpen: (run: Run, logs?: readonly RunLog[]) => Promise<void>;
 }) {
 	const reachable = useCanReachStorage();
 	useHotkey(shortcuts.showRuns, () => onView('runs'), { enabled: reachable });
@@ -139,7 +140,7 @@ export function RunsSection({
 			void add();
 		},
 	);
-	const open = (run: Run) => {
+	const open = (run: Run, logs?: readonly RunLog[]) => {
 		// A video that isn't linked to a log yet is linked when it's opened
 		const [video] = run.videos;
 		if (!reachable) {
@@ -148,7 +149,7 @@ export function RunsSection({
 			onAdd({ type: 'link', video });
 		} else if (!opening) {
 			setOpening(run);
-			void onOpen(run).finally(() => setOpening(undefined));
+			void onOpen(run, logs).finally(() => setOpening(undefined));
 		}
 	};
 	const dropProps = reachable &&

@@ -193,7 +193,7 @@ Logs SHALL be copied to `DogLog/Logs` in the user's Documents folder, and Downlo
 
 ### Requirement: No folder access before sync starts
 
-Studio MUST NOT access the sync folder until the user starts sync for the first time, so it doesn't ask for access to the Documents folder before sync needs it.
+Studio MUST NOT access the sync folder until the user starts sync for the first time, or saves or opens a run from the team's storage in the desktop app, which keeps its logs there (see the log-storage spec), so it doesn't ask for access to the Documents folder before it needs it.
 
 #### Scenario: Sync never started
 

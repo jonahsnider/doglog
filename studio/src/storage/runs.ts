@@ -4,7 +4,16 @@ import type { CloudRuns, ListedFile } from '@/storage/cloud-runs';
 import { posterPath } from '@/storage/format';
 import type { Listing } from '@/storage/listing';
 import { type MatchType, parseLogName } from '@/sync/log-names';
-import { type Run, type RunVideo, compareRunLogs, compareRunVideos, compareRuns } from '@/sync/runs';
+import { formatSize } from '@/sync/format';
+import {
+	type Run,
+	type RunLog,
+	type RunVideo,
+	compareRunLogs,
+	compareRunVideos,
+	compareRuns,
+	defaultRunLogs,
+} from '@/sync/runs';
 
 const matchTypes: Record<string, MatchType> = { P: 'practice', Q: 'qualification', E: 'elimination' };
 
@@ -142,6 +151,20 @@ export function mergeRuns(local: readonly Run[], stored: readonly Run[]): Run[] 
 	}
 	return [...merged.values(), ...localOnly].toSorted(compareRuns);
 }
+
+/** A run's logs that can be opened, from this computer or storage */
+export const openableLogs = (run: Run) =>
+	run.logs.filter((log) => log.missing !== true && (log.path !== undefined || log.stored !== undefined));
+
+/** Whether the logs opening a run opens are on this computer, so it opens without storage, see the runs table */
+export const isOnThisComputer = (run: Run) =>
+	defaultRunLogs(run).every((log) => log.path !== undefined || log.missing === true);
+
+/** Where a log opens from in the desktop app, and its size, ex. `In Cloud, 412 MB` */
+export const logLocation = (log: RunLog) =>
+	STUDIO_DESKTOP
+		? `${log.path === undefined ? 'In Cloud' : 'On this computer'}, ${formatSize(log.size)}`
+		: formatSize(log.size);
 
 /** Whether every log of a run is in storage */
 export const isUploaded = (run: Run) => run.logs.every((log) => log.stored !== undefined);

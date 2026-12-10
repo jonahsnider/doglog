@@ -86,11 +86,8 @@ function OpenRunLink({ id }: { id: string }) {
 			return;
 		}
 		opened.current = true;
-		const open = async () => {
-			await openRun(run);
-			await navigate({ to: '/', replace: true });
-		};
-		void open();
+		openRun(run);
+		void navigate({ to: '/', replace: true });
 	}, [navigate, run]);
 
 	if (cloud && !run && fetched) {

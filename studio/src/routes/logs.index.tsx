@@ -29,7 +29,7 @@ import { openRun } from '@/storage/open-run';
 import { RunsSection, type RunsView, UploadButton } from '@/storage/runs-section';
 import { useTeamStorage } from '@/storage/team-storage';
 import { UploadRow } from '@/storage/upload-row';
-import { type Run, groupRuns, runSquares } from '@/sync/runs';
+import { type Run, type RunLog, groupRuns, runSquares } from '@/sync/runs';
 import { type SyncFolder, usePlannedLogs, useSyncFolder, useSyncStatus } from '@/sync/sync';
 import { updateSyncSettings, useSyncSettings } from '@/sync/sync-settings';
 
@@ -120,8 +120,8 @@ function WebLogs() {
 					folder={linkedFolder}
 					adding={adding}
 					onAdd={setAdding}
-					onOpen={async (run) => {
-						await openRun(run);
+					onOpen={async (run, logs) => {
+						openRun(run, logs);
 						await navigate({ to: '/' });
 					}}
 				/>
@@ -191,22 +191,29 @@ function SyncOverview({ needsSecret }: { needsSecret: boolean }) {
 	}, [folder, unfinishedKey]);
 
 	const { squares, members } = runSquares(boardLogs);
+	const open = async (run: Run, logs?: readonly RunLog[]) => {
+		if (demo && run.logs.every((log) => log.stored === undefined)) {
+			return;
+		}
+		openRun(run, logs);
+		await navigate({ to: '/' });
+	};
 	const openSquare = async (name: string) => {
 		// Demo logs aren't real files
 		if (!folder || demo) {
 			return;
 		}
-		const names = new Set(members.get(name) ?? [name]);
-		const logs = folder.logs.filter((log) => names.has(log.name));
-		await openLogPaths(await Promise.all(logs.map((log) => join(folder.path, log.dir, log.name))));
-		void navigate({ to: '/' });
-	};
-	const open = async (run: Run) => {
-		if (demo && run.logs.every((log) => log.stored === undefined)) {
+		// Opened like its run in the runs table, apart from logs still being copied, which aren't in a run yet
+		const run = localRuns.find((candidate) => candidate.logs.some((log) => log.name === name));
+		if (run) {
+			await open(run);
 			return;
 		}
-		await openRun(run);
-		await navigate({ to: '/' });
+		const names = new Set(members.get(name) ?? [name]);
+		const logs = folder.logs.filter((log) => names.has(log.name));
+		// Shown in the sources at once, while they're read
+		void openLogPaths(await Promise.all(logs.map((log) => join(folder.path, log.dir, log.name))));
+		void navigate({ to: '/' });
 	};
 
 	const openFolder = async () => {

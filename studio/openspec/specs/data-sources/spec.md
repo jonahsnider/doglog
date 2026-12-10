@@ -120,6 +120,17 @@ The source list at the top of the sidebar SHALL show one row per source, with th
 - **THEN** the source list prompts the user to open a log or connect
 - **AND** the prompt opens the header's menu, which the header doesn't show a button for until a source is open
 
+### Requirement: Other logs from a run
+
+When the user opened a run from the Logs page (see the log-storage spec's open a run), the source list SHALL show a row below the run's last open log naming how many of its logs aren't open, which run they're from, and their size. Its menu MUST offer to open all of them, or any one, with whether each is on this computer or only in Cloud in the desktop app, and its size. The row MUST NOT show once every log of the run is open, or in the sidebar rail.
+
+#### Scenario: Add the CAN bus logs
+
+- **GIVEN** the user opened CAPH Q18 from the Logs page, which opened its robot log but not its 2 HOOT logs
+- **THEN** below the robot log, the source list shows `2 more logs` from CAPH Q18 with their size
+- **WHEN** the user chooses Open all from its menu
+- **THEN** both HOOT logs open, and the row goes away
+
 ### Requirement: Sources in the sidebar rail
 
 While the sidebar is collapsed to its rail, the rail SHALL show one icon per source in source list order, up to 4, followed by "+N" for the rest.
@@ -320,6 +331,22 @@ Users SHALL be able to open WPILOG files with a file picker or by dropping them 
 - **WHEN** the user opens it
 - **THEN** each of those entries has the latest of those values at the start of the log, unless it was also logged right at the start
 - **AND** the log ends at its last record
+
+### Requirement: Show logs as they open
+
+A log SHALL show in the source list, loading, as soon as it's opened, before it's read from disk or downloaded, named like it will be once loaded, ex. `CAPH Q18` for a match log. A log that can't be read or downloaded MUST leave the source list and say why in a toast.
+
+#### Scenario: Big log from the desktop app's recent logs
+
+- **GIVEN** a 1 GB practice log in the recent logs
+- **WHEN** the user opens it
+- **THEN** its row shows right away, loading, while Studio reads the file
+
+#### Scenario: Download fails
+
+- **GIVEN** a run's HOOT log is downloading from the team's storage
+- **WHEN** the connection drops
+- **THEN** the HOOT log's row goes away, and a toast says it couldn't be opened and why
 
 ### Requirement: HOOT CAN buses
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { groupRuns, runFolders } from './runs.ts';
+import { defaultRunLogs, groupRuns, runFolders } from './runs.ts';
 
 const log = (name: string) => ({ name, size: 1, path: `/sync/${name}` });
 
@@ -43,5 +43,29 @@ test('lists runs newest first with robot logs before HOOT logs', () => {
 	expect(runs[1]!.logs.map(({ name }) => name)).toEqual([
 		'WPILIB_20270313_225000_CAPH_Q17.wpilog',
 		'CAPH_Q17_rio_2027-03-13_22-50-05.hoot',
+	]);
+});
+
+test('opens a run with its robot logs, or its HOOT logs when no robot log is left', () => {
+	const [run] = groupRuns([
+		log('WPILIB_20270313_231204_CAPH_Q18.wpilog'),
+		log('WPILIB_20270313_231204_CAPH_Q18.2.wpilog'),
+		log('CAPH_Q18_rio_2027-03-13_23-12-09.hoot'),
+		log('CAPH_Q18_581CANivore_2027-03-13_23-12-09.hoot'),
+	]);
+	expect(defaultRunLogs(run!).map(({ name }) => name)).toEqual([
+		'WPILIB_20270313_231204_CAPH_Q18.wpilog',
+		'WPILIB_20270313_231204_CAPH_Q18.2.wpilog',
+	]);
+	// The robot log was deleted from storage, so its HOOT logs are all there is to open, and the robot log is named missing
+	const [deleted] = groupRuns([
+		{ ...log('WPILIB_20270313_231204_CAPH_Q18.wpilog'), missing: true },
+		log('CAPH_Q18_rio_2027-03-13_23-12-09.hoot'),
+		log('CAPH_Q18_581CANivore_2027-03-13_23-12-09.hoot'),
+	]);
+	expect(defaultRunLogs(deleted!).map(({ name }) => name)).toEqual([
+		'WPILIB_20270313_231204_CAPH_Q18.wpilog',
+		'CAPH_Q18_581CANivore_2027-03-13_23-12-09.hoot',
+		'CAPH_Q18_rio_2027-03-13_23-12-09.hoot',
 	]);
 });

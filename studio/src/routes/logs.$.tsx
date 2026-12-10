@@ -108,11 +108,8 @@ function OpenLogLink({ target }: { target: string }) {
 			return;
 		}
 		opened.current = true;
-		const open = async () => {
-			await openRun(found.run);
-			await navigate({ to: '/', replace: true });
-		};
-		void open();
+		openRun(found.run);
+		void navigate({ to: '/', replace: true });
 	}, [found, navigate]);
 
 	if (listing.error) {

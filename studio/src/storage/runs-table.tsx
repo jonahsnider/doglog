@@ -26,7 +26,9 @@ import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tok
 import { mergeRefs } from '@astryxdesign/core/utils';
 import * as stylex from '@stylexjs/stylex';
 import ChevronRightIcon from 'lucide-react/icons/chevron-right';
+import CircleCheckIcon from 'lucide-react/icons/circle-check';
 import ClockIcon from 'lucide-react/icons/clock';
+import CloudIcon from 'lucide-react/icons/cloud';
 import CloudUploadIcon from 'lucide-react/icons/cloud-upload';
 import SearchIcon from 'lucide-react/icons/search';
 import TriangleAlertIcon from 'lucide-react/icons/triangle-alert';
@@ -54,10 +56,10 @@ import { useStorageUrl } from '@/storage/media';
 import { useCanReachStorage } from '@/storage/listing';
 import { detailsLog, fillDetails } from '@/storage/run-details';
 import { savableLogs, saveRuns } from '@/storage/save-runs';
-import { isUploaded, missingFiles } from '@/storage/runs';
+import { isOnThisComputer, isUploaded, missingFiles, openableLogs } from '@/storage/runs';
 import type { UploadStatus } from '@/storage/uploads';
 import { matchIcons } from '@/sync/match-icons';
-import type { Run, RunVideo } from '@/sync/runs';
+import type { Run, RunLog, RunVideo } from '@/sync/runs';
 import { formatTime } from '@/timeline/format-time';
 
 const styles = stylex.create({
@@ -115,8 +117,8 @@ function formatDuration(seconds: number): string {
 }
 
 /**
- * Whether a run is uploading, isn't uploaded yet, or has files missing from storage. Runs that are uploaded show
- * nothing.
+ * Whether a run is uploading, isn't uploaded yet, or has files missing from storage, and in the desktop app, whether
+ * opening an uploaded run downloads it or opens it from this computer
  */
 function runBadge(
 	run: Run,
@@ -135,7 +137,16 @@ function runBadge(
 		const progress = upload.size === 0 ? 1 : upload.uploaded / upload.size;
 		return { icon: CloudUploadIcon, label: `${Math.floor(progress * 100)}%` };
 	}
-	return isUploaded(run) ? undefined : { icon: ClockIcon, label: 'Not uploaded' };
+	if (!isUploaded(run)) {
+		return { icon: ClockIcon, label: 'Not uploaded' };
+	}
+	// The web app opens every run from Cloud
+	if (!STUDIO_DESKTOP) {
+		return undefined;
+	}
+	return isOnThisComputer(run)
+		? { icon: CircleCheckIcon, label: 'On this computer' }
+		: { icon: CloudIcon, label: 'In Cloud' };
 }
 
 /** Identifies a run in the table, runs only on this computer don't have an ID in Cloud */
@@ -184,14 +195,15 @@ const rowHeight = 38;
 const isRunRow = (item: RunItem) => item.day === undefined && item.spacer === undefined;
 
 /** The run's match icon and name, which opens it, with a frame from its first video in a tooltip */
-function RunName({ run, onOpen }: { run: Run; onOpen: (run: Run) => void }) {
+function RunName({ run, onOpen }: { run: Run; onOpen: (run: Run, logs?: readonly RunLog[]) => void }) {
 	const matchIcon = run.kind === 'other' ? undefined : matchIcons[run.kind];
 	const link = useRef<HTMLAnchorElement | HTMLButtonElement>(null);
 	const [video] = run.videos;
 	return (
 		<span {...stylex.props(styles.title)}>
 			{matchIcon && <matchIcon.icon aria-label={matchIcon.label} size={14} />}
-			<Link ref={link} onClick={() => onOpen(run)} type="inherit">
+			{/* Option-click or Alt-click opens its HOOT logs too */}
+			<Link ref={link} onClick={(event) => onOpen(run, event.altKey ? openableLogs(run) : undefined)} type="inherit">
 				{runName(run)}
 			</Link>
 			{video && <RunPreview video={video} anchor={link} />}
@@ -423,7 +435,8 @@ export function RunsTable({
 	/** The run being opened, which shows it's loading */
 	opening?: Run;
 	tools?: ReactNode;
-	onOpen: (run: Run) => void;
+	/** Open a run's logs, its robot logs unless `logs` names others */
+	onOpen: (run: Run, logs?: readonly RunLog[]) => void;
 	/** Remove runs' missing files from Cloud, after confirming */
 	onRemoveMissing?: (runs: Run[]) => void;
 	/** Find runs that match text searched for, which aren't here yet */
@@ -556,7 +569,7 @@ export function RunsTable({
 			width: pixel(48),
 			align: 'end',
 			renderCell: ({ run }) => {
-				const menu = runMenu(run, onRemoveMissing);
+				const menu = runMenu(run, { onOpen, onRemoveMissing });
 				return (
 					menu.length > 0 && (
 						<AppActionMenu label="Options" accessibleLabel={`Options for ${runName(run)}`} items={() => menu} />
@@ -604,7 +617,7 @@ export function RunsTable({
 	const runActionsAt = (target: Element) => {
 		const id = target.closest<HTMLElement>('[data-run]')?.dataset['run'];
 		const run = id === undefined ? undefined : runs.find((other) => runId(other) === id);
-		return run ? runMenu(run, onRemoveMissing) : [];
+		return run ? runMenu(run, { onOpen, onRemoveMissing }) : [];
 	};
 	const skipEmptyMenu = (event: SyntheticEvent) => {
 		// ContextMenu opens even without entries. Keep the native behavior outside actionable run rows.

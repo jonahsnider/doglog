@@ -12,7 +12,7 @@ import {
 	removeRecentLogHandle,
 	supportsFileHandles,
 } from '@/data/recent-logs';
-import { openLog } from '@/data/source';
+import { openLog, openPendingLog } from '@/data/source';
 import { handleFileDrops } from '@/desktop/file-drop';
 import { cloudSessionStore } from '@/cloud/session';
 import { embedded } from '@/embed/mode';
@@ -148,32 +148,38 @@ async function openTakenLog(): Promise<void> {
 	}
 }
 
-/** Open a log from the desktop app's file system, and add it to the recent logs. Returns whether it started loading. */
+/**
+ * Open a log from the desktop app's file system, and add it to the recent logs. It's added to the sources before it's
+ * read, so it shows at once. Returns whether it was added, or was already open. `onError` gets why it couldn't be
+ * opened, which is also shown in a toast.
+ */
 export async function openLogPath(path: string, onError?: (message: string) => void): Promise<boolean> {
 	if (!STUDIO_DESKTOP) {
 		return false;
 	}
-	const fileName = path.split(/[/\\]/u).at(-1)!;
+	// Added before anything is awaited, so logs opened one after another keep their order
+	const pending = openPendingLog(path.split(/[/\\]/u).at(-1)!, onError);
+	if (pending === undefined) {
+		return true;
+	}
 	let contents: ArrayBuffer;
 	try {
 		contents = await invoke<ArrayBuffer>('read_log', { path });
 	} catch (error) {
 		// Ex. a recent log that was moved or deleted
 		removeRecentLog(path);
-		toastManager.add({ type: 'error', title: `Couldn't open ${fileName}`, description: String(error) });
-		onError?.(String(error));
-		return false;
+		pending.fail(String(error));
+		return true;
 	}
-	const opened = await openLog({ name: fileName, contents }, onError);
-	if (opened) {
+	if (await pending.load(contents)) {
 		addRecentLog(path);
 	}
-	return opened;
+	return true;
 }
 
-/** Open logs from the desktop app's file system in order, see `openLogPath()` */
-export function openLogPaths(paths: readonly string[]): Promise<void> {
-	return openInOrder(paths, (path) => openLogPath(path));
+/** Open logs from the desktop app's file system, added to the sources at once in the order given, see `openLogPath()` */
+export async function openLogPaths(paths: readonly string[]): Promise<void> {
+	await Promise.all(paths.map((path) => openLogPath(path)));
 }
 
 /** Open WPILOG files the OS asks the desktop app to open, ex. when one is double-clicked */

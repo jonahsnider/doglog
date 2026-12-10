@@ -363,7 +363,7 @@ Studio SHALL keep changes to the team's runs that it can't save to Cloud yet, in
 
 ### Requirement: Runs table
 
-The Logs page SHALL show runs from the sync folder and Cloud in one table, newest first, grouped by day with each day's events. Each row MUST show the run's match or start time, its approximate duration, and its log and video counts. Hovering the name MUST show a frame from its first video. Local runs MUST show when they aren't uploaded or how far their upload has progressed. Runs already in storage MUST NOT show a status.
+The Logs page SHALL show runs from the sync folder and Cloud in one table, newest first, grouped by day with each day's events. Each row MUST show the run's match or start time, its approximate duration, its log and video counts, and its status (see Run status). Hovering the name MUST show a frame from its first video.
 
 #### Scenario: Inspect a duration
 
@@ -382,6 +382,17 @@ The Logs page SHALL show runs from the sync folder and Cloud in one table, newes
 - **GIVEN** a member uploaded `phone.mov` to a folder without a date in its path
 - **WHEN** the user opens the Logs page
 - **THEN** it shows first, under a heading saying it has no date, instead of at the end of the runs table
+
+### Requirement: Run status
+
+Local runs SHALL show when they aren't uploaded or how far their upload has progressed. In the desktop app, runs already in storage MUST show whether they're on this computer, meaning the logs opening them opens are in the sync folder, or only in Cloud, like files in a cloud drive. The web app MUST NOT show a status for runs already in storage, since it opens every run from Cloud.
+
+#### Scenario: Back home after an event
+
+- **GIVEN** a laptop opened CAPH Q18 from storage, and its HOOT logs are only in storage
+- **AND** CAPH Q19 is only in storage
+- **WHEN** the user opens the Logs page in the desktop app
+- **THEN** CAPH Q18 shows it's on this computer, and CAPH Q19 shows it's in Cloud
 
 ### Requirement: Select runs
 
@@ -415,19 +426,62 @@ The runs table SHALL have a search field matching event, match, date, and file n
 
 ### Requirement: Open a run
 
-Opening a run SHALL add its logs to the window as sources, like opening them one by one (see the data-sources spec). A run only in storage MUST open straight from storage without saving it to the sync folder, and its logs MUST NOT be added to recent logs. The run's row MUST show that it's opening until its logs start loading in the workspace, and logs downloading from storage MUST show a toast with how much has downloaded when the storage reports it.
+Opening a run SHALL add its robot logs to the window as sources, like opening them one by one (see the data-sources spec), and MUST NOT open or download its HOOT logs, which are rarely needed. A run without a robot log in storage or on this computer MUST open its HOOT logs instead. Logs on this computer MUST open from the sync folder, and logs opened from storage MUST NOT be added to recent logs.
 
-#### Scenario: Open a run from storage
+#### Scenario: Open a run with HOOT logs
 
-- **GIVEN** CAPH Q18 is only in storage
+- **GIVEN** CAPH Q18 is only in storage, with a robot log and HOOT logs from the roboRIO's CAN bus and a CANivore
 - **WHEN** the user clicks it in the runs table
-- **THEN** its row shows that it's opening and a toast shows how much of it has downloaded, then the workspace shows its logs loading
+- **THEN** the workspace shows its robot log loading
+- **AND** its HOOT logs aren't downloaded
 
 #### Scenario: Compare two matches
 
 - **GIVEN** CAPH Q17 is open
 - **WHEN** the user opens CAPH Q18 from the runs table
 - **THEN** both runs' logs are open, lined up with each other
+
+### Requirement: Opening progress
+
+Opening a run SHALL add its logs to the source list right away, loading, before they're read or downloaded (see the data-sources spec's show logs as they open), and the Logs page MUST switch to the workspace. Logs downloading from storage MUST show a toast with how much has downloaded when the storage reports it.
+
+#### Scenario: Open a run from storage
+
+- **GIVEN** CAPH Q18 is only in storage
+- **WHEN** the user clicks it in the runs table
+- **THEN** the workspace shows CAPH Q18 loading in the source list right away, and a toast shows how much of its robot log has downloaded
+
+#### Scenario: Open a synced run from the robot's squares
+
+- **GIVEN** CAPH Q18 is in the sync folder
+- **WHEN** the user clicks its square on the Logs page
+- **THEN** the workspace shows CAPH Q18 loading in the source list right away, before its log is read
+
+### Requirement: Open a run's other logs
+
+The run's menu SHALL offer to open it with all its logs, or any one of them, and Option-clicking or Alt-clicking the run MUST open all its logs. Logs that are already open MUST NOT open again (see the data-sources spec's other logs from a run).
+
+#### Scenario: Need motor data
+
+- **GIVEN** CAPH Q18's robot log is open
+- **WHEN** the user opens CAPH Q18 with all its logs from its menu
+- **THEN** its HOOT logs download and open, and its robot log isn't opened again
+
+### Requirement: Keep opened runs
+
+The desktop app SHALL keep logs it downloads to open a run in the run's folder in the sync folder, like a cloud drive keeps files it opens, so the run opens without internet afterward. They MUST count toward the storage limit like synced logs (see the log-sync spec), and logs that don't fit under it MUST open without being kept. The web app MUST NOT keep logs it opens.
+
+#### Scenario: Open a match again later
+
+- **GIVEN** the user opened CAPH Q18 from storage in the desktop app, then closed Studio
+- **WHEN** they open CAPH Q18 again without internet
+- **THEN** its robot log opens from the sync folder
+
+#### Scenario: Open a run in the web app
+
+- **GIVEN** CAPH Q18 is in storage
+- **WHEN** the user opens it in the web app twice, closing it between
+- **THEN** its robot log downloads both times
 
 ### Requirement: Files
 

@@ -119,6 +119,15 @@ const isHoot = (name: string) => name.endsWith('.hoot');
 export const compareRunLogs = (a: { name: string }, b: { name: string }) =>
 	Number(isHoot(a.name)) - Number(isHoot(b.name)) || compareLogNames(a.name, b.name);
 
+/**
+ * The logs opening a run opens, see the log-storage spec's open a run: its robot logs, or every log when none of its
+ * robot logs are in storage or on this computer
+ */
+export function defaultRunLogs(run: Run): RunLog[] {
+	const robotLogs = run.logs.filter((log) => !isHoot(log.name));
+	return robotLogs.some((log) => log.missing !== true) ? robotLogs : run.logs;
+}
+
 /** Order videos by camera, then a camera's clips by when they start */
 export const compareRunVideos = (a: RunVideo, b: RunVideo) => a.camera.localeCompare(b.camera) || b.offset - a.offset;
 

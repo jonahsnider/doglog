@@ -89,7 +89,8 @@ function startLogLoad(options: {
 	devFile?: File | false;
 	onError?: (message: string) => void;
 }) {
-	const { name, initialProgress, cancelable, devFile = false, onError } = options;
+	const { name, initialProgress, cancelable, onError } = options;
+	let { devFile = false } = options;
 	const id = createId();
 	const data = createDataSet();
 	sourceState.logData.set(id, data);
@@ -136,13 +137,39 @@ function startLogLoad(options: {
 			onError?.(message);
 		},
 	};
-	return { id, data, callbacks, isActive, markFinished: () => (finished = true) };
+	return {
+		id,
+		data,
+		callbacks,
+		isActive,
+		markFinished: () => (finished = true),
+		keepForDev: (file: File | false) => (devFile = file),
+	};
 }
 
 /** The open log with this file name, so opening it again points it out instead of reading it again */
 function openLogNamed(name: string): LogSource | undefined {
 	return sourcesStore.get().logs.find((log) => log.fileName === name);
 }
+
+/** The format of a log's contents, or why it can't be opened */
+async function checkLog(name: string, contents: File | ArrayBuffer): Promise<'wpilog' | 'hoot' | { error: string }> {
+	const size = contents instanceof File ? contents.size : contents.byteLength;
+	if (size === 0) {
+		// Ex. a log the robot lost power right after creating
+		return { error: "It's empty." };
+	}
+	if (await isWpilog(contents)) {
+		return 'wpilog';
+	}
+	return logFileExtension.exec(name)?.[1]?.toLowerCase() === 'hoot'
+		? 'hoot'
+		: { error: "It isn't a WPILOG or HOOT file." };
+}
+
+/** Keep a copy for dev reloads before the worker takes ownership of the buffer */
+const devCopy = (name: string, contents: File | ArrayBuffer) =>
+	import.meta.env.DEV && (contents instanceof File ? contents : new File([contents], name));
 
 /**
  * Open a local log and add it to the window's sources. Returns whether the file started loading and transferred its
@@ -156,14 +183,10 @@ export async function openLog(input: LogInput, onError?: (message: string) => vo
 		return true;
 	}
 	const contents = input instanceof File ? input : input.contents;
-	const size = contents instanceof File ? contents.size : contents.byteLength;
-	const wpilog = size > 0 && (await isWpilog(contents));
-	const hoot = logFileExtension.exec(name)?.[1]?.toLowerCase() === 'hoot';
-	if (size === 0 || (!wpilog && !hoot)) {
-		// Ex. a log the robot lost power right after creating
-		const message = size === 0 ? "It's empty." : "It isn't a WPILOG or HOOT file.";
-		toastManager.add({ type: 'error', title: `Couldn't open ${name}`, description: message });
-		onError?.(message);
+	const format = await checkLog(name, contents);
+	if (typeof format === 'object') {
+		toastManager.add({ type: 'error', title: `Couldn't open ${name}`, description: format.error });
+		onError?.(format.error);
 		return false;
 	}
 	// Opened again while checking it
@@ -173,11 +196,48 @@ export async function openLog(input: LogInput, onError?: (message: string) => vo
 		return true;
 	}
 
-	// Keep a copy for dev reloads before the worker takes ownership of the buffer.
-	const devFile = import.meta.env.DEV && (contents instanceof File ? contents : new File([contents], name));
-	const { id, data, callbacks } = startLogLoad({ name, initialProgress: 0, devFile, onError });
-	sourceState.stopLog.set(id, loadLog(contents, data, callbacks, { format: wpilog ? 'wpilog' : 'hoot' }));
+	const { id, data, callbacks } = startLogLoad({
+		name,
+		initialProgress: 0,
+		devFile: devCopy(name, contents),
+		onError,
+	});
+	sourceState.stopLog.set(id, loadLog(contents, data, callbacks, { format }));
 	return true;
+}
+
+/**
+ * Add a log to the window's sources right away, loading, while its contents are read or downloaded, so opening it shows
+ * at once. Returns `undefined` when a log with its name is already open, which is pointed out instead. Otherwise `load`
+ * starts reading the contents once they're ready, and returns whether they're a log, and `fail` closes the log, showing
+ * why in a toast. Both do nothing once the user closed it.
+ */
+export function openPendingLog(
+	name: string,
+	onError?: (message: string) => void,
+): { load: (contents: ArrayBuffer) => Promise<boolean>; fail: (message: string) => void } | undefined {
+	const open = openLogNamed(name);
+	if (open !== undefined) {
+		highlightSource(open.id);
+		return undefined;
+	}
+	const { id, data, callbacks, isActive, keepForDev } = startLogLoad({ name, initialProgress: undefined, onError });
+	return {
+		load: async (contents) => {
+			const format = await checkLog(name, contents);
+			if (typeof format === 'object') {
+				callbacks.onError(format.error);
+				return false;
+			}
+			if (isActive()) {
+				keepForDev(devCopy(name, contents));
+				callbacks.onProgress(0);
+				sourceState.stopLog.set(id, loadLog(contents, data, callbacks, { format }));
+			}
+			return true;
+		},
+		fail: callbacks.onError,
+	};
 }
 
 /**
