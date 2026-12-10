@@ -7,9 +7,9 @@ import {
 	notesOrigin,
 	setDashboardLocked,
 	writeDashboardDoc,
-} from '@/dashboards/doc';
+} from '@doglog/dashboards/dashboards/doc';
 import { createPersistedDoc, removeStorage, saveDoc } from '@/lib/persisted-store';
-import { createPane } from '@/panes/layout';
+import { createPane } from '@doglog/dashboards/panes/layout';
 
 export type DashboardDoc = {
 	readonly doc: LoroDoc;

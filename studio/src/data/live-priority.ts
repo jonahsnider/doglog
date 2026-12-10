@@ -1,11 +1,12 @@
+import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { getDashboard, getDashboards, subscribeDashboards } from '@/dashboards/dashboards';
-import { withoutNtPrefix } from '@/data/entry-names';
-import { getEntryKind, isStudioEntry, systemcorePrefix } from '@/data/samples';
+import { withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
+import { isStudioEntry, systemcorePrefix } from '@/data/samples';
 import type { NtClient } from '@/nt/client';
-import { panes } from '@/panes/layout';
+import { panes } from '@doglog/dashboards/panes/layout';
 import { settingsStore } from '@/settings';
 import { tunablesPrefixes, tuningDashboardId } from '@/tuning/tunables';
-import { widgetBindings } from '@/widgets/bindings';
+import { widgetBindings } from '@doglog/dashboards/widgets/bindings';
 
 // The timeline, controller widgets, and tuning panel read these without an explicit binding.
 export const builtInPrefixes = [

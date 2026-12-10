@@ -1,7 +1,7 @@
 import type { Entry } from '@/data/data-store';
 import type { Value } from '@/data/samples';
 import { numberField, structField } from '@/data/struct-fields';
-import { isSpeeds, type Role, swerveRole } from '@/widgets/swerve/roles';
+import { isSpeeds, type Role, swerveRole } from '@doglog/dashboards/widgets/swerve/roles';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 /** A module's speed, `speed` in SwerveModuleState or `velocity` in SwerveModuleVelocity */

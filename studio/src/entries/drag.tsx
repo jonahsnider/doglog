@@ -5,9 +5,9 @@ import { createContext, use, useRef } from 'react';
 import { getVisibleEntry } from '@/data/data-store';
 import type { EntrySection } from '@/entries/sections';
 import { PaneInteractedContext } from '@/panes/pane-interaction';
-import type { EntryDrop } from '@/widgets/bindings';
+import type { EntryDrop } from '@doglog/dashboards/widgets/bindings';
 import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
-import { acceptsDrop, acceptsEntry } from '@/widgets/widget-definition';
+import { acceptsDrop, acceptsEntry } from '@doglog/dashboards/widgets/widget-definition';
 
 export type EntryDragItem = {
 	name: string;

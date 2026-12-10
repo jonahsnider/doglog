@@ -18,7 +18,7 @@ import {
 	publicConnection,
 	holdsTeamSecret,
 	storageConnection,
-} from '../../studio/src/agent/cloud-commands.ts';
+} from '@doglog/dashboards/agent/cloud-commands';
 import { type DashboardCommand, type DashboardCommandName, dashboardCommands } from '../worker/agent/commands';
 import { components, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';

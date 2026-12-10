@@ -30,6 +30,9 @@ Use conventional commits with proper scopes.
   - Patterns shared by every Team 581 app live in the `team581-design` skill from `@team581/astryx-theme`, change those there instead
 - Run `pnpm check:dev` in `studio` to check your changes, it adds a React Doctor scan of changed files to `pnpm check`
   - If React Doctor fails from unstaged changes run a plain `pnpm check`
+- Dashboards, widget definitions, and agent commands that Cloud shares with Studio are in `packages/dashboards`
+  - Keep it free of React, stores, and anything kept on the device, Cloud's Worker loads it
+  - Run `pnpm check` and `pnpm test` in it
 - When finishing a particularly impressive feature, ask if `studio/src/changelog/changelog.ts` should be updated to mention it
 
 ### Testing web app

@@ -1,9 +1,14 @@
 // Studio's Cloud commands, see `@/agent/cloud-commands`. Most run in Cloud as the signed-in member, see `run` in
 // `cloud/convex/mcp.ts`. The ones that need the team secret or this device work like Studio's own pages instead.
 import { ConvexError } from 'convex/values';
-import { AgentError } from '@/agent/agent-error';
-import { type CloudCommandName, holdsTeamSecret, mergeConnection, publicConnection } from '@/agent/cloud-commands';
-import type { Handlers } from '@/agent/commands';
+import { AgentError } from '@doglog/dashboards/agent/agent-error';
+import {
+	type CloudCommandName,
+	holdsTeamSecret,
+	mergeConnection,
+	publicConnection,
+} from '@doglog/dashboards/agent/cloud-commands';
+import type { Handlers } from '@doglog/dashboards/agent/commands';
 import { getRouter } from '@/agent/dashboard-handlers';
 import { isCurrentSecret, linkSecret, teamCodecStore, teamSecretStore } from '@/cloud/team-secret';
 import { saveAgentFile } from '@/data/export-live';

@@ -1,11 +1,11 @@
 import { updateLayout } from '@/dashboards/panes';
 import { getEntry } from '@/data/data-store';
 import { droppedEntryName, droppedGroupNames, type EntryDragData } from '@/entries/drag';
-import { findPane, type PaneNode, setPaneWidget, type Widget } from '@/panes/layout';
-import { addEntries, dropEntry, type EntryDrop, removeBinding } from '@/widgets/bindings';
-import { setWidgetOption, withInitialOptions } from '@/widgets/options';
+import { findPane, type PaneNode, setPaneWidget, type Widget } from '@doglog/dashboards/panes/layout';
+import { addEntries, dropEntry, type EntryDrop, removeBinding } from '@doglog/dashboards/widgets/bindings';
+import { setWidgetOption, withInitialOptions } from '@doglog/dashboards/widgets/options';
 import { defaultWidget, getWidgetType } from '@/widgets/registry';
-import { acceptsDrop } from '@/widgets/widget-definition';
+import { acceptsDrop } from '@doglog/dashboards/widgets/widget-definition';
 
 /**
  * The widget an empty pane shows when `dragged` is dropped on it: the entry's default widget, the same one

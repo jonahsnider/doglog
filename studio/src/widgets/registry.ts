@@ -1,31 +1,31 @@
 import { embedded } from '@/embed/mode';
 import SlidersHorizontalIcon from 'lucide-react/icons/sliders-horizontal';
 import { lazy } from 'react';
-import { createWidget } from '@/widgets/bindings';
+import { createWidget } from '@doglog/dashboards/widgets/bindings';
 import type { Entry } from '@/data/data-store';
-import type { Widget } from '@/panes/layout';
+import type { Widget } from '@doglog/dashboards/panes/layout';
 import { Camera } from '@/widgets/camera/camera';
 import { cameraOptions } from '@/widgets/camera/camera-option';
 import { Console } from '@/widgets/console/console';
 import { Controller } from '@/widgets/controller/controller';
 import { controllerOptions } from '@/widgets/controller/options';
-import { controllerPort, controllerTypeId } from '@/widgets/controller/ports';
-import { widgetDefinitions } from '@/widgets/definitions';
+import { controllerPort, controllerTypeId } from '@doglog/dashboards/widgets/controller/ports';
+import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
 import { withDeviceOptions } from '@/widgets/device-options';
 import { Field } from '@/widgets/field/field';
 import { fieldOptions } from '@/widgets/field/options';
-import { fieldRoles } from '@/widgets/field/roles';
+import { fieldRoles } from '@doglog/dashboards/widgets/field/roles';
 import { Graph } from '@/widgets/graph/graph';
 import { Histogram } from '@/widgets/histogram/histogram';
 import { widgetIcons } from '@/widgets/icons';
 import { robotOptionParts } from '@/widgets/robot/robot-option';
 import { Swerve } from '@/widgets/swerve/swerve';
-import { swerveRoles } from '@/widgets/swerve/roles';
+import { swerveRoles } from '@doglog/dashboards/widgets/swerve/roles';
 import { TableWidget } from '@/widgets/table/table';
 import { Video } from '@/widgets/video/video';
 import { videoOptions } from '@/widgets/video/video-options';
 import { arrayLayouts, inferArrayLayout, isTunable } from '@/tuning/tunables';
-import type { WidgetTypeId } from '@/widgets/widget-info';
+import type { WidgetTypeId } from '@doglog/dashboards/widgets/widget-info';
 import type { WidgetType } from '@/widgets/widget-type';
 
 /** A widget type's definition with its icon, see `@/widgets/definitions` */

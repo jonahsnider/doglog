@@ -1,4 +1,5 @@
 // oxlint-disable max-lines -- One connection's topics, values, schemas, and status are handled together
+import { getEntryKind, protobufMessage } from '@doglog/dashboards/data/entry-kind';
 import { ProtobufRegistry } from 'wpilib-protobuf';
 import { StructRegistry } from 'wpilib-struct';
 import { clearCameraStreams, updateCameraStreams } from '@/data/camera-streams';
@@ -7,15 +8,7 @@ import { type Entry, liveTime, parseMetadata } from '@/data/data-store';
 import { setLiveConnection } from '@/data/live-connection';
 import { prioritizeLiveTopics } from '@/data/live-priority';
 import type { LiveRecording } from '@/data/recording';
-import {
-	getEntryKind,
-	isSchemaEntry,
-	isStudioEntry,
-	normalizeEntryName,
-	protobufMessage,
-	systemcorePrefix,
-	type Value,
-} from '@/data/samples';
+import { isSchemaEntry, isStudioEntry, normalizeEntryName, systemcorePrefix, type Value } from '@/data/samples';
 import type { NtClient, NtValue } from '@/nt/client';
 
 /**

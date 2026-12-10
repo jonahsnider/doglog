@@ -4,7 +4,7 @@
 import { embedded } from '@/embed/mode';
 import { createAtom } from '@tanstack/store';
 import { get, set } from 'idb-keyval';
-import type { DeviceNames } from '@/three/project-schema';
+import type { DeviceNames } from '@doglog/dashboards/three/project-schema';
 
 export type RobotDevices = { readonly robot: string; readonly devices: DeviceNames };
 

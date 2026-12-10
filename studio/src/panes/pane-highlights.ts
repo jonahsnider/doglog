@@ -1,6 +1,6 @@
 import { easing } from '@/lib/motion';
-import type { PaneNode } from '@/panes/layout';
-import { childSizes } from '@/panes/split-sizes';
+import type { PaneNode } from '@doglog/dashboards/panes/layout';
+import { childSizes } from '@doglog/dashboards/panes/split-sizes';
 
 /** Where a pane is in its dashboard, as shares of the dashboard's width and height */
 type Rect = { x: number; y: number; width: number; height: number };

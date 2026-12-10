@@ -6,8 +6,8 @@ import { DataSet } from '@/data/data-set';
 import { setActiveData } from '@/data/data-store';
 import { groupEntries } from '@/entries/edited-widget';
 import { buildEntryTree, entryTreeView } from '@/entries/tree';
-import { createPane, findPane, paneIds, splitPane } from '@/panes/layout';
-import { createWidget, widgetBindings } from '@/widgets/bindings';
+import { createPane, findPane, paneIds, splitPane } from '@doglog/dashboards/panes/layout';
+import { createWidget, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { getWidgetType } from '@/widgets/registry';
 
 test.for(['column', 'row'] as const)(

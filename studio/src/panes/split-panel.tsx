@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { useLayoutEffect, useRef } from 'react';
 import { Panel, type PanelProps } from 'react-resizable-panels';
-import type { SplitDirection } from '@/panes/layout';
+import type { SplitDirection } from '@doglog/dashboards/panes/layout';
 import { dividerSize } from '@/panes/pane-size';
 
 /** How a child of a split takes part in its animation, see `SplitView` */

@@ -2,7 +2,7 @@ import { type Draggable, PointerActivationConstraints } from '@dnd-kit/dom';
 import { KeyboardSensor, PointerSensor, useDraggable, useDroppable } from '@dnd-kit/react';
 import { useVideoExport } from '@/desktop/video-export';
 import type { SidebarTarget } from '@/dashboards/dashboards';
-import type { Pane, PaneSide } from '@/panes/layout';
+import type { Pane, PaneSide } from '@doglog/dashboards/panes/layout';
 
 /** Drag type of panes, dragged by their header */
 export const paneDragType = 'pane';

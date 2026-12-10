@@ -9,10 +9,10 @@ import { closeLive, disconnect as disconnectSource, getSources } from '@/data/so
 import { sourceState, updateSources } from '@/data/source-store';
 import { adoptLive } from '@/data/source-transfer';
 import type { NtClient, NtListener, NtLivePriority, NtSubscribeOptions } from '@/nt/client';
-import { createPane } from '@/panes/layout';
+import { createPane } from '@doglog/dashboards/panes/layout';
 import { settingsStore, updateSettings } from '@/settings';
 import { getTimeline, seek } from '@/timeline/timeline';
-import { createWidget, setBoundEntries } from '@/widgets/bindings';
+import { createWidget, setBoundEntries } from '@doglog/dashboards/widgets/bindings';
 import { getViewRange, resetView, zoomTime } from '@/widgets/graph/view';
 import { getWidgetType } from '@/widgets/registry';
 

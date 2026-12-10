@@ -11,7 +11,7 @@ import { EditorGizmo } from '@/robot-editor/gizmo';
 import { MotionPreview } from '@/robot-editor/motion-preview';
 import { hovered, NodeHighlight, selected } from '@/robot-editor/node-highlight';
 import { movePivot } from '@/robot-editor/part-edits';
-import type { RobotJson } from '@/three/project-schema';
+import type { RobotJson } from '@doglog/dashboards/three/project-schema';
 import { isMesh } from '@/three/robot-loading';
 import { useThemeColor } from '@/three/theme';
 import { isOverViewCube } from '@/three/view-cube-pointer';

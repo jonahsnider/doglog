@@ -5,8 +5,8 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import * as z from 'zod';
 import type { Entry } from '@/data/data-store';
 import { structField } from '@/data/struct-fields';
-import { inferAngleUnit, inferUnit, isLength, toRadians } from '@/data/units';
-import { type NodeReference, referencesOf } from '@/three/node-tree';
+import { inferAngleUnit, inferUnit, isLength, toRadians } from '@doglog/dashboards/data/units';
+import { type NodeReference, referencesOf } from '@doglog/dashboards/three/node-tree';
 import {
 	angleUnits,
 	type DeviceNames,
@@ -19,7 +19,7 @@ import {
 	type RobotDimensions,
 	type TransformAxis,
 	transformAxes,
-} from '@/three/project-schema';
+} from '@doglog/dashboards/three/project-schema';
 import { poseMatrix, type Transform, transformMatrix } from '@/three/poses';
 
 /**

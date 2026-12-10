@@ -4,7 +4,7 @@ import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import * as stylex from '@stylexjs/stylex';
 import { type RefObject, use, useEffect, useRef, useState } from 'react';
 import { WidgetBindingsContext } from '@/entries/drag';
-import { chartCount } from '@/theme/choices';
+import { chartCount } from '@doglog/dashboards/theme/choices';
 import { seriesColor } from '@/widgets/series-color';
 import type { LegendItem } from '@/widgets/legend/legend';
 import type { WidgetBinding } from '@/widgets/widget-type';

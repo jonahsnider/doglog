@@ -15,11 +15,11 @@ import { setComputedEntry } from '@/dashboards/computed';
 import { type Entry, useDataVersion, useVisibleEntries } from '@/data/data-store';
 import { FormulaEntries } from '@/computed/formula-entries';
 import { useMobileLayout } from '@/lib/mobile-layout';
-import { createPane } from '@/panes/layout';
+import { createPane } from '@doglog/dashboards/panes/layout';
 import { getCursorTime } from '@/timeline/timeline';
 import type { ComputedEntry } from '@/data/computed-entry';
 import type { ComputedCheck } from '@/computed/check';
-import { resolveBindings } from '@/widgets/bindings';
+import { resolveBindings } from '@doglog/dashboards/widgets/bindings';
 import { getWidgetType } from '@/widgets/registry';
 
 const styles = stylex.create({

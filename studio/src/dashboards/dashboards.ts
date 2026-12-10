@@ -11,9 +11,9 @@ import {
 	setDashboardLocked,
 	writeDashboardDoc,
 	writeSharing,
-} from '@/dashboards/doc';
+} from '@doglog/dashboards/dashboards/doc';
 import { type DashboardDoc, deleteDashboardDoc, loadDashboardDoc } from '@/dashboards/saved-doc';
-import { changesLockedParts, DashboardLockedError } from '@/dashboards/lock';
+import { changesLockedParts, DashboardLockedError } from '@doglog/dashboards/dashboards/lock';
 import { cloudSessionStore, currentCloudScope, isCloudScope, requireCloud } from '@/cloud/session';
 import {
 	collapsedFoldersStore,
@@ -34,10 +34,10 @@ import { allowsLayout, isUnlisted } from '@/dashboards/unlisted';
 import { embedded } from '@/embed/mode';
 import { canEditDashboards } from '@/embed/options';
 import { createPersistedAtom } from '@/lib/persisted-store';
-import { createId } from '@/lib/random-id';
+import { createId } from '@doglog/dashboards/lib/random-id';
 import { focusedPanesStore, focusPane, zoomedPanesStore, zoomPane } from '@/dashboards/pane-state';
-import { type PaneNode, paneIds } from '@/panes/layout';
-import { restoreLayout, snapshotLayout } from '@/panes/layout-snapshot';
+import { type PaneNode, paneIds } from '@doglog/dashboards/panes/layout';
+import { restoreLayout, snapshotLayout } from '@doglog/dashboards/panes/layout-snapshot';
 import { settingsStore } from '@/settings';
 
 export type Dashboard = DashboardContents & {

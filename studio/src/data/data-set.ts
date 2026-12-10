@@ -1,4 +1,5 @@
 // oxlint-disable max-lines -- Moving and copying data sets for other windows is kept with the data they change
+import { formulaType, getEntryKind, protobufMessage } from '@doglog/dashboards/data/entry-kind';
 import type { ProtobufValue } from 'wpilog-parser';
 import type { StructDeclaration } from 'wpilib-struct';
 import { structFieldUnit } from '@team581/log-formula';
@@ -8,10 +9,7 @@ import { type FieldKey, FieldEntry, protobufFieldType, structFieldType } from '@
 import {
 	createSamples,
 	formulaProperty,
-	formulaType,
 	fromTransfer,
-	getEntryKind,
-	protobufMessage,
 	type Samples,
 	type SamplesTransfer,
 	trimOldest,

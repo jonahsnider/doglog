@@ -1,7 +1,7 @@
 import { getLastRobot, rememberRobot } from '@/three/robot-projects';
 import { RobotChoices, RobotCommands } from '@/widgets/robot/robot-option-menu';
 import type { WidgetOption } from '@/widgets/widget-type';
-import { widgetOptions } from '@/widgets/widget-info';
+import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
 
 /** The robot drawn without a model */
 export const defaultRobot = widgetOptions.robot.robot.default;

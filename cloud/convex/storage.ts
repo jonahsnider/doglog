@@ -1,7 +1,7 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 import { type Source, track } from './analytics';
-import { storageConnection } from '../../studio/src/agent/cloud-commands.ts';
+import { storageConnection } from '@doglog/dashboards/agent/cloud-commands';
 import type { Doc, Id } from './_generated/dataModel';
 import {
 	type DatabaseReader,

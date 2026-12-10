@@ -20,7 +20,7 @@ import {
 	themes,
 	type VisualizationPalette,
 	visualizationPalettes,
-} from '@/theme/choices';
+} from '@doglog/dashboards/theme/choices';
 import { seriesPaletteColors } from '@/theme/series-palette';
 import { colorsTeamNumberStore } from '@/theme/team-colors';
 import { defaultCustomColor, themePreviewColors } from '@/theme/theme-color';

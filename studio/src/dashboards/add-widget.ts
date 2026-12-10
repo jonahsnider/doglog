@@ -1,5 +1,5 @@
 // Kept apart from `@/dashboards/panes` since it needs the widget registry, which imports widgets that import that module
-import { addEntries, widgetBindings } from '@/widgets/bindings';
+import { addEntries, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { getFocusedPane, splitDirectionFor, updateDashboardEntries } from '@/dashboards/panes';
 import {
 	canSplitPane,
@@ -10,10 +10,10 @@ import {
 	type SplitDirection,
 	splitPane,
 	type Widget,
-} from '@/panes/layout';
+} from '@doglog/dashboards/panes/layout';
 import { getWidgetType } from '@/widgets/registry';
-import { optionValues, withInitialOptions } from '@/widgets/options';
-import { bindsEntries } from '@/widgets/widget-definition';
+import { optionValues, withInitialOptions } from '@doglog/dashboards/widgets/options';
+import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
 
 /**
  * Add a widget's entries to a widget of the same type (preferring the focused pane), show the widget in the focused pane

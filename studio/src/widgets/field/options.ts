@@ -2,14 +2,14 @@ import { getEntry } from '@/data/data-store';
 import { getSource } from '@/data/source-store';
 import { getSourceYear } from '@/timeline/shifts';
 import { getLastRobot } from '@/three/robot-projects';
-import { panes, type PaneNode } from '@/panes/layout';
-import { widgetBindings } from '@/widgets/bindings';
+import { panes, type PaneNode } from '@doglog/dashboards/panes/layout';
+import { widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { orientedField, wpilibCoordinates, xAxisAngle } from '@/widgets/field/geometry';
-import { widgetDefinitions } from '@/widgets/definitions';
+import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
 import { withDeviceOptions } from '@/widgets/device-options';
 import { fieldSeason } from '@/widgets/field/seasons';
-import { optionValues } from '@/widgets/options';
-import type { WidgetTypeId } from '@/widgets/widget-info';
+import { optionValues } from '@doglog/dashboards/widgets/options';
+import type { WidgetTypeId } from '@doglog/dashboards/widgets/widget-info';
 
 /**
  * Where robots publish their WPILib version: WPILib's NetworkTables topic, and AdvantageKit's system stats (27.0.0-alpha-7

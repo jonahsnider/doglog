@@ -1,6 +1,7 @@
+import { protobufMessage } from '@doglog/dashboards/data/entry-kind';
 import { go, type KeysResult } from 'fuzzysort';
 import { FieldEntry } from '@/data/field-entry';
-import { formatEntryType, protobufMessage } from '@/data/samples';
+import { formatEntryType } from '@/data/samples';
 import type { EntryTreeNode } from '@/entries/tree';
 
 type SearchableEntry = {

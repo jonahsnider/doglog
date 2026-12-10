@@ -16,10 +16,10 @@ import SettingsIcon from 'lucide-react/icons/settings';
 import { useSelector } from '@tanstack/react-store';
 import { type ReactNode, useId, useState } from 'react';
 import { useMobileLayout } from '@/lib/mobile-layout';
-import type { Widget } from '@/panes/layout';
+import type { Widget } from '@doglog/dashboards/panes/layout';
 import { paneIconSize } from '@/panes/pane-button';
 import { widgetOptionsPane } from '@/panes/widget-options-handle';
-import { inferredOption, optionValues, pickedOption } from '@/widgets/options';
+import { inferredOption, optionValues, pickedOption } from '@doglog/dashboards/widgets/options';
 import type { OptionMenu, WidgetBinding, WidgetOption, WidgetType } from '@/widgets/widget-type';
 
 /** The Auto choice's value in the controls, no choice has an empty ID */

@@ -7,7 +7,7 @@ import { save } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { toastManager } from '@/components/toast';
 import { type Dashboard, getDashboard } from '@/dashboards/dashboards';
-import { dashboardName } from '@/dashboards/label';
+import { dashboardName } from '@doglog/dashboards/dashboards/label';
 import { flushData, getTimeRange, replayLiveHistory } from '@/data/data-store';
 import { getSource, type Source, subscribeSource } from '@/data/source';
 import { canCaptureDashboard, dashboardCaptureTarget, saveVideo } from '@/desktop/capture';

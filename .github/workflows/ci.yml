@@ -155,6 +155,32 @@ jobs:
           - name: Build
             run: vp pack
 
+  dashboards:
+    name: dashboards
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: packages/dashboards
+
+    steps:
+      - name: Checkout Git repository
+        uses: actions/checkout@v7.0.1
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          version-file: packages/dashboards/package.json
+          cache: true
+          cache-save: false
+      - parallel:
+          - name: Lint, format, and type check
+            run: vp check
+          - name: Test
+            run: vp test run
+
   docs:
     name: Build docs
 

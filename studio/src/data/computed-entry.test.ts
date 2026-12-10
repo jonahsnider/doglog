@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vite-plus/test';
 import { parseStructSpecification } from 'wpilog-parser';
 import { ComputedEntry } from '@/data/computed-entry';
 import { DataSet } from '@/data/data-set';
-import type { EntryKind } from '@/data/entry-kind';
+import type { EntryKind } from '@doglog/dashboards/data/entry-kind';
 import { createSamples, formulaProperty, type Samples, type Value } from '@/data/samples';
 import { readPose } from '@/widgets/field/data';
 

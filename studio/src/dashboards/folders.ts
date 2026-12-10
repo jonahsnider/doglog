@@ -6,7 +6,7 @@ import { createAtom } from '@tanstack/store';
 import type { LoroDoc, LoroTree, LoroTreeNode } from 'loro-crdt';
 import * as z from 'zod';
 import { createPersistedAtom, createPersistedDoc, removeStorage, saveDoc } from '@/lib/persisted-store';
-import { createId } from '@/lib/random-id';
+import { createId } from '@doglog/dashboards/lib/random-id';
 
 /** A folder in the sidebar. `scope` is the tree it's in, `undefined` for folders only on this device. */
 /** `color` is a chart series color's index, so each viewer sees it in their palette */

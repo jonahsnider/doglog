@@ -5,11 +5,11 @@ import type { Entry } from '@/data/data-store';
 import type { EntryDragItem } from '@/entries/drag';
 import { stopEditing, useEditing } from '@/entries/editing';
 import type { EntryTreeNode } from '@/entries/tree';
-import { findPane } from '@/panes/layout';
-import { addEntries, setBoundEntries, widgetBindings } from '@/widgets/bindings';
+import { findPane } from '@doglog/dashboards/panes/layout';
+import { addEntries, setBoundEntries, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { getWidgetType } from '@/widgets/registry';
 import type { WidgetType } from '@/widgets/widget-type';
-import { bindsEntries } from '@/widgets/widget-definition';
+import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
 
 /** The widget whose entries the entry browser is editing, see `startEditing()` */
 export type EditedWidget = {

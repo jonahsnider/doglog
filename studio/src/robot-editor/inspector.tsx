@@ -17,7 +17,7 @@ import {
 import { MountSection } from '@/robot-editor/mount-section';
 import { centerModelOn, isCenteredOn, isSizeOf, measuredFrom, setDimensionsFrom } from '@/robot-editor/robot-measures';
 import { NodesInspector, PartInspector } from '@/robot-editor/part-inspector';
-import { defaultRobotDimensions, namedParts, type RobotJson } from '@/three/project-schema';
+import { defaultRobotDimensions, namedParts, type RobotJson } from '@doglog/dashboards/three/project-schema';
 
 const styles = stylex.create({
 	inspector: { minHeight: 0, overflowY: 'auto' },

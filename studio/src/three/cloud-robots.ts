@@ -7,7 +7,7 @@ import { parse } from 'jsonc-parser';
 import { uint8ArrayToHex } from 'uint8array-extras';
 import * as z from 'zod';
 import { embedded } from '@/embed/mode';
-import { createId } from '@/lib/random-id';
+import { createId } from '@doglog/dashboards/lib/random-id';
 import { joinPath, reachableFromWeb } from '@/storage/connection';
 import { teamStorageStore } from '@/storage/team-storage';
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { parseUnit } from '@/data/units';
+import { parseUnit } from '@doglog/dashboards/data/units';
 import { evaluateExpression, roundNumber } from '@/tuning/expression';
 
 test.each([

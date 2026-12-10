@@ -1,15 +1,8 @@
 import type { ProtobufValue } from 'wpilog-parser';
 import type { StructDeclaration, StructPayload } from 'wpilib-struct';
 import type { Entry } from '@/data/data-store';
-import type { EntryKind } from '@/data/entry-kind';
-import {
-	createSamples,
-	getEntryKind,
-	NumberArraySamples,
-	protobufMessageField,
-	type Samples,
-	type Value,
-} from '@/data/samples';
+import { type EntryKind, getEntryKind, protobufMessageField } from '@doglog/dashboards/data/entry-kind';
+import { createSamples, NumberArraySamples, type Samples, type Value } from '@/data/samples';
 
 /** Index of an array element or name of a struct field */
 export type FieldKey = number | string;

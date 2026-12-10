@@ -17,7 +17,7 @@ import {
 	type SourceTransfer,
 	transferSource,
 } from '@/data/source-transfer';
-import { createId } from '@/lib/random-id';
+import { createId } from '@doglog/dashboards/lib/random-id';
 import { getTimeline, goLive, seek } from '@/timeline/timeline';
 
 type Playback = ReturnType<typeof getTimeline>['playback'];

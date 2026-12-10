@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import type { Mechanism } from '@/data/mechanism';
-import type { MechanismPlane } from '@/widgets/robot/roles';
+import type { MechanismPlane } from '@doglog/dashboards/widgets/robot/roles';
 
 const x = new Vector3(1, 0, 0);
 const y = new Vector3(0, 1, 0);

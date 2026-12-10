@@ -7,7 +7,7 @@
 import type { ConvexReactClient } from 'convex/react';
 import { LoroDoc } from 'loro-crdt';
 import { getDoc, getSharing, idsStore, subscribeDashboards } from '@/dashboards/dashboards';
-import { readSharing } from '@/dashboards/doc';
+import { readSharing } from '@doglog/dashboards/dashboards/doc';
 import { saveDashboardDoc } from '@/dashboards/saved-doc';
 import { getTreeDoc, resetTree, saveTree, treeSyncId } from '@/dashboards/folders';
 import { api } from '../../../cloud/convex/_generated/api.js';

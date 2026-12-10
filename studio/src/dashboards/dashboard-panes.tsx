@@ -12,7 +12,7 @@ import { useMinWindowSize } from '@/desktop/window-size';
 import { useSize } from '@/hooks/use-size';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { PaneNodeView } from '@/panes/docked-panes';
-import { panes } from '@/panes/layout';
+import { panes } from '@doglog/dashboards/panes/layout';
 import { usePaneHosts } from '@/panes/pane-hosts';
 import { PanePortal } from '@/panes/pane-slot';
 import { minPaneSizeIn } from '@/panes/pane-size';

@@ -48,18 +48,24 @@ import {
 	restorableBindings,
 	restoreBinding,
 	widgetBindings,
-} from '@/widgets/bindings';
+} from '@doglog/dashboards/widgets/bindings';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { usePaneDrag } from '@/panes/drag';
 import { usePaneSwipeArea } from '@/panes/pane-swipe';
 import { bindingMenuItems } from '@/panes/binding-menu';
 import { widgetMenuItems } from '@/panes/widget-menu';
-import { firstPane, type Pane, type PaneNode, setPaneWidget, type SplitDirection } from '@/panes/layout';
+import {
+	firstPane,
+	type Pane,
+	type PaneNode,
+	setPaneWidget,
+	type SplitDirection,
+} from '@doglog/dashboards/panes/layout';
 import { getWidgetType, widgetTypes } from '@/widgets/registry';
 import { PanePresence } from '@/sharing/presence-avatars';
-import { initialOptions, optionValues } from '@/widgets/options';
+import { initialOptions, optionValues } from '@doglog/dashboards/widgets/options';
 import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
-import { bindsEntries, type OptionValues, widgetTitle } from '@/widgets/widget-definition';
+import { bindsEntries, type OptionValues, widgetTitle } from '@doglog/dashboards/widgets/widget-definition';
 import './pane-view.css';
 
 export type PaneNodeProps = {

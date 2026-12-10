@@ -16,7 +16,7 @@ import {
 	wcagLuminance,
 } from 'culori/fn';
 import { statusSeeds, team581Palette, team581Seeds } from '@team581/astryx-theme/colors';
-import { defaultThemePreset, type ThemePreset, type VisualizationPalette } from '@/theme/choices';
+import { defaultThemePreset, type ThemePreset, type VisualizationPalette } from '@doglog/dashboards/theme/choices';
 import { seriesPaletteVariables, shade } from '@/theme/series-palette';
 
 /** The DogLog preset's maroon accent, Team 581's */

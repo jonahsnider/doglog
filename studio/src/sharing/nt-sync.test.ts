@@ -8,7 +8,7 @@ import { type WebSocket, WebSocketServer } from 'ws';
 import * as z from 'zod';
 import { cloudAccountStore } from '@/cloud/session';
 import { createDashboard, updateDashboard } from '@/dashboards/dashboards';
-import { readDashboardDoc } from '@/dashboards/doc';
+import { readDashboardDoc } from '@doglog/dashboards/dashboards/doc';
 import { shareDashboards } from '@/dashboards/sharing';
 import { openLocalNt } from '@/nt/local';
 import type { NtClient } from '@/nt/client';

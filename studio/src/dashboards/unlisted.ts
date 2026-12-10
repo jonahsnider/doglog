@@ -1,4 +1,4 @@
-import type { PaneNode } from '@/panes/layout';
+import type { PaneNode } from '@doglog/dashboards/panes/layout';
 
 /** Dashboards that aren't in the sidebar, ex. the Tuning page's, with the layouts they allow */
 const unlisted = new Map<string, (layout: PaneNode) => boolean>();

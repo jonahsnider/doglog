@@ -1,7 +1,8 @@
+import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { expect, test } from 'vite-plus/test';
 import type { Entry } from '@/data/data-store';
 import { mechanismLayout, readMechanism } from '@/data/mechanism';
-import { createSamples, getEntryKind, type Value } from '@/data/samples';
+import { createSamples, type Value } from '@/data/samples';
 
 function entry(name: string, type: string, value: Value, time = 0): Entry {
 	const samples = createSamples(getEntryKind(type));

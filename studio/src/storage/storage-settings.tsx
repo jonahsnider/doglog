@@ -46,7 +46,7 @@ import {
 	reachableFromWeb,
 	s3Presets,
 } from '@/storage/connection';
-import { s3Providers } from '@/agent/cloud-commands';
+import { s3Providers } from '@doglog/dashboards/agent/cloud-commands';
 import { ProviderIcon } from '@/storage/provider-icon';
 import { storageDialogStore, useTeamStorage } from '@/storage/team-storage';
 import { type CloudRuns, type ListedFile, useCloudRuns } from '@/storage/cloud-runs';

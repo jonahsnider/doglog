@@ -25,14 +25,19 @@ import {
 	setFolderColor,
 	setFoldersClosed,
 } from '@/dashboards/folders';
-import { type DashboardSharing, copyNotesAndComputed, readSharing, writeSharing } from '@/dashboards/doc';
+import {
+	type DashboardSharing,
+	copyNotesAndComputed,
+	readSharing,
+	writeSharing,
+} from '@doglog/dashboards/dashboards/doc';
 import { deleteDashboardDoc, saveDashboardDoc } from '@/dashboards/saved-doc';
 import { cloudReadyStore, currentCloudScope, isCloudScope, requireCloud } from '@/cloud/session';
 import { toastManager } from '@/components/toast';
 import { focusPane, zoomPane } from '@/dashboards/pane-state';
 import { sharingScope } from '@/dashboards/scope';
 import { canEditDashboards } from '@/embed/options';
-import { createId } from '@/lib/random-id';
+import { createId } from '@doglog/dashboards/lib/random-id';
 
 /** How long a deleted shared dashboard is kept, so devices that weren't connected when it was deleted find out */
 const deletedLifetime = 30 * 24 * 60 * 60 * 1000;

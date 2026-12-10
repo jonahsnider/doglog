@@ -1,6 +1,7 @@
+import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { parseHoot as readHoot } from 'hoot-parser';
 import type { OnRecord, ParsedLog } from '@/data/parse-log';
-import { createSamples, getEntryKind, isSchemaEntry, isStudioEntry, normalizeEntryName } from '@/data/samples';
+import { createSamples, isSchemaEntry, isStudioEntry, normalizeEntryName } from '@/data/samples';
 
 /** Collect decoded HOOT records into Studio entries. */
 export function parseHoot(bytes: Uint8Array, onProgress: (progress: number) => void, onRecord?: OnRecord): ParsedLog {

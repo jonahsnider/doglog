@@ -5,9 +5,9 @@ import { readPose } from '@/widgets/field/data';
 import { fieldRobot } from '@/widgets/field/robots';
 import { bindingColor } from '@/widgets/series-color';
 import { Connections, Markers, Path, Robot, Shapes } from '@/widgets/field/shapes';
-import { widgetRoles } from '@/widgets/widget-info';
-import type { RoleOption } from '@/widgets/widget-definition';
-import type { FieldRoleId } from '@/widgets/field/roles';
+import { widgetRoles } from '@doglog/dashboards/widgets/widget-info';
+import type { RoleOption } from '@doglog/dashboards/widgets/widget-definition';
+import type { FieldRoleId } from '@doglog/dashboards/widgets/field/roles';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 /** `robot` is the robot a robot or ghost is drawn the size of, see `fieldRobot()` */

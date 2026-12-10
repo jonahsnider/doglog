@@ -12,7 +12,7 @@ import { EditorRobot, LoadingModel } from '@/robot-editor/editor-scene';
 import { toolAtom } from '@/robot-editor/editor-state';
 import { sceneMenu } from '@/robot-editor/node-actions';
 import { StageToolbar } from '@/robot-editor/stage-toolbar';
-import type { RobotJson } from '@/three/project-schema';
+import type { RobotJson } from '@doglog/dashboards/three/project-schema';
 import { Scene3d, type Scene3dHandle } from '@/three/scene';
 
 const styles = stylex.create({

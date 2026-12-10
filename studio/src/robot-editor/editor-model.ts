@@ -3,8 +3,8 @@ import type { Matrix4, Mesh, Object3D } from 'three';
 import { ModelMerger } from '@/three/merge-model';
 import { findNode, type ModelNode, modelNodes } from '@/three/model-nodes';
 import type { Selection } from '@/robot-editor/editor-state';
-import { type NodeReference, referencesOf } from '@/three/node-tree';
-import type { PartJson, RobotJson } from '@/three/project-schema';
+import { type NodeReference, referencesOf } from '@doglog/dashboards/three/node-tree';
+import type { PartJson, RobotJson } from '@doglog/dashboards/three/project-schema';
 import { isMesh } from '@/three/robot-loading';
 
 export type EditorNode = ModelNode & {

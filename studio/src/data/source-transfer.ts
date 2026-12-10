@@ -16,7 +16,7 @@ import {
 	sourceState,
 	updateSources,
 } from '@/data/source-store';
-import { createId } from '@/lib/random-id';
+import { createId } from '@doglog/dashboards/lib/random-id';
 
 /** A source copied to move it to another window, see `@/desktop/source-windows` */
 export type SourceTransfer =

@@ -14,6 +14,7 @@
 	"dependencies": {
 		"@convex-dev/auth": "2.1.0",
 		"@convex-dev/mcp": "0.1.0-alpha.7",
+		"@doglog/dashboards": "workspace:*",
 		"@hono/zod-openapi": "1.6.4",
 		"@posthog/convex": "3.0.0",
 		"aws4fetch": "1.0.20",

@@ -1,11 +1,11 @@
 import { cameraNames, cameraStreams } from '@/data/camera-streams';
 import { getSource } from '@/data/source-store';
-import { panes } from '@/panes/layout';
+import { panes } from '@doglog/dashboards/panes/layout';
 import { CameraOptionControl } from '@/widgets/camera/options';
-import { widgetDefinitions } from '@/widgets/definitions';
+import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
 import { withDeviceOptions } from '@/widgets/device-options';
-import { pickedOption } from '@/widgets/options';
-import { widgetOptions } from '@/widgets/widget-info';
+import { pickedOption } from '@doglog/dashboards/widgets/options';
+import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
 
 const option = widgetOptions.camera.camera;
 

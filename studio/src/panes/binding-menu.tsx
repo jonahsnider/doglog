@@ -5,8 +5,8 @@ import { updateLayout } from '@/dashboards/panes';
 import { getSources, sourceList } from '@/data/source';
 import { sourceLabels } from '@/sidebar/source-labels';
 import { widgetDestinationItems } from '@/entries/entry-menu';
-import type { Pane } from '@/panes/layout';
-import { chartCount } from '@/theme/choices';
+import type { Pane } from '@doglog/dashboards/panes/layout';
+import { chartCount } from '@doglog/dashboards/theme/choices';
 import { getRobotProjects, rememberRobot } from '@/three/robot-projects';
 import {
 	bindingLabel,
@@ -15,11 +15,11 @@ import {
 	setBindingPick,
 	setBindingRole,
 	widgetBindings,
-} from '@/widgets/bindings';
+} from '@doglog/dashboards/widgets/bindings';
 import { connectionBetween } from '@/widgets/legend/connections';
 import { seriesColor } from '@/widgets/series-color';
 import { pinName } from '@/widgets/source-entries';
-import { widgetOptions } from '@/widgets/widget-info';
+import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 const styles = stylex.create({

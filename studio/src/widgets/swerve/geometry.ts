@@ -1,5 +1,5 @@
 // Robot-frame geometry shared by the swerve widget and its shapes
-import type { RobotDimensions } from '@/three/project-schema';
+import type { RobotDimensions } from '@doglog/dashboards/three/project-schema';
 
 export const strokeWidth = 0.025;
 export const headSize = 0.08;

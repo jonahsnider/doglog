@@ -1,6 +1,6 @@
 // Agent commands for panes and bindings, through the same functions the user's edits use, so they're undoable, saved,
 // and shared
-import type { Handlers } from '@/agent/commands';
+import type { Handlers } from '@doglog/dashboards/agent/commands';
 import { describeDashboard, requireDashboard } from '@/agent/dashboard-handlers';
 import {
 	checkPaneMove,
@@ -10,7 +10,7 @@ import {
 	requirePane,
 	updateBindingEdit,
 	updatePaneEdit,
-} from '@/agent/layout-edits';
+} from '@doglog/dashboards/agent/layout-edits';
 import { updateDashboard } from '@/dashboards/dashboards';
 import { closeDashboardPane, moveDashboardPane, splitDirectionFor, updateLayout } from '@/dashboards/panes';
 import { flushData, getEntry } from '@/data/data-store';

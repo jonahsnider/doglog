@@ -5,8 +5,8 @@ import { editRobot, selectionAtom } from '@/robot-editor/editor-state';
 import { InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields';
 import { removeFromPart } from '@/robot-editor/node-actions';
 import { setPartExclusions, setPartNodes } from '@/robot-editor/part-edits';
-import { type NodeReference, referencesOf } from '@/three/node-tree';
-import type { NamedPartJson } from '@/three/project-schema';
+import { type NodeReference, referencesOf } from '@doglog/dashboards/three/node-tree';
+import type { NamedPartJson } from '@doglog/dashboards/three/project-schema';
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 

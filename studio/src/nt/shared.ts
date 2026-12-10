@@ -1,4 +1,4 @@
-import { createId } from '@/lib/random-id';
+import { createId } from '@doglog/dashboards/lib/random-id';
 import type { NtClient, NtListener } from '@/nt/client';
 import type { NtWorkerEvent, NtWorkerRequest } from '@/nt/nt-worker';
 

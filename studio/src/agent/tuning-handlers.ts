@@ -1,6 +1,6 @@
 // Tuning commands, which change values on the robot like the Tuning page, see the agent-control spec's tuning
-import { AgentError } from '@/agent/agent-error';
-import type { Handlers } from '@/agent/commands';
+import { AgentError } from '@doglog/dashboards/agent/agent-error';
+import type { Handlers } from '@doglog/dashboards/agent/commands';
 import { flushData } from '@/data/data-store';
 import { getSources } from '@/data/source';
 import { sourceData } from '@/data/source-store';

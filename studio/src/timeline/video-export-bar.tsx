@@ -17,10 +17,10 @@ import { formatTime, togglePlayback, useVideoRange, useTimeline } from '@/timeli
 import { ThemedProgressBar } from '@/timeline/themed-progress-bar';
 import { TimeField } from '@/timeline/time-field';
 import { useDashboards } from '@/dashboards/dashboards';
-import { panes, type PaneNode } from '@/panes/layout';
-import { pickedOption } from '@/widgets/options';
+import { panes, type PaneNode } from '@doglog/dashboards/panes/layout';
+import { pickedOption } from '@doglog/dashboards/widgets/options';
 import { parseVideo } from '@/widgets/video/source';
-import { widgetOptions } from '@/widgets/widget-info';
+import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
 
 const styles = stylex.create({
 	toolbar: {

@@ -15,7 +15,7 @@ import {
 	Vector3,
 } from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { defaultRobotDimensions, type RobotDimensions } from '@/three/project-schema';
+import { defaultRobotDimensions, type RobotDimensions } from '@doglog/dashboards/three/project-schema';
 import { useThemeColor } from '@/three/theme';
 
 // A swerve drivebase in the style of KrayonCAD's swerve drive: a rounded bumper, box tube frame rails, a bellypan,

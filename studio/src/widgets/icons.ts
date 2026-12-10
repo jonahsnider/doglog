@@ -10,7 +10,7 @@ import TerminalIcon from 'lucide-react/icons/terminal';
 import type { ComponentType, SVGProps } from 'react';
 import CompetitionFieldIcon from '@/widgets/field/competition-field.svg?react';
 import SwerveDriveIcon from '@/widgets/swerve/swerve-drive.svg?react';
-import type { WidgetTypeId } from '@/widgets/widget-info';
+import type { WidgetTypeId } from '@doglog/dashboards/widgets/widget-info';
 
 /** Each widget type's icon, a Lucide icon or a single color SVG imported with `?react`. */
 export const widgetIcons: Record<WidgetTypeId, ComponentType<SVGProps<SVGSVGElement>>> = {

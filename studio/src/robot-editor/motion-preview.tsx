@@ -5,7 +5,7 @@ import { type RefObject, useEffect, useRef } from 'react';
 import type { Group, Matrix4 } from 'three';
 import { playingAtom } from '@/robot-editor/editor-state';
 import { sweptPoses } from '@/robot-editor/motion';
-import { namedParts, type RobotJson } from '@/three/project-schema';
+import { namedParts, type RobotJson } from '@doglog/dashboards/three/project-schema';
 import { placeRobotParts, robotParts } from '@/three/robot-config';
 
 /** `groups` are each part's group, which are put back on their `placements` when the preview stops */

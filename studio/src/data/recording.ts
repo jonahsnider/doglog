@@ -4,7 +4,7 @@ import { toastManager } from '@/components/toast';
 import type { RestoredLog } from '@/data/log-worker';
 import type { RecordingEvent } from '@/data/recorder';
 import type { RecordingWorkerMessage, RecordingWorkerRequest } from '@/data/recording-worker';
-import { createId } from '@/lib/random-id';
+import { createId } from '@doglog/dashboards/lib/random-id';
 
 const folderName = 'live-recordings';
 // Held while choosing a recording to restore, so two windows don't choose the same one

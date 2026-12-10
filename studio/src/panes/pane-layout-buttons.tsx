@@ -5,7 +5,7 @@ import Rows2Icon from 'lucide-react/icons/rows-2';
 import { shortcuts } from '@/commands/commands';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { PaneButton } from '@/panes/pane-button';
-import type { SplitDirection } from '@/panes/layout';
+import type { SplitDirection } from '@doglog/dashboards/panes/layout';
 
 /**
  * Splitting is hidden while zoomed since it would restore the other panes, and for panes that aren't `splittable`. The

@@ -2,7 +2,7 @@
 // `./cloud-robot-sync`, using them on this device in `@/three/cloud-robots`. Studio only changes them when asked.
 import { ConvexError } from 'convex/values';
 import { toastManager } from '@/components/toast';
-import { createId } from '@/lib/random-id';
+import { createId } from '@doglog/dashboards/lib/random-id';
 import type { UploadSource } from '@/storage/client';
 import { teamStorageStore } from '@/storage/team-storage';
 import {

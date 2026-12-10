@@ -5,7 +5,7 @@ import { durationVars, spacingVars } from '@astryxdesign/core/theme/tokens.style
 import * as stylex from '@stylexjs/stylex';
 import { TextMorph } from '@/components/text-morph';
 import { type PresentSession, usePresence } from '@/sharing/presence';
-import { chartCount } from '@/theme/choices';
+import { chartCount } from '@doglog/dashboards/theme/choices';
 import { seriesColor } from '@/widgets/series-color';
 import './presence-avatars.css';
 

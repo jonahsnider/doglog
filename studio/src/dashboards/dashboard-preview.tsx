@@ -2,8 +2,8 @@ import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tok
 import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { RouterLink } from '@/components/router-link';
-import type { PaneNode } from '@/panes/layout';
-import { childSizes } from '@/panes/split-sizes';
+import type { PaneNode } from '@doglog/dashboards/panes/layout';
+import { childSizes } from '@doglog/dashboards/panes/split-sizes';
 import { getWidgetType } from '@/widgets/registry';
 
 const styles = stylex.create({

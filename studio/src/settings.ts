@@ -5,7 +5,13 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import * as z from 'zod';
 import { teamDefaultsStore } from '@/cloud/session';
 import { createPersistedAtom } from '@/lib/persisted-store';
-import { defaultThemePreset, type ThemePreset, themePresets, themes, visualizationPalettes } from '@/theme/choices';
+import {
+	defaultThemePreset,
+	type ThemePreset,
+	themePresets,
+	themes,
+	visualizationPalettes,
+} from '@doglog/dashboards/theme/choices';
 import { applyThemeColor, defaultCustomColor, themeColors, themeColorVariable } from '@/theme/theme-color';
 import { plugins } from '../src-tauri/tauri.conf.json';
 

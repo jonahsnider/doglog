@@ -13,7 +13,7 @@ import { closeFolders, type Dashboard, lockDashboards, type SidebarRow } from '@
 import { dashboardSensors, type FolderDragData, folderDragType } from '@/dashboards/drag';
 import { renameFolder, setFolderCollapsed, setFolderColor } from '@/dashboards/folders';
 import { canEditDashboards } from '@/embed/options';
-import { chartCount } from '@/theme/choices';
+import { chartCount } from '@doglog/dashboards/theme/choices';
 import { seriesColor } from '@/widgets/series-color';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
 import { DashboardOptions } from '@/sidebar/dashboard-options';

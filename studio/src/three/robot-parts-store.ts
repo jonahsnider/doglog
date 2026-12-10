@@ -2,7 +2,7 @@
 // robot's project folder is read. Updated from the projects' configs, see `refreshRobotConfigs()`.
 import { useSelector } from '@tanstack/react-store';
 import { createPersistedAtom } from '@/lib/persisted-store';
-import { type RobotParts, robotPartsSchema, setRobotPartsSource } from '@/three/robot-parts';
+import { type RobotParts, robotPartsSchema, setRobotPartsSource } from '@doglog/dashboards/three/robot-parts';
 
 export const robotPartsStore = createPersistedAtom('robot-parts', robotPartsSchema.catch({}), {});
 

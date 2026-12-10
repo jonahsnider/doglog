@@ -2,10 +2,10 @@ import type { RegisteredRouter } from '@tanstack/react-router';
 import { type Dashboard, getDashboard, getDoc } from '@/dashboards/dashboards';
 import { updateLayout } from '@/dashboards/panes';
 import { addUnlistedDashboard } from '@/dashboards/unlisted';
-import { createId } from '@/lib/random-id';
-import { createPane, type PaneNode } from '@/panes/layout';
+import { createId } from '@doglog/dashboards/lib/random-id';
+import { createPane, type PaneNode } from '@doglog/dashboards/panes/layout';
 import { tuningDashboardId } from '@/tuning/tunables';
-import { createWidget } from '@/widgets/bindings';
+import { createWidget } from '@doglog/dashboards/widgets/bindings';
 import { getWidgetType, tuningWidgetType } from '@/widgets/registry';
 
 function isTuningPane(node: PaneNode): boolean {

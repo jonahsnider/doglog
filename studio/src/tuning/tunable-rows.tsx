@@ -10,7 +10,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { TextMorph } from '@/components/text-morph';
-import { inferUnit } from '@/data/units';
+import { inferUnit } from '@doglog/dashboards/data/units';
 import { roundText } from '@/tuning/expression';
 import { tunableStyles } from '@/tuning/tunable-styles';
 import {

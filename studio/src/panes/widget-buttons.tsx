@@ -5,12 +5,12 @@ import { shortcuts } from '@/commands/commands';
 import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import { updateLayout } from '@/dashboards/panes';
 import { toggleEditing } from '@/entries/editing';
-import type { Widget } from '@/panes/layout';
+import type { Widget } from '@doglog/dashboards/panes/layout';
 import { PaneButton } from '@/panes/pane-button';
 import { WidgetOptions } from '@/panes/widget-options';
-import { setWidgetOption } from '@/widgets/options';
+import { setWidgetOption } from '@doglog/dashboards/widgets/options';
 import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
-import { bindsEntries } from '@/widgets/widget-definition';
+import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
 
 const styles = stylex.create({
 	contents: { display: 'contents' },

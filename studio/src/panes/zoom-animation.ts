@@ -1,6 +1,6 @@
 import { animate } from 'motion/mini';
 import { type RefObject, useLayoutEffect, useState } from 'react';
-import { findPane, type PaneNode } from '@/panes/layout';
+import { findPane, type PaneNode } from '@doglog/dashboards/panes/layout';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
 
 // Panes slide away faster than they slide back in

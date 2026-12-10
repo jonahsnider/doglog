@@ -1,5 +1,5 @@
 import type { RobotProject } from '@/three/robot-projects';
-import { widgetOptions } from '@/widgets/widget-info';
+import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 /** The robot drawn without a model */

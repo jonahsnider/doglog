@@ -6,7 +6,7 @@ import type { StructDeclaration } from 'wpilib-struct';
 import * as z from 'zod';
 import { findShownEntry } from '@/data/computed-entry';
 import { DataSet } from '@/data/data-set';
-import type { EntryKind } from '@/data/entry-kind';
+import type { EntryKind } from '@doglog/dashboards/data/entry-kind';
 import { findEntry, type Samples } from '@/data/samples';
 
 export type Entry = {

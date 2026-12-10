@@ -10,7 +10,7 @@ import { type Dashboard, duplicateDashboards, getVisibleDashboards, lockDashboar
 import { newFolderWithDashboards } from '@/sidebar/folder-actions';
 import { closeDashboards } from '@/dashboards/close-dashboards';
 import { splitDashboards } from '@/dashboards/panes';
-import { canJoinLayouts } from '@/panes/layout';
+import { canJoinLayouts } from '@doglog/dashboards/panes/layout';
 
 /**
  * The dashboards selected in the sidebar, and the last one ⌘ or Ctrl-clicked, which Shift-clicking selects from. Kept

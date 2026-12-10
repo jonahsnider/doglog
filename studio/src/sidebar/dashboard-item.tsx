@@ -19,7 +19,7 @@ import { Shortcut } from '@/components/shortcut';
 import { dashboardShortcut, shortcuts, useShortcutHint } from '@/commands/commands';
 import { dropLanding } from '@/sidebar/drag';
 import { useDashboardDrag } from '@/sidebar/dashboard-drag';
-import { dashboardName, mainWidgetType, suggestDashboardName } from '@/dashboards/label';
+import { dashboardName, mainWidgetType, suggestDashboardName } from '@doglog/dashboards/dashboards/label';
 import { widgetIcons } from '@/widgets/icons';
 import { type Dashboard, lockDashboards, renameDashboard, type SidebarRow } from '@/dashboards/dashboards';
 import { closeDashboards } from '@/dashboards/close-dashboards';

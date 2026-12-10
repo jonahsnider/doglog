@@ -2,12 +2,12 @@
 import { createAtom } from '@tanstack/store';
 import { type ParseError, parse } from 'jsonc-parser';
 import * as z from 'zod';
-import { createId } from '@/lib/random-id';
+import { createId } from '@doglog/dashboards/lib/random-id';
 import type { ScreenBox } from '@/robot-editor/box-hits';
 import { type ConfigFile, type DraftRobot, editConfig, loadPrettier } from '@/robot-editor/config-edits';
 import { sweptAxes } from '@/robot-editor/motion';
 import { draftConfig, latestCloudProject } from '@/three/cloud-robots';
-import { projectSchema, type RobotJson } from '@/three/project-schema';
+import { projectSchema, type RobotJson } from '@doglog/dashboards/three/project-schema';
 import { projectFileReader, reloadProjectFolder, type RobotProject, writeRobotConfig } from '@/three/robot-projects';
 
 export type EditorSession = {

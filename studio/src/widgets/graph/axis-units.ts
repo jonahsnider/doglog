@@ -1,5 +1,5 @@
-import { convertUnit, inferUnit, sameDimension } from '@/data/units';
-import { graphSection } from '@/widgets/graph/roles';
+import { convertUnit, inferUnit, sameDimension } from '@doglog/dashboards/data/units';
+import { graphSection } from '@doglog/dashboards/widgets/graph/roles';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 /** How a plotted entry's values are shown: converted to its axis's unit, labeled with the unit they're shown in */

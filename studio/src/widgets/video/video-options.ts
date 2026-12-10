@@ -1,9 +1,9 @@
 // The video widget's options, see `widgetOptions.video`
-import { widgetDefinitions } from '@/widgets/definitions';
+import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
 import { withDeviceOptions } from '@/widgets/device-options';
 import { setVideoPath } from '@/widgets/video/local-files';
 import { SyncControl, VideoControl } from '@/widgets/video/options';
-import { isAbsolutePath } from '@/widgets/video/paths';
+import { isAbsolutePath } from '@doglog/dashboards/widgets/video/paths';
 
 export const videoOptions = withDeviceOptions(widgetDefinitions.video, {
 	video: {

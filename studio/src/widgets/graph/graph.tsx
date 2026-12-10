@@ -10,7 +10,7 @@ import { AxisUnit, GraphLegend } from '@/widgets/graph/graph-legend';
 import { GraphOverlay } from '@/widgets/graph/graph-overlay';
 import { GraphTooltip } from '@/widgets/graph/graph-tooltip';
 import { axisWidth, edgeInset, type PlotSeries } from '@/widgets/graph/plot';
-import { graphSection } from '@/widgets/graph/roles';
+import { graphSection } from '@doglog/dashboards/widgets/graph/roles';
 import { TimeAxis } from '@/widgets/graph/time-axis';
 import { type GraphElements, useGraphDrawing } from '@/widgets/graph/use-graph-drawing';
 import { useGraphPointer } from '@/widgets/graph/use-graph-pointer';

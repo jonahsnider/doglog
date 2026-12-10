@@ -20,7 +20,7 @@ import {
 	recenter,
 } from '@/robot-editor/orient';
 import { placedOn } from '@/robot-editor/robot-measures';
-import type { RobotJson } from '@/three/project-schema';
+import type { RobotJson } from '@doglog/dashboards/three/project-schema';
 
 const axisLabel = (axis: Axis) => `${axis[0]}${axis[1]!.toUpperCase()}`;
 

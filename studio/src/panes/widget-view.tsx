@@ -13,7 +13,7 @@ import {
 	setBindingPick,
 	setBindingRole,
 	toggleBindingHidden,
-} from '@/widgets/bindings';
+} from '@doglog/dashboards/widgets/bindings';
 import { DashboardIdContext, DashboardLayoutContext, updateLayout, WidgetBodiesShownContext } from '@/dashboards/panes';
 import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import { type EntryDropData, entryDragType, type WidgetBindings, WidgetBindingsContext } from '@/entries/drag';
@@ -22,9 +22,9 @@ import { DropFeedback } from '@/panes/drop-feedback';
 import { GraphControls } from '@/widgets/graph/graph-controls';
 import { WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
 import { rememberRobot } from '@/three/robot-projects';
-import { setWidgetOption } from '@/widgets/options';
+import { setWidgetOption } from '@doglog/dashboards/widgets/options';
 import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
-import type { OptionValues } from '@/widgets/widget-definition';
+import type { OptionValues } from '@doglog/dashboards/widgets/widget-definition';
 
 const fadeIn = stylex.keyframes({ from: { opacity: 0 } });
 

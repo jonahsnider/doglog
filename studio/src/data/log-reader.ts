@@ -1,3 +1,4 @@
+import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { StructRegistry } from 'wpilib-struct';
 import {
 	type DataLogIndex,
@@ -15,7 +16,7 @@ import {
 	structSchemaPrefix,
 	type Target,
 } from '@/data/parse-log';
-import { fromTransfer, getEntryKind, type Samples } from '@/data/samples';
+import { fromTransfer, type Samples } from '@/data/samples';
 
 /** Whether records of an entry of `type` hold values Studio shows, see `toValue()` */
 function hasValues(type: string): boolean {

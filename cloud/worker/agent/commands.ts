@@ -2,14 +2,14 @@
 // `cloud/convex/mcp.ts`, and this Worker runs them, see `./dashboards.ts`. They take the same inputs as Studio's agent
 // commands, so an agent that knows one knows the other. Relative imports only, since Convex bundles this too.
 import * as z from 'zod';
-import { commands } from '../../../studio/src/agent/commands.ts';
+import { commands } from '@doglog/dashboards/agent/commands';
 import {
 	type CommandDefinition,
 	command,
 	count,
 	dashboardSummary,
 	describedDashboard,
-} from '../../../studio/src/agent/schemas.ts';
+} from '@doglog/dashboards/agent/schemas';
 
 const returnsDashboard = 'Returns the dashboard like `dashboard_get`.';
 const noLogs =

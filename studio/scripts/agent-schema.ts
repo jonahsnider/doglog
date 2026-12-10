@@ -2,7 +2,7 @@
 // the MCP server's tool list work without a window. `--check` fails instead if the file is out of date.
 import { readFile, writeFile } from 'node:fs/promises';
 import * as z from 'zod';
-import { agentApiVersion, agentInstructions, platformCommands } from '../src/agent/commands.ts';
+import { agentApiVersion, agentInstructions, platformCommands } from '@doglog/dashboards/agent/commands';
 
 const path = new URL('../src-tauri/agent-api.json', import.meta.url);
 

@@ -1,10 +1,10 @@
 // A team's storage connection, see the log-storage spec. Admins set it up on the Cloud page, and every member's Studio
 // gets it from Cloud, encrypted with the team secret when the team uses end-to-end encryption.
 // The schema is in agent commands, which change connections too.
-import { type s3Providers, type StorageConnection, storageConnection } from '@/agent/cloud-commands';
+import { type s3Providers, type StorageConnection, storageConnection } from '@doglog/dashboards/agent/cloud-commands';
 import type { TeamCodec } from '@/cloud/team-secret';
 
-export type { StorageConnection } from '@/agent/cloud-commands';
+export type { StorageConnection } from '@doglog/dashboards/agent/cloud-commands';
 export type S3Provider = (typeof s3Providers)[number];
 export type S3Connection = Extract<StorageConnection, { kind: 's3' }>;
 export type SftpConnection = Extract<StorageConnection, { kind: 'sftp' }>;

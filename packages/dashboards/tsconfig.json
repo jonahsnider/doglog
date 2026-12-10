@@ -1,0 +1,19 @@
+{
+	"extends": "@tsconfig/strictest",
+	"compilerOptions": {
+		"target": "esnext",
+		"lib": ["esnext"],
+		"module": "preserve",
+		"moduleResolution": "bundler",
+		"moduleDetection": "force",
+		"allowImportingTsExtensions": true,
+		"verbatimModuleSyntax": true,
+		"erasableSyntaxOnly": true,
+		"noEmit": true,
+		// For `structuredClone()` in tests
+		"types": ["node"],
+		// Moved from Studio, whose code isn't written for this option yet
+		"exactOptionalPropertyTypes": false
+	},
+	"include": ["src", "vite.config.ts"]
+}

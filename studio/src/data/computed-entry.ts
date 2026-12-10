@@ -13,9 +13,9 @@ import {
 } from '@team581/log-formula';
 import type { DataSet } from '@/data/data-set';
 import type { Entry } from '@/data/data-store';
-import type { EntryKind } from '@/data/entry-kind';
-import { createSamples, findEntry, formulaType, NumberSamples, type Samples } from '@/data/samples';
-import { inferUnit } from '@/data/units';
+import { type EntryKind, formulaType } from '@doglog/dashboards/data/entry-kind';
+import { createSamples, findEntry, NumberSamples, type Samples } from '@/data/samples';
+import { inferUnit } from '@doglog/dashboards/data/units';
 
 /**
  * The entry named `name` for widgets to show, see `findEntry()`. Computed entries that can't be calculated are missing,

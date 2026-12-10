@@ -32,7 +32,7 @@ import {
 	setExcluded,
 } from '@/robot-editor/node-actions';
 import { deletePart, parentChoices, renamePart, updatePart } from '@/robot-editor/part-edits';
-import { namedParts, type PartJson, type RobotJson } from '@/three/project-schema';
+import { namedParts, type PartJson, type RobotJson } from '@doglog/dashboards/three/project-schema';
 
 function partNameError(robot: RobotJson, name: string, current?: string): string | undefined {
 	if (name.trim() === '') {

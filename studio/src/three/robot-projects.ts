@@ -20,11 +20,15 @@ import {
 	loadCloudProjects,
 } from '@/three/cloud-robots';
 import type { ListProjectFolders, ReadProjectFile } from '@/three/robot-config';
-import { type DeviceNames, defaultRobotDimensions, type RobotDimensions } from '@/three/project-schema';
+import {
+	type DeviceNames,
+	defaultRobotDimensions,
+	type RobotDimensions,
+} from '@doglog/dashboards/three/project-schema';
 import { loadRobotDevices, robotDevicesStore, saveRobotDevices } from '@/three/robot-devices';
-import type { PartEntry } from '@/three/robot-parts';
+import type { PartEntry } from '@doglog/dashboards/three/robot-parts';
 import { robotPartsStore } from '@/three/robot-parts-store';
-import { widgetOptions } from '@/widgets/widget-info';
+import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
 
 /** A robot in a project the user added, a project with several robots has an entry for each */
 export type RobotProject = {

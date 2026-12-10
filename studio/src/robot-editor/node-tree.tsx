@@ -14,7 +14,7 @@ import type { Claims, EditorModel } from '@/robot-editor/editor-model';
 import { hoverAtom, selectionAtom } from '@/robot-editor/editor-state';
 import { NodeRow, type Row, rowHeight, StickyNodeRow } from '@/robot-editor/node-tree-row';
 import { nodeMenu } from '@/robot-editor/node-actions';
-import { namedParts, type RobotJson } from '@/three/project-schema';
+import { namedParts, type RobotJson } from '@doglog/dashboards/three/project-schema';
 
 const styles = stylex.create({
 	// As tall as its rows, up to the panel it's in

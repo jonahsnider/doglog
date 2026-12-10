@@ -3,7 +3,7 @@
 import { applyEdits, type FormattingOptions, findNodeAtLocation, type JSONPath, modify, parseTree } from 'jsonc-parser';
 import type { Plugin } from 'prettier';
 import type * as PrettierStandalone from 'prettier/standalone';
-import type { RobotJson } from '@/three/project-schema';
+import type { RobotJson } from '@doglog/dashboards/three/project-schema';
 
 /** A robot being edited, by a key that stays the same while it's edited, ex. when it's renamed */
 export type DraftRobot = { readonly key: string; readonly json: RobotJson };

@@ -1,6 +1,6 @@
 // Product analytics for Cloud's main steps, see the platforms spec. Events carry only opaque account and team IDs.
 import { PostHog } from '@posthog/convex';
-import type { StorageConnection } from '../../studio/src/agent/cloud-commands.ts';
+import type { StorageConnection } from '@doglog/dashboards/agent/cloud-commands';
 import { components } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { env, type MutationCtx } from './_generated/server';

@@ -4,7 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { get, set } from 'idb-keyval';
 import * as z from 'zod';
 import { createPersistedAtom } from '@/lib/persisted-store';
-import { createId } from '@/lib/random-id';
+import { createId } from '@doglog/dashboards/lib/random-id';
 
 const maxRecentLogs = 10;
 

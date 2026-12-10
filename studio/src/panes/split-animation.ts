@@ -1,5 +1,5 @@
-import { findPane, type PaneNode, type Split } from '@/panes/layout';
-import { childSizes, fitSizes } from '@/panes/split-sizes';
+import { findPane, type PaneNode, type Split } from '@doglog/dashboards/panes/layout';
+import { childSizes, fitSizes } from '@doglog/dashboards/panes/split-sizes';
 
 /**
  * A split's children resizing as a new one grows in from nothing, or as a closed pane shrinks away. `split` is the split

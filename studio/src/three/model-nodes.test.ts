@@ -2,7 +2,7 @@ import { Group, type Object3D, Vector3 } from 'three';
 import { expect, test } from 'vite-plus/test';
 import { claimsOf, editorNodes } from '@/robot-editor/editor-model';
 import { findNode, modelNodes, splitParts } from '@/three/model-nodes';
-import { nodeTreeOf, referencesOf } from '@/three/node-tree';
+import { nodeTreeOf, referencesOf } from '@doglog/dashboards/three/node-tree';
 
 /** A node as `keepNodeNames()` leaves it, with an Onshape instance ID path when `id` is given */
 function node(name: string, id: string[] | undefined, x: number, children: Object3D[] = []): Object3D {

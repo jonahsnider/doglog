@@ -1,6 +1,6 @@
 import { generateTonalPalette } from '@astryxdesign/core/palette';
 import { resolveThemeTokens } from '@astryxdesign/core/theme/tokens';
-import { chartCount, type VisualizationPalette } from '@/theme/choices';
+import { chartCount, type VisualizationPalette } from '@doglog/dashboards/theme/choices';
 
 const dataColors = {
 	light: resolveThemeTokens(null, { mode: 'light' }),

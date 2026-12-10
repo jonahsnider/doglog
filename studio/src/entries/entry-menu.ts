@@ -11,12 +11,12 @@ import { formatValueForCopy } from '@/data/format-value';
 import { embeddedLogFormat } from '@/data/samples';
 import { getSource } from '@/data/source-store';
 import { droppedEntryName, type EntryDragData } from '@/entries/drag';
-import { panes } from '@/panes/layout';
+import { panes } from '@doglog/dashboards/panes/layout';
 import { getCursorTime } from '@/timeline/timeline';
-import { boundEntryCount, maxWidgetEntries, widgetBindings } from '@/widgets/bindings';
-import { optionValues } from '@/widgets/options';
+import { boundEntryCount, maxWidgetEntries, widgetBindings } from '@doglog/dashboards/widgets/bindings';
+import { optionValues } from '@doglog/dashboards/widgets/options';
 import { getWidgetType } from '@/widgets/registry';
-import { acceptsDrop, widgetTitle } from '@/widgets/widget-definition';
+import { acceptsDrop, widgetTitle } from '@doglog/dashboards/widgets/widget-definition';
 
 /** Copies the value at the cursor, read when chosen since rows don't re-render as the cursor moves */
 function copyValue(entry: Entry): void {

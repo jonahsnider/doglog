@@ -1,4 +1,5 @@
 // oxlint-disable max-lines -- Each record is read into the entries, schemas, and recording it belongs to in one pass
+import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import {
 	type ControlRecordPayload,
 	ControlRecordType,
@@ -15,7 +16,6 @@ import {
 	createSamples,
 	embeddedLogFormat,
 	fromTransfer,
-	getEntryKind,
 	isSchemaEntry,
 	isStudioEntry,
 	normalizeEntryName,

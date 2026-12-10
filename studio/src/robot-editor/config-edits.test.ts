@@ -3,7 +3,7 @@ import { expect, test } from 'vite-plus/test';
 import * as z from 'zod';
 import { editConfig } from '@/robot-editor/config-edits';
 import { renamePart } from '@/robot-editor/part-edits';
-import type { RobotJson } from '@/three/project-schema';
+import type { RobotJson } from '@doglog/dashboards/three/project-schema';
 
 const text = `{
 	// The competition robot

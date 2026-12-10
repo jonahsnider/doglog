@@ -1,5 +1,5 @@
 // Adds the parts of widget options that use the device or are drawn to their definitions, see `WidgetOption`
-import { extendOptions, type WidgetDefinition } from '@/widgets/widget-definition';
+import { extendOptions, type WidgetDefinition } from '@doglog/dashboards/widgets/widget-definition';
 import type { WidgetOption } from '@/widgets/widget-type';
 
 type DeviceParts = Partial<Pick<WidgetOption, 'infer' | 'initial' | 'fromAgent' | 'dropdown' | 'menu' | 'control'>>;

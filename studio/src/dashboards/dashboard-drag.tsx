@@ -18,7 +18,7 @@ import { AnimatePresence, domAnimation, LazyMotion, m } from 'motion/react';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
 import { dashboardDragType, isDashboardDrag, type SplitZoneData } from '@/dashboards/drag';
 import { type Dashboard, useDashboards } from '@/dashboards/dashboards';
-import { canJoinLayouts } from '@/panes/layout';
+import { canJoinLayouts } from '@doglog/dashboards/panes/layout';
 import { sidebarCollapsedStore, sidebarPeekingStore } from '@/sidebar/sidebar';
 
 const narrow = '@container (width < 20rem)';

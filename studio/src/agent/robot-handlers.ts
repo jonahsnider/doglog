@@ -1,7 +1,7 @@
 // Robot project commands in Studio: the team's Cloud projects and the ones added on this device, see the
 // cloud-robot-projects spec. They work like Settings' robot projects list, so end-to-end encryption doesn't matter here.
-import { AgentError } from '@/agent/agent-error';
-import type { Handlers } from '@/agent/commands';
+import { AgentError } from '@doglog/dashboards/agent/agent-error';
+import type { Handlers } from '@doglog/dashboards/agent/commands';
 import { type CloudProject, latestCloudProject, setCloudProjects } from '@/three/cloud-robots';
 import {
 	addProjectFolder,

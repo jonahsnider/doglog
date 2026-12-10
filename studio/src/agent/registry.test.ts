@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test';
 import * as z from 'zod';
-import { platformCommands } from '@/agent/commands';
+import { platformCommands } from '@doglog/dashboards/agent/commands';
 import { AgentError, runAgentCommand } from '@/agent/registry';
 
 test('commands reject unknown names and invalid input before running', async () => {

@@ -2,7 +2,7 @@ import type { RegisteredRouter } from '@tanstack/react-router';
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { AgentError, agentApiVersion, runAgentCommand } from '@/agent/registry';
 import { getDashboard } from '@/dashboards/dashboards';
-import { dashboardName } from '@/dashboards/label';
+import { dashboardName } from '@doglog/dashboards/dashboards/label';
 import { getSources, sourceList, sourceName } from '@/data/source';
 
 /** A request from an agent's `doglog` command, relayed by `src-tauri/src/agent/window.rs` */

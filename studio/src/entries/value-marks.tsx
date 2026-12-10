@@ -22,9 +22,9 @@ import type { ReactNode } from 'react';
 import { TreeItemCheckbox } from '@ui-sdk/react/tree';
 import { ComputedEntry } from '@/data/computed-entry';
 import { type Entry, useDataVersion } from '@/data/data-store';
-import type { EntryKind } from '@/data/entry-kind';
+import { type EntryKind, formulaType, getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { renamedDevicesStore } from '@/data/device-names';
-import { embeddedLogFormat, formatEntryType, formulaType, getEntryKind } from '@/data/samples';
+import { embeddedLogFormat, formatEntryType } from '@/data/samples';
 import { knownGroup } from '@/entries/known-groups';
 import { entryRowMarker } from './markers.stylex';
 

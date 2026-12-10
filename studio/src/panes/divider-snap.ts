@@ -1,8 +1,8 @@
 import { type RefObject, useLayoutEffect } from 'react';
 import type { GroupImperativeHandle, Layout } from 'react-resizable-panels';
-import { type PaneNode, resetDivider, resizeSplit, type Split } from '@/panes/layout';
+import { type PaneNode, resetDivider, resizeSplit, type Split } from '@doglog/dashboards/panes/layout';
 import { dividerSize } from '@/panes/pane-size';
-import { childSizes, resizeChildren } from '@/panes/split-sizes';
+import { childSizes, resizeChildren } from '@doglog/dashboards/panes/split-sizes';
 
 /** How close a divider is dragged to another one, or dropped to an even split, for it to snap there, in pixels */
 export const snapDistance = 8;

@@ -1,11 +1,12 @@
+import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { expect, test } from 'vite-plus/test';
-import { createWidget, widgetBindings } from '@/widgets/bindings';
+import { createWidget, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { clearCameraStreams, updateCameraStreams } from '@/data/camera-streams';
 import type { Entry } from '@/data/data-store';
-import { createSamples, getEntryKind } from '@/data/samples';
+import { createSamples } from '@/data/samples';
 import { sourcesStore } from '@/data/source-store';
-import { createPane, splitPane } from '@/panes/layout';
-import { initialOptions } from '@/widgets/options';
+import { createPane, splitPane } from '@doglog/dashboards/panes/layout';
+import { initialOptions } from '@doglog/dashboards/widgets/options';
 import { defaultWidget, getWidgetType } from '@/widgets/registry';
 
 function entry(name: string, type: string): Entry {

@@ -9,7 +9,7 @@ import { CameraFrustum, type CameraImage, defaultCameraFov } from '@/three/camer
 import { FieldPoints } from '@/three/field-points';
 import { anchor, centerCoordinates, fieldPoseMatrix, floorOffset, identity, items, lifted } from '@/three/field-poses';
 import { Mechanism3d } from '@/three/mechanism-3d';
-import type { MechanismPlane } from '@/widgets/robot/roles';
+import type { MechanismPlane } from '@doglog/dashboards/widgets/robot/roles';
 import { useLoadedRobot } from '@/three/robot-loading';
 import { type PartValue, partPoses } from '@/three/robot-config';
 import { ghostOpacity, RobotModel } from '@/three/robot-model';

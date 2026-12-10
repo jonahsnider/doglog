@@ -5,7 +5,7 @@ import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import { updateLayout } from '@/dashboards/panes';
 import { useSize } from '@/hooks/use-size';
 import { dragDivider, endDrag, snapDistance, useSplitGroup } from '@/panes/divider-snap';
-import { findPane, type PaneNode, resizeSplit, type Split, type SplitDirection } from '@/panes/layout';
+import { findPane, type PaneNode, resizeSplit, type Split, type SplitDirection } from '@doglog/dashboards/panes/layout';
 import type { PaneHosts } from '@/panes/pane-hosts';
 import { PaneSlot } from '@/panes/pane-slot';
 import { SplitDivider } from '@/panes/split-divider';

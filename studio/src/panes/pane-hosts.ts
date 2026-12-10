@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { findPane, type Pane, type PaneNode, panes } from '@/panes/layout';
+import { findPane, type Pane, type PaneNode, panes } from '@doglog/dashboards/panes/layout';
 
 /** The elements panes are rendered into by ID, which `PaneSlot` moves into their places in the layout */
 export type PaneHosts = {

@@ -1,9 +1,9 @@
 // Agent commands for dashboards, through the same functions the user's edits use, so they're undoable, saved, and shared
 import type { RegisteredRouter } from '@tanstack/react-router';
-import { AgentError } from '@/agent/agent-error';
-import type { Handlers } from '@/agent/commands';
-import { describeLayout } from '@/agent/describe-layout';
-import { createInputLayout, tooManyPanes } from '@/agent/layouts';
+import { AgentError } from '@doglog/dashboards/agent/agent-error';
+import type { Handlers } from '@doglog/dashboards/agent/commands';
+import { describeLayout } from '@doglog/dashboards/agent/describe-layout';
+import { createInputLayout, tooManyPanes } from '@doglog/dashboards/agent/layouts';
 import { currentDashboard } from '@/commands/dashboard-commands';
 import { showNewDashboard } from '@/commands/commands';
 import {
@@ -16,13 +16,13 @@ import {
 	lockDashboards,
 	renameDashboard,
 } from '@/dashboards/dashboards';
-import { dashboardName } from '@/dashboards/label';
-import { requireUnlocked } from '@/dashboards/lock';
+import { dashboardName } from '@doglog/dashboards/dashboards/label';
+import { requireUnlocked } from '@doglog/dashboards/dashboards/lock';
 import { splitDashboards } from '@/dashboards/panes';
 import { moveDashboardToSection } from '@/dashboards/sharing';
 import { flushData, getEntry } from '@/data/data-store';
 import { getSource } from '@/data/source';
-import { canJoinLayouts, createPane, findPane } from '@/panes/layout';
+import { canJoinLayouts, createPane, findPane } from '@doglog/dashboards/panes/layout';
 import { saveCaptureImage } from '@/desktop/capture';
 import { canExportVideo, saveDashboardVideo } from '@/desktop/video-export';
 import { isMobileLayout } from '@/lib/mobile-layout';

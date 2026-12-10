@@ -4,7 +4,7 @@
 // so members' Studios merge it like a teammate's edit. Only for teams without end-to-end encryption.
 import { LoroDoc } from 'loro-crdt';
 import * as z from 'zod';
-import { AgentError } from '@/agent/agent-error';
+import { AgentError } from '@doglog/dashboards/agent/agent-error';
 import {
 	checkPaneMove,
 	createBindingsEdit,
@@ -13,9 +13,9 @@ import {
 	requirePane,
 	updateBindingEdit,
 	updatePaneEdit,
-} from '@/agent/layout-edits';
-import { describeLayout } from '@/agent/describe-layout';
-import { createInputLayout, type LayoutContext, tooManyPanes } from '@/agent/layouts';
+} from '@doglog/dashboards/agent/layout-edits';
+import { describeLayout } from '@doglog/dashboards/agent/describe-layout';
+import { createInputLayout, type LayoutContext, tooManyPanes } from '@doglog/dashboards/agent/layouts';
 import {
 	copyNotesAndComputed,
 	type DashboardContents,
@@ -24,9 +24,9 @@ import {
 	setDashboardLocked,
 	writeDashboardDoc,
 	writeSharing,
-} from '@/dashboards/doc';
-import { dashboardName } from '@/dashboards/label';
-import { changesLockedParts, DashboardLockedError, requireUnlocked } from '@/dashboards/lock';
+} from '@doglog/dashboards/dashboards/doc';
+import { dashboardName } from '@doglog/dashboards/dashboards/label';
+import { changesLockedParts, DashboardLockedError, requireUnlocked } from '@doglog/dashboards/dashboards/lock';
 import {
 	canJoinLayouts,
 	closePane,
@@ -35,11 +35,11 @@ import {
 	movePane,
 	type PaneNode,
 	type SplitDirection,
-} from '@/panes/layout';
-import { restoreLayout, snapshotLayout } from '@/panes/layout-snapshot';
-import { childSizes } from '@/panes/split-sizes';
-import type { EntryInfo } from '@/data/entry-kind';
-import { getWidgetDefinition } from '@/widgets/definitions';
+} from '@doglog/dashboards/panes/layout';
+import { restoreLayout, snapshotLayout } from '@doglog/dashboards/panes/layout-snapshot';
+import { childSizes } from '@doglog/dashboards/panes/split-sizes';
+import type { EntryInfo } from '@doglog/dashboards/data/entry-kind';
+import { getWidgetDefinition } from '@doglog/dashboards/widgets/definitions';
 import { type DashboardCommandName, dashboardCommands } from './commands';
 
 /** Where the team's dashboards are stored, see `DashboardSyncObject.agentRead` */

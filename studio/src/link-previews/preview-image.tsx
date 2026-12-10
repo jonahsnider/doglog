@@ -1,5 +1,5 @@
 import { render } from 'takumi-js';
-import { colors, headingFont, logoUrl, previewImageSize, renderOptions } from '@/link-previews/preview-style';
+import { colors, headingFont, logoUrl, previewImageSize, renderOptions } from './preview-style.ts';
 
 const safePadding = 72;
 

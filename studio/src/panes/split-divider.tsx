@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Separator } from 'react-resizable-panels';
 import { updateLayout } from '@/dashboards/panes';
 import { linkedDividers, resetLinked } from '@/panes/divider-snap';
-import { resetDivider, type SplitDirection } from '@/panes/layout';
+import { resetDivider, type SplitDirection } from '@doglog/dashboards/panes/layout';
 import './split-divider.css';
 
 const styles = stylex.create({

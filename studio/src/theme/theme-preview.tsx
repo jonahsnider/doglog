@@ -1,6 +1,6 @@
 import { radiusVars, shadowVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import type { Theme } from '@/theme/choices';
+import type { Theme } from '@doglog/dashboards/theme/choices';
 import type { ThemePreviewColors } from '@/theme/theme-color';
 
 const styles = stylex.create({

@@ -18,7 +18,7 @@ import landmines from '@interfere/landmines/configs/recommended.json' with { typ
 import * as z from 'zod';
 import packageJson from './package.json' with { type: 'json' };
 import manifestScreenshots from './store-listing/manifest-screenshots.json' with { type: 'json' };
-import { projectSchema } from './src/three/project-schema.ts';
+import { projectSchema } from '@doglog/dashboards/three/project-schema';
 
 const lucideBarrelRestriction = {
 	// The barrel makes dev load every icon and TypeScript load a 2.5 MB declaration file

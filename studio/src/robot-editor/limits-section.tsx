@@ -7,7 +7,7 @@ import { InspectorNote, InspectorSection } from '@/robot-editor/inspector-fields
 import { axisStep, cadPose, limitsOf, sweptAxes } from '@/robot-editor/motion';
 import { round } from '@/robot-editor/part-edits';
 import { useEntry } from '@/data/data-store';
-import { isAngleAxis, type PartJson, type RobotJson, transformAxes } from '@/three/project-schema';
+import { isAngleAxis, type PartJson, type RobotJson, transformAxes } from '@doglog/dashboards/three/project-schema';
 import { axisUnit } from '@/three/robot-config';
 import type { Transform } from '@/three/poses';
 

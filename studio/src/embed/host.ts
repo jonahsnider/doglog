@@ -14,7 +14,7 @@ import {
 	timeAt,
 } from '@team581/doglog-studio-embed';
 import * as z from 'zod';
-import { AgentError } from '@/agent/agent-error';
+import { AgentError } from '@doglog/dashboards/agent/agent-error';
 import { currentDashboard } from '@/commands/dashboard-commands';
 import { getDashboard, subscribeDashboards } from '@/dashboards/dashboards';
 import { flushData, getTimeRange, subscribeData } from '@/data/data-store';

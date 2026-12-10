@@ -18,8 +18,8 @@ import {
 	isEntryDrag,
 	WidgetBindingsContext,
 } from '@/entries/drag';
-import { maxWidgetEntries } from '@/widgets/bindings';
-import { type GraphSection, graphRoles, graphSection } from '@/widgets/graph/roles';
+import { maxWidgetEntries } from '@doglog/dashboards/widgets/bindings';
+import { type GraphSection, graphRoles, graphSection } from '@doglog/dashboards/widgets/graph/roles';
 
 const styles = stylex.create({
 	zones: {

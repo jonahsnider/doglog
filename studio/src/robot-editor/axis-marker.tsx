@@ -2,7 +2,7 @@
 import { useSelector } from '@tanstack/react-store';
 import { type Claims, selectedPart } from '@/robot-editor/editor-model';
 import { selectionAtom } from '@/robot-editor/editor-state';
-import { isAngleAxis, namedParts, type RobotJson, type TransformAxis } from '@/three/project-schema';
+import { isAngleAxis, namedParts, type RobotJson, type TransformAxis } from '@doglog/dashboards/three/project-schema';
 import { transformMatrix } from '@/three/poses';
 import { useThemeColor } from '@/three/theme';
 

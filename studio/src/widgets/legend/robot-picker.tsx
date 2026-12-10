@@ -10,7 +10,7 @@ import { use } from 'react';
 import { WidgetBindingsContext } from '@/entries/drag';
 import { LegendMenu } from '@/widgets/legend/legend-menu';
 import { RobotChoices, RobotCommands } from '@/widgets/robot/robot-option-menu';
-import { widgetOptions } from '@/widgets/widget-info';
+import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 const { choices } = widgetOptions.robot.robot;

@@ -3,7 +3,7 @@ import { useDragDropMonitor } from '@dnd-kit/react';
 import * as stylex from '@stylexjs/stylex';
 import { useState } from 'react';
 import { isPaneDrag, nearestSide } from '@/panes/drag';
-import { canMovePane, type PaneNode, type PaneSide } from '@/panes/layout';
+import { canMovePane, type PaneNode, type PaneSide } from '@doglog/dashboards/panes/layout';
 
 /** Insets of the half of a pane that a dropped pane will take */
 const sideInsets: Record<PaneSide, string> = {

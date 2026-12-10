@@ -7,8 +7,8 @@ import { editRobot, menuNodesAtom, namePartAtom, selectionAtom, toolAtom } from 
 import { addPart, round, setPartExclusions, setPartNodes, updatePart } from '@/robot-editor/part-edits';
 import { centerModelOn, isCenteredOn, isSizeOf, setDimensionsFrom } from '@/robot-editor/robot-measures';
 import { findNode } from '@/three/model-nodes';
-import { type NodeReference, nodeTreeOf, referencesOf } from '@/three/node-tree';
-import { namedParts, type RobotJson } from '@/three/project-schema';
+import { type NodeReference, nodeTreeOf, referencesOf } from '@doglog/dashboards/three/node-tree';
+import { namedParts, type RobotJson } from '@doglog/dashboards/three/project-schema';
 
 /** The center of nodes' bounds in robot coordinates, a new part's pivot */
 export function centerOf(model: EditorModel, nodes: readonly number[], mount: Matrix4) {

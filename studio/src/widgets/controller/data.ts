@@ -1,7 +1,7 @@
 // Reads a Driver Station controller's inputs from the entries WPILib or AdvantageKit log for it.
 import type { Entry } from '@/data/data-store';
 import type { Value } from '@/data/samples';
-import { advantageKitPrefixes, wpilibPrefix } from '@/widgets/controller/ports';
+import { advantageKitPrefixes, wpilibPrefix } from '@doglog/dashboards/widgets/controller/ports';
 
 export type ControllerLayout = 'xbox' | 'playstation';
 

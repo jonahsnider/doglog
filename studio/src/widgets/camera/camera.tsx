@@ -6,7 +6,7 @@ import { zoomedPanesStore } from '@/dashboards/pane-state';
 import { DashboardIdContext } from '@/dashboards/panes';
 import { cameraStreams } from '@/data/camera-streams';
 import { type LiveSource, useSource } from '@/data/source-store';
-import { findPane } from '@/panes/layout';
+import { findPane } from '@doglog/dashboards/panes/layout';
 import { goLive, useLiveFollow, useVideoRange } from '@/timeline/timeline';
 import { CameraFeed } from '@/widgets/camera/camera-feed';
 import { CameraPicker } from '@/widgets/camera/options';

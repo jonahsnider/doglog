@@ -17,7 +17,7 @@ import { TooltipLabel } from '@/components/tooltip-label';
 import { type Claims, selectedPart } from '@/robot-editor/editor-model';
 import { boxAtom, playingAtom, selectionAtom, snapAtom, type Tool, toolAtom } from '@/robot-editor/editor-state';
 import { sweptAxes } from '@/robot-editor/motion';
-import type { RobotJson } from '@/three/project-schema';
+import type { RobotJson } from '@doglog/dashboards/three/project-schema';
 
 const styles = stylex.create({
 	toolbar: {

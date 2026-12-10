@@ -10,7 +10,7 @@ import {
 } from '@team581/log-formula';
 import { ComputedEntry, findInput, formulaInputType } from '@/data/computed-entry';
 import type { Entry } from '@/data/data-store';
-import { inferUnit } from '@/data/units';
+import { inferUnit } from '@doglog/dashboards/data/units';
 
 /** A problem with a computed entry, `from` and `to` are offsets in its formula */
 export type ComputedProblem = {

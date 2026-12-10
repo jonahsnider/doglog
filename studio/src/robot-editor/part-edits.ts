@@ -1,6 +1,6 @@
 // Changes the Robot editor makes to a robot's parts, keeping their parents and names consistent
-import { type NodeReference, nodeTreeOf } from '@/three/node-tree';
-import type { PartJson, RobotJson } from '@/three/project-schema';
+import { type NodeReference, nodeTreeOf } from '@doglog/dashboards/three/node-tree';
+import type { PartJson, RobotJson } from '@doglog/dashboards/three/project-schema';
 
 type Parts = Record<string, PartJson>;
 

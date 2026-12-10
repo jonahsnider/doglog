@@ -3,10 +3,10 @@ import type { Mechanism } from '@/data/mechanism';
 import type { Value } from '@/data/samples';
 import type { RobotDrawing } from '@/three/field-drawings';
 import type { PartValue } from '@/three/robot-config';
-import { partOf } from '@/widgets/config-bindings';
+import { partOf } from '@doglog/dashboards/widgets/config-bindings';
 import { fieldRobot } from '@/widgets/field/robots';
-import { isAttachedRole } from '@/widgets/field/roles';
-import { mechanismPlane } from '@/widgets/robot/roles';
+import { isAttachedRole } from '@doglog/dashboards/widgets/field/roles';
+import { mechanismPlane } from '@doglog/dashboards/widgets/robot/roles';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 /**

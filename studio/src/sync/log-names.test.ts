@@ -1,6 +1,7 @@
+import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { expect, test } from 'vite-plus/test';
 import type { Entry } from '@/data/data-store';
-import { createSamples, findEntry, getEntryKind, type Value } from '@/data/samples';
+import { createSamples, findEntry, type Value } from '@/data/samples';
 import { parseLogName, readLogMatch } from './log-names.ts';
 
 function samplesOf(type: string, value: Value) {

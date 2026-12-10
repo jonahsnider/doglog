@@ -3,7 +3,7 @@ title: AI agent commands
 description: The commands AI agents can run in DogLog Studio and DogLog Cloud, and where each one is available.
 # Unlisted until Studio launches: not in the sidebar, site search, or search engines
 # This page is kept by hand. When commands are added, renamed, or removed, update it from
-# studio/src/agent/commands.ts (Studio), studio/src/agent/cloud-commands.ts (both), and cloud/convex/mcp.ts (Cloud).
+# packages/dashboards/src/agent/commands.ts (Studio), packages/dashboards/src/agent/cloud-commands.ts (both), and cloud/convex/mcp.ts (Cloud).
 sidebar:
   hidden: true
 pagefind: false

@@ -18,7 +18,7 @@ import { Inspector } from '@/robot-editor/inspector';
 import { frontChoices, guessMount, guessUp } from '@/robot-editor/orient';
 import { NodeTree } from '@/robot-editor/node-tree';
 import { LeaveDialog } from '@/robot-editor/save-controls';
-import { namedParts } from '@/three/project-schema';
+import { namedParts } from '@doglog/dashboards/three/project-schema';
 import { transformMatrix } from '@/three/poses';
 import { allowProjectAccess, ProjectAccessError, type RobotProject } from '@/three/robot-projects';
 

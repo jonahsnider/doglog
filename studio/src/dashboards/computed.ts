@@ -1,6 +1,6 @@
 import type { LoroDoc } from 'loro-crdt';
 import { useSyncExternalStore } from 'react';
-import { type ComputedDefinition, readComputed, writeComputed } from '@/dashboards/computed-doc';
+import { type ComputedDefinition, readComputed, writeComputed } from '@doglog/dashboards/dashboards/computed-doc';
 import { getDoc, subscribeDashboards } from '@/dashboards/dashboards';
 
 // Read again once the document changes, by its version since listeners of the dashboards can read it before this

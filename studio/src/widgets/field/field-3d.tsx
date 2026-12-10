@@ -23,19 +23,19 @@ import { IdleHidden, Readout } from '@/widgets/field/readout';
 import { useCopyPosition } from '@/widgets/field/copy-position';
 import { isRobotBinding, missingRobotNotes } from '@/widgets/field/robots';
 import { useRobotFollow } from '@/widgets/field/robot-follow';
-import { isAttachedRole } from '@/widgets/field/roles';
+import { isAttachedRole } from '@doglog/dashboards/widgets/field/roles';
 import { useSeasonFile } from '@/widgets/field/season-files';
 import { type FieldSeason, fieldSeason } from '@/widgets/field/seasons';
 import { useFieldCameras } from '@/widgets/field/use-field-cameras';
 import { useFloorPencil } from '@/widgets/field/use-floor-pencil';
-import { widgetOptions } from '@/widgets/widget-info';
+import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
 import { FollowContext } from '@/widgets/legend/follow-context';
 import { OverlayLegend } from '@/widgets/legend/overlay-legend';
 import { SceneControls } from '@/widgets/scene-controls';
 import { useMechanisms } from '@/widgets/use-mechanisms';
 import { useSceneControls } from '@/widgets/use-scene-controls';
 import type { WidgetBinding } from '@/widgets/widget-type';
-import type { OptionValues } from '@/widgets/widget-definition';
+import type { OptionValues } from '@doglog/dashboards/widgets/widget-definition';
 
 const styles = stylex.create({
 	column: { display: 'flex', height: '100%', flexDirection: 'column', gap: spacingVars['--spacing-1'] },

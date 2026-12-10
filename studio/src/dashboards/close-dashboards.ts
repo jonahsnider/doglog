@@ -1,6 +1,6 @@
 import { createAtom } from '@tanstack/store';
 import { canDeleteDashboards, deleteDashboards, getDashboard } from '@/dashboards/dashboards';
-import { dashboardName } from '@/dashboards/label';
+import { dashboardName } from '@doglog/dashboards/dashboards/label';
 
 type CloseRequest = { ids: readonly string[]; title: string; description: string; actionLabel: string };
 

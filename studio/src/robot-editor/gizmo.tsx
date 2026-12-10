@@ -7,7 +7,7 @@ import { type Claims, selectedPart } from '@/robot-editor/editor-model';
 import { amendRobot, editRobot, selectionAtom, toolAtom } from '@/robot-editor/editor-state';
 import { transformOf } from '@/robot-editor/orient';
 import { updatePart } from '@/robot-editor/part-edits';
-import { namedParts, type RobotJson } from '@/three/project-schema';
+import { namedParts, type RobotJson } from '@doglog/dashboards/three/project-schema';
 import { type Transform, transformMatrix } from '@/three/poses';
 
 function place(target: Object3D, transform: Transform | undefined): void {

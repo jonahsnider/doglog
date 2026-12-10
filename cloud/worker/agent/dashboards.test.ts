@@ -1,4 +1,4 @@
-// Workers refuse to make random values while modules load, so the Studio modules agent commands use can't either
+// Workers refuse to make random values while modules load, so the dashboard modules agent commands use can't either
 import { expect, test, vi } from 'vite-plus/test';
 
 test('agent commands load without making random values', async () => {

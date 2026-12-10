@@ -9,7 +9,7 @@ import { focusPane } from '@/dashboards/pane-state';
 import { useOnScreenKeyboard } from '@/hooks/use-on-screen-keyboard';
 import { paneTabsSlot } from '@/lib/mobile-layout';
 import { duration, reducesMotion } from '@/lib/motion';
-import { type PaneNode, panes } from '@/panes/layout';
+import { type PaneNode, panes } from '@doglog/dashboards/panes/layout';
 import { PaneBar } from '@/panes/pane-bar';
 import type { PaneHosts } from '@/panes/pane-hosts';
 import { PaneMinimap } from '@/panes/pane-minimap';

@@ -5,7 +5,7 @@ import { findInput } from '@/data/computed-entry';
 import type { DataSet } from '@/data/data-set';
 import type { Entry } from '@/data/data-store';
 import { formatValue } from '@/data/format-value';
-import { inferUnit } from '@/data/units';
+import { inferUnit } from '@doglog/dashboards/data/units';
 import { useCursorTime } from '@/timeline/timeline';
 
 /**

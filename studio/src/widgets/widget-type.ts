@@ -3,13 +3,13 @@
 import type { HotkeyChord } from '@tanstack/react-hotkeys';
 import type { ComponentType, SVGProps } from 'react';
 import type { Entry } from '@/data/data-store';
-import type { PaneNode } from '@/panes/layout';
+import type { PaneNode } from '@doglog/dashboards/panes/layout';
 import type {
 	OptionValues,
 	WidgetBinding as DefinitionBinding,
 	WidgetDefinition,
 	WidgetOptionDefinition,
-} from '@/widgets/widget-definition';
+} from '@doglog/dashboards/widgets/widget-definition';
 
 /** A widget option as Studio shows it, see `WidgetOptionDefinition` */
 export type WidgetOption = WidgetOptionDefinition<Entry> & {

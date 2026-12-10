@@ -18,10 +18,15 @@ import {
 	type EntryDropData,
 	isEntryDrag,
 } from '@/entries/drag';
-import { boundEntryCount, maxWidgetEntries, unboundEntryNames, widgetEntryLimitMessage } from '@/widgets/bindings';
+import {
+	boundEntryCount,
+	maxWidgetEntries,
+	unboundEntryNames,
+	widgetEntryLimitMessage,
+} from '@doglog/dashboards/widgets/bindings';
 import { getWidgetType } from '@/widgets/registry';
 import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
-import { acceptsDrop } from '@/widgets/widget-definition';
+import { acceptsDrop } from '@doglog/dashboards/widgets/widget-definition';
 
 type ReorderPosition = { left: number; top: number; width: number; height: number };
 

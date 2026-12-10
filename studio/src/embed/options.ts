@@ -2,7 +2,7 @@
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import * as z from 'zod';
-import { themePresets, themes, visualizationPalettes } from '@/theme/choices';
+import { themePresets, themes, visualizationPalettes } from '@doglog/dashboards/theme/choices';
 import { embedded } from '@/embed/mode';
 
 export const embedOptionsSchema = z.strictObject({

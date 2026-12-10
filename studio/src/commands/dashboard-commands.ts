@@ -14,11 +14,11 @@ import { canCaptureDashboard, copyDashboardImage } from '@/desktop/capture';
 import { canExportVideo, isExportingVideo, startVideoExport } from '@/desktop/video-export';
 import { toggleEditing, toggleEntryBrowser } from '@/entries/editing';
 import { isMobileLayout } from '@/lib/mobile-layout';
-import { balanceLayout, isBalanced, panes, type SplitDirection } from '@/panes/layout';
+import { balanceLayout, isBalanced, panes, type SplitDirection } from '@doglog/dashboards/panes/layout';
 import { shownTuningDashboard } from '@/tuning/dashboard';
 import { consoleFilterInputs } from '@/widgets/console/filter-inputs';
 import { getWidgetType } from '@/widgets/registry';
-import { bindsEntries } from '@/widgets/widget-definition';
+import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
 
 // Commands that act on the open dashboard and its focused pane, with whether each can run for the app menu
 

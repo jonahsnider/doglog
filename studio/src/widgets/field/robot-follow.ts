@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import type { MenuEntry } from '@/components/app-context-menu';
 import { getEntry } from '@/data/data-store';
 import type { Value } from '@/data/samples';
-import { bindingLabel } from '@/widgets/bindings';
+import { bindingLabel } from '@doglog/dashboards/widgets/bindings';
 import { driverEye, robotPosition } from '@/three/field-poses';
 import { getCursorTime } from '@/timeline/timeline';
 import type { Scene3dHandle } from '@/three/scene';

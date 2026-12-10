@@ -8,7 +8,7 @@ import { AnimatePresence, domAnimation, LazyMotion, m } from 'motion/react';
 import { type PointerEvent, type Ref, useRef } from 'react';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
 import { placeBarHighlight } from '@/panes/pane-highlights';
-import type { Pane } from '@/panes/layout';
+import type { Pane } from '@doglog/dashboards/panes/layout';
 import { getWidgetType } from '@/widgets/registry';
 import './pane-bar.css';
 

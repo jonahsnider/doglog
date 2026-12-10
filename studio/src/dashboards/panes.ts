@@ -1,7 +1,7 @@
 import { canEditDashboards } from '@/embed/options';
 import { createContext } from 'react';
 import { toastManager } from '@/components/toast';
-import { WidgetEntryLimitError } from '@/widgets/bindings';
+import { WidgetEntryLimitError } from '@doglog/dashboards/widgets/bindings';
 import {
 	createDashboard,
 	type Dashboard,
@@ -11,7 +11,7 @@ import {
 	type SidebarTarget,
 	updateDashboard,
 } from '@/dashboards/dashboards';
-import { DashboardLockedError, requireUnlocked } from '@/dashboards/lock';
+import { DashboardLockedError, requireUnlocked } from '@doglog/dashboards/dashboards/lock';
 import { showLockedToast } from '@/dashboards/lock-ui';
 import { closeDashboards } from '@/dashboards/close-dashboards';
 import { focusPane, zoomPane } from '@/dashboards/pane-state';
@@ -35,7 +35,7 @@ import {
 	setPaneWidget,
 	type SplitDirection,
 	splitPane,
-} from '@/panes/layout';
+} from '@doglog/dashboards/panes/layout';
 
 /** The layout of the dashboard showing a widget, so widgets can follow others, see `WidgetProps.layout` */
 export const DashboardLayoutContext = createContext<PaneNode>({ kind: 'pane', id: '' });

@@ -2,7 +2,7 @@
 import { Group, type Object3D } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as z from 'zod';
-import { idOf, type NodeReference } from '@/three/node-tree';
+import { idOf, type NodeReference } from '@doglog/dashboards/three/node-tree';
 
 /** A node of a loaded model, by the names and CAD instance IDs its file records */
 export type ModelNode = {

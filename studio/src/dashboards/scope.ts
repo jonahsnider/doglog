@@ -1,5 +1,5 @@
 import { currentCloudScope } from '@/cloud/session';
-import type { DashboardSharing } from '@/dashboards/doc';
+import type { DashboardSharing } from '@doglog/dashboards/dashboards/doc';
 import { getRobotHost } from '@/robot-target';
 import { robotTargetStore } from '@/settings';
 

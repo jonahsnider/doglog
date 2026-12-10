@@ -4,8 +4,8 @@ import { createAtom } from '@tanstack/store';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { toastManager } from '@/components/toast';
-import type { DashboardContents } from '@/dashboards/doc';
-import { panes } from '@/panes/layout';
+import type { DashboardContents } from '@doglog/dashboards/dashboards/doc';
+import { panes } from '@doglog/dashboards/panes/layout';
 import { showVideoFrame } from '@/timeline/timeline';
 
 export const canCapture = STUDIO_DESKTOP && '__DOGLOG_CAPTURE__' in window;

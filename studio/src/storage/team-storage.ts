@@ -4,7 +4,7 @@ import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import { clear, createStore } from 'idb-keyval';
 import * as z from 'zod';
-import { storageConnection } from '@/agent/cloud-commands';
+import { storageConnection } from '@doglog/dashboards/agent/cloud-commands';
 import { createPersistedAtom } from '@/lib/persisted-store';
 
 const teamStorageSchema = z

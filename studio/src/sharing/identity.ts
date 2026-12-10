@@ -3,7 +3,7 @@ import { createAtom } from '@tanstack/store';
 import * as z from 'zod';
 import { cloudAccountStore, cloudSessionStore } from '@/cloud/session';
 import { createPersistedAtom } from '@/lib/persisted-store';
-import { createId } from '@/lib/random-id';
+import { createId } from '@doglog/dashboards/lib/random-id';
 import { settingsStore } from '@/settings';
 
 /** Tells this device's user apart from others while they aren't on a Cloud team */

@@ -1,4 +1,4 @@
-import { chartCount } from '@/theme/choices';
+import { chartCount } from '@doglog/dashboards/theme/choices';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 /** Shared series color for the entry drawn at `index` */

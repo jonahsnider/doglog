@@ -1,7 +1,13 @@
 // A robot's parts swept through their limits, see "Preview range of motion" in the Robot editor's spec
 import { Euler, Vector3 } from 'three';
 import { type Entry, getEntry } from '@/data/data-store';
-import { isAngleAxis, namedParts, type PartJson, type RobotJson, transformAxes } from '@/three/project-schema';
+import {
+	isAngleAxis,
+	namedParts,
+	type PartJson,
+	type RobotJson,
+	transformAxes,
+} from '@doglog/dashboards/three/project-schema';
 import { type Transform, transformMatrix } from '@/three/poses';
 import { axisUnit, type PartPose } from '@/three/robot-config';
 

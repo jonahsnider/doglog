@@ -1,12 +1,12 @@
 // Runs agent commands in this window, for WebMCP in the web app and the `doglog` command on desktop
 import * as z from 'zod';
-import { AgentError } from '@/agent/agent-error';
-import { platformCommands } from '@/agent/commands';
+import { AgentError } from '@doglog/dashboards/agent/agent-error';
+import { platformCommands } from '@doglog/dashboards/agent/commands';
 import { handlers } from '@/agent/handlers';
-import { DashboardLockedError } from '@/dashboards/lock';
+import { DashboardLockedError } from '@doglog/dashboards/dashboards/lock';
 
-export { AgentError } from '@/agent/agent-error';
-export { agentApiVersion } from '@/agent/commands';
+export { AgentError } from '@doglog/dashboards/agent/agent-error';
+export { agentApiVersion } from '@doglog/dashboards/agent/commands';
 
 export const availableCommands = platformCommands(STUDIO_DESKTOP ? 'desktop' : 'web');
 

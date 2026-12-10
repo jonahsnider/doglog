@@ -1,4 +1,4 @@
-import { type PaneNode, panesAlong, type SplitDirection } from '@/panes/layout';
+import { type PaneNode, panesAlong, type SplitDirection } from '@doglog/dashboards/panes/layout';
 
 /** In pixels, the smallest a pane can be made by resizing it, or the desktop window around it, along each direction */
 const minPaneSize: Record<SplitDirection, number> = { row: 200, column: 120 };

@@ -15,7 +15,7 @@ import LayoutDashboardIcon from 'lucide-react/icons/layout-dashboard';
 import MoveIcon from 'lucide-react/icons/move';
 import { paneTitleMarker } from './markers.stylex';
 import type { WidgetType } from '@/widgets/widget-type';
-import { bindsEntries } from '@/widgets/widget-definition';
+import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
 
 const styles = stylex.create({
 	title: {

@@ -1,7 +1,7 @@
 import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { axisWidth } from '@/widgets/graph/plot';
-import { graphSection } from '@/widgets/graph/roles';
+import { graphSection } from '@doglog/dashboards/widgets/graph/roles';
 import { LegendScrollArea } from '@/widgets/legend/legend-scroll-area';
 import { Legend, type LegendItem } from '@/widgets/legend/legend';
 import { useLegendHighlight } from '@/widgets/legend/use-legend-highlight';

@@ -3,7 +3,7 @@ import { formulaSteps, unitHints } from '@/computed/hints';
 import { valueAt } from '@/computed/preview';
 import { DataSet } from '@/data/data-set';
 import { createSamples } from '@/data/samples';
-import { inferUnit } from '@/data/units';
+import { inferUnit } from '@doglog/dashboards/data/units';
 
 function arm(): DataSet {
 	const data = new DataSet(() => {});

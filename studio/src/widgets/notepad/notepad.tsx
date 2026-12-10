@@ -5,7 +5,7 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import markdown from 'shiki/langs/markdown.mjs';
 import { type CSSProperties, Fragment, use, useSyncExternalStore } from 'react';
 import { getDoc } from '@/dashboards/dashboards';
-import { getDashboardNotes, setDashboardNotes } from '@/dashboards/doc';
+import { getDashboardNotes, setDashboardNotes } from '@doglog/dashboards/dashboards/doc';
 import { DashboardIdContext } from '@/dashboards/panes';
 
 // Colors that aren't set here inherit the text color

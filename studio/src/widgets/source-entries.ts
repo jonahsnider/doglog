@@ -4,7 +4,7 @@ import { findShownEntry } from '@/data/computed-entry';
 import { type Entry, useVisibleEntries, type VisibleEntries } from '@/data/data-store';
 import { type Source, sourceData, sourceId, sourcesStore, visibleSources } from '@/data/source-store';
 import { shortSourceLabel } from '@/sidebar/source-labels';
-import type { Binding, BindingSource } from '@/widgets/bindings';
+import type { Binding, BindingSource } from '@doglog/dashboards/widgets/bindings';
 
 /** What a binding pinned to a source is saved with, see `Binding.pin` */
 export function pinName(source: Source): string {

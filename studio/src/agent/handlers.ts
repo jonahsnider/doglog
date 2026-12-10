@@ -1,7 +1,7 @@
 // What each agent command does, through the same functions the user's edits use, so they're undoable, saved, and shared
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { AgentError } from '@/agent/agent-error';
-import type { Handlers } from '@/agent/commands';
+import { AgentError } from '@doglog/dashboards/agent/agent-error';
+import type { Handlers } from '@doglog/dashboards/agent/commands';
 import { dashboardHandlers, requireDashboard, showDashboard } from '@/agent/dashboard-handlers';
 import { paneHandlers } from '@/agent/pane-handlers';
 import { computedHandlers } from '@/agent/computed-handlers';
@@ -28,7 +28,7 @@ import {
 import { sourceData } from '@/data/source-store';
 import { getRobotHost, simulatorHost } from '@/robot-target';
 import { robotTargetStore, settingsStore, updateSettings } from '@/settings';
-import { defaultThemePreset } from '@/theme/choices';
+import { defaultThemePreset } from '@doglog/dashboards/theme/choices';
 import { getTimeline, seek } from '@/timeline/timeline';
 
 function describeSource() {

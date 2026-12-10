@@ -1,14 +1,14 @@
 // The host page's dashboards, in the agent commands' layout form, see the embedding spec
 import type { EmbedDashboard as ExportedDashboard, EmbedLayout, EmbedWidget } from '@team581/doglog-studio-embed';
 import * as z from 'zod';
-import { AgentError } from '@/agent/agent-error';
-import { createInputLayout } from '@/agent/layouts';
-import { type LayoutInput, layoutSchema } from '@/agent/schemas';
+import { AgentError } from '@doglog/dashboards/agent/agent-error';
+import { createInputLayout } from '@doglog/dashboards/agent/layouts';
+import { type LayoutInput, layoutSchema } from '@doglog/dashboards/agent/schemas';
 import { docs, getDashboards, getDoc, idsStore } from '@/dashboards/dashboards';
 import { flushData, getEntry } from '@/data/data-store';
-import { createPane, type PaneNode, type Widget } from '@/panes/layout';
-import { widgetBindings } from '@/widgets/bindings';
-import { isListedBinding } from '@/widgets/config-bindings';
+import { createPane, type PaneNode, type Widget } from '@doglog/dashboards/panes/layout';
+import { widgetBindings } from '@doglog/dashboards/widgets/bindings';
+import { isListedBinding } from '@doglog/dashboards/widgets/config-bindings';
 import { getWidgetType } from '@/widgets/registry';
 
 export const embedDashboardSchema = z.strictObject({

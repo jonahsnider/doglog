@@ -5,7 +5,7 @@ import { nodeBounds } from '@/robot-editor/mesh-bounds';
 import { editRobot } from '@/robot-editor/editor-state';
 import { placedMeshBounds, recenter } from '@/robot-editor/orient';
 import { round } from '@/robot-editor/part-edits';
-import type { RobotJson } from '@/three/project-schema';
+import type { RobotJson } from '@doglog/dashboards/three/project-schema';
 import { type Transform, transformMatrix } from '@/three/poses';
 
 function unionOf(model: EditorModel, nodes: readonly number[], mount: Matrix4): Box3 {

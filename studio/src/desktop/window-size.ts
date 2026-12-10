@@ -2,7 +2,7 @@ import { LogicalSize } from '@tauri-apps/api/dpi';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect } from 'react';
 import type { Size } from '@/hooks/use-size';
-import type { PaneNode } from '@/panes/layout';
+import type { PaneNode } from '@doglog/dashboards/panes/layout';
 import { minNodeSize } from '@/panes/pane-size';
 
 /** The smallest the window can be on any page, in pixels */

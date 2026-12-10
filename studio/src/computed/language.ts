@@ -12,7 +12,7 @@ import { checkTarget, formulaPath, splitTarget } from '@/computed/target';
 import { ComputedEntry, findInput, formulaInputType } from '@/data/computed-entry';
 import type { Entry } from '@/data/data-store';
 import { formatValue } from '@/data/format-value';
-import { inferUnit } from '@/data/units';
+import { inferUnit } from '@doglog/dashboards/data/units';
 
 const formulaParser = parser.configure({
 	props: [

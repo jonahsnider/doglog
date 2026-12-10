@@ -20,19 +20,19 @@ import { useComputedEntries } from '@/dashboards/computed';
 import { type Dashboard, getDashboard, getSidebarRows, useDashboards } from '@/dashboards/dashboards';
 import { expandFolders, folderPath } from '@/dashboards/folders';
 import { isPaneDrag } from '@/panes/drag';
-import { panes } from '@/panes/layout';
+import { panes } from '@doglog/dashboards/panes/layout';
 import { minNodeSize } from '@/panes/pane-size';
 import { setViewedDashboard } from '@/sharing/presence';
 import { prerenderedDashboard } from '@/dashboards/prerender';
 import { useSelector } from '@tanstack/react-store';
 import { useNamePrompt } from '@/sharing/name-prompt';
-import { resolveBindings, widgetBindings } from '@/widgets/bindings';
+import { resolveBindings, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { preloadField3d } from '@/widgets/field/load-3d';
 import { fieldSeason } from '@/widgets/field/seasons';
 import { useMobileLayout } from '@/lib/mobile-layout';
-import { optionValues } from '@/widgets/options';
+import { optionValues } from '@doglog/dashboards/widgets/options';
 import { getWidgetType } from '@/widgets/registry';
-import type { OptionValues } from '@/widgets/widget-definition';
+import type { OptionValues } from '@doglog/dashboards/widgets/widget-definition';
 import './dashboards.$dashboardId.css';
 
 const styles = stylex.create({

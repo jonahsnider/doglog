@@ -1,8 +1,8 @@
 import { getEntry, type Entry } from '@/data/data-store';
-import type { PaneNode } from '@/panes/layout';
+import type { PaneNode } from '@doglog/dashboards/panes/layout';
 import { findController, hasControllerData, inferLayout } from '@/widgets/controller/data';
-import { freeControllerPorts } from '@/widgets/controller/ports';
-import { widgetDefinitions } from '@/widgets/definitions';
+import { freeControllerPorts } from '@doglog/dashboards/widgets/controller/ports';
+import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
 import { withDeviceOptions } from '@/widgets/device-options';
 
 /**

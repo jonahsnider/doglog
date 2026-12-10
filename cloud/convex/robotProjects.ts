@@ -5,7 +5,7 @@ import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 import { type ParseError, parse as parseJsonc, printParseErrorCode } from 'jsonc-parser';
 import * as z from 'zod';
-import { projectSchema } from '../../studio/src/three/project-schema.ts';
+import { projectSchema } from '@doglog/dashboards/three/project-schema';
 import type { Doc, Id } from './_generated/dataModel';
 import {
 	type DatabaseReader,

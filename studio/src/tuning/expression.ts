@@ -1,5 +1,5 @@
 import { Fraction } from 'fraction.js';
-import { convertUnit, parseUnit, sameDimension, type Unit } from '@/data/units';
+import { convertUnit, parseUnit, sameDimension, type Unit } from '@doglog/dashboards/data/units';
 
 // A number, with the unit right after it if there's one, ex. `5 ft` or `6 ft/s` (a `/` with no letter after it divides)
 const tokenPattern =

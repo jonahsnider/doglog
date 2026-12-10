@@ -1,6 +1,6 @@
 import { shortcuts } from '@/commands/commands';
 import type { MenuEntry } from '@/components/app-context-menu';
-import type { SplitDirection } from '@/panes/layout';
+import type { SplitDirection } from '@doglog/dashboards/panes/layout';
 import { isMobileLayout } from '@/lib/mobile-layout';
 
 /**

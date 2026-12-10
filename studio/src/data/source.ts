@@ -47,7 +47,7 @@ import {
 	visibleSources,
 } from '@/data/source-store';
 import { lineUpLog, setLiveLineUp, watchLiveLineUp } from '@/data/source-line-up';
-import { createId } from '@/lib/random-id';
+import { createId } from '@doglog/dashboards/lib/random-id';
 import { simulatorHost } from '@/robot-target';
 import { formatRoughDuration, formatTime, goLive } from '@/timeline/timeline';
 
