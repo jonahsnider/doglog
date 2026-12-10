@@ -4,13 +4,13 @@ import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import { clear, createStore } from 'idb-keyval';
 import * as z from 'zod';
+import { storageConnection } from '@/agent/cloud-commands';
 import { createPersistedAtom } from '@/lib/persisted-store';
-import { connectionSchema } from '@/storage/connection';
 
 const teamStorageSchema = z
 	.object({
 		teamId: z.string(),
-		connection: connectionSchema,
+		connection: storageConnection,
 	})
 	.nullable()
 	.catch(null);

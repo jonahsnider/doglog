@@ -100,7 +100,7 @@ function SignedIn({ team }: { team: Team }) {
 				<TeamPanel team={team} invite={invite} />
 				{team && <TeamEncryption team={team} />}
 				{team && <TeamMembers memberCount={team.memberCount} />}
-				{team && <ConnectedAgents />}
+				<ConnectedAgents />
 				{STUDIO_DESKTOP && <PasteLink />}
 			</UtilityPageSection>
 

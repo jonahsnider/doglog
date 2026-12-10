@@ -55,11 +55,16 @@ pub fn run(resource: &str, matches: &ArgMatches) -> ExitCode {
         })
     });
     match result {
-        Ok(result) => {
+        Ok(reply) => {
             if matches.get_flag("json-output") {
-                println!("{}", serde_json::to_string_pretty(&result).expect("results serialize"));
-            } else if !result.is_null() {
-                println!("{}", text(&result).join("\n"));
+                if let Some(result) = reply.result {
+                    println!("{}", serde_json::to_string_pretty(&result).expect("results serialize"));
+                }
+            } else {
+                println!("{}", reply.summary);
+                if let Some(result) = reply.result {
+                    println!("{}", text(&result).join("\n"));
+                }
             }
             ExitCode::SUCCESS
         }

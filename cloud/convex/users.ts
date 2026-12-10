@@ -3,8 +3,9 @@ import { vGoogleProfile } from '@convex-dev/auth/methods/google/server';
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 import { components } from './_generated/api';
-import type { Doc } from './_generated/dataModel';
+import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx, mutation, type QueryCtx, query } from './_generated/server';
+import { disconnectAccount } from './agents';
 import { getMembership } from './teams';
 
 export function normalizeDisplayName(value: string) {
@@ -112,15 +113,22 @@ export const unlink = mutation({
 	},
 });
 
+async function setUserDisplayName(ctx: MutationCtx, userId: Id<'users'> | null, displayName: string) {
+	if (!userId || !(await ctx.db.get('users', userId))) {
+		throw new ConvexError('Sign in to change your display name.');
+	}
+	await ctx.db.patch('users', userId, { displayName: normalizeDisplayName(displayName) });
+}
+
 export const setDisplayName = mutation({
 	args: { displayName: v.string() },
-	handler: async (ctx, { displayName }) => {
-		const userId = await getAuthUserId(ctx);
-		if (!userId || !(await ctx.db.get('users', userId))) {
-			throw new ConvexError('Sign in to change your display name.');
-		}
-		await ctx.db.patch('users', userId, { displayName: normalizeDisplayName(displayName) });
-	},
+	handler: async (ctx, { displayName }) => setUserDisplayName(ctx, await getAuthUserId(ctx), displayName),
+});
+
+/** `setDisplayName` for an agent acting as `userId`, see the cloud-mcp spec */
+export const agentSetDisplayName = internalMutation({
+	args: { userId: v.id('users'), displayName: v.string() },
+	handler: (ctx, { userId, displayName }) => setUserDisplayName(ctx, userId, displayName),
 });
 
 export const remove = mutation({
@@ -146,6 +154,7 @@ export const remove = mutation({
 		for await (const link of links) {
 			await ctx.db.delete('oauthLinks', link._id);
 		}
+		await disconnectAccount(ctx, userId);
 		await ctx.db.delete('users', userId);
 	},
 });

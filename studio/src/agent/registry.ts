@@ -14,8 +14,11 @@ function isHandled(name: string): name is keyof typeof handlers {
 	return Object.hasOwn(handlers, name);
 }
 
+/** What a command did, and its result cut down to what its output lists when it returns something */
+export type AgentReply = { summary: string; result?: Record<string, unknown> };
+
 /** Validate a command's input and run it. Throws an `AgentError` for unknown commands and invalid input. */
-export async function runAgentCommand(name: string, args: unknown): Promise<unknown> {
+export async function runAgentCommand(name: string, args: unknown): Promise<AgentReply> {
 	const command = availableCommands.find((other) => other.name === name);
 	if (!command || !isHandled(name)) {
 		throw new AgentError(
@@ -31,7 +34,9 @@ export async function runAgentCommand(name: string, args: unknown): Promise<unkn
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The input was just validated with the command's schema
 	const handler = handlers[name] as (input: unknown) => unknown;
 	try {
-		return (await handler(input.data)) ?? null;
+		const value = await handler(input.data);
+		const result = command.output?.parse(value);
+		return { summary: command.summary(result, input.data), ...(result && { result }) };
 	} catch (error) {
 		if (error instanceof DashboardLockedError) {
 			throw new AgentError(

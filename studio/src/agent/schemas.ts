@@ -1,3 +1,4 @@
+// oxlint-disable max-lines -- The schemas are shared by several command files, so they're kept together
 // Input and output schemas shared by agent commands, see `@/agent/commands`. Only Zod and other modules without React or the DOM.
 import * as z from 'zod';
 import { chartCount, themePresets, themes } from '../theme/choices.ts';
@@ -8,6 +9,40 @@ import {
 	widgetInfos,
 	type WidgetTypeId,
 } from '../widgets/widget-info.ts';
+
+export type AgentPlatform = 'web' | 'desktop';
+
+type Output<Schema extends z.ZodObject | undefined> = Schema extends z.ZodObject ? z.output<Schema> : undefined;
+
+export type CommandDefinition<
+	Input extends z.ZodObject = z.ZodObject,
+	Result extends z.ZodObject | undefined = z.ZodObject | undefined,
+> = {
+	description: string;
+	input: Input;
+	/** Input on the web, when some of `input` can't work there */
+	webInput?: z.ZodObject;
+	/** What it returns, left out when it returns nothing. Not strict, so parsing a result drops what it doesn't list. */
+	output?: Result;
+	/**
+	 * One or two sentences saying what it did, sent before the result, see the agent-control spec's command results.
+	 * A method, so every command fits `CommandDefinition` with its own result type.
+	 */
+	summary(result: Output<Result>, input: z.output<Input>): string;
+	/** Platforms the command is offered on, all of them by default */
+	platforms?: readonly AgentPlatform[];
+	/** Handled by the desktop MCP server instead of a window */
+	bridge?: true;
+	/** Captures images, only offered where Studio supports capture */
+	capture?: true;
+};
+
+/** A command, typing `summary` from its input and output */
+export function command<Input extends z.ZodObject, Result extends z.ZodObject | undefined = undefined>(
+	definition: CommandDefinition<Input, Result>,
+): CommandDefinition<Input, Result> {
+	return definition;
+}
 
 export const dashboardId = z.string().describe("The dashboard's ID, from `dashboard_list`");
 export const paneId = z.string().describe("The pane's ID, from `dashboard_get`");
@@ -268,3 +303,84 @@ export const describedDashboard = z.object({
 	problems,
 	layout: describedLayout,
 });
+
+/** `1 pane`, `2 panes` */
+export function count(amount: number, noun: string, plural = `${noun}s`): string {
+	return `${amount} ${amount === 1 ? noun : plural}`;
+}
+
+function panes(layout: DescribedLayout): Extract<DescribedLayout, { kind: 'pane' }>[] {
+	return layout.kind === 'pane' ? [layout] : layout.children.flatMap((child) => panes(child));
+}
+
+/** A dashboard result's summary, ex. `Created "Drivetrain": 3 panes, 1 problem.` */
+export function dashboardSummary(action: string) {
+	return ({ name, layout, problems: own = [] }: z.output<typeof describedDashboard>) => {
+		const all = panes(layout);
+		const problemCount =
+			own.length +
+			all.reduce(
+				(total, { widget }) =>
+					total +
+					(widget?.problems?.length ?? 0) +
+					(widget?.bindings ?? []).reduce((sum, binding) => sum + (binding.problems?.length ?? 0), 0),
+				0,
+			);
+		const problemText = problemCount === 0 ? '' : `, ${count(problemCount, 'problem')} (see \`problems\`)`;
+		return `${action} "${name}": ${count(all.length, 'pane')}${problemText}.`;
+	};
+}
+
+/** Where a command saved a file */
+export const savedFile = z.object({ path: z.string() });
+
+const computedProblem = z.object({
+	code: z.string(),
+	message: z.string(),
+	from: z.int().describe('Offset in the formula where it starts'),
+	to: z.int(),
+	text: z.string().describe('The part of the formula it is about'),
+});
+
+export const computedCheck = z.object({
+	errors: z.array(computedProblem).describe('What stops it from being saved'),
+	sources: z.array(
+		z.object({
+			source: z.object({ id: z.string(), name: z.string() }),
+			inputs: z.array(
+				z.object({
+					path: z.string(),
+					entry: z.string().nullable().describe('The entry the path resolves to, `null` when missing'),
+				}),
+			),
+			type: z.string().nullable(),
+			unit: z.string().nullable(),
+			problems: z.array(computedProblem),
+			samples: z.array(z.object({ time: z.number(), value: z.unknown() })),
+		}),
+	),
+});
+
+export const describedSources = z.object({
+	sources: z.array(
+		z.object({
+			id: z.string(),
+			type: z.enum(['live', 'log']),
+			fileName: z.string().optional().describe("A log's file name"),
+			host: z.string().optional().describe("The live session's robot or simulator"),
+			status: z.string(),
+			visible: z.boolean(),
+			timeBase: z.boolean().describe('Whether times are on its clock, see `timeline_get`'),
+			entries: z.int(),
+		}),
+	),
+});
+
+export const describedTimeline = z.object({
+	time: z.number().nullable(),
+	start: z.number().nullable(),
+	end: z.number().nullable(),
+	live: z.boolean().describe('Whether the cursor follows live data'),
+});
+
+export const describedSettings = settingsSchema.required();

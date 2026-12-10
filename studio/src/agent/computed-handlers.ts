@@ -53,11 +53,13 @@ export const computedHandlers: Pick<Handlers, 'computed_list' | 'computed_check'
 	{
 		computed_list: ({ dashboardId }) => {
 			requireDashboard(dashboardId);
-			return [...getComputedEntries(dashboardId)].map(([name, { formula, unit }]) => ({
-				name,
-				formula,
-				unit: unit ?? null,
-			}));
+			return {
+				entries: [...getComputedEntries(dashboardId)].map(([name, { formula, unit }]) => ({
+					name,
+					formula,
+					unit: unit ?? null,
+				})),
+			};
 		},
 
 		computed_check: ({ dashboardId, ...input }) => {
@@ -88,6 +90,5 @@ export const computedHandlers: Pick<Handlers, 'computed_list' | 'computed_check'
 				throw new AgentError(`The dashboard doesn't define \`${name}\`, see \`computed_list\`.`);
 			}
 			setComputedEntry(dashboardId, name, undefined);
-			return { deleted: name };
 		},
 	};

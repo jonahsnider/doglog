@@ -9,12 +9,11 @@ import './agents-field.css';
 
 const serverName = 'doglog-cloud';
 
-/** Setting to add Cloud's hosted MCP server to agents, for members of a Cloud team, see the cloud-mcp spec */
+/** Setting to add Cloud's hosted MCP server to agents, for anyone signed in to Cloud, see the cloud-mcp spec */
 export function CloudAgentsField() {
 	const { isAuthenticated } = useConvexAuth();
-	const team = useQuery(api.teams.getMine, isAuthenticated ? {} : 'skip');
-	const url = useQuery(api.agents.serverUrl, team ? {} : 'skip');
-	if (!team || url === undefined) {
+	const url = useQuery(api.agents.serverUrl, isAuthenticated ? {} : 'skip');
+	if (url === undefined) {
 		return null;
 	}
 

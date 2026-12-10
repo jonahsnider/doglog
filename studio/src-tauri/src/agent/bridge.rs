@@ -1,6 +1,6 @@
 //! Finding Studio windows and running agent commands in them, for `doglog mcp` and the `doglog` agent commands
 
-use super::{API, Request, Response, RpcError, socket, to_line};
+use super::{API, Reply, Request, Response, RpcError, socket, to_line};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::cmp::Ordering;
@@ -62,13 +62,31 @@ async fn windows() -> Result<Vec<Window>, String> {
     Ok(windows)
 }
 
-pub async fn window_list() -> Result<Value, String> {
-    Ok(windows().await?.into_iter().map(|window| window.info).collect())
+pub async fn window_list() -> Result<Reply, String> {
+    let list: Vec<Value> = windows()
+        .await?
+        .into_iter()
+        .map(|window| {
+            let mut info = window.info;
+            if let Value::Object(fields) = &mut info {
+                fields.remove("apiVersion");
+            }
+            info
+        })
+        .collect();
+    let summary = match list.len() {
+        1 => "1 Studio window is open.".to_owned(),
+        count => format!("{count} Studio windows are open."),
+    };
+    Ok(Reply {
+        summary,
+        result: Some(json!({ "windows": list })),
+    })
 }
 
 /// Run a command in the window with the ID `window`, or the most recently focused one, opening Studio when no window is
 /// open. Fails with the command's error message.
-pub async fn call(name: &str, args: Value, window: Option<&str>) -> Result<Value, String> {
+pub async fn call(name: &str, args: Value, window: Option<&str>) -> Result<Reply, String> {
     let window = target(window).await?;
     let id = &window.keys.id;
     match window.keys.api_version.cmp(&API.api_version) {
@@ -85,7 +103,8 @@ pub async fn call(name: &str, args: Value, window: Option<&str>) -> Result<Value
         Ordering::Equal => {}
     }
     match request(&window.address, "call", json!({ "name": name, "args": args })).await {
-        Ok(result) => result.map_err(|error| error.message),
+        Ok(result) => serde_json::from_value(result.map_err(|error| error.message)?)
+            .map_err(|error| format!("Window {id} replied with an invalid result: {error}")),
         Err(error) => Err(format!("Couldn't reach window {id}: {error}")),
     }
 }

@@ -1,6 +1,6 @@
 // Offers agent commands to the browser's agent with WebMCP, https://webmachinelearning.github.io/webmcp/
 import * as z from 'zod';
-import { availableCommands, runAgentCommand } from '@/agent/registry';
+import { type AgentReply, availableCommands, runAgentCommand } from '@/agent/registry';
 
 /** The parts of WebMCP's `ModelContext` Studio uses */
 type ModelContext = {
@@ -8,9 +8,18 @@ type ModelContext = {
 		name: string;
 		description: string;
 		inputSchema: object;
+		outputSchema?: object;
 		execute: (input: object) => Promise<unknown>;
 	}) => Promise<void>;
 };
+
+/** A reply as an MCP tool result, like the desktop MCP server sends, see the agent-control spec's command results */
+function toolResult({ summary, result }: AgentReply) {
+	return {
+		content: [{ type: 'text', text: summary }, ...(result ? [{ type: 'text', text: JSON.stringify(result) }] : [])],
+		...(result && { structuredContent: result }),
+	};
+}
 
 declare global {
 	interface Document {
@@ -26,12 +35,13 @@ export function registerWebMcpTools(): void {
 		return;
 	}
 
-	for (const { name, description, input } of availableCommands) {
+	for (const { name, description, input, output } of availableCommands) {
 		void modelContext.registerTool({
 			name,
 			description,
 			inputSchema: z.toJSONSchema(input, { io: 'input' }),
-			execute: (args) => runAgentCommand(name, args),
+			...(output && { outputSchema: z.toJSONSchema(output, { io: 'output' }) }),
+			execute: async (args) => toolResult(await runAgentCommand(name, args)),
 		});
 	}
 }

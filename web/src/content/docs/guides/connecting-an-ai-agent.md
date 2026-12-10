@@ -1,6 +1,6 @@
 ---
 title: Connecting an AI agent
-description: Let an AI agent build dashboards in DogLog Studio or work with your team's runs in DogLog Cloud.
+description: Let an AI agent build dashboards in DogLog Studio or work with your team in DogLog Cloud.
 # Unlisted until Studio launches: not in the sidebar, site search, or search engines
 sidebar:
   hidden: true
@@ -22,7 +22,7 @@ To work in Studio, use the first option your agent supports:
 2. **Studio desktop's MCP server**, if your agent can't run terminal commands.
 3. **Studio on the web**, if your agent runs in your browser and you can't use the desktop app.
 
-To work with your team's runs and Cloud dashboards, connect to **Cloud**. Cloud also works for agents that don't run on your computer and for agents the whole team shares, such as a team chat bot. An agent can connect to Cloud and Studio at the same time.
+To work with your Cloud team, its runs, and its Cloud dashboards without Studio open, connect to **Cloud**. Studio's own connections can do the same while Studio is signed in to Cloud. Cloud also works for agents that don't run on your computer and for agents the whole team shares, such as a team chat bot. An agent can connect to Cloud and Studio at the same time.
 
 ## Use the `doglog` command
 
@@ -40,11 +40,11 @@ Open Studio in a browser with WebMCP. Studio offers its commands to the browser'
 
 ## Connect to Cloud
 
-You need to be on a Cloud team.
+You need a Cloud account, and your agent asks you to sign in when it connects. If you aren't on a team yet, the agent can create one or join one with an invite link.
 
 1. In Studio, open Settings and find **Agents with DogLog Cloud**.
 2. Add the MCP server URL to your agent, or use the command or button there for your agent.
-3. Your agent opens Studio to finish connecting. If you're an admin, choose who will use it:
+3. Your agent opens Studio to finish connecting. If you're a team admin, choose who will use it:
    - **Just me** if the agent should act as you.
    - **Everyone on** your team if the whole team shares the agent, such as a team chat bot.
 4. Choose **Connect**.

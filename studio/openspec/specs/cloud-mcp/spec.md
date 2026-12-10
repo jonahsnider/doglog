@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Let AI agents work with a Cloud team's runs, files, Cloud dashboards, and Cloud robot projects through an MCP server that Cloud hosts, so an agent in a chat app or a team's own bot can use them without Studio open. Agents connect as a member or, when an admin allows it, as the team. Controlling a running Studio window is the agent-control spec's job. Cloud only offers what it can read, so teams with end-to-end encryption on get runs and files but not dashboards (see the team-secret spec).
+Let AI agents help with whatever a person does in DogLog Cloud, through an MCP server that Cloud hosts, so an agent in a chat app or a team's own bot can work without Studio open: the account and its team, members, invites, storage connection, runs, files, Cloud dashboards, and Cloud robot projects. Agents connect as the user's account or, when an admin allows it, as the team. Controlling a running Studio window is the agent-control spec's job, and Studio offers these same commands to its own agents. Cloud only offers what it can read, so teams with end-to-end encryption on don't get dashboards or robot projects (see the team-secret spec).
 
 ## Requirements
 
@@ -20,6 +20,12 @@ Cloud SHALL host one MCP server at a fixed URL that any MCP client supporting re
 
 The hosted commands SHALL be these, each named `<resource>_<action>`:
 
+- account: get, update
+- team: get, create, update
+- member: list, create, update, delete
+- invite: get, create, delete
+- storage: get, update, delete
+- agent: list, delete
 - run: list, get, update, delete
 - file: list, get, update, delete
 - dashboard: list, get, create, update, delete, duplicate, combine
@@ -27,13 +33,11 @@ The hosted commands SHALL be these, each named `<resource>_<action>`:
 - binding: create, update, delete
 - robot: list, get, update, delete
 
-They MUST act on the team's data in Cloud without a Studio window.
-
 #### Scenario: Agent lists commands
 
-- **GIVEN** an agent connected to a team with end-to-end encryption off
+- **GIVEN** an admin's agent connected to a team with end-to-end encryption off
 - **WHEN** it lists the available commands
-- **THEN** it sees the run, file, dashboard, pane, binding, and robot commands
+- **THEN** it sees the account, team, member, invite, storage, run, file, dashboard, pane, binding, and robot commands
 
 ### Requirement: No window commands
 
@@ -47,24 +51,24 @@ Commands that need a Studio window or a log's entries, such as `entry_list`, `co
 
 ### Requirement: Command results
 
-Each command that returns something SHALL describe its result with an output schema, and return the result as structured content with the same JSON as compact text. A result MUST hold only the fields its schema lists, never what Cloud keeps only to sync Studio, such as the key Studio groups a run's files by. A command that returns nothing MUST return no content.
+Every command SHALL return a one- or two-sentence summary of what it did as text, like Studio's (see the agent-control spec). A command that returns something MUST describe its result with an output schema and return it after the summary as compact JSON text and structured content, holding only the fields its schema lists, never what Cloud keeps only to sync Studio, such as a run's key. A command that returns nothing MUST return only the summary.
 
 #### Scenario: Agent gets a run
 
 - **GIVEN** an agent is connected to the hosted MCP server
 - **WHEN** it calls `run_get`
-- **THEN** the result matches `run_get`'s output schema
-- **AND** it doesn't include the run's key
+- **THEN** the result starts with a sentence like "CAPH Q17 has 2 files."
+- **AND** its structured content matches `run_get`'s output schema, without the run's key
 
 #### Scenario: Agent deletes a run
 
 - **GIVEN** an agent is connected to the hosted MCP server
 - **WHEN** it calls `run_delete`
-- **THEN** the result succeeds with no content
+- **THEN** the result is only the sentence "Removed the run from Cloud."
 
-### Requirement: Member connections
+### Requirement: Account connections
 
-A member SHALL connect an agent by signing in to Cloud from the agent, with any sign-in method Studio offers, and choosing to use it just themselves. The agent MUST then be able to do what the member can do in Studio with the team's runs, files, Cloud dashboards, and Cloud robot projects, and its edits sync to the team as the member's own.
+Anyone signed in to Cloud SHALL connect an agent by signing in from the agent, with any sign-in method Studio offers, whether or not they're on a team. The agent MUST act as their account on whatever team it's on at each call, so it can do what they can do in Studio with their role, and its edits sync to the team as theirs. An account on a team MUST be offered to use the agent just themselves, and admins to share it with the team instead (see team connections).
 
 #### Scenario: Connect from a chat app
 
@@ -72,19 +76,82 @@ A member SHALL connect an agent by signing in to Cloud from the agent, with any 
 - **WHEN** they sign in with their passkey and choose Just me
 - **THEN** the chat app's agent can list the team's runs
 
-### Requirement: No team management
+#### Scenario: Connect before joining a team
 
-Connections SHALL NOT reach what manages the team: members, invites, admin rights, robot links, team defaults, the storage connection, end-to-end encryption, the API key, or deleting the team.
+- **GIVEN** a mentor signed in to Cloud but isn't on a team
+- **WHEN** they connect their chat app and ask it to create Team 581
+- **THEN** the agent creates the team, with the mentor as its admin, and can then list its runs
 
-#### Scenario: Agent tries to remove a member
+### Requirement: Offer only what the connection can do
+
+The hosted MCP server SHALL list only the commands a connection can use when it lists them, and connected agents MUST get the new list when that changes, ex. when the account joins a team. A call to a command the connection can't use now MUST fail and say why. An account without a team MUST only get the account commands, `team_create`, and `member_create`.
+
+#### Scenario: Join a team
+
+- **GIVEN** an agent connected to an account without a team
+- **WHEN** it joins a team with `member_create`
+- **THEN** its command list gains `run_list` and loses `team_create`
+
+### Requirement: Admin commands
+
+Commands that change the team's members, invites, storage, or default team number SHALL be for admins only. A team connection MUST NOT get the account, team, member, invite, or storage commands that change anything.
+
+#### Scenario: Member who isn't an admin
 
 - **GIVEN** a member's agent is connected
-- **WHEN** it looks for a way to remove a member
-- **THEN** no command does that
+- **WHEN** it lists the available commands
+- **THEN** it sees `member_list` and `storage_get`, but not `member_update`, `invite_create`, or `storage_update`
+
+### Requirement: Team management
+
+Agents SHALL be able to read the team and its members, create or join a team, change its default team number, make members admins or stop them being admins, remove members, leave, make and revoke their own invite link, and change the account's display name, following the rules of Studio's Cloud page, ex. a team needs another admin before one steps down. Removing a member MUST offer to disconnect the team connections they made.
+
+#### Scenario: Promote a member
+
+- **GIVEN** an admin's agent is connected
+- **WHEN** the admin asks it to make Sam an admin
+- **THEN** it calls `member_update` and Sam is an admin in Studio
+
+#### Scenario: Leave the team
+
+- **GIVEN** a member's agent is connected
+- **WHEN** it calls `member_delete` with the member's own ID
+- **THEN** the member leaves the team, and the agent keeps acting as their account without a team
+
+### Requirement: What agents can't do
+
+Connections SHALL NOT be able to create an account, sign in or out, change sign-in methods, delete the account, delete the team, see or disconnect connected agents, change end-to-end encryption or replace the team secret, reach the team's API key or Add a device links, or change files in the team's storage.
+
+#### Scenario: Agent tries to turn on encryption
+
+- **GIVEN** an admin's agent is connected
+- **WHEN** it looks for a way to turn on end-to-end encryption
+- **THEN** no command does that, and `team_get` only says whether it's on
+
+### Requirement: Storage secrets stay in Cloud
+
+`storage_get` SHALL return the team's storage connection without its secret key, password, or private key, and no result or summary MUST ever include them. `storage_update` MUST take a whole connection, or changes it merges into the current one, so changing the bucket or root folder doesn't need the secret again. Since Cloud can't reach the team's storage, it MUST save the connection without checking it and warn the agent to have the user check it on Studio's Cloud page.
+
+#### Scenario: Change the bucket
+
+- **GIVEN** the team's storage is the `logs` bucket on R2
+- **WHEN** an admin's agent calls `storage_update` with only `bucket` set to `logs-2027`
+- **THEN** the connection uses `logs-2027` with the same keys
+- **AND** the result has no secret key and warns that the connection wasn't checked
+
+### Requirement: Never take a team secret
+
+Cloud SHALL refuse any call with an input that holds a team secret, the part of an invite or Add a device link after `#`, without acting on it or keeping the input. `member_create`'s invite input MUST describe the link without that part, with a pattern that clients checking inputs refuse before sending.
+
+#### Scenario: Agent pastes a whole invite link
+
+- **GIVEN** an invite link with `#secret=` at its end
+- **WHEN** an agent calls `member_create` with the whole link
+- **THEN** Cloud refuses, the account doesn't join, and the error says to leave out the part after `#` and open the whole link in Studio
 
 ### Requirement: Team connections
 
-An admin SHALL be able to connect a team-wide agent, such as a team's chat bot, by choosing to share it with everyone on the team when signing in from it. A team connection MUST reach what a member connection reaches, and its edits MUST be made under its own name, the agent's client name and the team's name, not the admin's. Members who aren't admins MUST NOT be offered to share an agent with the team.
+An admin SHALL be able to connect a team-wide agent, such as a team's chat bot, by sharing it with everyone on the team when connecting it. It MUST reach the team's runs, files, Cloud dashboards, and Cloud robot projects, and read but not change the team, its members, and its storage connection. Its edits MUST be made as the agent's client name and the team's name, not the admin's. Members who aren't admins MUST NOT be offered to share an agent.
 
 #### Scenario: Connect a team bot
 
@@ -111,7 +178,7 @@ A team connection SHALL keep working when the admin who made it leaves or is rem
 
 ### Requirement: Connected agents on the Cloud page
 
-The Cloud page SHALL list each member's own connected agents, and every admin MUST also see the team's connections. Each MUST show its client name, who connected it, and when it was last used, with a Disconnect button, and disconnecting MUST stop it right away.
+The Cloud page SHALL list the account's own connected agents, on a team or not, and every admin MUST also see the team's connections. Each MUST show its client name, who connected it, and when it was last used, with a Disconnect button, and disconnecting MUST stop it right away.
 
 #### Scenario: Disconnect an old agent
 
@@ -119,19 +186,20 @@ The Cloud page SHALL list each member's own connected agents, and every admin MU
 - **WHEN** they click Disconnect next to it on the Cloud page
 - **THEN** the agent's next command fails and asks it to sign in again
 
-### Requirement: Member connections end with membership
+### Requirement: Account connections outlive membership
 
-A member connection SHALL last until it's disconnected or the member leaves or is removed. The team MUST NOT have a setting that turns the hosted MCP server off, since it reaches nothing members can't already reach.
+An account connection SHALL last until it's disconnected or the account is deleted. Leaving or being removed from a team MUST only cut the connection off from that team: its next command for the team fails and says the account isn't on a team. The team MUST NOT have a setting that turns the hosted MCP server off, since it reaches nothing members can't already reach.
 
 #### Scenario: A member is removed
 
 - **GIVEN** a member connected their chat app's agent
 - **WHEN** an admin removes the member
-- **THEN** the agent's next command fails
+- **THEN** the agent's next `run_list` fails and says the account isn't on a team
+- **AND** `account_get` still works
 
 ### Requirement: No API key
 
-The hosted MCP server SHALL NOT accept the team's API key (see the cloud-api spec), and agents MUST connect as a member or as the team instead.
+The hosted MCP server SHALL NOT accept the team's API key (see the cloud-api spec), and agents MUST connect as an account or as the team instead.
 
 #### Scenario: Tool tries the API key
 
@@ -140,13 +208,13 @@ The hosted MCP server SHALL NOT accept the team's API key (see the cloud-api spe
 
 ### Requirement: End-to-end encryption
 
-With end-to-end encryption on, the hosted MCP server SHALL offer only the run and file commands, without download links, rather than offering commands that would fail. Cloud MUST NOT accept the team secret from an agent. When an admin turns end-to-end encryption on or off, connected agents MUST get the new command list.
+With end-to-end encryption on, the hosted MCP server SHALL NOT offer the dashboard, pane, binding, robot, `invite_get`, or `invite_create` commands, since an encrypted team's invite link has the team secret. `file_get` MUST NOT give download links, `storage_get` MUST only say the connection is encrypted, and `storage_update` MUST fail and say to use Studio. When an admin turns end-to-end encryption on or off, connected agents MUST get the new command list.
 
 #### Scenario: Encrypted team
 
 - **GIVEN** a team with end-to-end encryption on
 - **WHEN** a member's agent lists the available commands
-- **THEN** it sees run and file commands, but no dashboard, pane, binding, or robot commands
+- **THEN** it sees run, file, team, and member commands, but no dashboard, pane, binding, or robot commands
 
 #### Scenario: An admin turns encryption on
 
@@ -156,7 +224,7 @@ With end-to-end encryption on, the hosted MCP server SHALL offer only the run an
 
 ### Requirement: Agent instructions for the connection
 
-The server's instructions SHALL say what the agent can reach for its connection: whether it's connected as a member or as the team, whether end-to-end encryption is on and that Studio's own agent access (see the agent-control spec) works with dashboards then, and whether download links are available. They MUST say that the agent reads values by downloading a log and reading it with wpilog-parser, since no command returns them.
+The server's instructions SHALL say that the agent acts as the account that connected it or as the team, which `account_get` tells, that an account without a team can create or join one, that Studio's own agent access (see the agent-control spec) works with an encrypted team's dashboards, and never to send Cloud a team secret. They MUST say to read values by downloading a log and reading it with wpilog-parser, and warn that anyone with a download link can use it until it expires.
 
 #### Scenario: Agent connects to an encrypted team
 
@@ -260,11 +328,11 @@ The hosted MCP server SHALL always run the latest commands, without versions. Be
 
 ### Requirement: Add the hosted server to agents
 
-The agents section of Settings SHALL show the hosted MCP server's URL and buttons that add it to agents with an install link or command, but only to members signed in to a Cloud team. The desktop app MUST show it beside the `doglog mcp` setup (see the agent-control spec), and the web app MUST show it alone.
+The agents section of Settings SHALL show the hosted MCP server's URL and buttons that add it to agents with an install link or command, but only to people signed in to Cloud. The desktop app MUST show it beside the `doglog mcp` setup (see the agent-control spec), and the web app MUST show it alone.
 
 #### Scenario: Add it from the web app
 
-- **GIVEN** a member signed in to the web app
+- **GIVEN** someone signed in to Cloud in the web app
 - **WHEN** they open Settings
 - **THEN** they can copy the hosted MCP server's URL
 

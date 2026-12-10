@@ -1,5 +1,5 @@
 {
-	"apiVersion": 1,
+	"apiVersion": 2,
 	"instructions": "DogLog Studio shows FRC robot logs (WPILOG files) and live robot data on dashboards. With these commands you can build and arrange dashboards for the user, save images of them to check how they look, save videos of them to share, open a log or connect to the robot, move the timeline cursor to a moment, and change settings.\n\nEach dashboard's layout is a tree: a split puts its children side by side (`row`) or stacks them (`column`), and each leaf is a pane. A pane shows one widget, or nothing. A widget's bindings are the entries it shows, bound by entry name. `dashboard_get` returns the IDs other commands take, and points out bindings that won't show what you meant.\n\nCommands never return entry values. To analyze data, ex. to find when something happened, read the log with the wpilog-parser library (and its skill, if you have it), then show the user that moment with `timeline_update`.",
 	"commands": [
 		{
@@ -9,6 +9,76 @@
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
 				"type": "object",
 				"properties": {},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"windows": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"focused": {
+									"type": "boolean"
+								},
+								"lastFocusedAt": {
+									"description": "Milliseconds since 1970",
+									"type": [
+										"number",
+										"null"
+									]
+								},
+								"dashboard": {
+									"anyOf": [
+										{
+											"type": "object",
+											"properties": {
+												"id": {
+													"type": "string"
+												},
+												"name": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"id",
+												"name"
+											],
+											"additionalProperties": false
+										},
+										{
+											"type": "null"
+										}
+									],
+									"description": "The dashboard it shows"
+								},
+								"source": {
+									"description": "Its sources, ex. `Q12.wpilog, 10.5.81.2 (connected)`",
+									"type": [
+										"string",
+										"null"
+									]
+								}
+							},
+							"required": [
+								"id",
+								"focused",
+								"lastFocusedAt",
+								"dashboard",
+								"source"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"windows"
+				],
 				"additionalProperties": false
 			},
 			"bridge": true,
@@ -44,6 +114,47 @@
 				"properties": {},
 				"additionalProperties": false
 			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"dashboards": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"name": {
+									"type": "string"
+								},
+								"shared": {
+									"type": "boolean"
+								},
+								"locked": {
+									"type": "boolean"
+								},
+								"shown": {
+									"type": "boolean"
+								}
+							},
+							"required": [
+								"id",
+								"name",
+								"shared",
+								"locked",
+								"shown"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"dashboards"
+				],
+				"additionalProperties": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -63,6 +174,189 @@
 					"dashboardId"
 				],
 				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"locked": {
+						"type": "boolean"
+					},
+					"problems": {
+						"description": "What keeps it from showing what was meant",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"layout": {
+						"$ref": "#/$defs/__schema0"
+					},
+					"shared": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"locked",
+					"layout",
+					"shared"
+				],
+				"additionalProperties": false,
+				"$defs": {
+					"__schema0": {
+						"oneOf": [
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "pane"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"widget": {
+										"anyOf": [
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string"
+													},
+													"options": {
+														"type": "object",
+														"propertyNames": {
+															"type": "string"
+														},
+														"additionalProperties": {
+															"type": "string"
+														}
+													},
+													"bindings": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"entry": {
+																	"type": "string"
+																},
+																"role": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"robot": {
+																	"type": "string"
+																},
+																"connectedFrom": {
+																	"description": "IDs of the bindings lines are drawn from",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																},
+																"problems": {
+																	"description": "What keeps it from showing what was meant",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																}
+															},
+															"required": [
+																"id",
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													},
+													"problems": {
+														"description": "What keeps it from showing what was meant",
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false
+											},
+											{
+												"type": "null"
+											}
+										]
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"widget"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "split"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"direction": {
+										"type": "string",
+										"enum": [
+											"row",
+											"column"
+										]
+									},
+									"children": {
+										"type": "array",
+										"items": {
+											"$ref": "#/$defs/__schema0"
+										}
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"direction",
+									"children"
+								],
+								"additionalProperties": false
+							}
+						]
+					}
+				}
 			},
 			"bridge": false,
 			"capture": false
@@ -90,6 +384,19 @@
 				},
 				"required": [
 					"dashboardId"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"path": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"path"
 				],
 				"additionalProperties": false
 			},
@@ -125,6 +432,19 @@
 					"dashboardId",
 					"start",
 					"end"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"path": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"path"
 				],
 				"additionalProperties": false
 			},
@@ -931,6 +1251,189 @@
 					}
 				}
 			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"locked": {
+						"type": "boolean"
+					},
+					"problems": {
+						"description": "What keeps it from showing what was meant",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"layout": {
+						"$ref": "#/$defs/__schema0"
+					},
+					"shared": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"locked",
+					"layout",
+					"shared"
+				],
+				"additionalProperties": false,
+				"$defs": {
+					"__schema0": {
+						"oneOf": [
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "pane"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"widget": {
+										"anyOf": [
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string"
+													},
+													"options": {
+														"type": "object",
+														"propertyNames": {
+															"type": "string"
+														},
+														"additionalProperties": {
+															"type": "string"
+														}
+													},
+													"bindings": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"entry": {
+																	"type": "string"
+																},
+																"role": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"robot": {
+																	"type": "string"
+																},
+																"connectedFrom": {
+																	"description": "IDs of the bindings lines are drawn from",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																},
+																"problems": {
+																	"description": "What keeps it from showing what was meant",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																}
+															},
+															"required": [
+																"id",
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													},
+													"problems": {
+														"description": "What keeps it from showing what was meant",
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false
+											},
+											{
+												"type": "null"
+											}
+										]
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"widget"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "split"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"direction": {
+										"type": "string",
+										"enum": [
+											"row",
+											"column"
+										]
+									},
+									"children": {
+										"type": "array",
+										"items": {
+											"$ref": "#/$defs/__schema0"
+										}
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"direction",
+									"children"
+								],
+								"additionalProperties": false
+							}
+						]
+					}
+				}
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -961,6 +1464,189 @@
 					"dashboardId"
 				],
 				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"locked": {
+						"type": "boolean"
+					},
+					"problems": {
+						"description": "What keeps it from showing what was meant",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"layout": {
+						"$ref": "#/$defs/__schema0"
+					},
+					"shared": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"locked",
+					"layout",
+					"shared"
+				],
+				"additionalProperties": false,
+				"$defs": {
+					"__schema0": {
+						"oneOf": [
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "pane"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"widget": {
+										"anyOf": [
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string"
+													},
+													"options": {
+														"type": "object",
+														"propertyNames": {
+															"type": "string"
+														},
+														"additionalProperties": {
+															"type": "string"
+														}
+													},
+													"bindings": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"entry": {
+																	"type": "string"
+																},
+																"role": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"robot": {
+																	"type": "string"
+																},
+																"connectedFrom": {
+																	"description": "IDs of the bindings lines are drawn from",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																},
+																"problems": {
+																	"description": "What keeps it from showing what was meant",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																}
+															},
+															"required": [
+																"id",
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													},
+													"problems": {
+														"description": "What keeps it from showing what was meant",
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false
+											},
+											{
+												"type": "null"
+											}
+										]
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"widget"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "split"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"direction": {
+										"type": "string",
+										"enum": [
+											"row",
+											"column"
+										]
+									},
+									"children": {
+										"type": "array",
+										"items": {
+											"$ref": "#/$defs/__schema0"
+										}
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"direction",
+									"children"
+								],
+								"additionalProperties": false
+							}
+						]
+					}
+				}
 			},
 			"bridge": false,
 			"capture": false
@@ -1002,6 +1688,189 @@
 				],
 				"additionalProperties": false
 			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"locked": {
+						"type": "boolean"
+					},
+					"problems": {
+						"description": "What keeps it from showing what was meant",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"layout": {
+						"$ref": "#/$defs/__schema0"
+					},
+					"shared": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"locked",
+					"layout",
+					"shared"
+				],
+				"additionalProperties": false,
+				"$defs": {
+					"__schema0": {
+						"oneOf": [
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "pane"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"widget": {
+										"anyOf": [
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string"
+													},
+													"options": {
+														"type": "object",
+														"propertyNames": {
+															"type": "string"
+														},
+														"additionalProperties": {
+															"type": "string"
+														}
+													},
+													"bindings": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"entry": {
+																	"type": "string"
+																},
+																"role": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"robot": {
+																	"type": "string"
+																},
+																"connectedFrom": {
+																	"description": "IDs of the bindings lines are drawn from",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																},
+																"problems": {
+																	"description": "What keeps it from showing what was meant",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																}
+															},
+															"required": [
+																"id",
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													},
+													"problems": {
+														"description": "What keeps it from showing what was meant",
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false
+											},
+											{
+												"type": "null"
+											}
+										]
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"widget"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "split"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"direction": {
+										"type": "string",
+										"enum": [
+											"row",
+											"column"
+										]
+									},
+									"children": {
+										"type": "array",
+										"items": {
+											"$ref": "#/$defs/__schema0"
+										}
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"direction",
+									"children"
+								],
+								"additionalProperties": false
+							}
+						]
+					}
+				}
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -1025,6 +1894,189 @@
 					"dashboardIds"
 				],
 				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"locked": {
+						"type": "boolean"
+					},
+					"problems": {
+						"description": "What keeps it from showing what was meant",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"layout": {
+						"$ref": "#/$defs/__schema0"
+					},
+					"shared": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"locked",
+					"layout",
+					"shared"
+				],
+				"additionalProperties": false,
+				"$defs": {
+					"__schema0": {
+						"oneOf": [
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "pane"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"widget": {
+										"anyOf": [
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string"
+													},
+													"options": {
+														"type": "object",
+														"propertyNames": {
+															"type": "string"
+														},
+														"additionalProperties": {
+															"type": "string"
+														}
+													},
+													"bindings": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"entry": {
+																	"type": "string"
+																},
+																"role": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"robot": {
+																	"type": "string"
+																},
+																"connectedFrom": {
+																	"description": "IDs of the bindings lines are drawn from",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																},
+																"problems": {
+																	"description": "What keeps it from showing what was meant",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																}
+															},
+															"required": [
+																"id",
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													},
+													"problems": {
+														"description": "What keeps it from showing what was meant",
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false
+											},
+											{
+												"type": "null"
+											}
+										]
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"widget"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "split"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"direction": {
+										"type": "string",
+										"enum": [
+											"row",
+											"column"
+										]
+									},
+									"children": {
+										"type": "array",
+										"items": {
+											"$ref": "#/$defs/__schema0"
+										}
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"direction",
+									"children"
+								],
+								"additionalProperties": false
+							}
+						]
+					}
+				}
 			},
 			"bridge": false,
 			"capture": false
@@ -1778,6 +2830,202 @@
 				],
 				"additionalProperties": false
 			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"paneId": {
+						"type": "string"
+					},
+					"dashboard": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"name": {
+								"type": "string"
+							},
+							"locked": {
+								"type": "boolean"
+							},
+							"problems": {
+								"description": "What keeps it from showing what was meant",
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							},
+							"layout": {
+								"$ref": "#/$defs/__schema0"
+							},
+							"shared": {
+								"type": "boolean"
+							}
+						},
+						"required": [
+							"id",
+							"name",
+							"locked",
+							"layout",
+							"shared"
+						],
+						"additionalProperties": false
+					}
+				},
+				"required": [
+					"paneId",
+					"dashboard"
+				],
+				"additionalProperties": false,
+				"$defs": {
+					"__schema0": {
+						"oneOf": [
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "pane"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"widget": {
+										"anyOf": [
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string"
+													},
+													"options": {
+														"type": "object",
+														"propertyNames": {
+															"type": "string"
+														},
+														"additionalProperties": {
+															"type": "string"
+														}
+													},
+													"bindings": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"entry": {
+																	"type": "string"
+																},
+																"role": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"robot": {
+																	"type": "string"
+																},
+																"connectedFrom": {
+																	"description": "IDs of the bindings lines are drawn from",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																},
+																"problems": {
+																	"description": "What keeps it from showing what was meant",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																}
+															},
+															"required": [
+																"id",
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													},
+													"problems": {
+														"description": "What keeps it from showing what was meant",
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false
+											},
+											{
+												"type": "null"
+											}
+										]
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"widget"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "split"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"direction": {
+										"type": "string",
+										"enum": [
+											"row",
+											"column"
+										]
+									},
+									"children": {
+										"type": "array",
+										"items": {
+											"$ref": "#/$defs/__schema0"
+										}
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"direction",
+									"children"
+								],
+								"additionalProperties": false
+							}
+						]
+					}
+				}
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -2278,6 +3526,189 @@
 				],
 				"additionalProperties": false
 			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"locked": {
+						"type": "boolean"
+					},
+					"problems": {
+						"description": "What keeps it from showing what was meant",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"layout": {
+						"$ref": "#/$defs/__schema0"
+					},
+					"shared": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"locked",
+					"layout",
+					"shared"
+				],
+				"additionalProperties": false,
+				"$defs": {
+					"__schema0": {
+						"oneOf": [
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "pane"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"widget": {
+										"anyOf": [
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string"
+													},
+													"options": {
+														"type": "object",
+														"propertyNames": {
+															"type": "string"
+														},
+														"additionalProperties": {
+															"type": "string"
+														}
+													},
+													"bindings": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"entry": {
+																	"type": "string"
+																},
+																"role": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"robot": {
+																	"type": "string"
+																},
+																"connectedFrom": {
+																	"description": "IDs of the bindings lines are drawn from",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																},
+																"problems": {
+																	"description": "What keeps it from showing what was meant",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																}
+															},
+															"required": [
+																"id",
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													},
+													"problems": {
+														"description": "What keeps it from showing what was meant",
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false
+											},
+											{
+												"type": "null"
+											}
+										]
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"widget"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "split"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"direction": {
+										"type": "string",
+										"enum": [
+											"row",
+											"column"
+										]
+									},
+									"children": {
+										"type": "array",
+										"items": {
+											"$ref": "#/$defs/__schema0"
+										}
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"direction",
+									"children"
+								],
+								"additionalProperties": false
+							}
+						]
+					}
+				}
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -2319,6 +3750,189 @@
 				],
 				"additionalProperties": false
 			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"locked": {
+						"type": "boolean"
+					},
+					"problems": {
+						"description": "What keeps it from showing what was meant",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"layout": {
+						"$ref": "#/$defs/__schema0"
+					},
+					"shared": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"locked",
+					"layout",
+					"shared"
+				],
+				"additionalProperties": false,
+				"$defs": {
+					"__schema0": {
+						"oneOf": [
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "pane"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"widget": {
+										"anyOf": [
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string"
+													},
+													"options": {
+														"type": "object",
+														"propertyNames": {
+															"type": "string"
+														},
+														"additionalProperties": {
+															"type": "string"
+														}
+													},
+													"bindings": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"entry": {
+																	"type": "string"
+																},
+																"role": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"robot": {
+																	"type": "string"
+																},
+																"connectedFrom": {
+																	"description": "IDs of the bindings lines are drawn from",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																},
+																"problems": {
+																	"description": "What keeps it from showing what was meant",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																}
+															},
+															"required": [
+																"id",
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													},
+													"problems": {
+														"description": "What keeps it from showing what was meant",
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false
+											},
+											{
+												"type": "null"
+											}
+										]
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"widget"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "split"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"direction": {
+										"type": "string",
+										"enum": [
+											"row",
+											"column"
+										]
+									},
+									"children": {
+										"type": "array",
+										"items": {
+											"$ref": "#/$defs/__schema0"
+										}
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"direction",
+									"children"
+								],
+								"additionalProperties": false
+							}
+						]
+					}
+				}
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -2343,6 +3957,189 @@
 					"paneId"
 				],
 				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"locked": {
+						"type": "boolean"
+					},
+					"problems": {
+						"description": "What keeps it from showing what was meant",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"layout": {
+						"$ref": "#/$defs/__schema0"
+					},
+					"shared": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"locked",
+					"layout",
+					"shared"
+				],
+				"additionalProperties": false,
+				"$defs": {
+					"__schema0": {
+						"oneOf": [
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "pane"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"widget": {
+										"anyOf": [
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string"
+													},
+													"options": {
+														"type": "object",
+														"propertyNames": {
+															"type": "string"
+														},
+														"additionalProperties": {
+															"type": "string"
+														}
+													},
+													"bindings": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"entry": {
+																	"type": "string"
+																},
+																"role": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"robot": {
+																	"type": "string"
+																},
+																"connectedFrom": {
+																	"description": "IDs of the bindings lines are drawn from",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																},
+																"problems": {
+																	"description": "What keeps it from showing what was meant",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																}
+															},
+															"required": [
+																"id",
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													},
+													"problems": {
+														"description": "What keeps it from showing what was meant",
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false
+											},
+											{
+												"type": "null"
+											}
+										]
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"widget"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "split"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"direction": {
+										"type": "string",
+										"enum": [
+											"row",
+											"column"
+										]
+									},
+									"children": {
+										"type": "array",
+										"items": {
+											"$ref": "#/$defs/__schema0"
+										}
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"direction",
+									"children"
+								],
+								"additionalProperties": false
+							}
+						]
+					}
+				}
 			},
 			"bridge": false,
 			"capture": false
@@ -2401,6 +4198,205 @@
 					"bindings"
 				],
 				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"bindingIds": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"dashboard": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"name": {
+								"type": "string"
+							},
+							"locked": {
+								"type": "boolean"
+							},
+							"problems": {
+								"description": "What keeps it from showing what was meant",
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							},
+							"layout": {
+								"$ref": "#/$defs/__schema0"
+							},
+							"shared": {
+								"type": "boolean"
+							}
+						},
+						"required": [
+							"id",
+							"name",
+							"locked",
+							"layout",
+							"shared"
+						],
+						"additionalProperties": false
+					}
+				},
+				"required": [
+					"bindingIds",
+					"dashboard"
+				],
+				"additionalProperties": false,
+				"$defs": {
+					"__schema0": {
+						"oneOf": [
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "pane"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"widget": {
+										"anyOf": [
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string"
+													},
+													"options": {
+														"type": "object",
+														"propertyNames": {
+															"type": "string"
+														},
+														"additionalProperties": {
+															"type": "string"
+														}
+													},
+													"bindings": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"entry": {
+																	"type": "string"
+																},
+																"role": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"robot": {
+																	"type": "string"
+																},
+																"connectedFrom": {
+																	"description": "IDs of the bindings lines are drawn from",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																},
+																"problems": {
+																	"description": "What keeps it from showing what was meant",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																}
+															},
+															"required": [
+																"id",
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													},
+													"problems": {
+														"description": "What keeps it from showing what was meant",
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false
+											},
+											{
+												"type": "null"
+											}
+										]
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"widget"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "split"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"direction": {
+										"type": "string",
+										"enum": [
+											"row",
+											"column"
+										]
+									},
+									"children": {
+										"type": "array",
+										"items": {
+											"$ref": "#/$defs/__schema0"
+										}
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"direction",
+									"children"
+								],
+								"additionalProperties": false
+							}
+						]
+					}
+				}
 			},
 			"bridge": false,
 			"capture": false
@@ -2469,6 +4465,189 @@
 				],
 				"additionalProperties": false
 			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"locked": {
+						"type": "boolean"
+					},
+					"problems": {
+						"description": "What keeps it from showing what was meant",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"layout": {
+						"$ref": "#/$defs/__schema0"
+					},
+					"shared": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"locked",
+					"layout",
+					"shared"
+				],
+				"additionalProperties": false,
+				"$defs": {
+					"__schema0": {
+						"oneOf": [
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "pane"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"widget": {
+										"anyOf": [
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string"
+													},
+													"options": {
+														"type": "object",
+														"propertyNames": {
+															"type": "string"
+														},
+														"additionalProperties": {
+															"type": "string"
+														}
+													},
+													"bindings": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"entry": {
+																	"type": "string"
+																},
+																"role": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"robot": {
+																	"type": "string"
+																},
+																"connectedFrom": {
+																	"description": "IDs of the bindings lines are drawn from",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																},
+																"problems": {
+																	"description": "What keeps it from showing what was meant",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																}
+															},
+															"required": [
+																"id",
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													},
+													"problems": {
+														"description": "What keeps it from showing what was meant",
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false
+											},
+											{
+												"type": "null"
+											}
+										]
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"widget"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "split"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"direction": {
+										"type": "string",
+										"enum": [
+											"row",
+											"column"
+										]
+									},
+									"children": {
+										"type": "array",
+										"items": {
+											"$ref": "#/$defs/__schema0"
+										}
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"direction",
+									"children"
+								],
+								"additionalProperties": false
+							}
+						]
+					}
+				}
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -2493,6 +4672,189 @@
 					"bindingId"
 				],
 				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"locked": {
+						"type": "boolean"
+					},
+					"problems": {
+						"description": "What keeps it from showing what was meant",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"layout": {
+						"$ref": "#/$defs/__schema0"
+					},
+					"shared": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"locked",
+					"layout",
+					"shared"
+				],
+				"additionalProperties": false,
+				"$defs": {
+					"__schema0": {
+						"oneOf": [
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "pane"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"widget": {
+										"anyOf": [
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string"
+													},
+													"options": {
+														"type": "object",
+														"propertyNames": {
+															"type": "string"
+														},
+														"additionalProperties": {
+															"type": "string"
+														}
+													},
+													"bindings": {
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"id": {
+																	"type": "string"
+																},
+																"entry": {
+																	"type": "string"
+																},
+																"role": {
+																	"type": "string"
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": -9007199254740991,
+																	"maximum": 9007199254740991
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"robot": {
+																	"type": "string"
+																},
+																"connectedFrom": {
+																	"description": "IDs of the bindings lines are drawn from",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																},
+																"problems": {
+																	"description": "What keeps it from showing what was meant",
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	}
+																}
+															},
+															"required": [
+																"id",
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													},
+													"problems": {
+														"description": "What keeps it from showing what was meant",
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false
+											},
+											{
+												"type": "null"
+											}
+										]
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"widget"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "object",
+								"properties": {
+									"kind": {
+										"type": "string",
+										"const": "split"
+									},
+									"id": {
+										"type": "string"
+									},
+									"size": {
+										"description": "Share of its parent split, left out for the dashboard's root",
+										"type": "number"
+									},
+									"direction": {
+										"type": "string",
+										"enum": [
+											"row",
+											"column"
+										]
+									},
+									"children": {
+										"type": "array",
+										"items": {
+											"$ref": "#/$defs/__schema0"
+										}
+									}
+								},
+								"required": [
+									"kind",
+									"id",
+									"direction",
+									"children"
+								],
+								"additionalProperties": false
+							}
+						]
+					}
+				}
 			},
 			"bridge": false,
 			"capture": false
@@ -2527,6 +4889,59 @@
 				},
 				"additionalProperties": false
 			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"entries": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"name": {
+									"type": "string"
+								},
+								"type": {
+									"type": "string"
+								},
+								"kind": {
+									"type": "string",
+									"enum": [
+										"number",
+										"boolean",
+										"string",
+										"number[]",
+										"boolean[]",
+										"string[]",
+										"struct",
+										"struct[]",
+										"mechanism2d",
+										"unsupported"
+									]
+								},
+								"metadata": {
+									"type": "object",
+									"propertyNames": {
+										"type": "string"
+									},
+									"additionalProperties": {}
+								}
+							},
+							"required": [
+								"name",
+								"type",
+								"kind",
+								"metadata"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"entries"
+				],
+				"additionalProperties": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -2544,6 +4959,42 @@
 				},
 				"required": [
 					"dashboardId"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"entries": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"name": {
+									"type": "string"
+								},
+								"formula": {
+									"type": "string"
+								},
+								"unit": {
+									"type": [
+										"string",
+										"null"
+									]
+								}
+							},
+							"required": [
+								"name",
+								"formula",
+								"unit"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"entries"
 				],
 				"additionalProperties": false
 			},
@@ -2584,6 +5035,177 @@
 				],
 				"additionalProperties": false
 			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"errors": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"code": {
+									"type": "string"
+								},
+								"message": {
+									"type": "string"
+								},
+								"from": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991,
+									"description": "Offset in the formula where it starts"
+								},
+								"to": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"text": {
+									"type": "string",
+									"description": "The part of the formula it is about"
+								}
+							},
+							"required": [
+								"code",
+								"message",
+								"from",
+								"to",
+								"text"
+							],
+							"additionalProperties": false
+						},
+						"description": "What stops it from being saved"
+					},
+					"sources": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"source": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"name": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"id",
+										"name"
+									],
+									"additionalProperties": false
+								},
+								"inputs": {
+									"type": "array",
+									"items": {
+										"type": "object",
+										"properties": {
+											"path": {
+												"type": "string"
+											},
+											"entry": {
+												"description": "The entry the path resolves to, `null` when missing",
+												"type": [
+													"string",
+													"null"
+												]
+											}
+										},
+										"required": [
+											"path",
+											"entry"
+										],
+										"additionalProperties": false
+									}
+								},
+								"type": {
+									"type": [
+										"string",
+										"null"
+									]
+								},
+								"unit": {
+									"type": [
+										"string",
+										"null"
+									]
+								},
+								"problems": {
+									"type": "array",
+									"items": {
+										"type": "object",
+										"properties": {
+											"code": {
+												"type": "string"
+											},
+											"message": {
+												"type": "string"
+											},
+											"from": {
+												"type": "integer",
+												"minimum": -9007199254740991,
+												"maximum": 9007199254740991,
+												"description": "Offset in the formula where it starts"
+											},
+											"to": {
+												"type": "integer",
+												"minimum": -9007199254740991,
+												"maximum": 9007199254740991
+											},
+											"text": {
+												"type": "string",
+												"description": "The part of the formula it is about"
+											}
+										},
+										"required": [
+											"code",
+											"message",
+											"from",
+											"to",
+											"text"
+										],
+										"additionalProperties": false
+									}
+								},
+								"samples": {
+									"type": "array",
+									"items": {
+										"type": "object",
+										"properties": {
+											"time": {
+												"type": "number"
+											},
+											"value": {}
+										},
+										"required": [
+											"time",
+											"value"
+										],
+										"additionalProperties": false
+									}
+								}
+							},
+							"required": [
+								"source",
+								"inputs",
+								"type",
+								"unit",
+								"problems",
+								"samples"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"errors",
+					"sources"
+				],
+				"additionalProperties": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -2621,6 +5243,185 @@
 				],
 				"additionalProperties": false
 			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"errors": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"code": {
+									"type": "string"
+								},
+								"message": {
+									"type": "string"
+								},
+								"from": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991,
+									"description": "Offset in the formula where it starts"
+								},
+								"to": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"text": {
+									"type": "string",
+									"description": "The part of the formula it is about"
+								}
+							},
+							"required": [
+								"code",
+								"message",
+								"from",
+								"to",
+								"text"
+							],
+							"additionalProperties": false
+						},
+						"description": "What stops it from being saved"
+					},
+					"sources": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"source": {
+									"type": "object",
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"name": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"id",
+										"name"
+									],
+									"additionalProperties": false
+								},
+								"inputs": {
+									"type": "array",
+									"items": {
+										"type": "object",
+										"properties": {
+											"path": {
+												"type": "string"
+											},
+											"entry": {
+												"description": "The entry the path resolves to, `null` when missing",
+												"type": [
+													"string",
+													"null"
+												]
+											}
+										},
+										"required": [
+											"path",
+											"entry"
+										],
+										"additionalProperties": false
+									}
+								},
+								"type": {
+									"type": [
+										"string",
+										"null"
+									]
+								},
+								"unit": {
+									"type": [
+										"string",
+										"null"
+									]
+								},
+								"problems": {
+									"type": "array",
+									"items": {
+										"type": "object",
+										"properties": {
+											"code": {
+												"type": "string"
+											},
+											"message": {
+												"type": "string"
+											},
+											"from": {
+												"type": "integer",
+												"minimum": -9007199254740991,
+												"maximum": 9007199254740991,
+												"description": "Offset in the formula where it starts"
+											},
+											"to": {
+												"type": "integer",
+												"minimum": -9007199254740991,
+												"maximum": 9007199254740991
+											},
+											"text": {
+												"type": "string",
+												"description": "The part of the formula it is about"
+											}
+										},
+										"required": [
+											"code",
+											"message",
+											"from",
+											"to",
+											"text"
+										],
+										"additionalProperties": false
+									}
+								},
+								"samples": {
+									"type": "array",
+									"items": {
+										"type": "object",
+										"properties": {
+											"time": {
+												"type": "number"
+											},
+											"value": {}
+										},
+										"required": [
+											"time",
+											"value"
+										],
+										"additionalProperties": false
+									}
+								}
+							},
+							"required": [
+								"source",
+								"inputs",
+								"type",
+								"unit",
+								"problems",
+								"samples"
+							],
+							"additionalProperties": false
+						}
+					},
+					"warnings": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Problems it was saved with, ex. inputs missing from a source"
+					}
+				},
+				"required": [
+					"errors",
+					"sources",
+					"warnings"
+				],
+				"additionalProperties": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -2652,11 +5453,71 @@
 		},
 		{
 			"name": "source_get",
-			"description": "List the window's sources in order: the live connection to the robot or simulator first, then log files, each with its ID, status, how many entries it has, whether it's visible, and whether it's the time base, the top visible source whose clock times are in. Widgets show every visible source at once. `null` when there's none.",
+			"description": "List the window's sources in order: the live connection to the robot or simulator first, then log files, each with its ID, status, how many entries it has, whether it's visible, and whether it's the time base, the top visible source whose clock times are in. Widgets show every visible source at once.",
 			"inputSchema": {
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
 				"type": "object",
 				"properties": {},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"sources": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"type": {
+									"type": "string",
+									"enum": [
+										"live",
+										"log"
+									]
+								},
+								"fileName": {
+									"description": "A log's file name",
+									"type": "string"
+								},
+								"host": {
+									"description": "The live session's robot or simulator",
+									"type": "string"
+								},
+								"status": {
+									"type": "string"
+								},
+								"visible": {
+									"type": "boolean"
+								},
+								"timeBase": {
+									"type": "boolean",
+									"description": "Whether times are on its clock, see `timeline_get`"
+								},
+								"entries": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								}
+							},
+							"required": [
+								"id",
+								"type",
+								"status",
+								"visible",
+								"timeBase",
+								"entries"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"sources"
+				],
 				"additionalProperties": false
 			},
 			"bridge": false,
@@ -2664,7 +5525,7 @@
 		},
 		{
 			"name": "source_update",
-			"description": "Open a WPILOG file by path or HTTP(S) URL, adding it to the window's sources and lining it up with them, or connect to the robot from the `robotTarget` setting (or the simulator when the robot isn't reachable). Returns once the log is loaded or the connection is made, like `source_get`.",
+			"description": "Open a WPILOG file by path or HTTP(S) URL, or a Cloud run's logs from the team's storage, adding them to the window's sources and lining them up, or connect to the robot from the `robotTarget` setting (or the simulator when the robot isn't reachable). Returns once the log is loaded or the connection is made, like `source_get`.",
 			"inputSchema": {
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
 				"type": "object",
@@ -2678,8 +5539,73 @@
 						"description": "HTTP(S) URL of a WPILOG or .wpilogxz file to download and open.",
 						"type": "string",
 						"minLength": 1
+					},
+					"runId": {
+						"description": "A Cloud run from `run_list`, to open its logs from the team's storage",
+						"type": "string",
+						"minLength": 1
 					}
 				},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"sources": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"type": {
+									"type": "string",
+									"enum": [
+										"live",
+										"log"
+									]
+								},
+								"fileName": {
+									"description": "A log's file name",
+									"type": "string"
+								},
+								"host": {
+									"description": "The live session's robot or simulator",
+									"type": "string"
+								},
+								"status": {
+									"type": "string"
+								},
+								"visible": {
+									"type": "boolean"
+								},
+								"timeBase": {
+									"type": "boolean",
+									"description": "Whether times are on its clock, see `timeline_get`"
+								},
+								"entries": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								}
+							},
+							"required": [
+								"id",
+								"type",
+								"status",
+								"visible",
+								"timeBase",
+								"entries"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"sources"
+				],
 				"additionalProperties": false
 			},
 			"bridge": false,
@@ -2718,6 +5644,19 @@
 				},
 				"additionalProperties": false
 			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"path": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"path"
+				],
+				"additionalProperties": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -2728,6 +5667,41 @@
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
 				"type": "object",
 				"properties": {},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"time": {
+						"type": [
+							"number",
+							"null"
+						]
+					},
+					"start": {
+						"type": [
+							"number",
+							"null"
+						]
+					},
+					"end": {
+						"type": [
+							"number",
+							"null"
+						]
+					},
+					"live": {
+						"type": "boolean",
+						"description": "Whether the cursor follows live data"
+					}
+				},
+				"required": [
+					"time",
+					"start",
+					"end",
+					"live"
+				],
 				"additionalProperties": false
 			},
 			"bridge": false,
@@ -2750,6 +5724,41 @@
 				],
 				"additionalProperties": false
 			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"time": {
+						"type": [
+							"number",
+							"null"
+						]
+					},
+					"start": {
+						"type": [
+							"number",
+							"null"
+						]
+					},
+					"end": {
+						"type": [
+							"number",
+							"null"
+						]
+					},
+					"live": {
+						"type": "boolean",
+						"description": "Whether the cursor follows live data"
+					}
+				},
+				"required": [
+					"time",
+					"start",
+					"end",
+					"live"
+				],
+				"additionalProperties": false
+			},
 			"bridge": false,
 			"capture": false
 		},
@@ -2760,6 +5769,79 @@
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
 				"type": "object",
 				"properties": {},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"theme": {
+						"type": "string",
+						"enum": [
+							"light",
+							"dark",
+							"system"
+						]
+					},
+					"themePreset": {
+						"description": "Theme color: DogLog maroon (`doglog`), match13 blue, FrogLog green and blue (`froglog`), HogLog pastel pink (`hoglog`), `neutral` gray, `frc-colors` for the team's colors from frc-colors.com (the Cloud team's number, or `robotTarget`'s team number), or `custom` for `themeColor`",
+						"type": "string",
+						"enum": [
+							"doglog",
+							"match13",
+							"froglog",
+							"hoglog",
+							"neutral",
+							"frc-colors",
+							"custom"
+						]
+					},
+					"themeColor": {
+						"description": "Hex color the `custom` theme preset is generated from, ex. `#1c1816`",
+						"type": "string",
+						"pattern": "^#[\\da-f]{6}$"
+					},
+					"highContrast": {
+						"description": "Whether to use high contrast colors even when the system doesn't ask for more contrast",
+						"type": "boolean"
+					},
+					"reduceMotion": {
+						"description": "Whether to skip animations even when the system doesn't ask to reduce motion",
+						"type": "boolean"
+					},
+					"reduceTransparency": {
+						"description": "Whether the desktop app's window frame is solid even when the system doesn't ask to reduce transparency",
+						"type": "boolean"
+					},
+					"name": {
+						"description": "The user's name, shown to others in shared dashboards. Blank shows an anonymous name.",
+						"type": "string"
+					},
+					"robotTarget": {
+						"description": "Team number or IP address of the robot, ex. `581` or `10.5.81.2`. Connecting uses it, or the Cloud team's default team number while it's blank.",
+						"type": "string"
+					},
+					"mediaControls": {
+						"description": "Whether media keys and the system media controls play, pause, and seek logs",
+						"type": "boolean"
+					},
+					"naturalScrolling": {
+						"description": "Whether scrolling the timeline follows natural scrolling, in browsers that don't report it",
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"theme",
+					"themePreset",
+					"themeColor",
+					"highContrast",
+					"reduceMotion",
+					"reduceTransparency",
+					"name",
+					"robotTarget",
+					"mediaControls",
+					"naturalScrolling"
+				],
 				"additionalProperties": false
 			},
 			"bridge": false,
@@ -2827,6 +5909,2188 @@
 						"type": "boolean"
 					}
 				},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"theme": {
+						"type": "string",
+						"enum": [
+							"light",
+							"dark",
+							"system"
+						]
+					},
+					"themePreset": {
+						"description": "Theme color: DogLog maroon (`doglog`), match13 blue, FrogLog green and blue (`froglog`), HogLog pastel pink (`hoglog`), `neutral` gray, `frc-colors` for the team's colors from frc-colors.com (the Cloud team's number, or `robotTarget`'s team number), or `custom` for `themeColor`",
+						"type": "string",
+						"enum": [
+							"doglog",
+							"match13",
+							"froglog",
+							"hoglog",
+							"neutral",
+							"frc-colors",
+							"custom"
+						]
+					},
+					"themeColor": {
+						"description": "Hex color the `custom` theme preset is generated from, ex. `#1c1816`",
+						"type": "string",
+						"pattern": "^#[\\da-f]{6}$"
+					},
+					"highContrast": {
+						"description": "Whether to use high contrast colors even when the system doesn't ask for more contrast",
+						"type": "boolean"
+					},
+					"reduceMotion": {
+						"description": "Whether to skip animations even when the system doesn't ask to reduce motion",
+						"type": "boolean"
+					},
+					"reduceTransparency": {
+						"description": "Whether the desktop app's window frame is solid even when the system doesn't ask to reduce transparency",
+						"type": "boolean"
+					},
+					"name": {
+						"description": "The user's name, shown to others in shared dashboards. Blank shows an anonymous name.",
+						"type": "string"
+					},
+					"robotTarget": {
+						"description": "Team number or IP address of the robot, ex. `581` or `10.5.81.2`. Connecting uses it, or the Cloud team's default team number while it's blank.",
+						"type": "string"
+					},
+					"mediaControls": {
+						"description": "Whether media keys and the system media controls play, pause, and seek logs",
+						"type": "boolean"
+					},
+					"naturalScrolling": {
+						"description": "Whether scrolling the timeline follows natural scrolling, in browsers that don't report it",
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"theme",
+					"themePreset",
+					"themeColor",
+					"highContrast",
+					"reduceMotion",
+					"reduceTransparency",
+					"name",
+					"robotTarget",
+					"mediaControls",
+					"naturalScrolling"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "account_get",
+			"description": "Get who you act as: the signed-in account and its display name, or the team for a team connection, and the team with your role.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"connection": {
+						"type": "string",
+						"enum": [
+							"account",
+							"team"
+						],
+						"description": "`account` acts as the signed-in account, `team` as the team itself, for everyone on it"
+					},
+					"displayName": {
+						"description": "The account's name others see, `null` without one or for a team connection",
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"team": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"id": {
+										"type": "string"
+									},
+									"name": {
+										"type": "string"
+									},
+									"role": {
+										"description": "The account's role, left out for a team connection",
+										"type": "string",
+										"enum": [
+											"admin",
+											"member"
+										]
+									}
+								},
+								"required": [
+									"id",
+									"name"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "`null` outside a team"
+					}
+				},
+				"required": [
+					"connection",
+					"displayName",
+					"team"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "account_update",
+			"description": "Change the account's display name, which other members see.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"displayName": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 80
+					}
+				},
+				"required": [
+					"displayName"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"connection": {
+						"type": "string",
+						"enum": [
+							"account",
+							"team"
+						],
+						"description": "`account` acts as the signed-in account, `team` as the team itself, for everyone on it"
+					},
+					"displayName": {
+						"description": "The account's name others see, `null` without one or for a team connection",
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"team": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"id": {
+										"type": "string"
+									},
+									"name": {
+										"type": "string"
+									},
+									"role": {
+										"description": "The account's role, left out for a team connection",
+										"type": "string",
+										"enum": [
+											"admin",
+											"member"
+										]
+									}
+								},
+								"required": [
+									"id",
+									"name"
+								],
+								"additionalProperties": false
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "`null` outside a team"
+					}
+				},
+				"required": [
+					"connection",
+					"displayName",
+					"team"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "team_get",
+			"description": "Get the team: its name, default team number, whether it uses end-to-end encryption, and how many members it has.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"defaultTeamNumber": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "The FRC team number members' Studio connects to when their own robot setting is blank"
+					},
+					"encrypted": {
+						"type": "boolean",
+						"description": "Whether the team uses end-to-end encryption, which only a person can change in Studio's Cloud page"
+					},
+					"memberCount": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"defaultTeamNumber",
+					"encrypted",
+					"memberCount"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "team_create",
+			"description": "Create a team with the signed-in account as its admin. An account can only be on one team.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1,
+						"description": "The team's name, ex. `Team 581`"
+					}
+				},
+				"required": [
+					"name"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"defaultTeamNumber": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "The FRC team number members' Studio connects to when their own robot setting is blank"
+					},
+					"encrypted": {
+						"type": "boolean",
+						"description": "Whether the team uses end-to-end encryption, which only a person can change in Studio's Cloud page"
+					},
+					"memberCount": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"defaultTeamNumber",
+					"encrypted",
+					"memberCount"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "team_update",
+			"description": "Change the team's default team number. Use it only when the user asked.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"defaultTeamNumber": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 99999
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "The FRC team number members' Studio connects to when their own robot setting is blank. `null` clears it."
+					}
+				},
+				"required": [
+					"defaultTeamNumber"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"defaultTeamNumber": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "The FRC team number members' Studio connects to when their own robot setting is blank"
+					},
+					"encrypted": {
+						"type": "boolean",
+						"description": "Whether the team uses end-to-end encryption, which only a person can change in Studio's Cloud page"
+					},
+					"memberCount": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"defaultTeamNumber",
+					"encrypted",
+					"memberCount"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "member_list",
+			"description": "List the team's members: each one's ID, display name, and role.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"members": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"displayName": {
+									"type": [
+										"string",
+										"null"
+									]
+								},
+								"role": {
+									"type": "string",
+									"enum": [
+										"admin",
+										"member"
+									]
+								},
+								"you": {
+									"type": "boolean",
+									"description": "Whether it's the signed-in account"
+								}
+							},
+							"required": [
+								"id",
+								"displayName",
+								"role",
+								"you"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"members"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "member_create",
+			"description": "Join a team with an invite link. Pass the whole link: with end-to-end encryption, the part after `#` is the team secret, which Studio keeps on this device and never sends to Cloud. Returns the team like `team_get`.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"invite": {
+						"type": "string",
+						"minLength": 1,
+						"description": "The invite link, ex. `https://doglog.studio/cloud?invite=…`, or its `invite` code"
+					}
+				},
+				"required": [
+					"invite"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"defaultTeamNumber": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "The FRC team number members' Studio connects to when their own robot setting is blank"
+					},
+					"encrypted": {
+						"type": "boolean",
+						"description": "Whether the team uses end-to-end encryption, which only a person can change in Studio's Cloud page"
+					},
+					"memberCount": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"defaultTeamNumber",
+					"encrypted",
+					"memberCount"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "member_update",
+			"description": "Make a member an admin, or stop them being one. A team needs another admin before one steps down. Use it only when the user asked.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"memberId": {
+						"type": "string",
+						"description": "The member, from `member_list`"
+					},
+					"role": {
+						"type": "string",
+						"enum": [
+							"admin",
+							"member"
+						]
+					}
+				},
+				"required": [
+					"memberId",
+					"role"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"members": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"displayName": {
+									"type": [
+										"string",
+										"null"
+									]
+								},
+								"role": {
+									"type": "string",
+									"enum": [
+										"admin",
+										"member"
+									]
+								},
+								"you": {
+									"type": "boolean",
+									"description": "Whether it's the signed-in account"
+								}
+							},
+							"required": [
+								"id",
+								"displayName",
+								"role",
+								"you"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"members"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "member_delete",
+			"description": "Remove a member from the team, or leave it when the member is you. Their own agents lose access to the team. An admin needs another admin before leaving, and the last member can't leave. Use it only when the user asked.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"memberId": {
+						"type": "string",
+						"description": "The member, from `member_list`"
+					},
+					"disconnectAgents": {
+						"description": "Also disconnect the agents they connected for the whole team",
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"memberId"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"left": {
+						"type": "boolean",
+						"description": "Whether you left the team"
+					}
+				},
+				"required": [
+					"left"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "invite_get",
+			"description": "Get your invite link to the team, if you made one. Each admin has their own. Studio shows the link to the user instead of returning it when the team uses end-to-end encryption, since the link has the team secret then.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"link": {
+						"description": "Anyone signed in to Cloud can join the team with it, `null` without one. Left out when Studio showed it to the user instead.",
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"shown": {
+						"description": "Studio showed the link to the user, see the description",
+						"type": "boolean",
+						"const": true
+					}
+				},
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "invite_create",
+			"description": "Make your invite link to the team, or get the one you have. Anyone signed in to Cloud can join with it, so share it only with the user. Studio shows the link to the user instead of returning it when the team uses end-to-end encryption, since the link has the team secret then.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"link": {
+						"description": "Anyone signed in to Cloud can join the team with it, `null` without one. Left out when Studio showed it to the user instead.",
+						"type": [
+							"string",
+							"null"
+						]
+					},
+					"shown": {
+						"description": "Studio showed the link to the user, see the description",
+						"type": "boolean",
+						"const": true
+					}
+				},
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "invite_delete",
+			"description": "Revoke your invite link, so nobody can join with it. Use it only when the user asked.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "storage_get",
+			"description": "Get the team's storage connection, where its logs and videos are: an S3-compatible bucket or an SFTP server. Never returns its secret key, password, or private key.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"connection": {
+						"anyOf": [
+							{
+								"oneOf": [
+									{
+										"type": "object",
+										"properties": {
+											"kind": {
+												"type": "string",
+												"const": "s3"
+											},
+											"provider": {
+												"type": "string",
+												"enum": [
+													"r2",
+													"b2",
+													"aws",
+													"gcs",
+													"other"
+												],
+												"description": "`r2` Cloudflare R2, `b2` Backblaze B2, `aws` Amazon S3, `gcs` Google Cloud Storage, or `other`"
+											},
+											"endpoint": {
+												"type": "string",
+												"description": "Without the bucket, ex. `https://<account ID>.r2.cloudflarestorage.com`, `https://s3.us-west-004.backblazeb2.com`, `https://s3.us-east-1.amazonaws.com`, or `https://storage.googleapis.com`"
+											},
+											"region": {
+												"type": "string",
+												"description": "Ex. `auto` for R2 and Google Cloud Storage, `us-east-1` for Amazon S3"
+											},
+											"bucket": {
+												"type": "string"
+											},
+											"accessKeyId": {
+												"type": "string"
+											},
+											"root": {
+												"type": "string",
+												"description": "Folder everything is kept in, `''` for the bucket or login folder"
+											}
+										},
+										"required": [
+											"kind",
+											"provider",
+											"endpoint",
+											"region",
+											"bucket",
+											"accessKeyId",
+											"root"
+										],
+										"additionalProperties": false
+									},
+									{
+										"type": "object",
+										"properties": {
+											"kind": {
+												"type": "string",
+												"const": "sftp"
+											},
+											"host": {
+												"type": "string"
+											},
+											"port": {
+												"type": "integer",
+												"minimum": 1,
+												"maximum": 65535
+											},
+											"username": {
+												"type": "string"
+											},
+											"root": {
+												"type": "string",
+												"description": "Folder everything is kept in, `''` for the bucket or login folder"
+											},
+											"auth": {
+												"type": "string",
+												"enum": [
+													"password",
+													"privateKey"
+												],
+												"description": "How it signs in"
+											}
+										},
+										"required": [
+											"kind",
+											"host",
+											"port",
+											"username",
+											"root",
+											"auth"
+										],
+										"additionalProperties": false
+									}
+								]
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "`null` when the team has no storage, or Cloud can't read it, see `encrypted`"
+					},
+					"encrypted": {
+						"description": "The team uses end-to-end encryption, so only Studio can read or change the connection",
+						"type": "boolean",
+						"const": true
+					}
+				},
+				"required": [
+					"connection"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "storage_update",
+			"description": "Connect the team's storage, or change its connection. Changes merge into the current connection, so changing the bucket or root folder doesn't need the secret again, but connecting another kind of storage needs all of its fields. Every member's Studio starts using it. Use it only when the user asked.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"kind": {
+						"description": "Left out, the current kind",
+						"type": "string",
+						"enum": [
+							"s3",
+							"sftp"
+						]
+					},
+					"provider": {
+						"type": "string",
+						"enum": [
+							"r2",
+							"b2",
+							"aws",
+							"gcs",
+							"other"
+						],
+						"description": "`r2` Cloudflare R2, `b2` Backblaze B2, `aws` Amazon S3, `gcs` Google Cloud Storage, or `other`"
+					},
+					"endpoint": {
+						"type": "string",
+						"description": "Without the bucket, ex. `https://<account ID>.r2.cloudflarestorage.com`, `https://s3.us-west-004.backblazeb2.com`, `https://s3.us-east-1.amazonaws.com`, or `https://storage.googleapis.com`"
+					},
+					"region": {
+						"type": "string",
+						"description": "Ex. `auto` for R2 and Google Cloud Storage, `us-east-1` for Amazon S3"
+					},
+					"bucket": {
+						"type": "string"
+					},
+					"accessKeyId": {
+						"type": "string"
+					},
+					"secretAccessKey": {
+						"type": "string"
+					},
+					"host": {
+						"type": "string"
+					},
+					"port": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 65535
+					},
+					"username": {
+						"type": "string"
+					},
+					"password": {
+						"description": "For SFTP, instead of `privateKey`",
+						"type": "string"
+					},
+					"privateKey": {
+						"description": "For SFTP, an OpenSSH or PEM private key, instead of `password`",
+						"type": "string"
+					},
+					"root": {
+						"type": "string",
+						"description": "Folder everything is kept in, `''` for the bucket or login folder"
+					}
+				},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"connection": {
+						"anyOf": [
+							{
+								"oneOf": [
+									{
+										"type": "object",
+										"properties": {
+											"kind": {
+												"type": "string",
+												"const": "s3"
+											},
+											"provider": {
+												"type": "string",
+												"enum": [
+													"r2",
+													"b2",
+													"aws",
+													"gcs",
+													"other"
+												],
+												"description": "`r2` Cloudflare R2, `b2` Backblaze B2, `aws` Amazon S3, `gcs` Google Cloud Storage, or `other`"
+											},
+											"endpoint": {
+												"type": "string",
+												"description": "Without the bucket, ex. `https://<account ID>.r2.cloudflarestorage.com`, `https://s3.us-west-004.backblazeb2.com`, `https://s3.us-east-1.amazonaws.com`, or `https://storage.googleapis.com`"
+											},
+											"region": {
+												"type": "string",
+												"description": "Ex. `auto` for R2 and Google Cloud Storage, `us-east-1` for Amazon S3"
+											},
+											"bucket": {
+												"type": "string"
+											},
+											"accessKeyId": {
+												"type": "string"
+											},
+											"root": {
+												"type": "string",
+												"description": "Folder everything is kept in, `''` for the bucket or login folder"
+											}
+										},
+										"required": [
+											"kind",
+											"provider",
+											"endpoint",
+											"region",
+											"bucket",
+											"accessKeyId",
+											"root"
+										],
+										"additionalProperties": false
+									},
+									{
+										"type": "object",
+										"properties": {
+											"kind": {
+												"type": "string",
+												"const": "sftp"
+											},
+											"host": {
+												"type": "string"
+											},
+											"port": {
+												"type": "integer",
+												"minimum": 1,
+												"maximum": 65535
+											},
+											"username": {
+												"type": "string"
+											},
+											"root": {
+												"type": "string",
+												"description": "Folder everything is kept in, `''` for the bucket or login folder"
+											},
+											"auth": {
+												"type": "string",
+												"enum": [
+													"password",
+													"privateKey"
+												],
+												"description": "How it signs in"
+											}
+										},
+										"required": [
+											"kind",
+											"host",
+											"port",
+											"username",
+											"root",
+											"auth"
+										],
+										"additionalProperties": false
+									}
+								]
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "`null` when the team has no storage, or Cloud can't read it, see `encrypted`"
+					},
+					"encrypted": {
+						"description": "The team uses end-to-end encryption, so only Studio can read or change the connection",
+						"type": "boolean",
+						"const": true
+					},
+					"warning": {
+						"description": "Ex. that the connection was saved without checking it",
+						"type": "string"
+					}
+				},
+				"required": [
+					"connection"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "storage_delete",
+			"description": "Disconnect the team's storage. Nothing in the storage or the team's runs changes, but members' Studio stops reaching it. Use it only when the user asked.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "run_list",
+			"description": "List the team's runs, newest first: each run's ID, details (start, duration, event, match, team, whether it has auto and teleop), kind of match, and files. With `search`, the runs with a file whose path matches it, ex. `CAPH Q18`. Otherwise a page at a time, pass `nextCursor` as `cursor` for the next page. A page can hold fewer runs than `limit` once filtered.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"search": {
+						"description": "Words in a file's path, ex. an event, match, or date",
+						"type": "string",
+						"minLength": 1
+					},
+					"event": {
+						"description": "Only runs at this event, ex. `CAPH`",
+						"type": "string"
+					},
+					"kind": {
+						"type": "string",
+						"enum": [
+							"qualification",
+							"elimination",
+							"practice",
+							"other"
+						]
+					},
+					"withVideo": {
+						"description": "Only runs with a video, or without one",
+						"type": "boolean"
+					},
+					"missingFiles": {
+						"description": "Only runs with files storage didn't have, or without",
+						"type": "boolean"
+					},
+					"missingDetails": {
+						"description": "Only runs whose logs' details haven't been filled in",
+						"type": "boolean"
+					},
+					"cursor": {
+						"description": "The previous page's `nextCursor`",
+						"type": "string"
+					},
+					"limit": {
+						"default": 50,
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 200
+					}
+				},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"runs": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"start": {
+									"description": "When the run started, with its UTC offset, ex. `2027-03-13T16:12:04-07:00`",
+									"type": "string"
+								},
+								"duration": {
+									"description": "Seconds",
+									"type": "number"
+								},
+								"event": {
+									"description": "Ex. `CAPH`",
+									"type": "string"
+								},
+								"match": {
+									"description": "Ex. `Q18`",
+									"type": "string"
+								},
+								"team": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"auto": {
+									"type": "boolean"
+								},
+								"teleop": {
+									"type": "boolean"
+								},
+								"kind": {
+									"type": "string",
+									"enum": [
+										"qualification",
+										"elimination",
+										"practice",
+										"other"
+									]
+								},
+								"missingDetails": {
+									"description": "Its logs' details haven't been filled in",
+									"type": "boolean",
+									"const": true
+								},
+								"files": {
+									"type": "array",
+									"items": {
+										"type": "object",
+										"properties": {
+											"id": {
+												"type": "string"
+											},
+											"kind": {
+												"type": "string",
+												"enum": [
+													"log",
+													"video"
+												]
+											},
+											"path": {
+												"description": "Its path in the team's storage, left out for a YouTube video",
+												"type": "string"
+											},
+											"size": {
+												"description": "Bytes",
+												"type": "number"
+											},
+											"runId": {
+												"description": "Left out until a member's Studio puts it in a run",
+												"type": "string"
+											},
+											"camera": {
+												"description": "Which camera recorded the video, ex. `Stands`",
+												"type": "string"
+											},
+											"offset": {
+												"description": "Seconds, a moment in the video is the moment in the run's log plus the offset, ex. -3.42",
+												"type": "number"
+											},
+											"youtube": {
+												"description": "The video's YouTube link",
+												"type": "string"
+											},
+											"missing": {
+												"description": "The team's storage didn't have it when Studio last looked",
+												"type": "boolean",
+												"const": true
+											}
+										},
+										"required": [
+											"id",
+											"kind"
+										],
+										"additionalProperties": false
+									}
+								}
+							},
+							"required": [
+								"id",
+								"kind",
+								"files"
+							],
+							"additionalProperties": false
+						}
+					},
+					"nextCursor": {
+						"description": "Pass it as `cursor` for the next page, `null` after the last page",
+						"type": [
+							"string",
+							"null"
+						]
+					}
+				},
+				"required": [
+					"runs",
+					"nextCursor"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "run_get",
+			"description": "Get a run with its details and files.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"runId": {
+						"type": "string",
+						"description": "The run, from `run_list`"
+					}
+				},
+				"required": [
+					"runId"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"start": {
+						"description": "When the run started, with its UTC offset, ex. `2027-03-13T16:12:04-07:00`",
+						"type": "string"
+					},
+					"duration": {
+						"description": "Seconds",
+						"type": "number"
+					},
+					"event": {
+						"description": "Ex. `CAPH`",
+						"type": "string"
+					},
+					"match": {
+						"description": "Ex. `Q18`",
+						"type": "string"
+					},
+					"team": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"auto": {
+						"type": "boolean"
+					},
+					"teleop": {
+						"type": "boolean"
+					},
+					"kind": {
+						"type": "string",
+						"enum": [
+							"qualification",
+							"elimination",
+							"practice",
+							"other"
+						]
+					},
+					"missingDetails": {
+						"description": "Its logs' details haven't been filled in",
+						"type": "boolean",
+						"const": true
+					},
+					"files": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"kind": {
+									"type": "string",
+									"enum": [
+										"log",
+										"video"
+									]
+								},
+								"path": {
+									"description": "Its path in the team's storage, left out for a YouTube video",
+									"type": "string"
+								},
+								"size": {
+									"description": "Bytes",
+									"type": "number"
+								},
+								"runId": {
+									"description": "Left out until a member's Studio puts it in a run",
+									"type": "string"
+								},
+								"camera": {
+									"description": "Which camera recorded the video, ex. `Stands`",
+									"type": "string"
+								},
+								"offset": {
+									"description": "Seconds, a moment in the video is the moment in the run's log plus the offset, ex. -3.42",
+									"type": "number"
+								},
+								"youtube": {
+									"description": "The video's YouTube link",
+									"type": "string"
+								},
+								"missing": {
+									"description": "The team's storage didn't have it when Studio last looked",
+									"type": "boolean",
+									"const": true
+								}
+							},
+							"required": [
+								"id",
+								"kind"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"id",
+					"kind",
+					"files"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "run_update",
+			"description": "Change a run's details, the same ones Studio works out from its logs. Returns the run like `run_get`.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"runId": {
+						"type": "string",
+						"description": "The run, from `run_list`"
+					},
+					"details": {
+						"type": "object",
+						"properties": {
+							"start": {
+								"description": "When the run started, with its UTC offset, ex. `2027-03-13T16:12:04-07:00`",
+								"type": "string"
+							},
+							"duration": {
+								"description": "Seconds",
+								"type": "number"
+							},
+							"event": {
+								"description": "Ex. `CAPH`",
+								"type": "string"
+							},
+							"match": {
+								"description": "Ex. `Q18`",
+								"type": "string"
+							},
+							"team": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"auto": {
+								"type": "boolean"
+							},
+							"teleop": {
+								"type": "boolean"
+							}
+						},
+						"additionalProperties": false
+					}
+				},
+				"required": [
+					"runId",
+					"details"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"start": {
+						"description": "When the run started, with its UTC offset, ex. `2027-03-13T16:12:04-07:00`",
+						"type": "string"
+					},
+					"duration": {
+						"description": "Seconds",
+						"type": "number"
+					},
+					"event": {
+						"description": "Ex. `CAPH`",
+						"type": "string"
+					},
+					"match": {
+						"description": "Ex. `Q18`",
+						"type": "string"
+					},
+					"team": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"auto": {
+						"type": "boolean"
+					},
+					"teleop": {
+						"type": "boolean"
+					},
+					"kind": {
+						"type": "string",
+						"enum": [
+							"qualification",
+							"elimination",
+							"practice",
+							"other"
+						]
+					},
+					"missingDetails": {
+						"description": "Its logs' details haven't been filled in",
+						"type": "boolean",
+						"const": true
+					},
+					"files": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"kind": {
+									"type": "string",
+									"enum": [
+										"log",
+										"video"
+									]
+								},
+								"path": {
+									"description": "Its path in the team's storage, left out for a YouTube video",
+									"type": "string"
+								},
+								"size": {
+									"description": "Bytes",
+									"type": "number"
+								},
+								"runId": {
+									"description": "Left out until a member's Studio puts it in a run",
+									"type": "string"
+								},
+								"camera": {
+									"description": "Which camera recorded the video, ex. `Stands`",
+									"type": "string"
+								},
+								"offset": {
+									"description": "Seconds, a moment in the video is the moment in the run's log plus the offset, ex. -3.42",
+									"type": "number"
+								},
+								"youtube": {
+									"description": "The video's YouTube link",
+									"type": "string"
+								},
+								"missing": {
+									"description": "The team's storage didn't have it when Studio last looked",
+									"type": "boolean",
+									"const": true
+								}
+							},
+							"required": [
+								"id",
+								"kind"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"id",
+					"kind",
+					"files"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "run_delete",
+			"description": "Remove a run and its files from Cloud. It doesn't delete anything from the team's storage. Use it only when the user asked.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"runId": {
+						"type": "string",
+						"description": "The run, from `run_list`"
+					}
+				},
+				"required": [
+					"runId"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "file_list",
+			"description": "List the team's logs and videos in path order, a page at a time. Get a file's run with `run_get`.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"cursor": {
+						"description": "The previous page's `nextCursor`",
+						"type": "string"
+					},
+					"limit": {
+						"default": 100,
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 500
+					}
+				},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"files": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"kind": {
+									"type": "string",
+									"enum": [
+										"log",
+										"video"
+									]
+								},
+								"path": {
+									"description": "Its path in the team's storage, left out for a YouTube video",
+									"type": "string"
+								},
+								"size": {
+									"description": "Bytes",
+									"type": "number"
+								},
+								"runId": {
+									"description": "Left out until a member's Studio puts it in a run",
+									"type": "string"
+								},
+								"camera": {
+									"description": "Which camera recorded the video, ex. `Stands`",
+									"type": "string"
+								},
+								"offset": {
+									"description": "Seconds, a moment in the video is the moment in the run's log plus the offset, ex. -3.42",
+									"type": "number"
+								},
+								"youtube": {
+									"description": "The video's YouTube link",
+									"type": "string"
+								},
+								"missing": {
+									"description": "The team's storage didn't have it when Studio last looked",
+									"type": "boolean",
+									"const": true
+								}
+							},
+							"required": [
+								"id",
+								"kind"
+							],
+							"additionalProperties": false
+						}
+					},
+					"nextCursor": {
+						"description": "Pass it as `cursor` for the next page, `null` after the last page",
+						"type": [
+							"string",
+							"null"
+						]
+					}
+				},
+				"required": [
+					"files",
+					"nextCursor"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "file_get",
+			"description": "Get a log or video, with a link that downloads it from the team's storage for an hour (`downloadUrl`), or why there isn't one (`downloadUnavailable`). Read a downloaded log with wpilog-parser. On desktop, Studio downloads it from the team's storage itself, with any kind of storage, and returns where it saved it instead (`savedTo`).",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"fileId": {
+						"type": "string",
+						"description": "The file, from `run_get` or `file_list`"
+					},
+					"path": {
+						"description": "Absolute path to save the file to. Left out, it goes in a new file in the temporary folder.",
+						"type": "string",
+						"minLength": 1
+					}
+				},
+				"required": [
+					"fileId"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"kind": {
+						"type": "string",
+						"enum": [
+							"log",
+							"video"
+						]
+					},
+					"path": {
+						"description": "Its path in the team's storage, left out for a YouTube video",
+						"type": "string"
+					},
+					"size": {
+						"description": "Bytes",
+						"type": "number"
+					},
+					"runId": {
+						"description": "Left out until a member's Studio puts it in a run",
+						"type": "string"
+					},
+					"camera": {
+						"description": "Which camera recorded the video, ex. `Stands`",
+						"type": "string"
+					},
+					"offset": {
+						"description": "Seconds, a moment in the video is the moment in the run's log plus the offset, ex. -3.42",
+						"type": "number"
+					},
+					"youtube": {
+						"description": "The video's YouTube link",
+						"type": "string"
+					},
+					"missing": {
+						"description": "The team's storage didn't have it when Studio last looked",
+						"type": "boolean",
+						"const": true
+					},
+					"downloadUrl": {
+						"type": "string"
+					},
+					"downloadExpiresAt": {
+						"description": "When `downloadUrl` stops working",
+						"type": "string"
+					},
+					"downloadUnavailable": {
+						"description": "Why there's no `downloadUrl`",
+						"type": "string"
+					},
+					"savedTo": {
+						"description": "Where Studio saved it on desktop",
+						"type": "string"
+					}
+				},
+				"required": [
+					"id",
+					"kind"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "file_update",
+			"description": "Change a video's camera, sync offset, or YouTube link, or move a file to another run.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"fileId": {
+						"type": "string",
+						"description": "The file, from `run_get` or `file_list`"
+					},
+					"camera": {
+						"description": "Which camera recorded the video, ex. `Stands`",
+						"type": "string"
+					},
+					"offset": {
+						"description": "Seconds, a moment in the video is the moment in the run's log plus the offset, ex. -3.42",
+						"type": "number"
+					},
+					"youtube": {
+						"description": "The video's YouTube link",
+						"type": "string"
+					},
+					"runId": {
+						"description": "The run to move the file to, from `run_list`",
+						"type": "string"
+					}
+				},
+				"required": [
+					"fileId"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"kind": {
+						"type": "string",
+						"enum": [
+							"log",
+							"video"
+						]
+					},
+					"path": {
+						"description": "Its path in the team's storage, left out for a YouTube video",
+						"type": "string"
+					},
+					"size": {
+						"description": "Bytes",
+						"type": "number"
+					},
+					"runId": {
+						"description": "Left out until a member's Studio puts it in a run",
+						"type": "string"
+					},
+					"camera": {
+						"description": "Which camera recorded the video, ex. `Stands`",
+						"type": "string"
+					},
+					"offset": {
+						"description": "Seconds, a moment in the video is the moment in the run's log plus the offset, ex. -3.42",
+						"type": "number"
+					},
+					"youtube": {
+						"description": "The video's YouTube link",
+						"type": "string"
+					},
+					"missing": {
+						"description": "The team's storage didn't have it when Studio last looked",
+						"type": "boolean",
+						"const": true
+					}
+				},
+				"required": [
+					"id",
+					"kind"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "file_delete",
+			"description": "Remove a log or video from Cloud. It stays in the team's storage, where Studio may find it again. Use it only when the user asked.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"fileId": {
+						"type": "string",
+						"description": "The file, from `run_get` or `file_list`"
+					}
+				},
+				"required": [
+					"fileId"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "robot_list",
+			"description": "List robot projects: the team's Cloud projects and the ones added on this device, each with its ID, its robots' names, and its folder. A device project's robots are drawn instead of a Cloud project's with the same names.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"projects": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"projectId": {
+									"type": "string"
+								},
+								"cloud": {
+									"type": "boolean",
+									"description": "Whether it's one of the team's Cloud projects, otherwise it was added on this device"
+								},
+								"robots": {
+									"type": "array",
+									"items": {
+										"type": "string"
+									},
+									"description": "Its robots' names"
+								},
+								"folder": {
+									"type": "string",
+									"description": "A Cloud project's folder in the team's storage, or the folder on this device"
+								}
+							},
+							"required": [
+								"projectId",
+								"cloud",
+								"robots",
+								"folder"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"projects"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "robot_get",
+			"description": "Get a robot project: its config as written, comments included, its models' paths, and any `problems` with the config. A device project's folder is read again, so changes to its files show right away. Edit a device project's config as a file, then call this.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"projectId": {
+						"type": "string",
+						"description": "The robot project, from `robot_list`"
+					}
+				},
+				"required": [
+					"projectId"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"projectId": {
+						"type": "string"
+					},
+					"cloud": {
+						"type": "boolean",
+						"description": "Whether it's one of the team's Cloud projects, otherwise it was added on this device"
+					},
+					"robots": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Its robots' names"
+					},
+					"folder": {
+						"type": "string",
+						"description": "A Cloud project's folder in the team's storage, or the folder on this device"
+					},
+					"file": {
+						"description": "The config's file name in the folder",
+						"type": "string"
+					},
+					"config": {
+						"description": "The config as written, comments included",
+						"type": "string"
+					},
+					"models": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"path": {
+									"type": "string"
+								},
+								"size": {
+									"description": "Bytes",
+									"type": "number"
+								}
+							},
+							"required": [
+								"path"
+							],
+							"additionalProperties": false
+						}
+					},
+					"problems": {
+						"description": "What keeps Studio from drawing its robots",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"warning": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"projectId",
+					"cloud",
+					"robots",
+					"folder",
+					"models"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "robot_update",
+			"description": "Replace a Cloud project's config, which every member's Studio then draws its robots with, or share a device project with the team. Its robots' names can't be used by another Cloud project, and a Cloud config can only reference models the project already has. Returns the project like `robot_get`.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"projectId": {
+						"type": "string",
+						"description": "The robot project, from `robot_list`"
+					},
+					"config": {
+						"description": "A Cloud project's whole config, as JSON or JSONC",
+						"type": "string",
+						"minLength": 1
+					},
+					"shared": {
+						"description": "Share a device project with the team, uploading its config and models, or upload them again when it's shared",
+						"type": "boolean",
+						"const": true
+					}
+				},
+				"required": [
+					"projectId"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"projectId": {
+						"type": "string"
+					},
+					"cloud": {
+						"type": "boolean",
+						"description": "Whether it's one of the team's Cloud projects, otherwise it was added on this device"
+					},
+					"robots": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Its robots' names"
+					},
+					"folder": {
+						"type": "string",
+						"description": "A Cloud project's folder in the team's storage, or the folder on this device"
+					},
+					"file": {
+						"description": "The config's file name in the folder",
+						"type": "string"
+					},
+					"config": {
+						"description": "The config as written, comments included",
+						"type": "string"
+					},
+					"models": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"path": {
+									"type": "string"
+								},
+								"size": {
+									"description": "Bytes",
+									"type": "number"
+								}
+							},
+							"required": [
+								"path"
+							],
+							"additionalProperties": false
+						}
+					},
+					"problems": {
+						"description": "What keeps Studio from drawing its robots",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"warning": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"projectId",
+					"cloud",
+					"robots",
+					"folder",
+					"models"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "robot_delete",
+			"description": "Remove a Cloud project from Cloud, so members' Studios forget it, or forget a project added on this device. No files are deleted. Use it only when the user asked.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"projectId": {
+						"type": "string",
+						"description": "The robot project, from `robot_list`"
+					}
+				},
+				"required": [
+					"projectId"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
+			"name": "robot_create",
+			"description": "Add a robot project folder on this device, with a `doglog.jsonc`, so its robots can be drawn in 3D widgets. Adding a folder again reads it again. Returns the project like `robot_get`.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"path": {
+						"type": "string",
+						"minLength": 1,
+						"description": "Absolute path of the project folder"
+					}
+				},
+				"required": [
+					"path"
+				],
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"projectId": {
+						"type": "string"
+					},
+					"cloud": {
+						"type": "boolean",
+						"description": "Whether it's one of the team's Cloud projects, otherwise it was added on this device"
+					},
+					"robots": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Its robots' names"
+					},
+					"folder": {
+						"type": "string",
+						"description": "A Cloud project's folder in the team's storage, or the folder on this device"
+					},
+					"file": {
+						"description": "The config's file name in the folder",
+						"type": "string"
+					},
+					"config": {
+						"description": "The config as written, comments included",
+						"type": "string"
+					},
+					"models": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"path": {
+									"type": "string"
+								},
+								"size": {
+									"description": "Bytes",
+									"type": "number"
+								}
+							},
+							"required": [
+								"path"
+							],
+							"additionalProperties": false
+						}
+					},
+					"problems": {
+						"description": "What keeps Studio from drawing its robots",
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"warning": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"projectId",
+					"cloud",
+					"robots",
+					"folder",
+					"models"
+				],
 				"additionalProperties": false
 			},
 			"bridge": false,

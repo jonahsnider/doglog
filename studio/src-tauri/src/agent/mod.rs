@@ -32,10 +32,23 @@ pub struct Command {
     pub description: String,
     /// JSON Schema of the command's input object
     pub input_schema: Map<String, Value>,
+    /// JSON Schema of what the command returns, left out when it returns nothing
+    #[serde(default)]
+    pub output_schema: Option<Map<String, Value>>,
     /// Answered by the `doglog` command itself instead of a window, ex. `window_list`
     pub bridge: bool,
     /// Captures images, so it's only offered where Studio supports capture
     pub capture: bool,
+}
+
+/// What a command did, and what it returns when it returns something, see `AgentReply` in `src/agent/registry.ts`
+#[derive(Deserialize)]
+pub struct Reply {
+    /// One or two sentences saying what it did
+    pub summary: String,
+    /// Only the fields the command's output schema lists
+    #[serde(default)]
+    pub result: Option<Value>,
 }
 
 pub static API: LazyLock<Api> = LazyLock::new(|| {

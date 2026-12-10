@@ -139,7 +139,7 @@ async function loadProjects(): Promise<void> {
  * Read the device names and parts of the added robots from their projects' configs again, keeping the saved ones of
  * projects whose folders can't be read, see `robotDevicesStore` and `robotPartsStore`
  */
-async function refreshRobotConfigs(): Promise<void> {
+export async function refreshRobotConfigs(): Promise<void> {
 	const [{ readRobotConfigs }] = await Promise.all([
 		import('@/three/robot-config'),
 		loadRobotDevices(),
@@ -207,6 +207,11 @@ export function watchRobotProjects(): void {
 async function saveProjects(projects: readonly RobotProject[]): Promise<void> {
 	await set(storageKey, projects);
 	await loadProjects();
+}
+
+/** The folders of the projects, each with its robots' projects, see `foldersStore`. Load them first, ex. with `refreshRobotConfigs()`. */
+export function getRobotProjectFolders(): readonly ProjectFolder[] {
+	return foldersStore.get() ?? [];
 }
 
 /** Projects already loaded by the 3D widget, read when its legend menu opens. */
@@ -524,7 +529,10 @@ export async function offerRobotConfig(project: Omit<RobotProject, 'name'>): Pro
  * before. The first robot is remembered for new robot widgets. Returns the robots' names, or `undefined` when the folder
  * has no config but has AdvantageScope robots, and Studio offered to create one, see `offerRobotConfig()`.
  */
-async function addProjectFolder(project: Omit<RobotProject, 'name'>, remember = true): Promise<string[] | undefined> {
+export async function addProjectFolder(
+	project: Omit<RobotProject, 'name'>,
+	remember = true,
+): Promise<string[] | undefined> {
 	const { RobotConfigError, readRobotConfigs } = await import('@/three/robot-config');
 	let configs;
 	try {

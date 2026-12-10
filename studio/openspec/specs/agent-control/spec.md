@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Let AI agents control a running Studio so they can build dashboards for users. Agents see what's in a data source and how dashboards look, but never get its values as data: analyzing data is the job of wpilog-parser and its skill, not Studio. Agents work with a Cloud team's data without Studio open through Cloud's hosted MCP server instead (see the cloud-mcp spec).
+Let AI agents help with anything a person does in a running Studio: build dashboards, open logs and runs, manage robot projects, and work with the user's Cloud team. Agents see what's in a data source and how dashboards look, but never get its values as data: analyzing data is the job of wpilog-parser and its skill, not Studio. Agents work with a Cloud team without Studio open through Cloud's hosted MCP server instead (see the cloud-mcp spec), which offers the same Cloud commands.
 
 ## Requirements
 
@@ -29,6 +29,7 @@ The agent commands SHALL be these, each named `<resource>_<action>`, ex. `pane_d
 - source: get, update, delete, export
 - timeline: get, update
 - settings: get, update
+- robot: list, get, create, update, delete
 
 #### Scenario: Consistent names
 
@@ -45,6 +46,70 @@ Commands SHALL NOT return entry values or samples, except the few preview values
 - **WHEN** it needs to find when `/Robot/Arm/Current` spiked
 - **THEN** no command returns that entry's values
 - **AND** Studio's instructions tell it to read the log with wpilog-parser instead
+
+### Requirement: Command results
+
+Every command SHALL return a one- or two-sentence summary of what it did, ex. "Created Team 581, with you as its admin." A command that returns something MUST describe its result with an output schema and return it after the summary, holding only the fields the schema lists: as compact JSON text and structured content over MCP and WebMCP, and as readable text in the terminal. A command that returns nothing MUST return only the summary. Summaries MUST NOT include secrets.
+
+#### Scenario: Agent creates a dashboard
+
+- **WHEN** an agent calls `dashboard_create` through the doglog MCP server
+- **THEN** the result starts with a sentence naming the dashboard, followed by the dashboard like `dashboard_get` returns it
+
+#### Scenario: Agent deletes a pane
+
+- **WHEN** an agent calls `pane_delete`
+- **THEN** the result is only a sentence saying the pane was deleted
+
+### Requirement: Cloud commands in Studio
+
+Studio SHALL offer the hosted MCP server's account, team, member, invite, storage, run, file, and robot commands with the same names and schemas, run as the account signed in to Studio. They MUST fail and say why when Studio isn't signed in or the account can't do that, rather than being hidden. Studio MUST refuse to send Cloud an input that holds a team secret.
+
+#### Scenario: Not signed in
+
+- **GIVEN** Studio isn't signed in to Cloud
+- **WHEN** an agent calls `run_list`
+- **THEN** it fails and says to sign in to Cloud in Studio
+
+### Requirement: Team secrets with Cloud commands
+
+`member_create` SHALL take the whole invite link and keep its team secret on the device, as opening the link does, without sending the secret to Cloud. With end-to-end encryption on, `invite_get` and `invite_create` MUST show the invite link on the Cloud page and tell the agent they did, instead of returning it.
+
+#### Scenario: Join from a whole invite link
+
+- **GIVEN** an invite link to a team with end-to-end encryption on
+- **WHEN** an agent calls `member_create` with the whole link through Studio
+- **THEN** the account joins the team, and this device can read the team's dashboards
+
+### Requirement: Storage with Cloud commands
+
+`storage_get` SHALL read an encrypted team's connection on a device with the team secret, never returning its secrets. `storage_update` MUST check the connection like the storage settings do before saving it, and encrypt it when the team uses end-to-end encryption. On desktop, `file_get` MUST download the file from the team's storage and save it, with any kind of storage.
+
+#### Scenario: Keys that can't write
+
+- **GIVEN** an admin's agent is connected to Studio
+- **WHEN** it calls `storage_update` with keys that can only read the bucket
+- **THEN** nothing is saved, and the error says Studio couldn't write a test file
+
+### Requirement: Robot projects
+
+The robot commands SHALL cover the team's Cloud robot projects and the projects added on the device, saying which each is (see the cloud-robot-projects spec). On desktop, `robot_create` MUST add a project folder by its path. `robot_get` MUST read a device project's folder again, so changes to its files show right away, and report what keeps its config from drawing its robots.
+
+#### Scenario: Fix a robot config
+
+- **GIVEN** a device project whose `doglog.jsonc` names a model that isn't in its folder
+- **WHEN** an agent fixes the file and calls `robot_get`
+- **THEN** it gets the project with no problems, and 3D widgets draw the robot with the fix
+
+### Requirement: Change robot projects
+
+`robot_update` SHALL change a Cloud project's config, or share a device project with the team or upload it again, like Settings does. Agents MUST edit a device project's config as a file instead. `robot_delete` MUST remove a Cloud project from Cloud or forget a device project, without deleting any files.
+
+#### Scenario: Share a device project
+
+- **GIVEN** a robot project added on the desktop app
+- **WHEN** an agent calls `robot_update` on it with `shared` set
+- **THEN** every member's Studio draws its robots, as when the user shares it from Settings
 
 ### Requirement: Agent edits are user edits
 
@@ -225,7 +290,7 @@ Agents SHALL be able to bind entries to a widget by entry name, and set each bin
 
 ### Requirement: Source and timeline
 
-Agents SHALL be able to list the window's sources in order with whether each is visible, connect to a robot, and close a source. On desktop they MUST also be able to open a log by its file path. Agents SHALL be able to read and move the timeline cursor, but not control playback. Times MUST be in seconds on the time base's own clock, the same timestamps wpilog-parser reads from it.
+Agents SHALL be able to list the window's sources in order with whether each is visible, connect to a robot, open a Cloud run's logs from the team's storage, and close a source. On desktop they MUST also be able to open a log by its file path. Agents SHALL be able to read and move the timeline cursor, but not control playback. Times MUST be in seconds on the time base's own clock, the same timestamps wpilog-parser reads from it.
 
 #### Scenario: Show the user a moment
 
@@ -260,7 +325,7 @@ Agents SHALL be able to read and change every setting on the Settings page.
 
 ### Requirement: Out of scope for agents
 
-Agents SHALL NOT be able to read or write notepad text or control playback. Agents can add notepad panes, which then show the dashboard's notes.
+Agents SHALL NOT be able to read or write notepad text, control playback, use the Robot editor, control log sync, or change files in the team's storage. Agents can add notepad panes, which then show the dashboard's notes. The Cloud commands leave out what the cloud-mcp spec does, ex. signing in and end-to-end encryption.
 
 #### Scenario: Add a notepad
 
@@ -269,7 +334,7 @@ Agents SHALL NOT be able to read or write notepad text or control playback. Agen
 
 ### Requirement: Platform-specific commands
 
-A command that can't work on the current platform SHALL NOT be offered there, rather than being offered and failing. In the web app this means no window commands or `window` input, no `dashboard_capture`, `dashboard_record`, or `source_export`, and no opening logs by file path. On desktop platforms without capture support, it means no `dashboard_capture` or `dashboard_record`.
+A command that can't work on the current platform SHALL NOT be offered there, rather than being offered and failing. In the web app this means no window commands or `window` input, no `dashboard_capture`, `dashboard_record`, `source_export`, or `robot_create`, no opening logs by file path, and `file_get` returns a download link like the hosted MCP server instead of saving the file. On desktop platforms without capture support, it means no `dashboard_capture` or `dashboard_record`.
 
 #### Scenario: Web app
 

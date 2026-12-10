@@ -1,10 +1,18 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
-import { deleteTeamConnections, disconnectMembership } from './agents';
+import { deleteTeamConnections, disconnectTeamConnections } from './agents';
 import { replaceApiKey } from './apiKeys';
 import { checkReceipts, deleteTeamDashboards, revokeDashboardAccess } from './cloudDashboards';
 import type { Doc, Id } from './_generated/dataModel';
-import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server';
+import {
+	type DatabaseReader,
+	internalMutation,
+	internalQuery,
+	mutation,
+	type MutationCtx,
+	query,
+	type QueryCtx,
+} from './_generated/server';
 import { deleteTeamRobotProjects, replaceTeamRobotProjects } from './robotProjects';
 import { deleteTeamRuns } from './runs';
 import { deleteTeamStorage, replaceConnection, vConnection } from './storage';
@@ -33,13 +41,16 @@ async function hasOtherAdmin(db: DatabaseReader, membership: Doc<'memberships'>)
 	return otherAdmin !== null;
 }
 
-// Removes the account's membership, closes its connections to the team's dashboards, disconnects its agents (and with
-// `teamAgentsToo` the team's agents it connected), and replaces the API key they could read from the team's storage. A
-// former member is treated like one who never joined. The team secret stays, see the team-secret spec's removing a member.
+// Removes the account's membership, closes its connections to the team's dashboards, with `teamAgentsToo` disconnects
+// the team's agents it connected, and replaces the API key they could read from the team's storage. A former member is
+// treated like one who never joined, so their own agents can't reach the team anymore either. The team secret stays,
+// see the team-secret spec's removing a member.
 async function endMembership(ctx: MutationCtx, membership: Doc<'memberships'>, teamAgentsToo = false) {
 	await ctx.db.delete('memberships', membership._id);
 	await revokeDashboardAccess(ctx, membership);
-	await disconnectMembership(ctx, membership, teamAgentsToo);
+	if (teamAgentsToo) {
+		await disconnectTeamConnections(ctx, membership);
+	}
 	await replaceApiKey(ctx, membership.teamId);
 }
 
@@ -124,24 +135,31 @@ export const resetSecret = mutation({
 	},
 });
 
+async function createTeam(ctx: MutationCtx, userId: Id<'users'> | null, rawName: string) {
+	if (!userId || !(await ctx.db.get('users', userId))) {
+		throw new ConvexError('Sign in to create a team.');
+	}
+	if (await getMembership(ctx.db, userId)) {
+		throw new ConvexError('You already belong to a team.');
+	}
+	const name = rawName.trim();
+	if (!name) {
+		throw new ConvexError('Enter a team name.');
+	}
+	const teamId = await ctx.db.insert('teams', { name, epoch: 0 });
+	await ctx.db.insert('memberships', { userId, teamId, role: 'admin' });
+	return teamId;
+}
+
 export const create = mutation({
 	args: { name: v.string() },
-	handler: async (ctx, args) => {
-		const userId = await getAuthUserId(ctx);
-		if (!userId || !(await ctx.db.get('users', userId))) {
-			throw new ConvexError('Sign in to create a team.');
-		}
-		if (await getMembership(ctx.db, userId)) {
-			throw new ConvexError('You already belong to a team.');
-		}
-		const name = args.name.trim();
-		if (!name) {
-			throw new ConvexError('Enter a team name.');
-		}
-		const teamId = await ctx.db.insert('teams', { name, epoch: 0 });
-		await ctx.db.insert('memberships', { userId, teamId, role: 'admin' });
-		return teamId;
-	},
+	handler: async (ctx, { name }) => createTeam(ctx, await getAuthUserId(ctx), name),
+});
+
+/** `create` for an agent acting as `userId`, see the cloud-mcp spec */
+export const agentCreate = internalMutation({
+	args: { userId: v.id('users'), name: v.string() },
+	handler: (ctx, { userId, name }) => createTeam(ctx, userId, name),
 });
 
 export const remove = mutation({
@@ -162,108 +180,207 @@ export const remove = mutation({
 	},
 });
 
+async function callerMembership(ctx: QueryCtx) {
+	const userId = await getAuthUserId(ctx);
+	return userId ? getMembership(ctx.db, userId) : null;
+}
+
+/** A member of the caller's team, by an ID that may have come from an agent */
+async function teamMember(ctx: QueryCtx, caller: Doc<'memberships'>, memberId: string) {
+	const id = ctx.db.normalizeId('memberships', memberId);
+	const member = id && (await ctx.db.get('memberships', id));
+	if (member?.teamId !== caller.teamId) {
+		throw new ConvexError('That account is not a member of your team.');
+	}
+	return member;
+}
+
+async function promoteMember(ctx: MutationCtx, caller: Doc<'memberships'> | null, memberId: string) {
+	if (caller?.role !== 'admin') {
+		throw new ConvexError('Only team admins can promote members.');
+	}
+	const member = await teamMember(ctx, caller, memberId);
+	if (member.role === 'member') {
+		await ctx.db.patch('memberships', member._id, { role: 'admin' });
+	}
+}
+
+async function demoteMember(ctx: MutationCtx, caller: Doc<'memberships'> | null, memberId: string) {
+	if (caller?.role !== 'admin') {
+		throw new ConvexError('Only team admins can remove admin rights.');
+	}
+	const member = await teamMember(ctx, caller, memberId);
+	if (member.role === 'member') {
+		return;
+	}
+	if (member._id === caller._id && !(await hasOtherAdmin(ctx.db, caller))) {
+		throw new ConvexError('Make another member an admin before stepping down.');
+	}
+	await ctx.db.replace('memberships', member._id, {
+		userId: member.userId,
+		teamId: member.teamId,
+		role: 'member',
+	});
+}
+
 export const promote = mutation({
 	args: { membershipId: v.id('memberships') },
-	handler: async (ctx, { membershipId }) => {
-		const callerId = await getAuthUserId(ctx);
-		const caller = callerId ? await getMembership(ctx.db, callerId) : null;
-		if (caller?.role !== 'admin') {
-			throw new ConvexError('Only team admins can promote members.');
-		}
-		const member = await ctx.db.get('memberships', membershipId);
-		if (member?.teamId !== caller.teamId) {
-			throw new ConvexError('That account is not a member of your team.');
-		}
-		if (member.role === 'member') {
-			await ctx.db.patch('memberships', member._id, { role: 'admin' });
-		}
-	},
+	handler: async (ctx, { membershipId }) => promoteMember(ctx, await callerMembership(ctx), membershipId),
 });
 
 export const demote = mutation({
 	args: { membershipId: v.id('memberships') },
-	handler: async (ctx, { membershipId }) => {
-		const callerId = await getAuthUserId(ctx);
-		const caller = callerId ? await getMembership(ctx.db, callerId) : null;
-		if (caller?.role !== 'admin') {
-			throw new ConvexError('Only team admins can remove admin rights.');
-		}
-		const member = await ctx.db.get('memberships', membershipId);
-		if (member?.teamId !== caller.teamId) {
-			throw new ConvexError('That account is not a member of your team.');
-		}
-		if (member.role === 'member') {
-			return;
-		}
-		if (member._id === caller._id && !(await hasOtherAdmin(ctx.db, caller))) {
-			throw new ConvexError('Make another member an admin before stepping down.');
-		}
-		await ctx.db.replace('memberships', member._id, {
-			userId: member.userId,
-			teamId: member.teamId,
-			role: 'member',
-		});
-	},
+	handler: async (ctx, { membershipId }) => demoteMember(ctx, await callerMembership(ctx), membershipId),
 });
+
+async function leaveTeam(ctx: MutationCtx, membership: Doc<'memberships'> | null) {
+	if (!membership) {
+		throw new ConvexError('You’re not on a team.');
+	}
+	if (await isOnlyTeamMember(ctx.db, membership.teamId)) {
+		throw new ConvexError('You’re the only member. Delete the team instead.');
+	}
+	if (membership.role === 'admin' && !(await hasOtherAdmin(ctx.db, membership))) {
+		throw new ConvexError('Make another member an admin before leaving.');
+	}
+	await endMembership(ctx, membership);
+}
 
 export const leave = mutation({
 	args: {},
-	handler: async (ctx) => {
-		const userId = await getAuthUserId(ctx);
-		const membership = userId ? await getMembership(ctx.db, userId) : null;
-		if (!membership) {
-			throw new ConvexError('You’re not on a team.');
-		}
-		if (await isOnlyTeamMember(ctx.db, membership.teamId)) {
-			throw new ConvexError('You’re the only member. Delete the team instead.');
-		}
-		if (membership.role === 'admin' && !(await hasOtherAdmin(ctx.db, membership))) {
-			throw new ConvexError('Make another member an admin before leaving.');
-		}
-		await endMembership(ctx, membership);
-	},
+	handler: async (ctx) => leaveTeam(ctx, await callerMembership(ctx)),
 });
+
+async function removeTeamMember(
+	ctx: MutationCtx,
+	caller: Doc<'memberships'> | null,
+	memberId: string,
+	disconnectAgents: boolean,
+) {
+	if (caller?.role !== 'admin') {
+		throw new ConvexError('Only team admins can remove members.');
+	}
+	const member = await teamMember(ctx, caller, memberId);
+	if (member._id === caller._id) {
+		throw new ConvexError('Leave the team instead of removing yourself.');
+	}
+	await endMembership(ctx, member, disconnectAgents);
+}
 
 /** `disconnectAgents` also disconnects the agents they connected as the team, see the cloud-mcp spec */
 export const removeMember = mutation({
 	args: { membershipId: v.id('memberships'), disconnectAgents: v.optional(v.boolean()) },
-	handler: async (ctx, { membershipId, disconnectAgents }) => {
-		const callerId = await getAuthUserId(ctx);
-		const caller = callerId ? await getMembership(ctx.db, callerId) : null;
-		if (caller?.role !== 'admin') {
-			throw new ConvexError('Only team admins can remove members.');
-		}
-		const member = await ctx.db.get('memberships', membershipId);
-		if (member?.teamId !== caller.teamId) {
-			throw new ConvexError('That account is not a member of your team.');
-		}
-		if (member._id === caller._id) {
-			throw new ConvexError('Leave the team instead of removing yourself.');
-		}
-		await endMembership(ctx, member, disconnectAgents === true);
-	},
+	handler: async (ctx, { membershipId, disconnectAgents }) =>
+		removeTeamMember(ctx, await callerMembership(ctx), membershipId, disconnectAgents === true),
 });
+
+async function updateTeamDefaults(
+	ctx: MutationCtx,
+	membership: Doc<'memberships'> | null,
+	teamNumber: number | null | undefined,
+) {
+	if (membership?.role !== 'admin') {
+		throw new ConvexError('Only team admins can change team defaults.');
+	}
+	// The same team numbers Studio connects to
+	if (typeof teamNumber === 'number' && !(Number.isInteger(teamNumber) && teamNumber >= 1 && teamNumber <= 99_999)) {
+		throw new ConvexError('Enter a team number from 1 to 99999.');
+	}
+	const team = await ctx.db.get('teams', membership.teamId);
+	const defaults = { ...team?.defaults };
+	if (teamNumber !== undefined) {
+		defaults.teamNumber = teamNumber ?? undefined;
+	}
+	await ctx.db.patch('teams', membership.teamId, { defaults });
+}
 
 /** Changes the given team defaults, `null` clears one so members' Studios use their own setting */
 export const updateDefaults = mutation({
 	args: { teamNumber: v.optional(v.union(v.number(), v.null())) },
-	handler: async (ctx, { teamNumber }) => {
-		const userId = await getAuthUserId(ctx);
-		const membership = userId ? await getMembership(ctx.db, userId) : null;
-		if (membership?.role !== 'admin') {
-			throw new ConvexError('Only team admins can change team defaults.');
+	handler: async (ctx, { teamNumber }) => updateTeamDefaults(ctx, await callerMembership(ctx), teamNumber),
+});
+
+// For agents acting as an account, see the cloud-mcp spec. `membershipId` is the account's membership when the agent
+// called, and each checks it again, since it may have ended since.
+
+/** The membership if it still exists, so a stale one fails like not being on a team */
+function membershipOf(ctx: QueryCtx, membershipId: Id<'memberships'>) {
+	return ctx.db.get('memberships', membershipId);
+}
+
+/** The team as `team_get` returns it */
+export const agentGet = internalQuery({
+	args: { teamId: v.id('teams') },
+	handler: async (ctx, { teamId }) => {
+		const team = await ctx.db.get('teams', teamId);
+		if (!team) {
+			throw new ConvexError('The team was deleted.');
 		}
-		// The same team numbers Studio connects to
-		if (typeof teamNumber === 'number' && !(Number.isInteger(teamNumber) && teamNumber >= 1 && teamNumber <= 99_999)) {
-			throw new ConvexError('Enter a team number from 1 to 99999.');
-		}
-		const team = await ctx.db.get('teams', membership.teamId);
-		const defaults = { ...team?.defaults };
-		if (teamNumber !== undefined) {
-			defaults.teamNumber = teamNumber ?? undefined;
-		}
-		await ctx.db.patch('teams', membership.teamId, { defaults });
+		const members = await ctx.db
+			.query('memberships')
+			.withIndex('by_team', (q) => q.eq('teamId', teamId))
+			.collect();
+		return {
+			id: team._id,
+			name: team.name,
+			defaultTeamNumber: team.defaults?.teamNumber ?? null,
+			encrypted: team.secretCheck !== undefined,
+			memberCount: members.length,
+		};
 	},
+});
+
+/** The members as `member_list` returns them, `membershipId` is who's asking, if it's a member */
+export const agentMembers = internalQuery({
+	args: { teamId: v.id('teams'), membershipId: v.optional(v.id('memberships')) },
+	handler: async (ctx, { teamId, membershipId }) => {
+		const members = await ctx.db
+			.query('memberships')
+			.withIndex('by_team', (q) => q.eq('teamId', teamId))
+			.collect();
+		return {
+			members: await Promise.all(
+				members.map(async (member) => ({
+					id: member._id,
+					displayName: (await ctx.db.get('users', member.userId))?.displayName ?? null,
+					role: member.role,
+					you: member._id === membershipId,
+				})),
+			),
+		};
+	},
+});
+
+export const agentSetRole = internalMutation({
+	args: {
+		membershipId: v.id('memberships'),
+		memberId: v.string(),
+		role: v.union(v.literal('admin'), v.literal('member')),
+	},
+	handler: async (ctx, { membershipId, memberId, role }) => {
+		const caller = await membershipOf(ctx, membershipId);
+		await (role === 'admin' ? promoteMember : demoteMember)(ctx, caller, memberId);
+	},
+});
+
+/** Removes a member, or leaves when it's the caller. Returns whether they left. */
+export const agentRemove = internalMutation({
+	args: { membershipId: v.id('memberships'), memberId: v.string(), disconnectAgents: v.boolean() },
+	handler: async (ctx, { membershipId, memberId, disconnectAgents }) => {
+		const caller = await membershipOf(ctx, membershipId);
+		if (caller && ctx.db.normalizeId('memberships', memberId) === caller._id) {
+			await leaveTeam(ctx, caller);
+			return true;
+		}
+		await removeTeamMember(ctx, caller, memberId, disconnectAgents);
+		return false;
+	},
+});
+
+export const agentUpdateDefaults = internalMutation({
+	args: { membershipId: v.id('memberships'), teamNumber: v.union(v.number(), v.null()) },
+	handler: async (ctx, { membershipId, teamNumber }) =>
+		updateTeamDefaults(ctx, await membershipOf(ctx, membershipId), teamNumber),
 });
 
 export const listMembers = query({

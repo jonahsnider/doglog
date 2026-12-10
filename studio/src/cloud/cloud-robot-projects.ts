@@ -206,7 +206,7 @@ export async function uploadModels(
  * robots use before the config, so a failed upload keeps the previous config. Returns why the models weren't uploaded,
  * when the device can't reach the team's storage.
  */
-async function shareRobotProject(project: RobotProject): Promise<string | undefined> {
+export async function shareRobotProject(project: RobotProject): Promise<string | undefined> {
 	const context = live('share robot projects');
 	const { teamId } = context.session;
 	const read = projectFileReader(project);

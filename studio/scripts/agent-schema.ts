@@ -9,10 +9,12 @@ const path = new URL('../src-tauri/agent-api.json', import.meta.url);
 const api = {
 	apiVersion: agentApiVersion,
 	instructions: agentInstructions,
-	commands: platformCommands('desktop').map(({ name, description, input, bridge, capture }) => ({
+	// oxlint-disable-next-line oxc/no-map-spread -- Only commands that return something have an output schema
+	commands: platformCommands('desktop').map(({ name, description, input, output, bridge, capture }) => ({
 		name,
 		description,
 		inputSchema: z.toJSONSchema(input, { io: 'input' }),
+		...(output && { outputSchema: z.toJSONSchema(output, { io: 'output' }) }),
 		bridge,
 		capture,
 	})),

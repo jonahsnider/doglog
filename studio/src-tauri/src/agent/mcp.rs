@@ -1,6 +1,6 @@
 //! `doglog mcp`, an MCP server over stdio that runs agent commands in Studio windows
 
-use super::{API, block_on, bridge};
+use super::{API, Reply, block_on, bridge};
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation, ListToolsResult,
     PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
@@ -9,6 +9,7 @@ use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::{Value, json};
 use std::process::ExitCode;
+use std::sync::Arc;
 
 struct Server {
     version: String,
@@ -31,9 +32,23 @@ fn tools() -> Vec<Tool> {
                     }),
                 );
             }
-            Tool::new(command.name.clone(), command.description.clone(), schema)
+            let mut tool = Tool::new(command.name.clone(), command.description.clone(), schema);
+            tool.output_schema = command.output_schema.clone().map(Arc::new);
+            tool
         })
         .collect()
+}
+
+/// A reply as the summary, then the result as compact JSON and as structured content, see the agent-control spec's
+/// command results
+fn tool_result(reply: Reply) -> CallToolResult {
+    let mut content = vec![ContentBlock::text(reply.summary)];
+    if let Some(result) = &reply.result {
+        content.push(ContentBlock::text(result.to_string()));
+    }
+    let mut tool_result = CallToolResult::success(content);
+    tool_result.structured_content = reply.result;
+    tool_result
 }
 
 impl ServerHandler for Server {
@@ -73,9 +88,7 @@ impl ServerHandler for Server {
             }
         };
         Ok(match result {
-            // Commands that return nothing have no content, like Cloud's hosted MCP server
-            Ok(Value::Null) => CallToolResult::success(Vec::new()),
-            Ok(value) => CallToolResult::success(vec![ContentBlock::text(value.to_string())]),
+            Ok(reply) => tool_result(reply),
             Err(message) => CallToolResult::error(vec![ContentBlock::text(message)]),
         }
         .into())

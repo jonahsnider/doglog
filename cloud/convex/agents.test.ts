@@ -40,7 +40,7 @@ async function signIn(t: TestConvex<typeof schema>) {
 					.withIndex('by_user', (q) => q.eq('userId', userId))
 					.unique())!,
 		);
-	return { client: t.withIdentity(sessionIdentity(tokens)), membership };
+	return { userId, client: t.withIdentity(sessionIdentity(tokens)), membership };
 }
 
 async function sha256Hex(text: string) {
@@ -104,6 +104,8 @@ async function connect(t: TestConvex<typeof schema>, principal: string) {
 			// A tool the agent can't use is an error either way, a JSON-RPC one when it isn't listed
 			return { status, isError: body?.error !== undefined || body?.result.isError === true };
 		},
+		error: async (name: string, args: object = {}) =>
+			(await request('tools/call', { name, arguments: args })).body.result.content[0].text as string,
 		result: async (name: string, args: object = {}) =>
 			(await request('tools/call', { name, arguments: args })).body.result as {
 				content: { type: string; text: string }[];
@@ -123,7 +125,7 @@ async function createTeam(t: TestConvex<typeof schema>) {
 test('teams with end-to-end encryption only get run and file tools', async () => {
 	const t = setup();
 	const { teamId, member } = await createTeam(t);
-	const agent = await connect(t, `member:${(await member.membership())._id}`);
+	const agent = await connect(t, `user:${member.userId}`);
 	expect(await agent.tools()).toEqual(
 		expect.arrayContaining(['run_list', 'file_get', 'dashboard_list', 'robot_update']),
 	);
@@ -137,18 +139,19 @@ test('teams with end-to-end encryption only get run and file tools', async () =>
 	await expect(agent.call('run_list')).resolves.toEqual({ status: 200, isError: false });
 });
 
-test("a member's connections end with their membership, and the team connections they made only when asked", async () => {
+test("an account's connections lose the team with its membership, and the team connections it made only when asked", async () => {
 	const t = setup();
 	const { teamId, admin, member } = await createTeam(t);
 	const memberId = (await member.membership())._id;
 	await admin.client.mutation(api.teams.promote, { membershipId: memberId });
-	const asMember = await connect(t, `member:${memberId}`);
+	const asMember = await connect(t, `user:${member.userId}`);
 	const asTeam = await connect(t, `team:${teamId}:${memberId}`);
 	const asTeamToo = await connect(t, `team:${teamId}:${memberId}`);
 	await expect(member.client.query(api.agents.list)).resolves.toHaveLength(3);
 
 	await admin.client.mutation(api.teams.removeMember, { membershipId: memberId });
-	await expect(asMember.call('run_list')).resolves.toMatchObject({ status: 401 });
+	await expect(asMember.call('run_list')).resolves.toEqual({ status: 200, isError: true });
+	await expect(asMember.call('account_get')).resolves.toEqual({ status: 200, isError: false });
 	await expect(asTeam.call('run_list')).resolves.toEqual({ status: 200, isError: false });
 	const listed = await admin.client.query(api.agents.list);
 	expect(listed?.map(({ id, kind }) => ({ id, kind })).toSorted((a, b) => a.id.localeCompare(b.id))).toEqual(
@@ -175,7 +178,7 @@ test("members can't see or disconnect the team's connections or each other's", a
 	const t = setup();
 	const { teamId, admin, member } = await createTeam(t);
 	const adminId = (await admin.membership())._id;
-	const asAdmin = await connect(t, `member:${adminId}`);
+	const asAdmin = await connect(t, `user:${admin.userId}`);
 	const asTeam = await connect(t, `team:${teamId}:${adminId}`);
 	await expect(member.client.query(api.agents.list)).resolves.toEqual([]);
 	for (const { id, kind } of [
@@ -197,9 +200,9 @@ test('tool results hold only what their output schemas list, as structured conte
 		changes: [{ type: 'add', kind: 'log', path, size: 2048, run: { key: '2027/CAPH/Q17' } }],
 	});
 	const runId = await t.run(async (ctx) => (await ctx.db.query('runs').first())!._id);
-	const agent = await connect(t, `member:${(await member.membership())._id}`);
+	const agent = await connect(t, `user:${member.userId}`);
 
-	const voids = ['run_delete', 'file_delete', 'dashboard_delete', 'robot_delete'];
+	const voids = ['run_delete', 'file_delete', 'robot_delete', 'dashboard_delete'];
 	const listed = await agent.listed();
 	expect(listed.filter((tool) => tool.outputSchema === undefined).map(({ name }) => name)).toEqual(voids);
 
@@ -214,7 +217,90 @@ test('tool results hold only what their output schemas list, as structured conte
 		missingDetails: true,
 		files: [{ id: expect.any(String), kind: 'log', path, size: 2048, runId }],
 	});
-	expect(run.content).toEqual([{ type: 'text', text: JSON.stringify(run.structuredContent) }]);
+	expect(run.content).toEqual([
+		{ type: 'text', text: 'CAPH Q17 has 1 file.' },
+		{ type: 'text', text: JSON.stringify(run.structuredContent) },
+	]);
 
-	await expect(agent.result('run_delete', { runId })).resolves.toEqual({ content: [] });
+	await expect(agent.result('run_delete', { runId })).resolves.toEqual({
+		content: [{ type: 'text', text: 'Removed the run from Cloud.' }],
+	});
+});
+
+test('an account without a team can only create or join one, then gets the tools its role allows', async () => {
+	const t = setup();
+	const { admin } = await createTeam(t);
+	const account = await signIn(t);
+	const agent = await connect(t, `user:${account.userId}`);
+	expect((await agent.tools()).toSorted()).toEqual(
+		['account_get', 'account_update', 'member_create', 'team_create'].toSorted(),
+	);
+	await expect(agent.call('run_list')).resolves.toMatchObject({ isError: true });
+
+	const token = await admin.client.mutation(api.invites.issue);
+	const invite = `https://studio.example.test/cloud?invite=${token}`;
+	await expect(agent.call('member_create', { invite })).resolves.toEqual({ status: 200, isError: false });
+	const tools = await agent.tools();
+	expect(tools).toEqual(expect.arrayContaining(['run_list', 'member_list', 'member_delete']));
+	for (const name of ['team_create', 'invite_create', 'storage_update']) {
+		expect(tools).not.toContain(name);
+	}
+});
+
+test('Cloud refuses a team secret anywhere in the input without acting on it', async () => {
+	const t = setup();
+	const { admin } = await createTeam(t);
+	const account = await signIn(t);
+	const agent = await connect(t, `user:${account.userId}`);
+	const token = await admin.client.mutation(api.invites.issue);
+	const secret = 'A'.repeat(43);
+
+	for (const invite of [`https://studio.example.test/cloud?invite=${token}#secret=${secret}`, `${token}#${secret}`]) {
+		await expect(agent.error('member_create', { invite })).resolves.toContain('team secret');
+	}
+	await expect(account.membership()).resolves.toBeNull();
+	await expect(agent.error('account_update', { displayName: `secret=${secret}` })).resolves.toContain('team secret');
+});
+
+test("storage secrets go in but never come out, and changes merge into the team's connection", async () => {
+	const t = setup();
+	const { teamId, admin } = await createTeam(t);
+	const agent = await connect(t, `user:${admin.userId}`);
+	const stored = async () => {
+		const row = await t.run((ctx) =>
+			ctx.db
+				.query('storageConnections')
+				.withIndex('by_team', (q) => q.eq('teamId', teamId))
+				.unique(),
+		);
+		return JSON.parse(row !== null && 'connection' in row ? row.connection : 'null') as unknown;
+	};
+
+	const saved = await agent.result('storage_update', {
+		kind: 's3',
+		provider: 'r2',
+		endpoint: 'https://account.r2.cloudflarestorage.com',
+		region: 'auto',
+		bucket: 'logs',
+		accessKeyId: 'key-id',
+		secretAccessKey: 'very-secret',
+	});
+	expect(JSON.stringify(saved)).not.toContain('very-secret');
+	expect(saved.structuredContent).toMatchObject({ connection: { bucket: 'logs' }, warning: expect.any(String) });
+
+	await agent.result('storage_update', { bucket: 'other-logs' });
+	await expect(stored()).resolves.toMatchObject({ bucket: 'other-logs', secretAccessKey: 'very-secret' });
+	const read = await agent.result('storage_get');
+	expect(JSON.stringify(read)).not.toContain('very-secret');
+	expect(read.structuredContent).toEqual({
+		connection: {
+			kind: 's3',
+			provider: 'r2',
+			endpoint: 'https://account.r2.cloudflarestorage.com',
+			region: 'auto',
+			bucket: 'other-logs',
+			accessKeyId: 'key-id',
+			root: '',
+		},
+	});
 });

@@ -45,8 +45,8 @@ import {
 	presetEndpoint,
 	reachableFromWeb,
 	s3Presets,
-	s3Providers,
 } from '@/storage/connection';
+import { s3Providers } from '@/agent/cloud-commands';
 import { ProviderIcon } from '@/storage/provider-icon';
 import { storageDialogStore, useTeamStorage } from '@/storage/team-storage';
 import { type CloudRuns, type ListedFile, useCloudRuns } from '@/storage/cloud-runs';

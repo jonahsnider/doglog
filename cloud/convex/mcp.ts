@@ -1,58 +1,137 @@
 // Cloud's hosted MCP server, see the cloud-mcp spec. The MCP component handles OAuth and the protocol, and `agents.ts`
-// decides who connections act as. Tools take Zod schemas, like Studio's agent commands, and check the connection on
-// each call. Cloud dashboard commands run in the dashboard sync Worker, see `cloud/worker/agent`. Only imports what
-// doesn't import `agents.ts`, which builds on this.
-import { callToolResult, type McpUser, McpServer, type ToolAnnotations, type ToolCtx, tool } from '@convex-dev/mcp';
+// decides who connections act as. Its commands are defined with Studio's, see `cloudCommands`, and check the
+// connection on each call. Studio runs the same commands as its signed-in member with `run`. Cloud dashboard commands
+// run in the dashboard sync Worker, see `cloud/worker/agent`. Only imports what doesn't import `agents.ts`, which
+// builds on this.
+import { callToolResult, McpServer, type ToolAnnotations, type ToolCtx, tool } from '@convex-dev/mcp';
 import { AwsClient } from 'aws4fetch';
-import { ConvexError } from 'convex/values';
+// The generic action, so its context is the `ToolCtx` tools get
+import { actionGeneric } from 'convex/server';
+import { ConvexError, v } from 'convex/values';
 import * as z from 'zod';
-import { type DashboardCommandName, dashboardCommands } from '../worker/agent/commands';
+import {
+	type CloudAccess,
+	type CloudCommand,
+	type CloudCommandName,
+	cloudCommands,
+	mergeConnection,
+	publicConnection,
+	holdsTeamSecret,
+	storageConnection,
+} from '../../studio/src/agent/cloud-commands.ts';
+import { type DashboardCommand, type DashboardCommandName, dashboardCommands } from '../worker/agent/commands';
 import { components, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { env } from './_generated/server';
 import { callDashboardSync } from './dashboardSync';
 import type { Change } from './runs';
 
-type Actor = { teamId: Id<'teams'>; teamName: string; kind: 'member' | 'team'; epoch: number; encrypted: boolean };
+type Team = { id: Id<'teams'>; name: string; epoch: number; encrypted: boolean };
+
+/** Who a connection acts as, see `actor` in `agents.ts` */
+type Actor =
+	| {
+			principal: string;
+			connection: 'account';
+			userId: Id<'users'>;
+			displayName: string | null;
+			membership: { id: Id<'memberships'>; role: 'admin' | 'member' } | null;
+			team: Team | null;
+	  }
+	| { principal: string; connection: 'team'; team: Team };
 
 /** How long a download link works, see the spec's download links */
 const linkLifetime = 60 * 60;
 
-const instructions = `DogLog Cloud keeps an FRC team's runs, Cloud dashboards, and Cloud robot projects for DogLog Studio. A run's files, robot logs and match videos, stay in the team's own storage. These tools act as the member who connected you, or as the team if an admin connected you that way. You can't manage the team, ex. its members or storage.
+const instructions = `DogLog Cloud keeps an FRC team's runs, Cloud dashboards, and Cloud robot projects for DogLog Studio, along with its members, invites, and storage connection. A run's files, robot logs and match videos, stay in the team's own storage. These tools act as the account that connected you, on whatever team it's on, or as the team itself if an admin connected you that way. \`account_get\` says which. An account without a team can create one or join one with an invite link.
 
 Each dashboard's layout is a tree: a split puts its children side by side (\`row\`) or stacks them (\`column\`), and each leaf is a pane. A pane shows one widget, or nothing. A widget's bindings are the entries it shows, bound by entry name. \`dashboard_get\` returns the IDs other commands take. Every member sees changes to Cloud dashboards right away in Studio.
 
-Tools never return log values. To analyze a run, get its log's download link with \`file_get\` and read the log with the wpilog-parser library (and its skill, if you have it). Anyone with a link can download the file for an hour, so share links only with the user.
+Tools never return log values. To analyze a run, get its log's download link with \`file_get\` and read the log with the wpilog-parser library (and its skill, if you have it). Anyone with a link can download the file for an hour, so share links only with the user. Never send Cloud a team secret, the part of an invite or Add a device link after \`#\`.
 
-When the team uses end-to-end encryption, only run and file tools are listed and there are no download links. Use Studio's own agent access (\`doglog mcp\` on desktop, or WebMCP in the web app) for dashboards then.`;
+When the team uses end-to-end encryption, dashboard and robot tools aren't listed and there are no download links. Use Studio's own agent access (\`doglog mcp\` on desktop, or WebMCP in the web app) for those then. Only a person can change end-to-end encryption.`;
 
-/** Tools that need Cloud to read what end-to-end encryption hides */
-const readsEncrypted = new Set<string>([
-	...Object.keys(dashboardCommands),
-	'robot_list',
-	'robot_get',
-	'robot_update',
-	'robot_delete',
-]);
+const encryptedMessage =
+	"The team uses end-to-end encryption, so its dashboards, robot projects, and invite links are only available through Studio's own agent access.";
 
-function actorOf(ctx: ToolCtx, user: McpUser): Promise<Actor> {
-	return ctx.runQuery(internal.agents.actor, { principal: user.userId });
+function actorOf(ctx: ToolCtx, principal: string): Promise<Actor> {
+	return ctx.runQuery(internal.agents.actor, { principal });
 }
 
-const readOnly: ToolAnnotations = { readOnlyHint: true, openWorldHint: false };
-const edits: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
-const removes: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
+const notOnTeam = "You're not on a team. Join one with `member_create`, or create one with `team_create`.";
 
-/**
- * A tool's result with only what `output` lists, as structured content and as the same JSON in text. Tools without an
- * output return nothing.
- */
-function toolResult(output: z.ZodObject | undefined, value: unknown) {
-	if (!output) {
-		return callToolResult({ content: [] });
+/** Why the actor can't run a command with `access`, see `CloudAccess` */
+function refusal(access: CloudAccess, actor: Actor): string | undefined {
+	const membership = actor.connection === 'account' ? actor.membership : null;
+	switch (access) {
+		case 'any': {
+			return undefined;
+		}
+		case 'account': {
+			return actor.connection === 'account' ? undefined : "A team connection doesn't act as an account.";
+		}
+		case 'noTeam': {
+			if (actor.team === null) {
+				return undefined;
+			}
+			return actor.connection === 'team'
+				? "A team connection can't join or create a team."
+				: `You're already on ${actor.team.name}, and an account can only be on one team.`;
+		}
+		case 'team': {
+			return actor.team === null ? notOnTeam : undefined;
+		}
+		case 'member': {
+			if (actor.connection === 'team') {
+				return "Only a member's own connection can do that, not the team's.";
+			}
+			return membership ? undefined : notOnTeam;
+		}
+		case 'admin': {
+			if (actor.connection === 'team') {
+				return "Only an admin's own connection can do that, not the team's.";
+			}
+			return membership?.role === 'admin' ? undefined : membership ? 'Only team admins can do that.' : notOnTeam;
+		}
 	}
-	const data = output.parse(value);
-	return callToolResult({ content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data });
+}
+
+/** Every hosted command, with who can run it, see `CloudCommand` */
+const commandAccess: Record<string, Pick<CloudCommand, 'access' | 'needsReadable'>> = {
+	...cloudCommands,
+	...Object.fromEntries(
+		Object.keys(dashboardCommands).map((name) => [name, { access: 'team', needsReadable: true } as const]),
+	),
+};
+
+/** Whether the actor can run a command now, which the hosted server only lists then */
+function available(name: string, actor: Actor): boolean {
+	const command = commandAccess[name];
+	return (
+		command !== undefined &&
+		refusal(command.access, actor) === undefined &&
+		!(command.needsReadable === true && actor.team?.encrypted === true)
+	);
+}
+
+const secretMessage =
+	"The input has a team secret, the part of an invite or Add a device link after `#`. Cloud never accepts it, so send the link without that part, and have the user open the whole link in Studio so their device gets the secret. The call didn't do anything.";
+
+const annotations: Record<CloudCommand['effect'], ToolAnnotations> = {
+	read: { readOnlyHint: true, openWorldHint: false },
+	edit: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+	remove: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+};
+
+/** A command's result: what it did, then what its output lists as compact JSON and as structured content */
+function toolResult(summary: string, result: Record<string, unknown> | undefined) {
+	return callToolResult({
+		content: [
+			{ type: 'text', text: summary },
+			...(result ? [{ type: 'text' as const, text: JSON.stringify(result) }] : []),
+		],
+		...(result && { structuredContent: result }),
+	});
 }
 
 /** A tool's schemas as agents see them */
@@ -63,132 +142,46 @@ function schemas(input: z.ZodObject, output: z.ZodObject | undefined) {
 	};
 }
 
-/**
- * A tool whose input is checked with a Zod schema and whose result is cut down to its output schema, which are also
- * what agents see. Named when it's added to the server.
- */
-function zodTool<Input extends z.ZodObject>({
-	description,
-	input,
-	output,
-	annotations,
-	handler,
-}: {
-	description: string;
-	input: Input;
-	/** Left out when the tool returns nothing */
-	output?: z.ZodObject;
-	annotations: ToolAnnotations;
-	handler: (ctx: ToolCtx, input: z.output<Input>, actor: Actor) => Promise<unknown>;
-}) {
-	return (name: string) =>
-		tool({
-			description,
-			annotations,
-			...schemas(input, output),
-			handler: async (ctx, args, user) => {
-				const parsed = input.safeParse(args);
-				if (!parsed.success) {
-					throw new ConvexError(`Invalid input for \`${name}\`:\n${z.prettifyError(parsed.error)}`);
-				}
-				return toolResult(output, await handler(ctx, parsed.data, await actorOf(ctx, user)));
-			},
-		});
+function teamOf(actor: Actor): Team {
+	if (!actor.team) {
+		throw new ConvexError(notOnTeam);
+	}
+	return actor.team;
+}
+
+function membershipOf(actor: Actor) {
+	if (actor.connection !== 'account' || !actor.membership) {
+		throw new ConvexError(notOnTeam);
+	}
+	return actor.membership;
+}
+
+function userOf(actor: Actor) {
+	if (actor.connection !== 'account') {
+		throw new ConvexError("A team connection doesn't act as an account.");
+	}
+	return actor.userId;
 }
 
 function applyChanges(ctx: ToolCtx, actor: Actor, changes: Change[]) {
-	return ctx.runMutation(internal.runs.applyForTeam, { teamId: actor.teamId, changes });
+	return ctx.runMutation(internal.runs.applyForTeam, { teamId: teamOf(actor).id, changes });
 }
 
-const idAlphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-
-/** A dashboard ID like Studio makes, see `createId()` there */
-function createDashboardId(): string {
-	return [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => idAlphabet[byte % idAlphabet.length]).join('');
-}
-
-function dashboardTool(name: DashboardCommandName): ReturnType<typeof tool> {
-	const command: {
-		description: string;
-		input: z.ZodObject;
-		output?: z.ZodObject;
-		readOnly?: true;
-		destructive?: true;
-	} = dashboardCommands[name];
-	return tool({
-		description: command.description,
-		annotations: command.readOnly ? readOnly : command.destructive ? removes : edits,
-		...schemas(command.input, command.output),
-		handler: async (ctx, args, user): Promise<unknown> => {
-			const actor = await actorOf(ctx, user);
-			if (actor.encrypted) {
-				throw new ConvexError(encryptedMessage);
-			}
-			const { teamId } = actor;
-			const reply = await callDashboardSync('agent', {
-				teamId: actor.teamId,
-				epoch: actor.epoch,
-				issued: Date.now(),
-				dashboardIds: await ctx.runQuery(internal.cloudDashboards.teamDashboardIds, { teamId }),
-				command: name,
-				input: args,
-				newDashboardId: createDashboardId(),
-			});
-			if ('error' in reply) {
-				throw new ConvexError(reply.error);
-			}
-			if (reply.created.length > 0) {
-				await ctx.runMutation(internal.cloudDashboards.addForAgent, {
-					teamId,
-					epoch: actor.epoch,
-					dashboardIds: reply.created,
-				});
-			}
-			return toolResult(command.output, reply.result);
-		},
-	});
-}
-
-/** Name each tool by its key */
-function named(tools: Record<string, (name: string) => ReturnType<typeof tool>>) {
-	return Object.fromEntries(Object.entries(tools).map(([name, make]) => [name, make(name)]));
-}
-
-const encryptedMessage =
-	"The team uses end-to-end encryption, so its dashboards and robot projects are only available through Studio's own agent access.";
-
-/** The parts of the team's storage connection a download link needs, see `connectionSchema` in Studio */
-const s3Connection = z.object({
-	kind: z.literal('s3'),
-	endpoint: z.string(),
-	region: z.string(),
-	bucket: z.string(),
-	accessKeyId: z.string(),
-	secretAccessKey: z.string(),
-	root: z.string().catch(''),
-});
-
-/** Encode a path in storage for a URL, keeping its folders */
-const encodeKey = (key: string) =>
-	key
-		.split('/')
-		.map((part) => encodeURIComponent(part))
-		.join('/');
-
-/** A link that downloads a file from the team's storage for an hour, or why there isn't one */
+/** The parts of the team's storage connection a download link needs, see `storageConnection` */
 async function downloadLink(ctx: ToolCtx, actor: Actor, path: string | undefined) {
 	if (path === undefined) {
 		return { downloadUnavailable: "It's a YouTube video, see `youtube`." };
 	}
-	if (actor.encrypted) {
+	const team = teamOf(actor);
+	if (team.encrypted) {
 		return { downloadUnavailable: 'The team uses end-to-end encryption, which rules out download links.' };
 	}
-	const stored = await ctx.runQuery(internal.storage.agentConnection, { teamId: actor.teamId });
-	if (stored === null) {
+	const stored = await ctx.runQuery(internal.storage.agentConnection, { teamId: team.id });
+	const connection = stored === null ? null : storageConnection.safeParse(JSON.parse(stored)).data;
+	if (!connection) {
 		return { downloadUnavailable: "The team hasn't connected its storage." };
 	}
-	const connection = s3Connection.safeParse(JSON.parse(stored)).data;
-	if (!connection) {
+	if (connection.kind === 'sftp') {
 		return { downloadUnavailable: "The team's storage is an SFTP server, which doesn't support download links." };
 	}
 	const client = new AwsClient({
@@ -198,6 +191,11 @@ async function downloadLink(ctx: ToolCtx, actor: Actor, path: string | undefined
 		region: connection.region,
 	});
 	const endpoint = connection.endpoint.replace(/\/+$/u, '');
+	const encodeKey = (key: string) =>
+		key
+			.split('/')
+			.map((part) => encodeURIComponent(part))
+			.join('/');
 	const url = new URL(
 		`${endpoint}/${encodeKey(connection.bucket)}/${encodeKey(
 			[connection.root, path]
@@ -211,52 +209,294 @@ async function downloadLink(ctx: ToolCtx, actor: Actor, path: string | undefined
 	return { downloadUrl: signed.url, downloadExpiresAt: new Date(Date.now() + linkLifetime * 1000).toISOString() };
 }
 
-const runId = z.string().describe('The run, from `run_list`');
-const fileId = z.string().describe('The file, from `run_get` or `file_list`');
-const projectId = z.string().describe('The Cloud robot project, from `robot_list`');
-const cursor = z.string().optional().describe("The previous page's `nextCursor`");
-const videoFields = {
-	camera: z.string().optional().describe('Which camera recorded the video, ex. `Stands`'),
-	offset: z
-		.number()
-		.optional()
-		.describe("Seconds, a moment in the video is the moment in the run's log plus the offset, ex. -3.42"),
-	youtube: z.string().optional().describe("The video's YouTube link"),
-};
-const runDetails = {
-	start: z.string().optional().describe('When the run started, with its UTC offset, ex. `2027-03-13T16:12:04-07:00`'),
-	duration: z.number().optional().describe('Seconds'),
-	event: z.string().optional().describe('Ex. `CAPH`'),
-	match: z.string().optional().describe('Ex. `Q18`'),
-	team: z.int().optional(),
-	auto: z.boolean().optional(),
-	teleop: z.boolean().optional(),
-};
-const runKind = z.enum(['qualification', 'elimination', 'practice', 'other']);
-const nextCursor = z.string().nullable().describe('Pass it as `cursor` for the next page, `null` after the last page');
+function describeAccount(actor: Actor) {
+	return {
+		connection: actor.connection,
+		displayName: actor.connection === 'account' ? actor.displayName : null,
+		team: actor.team && {
+			id: actor.team.id,
+			name: actor.team.name,
+			role: actor.connection === 'account' ? actor.membership?.role : undefined,
+		},
+	};
+}
 
-const fileOutput = z.object({
-	id: z.string(),
-	kind: z.enum(['log', 'video']),
-	path: z.string().optional().describe("Its path in the team's storage, left out for a YouTube video"),
-	size: z.number().optional().describe('Bytes'),
-	runId: z.string().optional().describe("Left out until a member's Studio puts it in a run"),
-	...videoFields,
-	missing: z.literal(true).optional().describe("The team's storage didn't have it when Studio last looked"),
-});
-const runOutput = z.object({
-	id: z.string(),
-	...runDetails,
-	kind: runKind,
-	missingDetails: z.literal(true).optional().describe("Its logs' details haven't been filled in"),
-	files: z.array(fileOutput),
-});
-const robotOutput = z.object({
-	projectId: z.string(),
-	folder: z.string().describe("The project's folder in the team's storage"),
-	file: z.string().describe("The config's file name in the folder"),
-	config: z.string(),
-	models: z.array(z.object({ path: z.string(), size: z.number().describe('Bytes') })),
+/** An invite link's code, from the link or the code itself */
+function inviteToken(invite: string): string {
+	const trimmed = invite.trim();
+	if (!URL.canParse(trimmed)) {
+		return trimmed;
+	}
+	const token = new URL(trimmed).searchParams.get('invite');
+	if (token === null) {
+		throw new ConvexError("That link isn't an invite link, which has `?invite=` in it.");
+	}
+	return token;
+}
+
+const inviteLink = (token: string) => {
+	const url = new URL('/cloud', env.STUDIO_ORIGIN);
+	url.searchParams.set('invite', token);
+	return url.href;
+};
+
+const getTeam = (ctx: ToolCtx, teamId: Id<'teams'>) => ctx.runQuery(internal.teams.agentGet, { teamId });
+
+type Handlers = {
+	[Name in CloudCommandName]: (
+		ctx: ToolCtx,
+		input: z.output<(typeof cloudCommands)[Name]['input']>,
+		actor: Actor,
+	) => Promise<unknown>;
+};
+
+/** What each command does, once its input and the actor's access are checked */
+const handlers: Handlers = {
+	account_get: async (_ctx, _input, actor) => describeAccount(actor),
+	account_update: async (ctx, { displayName }, actor) => {
+		await ctx.runMutation(internal.users.agentSetDisplayName, { userId: userOf(actor), displayName });
+		return describeAccount(await actorOf(ctx, actor.principal));
+	},
+
+	team_get: (ctx, _input, actor) => getTeam(ctx, teamOf(actor).id),
+	team_create: async (ctx, { name }, actor) =>
+		getTeam(ctx, await ctx.runMutation(internal.teams.agentCreate, { userId: userOf(actor), name })),
+	team_update: async (ctx, { defaultTeamNumber }, actor) => {
+		await ctx.runMutation(internal.teams.agentUpdateDefaults, {
+			membershipId: membershipOf(actor).id,
+			teamNumber: defaultTeamNumber,
+		});
+		return getTeam(ctx, teamOf(actor).id);
+	},
+
+	member_list: (ctx, _input, actor) =>
+		ctx.runQuery(internal.teams.agentMembers, {
+			teamId: teamOf(actor).id,
+			membershipId: actor.connection === 'account' ? actor.membership?.id : undefined,
+		}),
+	member_create: async (ctx, { invite }, actor) =>
+		getTeam(
+			ctx,
+			await ctx.runMutation(internal.invites.agentAccept, { userId: userOf(actor), token: inviteToken(invite) }),
+		),
+	member_update: async (ctx, { memberId, role }, actor) => {
+		const membershipId = membershipOf(actor).id;
+		await ctx.runMutation(internal.teams.agentSetRole, { membershipId, memberId, role });
+		return ctx.runQuery(internal.teams.agentMembers, { teamId: teamOf(actor).id, membershipId });
+	},
+	member_delete: async (ctx, { memberId, disconnectAgents }, actor) => ({
+		left: await ctx.runMutation(internal.teams.agentRemove, {
+			membershipId: membershipOf(actor).id,
+			memberId,
+			disconnectAgents: disconnectAgents === true,
+		}),
+	}),
+
+	invite_get: async (ctx, _input, actor) => {
+		const token = await ctx.runQuery(internal.invites.agentGet, { membershipId: membershipOf(actor).id });
+		return { link: token === null ? null : inviteLink(token) };
+	},
+	invite_create: async (ctx, _input, actor) => ({
+		link: inviteLink(await ctx.runMutation(internal.invites.agentIssue, { membershipId: membershipOf(actor).id })),
+	}),
+	invite_delete: async (ctx, _input, actor) => {
+		await ctx.runMutation(internal.invites.agentRevoke, { membershipId: membershipOf(actor).id });
+	},
+
+	storage_get: async (ctx, _input, actor) => {
+		const team = teamOf(actor);
+		if (team.encrypted) {
+			return { connection: null, encrypted: true };
+		}
+		const stored = await ctx.runQuery(internal.storage.agentConnection, { teamId: team.id });
+		return { connection: stored === null ? null : publicConnection(storageConnection.parse(JSON.parse(stored))) };
+	},
+	storage_update: async (ctx, changes, actor) => {
+		const team = teamOf(actor);
+		if (team.encrypted) {
+			throw new ConvexError(
+				"The team uses end-to-end encryption, so only Studio can change its storage connection. Ask the user to change it on Studio's Cloud page, or use Studio's own agent access.",
+			);
+		}
+		const stored = await ctx.runQuery(internal.storage.agentConnection, { teamId: team.id });
+		const merged = mergeConnection(stored === null ? null : storageConnection.parse(JSON.parse(stored)), changes);
+		if ('error' in merged) {
+			throw new ConvexError(merged.error);
+		}
+		await ctx.runMutation(internal.storage.agentSave, {
+			membershipId: membershipOf(actor).id,
+			connection: JSON.stringify(merged.connection),
+		});
+		return {
+			connection: publicConnection(merged.connection),
+			warning:
+				"Cloud saved it without checking that it works. Ask the user to check it from the storage settings on Studio's Cloud page.",
+		};
+	},
+	storage_delete: async (ctx, _input, actor) => {
+		await ctx.runMutation(internal.storage.agentRemove, { membershipId: membershipOf(actor).id });
+	},
+
+	run_list: (ctx, { cursor: from, ...input }, actor) =>
+		ctx.runQuery(internal.runs.agentList, { ...input, teamId: teamOf(actor).id, cursor: from ?? null }),
+	run_get: (ctx, input, actor) => ctx.runQuery(internal.runs.agentGet, { ...input, teamId: teamOf(actor).id }),
+	run_update: async (ctx, { runId, details }, actor) => {
+		const teamId = teamOf(actor).id;
+		const run = await ctx.runQuery(internal.runs.agentGet, { teamId, runId });
+		await applyChanges(ctx, actor, [{ type: 'details', run: { id: run.id }, details }]);
+		return ctx.runQuery(internal.runs.agentGet, { teamId, runId });
+	},
+	run_delete: async (ctx, { runId }, actor) => {
+		const run = await ctx.runQuery(internal.runs.agentGet, { teamId: teamOf(actor).id, runId });
+		await applyChanges(ctx, actor, [{ type: 'removeRun', run: run.id }]);
+	},
+	file_list: (ctx, { cursor: from, limit }, actor) =>
+		ctx.runQuery(internal.runs.listForTeam, { teamId: teamOf(actor).id, cursor: from ?? null, limit }),
+	file_get: async (ctx, input, actor) => {
+		const file = await ctx.runQuery(internal.runs.agentFile, { ...input, teamId: teamOf(actor).id });
+		return { ...file, ...(await downloadLink(ctx, actor, file.path)) };
+	},
+	file_update: async (ctx, { fileId, runId: toRun, ...video }, actor) => {
+		const teamId = teamOf(actor).id;
+		const file = await ctx.runQuery(internal.runs.agentFile, { teamId, fileId });
+		const changes: Change[] = [];
+		if (Object.values(video).some((value) => value !== undefined)) {
+			if (file.kind !== 'video') {
+				throw new ConvexError('Only videos have a camera, sync offset, or YouTube link, and this file is a log.');
+			}
+			changes.push({ type: 'update', file: { id: file.id }, ...video });
+		}
+		if (toRun !== undefined) {
+			const run = await ctx.runQuery(internal.runs.agentGet, { teamId, runId: toRun });
+			changes.push({ type: 'assign', file: { id: file.id }, run: { id: run.id } });
+		}
+		await applyChanges(ctx, actor, changes);
+		return ctx.runQuery(internal.runs.agentFile, { teamId, fileId });
+	},
+	file_delete: async (ctx, { fileId }, actor) => {
+		const file = await ctx.runQuery(internal.runs.agentFile, { teamId: teamOf(actor).id, fileId });
+		await applyChanges(ctx, actor, [{ type: 'remove', file: { id: file.id } }]);
+	},
+
+	robot_list: async (ctx, _input, actor) => ({
+		projects: await ctx.runQuery(internal.robotProjects.agentList, { teamId: teamOf(actor).id }),
+	}),
+	robot_get: (ctx, input, actor) =>
+		ctx.runQuery(internal.robotProjects.agentGet, { ...input, teamId: teamOf(actor).id }),
+	robot_update: async (ctx, input, actor) => {
+		const teamId = teamOf(actor).id;
+		await ctx.runMutation(internal.robotProjects.agentUpdate, { ...input, teamId });
+		return ctx.runQuery(internal.robotProjects.agentGet, { projectId: input.projectId, teamId });
+	},
+	robot_delete: async (ctx, input, actor) => {
+		await ctx.runMutation(internal.robotProjects.agentDelete, { ...input, teamId: teamOf(actor).id });
+	},
+};
+
+/** Check a command's input and the actor's access, then run it, returning its input and what its output lists */
+async function runCommand(ctx: ToolCtx, name: CloudCommandName, args: unknown, actor: Actor) {
+	const command: CloudCommand = cloudCommands[name];
+	if (holdsTeamSecret(args)) {
+		throw new ConvexError(secretMessage);
+	}
+	const refused = refusal(command.access, actor);
+	if (refused !== undefined) {
+		throw new ConvexError(refused);
+	}
+	if (command.needsReadable === true && actor.team?.encrypted === true) {
+		throw new ConvexError(encryptedMessage);
+	}
+	const input = command.input.safeParse(args ?? {});
+	if (!input.success) {
+		throw new ConvexError(`Invalid input for \`${name}\`:\n${z.prettifyError(input.error)}`);
+	}
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The input was just checked with the command's schema
+	const handler = handlers[name] as (ctx: ToolCtx, input: unknown, actor: Actor) => Promise<unknown>;
+	const value = await handler(ctx, input.data, actor);
+	return { input: input.data, result: command.output?.parse(value) };
+}
+
+function cloudTool(name: CloudCommandName): ReturnType<typeof tool> {
+	const command: CloudCommand = cloudCommands[name];
+	return tool({
+		description: command.description,
+		annotations: { ...annotations[command.effect], ...(command.openWorld && { openWorldHint: true }) },
+		...schemas(command.input, command.output),
+		handler: async (ctx, args, user) => {
+			const { input, result } = await runCommand(ctx, name, args, await actorOf(ctx, user.userId));
+			return toolResult(command.summary(result, input), result);
+		},
+	});
+}
+
+const idAlphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+
+/** A dashboard ID like Studio makes, see `createId()` there */
+function createDashboardId(): string {
+	return [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => idAlphabet[byte % idAlphabet.length]).join('');
+}
+
+function dashboardTool(name: DashboardCommandName): ReturnType<typeof tool> {
+	const command: DashboardCommand = dashboardCommands[name];
+	return tool({
+		description: command.description,
+		annotations: annotations[command.readOnly ? 'read' : command.destructive ? 'remove' : 'edit'],
+		...schemas(command.input, command.output),
+		handler: async (ctx, args, user): Promise<unknown> => {
+			if (holdsTeamSecret(args)) {
+				throw new ConvexError(secretMessage);
+			}
+			const input = command.input.safeParse(args ?? {});
+			if (!input.success) {
+				throw new ConvexError(`Invalid input for \`${name}\`:\n${z.prettifyError(input.error)}`);
+			}
+			const actor = await actorOf(ctx, user.userId);
+			const team = teamOf(actor);
+			if (team.encrypted) {
+				throw new ConvexError(encryptedMessage);
+			}
+			const reply = await callDashboardSync('agent', {
+				teamId: team.id,
+				epoch: team.epoch,
+				issued: Date.now(),
+				dashboardIds: await ctx.runQuery(internal.cloudDashboards.teamDashboardIds, { teamId: team.id }),
+				command: name,
+				input: args,
+				newDashboardId: createDashboardId(),
+			});
+			if ('error' in reply) {
+				throw new ConvexError(reply.error);
+			}
+			if (reply.created.length > 0) {
+				await ctx.runMutation(internal.cloudDashboards.addForAgent, {
+					teamId: team.id,
+					epoch: team.epoch,
+					dashboardIds: reply.created,
+				});
+			}
+			const result = command.output?.parse(reply.result);
+			return toolResult(command.summary(result, input.data), result);
+		},
+	});
+}
+
+/**
+ * Run a Cloud command as the signed-in member, for Studio's own agent commands, which offer the same ones, see
+ * `@/agent/cloud-handlers` in Studio. Returns what its output lists, or `null`.
+ */
+export const run = actionGeneric({
+	args: { name: v.string(), args: v.any() },
+	handler: async (ctx, { name, args }): Promise<unknown> => {
+		const userId = await ctx.runQuery(internal.agents.callerUserId, {});
+		if (userId === null) {
+			throw new ConvexError('Sign in to DogLog Cloud in Studio first.');
+		}
+		if (!Object.hasOwn(cloudCommands, name)) {
+			throw new ConvexError(`There's no Cloud command \`${name}\`.`);
+		}
+		const { result } = await runCommand(ctx, name as CloudCommandName, args, await actorOf(ctx, `user:${userId}`));
+		return result ?? null;
+	},
 });
 
 export const mcp: McpServer = new McpServer(components.mcp, {
@@ -268,174 +508,19 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 	// Agents sign in with OAuth's redirect, like every MCP client. Device sign-in is only for agents that were pasted a
 	// URL, and needs people to compare codes on the consent page.
 	deviceFlow: false,
-	// Connections last until they're disconnected or the member leaves, see the spec's connected agents
+	// Connections last until they're disconnected or the account is deleted, see the spec's connected agents
 	refreshTokenTtlMs: 365 * 24 * 60 * 60 * 1000,
 	toolFilter: async (ctx, user) => {
-		const actor = await actorOf(ctx, user).catch(() => undefined);
-		return (name) => actor?.encrypted !== true || !readsEncrypted.has(name);
+		const actor = await actorOf(ctx, user.userId).catch(() => undefined);
+		return (name) => actor !== undefined && available(name, actor);
 	},
 	// Clients cache these, so deprecate a tool, input, or output field for at least 7 days before removing it or
-	// changing it incompatibly, see the spec's deprecate before removing. That includes the dashboard commands from
+	// changing it incompatibly, see the spec's deprecate before removing. That includes the commands shared with
 	// Studio's. When adding, renaming, or removing a tool, update `web/src/content/docs/reference/ai-agent-commands.md`.
-	tools: named({
-		run_list: zodTool({
-			description:
-				"List the team's runs, newest first: each run's ID, details (start, duration, event, match, team, whether it has auto and teleop), kind of match, and files. With `search`, the runs with a file whose path matches it, ex. `CAPH Q18`. Otherwise a page at a time, pass `nextCursor` as `cursor` for the next page. A page can hold fewer runs than `limit` once filtered.",
-			input: z.strictObject({
-				search: z.string().min(1).optional().describe("Words in a file's path, ex. an event, match, or date"),
-				event: z.string().optional().describe('Only runs at this event, ex. `CAPH`'),
-				kind: runKind.optional(),
-				withVideo: z.boolean().optional().describe('Only runs with a video, or without one'),
-				missingFiles: z.boolean().optional().describe("Only runs with files storage didn't have, or without"),
-				missingDetails: z.boolean().optional().describe("Only runs whose logs' details haven't been filled in"),
-				cursor,
-				limit: z.int().min(1).max(200).default(50),
-			}),
-			output: z.object({ runs: z.array(runOutput), nextCursor }),
-			annotations: readOnly,
-			handler: (ctx, { cursor: from, ...input }, actor) =>
-				ctx.runQuery(internal.runs.agentList, { ...input, teamId: actor.teamId, cursor: from ?? null }),
-		}),
-		run_get: zodTool({
-			description: 'Get a run with its details and files.',
-			input: z.strictObject({ runId }),
-			output: runOutput,
-			annotations: readOnly,
-			handler: (ctx, input, actor) => ctx.runQuery(internal.runs.agentGet, { ...input, teamId: actor.teamId }),
-		}),
-		run_update: zodTool({
-			description:
-				"Change a run's details, the same ones Studio works out from its logs. Returns the run like `run_get`.",
-			input: z.strictObject({
-				runId,
-				details: z.strictObject(runDetails),
-			}),
-			output: runOutput,
-			annotations: edits,
-			handler: async (ctx, { runId: id, details }, actor) => {
-				const run = await ctx.runQuery(internal.runs.agentGet, { teamId: actor.teamId, runId: id });
-				await applyChanges(ctx, actor, [{ type: 'details', run: { id: run.id }, details }]);
-				return ctx.runQuery(internal.runs.agentGet, { teamId: actor.teamId, runId: id });
-			},
-		}),
-		run_delete: zodTool({
-			description:
-				"Remove a run and its files from Cloud. It doesn't delete anything from the team's storage. Use it only when the user asked.",
-			input: z.strictObject({ runId }),
-			annotations: removes,
-			handler: async (ctx, { runId: id }, actor) => {
-				const run = await ctx.runQuery(internal.runs.agentGet, { teamId: actor.teamId, runId: id });
-				await applyChanges(ctx, actor, [{ type: 'removeRun', run: run.id }]);
-			},
-		}),
-		file_list: zodTool({
-			description: "List the team's logs and videos in path order, a page at a time. Get a file's run with `run_get`.",
-			input: z.strictObject({ cursor, limit: z.int().min(1).max(500).default(100) }),
-			output: z.object({ files: z.array(fileOutput), nextCursor }),
-			annotations: readOnly,
-			handler: (ctx, { cursor: from, limit }, actor) =>
-				ctx.runQuery(internal.runs.listForTeam, { teamId: actor.teamId, cursor: from ?? null, limit }),
-		}),
-		file_get: zodTool({
-			description: `Get a log or video, with a link that downloads it from the team's storage for an hour (\`downloadUrl\`), or why there isn't one (\`downloadUnavailable\`). Read a downloaded log with wpilog-parser.`,
-			input: z.strictObject({ fileId }),
-			output: fileOutput.extend({
-				downloadUrl: z.string().optional(),
-				downloadExpiresAt: z.string().optional().describe('When `downloadUrl` stops working'),
-				downloadUnavailable: z.string().optional().describe("Why there's no `downloadUrl`"),
-			}),
-			annotations: { ...readOnly, openWorldHint: true },
-			handler: async (ctx, input, actor) => {
-				const file = await ctx.runQuery(internal.runs.agentFile, { ...input, teamId: actor.teamId });
-				return { ...file, ...(await downloadLink(ctx, actor, file.path)) };
-			},
-		}),
-		file_update: zodTool({
-			description: "Change a video's camera, sync offset, or YouTube link, or move a file to another run.",
-			input: z.strictObject({
-				fileId,
-				...videoFields,
-				runId: z.string().optional().describe('The run to move the file to, from `run_list`'),
-			}),
-			output: fileOutput,
-			annotations: edits,
-			handler: async (ctx, { fileId: id, runId: toRun, ...video }, actor) => {
-				const teamId = actor.teamId;
-				const file = await ctx.runQuery(internal.runs.agentFile, { teamId, fileId: id });
-				const changes: Change[] = [];
-				if (Object.values(video).some((value) => value !== undefined)) {
-					if (file.kind !== 'video') {
-						throw new ConvexError('Only videos have a camera, sync offset, or YouTube link, and this file is a log.');
-					}
-					changes.push({ type: 'update', file: { id: file.id }, ...video });
-				}
-				if (toRun !== undefined) {
-					const run = await ctx.runQuery(internal.runs.agentGet, { teamId, runId: toRun });
-					changes.push({ type: 'assign', file: { id: file.id }, run: { id: run.id } });
-				}
-				await applyChanges(ctx, actor, changes);
-				return ctx.runQuery(internal.runs.agentFile, { teamId, fileId: id });
-			},
-		}),
-		file_delete: zodTool({
-			description:
-				"Remove a log or video from Cloud. It stays in the team's storage, where Studio may find it again. Use it only when the user asked.",
-			input: z.strictObject({ fileId }),
-			annotations: removes,
-			handler: async (ctx, { fileId: id }, actor) => {
-				const file = await ctx.runQuery(internal.runs.agentFile, { teamId: actor.teamId, fileId: id });
-				await applyChanges(ctx, actor, [{ type: 'remove', file: { id: file.id } }]);
-			},
-		}),
+	tools: {
+		...Object.fromEntries(Object.keys(cloudCommands).map((name) => [name, cloudTool(name as CloudCommandName)])),
 		...Object.fromEntries(
-			Object.keys(dashboardCommands).map((name) => [name, () => dashboardTool(name as DashboardCommandName)]),
+			Object.keys(dashboardCommands).map((name) => [name, dashboardTool(name as DashboardCommandName)]),
 		),
-		robot_list: zodTool({
-			description:
-				"List the team's Cloud robot projects: each one's ID, the names of its robots, its folder in the team's storage, and how many models it has.",
-			input: z.strictObject({}),
-			output: z.object({
-				projects: z.array(
-					z.object({
-						projectId: z.string(),
-						robots: z.array(z.string()).describe("Its robots' names"),
-						folder: z.string().describe("The project's folder in the team's storage"),
-						models: z.int().describe('How many models it has'),
-					}),
-				),
-			}),
-			annotations: readOnly,
-			handler: async (ctx, _input, actor) => ({
-				projects: await ctx.runQuery(internal.robotProjects.agentList, { teamId: actor.teamId }),
-			}),
-		}),
-		robot_get: zodTool({
-			description:
-				"Get a Cloud robot project: its config as written, comments included, and its models' paths in the project's folder.",
-			input: z.strictObject({ projectId }),
-			output: robotOutput,
-			annotations: readOnly,
-			handler: (ctx, input, actor) => ctx.runQuery(internal.robotProjects.agentGet, { ...input, teamId: actor.teamId }),
-		}),
-		robot_update: zodTool({
-			description:
-				"Replace a Cloud robot project's config, which every member's Studio then draws its robots with. It must be a valid project, and its robots' names can't be used by another Cloud project. You can't add models, they can only reference ones the project already has.",
-			input: z.strictObject({ projectId, config: z.string().min(1).describe('The whole config, as JSON or JSONC') }),
-			output: robotOutput,
-			annotations: edits,
-			handler: async (ctx, input, actor) => {
-				await ctx.runMutation(internal.robotProjects.agentUpdate, { ...input, teamId: actor.teamId });
-				return ctx.runQuery(internal.robotProjects.agentGet, { projectId: input.projectId, teamId: actor.teamId });
-			},
-		}),
-		robot_delete: zodTool({
-			description:
-				"Remove a Cloud robot project from Cloud, so members' Studios forget it. Its models stay in the team's storage. Use it only when the user asked.",
-			input: z.strictObject({ projectId }),
-			annotations: removes,
-			handler: async (ctx, input, actor) => {
-				await ctx.runMutation(internal.robotProjects.agentDelete, { ...input, teamId: actor.teamId });
-			},
-		}),
-	}),
+	},
 });

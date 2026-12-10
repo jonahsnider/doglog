@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import { AgentIcon } from './agent-icon';
 
-type Team = NonNullable<FunctionReturnType<typeof api.teams.getMine>>;
+type Team = FunctionReturnType<typeof api.teams.getMine>;
 type AuthRequest = NonNullable<FunctionReturnType<typeof api.agents.getAuthRequest>>;
 
 const styles = stylex.create({
@@ -56,7 +56,16 @@ export function AgentConsent({
 	const [pending, setPending] = useState<'connect' | 'cancel'>();
 	const [error, setError] = useState<string>();
 	const { clientName } = request;
-	const reaches = team.secretCheck === null ? 'runs, dashboards, and robot projects' : 'runs';
+	const encrypted = team !== null && team.secretCheck !== null;
+	const reaches = encrypted ? 'runs' : 'runs, dashboards, and robot projects';
+	let reach = 'It will act as you, so it can create or join a team for you.';
+	if (team !== null && actsAs === 'team') {
+		reach = `Everyone on the team can use it to view and change the team’s ${reaches}.`;
+	} else if (team?.role === 'admin') {
+		reach = `It will act as you, viewing and changing the team’s ${reaches}, and managing its members${encrypted ? '' : ', invites, and storage'}.`;
+	} else if (team !== null) {
+		reach = `It will act as you, viewing and changing the team’s ${reaches}.`;
+	}
 
 	async function decide(approve: boolean) {
 		setError(undefined);
@@ -88,7 +97,7 @@ export function AgentConsent({
 						</HStack>
 						<VStack gap={2} hAlign="center">
 							<Heading level={1} justify="center" xstyle={styles.balance}>
-								Connect {clientName ?? 'an agent'} to {team.name}?
+								Connect {clientName ?? 'an agent'} to {team?.name ?? 'DogLog Cloud'}?
 								{clientName !== undefined && (
 									<>
 										{' '}
@@ -100,11 +109,11 @@ export function AgentConsent({
 								)}
 							</Heading>
 							<Text color="secondary" justify="center" xstyle={styles.balance}>
-								It will be able to view and change the team’s {reaches}.
+								{reach}
 							</Text>
 						</VStack>
 					</VStack>
-					{team.role === 'admin' && (
+					{team?.role === 'admin' && (
 						<RadioList
 							label="Who will use it?"
 							value={actsAs}

@@ -81,13 +81,15 @@ export const dashboardHandlers: Pick<
 > = {
 	dashboard_list: () => {
 		const shown = currentDashboard(getRouter())?.id;
-		return getDashboards().map((dashboard) => ({
-			id: dashboard.id,
-			name: dashboardName(dashboard),
-			shared: dashboard.shared,
-			locked: dashboard.locked === true,
-			shown: dashboard.id === shown,
-		}));
+		return {
+			dashboards: getDashboards().map((dashboard) => ({
+				id: dashboard.id,
+				name: dashboardName(dashboard),
+				shared: dashboard.shared,
+				locked: dashboard.locked === true,
+				shown: dashboard.id === shown,
+			})),
+		};
 	},
 
 	dashboard_get: ({ dashboardId }) => describeDashboard(dashboardId),
@@ -152,40 +154,40 @@ export const dashboardHandlers: Pick<
 	},
 
 	dashboard_capture: async (input) => {
-		if (STUDIO_DESKTOP) {
-			const dashboard = requireDashboard(input.dashboardId);
-			if (input.paneId !== undefined && !findPane(dashboard.layout, input.paneId)) {
-				throw new AgentError(`The dashboard has no pane \`${input.paneId}\`, see \`dashboard_get\`.`);
-			}
-			return { path: await saveCaptureImage(getRouter(), input) };
+		if (!STUDIO_DESKTOP) {
+			throw new AgentError('Only the desktop app saves images.');
 		}
-		return undefined;
+		const dashboard = requireDashboard(input.dashboardId);
+		if (input.paneId !== undefined && !findPane(dashboard.layout, input.paneId)) {
+			throw new AgentError(`The dashboard has no pane \`${input.paneId}\`, see \`dashboard_get\`.`);
+		}
+		return { path: await saveCaptureImage(getRouter(), input) };
 	},
 
 	dashboard_record: async ({ dashboardId, start, end, path }) => {
-		if (STUDIO_DESKTOP) {
-			const dashboard = requireDashboard(dashboardId);
-			const source = getSource();
-			if (source === undefined) {
-				throw new AgentError('No source is open, open one with `source_update`.');
-			}
-			if (!canExportVideo(dashboard, source)) {
-				throw new AgentError(
-					'The dashboard needs a widget, and the source needs data, to save a video. Add one with `pane_update`, or check the source with `source_get`.',
-				);
-			}
-			if (end <= start) {
-				throw new AgentError('`end` must be after `start`.');
-			}
-			return {
-				path: await saveDashboardVideo(getRouter(), {
-					dashboardId,
-					start: start * 1_000_000,
-					end: end * 1_000_000,
-					path,
-				}),
-			};
+		if (!STUDIO_DESKTOP) {
+			throw new AgentError('Only the desktop app saves videos.');
 		}
-		return undefined;
+		const dashboard = requireDashboard(dashboardId);
+		const source = getSource();
+		if (source === undefined) {
+			throw new AgentError('No source is open, open one with `source_update`.');
+		}
+		if (!canExportVideo(dashboard, source)) {
+			throw new AgentError(
+				'The dashboard needs a widget, and the source needs data, to save a video. Add one with `pane_update`, or check the source with `source_get`.',
+			);
+		}
+		if (end <= start) {
+			throw new AgentError('`end` must be after `start`.');
+		}
+		return {
+			path: await saveDashboardVideo(getRouter(), {
+				dashboardId,
+				start: start * 1_000_000,
+				end: end * 1_000_000,
+				path,
+			}),
+		};
 	},
 };

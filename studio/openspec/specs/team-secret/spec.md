@@ -25,13 +25,23 @@ With end-to-end encryption off, Cloud SHALL keep the team's Cloud dashboards, fo
 
 ### Requirement: Agents through Cloud
 
-With end-to-end encryption off, Cloud SHALL use the storage credentials to sign download links for agents connected to its hosted MCP server, and with it on, that server MUST only reach the team's runs and files (see the cloud-mcp spec).
+With end-to-end encryption off, Cloud SHALL use the storage credentials to sign download links for agents connected to its hosted MCP server. With it on, that server MUST NOT reach the team's dashboards, robot projects, invite links, storage connection, or download links (see the cloud-mcp spec). Cloud MUST NOT accept a team secret from an agent, and no agent MUST be able to change end-to-end encryption or replace the secret.
 
 #### Scenario: Agent asks for an encrypted team's dashboards
 
 - **GIVEN** a team with end-to-end encryption on
 - **WHEN** a member's agent connects to Cloud's hosted MCP server
 - **THEN** it can list the team's runs, but not its dashboards or download links
+
+### Requirement: Agents in Studio
+
+Studio's own agent commands SHALL keep the team secret from an invite link on the device, as opening the link does, and show an encrypted team's invite link to the user instead of returning it (see the agent-control spec).
+
+#### Scenario: Agent asks for an encrypted team's invite link in Studio
+
+- **GIVEN** a team with end-to-end encryption on
+- **WHEN** an admin's agent calls `invite_create` through Studio
+- **THEN** Studio shows the invite link on its Cloud page, and the agent is told it did, without the link
 
 ### Requirement: Cloud robot projects
 

@@ -31,19 +31,23 @@ async function readLiveRecording(): Promise<{ file: Blob; name: string }> {
 	return { file: await recording.read(), name: `WPILIB_${day}_${time}.wpilog` };
 }
 
-/** Write `file` to `path`, or a new file in the temporary folder. Desktop only. Returns where it was saved. */
-async function saveFile(file: Blob, path: string | undefined): Promise<string> {
-	// Headers only take ASCII
-	const encodedPath = path === undefined ? undefined : btoa(String.fromCodePoint(...new TextEncoder().encode(path)));
+/** A header's value, which only takes ASCII */
+const encode = (text: string) => btoa(String.fromCodePoint(...new TextEncoder().encode(text)));
+
+/**
+ * Write `file` to `path`, or a new file named after `name` in the temporary folder, for agents. Desktop only. Returns
+ * where it was saved.
+ */
+export async function saveAgentFile(file: Blob, path: string | undefined, name?: string): Promise<string> {
 	return invoke<string>('save_live_export', await file.arrayBuffer(), {
-		headers: encodedPath === undefined ? {} : { path: encodedPath },
+		headers: { ...(path !== undefined && { path: encode(path) }), ...(name !== undefined && { name: encode(name) }) },
 	});
 }
 
 /** Save the live session's recording to `path`, or a new file in the temporary folder, for agents. Desktop only. */
 export async function saveLiveExport(path: string | undefined): Promise<string> {
 	const { file } = await readLiveRecording();
-	return saveFile(file, path);
+	return saveAgentFile(file, path);
 }
 
 /**
@@ -65,7 +69,7 @@ export async function saveFileAs(
 	if (path === null) {
 		return;
 	}
-	await saveFile(file, path);
+	await saveAgentFile(file, path);
 	toastManager.add({
 		type: 'success',
 		title: savedTitle,

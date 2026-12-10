@@ -4,27 +4,40 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use base64::{Engine, prelude::BASE64_STANDARD};
 use tauri::ipc::{InvokeBody, Request};
 
-/// Save a live session's recording, sent as the request body, to the path in the `path` header (base64 UTF-8), or to a
-/// new file in the temporary folder. The frontend can only write to folders the user picked, agents pick any path.
-/// Returns where it was saved.
+/// Save a file for an agent, ex. a live session's recording, sent as the request body, to the path in the `path` header,
+/// or to a new file in the temporary folder named after the `name` header, a live recording without one. Headers are
+/// base64 UTF-8. The frontend can only write to folders the user picked, agents pick any path. Returns where it was
+/// saved.
 #[tauri::command]
 pub fn save_live_export(request: Request<'_>) -> Result<PathBuf, String> {
     let InvokeBody::Raw(bytes) = request.body() else {
-        return Err("Expected the recording's bytes".into());
+        return Err("Expected the file's bytes".into());
     };
-    let path = match request.headers().get("path") {
-        Some(encoded) => {
-            let decoded = BASE64_STANDARD
-                .decode(encoded.as_bytes())
-                .map_err(|error| error.to_string())?;
-            PathBuf::from(String::from_utf8(decoded).map_err(|error| error.to_string())?)
-        }
+    let header = |key: &str| -> Result<Option<String>, String> {
+        let Some(encoded) = request.headers().get(key) else {
+            return Ok(None);
+        };
+        let decoded = BASE64_STANDARD
+            .decode(encoded.as_bytes())
+            .map_err(|error| error.to_string())?;
+        String::from_utf8(decoded).map(Some).map_err(|error| error.to_string())
+    };
+    let path = match header("path")? {
+        Some(path) => PathBuf::from(path),
         None => {
             let now = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default()
                 .as_millis();
-            std::env::temp_dir().join(format!("doglog-live-{now}.wpilog"))
+            // Only the file's name, so it stays in the temporary folder
+            let name = header("name")?
+                .and_then(|name| {
+                    PathBuf::from(name)
+                        .file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                })
+                .unwrap_or_else(|| "live.wpilog".into());
+            std::env::temp_dir().join(format!("doglog-{now}-{name}"))
         }
     };
     if !path.is_absolute() {

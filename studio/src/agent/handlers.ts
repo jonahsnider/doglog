@@ -5,6 +5,8 @@ import type { Handlers } from '@/agent/commands';
 import { dashboardHandlers, requireDashboard, showDashboard } from '@/agent/dashboard-handlers';
 import { paneHandlers } from '@/agent/pane-handlers';
 import { computedHandlers } from '@/agent/computed-handlers';
+import { cloudHandlers, openCloudRun } from '@/agent/cloud-handlers';
+import { robotHandlers } from '@/agent/robot-handlers';
 import { type Entry, flushData, getTimeRange, getVisibleEntries } from '@/data/data-store';
 import { saveLiveExport } from '@/data/export-live';
 import { openLogPath } from '@/data/open-log';
@@ -31,9 +33,6 @@ import { getTimeline, seek } from '@/timeline/timeline';
 function describeSource() {
 	const sources = getSources();
 	const list = sourceList(sources);
-	if (list.length === 0) {
-		return null;
-	}
 	flushData();
 	const visible = visibleSources(sources);
 	const shown = new Set(visible);
@@ -121,6 +120,8 @@ export const handlers: Handlers = {
 	...dashboardHandlers,
 	...paneHandlers,
 	...computedHandlers,
+	...cloudHandlers,
+	...robotHandlers,
 
 	window_update: async ({ dashboardId, focus }) => {
 		if (dashboardId !== undefined) {
@@ -149,21 +150,29 @@ export const handlers: Handlers = {
 				}
 			}
 		}
-		return [...entries.values()]
-			.toSorted((a, b) => (a.name < b.name ? -1 : 1))
-			.filter(
-				(entry) =>
-					(search === undefined || entry.name.toLowerCase().includes(search)) &&
-					(kind === undefined || entry.kind === kind),
-			)
-			.map((entry) => ({ name: entry.name, type: entry.type, kind: entry.kind, metadata: entry.metadata }));
+		return {
+			entries: [...entries.values()]
+				.toSorted((a, b) => (a.name < b.name ? -1 : 1))
+				.filter(
+					(entry) =>
+						(search === undefined || entry.name.toLowerCase().includes(search)) &&
+						(kind === undefined || entry.kind === kind),
+				),
+		};
 	},
 
 	source_get: () => describeSource(),
 
-	source_update: async ({ path, url }) => {
-		if (path !== undefined && url !== undefined) {
-			throw new AgentError('Pass either `path` or `url`, not both.');
+	source_update: async (input) => {
+		const { url, runId } = input;
+		const path = 'path' in input ? input.path : undefined;
+		if ([path, url, runId].filter((value) => value !== undefined).length > 1) {
+			throw new AgentError('Pass one of `path`, `url`, or `runId`.');
+		}
+		if (runId !== undefined) {
+			await openCloudRun(runId);
+			await waitForSource(({ logs }) => logs.every((log) => log.status !== 'loading'));
+			return describeSource();
 		}
 		if (url !== undefined) {
 			let error = '';
@@ -229,7 +238,7 @@ export const handlers: Handlers = {
 
 	source_export: async ({ path }) => {
 		if (!STUDIO_DESKTOP) {
-			return undefined;
+			throw new AgentError('Only the desktop app saves files.');
 		}
 		try {
 			return { path: await saveLiveExport(path) };

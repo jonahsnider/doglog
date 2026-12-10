@@ -1,13 +1,11 @@
-import { Button } from '@astryxdesign/core/Button';
 import { Center } from '@astryxdesign/core/Center';
 import { Spinner } from '@astryxdesign/core/Spinner';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useConvexAuth, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import CheckIcon from 'lucide-react/icons/check';
 import LinkIcon from 'lucide-react/icons/link';
 import ShieldAlertIcon from 'lucide-react/icons/shield-alert';
-import UsersIcon from 'lucide-react/icons/users';
 import XIcon from 'lucide-react/icons/x';
 import { useState } from 'react';
 import { AgentConsent } from '@/cloud/agent-consent';
@@ -18,7 +16,7 @@ import { api } from '../../../cloud/convex/_generated/api.js';
 // The hosted MCP server's consent page, see the cloud-mcp spec. Cloud sends people here with `?request=<id>` when an
 // agent connects. Read from the URL directly, since the router would parse values that look like numbers.
 
-type Team = NonNullable<FunctionReturnType<typeof api.teams.getMine>>;
+type Team = FunctionReturnType<typeof api.teams.getMine>;
 
 export const Route = createFileRoute('/connect-agent')({
 	component: ConnectAgent,
@@ -51,10 +49,7 @@ function SignedInConsent() {
 		);
 	}
 	if (!isAuthenticated || team === undefined) {
-		return <CloudSignIn description="Sign in to connect an agent to your team" />;
-	}
-	if (team === null) {
-		return <NeedsTeam />;
+		return <CloudSignIn description="Sign in to connect an agent to DogLog Cloud" />;
 	}
 	if (requestId === null || requestId === '') {
 		return (
@@ -67,18 +62,6 @@ function SignedInConsent() {
 		);
 	}
 	return <Approve requestId={requestId} team={team} />;
-}
-
-function NeedsTeam() {
-	const navigate = useNavigate();
-	return (
-		<PageEmptyState
-			icon={<UsersIcon />}
-			title="Join a team to connect an agent"
-			description="Agents work with your team’s runs and dashboards. Create or join a team, then connect the agent again."
-			actions={<Button label="Go to Cloud" variant="primary" onClick={() => void navigate({ to: '/cloud' })} />}
-		/>
-	);
 }
 
 function Approve({ requestId, team }: { requestId: string; team: Team }) {

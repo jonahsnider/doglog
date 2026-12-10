@@ -3,6 +3,7 @@ import { ConvexError, v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import {
 	type DatabaseReader,
+	internalMutation,
 	internalQuery,
 	mutation,
 	type MutationCtx,
@@ -80,40 +81,71 @@ export const get = query({
 	},
 });
 
+async function saveConnection(
+	ctx: MutationCtx,
+	caller: { membership: Doc<'memberships'>; team: Doc<'teams'> } | null,
+	epoch: number,
+	stored: StoredConnection,
+) {
+	if (caller?.membership.role !== 'admin') {
+		throw new ConvexError('Only team admins can change the team’s storage.');
+	}
+	const { team } = caller;
+	if (team.epoch !== epoch) {
+		throw new ConvexError('Your team’s end-to-end encryption changed. Try again.');
+	}
+	checkConnection(team, stored);
+	const existing = await getConnection(ctx.db, team._id);
+	if (existing) {
+		await ctx.db.replace('storageConnections', existing._id, { teamId: team._id, ...stored });
+		// Whoever could read the old credentials could read the API key in storage
+		await replaceApiKey(ctx, team._id);
+	} else {
+		await ctx.db.insert('storageConnections', { teamId: team._id, ...stored });
+	}
+}
+
+async function removeConnection(ctx: MutationCtx, caller: { membership: Doc<'memberships'> } | null) {
+	if (caller?.membership.role !== 'admin') {
+		throw new ConvexError('Only team admins can change the team’s storage.');
+	}
+	await deleteTeamStorage(ctx, caller.membership.teamId);
+}
+
 /** Set up or replace the team's storage connection. Admins only. */
 export const save = mutation({
 	args: { epoch: v.number(), stored: vConnection },
-	handler: async (ctx, { epoch, stored }) => {
-		const caller = await getCaller(ctx);
-		if (caller?.membership.role !== 'admin') {
-			throw new ConvexError('Only team admins can change the team’s storage.');
-		}
-		const { team } = caller;
-		if (team.epoch !== epoch) {
-			throw new ConvexError('Your team’s end-to-end encryption changed. Try again.');
-		}
-		checkConnection(team, stored);
-		const existing = await getConnection(ctx.db, team._id);
-		if (existing) {
-			await ctx.db.replace('storageConnections', existing._id, { teamId: team._id, ...stored });
-			// Whoever could read the old credentials could read the API key in storage
-			await replaceApiKey(ctx, team._id);
-		} else {
-			await ctx.db.insert('storageConnections', { teamId: team._id, ...stored });
-		}
-	},
+	handler: async (ctx, { epoch, stored }) => saveConnection(ctx, await getCaller(ctx), epoch, stored),
 });
 
 /** Disconnect the team's storage, which doesn't change anything in the storage or the team's runs. Admins only. */
 export const remove = mutation({
 	args: {},
-	handler: async (ctx) => {
-		const caller = await getCaller(ctx);
-		if (caller?.membership.role !== 'admin') {
-			throw new ConvexError('Only team admins can change the team’s storage.');
+	handler: async (ctx) => removeConnection(ctx, await getCaller(ctx)),
+});
+
+/** The caller an agent acts as, from the membership it had when it called */
+async function agentCaller(ctx: QueryCtx, membershipId: Id<'memberships'>) {
+	const membership = await ctx.db.get('memberships', membershipId);
+	const team = membership && (await ctx.db.get('teams', membership.teamId));
+	return membership && team ? { membership, team } : null;
+}
+
+/** `save` for an agent, with the connection as JSON, since Cloud can only keep it readable, see the cloud-mcp spec */
+export const agentSave = internalMutation({
+	args: { membershipId: v.id('memberships'), connection: v.string() },
+	handler: async (ctx, { membershipId, connection }) => {
+		const caller = await agentCaller(ctx, membershipId);
+		if (caller && caller.team.secretCheck !== undefined) {
+			throw new ConvexError('The team uses end-to-end encryption, so only Studio can change its storage connection.');
 		}
-		await deleteTeamStorage(ctx, caller.team._id);
+		await saveConnection(ctx, caller, caller?.team.epoch ?? 0, { connection });
 	},
+});
+
+export const agentRemove = internalMutation({
+	args: { membershipId: v.id('memberships') },
+	handler: async (ctx, { membershipId }) => removeConnection(ctx, await agentCaller(ctx, membershipId)),
 });
 
 export async function deleteTeamStorage(ctx: MutationCtx, teamId: Id<'teams'>) {

@@ -1,43 +1,13 @@
 // A team's storage connection, see the log-storage spec. Admins set it up on the Cloud page, and every member's Studio
 // gets it from Cloud, encrypted with the team secret when the team uses end-to-end encryption.
-import * as z from 'zod';
+// The schema is in agent commands, which change connections too.
+import { type s3Providers, type StorageConnection, storageConnection } from '@/agent/cloud-commands';
 import type { TeamCodec } from '@/cloud/team-secret';
 
-export const s3Providers = ['r2', 'b2', 'aws', 'gcs', 'other'] as const;
+export type { StorageConnection } from '@/agent/cloud-commands';
 export type S3Provider = (typeof s3Providers)[number];
-
-const root = z.string().catch('');
-
-const s3Schema = z.object({
-	kind: z.literal('s3'),
-	provider: z.enum(s3Providers),
-	/** Ex. `https://<account>.r2.cloudflarestorage.com`, without the bucket. Not used for Amazon S3. */
-	endpoint: z.string(),
-	region: z.string(),
-	bucket: z.string(),
-	accessKeyId: z.string(),
-	secretAccessKey: z.string(),
-	/** Folder in the bucket everything is kept in, `''` for the bucket's root */
-	root,
-});
-
-const sftpSchema = z.object({
-	kind: z.literal('sftp'),
-	host: z.string(),
-	port: z.number(),
-	username: z.string(),
-	password: z.string().optional(),
-	/** An OpenSSH or PEM private key, used instead of a password */
-	privateKey: z.string().optional(),
-	/** Folder on the server everything is kept in, `''` for the login folder */
-	root,
-});
-
-export const connectionSchema = z.discriminatedUnion('kind', [s3Schema, sftpSchema]);
-
-export type StorageConnection = z.infer<typeof connectionSchema>;
-export type S3Connection = z.infer<typeof s3Schema>;
-export type SftpConnection = z.infer<typeof sftpSchema>;
+export type S3Connection = Extract<StorageConnection, { kind: 's3' }>;
+export type SftpConnection = Extract<StorageConnection, { kind: 'sftp' }>;
 
 /** A connection as Cloud keeps it, see `cloud/convex/storage.ts` */
 export type StoredConnection = { connection: string } | { iv: ArrayBuffer; ciphertext: ArrayBuffer };
@@ -56,7 +26,7 @@ export async function decodeConnection(codec: TeamCodec, stored: StoredConnectio
 		'connection' in stored
 			? stored.connection
 			: new TextDecoder().decode(await codec.decode('storage', { iv: stored.iv, data: stored.ciphertext }));
-	return connectionSchema.parse(JSON.parse(json));
+	return storageConnection.parse(JSON.parse(json));
 }
 
 /** What each S3-compatible provider needs, and how Studio fills in the rest */

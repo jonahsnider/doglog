@@ -1,40 +1,24 @@
-// Agents connected to a team through the hosted MCP server, see the cloud-mcp spec. The MCP component keeps their OAuth
-// connections, see `mcp.ts`, each for a principal this file decides: a member connection acts as one membership, so
-// it ends with it, and a team connection acts as the team, noting the admin who made it so removing them can offer
-// to disconnect it. Tools check the principal again on every call, see `actor`.
+// Agents connected to Cloud through the hosted MCP server, see the cloud-mcp spec. The MCP component keeps their OAuth
+// connections, see `mcp.ts`, each for a principal this file decides: an account connection acts as the account that
+// made it, on whatever team it's on, and a team connection acts as the team, noting the admin who made it so removing
+// them can offer to disconnect it. Tools check the principal again on every call, see `actor`.
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 import { components, internal } from './_generated/api';
-import type { DataModel, Id } from './_generated/dataModel';
-import {
-	type ActionCtx,
-	internalMutation,
-	internalQuery,
-	mutation,
-	type MutationCtx,
-	query,
-	type QueryCtx,
-} from './_generated/server';
+import type { DataModel, Doc, Id } from './_generated/dataModel';
+import { internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server';
 import { mcp } from './mcp';
 import { getMembership } from './teams';
 
+/** `member` for an account's own connection, `team` for one shared by everyone on a team */
 type Kind = 'member' | 'team';
 
-const memberPrincipal = (membershipId: Id<'memberships'>) => `member:${membershipId}`;
+export const accountPrincipal = (userId: Id<'users'>) => `user:${userId}`;
 const teamPrincipal = (teamId: Id<'teams'>, membershipId: Id<'memberships'>) => `team:${teamId}:${membershipId}`;
 
 async function callerMembership(ctx: QueryCtx) {
 	const userId = await getAuthUserId(ctx);
 	return userId ? getMembership(ctx.db, userId) : null;
-}
-
-export const getCallerMembership = internalQuery({ args: {}, handler: callerMembership });
-
-/** Connect as the signed-in member */
-async function memberUserId(ctx: QueryCtx | MutationCtx | ActionCtx): Promise<string | null> {
-	const membership =
-		'db' in ctx ? await callerMembership(ctx) : await ctx.runQuery(internal.agents.getCallerMembership, {});
-	return membership && memberPrincipal(membership._id);
 }
 
 /** Note the admin connecting an agent as the team, so the team's connections they made can be listed */
@@ -57,8 +41,17 @@ export const teamUserId = internalMutation({
 	},
 });
 
-// The consent page's functions, see Studio's Connect an agent page. Both `authorize`s are actions.
-export const { getAuthRequest, authorize } = mcp.api<DataModel>({ getUserId: memberUserId });
+/** The signed-in account, for actions, which can't read it themselves */
+export const callerUserId = internalQuery({ args: {}, handler: (ctx) => getAuthUserId(ctx) });
+
+// The consent page's functions, see Studio's Connect an agent page. Both `authorize`s are actions. An account connects
+// as itself whether or not it's on a team.
+export const { getAuthRequest, authorize } = mcp.api<DataModel>({
+	getUserId: async (ctx): Promise<string | null> => {
+		const userId = await ('db' in ctx ? getAuthUserId(ctx) : ctx.runQuery(internal.agents.callerUserId, {}));
+		return userId && accountPrincipal(userId);
+	},
+});
 export const { authorize: authorizeAsTeam } = mcp.api<DataModel>({
 	getUserId: async (ctx): Promise<string | null> =>
 		'db' in ctx ? null : ctx.runMutation(internal.agents.teamUserId, {}),
@@ -77,62 +70,64 @@ async function teamPrincipals(ctx: QueryCtx, teamId: Id<'teams'>) {
 }
 
 /**
- * The caller's connected agents, and the team's for admins, newest first. `null` outside a team. `membershipId` is
- * who connected it, so removing a member can offer to disconnect the team connections they made.
+ * An account's connected agents, and its team's for admins, newest first. `membershipId` is who connected a team
+ * connection, so removing a member can offer to disconnect the ones they made.
  */
+async function listConnections(ctx: QueryCtx, userId: Id<'users'>) {
+	const membership = await getMembership(ctx.db, userId);
+	const principals: { principal: string; kind: Kind; membershipId: Id<'memberships'> | null; userId: Id<'users'> }[] = [
+		{ principal: accountPrincipal(userId), kind: 'member', membershipId: membership?._id ?? null, userId },
+	];
+	if (membership?.role === 'admin') {
+		for (const admin of await teamPrincipals(ctx, membership.teamId)) {
+			principals.push({ ...admin, kind: 'team' });
+		}
+	}
+	const listed = await Promise.all(
+		principals.map(async ({ principal, kind, membershipId, userId: connectedById }) => {
+			const grants = await ctx.runQuery(components.mcp.grants.list, { userId: principal });
+			const connectedBy = (await ctx.db.get('users', connectedById))?.displayName ?? null;
+			return grants.map((grant) => ({
+				id: grant._id,
+				kind,
+				clientName: grant.name,
+				membershipId,
+				connectedBy,
+				createdAt: grant._creationTime,
+				lastUsedAt: grant.lastUsedAt ?? null,
+			}));
+		}),
+	);
+	return listed.flat().toSorted((a, b) => b.createdAt - a.createdAt);
+}
+
+/** The caller's connected agents, and the team's for admins, see `listConnections`. `null` signed out. */
 export const list = query({
 	args: {},
 	handler: async (ctx) => {
-		const membership = await callerMembership(ctx);
-		if (!membership) {
-			return null;
-		}
-		const principals: { principal: string; kind: Kind; membershipId: Id<'memberships'>; userId: Id<'users'> }[] = [
-			{ ...membership, principal: memberPrincipal(membership._id), kind: 'member', membershipId: membership._id },
-		];
-		if (membership.role === 'admin') {
-			for (const admin of await teamPrincipals(ctx, membership.teamId)) {
-				principals.push({ ...admin, kind: 'team' });
-			}
-		}
-		const listed = await Promise.all(
-			principals.map(async ({ principal, kind, membershipId, userId }) => {
-				const grants = await ctx.runQuery(components.mcp.grants.list, { userId: principal });
-				const connectedBy = (await ctx.db.get('users', userId))?.displayName ?? null;
-				return grants.map((grant) => ({
-					id: grant._id,
-					kind,
-					clientName: grant.name,
-					membershipId,
-					connectedBy,
-					createdAt: grant._creationTime,
-					lastUsedAt: grant.lastUsedAt ?? null,
-				}));
-			}),
-		);
-		return listed.flat().toSorted((a, b) => b.createdAt - a.createdAt);
+		const userId = await getAuthUserId(ctx);
+		return userId && listConnections(ctx, userId);
 	},
 });
 
-/** Disconnect one of the caller's agents, or one of the team's for admins */
+/** Disconnect one of the account's agents, or one of the team's for admins */
+async function disconnectConnection(ctx: MutationCtx, userId: Id<'users'> | null, id: string, kind: Kind) {
+	const principals = userId && kind !== 'team' ? [accountPrincipal(userId)] : [];
+	const membership = userId && (await getMembership(ctx.db, userId));
+	if (membership?.role === 'admin' && kind !== 'member') {
+		principals.push(...(await teamPrincipals(ctx, membership.teamId)).map(({ principal }) => principal));
+	}
+	for (const principal of principals) {
+		if (await ctx.runMutation(components.mcp.grants.revoke, { userId: principal, grantId: id })) {
+			return;
+		}
+	}
+	throw new ConvexError('You can’t disconnect this agent.');
+}
+
 export const disconnect = mutation({
 	args: { id: v.string(), kind: v.union(v.literal('member'), v.literal('team')) },
-	handler: async (ctx, { id, kind }) => {
-		const membership = await callerMembership(ctx);
-		if (!membership || (kind === 'team' && membership.role !== 'admin')) {
-			throw new ConvexError('You can’t disconnect this agent.');
-		}
-		const principals =
-			kind === 'member'
-				? [memberPrincipal(membership._id)]
-				: (await teamPrincipals(ctx, membership.teamId)).map(({ principal }) => principal);
-		for (const principal of principals) {
-			if (await ctx.runMutation(components.mcp.grants.revoke, { userId: principal, grantId: id })) {
-				return;
-			}
-		}
-		throw new ConvexError('You can’t disconnect this agent.');
-	},
+	handler: async (ctx, { id, kind }) => disconnectConnection(ctx, await getAuthUserId(ctx), id, kind),
 });
 
 async function revokeAll(ctx: MutationCtx, principal: string) {
@@ -141,16 +136,14 @@ async function revokeAll(ctx: MutationCtx, principal: string) {
 	}
 }
 
-/** Disconnect a membership's agents when it ends, and with `teamToo`, the agents it connected as the team */
-export async function disconnectMembership(
-	ctx: MutationCtx,
-	membership: { _id: Id<'memberships'>; teamId: Id<'teams'> },
-	teamToo: boolean,
-) {
-	await revokeAll(ctx, memberPrincipal(membership._id));
-	if (teamToo) {
-		await revokeAll(ctx, teamPrincipal(membership.teamId, membership._id));
-	}
+/** Disconnect the agents a member connected as the team, when removing them */
+export async function disconnectTeamConnections(ctx: MutationCtx, membership: Doc<'memberships'>) {
+	await revokeAll(ctx, teamPrincipal(membership.teamId, membership._id));
+}
+
+/** Disconnect an account's own agents, when it's deleted */
+export async function disconnectAccount(ctx: MutationCtx, userId: Id<'users'>) {
+	await revokeAll(ctx, accountPrincipal(userId));
 }
 
 export async function deleteTeamConnections(ctx: MutationCtx, teamId: Id<'teams'>) {
@@ -161,30 +154,42 @@ export async function deleteTeamConnections(ctx: MutationCtx, teamId: Id<'teams'
 }
 
 /**
- * What a connection acts as, checked on every call, since a member connection ends with its membership. Throws when
- * the connection can't act anymore.
+ * What a connection acts as, checked on every call, since an account's team and role change. Throws when the
+ * connection can't act anymore. Principals from before account connections, `member:<id>`, can't.
  */
 export const actor = internalQuery({
 	args: { principal: v.string() },
 	handler: async (ctx, { principal }) => {
 		const [kind, first, second] = principal.split(':');
-		let teamId: Id<'teams'> | null = null;
-		if (kind === 'member') {
-			const membershipId = ctx.db.normalizeId('memberships', first ?? '');
-			teamId = (membershipId && (await ctx.db.get('memberships', membershipId))?.teamId) ?? null;
-		} else if (kind === 'team' && second !== undefined) {
-			teamId = ctx.db.normalizeId('teams', first ?? '');
-		}
-		const team = teamId && (await ctx.db.get('teams', teamId));
-		if (!team) {
-			throw new ConvexError('This connection to DogLog Cloud ended. Ask the user to connect you again.');
-		}
-		return {
-			teamId: team._id,
-			teamName: team.name,
-			kind: kind as Kind,
+		const ended = new ConvexError('This connection to DogLog Cloud ended. Ask the user to connect you again.');
+		const describeTeam = (team: Doc<'teams'>) => ({
+			id: team._id,
+			name: team.name,
 			epoch: team.epoch,
 			encrypted: team.secretCheck !== undefined,
-		};
+		});
+		if (kind === 'user') {
+			const userId = ctx.db.normalizeId('users', first ?? '');
+			const user = userId && (await ctx.db.get('users', userId));
+			if (!user) {
+				throw ended;
+			}
+			const membership = await getMembership(ctx.db, user._id);
+			const team = membership && (await ctx.db.get('teams', membership.teamId));
+			return {
+				principal,
+				connection: 'account' as const,
+				userId: user._id,
+				displayName: user.displayName ?? null,
+				membership: membership && team ? { id: membership._id, role: membership.role } : null,
+				team: membership && team ? describeTeam(team) : null,
+			};
+		}
+		const teamId = kind === 'team' && second !== undefined ? ctx.db.normalizeId('teams', first ?? '') : null;
+		const team = teamId && (await ctx.db.get('teams', teamId));
+		if (!team) {
+			throw ended;
+		}
+		return { principal, connection: 'team' as const, team: describeTeam(team) };
 	},
 });
