@@ -62,6 +62,7 @@ Keep feature behavior and functionality in `openspec/specs`.
   - The shell's frame and containers match the app's, so only their content appears to fade, even where the desktop app's frame is transparent
   - Astryx's entrance easing does most of its change in the first frame or two, so it looks instant when those frames are slow
 - Widgets filled in after their dashboard's panes fade in the same way, so the empty panes don't snap to full widgets
+  - 3D scenes also fade in this way once they're first drawn, since loading their models can take a moment longer
 - Use `TextMorph` from `@/components/text-morph` for changing counts and short state labels
   - Avoid for values that change quickly or should immediately reflect current state (ex. tooltips on a graph, progress bar percentages)
   - Pass `plugins` to leave out parts of torph's default look that don't fit the text

@@ -1,5 +1,6 @@
+// oxlint-disable max-lines -- The scene's canvas, camera, and input handling share its state
 // A 3D scene in WPILib's robot coordinates (meters, +X forward, +Y left, +Z up), with an orbiting orthographic camera.
-import { colorVars, radiusVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, durationVars, radiusVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { PerspectiveCamera } from '@react-three/drei';
 import { Canvas, type RootState, useFrame } from '@react-three/fiber';
 import { type KeyboardEvent, type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
@@ -23,6 +24,7 @@ const styles = stylex.create({
 	frame: { isolation: 'isolate', borderRadius: radiusVars['--radius-element'], outline: 'none', userSelect: 'none' },
 	keyboardFocus: { outline: '2px solid var(--focus-outline-color)' },
 	hidden: { opacity: 0 },
+	fadeIn: { transition: `opacity calc(${durationVars['--duration-fast-min']} * var(--motion-scale)) ease-out` },
 	orbit: { cursor: 'grabbing' },
 	pan: { cursor: 'move' },
 	pointing: { cursor: 'pointer' },
@@ -116,7 +118,8 @@ export function Scene3d({
 	const hintInput = useSceneHintInput();
 
 	const labels = useRef<(HTMLSpanElement | null)[]>([]);
-	// Hidden until the canvas is sized and drawn, it starts at the browser's default size with the labels in the corner
+	// Hidden until the canvas is sized and drawn, it starts at the browser's default size with the labels in the corner.
+	// Then it fades in like the app over the app shell, since loading models can keep the scene from drawing for a moment.
 	const [drawn, setDrawn] = useState(false);
 	/** Positions the floor labels under the transparent canvas, so the robot and cube can cover them */
 	const positionLabels = ({ camera, size }: RootState) => {
@@ -198,6 +201,7 @@ export function Scene3d({
 			{...stylex.props(
 				styles.scene,
 				styles.frame,
+				styles.fadeIn,
 				keyboardFocus && styles.keyboardFocus,
 				!drawn && styles.hidden,
 				drag !== undefined && styles[drag],
