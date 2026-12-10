@@ -33,7 +33,7 @@
 
 /*
  * A source's icon, which its checkbox takes the place of while its row is hovered or focused, since pressing the row
- * shows or hides it. Devices without hover keep the icon.
+ * shows or hides it. Devices without hover can't reveal it, so a hidden source's row always shows it instead.
  */
 [data-source-icon] {
 	display: grid;
@@ -60,6 +60,16 @@
 
 	@media (hover: hover) {
 		[data-sidebar='menu-item']:is(:hover, :has(:focus-visible)) & {
+			& > [data-source-check] {
+				visibility: visible;
+			}
+			& > :not([data-source-check]) {
+				visibility: hidden;
+			}
+		}
+	}
+	@media not (hover: hover) {
+		[aria-checked='false'] > & {
 			& > [data-source-check] {
 				visibility: visible;
 			}

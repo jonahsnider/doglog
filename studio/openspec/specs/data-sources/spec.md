@@ -200,7 +200,7 @@ Clicking, tapping, or pressing Enter on a source's row, or Hide and Show in its 
 
 ### Requirement: Source visibility checkbox
 
-On devices with hover, outside the sidebar rail, a source's icon SHALL turn into a checkbox showing whether it's visible while its row is hovered or focused.
+On devices with hover, outside the sidebar rail, a source's icon SHALL turn into a checkbox showing whether it's visible while its row is hovered or focused. On devices without hover, a hidden source's row MUST show an unchecked checkbox in place of its icon, and a visible source's row MUST keep its icon.
 
 #### Scenario: Hover a hidden log
 
@@ -209,6 +209,14 @@ On devices with hover, outside the sidebar rail, a source's icon SHALL turn into
 - **THEN** its icon turns into an unchecked checkbox
 - **WHEN** the user clicks the row
 - **THEN** the checkbox is checked, and the log is drawn
+
+#### Scenario: Hide a log on a phone
+
+- **GIVEN** the user opened `qual12.wpilog` and `qual13.wpilog` on a phone
+- **WHEN** the user taps `qual13.wpilog`'s row
+- **THEN** its icon turns into an unchecked checkbox
+- **WHEN** the user taps the row again
+- **THEN** its icon comes back, and the log is drawn
 
 ### Requirement: Hide other sources
 
