@@ -5,6 +5,7 @@ import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { SettingsGroup } from '@/components/settings-group';
 import { api } from '../../../cloud/convex/_generated/api.js';
+import { AgentIcon } from './agent-icon';
 import { ConfirmCloudAction } from './confirm-cloud-action';
 import { cloudSessionStore } from './session';
 
@@ -34,6 +35,7 @@ function ConnectedAgent({ connection }: { connection: Connection }) {
 	}
 	return (
 		<ListItem
+			startContent={<AgentIcon name={connection.clientName} size={20} />}
 			label={connection.clientName}
 			description={
 				<>
