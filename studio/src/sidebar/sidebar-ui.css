@@ -223,7 +223,10 @@
 [data-expanded-row] {
 	transition: opacity calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard);
 
-	/* Hidden until the sidebar is hovered or in use, or shows the What's new card that they stay with */
+	/*
+	 * Hidden until the sidebar is hovered or in use, or shows the What's new card that they stay with. The open settings
+	 * page's row stays visible.
+	 */
 	@media (hover: hover) {
 		[data-sidebar='sidebar']:not(
 				:hover,
@@ -231,7 +234,7 @@
 				:has([aria-expanded='true']),
 				:has([data-whats-new-card])
 			)
-			& {
+			&:not(:has([data-active])) {
 			opacity: 0;
 		}
 	}
