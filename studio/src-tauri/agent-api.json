@@ -37,7 +37,7 @@
 		},
 		{
 			"name": "dashboard_list",
-			"description": "List dashboards in sidebar order, with whether each is shared with everyone connected to the robot, whether it's locked, and which one is shown.",
+			"description": "List dashboards in sidebar order, with whether each is shared, whether it's locked, and which one is shown. Shared dashboards are the Cloud team's when Studio is signed in to Cloud, otherwise they're shared with everyone connected to the robot.",
 			"inputSchema": {
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
 				"type": "object",
@@ -936,7 +936,7 @@
 		},
 		{
 			"name": "dashboard_update",
-			"description": "Rename, lock or unlock a dashboard, or share it or stop sharing it with everyone connected to the robot. Stopping sharing deletes it for everyone else and gives it a new ID. Returns the dashboard like `dashboard_get`.",
+			"description": "Rename, lock or unlock a dashboard, or share it or stop sharing it, see `dashboard_list`. Stopping sharing deletes it for everyone else and gives it a new ID. Returns the dashboard like `dashboard_get`.",
 			"inputSchema": {
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
 				"type": "object",

@@ -65,8 +65,11 @@ const functionList = builtInFunctions
 
 const dashboardReturns = 'Returns the dashboard like `dashboard_get`.';
 
-/** Every agent command by name, `<resource>_<action>` */
-const commands = {
+/**
+ * Every agent command by name, `<resource>_<action>`. When adding, renaming, or removing one, update
+ * `web/src/content/docs/reference/ai-agent-commands.md`.
+ */
+export const commands = {
 	window_list: {
 		description:
 			"List open Studio windows: each one's ID, when it was last focused, the dashboard it shows, its source, and whether it's focused. Use a window's ID as the `window` input of other commands to target it, otherwise they act on the most recently focused window.",
@@ -84,7 +87,7 @@ const commands = {
 	},
 	dashboard_list: {
 		description:
-			"List dashboards in sidebar order, with whether each is shared with everyone connected to the robot, whether it's locked, and which one is shown.",
+			"List dashboards in sidebar order, with whether each is shared, whether it's locked, and which one is shown. Shared dashboards are the Cloud team's when Studio is signed in to Cloud, otherwise they're shared with everyone connected to the robot.",
 		input: empty,
 	},
 	dashboard_get: {
@@ -123,7 +126,7 @@ const commands = {
 		}),
 	},
 	dashboard_update: {
-		description: `Rename, lock or unlock a dashboard, or share it or stop sharing it with everyone connected to the robot. Stopping sharing deletes it for everyone else and gives it a new ID. ${dashboardReturns}`,
+		description: `Rename, lock or unlock a dashboard, or share it or stop sharing it, see \`dashboard_list\`. Stopping sharing deletes it for everyone else and gives it a new ID. ${dashboardReturns}`,
 		input: z.strictObject({
 			dashboardId,
 			name: z.string().optional().describe('A blank name goes back to suggesting one from its contents'),
