@@ -351,7 +351,7 @@ Before the first Stable release, desktop app download links in the web app SHALL
 
 ### Requirement: Desktop auto-update
 
-The desktop app SHALL check for updates on the release channel selected in Settings, defaulting to the installed build's channel. It MUST only offer newer versions within the installed channel, but MAY offer an older version on a different channel the user selected. Downloading an update and restarting into it MUST be separate actions, so Studio never restarts while the user waits on a download.
+The desktop app SHALL check for updates on the release channel selected in Settings, defaulting to the installed build's channel. It MUST only offer newer versions within the installed channel, but MAY offer an older version on a different channel the user selected. Downloading an update and restarting into it MUST be separate actions, so Studio never restarts while the user waits on a download. A downloaded update MUST stay downloaded after Studio closes, until Studio installs it.
 
 #### Scenario: New version available
 
@@ -361,6 +361,13 @@ The desktop app SHALL check for updates on the release channel selected in Setti
 - **AND** the bottom of the sidebar shows a button to update to that version
 - **AND** clicking it downloads the update without the user downloading it manually, then offers to restart
 - **AND** Studio restarts into the update only once the user chooses to restart
+
+#### Scenario: Relaunch into a download later
+
+- **GIVEN** the user downloaded an update without relaunching
+- **WHEN** they close Studio and open it again, with or without internet access
+- **THEN** a toast says Update ready and offers to relaunch, without downloading the update again
+- **AND** the bottom of the sidebar shows a button to relaunch into it
 
 #### Scenario: New version on another channel
 

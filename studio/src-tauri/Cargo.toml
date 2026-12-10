@@ -35,7 +35,7 @@ tauri-plugin-http = { version = "2.9", default-features = false, features = [
 	"rustls-tls-native-roots",
 	"system-proxy",
 ] }
-tauri-plugin-updater = "2"
+tauri-plugin-updater = "2.14"
 clap = { version = "4", features = ["string"] }
 robot-sftp = { path = "robot-sftp" }
 russh = { version = "0.66", default-features = false, features = ["ring", "rsa"] }

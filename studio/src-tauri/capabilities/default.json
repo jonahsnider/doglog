@@ -18,7 +18,6 @@
 		"dialog:allow-open",
 		"dialog:allow-message",
 		"dialog:allow-save",
-		"updater:default",
 		"fs:allow-mkdir",
 		"fs:allow-read-dir",
 		"fs:allow-stat",

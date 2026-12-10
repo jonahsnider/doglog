@@ -12,6 +12,8 @@ import { findWebUpdate } from '@/web-updater';
 type Update = {
 	/** The web app can't know the new version until it loads it */
 	version: string | undefined;
+	/** Whether the update finished downloading before it was found, ex. in an earlier desktop session */
+	downloaded?: boolean;
 	/** Downloads the update without applying it, throwing if downloading fails */
 	download: () => Promise<void>;
 	/** Applies the downloaded update and restarts Studio into it, throwing if that fails */
@@ -44,9 +46,14 @@ function offerUpdate(update: Update | undefined): void {
 	if (!update || updateStore.get()) {
 		return;
 	}
-	updateStore.set({ update, phase: 'available' });
+	const downloaded = update.downloaded === true;
+	updateStore.set({ update, phase: downloaded ? 'downloaded' : 'available' });
 	// An embed tells its host page instead, see `@/embed/host`
 	if (embedded) {
+		return;
+	}
+	if (downloaded) {
+		showUpdateReadyToast();
 		return;
 	}
 	showUpdateToast({
@@ -237,6 +244,10 @@ async function downloadUpdate(update: Update): Promise<void> {
 		return;
 	}
 	updateStore.set({ update, phase: 'downloaded' });
+	showUpdateReadyToast();
+}
+
+function showUpdateReadyToast(): void {
 	showUpdateToast({
 		type: 'success',
 		title: 'Update ready',

@@ -560,6 +560,8 @@ pub fn run() -> ExitCode {
             recent_logs::clear_recent_logs,
             relaunch::relaunch,
             updater::check_release_channel,
+            updater::download_update,
+            updater::install_update,
             window_state::reveal_window,
             #[cfg(target_os = "macos")]
             window_backdrop::set_window_backdrop,
