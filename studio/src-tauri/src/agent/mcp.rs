@@ -73,6 +73,8 @@ impl ServerHandler for Server {
             }
         };
         Ok(match result {
+            // Commands that return nothing have no content, like Cloud's hosted MCP server
+            Ok(Value::Null) => CallToolResult::success(Vec::new()),
             Ok(value) => CallToolResult::success(vec![ContentBlock::text(value.to_string())]),
             Err(message) => CallToolResult::error(vec![ContentBlock::text(message)]),
         }
