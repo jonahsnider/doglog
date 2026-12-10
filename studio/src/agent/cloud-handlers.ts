@@ -137,6 +137,7 @@ export const cloudHandlers: Omit<CloudHandlers, `robot_${string}`> = {
 	// Like opening the link in Studio: joins with its invite, then keeps its secret, see `SecretFromLink`
 	member_create: async ({ invite: link }) => {
 		const url = URL.canParse(link.trim()) ? new URL(link.trim()) : undefined;
+		// react-doctor-disable-next-line react-doctor/url-prefilled-privileged-action -- The link is the agent's input, not the page's URL, and joining only happens when an agent calls `member_create`
 		const token = url ? url.searchParams.get('invite') : link.trim();
 		if (token === null || token === '') {
 			throw new AgentError("That link isn't an invite link, which has `?invite=` in it.");
