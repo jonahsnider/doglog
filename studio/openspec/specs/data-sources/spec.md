@@ -143,24 +143,25 @@ While the sidebar is collapsed to its rail, the rail SHALL show one icon per sou
 
 ### Requirement: Source menu
 
-A source's menu SHALL open by clicking, tapping, or pressing Enter on its row, without a separate actions button. Right-clicking or long-pressing the row SHALL still open its context menu. Picking up, dropping, or canceling a drag MUST NOT open the menu (see Source order).
+A source's menu SHALL open from a "…" button at the end of its row, and from right-clicking or long-pressing the row. On devices with hover, the button MUST only show while the row is hovered or focused, in place of the row's line style sample. Clicking, tapping, or pressing Enter on the row itself MUST show or hide the source instead (see Hide a source).
 
-#### Scenario: Drag a source without opening its menu
+#### Scenario: Open a source's menu
 
 - **GIVEN** the user opened `qual12.wpilog` and `qual13.wpilog`
-- **WHEN** the user drags `qual13.wpilog` above `qual12.wpilog` and lets go
-- **THEN** the rows reorder without opening a menu
+- **WHEN** the user hovers `qual13.wpilog`'s row
+- **THEN** its "…" button shows in place of its line style sample
+- **WHEN** the user presses the button
+- **THEN** its menu opens, and both logs stay visible
 
 ### Requirement: Source menu items
 
-Every source's menu SHALL offer Hide or Show (see Hide a source), and while there are other sources, Hide others (see Hide other sources). The live session's menu MUST offer its connection actions (see Disconnect and clear). A log's menu MUST offer Close log, and once it's loaded, the menu opened by activating its row MUST show its time offset above its items (see Time offset). In the desktop app, every source's menu MUST offer Move to (see the platforms spec's move sources between windows).
+Every source's menu SHALL offer Hide or Show (see Hide a source), and while there are other sources, Hide others (see Hide other sources). The live session's menu MUST offer its connection actions (see Disconnect and clear). A log's menu MUST offer Close log, and once it's loaded, its "…" menu MUST show its time offset above its items (see Time offset). In the desktop app, every source's menu MUST offer Move to (see the platforms spec's move sources between windows).
 
 #### Scenario: Open a log's menu
 
 - **GIVEN** the user opened `qual12.wpilog` and `qual13.wpilog`
-- **WHEN** the user clicks `qual13.wpilog`'s row
+- **WHEN** the user presses the "…" button on `qual13.wpilog`'s row
 - **THEN** its menu shows its time offset and offers Hide, Hide others, and Close log
-- **AND** both logs stay visible in every dashboard
 
 ### Requirement: Source order
 
@@ -181,19 +182,37 @@ The top source in the source list SHALL be the time base that other sources line
 
 ### Requirement: Hide a source
 
-Hide in a source's menu SHALL hide the source without closing it, and Show MUST show it again. A hidden source's row MUST be dimmed and leave out its line style sample. A hidden source MUST keep its data, and a hidden live session MUST keep receiving and recording data, but a hidden source MUST NOT be drawn in widgets, listed in the entry browser, or count toward the timeline's range.
+Clicking, tapping, or pressing Enter on a source's row, or Hide and Show in its menu, SHALL hide the source without closing it, or show it again. Dragging the row MUST NOT. A hidden source's row MUST be dimmed and leave out its line style sample. A hidden source MUST keep its data, and a hidden live session MUST keep receiving and recording data, but a hidden source MUST NOT be drawn in widgets, listed in the entry browser, or count toward the timeline's range.
 
 #### Scenario: Hide a log
 
 - **GIVEN** the user opened `qual12.wpilog` and `qual13.wpilog`
-- **WHEN** the user hides `qual13.wpilog`
+- **WHEN** the user clicks `qual13.wpilog`'s row
 - **THEN** widgets only draw `qual12.wpilog`
-- **WHEN** the user shows `qual13.wpilog` again
+- **WHEN** the user clicks the row again
 - **THEN** it's drawn right away, without reading the file again
+
+#### Scenario: Drag a source without hiding it
+
+- **GIVEN** the user opened `qual12.wpilog` and `qual13.wpilog`
+- **WHEN** the user drags `qual13.wpilog` above `qual12.wpilog` and lets go
+- **THEN** the rows reorder, and both logs stay visible
+
+### Requirement: Source visibility checkbox
+
+On devices with hover, outside the sidebar rail, a source's icon SHALL turn into a checkbox showing whether it's visible while its row is hovered or focused.
+
+#### Scenario: Hover a hidden log
+
+- **GIVEN** the user hid `qual13.wpilog`
+- **WHEN** the user hovers its row
+- **THEN** its icon turns into an unchecked checkbox
+- **WHEN** the user clicks the row
+- **THEN** the checkbox is checked, and the log is drawn
 
 ### Requirement: Hide other sources
 
-Hide others in a source's menu SHALL show that source and hide every other source. While it's the only visible source, the item MUST read Show others instead, and MUST show every source.
+Hide others in a source's menu, and Option-clicking or Alt-clicking its row, SHALL show that source and hide every other source. While it's the only visible source, the item MUST read Show others instead, and both MUST show every source.
 
 #### Scenario: Hide other sources
 
@@ -202,6 +221,14 @@ Hide others in a source's menu SHALL show that source and hide every other sourc
 - **THEN** only the live session is drawn
 - **WHEN** the user chooses Show others from its menu
 - **THEN** every source is drawn
+
+#### Scenario: Switch to one log
+
+- **GIVEN** the user opened `qual12.wpilog`, `qual13.wpilog`, and `qual14.wpilog`
+- **WHEN** the user Option-clicks `qual13.wpilog`'s row
+- **THEN** only `qual13.wpilog` is drawn
+- **WHEN** the user Option-clicks it again
+- **THEN** every log is drawn
 
 ### Requirement: Line up sources
 

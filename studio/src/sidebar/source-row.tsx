@@ -1,26 +1,27 @@
-import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
+import { CheckboxIndicator } from '@astryxdesign/core/Indicator';
 import { colorVars, radiusVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import * as stylex from '@stylexjs/stylex';
 import { useSelector } from '@tanstack/react-store';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useResizeObserver } from 'usehooks-ts';
-import { AppContextMenu, MenuEntries, type MenuEntry } from '@/components/app-context-menu';
+import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
 import { TextMorph } from '@/components/text-morph';
-import { type Source, sourceId } from '@/data/source';
+import { type Source, solo, sourceId, toggleHidden } from '@/data/source';
 import { highlightedSourceStore } from '@/data/source-store';
 import { duration, reducesMotion } from '@/lib/motion';
 import { useSourceSortable } from '@/sidebar/move-source';
 import { useSidebar } from '@/sidebar/sidebar-context';
-import { SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
+import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
 import { SourceIcon } from '@/sidebar/source-icon';
 import { sourceLabels } from '@/sidebar/source-labels';
 import { matchIcons } from '@/sync/match-icons';
 import { LineSample } from '@/widgets/line-sample';
 
 const styles = stylex.create({
+	// The sidebar's rows are already secondary
 	hidden: {
-		color: colorVars['--color-text-secondary'],
+		color: colorVars['--color-text-disabled'],
 	},
 	labels: {
 		display: 'grid',
@@ -52,6 +53,11 @@ const styles = stylex.create({
 		display: 'flex',
 		flexShrink: 0,
 		color: colorVars['--color-icon-secondary'],
+	},
+	// Fits the icon it takes the place of, like the entry browser's
+	check: {
+		width: 16,
+		height: 16,
 	},
 	// Covers the rows it passes over, like a dragged dashboard
 	dragged: {
@@ -142,55 +148,74 @@ export function SourceRow({
 			xstyle={isDragSource && styles.dragged}
 		>
 			<AppContextMenu items={menuItems} label={`${name} actions`} onOpenChange={setContextMenuOpen}>
-				<DropdownMenu
-					alignment="end"
+				<Tooltip
+					content={<span {...stylex.props(styles.tooltip)}>{description}</span>}
+					placement="end"
+					isEnabled={description !== '' && !isDragSource && !contextMenuOpen}
+				>
+					<SidebarMenuButton
+						ref={handleRef}
+						size="lg"
+						// A checkbox like the one it shows while hovered. dnd-kit would overwrite `aria-pressed` on a button.
+						role="checkbox"
+						aria-checked={!hidden}
+						xstyle={hidden && styles.hidden}
+						onClick={(event) => {
+							// Dropping a drag prevents its click. Some browsers send a click when the finger lifts after opening
+							// the context menu.
+							if (event.defaultPrevented || contextMenuOpen) {
+								return;
+							}
+							if (event.altKey) {
+								solo(source);
+							} else {
+								toggleHidden(source);
+							}
+						}}
+						onKeyDown={(event) => {
+							// Space is only for dragging, even while the previous drop is settling.
+							if (draggable && event.key === ' ') {
+								event.preventDefault();
+							}
+						}}
+					>
+						{/* The checkbox takes the icon's place while the row is hovered, see `sidebar-ui.css` */}
+						<span data-source-icon="">
+							<SourceIcon source={source} />
+							{!collapsed && (
+								<CheckboxIndicator
+									data-source-check=""
+									state={hidden ? 'unchecked' : 'checked'}
+									size="sm"
+									xstyle={styles.check}
+								/>
+							)}
+						</span>
+						<SourceLabels
+							name={name}
+							detail={detail}
+							live={source.type === 'live'}
+							status={source.status}
+							hidden={hidden}
+						/>
+						{!hidden && sampled && (
+							<span data-replaced-by-action="" {...stylex.props(styles.sample)}>
+								<LineSample index={visibleIndex} />
+							</span>
+						)}
+					</SidebarMenuButton>
+				</Tooltip>
+			</AppContextMenu>
+			<SidebarMenuAction>
+				<AppActionMenu
+					items={() => menuItems}
+					label="Actions"
+					accessibleLabel={`${name} actions`}
 					header={header}
 					menuWidth={240}
 					onOpenChange={onOpenChange}
-					// Opening on pointer-down would show the menu before the drag sensor sees any movement.
-					renderTrigger={({ onPointerDown: _onPointerDown, ...trigger }) => (
-						<Tooltip
-							content={<span {...stylex.props(styles.tooltip)}>{description}</span>}
-							placement="end"
-							isEnabled={description !== '' && !isDragSource && !contextMenuOpen && !trigger['aria-expanded']}
-						>
-							<SidebarMenuButton
-								{...trigger}
-								ref={(element) => {
-									trigger.ref(element);
-									handleRef(element);
-								}}
-								size="lg"
-								xstyle={hidden && styles.hidden}
-								onClick={(event) => {
-									// Some browsers send a click when the finger lifts after opening the context menu.
-									if (!event.defaultPrevented && !contextMenuOpen) {
-										trigger.onClick(event);
-									}
-								}}
-								onKeyDown={(event) => {
-									// Space is only for dragging, even while the previous drop is settling.
-									if (draggable && event.key === ' ') {
-										event.preventDefault();
-									} else if (!event.defaultPrevented) {
-										trigger.onKeyDown(event);
-									}
-								}}
-							>
-								<SourceIcon source={source} />
-								<SourceLabels name={name} detail={detail} live={source.type === 'live'} status={source.status} />
-								{!hidden && sampled && (
-									<span {...stylex.props(styles.sample)}>
-										<LineSample index={visibleIndex} />
-									</span>
-								)}
-							</SidebarMenuButton>
-						</Tooltip>
-					)}
-				>
-					<MenuEntries items={menuItems} />
-				</DropdownMenu>
-			</AppContextMenu>
+				/>
+			</SidebarMenuAction>
 		</SidebarMenuItem>
 	);
 }
@@ -201,11 +226,13 @@ export function SourceLabels({
 	detail,
 	live = false,
 	status,
+	hidden = false,
 }: {
 	name: string;
 	detail: string;
 	live?: boolean;
 	status?: Source['status'];
+	hidden?: boolean;
 }) {
 	return (
 		<span {...stylex.props(styles.labels)}>
@@ -215,12 +242,13 @@ export function SourceLabels({
 					text={detail}
 					xstyle={[
 						styles.detail,
+						hidden && styles.hidden,
 						status === 'reconnecting' && styles.reconnecting,
 						status === 'no-robot-code' && styles.noRobotCode,
 					]}
 				/>
 			) : (
-				<span {...stylex.props(styles.detail)}>{detail}</span>
+				<span {...stylex.props(styles.detail, hidden && styles.hidden)}>{detail}</span>
 			)}
 		</span>
 	);
