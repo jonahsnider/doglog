@@ -16,3 +16,8 @@ test('entry paths are written with dots when every segment fits, and backticks o
 	const formula = parse('`Arm/Position` + `Drive/Modules/0/x` + `Velocity` + `Odd Name/X` + Gyro.Yaw[deg]').formula!;
 	expect(format(formula)).toBe('Arm.Position + Drive.Modules.0.x + `/Velocity` + `/Odd Name/X` + Gyro.Yaw[deg]');
 });
+
+test('true and false are literals, and reserved', () => {
+	expect(format(parse('Intake.HasPiece ? Arm.Ready : true').formula!)).toBe('Intake.HasPiece ? Arm.Ready : true');
+	expect(parse('true = `A`\ntrue').errors).toEqual([expect.objectContaining({ code: 'syntax' })]);
+});

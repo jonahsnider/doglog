@@ -187,3 +187,21 @@ test.each([
 ])('%s is an error', (text, options, message) => {
 	expect(plan(text, options).errors[0]?.message).toContain(message);
 });
+
+test('true and false are boolean constants', () => {
+	const types = () => 'boolean' as const;
+	const evaluator = createEvaluator(plan('Intake.HasPiece ? Arm.Ready : true', { types }));
+	evaluator.sync({
+		'/Intake/HasPiece': series([
+			[0, 1],
+			[1, 0],
+		]),
+		'/Arm/Ready': series([[0, 0]]),
+	});
+	expect(output(evaluator)).toEqual([
+		[0, 0],
+		[1, 1],
+	]);
+	expect(plan('Intake.HasPiece != false', { types }).type).toBe('boolean');
+	expect(plan('Arm.Position + true').errors).toEqual([expect.objectContaining({ code: 'type' })]);
+});

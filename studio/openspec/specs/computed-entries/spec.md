@@ -112,7 +112,7 @@ Functions of change over time, `derivative` and `integral`, SHALL use the time b
 
 ### Requirement: String inputs
 
-Logged string entries, ex. a state machine's state, MAY be a formula's inputs. They SHALL only be compared with text in double quotes or other string entries using `==` and `!=`, chosen with `? :`, or checked with `contains`, `starts_with`, and `ends_with`, all matching exactly, including case.
+Logged string entries, ex. a state machine's state, MAY be a formula's inputs. They SHALL only be compared with text in double quotes or other string entries using `==`, `!=`, and `in`, chosen with `? :`, or checked with `contains`, `starts_with`, and `ends_with`, all matching exactly, including case.
 
 #### Scenario: Comparing a state
 

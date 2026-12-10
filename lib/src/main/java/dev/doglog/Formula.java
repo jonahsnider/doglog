@@ -524,6 +524,20 @@ public final class Formula {
     return isEqualTo(of(other));
   }
 
+  /**
+   * Whether this exactly equals one of the values, like {@link #isEqualTo(Formula)} with each, ex.
+   * {@code entry("Auto/Routine").isIn(of(1), of(3))}.
+   */
+  public Condition isIn(Formula first, Formula... rest) {
+    var list = new StringJoiner(", ", "[", "]");
+    list.add(first.text);
+    for (var value : rest) {
+      list.add(value.text);
+    }
+    // Comparisons don't chain, so one on the left needs parentheses
+    return new Condition(wrap(this, precedence <= COMPARISON) + " in " + list, COMPARISON);
+  }
+
   /** Whether this is within {@code tolerance} of a number, like {@code MathUtil.isNear()}. */
   public Condition isNear(double other, double tolerance) {
     return isNear(of(other), of(tolerance));
@@ -605,6 +619,24 @@ public final class Formula {
   /** This minus a measure. */
   public Formula minus(Measure<?> other) {
     return minus(of(other));
+  }
+
+  /** The remainder of dividing this by a number, with this's sign, like Java's {@code %}. */
+  public Formula mod(double other) {
+    return mod(of(other));
+  }
+
+  /**
+   * The remainder of dividing this by {@code other}, with this's sign, like Java's {@code %}. Both
+   * must measure the same thing, and the result is in this's unit.
+   */
+  public Formula mod(Formula other) {
+    return binary("%", PRODUCT, other);
+  }
+
+  /** The remainder of dividing this by a measure, ex. {@code Degrees.of(360)}. */
+  public Formula mod(Measure<?> other) {
+    return mod(of(other));
   }
 
   /** The negative of this. */

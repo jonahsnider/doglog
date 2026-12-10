@@ -5,6 +5,7 @@ export type { FunctionState, TimeContext } from './nodes.ts';
 export {
 	type BinaryOperation,
 	type BinaryOperator,
+	type BooleanLiteral,
 	type Call,
 	type ComparisonOperator,
 	type Conditional,
@@ -14,6 +15,7 @@ export {
 	type Formula,
 	type FormulaError,
 	format,
+	type InList,
 	isComparison,
 	type LogicalOperator,
 	type NameReference,

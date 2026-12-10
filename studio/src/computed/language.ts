@@ -24,9 +24,11 @@ const formulaParser = parser.configure({
 			'Call/Identifier': tags.function(tags.variableName),
 			'Definition/Identifier': tags.definition(tags.variableName),
 			Variable: tags.variableName,
-			'not and or': tags.operatorKeyword,
-			'CompareOp "+" "-" "*" "/" "^" "!" "&&" "||" "=" "?" ":"': tags.operator,
+			'true false': tags.bool,
+			'not and or in': tags.operatorKeyword,
+			'CompareOp "+" "-" "*" "/" "%" "^" "!" "&&" "||" "=" "?" ":"': tags.operator,
 			'( )': tags.paren,
+			'[ ]': tags.squareBracket,
 		}),
 	],
 });
@@ -73,7 +75,7 @@ const targetHighlight = EditorView.decorations.compute(['doc'], (state) => {
 
 // Colors from the theme, so they follow light and dark mode
 const highlightStyle = HighlightStyle.define([
-	{ tag: [tags.number, tags.special(tags.string)], color: 'var(--color-text-accent)' },
+	{ tag: [tags.number, tags.bool, tags.special(tags.string)], color: 'var(--color-text-accent)' },
 	{ tag: tags.unit, color: 'var(--color-text-secondary)' },
 	{ tag: tags.string, color: 'var(--color-text-success)' },
 	{ tag: tags.function(tags.variableName), color: 'var(--color-text-warning)' },

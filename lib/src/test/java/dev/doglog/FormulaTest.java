@@ -24,6 +24,7 @@ import static org.wpilib.units.Units.Inches;
 import static org.wpilib.units.Units.Meters;
 import static org.wpilib.units.Units.MetersPerSecondPerSecond;
 import static org.wpilib.units.Units.Milliseconds;
+import static org.wpilib.units.Units.Minutes;
 import static org.wpilib.units.Units.NewtonMeters;
 import static org.wpilib.units.Units.Percent;
 import static org.wpilib.units.Units.RotationsPerMinute;
@@ -137,6 +138,17 @@ class FormulaTest {
               "contains-and-ends-with",
               Condition.entryContains("Shooter/State", "HIGH")
                   .or(Condition.entryEndsWith("Shooter/State", "_LOW"))),
+          Map.entry(
+              "remainder-keeps-the-dividends-sign",
+              entry("Turret/Angle", Degrees).mod(Degrees.of(360))),
+          Map.entry("remainder-by-zero", entry("A").mod(entry("B"))),
+          Map.entry(
+              "in-matches-any-value",
+              Condition.entryIn("Shooter/State", "SCORE_HIGH", "SCORE_LOW")),
+          Map.entry("not-wraps-in", entry("Robot/Mode").isIn(of(1), of(3)).not()),
+          Map.entry(
+              "in-converts-units",
+              entry("Auto/Delay", Milliseconds).isIn(of(500), of(Minutes.of(1.5)))),
           Map.entry(
               "pose2d-in-meters-and-radians",
               StructFormula.pose2d(

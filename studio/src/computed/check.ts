@@ -57,6 +57,12 @@ function entryReferences(expression: Expression, found: EntryReference[]): void 
 			entryReferences(expression.left, found);
 			entryReferences(expression.right, found);
 			break;
+		case 'in':
+			entryReferences(expression.value, found);
+			for (const value of expression.list) {
+				entryReferences(value, found);
+			}
+			break;
 		case 'conditional':
 			entryReferences(expression.condition, found);
 			entryReferences(expression.ifTrue, found);

@@ -57,6 +57,12 @@ function addEntryPaths(expression: Expression, paths: Set<string>): void {
 			addEntryPaths(expression.left, paths);
 			addEntryPaths(expression.right, paths);
 			break;
+		case 'in':
+			addEntryPaths(expression.value, paths);
+			for (const value of expression.list) {
+				addEntryPaths(value, paths);
+			}
+			break;
 		case 'conditional':
 			addEntryPaths(expression.condition, paths);
 			addEntryPaths(expression.ifTrue, paths);

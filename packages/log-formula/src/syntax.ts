@@ -11,6 +11,9 @@ export type NumberLiteral = Span & { readonly type: 'number'; readonly value: nu
 /** Text in double quotes, ex. `"SCORE"` */
 export type StringLiteral = Span & { readonly type: 'string'; readonly value: string };
 
+/** `true` or `false` */
+export type BooleanLiteral = Span & { readonly type: 'boolean'; readonly value: boolean };
+
 /** An entry by its path, which always starts with `/`, with an optional unit */
 export type EntryReference = Span & { readonly type: 'entry'; readonly path: string; readonly unit?: string };
 
@@ -29,7 +32,7 @@ export type ComparisonOperator = '<' | '<=' | '>' | '>=' | '==' | '!=';
 /** Logical operators in canonical form, `and` and `or` are read as `&&` and `||` */
 export type LogicalOperator = '&&' | '||';
 
-export type BinaryOperator = '+' | '-' | '*' | '/' | '^' | ComparisonOperator | LogicalOperator;
+export type BinaryOperator = '+' | '-' | '*' | '/' | '%' | '^' | ComparisonOperator | LogicalOperator;
 
 export type BinaryOperation = Span & {
 	readonly type: 'binary';
@@ -37,6 +40,9 @@ export type BinaryOperation = Span & {
 	readonly left: Expression;
 	readonly right: Expression;
 };
+
+/** `value in [a, b, …]`, whether `value` equals one of the list's values */
+export type InList = Span & { readonly type: 'in'; readonly value: Expression; readonly list: readonly Expression[] };
 
 /** `condition ? ifTrue : ifFalse` */
 export type Conditional = Span & {
@@ -49,12 +55,14 @@ export type Conditional = Span & {
 export type Expression =
 	| NumberLiteral
 	| StringLiteral
+	| BooleanLiteral
 	| EntryReference
 	| NameReference
 	| Call
 	| Negation
 	| Not
 	| BinaryOperation
+	| InList
 	| Conditional;
 
 /** A line that names a value, ex. `gyro = 2 * x` */
@@ -83,6 +91,7 @@ export type ParseResult =
 
 const comparisonOperators: ReadonlySet<string> = new Set<ComparisonOperator>(['<', '<=', '>', '>=', '==', '!=']);
 const words: Readonly<Record<string, LogicalOperator>> = { and: '&&', or: '||' };
+const chainMessage = "Comparisons can't be chained, ex. write `a < b && b < c`.";
 
 /** Whether `operator` compares two values, giving true or false */
 export function isComparison(operator: BinaryOperator): operator is ComparisonOperator {
@@ -129,6 +138,9 @@ export function parse(text: string): ParseResult {
 	};
 	// Parentheses aren't nodes of their own, so a comparison inside them isn't a direct child
 	const comparesValues = (node: SyntaxNode): boolean => {
+		if (node.name === 'InExpression') {
+			return true;
+		}
 		const [left, right] = expressions(node);
 		return node.name === 'BinaryExpression' && isComparison(operatorOf(left!, right!));
 	};
@@ -138,6 +150,8 @@ export function parse(text: string): ParseResult {
 		switch (node.name) {
 			case 'NumberLiteral':
 				return { type: 'number', value: Number(slice(node.getChild('Number')!)), ...unitOf(node), ...span };
+			case 'BooleanLiteral':
+				return { type: 'boolean', value: slice(node) === 'true', ...span };
 			case 'StringLiteral':
 				return { type: 'string', value: slice(node).slice(1, -1).replaceAll(/\\(.)/gu, '$1'), ...span };
 			case 'EntryReference': {
@@ -167,9 +181,16 @@ export function parse(text: string): ParseResult {
 				const [left, right] = expressions(node) as [SyntaxNode, SyntaxNode];
 				const operator = operatorOf(left, right);
 				if (isComparison(operator) && [left, right].some((side) => comparesValues(side))) {
-					throw new ParseError("Comparisons can't be chained, ex. write `a < b && b < c`.", span);
+					throw new ParseError(chainMessage, span);
 				}
 				return { type: 'binary', operator, left: convert(left), right: convert(right), ...span };
+			}
+			case 'InExpression': {
+				const [value] = expressions(node) as [SyntaxNode];
+				if (comparesValues(value)) {
+					throw new ParseError(chainMessage, span);
+				}
+				return { type: 'in', value: convert(value), list: expressions(node.getChild('List')!).map(convert), ...span };
 			}
 			case 'ConditionalExpression': {
 				const [condition, ifTrue, ifFalse] = expressions(node).map(convert) as [Expression, Expression, Expression];
@@ -213,10 +234,12 @@ const precedence = {
 	'>=': 4,
 	'==': 4,
 	'!=': 4,
+	in: 4,
 	'+': 5,
 	'-': 5,
 	'*': 6,
 	'/': 6,
+	'%': 6,
 	negate: 7,
 	'^': 8,
 } as const;
@@ -228,6 +251,7 @@ function precedenceOf(expression: Expression): number {
 			return precedence[expression.operator];
 		case 'negate':
 		case 'not':
+		case 'in':
 		case 'conditional':
 			return precedence[expression.type];
 		default:
@@ -253,6 +277,8 @@ function formatExpression(expression: Expression): string {
 	switch (expression.type) {
 		case 'number':
 			return `${String(expression.value)}${formatUnit(expression.unit)}`;
+		case 'boolean':
+			return String(expression.value);
 		case 'string':
 			return `"${expression.value.replaceAll(/["\\]/gu, '\\$&')}"`;
 		case 'entry': {
@@ -281,6 +307,11 @@ function formatExpression(expression: Expression): string {
 			const leftParentheses = power || isComparison(expression.operator) ? left <= own : left < own;
 			const rightParentheses = power ? right < precedence.negate : right <= own;
 			return `${wrap(expression.left, leftParentheses)} ${expression.operator} ${wrap(expression.right, rightParentheses)}`;
+		}
+		case 'in': {
+			// Comparisons don't chain, so one on the left needs parentheses
+			const value = wrap(expression.value, precedenceOf(expression.value) <= precedence.in);
+			return `${value} in [${expression.list.map(formatExpression).join(', ')}]`;
 		}
 		case 'conditional': {
 			// Conditionals group from the right, so only one in the condition needs parentheses

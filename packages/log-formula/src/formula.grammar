@@ -10,6 +10,7 @@ Definition { Identifier "=" expression }
 expression[@isGroup=Expression] {
 	NumberLiteral |
 	StringLiteral |
+	BooleanLiteral |
 	EntryReference |
 	Variable |
 	Call |
@@ -17,12 +18,15 @@ expression[@isGroup=Expression] {
 	UnaryExpression |
 	NotExpression |
 	BinaryExpression |
+	InExpression |
 	ConditionalExpression
 }
 
 NumberLiteral { Number Unit? }
 
 StringLiteral { String }
+
+BooleanLiteral { kw<"true"> | kw<"false"> }
 
 EntryReference { (Entry | Path) Unit? }
 
@@ -40,12 +44,16 @@ NotExpression { !not ("!" | kw<"not">) expression }
 
 BinaryExpression {
 	expression !power "^" expression |
-	expression !times ("*" | "/") expression |
+	expression !times ("*" | "/" | "%") expression |
 	expression !plus ("+" | "-") expression |
 	expression !compare CompareOp expression |
 	expression !and ("&&" | kw<"and">) expression |
 	expression !or ("||" | kw<"or">) expression
 }
+
+InExpression { expression !compare kw<"in"> List }
+
+List { "[" expression ("," expression)* "]" }
 
 ConditionalExpression { expression !conditional "?" expression ":" expression }
 
@@ -63,7 +71,7 @@ kw<term> { @specialize[@name={term}]<Identifier, term> }
 	String { '"' (!["\\\n] | "\\" ![\n])* '"' }
 	Unit { "[" ![\]\n]* "]" }
 	CompareOp { "<" | "<=" | ">" | ">=" | "==" | "!=" }
-	"(" ")" "," "=" "+" "-" "*" "/" "^" "!" "&&" "||" "?" ":"
+	"(" ")" "[" "]" "," "=" "+" "-" "*" "/" "%" "^" "!" "&&" "||" "?" ":"
 	@precedence { CompareOp, "=", "!" }
 	@precedence { Path, Identifier }
 }

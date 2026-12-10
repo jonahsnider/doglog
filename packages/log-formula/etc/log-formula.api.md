@@ -15,7 +15,13 @@ export type BinaryOperation = Span & {
 };
 
 // @public (undocumented)
-export type BinaryOperator = '+' | '-' | '*' | '/' | '^' | ComparisonOperator | LogicalOperator;
+export type BinaryOperator = '+' | '-' | '*' | '/' | '%' | '^' | ComparisonOperator | LogicalOperator;
+
+// @public
+export type BooleanLiteral = Span & {
+    readonly type: 'boolean';
+    readonly value: boolean;
+};
 
 // @public
 export const builtInFunctions: readonly FormulaFunction[];
@@ -98,7 +104,7 @@ export type Evaluator = {
 };
 
 // @public (undocumented)
-export type Expression = NumberLiteral | StringLiteral | EntryReference | NameReference | Call | Negation | Not | BinaryOperation | Conditional;
+export type Expression = NumberLiteral | StringLiteral | BooleanLiteral | EntryReference | NameReference | Call | Negation | Not | BinaryOperation | InList | Conditional;
 
 // @public
 export function format(formula: Formula): string;
@@ -153,6 +159,13 @@ export type FormulaStruct = {
 export type FunctionState = {
     step(time: number, args: readonly number[], context: TimeContext): number;
     reset?(): void;
+};
+
+// @public
+export type InList = Span & {
+    readonly type: 'in';
+    readonly value: Expression;
+    readonly list: readonly Expression[];
 };
 
 // @public

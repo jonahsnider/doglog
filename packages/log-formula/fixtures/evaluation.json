@@ -860,6 +860,149 @@
 		]
 	},
 	{
+		"name": "remainder-keeps-the-dividends-sign",
+		"formula": "Turret.Angle[deg] % 360[deg]",
+		"inputs": {
+			"/Turret/Angle": [
+				[0, 370],
+				[1000, -370],
+				[2000, 720],
+				[3000, 1]
+			]
+		},
+		"output": [
+			[0, 10],
+			[1000, -10],
+			[2000, 0],
+			[3000, 1]
+		],
+		"outputUnit": "deg"
+	},
+	{
+		"name": "remainder-by-zero",
+		"formula": "`/A` % `/B`",
+		"inputs": {
+			"/A": [[0, 7]],
+			"/B": [
+				[0, 4],
+				[1000, 0]
+			]
+		},
+		"output": [
+			[0, 3],
+			[1000, null]
+		],
+		"outputUnit": null
+	},
+	{
+		"name": "in-matches-any-value",
+		"formula": "Shooter.State in [\"SCORE_HIGH\", \"SCORE_LOW\"]",
+		"types": {
+			"/Shooter/State": "string"
+		},
+		"inputs": {
+			"/Shooter/State": [
+				[0, "IDLE"],
+				[1000, "SCORE_LOW"],
+				[2000, "score_high"],
+				[3000, "SCORE_HIGH"]
+			]
+		},
+		"output": [
+			[0, 0],
+			[1000, 1],
+			[2000, 0],
+			[3000, 1]
+		],
+		"outputUnit": null,
+		"outputType": "boolean"
+	},
+	{
+		"name": "not-wraps-in",
+		"formula": "!(Robot.Mode in [1, 3])",
+		"inputs": {
+			"/Robot/Mode": [
+				[0, 1],
+				[1000, 2],
+				[2000, 3],
+				[3000, null]
+			]
+		},
+		"output": [
+			[0, 0],
+			[1000, 1],
+			[2000, 0],
+			[3000, null]
+		],
+		"outputUnit": null,
+		"outputType": "boolean"
+	},
+	{
+		"name": "in-converts-units",
+		"formula": "Auto.Delay[ms] in [500, 1.5[min]]",
+		"inputs": {
+			"/Auto/Delay": [
+				[0, 500],
+				[1000, 90000],
+				[2000, 1.5]
+			]
+		},
+		"output": [
+			[0, 1],
+			[1000, 1],
+			[2000, 0]
+		],
+		"outputUnit": null,
+		"outputType": "boolean"
+	},
+	{
+		"name": "in-needs-one-type",
+		"formula": "Shooter.State in [\"IDLE\", 1]",
+		"types": {
+			"/Shooter/State": "string"
+		},
+		"errors": [
+			{
+				"code": "type",
+				"from": 0,
+				"to": 28
+			}
+		]
+	},
+	{
+		"name": "in-needs-one-dimension",
+		"formula": "Arm.Position[m] in [1[s]]",
+		"errors": [
+			{
+				"code": "unit",
+				"from": 0,
+				"to": 25
+			}
+		]
+	},
+	{
+		"name": "in-doesnt-chain",
+		"formula": "Robot.Mode in [1] == true",
+		"errors": [
+			{
+				"code": "syntax",
+				"from": 0,
+				"to": 25
+			}
+		]
+	},
+	{
+		"name": "temperatures-have-no-remainder",
+		"formula": "Motor.Temp[°C] % 10",
+		"errors": [
+			{
+				"code": "unit",
+				"from": 0,
+				"to": 19
+			}
+		]
+	},
+	{
 		"name": "temperatures-cant-multiply",
 		"formula": "Motor.Temp[°C] * 2",
 		"errors": [

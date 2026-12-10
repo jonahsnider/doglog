@@ -17,12 +17,13 @@ conditional = or [ "?" expression ":" expression ] ;
 or         = and { ("||" | "or") and } ;
 and        = not { ("&&" | "and") not } ;
 not        = ("!" | "not") not | comparison ;
-comparison = sum [ ("<" | "<=" | ">" | ">=" | "==" | "!=") sum ] ;
+comparison = sum [ ("<" | "<=" | ">" | ">=" | "==" | "!=") sum | "in" list ] ;
 sum        = product { ("+" | "-") product } ;
-product    = unary { ("*" | "/") unary } ;
+product    = unary { ("*" | "/" | "%") unary } ;
 unary      = "-" unary | power ;
 power      = atom [ "^" unary ] ;
-atom       = number [ unit ] | string | entry [ unit ] | name | call | "(" expression ")" ;
+atom       = number [ unit ] | string | "true" | "false" | entry [ unit ] | name | call | "(" expression ")" ;
+list       = "[" expression { "," expression } "]" ;
 call       = name "(" expression { "," expression } ")" ;
 entry      = segment "." segment { "." segment } | "`" path "`" ;
 unit       = "[" unit-text "]" ;
@@ -37,15 +38,18 @@ string     = '"' text '"' ;
 | String  | Text in double quotes, ex. `"SCORE"`. `\` escapes a double quote or backslash.                                 |
 | Path    | Any entry in backticks, ex. `` `Velocity` ``. `/` separates segments, and `\` escapes a backtick or backslash. |
 | Name    | Letters, digits, and `_`, not starting with a digit. Defined once, before use. Can't be a function name.       |
-| Word    | `and`, `or`, and `not` mean `&&`, `\|\|`, and `!`, and can't be names.                                         |
+| Word    | `and`, `or`, and `not` mean `&&`, `\|\|`, and `!`. They, `in`, `true`, and `false` can't be names.             |
 | Unit    | In brackets, only after a number or entry: `2[in]`, `Gyro.Yaw[deg]`.                                           |
 | Newline | `;` also ends a line.                                                                                          |
 
-`^` binds tightest and is right-associative, then unary `-`, then `* /`, then `+ -`, then comparisons, then `!`, then
+`^` binds tightest and is right-associative, then unary `-`, then `* / %`, then `+ -`, then comparisons and `in`, then `!`, then
 `&&`, then `||`, then `? :`, which is right-associative. `-2^2` is `-4`, `!a < b` is `!(a < b)`, and `a ? b : c ? d : e`
-is `a ? b : (c ? d : e)`. Comparisons don't chain: `a < b < c` is an error.
+is `a ? b : (c ? d : e)`. Comparisons don't chain: `a < b < c` and `a in [b] == c` are errors.
 
-A formula must use at least one entry. It has no comments or `true` and `false` literals.
+`%` is the remainder of dividing, with the left side's sign like Java's, so `-370[deg] % 360[deg]` is `-10[deg]`. Use
+`wrap()` for angles.
+
+A formula must use at least one entry. It has no comments.
 
 ### Canonical text
 
@@ -87,24 +91,24 @@ ignore case and plurals, and `per` means `/`.
 
 ### Operations
 
-| Operation                                         | Arguments                                                          | Result's unit                    |
-| ------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------- |
-| `+ -`, `min`, `max`, `clamp`, `hypot`, `deadband` | Same dimension, converted to the first's unit                      | The first argument's             |
-| `? :`                                             | Both results the same dimension, converted to the first's unit     | The first result's               |
-| `*`, `/`                                          | Any                                                                | Combined, ex. `m` / `s` is `m/s` |
-| `^`                                               | A power without a unit, an integer number when the base has a unit | Each power multiplied            |
-| `sqrt`                                            | Even powers                                                        | Each power halved                |
-| `integral`, `derivative`                          | Any                                                                | Multiplied or divided by `s`     |
-| `time`, `total_time`                              | True or false                                                      | `s`                              |
-| `count`                                           | True or false                                                      | None                             |
-| `avg_over_time`, `min_over_time`, `max_over_time` | Any, and a window of time                                          | The first argument's             |
-| `sin`, `cos`                                      | An angle                                                           | None                             |
-| `atan2`                                           | Same dimension                                                     | `rad`                            |
-| `wrap`, `unwrap`                                  | An angle                                                           | The argument's                   |
-| `abs`                                             | Any                                                                | The argument's                   |
-| `sign`                                            | Any                                                                | None                             |
-| `floor`, `ceil`, `round`                          | No unit                                                            | None                             |
-| `< <= > >= == !=`, `near`                         | Same dimension                                                     | True or false                    |
+| Operation                                           | Arguments                                                          | Result's unit                    |
+| --------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------- |
+| `+ - %`, `min`, `max`, `clamp`, `hypot`, `deadband` | Same dimension, converted to the first's unit                      | The first argument's             |
+| `? :`                                               | Both results the same dimension, converted to the first's unit     | The first result's               |
+| `*`, `/`                                            | Any                                                                | Combined, ex. `m` / `s` is `m/s` |
+| `^`                                                 | A power without a unit, an integer number when the base has a unit | Each power multiplied            |
+| `sqrt`                                              | Even powers                                                        | Each power halved                |
+| `integral`, `derivative`                            | Any                                                                | Multiplied or divided by `s`     |
+| `time`, `total_time`                                | True or false                                                      | `s`                              |
+| `count`                                             | True or false                                                      | None                             |
+| `avg_over_time`, `min_over_time`, `max_over_time`   | Any, and a window of time                                          | The first argument's             |
+| `sin`, `cos`                                        | An angle                                                           | None                             |
+| `atan2`                                             | Same dimension                                                     | `rad`                            |
+| `wrap`, `unwrap`                                    | An angle                                                           | The argument's                   |
+| `abs`                                               | Any                                                                | The argument's                   |
+| `sign`                                              | Any                                                                | None                             |
+| `floor`, `ceil`, `round`                            | No unit                                                            | None                             |
+| `< <= > >= == !=`, `in`, `near`                     | Same dimension                                                     | True or false                    |
 
 Combining known units of different dimensions is an error.
 
@@ -129,14 +133,15 @@ give, which may be unknown.
 
 ## Booleans and strings
 
-Comparisons, `&&`, `||`, `!`, and `near` give true or false, as do entries the caller says are booleans. A formula whose
-result is true or false has no unit.
+Comparisons, `in`, `&&`, `||`, `!`, `near`, `true`, and `false` give true or false, as do entries the caller says are
+booleans. A formula whose result is true or false has no unit.
 
 - `&&`, `||`, and `!` only take true or false values, and arithmetic, comparisons other than `==` and `!=`, and
   functions other than these only take numbers. `avg_over_time` also takes true or false, as `1` or `0`, and `count`,
   `time`, and `total_time` only take true or false.
 - `==` and `!=` compare two numbers, two booleans, or two strings, so `!=` on booleans is exclusive or.
-- `==` is exact. Use `near(a, b, tolerance)` to compare measured values.
+- `x in [a, b, …]` is whether `x == a`, `x == b`, or any other value in the list is true, with the same rules.
+- `==` and `in` are exact, after converting units. Use `near(a, b, tolerance)` to compare measured values.
 - A missing value makes the result missing, even when the other side of `&&` or `||` decides it. Only
   [conditionals](#conditionals) skip a missing value, from the result they don't choose.
 
@@ -145,11 +150,12 @@ Intake.HasPiece && near(Arm.Position, Arm.Target, 1[in])
 ```
 
 Strings are entries the caller says are strings, ex. a state machine's state, and text in double quotes. They can be
-compared with `==` and `!=`, chosen with `? :`, and passed to `contains`, `starts_with`, and `ends_with`, which all match
+compared with `==`, `!=`, and `in`, chosen with `? :`, and passed to `contains`, `starts_with`, and `ends_with`, which all match
 exactly, including case. A formula's result can't be a string.
 
 ```text
 time(Shooter.State == "SCORE")
+Shooter.State in ["SCORE_HIGH", "SCORE_LOW"]
 total_time(starts_with(Shooter.State, "SCORE_"))
 ```
 

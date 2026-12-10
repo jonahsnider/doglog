@@ -163,6 +163,13 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 				const value = unit === undefined ? expression.value : expression.value * unit.scale + unit.offset;
 				return { node: add({ kind: 'constant', value, inputs: [] }), unit, bare: unit === undefined, type: 'number' };
 			}
+			case 'boolean':
+				return {
+					node: add({ kind: 'constant', value: Number(expression.value), inputs: [] }),
+					unit: undefined,
+					bare: false,
+					type: 'boolean',
+				};
 			case 'string': {
 				let id = strings.get(expression.value);
 				if (id === undefined) {
@@ -222,6 +229,8 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 			}
 			case 'binary':
 				return visitBinary(expression);
+			case 'in':
+				return visitIn(expression);
 			case 'conditional':
 				return visitConditional(expression);
 			case 'call':
@@ -284,6 +293,12 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 				const node = addMap([left.node, right.node], sign === 1 ? ([x, y]) => x! * y! : ([x, y]) => x! / y!);
 				return { node, unit: bare ? undefined : unit, bare, type: 'number' };
 			}
+			case '%': {
+				rejectOffset([left, right], expression);
+				const same = sameUnits([left, right], expression, "Can't take the remainder of", true);
+				const node = addMap(same.nodes, ([x, y]) => x! % y!);
+				return { node, unit: bare ? undefined : same.unit, bare, type: 'number' };
+			}
 			case '^': {
 				rejectOffset([left, right], expression);
 				if (!right.bare && right.unit !== undefined && !sameDimension(right.unit, noUnit)) {
@@ -304,6 +319,25 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 				return { node: addMap([left.node, right.node], ([x, y]) => x! ** y!), unit, bare, type: 'number' };
 			}
 		}
+	};
+
+	const visitIn = (expression: Extract<Expression, { type: 'in' }>): Checked => {
+		const value = visit(expression.value);
+		const list = expression.list.map(visit);
+		if (list.some(({ type }) => type !== value.type)) {
+			throw new CheckError(
+				'type',
+				'A list must only have values of the same type as what is looked for in it, ex. all text.',
+				expression,
+			);
+		}
+		// Compared like `==`, so numbers are converted to the first known unit
+		const nodes =
+			value.type === 'number'
+				? sameUnits([value, ...list], expression, "Can't compare", false).nodes
+				: [value.node, ...list.map(({ node }) => node)];
+		const node = addMap(nodes, (args) => (isMissing(args) ? Number.NaN : Number(args.slice(1).includes(args[0]!))));
+		return { node, unit: undefined, bare: false, type: 'boolean' };
 	};
 
 	const visitConditional = (expression: Extract<Expression, { type: 'conditional' }>): Checked => {

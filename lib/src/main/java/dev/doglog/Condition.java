@@ -1,6 +1,7 @@
 package dev.doglog;
 
 import com.google.errorprone.annotations.Immutable;
+import java.util.StringJoiner;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -67,6 +68,34 @@ public final class Condition {
             literal(value),
             Formula.ATOM),
         Formula.COMPARISON);
+  }
+
+  /**
+   * Whether a logged enum entry's value is one of {@code values}, ex. {@code
+   * entryIn("Shooter/State", ShooterState.SCORE_HIGH, ShooterState.SCORE_LOW)}.
+   *
+   * @param key The entry's key, ex. {@code "Shooter/State"}.
+   */
+  public static Condition entryIn(String key, Enum<?> first, Enum<?>... rest) {
+    var names = new String[rest.length];
+    for (int i = 0; i < rest.length; i++) {
+      names[i] = rest[i].name();
+    }
+    return entryIn(key, first.name(), names);
+  }
+
+  /**
+   * Whether a logged string entry's value is exactly one of {@code values}.
+   *
+   * @param key The entry's key, ex. {@code "Shooter/State"}.
+   */
+  public static Condition entryIn(String key, String first, String... rest) {
+    var list = new StringJoiner(", ", "[", "]");
+    list.add(literal(first));
+    for (var value : rest) {
+      list.add(literal(value));
+    }
+    return new Condition(Formula.entry(key) + " in " + list, Formula.COMPARISON);
   }
 
   /**

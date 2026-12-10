@@ -35,6 +35,12 @@ function* entryReferences(expression: Expression): Generator<Extract<Expression,
 			yield* entryReferences(expression.left);
 			yield* entryReferences(expression.right);
 			break;
+		case 'in':
+			yield* entryReferences(expression.value);
+			for (const value of expression.list) {
+				yield* entryReferences(value);
+			}
+			break;
 		case 'conditional':
 			yield* entryReferences(expression.condition);
 			yield* entryReferences(expression.ifTrue);
