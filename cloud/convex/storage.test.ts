@@ -1,4 +1,5 @@
 import { registerCore, sessionIdentity } from '@convex-dev/auth/test';
+import mcpSchema from '../node_modules/@convex-dev/mcp/src/component/schema.ts';
 import { convexTest, type TestConvex } from 'convex-test';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
 import { api, components } from './_generated/api';
@@ -26,6 +27,9 @@ async function setupTeam() {
 	vi.stubEnv('CONVEX_CLOUD_URL', 'https://convex.example.test');
 	const t = convexTest(schema, modules);
 	registerCore(t);
+	// Without the component's own `register`, whose source doesn't type-check from here. Members' agent connections are
+	// read and revoked as they leave, which doesn't reach the component's rate limiter.
+	t.registerComponent('mcp', mcpSchema, import.meta.glob('../node_modules/@convex-dev/mcp/src/component/**/*.ts'));
 	const admin = await signIn(t);
 	const member = await signIn(t);
 	const outsider = await signIn(t);

@@ -2,6 +2,7 @@ import authApple from '@convex-dev/auth/components/apple/convex.config.js';
 import authGoogle from '@convex-dev/auth/components/google/convex.config.js';
 import auth from '@convex-dev/auth/convex.config.js';
 import passkey from '@convex-dev/auth/components/passkey/convex.config.js';
+import mcp from '@convex-dev/mcp/convex.config.js';
 import { defineApp } from 'convex/server';
 import { v } from 'convex/values';
 
@@ -23,6 +24,8 @@ const app = defineApp({
 });
 
 app.use(auth);
+// The hosted MCP server's OAuth and connections, see `agents.ts`
+app.use(mcp);
 app.use(passkey);
 app.use(authApple, {
 	httpPrefix: '/oauth/apple',

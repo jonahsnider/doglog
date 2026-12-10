@@ -23,6 +23,16 @@ With end-to-end encryption off, Cloud SHALL keep the team's Cloud dashboards, fo
 - **WHEN** DogLog support opens it from Cloud
 - **THEN** they can read the whole dashboard
 
+### Requirement: Agents through Cloud
+
+With end-to-end encryption off, Cloud SHALL use the storage credentials to sign download links for agents connected to its hosted MCP server, and with it on, that server MUST only reach the team's runs and files (see the cloud-mcp spec).
+
+#### Scenario: Agent asks for an encrypted team's dashboards
+
+- **GIVEN** a team with end-to-end encryption on
+- **WHEN** a member's agent connects to Cloud's hosted MCP server
+- **THEN** it can list the team's runs, but not its dashboards or download links
+
 ### Requirement: Cloud robot projects
 
 Cloud robot projects' configs and their models' paths SHALL be kept like dashboards: readable with end-to-end encryption off, and encrypted with the team secret with it on, including when it's turned on or off or the secret is replaced. Their models stay in the team's storage, which Studio doesn't encrypt, like logs. Replacing the secret when nobody has it MUST delete the team's Cloud robot projects, but not their models in the storage.

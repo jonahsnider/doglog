@@ -5,13 +5,14 @@
 // see `cloud/convex/cloudDashboards.ts`. How tickets change the dashboard's epoch is in `dashboard-sync/admission.ts`.
 import { DurableObject } from 'cloudflare:workers';
 import { defineDurableObject } from 'void/durable';
-import { admit } from '../dashboard-sync/admission';
+import { type Admission, admit } from '../dashboard-sync/admission';
 import {
 	type ClientMessage,
 	closeCodes,
 	decodeClientMessage,
 	encodeMessage,
 	type ServerMessage,
+	ticketTtl,
 } from '../dashboard-sync/protocol';
 import { DashboardStore } from '../dashboard-sync/store';
 import { signToken, type Ticket, verifyToken } from '../dashboard-sync/tokens';
@@ -56,8 +57,8 @@ class DashboardSyncObject extends DurableObject<Env> {
 		return last - first >= compactAfter;
 	}
 
-	/** Check a ticket, moving the dashboard to its epoch. Returns whether it's accepted, closing the socket if not. */
-	private admit(socket: WebSocket, ticket: Ticket): boolean {
+	/** Check a ticket, moving the dashboard to its epoch when it's accepted, see `admission.ts` */
+	private applyAdmission(ticket: Ticket): Admission {
 		const admission = admit(
 			ticket,
 			{
@@ -68,8 +69,7 @@ class DashboardSyncObject extends DurableObject<Env> {
 			Date.now(),
 		);
 		if (admission.refused !== undefined) {
-			socket.close(admission.refused, 'Refused');
-			return false;
+			return admission;
 		}
 		switch (admission.change) {
 			case 'initialize':
@@ -86,6 +86,16 @@ class DashboardSyncObject extends DurableObject<Env> {
 			case 'drop-staged':
 				this.store.dropStaged();
 				break;
+		}
+		return admission;
+	}
+
+	/** Check a ticket, moving the dashboard to its epoch. Returns whether it's accepted, closing the socket if not. */
+	private admit(socket: WebSocket, ticket: Ticket): boolean {
+		const admission = this.applyAdmission(ticket);
+		if (admission.refused !== undefined) {
+			socket.close(admission.refused, 'Refused');
+			return false;
 		}
 		return true;
 	}
@@ -253,6 +263,59 @@ class DashboardSyncObject extends DurableObject<Env> {
 		}
 		await this.ctx.storage.deleteAlarm();
 		await this.store.clear();
+	}
+
+	/**
+	 * Admit an agent's command, which Convex vouched for at `issued` under the team's `epoch`, like a member's ticket.
+	 * Returns why it can't change the dashboard, if it can't.
+	 */
+	private admitAgent(epoch: number, issued: number): 'stale' | 'rotating' | undefined {
+		const ticket: Ticket = {
+			teamId: '',
+			dashboardId: '',
+			membershipId: '',
+			epoch,
+			encrypted: false,
+			admin: false,
+			issued,
+			expires: issued + ticketTtl,
+		};
+		if (this.applyAdmission(ticket).refused !== undefined) {
+			return 'stale';
+		}
+		// An admin is changing end-to-end encryption, so edits wait like members' uploads
+		return this.store.staged() ? 'rotating' : undefined;
+	}
+
+	/** Every update, for an agent's command to read the dashboard, see `agent/dashboards.ts` */
+	agentRead(epoch: number, issued: number): { updates: Uint8Array[] } | { refused: 'stale' | 'rotating' } {
+		const refused = this.admitAgent(epoch, issued);
+		if (refused) {
+			return { refused };
+		}
+		const updates: Uint8Array[] = [];
+		for (let page = this.store.page(0); page.length > 0; page = this.store.page(page.at(-1)!.seq)) {
+			updates.push(...page.map(({ data }) => data));
+		}
+		return { updates };
+	}
+
+	/** Add an agent's change, and send it to connected devices like a member's */
+	agentAppend(epoch: number, issued: number, data: Uint8Array): { refused?: 'stale' | 'rotating' | 'invalid' } {
+		const refused = this.admitAgent(epoch, issued);
+		if (refused) {
+			return { refused };
+		}
+		if (data.length === 0 || data.length > maxUpdateLength) {
+			return { refused: 'invalid' };
+		}
+		const seq = this.store.append(data);
+		for (const { socket, attachment } of this.sockets()) {
+			if (attachment.ready) {
+				this.send(socket, { type: 'update', seq, data });
+			}
+		}
+		return {};
 	}
 
 	/** Copy updates from Convex with their seqs, so devices resume where they were, see `adminApi.import` */

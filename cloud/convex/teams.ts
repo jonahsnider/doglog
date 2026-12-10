@@ -1,5 +1,6 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
+import { deleteTeamConnections, disconnectMembership } from './agents';
 import { replaceApiKey } from './apiKeys';
 import { checkReceipts, deleteTeamDashboards, revokeDashboardAccess } from './cloudDashboards';
 import type { Doc, Id } from './_generated/dataModel';
@@ -32,12 +33,13 @@ async function hasOtherAdmin(db: DatabaseReader, membership: Doc<'memberships'>)
 	return otherAdmin !== null;
 }
 
-// Removes the account's membership, closes its connections to the team's dashboards, and replaces the API key they could
-// read from the team's storage. A former member is treated like one who never joined. The team secret stays, see the
-// team-secret spec's removing a member.
-async function endMembership(ctx: MutationCtx, membership: Doc<'memberships'>) {
+// Removes the account's membership, closes its connections to the team's dashboards, disconnects its agents (and with
+// `teamAgentsToo` the team's agents it connected), and replaces the API key they could read from the team's storage. A
+// former member is treated like one who never joined. The team secret stays, see the team-secret spec's removing a member.
+async function endMembership(ctx: MutationCtx, membership: Doc<'memberships'>, teamAgentsToo = false) {
 	await ctx.db.delete('memberships', membership._id);
 	await revokeDashboardAccess(ctx, membership);
+	await disconnectMembership(ctx, membership, teamAgentsToo);
 	await replaceApiKey(ctx, membership.teamId);
 }
 
@@ -155,6 +157,7 @@ export const remove = mutation({
 		await deleteTeamRobotProjects(ctx, teamId);
 		await deleteTeamStorage(ctx, teamId);
 		await deleteTeamRuns(ctx, teamId);
+		await deleteTeamConnections(ctx, teamId);
 		await ctx.db.delete('teams', teamId);
 	},
 });
@@ -221,9 +224,10 @@ export const leave = mutation({
 	},
 });
 
+/** `disconnectAgents` also disconnects the agents they connected as the team, see the cloud-mcp spec */
 export const removeMember = mutation({
-	args: { membershipId: v.id('memberships') },
-	handler: async (ctx, { membershipId }) => {
+	args: { membershipId: v.id('memberships'), disconnectAgents: v.optional(v.boolean()) },
+	handler: async (ctx, { membershipId, disconnectAgents }) => {
 		const callerId = await getAuthUserId(ctx);
 		const caller = callerId ? await getMembership(ctx.db, callerId) : null;
 		if (caller?.role !== 'admin') {
@@ -236,7 +240,7 @@ export const removeMember = mutation({
 		if (member._id === caller._id) {
 			throw new ConvexError('Leave the team instead of removing yourself.');
 		}
-		await endMembership(ctx, member);
+		await endMembership(ctx, member, disconnectAgents === true);
 	},
 });
 

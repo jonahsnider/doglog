@@ -96,6 +96,7 @@ overrides:
 patchedDependencies:
   '@astryxdesign/core@0.7.20': patches/@astryxdesign__core@0.7.20.patch
   '@convex-dev/auth@2.1.0': patches/@convex-dev__auth@2.1.0.patch
+  '@convex-dev/mcp@0.1.0-alpha.7': patches/@convex-dev__mcp@0.1.0-alpha.7.patch
   '@ntcore-ts/client@2.0.0': patches/@ntcore-ts__client@2.0.0.patch
   '@tanstack/react-router@1.171.0': patches/@tanstack__react-router@1.171.0.patch
   '@tanstack/store': patches/@tanstack__store.patch

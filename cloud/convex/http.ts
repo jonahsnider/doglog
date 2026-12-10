@@ -1,4 +1,4 @@
-// Cloud's HTTP API for a team's own tools, see the cloud-api spec. Requests use the team's API key from
+// Cloud's HTTP API for a team's own tools, see the cloud-api spec, and the hosted MCP server, see `mcp.ts`. Requests use the team's API key from
 // `.doglog/api-key` in its storage, and change the team's runs like members' Studios do, see `runs.ts`.
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { HttpRouterWithHono } from 'convex-helpers/server/hono';
@@ -8,6 +8,7 @@ import { HTTPException } from 'hono/http-exception';
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import type { ActionCtx } from './_generated/server';
+import { mcp } from './mcp';
 import { type Change, maxListed } from './runs';
 
 type AppEnv = { Bindings: { [K in keyof ActionCtx]: ActionCtx[K] }; Variables: Record<never, never> };
@@ -274,4 +275,8 @@ app.doc31('/v1/openapi.json', {
 	security: [{ apiKey: [] }],
 });
 
-export default new HttpRouterWithHono<ActionCtx>(app);
+const router = new HttpRouterWithHono<ActionCtx>(app);
+// The hosted MCP server and its OAuth endpoints, see `mcp.ts`. Convex routes take precedence over the API's.
+mcp.registerRoutes(router);
+
+export default router;

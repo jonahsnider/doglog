@@ -1,7 +1,14 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
-import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server';
+import {
+	type DatabaseReader,
+	internalQuery,
+	mutation,
+	type MutationCtx,
+	query,
+	type QueryCtx,
+} from './_generated/server';
 import { deleteApiKeys, replaceApiKey } from './apiKeys';
 import { getMembership } from './teams';
 
@@ -116,3 +123,12 @@ export async function deleteTeamStorage(ctx: MutationCtx, teamId: Id<'teams'>) {
 	}
 	await deleteApiKeys(ctx, teamId);
 }
+
+/** The team's storage connection as JSON for signing download links, `null` without one or when it's encrypted */
+export const agentConnection = internalQuery({
+	args: { teamId: v.id('teams') },
+	handler: async (ctx, { teamId }) => {
+		const existing = await getConnection(ctx.db, teamId);
+		return existing && 'connection' in existing ? existing.connection : null;
+	},
+});

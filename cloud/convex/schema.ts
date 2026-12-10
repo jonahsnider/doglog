@@ -130,6 +130,13 @@ export default defineSchema({
 		id: v.string(),
 		updatedAt: v.commitTs(),
 	}).index('by_team_and_updatedAt', ['teamId', 'updatedAt']),
+	// An admin who connected agents as the team, see `agents.ts`. Kept after they leave, so the team's connections they
+	// made are still listed.
+	teamAgentAdmins: defineTable({
+		teamId: v.id('teams'),
+		membershipId: v.id('memberships'),
+		userId: v.id('users'),
+	}).index('by_team_and_membership', ['teamId', 'membershipId']),
 	// The team's API key, by its SHA-256 hash. A pending key works once it's confirmed written to storage, which
 	// replaces the current one, see the cloud-api spec.
 	apiKeys: defineTable({

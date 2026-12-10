@@ -15,6 +15,7 @@ import {
 	query,
 	type QueryCtx,
 } from './_generated/server';
+import { type MatchType, parseLogName } from '../../studio/src/sync/log-names.ts';
 import { getMembership } from './teams';
 
 /** How long before a listing started a file's path must have changed for the listing to count it missing */
@@ -618,3 +619,123 @@ export async function deleteTeamRuns(ctx: MutationCtx, teamId: Id<'teams'>) {
 		await ctx.db.delete('runDeletions', deletion._id);
 	}
 }
+
+const matchTypes: Record<string, MatchType> = { P: 'practice', Q: 'qualification', E: 'elimination' };
+const agentRunKinds = ['qualification', 'elimination', 'practice', 'other'] as const;
+
+/** A run as the hosted MCP server shows it, with its files and what Studio's runs table shows about it */
+async function agentRun(db: DatabaseReader, run: Doc<'runs'>) {
+	const files = await db
+		.query('runFiles')
+		.withIndex('by_run', (q) => q.eq('runId', run._id))
+		.collect();
+	const names = files.flatMap((file) =>
+		file.kind === 'log' && file.path !== undefined ? (parseLogName(file.path.split('/').at(-1)!) ?? []) : [],
+	);
+	const fromName = names.find((name) => name.match)?.match;
+	const kind: (typeof agentRunKinds)[number] =
+		(run.match === undefined ? fromName?.type : matchTypes[run.match[0]?.toUpperCase() ?? '']) ?? 'other';
+	const logs = files.filter((file) => file.kind === 'log');
+	return {
+		...listedRun(run),
+		match: run.match ?? fromName?.label.split(' ').at(-1),
+		event: run.event ?? fromName?.label.split(' ').slice(0, -1).join(' ') ?? undefined,
+		start:
+			run.start ??
+			names
+				.map(({ date }) => date)
+				.toSorted((a, b) => a.getTime() - b.getTime())[0]
+				?.toISOString(),
+		kind,
+		missingDetails: logs.length > 0 && (run.start === undefined || run.duration === undefined) ? true : undefined,
+		files: files.map(listedFile),
+	};
+}
+
+export type AgentRun = Awaited<ReturnType<typeof agentRun>>;
+
+const agentFilters = {
+	event: v.optional(v.string()),
+	kind: v.optional(v.union(...agentRunKinds.map((kind) => v.literal(kind)))),
+	withVideo: v.optional(v.boolean()),
+	missingFiles: v.optional(v.boolean()),
+	missingDetails: v.optional(v.boolean()),
+};
+
+function matchesFilters(run: AgentRun, filters: Infer<ReturnType<typeof v.object<typeof agentFilters>>>) {
+	return (
+		(filters.event === undefined || run.event?.toUpperCase() === filters.event.toUpperCase()) &&
+		(filters.kind === undefined || run.kind === filters.kind) &&
+		(filters.withVideo === undefined || filters.withVideo === run.files.some((file) => file.kind === 'video')) &&
+		(filters.missingFiles === undefined || filters.missingFiles === run.files.some((file) => file.missing)) &&
+		(filters.missingDetails === undefined || filters.missingDetails === (run.missingDetails === true))
+	);
+}
+
+/**
+ * The team's runs for the hosted MCP server, newest first. With `search`, the runs with a file whose path matches it,
+ * otherwise a page of runs, which may hold fewer than `limit` once filtered.
+ */
+export const agentList = internalQuery({
+	args: {
+		teamId: v.id('teams'),
+		search: v.optional(v.string()),
+		...agentFilters,
+		cursor: v.union(v.string(), v.null()),
+		limit: v.number(),
+	},
+	handler: async (ctx, { teamId, search, cursor, limit, ...filters }) => {
+		let runs: Doc<'runs'>[];
+		let nextCursor: string | null = null;
+		if (search === undefined) {
+			const page = await ctx.db
+				.query('runs')
+				.withIndex('by_team', (q) => q.eq('teamId', teamId))
+				.order('desc')
+				.paginate({ cursor, numItems: Math.min(limit, maxPage) })
+				.catch(() => invalid('Invalid cursor, use `nextCursor` from the previous page.'));
+			runs = page.page;
+			nextCursor = page.isDone ? null : page.continueCursor;
+		} else {
+			const files = await ctx.db
+				.query('runFiles')
+				.withSearchIndex('search_path', (q) => q.search('path', search).eq('teamId', teamId))
+				.take(maxPage);
+			const found = await Promise.all([...new Set(runIdsOf(files))].map((id) => ctx.db.get('runs', id)));
+			runs = found.filter((run): run is Doc<'runs'> => run?.teamId === teamId);
+		}
+		const described = await Promise.all(runs.map((run) => agentRun(ctx.db, run)));
+		return {
+			runs: described
+				.filter((run) => matchesFilters(run, filters))
+				.toSorted((a, b) => (b.start ?? '').localeCompare(a.start ?? '')),
+			nextCursor,
+		};
+	},
+});
+
+function teamRun(db: DatabaseReader, teamId: Id<'teams'>, runId: string) {
+	const id = db.normalizeId('runs', runId);
+	return id ? db.get('runs', id).then((run) => (run?.teamId === teamId ? run : null)) : null;
+}
+
+/** One of the team's runs, throwing a message for the agent when it isn't */
+export const agentGet = internalQuery({
+	args: { teamId: v.id('teams'), runId: v.string() },
+	handler: async (ctx, { teamId, runId }) => {
+		const run = await teamRun(ctx.db, teamId, runId);
+		return run ? agentRun(ctx.db, run) : invalid(`The team has no run \`${runId}\`, see \`run_list\`.`);
+	},
+});
+
+/** One of the team's files, throwing a message for the agent when it isn't */
+export const agentFile = internalQuery({
+	args: { teamId: v.id('teams'), fileId: v.string() },
+	handler: async (ctx, { teamId, fileId }) => {
+		const id = ctx.db.normalizeId('runFiles', fileId);
+		const file = id && (await ctx.db.get('runFiles', id));
+		return file?.teamId === teamId
+			? listedFile(file)
+			: invalid(`The team has no file \`${fileId}\`, see \`file_list\`.`);
+	},
+});

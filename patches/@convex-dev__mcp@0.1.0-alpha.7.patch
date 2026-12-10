@@ -1,0 +1,143 @@
+diff --git a/dist/client/index.d.ts b/dist/client/index.d.ts
+index 6313f048233604302ebb73d47993e3b08f81c1b7..3c3ae66522591ad2a6bf4af97d6342094d6fc36b 100644
+--- a/dist/client/index.d.ts
++++ b/dist/client/index.d.ts
+@@ -1,4 +1,4 @@
+-import type { Auth, GenericActionCtx, GenericDataModel, HttpRouter } from "convex/server";
++import type { Auth, GenericActionCtx, GenericDataModel, GenericMutationCtx, GenericQueryCtx, HttpRouter } from "convex/server";
+ import type { GenericValidator, Infer, ObjectType, PropertyValidators, VString } from "convex/values";
+ import type { ComponentApi } from "../component/_generated/component.js";
+ import type { JSONSchema } from "./schema.js";
+@@ -94,8 +94,18 @@ export type ToolDefinition<Args extends PropertyValidators = PropertyValidators,
+     description: string;
+     /** Convex validators for the arguments; exposed as `inputSchema`. */
+     args?: Args;
++    /**
++     * JSON Schema for the arguments, advertised instead of `args`. The handler gets the arguments unchecked and must
++     * validate them itself.
++     */
++    inputSchema?: JSONSchema;
+     /** Optional validator for the result; exposed as `outputSchema`. */
+     returns?: Returns;
++    /**
++     * JSON Schema for the result's `structuredContent`, advertised instead of `returns`. The handler must return a
++     * matching `callToolResult()` itself.
++     */
++    outputSchema?: JSONSchema;
+     annotations?: ToolAnnotations;
+     /**
+      * OAuth scope required to see and call this tool. Must be one of the
+@@ -166,6 +176,11 @@ export type McpServerOptions<UserId extends string = string> = {
+      * works after sign-in.
+      */
+     describeTools?: boolean;
++    /**
++     * Decides which tools a connection sees and can call in this request, on top of its scopes, ex. to hide tools
++     * that can't work for its account right now. Hidden tools are unknown to it.
++     */
++    toolFilter?: (ctx: ToolCtx, user: McpUser<UserId>) => Promise<(name: string) => boolean>;
+     accessTokenTtlMs?: number;
+     refreshTokenTtlMs?: number;
+     /**
+@@ -250,6 +265,8 @@ export declare class McpServer<UserId extends string = string> {
+     private get capabilities();
+     /** Tools visible to this connection, in definition order (deterministic). */
+     private listTools;
++    private toolFilter;
++    private availableTool;
+     private toolFor;
+     private allowed;
+     private insufficientScope;
+@@ -289,10 +306,8 @@ export declare class McpServer<UserId extends string = string> {
+      * value as `user.userId`. Use a stable ID that cannot collide across
+      * identity providers (e.g. `tokenIdentifier`, or your users table ID).
+      */
+-    api(opts: {
+-        getUserId: (ctx: {
+-            auth: Auth;
+-        }) => Promise<UserId | null>;
++    api<DataModel extends GenericDataModel = GenericDataModel>(opts: {
++        getUserId: (ctx: GenericQueryCtx<DataModel> | GenericMutationCtx<DataModel> | GenericActionCtx<DataModel>) => Promise<UserId | null>;
+     }): {
+         /** Details of a pending request, for the consent page. */
+         getAuthRequest: import("convex/server").RegisteredQuery<"public", {
+diff --git a/dist/client/index.js b/dist/client/index.js
+index da75e52e69fd0f6e3b0c6ef78aa461261d24323b..657e8ecd573784fc6129c29d32f189b8a6518bd3 100644
+--- a/dist/client/index.js
++++ b/dist/client/index.js
+@@ -103,8 +103,12 @@ export class McpServer {
+                     name,
+                     ...(definition.title ? { title: definition.title } : {}),
+                     description: definition.description,
+-                    inputSchema: toJsonSchema(args),
+-                    ...(outputSchema?.type === "object" ? { outputSchema } : {}),
++                    inputSchema: definition.inputSchema ?? toJsonSchema(args),
++                    ...(definition.outputSchema
++                        ? { outputSchema: definition.outputSchema }
++                        : outputSchema?.type === "object"
++                            ? { outputSchema }
++                            : {}),
+                     ...(definition.annotations
+                         ? { annotations: definition.annotations }
+                         : {}),
+@@ -388,13 +392,13 @@ export class McpServer {
+                 });
+             case "tools/list":
+                 return result({
+-                    tools: this.listTools(user),
++                    tools: await this.listTools(ctx, user),
+                     ttlMs: TOOLS_LIST_TTL_MS,
+                     // The list depends on the caller's scopes.
+                     cacheScope: "private",
+                 });
+             case "tools/call": {
+-                const t = this.toolFor(params.name);
++                const t = await this.availableTool(ctx, user, params.name);
+                 if (!t) {
+                     return json(rpcError(id, -32602, `Unknown tool: ${String(params.name)}`), 200);
+                 }
+@@ -464,9 +468,9 @@ export class McpServer {
+             case "ping":
+                 return rpcResult(id, {});
+             case "tools/list":
+-                return rpcResult(id, { tools: this.listTools(user) });
++                return rpcResult(id, { tools: await this.listTools(ctx, user) });
+             case "tools/call": {
+-                const t = this.toolFor(p.name);
++                const t = await this.availableTool(ctx, user, p.name);
+                 if (!t)
+                     return rpcError(id, -32602, `Unknown tool: ${String(p.name)}`);
+                 if (!this.allowed(t, user)) {
+@@ -489,11 +493,20 @@ export class McpServer {
+         return { tools: { listChanged: false } };
+     }
+     /** Tools visible to this connection, in definition order (deterministic). */
+-    listTools(user) {
++    async listTools(ctx, user) {
++        const available = await this.toolFilter(ctx, user);
+         return [...this.tools.values()]
+-            .filter((t) => this.allowed(t, user))
++            .filter((t) => this.allowed(t, user) && available(t.name))
+             .map((t) => t.listing);
+     }
++    /** `options.toolFilter`, which hides tools from a connection for this request */
++    async toolFilter(ctx, user) {
++        return this.options.toolFilter ? await this.options.toolFilter(ctx, user) : () => true;
++    }
++    async availableTool(ctx, user, name) {
++        const t = this.toolFor(name);
++        return t && (await this.toolFilter(ctx, user))(t.name) ? t : undefined;
++    }
+     toolFor(name) {
+         return typeof name === "string" ? this.tools.get(name) : undefined;
+     }
+@@ -507,7 +520,8 @@ export class McpServer {
+     }
+     async callTool(ctx, t, rawArgs, user) {
+         // Validation failures are tool errors so the model can fix its call.
+-        const checked = checkValue(t.args, rawArgs);
++        // A tool with its own `inputSchema` validates its arguments in its handler
++        const checked = t.definition.inputSchema ? { ok: true, value: rawArgs } : checkValue(t.args, rawArgs);
+         if (!checked.ok) {
+             return errorResult(`Invalid arguments: ${checked.error}`);
+         }

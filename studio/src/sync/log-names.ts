@@ -1,5 +1,3 @@
-import type { Entry } from '@/data/data-store';
-
 export type MatchType = 'practice' | 'qualification' | 'elimination';
 
 /** A match run by the field (FMS) */
@@ -99,7 +97,10 @@ const matchTypeNumbers: Record<number, { type: MatchType; letter: string }> = {
 };
 
 /** Read the match a log is from out of its Driver Station data, which is still right after the log is renamed */
-export function readLogMatch(getEntry: (name: string) => Entry | undefined): Match | undefined {
+/** The part of an entry `readLogMatch()` reads, so Cloud can read log names without Studio's data store */
+type MatchInfoEntry = { readonly samples: { valueAt(time: number): unknown } };
+
+export function readLogMatch(getEntry: (name: string) => MatchInfoEntry | undefined): Match | undefined {
 	for (const prefix of matchInfoPrefixes) {
 		const latest = (name: string) => getEntry(prefix + name)?.samples.valueAt(Infinity);
 		const matchType = matchTypeNumbers[Number(latest('MatchType'))];

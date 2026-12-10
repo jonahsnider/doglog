@@ -17,6 +17,7 @@
 		"drizzle-orm": "1.0.0-rc.6",
 		"hono": "4.13.24",
 		"jose": "6.3.1",
+		"loro-crdt": "1.20.0",
 		"uint8array-extras": "1.6.0",
 		"zod": "4.6.7"
 	},

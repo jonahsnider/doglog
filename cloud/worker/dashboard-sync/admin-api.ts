@@ -18,6 +18,26 @@ export const adminApi = {
 		body: z.object({ ...dashboards, before: z.int() }),
 		response: done,
 	},
+	/**
+	 * Run a hosted MCP server's command on the team's Cloud dashboards, see `agent/dashboards.ts`. `issued` is when
+	 * Convex checked the agent's connection under `epoch`, and `dashboardIds` are the team's dashboards.
+	 */
+	agent: {
+		body: z.object({
+			teamId: z.string(),
+			epoch: z.int(),
+			issued: z.number(),
+			dashboardIds: z.array(z.string()),
+			command: z.string(),
+			input: z.unknown(),
+			newDashboardId: z.string().regex(/^[0-9A-Za-z]{16}$/u),
+		}),
+		/** `created` are dashboards to add to the team in Convex, `error` is for the agent */
+		response: z.union([
+			z.object({ result: z.unknown(), created: z.array(z.string()) }),
+			z.object({ error: z.string() }),
+		]),
+	},
 	/** Copy a dashboard's updates from Convex with their seqs, skipping ones already copied */
 	import: {
 		body: z.object({

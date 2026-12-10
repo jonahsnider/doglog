@@ -8,13 +8,16 @@
  * @module
  */
 
+import type * as agents from "../agents.js";
 import type * as apiKeys from "../apiKeys.js";
 import type * as auth from "../auth.js";
 import type * as cloudDashboards from "../cloudDashboards.js";
 import type * as compatibility from "../compatibility.js";
 import type * as crons from "../crons.js";
+import type * as dashboardSync from "../dashboardSync.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
+import type * as mcp from "../mcp.js";
 import type * as pairings from "../pairings.js";
 import type * as presence from "../presence.js";
 import type * as robotProjects from "../robotProjects.js";
@@ -31,13 +34,16 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  agents: typeof agents;
   apiKeys: typeof apiKeys;
   auth: typeof auth;
   cloudDashboards: typeof cloudDashboards;
   compatibility: typeof compatibility;
   crons: typeof crons;
+  dashboardSync: typeof dashboardSync;
   http: typeof http;
   invites: typeof invites;
+  mcp: typeof mcp;
   pairings: typeof pairings;
   presence: typeof presence;
   robotProjects: typeof robotProjects;
@@ -76,6 +82,7 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
+  mcp: import("@convex-dev/mcp/_generated/component.js").ComponentApi<"mcp">;
   authPasskey: import("@convex-dev/auth/components/passkey/_generated/component.js").ComponentApi<"authPasskey">;
   authApple: import("@convex-dev/auth/components/apple/_generated/component.js").ComponentApi<"authApple">;
   authGoogle: import("@convex-dev/auth/components/google/_generated/component.js").ComponentApi<"authGoogle">;

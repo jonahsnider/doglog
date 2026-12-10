@@ -1,4 +1,5 @@
 import { registerCore, sessionIdentity } from '@convex-dev/auth/test';
+import mcpSchema from '../node_modules/@convex-dev/mcp/src/component/schema.ts';
 import { convexTest, type TestConvex } from 'convex-test';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
 import { receiptTtl, ticketTtl } from '../worker/dashboard-sync/protocol';
@@ -23,6 +24,9 @@ function setup() {
 	vi.stubEnv('DASHBOARD_SYNC_SECRET', syncSecret);
 	const t = convexTest(schema, modules);
 	registerCore(t);
+	// Without the component's own `register`, whose source doesn't type-check from here. Members' agent connections are
+	// read and revoked as they leave, which doesn't reach the component's rate limiter.
+	t.registerComponent('mcp', mcpSchema, import.meta.glob('../node_modules/@convex-dev/mcp/src/component/**/*.ts'));
 	return t;
 }
 

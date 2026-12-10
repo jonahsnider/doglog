@@ -2,29 +2,20 @@
 // object that stores each dashboard's updates, see `cloud/worker/durable-objects/dashboard-sync.ts`.
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
-import {
-	pipeline,
-	withBaseUrl,
-	withHeaders,
-	withHttpError,
-	withJsonBody,
-	withJsonResponse,
-	withTimeout,
-} from 'fetch-extras';
-import type { z } from 'zod';
-import { type AdminPath, adminApi } from '../worker/dashboard-sync/admin-api';
 import { signToken, verifyToken } from '../worker/dashboard-sync/tokens';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import {
 	type DatabaseReader,
-	env,
 	internalAction,
+	internalMutation,
+	internalQuery,
 	mutation,
 	type MutationCtx,
 	query,
 	type QueryCtx,
 } from './_generated/server';
+import { callDashboardSync, syncConfig } from './dashboardSync';
 import { getMembership } from './teams';
 
 const maxNotifyAttempts = 8;
@@ -47,11 +38,6 @@ async function getTeamDashboardIds(db: DatabaseReader, teamId: Id<'teams'>) {
 		.withIndex('by_team_and_dashboard', (q) => q.eq('teamId', teamId))
 		.collect();
 	return dashboards.map(({ dashboardId }) => dashboardId);
-}
-
-/** The Worker that stores dashboards, and the secret that signs what Convex vouches for */
-function syncConfig() {
-	return { url: env.DASHBOARD_SYNC_URL, secret: env.DASHBOARD_SYNC_SECRET };
 }
 
 /** A link preview exposes only the team name, without reading dashboard updates or account information. */
@@ -84,6 +70,27 @@ export const list = query({
 			.withIndex('by_team_and_dashboard', (q) => q.eq('teamId', membership.teamId))
 			.collect();
 		return dashboards.map(({ dashboardId }) => ({ dashboardId }));
+	},
+});
+
+/** The team's dashboards, for an agent's command, see `mcp.ts` */
+export const teamDashboardIds = internalQuery({
+	args: { teamId: v.id('teams') },
+	handler: (ctx, { teamId }) => getTeamDashboardIds(ctx.db, teamId),
+});
+
+/** Share dashboards an agent created, unless the team's end-to-end encryption changed since, see `mcp.ts` */
+export const addForAgent = internalMutation({
+	args: { teamId: v.id('teams'), epoch: v.number(), dashboardIds: v.array(v.string()) },
+	handler: async (ctx, { teamId, epoch, dashboardIds }) => {
+		if ((await ctx.db.get('teams', teamId))?.epoch !== epoch) {
+			throw new ConvexError("The team's end-to-end encryption changed. Try again.");
+		}
+		for (const dashboardId of dashboardIds) {
+			if (!(await getDashboard(ctx.db, teamId, dashboardId))) {
+				await ctx.db.insert('cloudDashboards', { teamId, dashboardId });
+			}
+		}
 	},
 });
 
@@ -179,28 +186,6 @@ export async function deleteTeamDashboards(ctx: MutationCtx, teamId: Id<'teams'>
 		await ctx.db.delete('cloudDashboards', dashboard._id);
 	}
 	await notifyDashboards(ctx, teamId, dashboardIds, { type: 'delete', before });
-}
-
-/**
- * Call the dashboard sync Worker, see `cloud/worker/dashboard-sync/admin-api.ts`. Throws when it can't be reached or
- * responds with an error.
- */
-export async function callDashboardSync<P extends AdminPath>(
-	path: P,
-	body: z.input<(typeof adminApi)[P]['body']>,
-): Promise<z.output<(typeof adminApi)[P]['response']>> {
-	const { url, secret } = syncConfig();
-	const { token } = await signToken(secret, 'admin', {});
-	const call = pipeline(
-		fetch,
-		withTimeout(30_000),
-		withBaseUrl(`${url}/dashboard-sync/admin/`),
-		withHeaders({ Authorization: `Bearer ${token}` }),
-		withJsonBody(),
-		withHttpError(),
-		withJsonResponse({ schema: adminApi[path].response }),
-	);
-	return call(path, { method: 'POST', body }) as Promise<z.output<(typeof adminApi)[P]['response']>>;
 }
 
 export const notify = internalAction({

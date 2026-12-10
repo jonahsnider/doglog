@@ -1,4 +1,4 @@
-// Input schemas shared by agent commands, see `@/agent/commands`. Only Zod and other modules without React or the DOM.
+// Input and output schemas shared by agent commands, see `@/agent/commands`. Only Zod and other modules without React or the DOM.
 import * as z from 'zod';
 import { chartCount, themePresets, themes } from '../theme/choices.ts';
 import {
@@ -218,3 +218,53 @@ export function savePath(file: string) {
 }
 
 export const empty = z.strictObject({});
+
+// Outputs. They aren't strict, so parsing a result drops fields they don't list.
+
+const problems = z.array(z.string()).optional().describe('What keeps it from showing what was meant');
+
+const describedBinding = z.object({
+	id: z.string(),
+	entry: z.string(),
+	role: z.string().optional(),
+	color: z.int().optional(),
+	hidden: z.literal(true).optional(),
+	robot: z.string().optional(),
+	connectedFrom: z.array(z.string()).optional().describe('IDs of the bindings lines are drawn from'),
+	problems,
+});
+
+const describedWidget = z.object({
+	type: z.string(),
+	options: z.record(z.string(), z.string()).optional(),
+	bindings: z.array(describedBinding).optional(),
+	problems,
+});
+
+type DescribedLayout =
+	| { kind: 'pane'; id: string; size?: number | undefined; widget: z.output<typeof describedWidget> | null }
+	| { kind: 'split'; id: string; size?: number | undefined; direction: 'row' | 'column'; children: DescribedLayout[] };
+
+const shareOfSplit = z.number().optional().describe("Share of its parent split, left out for the dashboard's root");
+
+const describedLayout: z.ZodType<DescribedLayout> = z.discriminatedUnion('kind', [
+	z.object({ kind: z.literal('pane'), id: z.string(), size: shareOfSplit, widget: describedWidget.nullable() }),
+	z.object({
+		kind: z.literal('split'),
+		id: z.string(),
+		size: shareOfSplit,
+		direction: z.enum(['row', 'column']),
+		get children() {
+			return z.array(describedLayout);
+		},
+	}),
+]);
+
+/** A dashboard as `dashboard_get` returns it */
+export const describedDashboard = z.object({
+	id: z.string(),
+	name: z.string(),
+	locked: z.boolean(),
+	problems,
+	layout: describedLayout,
+});
