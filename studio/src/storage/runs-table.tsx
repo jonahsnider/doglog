@@ -179,7 +179,7 @@ type RunItem = {
 };
 
 /** Rows are about this tall in the compact table, the virtualizer measures the rows it renders */
-const rowHeight = 29;
+const rowHeight = 38;
 
 const isRunRow = (item: RunItem) => item.day === undefined && item.spacer === undefined;
 
@@ -272,6 +272,10 @@ function useWindowedRows(rows: RunItem[], columnCount: number) {
 		initialRect: { width: 0, height: window.innerHeight },
 		useFlushSync: false,
 	});
+	// Rows are laid out in the table's flow, between spacers, so a row that's taller than estimated already moves the rows
+	// below it. Moving the scroll position too, as the virtualizer does for absolutely positioned rows, jumped the page
+	// while scrolling.
+	virtualizer.shouldAdjustScrollPositionOnItemSizeChange = () => false;
 	const virtualRows = virtualizer.getVirtualItems();
 	const before = (virtualRows[0]?.start ?? scrollMargin) - scrollMargin;
 	const after = virtualizer.getTotalSize() - ((virtualRows.at(-1)?.end ?? scrollMargin) - scrollMargin);
