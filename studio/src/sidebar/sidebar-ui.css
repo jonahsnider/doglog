@@ -237,7 +237,7 @@
 	}
 
 	/* Fade without removing their space until the sidebar switches to the rail layout */
-	[data-animation='collapse'] & {
+	:is([data-animation='collapse'], [data-animation='unpeek']) & {
 		opacity: 0 !important;
 	}
 }

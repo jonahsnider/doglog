@@ -61,24 +61,6 @@ export function toggleSidebarCollapsed(animate: boolean): void {
 	}
 }
 
-/**
- * Copies the sidebar's content into the rail under it while it peeks, or refreshes only the selected part. IDs and
- * anchor names are removed so popups don't anchor to the copy.
- */
-export function copyToRail(railCopy: Element, content: Element, selector?: string): void {
-	if (selector === undefined) {
-		railCopy.replaceChildren(content.cloneNode(true));
-	} else {
-		railCopy.querySelector(selector)?.replaceWith(content.querySelector(selector)!.cloneNode(true));
-	}
-	for (const element of railCopy.querySelectorAll('[id]')) {
-		element.removeAttribute('id');
-	}
-	for (const element of railCopy.querySelectorAll<HTMLElement>('[style*="anchor-name"]')) {
-		element.style.removeProperty('anchor-name');
-	}
-}
-
 /** Plays the collapsed sidebar's step for starting to peek over the main area when `shown`, or for stopping */
 export function animateSidebarPeek(shown: boolean): void {
 	playStep(shown ? 'peek' : 'unpeek');

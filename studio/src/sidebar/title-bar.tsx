@@ -97,7 +97,7 @@ export function TitleBar({
 	return (
 		<div
 			{...dragRegion}
-			// Uncovered by the peeking sidebar's edge as it slides, like the rest of it, see `index.css`
+			// Uncovered by the peeking sidebar's edge as it grows, like the rest of it, see `index.css`
 			data-peek-clip={overlay ? undefined : ''}
 			data-title-bar=""
 			data-overlay={overlay ? '' : undefined}

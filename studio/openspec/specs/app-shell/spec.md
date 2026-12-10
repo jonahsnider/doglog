@@ -380,26 +380,26 @@ Outside the phone layout, users SHALL be able to collapse the sidebar to a narro
 
 - **GIVEN** the sidebar is collapsed
 - **WHEN** the user hovers the rail
-- **THEN** the full sidebar slides in over the rail and the dashboard from the window's edge, as an opaque drawer
+- **THEN** the full sidebar grows out of the rail over the dashboard, as an opaque drawer
 - **AND** the drawer's lower edge lines up with the dashboard panes, leaving their gap above the timeline when it is visible, and reaches the window's bottom edge otherwise
 - **AND** the dashboard layout does not change
-- **AND** the rail stays where it is under the drawer
+- **AND** the rail's icons stay where they are as the drawer covers the rail and then grows past it
 - **AND** the rail also peeks when the sidebar collapses under the pointer, even if the pointer stays still
 
 #### Scenario: Stop peeking on pointer exit
 
 - **GIVEN** the sidebar is peeking and the user has no sidebar popup open, isn't renaming a dashboard, and isn't dragging one
 - **WHEN** the pointer leaves the sidebar
-- **THEN** it immediately starts sliding back out past the window's edge, uncovering the rail
-- **AND** the uncovered rail already shows changes made while peeking, like a newly selected page or dashboard
+- **THEN** it immediately starts shrinking back into the rail
+- **AND** the rail shows changes made while peeking, like a newly selected page or dashboard
 
 #### Scenario: Peek with touch
 
 - **GIVEN** the sidebar is collapsed on a tablet
 - **WHEN** the user taps the rail between its buttons
-- **THEN** the full sidebar slides in over the rail like it does on hover
+- **THEN** the full sidebar grows out of the rail like it does on hover
 - **WHEN** the user taps outside the sidebar, or a page or dashboard in it
-- **THEN** it slides back out, and stays out even though the browser still treats the tapped spot as hovered
+- **THEN** it shrinks back into the rail, and stays there even though the browser still treats the tapped spot as hovered
 
 #### Scenario: Remember collapsed state
 

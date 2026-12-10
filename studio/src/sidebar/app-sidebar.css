@@ -1,6 +1,6 @@
 /*
  * The desktop sidebar's frame and its animation steps, see `AppSidebar` and `sidebarAnimationStore`. The steps are set
- * as `data-animation` on the frame, which the sidebar, its surface, the rail's copy, and the title bar follow.
+ * as `data-animation` on the frame, which the sidebar, its surface, and the title bar follow.
  */
 
 /* Reserves the sidebar's space in the layout, so peeking doesn't resize the dashboard */
@@ -108,7 +108,7 @@
 }
 
 [data-sidebar-frame] > [data-sidebar='sidebar'] {
-	/* Peeking slides at full width. `--peek` is animated here so WebKit updates the drawer during the transition. */
+	/* How far peeking has grown it, see `index.css`. `--peek` is animated here so WebKit updates it during the transition. */
 	--peek: 0;
 
 	position: absolute;
@@ -134,7 +134,7 @@
 	:is([data-animation='collapse'], [data-animation='expand']) > & {
 		transition-property: inline-size, box-shadow, --peek;
 	}
-	/* Floats over the rail and the panes while it peeks, sliding in from the window's edge. Its shadow fades as it leaves. */
+	/* Floats over the panes while it peeks, growing out of the rail with its surface. Its shadow fades as it shrinks back. */
 	&[data-peeking] {
 		--peek: 1;
 
@@ -142,12 +142,9 @@
 	}
 	&[data-peeking],
 	[data-animation='unpeek'] > & {
-		translate: calc((var(--peek) - 1) * 100%) 0;
+		inline-size: max(var(--sidebar-width-icon), var(--peek) * var(--sidebar-width));
 	}
-	[data-animation='unpeek'] > & {
-		inline-size: var(--sidebar-width);
-	}
-	/* Kept lined up with the panes above the timeline for the whole slide in and out, without one it reaches the bottom */
+	/* Kept lined up with the panes above the timeline while it peeks, without one it reaches the bottom */
 	[data-app-frame]:has(> [data-timeline-bar]) :is(&[data-peeking], [data-animation='unpeek'] > &) {
 		inset-block-end: 0.375rem;
 
@@ -162,7 +159,11 @@
 	}
 }
 
-/* Its surface while it floats over the rail and the panes, wiped away behind the panes as it expands from there */
+/*
+ * Its surface while it floats over the rail and the panes. While peeking it sweeps in from the window's edge, over the
+ * rail and then past it with the sidebar's edge, so the rail is never part frosted and part opaque. It's wiped away
+ * behind the panes as the sidebar expands from there.
+ */
 [data-sidebar-surface] {
 	position: absolute;
 	inset: 0;
@@ -174,6 +175,9 @@
 	[data-peeking] > &,
 	:is([data-animation='unpeek'], [data-animation='expand']) > [data-sidebar='sidebar'] > & {
 		opacity: 1;
+	}
+	:is([data-animation='peek'], [data-animation='unpeek']) > [data-sidebar='sidebar'] > & {
+		clip-path: inset(0 calc(100% - var(--peek) * var(--sidebar-width)) 0 0);
 	}
 	[data-animation='expand'] > [data-sidebar='sidebar'] > & {
 		clip-path: inset(0 0 0 calc((1 - var(--peek)) * (var(--sidebar-width) + 0.375rem)));
@@ -199,31 +203,13 @@
 	touch-action: pan-y pinch-zoom;
 }
 
-/* The rail as it was when peeking started, under the sidebar while it's out, see `peek()` */
-[data-sidebar='rail-copy'] {
-	position: absolute;
-	inset-block: 0;
-	inset-inline-start: 0;
-	z-index: 10;
-	inline-size: var(--sidebar-width-icon);
-	overflow: hidden;
-	color: var(--color-text-secondary);
-	visibility: hidden;
-	pointer-events: none;
-
-	[data-peeking] ~ &,
-	[data-animation='unpeek'] > & {
-		visibility: visible;
-	}
-}
-
 /*
  * The sidebar toggle beside the macOS traffic lights, then the app's name and Back and Forward when there's room. The
  * top padding lines the buttons up with the pane headers, which are below the dashboard's gap, and keeps the window
  * draggable from its top edge.
  */
 [data-title-bar] {
-	/* Peeking slides the sidebar in and out at its full width, with `--peek` like it, see `index.css` */
+	/* Peeking grows and shrinks it with the sidebar, by `--peek` like it, see `index.css` */
 	--peek: 0;
 
 	position: absolute;

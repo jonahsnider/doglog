@@ -8,7 +8,6 @@ import { SidebarContext, type SidebarContextProps } from '@/sidebar/sidebar-cont
 import { SidebarItems } from '@/sidebar/sidebar-items';
 import {
 	animateSidebarPeek,
-	copyToRail,
 	isCollapsing,
 	sidebarAnimationStore,
 	sidebarCollapsedStore,
@@ -38,11 +37,10 @@ function DesktopAppSidebar() {
 	const router = useRouter();
 	const containerRef = useRef<HTMLDivElement>(null);
 	const contentRef = useRef<HTMLDivElement>(null);
-	const railCopyRef = useRef<HTMLDivElement>(null);
 	const iconOnly = collapsed && !peeking;
 	const animation = useSelector(sidebarAnimationStore);
 	// Collapsing is expanding in reverse: the sidebar keeps its full layout while it shrinks, clipped like when it expands,
-	// and only shows icons once it's done. Peeking ends the same way, but slides out at its full width instead of shrinking.
+	// and only shows icons once it's done. Peeking ends the same way.
 	const iconLayout = iconOnly && !isCollapsing(animation);
 	// Only read to skip the animation's steps when the system reduces motion
 	const reduceMotion = useMotionTransition({ duration: 0.2 }).duration === 0;
@@ -83,12 +81,6 @@ function DesktopAppSidebar() {
 
 	const peek = () => {
 		cancelPeek();
-		// The rail stays put while the sidebar slides over it from the window's edge, so it's copied as it is before the
-		// sidebar switches to its full layout. A peek starting again while the last one slides out keeps the copy it has.
-		const content = contentRef.current!;
-		if (content.parentElement!.dataset['collapsible'] === 'icon') {
-			copyToRail(railCopyRef.current!, content);
-		}
 		setAnimated(true);
 		sidebarPeekingStore.set(true);
 		animateSidebarPeek(true);
@@ -105,9 +97,6 @@ function DesktopAppSidebar() {
 		iconLayout ? peek : undefined,
 	);
 	const unpeek = useEffectEvent(() => {
-		// Refresh the page and dashboard selection under the sliding sidebar. The footer and header
-		// show more while peeking than in the rail, so keep those copies from when peeking started.
-		copyToRail(railCopyRef.current!, contentRef.current!, '[data-sidebar="content"]');
 		sidebarPeekingStore.set(false);
 		animateSidebarPeek(false);
 	});
@@ -216,7 +205,6 @@ function DesktopAppSidebar() {
 						<SidebarItems belowTitleBar expanded={!iconLayout} closing={iconOnly && !iconLayout} onShow={peek} />
 					</div>
 				</div>
-				<div ref={railCopyRef} aria-hidden inert data-sidebar="rail-copy" data-collapsible="icon" />
 			</div>
 		</SidebarContext>
 	);
