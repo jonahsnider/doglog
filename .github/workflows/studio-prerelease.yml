@@ -44,6 +44,24 @@ jobs:
           fi
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
 
+  # Release Please walks hundreds of commits on every run until Studio has a release, which often fails.
+  # Remove this job (and Studio's release-as) after the first Stable release.
+  release-please-tag:
+    name: Mark Dev build for Release Please
+    needs: check
+    if: needs.check.outputs.channel == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Move studio-v0.0.0 to this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/studio-v0.0.0" -f sha="$GITHUB_SHA" -F force=true ||
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/studio-v0.0.0 -f sha="$GITHUB_SHA"
+
   desktop:
     name: Publish Studio prerelease
     needs: check
