@@ -16,6 +16,7 @@ export default defineConfig({
 			'pnpm-lock.yaml',
 			'CHANGELOG.md',
 			'void.lock.json',
+			'void.dev.lock.json',
 			// Formatted with Spotless
 			'/lib/',
 			'/test-project/',

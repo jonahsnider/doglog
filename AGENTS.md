@@ -64,6 +64,7 @@ Use `agent-device` or the Safari WebDriver MCP to test on mobile device simulato
   - Run `pnpm test:convex` and `pnpm check:convex` to run tests and check types
   - Run `pnpm dev:local` as a long-running process to start a local Convex backend for quick testing.
     - It also runs the Worker in `cloud/worker`, with the secret it shares with Convex from the local deployment's environment variables
+  - A cloud dev deployment in `cloud/.env.local` uses a deployed dev Worker instead, run `pnpm deploy:dev-worker` in `cloud` after changing the Worker
 - Cloud's Worker is its own package in `cloud/worker`
   - Run `pnpm test` and `pnpm check` in it, `test` covers the dashboard sync Durable Object
 - Sign in with a passkey, Apple and Google are disabled locally (but dev credentials can be setup if needed)
