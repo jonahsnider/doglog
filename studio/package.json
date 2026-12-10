@@ -34,8 +34,8 @@
 	},
 	"dependencies": {
 		"@astryxdesign/core": "0.7.20",
-		"@aws-sdk/client-s3": "3.1187.0",
-		"@aws-sdk/s3-request-presigner": "3.1187.0",
+		"@aws-sdk/client-s3": "3.1188.0",
+		"@aws-sdk/s3-request-presigner": "3.1188.0",
 		"@codemirror/autocomplete": "6.20.4",
 		"@codemirror/commands": "6.11.2",
 		"@codemirror/language": "6.13.1",
