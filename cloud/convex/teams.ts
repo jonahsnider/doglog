@@ -1,5 +1,6 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
+import { type Source, track } from './analytics';
 import { deleteTeamConnections, disconnectTeamConnections } from './agents';
 import { replaceApiKey } from './apiKeys';
 import { checkReceipts, deleteTeamDashboards, revokeDashboardAccess } from './cloudDashboards';
@@ -135,7 +136,7 @@ export const resetSecret = mutation({
 	},
 });
 
-async function createTeam(ctx: MutationCtx, userId: Id<'users'> | null, rawName: string) {
+async function createTeam(ctx: MutationCtx, userId: Id<'users'> | null, rawName: string, source: Source) {
 	if (!userId || !(await ctx.db.get('users', userId))) {
 		throw new ConvexError('Sign in to create a team.');
 	}
@@ -148,18 +149,19 @@ async function createTeam(ctx: MutationCtx, userId: Id<'users'> | null, rawName:
 	}
 	const teamId = await ctx.db.insert('teams', { name, epoch: 0 });
 	await ctx.db.insert('memberships', { userId, teamId, role: 'admin' });
+	await track(ctx, userId, { event: 'cloud:team_create', team_id: teamId, source });
 	return teamId;
 }
 
 export const create = mutation({
 	args: { name: v.string() },
-	handler: async (ctx, { name }) => createTeam(ctx, await getAuthUserId(ctx), name),
+	handler: async (ctx, { name }) => createTeam(ctx, await getAuthUserId(ctx), name, 'studio'),
 });
 
 /** `create` for an agent acting as `userId`, see the cloud-mcp spec */
 export const agentCreate = internalMutation({
 	args: { userId: v.id('users'), name: v.string() },
-	handler: (ctx, { userId, name }) => createTeam(ctx, userId, name),
+	handler: (ctx, { userId, name }) => createTeam(ctx, userId, name, 'agent'),
 });
 
 export const remove = mutation({

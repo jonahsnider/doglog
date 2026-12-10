@@ -2,6 +2,7 @@ import { vAppleProfile } from '@convex-dev/auth/methods/apple/server';
 import { vGoogleProfile } from '@convex-dev/auth/methods/google/server';
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
+import { track } from './analytics';
 import { components } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx, mutation, type QueryCtx, query } from './_generated/server';
@@ -21,7 +22,11 @@ export const createWithPasskey = internalMutation({
 		method: v.object({ name: v.literal('passkey'), profile: v.object({ displayName: v.optional(v.string()) }) }),
 	},
 	returns: v.id('users'),
-	handler: (ctx, { method }) => ctx.db.insert('users', { displayName: method.profile.displayName }),
+	handler: async (ctx, { method }) => {
+		const userId = await ctx.db.insert('users', { displayName: method.profile.displayName });
+		await track(ctx, userId, { event: 'cloud:account_create', signup_method: 'passkey' });
+		return userId;
+	},
 });
 
 // Called for an identity Apple or Google hasn't signed in before. Returns the account linking it, see `finishLinking`.
@@ -30,7 +35,12 @@ async function createOrLink(ctx: MutationCtx, provider: { apple: true } | { goog
 		.query('oauthLinks')
 		.withIndex('by_finishing', (q) => q.eq('finishing', true))
 		.unique();
-	return link?.userId ?? (await ctx.db.insert('users', provider));
+	if (link) {
+		return link.userId;
+	}
+	const userId = await ctx.db.insert('users', provider);
+	await track(ctx, userId, { event: 'cloud:account_create', signup_method: 'apple' in provider ? 'apple' : 'google' });
+	return userId;
 }
 
 // Cloud doesn't need the email or name Apple shares, so they aren't stored

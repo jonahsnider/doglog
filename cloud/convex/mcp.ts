@@ -164,7 +164,12 @@ function userOf(actor: Actor) {
 }
 
 function applyChanges(ctx: ToolCtx, actor: Actor, changes: Change[]) {
-	return ctx.runMutation(internal.runs.applyForTeam, { teamId: teamOf(actor).id, changes });
+	return ctx.runMutation(internal.runs.applyForTeam, {
+		teamId: teamOf(actor).id,
+		changes,
+		source: 'agent',
+		...(actor.connection === 'account' ? { userId: actor.userId } : {}),
+	});
 }
 
 /** The parts of the team's storage connection a download link needs, see `storageConnection` */

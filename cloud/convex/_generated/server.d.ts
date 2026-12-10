@@ -38,6 +38,8 @@ type Env = {
   readonly AUTH_GOOGLE_CLIENT_SECRET: string;
   readonly DASHBOARD_SYNC_SECRET: string;
   readonly DASHBOARD_SYNC_URL: string;
+  readonly POSTHOG_HOST: string | undefined;
+  readonly POSTHOG_PROJECT_TOKEN: string | undefined;
   readonly STUDIO_ORIGIN: string;
 };
 

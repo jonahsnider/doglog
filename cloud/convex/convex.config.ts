@@ -3,6 +3,7 @@ import authGoogle from '@convex-dev/auth/components/google/convex.config.js';
 import auth from '@convex-dev/auth/convex.config.js';
 import passkey from '@convex-dev/auth/components/passkey/convex.config.js';
 import mcp from '@convex-dev/mcp/convex.config.js';
+import posthog from '@posthog/convex/events-only/convex.config.js';
 import { defineApp } from 'convex/server';
 import { v } from 'convex/values';
 
@@ -20,10 +21,16 @@ const app = defineApp({
 		// `cloudDashboards.ts`
 		DASHBOARD_SYNC_URL: v.string(),
 		DASHBOARD_SYNC_SECRET: v.string(),
+		// Product analytics, see `analytics.ts`. Only production sets the token, so other deployments send nothing.
+		POSTHOG_PROJECT_TOKEN: v.optional(v.string()),
+		POSTHOG_HOST: v.optional(v.string()),
 	},
 });
 
 app.use(auth);
+app.use(posthog, {
+	env: { POSTHOG_PROJECT_TOKEN: app.env.POSTHOG_PROJECT_TOKEN, POSTHOG_HOST: app.env.POSTHOG_HOST },
+});
 // The hosted MCP server's OAuth and connections, see `agents.ts`
 app.use(mcp);
 app.use(passkey);

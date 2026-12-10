@@ -561,13 +561,37 @@ The hosted web app SHALL send reports through a same-origin endpoint that does n
 
 ### Requirement: Web analytics
 
-The hosted web app MAY count page views, recording each page's path, referrer, browser, operating system, device type, country, and load timings. Analytics MUST NOT use cookies or record query strings. The desktop app MUST NOT collect analytics.
+The hosted web app MAY count page views, recording each page's path, referrer, browser, operating system, device type, country, and load timings. Analytics MUST NOT use cookies or record query strings. The desktop app MUST NOT count page views.
 
 #### Scenario: Open a log from a URL
 
 - **GIVEN** a user opens `https://doglog.studio/?log=https://example.com/logs/qual13.wpilog`
 - **WHEN** the page view is counted
 - **THEN** analytics record the path `/` without the log's URL
+
+### Requirement: Cloud analytics
+
+Production Cloud SHALL record an analytics event when an account is created, a team is created or joined, a dashboard is first shared with a team, a team's storage is first connected, and runs are added. Events MUST identify only the opaque account ID, or the team ID when no account made the change, and whether it came from Studio, an agent, or the API. Cloud MUST send them from its servers. Profiles the analytics service keeps for accounts and teams MUST contain only their IDs.
+
+#### Scenario: Create a team
+
+- **GIVEN** a signed-in user named Alex
+- **WHEN** they create a team named Robodogs
+- **THEN** Cloud records a team creation with their account ID and the team's ID
+- **AND** the event includes neither Alex nor Robodogs
+
+#### Scenario: Connect storage
+
+- **GIVEN** a team without end-to-end encryption and a team with it
+- **WHEN** an admin of each connects Cloudflare R2 storage
+- **THEN** Cloud records that the first team connected R2 storage, without its bucket, address, or credentials
+- **AND** records only that the second team connected encrypted storage, since Cloud can't read which kind
+
+#### Scenario: Keep sharing a dashboard
+
+- **GIVEN** a team member shared a dashboard with their team
+- **WHEN** they keep editing it, or a teammate opens it
+- **THEN** Cloud doesn't record another share
 
 ### Requirement: Cloud identity in error reports
 

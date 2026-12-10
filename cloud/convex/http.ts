@@ -250,7 +250,11 @@ const applyChanges = createRoute({
 app.openapi(applyChanges, async (c) => {
 	const { changes } = c.req.valid('json');
 	try {
-		await c.env.runMutation(internal.runs.applyForTeam, { teamId: c.var.teamId, changes: changes as Change[] });
+		await c.env.runMutation(internal.runs.applyForTeam, {
+			teamId: c.var.teamId,
+			changes: changes as Change[],
+			source: 'api',
+		});
 	} catch (error) {
 		if (error instanceof ConvexError) {
 			return c.json(validationError(String(error.data)), 400);

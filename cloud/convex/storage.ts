@@ -1,5 +1,7 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
+import { type Source, track } from './analytics';
+import { storageConnection } from '../../studio/src/agent/cloud-commands.ts';
 import type { Doc, Id } from './_generated/dataModel';
 import {
 	type DatabaseReader,
@@ -81,11 +83,25 @@ export const get = query({
 	},
 });
 
+/** The provider of a connection Cloud can read, for analytics */
+function storageProvider(stored: StoredConnection) {
+	if (!('connection' in stored)) {
+		return undefined;
+	}
+	try {
+		const connection = storageConnection.parse(JSON.parse(stored.connection));
+		return connection.kind === 's3' ? connection.provider : 'sftp';
+	} catch {
+		return undefined;
+	}
+}
+
 async function saveConnection(
 	ctx: MutationCtx,
 	caller: { membership: Doc<'memberships'>; team: Doc<'teams'> } | null,
 	epoch: number,
 	stored: StoredConnection,
+	source: Source,
 ) {
 	if (caller?.membership.role !== 'admin') {
 		throw new ConvexError('Only team admins can change the team’s storage.');
@@ -102,6 +118,13 @@ async function saveConnection(
 		await replaceApiKey(ctx, team._id);
 	} else {
 		await ctx.db.insert('storageConnections', { teamId: team._id, ...stored });
+		await track(ctx, caller.membership.userId, {
+			event: 'cloud:storage_connect',
+			team_id: team._id,
+			source,
+			is_encrypted: !('connection' in stored),
+			storage_provider: storageProvider(stored),
+		});
 	}
 }
 
@@ -115,7 +138,7 @@ async function removeConnection(ctx: MutationCtx, caller: { membership: Doc<'mem
 /** Set up or replace the team's storage connection. Admins only. */
 export const save = mutation({
 	args: { epoch: v.number(), stored: vConnection },
-	handler: async (ctx, { epoch, stored }) => saveConnection(ctx, await getCaller(ctx), epoch, stored),
+	handler: async (ctx, { epoch, stored }) => saveConnection(ctx, await getCaller(ctx), epoch, stored, 'studio'),
 });
 
 /** Disconnect the team's storage, which doesn't change anything in the storage or the team's runs. Admins only. */
@@ -139,7 +162,7 @@ export const agentSave = internalMutation({
 		if (caller && caller.team.secretCheck !== undefined) {
 			throw new ConvexError('The team uses end-to-end encryption, so only Studio can change its storage connection.');
 		}
-		await saveConnection(ctx, caller, caller?.team.epoch ?? 0, { connection });
+		await saveConnection(ctx, caller, caller?.team.epoch ?? 0, { connection }, 'agent');
 	},
 });
 

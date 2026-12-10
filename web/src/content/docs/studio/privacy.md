@@ -10,7 +10,7 @@ head:
       content: noindex
 ---
 
-_Effective December 2, 2026_
+_Effective December 10, 2026_
 
 This policy covers DogLog Studio ("Studio"): the web app at [doglog.studio](https://doglog.studio), the desktop apps, the Android app, and DogLog Cloud ("Cloud"), Studio's optional service for sharing dashboards with a team.
 Jonah Snider develops Studio.
@@ -75,7 +75,26 @@ The web and Android apps count page views with Cloudflare Web Analytics.
 For each page view, it records the page's path, the referring site, your browser, operating system, device type, and country, and how long the page took to load.
 A shared dashboard link's path includes the dashboard's ID.
 Web Analytics doesn't use cookies or record anything after the `?` in a page's address, such as the URL of a log you open.
-The desktop apps don't send analytics.
+The desktop apps don't count page views.
+
+## Cloud analytics
+
+Cloud records an event in PostHog when you create an account, create or join a team, share a dashboard with your team, connect your team's log storage, or add runs, so we can see how teams use Cloud.
+Each event contains your account ID, when it happened, and your team's ID if you're on a team.
+Events also record whether the change came from Studio, an agent, or your team's own tools through Cloud's API.
+Runs added through the API record your team's ID instead of an account ID.
+
+Some events record a little more:
+
+- **Creating an account:** whether you used a passkey, Apple, or Google.
+- **Connecting storage:** whether the team uses end-to-end encryption. Without it, also the kind of storage, such as Cloudflare R2 or SFTP.
+- **Adding runs:** how many runs were added.
+
+Events never contain your display name, team name, dashboards, storage addresses, bucket names, credentials, or the names of your logs.
+Cloud sends them from its own servers, so PostHog doesn't receive your IP address or location.
+
+So we can count accounts and teams, PostHog keeps a profile for each account and team that sends events.
+A profile contains only the account or team ID.
 
 ## Service providers
 
@@ -84,6 +103,7 @@ These providers process data only to run Studio:
 - [Convex](https://www.convex.dev/legal/privacy): Cloud's database and sign-in
 - [Cloudflare](https://www.cloudflare.com/privacypolicy): the web app, link previews, desktop updates, and web analytics
 - [Sentry](https://sentry.io/privacy): error reports from Studio and Cloud
+- [PostHog](https://posthog.com/privacy): Cloud analytics
 - [Apple](https://www.apple.com/legal/privacy) and [Google](https://policies.google.com/privacy): Sign in with Apple and Sign in with Google
 - [YouTube](https://policies.google.com/privacy): YouTube videos added to a dashboard, only when a video loads
 
@@ -106,6 +126,8 @@ To delete your account, follow [How to delete your DogLog Cloud account](/studio
 
 Sentry deletes error reports after 30 days.
 Cloudflare deletes web analytics after six months.
+PostHog deletes Cloud analytics events after two years, including events from deleted accounts.
+It keeps account and team profiles after you delete them, but their IDs no longer match anything in Cloud.
 Data on your device stays until you remove it, such as by uninstalling Studio or clearing your browser's site data.
 
 ## Children

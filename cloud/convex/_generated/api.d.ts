@@ -9,6 +9,7 @@
  */
 
 import type * as agents from "../agents.js";
+import type * as analytics from "../analytics.js";
 import type * as apiKeys from "../apiKeys.js";
 import type * as auth from "../auth.js";
 import type * as cloudDashboards from "../cloudDashboards.js";
@@ -35,6 +36,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   agents: typeof agents;
+  analytics: typeof analytics;
   apiKeys: typeof apiKeys;
   auth: typeof auth;
   cloudDashboards: typeof cloudDashboards;
@@ -82,6 +84,7 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
+  posthog: import("@posthog/convex/events-only/_generated/component.js").ComponentApi<"posthog">;
   mcp: import("@convex-dev/mcp/_generated/component.js").ComponentApi<"mcp">;
   authPasskey: import("@convex-dev/auth/components/passkey/_generated/component.js").ComponentApi<"authPasskey">;
   authApple: import("@convex-dev/auth/components/apple/_generated/component.js").ComponentApi<"authApple">;

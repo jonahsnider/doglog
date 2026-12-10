@@ -4,6 +4,7 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { type PaginationResult, paginationOptsValidator } from 'convex/server';
 import { ConvexError, type Infer, v } from 'convex/values';
+import { type Source, track } from './analytics';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import {
@@ -191,7 +192,13 @@ async function getFile(db: DatabaseReader, teamId: Id<'teams'>, ref: FileRef) {
 }
 
 /** The run a reference names, made when it's a key no run has yet. `null` for an ID that isn't the team's. */
-async function resolveRun(ctx: MutationCtx, teamId: Id<'teams'>, ref: RunRef): Promise<Id<'runs'> | null> {
+/** The run `ref` names, adding it to `created` when its key is new */
+async function resolveRun(
+	ctx: MutationCtx,
+	teamId: Id<'teams'>,
+	ref: RunRef,
+	created: Set<Id<'runs'>>,
+): Promise<Id<'runs'> | null> {
 	if ('id' in ref) {
 		const run = await ctx.db.get('runs', ref.id);
 		return run?.teamId === teamId ? run._id : null;
@@ -201,7 +208,12 @@ async function resolveRun(ctx: MutationCtx, teamId: Id<'teams'>, ref: RunRef): P
 		.query('runs')
 		.withIndex('by_team_and_key', (q) => q.eq('teamId', teamId).eq('key', ref.key))
 		.first();
-	return existing?._id ?? ctx.db.insert('runs', { teamId, key: ref.key, ...stamp(ctx) });
+	if (existing) {
+		return existing._id;
+	}
+	const runId = await ctx.db.insert('runs', { teamId, key: ref.key, ...stamp(ctx) });
+	created.add(runId);
+	return runId;
 }
 
 async function setDetails(ctx: MutationCtx, runId: Id<'runs'>, value: Infer<typeof details>) {
@@ -214,8 +226,16 @@ async function setDetails(ctx: MutationCtx, runId: Id<'runs'>, value: Infer<type
 const videoFields = ({ camera, offset, youtube }: { camera?: string; offset?: number; youtube?: string }) =>
 	Object.fromEntries(Object.entries({ camera, offset, youtube }).filter(([, value]) => value !== undefined));
 
-/** Apply changes to a team's runs in order. Changes to files or runs that are gone do nothing. */
-export async function applyChanges(ctx: MutationCtx, teamId: Id<'teams'>, changes: readonly Change[]): Promise<void> {
+/**
+ * Apply changes to a team's runs in order. Changes to files or runs that are gone do nothing. `by` is who made them, for
+ * analytics: the account, or the team when no account did.
+ */
+export async function applyChanges(
+	ctx: MutationCtx,
+	teamId: Id<'teams'>,
+	changes: readonly Change[],
+	by: { source: Source; distinctId: Id<'users'> | Id<'teams'> },
+): Promise<void> {
 	if (changes.length > maxChanges) {
 		invalid(`Send at most ${maxChanges} changes at once.`);
 	}
@@ -225,10 +245,11 @@ export async function applyChanges(ctx: MutationCtx, teamId: Id<'teams'>, change
 	const now = Date.now();
 	/** Runs that may have lost their last file */
 	const touched = new Set<Id<'runs'>>();
+	const created = new Set<Id<'runs'>>();
 	for (const item of changes) {
 		switch (item.type) {
 			case 'add': {
-				const runId = item.run ? await resolveRun(ctx, teamId, item.run) : undefined;
+				const runId = item.run ? await resolveRun(ctx, teamId, item.run, created) : undefined;
 				const existing = item.path === undefined ? null : await fileAt(ctx.db, teamId, item.path);
 				if (existing) {
 					if (existing.runId !== undefined && runId && runId !== existing.runId) {
@@ -267,7 +288,7 @@ export async function applyChanges(ctx: MutationCtx, teamId: Id<'teams'>, change
 				break;
 			}
 			case 'details': {
-				const runId = await resolveRun(ctx, teamId, item.run);
+				const runId = await resolveRun(ctx, teamId, item.run, created);
 				if (runId) {
 					await setDetails(ctx, runId, item.details);
 				}
@@ -286,7 +307,7 @@ export async function applyChanges(ctx: MutationCtx, teamId: Id<'teams'>, change
 						touched.add(replaced.runId);
 					}
 				}
-				const runId = item.run ? await resolveRun(ctx, teamId, item.run) : undefined;
+				const runId = item.run ? await resolveRun(ctx, teamId, item.run, created) : undefined;
 				if (runId && file.runId && runId !== file.runId) {
 					touched.add(file.runId);
 				}
@@ -301,7 +322,7 @@ export async function applyChanges(ctx: MutationCtx, teamId: Id<'teams'>, change
 			}
 			case 'assign': {
 				const file = await getFile(ctx.db, teamId, item.file);
-				const runId = file ? await resolveRun(ctx, teamId, item.run) : null;
+				const runId = file ? await resolveRun(ctx, teamId, item.run, created) : null;
 				if (file && runId && runId !== file.runId) {
 					if (file.runId) {
 						touched.add(file.runId);
@@ -353,6 +374,14 @@ export async function applyChanges(ctx: MutationCtx, teamId: Id<'teams'>, change
 		if (run) {
 			await deleteRunDoc(ctx, run);
 		}
+	}
+	if (created.size > 0) {
+		await track(ctx, by.distinctId, {
+			event: 'cloud:run_add',
+			team_id: teamId,
+			source: by.source,
+			run_count: created.size,
+		});
 	}
 }
 
@@ -566,11 +595,12 @@ export const forgetDeletions = internalMutation({
 export const apply = mutation({
 	args: { changes: v.array(change) },
 	handler: async (ctx, { changes }) => {
-		const teamId = await getCallerTeam(ctx);
-		if (!teamId) {
+		const userId = await getAuthUserId(ctx);
+		const membership = userId ? await getMembership(ctx.db, userId) : null;
+		if (!membership) {
 			throw new ConvexError('You’re not on a team.');
 		}
-		await applyChanges(ctx, teamId, changes);
+		await applyChanges(ctx, membership.teamId, changes, { source: 'studio', distinctId: membership.userId });
 	},
 });
 
@@ -600,9 +630,16 @@ export const listForTeam = internalQuery({
 	},
 });
 
+/** `apply` for an agent or the API. `userId` is the account an agent acts as, without one for a team connection. */
 export const applyForTeam = internalMutation({
-	args: { teamId: v.id('teams'), changes: v.array(change) },
-	handler: (ctx, { teamId, changes }) => applyChanges(ctx, teamId, changes),
+	args: {
+		teamId: v.id('teams'),
+		changes: v.array(change),
+		source: v.union(v.literal('agent'), v.literal('api')),
+		userId: v.optional(v.id('users')),
+	},
+	handler: (ctx, { teamId, changes, source, userId }) =>
+		applyChanges(ctx, teamId, changes, { source, distinctId: userId ?? teamId }),
 });
 
 /** Delete a team's runs, when the team is deleted */

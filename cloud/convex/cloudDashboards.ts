@@ -2,6 +2,7 @@
 // object that stores each dashboard's updates, see `cloud/worker/durable-objects/dashboard-sync.ts`.
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
+import { track } from './analytics';
 import { signToken, verifyToken } from '../worker/dashboard-sync/tokens';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
@@ -122,6 +123,7 @@ export const connect = mutation({
 		// The dashboard's row only changes when it's shared or deleted, so `list` doesn't rerun for every edit
 		if (!(await getDashboard(ctx.db, team._id, dashboardId))) {
 			await ctx.db.insert('cloudDashboards', { teamId: team._id, dashboardId });
+			await track(ctx, membership.userId, { event: 'cloud:dashboard_share', team_id: team._id, source: 'studio' });
 		}
 		const { url, secret } = syncConfig();
 		const { token: ticket, expires } = await signToken(secret, 'ticket', {

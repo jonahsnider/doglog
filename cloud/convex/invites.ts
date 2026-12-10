@@ -1,5 +1,6 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
+import { type Source, track } from './analytics';
 import type { Doc, Id } from './_generated/dataModel';
 import {
 	type DatabaseReader,
@@ -62,7 +63,7 @@ async function revokeInvite(ctx: MutationCtx, admin: Doc<'memberships'> | null) 
 }
 
 // Joins right away, the team secret travels in the link's fragment with end-to-end encryption, see the team-secret spec
-async function acceptInvite(ctx: MutationCtx, userId: Id<'users'> | null, token: string) {
+async function acceptInvite(ctx: MutationCtx, userId: Id<'users'> | null, token: string, source: Source) {
 	if (!userId || !(await ctx.db.get('users', userId))) {
 		throw new ConvexError('Sign in to accept a team invite.');
 	}
@@ -74,6 +75,7 @@ async function acceptInvite(ctx: MutationCtx, userId: Id<'users'> | null, token:
 		throw new ConvexError('This team invite is no longer valid.');
 	}
 	await ctx.db.insert('memberships', { userId, teamId: team._id, role: 'member' });
+	await track(ctx, userId, { event: 'cloud:team_join', team_id: team._id, source });
 	return team._id;
 }
 
@@ -90,7 +92,7 @@ export const revoke = mutation({
 export const accept = mutation({
 	args: { token: v.string() },
 	handler: async (ctx, { token }) => {
-		await acceptInvite(ctx, await getAuthUserId(ctx), token);
+		await acceptInvite(ctx, await getAuthUserId(ctx), token, 'studio');
 	},
 });
 
@@ -127,7 +129,7 @@ export const agentRevoke = internalMutation({
 
 export const agentAccept = internalMutation({
 	args: { userId: v.id('users'), token: v.string() },
-	handler: (ctx, { userId, token }) => acceptInvite(ctx, userId, token),
+	handler: (ctx, { userId, token }) => acceptInvite(ctx, userId, token, 'agent'),
 });
 
 // Stub for Studio installs from before team secrets, which crash without it and so can't update. Remove soon.
