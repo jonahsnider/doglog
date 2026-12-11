@@ -47,6 +47,9 @@ function showError(error: unknown): void {
 /** Runs the project's simulation, its `build.gradle` already set up or agreed to, and connects the live session to it */
 export async function launchSimulator(project: SimulatorProject): Promise<void> {
 	gradleChangesStore.set(undefined);
+	if (!STUDIO_DESKTOP) {
+		return;
+	}
 	try {
 		await invoke('start_simulator', { path: project.path });
 	} catch (error) {
@@ -61,6 +64,9 @@ export async function launchSimulator(project: SimulatorProject): Promise<void> 
 
 /** Starts the project's simulation, asking first when its `build.gradle` needs changes */
 export async function startSimulator(project: SimulatorProject): Promise<void> {
+	if (!STUDIO_DESKTOP) {
+		return;
+	}
 	let changes: string[];
 	try {
 		changes = await invoke<string[]>('simulator_gradle_changes', { path: project.path });
@@ -110,13 +116,18 @@ export function runStartSimulator(): void {
 }
 
 export function stopSimulator(): void {
-	void invoke('stop_simulator');
+	if (STUDIO_DESKTOP) {
+		void invoke('stop_simulator');
+	}
 }
 
 type Exited = { path: string; stopped: boolean; success: boolean; output: string[] };
 
 /** Follows the simulation Studio runs, which any window can start or stop */
 export async function watchSimulator(): Promise<void> {
+	if (!STUDIO_DESKTOP) {
+		return;
+	}
 	watchRobotProjects();
 	await listen<string>('simulator-started', ({ payload }) => runningSimulatorStore.set(payload));
 	await listen<Exited>('simulator-exited', ({ payload }) => {
