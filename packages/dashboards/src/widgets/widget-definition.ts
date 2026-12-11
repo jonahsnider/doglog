@@ -11,6 +11,8 @@ export type RoleOption = {
 	readonly id: string;
 	/** Shown in the legend's role picker, ex. `Ghost` */
 	readonly label: string;
+	/** Only offered as an explicit pick, even when other bindings have taken all the usual roles. */
+	readonly manualOnly?: boolean;
 };
 
 /** Which visible source an entry is from, see the widgets spec's several sources */

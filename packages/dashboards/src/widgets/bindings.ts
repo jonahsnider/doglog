@@ -438,7 +438,7 @@ export function resolveBindings<E extends EntryInfo>(
 			picked ?? (entry && roles.length > 0 ? type.inferRole?.(roles, withRoles, entry) : undefined);
 		const others = taken.get(binding.name)!;
 		if (role === undefined && roles.length > 0) {
-			role = roles.find((option) => !others.has(option.id)) ?? roles[0]!;
+			role = roles.find((option) => !option.manualOnly && !others.has(option.id)) ?? roles[0]!;
 		}
 		if (role !== undefined) {
 			others.add(role.id);

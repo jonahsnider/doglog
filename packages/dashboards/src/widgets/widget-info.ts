@@ -19,6 +19,15 @@ const valueKinds: readonly BindableKind[] = [
 
 type Role = { readonly id: string; readonly label: string };
 
+export const gamePieceRoles = {
+	fuel: { id: 'fuel', label: 'Fuel' },
+	coral: { id: 'coral', label: 'Coral' },
+	algae: { id: 'algae', label: 'Algae' },
+	note: { id: 'note', label: 'Note' },
+	cone: { id: 'cone', label: 'Cone' },
+	cube: { id: 'cube', label: 'Cube' },
+} as const satisfies Record<string, Role>;
+
 /** The roles bindings can take in each widget, see `WidgetType.roles`. IDs are saved in dashboards, don't change them. */
 export const widgetRoles = {
 	graph: {
@@ -41,6 +50,7 @@ export const widgetRoles = {
 		ghost: { id: 'ghost', label: 'Ghost' },
 		robot: { id: 'robot', label: 'Robot' },
 		camera: { id: 'camera', label: 'Camera' },
+		...gamePieceRoles,
 		// Only drawn in 3D, on a robot, like the robot widget's roles
 		parts: { id: 'parts', label: 'Parts' },
 		side: { id: 'side', label: 'XZ plane' },
@@ -294,7 +304,7 @@ export const widgetInfos = [
 		id: 'field',
 		name: 'Field',
 		description:
-			"The FRC field, seen from above or in 3D (the `view` option, `2d` or `3d`). Pose2d and Pose3d can be a `robot`, `ghost` (ex. a setpoint), or `point`; the first pose is the robot and later ones ghosts. Translations are a `point`. Pose and translation arrays are `points` or a `path` (inferred from names like `path` or `trajectory`). Rectangle2d and Ellipse2d (and arrays of them) are a `shape`. A single robot, ghost, or point can be connected to another binding to draw lines from it, ex. from the robot to the AprilTags it sees. In 3D, a Pose3d[] can place a robot project's `parts` (inferred from names containing `component`), a Pose3d can move one part (`part:` and the part's name), as can a number (or a Rotation2d for an angle) for a part with an axis in its config, and Mechanism2d entries are drawn on a robot's `side` (XZ, the default), `front` (YZ), or `top` (XY) plane; connect them from a robot or ghost to attach them to it, or they're drawn on the only robot. Each robot and ghost binding can pick its `robot`, as in the robot widget's option, defaulting to the first robot's. The `view` option is inferred as 3D when a parts or mechanism binding is bound. The `season` option is the year of the field drawn (`2023` onward), inferred from the year the source is from, and the newest season when that's unknown or has no field. The `coordinates` option is `blue-wall` (WPILib 2026, origin at the blue alliance wall) or `center` (WPILib 2027, origin at the center with +X toward blue), inferred from the WPILib version the robot published. The `orientation` option supports landscape (`blue-left`, `red-left`) and portrait (`blue-top`, `red-top`), and defaults to putting +X on the right, in 3D the camera starts turned the same way. The `stagedGamePieces` option (`shown` or `hidden`) draws the game pieces staged at the start of a match in 3D. In 3D, the `fieldBorder` option (`solid` or `see-through`) makes the guardrails and alliance walls mostly clear, and the `fov` option is the camera's vertical field of view in degrees (`30` to `90`, default `45`).",
+			"The FRC field, seen from above or in 3D (the `view` option, `2d` or `3d`). Pose2d and Pose3d can be a `robot`, `ghost` (ex. a setpoint), or `point`; the first pose is the robot and later ones ghosts. Translations are a `point`. Pose and translation arrays are `points` or a `path` (inferred from names like `path` or `trajectory`). Any pose or translation, including arrays, can also draw a game piece (`fuel`, `coral`, `algae`, `note`, `cone`, or `cube`). Rectangle2d and Ellipse2d (and arrays of them) are a `shape`. A single robot, ghost, point, or game piece can be connected to another binding to draw lines from it, ex. from the robot to the AprilTags it sees. In 3D, a Pose3d[] can place a robot project's `parts` (inferred from names containing `component`), a Pose3d can move one part (`part:` and the part's name), as can a number (or a Rotation2d for an angle) for a part with an axis in its config, and Mechanism2d entries are drawn on a robot's `side` (XZ, the default), `front` (YZ), or `top` (XY) plane; connect them from a robot or ghost to attach them to it, or they're drawn on the only robot. Each robot and ghost binding can pick its `robot`, as in the robot widget's option, defaulting to the first robot's. The `view` option is inferred as 3D when a parts or mechanism binding is bound. The `season` option is the year of the field drawn (`2023` onward), inferred from the year the source is from, and the newest season when that's unknown or has no field. The `coordinates` option is `blue-wall` (WPILib 2026, origin at the blue alliance wall) or `center` (WPILib 2027, origin at the center with +X toward blue), inferred from the WPILib version the robot published. The `orientation` option supports landscape (`blue-left`, `red-left`) and portrait (`blue-top`, `red-top`), and defaults to putting +X on the right, in 3D the camera starts turned the same way. The `stagedGamePieces` option (`shown` or `hidden`) draws the game pieces staged at the start of a match in both views. In 3D, the `fieldBorder` option (`solid` or `see-through`) makes the guardrails and alliance walls mostly clear, and the `fov` option is the camera's vertical field of view in degrees (`30` to `90`, default `45`).",
 		accepts: ['struct', 'struct[]', 'mechanism2d', 'number'],
 		roles: Object.values(widgetRoles.field),
 		options: Object.values(widgetOptions.field),

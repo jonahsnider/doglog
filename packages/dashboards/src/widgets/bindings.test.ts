@@ -221,6 +221,12 @@ test('the first pose on the field is a robot and later ones are ghosts', () => {
 	).toEqual(['points', 'robot', 'ghost']);
 });
 
+test('binding a translation twice never infers a game piece', () => {
+	const entry = { name: '/target', type: 'struct:Translation2d', kind: 'struct', metadata: {} } as const;
+	const bindings = ['a', 'b'].map((id) => ({ id, name: entry.name }));
+	expect(resolveBindings(field, bindings, () => entry).map((binding) => binding.role?.id)).toEqual(['point', 'point']);
+});
+
 test('only single positions are drawn from', () => {
 	const tags = resolveField(
 		{ id: 'p', name: '/pose' },

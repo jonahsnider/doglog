@@ -44,6 +44,29 @@ The field widget SHALL offer these roles, the inferred one first: single poses a
 - **WHEN** the user binds `/Auto/ShootingZone`, a `Rectangle2d` entry
 - **THEN** it is drawn as a shape
 
+### Requirement: Logged game pieces
+
+For poses and translations (including arrays), both role menus SHALL offer the field season's pieces and the current selection. Both views SHALL draw one piece per position at field scale in its own color, independent of staged pieces. In 3D, 2D positions place pieces on the carpet and 3D positions locate their centers. Poses rotate pieces by yaw in 2D and full rotation in 3D. By default Coral lies along X, Notes lie flat, and Cones stand upright.
+
+#### Scenario: Changing the field season
+
+- **GIVEN** a binding shown as Coral on the 2025 field
+- **WHEN** the user switches to the 2026 field
+- **THEN** the binding still draws Coral and offers Fuel alongside it
+- **AND** after choosing Fuel, the only game piece offered is Fuel
+
+#### Scenario: Tracking fuel in flight
+
+- **GIVEN** a field with staged pieces hidden
+- **WHEN** the user chooses Fuel for a `Translation3d[]` entry
+- **THEN** the field shows a ball at each logged position, including its height in 3D
+- **AND** an empty array clears those balls
+
+#### Scenario: Coral on the carpet
+
+- **WHEN** the user chooses Coral for a `Pose2d` entry
+- **THEN** the pipe lies on the carpet along the pose's heading
+
 ### Requirement: 3D roles
 
 Single `Pose3d` entries SHALL also offer a Camera role, and [part roles](../widget-robot/spec.md#requirement-part-roles) for the widget's robots' parts. `Pose3d` arrays SHALL offer a parts role, inferred instead of points or a path when the last part of their name contains "component" (ignoring case). Mechanisms SHALL offer the robot widget's plane roles, XZ plane first. Cameras, parts, and mechanisms MUST only be drawn in 3D, and the legend MUST mark them "3D only" in 2D.

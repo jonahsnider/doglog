@@ -26,6 +26,7 @@ import { PaneLayoutButtons } from '@/panes/pane-layout-buttons';
 import { layoutMenuItems } from '@/panes/split-menu';
 import { PaneDropIndicator } from '@/panes/pane-drop-indicator';
 import { WidgetView } from '@/panes/widget-view';
+import { fieldRoleChoices } from '@/widgets/field/game-pieces';
 import { useBindingSources } from '@/widgets/source-entries';
 import { useRobotParts } from '@/three/robot-parts-store';
 import { shortcuts } from '@/commands/commands';
@@ -145,18 +146,21 @@ export function PaneView({
 	const robotParts = useRobotParts();
 	const savedBindings = useMemo(() => widgetBindings(widget, robotParts), [widget, robotParts]);
 	const sources = useBindingSources(savedBindings);
-	const bindings = useMemo(
-		() => (type ? resolveWidgetBindings(type, widget, savedBindings, () => undefined, sources, robotParts) : []),
-		[sources, type, savedBindings, widget, robotParts],
-	);
+	const { bindings, options } = useMemo(() => {
+		const resolved = type
+			? resolveWidgetBindings(type, widget, savedBindings, () => undefined, sources, robotParts)
+			: [];
+		const values = type ? optionValues(type, widget, resolved, mobile) : {};
+		const choices =
+			type?.id === 'field'
+				? resolved.map((binding) => ({ ...binding, roles: fieldRoleChoices(binding, values['season']) }))
+				: resolved;
+		return { bindings: choices, options: values };
+	}, [sources, type, savedBindings, widget, robotParts, mobile]);
 	/** The bindings when the menu opened, so the ones removed from it stay listed and can be restored */
 	const [menuBindings, setMenuBindings] = useState<Binding[]>();
 	const onMenuOpenChange = (open: boolean) => setMenuBindings(open ? restorableBindings(widget, bindings) : undefined);
 	const header = usePaneSwipeArea();
-	const options = useMemo(
-		() => (type ? optionValues(type, widget, bindings, mobile) : {}),
-		[type, widget, bindings, mobile],
-	);
 	const { dragRef, isDragging, dropRef, isDropTarget } = usePaneDrag(dashboardId, pane, movable);
 	const exporting = useVideoExport() !== undefined;
 	const setWidget = (newType: WidgetType) =>

@@ -1,10 +1,11 @@
+import { gamePieces } from '@doglog/dashboards/widgets/field/roles';
+import { GamePieces, Connections, Markers, Path, Robot, Shapes } from '@/widgets/field/shapes';
 import type { ReactNode } from 'react';
 import type { Entry } from '@/data/data-store';
 import type { Value } from '@/data/samples';
 import { readPose } from '@/widgets/field/data';
 import { fieldRobot } from '@/widgets/field/robots';
 import { bindingColor } from '@/widgets/series-color';
-import { Connections, Markers, Path, Robot, Shapes } from '@/widgets/field/shapes';
 import { widgetRoles } from '@doglog/dashboards/widgets/widget-info';
 import type { RoleOption } from '@doglog/dashboards/widgets/widget-definition';
 import type { FieldRoleId } from '@doglog/dashboards/widgets/field/roles';
@@ -22,6 +23,10 @@ const field = widgetRoles.field;
 const roles = [
 	{ ...field.shape, draw: (value, color) => <Shapes values={items(value)} color={color} /> },
 	{ ...field.path, draw: (value, color) => <Path poses={poses(value)} color={color} /> },
+	...gamePieces.map((piece) => ({
+		...field[piece],
+		draw: (value: Value) => <GamePieces poses={poses(value)} piece={piece} />,
+	})),
 	{ ...field.points, draw: points },
 	{ ...field.point, draw: points },
 	{
@@ -35,10 +40,16 @@ const roles = [
 ] as const satisfies readonly (RoleOption & { draw: Draw })[];
 
 /** Every layer, later ones are drawn on top. Connections are drawn from the bindings connected to another, not by a role. */
-const drawOrder = ['shape', 'path', 'connections', 'points', 'point', 'ghost', 'robot'] as const satisfies readonly (
-	| FieldRoleId
-	| 'connections'
-)[];
+const drawOrder = [
+	'shape',
+	'path',
+	'connections',
+	...gamePieces,
+	'points',
+	'point',
+	'ghost',
+	'robot',
+] as const satisfies readonly (FieldRoleId | 'connections')[];
 
 /**
  * Every binding's drawing at the cursor in draw order, with lines from the bindings connected to it. Earlier bindings

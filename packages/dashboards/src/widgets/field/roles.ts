@@ -2,7 +2,7 @@ import type { EntryInfo } from '../../data/entry-kind.ts';
 import type { PartEntry } from '../../three/robot-parts.ts';
 import { inferPartRole, partOf, partRoleOptions, partRoles, partsMovedBy } from '../config-bindings.ts';
 import type { Connects, RoleOption, WidgetBinding } from '../widget-definition.ts';
-import { widgetRoles } from '../widget-info.ts';
+import { gamePieceRoles, widgetRoles } from '../widget-info.ts';
 
 const field = widgetRoles.field;
 
@@ -17,13 +17,18 @@ export const isAttachedRole = (id: string | undefined) =>
 /** Whether a role is only drawn in 3D */
 export const is3dRole = (id: string | undefined) => id === 'camera' || isAttachedRole(id);
 
-const pose: readonly FieldRoleId[] = ['robot', 'ghost', 'point'];
-const pose3d: readonly FieldRoleId[] = [...pose, 'camera'];
-const translation: readonly FieldRoleId[] = ['point'];
-const poseArray: readonly FieldRoleId[] = ['points', 'path'];
-const pose3dArray: readonly FieldRoleId[] = ['points', 'path', 'parts'];
+export type GamePiece = keyof typeof gamePieceRoles;
+export const gamePieces = Object.values(gamePieceRoles).map(({ id }) => id);
+export const isGamePiece = (role: string | undefined): role is GamePiece =>
+	role !== undefined && Object.hasOwn(gamePieceRoles, role);
+
+const pose: readonly FieldRoleId[] = ['robot', 'ghost', 'point', ...gamePieces];
+const pose3d: readonly FieldRoleId[] = ['robot', 'ghost', 'point', 'camera', ...gamePieces];
+const translation: readonly FieldRoleId[] = ['point', ...gamePieces];
+const poseArray: readonly FieldRoleId[] = ['points', 'path', ...gamePieces];
+const pose3dArray: readonly FieldRoleId[] = ['points', 'path', 'parts', ...gamePieces];
 const mechanism: readonly FieldRoleId[] = ['side', 'front', 'top'];
-const translationArray: readonly FieldRoleId[] = ['path', 'points'];
+const translationArray: readonly FieldRoleId[] = ['path', 'points', ...gamePieces];
 const shape: readonly FieldRoleId[] = ['shape'];
 
 /** Roles each type can take, the inferred one first */
@@ -56,7 +61,7 @@ export function fieldRoles(entry: EntryInfo, parts: readonly PartEntry[] = []): 
 	if (inferred !== undefined) {
 		ids = [inferred, ...ids.filter((id) => id !== inferred)];
 	}
-	const options = ids.map((id) => ({ id, label: field[id].label }));
+	const options = ids.map((id) => ({ id, label: field[id].label, manualOnly: isGamePiece(id) }));
 	if (entry.type === 'struct:Pose3d') {
 		return [...options, ...partRoleOptions(parts)];
 	}
@@ -94,5 +99,8 @@ const connects: Partial<Record<string, Connects>> = {
  * mechanisms are attached to robots and ghosts
  */
 export function fieldConnects(binding: WidgetBinding): Connects | undefined {
+	if (isGamePiece(binding.role?.id)) {
+		return binding.entry?.type.endsWith('[]') ? 'many' : 'single';
+	}
 	return partOf(binding.role?.id) === undefined ? binding.role && connects[binding.role.id] : 'attached';
 }

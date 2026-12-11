@@ -1,5 +1,7 @@
 // Poses on the field in 3D, in field meters (+X toward red, +Y left from the blue driver stations, +Z up, from WPILib
 // 2026's origin at the blue alliance wall)
+import { isGamePiece } from '@doglog/dashboards/widgets/field/roles';
+import { pieces } from '@/widgets/field/game-pieces';
 import { Matrix4, Vector3 } from 'three';
 import { numberField, structField } from '@/data/struct-fields';
 import type { Value } from '@/data/samples';
@@ -25,16 +27,21 @@ export const items = (value: Value): readonly unknown[] => (Array.isArray(value)
  * A pose's or translation's matrix in field meters: Pose3d as logged, Pose2d and translations turned by their heading,
  * if any, at the height of Translation3d
  */
-export function fieldPoseMatrix(value: unknown): Matrix4 {
+export function fieldPoseMatrix(value: unknown, role?: string): Matrix4 {
 	const matrix = poseMatrix(value);
 	if (matrix) {
 		return matrix;
 	}
 	const translation = structField(value, 'translation') ?? value;
 	const rotation = structField(value, 'rotation');
+	// A 2D position puts the piece on the carpet. A logged Z is always its center, even at zero.
+	const height =
+		isGamePiece(role) && structField(translation, 'z') === undefined
+			? pieces[role].height / 2
+			: numberField(translation, 'z');
 	return new Matrix4()
 		.makeRotationZ(rotation === undefined ? 0 : numberField(rotation, 'value'))
-		.setPosition(numberField(translation, 'x'), numberField(translation, 'y'), numberField(translation, 'z'));
+		.setPosition(numberField(translation, 'x'), numberField(translation, 'y'), height);
 }
 
 export const isPose = (value: unknown) => structField(value, 'rotation') !== undefined;
@@ -46,7 +53,7 @@ export function robotPosition(value: Value, coordinates: FieldCoordinates, size:
 
 /** Where a drawing's lines start and end: a point's center, or about the center of a robot */
 export function anchor(value: unknown, role: string | undefined): Vector3 {
-	const matrix = fieldPoseMatrix(value);
+	const matrix = fieldPoseMatrix(value, role);
 	const height = role === 'robot' || role === 'ghost' ? robotCenterHeight : 0;
 	const position = new Vector3(0, 0, height).applyMatrix4(matrix);
 	return lifted(position);

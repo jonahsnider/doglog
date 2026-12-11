@@ -1,4 +1,6 @@
 // Poses drawn on the field's 3D scene, see `@/three/field-poses`
+import { isGamePiece } from '@doglog/dashboards/widgets/field/roles';
+import { GamePieces } from '@/three/game-pieces';
 import { Line } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
 import type { ReactNode } from 'react';
@@ -156,6 +158,8 @@ function FieldDrawing({
 				color={color}
 			/>
 		);
+	} else if (isGamePiece(role)) {
+		drawing = <GamePieces value={value} piece={role} />;
 	} else if (role === 'point' || role === 'points') {
 		drawing = <FieldPoints value={value} color={color} cssOutline={bindingColor(binding, bindingIndex, 'outline')} />;
 	} else if (role === 'path') {

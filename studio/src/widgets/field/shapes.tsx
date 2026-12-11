@@ -1,4 +1,6 @@
 // SVG shapes for the field widget, drawn in field meters with +Y up
+import type { GamePiece } from '@doglog/dashboards/widgets/field/roles';
+import { pieces } from '@/widgets/field/game-pieces';
 import { useRobotDimensions } from '@/three/robot-projects';
 import { type Pose, readShape } from '@/widgets/field/data';
 import { pointMarker, strokeWidth, toDegrees } from '@/widgets/field/geometry';
@@ -124,5 +126,36 @@ export function Connections({ from, poses, color }: { from: Pose; poses: Pose[];
 			strokeWidth={strokeWidth}
 			strokeLinecap="round"
 		/>
+	);
+}
+
+export function GamePieces({ poses, piece }: { poses: Pose[]; piece: GamePiece }) {
+	const model = pieces[piece];
+	let shape;
+	if (piece === 'note') {
+		shape = <circle r={pieces.note.radius} stroke={model.color} strokeWidth={2 * pieces.note.tube} fill="none" />;
+	} else if (piece === 'coral') {
+		const { length, radius } = pieces.coral;
+		shape = <rect x={-length / 2} y={-radius} width={length} height={radius * 2} />;
+	} else if ('width' in model) {
+		const { width } = model;
+		shape = (
+			<>
+				<rect x={-width / 2} y={-width / 2} width={width} height={width} rx={0.015} />
+				{piece === 'cone' && <circle r={0.08} />}
+			</>
+		);
+	} else {
+		shape = <circle r={model.radius} />;
+	}
+	return (
+		<g fill={model.color} stroke="#0005" strokeWidth={0.008}>
+			{poses.map(({ x, y, heading }, index) => (
+				// oxlint-disable-next-line react/no-array-index-key -- Array items don't have IDs
+				<g key={index} transform={`translate(${x} ${y}) rotate(${toDegrees(heading ?? 0)})`}>
+					{shape}
+				</g>
+			))}
+		</g>
 	);
 }
