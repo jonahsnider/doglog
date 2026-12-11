@@ -203,7 +203,8 @@ class NativeUiPlugin: Plugin, UITabBarDelegate, ASWebAuthenticationPresentationC
         sheet.popoverPresentationController?.sourceRect = self.rect(anchor, in: view)
       } else if view.traitCollection.userInterfaceIdiom == .pad {
         sheet.popoverPresentationController?.sourceView = view
-        sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+        sheet.popoverPresentationController?.sourceRect = CGRect(
+          x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
         sheet.popoverPresentationController?.permittedArrowDirections = []
       }
       viewController.present(sheet, animated: true)
