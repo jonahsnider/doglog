@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Merged over Info.plist, whose icon is the macOS one -->
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
+	<!-- Lists Studio's Documents folder, where log sync saves logs, in Files -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<!-- Logs opened from Files stay where they are instead of being copied into Documents -->
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<!-- Robots, and storage on the local network, don't have HTTPS -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

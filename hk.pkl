@@ -33,6 +33,18 @@ local checks = new Mapping<String, Step> {
     glob = List("**/*.rs", "**/Cargo.toml", "Cargo.lock")
     check = "cargo clippy --workspace --all-targets -- -D warnings"
   }
+  // Lints the iOS-only Rust and compiles the Swift plugin, so it needs Xcode. The hook's Git variables are unset since
+  // they point the Swift package manager's own Git checkouts at this repository.
+  ["studio:clippy-ios"] {
+    dir = "studio/src-tauri"
+    glob = List("**/*.rs", "**/Cargo.toml", "Cargo.lock", "native-ui/ios/**/*")
+    step_condition = "exec_ok('xcrun --sdk iphoneos --show-sdk-path')"
+    check = "unset $(git rev-parse --local-env-vars) && cargo clippy --workspace --all-targets --target aarch64-apple-ios -- -D warnings"
+  }
+  ["swift-format"] {
+    glob = "**/*.swift"
+    check = "swift format lint --strict --parallel {{files}}"
+  }
   ["studio:openspec"] {
     dir = "studio"
     glob = "openspec/**/*"

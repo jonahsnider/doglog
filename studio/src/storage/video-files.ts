@@ -16,7 +16,7 @@ async function localUrl(video: LocalVideoFile): Promise<{ url: string; release: 
 		const url = URL.createObjectURL(video.file);
 		return { url, release: () => URL.revokeObjectURL(url) };
 	}
-	if (!STUDIO_DESKTOP) {
+	if (!STUDIO_NATIVE) {
 		throw new StorageError('Choose the video file again to upload it.');
 	}
 	await invoke('allow_video', { path: video.localPath });

@@ -6,5 +6,5 @@
  * separately, so code only the full app uses is left out of it, and the dev server checks the page's path instead.
  */
 export const embedded = import.meta.env.DEV
-	? !STUDIO_DESKTOP && typeof location !== 'undefined' && location.pathname.replace(/\/$/u, '') === '/embed'
+	? !STUDIO_NATIVE && typeof location !== 'undefined' && location.pathname.replace(/\/$/u, '') === '/embed'
 	: STUDIO_EMBED;

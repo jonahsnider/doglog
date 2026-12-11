@@ -23,7 +23,7 @@ export function filesFromPaths(paths: readonly string[]): Promise<ChosenFile[]> 
 
 /** Let the user choose files to upload. Call this during a click, since browsers only open the picker then. */
 export async function chooseFiles(): Promise<ChosenFile[]> {
-	if (STUDIO_DESKTOP) {
+	if (STUDIO_NATIVE) {
 		const picked = await openDialog({ multiple: true });
 		return picked === null ? [] : filesFromPaths(picked);
 	}

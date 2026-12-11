@@ -84,17 +84,20 @@ function DownloadSettingsForm() {
 					<Text type="code" color="secondary" maxLines={1}>
 						{folderPath ?? ''}
 					</Text>
-					<HStack gap={2}>
-						<Button label="Change" size="sm" onClick={() => void changeFolder()} />
-						{folder !== null && (
-							<Button
-								label="Use default"
-								variant="ghost"
-								size="sm"
-								onClick={() => updateSyncSettings({ folder: null })}
-							/>
-						)}
-					</HStack>
+					{/* iOS only gives Studio its own folder, see the log-sync spec */}
+					{!STUDIO_IOS && (
+						<HStack gap={2}>
+							<Button label="Change" size="sm" onClick={() => void changeFolder()} />
+							{folder !== null && (
+								<Button
+									label="Use default"
+									variant="ghost"
+									size="sm"
+									onClick={() => updateSyncSettings({ folder: null })}
+								/>
+							)}
+						</HStack>
+					)}
 				</VStack>
 			</Field>
 

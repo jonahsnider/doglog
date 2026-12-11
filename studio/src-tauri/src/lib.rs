@@ -1,27 +1,35 @@
+#[cfg(desktop)]
 mod agent;
 #[cfg(target_os = "macos")]
 mod app_menu;
 mod camera_stream;
 #[cfg(any(target_os = "macos", windows))]
 mod capture;
+#[cfg(desktop)]
 mod cli;
 mod cloud_sign_in;
+#[cfg(target_os = "ios")]
+mod ios_files;
 mod live_export;
 mod log_url;
 #[cfg(desktop)]
 mod mcp_install;
 mod new_window;
+#[cfg(desktop)]
 mod recent_logs;
+#[cfg(desktop)]
 mod relaunch;
 #[cfg(desktop)]
 mod simulator;
 mod storage_sftp;
 mod sync;
+#[cfg(desktop)]
 mod updater;
 #[cfg(any(target_os = "macos", windows))]
 mod video;
 #[cfg(target_os = "macos")]
 mod window_backdrop;
+#[cfg(desktop)]
 mod window_state;
 
 use liblzma::bufread::XzDecoder;
@@ -32,7 +40,6 @@ use std::{
     collections::HashMap,
     fs::File,
     io::{BufRead, BufReader, Read, Seek, SeekFrom, Write},
-    ops::ControlFlow,
     path::{Component, Path, PathBuf},
     process::ExitCode,
     sync::Mutex,
@@ -117,19 +124,29 @@ fn take_opened_log(window: WebviewWindow, opened_log: State<OpenedLog>) -> Optio
 #[derive(Default)]
 struct OpenedLink(Mutex<HashMap<String, String>>);
 
-/// Handle a `doglog://` deep link the OS asked Studio to open
+/// Handle a `doglog://` deep link the OS asked Studio to open, or on iOS a link to Studio's website
 fn handle_deep_link(app: &AppHandle, url: &tauri::Url) {
+    // iOS opens the website's pages that the app handles in the app, see `apple-app-site-association`
+    if url.scheme() == "https" && url.host_str() == Some("doglog.studio") {
+        if url.path() == "/open" {
+            let target_url = url
+                .query_pairs()
+                .find(|(key, _)| key == "url")
+                .map(|(_, value)| value.into_owned())
+                .unwrap_or_default();
+            open_log_url_deep_link(app, target_url);
+        } else {
+            open_link(app, url.path().to_owned());
+        }
+        return;
+    }
     if url.scheme() != "doglog" {
         return;
     }
     match url.host_str() {
         Some(host @ ("shared" | "runs" | "logs")) => {
             // Still percent-encoded, the frontend's routes decode it
-            let page = format!("/{host}{}", url.path());
-            let label = new_window::last_focused(app);
-            app.state::<OpenedLink>().0.lock().unwrap().insert(label.clone(), page);
-            // Before the frontend is listening this is dropped, it takes the link when it starts instead
-            let _ = app.emit_to(label, "link-opened", ());
+            open_link(app, format!("/{host}{}", url.path()));
         }
         Some("sign-in") => cloud_sign_in::forward_link(app, url),
         Some("open") => {
@@ -142,6 +159,14 @@ fn handle_deep_link(app: &AppHandle, url: &tauri::Url) {
         }
         _ => {}
     }
+}
+
+/// Show `page`, ex. `/logs/2027/CAPH/Q18`, in the last-focused window
+fn open_link(app: &AppHandle, page: String) {
+    let label = new_window::last_focused(app);
+    app.state::<OpenedLink>().0.lock().unwrap().insert(label.clone(), page);
+    // Before the frontend is listening this is dropped, it takes the link when it starts instead
+    let _ = app.emit_to(label, "link-opened", ());
 }
 
 /// Reuse the last-focused window when it has no log and no live session; otherwise open a new window for the URL log
@@ -160,13 +185,19 @@ fn open_log_url_deep_link(app: &AppHandle, url: String) {
 
     if can_reuse {
         set_opened_log(app, &label, OpenedLogTarget::Url(url));
+        #[cfg(desktop)]
         if let Some(window) = app.get_webview_window(&label) {
             let _ = window.unminimize();
             let _ = window.set_focus();
         }
     } else {
+        // Mobile apps have one window, which adds the log as another source
+        #[cfg(mobile)]
+        set_opened_log(app, &label, OpenedLogTarget::Url(url));
         // On macOS the deep-link callback holds Tauri's plugin lock, which creating a webview also needs.
+        #[cfg(desktop)]
         let app = app.clone();
+        #[cfg(desktop)]
         tauri::async_runtime::spawn(async move {
             if let Err(error) = new_window::create(&app, Some(OpenedLogTarget::Url(url))) {
                 log::error!("Couldn't open a window: {error}");
@@ -181,6 +212,7 @@ fn take_opened_link(window: WebviewWindow, opened_link: State<OpenedLink>) -> Op
 }
 
 /// Open a window for a Studio that was started while this one is running, which passed on its arguments and quit
+#[cfg(desktop)]
 fn open_started_window(app: &AppHandle, args: Vec<String>, cwd: String) {
     let arg = args.into_iter().nth(1);
     // The deep link plugin opens `doglog://` links
@@ -362,22 +394,32 @@ fn allow_video(app: AppHandle, path: PathBuf) -> Result<(), String> {
 }
 
 fn handle_run_event(app: &AppHandle, event: RunEvent) {
+    #[cfg(desktop)]
     if let RunEvent::Exit = event {
         agent::window::close_all(app);
-        #[cfg(desktop)]
         simulator::stop_on_exit(app);
     }
 
-    // macOS sends opened files as an event, both on launch and while running
-    #[cfg(target_os = "macos")]
+    // macOS and iOS send opened files as an event, both on launch and while running
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     if let RunEvent::Opened { urls } = event
-        && let Some(path) = urls.into_iter().filter_map(|url| url.to_file_path().ok()).next_back()
+        && let Some(url) = urls.into_iter().rfind(|url| url.scheme() == "file")
+        && let Ok(path) = url.to_file_path()
     {
+        // Files from other apps stay in their folders, which iOS only lets Studio read once it asks
+        #[cfg(target_os = "ios")]
+        ios_files::start_accessing(&url);
         set_opened_log(app, &new_window::last_focused(app), OpenedLogTarget::Path(path));
     }
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// iOS and Android start the app here, they have no exit code to return
+#[cfg(mobile)]
+#[tauri::mobile_entry_point]
+fn mobile_main() {
+    let _ = run();
+}
+
 pub fn run() -> ExitCode {
     let mut context = tauri::generate_context!();
 
@@ -426,22 +468,30 @@ pub fn run() -> ExitCode {
         )
     });
     // Before Tauri starts, so terminal commands like `--help` and `doglog mcp` don't open a window
+    #[cfg(desktop)]
     let log = match cli::parse_args(context.package_info().version.to_string()) {
-        ControlFlow::Continue(log) => log,
-        ControlFlow::Break(code) => return code,
+        std::ops::ControlFlow::Continue(log) => log,
+        std::ops::ControlFlow::Break(code) => return code,
     };
+    #[cfg(mobile)]
+    let log: Option<OpenedLogTarget> = None;
 
     let builder = tauri::Builder::default();
     // Windows opened later, ex. from the `doglog` command, open in this process, so all windows share a connection to the
     // robot. Development builds are left out, so they can run alongside an installed Studio, which has the same
     // identifier.
+    #[cfg(desktop)]
     let builder = if cfg!(debug_assertions) {
         builder
     } else {
         builder.plugin(tauri_plugin_single_instance::init(open_started_window))
     };
     #[cfg(desktop)]
-    let builder = builder.manage(simulator::Simulator::default());
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(window_state::plugin())
+        .manage(agent::window::AgentWindows::default())
+        .manage(simulator::Simulator::default());
     #[cfg(target_os = "macos")]
     let builder = builder
         .menu(app_menu::build)
@@ -468,6 +518,9 @@ pub fn run() -> ExitCode {
             .build(),
     );
 
+    #[cfg(target_os = "ios")]
+    let builder = builder.plugin(tauri_plugin_native_ui::init());
+
     builder
         .plugin(tauri_plugin_fs::init())
         // After the file system plugin, keeps access to the sync folder the user picked after Studio restarts
@@ -476,10 +529,8 @@ pub fn run() -> ExitCode {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(cloud_sign_in::plugin())
-        .plugin(window_state::plugin())
         .manage(OpenedLog::default())
         .manage(WindowHasSource::default())
         .manage(OpenedLink::default())
@@ -490,10 +541,10 @@ pub fn run() -> ExitCode {
         .manage(sync::SyncLock::default())
         .manage(storage_sftp::SftpServers::default())
         .manage(storage_sftp::SftpUploads::default())
-        .manage(agent::window::AgentWindows::default())
         .manage(new_window::LastFocused::default())
         .on_window_event(|window, event| match event {
             WindowEvent::Focused(focused) => {
+                #[cfg(desktop)]
                 agent::window::set_focused(window, *focused);
                 #[cfg(target_os = "macos")]
                 window_backdrop::set_active(window, *focused);
@@ -505,6 +556,7 @@ pub fn run() -> ExitCode {
             }
             WindowEvent::Destroyed => {
                 let app = window.app_handle();
+                #[cfg(desktop)]
                 agent::window::close(app, window.label());
                 #[cfg(target_os = "macos")]
                 {
@@ -524,8 +576,8 @@ pub fn run() -> ExitCode {
         .invoke_handler(tauri::generate_handler![
             take_opened_log,
             cloud_sign_in::native_passkeys,
-            #[cfg(target_os = "macos")]
-            cloud_sign_in::macos::native_passkey,
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            cloud_sign_in::apple::native_passkey,
             set_window_has_source,
             #[cfg(target_os = "macos")]
             app_menu::update_app_menu,
@@ -560,14 +612,23 @@ pub fn run() -> ExitCode {
             #[cfg(any(target_os = "macos", windows))]
             video::cancel_video,
             live_export::save_live_export,
+            #[cfg(desktop)]
             new_window::new_window,
+            #[cfg(desktop)]
             new_window::new_source_window,
+            #[cfg(desktop)]
             recent_logs::note_recent_log,
+            #[cfg(desktop)]
             recent_logs::clear_recent_logs,
+            #[cfg(desktop)]
             relaunch::relaunch,
+            #[cfg(desktop)]
             updater::check_release_channel,
+            #[cfg(desktop)]
             updater::download_update,
+            #[cfg(desktop)]
             updater::install_update,
+            #[cfg(desktop)]
             window_state::reveal_window,
             #[cfg(target_os = "macos")]
             window_backdrop::set_window_backdrop,
@@ -585,7 +646,9 @@ pub fn run() -> ExitCode {
             storage_sftp::sftp_remove,
             storage_sftp::sftp_rename,
             storage_sftp::sftp_mkdir,
+            #[cfg(desktop)]
             agent::window::agent_listen,
+            #[cfg(desktop)]
             agent::window::agent_respond,
             #[cfg(target_os = "macos")]
             cli::cli_status,
@@ -615,7 +678,9 @@ pub fn run() -> ExitCode {
                 )?;
             }
 
+            #[cfg(desktop)]
             let main_window = app.get_webview_window("main").unwrap();
+            #[cfg(desktop)]
             window_state::restore(&main_window, true);
             #[cfg(target_os = "macos")]
             window_backdrop::install(&main_window);

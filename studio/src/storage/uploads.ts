@@ -237,7 +237,7 @@ async function addLog(upload: Upload, run: RunRef | undefined): Promise<void> {
 		try {
 			const contents = upload.file
 				? await upload.file.arrayBuffer()
-				: STUDIO_DESKTOP
+				: STUDIO_NATIVE
 					? await invoke<ArrayBuffer>('read_log', { path: upload.localPath })
 					: undefined;
 			if (contents !== undefined) {
@@ -272,7 +272,7 @@ async function uploadOnce(): Promise<number> {
 	}
 	const uploads = [
 		...addedUploads(),
-		...(STUDIO_DESKTOP ? await syncedLogUploads(folderStore.get(), plannedStore.get(), listing) : []),
+		...(STUDIO_NATIVE ? await syncedLogUploads(folderStore.get(), plannedStore.get(), listing) : []),
 	];
 	if (!syncSettingsStore.get().uploadsEnabled) {
 		statusStore.set({ type: 'paused', waiting: uploads.length });
@@ -369,7 +369,7 @@ export async function runUploads(): Promise<void> {
 	webUploadsStore.subscribe(() => wake());
 	folderStore.subscribe(() => wake());
 
-	if (!STUDIO_DESKTOP) {
+	if (!STUDIO_NATIVE) {
 		await uploadLoop();
 		return;
 	}

@@ -140,7 +140,7 @@ export function cantReachModels(): string | undefined {
 	if (storage === null) {
 		return "Cloud robots' models need your team's storage";
 	}
-	return STUDIO_DESKTOP || reachableFromWeb(storage.connection)
+	return STUDIO_NATIVE || reachableFromWeb(storage.connection)
 		? undefined
 		: "Your team's storage needs the desktop app to load Cloud robots' models";
 }

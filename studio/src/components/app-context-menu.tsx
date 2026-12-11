@@ -21,6 +21,9 @@ import { useEventListener } from 'usehooks-ts';
 import { Shortcut } from '@/components/shortcut';
 import { TooltipLabel } from '@/components/tooltip-label';
 import { useMobileLayout } from '@/lib/mobile-layout';
+import { showMenuNatively } from '@/ios/native-menu';
+import { anchorOf } from '@/ios/native-ui';
+import { useLongPress } from '@astryxdesign/core/hooks';
 
 export type MenuAction = {
 	label: string;
@@ -213,7 +216,10 @@ const styles = stylex.create({
 		outlineStyle: { default: 'none', ':focus-visible': focusVars['--focus-outline-style'] },
 		outlineWidth: focusVars['--focus-outline-width'],
 		outlineColor: focusVars['--focus-outline-color'],
-		boxShadow: { default: null, ':is([aria-checked=true])': `inset 0 0 0 2px ${colorVars['--color-text-primary']}` },
+		boxShadow: {
+			default: null,
+			':is([aria-checked=true])': `inset 0 0 0 2px ${colorVars['--color-text-primary']}`,
+		},
 		cursor: 'pointer',
 	},
 	fill: (color: string) => ({
@@ -327,20 +333,7 @@ function allowBrowserMenu() {
 	);
 }
 
-/**
- * A right-click (or long-press) menu for `children`, which are wrapped in an element that has `data-menu-open` while
- * it's open. `triggerXstyle` lays out that element, ex. filling the parent. Right-clicking it again while it's open
- * shows the browser's menu.
- */
-export function AppContextMenu({
-	items,
-	children,
-	label = 'Context menu',
-	disabled = false,
-	inline = false,
-	triggerXstyle,
-	onOpenChange,
-}: {
+type ContextMenuProps = {
 	/** Or a function of the right-clicked element, for menus that depend on what's under the pointer */
 	items: readonly MenuEntry[] | ((target: Element, point?: MenuPoint) => readonly MenuEntry[]);
 	children: ReactNode;
@@ -351,7 +344,18 @@ export function AppContextMenu({
 	inline?: boolean;
 	triggerXstyle?: StyleXStyles | StyleXStyles[];
 	onOpenChange?: (open: boolean) => void;
-}) {
+};
+
+/** The web's context menu, see `AppContextMenu` */
+function WebContextMenu({
+	items,
+	children,
+	label = 'Context menu',
+	disabled = false,
+	inline = false,
+	triggerXstyle,
+	onOpenChange,
+}: ContextMenuProps) {
 	const [origin, setOrigin] = useState<{ target: Element; point: MenuPoint | undefined }>();
 	const [open, setOpen] = useState(false);
 	const remember = (event: React.MouseEvent | React.TouchEvent) => {
@@ -391,21 +395,7 @@ export function AppContextMenu({
 	);
 }
 
-/**
- * The same actions as a context menu, from an ellipsis button. `triggerXstyle` styles the button, which has
- * `aria-expanded` while the menu is open.
- */
-export function AppActionMenu({
-	items,
-	label,
-	accessibleLabel = label,
-	triggerXstyle,
-	isFocusable = true,
-	finalFocus,
-	deferred = false,
-	onOpenChange,
-	...menu
-}: {
+type ActionMenuProps = {
 	items: (trigger: Element) => readonly MenuEntry[];
 	/** Shown in the button's tooltip */
 	label: string;
@@ -423,7 +413,20 @@ export function AppActionMenu({
 	 */
 	deferred?: boolean;
 	onOpenChange?: (open: boolean) => void;
-} & Pick<ComponentProps<typeof DropdownMenu>, 'header' | 'menuWidth'>) {
+} & Pick<ComponentProps<typeof DropdownMenu>, 'header' | 'menuWidth'>;
+
+/** The web's ellipsis button menu, see `AppActionMenu` */
+function WebActionMenu({
+	items,
+	label,
+	accessibleLabel = label,
+	triggerXstyle,
+	isFocusable = true,
+	finalFocus,
+	deferred = false,
+	onOpenChange,
+	...menu
+}: ActionMenuProps) {
 	const trigger = useRef<HTMLElement>(null);
 	/** The button, while the menu is open */
 	const [openFrom, setOpenFrom] = useState<HTMLElement>();
@@ -508,3 +511,124 @@ export function AppActionMenu({
 		</DropdownMenu>
 	);
 }
+
+const nativeStyles = stylex.create({
+	trigger: { position: 'relative', WebkitTouchCallout: 'none' },
+});
+
+/**
+ * The iOS app's context menu, an iOS menu from a long press or a right-click. Its trigger has `data-menu-open` while
+ * it's open, like the web one.
+ */
+function NativeContextMenu({
+	items,
+	children,
+	label = 'Context menu',
+	disabled = false,
+	inline = false,
+	triggerXstyle,
+	onOpenChange,
+}: ContextMenuProps) {
+	const [open, setOpen] = useState(false);
+	const trigger = useRef<HTMLElement>(null);
+	const pressed = useRef<Element>(null);
+	const show = (target: Element, point: MenuPoint) => {
+		const entries = typeof items === 'function' ? items(target, point) : items;
+		if (open || entries.length === 0) {
+			return;
+		}
+		setOpen(true);
+		onOpenChange?.(true);
+		void showMenuNatively(entries, {
+			x: point.clientX,
+			y: point.clientY,
+			width: 1,
+			height: 1,
+		}).finally(() => {
+			setOpen(false);
+			onOpenChange?.(false);
+		});
+	};
+	const longPress = useLongPress({
+		disabled,
+		onLongPress: ({ x, y }) => show(pressed.current ?? trigger.current!, { clientX: x, clientY: y }),
+	});
+	const Trigger = inline ? 'span' : 'div';
+	return (
+		<Trigger
+			ref={(element: HTMLElement | null) => {
+				trigger.current = element;
+			}}
+			aria-label={label}
+			data-context-menu=""
+			data-menu-open={open ? '' : undefined}
+			{...stylex.props(nativeStyles.trigger, triggerXstyle)}
+			{...longPress}
+			onTouchStart={(event) => {
+				pressed.current = event.target instanceof Element ? event.target : null;
+				longPress.onTouchStart(event);
+			}}
+			// A pointer's right-click on iPad
+			onContextMenu={(event) => {
+				if (disabled) {
+					return;
+				}
+				event.preventDefault();
+				if (event.target instanceof Element) {
+					show(event.target, event);
+				}
+			}}
+		>
+			{children}
+		</Trigger>
+	);
+}
+
+/** The iOS app's ellipsis button, which shows an iOS menu */
+function NativeActionMenu({
+	items,
+	label,
+	accessibleLabel = label,
+	triggerXstyle,
+	isFocusable = true,
+	onOpenChange,
+}: ActionMenuProps) {
+	const [open, setOpen] = useState(false);
+	return (
+		<IconButton
+			label={accessibleLabel}
+			icon={<EllipsisIcon />}
+			variant="ghost"
+			size="sm"
+			xstyle={triggerXstyle}
+			tabIndex={isFocusable ? undefined : -1}
+			aria-haspopup="menu"
+			aria-expanded={open}
+			onPointerDown={(event) => event.stopPropagation()}
+			onDoubleClick={(event) => event.stopPropagation()}
+			onClick={(event) => {
+				event.stopPropagation();
+				const button = event.currentTarget;
+				setOpen(true);
+				onOpenChange?.(true);
+				void showMenuNatively(items(button), anchorOf(button)).finally(() => {
+					setOpen(false);
+					onOpenChange?.(false);
+				});
+			}}
+		/>
+	);
+}
+
+/**
+ * A right-click (or long-press) menu for `children`, which are wrapped in an element that has `data-menu-open` while
+ * it's open. `triggerXstyle` lays out that element, ex. filling the parent. Right-clicking it again while it's open
+ * shows the browser's menu. The iOS app shows an iOS menu instead.
+ */
+export const AppContextMenu = STUDIO_IOS ? NativeContextMenu : WebContextMenu;
+
+/**
+ * The same actions as a context menu, from an ellipsis button. `triggerXstyle` styles the button, which has
+ * `aria-expanded` while the menu is open. The iOS app shows an iOS menu instead.
+ */
+export const AppActionMenu = STUDIO_IOS ? NativeActionMenu : WebActionMenu;

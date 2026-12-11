@@ -66,6 +66,16 @@ Studio SHALL provide these shortcuts, using ⌘ on macOS and Ctrl on Windows and
 - **WHEN** the user presses Alt+3
 - **THEN** the third dashboard in the sidebar opens
 
+### Requirement: Shortcuts on iPad
+
+The iOS app SHALL handle shortcuts from an iPad's hardware keyboard with ⌘, the same as the macOS app, since no browser reserves its keys.
+
+#### Scenario: New dashboard on an iPad keyboard
+
+- **GIVEN** the iOS app on an iPad with a hardware keyboard
+- **WHEN** the user presses ⌘T
+- **THEN** a new dashboard is created, since the app has no browser reserving ⌘T
+
 ### Requirement: Split shortcuts
 
 Studio SHALL provide Split left (⇧⌘←), Split up (⇧⌘↑), and Split best fit (⌘↩) alongside Split right and Split down. While a text field is focused, ⇧⌘← and ⇧⌘↑ MUST select text as usual and MUST NOT split a pane. On macOS, Split left and Split up MUST NOT be in the menu bar, whose shortcuts take keys before text fields see them.

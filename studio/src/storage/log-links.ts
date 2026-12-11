@@ -3,7 +3,7 @@
 import type { MenuEntry } from '@/components/app-context-menu';
 import { logLinkPathname, runLinkPathname } from '@/link-previews/log-link-preview';
 import { copyStudioLink } from '@/lib/studio-links';
-import { logLocation, missingFiles, openableLogs } from '@/storage/runs';
+import { logLocation, missingFiles, openableLogs, thisDevice } from '@/storage/runs';
 import { savableLogs, saveRuns } from '@/storage/save-runs';
 import { type Run, type RunLog, defaultRunLogs } from '@/sync/runs';
 
@@ -68,7 +68,7 @@ export function runMenu(
 	}
 	if (savableLogs(run).length > 0) {
 		entries.push({
-			label: STUDIO_DESKTOP ? 'Save to this computer' : 'Download logs',
+			label: STUDIO_NATIVE ? `Save to ${thisDevice}` : 'Download logs',
 			onSelect: () => void saveRuns([run]),
 		});
 	}

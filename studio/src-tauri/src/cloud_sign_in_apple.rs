@@ -1,4 +1,4 @@
-//! Signs in to Cloud with macOS's own passkey sheet. It only works in a build signed with
+//! Signs in to Cloud with the OS's own passkey sheet on macOS and iOS. On macOS it only works in a build signed with
 //! `Entitlements.plist` and its provisioning profile, other builds, ex. `tauri dev`, sign in through the browser.
 
 use std::{cell::RefCell, ptr};
@@ -10,7 +10,8 @@ use objc2::{
     rc::Retained,
     runtime::{AnyObject, ProtocolObject},
 };
-use objc2_app_kit::NSWindow;
+#[cfg(target_os = "macos")]
+use objc2_app_kit::NSWindow as AnchorWindow;
 use objc2_authentication_services::{
     ASAuthorization, ASAuthorizationAllSupportedPublicKeyCredentialDescriptorTransports, ASAuthorizationController,
     ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding, ASAuthorizationError,
@@ -24,9 +25,13 @@ use objc2_authentication_services::{
     ASAuthorizationSecurityKeyPublicKeyCredentialProvider, ASAuthorizationSecurityKeyPublicKeyCredentialRegistration,
     ASCOSEAlgorithmIdentifierES256, ASPresentationAnchor, ASPublicKeyCredential,
 };
+#[cfg(target_os = "macos")]
 use objc2_core_foundation::CFString;
 use objc2_foundation::{NSArray, NSData, NSError, NSObject, NSObjectProtocol, NSString};
+#[cfg(target_os = "macos")]
 use objc2_security::SecTask;
+#[cfg(target_os = "ios")]
+use objc2_ui_kit::UIWindow as AnchorWindow;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tauri::WebviewWindow;
@@ -34,6 +39,7 @@ use tokio::sync::oneshot;
 
 use super::NativeSignInError;
 
+#[cfg(target_os = "macos")]
 fn has_entitlement(name: &str) -> bool {
     let Some(task) = (unsafe { SecTask::from_self(None) }) else {
         return false;
@@ -42,8 +48,15 @@ fn has_entitlement(name: &str) -> bool {
 }
 
 /// Unsigned builds, ex. `tauri dev`, don't have the entitlement macOS needs to show its sheet
+#[cfg(target_os = "macos")]
 pub fn supported() -> bool {
     has_entitlement("com.apple.developer.associated-domains")
+}
+
+/// iOS always signs apps with their entitlements, the simulator included
+#[cfg(target_os = "ios")]
+pub fn supported() -> bool {
+    true
 }
 
 #[derive(Deserialize)]
@@ -105,7 +118,7 @@ fn encode(data: Retained<NSData>) -> String {
 type Convert = fn(&ASAuthorization) -> Result<Value, NativeSignInError>;
 
 struct Ivars {
-    window: Retained<NSWindow>,
+    window: Retained<AnchorWindow>,
     reply: RefCell<Option<oneshot::Sender<Result<Value, NativeSignInError>>>>,
     convert: Convert,
 }
@@ -141,10 +154,21 @@ define_class!(
     unsafe impl ASAuthorizationControllerPresentationContextProviding for SignInDelegate {
         #[unsafe(method_id(presentationAnchorForAuthorizationController:))]
         fn presentation_anchor(&self, _controller: &ASAuthorizationController) -> Retained<ASPresentationAnchor> {
-            Retained::into_super(Retained::into_super(self.ivars().window.clone()))
+            anchor(self.ivars().window.clone())
         }
     }
 );
+
+#[cfg(target_os = "macos")]
+fn anchor(window: Retained<AnchorWindow>) -> Retained<ASPresentationAnchor> {
+    Retained::into_super(Retained::into_super(window))
+}
+
+#[cfg(target_os = "ios")]
+fn anchor(window: Retained<AnchorWindow>) -> Retained<ASPresentationAnchor> {
+    // UIWindow is a UIView, which NSWindow isn't
+    Retained::into_super(Retained::into_super(Retained::into_super(window)))
+}
 
 thread_local! {
     /// The sign-in that's showing, kept alive until it finishes since the controller only weakly holds its delegate
@@ -179,7 +203,7 @@ async fn perform(
     let (send, receive) = oneshot::channel();
     window
         .with_webview(move |webview| {
-            // Tauri runs this on the main thread with the window's live NSWindow
+            // Tauri runs this on the main thread with the webview's live window
             let mtm = MainThreadMarker::new().unwrap();
             let requests = match requests() {
                 Ok(requests) => requests,
@@ -188,11 +212,16 @@ async fn perform(
                     return;
                 }
             };
-            let Some(ns_window) = (unsafe { Retained::retain(webview.ns_window().cast::<NSWindow>()) }) else {
+            #[cfg(target_os = "macos")]
+            let window = unsafe { Retained::retain(webview.ns_window().cast::<AnchorWindow>()) };
+            #[cfg(target_os = "ios")]
+            let window: Option<Retained<AnchorWindow>> =
+                unsafe { msg_send![webview.inner().cast::<AnyObject>(), window] };
+            let Some(window) = window else {
                 return;
             };
             let delegate = mtm.alloc::<SignInDelegate>().set_ivars(Ivars {
-                window: ns_window,
+                window,
                 reply: RefCell::new(Some(send)),
                 convert,
             });

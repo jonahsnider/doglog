@@ -71,6 +71,15 @@ function Settings() {
 				actions={<Button label="About DogLog Studio" onClick={() => aboutDialogOpen.set(true)} />}
 			>
 				<VStack gap={8}>
+					{/* The iOS app's tab bar has no room for Cloud, so it's here like an account in iOS's Settings */}
+					{STUDIO_IOS && (
+						<>
+							<UtilityPageSection title="Cloud" description="Your account, team, and shared storage">
+								<Link href="/cloud">Open Cloud</Link>
+							</UtilityPageSection>
+							<Divider />
+						</>
+					)}
 					<UtilityPageSection title="Robot">
 						<TextInput
 							label="Robot connection"

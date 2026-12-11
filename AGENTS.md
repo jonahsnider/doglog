@@ -62,6 +62,11 @@ Testing the desktop app is necessary for some features, but should only be used 
 
 Use `agent-device` or the Safari WebDriver MCP to test on mobile device simulators.
 
+- Run the iOS app in a simulator with `pnpm tauri ios dev "<simulator name>"` in `studio`, and reload it if it stays blank
+- On a physical iPhone use `pnpm tauri ios run "<device name>"` instead, which bundles the frontend
+  - `tauri ios dev` proxies every module request through the app without a connection limit, so over the network most of them fail and the app stays black
+- Format Swift with `swift format --in-place --recursive <path>`, the pre-commit hook and CI only check it
+
 ### Testing Cloud
 
 - Cloud's Convex functions are in `cloud/convex` and have a few helper scripts

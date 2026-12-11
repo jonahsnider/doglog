@@ -1,0 +1,55 @@
+name: Studio iOS
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/studio-ios.yml
+      - .swift-format
+      - studio/src-tauri/**
+  pull_request:
+    paths:
+      - .github/workflows/studio-ios.yml
+      - .swift-format
+      - studio/src-tauri/**
+
+concurrency:
+  group: studio-ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ios:
+    name: Studio iOS
+
+    runs-on: xcode-27
+
+    timeout-minutes: 20
+
+    permissions:
+      contents: read
+
+    env:
+      # The Xcode the iOS app is built with, so swift-format and the iOS SDK match local builds
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+    defaults:
+      run:
+        working-directory: studio/src-tauri
+
+    steps:
+      - name: Checkout Git repository
+        uses: actions/checkout@v7.0.1
+      - name: Check Swift formatting and lint
+        run: swift format lint --strict --recursive --parallel native-ui/ios
+      - name: Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
+        with:
+          toolchain: stable
+          target: aarch64-apple-ios
+          components: clippy
+          cache-workspaces: studio/src-tauri -> target
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      # Desktop CI never compiles the iOS-only Rust, and `native-ui`'s build script compiles its Swift for iOS here
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets --target aarch64-apple-ios -- -D warnings

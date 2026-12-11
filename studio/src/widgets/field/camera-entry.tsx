@@ -92,7 +92,7 @@ export function FieldCameraEntry({
 								<Button label="Allow access" size="sm" onClick={requestAccess} />
 							</>
 						)}
-						{note === undefined && !STUDIO_DESKTOP && (status === 'denied' || status === 'unavailable') && (
+						{note === undefined && !STUDIO_NATIVE && (status === 'denied' || status === 'unavailable') && (
 							<Text type="supporting" color="secondary">
 								Check the camera connection and local network permission, or open Studio on desktop.
 							</Text>

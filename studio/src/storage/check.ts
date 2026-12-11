@@ -105,7 +105,7 @@ export async function checkConnection(
 	const storage = createStorage(connection);
 	let cors: CheckProblem | undefined;
 	// The desktop app isn't limited by CORS, so it sets the rule the web app needs
-	if (STUDIO_DESKTOP && storage instanceof S3Storage) {
+	if (STUDIO_NATIVE && storage instanceof S3Storage) {
 		try {
 			await storage.allowBrowsers();
 		} catch (error) {
@@ -137,7 +137,7 @@ export async function checkConnection(
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			// Browsers don't say a request failed from CORS, only that it failed without a response
-			if (!STUDIO_DESKTOP && connection.kind === 's3' && error instanceof StorageError && error.status === undefined) {
+			if (!STUDIO_NATIVE && connection.kind === 's3' && error instanceof StorageError && error.status === undefined) {
 				return { ok: false, step, message, ...corsFix(connection) };
 			}
 			return { ok: false, step, message, hint: hintFor(step, connection), fix: [] };

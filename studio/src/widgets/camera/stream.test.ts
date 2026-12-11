@@ -25,7 +25,7 @@ async function withServer(handle: RequestListener, run: (url: string) => Promise
 	}
 }
 
-test.skipIf(STUDIO_DESKTOP)('surfaces EOF without emitting an incomplete trailing frame', async () => {
+test.skipIf(STUDIO_NATIVE)('surfaces EOF without emitting an incomplete trailing frame', async () => {
 	await withServer(
 		(_request, response) => {
 			response.setHeader('Content-Type', mime);
@@ -44,7 +44,7 @@ test.skipIf(STUDIO_DESKTOP)('surfaces EOF without emitting an incomplete trailin
 	);
 });
 
-test.skipIf(STUDIO_DESKTOP)('aborting after a frame closes the live response and emits no more frames', async () => {
+test.skipIf(STUDIO_NATIVE)('aborting after a frame closes the live response and emits no more frames', async () => {
 	const reason = new Error('Camera hidden');
 	const controller = new AbortController();
 	let disconnected!: Promise<unknown>;
@@ -71,7 +71,7 @@ test.skipIf(STUDIO_DESKTOP)('aborting after a frame closes the live response and
 	);
 });
 
-test.skipIf(STUDIO_DESKTOP)('rejects a wrong response type', async () => {
+test.skipIf(STUDIO_NATIVE)('rejects a wrong response type', async () => {
 	await withServer(
 		(_request, response) => {
 			response.writeHead(200, { 'Content-Type': 'text/html' }).end('<h1>Not a camera</h1>');
@@ -85,7 +85,7 @@ test.skipIf(STUDIO_DESKTOP)('rejects a wrong response type', async () => {
 	);
 });
 
-test.skipIf(STUDIO_DESKTOP)('does not follow redirects', async () => {
+test.skipIf(STUDIO_NATIVE)('does not follow redirects', async () => {
 	const requests: (string | undefined)[] = [];
 	await withServer(
 		(request, response) => {

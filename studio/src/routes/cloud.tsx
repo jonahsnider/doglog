@@ -101,7 +101,7 @@ function SignedIn({ team }: { team: Team }) {
 				{team && <TeamEncryption team={team} />}
 				{team && <TeamMembers memberCount={team.memberCount} />}
 				<ConnectedAgents />
-				{STUDIO_DESKTOP && <PasteLink />}
+				{STUDIO_NATIVE && <PasteLink />}
 			</UtilityPageSection>
 
 			<Divider />

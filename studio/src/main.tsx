@@ -61,8 +61,8 @@ function isSameOriginFrame(): boolean {
 // Web previews serve the production bundle on loopback; local desktop packages are marked at build time.
 const localPreview =
 	import.meta.env.VITE_DOGLOG_LOCAL_PREVIEW === '1' ||
-	(!STUDIO_DESKTOP && /^(localhost|127\.[\d.]+|\[::1\])$|\.localhost$/u.test(location.hostname));
-const productionWeb = import.meta.env.PROD && !STUDIO_DESKTOP && !localPreview;
+	(!STUDIO_NATIVE && /^(localhost|127\.[\d.]+|\[::1\])$|\.localhost$/u.test(location.hostname));
+const productionWeb = import.meta.env.PROD && !STUDIO_NATIVE && !localPreview;
 
 // Reports uncaught errors from production-mode builds, with the release set by the build plugin, see the platforms spec's
 // error reports requirement for what may be sent.
@@ -72,7 +72,7 @@ Sentry.init({
 	environment: import.meta.env.DEV || localPreview ? 'development' : 'production',
 	initialScope: {
 		tags: {
-			platform: STUDIO_DESKTOP ? 'desktop' : 'web',
+			platform: STUDIO_DESKTOP ? 'desktop' : STUDIO_IOS ? 'ios' : 'web',
 			// Only the host page's origin, its path can say what's being reviewed
 			...(embedded && { embed: true, embed_host: hostOrigin() }),
 		},
@@ -112,6 +112,14 @@ if (!embedded) {
 	void runUploads();
 	startSimulatorControls();
 }
+if (STUDIO_NATIVE) {
+	void handleOpenedLogFiles();
+	void runLogSync();
+}
+if (STUDIO_IOS) {
+	// Scopes the iOS app's styles, see `ios.css`
+	document.documentElement.dataset['iosApp'] = '';
+}
 if (STUDIO_DESKTOP) {
 	if (hasFrostedFrame) {
 		document.documentElement.dataset['frostedFrame'] = '';
@@ -119,9 +127,7 @@ if (STUDIO_DESKTOP) {
 	if (hasNativeBackdrop) {
 		document.documentElement.dataset['nativeBackdrop'] = '';
 	}
-	void handleOpenedLogFiles();
 	void handleDroppedLogPaths();
-	void runLogSync();
 	void watchSimulator();
 	startSourceWindows();
 	let lastHasSource = false;
@@ -133,7 +139,7 @@ if (STUDIO_DESKTOP) {
 			void invoke('set_window_has_source', { hasSource }).catch(() => {});
 		}
 	});
-} else {
+} else if (!STUDIO_NATIVE) {
 	if (!embedded) {
 		trackWebInstallPrompt();
 		handleLaunchedLogFiles();
@@ -157,7 +163,7 @@ if (import.meta.env.DEV && !embedded) {
 }
 
 // Only apps reopen to the last page, the website shares their storage and shouldn't change where they reopen
-const reopensLastPage = !embedded && (STUDIO_DESKTOP || isInstalledWebApp());
+const reopensLastPage = !embedded && (STUDIO_NATIVE || isInstalledWebApp());
 if (reopensLastPage) {
 	restoreLastPage();
 }
@@ -176,10 +182,12 @@ declare module '@tanstack/react-router' {
 
 trackHistory(router);
 setAgentRouter(router);
+if (STUDIO_NATIVE) {
+	void handleOpenedLinks(router);
+}
 if (STUDIO_DESKTOP) {
 	void setUpAppMenu(router);
 	void serveAgents(router);
-	void handleOpenedLinks(router);
 } else if (embedded) {
 	startEmbed(router);
 } else {
@@ -191,7 +199,7 @@ if (reopensLastPage) {
 
 // Only the embed page can be shown in another site's frame, other pages refuse to load in a frame, see the embedding spec.
 // The server also says so, but pages the service worker serves don't have its headers.
-const framed = !STUDIO_DESKTOP && !embedded && window.top !== window && !isSameOriginFrame();
+const framed = !STUDIO_NATIVE && !embedded && window.top !== window && !isSameOriginFrame();
 
 if (!framed) {
 	createRoot(document.querySelector('#root')!, {

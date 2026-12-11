@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define how Studio is distributed and supported: as an installable, offline-capable website, as an Android app that opens that website, and as a desktop app for Windows, macOS, and Linux that removes browser networking limits.
+Define how Studio is distributed and supported: as an installable, offline-capable website, as an Android app that opens that website, as an iOS app for iPhone and iPad, and as a desktop app for Windows, macOS, and Linux. The iOS and desktop apps remove browser networking limits.
 
 ## Requirements
 
@@ -108,6 +108,72 @@ The Android app SHALL open the Studio web app as a verified Trusted Web Activity
 - **WHEN** they connect by team number or IP and allow local network access
 - **THEN** Studio shows changing robot values
 - **AND** live updates resume after the phone disconnects and rejoins the robot's Wi-Fi
+
+### Requirement: iOS app
+
+Studio SHALL be available as an iOS app for iPhone and iPad on iOS 18 and later. The app MUST include Studio's web app, so it works offline from its first launch, and MUST update through the App Store or TestFlight rather than from the website. It SHALL use the phone layout and wider layouts at the same sizes as the web app.
+
+#### Scenario: First launch without internet
+
+- **GIVEN** a user installed the iOS app and has no internet connection
+- **WHEN** they open it and open a log from Files
+- **THEN** Studio shows the log
+
+### Requirement: App features in the iOS app
+
+Where another spec says a feature needs the desktop app because a browser can't do it, ex. live connections without browser restrictions, camera feeds, opening logs from any URL, log sync from the robot, and SFTP storage or storage at a local network or `http://` address, the iOS app SHALL support it too.
+
+#### Scenario: Live connection on an iPhone
+
+- **GIVEN** a user opens the iOS app for the first time
+- **WHEN** they connect to a robot by team number
+- **THEN** iOS asks to let Studio find devices on the local network
+- **AND** once they allow it, the live connection works without a browser restriction
+
+### Requirement: Computer features left out of the iOS app
+
+The iOS app MUST NOT offer what only makes sense on a computer: multiple windows, moving sources between windows, the menu bar, updating from within Studio or choosing a release channel, the `doglog` command and connecting agents, page zoom, exporting dashboard images and videos, recent logs, and reading whole folders, ex. robot projects. It MUST NOT offer to download the desktop app or install the web app.
+
+#### Scenario: Settings in the iOS app
+
+- **WHEN** a user opens Settings in the iOS app
+- **THEN** it offers no release channel, `doglog` command, or agent setup
+
+### Requirement: Open logs in the iOS app
+
+The iOS app SHALL offer to open `.wpilog`, `.wpilogxz`, and `.hoot` logs from Files and other apps' share sheets. Opening one MUST add it as another source, like opening a log from the source list.
+
+#### Scenario: Open a log from Files
+
+- **GIVEN** `qual13.wpilog` is in iCloud Drive
+- **WHEN** the user taps it in Files and chooses DogLog Studio
+- **THEN** Studio opens and adds `qual13.wpilog` to its sources
+
+### Requirement: Links open the iOS app
+
+Links to Studio's website that the desktop app handles, ex. shared dashboards, logs, runs, `/open`, and `/import` links, SHALL open in the iOS app when it's installed, along with `doglog://` links. Other pages of the website MUST stay in the browser.
+
+#### Scenario: Open a shared dashboard link on an iPhone
+
+- **GIVEN** the iOS app is installed
+- **WHEN** the user taps a `https://doglog.studio/shared/<id>` link in Messages
+- **THEN** the iOS app opens and shows that shared dashboard
+
+#### Scenario: Open the home page
+
+- **GIVEN** the iOS app is installed
+- **WHEN** the user taps a `https://doglog.studio/` link
+- **THEN** Safari opens the website
+
+### Requirement: Save files on iOS
+
+Where the desktop app saves a file with a save dialog or the web app downloads one, ex. exporting a live session, the iOS app SHALL show the share sheet, so the user can save the file to Files or send it to another app.
+
+#### Scenario: Export a live session on an iPhone
+
+- **GIVEN** a live session is recording
+- **WHEN** the user exports it
+- **THEN** the share sheet opens with the exported log, offering Save to Files
 
 ### Requirement: Install screenshots
 

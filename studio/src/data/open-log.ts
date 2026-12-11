@@ -105,7 +105,7 @@ export async function openRecentLogHandle(handle: FileSystemFileHandle): Promise
 /** Let the user pick a local log file to open */
 export function chooseLog(): void {
 	// The desktop app's menu can't open the web file picker, since it only opens during a click or key press in the page
-	if (STUDIO_DESKTOP) {
+	if (STUDIO_NATIVE) {
 		void chooseLogWithDialog();
 		return;
 	}
@@ -154,7 +154,7 @@ async function openTakenLog(): Promise<void> {
  * opened, which is also shown in a toast.
  */
 export async function openLogPath(path: string, onError?: (message: string) => void): Promise<boolean> {
-	if (!STUDIO_DESKTOP) {
+	if (!STUDIO_NATIVE) {
 		return false;
 	}
 	// Added before anything is awaited, so logs opened one after another keep their order

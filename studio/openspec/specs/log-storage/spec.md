@@ -70,7 +70,7 @@ Setup SHALL happen in a dialog with three steps: choosing the kind of storage, f
 
 ### Requirement: Storage the web app can't reach
 
-S3-compatible storage at an HTTPS address SHALL work in the web and desktop apps. SFTP, and S3-compatible storage at a local network or `http://` address, SHALL work only in the desktop app, since browsers can't open SSH connections or reach local addresses from a website. For those, the web app MUST still show the team's runs, and MUST say the storage needs the desktop app, with a download of it, when opening a run or Files or uploading (see the log-sync spec's desktop only).
+S3-compatible storage at an HTTPS address SHALL work in the web, desktop, and iOS apps. SFTP, and S3-compatible storage at a local network or `http://` address, SHALL work only in the desktop and iOS apps, since browsers can't open SSH connections or reach local addresses from a website. For those, the web app MUST still show the team's runs, and MUST say the storage needs the desktop app, with a download of it, when opening a run or Files or uploading (see the log-sync spec's apps only).
 
 #### Scenario: NAS at the school
 

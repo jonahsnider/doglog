@@ -37,7 +37,7 @@ function addressSpace(hostname: string): AddressSpace | undefined {
 
 /** Query Local Network Access without opening a connection or prompting. Unknown hostnames are not resolved here. */
 export async function cameraPermission(url: string): Promise<PermissionState | undefined> {
-	if (STUDIO_DESKTOP || !globalThis.isSecureContext) {
+	if (STUDIO_NATIVE || !globalThis.isSecureContext) {
 		return undefined;
 	}
 	const parsed = cameraUrl(url);
@@ -152,7 +152,7 @@ export async function streamCamera(url: string, signal: AbortSignal, onFrame: Fr
 		throw new Error('Camera URLs must use HTTP or HTTPS without credentials.');
 	}
 	try {
-		await (STUDIO_DESKTOP ? streamDesktop(parsed, signal, onFrame) : streamBrowser(parsed, signal, onFrame));
+		await (STUDIO_NATIVE ? streamDesktop(parsed, signal, onFrame) : streamBrowser(parsed, signal, onFrame));
 	} catch (error) {
 		signal.throwIfAborted();
 		throw typeof error === 'string' ? new Error(error) : error;

@@ -77,7 +77,7 @@ function CameraFeedStatus({
 			</WidgetEmpty>
 		);
 	}
-	const description = STUDIO_DESKTOP
+	const description = STUDIO_NATIVE
 		? 'Check that the camera is connected. Studio will keep trying.'
 		: status === 'denied'
 			? 'Allow local network access in your browser’s site settings, or open Studio on desktop.'

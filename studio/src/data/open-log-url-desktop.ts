@@ -50,7 +50,7 @@ export function showUrlErrorToast(title: string, error: OpenLogUrlError): void {
 	if (error.kind === 'aborted') {
 		return;
 	}
-	const offerBrowser = STUDIO_DESKTOP && (error.kind === 'html' || error.kind === 'auth') && error.url !== undefined;
+	const offerBrowser = STUDIO_NATIVE && (error.kind === 'html' || error.kind === 'auth') && error.url !== undefined;
 	toastManager.add({
 		type: 'error',
 		title,

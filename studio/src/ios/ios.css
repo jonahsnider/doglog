@@ -1,0 +1,60 @@
+/* The iOS app's phone layout, see `ios-chrome.tsx` */
+
+/* System fonts like other iOS apps, before the theme's font tokens take over, see `studio-astryx-theme.ts` */
+@layer reset {
+	[data-ios-app] {
+		font-family: system-ui, sans-serif;
+	}
+	[data-ios-app] :is(code, kbd, samp, pre) {
+		font-family: ui-monospace, monospace;
+	}
+}
+
+/* The Dashboards tab's rows are taller and rounder, like an iOS list */
+[data-ios-list] [data-sidebar='menu-button'] {
+	min-block-size: 2.75rem;
+	border-radius: var(--radius-full);
+}
+
+/* Drawers reach the top of the screen, their headers stay below the status bar */
+[data-ios-app] .astryx-drawer {
+	padding-top: env(safe-area-inset-top);
+}
+
+/* How far the tab bar reaches up from the bottom of the screen while it shows, see `NativeTabBar` */
+[data-ios-tab-bar] {
+	--ios-tab-bar-inset: var(--native-tab-bar-height, env(safe-area-inset-bottom));
+}
+
+/* Pages reach the bottom of the screen and the tab bar floats over them, their scrolling content ends above it */
+[data-ios-tab-bar] [data-app-frame] main {
+	padding-bottom: 0 !important;
+
+	& [data-page-scroll] {
+		padding-bottom: calc(var(--ios-tab-bar-inset) + var(--spacing-4));
+	}
+	& :is([data-ios-list], [data-widget-scroller]) {
+		padding-bottom: var(--ios-tab-bar-inset);
+	}
+}
+
+/* The pane bar is a pair of capsules centered below the timeline: the panes, and Add pane */
+[data-ios-pane-capsule] > div {
+	flex: 0 1 auto;
+	grid-template-columns: minmax(0, auto) auto;
+	gap: var(--spacing-2);
+	padding-inline-end: 0;
+
+	& > [data-pane-bar] {
+		grid-column: 1;
+	}
+	& > button {
+		grid-column: 2;
+	}
+	& > [data-pane-bar],
+	& > button {
+		border-radius: var(--radius-full);
+		background-color: var(--color-background-surface);
+		box-shadow: 0 2px 8px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.3));
+	}
+}

@@ -73,7 +73,7 @@ export function openLogUrl(
 		options?.onError?.(error.message);
 		return Promise.resolve({ ok: false, error });
 	}
-	return STUDIO_DESKTOP
+	return STUDIO_NATIVE
 		? openLogUrlDesktop(normalized, { signal: options?.signal, showToast, onError: options?.onError })
 		: openLogUrlWeb(normalized, { signal: options?.signal, showToast, onError: options?.onError });
 }

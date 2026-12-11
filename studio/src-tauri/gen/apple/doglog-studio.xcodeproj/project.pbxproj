@@ -1,0 +1,531 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		05E47584AF9712C6B07C589C /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5784D554FD360351C30F48B0 /* libapp.a */; };
+		0D0098416BBFCDC7B1D5D10B /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4F80114C43EE772C05A99641 /* Metal.framework */; };
+		2E2DF5E3492F5976A255719E /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D1B9C865C5C38689C8D0228C /* WebKit.framework */; };
+		6D3437D7D8FE5EA837E46D6B /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5285CE8802CC06CF2D163F83 /* Security.framework */; };
+		74CD2D5C9D7FC173C449FCB5 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4A6E721F1CB728B76EE59986 /* QuartzCore.framework */; };
+		790F194792C0E76AE37A17E8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7928CAB3B1A1697F6C5BFC7D /* Assets.xcassets */; };
+		7D300E74EDC5D8C965F31D63 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 57DA9D6D049E27D317B8470F /* CoreGraphics.framework */; };
+		9B261461244CBB8ACA3B98CD /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE80A4D6E3D18B9185DE976E /* UIKit.framework */; };
+		C0AAE628282C97E94C4A790B /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 54310E133B26C4A65338A598 /* assets */; };
+		D10E1E8D4E16F43512F511B1 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3CF75CB9283A46B014CC1387 /* MetalKit.framework */; };
+		D11E0E994947EDEA46CD5009 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = DE6FFF51EA5C309DA052BA76 /* LaunchScreen.storyboard */; };
+		D96B3A71C01FEAB600B74379 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = 83F50526416918A1B75FA000 /* main.mm */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		053FE5CB8846779133E34840 /* window.rs */ = {isa = PBXFileReference; path = window.rs; sourceTree = "<group>"; };
+		0FA387B0FDCEF553FED62AB7 /* video_windows.rs */ = {isa = PBXFileReference; path = video_windows.rs; sourceTree = "<group>"; };
+		13C4E392A1C99DCC439FA747 /* doglog-studio_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "doglog-studio_iOS.entitlements"; sourceTree = "<group>"; };
+		1D5FF55FF69F762F262CA3FF /* socket.rs */ = {isa = PBXFileReference; path = socket.rs; sourceTree = "<group>"; };
+		239F9EE35C87554E1AE2B6A4 /* mcp_install.rs */ = {isa = PBXFileReference; path = mcp_install.rs; sourceTree = "<group>"; };
+		24B9B8839EBA25C54549A506 /* storage_sftp.rs */ = {isa = PBXFileReference; path = storage_sftp.rs; sourceTree = "<group>"; };
+		2719FDDEF120297908AF0B85 /* updater.rs */ = {isa = PBXFileReference; path = updater.rs; sourceTree = "<group>"; };
+		2B9D53C78CB4ACE66B5D7344 /* cloud_sign_in.rs */ = {isa = PBXFileReference; path = cloud_sign_in.rs; sourceTree = "<group>"; };
+		2C81D1CEA5562FF5E7A4F07D /* recent_logs.rs */ = {isa = PBXFileReference; path = recent_logs.rs; sourceTree = "<group>"; };
+		3463B1221BD76FDC408B734F /* log_url.rs */ = {isa = PBXFileReference; path = log_url.rs; sourceTree = "<group>"; };
+		3500D630F933A622BEB8B5A9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		3CF75CB9283A46B014CC1387 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
+		44574F35F4B8B30891CDF539 /* doglog-studio_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "doglog-studio_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		48291727DFC4B01B6762582D /* window_state.rs */ = {isa = PBXFileReference; path = window_state.rs; sourceTree = "<group>"; };
+		4A6E721F1CB728B76EE59986 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
+		4F80114C43EE772C05A99641 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		5285CE8802CC06CF2D163F83 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		5323F1567F6063FD72DF5DAD /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
+		54310E133B26C4A65338A598 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		5784D554FD360351C30F48B0 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		57DA9D6D049E27D317B8470F /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		603EF5F069200CD98D87A850 /* lib.rs */ = {isa = PBXFileReference; path = lib.rs; sourceTree = "<group>"; };
+		789A14A1CCF386D5B36419FE /* cli.rs */ = {isa = PBXFileReference; path = cli.rs; sourceTree = "<group>"; };
+		7928CAB3B1A1697F6C5BFC7D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		80932781427D9867ACF4E107 /* new_window.rs */ = {isa = PBXFileReference; path = new_window.rs; sourceTree = "<group>"; };
+		83F50526416918A1B75FA000 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
+		8A4BB6B84B42CDC626CCE739 /* capture_macos.rs */ = {isa = PBXFileReference; path = capture_macos.rs; sourceTree = "<group>"; };
+		8D59A8AD9FF4EA44177E3F96 /* capture_windows.rs */ = {isa = PBXFileReference; path = capture_windows.rs; sourceTree = "<group>"; };
+		8E446329F7F4C78F17508B5B /* cli.rs */ = {isa = PBXFileReference; path = cli.rs; sourceTree = "<group>"; };
+		9D7D57B0CFF86FAAB1BC1E52 /* relaunch.rs */ = {isa = PBXFileReference; path = relaunch.rs; sourceTree = "<group>"; };
+		A50368AA3B67FEDC74BBABC7 /* cloud_sign_in_macos.rs */ = {isa = PBXFileReference; path = cloud_sign_in_macos.rs; sourceTree = "<group>"; };
+		AD3E4E4BE0FE7DBE35423B11 /* bridge.rs */ = {isa = PBXFileReference; path = bridge.rs; sourceTree = "<group>"; };
+		C826111FB43785F398776334 /* main.rs */ = {isa = PBXFileReference; path = main.rs; sourceTree = "<group>"; };
+		CADF390AF99CD79D4E19AB3D /* live_export.rs */ = {isa = PBXFileReference; path = live_export.rs; sourceTree = "<group>"; };
+		CE80A4D6E3D18B9185DE976E /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		D1B9C865C5C38689C8D0228C /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+		D498A3C4373FD6E97420953D /* ios_files.rs */ = {isa = PBXFileReference; path = ios_files.rs; sourceTree = "<group>"; };
+		D50F1A56C787489A1CE13072 /* video_macos.rs */ = {isa = PBXFileReference; path = video_macos.rs; sourceTree = "<group>"; };
+		D74E8369F89F9D2B3ED628B4 /* mod.rs */ = {isa = PBXFileReference; path = mod.rs; sourceTree = "<group>"; };
+		DE6FFF51EA5C309DA052BA76 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		DF1748162B31A8CD3942EE68 /* capture.rs */ = {isa = PBXFileReference; path = capture.rs; sourceTree = "<group>"; };
+		EAEF3AAC937046205F78E2D8 /* mcp.rs */ = {isa = PBXFileReference; path = mcp.rs; sourceTree = "<group>"; };
+		ED5B3E9E2F0797F43C3A217B /* window_backdrop.rs */ = {isa = PBXFileReference; path = window_backdrop.rs; sourceTree = "<group>"; };
+		F004174197F31983B6994B41 /* sync.rs */ = {isa = PBXFileReference; path = sync.rs; sourceTree = "<group>"; };
+		F05F212DEF9A08776969500E /* app_menu.rs */ = {isa = PBXFileReference; path = app_menu.rs; sourceTree = "<group>"; };
+		F0F1A18CBABCC71A3CC6519A /* camera_stream.rs */ = {isa = PBXFileReference; path = camera_stream.rs; sourceTree = "<group>"; };
+		F94C2C6F8AA413888169B6DE /* video.rs */ = {isa = PBXFileReference; path = video.rs; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E6C4F40AF50EFA87B4CBAA1A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				05E47584AF9712C6B07C589C /* libapp.a in Frameworks */,
+				7D300E74EDC5D8C965F31D63 /* CoreGraphics.framework in Frameworks */,
+				0D0098416BBFCDC7B1D5D10B /* Metal.framework in Frameworks */,
+				D10E1E8D4E16F43512F511B1 /* MetalKit.framework in Frameworks */,
+				74CD2D5C9D7FC173C449FCB5 /* QuartzCore.framework in Frameworks */,
+				6D3437D7D8FE5EA837E46D6B /* Security.framework in Frameworks */,
+				9B261461244CBB8ACA3B98CD /* UIKit.framework in Frameworks */,
+				2E2DF5E3492F5976A255719E /* WebKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		221F25207AA5AA2429F6B0D3 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				44574F35F4B8B30891CDF539 /* doglog-studio_iOS.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		3CBB1B737984E8F20F17A3A6 /* Externals */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = Externals;
+			sourceTree = "<group>";
+		};
+		419A64E6BD926018290CFD0D /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				57DA9D6D049E27D317B8470F /* CoreGraphics.framework */,
+				5784D554FD360351C30F48B0 /* libapp.a */,
+				4F80114C43EE772C05A99641 /* Metal.framework */,
+				3CF75CB9283A46B014CC1387 /* MetalKit.framework */,
+				4A6E721F1CB728B76EE59986 /* QuartzCore.framework */,
+				5285CE8802CC06CF2D163F83 /* Security.framework */,
+				CE80A4D6E3D18B9185DE976E /* UIKit.framework */,
+				D1B9C865C5C38689C8D0228C /* WebKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		47164BE9031E44F922DBABDC /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				4F6E467FA1F56797C4B41DB8 /* doglog-studio */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		47413F96EE7EF25EB5356059 /* bindings */ = {
+			isa = PBXGroup;
+			children = (
+				5323F1567F6063FD72DF5DAD /* bindings.h */,
+			);
+			path = bindings;
+			sourceTree = "<group>";
+		};
+		4F6E467FA1F56797C4B41DB8 /* doglog-studio */ = {
+			isa = PBXGroup;
+			children = (
+				83F50526416918A1B75FA000 /* main.mm */,
+				47413F96EE7EF25EB5356059 /* bindings */,
+			);
+			path = "doglog-studio";
+			sourceTree = "<group>";
+		};
+		59F43E3190D527929F359994 = {
+			isa = PBXGroup;
+			children = (
+				54310E133B26C4A65338A598 /* assets */,
+				7928CAB3B1A1697F6C5BFC7D /* Assets.xcassets */,
+				DE6FFF51EA5C309DA052BA76 /* LaunchScreen.storyboard */,
+				ED5B72340FA7F55722E7F554 /* doglog-studio_iOS */,
+				3CBB1B737984E8F20F17A3A6 /* Externals */,
+				47164BE9031E44F922DBABDC /* Sources */,
+				C0FE857EFFB3B4D26EBE3D53 /* src */,
+				419A64E6BD926018290CFD0D /* Frameworks */,
+				221F25207AA5AA2429F6B0D3 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		959447A6E6774BB4C8FE5F9B /* agent */ = {
+			isa = PBXGroup;
+			children = (
+				AD3E4E4BE0FE7DBE35423B11 /* bridge.rs */,
+				789A14A1CCF386D5B36419FE /* cli.rs */,
+				EAEF3AAC937046205F78E2D8 /* mcp.rs */,
+				D74E8369F89F9D2B3ED628B4 /* mod.rs */,
+				1D5FF55FF69F762F262CA3FF /* socket.rs */,
+				053FE5CB8846779133E34840 /* window.rs */,
+			);
+			path = agent;
+			sourceTree = "<group>";
+		};
+		C0FE857EFFB3B4D26EBE3D53 /* src */ = {
+			isa = PBXGroup;
+			children = (
+				F05F212DEF9A08776969500E /* app_menu.rs */,
+				F0F1A18CBABCC71A3CC6519A /* camera_stream.rs */,
+				8A4BB6B84B42CDC626CCE739 /* capture_macos.rs */,
+				8D59A8AD9FF4EA44177E3F96 /* capture_windows.rs */,
+				DF1748162B31A8CD3942EE68 /* capture.rs */,
+				8E446329F7F4C78F17508B5B /* cli.rs */,
+				A50368AA3B67FEDC74BBABC7 /* cloud_sign_in_macos.rs */,
+				2B9D53C78CB4ACE66B5D7344 /* cloud_sign_in.rs */,
+				D498A3C4373FD6E97420953D /* ios_files.rs */,
+				603EF5F069200CD98D87A850 /* lib.rs */,
+				CADF390AF99CD79D4E19AB3D /* live_export.rs */,
+				3463B1221BD76FDC408B734F /* log_url.rs */,
+				C826111FB43785F398776334 /* main.rs */,
+				239F9EE35C87554E1AE2B6A4 /* mcp_install.rs */,
+				80932781427D9867ACF4E107 /* new_window.rs */,
+				2C81D1CEA5562FF5E7A4F07D /* recent_logs.rs */,
+				9D7D57B0CFF86FAAB1BC1E52 /* relaunch.rs */,
+				24B9B8839EBA25C54549A506 /* storage_sftp.rs */,
+				F004174197F31983B6994B41 /* sync.rs */,
+				2719FDDEF120297908AF0B85 /* updater.rs */,
+				D50F1A56C787489A1CE13072 /* video_macos.rs */,
+				0FA387B0FDCEF553FED62AB7 /* video_windows.rs */,
+				F94C2C6F8AA413888169B6DE /* video.rs */,
+				ED5B3E9E2F0797F43C3A217B /* window_backdrop.rs */,
+				48291727DFC4B01B6762582D /* window_state.rs */,
+				959447A6E6774BB4C8FE5F9B /* agent */,
+			);
+			name = src;
+			path = ../../src;
+			sourceTree = "<group>";
+		};
+		ED5B72340FA7F55722E7F554 /* doglog-studio_iOS */ = {
+			isa = PBXGroup;
+			children = (
+				13C4E392A1C99DCC439FA747 /* doglog-studio_iOS.entitlements */,
+				3500D630F933A622BEB8B5A9 /* Info.plist */,
+			);
+			path = "doglog-studio_iOS";
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		58C0EB4446A8A5BBA9A9D945 /* doglog-studio_iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CD263DD6079A886B59B29AFE /* Build configuration list for PBXNativeTarget "doglog-studio_iOS" */;
+			buildPhases = (
+				E8682B9598E5ADBB1CDF1015 /* Build Rust Code */,
+				7BEC7EEED3F43FDBB9E4FACE /* Sources */,
+				0D15531697D3E571B4722631 /* Resources */,
+				E6C4F40AF50EFA87B4CBAA1A /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "doglog-studio_iOS";
+			packageProductDependencies = (
+			);
+			productName = "doglog-studio_iOS";
+			productReference = 44574F35F4B8B30891CDF539 /* doglog-studio_iOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		DAB0477A8373F2E77C008FE0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					58C0EB4446A8A5BBA9A9D945 = {
+						DevelopmentTeam = W8SSFFCVLR;
+					};
+				};
+			};
+			buildConfigurationList = 2DA889A31F24B20B07E305F7 /* Build configuration list for PBXProject "doglog-studio" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 59F43E3190D527929F359994;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 221F25207AA5AA2429F6B0D3 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				58C0EB4446A8A5BBA9A9D945 /* doglog-studio_iOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0D15531697D3E571B4722631 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				790F194792C0E76AE37A17E8 /* Assets.xcassets in Resources */,
+				D11E0E994947EDEA46CD5009 /* LaunchScreen.storyboard in Resources */,
+				C0AAE628282C97E94C4A790B /* assets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		E8682B9598E5ADBB1CDF1015 /* Build Rust Code */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Rust Code";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a",
+				"$(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "pnpm tauri ios xcode-script -v --platform \"${PLATFORM_DISPLAY_NAME:?}\" --sdk-root \"${SDKROOT:?}\" --framework-search-paths \"${FRAMEWORK_SEARCH_PATHS:?}\" --header-search-paths \"${HEADER_SEARCH_PATHS:?}\" --gcc-preprocessor-definitions \"${GCC_PREPROCESSOR_DEFINITIONS:-}\" --configuration \"${CONFIGURATION:?}\" ${FORCE_COLOR} ${ARCHS:?}\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		7BEC7EEED3F43FDBB9E4FACE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D96B3A71C01FEAB600B74379 /* main.mm in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		03FB4DFE558378DA3FE4FA2E /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "doglog-studio_iOS/doglog-studio_iOS.entitlements";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = "W8SSFFCVLR";
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = "doglog-studio_iOS/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = studio.doglog;
+				PRODUCT_NAME = "DogLog Studio";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = release;
+		};
+		0C6AA815990D72F5A3DA06AF /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = debug;
+		};
+		2A9A43B08D0919955B9D5A01 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = release;
+		};
+		327AA7930EF6029B8593FD18 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "doglog-studio_iOS/doglog-studio_iOS.entitlements";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = "W8SSFFCVLR";
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = "doglog-studio_iOS/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = studio.doglog;
+				PRODUCT_NAME = "DogLog Studio";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2DA889A31F24B20B07E305F7 /* Build configuration list for PBXProject "doglog-studio" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0C6AA815990D72F5A3DA06AF /* debug */,
+				2A9A43B08D0919955B9D5A01 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		CD263DD6079A886B59B29AFE /* Build configuration list for PBXNativeTarget "doglog-studio_iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				327AA7930EF6029B8593FD18 /* debug */,
+				03FB4DFE558378DA3FE4FA2E /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = DAB0477A8373F2E77C008FE0 /* Project object */;
+}

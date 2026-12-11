@@ -56,7 +56,7 @@ import { useStorageUrl } from '@/storage/media';
 import { useCanReachStorage } from '@/storage/listing';
 import { detailsLog, fillDetails } from '@/storage/run-details';
 import { savableLogs, saveRuns } from '@/storage/save-runs';
-import { isOnThisComputer, isUploaded, missingFiles, openableLogs } from '@/storage/runs';
+import { isOnThisComputer, isUploaded, missingFiles, openableLogs, thisDevice } from '@/storage/runs';
 import type { UploadStatus } from '@/storage/uploads';
 import { matchIcons } from '@/sync/match-icons';
 import type { Run, RunLog, RunVideo } from '@/sync/runs';
@@ -141,11 +141,11 @@ function runBadge(
 		return { icon: ClockIcon, label: 'Not uploaded' };
 	}
 	// The web app opens every run from Cloud
-	if (!STUDIO_DESKTOP) {
+	if (!STUDIO_NATIVE) {
 		return undefined;
 	}
 	return isOnThisComputer(run)
-		? { icon: CircleCheckIcon, label: 'On this computer' }
+		? { icon: CircleCheckIcon, label: `On ${thisDevice}` }
 		: { icon: CloudIcon, label: 'In Cloud' };
 }
 
@@ -236,7 +236,7 @@ function BulkMenu({
 	const items: DropdownMenuOption[] = [];
 	if (savable.length > 0) {
 		items.push({
-			label: STUDIO_DESKTOP ? 'Save to this computer' : 'Download logs',
+			label: STUDIO_NATIVE ? `Save to ${thisDevice}` : 'Download logs',
 			onClick: act(() => void saveRuns(savable)),
 		});
 	}

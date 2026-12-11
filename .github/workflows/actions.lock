@@ -46,6 +46,9 @@ workflows:
         - 'azure/login@v3.1.0'
         - 'pnpm/setup@v3.2.0'
         - 'tauri-apps/tauri-action@v1.0.0'
+    '.github/workflows/studio-ios.yml':
+        - 'actions-rust-lang/setup-rust-toolchain@v2.0.1'
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/studio-prerelease.yml': []
     '.github/workflows/studio-size-limit.yml':
         - 'actions/checkout@v7.0.1'

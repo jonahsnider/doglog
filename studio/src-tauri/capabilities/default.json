@@ -36,6 +36,11 @@
 		"opener:allow-reveal-item-in-dir",
 		"opener:allow-open-url",
 		"opener:allow-default-urls",
+		{
+			"identifier": "opener:allow-open-url",
+			"$comment": "Opens the log sync folder in the Files app on iOS",
+			"allow": [{ "url": "shareddocuments://*" }]
+		},
 		"mcp-bridge:default"
 	]
 }

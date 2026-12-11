@@ -62,7 +62,7 @@ export function refreshListing(): void {
 }
 
 /** Whether this app can reach the team's storage, see the log-storage spec's storage the web app can't reach */
-export const canReach = (connection: StorageConnection) => STUDIO_DESKTOP || reachableFromWeb(connection);
+export const canReach = (connection: StorageConnection) => STUDIO_NATIVE || reachableFromWeb(connection);
 
 /** Whether this app can reach the team's storage, to list its runs and upload to it */
 export function useCanReachStorage(): boolean {

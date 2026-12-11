@@ -36,7 +36,7 @@ const newestYear = Math.max(...Object.values(modules).map(({ year }) => year));
  * the same content hashes when built from the same commit.
  */
 function seasonFile(url: string | undefined, year: number): string | undefined {
-	return STUDIO_DESKTOP && !import.meta.env.DEV && url !== undefined && year !== newestYear
+	return STUDIO_NATIVE && !import.meta.env.DEV && url !== undefined && year !== newestYear
 		? new URL(url, 'https://doglog.studio').href
 		: url;
 }

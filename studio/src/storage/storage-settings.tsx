@@ -537,7 +537,7 @@ function ProviderPicker({ onPick }: { onPick: (kind: Kind) => void }) {
 
 function ConnectionFields({ draft, update, showSetup }: FieldsProps & { showSetup: boolean }) {
 	// The web app can't open SSH connections, so SFTP is listed but explained instead of set up
-	if (draft.kind === 'sftp' && !STUDIO_DESKTOP) {
+	if (draft.kind === 'sftp' && !STUDIO_NATIVE) {
 		return (
 			<EmptyState
 				icon={<ProviderIcon kind="sftp" size={28} />}
@@ -548,7 +548,7 @@ function ConnectionFields({ draft, update, showSetup }: FieldsProps & { showSetu
 		);
 	}
 	const connection = connectionFrom(draft);
-	const webCantReach = !STUDIO_DESKTOP && draft.preset.trim() !== '' && !reachableFromWeb(connection);
+	const webCantReach = !STUDIO_NATIVE && draft.preset.trim() !== '' && !reachableFromWeb(connection);
 	return (
 		<FormLayout>
 			{draft.kind === 'sftp' ? (
@@ -611,7 +611,7 @@ function ConnectionDialog({
 	const update = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }));
 	const unlocked = typeof codec === 'object' ? codec : undefined;
 	const running = page === 2 && run.state === 'running';
-	const webSftp = draft.kind === 'sftp' && !STUDIO_DESKTOP;
+	const webSftp = draft.kind === 'sftp' && !STUDIO_NATIVE;
 	const close = () => {
 		// Closing mid-check could save the connection after the dialog is gone
 		if (running) {

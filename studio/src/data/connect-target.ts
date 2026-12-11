@@ -99,7 +99,7 @@ type NetworkPermission = 'local-network' | 'loopback-network';
 /** The state of Chrome's Local Network Access permission for an address space, `granted` where it isn't needed */
 async function networkPermission(permission: NetworkPermission): Promise<PermissionState> {
 	// Pages served from this computer, ex. the dev server, are never asked, so the permission stays at "prompt"
-	if (STUDIO_DESKTOP || /^(localhost|127\.[\d.]+|\[::1\])$|\.localhost$/u.test(location.hostname)) {
+	if (STUDIO_NATIVE || /^(localhost|127\.[\d.]+|\[::1\])$|\.localhost$/u.test(location.hostname)) {
 		return 'granted';
 	}
 	try {

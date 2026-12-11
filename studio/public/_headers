@@ -8,6 +8,6 @@
 /embed/assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-# macOS reads it to let the desktop app use the website's passkeys
+# macOS and iOS read it to let the apps use the website's passkeys, and iOS to open links in the app
 /.well-known/apple-app-site-association
   Content-Type: application/json

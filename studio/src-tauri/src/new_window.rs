@@ -1,10 +1,15 @@
 //! Opening Studio windows. Every window is in one process, so they share a connection to the robot.
 
+#[cfg(desktop)]
 use crate::OpenedLogTarget;
+#[cfg(desktop)]
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
+#[cfg(desktop)]
 use std::sync::atomic::{AtomicU32, Ordering};
-use tauri::{AppHandle, LogicalPosition, Manager, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager};
+#[cfg(desktop)]
+use tauri::{LogicalPosition, WebviewWindowBuilder};
 
 /// The label of the window that was focused last, `main` until another is focused
 pub struct LastFocused(Mutex<String>);
@@ -24,11 +29,13 @@ pub fn last_focused(app: &AppHandle) -> String {
     app.state::<LastFocused>().0.lock().unwrap().clone()
 }
 
+#[cfg(desktop)]
 pub fn create(app: &AppHandle, log: Option<OpenedLogTarget>) -> tauri::Result<()> {
     create_at(app, log, None).map(drop)
 }
 
 /// Open a window, with its top left corner near `position` in logical screen coordinates when it's given. Returns its label.
+#[cfg(desktop)]
 fn create_at(app: &AppHandle, log: Option<OpenedLogTarget>, position: Option<(f64, f64)>) -> tauri::Result<String> {
     static NEXT: AtomicU32 = AtomicU32::new(1);
     let mut config = app.config().app.windows[0].clone();
@@ -51,18 +58,21 @@ fn create_at(app: &AppHandle, log: Option<OpenedLogTarget>, position: Option<(f6
 }
 
 /// Open another window for a source moved out of a window, see `@/desktop/source-windows`. Returns its label.
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn new_source_window(app: AppHandle, x: f64, y: f64) -> Result<String, String> {
     create_at(&app, None, Some((x, y))).map_err(|error| error.to_string())
 }
 
 /// Open another Studio window. Async, since creating a window in a synchronous command deadlocks on Windows.
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn new_window(app: AppHandle) -> Result<(), String> {
     create(&app, None).map_err(|error| error.to_string())
 }
 
 /// Start Studio for `doglog` commands that need a window, which opens one in the Studio that's running if there is one
+#[cfg(desktop)]
 pub fn open_window() -> std::io::Result<()> {
     // Launch Services keeps the new window on the Dock tile the user pinned, like the `doglog` command
     #[cfg(target_os = "macos")]

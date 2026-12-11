@@ -6,9 +6,9 @@ Define how the desktop app copies logs from a roboRIO or Systemcore to the user'
 
 ## Requirements
 
-### Requirement: Desktop only
+### Requirement: Apps only
 
-Copying logs from the robot SHALL only be available in the desktop app. The web app's Logs page MUST explain that log sync needs the desktop app in place of the robot's status (see Logs page header), except on phones and tablets, which can't run it, and offer a download of the desktop app for the user's platform, with downloads for every platform in a menu in case the detected platform is wrong. On macOS, the download MUST be the Apple silicon build, with the Intel build in the menu.
+Copying logs from the robot SHALL only be available in the desktop and iOS apps. The web app's Logs page MUST explain that log sync needs the desktop app in place of the robot's status (see Logs page header), except on phones and tablets, which can't run it, and offer a download of the desktop app for the user's platform, with downloads for every platform in a menu in case the detected platform is wrong. On macOS, the download MUST be the Apple silicon build, with the Intel build in the menu.
 
 #### Scenario: Logs page in the browser
 
@@ -190,6 +190,17 @@ Logs SHALL be copied to `DogLog/Logs` in the user's Documents folder, and Downlo
 - **GIVEN** the user deleted a synced log from the sync folder
 - **WHEN** the log is still on the robot and passes the sync filters
 - **THEN** sync copies it again
+
+### Requirement: Sync folder on iOS
+
+The iOS app SHALL copy logs to `DogLog/Logs` in its own folder, which Files lists under DogLog Studio, without offering another folder, and MUST only copy logs while it's open. Its Logs page button MUST open the sync folder in Files.
+
+#### Scenario: Synced logs on an iPhone
+
+- **GIVEN** the iOS app synced a match log
+- **WHEN** the user taps Show in Files on the Logs page
+- **THEN** Files opens to the log's folder under DogLog Studio
+- **AND** Download settings shows the folder without a way to change it
 
 ### Requirement: No folder access before sync starts
 

@@ -23,7 +23,7 @@ const marginRatio = Math.sqrt(3) / 2;
 /** How far the cube reaches in from the right edge of a size container the canvas fills, as CSS */
 const insetRatio = marginRatio + 0.5;
 export const viewCubeInset = `clamp(${minSize * insetRatio}px, ${sizeRatio * insetRatio * 100}cqmin, ${maxSize * insetRatio}px)`;
-const labelFont = "600 44px 'IBM Plex Sans Variable', sans-serif";
+const labelFont = STUDIO_IOS ? '600 44px system-ui, sans-serif' : "600 44px 'IBM Plex Sans Variable', sans-serif";
 /** Width of the faces' labels, a little less than the cube so they stay on its flat part */
 const labelSize = 0.9;
 const textureSize = 256;
