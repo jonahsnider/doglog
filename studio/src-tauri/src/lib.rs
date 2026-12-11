@@ -19,6 +19,8 @@ mod new_window;
 mod recent_logs;
 #[cfg(desktop)]
 mod relaunch;
+#[cfg(desktop)]
+mod simulator;
 mod storage_sftp;
 mod sync;
 #[cfg(desktop)]
@@ -395,6 +397,7 @@ fn handle_run_event(app: &AppHandle, event: RunEvent) {
     #[cfg(desktop)]
     if let RunEvent::Exit = event {
         agent::window::close_all(app);
+        simulator::stop_on_exit(app);
     }
 
     // macOS and iOS send opened files as an event, both on launch and while running
@@ -487,7 +490,8 @@ pub fn run() -> ExitCode {
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(window_state::plugin())
-        .manage(agent::window::AgentWindows::default());
+        .manage(agent::window::AgentWindows::default())
+        .manage(simulator::Simulator::default());
     #[cfg(target_os = "macos")]
     let builder = builder
         .menu(app_menu::build)
@@ -655,7 +659,15 @@ pub fn run() -> ExitCode {
             #[cfg(desktop)]
             mcp_install::install_mcp,
             #[cfg(desktop)]
-            mcp_install::mcp_config
+            mcp_install::mcp_config,
+            #[cfg(desktop)]
+            simulator::simulator_gradle_changes,
+            #[cfg(desktop)]
+            simulator::simulator_running,
+            #[cfg(desktop)]
+            simulator::start_simulator,
+            #[cfg(desktop)]
+            simulator::stop_simulator
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

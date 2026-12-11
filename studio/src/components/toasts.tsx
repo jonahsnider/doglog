@@ -91,7 +91,36 @@ const styles = stylex.create({
 		userSelect: 'text',
 		color: colorVars['--color-text-secondary'],
 	},
+	// Long errors, ex. a build's output, are cut off, with Copy for the whole error
+	clamped: {
+		display: '-webkit-box',
+		overflow: 'hidden',
+		whiteSpace: 'pre-line',
+		WebkitBoxOrient: 'vertical',
+		WebkitLineClamp: 4,
+	},
 });
+
+/** Copies an error toast's whole text, which its description may be cut off from */
+function CopyError({ text }: { text: string }) {
+	const [copied, setCopied] = useState(false);
+	useEffect(() => {
+		if (!copied) {
+			return undefined;
+		}
+		const timer = setTimeout(() => setCopied(false), 2000);
+		return () => clearTimeout(timer);
+	}, [copied]);
+	return (
+		<Button
+			label={copied ? 'Copied' : 'Copy'}
+			size="sm"
+			onClick={() => {
+				void navigator.clipboard.writeText(text).then(() => setCopied(true));
+			}}
+		/>
+	);
+}
 
 const icons: Record<ToastType, ReactNode> = {
 	info: <InfoIcon {...stylex.props(styles.icon, styles.info)} />,
@@ -110,13 +139,19 @@ export function ToastCard({
 	actionProps,
 	progress,
 }: ToastOptions & { id: string; type: ToastType }) {
+	const copyText =
+		type === 'error' && typeof description === 'string' && description !== ''
+			? [typeof title === 'string' ? title : undefined, description].filter(Boolean).join('\n')
+			: undefined;
 	return (
 		<div {...stylex.props(styles.card)}>
 			<div {...stylex.props(styles.body)}>
 				<span {...stylex.props(styles.line)}>{icons[type]}</span>
 				<span {...stylex.props(styles.text)}>
 					<span {...stylex.props(styles.title)}>{title}</span>
-					{description !== undefined && <span {...stylex.props(styles.description)}>{description}</span>}
+					{description !== undefined && (
+						<span {...stylex.props(styles.description, copyText !== undefined && styles.clamped)}>{description}</span>
+					)}
 					{progress && (
 						<ProgressBar
 							label={typeof title === 'string' ? title : 'Progress'}
@@ -129,6 +164,7 @@ export function ToastCard({
 				</span>
 			</div>
 			<div {...stylex.props(styles.line, styles.end)}>
+				{copyText !== undefined && <CopyError text={copyText} />}
 				{actionProps && (
 					<Tooltip
 						content={<TooltipLabel label={actionProps.children} shortcut={actionProps.shortcut} />}

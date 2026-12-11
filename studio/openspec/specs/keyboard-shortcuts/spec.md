@@ -88,7 +88,7 @@ Studio SHALL provide Split left (⇧⌘←), Split up (⇧⌘↑), and Split bes
 
 ### Requirement: Data source shortcuts
 
-Studio SHALL provide these data source shortcuts, using ⌘ on macOS and Ctrl on Windows and Linux: Open log (⌘O), Open from URL (⇧⌘O), Export live data as WPILOG (⌘S), and Connect (⌘K). Export live data as WPILOG MUST work on the web too, instead of the browser saving the page, and MUST do nothing while there's no live data.
+Studio SHALL provide these data source shortcuts, using ⌘ on macOS and Ctrl on Windows and Linux: Open log (⌘O), Open from URL (⇧⌘O), Export live data as WPILOG (⌘S), and Connect (⌘K), plus Start simulator (F5) in the desktop app (see the simulator-controls spec). Export live data as WPILOG MUST work on the web too, instead of the browser saving the page, and MUST do nothing while there's no live data.
 
 #### Scenario: Open from URL
 
@@ -375,6 +375,16 @@ The close dashboard shortcut SHALL close the current dashboard the same way as a
 - **GIVEN** the current dashboard has widgets
 - **WHEN** the user presses the close dashboard shortcut
 - **THEN** the dashboard is closed without a confirmation
+
+### Requirement: Shortcuts while driving the simulator
+
+While a keyboard controller drives the simulator (see the simulator-controls spec's [when the keyboard drives](../simulator-controls/spec.md#requirement-when-the-keyboard-drives)), Studio's shortcuts SHALL NOT trigger, so every key can drive the robot. While focus is in the simulator controls card, Enter MUST disable the robot. The command palette MUST offer Enable robot and Disable robot while Studio controls the simulator.
+
+#### Scenario: Drive with the arrow keys bound
+
+- **GIVEN** the user bound the left arrow key to D-pad left, and the keyboard is driving the simulator
+- **WHEN** the user presses the left arrow key
+- **THEN** robot code sees D-pad left pressed, and the timeline doesn't move
 
 ### Requirement: Shortcuts while typing
 

@@ -12,6 +12,7 @@ import type { RegisteredRouter } from '@tanstack/react-router';
 import PaletteIcon from 'lucide-react/icons/palette';
 import SunMoonIcon from 'lucide-react/icons/sun-moon';
 import { settingsStore, updateSettings } from '@/settings';
+import { simulatorProjectItems, simulatorProjects } from '@/simulator/start-simulator';
 import {
 	defaultThemePreset,
 	themeLabels,
@@ -54,15 +55,23 @@ export function commandItems(router: RegisteredRouter): PaletteItem[] {
 			([id, command]) => !notInPalette.has(id) && canRunCommand(router, command) && !blockedByLock(router, command),
 		)
 		.toSorted(([, a], [, b]) => Number(b.page === true) - Number(a.page === true))
-		.map(([id, command]) => ({
-			id: `command:${id}`,
-			label: command.label,
-			icon: command.icon,
-			kind: command.page ? 'Page' : 'Command',
-			keywords: command.keywords,
-			shortcut: command.shortcut,
-			run: () => runCommand(router, command),
-		}));
+		.map(([id, command]) => {
+			const item: PaletteItem = {
+				id: `command:${id}`,
+				label: command.label,
+				icon: command.icon,
+				kind: command.page ? 'Page' : 'Command',
+				keywords: command.keywords,
+				shortcut: command.shortcut,
+			};
+			// Chosen here, it asks which project to simulate when there are several
+			if (id === 'startSimulator' && simulatorProjects().length > 1) {
+				item.items = simulatorProjectItems;
+			} else {
+				item.run = () => runCommand(router, command);
+			}
+			return item;
+		});
 }
 
 export function themeItems(): PaletteItem[] {

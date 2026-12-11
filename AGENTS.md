@@ -85,6 +85,7 @@ Use `agent-device` or the Safari WebDriver MCP to test on mobile device simulato
 
 ## General development
 
+- Format with `pnpm format:write` from the root, or `pnpm exec vp fmt <files>` for specific files
 - Use straight quotes and apostrophes in comments, specs, and agent-facing text such as CLI output and MCP descriptions. Leave Studio UI copy unchanged when applying this rule.
 - You may see other changes in the main worktree, try to work around them if possible
   - Assets in `.amp/in` should go in a subfolder per session for organization

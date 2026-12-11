@@ -56,18 +56,25 @@ function hex(channels: readonly number[]): string {
 }
 
 /**
- * A linear color shaded to `brightness`, as sRGB hex. Alliance reds and blues are the shade of `allianceColors` from the
- * Astryx ramp grown from it whose stop, its CIE lightness, is nearest the shaded color's, so they keep their hue.
+ * A linear alliance red or blue shaded to `brightness`, as sRGB hex: the shade of `allianceColors` from the Astryx ramp
+ * grown from it whose stop, its CIE lightness, is nearest the shaded color's, so it keeps its hue. `undefined` for
+ * colors that aren't a saturated red or blue. The 3D model's alliance parts are this shade at full brightness, so they
+ * match the 2D field.
  */
-function shadedColor([red, green, blue]: readonly number[], brightness: number): string {
+export function allianceShade([red, green, blue]: readonly number[], brightness = 1): string | undefined {
 	const { c, h = 0 } = oklch({ mode: 'lrgb', r: red!, g: green!, b: blue! });
 	const alliance = c > 0.1 && (h < 40 || h > 340) ? 'red' : c > 0.1 && h > 240 && h < 290 ? 'blue' : undefined;
 	if (alliance === undefined) {
-		return hex([red!, green!, blue!].map((channel) => srgb(channel * brightness)));
+		return undefined;
 	}
 	const { r, g, b } = lrgb(allianceColors[alliance])!;
 	const { l } = lab({ mode: 'lrgb', r: r * brightness, g: g * brightness, b: b * brightness });
 	return rampShade(allianceColors[alliance], Math.round(l / 5) * 5);
+}
+
+/** A linear color shaded to `brightness`, as sRGB hex, see `allianceShade()` for alliance reds and blues */
+function shadedColor(color: readonly number[], brightness: number): string {
+	return allianceShade(color, brightness) ?? hex(color.map((channel) => srgb(channel * brightness)));
 }
 
 function multiply(a: mat4, b: mat4): mat4 {

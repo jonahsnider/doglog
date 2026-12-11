@@ -7,6 +7,9 @@ export const fieldMargin = 0.5;
 /** The field's size in meters, inside its guardrails and alliance walls */
 export type FieldSize = { readonly length: number; readonly width: number };
 
+/** A match's timing in seconds: auto, the field's wait before teleop, and teleop including its end game */
+export type MatchTimings = { readonly auto: number; readonly delay: number; readonly teleop: number };
+
 /**
  * Parts are matched by name. `carpet` matches a part's own name, the others match it or an assembly it's in. Run
  * `pnpm field <year> --step <path>` to list the CAD's assemblies.
@@ -63,6 +66,8 @@ export type Season = FieldSize & {
 	readonly aprilTagLayout: string | undefined;
 	/** The family of the field's AprilTags, from the game manual */
 	readonly aprilTagFamily: 'tag16h5' | 'tag36h11';
+	/** From the game manual, `undefined` until it's published */
+	readonly match?: MatchTimings;
 	/** FIRST's field CAD as a STEP file, passed to `--step` */
 	readonly cad?: CadParts & { readonly source: string };
 };

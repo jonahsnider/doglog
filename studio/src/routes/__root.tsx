@@ -17,6 +17,7 @@ import { CrashScreen } from '@/components/crash-screen';
 import { DragProvider } from '@/components/drag-provider';
 import { OpenLogUrlDialog } from '@/components/open-log-url-dialog';
 import { CloseDashboardsDialog } from '@/dashboards/close-dashboards-dialog';
+import { GradleChangesDialog } from '@/simulator/gradle-changes-dialog';
 import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state';
 import { RouterLink } from '@/components/router-link';
 import { LogDropOverlay } from '@/components/log-drop-overlay';
@@ -64,6 +65,7 @@ function AppDialogs() {
 			<AboutDialog />
 			<OpenLogUrlDialog />
 			<CloseDashboardsDialog />
+			{STUDIO_DESKTOP && <GradleChangesDialog />}
 			<KeyboardShortcutsDialog />
 			<CommandPaletteDialog />
 		</>
@@ -231,11 +233,7 @@ function useSidebarLayout(panes: boolean) {
 			'data-title-bar-notches': trafficLights && (collapsed || motion !== undefined) ? '' : undefined,
 		},
 		// Pages are in the top left, dashboards and Tuning notch their top left pane
-		main: {
-			ref: mainRef,
-			'data-sidebar-motion': motion,
-			'data-title-bar-notch': panes ? undefined : '',
-		},
+		main: { ref: mainRef, 'data-sidebar-motion': motion, 'data-title-bar-notch': panes ? undefined : '' },
 	};
 }
 

@@ -62,7 +62,8 @@ export default defineConfig({
 				cleanupOutdatedCaches: true,
 				cacheId: 'doglog-docs',
 				globPatterns: ['**/*'],
-				globIgnores: ['**/_headers', '**/manifest.webmanifest'],
+				// Studio fetches the demo log itself, docs visitors don't need it offline
+				globIgnores: ['**/_headers', '**/manifest.webmanifest', 'demo/**'],
 				// Pages that aren't precached load from the network, so broken links get the 404 page instead of the home page.
 				// Offline, they get the precached 404 page. Always serving it would hide pages added since this worker was built.
 				navigateFallback: null,

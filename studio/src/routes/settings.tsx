@@ -17,6 +17,7 @@ import { UtilityPage, UtilityPageSection } from '@/components/utility-page';
 import { studioCommit } from '@/lib/build-info';
 import { getRobotHost } from '@/robot-target';
 import { useAnonymousName } from '@/sharing/identity';
+import { SimulatorSettingsSection } from '@/simulator/simulator-settings';
 import {
 	hasFrostedFrame,
 	installedReleaseChannel,
@@ -100,6 +101,10 @@ function Settings() {
 							onChange={(checked) => updateSettings({ reduceLiveBandwidth: checked })}
 						/>
 					</UtilityPageSection>
+
+					<Divider />
+
+					<SimulatorSettingsSection />
 
 					<Divider />
 

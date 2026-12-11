@@ -46,16 +46,19 @@ export function UtilityPage({ title, actions, children }: { title: string; actio
  * narrow ones. Separate groups with a `Divider`.
  */
 export function UtilityPageSection({
+	id,
 	title,
 	description,
 	children,
 }: {
+	/** Lets links scroll to the section, ex. `/settings#simulator` */
+	id?: string;
 	title: string;
 	description?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
-		<section {...stylex.props(styles.section)}>
+		<section id={id} {...stylex.props(styles.section)}>
 			<VStack gap={1}>
 				<Heading level={2}>{title}</Heading>
 				{description !== undefined && (

@@ -1,3 +1,4 @@
+// oxlint-disable max-lines -- The 2D field's drawing, tools, and zoom share the pointer and layout state
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useHotkey } from '@tanstack/react-hotkeys';
@@ -28,6 +29,7 @@ import { Readout } from '@/widgets/field/readout';
 import { useCopyPosition2d } from '@/widgets/field/copy-position';
 import { fieldDrawings } from '@/widgets/field/role-drawings';
 import { useSeasonFile } from '@/widgets/field/season-files';
+import { useShared2dView } from '@/widgets/field/shared-view';
 import { fieldSeason } from '@/widgets/field/seasons';
 import { useFieldBox } from '@/widgets/field/use-field-box';
 import { useFieldZoom } from '@/widgets/field/zoom';
@@ -84,10 +86,11 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 	const { box, boxRef, legendRef, readoutRef } = useFieldBox();
 	const { view, area } = fieldLayout(bounds, box);
 	const clipId = useId();
-	const { svgRef, zoom, active, transform, contentPointAt, startPan, movePan, endPan, reset } = useFieldZoom(
+	const { svgRef, zoom, active, transform, contentPointAt, startPan, movePan, endPan, reset, zoomTo } = useFieldZoom(
 		bounds,
 		view,
 	);
+	useShared2dView(paneId, field, view, box, zoom, zoomTo);
 	/** Field position under the pointer, the last one while it's not over the field so the readout can fade out */
 	const [pointer, setPointer] = useState<FieldPoint>();
 	const [hovered, setHovered] = useState(false);

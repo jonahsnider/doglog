@@ -34,6 +34,8 @@ export const shortcuts = {
 	back: desktop ? menuShortcut(menuCommands.back) : 'Alt+[',
 	forward: desktop ? menuShortcut(menuCommands.forward) : 'Alt+]',
 	connect: menuShortcut(menuCommands.connect),
+	// Like WPILib's editor extension, where F5 runs a project's first launch configuration, which simulates it
+	startSimulator: menuShortcut(menuCommands.startSimulator),
 	splitRight: menuShortcut(menuCommands.splitRight),
 	splitDown: menuShortcut(menuCommands.splitDown),
 	splitLeft: 'Mod+Shift+ArrowLeft',

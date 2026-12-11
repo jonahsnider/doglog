@@ -118,3 +118,13 @@ When the source has no entries for the shown controller, or only empty values be
 - **GIVEN** a log where `/DS:joystick3/axes` is always empty
 - **WHEN** the user shows controller 3
 - **THEN** the widget says the source doesn't have controller 3
+
+### Requirement: Simulator controller inputs
+
+While Studio controls the simulator, a controller widget showing a controller the live session has no data for SHALL draw the inputs Studio sends on that controller's port, so users can check their key bindings and gamepads.
+
+#### Scenario: Check a keyboard binding
+
+- **GIVEN** Studio controls a simulator whose robot code doesn't log controllers, with a keyboard controller on port 0
+- **WHEN** the user shows controller 0 and holds U while driving
+- **THEN** A is drawn pressed

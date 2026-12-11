@@ -120,6 +120,15 @@ The source list at the top of the sidebar SHALL show one row per source, with th
 - **THEN** the source list prompts the user to open a log or connect
 - **AND** the prompt opens the header's menu, which the header doesn't show a button for until a source is open
 
+### Requirement: Simulator controls in the source list
+
+While the live session is connected to the simulator, the source list SHALL show the simulator controls card below the live session's row, and the rail's live session icon MUST open it, as the simulator-controls spec's [controls card](../simulator-controls/spec.md#requirement-controls-card) and [controls in the sidebar rail](../simulator-controls/spec.md#requirement-controls-in-the-sidebar-rail) say.
+
+#### Scenario: Connect to the simulator
+
+- **WHEN** the live session connects to the simulator
+- **THEN** the simulator controls card is shown between the live session's row and the logs
+
 ### Requirement: Other logs from a run
 
 When the user opened a run from the Logs page (see the log-storage spec's open a run), the source list SHALL show a row below the run's last open log naming how many of its logs aren't open, which run they're from, and their size. Its menu MUST offer to open all of them, or any one, with whether each is on this computer or only in Cloud in the desktop app, and its size. The row MUST NOT show once every log of the run is open, or in the sidebar rail.

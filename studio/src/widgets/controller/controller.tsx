@@ -8,6 +8,8 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import { getEntry, useDataVersion, useEntries } from '@/data/data-store';
 import { useSource } from '@/data/source';
+import { sentInputsStore } from '@/simulator/connection';
+import { useSelector } from '@tanstack/react-store';
 import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
 import { useCursorTime } from '@/timeline/timeline';
 import { type ControllerSource, findController, hasControllerData, readController } from '@/widgets/controller/data';
@@ -103,6 +105,18 @@ const stickValue = new Intl.NumberFormat('en-US', {
 	signDisplay: 'exceptZero',
 });
 
+/** Why there's no controller to draw, `undefined` when there is one */
+function missingController(
+	hasSource: boolean,
+	controller: ControllerSource | undefined,
+	port: number,
+): NoDataState | undefined {
+	if (!hasSource) {
+		return { reason: undefined };
+	}
+	return hasControllerData(controller) ? undefined : { reason: `The current source doesn't have controller ${port}.` };
+}
+
 export function Controller({ options }: WidgetProps) {
 	const swipe = usePaneSidebarSwipe();
 	const source = useSource();
@@ -114,17 +128,16 @@ export function Controller({ options }: WidgetProps) {
 
 	const port = Number(options['controller']);
 	const controller = findController(port, getEntry);
-	let noData: NoDataState | undefined;
-	if (!source) {
-		noData = { reason: undefined };
-	} else if (!hasControllerData(controller)) {
-		noData = { reason: `The current source doesn't have controller ${port}.` };
-	}
+	// While Studio controls the simulator, draws what it sends when the live session doesn't have the controller, see the
+	// widget-controller spec's simulator controller inputs
+	const sent = useSelector(sentInputsStore, (inputs) => inputs.get(port));
+	const simulated = source?.type === 'live' && !hasControllerData(controller) ? sent : undefined;
+	const noData = simulated === undefined ? missingController(source !== undefined, controller, port) : undefined;
 
 	const layout = options['layout'] === 'playstation' ? 'playstation' : 'xbox';
 	const shape = layouts[layout];
 	// Without data, the controller is drawn with nothing pressed
-	const state = readController(noData ? idleController : controller!, layout, time);
+	const state = simulated ?? readController(noData ? idleController : controller!, layout, time);
 	const { axes, pressed } = state;
 	const showAxisValues = options['axisValues'] === 'on';
 	// Drawn alone, or above the axis values or the no data note

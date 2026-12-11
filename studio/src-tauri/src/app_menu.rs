@@ -121,6 +121,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                     item("openLogUrl"),
                     &recent,
                     item("connect"),
+                    item("startSimulator"),
                 ])
                 .separator()
                 .items(&[item("exportLive"), item("exportVideo")])

@@ -9,7 +9,7 @@ export type ControllerLayout = 'xbox' | 'playstation';
  * How buttons and axes are numbered. `ni` is the NI Driver Station's numbering, with the D-pad as a POV in degrees.
  * `sdl` is the FRC Driver Station's (2027 onward), with the D-pad as buttons.
  */
-type Mapping = 'ni' | 'sdl';
+export type Mapping = 'ni' | 'sdl';
 
 /** A controller's entries in the active source */
 export type ControllerSource = {
@@ -123,7 +123,7 @@ export function inferLayout(source: ControllerSource | undefined): ControllerLay
 	return counts.every((count) => count === 14) ? 'playstation' : 'xbox';
 }
 
-const controllerButtons = [
+export const controllerButtons = [
 	'faceDown',
 	'faceRight',
 	'faceLeft',
@@ -142,7 +142,7 @@ const controllerButtons = [
 
 export type ControllerButton = (typeof controllerButtons)[number];
 
-type ControllerAxis = 'leftX' | 'leftY' | 'rightX' | 'rightY' | 'leftTrigger' | 'rightTrigger';
+export type ControllerAxis = 'leftX' | 'leftY' | 'rightX' | 'rightY' | 'leftTrigger' | 'rightTrigger';
 
 /** What a controller is doing, sticks are -1 to 1 with +Y down, triggers are 0 to 1 */
 export type ControllerState = {
@@ -154,7 +154,7 @@ type ButtonIndices = Partial<Readonly<Record<ControllerButton, number>>>;
 type AxisIndices = Readonly<Record<ControllerAxis, number>>;
 
 // Button indices start at 0, WPILib's button numbers with the `ni` mapping start at 1
-const niButtons: Readonly<Record<ControllerLayout, ButtonIndices>> = {
+export const niButtons: Readonly<Record<ControllerLayout, ButtonIndices>> = {
 	xbox: {
 		faceDown: 0,
 		faceRight: 1,
@@ -182,7 +182,7 @@ const niButtons: Readonly<Record<ControllerLayout, ButtonIndices>> = {
 	},
 };
 
-const sdlButtons: ButtonIndices = {
+export const sdlButtons: ButtonIndices = {
 	faceDown: 0,
 	faceRight: 1,
 	faceLeft: 2,
@@ -199,12 +199,12 @@ const sdlButtons: ButtonIndices = {
 	right: 14,
 };
 
-const niAxes: Readonly<Record<ControllerLayout, AxisIndices>> = {
+export const niAxes: Readonly<Record<ControllerLayout, AxisIndices>> = {
 	xbox: { leftX: 0, leftY: 1, leftTrigger: 2, rightTrigger: 3, rightX: 4, rightY: 5 },
 	playstation: { leftX: 0, leftY: 1, rightX: 2, leftTrigger: 3, rightTrigger: 4, rightY: 5 },
 };
 
-const sdlAxes: AxisIndices = { leftX: 0, leftY: 1, rightX: 2, rightY: 3, leftTrigger: 4, rightTrigger: 5 };
+export const sdlAxes: AxisIndices = { leftX: 0, leftY: 1, rightX: 2, rightY: 3, leftTrigger: 4, rightTrigger: 5 };
 
 /** Whether button `index` is pressed in WPILib's `boolean[]` or AdvantageKit's bitmask */
 function isPressed(buttons: Value | undefined, index: number): boolean {

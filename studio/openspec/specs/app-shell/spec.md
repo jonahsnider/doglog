@@ -703,3 +703,13 @@ Items in context menus and dropdown menus SHALL NOT show icons, so they stay eas
 
 - **WHEN** the user right-clicks a dashboard pane
 - **THEN** each item shows only its label and keyboard shortcut, if any
+
+### Requirement: Long error messages
+
+An error message that pops up with details SHALL show at most 4 lines of them, cut off after that, and MUST offer Copy, which copies the message and all of its details.
+
+#### Scenario: Copy a build error
+
+- **GIVEN** an error message whose details are 30 lines of a build's output
+- **WHEN** the user presses Copy
+- **THEN** the message shows 4 lines of the details, and the clipboard has all 30

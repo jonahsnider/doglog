@@ -157,5 +157,11 @@ export function useFieldZoom(bounds: Bounds, view = bounds) {
 			dragFrom.current = undefined;
 		},
 		reset: () => setZoom(noZoom),
+		/** Zooms to `next`, or as close as the field allows, which it returns */
+		zoomTo: (next: Zoom): Zoom => {
+			const clamped = clampZoom(bounds, view, next);
+			setZoom(clamped);
+			return clamped;
+		},
 	};
 }

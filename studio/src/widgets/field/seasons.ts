@@ -17,7 +17,7 @@ const gamePieceImages = import.meta.glob<string>('./seasons/field-*-game-pieces.
 });
 
 export type FieldSeason = FieldSize &
-	Pick<Season, 'driverStations' | 'mirrored'> & {
+	Pick<Season, 'driverStations' | 'mirrored' | 'match'> & {
 		readonly year: number;
 		/**
 		 * URLs of its 3D model, top-down drawing of it, and drawing of its staged game pieces to draw over it, `undefined`
@@ -42,12 +42,13 @@ function seasonFile(url: string | undefined, year: number): string | undefined {
 }
 
 export const fieldSeasons: readonly FieldSeason[] = Object.values(modules)
-	.map(({ year, length, width, driverStations, mirrored, aprilTagFamily }) => ({
+	.map(({ year, length, width, driverStations, mirrored, match, aprilTagFamily }) => ({
 		year,
 		length,
 		width,
 		driverStations,
 		mirrored,
+		match,
 		model: seasonFile(models[`./seasons/field-${year}.glb`], year),
 		image: seasonFile(images[`./seasons/field-${year}.svg`], year),
 		gamePieces: seasonFile(gamePieceImages[`./seasons/field-${year}-game-pieces.svg`], year),

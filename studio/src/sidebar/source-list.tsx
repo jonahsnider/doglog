@@ -3,6 +3,7 @@ import { IconButton } from '@astryxdesign/core/IconButton';
 import { spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import PlusIcon from 'lucide-react/icons/plus';
+import { useSelector } from '@tanstack/react-store';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { MenuEntries, type MenuAction, type MenuEntry } from '@/components/app-context-menu';
 import { openLogUrlPrompt, shortcuts, startConnect } from '@/commands/commands';
@@ -36,6 +37,8 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sideb
 import { SourceIcon } from '@/sidebar/source-icon';
 import { SourceOffset } from '@/sidebar/source-offset';
 import { MoreRunLogs } from '@/sidebar/more-run-logs';
+import { simulatorStore } from '@/simulator/connection';
+import { SimulatorControlsCard } from '@/simulator/controls-card';
 import { SourceLabels, SourceRow } from '@/sidebar/source-row';
 import { sectionLabelMarker } from './markers.stylex';
 
@@ -142,7 +145,10 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 	const sources = useSources();
 	// Re-render when logs' entries load, so their matches are read
 	useVisibleEntries();
-	const { collapsed } = useSidebar();
+	const { collapsed, isMobile } = useSidebar();
+	// Offered while the live session is connected to the simulator, never in the phone layout, see the simulator-controls spec
+	const simulatorControls = useSelector(simulatorStore, ({ status }) => status !== 'off') && !isMobile;
+	const robotEnabled = useSelector(simulatorStore, (view) => view.status === 'connected' && view.robot.enabled);
 	const connect = useConnectTarget();
 	const openRecent = useOpenRecentEntry();
 	const moveTo = useMoveToEntry();
@@ -217,19 +223,26 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 					const move = moveTo(source);
 					if (source.type === 'live') {
 						return (
-							<SourceRow
-								key="live"
-								source={source}
-								visibleIndex={index === -1 ? undefined : index}
-								sampled={visible.length > 1}
-								logIndex={undefined}
-								menuItems={[
-									...visibilityItems(source, list.length, visible.length),
-									...liveItems(source, connect.target, logs.length > 0),
-									...(move === undefined ? [] : ['separator' as const, move]),
-								]}
-								onOpenChange={checkOnOpen}
-							/>
+							<Fragment key="live">
+								<SourceRow
+									source={source}
+									visibleIndex={index === -1 ? undefined : index}
+									sampled={visible.length > 1}
+									logIndex={undefined}
+									menuItems={[
+										...visibilityItems(source, list.length, visible.length),
+										...liveItems(source, connect.target, logs.length > 0),
+										...(move === undefined ? [] : ['separator' as const, move]),
+									]}
+									onOpenChange={checkOnOpen}
+									railDot={simulatorControls && robotEnabled}
+								/>
+								{simulatorControls && !collapsed && (
+									<li>
+										<SimulatorControlsCard />
+									</li>
+								)}
+							</Fragment>
 						);
 					}
 					const items: MenuEntry[] = [

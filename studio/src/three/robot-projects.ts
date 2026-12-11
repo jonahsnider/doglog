@@ -488,23 +488,30 @@ export async function writeProjectModel(
 }
 
 /**
- * Offer to create a `doglog.jsonc` for a project folder without one, from the AdvantageScope robots in its folders,
- * then add the project. Returns whether there were any to offer.
+ * Offer to create a `doglog.jsonc` for a project folder without one, from the AdvantageScope robots in its folders, or
+ * with one robot without a model for robot code, then add the project and call `onAdded`. Returns whether it offered.
  */
-export async function offerRobotConfig(project: Omit<RobotProject, 'name'>): Promise<boolean> {
-	const { doglogConfigFromAdvantageScope, findAdvantageScopeRobots } = await import('@/three/robot-config');
-	const robots = await findAdvantageScopeRobots(
-		projectFileReader({ name: '', ...project }),
-		projectFolderLister(project),
-	);
-	if (robots.length === 0) {
+export async function offerRobotConfig(project: Omit<RobotProject, 'name'>, onAdded?: () => void): Promise<boolean> {
+	const { doglogConfigFromAdvantageScope, findAdvantageScopeRobots, starterDoglogConfig } =
+		await import('@/three/robot-config');
+	const read = projectFileReader({ name: '', ...project });
+	const robots = await findAdvantageScopeRobots(read, projectFolderLister(project));
+	let contents: string;
+	let source: string;
+	if (robots.length > 0) {
+		contents = doglogConfigFromAdvantageScope(robots);
+		source = ' config from your AdvantageScope project';
+	} else if ((await read('build.gradle')) === undefined) {
 		return false;
+	} else {
+		const name = folderName(project);
+		contents = starterDoglogConfig(name);
+		source = ` config with one robot, ${name}, drawn as a drivebase until it has a model`;
 	}
-	const contents = doglogConfigFromAdvantageScope(robots);
 	const create = async () => {
 		try {
 			await createRobotConfig(project, contents);
-			const names = await addProjectFolder(project);
+			const names = await addProjectFolder(project, true, onAdded);
 			toastManager.add({
 				type: 'success',
 				title: 'Created doglog.jsonc and added the project',
@@ -516,13 +523,7 @@ export async function offerRobotConfig(project: Omit<RobotProject, 'name'>): Pro
 	};
 	toastManager.add({
 		title: createElement(Fragment, null, 'Generate ', createElement(Code, null, 'doglog.jsonc'), '?'),
-		description: createElement(
-			Fragment,
-			null,
-			'Create a ',
-			createElement(Code, null, 'doglog.jsonc'),
-			' config from your AdvantageScope project',
-		),
+		description: createElement(Fragment, null, 'Create a ', createElement(Code, null, 'doglog.jsonc'), source),
 		actionProps: { children: 'Create', onClick: () => void create() },
 		timeout: 0,
 	});
@@ -532,18 +533,20 @@ export async function offerRobotConfig(project: Omit<RobotProject, 'name'>): Pro
 /**
  * Add a project folder's robots, replacing robots with the same names and the folder's robots from when it was added
  * before. The first robot is remembered for new robot widgets. Returns the robots' names, or `undefined` when the folder
- * has no config but has AdvantageScope robots, and Studio offered to create one, see `offerRobotConfig()`.
+ * has no config and Studio offered to create one, see `offerRobotConfig()`. Calls `onAdded` once it's added, even after
+ * the offer.
  */
 export async function addProjectFolder(
 	project: Omit<RobotProject, 'name'>,
 	remember = true,
+	onAdded?: () => void,
 ): Promise<string[] | undefined> {
 	const { RobotConfigError, readRobotConfigs } = await import('@/three/robot-config');
 	let configs;
 	try {
 		configs = await readRobotConfigs(projectFileReader({ name: '', ...project }));
 	} catch (error) {
-		if (error instanceof RobotConfigError && error.missing && (await offerRobotConfig(project))) {
+		if (error instanceof RobotConfigError && error.missing && (await offerRobotConfig(project, onAdded))) {
 			return undefined;
 		}
 		throw error;
@@ -557,6 +560,7 @@ export async function addProjectFolder(
 		rememberRobot(names[0]!);
 	}
 	await refreshRobotConfigs();
+	onAdded?.();
 	return names;
 }
 
@@ -621,10 +625,11 @@ export async function listModelFiles(project: RobotProject): Promise<string[]> {
 }
 
 /**
- * Pick a project's folder and add its robots, see `addProjectFolder()`.
- * Returns the first robot's name, or `undefined` when it's canceled or fails, showing a toast saying why.
+ * Pick a project's folder and add its robots, see `addProjectFolder()`, which calls `onAdded` with the folder's path
+ * once it's added. Returns the first robot's name, or `undefined` when it's canceled, fails, showing a toast saying
+ * why, or asks to create a config first.
  */
-export async function addRobotProject(): Promise<string | undefined> {
+export async function addRobotProject(onAdded?: (path: string | undefined) => void): Promise<string | undefined> {
 	let project: Omit<RobotProject, 'name'> | undefined;
 	try {
 		if (STUDIO_DESKTOP) {
@@ -636,7 +641,8 @@ export async function addRobotProject(): Promise<string | undefined> {
 		} else {
 			project = { handle: await window.showDirectoryPicker!({ mode: 'read' }) };
 		}
-		return (await addProjectFolder(project))?.[0];
+		const added = project;
+		return (await addProjectFolder(project, true, onAdded && (() => onAdded(added.path))))?.[0];
 	} catch (error) {
 		if (!(error instanceof DOMException && error.name === 'AbortError')) {
 			showAddError(error, project);

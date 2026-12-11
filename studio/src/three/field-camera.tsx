@@ -1,3 +1,4 @@
+// oxlint-disable max-lines -- The camera's controls, its moves, and the view it keeps and shares with the 2D view share its state
 // The field widget's 3D camera: perspective, moving relative to what the user points at, and kept above the carpet and
 // near the field
 import { OrbitControls } from '@react-three/drei';
@@ -32,6 +33,8 @@ import {
 } from '@/three/field-framing';
 import { useDriverStationWatch } from '@/three/field-watch';
 import { isControls, turn, useShiftSpeedup } from '@/three/orbit';
+import type { TopView } from '@/widgets/field/geometry';
+import { share3dView, sharedView } from '@/widgets/field/shared-view';
 
 /** How many times as fast wheel zoom is as in the robot widget, since the field is much bigger */
 const fieldZoomSpeed = 2;
@@ -167,6 +170,21 @@ export function FieldCameraRig({ ref, field, viewKey }: { ref: Ref<Rig>; field: 
 		distance: framingDistance(field, get().size),
 	});
 
+	/** The tangent of half the camera's field of view, half the view's height at a distance of 1 */
+	const halfTan = () => Math.tan(MathUtils.degToRad(field.fov / 2));
+
+	/** `orbit` moved to look at what the 2D view shows from the same direction, or at the whole field */
+	const showing = (orbit: Orbit, view: TopView | undefined): Orbit => {
+		const { size } = get();
+		return view === undefined
+			? { ...orbit, target: center(), distance: framingDistance(field, size) }
+			: {
+					...orbit,
+					target: new Vector3(view.center.x, view.center.y, 0),
+					distance: (view.metersPerPixel * size.height) / 2 / halfTan(),
+				};
+	};
+
 	const animateTo = (to: Orbit) => {
 		stop();
 		const from = current();
@@ -271,7 +289,10 @@ export function FieldCameraRig({ ref, field, viewKey }: { ref: Ref<Rig>; field: 
 			if (first) {
 				framedSize.current = get().size;
 				const kept = viewKey === undefined ? undefined : keptViews.get(viewKey);
-				place(kept?.azimuth === field.azimuth ? reframed(kept.orbit, kept.size) : resetOrbit());
+				const orbit = kept?.azimuth === field.azimuth ? reframed(kept.orbit, kept.size) : resetOrbit();
+				// What the 2D view shows, when the user moved it since the camera was last here
+				const shared = viewKey === undefined ? undefined : sharedView(viewKey);
+				place(shared?.from === '2d' ? showing(orbit, shared.view) : orbit);
 			} else {
 				animateTo(resetOrbit());
 			}
@@ -290,7 +311,14 @@ export function FieldCameraRig({ ref, field, viewKey }: { ref: Ref<Rig>; field: 
 	const keepView = useEffectEvent(() => {
 		moving.current?.stop();
 		if (viewKey !== undefined && framed.current !== undefined) {
-			keptViews.set(viewKey, { orbit: current(), azimuth: framed.current, size: get().size });
+			const orbit = current();
+			const { size } = get();
+			keptViews.set(viewKey, { orbit, azimuth: framed.current, size });
+			// For the 2D view to show the same part of the field
+			share3dView(viewKey, {
+				center: { x: orbit.target.x, y: orbit.target.y },
+				metersPerPixel: (2 * orbit.distance * halfTan()) / size.height,
+			});
 		}
 	});
 	// Save before the controls' passive cleanup clears the orbit target from the store.

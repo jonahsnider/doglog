@@ -525,3 +525,19 @@ export function doglogConfigFromAdvantageScope(robots: readonly AdvantageScopeRo
 	);
 	return `${config}\n`;
 }
+
+/** A `doglog.jsonc` with one robot and no model yet, ex. at the start of a season, drawn as a swerve drivebase */
+export function starterDoglogConfig(name: string): string {
+	const robot = jsoncObject(
+		[['Add a model, parts, and devices as the robot takes shape', 'name', JSON.stringify(name)]],
+		'\t\t',
+	);
+	const config = jsoncObject(
+		[
+			[undefined, '$schema', JSON.stringify('https://doglog.studio/doglog.schema.json')],
+			[undefined, 'robots', jsoncArray([robot], '\t')],
+		],
+		'',
+	);
+	return `${config}\n`;
+}

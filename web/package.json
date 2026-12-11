@@ -12,12 +12,12 @@
 		"start": "astro dev"
 	},
 	"dependencies": {
-		"@astrojs/markdoc": "2.1.6",
+		"@astrojs/markdoc": "2.1.7",
 		"@astrojs/starlight": "0.43.2",
 		"@astrojs/starlight-markdoc": "0.7.0",
-		"@astrojs/ts-content-mapper": "0.2.0",
+		"@astrojs/ts-content-mapper": "0.2.1",
 		"@team581/starlight-theme": "^1.0.0",
-		"astro": "7.4.14",
+		"astro": "7.5.0",
 		"sharp": "^0.35.0",
 		"starlight-changelogs": "^0.7.0",
 		"typescript": "7.1.0-dev.20261202.1"

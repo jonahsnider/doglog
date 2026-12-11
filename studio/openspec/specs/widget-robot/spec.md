@@ -326,6 +326,16 @@ When an added or dropped folder has no `doglog.jsonc`, `doglog.json`, or `config
 - **THEN** `doglog.jsonc` is created in the robot code with the robot "2026" using `ascope_assets/Robot_2026/model.glb`
 - **AND** the project is added with that robot
 
+### Requirement: Starter robot config
+
+When an added or dropped folder has no `doglog.jsonc`, `doglog.json`, `config.json`, or AdvantageScope robot folders, but has a `build.gradle`, Studio SHALL offer to create a `doglog.jsonc` with one robot named after the folder and without a model, then add the project, so robot code without CAD yet, ex. at the start of a season, has a config. The robot MUST be drawn as a swerve drivebase until it has a model.
+
+#### Scenario: Robot code at kickoff
+
+- **GIVEN** robot code named `2027-robot` with a `build.gradle` and no robot config or CAD
+- **WHEN** the user adds its folder and accepts the offer
+- **THEN** `doglog.jsonc` is created with the robot "2027-robot", and the project is added with it
+
 ### Requirement: Set up a robot from CAD
 
 When an added or dropped folder has no `doglog.jsonc`, `doglog.json`, `config.json`, or AdvantageScope robot folders, but has `.glb` files in it or in its folders, Studio SHALL offer to set up a robot from them. Accepting MUST open the [Robot editor](../robot-editor/spec.md) with a new robot using the model, after asking which model when there are several. Saving MUST create `doglog.jsonc` and add the project; leaving without saving MUST add nothing.

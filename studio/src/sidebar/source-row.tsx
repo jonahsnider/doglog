@@ -11,6 +11,7 @@ import { type Source, solo, sourceId, toggleHidden } from '@/data/source';
 import { highlightedSourceStore } from '@/data/source-store';
 import { duration, reducesMotion } from '@/lib/motion';
 import { useSourceSortable } from '@/sidebar/move-source';
+import { RailDot } from '@/sidebar/rail-dot';
 import { useSidebar } from '@/sidebar/sidebar-context';
 import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
 import { SourceIcon } from '@/sidebar/source-icon';
@@ -64,6 +65,9 @@ const styles = stylex.create({
 		borderRadius: radiusVars['--radius-element'],
 		backgroundColor: colorVars['--color-background-body'],
 	},
+	icon: {
+		position: 'relative',
+	},
 	tooltip: {
 		maxWidth: 320,
 		overflowWrap: 'anywhere',
@@ -116,6 +120,7 @@ export function SourceRow({
 	menuItems,
 	header,
 	onOpenChange,
+	railDot = false,
 }: {
 	source: Source;
 	/** Position among the visible sources, `undefined` while hidden */
@@ -127,6 +132,8 @@ export function SourceRow({
 	menuItems: MenuEntry[];
 	header?: ReactNode;
 	onOpenChange?: (open: boolean) => void;
+	/** Marks the row's icon in the rail, ex. the live session's while the simulator's robot is enabled */
+	railDot?: boolean;
 }) {
 	const { collapsed } = useSidebar();
 	const id = sourceId(source);
@@ -180,8 +187,9 @@ export function SourceRow({
 						}}
 					>
 						{/* The checkbox takes the icon's place while the row is hovered, see `sidebar-ui.css` */}
-						<span data-source-icon="">
+						<span data-source-icon="" {...stylex.props(styles.icon)}>
 							<SourceIcon source={source} />
+							{collapsed && railDot && <RailDot />}
 							{!collapsed && (
 								<CheckboxIndicator
 									data-source-check=""
