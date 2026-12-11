@@ -1,5 +1,6 @@
-# Converts a STEP file into a GLB with native OpenCascade, one node for each part, named after it, with its faces'
-# colors. Run by `scripts/field.ts`: `uv run --project scripts/field3d scripts/field3d/step_to_glb.py <step> <glb>`.
+# Converts a STEP file into GLBs with native OpenCascade, one node for each part, named after it, with its faces'
+# colors: one coarse enough for the 3D model, and one fine enough to draw the 2D field from up close. Run by
+# `scripts/field.ts`: `uv run --project scripts/field3d scripts/field3d/step_to_glb.py <step> <model glb> <drawing glb>`.
 import re
 import sys
 
@@ -21,10 +22,12 @@ from OCP.TDF import TDF_Label
 from OCP.TDocStd import TDocStd_Document
 from OCP.XCAFDoc import XCAFDoc_DocumentTool, XCAFDoc_ShapeTool
 
-# Triangles can be this far from the CAD's surfaces, as a share of the model's size
-deflection_ratio = 0.001
+# Triangles can be this far from the CAD's surfaces, as a share of the model's size, and their edges can turn this many
+# radians along a curved surface. The drawing's are about a millimeter, its finest detail when zoomed in.
+model_deflection = (0.001, 0.5)
+drawing_deflection = (0.00005, 0.1)
 
-source, output = sys.argv[1], sys.argv[2]
+source, model_output, drawing_output = sys.argv[1], sys.argv[2], sys.argv[3]
 
 document = TDocStd_Document(TCollection_ExtendedString("field"))
 reader = STEPCAFControl_Reader()
@@ -66,14 +69,21 @@ shape = shape_tool.GetOneShape()
 box = Bnd_Box()
 BRepBndLib.Add_s(shape, box)
 diagonal = box.CornerMin().Distance(box.CornerMax())
-BRepMesh_IncrementalMesh(shape, diagonal * deflection_ratio, False, 0.5, True)
 
-writer = RWGltf_CafWriter(TCollection_AsciiString(output), True)
-converter = writer.ChangeCoordinateSystemConverter()
-# OpenCascade works in millimeters, glTF in meters
-converter.SetInputLengthUnit(0.001)
-# Keeps the CAD's +Z up, the cleanup in `field.ts` expects it
-converter.SetOutputCoordinateSystem(RWMesh_CoordinateSystem.RWMesh_CoordinateSystem_Zup)
-writer.SetMergeFaces(True)
-if not writer.Perform(document, FileInfo(), Message_ProgressRange()):
-    raise SystemExit(f"Couldn't write {output}")
+
+def write(output: str, deflection: tuple[float, float]) -> None:
+    # Meshing again with a smaller deflection replaces the coarser triangles
+    BRepMesh_IncrementalMesh(shape, diagonal * deflection[0], False, deflection[1], True)
+    writer = RWGltf_CafWriter(TCollection_AsciiString(output), True)
+    converter = writer.ChangeCoordinateSystemConverter()
+    # OpenCascade works in millimeters, glTF in meters
+    converter.SetInputLengthUnit(0.001)
+    # Keeps the CAD's +Z up, the cleanup in `field.ts` expects it
+    converter.SetOutputCoordinateSystem(RWMesh_CoordinateSystem.RWMesh_CoordinateSystem_Zup)
+    writer.SetMergeFaces(True)
+    if not writer.Perform(document, FileInfo(), Message_ProgressRange()):
+        raise SystemExit(f"Couldn't write {output}")
+
+
+write(model_output, model_deflection)
+write(drawing_output, drawing_deflection)

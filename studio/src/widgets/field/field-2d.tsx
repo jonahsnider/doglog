@@ -63,6 +63,8 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 		return () => clearTimeout(timeout);
 	}, [season]);
 	const image = useSeasonFile(season, 'image');
+	const gamePieceImage = useSeasonFile(season, 'gamePieces');
+	const gamePieces = options['stagedGamePieces'] === 'hidden' ? undefined : gamePieceImage.url;
 	const coordinates: FieldCoordinates = options['coordinates'] === 'center' ? 'center' : 'blue-wall';
 	const field = orientedField(options['orientation'], season);
 	const { bounds, vertical } = field;
@@ -255,7 +257,7 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 						{/* The field is cut off at the view's margin, so the driver stations don't show in the spare room */}
 						<g ref={fieldRef} transform={transform} clipPath={`url(#${clipId})`}>
 							<g transform={field.transform}>
-								<FieldImage size={season} image={image.url} />
+								<FieldImage size={season} image={image.url} gamePieces={gamePieces} />
 								<g transform="scale(1 -1)">
 									<g transform={coordinatesTransform(coordinates, season)}>
 										{fieldDrawings(bindings, valueOf, options['robot']!)}
@@ -274,6 +276,7 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 							left={minimapLeft}
 							field={field}
 							image={image.url}
+							gamePieces={gamePieces}
 						/>
 					</div>
 				</div>

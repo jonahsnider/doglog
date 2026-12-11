@@ -49,8 +49,8 @@ function fileQuery(url: string) {
 
 export type SeasonFile = { readonly url: string | undefined; readonly failed: boolean };
 
-/** A season's model or image, `failed` when it couldn't be downloaded, ex. offline before the season was ever shown */
-export function useSeasonFile(season: FieldSeason, kind: 'model' | 'image'): SeasonFile {
+/** A season's file, `failed` when it couldn't be downloaded, ex. offline before the season was ever shown */
+export function useSeasonFile(season: FieldSeason, kind: 'model' | 'image' | 'gamePieces'): SeasonFile {
 	const url = season[kind];
 	const past = url !== undefined && season !== currentSeason;
 	const { data, isError } = useQuery({ ...fileQuery(url ?? ''), enabled: past });

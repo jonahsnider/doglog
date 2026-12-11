@@ -1,8 +1,9 @@
 // Draws a season's field from above as an SVG, the field widget's 2D field, from its 3D model, see `scripts/field.ts`.
 //
-// The model is rasterized from above with a depth buffer, each surface flat shaded by how it faces the light, and each
-// color's region is traced into one path. See-through parts are drawn over the opaque ones, and the staged game pieces
-// over both where nothing is above them. The carpet is left out, the widget draws its background.
+// The model is rasterized from above with a depth buffer, each pixel shaded in a few steps by how its surface faces the
+// light, and each color's region is traced into one path. See-through parts are drawn over the opaque ones. The staged
+// game pieces are drawn on their own, where nothing is above them, so the widget can hide them. The carpet is left out,
+// the widget draws its background.
 import type { Document, Material, mat4, Node } from '@gltf-transform/core';
 import type { InstancedMesh } from '@gltf-transform/extensions';
 import { modeLab, modeLrgb, modeOklch, modeRgb, useMode as registerMode } from 'culori/fn';
@@ -12,8 +13,8 @@ import { fieldMargin, type FieldSize } from '../src/widgets/field/seasons/season
 /** Node holding the staged game pieces, see `stagedGamePiecesNode` in `@/three/field-scene`. three.js replaces spaces in names. */
 export const stagedGamePiecesNode = 'StagedGamePieces';
 
-/** Pixels per meter of the raster that's traced, 4 mm pixels */
-const resolution = 250;
+/** Pixels per meter of the raster that's traced, 1 mm pixels, the finest detail the 2D field shows zoomed in */
+const resolution = 1000;
 /** Pixels per meter the drawing is sized at, what the 3D view's floor draws it at while the model loads */
 const intrinsicResolution = 175;
 /** Pixels a traced outline can move to become a straight line */
@@ -233,7 +234,7 @@ function area(points: Point[]): number {
 	return Math.abs(sum) / 2;
 }
 
-/** Half a pixel, 2 mm */
+/** Half a pixel */
 function format(value: number): string {
 	return String(Math.round(value * 2) / 2);
 }
@@ -262,8 +263,11 @@ function pathData(loops: Point[][]): string {
 /** The highest opaque surface at each pixel, and the fill drawn there, `-1` for none */
 type Layer = { depth: Float32Array; labels: Int32Array };
 
-/** The model seen from above as an SVG, covering the field and its margin with blue on the left */
-export function drawField(document: Document, size: FieldSize): string {
+/**
+ * The model seen from above as SVGs of the field and of its staged game pieces, each covering the field and its margin
+ * with blue on the left
+ */
+export function drawField(document: Document, size: FieldSize): { field: string; gamePieces: string } {
 	const width = Math.round((size.length + fieldMargin * 2) * resolution);
 	const height = Math.round((size.width + fieldMargin * 2) * resolution);
 	const toPixel = ([x, y, up]: Vec3): Vec3 => [
@@ -301,9 +305,27 @@ export function drawField(document: Document, size: FieldSize): string {
 		return index;
 	};
 
-	/** Draws the pixels whose centers are in the triangle, where it's above what's there */
-	const rasterize = (a: Vec3, b: Vec3, c: Vec3, label: number, target: Layer | Uint8Array) => {
-		const [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] = [toPixel(a), toPixel(b), toPixel(c)];
+	/** A see-through fill's coverage */
+	const seeThroughCover = (label: number) => {
+		let cover = seeThrough.get(label);
+		if (!cover) {
+			cover = new Uint8Array(width * height);
+			seeThrough.set(label, cover);
+		}
+		return cover;
+	};
+
+	/**
+	 * Draws the pixels whose centers are in the triangle, where it's above what's there, in the fill of `labels` for the
+	 * shading step of its normals there. `layer` is `undefined` for see-through surfaces.
+	 */
+	const rasterize = (
+		[a, b, c]: readonly Vec3[],
+		[na, nb, nc]: readonly Vec3[],
+		labels: readonly number[],
+		layer: Layer | undefined,
+	) => {
+		const [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] = [toPixel(a!), toPixel(b!), toPixel(c!)];
 		const doubleArea = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
 		if (Math.abs(doubleArea) < 1e-9) {
 			return;
@@ -324,13 +346,22 @@ export function drawField(document: Document, size: FieldSize): string {
 				}
 				const surface = wa * az + wb * bz + wc * cz;
 				const pixel = py * width + px;
-				if (target instanceof Uint8Array) {
+				if (layer && surface <= layer.depth[pixel]!) {
+					continue;
+				}
+				const nx = wa * na![0] + wb * nb![0] + wc * nc![0];
+				const ny = wa * na![1] + wb * nb![1] + wc * nc![1];
+				const nz = wa * na![2] + wb * nb![2] + wc * nc![2];
+				const lit = Math.max(0, (nx * light[0] + ny * light[1] + nz * light[2]) / (Math.hypot(nx, ny, nz) || 1));
+				// Lit as much as a flat surface is the brightest step
+				const label = labels[Math.min(shadeSteps - 1, Math.round((lit / light[2]) * (shadeSteps - 1)))]!;
+				if (layer) {
+					layer.depth[pixel] = surface;
+					layer.labels[pixel] = label;
+				} else {
 					// Kept where it's above the opaque surface, checked once that's known
-					target[pixel] = 1;
+					seeThroughCover(label)[pixel] = 1;
 					seeThroughDepth[pixel] = Math.max(seeThroughDepth[pixel]!, surface);
-				} else if (surface > target.depth[pixel]!) {
-					target.depth[pixel] = surface;
-					target.labels[pixel] = label;
 				}
 			}
 		}
@@ -344,20 +375,32 @@ export function drawField(document: Document, size: FieldSize): string {
 				matrix[1] * x! + matrix[5] * y! + matrix[9] * up! + matrix[13],
 				matrix[2] * x! + matrix[6] * y! + matrix[10] * up! + matrix[14],
 			];
+			// Turns normals, the model has no shears or uneven scales
+			const turn = ([x, y, up]: number[]): Vec3 =>
+				normalize([
+					matrix[0] * x! + matrix[4] * y! + matrix[8] * up!,
+					matrix[1] * x! + matrix[5] * y! + matrix[9] * up!,
+					matrix[2] * x! + matrix[6] * y! + matrix[10] * up!,
+				]);
 			for (const primitive of mesh!.listPrimitives()) {
 				const material = primitive.getMaterial()!;
 				if (material.getName() === 'Carpet') {
 					continue;
 				}
+				const labels = Array.from({ length: shadeSteps }, (_, shade) => fill(material, shade));
 				// Game pieces are drawn opaque, over the field's see-through parts
-				const blend = material.getAlphaMode() === 'BLEND' && layer === field;
+				const target = material.getAlphaMode() === 'BLEND' && layer === field ? undefined : layer;
 				const positions = primitive.getAttribute('POSITION')!;
+				const normals = primitive.getAttribute('NORMAL');
 				const vertices = Array.from({ length: positions.getCount() }, (_, i) => transform(positions.getElement(i, [])));
+				const vertexNormals =
+					normals && Array.from({ length: normals.getCount() }, (_, i) => turn(normals.getElement(i, [])));
 				const indices = primitive.getIndices()?.getArray() ?? Array.from(vertices, (_, i) => i);
 				for (let i = 0; i < indices.length; i += 3) {
-					const a = vertices[indices[i]!]!;
-					const b = vertices[indices[i + 1]!]!;
-					const c = vertices[indices[i + 2]!]!;
+					const corners = [indices[i]!, indices[i + 1]!, indices[i + 2]!];
+					const a = vertices[corners[0]!]!;
+					const b = vertices[corners[1]!]!;
+					const c = vertices[corners[2]!]!;
 					const u: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
 					const v: Vec3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
 					let normal = normalize([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]);
@@ -369,16 +412,14 @@ export function drawField(document: Document, size: FieldSize): string {
 					if (normal[2] < 0.02 || Number.isNaN(normal[2])) {
 						continue;
 					}
-					const lit = Math.max(0, normal[0] * light[0] + normal[1] * light[1] + normal[2] * light[2]);
-					// Lit as much as a flat surface is the brightest step
-					const shade = Math.min(shadeSteps - 1, Math.round((lit / light[2]) * (shadeSteps - 1)));
-					const label = fill(material, shade);
-					let target: Layer | Uint8Array = layer;
-					if (blend) {
-						target = seeThrough.get(label) ?? new Uint8Array(width * height);
-						seeThrough.set(label, target);
-					}
-					rasterize(a, b, c, label, target);
+					// The CAD's smooth normals, so curved surfaces are shaded in bands instead of facets, facing the same way
+					const shading = corners.map((index) => {
+						const smooth = vertexNormals?.[index] ?? normal;
+						return smooth[0] * normal[0] + smooth[1] * normal[1] + smooth[2] * normal[2] < 0
+							? ([-smooth[0], -smooth[1], -smooth[2]] as Vec3)
+							: smooth;
+					});
+					rasterize([a, b, c], shading, labels, target);
 				}
 			}
 		}
@@ -407,11 +448,23 @@ export function drawField(document: Document, size: FieldSize): string {
 	const layerPaths = ({ depth, labels }: Layer): string[] => {
 		const pixelCounts = Array.from({ length: fills.length }, () => 0);
 		const heightSums = Array.from({ length: fills.length }, () => 0);
-		for (let pixel = 0; pixel < labels.length; pixel++) {
-			const label = labels[pixel]!;
-			if (label >= 0) {
-				pixelCounts[label]!++;
-				heightSums[label]! += depth[pixel]!;
+		// Each fill's bounds, so it's traced in only its part of the drawing instead of all of it
+		const left = new Int32Array(fills.length).fill(width);
+		const top = new Int32Array(fills.length).fill(height);
+		const right = new Int32Array(fills.length).fill(-1);
+		const bottom = new Int32Array(fills.length).fill(-1);
+		for (let y = 0; y < height; y++) {
+			for (let x = 0; x < width; x++) {
+				const pixel = y * width + x;
+				const label = labels[pixel]!;
+				if (label >= 0) {
+					pixelCounts[label]!++;
+					heightSums[label]! += depth[pixel]!;
+					left[label] = Math.min(left[label]!, x);
+					top[label] = Math.min(top[label]!, y);
+					right[label] = Math.max(right[label]!, x);
+					bottom[label] = Math.max(bottom[label]!, y);
+				}
 			}
 		}
 		const drawn = fills
@@ -423,25 +476,38 @@ export function drawField(document: Document, size: FieldSize): string {
 			order[index] = position;
 		}
 		return drawn.flatMap(({ index }) => {
-			// Grown a pixel under the fills drawn over it, so no background shows through the seams between them
-			const mask = Uint8Array.from(labels, (label) => (label === index ? 1 : 0));
-			const grown = Uint8Array.from(mask);
-			for (let pixel = 0; pixel < labels.length; pixel++) {
-				const label = labels[pixel]!;
-				const x = pixel % width;
-				if (
-					mask[pixel] === 0 &&
-					label >= 0 &&
-					order[label]! > order[index]! &&
-					((x > 0 && mask[pixel - 1] === 1) ||
-						(x < width - 1 && mask[pixel + 1] === 1) ||
-						mask[pixel - width] === 1 ||
-						mask[pixel + width] === 1)
-				) {
-					grown[pixel] = 1;
+			// Its bounds and a pixel around them, which growing it can reach
+			const x0 = Math.max(0, left[index]! - 1);
+			const y0 = Math.max(0, top[index]! - 1);
+			const boxWidth = Math.min(width - 1, right[index]! + 1) - x0 + 1;
+			const boxHeight = Math.min(height - 1, bottom[index]! + 1) - y0 + 1;
+			const mask = new Uint8Array(boxWidth * boxHeight);
+			for (let y = 0; y < boxHeight; y++) {
+				for (let x = 0; x < boxWidth; x++) {
+					mask[y * boxWidth + x] = labels[(y0 + y) * width + x0 + x] === index ? 1 : 0;
 				}
 			}
-			const data = pathData(trace(grown, width, height));
+			// Grown a pixel under the fills drawn over it, so no background shows through the seams between them
+			const grown = mask.slice();
+			for (let y = 0; y < boxHeight; y++) {
+				for (let x = 0; x < boxWidth; x++) {
+					const box = y * boxWidth + x;
+					const label = labels[(y0 + y) * width + x0 + x]!;
+					if (
+						mask[box] === 0 &&
+						label >= 0 &&
+						order[label]! > order[index]! &&
+						((x > 0 && mask[box - 1] === 1) ||
+							(x < boxWidth - 1 && mask[box + 1] === 1) ||
+							mask[box - boxWidth] === 1 ||
+							mask[box + boxWidth] === 1)
+					) {
+						grown[box] = 1;
+					}
+				}
+			}
+			const loops = trace(grown, boxWidth, boxHeight).map((loop) => loop.map(([x, y]): Point => [x + x0, y + y0]));
+			const data = pathData(loops);
 			return data ? [`<path fill="${fills[index]!.color}" d="${data}"/>`] : [];
 		});
 	};
@@ -454,7 +520,8 @@ export function drawField(document: Document, size: FieldSize): string {
 			paths.push(`<path fill="${color}" fill-opacity="${opacity.toFixed(2)}" d="${data}"/>`);
 		}
 	}
-	paths.push(...layerPaths(pieces));
 	const scale = intrinsicResolution / resolution;
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(width * scale)}" height="${Math.round(height * scale)}" viewBox="0 0 ${width} ${height}" fill-rule="evenodd">${paths.join('')}</svg>`;
+	const svg = (content: string[]) =>
+		`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(width * scale)}" height="${Math.round(height * scale)}" viewBox="0 0 ${width} ${height}" fill-rule="evenodd">${content.join('')}</svg>`;
+	return { field: svg(paths), gamePieces: svg(layerPaths(pieces)) };
 }

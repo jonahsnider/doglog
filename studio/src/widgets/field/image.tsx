@@ -67,12 +67,22 @@ const styles = stylex.create({
 const boundaryWidth = 0.05;
 
 /**
- * The season's top-down drawing on its background, in SVG coordinates with blue on the left, or only the field's
- * boundary while there's no image, see the widget-field spec's unavailable field
+ * The season's top-down drawing on its background, with its staged game pieces over it when they're shown, in SVG
+ * coordinates with blue on the left, or only the field's boundary while there's no image, see the widget-field spec's
+ * unavailable field
  */
-export function FieldImage({ size: { length, width }, image }: { size: FieldSize; image: string | undefined }) {
-	const [loaded, setLoaded] = useState<string>();
-	const done = () => setLoaded(image);
+export function FieldImage({
+	size: { length, width },
+	image,
+	gamePieces,
+}: {
+	size: FieldSize;
+	image: string | undefined;
+	gamePieces: string | undefined;
+}) {
+	const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set());
+	const shown = image === undefined ? [] : [image, ...(gamePieces === undefined ? [] : [gamePieces])];
+	const done = (url: string) => () => setLoaded((current) => new Set(current).add(url));
 	const covered = {
 		x: -fieldMargin,
 		y: -width - fieldMargin,
@@ -80,7 +90,7 @@ export function FieldImage({ size: { length, width }, image }: { size: FieldSize
 		height: width + fieldMargin * 2,
 	};
 	return (
-		<g data-capture-pending={image !== undefined && loaded !== image ? '' : undefined}>
+		<g data-capture-pending={shown.some((url) => !loaded.has(url)) ? '' : undefined}>
 			<rect {...covered} fill={fieldBackground} />
 			{image === undefined ? (
 				<rect
@@ -93,8 +103,10 @@ export function FieldImage({ size: { length, width }, image }: { size: FieldSize
 					strokeWidth={boundaryWidth}
 				/>
 			) : (
-				// oxlint-disable-next-line react/no-unknown-property -- SVG image elements fire load and error events.
-				<image href={image} {...covered} preserveAspectRatio="none" onLoad={done} onError={done} />
+				shown.map((url) => (
+					// oxlint-disable-next-line react/no-unknown-property -- SVG image elements fire load and error events.
+					<image key={url} href={url} {...covered} preserveAspectRatio="none" onLoad={done(url)} onError={done(url)} />
+				))
 			)}
 		</g>
 	);
@@ -128,12 +140,14 @@ export function Minimap({
 	left,
 	field,
 	image,
+	gamePieces,
 }: {
 	shown: Bounds;
 	visible: boolean;
 	left: boolean;
 	field: FieldView;
 	image: string | undefined;
+	gamePieces: string | undefined;
 }) {
 	const { bounds, aspectRatio, viewBox, transform } = field;
 	// The outlined part's insets from each edge, as fractions of the minimap
@@ -150,7 +164,7 @@ export function Minimap({
 		>
 			<svg {...stylex.props(styles.image)} viewBox={viewBox}>
 				<g transform={transform}>
-					<FieldImage size={field.size} image={image} />
+					<FieldImage size={field.size} image={image} gamePieces={gamePieces} />
 				</g>
 			</svg>
 			<div

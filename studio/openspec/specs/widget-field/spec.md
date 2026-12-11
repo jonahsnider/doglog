@@ -641,13 +641,19 @@ In 3D, the driver station glass, the field perimeter's other clear plastic, and 
 
 ### Requirement: Staged game pieces
 
-The field widget SHALL have a Staged game pieces option, on by default, that draws the game pieces where they're staged at the start of a match. It MUST only apply in 3D.
+The field widget SHALL have a Staged game pieces option, on by default, that draws the game pieces where they're staged at the start of a match, in 2D and 3D.
 
 #### Scenario: Turn off staged game pieces
 
 - **GIVEN** a field widget in 3D
 - **WHEN** the user turns off Staged game pieces in its options
 - **THEN** the field is drawn without the staged game pieces
+
+#### Scenario: Turn off staged game pieces in 2D
+
+- **GIVEN** a field widget in 2D, zoomed in on a staged game piece
+- **WHEN** the user turns off Staged game pieces in its options
+- **THEN** the field under it is drawn where the game piece was
 
 ### Requirement: Loading the 3D field
 

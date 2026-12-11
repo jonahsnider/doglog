@@ -5,14 +5,27 @@ import type { FieldSize, Season } from '@/widgets/field/seasons/season';
 
 const modules = import.meta.glob<Season>('./seasons/[0-9][0-9][0-9][0-9].ts', { eager: true, import: 'default' });
 const models = import.meta.glob<string>('./seasons/field-*.glb', { eager: true, query: '?url', import: 'default' });
-const images = import.meta.glob<string>('./seasons/field-*.svg', { eager: true, query: '?url', import: 'default' });
+const images = import.meta.glob<string>('./seasons/field-[0-9][0-9][0-9][0-9].svg', {
+	eager: true,
+	query: '?url',
+	import: 'default',
+});
+const gamePieceImages = import.meta.glob<string>('./seasons/field-*-game-pieces.svg', {
+	eager: true,
+	query: '?url',
+	import: 'default',
+});
 
 export type FieldSeason = FieldSize &
 	Pick<Season, 'driverStations' | 'mirrored'> & {
 		readonly year: number;
-		/** URLs of its 3D model and top-down drawing of it, `undefined` until they've been built */
+		/**
+		 * URLs of its 3D model, top-down drawing of it, and drawing of its staged game pieces to draw over it, `undefined`
+		 * until they've been built
+		 */
 		readonly model: string | undefined;
 		readonly image: string | undefined;
+		readonly gamePieces: string | undefined;
 		readonly aprilTags: AprilTagFamily;
 	};
 
@@ -37,6 +50,7 @@ export const fieldSeasons: readonly FieldSeason[] = Object.values(modules)
 		mirrored,
 		model: seasonFile(models[`./seasons/field-${year}.glb`], year),
 		image: seasonFile(images[`./seasons/field-${year}.svg`], year),
+		gamePieces: seasonFile(gamePieceImages[`./seasons/field-${year}-game-pieces.svg`], year),
 		aprilTags: aprilTagFamilies[aprilTagFamily],
 	}))
 	.toSorted((a, b) => a.year - b.year);

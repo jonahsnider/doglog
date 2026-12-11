@@ -1,10 +1,11 @@
-// Builds a season's field for the field widget: its 3D model from FIRST's field CAD, and its 2D field drawn from the
-// model, see `scripts/field-drawing.ts`, written beside its module in `src/widgets/field/seasons/`, which the app finds
-// on its own.
+// Builds a season's field for the field widget: its 3D model from FIRST's field CAD, and its 2D field and staged game
+// pieces drawn from a finer model of the CAD, see `scripts/field-drawing.ts`, written beside its module in
+// `src/widgets/field/seasons/`, which the app finds on its own.
 //
 //   pnpm field <year> [--step <path>]
 //
-// Without `--step`, it only redraws the 2D field from the model, ex. after changing how it's drawn. Kickoff checklist
+// The finer model is kept in `scripts/.cache/`, so without `--step` it only redraws the 2D field from it, ex. after
+// changing how it's drawn. Drawing takes several minutes and a few GB of memory. Kickoff checklist
 // for a new season:
 // 1. Copy last season's module to `<year>.ts`. Set the field's size and AprilTag layout from WPILib's layout JSON, or
 //    leave the layout `undefined` until WPILib publishes it, which builds the model without tags. Add the year to the
@@ -20,7 +21,8 @@
 // compressed, and the staged game pieces and the field's perimeter are each put under one node so the widget can hide
 // them or make them see-through.
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -66,6 +68,8 @@ const season = z
 	.object({ default: z.custom<Season>() })
 	.parse(await import(`../src/widgets/field/seasons/${year}.ts`)).default;
 const seasons = new URL('../src/widgets/field/seasons/', import.meta.url);
+/** The finer model the 2D field is drawn from, too big to commit */
+const drawingModel = new URL(`.cache/field-${season.year}.glb`, import.meta.url);
 
 /** Each file's limit as downloaded, see the performance spec's light 3D field */
 const modelBudget = 1024 * 1024;
@@ -103,8 +107,8 @@ const clearOpacity = 0.1;
 const nettingOpacity = 0.3;
 /** Meters the simplified model can move from the CAD, too little to see on the field */
 const simplifyError = 0.003;
-/** Spherical game pieces are drawn as these spheres, so they can share one mesh */
-const sphereDetail = 2;
+/** Spherical game pieces are drawn as these spheres, so they can share one mesh, finer in the 2D field */
+const sphereDetail = { model: 2, drawing: 24 };
 /** Mean meters the CAD's AprilTags can be from WPILib's, more means the model is placed wrong */
 const maxTagError = 0.05;
 /** Meters the module's driver stations can be from the CAD's */
@@ -121,7 +125,9 @@ const layoutSchema = z.object({
 			ID: z.number(),
 			pose: z.object({
 				translation: z.object({ x: z.number(), y: z.number(), z: z.number() }),
-				rotation: z.object({ quaternion: z.object({ W: z.number(), X: z.number(), Y: z.number(), Z: z.number() }) }),
+				rotation: z.object({
+					quaternion: z.object({ W: z.number(), X: z.number(), Y: z.number(), Z: z.number() }),
+				}),
 			}),
 		}),
 	),
@@ -206,13 +212,13 @@ function isGamePiece(cad: Cad, names: readonly string[]) {
 }
 
 /**
- * Converts the STEP file into a GLB with native OpenCascade, which takes seconds instead of the WebAssembly build's
- * minutes, and turns it so +Z is up and the field is along X
+ * Converts the STEP file into the 3D model's and the drawing's GLBs with native OpenCascade, which takes seconds instead
+ * of the WebAssembly build's minutes, and turns them so +Z is up and the field is along X
  */
-async function convert(step: string): Promise<Document> {
+async function convert(step: string): Promise<{ model: Document; drawing: Document }> {
 	const directory = await mkdtemp(joinPath(tmpdir(), 'field-'));
 	try {
-		const converted = joinPath(directory, 'field.glb');
+		const [model, drawing] = ['model', 'drawing'].map((name) => joinPath(directory, `${name}.glb`));
 		execFileSync(
 			'uv',
 			[
@@ -222,35 +228,45 @@ async function convert(step: string): Promise<Document> {
 				fileURLToPath(new URL('field3d', import.meta.url)),
 				fileURLToPath(new URL('field3d/step_to_glb.py', import.meta.url)),
 				step,
-				converted,
+				model!,
+				drawing!,
 			],
 			{ stdio: 'inherit' },
 		);
-		const document = await io.read(converted);
-		const scene = document.getRoot().listScenes()[0]!;
-		// The field is the thinnest along its up axis, and longest along its length
-		const { min, max } = getBounds(scene);
-		const size = [0, 1, 2].map((axis) => max[axis]! - min[axis]!);
-		const up = size.indexOf(Math.min(...size));
-		const half = Math.SQRT1_2;
-		const upright = document
-			.createNode('Upright')
-			.setRotation(up === 0 ? [0, -half, 0, half] : up === 1 ? [half, 0, 0, half] : [0, 0, 0, 1]);
-		// Sizes along X and Y once it's upright
-		const xSize = up === 0 ? size[2]! : size[0]!;
-		const ySize = up === 1 ? size[2]! : size[1]!;
-		const turned = document
-			.createNode('Along X')
-			.setRotation(ySize > xSize ? [0, 0, half, half] : [0, 0, 0, 1])
-			.addChild(upright);
-		for (const node of scene.listChildren()) {
-			upright.addChild(node);
+		const documents = { model: await io.read(model!), drawing: await io.read(drawing!) };
+		for (const document of Object.values(documents)) {
+			turnUpright(document, document === documents.model);
 		}
-		scene.addChild(turned);
-		console.log(`The CAD's +${'XYZ'[up]} is up${ySize > xSize ? ', turned it to put the field along X' : ''}`);
-		return document;
+		return documents;
 	} finally {
 		await rm(directory, { recursive: true });
+	}
+}
+
+/** Turns a converted model so +Z is up and the field is along X */
+function turnUpright(document: Document, log: boolean): void {
+	const scene = document.getRoot().listScenes()[0]!;
+	// The field is the thinnest along its up axis, and longest along its length
+	const { min, max } = getBounds(scene);
+	const size = [0, 1, 2].map((axis) => max[axis]! - min[axis]!);
+	const up = size.indexOf(Math.min(...size));
+	const half = Math.SQRT1_2;
+	const upright = document
+		.createNode('Upright')
+		.setRotation(up === 0 ? [0, -half, 0, half] : up === 1 ? [half, 0, 0, half] : [0, 0, 0, 1]);
+	// Sizes along X and Y once it's upright
+	const xSize = up === 0 ? size[2]! : size[0]!;
+	const ySize = up === 1 ? size[2]! : size[1]!;
+	const turned = document
+		.createNode('Along X')
+		.setRotation(ySize > xSize ? [0, 0, half, half] : [0, 0, 0, 1])
+		.addChild(upright);
+	for (const node of scene.listChildren()) {
+		upright.addChild(node);
+	}
+	scene.addChild(turned);
+	if (log) {
+		console.log(`The CAD's +${'XYZ'[up]} is up${ySize > xSize ? ', turned it to put the field along X' : ''}`);
 	}
 }
 
@@ -292,8 +308,8 @@ function bounds(primitive: Primitive): { min: number[]; max: number[] } {
 }
 
 /** A sphere 1 m across, with smooth normals */
-function sphereMesh(document: Document, material: Material): Mesh {
-	const geometry = new IcosahedronGeometry(0.5, sphereDetail);
+function sphereMesh(document: Document, material: Material, detail: number): Mesh {
+	const geometry = new IcosahedronGeometry(0.5, detail);
 	const buffer = document.getRoot().listBuffers()[0]!;
 	const position = geometry.getAttribute('position').array;
 	const normals = Float32Array.from(position, (value) => value * 2);
@@ -314,9 +330,10 @@ type Regrouped = { tags: number[][]; stations: number[][]; turned: boolean };
 
 /**
  * Moves the model's parts under a field node, a field border node, and a staged game pieces node, without hardware or
- * hidden parts, in field coordinates. The CAD is centered on the field, so the root node only moves it into place.
+ * hidden parts, in field coordinates. The CAD is centered on the field, so the root node only moves it into place. Only
+ * the 3D model's lists where its parts went.
  */
-function regroup(document: Document, cad: Cad): Regrouped {
+function regroup(document: Document, cad: Cad, kind: keyof typeof sphereDetail): Regrouped {
 	const scene = document.getRoot().listScenes()[0]!;
 	// CAD colors are base colors of matte parts, glTF materials default to metal
 	for (const material of document.getRoot().listMaterials()) {
@@ -424,7 +441,7 @@ function regroup(document: Document, cad: Cad): Regrouped {
 			if (piece.shape === 'sphere') {
 				// One shared sphere where each is staged, see `instance()`
 				const { min, max } = getBounds(node);
-				sphere ??= sphereMesh(document, mesh.listPrimitives()[0]!.getMaterial()!);
+				sphere ??= sphereMesh(document, mesh.listPrimitives()[0]!.getMaterial()!, sphereDetail[kind]);
 				const size = max[0] - min[0];
 				staged.addChild(
 					document
@@ -523,6 +540,9 @@ function regroup(document: Document, cad: Cad): Regrouped {
 			.addChild(border)
 			.addChild(staged),
 	);
+	if (kind === 'drawing') {
+		return { tags, stations, turned };
+	}
 	for (const [group, counts] of sorted) {
 		const assemblies = [...counts]
 			.toSorted(([, a], [, b]) => b - a)
@@ -595,8 +615,13 @@ function checkTags({ tags, turned }: Regrouped, poses: readonly { x: number; y: 
 }
 
 async function buildModel(cad: Cad, step: string): Promise<void> {
-	const document = await convert(step);
-	const regrouped = regroup(document, cad);
+	const { model: document, drawing } = await convert(step);
+	regroup(drawing, cad, 'drawing');
+	// Compressed from hundreds of MB, its positions to a quarter of a millimeter across the field
+	await drawing.transform(prune(), weld(), meshopt({ encoder: MeshoptEncoder, quantizePosition: 16 }));
+	await mkdir(new URL('.', drawingModel), { recursive: true });
+	await writeFile(drawingModel, await io.writeBinary(drawing));
+	const regrouped = regroup(document, cad, 'model');
 	checkDriverStations(regrouped);
 	if (layout) {
 		checkTags(
@@ -682,17 +707,28 @@ async function buildModel(cad: Cad, step: string): Promise<void> {
 	console.log(`Wrote ${fileURLToPath(output)}`);
 }
 
-/** Draws the 2D field from the season's model, see `drawField()` */
+/** Draws the 2D field and its staged game pieces from the season's finer model, see `drawField()` */
 async function buildDrawing(): Promise<void> {
-	const svg = drawField(await io.read(fileURLToPath(new URL(`field-${season.year}.glb`, seasons))), season);
-	const downloaded = gzipSync(svg, { level: 9 }).length;
-	console.log(`Drawing: ${kilobytes(downloaded)} downloaded (${kilobytes(svg.length)} uncompressed)`);
+	if (!existsSync(drawingModel)) {
+		throw new Error(`No model to draw ${season.year}'s field from yet, run with \`--step\` first`);
+	}
+	const drawings = drawField(await io.read(fileURLToPath(drawingModel)), season);
+	const files = [
+		[`field-${season.year}.svg`, drawings.field],
+		[`field-${season.year}-game-pieces.svg`, drawings.gamePieces],
+	] as const;
+	const downloaded = files.reduce((sum, [, svg]) => sum + gzipSync(svg, { level: 9 }).length, 0);
+	console.log(`Drawing: ${kilobytes(downloaded)} downloaded`);
 	if (downloaded > drawingBudget) {
 		throw new Error(`The drawing is over its ${kilobytes(drawingBudget)} budget`);
 	}
-	const output = new URL(`field-${season.year}.svg`, seasons);
-	await writeFile(output, svg);
-	console.log(`Wrote ${fileURLToPath(output)}`);
+	await Promise.all(
+		files.map(async ([name, svg]) => {
+			const output = new URL(name, seasons);
+			await writeFile(output, svg);
+			console.log(`Wrote ${fileURLToPath(output)}`);
+		}),
+	);
 }
 
 const layout = values.step === undefined ? undefined : await aprilTagLayout();
