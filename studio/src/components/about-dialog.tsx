@@ -56,8 +56,8 @@ export function AboutDialog() {
 										`v${STUDIO_VERSION}`
 									)}
 								</Text>
-								{/* An embed's host page decides when it updates, see the embedding spec */}
-								{!embedded && (
+								{/* An embed's host page decides when it updates, see the embedding spec, and the App Store updates the iOS app */}
+								{!embedded && !STUDIO_IOS && (
 									<Button
 										label={update ? updateLabel(update) : 'Check for updates'}
 										icon={busy ? <Spinner size="sm" aria-hidden /> : update ? <CircleArrowUpIcon /> : <RefreshCwIcon />}
