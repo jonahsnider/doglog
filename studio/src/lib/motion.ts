@@ -37,6 +37,7 @@ export const duration = {
 	mediumMin: seconds('--duration-medium-min'),
 	medium: seconds('--duration-medium'),
 	exit: seconds('--duration-exit'),
+	slow: seconds('--duration-slow'),
 } as const;
 
 /** Whether to skip animations, because the system or the reduce motion setting asks to */
@@ -44,10 +45,15 @@ export function reducesMotion(): boolean {
 	return settingsStore.get().reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-/** A motion transition that's instant when the system or the reduce motion setting asks to reduce motion */
-export function useMotionTransition(transition: Transition): Transition {
+/** `reducesMotion()`, updating when the system or the reduce motion setting changes */
+export function useReducesMotion(): boolean {
 	// Motion samples the system setting on mount. Keep mounted sections in sync with changes too.
 	const systemReducesMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 	const settingReducesMotion = useSelector(settingsStore, (settings) => settings.reduceMotion);
-	return systemReducesMotion || settingReducesMotion ? { duration: 0 } : transition;
+	return systemReducesMotion || settingReducesMotion;
+}
+
+/** A motion transition that's instant when the system or the reduce motion setting asks to reduce motion */
+export function useMotionTransition(transition: Transition): Transition {
+	return useReducesMotion() ? { duration: 0 } : transition;
 }

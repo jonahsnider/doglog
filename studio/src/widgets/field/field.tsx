@@ -1,21 +1,31 @@
 import { borderVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useHotkeys } from '@tanstack/react-hotkeys';
-import { lazy, type PointerEvent, type ReactNode, Suspense, useRef, useState } from 'react';
+import { lazy, type PointerEvent, type ReactNode, type Ref, Suspense, useRef, useState } from 'react';
+import { domAnimation, LazyMotion, m } from 'motion/react';
+import { duration, useMotionTransition, useReducesMotion } from '@/lib/motion';
+import type { LookDown } from '@/three/field-framing';
+import { useCameraMatch } from '@/widgets/field/camera-match';
 import { Field2d } from '@/widgets/field/field-2d';
+import type { TopView } from '@/widgets/field/geometry';
 import { loadField3d } from '@/widgets/field/load-3d';
 import { fieldMarker } from './markers.stylex';
-import { ViewToggle } from '@/widgets/view-toggle';
+import { type View, ViewToggle } from '@/widgets/view-toggle';
 import type { WidgetProps } from '@/widgets/widget-type';
 
 const styles = stylex.create({
 	// Fills the pane under its header, with bottom corners inside the pane's, see `PaneView`
 	root: {
+		display: 'grid',
 		height: '100%',
+		gridTemplate: 'minmax(0, 1fr) / minmax(0, 1fr)',
 		overflow: 'hidden',
 		borderEndStartRadius: `calc(var(--pane-radius, ${radiusVars['--radius-element']}) - var(--pane-border-width, ${borderVars['--border-width']}))`,
 		borderEndEndRadius: `calc(var(--pane-radius, ${radiusVars['--radius-element']}) - var(--pane-border-width, ${borderVars['--border-width']}))`,
 	},
+	// Both views are drawn in the same place while the camera moves between them
+	layer: { gridArea: '1 / 1', minWidth: 0, minHeight: 0 },
+	hidden: { visibility: 'hidden' },
 });
 
 const Field3d = lazy(loadField3d);
@@ -23,9 +33,45 @@ const viewShortcuts = { '2d': '2', '3d': '3' } as const;
 
 type ClientPoint = Pick<PointerEvent, 'clientX' | 'clientY'>;
 export type PointerInField = (element: Element) => ClientPoint | undefined;
-export type FieldViewProps = WidgetProps & { viewToggle: ReactNode; pointerIn: PointerInField };
+type FieldViewProps = WidgetProps & { viewToggle: ReactNode; pointerIn: PointerInField };
+/** `topView` says what the 2D view shows, for the 3D camera to look down at when switching views */
+export type Field2dProps = FieldViewProps & { topView: Ref<() => TopView | undefined> };
+export type Field3dProps = FieldViewProps & { lookDown: Omit<LookDown, 'ready'> };
 
-/** The field in 2D, or in 3D once its renderer has loaded */
+/**
+ * The view that's shown, which stays the last one until the camera looks down and they fade into each other, and the
+ * view in front, which the 2D view fades in or out to
+ */
+function useShownView(view: View, paneId: string) {
+	const [shown, setShown] = useState(view);
+	const [fadingTo, setFadingTo] = useState<View>();
+	const reducesMotion = useReducesMotion();
+	// A camera matched to video has no orbit to move from
+	const cameraMatched = useCameraMatch(paneId) !== undefined;
+	if (shown !== view && (reducesMotion || (shown === '3d' && cameraMatched))) {
+		setShown(view);
+	}
+	if (fadingTo !== undefined && fadingTo !== view) {
+		setFadingTo(undefined);
+	}
+	return {
+		shown,
+		front: fadingTo ?? shown,
+		fadeTo: () => setFadingTo(view),
+		faded: () => {
+			if (fadingTo !== undefined) {
+				setShown(fadingTo);
+				setFadingTo(undefined);
+			}
+		},
+	};
+}
+
+/**
+ * The field in 2D, or in 3D once its renderer has loaded. Switching views moves the 3D camera between its orbit and
+ * looking straight down like the 2D view, which is drawn from the same model, and fades between them while it looks
+ * down. The 2D view is over the 3D one, so its opacity fades both ways.
+ */
 export function Field(props: WidgetProps) {
 	const [hovered, setHovered] = useState(false);
 	const clientPoint = useRef<ClientPoint>(undefined);
@@ -36,7 +82,7 @@ export function Field(props: WidgetProps) {
 		const point = clientPoint.current;
 		return point && element.contains(document.elementFromPoint(point.clientX, point.clientY)) ? point : undefined;
 	};
-	const view = props.options['view'] === '3d' ? '3d' : '2d';
+	const view: View = props.options['view'] === '3d' ? '3d' : '2d';
 	const setView = (next: string) => props.setOption('view', next);
 	useHotkeys(
 		Object.entries(viewShortcuts).map(([value, hotkey]) => ({
@@ -47,6 +93,18 @@ export function Field(props: WidgetProps) {
 		{ conflictBehavior: 'allow', ignoreDefaultPrevented: true },
 	);
 	const viewToggle = <ViewToggle view={view} onChange={setView} shortcuts={viewShortcuts} />;
+
+	const { shown, front, fadeTo, faded } = useShownView(view, props.paneId);
+	// Eases both ways, so neither view's lighting or drawing snaps in
+	const fade = useMotionTransition({ duration: duration.mediumMin, ease: 'easeInOut' });
+	const topView = useRef<() => TopView | undefined>(null);
+	const lookDown: Omit<LookDown, 'ready'> = {
+		// Down while 2D is shown or wanted, back up once 3D is shown
+		active: view === '2d' || shown === '2d',
+		topView: () => topView.current?.(),
+		onDown: fadeTo,
+	};
+
 	// Keep hover and the pointer position on the same element when the renderer changes.
 	return (
 		<div
@@ -61,13 +119,28 @@ export function Field(props: WidgetProps) {
 				setHovered(false);
 			}}
 		>
-			{view === '3d' ? (
-				<Suspense fallback={null}>
-					<Field3d {...props} viewToggle={viewToggle} pointerIn={pointerIn} />
-				</Suspense>
-			) : (
-				<Field2d {...props} viewToggle={viewToggle} pointerIn={pointerIn} />
-			)}
+			<LazyMotion features={domAnimation} strict>
+				{(view === '3d' || shown === '3d') && (
+					<div key="3d" {...stylex.props(styles.layer, front !== '3d' && shown !== '3d' && styles.hidden)}>
+						<Suspense fallback={null}>
+							<Field3d {...props} viewToggle={viewToggle} pointerIn={pointerIn} lookDown={lookDown} />
+						</Suspense>
+					</div>
+				)}
+				{(view === '2d' || shown === '2d') && (
+					<m.div
+						key="2d"
+						{...stylex.props(styles.layer)}
+						inert={front !== '2d'}
+						initial={false}
+						animate={{ opacity: front === '2d' ? 1 : 0 }}
+						transition={fade}
+						onAnimationComplete={faded}
+					>
+						<Field2d {...props} viewToggle={viewToggle} pointerIn={pointerIn} topView={topView} />
+					</m.div>
+				)}
+			</LazyMotion>
 		</div>
 	);
 }

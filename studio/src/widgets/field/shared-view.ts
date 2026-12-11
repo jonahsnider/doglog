@@ -4,9 +4,9 @@ import { type FieldBox, type FieldView, type TopView, topViewOf, zoomShowing } f
 import type { Bounds, Zoom } from '@/widgets/field/zoom';
 
 /**
- * What the view the user last moved shows, by pane. The 3D view shares what it shows when it closes, ex. switching to
- * 2D. The 2D view only shares once the user moves it, so going back to 3D without moving it keeps the 3D camera exactly
- * where it was. `undefined` from 2D is the whole field.
+ * What the view the user last moved shows, by pane. The 3D view shares what it shows while it's shown, since the 2D
+ * view appears before it closes. The 2D view only shares once the user moves it, so going back to 3D without moving it
+ * keeps the 3D camera exactly where it was. `undefined` from 2D is the whole field.
  */
 const views = new Map<string, { from: '2d' | '3d'; view: TopView | undefined }>();
 

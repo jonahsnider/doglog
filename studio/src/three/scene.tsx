@@ -13,7 +13,7 @@ import { useRightClickMenu } from '@/three/right-click-menu';
 import { useThemeColor } from '@/three/theme';
 import { FieldCameraControls, FieldCameraRig } from '@/three/field-camera';
 import { ResizeWithPane } from '@/three/resize';
-import type { FieldFraming } from '@/three/field-framing';
+import { cameraFar, cameraNear, type FieldFraming, type LookDown } from '@/three/field-framing';
 import { ViewCube } from '@/three/view-cube';
 import { useSceneCanvas } from '@/three/use-scene-canvas';
 import type { CameraMatch } from '@/widgets/field/camera-match';
@@ -86,6 +86,7 @@ export function Scene3d({
 	viewKey,
 	cameraMatch,
 	onExitCameraMatch,
+	lookDown,
 	endInset,
 	boxSelecting = false,
 	children,
@@ -102,6 +103,8 @@ export function Scene3d({
 	viewKey?: string;
 	cameraMatch?: CameraMatch;
 	onExitCameraMatch?: () => void;
+	/** Has the field's camera look straight down like the field widget's 2D view, see `LookDown` */
+	lookDown?: LookDown;
 	/** Pixels from the canvas's right edge the view cube stays clear of, ex. a panel over the canvas */
 	endInset?: number;
 	/** The left button draws a box to select instead of orbiting, with a crosshair cursor */
@@ -121,6 +124,8 @@ export function Scene3d({
 	// Hidden until the canvas is sized and drawn, it starts at the browser's default size with the labels in the corner.
 	// Then it fades in like the app over the app shell, since loading models can keep the scene from drawing for a moment.
 	const [drawn, setDrawn] = useState(false);
+	// A field that starts looking down like the 2D view replaces it in place, instead of fading in
+	const [fadesIn] = useState(lookDown?.active !== true);
 	/** Positions the floor labels under the transparent canvas, so the robot and cube can cover them */
 	const positionLabels = ({ camera, size }: RootState) => {
 		if (!drawn && size.width > 0) {
@@ -201,7 +206,7 @@ export function Scene3d({
 			{...stylex.props(
 				styles.scene,
 				styles.frame,
-				styles.fadeIn,
+				fadesIn && styles.fadeIn,
 				keyboardFocus && styles.keyboardFocus,
 				!drawn && styles.hidden,
 				drag !== undefined && styles[drag],
@@ -250,14 +255,14 @@ export function Scene3d({
 			onContextMenu={rightClick.onContextMenu}
 		>
 			{field ? (
-				<Canvas {...canvas} camera={{ fov: field.fov, up: [0, 0, 1], near: 0.05, far: 200 }}>
+				<Canvas {...canvas} camera={{ fov: field.fov, up: [0, 0, 1], near: cameraNear, far: cameraFar }}>
 					<ResizeWithPane />
 					{cameraMatch ? (
 						// A separate camera preserves roll and the recorded pose, independent of orbit limits.
 						<PerspectiveCamera
 							makeDefault
-							near={0.05}
-							far={200}
+							near={cameraNear}
+							far={cameraFar}
 							position={cameraMatch.position}
 							quaternion={cameraMatch.quaternion}
 							fov={cameraMatch.verticalFov}
@@ -265,7 +270,7 @@ export function Scene3d({
 					) : (
 						<>
 							<FieldCameraControls field={field} following={following === 'robot'} />
-							<FieldCameraRig ref={rig} field={field} viewKey={viewKey} />
+							<FieldCameraRig ref={rig} field={field} viewKey={viewKey} lookDown={lookDown} />
 						</>
 					)}
 					<OnFrame callback={positionLabels} />

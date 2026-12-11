@@ -12,7 +12,9 @@ import { isMesh } from '@/three/robot-loading';
 import type { PointerInField } from '@/widgets/field/field';
 import { fieldBackground, type FieldPoint, type FieldSize, isOnField } from '@/widgets/field/geometry';
 import type { PencilPointAt } from '@/widgets/field/pencil';
-import { currentSeason } from '@/widgets/field/seasons';
+import { useSeasonFile } from '@/widgets/field/season-files';
+import { currentSeason, type FieldSeason } from '@/widgets/field/seasons';
+import type { OptionValues } from '@doglog/dashboards/widgets/widget-definition';
 import { fieldMargin } from '@/widgets/field/seasons/season';
 
 /** Name of the node in the field's model holding the game pieces staged at the start of a match */
@@ -42,16 +44,19 @@ function accelerateRaycasts(mesh: Mesh): void {
 	mesh.raycast = acceleratedRaycast;
 }
 
-export function FieldModel({
+function FieldModel({
 	url,
 	aprilTags,
 	stagedGamePieces,
 	seeThroughBorder,
+	onDrawn,
 }: {
 	url: string;
 	aprilTags: AprilTagFamily;
 	stagedGamePieces: boolean;
 	seeThroughBorder: boolean;
+	/** Called once it's loaded and in the scene */
+	onDrawn?: () => void;
 }) {
 	const { scene } = useLoader(gltfLoader, url);
 	// Models can only be in one scene, each widget draws its own copy
@@ -113,14 +118,54 @@ export function FieldModel({
 		});
 		invalidate();
 	}, [model, seeThroughBorder, invalidate]);
+	const drawn = useEffectEvent(() => onDrawn?.());
+	useEffect(() => drawn(), []);
 	return <primitive object={model} />;
+}
+
+/**
+ * The season's field model, or its floor while the model loads or when it isn't available, see the field widget.
+ * `onReady` is called once the model is drawn, or once it's clear there won't be one.
+ */
+export function SeasonField({
+	season,
+	options,
+	onReady,
+}: {
+	season: FieldSeason;
+	options: OptionValues;
+	onReady: () => void;
+}) {
+	const model = useSeasonFile(season, 'model');
+	const image = useSeasonFile(season, 'image');
+	const floorOnly = season.model === undefined || model.failed;
+	const ready = useEffectEvent(onReady);
+	useEffect(() => {
+		if (floorOnly) {
+			ready();
+		}
+	}, [floorOnly]);
+	const floor = <FieldFloor size={season} image={image.url} />;
+	return model.url === undefined ? (
+		floor
+	) : (
+		<Suspense fallback={floor}>
+			<FieldModel
+				url={model.url}
+				aprilTags={season.aprilTags}
+				stagedGamePieces={options['stagedGamePieces'] !== 'hidden'}
+				seeThroughBorder={options['fieldBorder'] === 'see-through'}
+				onDrawn={onReady}
+			/>
+		</Suspense>
+	);
 }
 
 /**
  * The 2D field's top-down drawing on the floor, shown while the model loads, or only the field's boundary while the
  * drawing does too or isn't available, see the widget-field spec's unavailable field
  */
-export function FieldFloor({ size, image }: { size: FieldSize; image: string | undefined }) {
+function FieldFloor({ size, image }: { size: FieldSize; image: string | undefined }) {
 	const boundary = <BoundaryFloor size={size} />;
 	return image === undefined ? (
 		boundary

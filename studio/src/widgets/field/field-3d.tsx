@@ -1,19 +1,19 @@
 // The field widget in 3D, see `@/three/field-scene`
 import HouseIcon from 'lucide-react/icons/house';
 import XIcon from 'lucide-react/icons/x';
-import { Suspense, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useDataVersion } from '@/data/data-store';
 import { useWidgetMenu } from '@/panes/widget-menu';
 import { FieldDrawings, type FieldDrawingProps } from '@/three/field-drawings';
-import { FieldFloor, FieldModel, FloorPointer, type FloorProjection, FloorSketch } from '@/three/field-scene';
+import { FloorPointer, type FloorProjection, FloorSketch, SeasonField } from '@/three/field-scene';
 import { useRobotProjects } from '@/three/robot-projects';
 import { Scene3d, type Scene3dHandle } from '@/three/scene';
 import { useCursorTime, usePlaying } from '@/timeline/timeline';
 import { setCameraMatch, useCameraMatch } from '@/widgets/field/camera-match';
-import type { FieldViewProps } from '@/widgets/field/field';
+import type { Field3dProps } from '@/widgets/field/field';
 import { type FieldCoordinates, type FieldPoint, type FieldSize, toBlueWall } from '@/widgets/field/geometry';
 import { fieldValueAt } from '@/widgets/field/data';
 import { UnavailableNote } from '@/widgets/field/image';
@@ -25,7 +25,7 @@ import { isRobotBinding, missingRobotNotes } from '@/widgets/field/robots';
 import { useRobotFollow } from '@/widgets/field/robot-follow';
 import { isAttachedRole } from '@doglog/dashboards/widgets/field/roles';
 import { useSeasonFile } from '@/widgets/field/season-files';
-import { type FieldSeason, fieldSeason } from '@/widgets/field/seasons';
+import { fieldSeason } from '@/widgets/field/seasons';
 import { useFieldCameras } from '@/widgets/field/use-field-cameras';
 import { useFloorPencil } from '@/widgets/field/use-floor-pencil';
 import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
@@ -91,26 +91,7 @@ function sceneField(options: OptionValues, { length, width }: FieldSize) {
 
 const isAttached = (binding: WidgetBinding) => isAttachedRole(binding.role?.id);
 
-/** The season's field model, or its floor while the model loads or when it isn't available */
-function SeasonField({ season, options }: { season: FieldSeason; options: OptionValues }) {
-	const model = useSeasonFile(season, 'model');
-	const image = useSeasonFile(season, 'image');
-	const floor = <FieldFloor size={season} image={image.url} />;
-	return model.url === undefined ? (
-		floor
-	) : (
-		<Suspense fallback={floor}>
-			<FieldModel
-				url={model.url}
-				aprilTags={season.aprilTags}
-				stagedGamePieces={options['stagedGamePieces'] !== 'hidden'}
-				seeThroughBorder={options['fieldBorder'] === 'see-through'}
-			/>
-		</Suspense>
-	);
-}
-
-export function Field3d({ bindings, options, paneId, layout, viewToggle, pointerIn }: FieldViewProps) {
+export function Field3d({ bindings, options, paneId, layout, viewToggle, pointerIn, lookDown }: Field3dProps) {
 	const time = useCursorTime();
 	const playing = usePlaying();
 	// Values at the cursor change as samples arrive
@@ -119,6 +100,8 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 	const sceneElement = useRef<HTMLDivElement>(null);
 	const season = fieldSeason(options['season']);
 	const model = useSeasonFile(season, 'model');
+	// Switching from 2D waits for the model, instead of swapping the 2D view for the field's outline while it loads
+	const [fieldReady, setFieldReady] = useState(false);
 	const field = sceneField(options, season);
 	const coordinates: FieldCoordinates = options['coordinates'] === 'center' ? 'center' : 'blue-wall';
 	const mechanisms = useMechanisms(bindings);
@@ -243,8 +226,9 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 					viewKey={paneId}
 					cameraMatch={cameraMatch}
 					onExitCameraMatch={exitCameraMatch}
+					lookDown={{ ...lookDown, ready: fieldReady }}
 				>
-					<SeasonField season={season} options={options} />
+					<SeasonField season={season} options={options} onReady={() => setFieldReady(true)} />
 					<FieldDrawings coordinates={coordinates} size={season} drawings={drawings} />
 					<FloorSketch points={pencil.points} />
 					<FloorPointer ref={projectFloor} size={season} pointerIn={pointerIn} onMove={movePointer} />
