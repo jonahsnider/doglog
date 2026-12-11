@@ -1,3 +1,9 @@
+[data-sidebar='content'] > [data-scroll-content] {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-2);
+}
+
 [data-sidebar='menu-button'] {
 	& > svg,
 	& > :has(> svg):first-child {

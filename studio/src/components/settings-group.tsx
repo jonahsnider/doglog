@@ -38,7 +38,7 @@ export function SettingsGroup({
 				{maxHeight === undefined ? (
 					list
 				) : (
-					<ScrollableArea label={title ?? 'Settings'} xstyle={styles.scroll(maxHeight)}>
+					<ScrollableArea data-scroll-shadows="" label={title ?? 'Settings'} xstyle={styles.scroll(maxHeight)}>
 						{list}
 					</ScrollableArea>
 				)}

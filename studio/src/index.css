@@ -12,6 +12,35 @@
 @import '@fontsource/ibm-plex-mono/400-italic.css';
 @import '@fontsource/ibm-plex-mono/600-italic.css';
 
+/* Sticky overlays leave the native scrollbar clear and take no space in the scroll range. */
+[data-scroll-shadows] {
+	--edge-shadow: light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 35%));
+	scroll-padding-block: var(--spacing-3);
+
+	&::before,
+	&::after {
+		display: block;
+		position: sticky;
+		z-index: 1;
+		block-size: var(--spacing-3);
+		pointer-events: none;
+	}
+
+	&[data-scrollable-block]:not([data-scroll-block-start])::before {
+		content: '';
+		top: 0;
+		margin-block-end: calc(-1 * var(--spacing-3));
+		background: linear-gradient(to bottom, var(--edge-shadow), transparent);
+	}
+
+	&[data-scrollable-block]:not([data-scroll-block-end])::after {
+		content: '';
+		bottom: 0;
+		margin-block-start: calc(-1 * var(--spacing-3));
+		background: linear-gradient(to top, var(--edge-shadow), transparent);
+	}
+}
+
 .overflow-fade,
 [data-sidebar='menu-button'] > span:last-child {
 	overflow: hidden;

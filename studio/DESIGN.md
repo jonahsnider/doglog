@@ -43,6 +43,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 - Text isn't selectable by default, set `userSelect: 'text'` on content people copy, like console messages and table values
 - Use `text-wrap: balance` for short empty-state descriptions instead of hard line breaks. Leave confirmation dialogs on default wrapping.
 - Fade the end of overflowing sidebar labels, entry names, and pane titles, leaving the start readable even when space is tight
+- Use `data-scroll-shadows` on `ScrollableArea` for the sidebar and capped settings lists. Show a shadow only at edges with more rows beyond them.
 - Fade scrollable widget legend rows only at edges with more rows beyond them. Keep the legend surface and scrollbar visible.
 - Keep content that loads after the page from moving what's below it. Show `Skeleton` rows the size of the loaded ones, counted from data the page already has. Cap lists that can grow long with `SettingsGroup`'s `maxHeight`, so they scroll inside their card (see `src/cloud/team-members.tsx`).
 - Indent sidebar rows in folders with `SidebarMenuItem`'s `depth`, one `--spacing-3` per level, and leave the rail unindented since it only shows icons

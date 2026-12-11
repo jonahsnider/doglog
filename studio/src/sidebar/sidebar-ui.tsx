@@ -1,3 +1,4 @@
+import { ScrollableArea } from '@astryxdesign/core/ScrollableArea';
 import { navItemStyles } from '@astryxdesign/core/NavItem/navItemStyles.stylex';
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
@@ -21,13 +22,8 @@ const styles = stylex.create({
 		padding: spacingVars['--spacing-2'],
 	},
 	content: {
-		display: 'flex',
 		flex: 1,
-		flexDirection: 'column',
-		gap: spacingVars['--spacing-2'],
 		minHeight: 0,
-		overflowY: 'auto',
-		overscrollBehavior: 'contain',
 	},
 	group: {
 		position: 'relative',
@@ -89,8 +85,18 @@ export function SidebarFooter(props: Omit<ComponentProps<'div'>, 'className'>) {
 }
 
 /** The scrolling middle of the sidebar, between its header and footer */
-export function SidebarContent(props: Omit<ComponentProps<'div'>, 'className'>) {
-	return <div data-sidebar="content" {...props} {...stylex.props(styles.content)} />;
+export function SidebarContent({ children }: { children: ReactNode }) {
+	return (
+		<ScrollableArea
+			data-sidebar="content"
+			data-scroll-shadows=""
+			label="Pages and dashboards"
+			overscroll="contain"
+			xstyle={styles.content}
+		>
+			{children}
+		</ScrollableArea>
+	);
 }
 
 export function SidebarGroup({ xstyle, ...props }: Omit<ComponentProps<'div'>, 'className'> & XStyle) {
