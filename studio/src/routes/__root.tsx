@@ -25,7 +25,7 @@ import { embedded } from '@/embed/mode';
 import { useEmbedParts } from '@/embed/options';
 import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
 import { useMobileLayout } from '@/lib/mobile-layout';
-import { IosPaneCapsule, IosTabBar, IosTopBar } from '@/ios/ios-chrome';
+import { IosPaneBar, IosTabBar, IosTopBar } from '@/ios/ios-chrome';
 import { overlayTitleBar, useTrafficLights } from '@/desktop/title-bar';
 import { requestSidebarToggle, sidebarAnimationStore, sidebarCollapsedStore } from '@/sidebar/sidebar';
 import { queryClient } from '@/storage/listing';
@@ -136,7 +136,7 @@ function BottomBar({ hidden }: { hidden: boolean }) {
 	return (
 		<>
 			<TimelineBar hidden={hidden} />
-			{STUDIO_IOS && mobile && <IosPaneCapsule />}
+			{STUDIO_IOS && mobile && <IosPaneBar />}
 			<div {...stylex.props(styles.bottomSafeArea)} />
 		</>
 	);

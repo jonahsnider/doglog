@@ -10,12 +10,6 @@
 	}
 }
 
-/* The Dashboards tab's rows are taller and rounder, like an iOS list */
-[data-ios-list] [data-sidebar='menu-button'] {
-	min-block-size: 2.75rem;
-	border-radius: var(--radius-full);
-}
-
 /* Drawers reach the top of the screen, their headers stay below the status bar */
 [data-ios-app] .astryx-drawer {
 	padding-top: env(safe-area-inset-top);
@@ -38,8 +32,7 @@
 	}
 }
 
-/* The pane bar is a pair of capsules centered below the timeline: the panes, and Add pane */
-[data-ios-pane-capsule] > div {
+[data-ios-pane-bar] > div {
 	flex: 0 1 auto;
 	grid-template-columns: minmax(0, auto) auto;
 	gap: var(--spacing-2);
@@ -50,11 +43,5 @@
 	}
 	& > button {
 		grid-column: 2;
-	}
-	& > [data-pane-bar],
-	& > button {
-		border-radius: var(--radius-full);
-		background-color: var(--color-background-surface);
-		box-shadow: 0 2px 8px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.3));
 	}
 }

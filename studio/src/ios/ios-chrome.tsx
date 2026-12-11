@@ -1,11 +1,10 @@
 // The iOS app's phone layout: a native tab bar between Dashboards, Logs, Tuning, and Settings, and dashboards full
-// screen with their own top bar and their panes in a capsule at the bottom. See the app-shell spec's iOS app
+// screen with their own top bar and their panes below the timeline. See the app-shell spec's iOS app
 // requirements.
 import { IconButton } from '@astryxdesign/core/IconButton';
 import {
 	colorVars,
 	fontWeightVars,
-	radiusVars,
 	sizeVars,
 	spacingVars,
 	typeScaleVars,
@@ -14,22 +13,17 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import { useLocation, useParams, useRouter } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
-import ChevronDownIcon from 'lucide-react/icons/chevron-down';
 import ChevronLeftIcon from 'lucide-react/icons/chevron-left';
 import PanelRightOpenIcon from 'lucide-react/icons/panel-right-open';
-import XIcon from 'lucide-react/icons/x';
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { commandPaletteOpen } from '@/commands/command-palette-handle';
 import { AppActionMenu, type MenuEntry } from '@/components/app-context-menu';
 import { closeDashboards } from '@/dashboards/close-dashboards';
 import { type Dashboard, lockDashboards, useDashboards } from '@/dashboards/dashboards';
-import { DashboardOverview } from '@/ios/dashboard-overview';
 import { useSources, visibleSources } from '@/data/source';
 import { setEntryBrowserOpen } from '@/entries/editing';
 import { type NativeTab, onNativeTabSelected, setNativeTabs } from '@/ios/native-ui';
 import { paneTabsSlot } from '@/lib/mobile-layout';
-import { frameConsts } from '../app-frame.stylex';
 import { useDashboardCopyItems } from '@/sidebar/dashboard-copy-items';
 import { sourceLabels } from '@/sidebar/source-labels';
 import { dashboardName } from '@doglog/dashboards/dashboards/label';
@@ -113,8 +107,6 @@ function NativeTabBar({ shown }: { shown: boolean }) {
 
 const styles = stylex.create({
 	bar: {
-		position: 'relative',
-		zIndex: 22,
 		display: 'grid',
 		flexShrink: 0,
 		gridTemplateColumns: `${sizeVars['--size-element-lg']} minmax(0, 1fr) ${sizeVars['--size-element-lg']}`,
@@ -123,25 +115,15 @@ const styles = stylex.create({
 		height: 56,
 		paddingInline: `calc(${spacingVars['--spacing-3']} + env(safe-area-inset-left)) calc(${spacingVars['--spacing-3']} + env(safe-area-inset-right))`,
 	},
-	// Round like iOS's bar buttons
-	round: {
+	actions: {
 		width: sizeVars['--size-element-lg'],
 		height: sizeVars['--size-element-lg'],
-		borderRadius: radiusVars['--radius-full'],
-		backgroundColor: colorVars['--color-background-surface'],
-		boxShadow: frameConsts.cardShadow,
 	},
 	title: {
 		display: 'flex',
 		flexDirection: 'column',
-		alignItems: 'flex-start',
-		minWidth: 0,
-		padding: 0,
-		borderStyle: 'none',
-		backgroundColor: 'transparent',
-		color: colorVars['--color-text-primary'],
-		textAlign: 'start',
-		cursor: 'pointer',
+		alignItems: 'center',
+		lineHeight: 1.2,
 	},
 	name: {
 		maxWidth: '100%',
@@ -153,16 +135,13 @@ const styles = stylex.create({
 		whiteSpace: 'nowrap',
 	},
 	source: {
-		display: 'flex',
-		alignItems: 'center',
-		gap: spacingVars['--spacing-0-5'],
 		maxWidth: '100%',
+		overflow: 'hidden',
+		textOverflow: 'ellipsis',
+		whiteSpace: 'nowrap',
 		color: colorVars['--color-text-secondary'],
 		fontSize: typeScaleVars['--text-supporting-size'],
-		whiteSpace: 'nowrap',
 	},
-	sourceName: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
-	chevron: { flexShrink: 0, width: 14, height: 14 },
 	pageTitle: {
 		gridColumn: '2',
 		justifySelf: 'center',
@@ -171,8 +150,7 @@ const styles = stylex.create({
 		fontWeight: fontWeightVars['--font-weight-semibold'],
 	},
 	end: { gridColumn: '3' },
-	// Below the timeline, centered, like a floating toolbar
-	capsule: {
+	paneBar: {
 		display: 'flex',
 		flexShrink: 0,
 		justifyContent: 'center',
@@ -180,7 +158,6 @@ const styles = stylex.create({
 		paddingBlock: spacingVars['--spacing-1'],
 		paddingInline: 'env(safe-area-inset-left) env(safe-area-inset-right)',
 	},
-	// The live dashboard is moved over it
 });
 
 const setPaneTabsSlot = (element: HTMLElement | null) => {
@@ -191,8 +168,8 @@ const setPaneTabsSlot = (element: HTMLElement | null) => {
 export const IosTabBar = STUDIO_IOS ? NativeTabBar : () => null;
 
 /** Where the dashboard's pane bar goes, below the timeline, see `PhonePanes` */
-export function IosPaneCapsule() {
-	return <div ref={setPaneTabsSlot} data-ios-pane-capsule="" {...stylex.props(styles.capsule)} />;
+export function IosPaneBar() {
+	return <div ref={setPaneTabsSlot} data-ios-pane-bar="" {...stylex.props(styles.paneBar)} />;
 }
 
 /** Tuning's top bar, with the entry browser's button that dashboards have in their menu */
@@ -205,7 +182,7 @@ function IosTuningBar() {
 				icon={<PanelRightOpenIcon />}
 				variant="ghost"
 				size="lg"
-				xstyle={[styles.round, styles.end]}
+				xstyle={styles.end}
 				onClick={() => setEntryBrowserOpen(true)}
 			/>
 		</header>
@@ -231,52 +208,31 @@ function dashboardMenu(dashboard: Dashboard, copy: readonly MenuEntry[]): MenuEn
 	];
 }
 
-/**
- * A dashboard's top bar: back to Dashboards, its name and source, which open the overview of every dashboard, and its
- * actions
- */
 function IosDashboardBar({ dashboard }: { dashboard: Dashboard }) {
 	const router = useRouter();
-	const [overview, setOverview] = useState(false);
 	const source = visibleSources(useSources())[0];
 	const copy = useDashboardCopyItems(dashboard, router, true);
 	const name = dashboardName(dashboard);
 	return (
-		<>
-			<header data-ios-dashboard-bar="" {...stylex.props(styles.bar)}>
-				<IconButton
-					label={overview ? 'Close overview' : 'Dashboards'}
-					icon={overview ? <XIcon /> : <ChevronLeftIcon />}
-					variant="ghost"
-					size="lg"
-					xstyle={styles.round}
-					onClick={() => (overview ? setOverview(false) : void router.navigate({ to: '/' }))}
-				/>
-				<button
-					type="button"
-					aria-expanded={overview}
-					aria-label={`${name}, show all dashboards`}
-					{...stylex.props(styles.title)}
-					onClick={() => setOverview((open) => !open)}
-				>
-					<span {...stylex.props(styles.name)}>{name}</span>
-					<span {...stylex.props(styles.source)}>
-						<span {...stylex.props(styles.sourceName)}>{sourceLabels(source).name}</span>
-						<ChevronDownIcon {...stylex.props(styles.chevron)} />
-					</span>
-				</button>
-				<AppActionMenu
-					items={() => dashboardMenu(dashboard, copy)}
-					label="Dashboard options"
-					triggerXstyle={styles.round}
-				/>
-			</header>
-			{overview &&
-				createPortal(
-					<DashboardOverview currentId={dashboard.id} onClose={() => setOverview(false)} />,
-					document.querySelector('[data-app-frame]') ?? document.body,
-				)}
-		</>
+		<header {...stylex.props(styles.bar)}>
+			<IconButton
+				label="Dashboards"
+				icon={<ChevronLeftIcon />}
+				variant="ghost"
+				size="lg"
+				onClick={() => void router.navigate({ to: '/' })}
+			/>
+			<span {...stylex.props(styles.title)}>
+				<span {...stylex.props(styles.name)}>{name}</span>
+				<span {...stylex.props(styles.source)}>{sourceLabels(source).name}</span>
+			</span>
+
+			<AppActionMenu
+				items={() => dashboardMenu(dashboard, copy)}
+				label="Dashboard options"
+				triggerXstyle={styles.actions}
+			/>
+		</header>
 	);
 }
 

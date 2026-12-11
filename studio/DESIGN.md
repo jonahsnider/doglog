@@ -35,7 +35,7 @@ Keep feature behavior and functionality in `openspec/specs`.
   - The iOS app's phone layout looks like an iOS app instead (see `src/ios/`)
     - iOS draws the tab bar, menus, and share sheet
     - Pages run under the tab bar like other iOS apps; scrolling areas and toasts pad their ends with `--ios-tab-bar-inset` instead, which is only set while it shows
-    - Bar buttons are round and raised like cards, and a dashboard's pane bar floats as capsules below the timeline
+    - Use standard Astryx controls for anything iOS doesn't draw. Don't restyle them to imitate native controls.
     - `AppContextMenu` and `AppActionMenu` already show iOS menus there, so keep menus in `MenuEntry` lists rather than building `DropdownMenu`s by hand
     - Scope iOS-only CSS under `[data-ios-app]` or an element only the iOS app renders, since the website loads the same stylesheets
     - The iOS app draws text with SF Pro and SF Mono through the theme's font tokens, so set fonts with `--font-family-body`, `--font-family-heading`, or `--font-family-code` rather than naming a font

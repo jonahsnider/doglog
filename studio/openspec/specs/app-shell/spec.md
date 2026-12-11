@@ -501,7 +501,7 @@ The iOS app's Dashboards tab SHALL list the sidebar's sources, then its Shared a
 
 ### Requirement: iOS app dashboard screen
 
-In the iOS app's phone layout, a dashboard SHALL fill the screen without the tab bar. Its top bar MUST have a round back button to the Dashboards tab, the dashboard's name above the first shown source's, and a round button for the dashboard's actions, including the entry browser.
+In the iOS app's phone layout, a dashboard SHALL fill the screen without the tab bar. Its top bar MUST have a back button to the Dashboards tab, a static title showing the dashboard's name above the first shown source's name, and a button for the dashboard's actions, including the entry browser.
 
 #### Scenario: Open a dashboard from the Dashboards tab
 
@@ -510,18 +510,6 @@ In the iOS app's phone layout, a dashboard SHALL fill the screen without the tab
 - **THEN** it fills the screen without the tab bar, with its name in the top bar
 - **WHEN** the user taps the back button
 - **THEN** the Dashboards tab is shown again
-
-### Requirement: iOS app dashboard overview
-
-Tapping a dashboard's name in the iOS app SHALL show every dashboard as a card side by side with page dots below, where the open dashboard keeps running in its card and the others show their pane layouts. Tapping a card MUST open its dashboard, and the back button MUST become a close button while the cards are shown.
-
-#### Scenario: Switch dashboards from the overview
-
-- **GIVEN** a dashboard open in the iOS app with another dashboard in the sidebar
-- **WHEN** the user taps the dashboard's name
-- **THEN** the dashboard shrinks into a card, with the other dashboard's pane layout in a card beside it
-- **WHEN** the user swipes to the other card and taps it
-- **THEN** that dashboard opens full screen
 
 ### Requirement: iOS menus
 
