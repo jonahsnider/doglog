@@ -119,6 +119,8 @@ const symbols: Record<string, string | null> = {
 	pin: 'pin',
 	play: 'play.fill',
 	plus: 'plus',
+	power: 'power',
+	'power-off': 'poweroff',
 	'radio-tower': 'antenna.radiowaves.left.and.right',
 	'redo-2': 'arrow.uturn.forward',
 	'refresh-cw': 'arrow.clockwise',
