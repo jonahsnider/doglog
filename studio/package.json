@@ -41,7 +41,7 @@
 		"@codemirror/language": "6.13.1",
 		"@codemirror/lint": "6.9.8",
 		"@codemirror/state": "6.7.6",
-		"@codemirror/view": "6.44.2",
+		"@codemirror/view": "6.44.3",
 		"@convex-dev/auth": "2.1.0",
 		"@dnd-kit/collision": "0.5.3",
 		"@dnd-kit/dom": "0.5.3",
