@@ -509,7 +509,11 @@ export default defineConfig({
 			name: 'doglog-desktop-entry',
 			transformIndexHtml: {
 				order: 'pre',
-				handler: (html) => html.replace('/src/web-entry.ts', '/src/main.tsx'),
+				handler: (html) => {
+					const nativeHtml = html.replace('/src/web-entry.ts', '/src/main.tsx');
+					// Keep the iOS app at native scale while widgets handle their own zoom gestures.
+					return isIOS ? nativeHtml.replace('initial-scale=1.0', 'initial-scale=1.0, user-scalable=no') : nativeHtml;
+				},
 			},
 		},
 		!isNative && {

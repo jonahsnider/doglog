@@ -442,6 +442,16 @@ Studio on the web SHALL use the phone layout in viewports narrower than 800 CSS 
 - **WHEN** the user navigates to another page or dashboard
 - **THEN** the sidebar closes, revealing the selected destination
 
+### Requirement: iOS app zoom
+
+The iOS app MUST keep the page at its initial scale while allowing widgets to handle their own zoom gestures. The website MUST allow page zoom.
+
+#### Scenario: Pinch outside a widget
+
+- **GIVEN** the iOS app is showing Settings
+- **WHEN** the user pinches outward
+- **THEN** the page stays at its initial scale
+
 ### Requirement: iOS app navigation
 
 The iOS app's phone layout SHALL replace the sidebar with iOS's own tab bar: Dashboards, Logs, Tuning, and Settings. Cloud MUST be reachable from the top of Settings, whose tab stays selected on it. The tab bar MUST hide while a dialog or the command palette is open. Pages MUST reach the bottom of the screen with the tab bar floating over them, and their content and toasts MUST be able to scroll or show clear of it. Wider layouts, ex. on iPad, SHALL keep the sidebar.
