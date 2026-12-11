@@ -87,6 +87,32 @@ test('parts with an axis turn or slide by their values in their units, from rest
 	expect(intake(-5)).toEqual([0.036, 0, 0.352]);
 });
 
+test("cascade stages move by their ratio of the carriage's height, with rest and limits in its values", async () => {
+	const stage = { axis: 'z', ratio: 0.5, rest: 0.2, min: 0.2, max: 1.2 };
+	const [config] = await readRobotConfigs(
+		project({
+			parts: {
+				Stage: { nodes: [{ name: 'Stage <1>' }], origin: { z: 0.3 }, ...stage },
+				Carriage: { parent: 'Stage', nodes: [{ name: 'Carriage <1>' }], origin: { z: 0.4 }, ...stage },
+			},
+		}),
+	);
+	const { parts } = config!;
+	const carriage = (height: number) => {
+		const value = { value: height, entry: { name: '/Elevator/HeightMeters', kind: 'number' as const, metadata: {} } };
+		const placedParts = placeRobotParts(
+			parts,
+			partPoses(parts, undefined, () => value),
+		);
+		// The carriage's pivot, 0.2 m above where the CAD placed the carriage at a height of 0.2 m
+		return placed(placedParts[1]!, new Vector3(0, 0, 0.4));
+	};
+	// 0.8 m above rest: each stage moves 0.4 m, adding up to the carriage's 0.8 m
+	expect(carriage(1)).toEqual([0, 0, 1.2]);
+	// Past the upper limit of 1.2 m: 1 m above rest
+	expect(carriage(2)).toEqual([0, 0, 1.4]);
+});
+
 test.each([
 	[
 		{ Arm: { parent: 'Wrist', model: 'a.glb' }, Wrist: { parent: 'Arm', model: 'b.glb' } },
@@ -113,6 +139,8 @@ test.each([
 		'robots.0.parts.Arm.unit in doglog.jsonc: must be a length on z',
 	],
 	[{ Arm: { model: 'a.glb', rest: 5 } }, 'robots.0.parts.Arm.rest in doglog.jsonc: needs an axis'],
+	[{ Arm: { model: 'a.glb', ratio: 0.5 } }, 'robots.0.parts.Arm.ratio in doglog.jsonc: needs an axis'],
+	[{ Arm: { model: 'a.glb', axis: 'z', ratio: 0 } }, 'robots.0.parts.Arm.ratio in doglog.jsonc: must not be 0'],
 	[
 		{ Arm: { model: 'a.glb', axis: 'yaw', unit: 'rotations', min: -0.75, max: 0.3 } },
 		'robots.0.parts.Arm.max in doglog.jsonc: must be within a turn of min',

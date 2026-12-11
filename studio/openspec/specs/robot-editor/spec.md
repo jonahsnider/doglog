@@ -366,7 +366,7 @@ The inspector SHALL let the user pick how a part moves: "Turns around X", "Y", o
 
 ### Requirement: Part unit
 
-With an axis, the inspector SHALL show `rest` as "Value in CAD" next to the part's [unit](../widget-robot/spec.md#requirement-part-axis-units), inferred from the linked entry unless picked, and its limits in that unit. Picking another unit MUST convert `rest` and the limits, so the part stays where it was.
+With an axis, the inspector SHALL show `rest` as "Value in CAD" next to the part's [unit](../widget-robot/spec.md#requirement-part-axis-units), inferred from the linked entry unless picked, and its limits in that unit. Picking another unit MUST convert `rest` and the limits, so the part stays where it was. It SHALL also show the part's [`ratio`](../widget-robot/spec.md#requirement-part-ratio) as "Ratio", which MUST be kept when the part's axis changes, and left out of the config at 1.
 
 #### Scenario: Switch to inches
 

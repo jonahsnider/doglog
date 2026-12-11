@@ -548,7 +548,7 @@ Transforms in robot configs (`mount` and `origin`) SHALL be written as `x`, `y`,
 
 ### Requirement: Part axis
 
-A part with an `axis` SHALL be moved by a number: `x`, `y`, or `z` slides its pivot that far along that axis of its pivot frame, and `roll`, `pitch`, or `yaw` turns it that far around it. `rest`, default 0, is the value where the CAD placed the part, which MUST move by the value minus `rest`. A part without `axis` SHALL be moved by a `Pose3d` placing its pivot, for mechanisms that don't move on one axis, ex. a four-bar.
+A part with an `axis` SHALL be moved by a number: `x`, `y`, or `z` slides its pivot that far along that axis of its pivot frame, and `roll`, `pitch`, or `yaw` turns it that far around it. `rest`, default 0, is the value where the CAD placed the part, which MUST move by the value minus `rest`, times its [ratio](#requirement-part-ratio). A part without `axis` SHALL be moved by a `Pose3d` placing its pivot, for mechanisms that don't move on one axis, ex. a four-bar.
 
 #### Scenario: Raise the hood
 
@@ -566,6 +566,16 @@ A part with an `axis` SHALL be moved by a number: `x`, `y`, or `z` slides its pi
 
 - **GIVEN** a part "Intake" without `axis`, whose entry is a `Pose3d`
 - **THEN** the pose places the intake's pivot, as in [part roles](#requirement-part-roles)
+
+### Requirement: Part ratio
+
+A part with an [`axis`](#requirement-part-axis) MAY have a `ratio`, default 1, that multiplies its move from `rest`, so several parts can follow one entry, ex. the stages of a cascade elevator. A negative `ratio` MUST move the part the other way, and a `ratio` of 0 MUST be invalid. `rest` and [limits on the axis](#requirement-limits-on-an-axis) MUST be in the entry's values, before the ratio.
+
+#### Scenario: Cascade elevator
+
+- **GIVEN** parts "Stage" and "Carriage", riding on "Stage", each with `"axis": "z"`, `"ratio": 0.5`, and the entry `/Elevator/HeightMeters`
+- **WHEN** the entry is 1
+- **THEN** the stage is drawn 0.5 m up from where the CAD placed it, and the carriage 1 m up
 
 ### Requirement: Part axis units
 

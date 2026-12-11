@@ -77,7 +77,7 @@ export function sweptPoses(robot: RobotJson, seconds: number): PartPose[] {
 		if (part.axis !== undefined) {
 			// In its unit, from where the CAD placed it
 			const { scale } = axisUnit({ axis: part.axis, unit: part.unit }, getEntry(part.entry ?? ''));
-			return (swept(part.axis) - (part.rest ?? 0)) * scale;
+			return (swept(part.axis) - (part.rest ?? 0)) * (part.ratio ?? 1) * scale;
 		}
 		const pose = cadPose(robot.parts, part);
 		for (const axis of axes) {

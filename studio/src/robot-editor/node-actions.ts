@@ -112,13 +112,14 @@ export function resetPart(
 	const parent = newPartParent(model, claims, robot, nodes);
 	const origin = centerOf(model, nodes, mount);
 	editRobot((json) =>
-		updatePart(json, name, ({ nodes: references, exclude, model: file, entry, axis, rest, unit }) => ({
+		updatePart(json, name, ({ nodes: references, exclude, model: file, entry, axis, rest, ratio, unit }) => ({
 			nodes: references,
 			exclude,
 			model: file,
 			entry,
 			axis,
 			rest,
+			ratio,
 			unit,
 			parent,
 			origin,

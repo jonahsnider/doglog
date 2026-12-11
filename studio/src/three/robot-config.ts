@@ -23,13 +23,15 @@ import {
 import { poseMatrix, type Transform, transformMatrix } from '@/three/poses';
 
 /**
- * How a part moves: by a number on one `axis` of its pivot, measured from `rest`, or without one, by a pose placing its
- * pivot. Limits are numbers on the axis, or transforms for the pivot. Numbers are in its unit, see `axisUnit()`.
+ * How a part moves: by a number on one `axis` of its pivot, measured from `rest` and multiplied by `ratio`, or without
+ * one, by a pose placing its pivot. Limits are numbers on the axis, or transforms for the pivot. Numbers are in its
+ * unit, see `axisUnit()`.
  */
 type PartMotion =
 	| {
 			readonly axis: TransformAxis;
 			readonly rest: number;
+			readonly ratio: number;
 			readonly unit: PartUnit | undefined;
 			readonly min: number | undefined;
 			readonly max: number | undefined;
@@ -121,6 +123,7 @@ export function robotParts(parts: readonly NamedPartJson[], mount: Matrix4): Rob
 					: {
 							axis: part.axis,
 							rest: part.rest ?? 0,
+							ratio: part.ratio ?? 1,
 							unit: part.unit,
 							min: typeof part.min === 'number' ? part.min : undefined,
 							max: typeof part.max === 'number' ? part.max : undefined,
@@ -162,7 +165,7 @@ function axisMove(motion: PartMotion & { axis: TransformAxis }, value: number, u
 	const clamped = isAngleAxis(motion.axis)
 		? clampAngle(value, lower, upper, 360 / unit.scale)
 		: Math.max(lower, Math.min(upper, value));
-	return (clamped - motion.rest) * unit.scale;
+	return (clamped - motion.rest) * motion.ratio * unit.scale;
 }
 
 /**

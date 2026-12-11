@@ -124,6 +124,13 @@ const part = z
 				"The axis of the part's pivot its entry moves it along: x, y, or z slides it, and roll, pitch, or yaw turns it. Without one, its entry is a Pose3d, ex. for a four-bar.",
 			),
 		rest: z.number().optional().describe("The entry's value where the CAD placed the part, in `unit`, 0 without it"),
+		ratio: z
+			.number()
+			.refine((ratio) => ratio !== 0, 'must not be 0')
+			.optional()
+			.describe(
+				"How far the part moves per unit of its entry, 1 without it, ex. 0.5 for each stage of a cascade elevator whose entry is the carriage's height. A negative ratio moves it the other way. `rest` and the limits are in the entry's values, before the ratio.",
+			),
 		unit: z
 			.enum([...angleUnits, ...lengthUnits])
 			.optional()
@@ -148,7 +155,7 @@ const part = z
 				"Upper limit for the logged value on `axis` in `unit`, or without `axis`, for the logged pivot in the robot's coordinates or its parent's pivot frame (degrees and meters). Each axis is optional and must be greater than the corresponding min if set, and within a turn of it for an angle.",
 			),
 	})
-	.superRefine(({ nodes, exclude, model, axis, rest, unit, min, max }, context) => {
+	.superRefine(({ nodes, exclude, model, axis, rest, ratio, unit, min, max }, context) => {
 		if ((nodes === undefined) === (model === undefined)) {
 			context.addIssue({ code: 'custom', message: 'needs either nodes or a model' });
 		}
@@ -161,8 +168,9 @@ const part = z
 				context.addIssue({ code: 'custom', path: [key], message });
 			}
 		}
-		if (axis === undefined && (rest !== undefined || unit !== undefined)) {
-			context.addIssue({ code: 'custom', path: [rest === undefined ? 'unit' : 'rest'], message: 'needs an axis' });
+		const needsAxis = Object.entries({ rest, ratio, unit }).find(([, value]) => value !== undefined)?.[0];
+		if (axis === undefined && needsAxis !== undefined) {
+			context.addIssue({ code: 'custom', path: [needsAxis], message: 'needs an axis' });
 		} else if (axis && unit && (isAngleAxis(axis) ? lengthUnits : angleUnits).some((other) => other === unit)) {
 			const kind = isAngleAxis(axis) ? 'an angle' : 'a length';
 			context.addIssue({ code: 'custom', path: ['unit'], message: `must be ${kind} on ${axis}` });

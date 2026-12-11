@@ -28,14 +28,17 @@ const motions: readonly { value: TransformAxis | 'pose'; label: string }[] = [
 	{ value: 'pose', label: 'Follows a pose' },
 ];
 
-/** A part moved another way, keeping its value in CAD, unit, and limits while it moves the same kind of distance */
+/**
+ * A part moved another way, keeping its value in CAD, unit, and limits while it moves the same kind of distance, and
+ * its ratio while it still has an axis
+ */
 function withMotion(part: PartJson, motion: TransformAxis | 'pose'): PartJson {
-	const { axis: _axis, rest, unit, min, max, ...others } = part;
+	const { axis: _axis, rest, ratio, unit, min, max, ...others } = part;
 	if (motion === 'pose') {
 		return others;
 	}
 	const same = part.axis !== undefined && isAngleAxis(part.axis) === isAngleAxis(motion);
-	return same ? { ...others, axis: motion, rest, unit, min, max } : { ...others, axis: motion };
+	return same ? { ...others, axis: motion, rest, ratio, unit, min, max } : { ...others, axis: motion, ratio };
 }
 
 /** The unit an entry's numbers are read in for a part's axis without its own `unit` */
@@ -89,6 +92,20 @@ function AxisFields({ part, axis, onChange }: { part: PartJson; axis: TransformA
 						max: convert(json.max),
 					}));
 				}}
+			/>
+			<NumberInput
+				label="Ratio"
+				labelTooltip="How far the part moves per unit of its entry, ex. 0.5 for each stage of a cascade elevator whose entry is the carriage's height"
+				size="sm"
+				step={0.1}
+				value={part.ratio ?? 1}
+				// Left out of the config at 1, and never 0, which wouldn't move the part
+				onChange={(value) =>
+					onChange((json) => ({
+						...json,
+						ratio: value === null || value === 0 || value === 1 ? undefined : round(value),
+					}))
+				}
 			/>
 		</FieldPair>
 	);
