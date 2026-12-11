@@ -1,5 +1,5 @@
 import { Popover } from '@astryxdesign/core/Popover';
-import { colorVars, focusVars, radiusVars, spacingVars, sizeVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, radiusVars, sizeVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import * as stylex from '@stylexjs/stylex';
 import { type RefObject, use, useEffect, useRef, useState } from 'react';
@@ -8,12 +8,6 @@ import { chartCount } from '@doglog/dashboards/theme/choices';
 import { seriesColor } from '@/widgets/series-color';
 import type { LegendItem } from '@/widgets/legend/legend';
 import type { WidgetBinding } from '@/widgets/widget-type';
-
-const focusRing = {
-	outlineStyle: { default: 'none', ':focus-visible': focusVars['--focus-outline-style'] },
-	outlineWidth: focusVars['--focus-outline-width'],
-	outlineColor: focusVars['--focus-outline-color'],
-} as const;
 
 const styles = stylex.create({
 	picker: {
@@ -27,35 +21,26 @@ const styles = stylex.create({
 		gridTemplateColumns: 'repeat(5, auto)',
 		gap: spacingVars['--spacing-0-5'],
 	},
+	choice: {
+		height: { default: sizeVars['--size-element-sm'], '@media (pointer: coarse)': '2.75rem' },
+	},
 	color: {
-		...focusRing,
-		display: 'flex',
-		alignItems: 'center',
-		justifyContent: 'center',
-		width: sizeVars['--size-element-sm'],
-		height: sizeVars['--size-element-sm'],
 		borderRadius: radiusVars['--radius-full'],
 		backgroundColor: { default: 'transparent', ':hover': colorVars['--color-overlay-hover'] },
 		boxShadow: { default: null, ':is([aria-pressed=true])': `inset 0 0 0 2px ${colorVars['--color-text-primary']}` },
-		cursor: 'pointer',
 	},
 	fill: (color: string) => ({
+		flexShrink: 0,
 		width: spacingVars['--spacing-5'],
 		height: spacingVars['--spacing-5'],
 		borderRadius: radiusVars['--radius-full'],
 		backgroundColor: color,
 	}),
-	// Clicked anywhere in the row's height, around the small swatch it shows, without growing past it for icons
 	swatch: {
-		...focusRing,
-		display: 'flex',
-		flexShrink: 0,
-		alignItems: 'center',
-		height: spacingVars['--spacing-6'],
 		margin: -6,
-		padding: 6,
 		borderRadius: radiusVars['--radius-full'],
-		cursor: 'pointer',
+		backgroundColor: 'transparent',
+		color: 'inherit',
 	},
 	dot: (color: string, isHidden: boolean) => ({
 		width: spacingVars['--spacing-3'],
@@ -127,22 +112,23 @@ function ColorPicker({
 				<div ref={picker} tabIndex={-1} {...stylex.props(styles.picker)}>
 					<ToggleButton
 						label="Auto"
+						xstyle={styles.choice}
 						size="sm"
 						isPressed={binding.color === undefined}
 						onPressedChange={() => pick(undefined)}
 					/>
 					<div {...stylex.props(styles.colors)}>
 						{Array.from({ length: chartCount }, (_, index) => (
-							<button
+							<ToggleButton
 								key={index}
-								type="button"
-								{...stylex.props(styles.color)}
-								aria-label={`Color ${index + 1}`}
-								aria-pressed={binding.color === index}
-								onClick={() => pick(index)}
-							>
-								<span {...stylex.props(styles.fill(seriesColor(index)))} />
-							</button>
+								size="sm"
+								isIconOnly
+								xstyle={[styles.choice, styles.color]}
+								label={`Color ${index + 1}`}
+								isPressed={binding.color === index}
+								onPressedChange={() => pick(index)}
+								icon={<span {...stylex.props(styles.fill(seriesColor(index)))} />}
+							/>
 						))}
 					</div>
 				</div>
@@ -163,16 +149,17 @@ export function LegendSwatch({ item }: { item: LegendItem }) {
 	return (
 		<>
 			{/* Hidden bindings show a hollow swatch, unlike dimmed ones that just have no value */}
-			<button
+			<ToggleButton
 				ref={swatch}
-				type="button"
-				{...stylex.props(styles.swatch)}
-				aria-label={`${binding.hidden ? 'Show' : 'Hide'} ${binding.name}`}
-				aria-pressed={!binding.hidden}
+				size="sm"
+				isIconOnly
+				xstyle={styles.swatch}
+				label={`${binding.hidden ? 'Show' : 'Hide'} ${binding.name}`}
+				isPressed={!binding.hidden}
 				data-binding-color={item.icon === undefined ? '' : undefined}
 				// Clicking doesn't focus it, so Space plays or pauses instead of toggling it again
 				onMouseDown={(event) => event.preventDefault()}
-				onClick={() => widget?.toggleHidden(binding.id)}
+				onPressedChange={() => widget?.toggleHidden(binding.id)}
 				// Instead of opening the widget's menu
 				// Locked dashboards keep their colors, see the dashboards spec
 				onContextMenu={
@@ -185,13 +172,14 @@ export function LegendSwatch({ item }: { item: LegendItem }) {
 							}
 						: undefined
 				}
-			>
-				{item.icon === undefined ? (
-					<span {...stylex.props(styles.dot(item.color ?? 'currentColor', binding.hidden ?? false))} />
-				) : (
-					<span {...stylex.props(styles.icon, binding.hidden && styles.hiddenIcon)}>{item.icon}</span>
-				)}
-			</button>
+				icon={
+					item.icon === undefined ? (
+						<span {...stylex.props(styles.dot(item.color ?? 'currentColor', binding.hidden ?? false))} />
+					) : (
+						<span {...stylex.props(styles.icon, binding.hidden && styles.hiddenIcon)}>{item.icon}</span>
+					)
+				}
+			/>
 			{item.icon === undefined && pickerMounted && (
 				<ColorPicker
 					binding={binding}
