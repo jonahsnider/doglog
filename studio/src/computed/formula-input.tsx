@@ -71,6 +71,12 @@ const theme = EditorView.theme({
 	},
 	// Room for a few lines of definitions, scrolling past that
 	'.cm-scroller': { minHeight: '10rem', maxHeight: '18rem', overflow: 'auto' },
+	// Like Astryx's text fields, iOS zooms the page into text under 16px when it's focused, pushing tooltips off screen
+	'@media (pointer: coarse)': {
+		'@supports (-webkit-touch-callout: none)': {
+			'.cm-scroller': { fontSize: 'max(1rem, var(--text-code-size))' },
+		},
+	},
 	// The caret already shows it's focused
 	'&.cm-focused': { outline: 'none' },
 	'.cm-content': {
