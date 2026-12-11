@@ -124,7 +124,7 @@ When a season's drawing or 3D model isn't available, ex. a past season offline b
 
 ### Requirement: View
 
-The field widget SHALL have a View option with "2D" and "3D", which it MUST infer: 3D when it has a camera, parts, or mechanism binding, and 2D otherwise. A control for the View option SHALL be below the bottom-right corner of the view, shown like the measuring tool buttons, and in 3D a Reset view button MUST take the measuring tools' place. Switching views MUST keep the widget's bindings, roles, connections, colors, and options.
+The field widget SHALL have a View option with "2D" and "3D", which it MUST infer: 3D when it has a camera, parts, or mechanism binding, and 2D otherwise. A control for the View option SHALL float over the bottom-right corner of the view, shown like the measuring tool buttons, and in 3D a Reset view button MUST take the measuring tools' place. Switching views MUST keep the widget's bindings, roles, connections, colors, and options.
 
 #### Scenario: Robot pose
 
@@ -257,7 +257,7 @@ In 2D, dragging the zoomed field with the middle mouse button SHALL pan it like 
 
 ### Requirement: Field controls reference
 
-An unbound Field SHALL show a compact, non-interactive controls reference in the lower-left of the scene. It MUST use short labels: touch gestures for a coarse primary pointer, or one set for mouse and trackpad otherwise. The reference and the scene's accessible instructions MUST omit keyboard shortcuts in the phone layout and with a coarse primary pointer. The reference MUST NOT show with any bound entries, during capture, or during a video camera match. It MAY be hidden if too narrow to read.
+An unbound Field SHALL show a compact, non-interactive controls reference above the cursor position. It MUST use short labels: touch gestures for a coarse primary pointer, or one set for mouse and trackpad otherwise. The reference and the scene's accessible instructions MUST omit keyboard shortcuts in the phone layout and with a coarse primary pointer. The reference MUST NOT show with any bound entries, during capture, or during a video camera match. It MAY be hidden if too narrow to read.
 
 #### Scenario: Read the reference in 3D
 
@@ -496,7 +496,7 @@ In 3D, the scene SHALL fill the widget, and the legend MUST be in its top-left c
 
 ### Requirement: Cursor position
 
-The field widget SHALL show the field position under the pointer, in meters, below the bottom-left corner of the view, fading in and out quickly as the pointer enters and leaves the field, followed by the copy shortcut. Pressing ⌘C (Ctrl+C on Windows and Linux) while the pointer is over the field MUST copy that position as `x, y`. The position SHALL briefly fade to a "Copied" label only if the copy succeeds.
+The field widget SHALL show the field position under the pointer, in meters, on an opaque chip floating over the bottom-left corner of the view, fading in and out quickly as the pointer enters and leaves the field, followed by the copy shortcut. Pressing ⌘C (Ctrl+C on Windows and Linux) while the pointer is over the field MUST copy that position as `x, y`. The position SHALL briefly fade to a "Copied" label only if the copy succeeds.
 
 #### Scenario: Switch views without moving the pointer
 
@@ -523,13 +523,20 @@ When a right-click or long-press opens the field view's context menu over a vali
 
 ### Requirement: Measuring tool buttons
 
-In 2D, buttons below the bottom-right corner of the view SHALL show the distance and angle tools with their keys, toggle them when clicked, and show which one is active. On devices that support hover, the buttons SHALL only be visible while the field widget is hovered, focus is within it, or a measuring tool is selected.
+In 2D, buttons on an opaque chip floating over the bottom-right corner of the view SHALL show the distance and angle tools with their keys, toggle them when clicked, and show which one is active. On devices that support hover, the buttons SHALL only be visible while the field widget is hovered, focus is within it, or a measuring tool is selected.
 
 #### Scenario: Leave an idle field
 
 - **GIVEN** no measuring tool is selected and focus is outside the field widget
 - **WHEN** the pointer leaves the widget
 - **THEN** the measuring buttons and their shortcut hints are hidden without resizing the field
+
+#### Scenario: Controls don't cover the unzoomed field
+
+- **GIVEN** a 2D field widget in a short, wide pane, where the field's height limits its size
+- **THEN** the unzoomed field fits above the cursor position and buttons
+- **WHEN** the user zooms in
+- **THEN** the field extends under them
 
 #### Scenario: Click to measure
 
@@ -574,7 +581,7 @@ Holding Shift while dragging a measurement SHALL snap its line to the nearest mu
 
 ### Requirement: Pencil tool
 
-In 2D and 3D, the Pencil button below the view SHALL toggle freehand drawing and show its `P` shortcut. Pressing `P` while the pointer is over the view MUST also toggle it. While Pencil is active, a primary drag MUST draw a freehand line on the field instead of panning or orbiting. The line SHALL stay anchored to the field as the view moves and SHALL NOT be saved with the dashboard.
+In 2D and 3D, the Pencil button over the view SHALL toggle freehand drawing and show its `P` shortcut. Pressing `P` while the pointer is over the view MUST also toggle it. While Pencil is active, a primary drag MUST draw a freehand line on the field instead of panning or orbiting. The line SHALL stay anchored to the field as the view moves and SHALL NOT be saved with the dashboard.
 
 #### Scenario: Sketch on the field
 

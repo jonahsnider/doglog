@@ -1,4 +1,4 @@
-// The row under the field widget: the cursor position and tool buttons
+// The chips over the bottom of the field widget: the cursor position and tool buttons
 import { HStack } from '@astryxdesign/core/Layout';
 import {
 	colorVars,
@@ -16,7 +16,8 @@ import * as stylex from '@stylexjs/stylex';
 import DraftingCompassIcon from 'lucide-react/icons/drafting-compass';
 import PencilIcon from 'lucide-react/icons/pencil';
 import RulerIcon from 'lucide-react/icons/ruler';
-import type { ReactNode } from 'react';
+import { type ReactNode, type RefObject, useRef } from 'react';
+import { useResizeObserver } from 'usehooks-ts';
 import { InlineShortcut } from '@/components/shortcut';
 import { TooltipLabel } from '@/components/tooltip-label';
 import type { FieldPoint } from '@/widgets/field/geometry';
@@ -24,17 +25,21 @@ import type { FieldTool } from '@/widgets/field/pencil';
 import { useSceneHintInput } from '@/widgets/use-scene-controls';
 import { fieldMarker } from './markers.stylex';
 
-const compact = '@container (width < 24rem)';
+/** Pixels the row needs to show the tools' labels, 24rem, with icon-only tools in narrower fields */
+const compactWidth = 384;
 const touch = '@media (pointer: coarse)';
 
 const styles = stylex.create({
+	// At the bottom of a column over the view, letting pointer events through to it between the chips. Its top padding is
+	// the room the 2D field leaves above it, see `useFieldBox()`.
 	row: {
-		containerType: 'inline-size',
+		pointerEvents: 'none',
 		display: 'flex',
 		flexWrap: 'wrap',
 		flexShrink: 0,
-		minHeight: '1.75rem',
-		alignItems: 'center',
+		marginBlockStart: 'auto',
+		paddingTop: spacingVars['--spacing-1'],
+		alignItems: 'flex-end',
 		columnGap: spacingVars['--spacing-2'],
 		rowGap: spacingVars['--spacing-1'],
 		color: colorVars['--color-text-secondary'],
@@ -45,9 +50,14 @@ const styles = stylex.create({
 		marginInlineStart: 'auto',
 		flexShrink: 0,
 		maxWidth: { default: null, [touch]: '100%' },
-		// Separate the touch extensions from the interactive scene above and the safe area below.
-		paddingBlock: { default: null, [touch]: `${spacingVars['--spacing-2']} ${spacingVars['--spacing-1']}` },
 	},
+	// An opaque backing with the controls' corners, so they look over the field like they do on the pane
+	chip: {
+		pointerEvents: 'auto',
+		borderRadius: radiusVars['--radius-element'],
+		backgroundColor: colorVars['--color-background-surface'],
+	},
+	tools: { columnGap: { default: spacingVars['--spacing-1'], [touch]: spacingVars['--spacing-2'] } },
 	group: {
 		display: 'flex',
 		alignItems: 'center',
@@ -56,16 +66,12 @@ const styles = stylex.create({
 		columnGap: spacingVars['--spacing-2'],
 		rowGap: { default: null, [touch]: spacingVars['--spacing-3'] },
 	},
-	tools: { columnGap: { default: spacingVars['--spacing-1'], [touch]: spacingVars['--spacing-2'] } },
-	toolButton: { paddingInline: { default: null, [compact]: spacingVars['--spacing-1'] } },
-	toolIcon: { display: { default: 'none', [compact]: 'block' } },
-	toolLabel: { display: { default: 'flex', [compact]: 'none' } },
 	fades: {
 		transitionProperty: 'opacity',
 		transitionDuration: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
 		transitionTimingFunction: easeVars['--ease-standard'],
 	},
-	// Hides controls under the field while it isn't hovered or focused, on devices that can hover
+	// Hides controls over the field while it isn't hovered or focused, on devices that can hover
 	hiddenWhileIdle: {
 		opacity: {
 			default: null,
@@ -85,10 +91,15 @@ const styles = stylex.create({
 			},
 		},
 	},
+	// Lets the pointer through, so the position keeps following it at the field's corner
 	position: {
 		display: 'flex',
 		alignItems: 'center',
 		gap: spacingVars['--spacing-1-5'],
+		paddingInline: spacingVars['--spacing-1-5'],
+		paddingBlock: spacingVars['--spacing-1'],
+		borderRadius: radiusVars['--radius-element'],
+		backgroundColor: colorVars['--color-background-surface'],
 		whiteSpace: 'nowrap',
 	},
 	hidden: {
@@ -97,18 +108,11 @@ const styles = stylex.create({
 	},
 	readout: {
 		display: 'grid',
-		marginInlineStart: `calc(-1 * ${spacingVars['--spacing-1']})`,
-		paddingInline: spacingVars['--spacing-1'],
-		paddingBlock: spacingVars['--spacing-0-5'],
-		borderRadius: radiusVars['--radius-element'],
-		transitionProperty: 'background-color, color',
+		transitionProperty: 'color',
 		transitionDuration: durationVars['--duration-fast'],
 		transitionTimingFunction: easeVars['--ease-standard'],
 	},
-	copied: {
-		backgroundColor: colorVars['--color-overlay-hover'],
-		color: colorVars['--color-text-primary'],
-	},
+	copied: { color: colorVars['--color-text-primary'] },
 	// Both stay rendered so the label keeps the position's width while they cross-fade
 	label: {
 		gridArea: '1 / 1',
@@ -150,41 +154,63 @@ const tools = [
 ] as const;
 
 /**
- * The row under the field, left out of copied images: the cursor position, then the tool buttons and `children`.
- * `measure` adds the measuring tools to the pencil.
+ * Chips over the bottom of the field, left out of copied images: the cursor position, then the tools and `actions`, and
+ * `children`. `measure` adds the measuring tools to the pencil. Controls hide while the field is idle
+ * unless `isShown`.
  */
 export function Readout({
+	ref,
 	pointer,
 	hovered,
 	copied,
 	tool,
 	onToggle,
 	measure = true,
+	isShown = false,
+	actions,
 	children,
 }: {
+	ref?: RefObject<HTMLDivElement>;
 	pointer: FieldPoint | undefined;
 	hovered: boolean;
 	copied: boolean;
 	tool: FieldTool | undefined;
 	onToggle: (tool: FieldTool) => void;
 	measure?: boolean;
+	isShown?: boolean;
+	actions?: ReactNode;
 	children: ReactNode;
 }) {
+	const ownRef = useRef<HTMLDivElement>(null!);
+	const rowRef = ref ?? ownRef;
+	const { width = 0 } = useResizeObserver({ ref: rowRef });
 	const row = stylex.props(styles.row);
 	return (
-		<div className={`${row.className} capture-invisible`}>
+		<div ref={rowRef} className={`${row.className} capture-invisible`}>
 			<CursorPosition pointer={pointer} hovered={hovered} copied={copied} />
 			<div {...stylex.props(styles.group, styles.controls)}>
-				<ToolButtons tool={tool} onToggle={onToggle} measure={measure} />
-				{children}
+				<div
+					{...stylex.props(
+						styles.group,
+						styles.tools,
+						styles.chip,
+						styles.fades,
+						tool === undefined && !isShown && styles.hiddenWhileIdle,
+					)}
+				>
+					<ToolButtons
+						tool={tool}
+						onToggle={onToggle}
+						measure={measure}
+						compact={width < compactWidth}
+						showKeys={useSceneHintInput() === 'pointer-with-keys'}
+					/>
+					{actions}
+				</div>
+				<div {...stylex.props(styles.chip, !isShown && [styles.fades, styles.hiddenWhileIdle])}>{children}</div>
 			</div>
 		</div>
 	);
-}
-
-/** Controls under the field, hidden while it isn't hovered or focused unless `isShown` */
-export function IdleHidden({ isShown = false, children }: { isShown?: boolean; children: ReactNode }) {
-	return <div {...stylex.props(styles.group, !isShown && [styles.fades, styles.hiddenWhileIdle])}>{children}</div>;
 }
 
 function CursorPosition({
@@ -209,47 +235,50 @@ function CursorPosition({
 	);
 }
 
+/** Labeled with their keys, or icons alone when `compact` */
 function ToolButtons({
 	tool,
 	onToggle,
-	measure = true,
+	measure,
+	compact,
+	showKeys,
 }: {
 	tool: FieldTool | undefined;
 	onToggle: (tool: FieldTool) => void;
-	measure?: boolean;
+	measure: boolean;
+	compact: boolean;
+	showKeys: boolean;
 }) {
-	const showKeys = useSceneHintInput() === 'pointer-with-keys';
-	return (
-		<div {...stylex.props(styles.group, styles.tools, styles.fades, tool === undefined && styles.hiddenWhileIdle)}>
-			{tools
-				.filter((option) => measure || option.tool === 'pencil')
-				.map(({ tool: value, key, label, icon: Icon, hint }) => (
-					<Tooltip
-						key={value}
-						content={
-							showKeys ? (
-								<TooltipLabel label={value === 'pencil' ? hint : `${hint}, hold Shift to snap to 45°`} shortcut={key} />
-							) : (
-								hint
-							)
-						}
-					>
-						<ToggleButton
-							label={label}
-							size="sm"
-							aria-keyshortcuts={key}
-							xstyle={styles.toolButton}
-							isPressed={tool === value}
-							onPressedChange={() => onToggle(value)}
-						>
-							<Icon {...stylex.props(styles.toolIcon)} size={16} aria-hidden />
-							<HStack gap={1} vAlign="center" xstyle={styles.toolLabel}>
-								<InlineShortcut hotkey={key} />
-								{label}
-							</HStack>
-						</ToggleButton>
-					</Tooltip>
-				))}
-		</div>
-	);
+	return tools
+		.filter((option) => measure || option.tool === 'pencil')
+		.map(({ tool: value, key, label, icon: Icon, hint }) => (
+			<Tooltip
+				key={value}
+				content={
+					showKeys ? (
+						<TooltipLabel label={value === 'pencil' ? hint : `${hint}, hold Shift to snap to 45°`} shortcut={key} />
+					) : (
+						hint
+					)
+				}
+			>
+				<ToggleButton
+					label={label}
+					size="sm"
+					aria-keyshortcuts={key}
+					isPressed={tool === value}
+					onPressedChange={() => onToggle(value)}
+					{...(compact
+						? { icon: <Icon />, isIconOnly: true }
+						: {
+								children: (
+									<HStack gap={1} vAlign="center">
+										<InlineShortcut hotkey={key} />
+										{label}
+									</HStack>
+								),
+							})}
+				/>
+			</Tooltip>
+		));
 }

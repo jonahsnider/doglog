@@ -19,7 +19,7 @@ import { fieldValueAt } from '@/widgets/field/data';
 import { UnavailableNote } from '@/widgets/field/image';
 import { fieldLegendItems, usePartGroups } from '@/widgets/field/legend-items';
 import { robotDrawings } from '@/widgets/field/robot-drawings';
-import { IdleHidden, Readout } from '@/widgets/field/readout';
+import { Readout } from '@/widgets/field/readout';
 import { useCopyPosition } from '@/widgets/field/copy-position';
 import { isRobotBinding, missingRobotNotes } from '@/widgets/field/robots';
 import { useRobotFollow } from '@/widgets/field/robot-follow';
@@ -38,8 +38,7 @@ import type { WidgetBinding } from '@/widgets/widget-type';
 import type { OptionValues } from '@doglog/dashboards/widgets/widget-definition';
 
 const styles = stylex.create({
-	column: { display: 'flex', height: '100%', flexDirection: 'column', gap: spacingVars['--spacing-1'] },
-	stage: { position: 'relative', minHeight: 0, flex: 1 },
+	stage: { position: 'relative', height: '100%' },
 	// Fits the scene to the matched camera's aspect ratio
 	matched: { display: 'grid', placeItems: 'center', containerType: 'size' },
 	scene: { width: '100%', height: '100%' },
@@ -51,6 +50,7 @@ const styles = stylex.create({
 		display: 'flex',
 		flexDirection: 'column',
 		paddingInline: spacingVars['--spacing-1-5'],
+		paddingBottom: spacingVars['--spacing-1-5'],
 	},
 	followBadge: {
 		position: 'absolute',
@@ -220,79 +220,78 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 
 	const followBadge = stylex.props(styles.followBadge);
 	return (
-		<div {...stylex.props(styles.column)}>
-			{/* Marks the robot under the pointer, see `bindingIdAt()` in the pane */}
-			<div {...stylex.props(styles.stage, cameraMatched && styles.matched)} data-binding-id={pointed}>
-				<div
-					ref={sceneElement}
-					{...stylex.props(styles.scene, pencil.tool === 'pencil' && styles.drawing)}
-					{...controls.handlers}
-					{...pencil.handlers}
-					style={
-						cameraMatch && {
-							width: `min(100cqw, calc(100cqh * ${cameraMatch.aspect}))`,
-							height: `min(100cqh, calc(100cqw / ${cameraMatch.aspect}))`,
-						}
+		// Marks the robot under the pointer, see `bindingIdAt()` in the pane
+		<div {...stylex.props(styles.stage, cameraMatched && styles.matched)} data-binding-id={pointed}>
+			<div
+				ref={sceneElement}
+				{...stylex.props(styles.scene, pencil.tool === 'pencil' && styles.drawing)}
+				{...controls.handlers}
+				{...pencil.handlers}
+				style={
+					cameraMatch && {
+						width: `min(100cqw, calc(100cqh * ${cameraMatch.aspect}))`,
+						height: `min(100cqh, calc(100cqw / ${cameraMatch.aspect}))`,
+					}
+				}
+			>
+				<Scene3d
+					ref={scene}
+					field={field}
+					label={`Robot poses on the ${season.year} field`}
+					following={following}
+					onStopFollowing={stopFollowing}
+					viewKey={paneId}
+					cameraMatch={cameraMatch}
+					onExitCameraMatch={exitCameraMatch}
+				>
+					<SeasonField season={season} options={options} />
+					<FieldDrawings coordinates={coordinates} size={season} drawings={drawings} />
+					<FloorSketch points={pencil.points} />
+					<FloorPointer ref={projectFloor} size={season} pointerIn={pointerIn} onMove={movePointer} />
+				</Scene3d>
+			</div>
+			<div {...stylex.props(styles.overlay)}>
+				<FollowContext value={followControls}>
+					{/* Beside the follow chip while following */}
+					<OverlayLegend
+						items={legend}
+						endInset={followLabel === undefined ? undefined : `calc(50% + ${spacingVars['--spacing-1-5']})`}
+					/>
+				</FollowContext>
+				<SceneControls view="3d" visible={controls.visible} disabled={!showControls} />
+				<Readout
+					pointer={pointer}
+					hovered={overField}
+					copied={copied}
+					tool={pencil.tool}
+					onToggle={pencil.toggle}
+					measure={false}
+					isShown={cameraMatched}
+					actions={
+						<IconButton
+							label={resetLabel}
+							tooltip={resetLabel}
+							icon={<ResetIcon />}
+							variant="ghost"
+							size="sm"
+							onClick={() => {
+								controls.input();
+								stopFollowing();
+								scene.current?.reset();
+							}}
+						/>
 					}
 				>
-					<Scene3d
-						ref={scene}
-						field={field}
-						label={`Robot poses on the ${season.year} field`}
-						following={following}
-						onStopFollowing={stopFollowing}
-						viewKey={paneId}
-						cameraMatch={cameraMatch}
-						onExitCameraMatch={exitCameraMatch}
-					>
-						<SeasonField season={season} options={options} />
-						<FieldDrawings coordinates={coordinates} size={season} drawings={drawings} />
-						<FloorSketch points={pencil.points} />
-						<FloorPointer ref={projectFloor} size={season} pointerIn={pointerIn} onMove={movePointer} />
-					</Scene3d>
-				</div>
-				<div {...stylex.props(styles.overlay)}>
-					<FollowContext value={followControls}>
-						{/* Beside the follow chip while following */}
-						<OverlayLegend
-							items={legend}
-							endInset={followLabel === undefined ? undefined : `calc(50% + ${spacingVars['--spacing-1-5']})`}
-						/>
-					</FollowContext>
-					<SceneControls view="3d" visible={controls.visible} disabled={!showControls} />
-				</div>
-				{model.failed && <UnavailableNote year={season.year} />}
-				{followLabel !== undefined && (
-					<div className={`${followBadge.className} capture-invisible`}>
-						<span {...stylex.props(styles.followLabel)}>{followLabel}</span>
-						<IconButton label="Stop following" icon={<XIcon />} variant="ghost" size="sm" onClick={stopFollowing} />
-					</div>
-				)}
-			</div>
-			<Readout
-				pointer={pointer}
-				hovered={overField}
-				copied={copied}
-				tool={pencil.tool}
-				onToggle={pencil.toggle}
-				measure={false}
-			>
-				<IdleHidden isShown={cameraMatched}>
-					<IconButton
-						label={resetLabel}
-						tooltip={resetLabel}
-						icon={<ResetIcon />}
-						variant="ghost"
-						size="sm"
-						onClick={() => {
-							controls.input();
-							stopFollowing();
-							scene.current?.reset();
-						}}
-					/>
 					{viewToggle}
-				</IdleHidden>
-			</Readout>
+				</Readout>
+			</div>
+			{model.failed && <UnavailableNote year={season.year} />}
+			{followLabel !== undefined && (
+				<div className={`${followBadge.className} capture-invisible`}>
+					<span {...stylex.props(styles.followLabel)}>{followLabel}</span>
+					<IconButton label="Stop following" icon={<XIcon />} variant="ghost" size="sm" onClick={stopFollowing} />
+				</div>
+			)}
 		</div>
 	);
 }

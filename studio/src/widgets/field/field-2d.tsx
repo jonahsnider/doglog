@@ -24,7 +24,7 @@ import { MeasurementDrawing, MeasurementLabel, PencilDrawing } from '@/widgets/f
 import { type FieldTool, usePencil } from '@/widgets/field/pencil';
 import { FieldLegend } from '@/widgets/field/field-legend';
 import { fieldLegendItems } from '@/widgets/field/legend-items';
-import { IdleHidden, Readout } from '@/widgets/field/readout';
+import { Readout } from '@/widgets/field/readout';
 import { useCopyPosition2d } from '@/widgets/field/copy-position';
 import { fieldDrawings } from '@/widgets/field/role-drawings';
 import { useSeasonFile } from '@/widgets/field/season-files';
@@ -36,9 +36,8 @@ import { useMechanisms } from '@/widgets/use-mechanisms';
 import { useSceneControls } from '@/widgets/use-scene-controls';
 
 const styles = stylex.create({
-	column: { display: 'flex', height: '100%', flexDirection: 'column', gap: spacingVars['--spacing-1'] },
 	// The legend sizes itself to the room the field leaves in the stage
-	stage: { position: 'relative', minHeight: 0, flex: 1, containerType: 'size' },
+	stage: { position: 'relative', height: '100%', containerType: 'size' },
 	landscape: { containerName: 'field-landscape' },
 	portrait: { containerName: 'field-portrait' },
 	box: { position: 'absolute', inset: 0, overflow: 'hidden', touchAction: 'none' },
@@ -46,7 +45,16 @@ const styles = stylex.create({
 	measuring: { cursor: 'crosshair' },
 	svg: { display: 'block', width: '100%', height: '100%' },
 	area: { pointerEvents: 'none', position: 'absolute' },
-	controls: { position: 'absolute', inset: 0 },
+	// The controls reference and readout chips in the bottom corners, where the field leaves room for them until it's
+	// zoomed in, letting pointer events through to the field
+	overlay: {
+		pointerEvents: 'none',
+		position: 'absolute',
+		inset: 0,
+		display: 'flex',
+		flexDirection: 'column',
+		padding: spacingVars['--spacing-1-5'],
+	},
 });
 
 /** Milliseconds after a field appears in 2D that its 3D view starts loading, so it doesn't slow down opening the log */
@@ -73,7 +81,7 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 	// Values at the cursor change as samples arrive
 	useDataVersion();
 
-	const { box, boxRef, legendRef } = useFieldBox();
+	const { box, boxRef, legendRef, readoutRef } = useFieldBox();
 	const { view, area } = fieldLayout(bounds, box);
 	const clipId = useId();
 	const { svgRef, zoom, active, transform, contentPointAt, startPan, movePan, endPan, reset } = useFieldZoom(
@@ -172,121 +180,121 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 	return (
 		// The legend floats over the top-left corner, wide when it's above the field and tall when the widget is wider
 		// than the field and has room beside it. The field fits beside or under it, and zooms in under it.
-		<div {...stylex.props(styles.column)}>
-			<div {...stylex.props(styles.stage, vertical ? styles.portrait : styles.landscape)}>
-				<div
-					ref={boxRef}
-					{...stylex.props(styles.box, tool === undefined ? zoom.scale > 1 && styles.pannable : styles.measuring)}
-					{...controls.handlers}
-					onPointerDown={(event) => {
-						// Middle-dragging pans even while a tool uses plain drags
-						if (event.button === 1 || (event.button === 0 && tool === undefined)) {
-							startPan(event);
-							return;
-						}
-						if (event.button !== 0 || tool === undefined) {
-							return;
-						}
-						const point = projectPointer()(event);
-						if (tool === 'pencil') {
-							pencil.start(event, point);
-							return;
-						}
-						event.currentTarget.setPointerCapture(event.pointerId);
-						measuring.current = true;
-						const position = toBlueWall(point, coordinates, season);
-						setMeasurement({ tool, from: position, to: position });
-					}}
-					onPointerMove={(event) => {
-						const pointAt = projectPointer();
-						const fieldPoint = pointAt(event);
-						const point = toBlueWall(fieldPoint, coordinates, season);
-						setPointer(point);
-						setHovered(true);
-						// The minimap only switches sides past the middle, so it doesn't flicker while the pointer is near it
-						const { x } = toFraction(point);
-						setMinimapLeft((current) => (x > 0.6 ? true : x < 0.4 ? false : current));
-						if (pencil.isDrawing(event)) {
-							pencil.move(event, pointAt, fieldPoint);
-						} else if (measuring.current) {
-							setMeasurement(
-								(current) => current && { ...current, to: event.shiftKey ? snapTo45(current.from, point) : point },
-							);
-						} else {
-							movePan(event);
-						}
-					}}
-					onPointerUp={(event) => {
-						endPan();
-						if (pencil.isDrawing(event)) {
-							pencil.finish(event, projectPointer()(event));
-						}
-						if (measuring.current) {
-							measuring.current = false;
-							// A click, or a drag too short to see, measures nothing
-							const pixelsPerMeter = zoom.scale * svgRef.current.getScreenCTM()!.a;
-							setMeasurement((current) =>
-								current &&
-								Math.hypot(current.to.x - current.from.x, current.to.y - current.from.y) * pixelsPerMeter >=
-									minMeasurePixels
-									? current
-									: undefined,
-							);
-						}
-					}}
-					onPointerCancel={cancelDrag}
-					onLostPointerCapture={cancelDrag}
-					onPointerEnter={() => setHovered(true)}
-					onPointerLeave={() => setHovered(false)}
-					onDoubleClick={() => {
-						if (tool === undefined) {
-							reset();
-						}
-					}}
+		<div {...stylex.props(styles.stage, vertical ? styles.portrait : styles.landscape)}>
+			<div
+				ref={boxRef}
+				{...stylex.props(styles.box, tool === undefined ? zoom.scale > 1 && styles.pannable : styles.measuring)}
+				{...controls.handlers}
+				onPointerDown={(event) => {
+					// Middle-dragging pans even while a tool uses plain drags
+					if (event.button === 1 || (event.button === 0 && tool === undefined)) {
+						startPan(event);
+						return;
+					}
+					if (event.button !== 0 || tool === undefined) {
+						return;
+					}
+					const point = projectPointer()(event);
+					if (tool === 'pencil') {
+						pencil.start(event, point);
+						return;
+					}
+					event.currentTarget.setPointerCapture(event.pointerId);
+					measuring.current = true;
+					const position = toBlueWall(point, coordinates, season);
+					setMeasurement({ tool, from: position, to: position });
+				}}
+				onPointerMove={(event) => {
+					const pointAt = projectPointer();
+					const fieldPoint = pointAt(event);
+					const point = toBlueWall(fieldPoint, coordinates, season);
+					setPointer(point);
+					setHovered(true);
+					// The minimap only switches sides past the middle, so it doesn't flicker while the pointer is near it
+					const { x } = toFraction(point);
+					setMinimapLeft((current) => (x > 0.6 ? true : x < 0.4 ? false : current));
+					if (pencil.isDrawing(event)) {
+						pencil.move(event, pointAt, fieldPoint);
+					} else if (measuring.current) {
+						setMeasurement(
+							(current) => current && { ...current, to: event.shiftKey ? snapTo45(current.from, point) : point },
+						);
+					} else {
+						movePan(event);
+					}
+				}}
+				onPointerUp={(event) => {
+					endPan();
+					if (pencil.isDrawing(event)) {
+						pencil.finish(event, projectPointer()(event));
+					}
+					if (measuring.current) {
+						measuring.current = false;
+						// A click, or a drag too short to see, measures nothing
+						const pixelsPerMeter = zoom.scale * svgRef.current.getScreenCTM()!.a;
+						setMeasurement((current) =>
+							current &&
+							Math.hypot(current.to.x - current.from.x, current.to.y - current.from.y) * pixelsPerMeter >=
+								minMeasurePixels
+								? current
+								: undefined,
+						);
+					}
+				}}
+				onPointerCancel={cancelDrag}
+				onLostPointerCapture={cancelDrag}
+				onPointerEnter={() => setHovered(true)}
+				onPointerLeave={() => setHovered(false)}
+				onDoubleClick={() => {
+					if (tool === undefined) {
+						reset();
+					}
+				}}
+			>
+				<svg
+					ref={svgRef}
+					{...stylex.props(styles.svg)}
+					viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
+					role="img"
+					aria-label={`Robot poses on the ${season.year} field`}
 				>
-					<svg
-						ref={svgRef}
-						{...stylex.props(styles.svg)}
-						viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
-						role="img"
-						aria-label={`Robot poses on the ${season.year} field`}
-					>
-						<clipPath id={clipId}>
-							<rect {...bounds} />
-						</clipPath>
-						{/* The field is cut off at the view's margin, so the driver stations don't show in the spare room */}
-						<g ref={fieldRef} transform={transform} clipPath={`url(#${clipId})`}>
-							<g transform={field.transform}>
-								<FieldImage size={season} image={image.url} gamePieces={gamePieces} />
-								<g transform="scale(1 -1)">
-									<g transform={coordinatesTransform(coordinates, season)}>
-										{fieldDrawings(bindings, valueOf, options['robot']!)}
-										{measurement && <MeasurementDrawing measurement={measurement} />}
-									</g>
-									<PencilDrawing points={pencil.points} />
+					<clipPath id={clipId}>
+						<rect {...bounds} />
+					</clipPath>
+					{/* The field is cut off at the view's margin, so the driver stations don't show in the spare room */}
+					<g ref={fieldRef} transform={transform} clipPath={`url(#${clipId})`}>
+						<g transform={field.transform}>
+							<FieldImage size={season} image={image.url} gamePieces={gamePieces} />
+							<g transform="scale(1 -1)">
+								<g transform={coordinatesTransform(coordinates, season)}>
+									{fieldDrawings(bindings, valueOf, options['robot']!)}
+									{measurement && <MeasurementDrawing measurement={measurement} />}
 								</g>
+								<PencilDrawing points={pencil.points} />
 							</g>
 						</g>
-					</svg>
-					{label && <MeasurementLabel text={label.text} position={toPercent(label.at)} />}
-					<div {...stylex.props(styles.area)} style={area}>
-						<Minimap
-							shown={shown}
-							visible={zoom.scale > 1 && active}
-							left={minimapLeft}
-							field={field}
-							image={image.url}
-							gamePieces={gamePieces}
-						/>
-					</div>
+					</g>
+				</svg>
+				{label && <MeasurementLabel text={label.text} position={toPercent(label.at)} />}
+				<div {...stylex.props(styles.area)} style={area}>
+					<Minimap
+						shown={shown}
+						visible={zoom.scale > 1 && active}
+						left={minimapLeft}
+						field={field}
+						image={image.url}
+						gamePieces={gamePieces}
+					/>
 				</div>
-				<FieldLegend ref={legendRef} items={legend} isUnderZoom={underLegend} />
-				{image.failed && <UnavailableNote year={season.year} />}
-				{unbound && <SceneControls view="2d" visible={controls.visible} xstyle={styles.controls} />}
 			</div>
-			<Readout pointer={pointer} hovered={hovered} copied={copied} tool={tool} onToggle={toggleTool}>
-				<IdleHidden>{viewToggle}</IdleHidden>
-			</Readout>
+			<FieldLegend ref={legendRef} items={legend} isUnderZoom={underLegend} bottomInset={box.bottomInset} />
+			{image.failed && <UnavailableNote year={season.year} />}
+			<div {...stylex.props(styles.overlay)}>
+				{unbound && <SceneControls view="2d" visible={controls.visible} />}
+				<Readout ref={readoutRef} pointer={pointer} hovered={hovered} copied={copied} tool={tool} onToggle={toggleTool}>
+					{viewToggle}
+				</Readout>
+			</div>
 		</div>
 	);
 }

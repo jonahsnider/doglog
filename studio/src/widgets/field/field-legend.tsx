@@ -25,11 +25,6 @@ const styles = stylex.create({
 			'@container field-landscape (min-aspect-ratio: 1.925)': 'max(33cqw, 100cqw - 100cqh * 1.925)',
 			'@container field-portrait (min-aspect-ratio: 0.52)': 'max(33cqw, 100cqw - 100cqh * 0.52)',
 		},
-		maxHeight: {
-			default: '33%',
-			'@container field-landscape (min-aspect-ratio: 1.925)': '100%',
-			'@container field-portrait (min-aspect-ratio: 0.52)': '100%',
-		},
 		borderEndEndRadius: radiusVars['--radius-element'],
 		backgroundColor: colorVars['--color-background-surface'],
 		transitionProperty: 'box-shadow',
@@ -40,6 +35,14 @@ const styles = stylex.create({
 		paddingInlineEnd: spacingVars['--spacing-2'],
 		paddingBottom: spacingVars['--spacing-2'],
 	},
+	// Above the chips along the bottom
+	maxHeight: (bottomInset: number) => ({
+		maxHeight: {
+			default: '33%',
+			'@container field-landscape (min-aspect-ratio: 1.925)': `calc(100% - ${bottomInset}px)`,
+			'@container field-portrait (min-aspect-ratio: 0.52)': `calc(100% - ${bottomInset}px)`,
+		},
+	}),
 	empty: { display: 'none' },
 	underZoom: { boxShadow: shadowVars['--shadow-med'] },
 });
@@ -52,15 +55,22 @@ export function FieldLegend({
 	ref,
 	items,
 	isUnderZoom,
+	bottomInset,
 }: {
 	ref: Ref<HTMLDivElement>;
 	items: LegendItem[];
 	isUnderZoom: boolean;
+	bottomInset: number;
 }) {
 	return (
 		<LegendScrollArea
 			ref={ref}
-			xstyle={[styles.legend, items.length === 0 && styles.empty, isUnderZoom && styles.underZoom]}
+			xstyle={[
+				styles.legend,
+				styles.maxHeight(bottomInset),
+				items.length === 0 && styles.empty,
+				isUnderZoom && styles.underZoom,
+			]}
 			contentStyle={styles.content}
 		>
 			<Legend items={items} vertical />

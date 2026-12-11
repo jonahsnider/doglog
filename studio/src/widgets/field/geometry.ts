@@ -70,19 +70,27 @@ export function orientedField(orientation: string | undefined, size: FieldSize):
 }
 
 /** The field widget's box, which spans the widget, and the legend over its top-left corner, in pixels */
-export type FieldBox = { width: number; height: number; legendWidth: number; legendHeight: number };
+/** The field's box and what floats over it: the legend in its top-left corner, and chips along its bottom */
+export type FieldBox = {
+	width: number;
+	height: number;
+	legendWidth: number;
+	legendHeight: number;
+	bottomInset: number;
+};
 
 /**
  * The view box that fills `box`, and the `area` of the box beside the legend or under it, whichever fits a bigger field,
- * in pixels. Unzoomed, `bounds` fit in the area, centered on the widget where there's room, so the legend only moves
- * the field as far as it needs. The rest of the box, including under the legend, is left for zooming into.
+ * above the chips, in pixels. Unzoomed, `bounds` fit in the area, centered on the widget where there's room, so the
+ * legend only moves the field as far as it needs. The rest of the box, including under the legend and chips, is left for
+ * zooming into.
  */
 export function fieldLayout(
 	bounds: Bounds,
-	{ width, height, legendWidth, legendHeight }: FieldBox,
+	{ width, height, legendWidth, legendHeight, bottomInset }: FieldBox,
 ): { view: Bounds; area: { left: number; top: number; width: number; height: number } } {
-	const beside = { left: legendWidth, top: 0, width: width - legendWidth, height };
-	const under = { left: 0, top: legendHeight, width, height: height - legendHeight };
+	const beside = { left: legendWidth, top: 0, width: width - legendWidth, height: height - bottomInset };
+	const under = { left: 0, top: legendHeight, width, height: height - legendHeight - bottomInset };
 	const pixelsPerUnit = (area: typeof beside) => Math.min(area.width / bounds.width, area.height / bounds.height);
 	const area = pixelsPerUnit(beside) >= pixelsPerUnit(under) ? beside : under;
 	if (pixelsPerUnit(area) <= 0) {
