@@ -20,7 +20,7 @@
 	},
 	"devDependencies": {
 		"@tsconfig/strictest": "2.0.9",
-		"@types/node": "26.6.11",
+		"@types/node": "26.6.12",
 		"vite-plus": "catalog:"
 	}
 }

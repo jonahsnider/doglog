@@ -138,7 +138,7 @@
 		"@tsconfig/strictest": "2.0.9",
 		"@types/culori": "4.0.1",
 		"@types/draco3d": "1.4.10",
-		"@types/node": "26.6.11",
+		"@types/node": "26.6.12",
 		"@types/react": "19.3.3",
 		"@types/react-dom": "19.3.0",
 		"@types/three": "0.187.0",
