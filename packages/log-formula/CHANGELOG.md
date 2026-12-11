@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/jonahsnider/doglog/compare/log-formula-v1.2.0...log-formula-v1.3.0) (2026-12-11)
+
+
+### Features
+
+* **formula:** add conditionals and text functions ([595d9da](https://github.com/jonahsnider/doglog/commit/595d9da68921d71bdb41bc93d0614b9210c8254e))
+* **formula:** add true and false, remainder, and in ([6a1d648](https://github.com/jonahsnider/doglog/commit/6a1d64860b14530cb6753849befb6961f0efa93e))
+
 ## [1.2.0](https://github.com/jonahsnider/doglog/compare/log-formula-v1.1.0...log-formula-v1.2.0) (2026-12-07)
 
 
