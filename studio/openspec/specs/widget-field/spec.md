@@ -101,6 +101,16 @@ The field widget SHALL have a Season option listing each season's year from 2023
 - **WHEN** the user picks 2024 for Season
 - **THEN** the 2024 field is drawn, at its size, and poses keep their field coordinates
 
+### Requirement: Season match timings
+
+Each season SHALL have its match timings: how long auto lasts, the delay before teleop, and how long teleop lasts, including its end game. 2023 through 2025 MUST be 15 s, 3 s, and 135 s, and 2026 MUST be 20 s, 3 s, and 140 s. Practice matches (see the simulator-controls spec's practice timings) and the timeline's active hub shifts MUST use them.
+
+#### Scenario: 2026 practice match
+
+- **GIVEN** the current season is 2026 and the user hasn't changed the practice timings
+- **WHEN** the user runs a practice match in the simulator
+- **THEN** auto lasts 20 s and teleop 140 s
+
 ### Requirement: Past seasons offline
 
 The current season's field SHALL be available offline wherever Studio is. A past season's field SHALL be downloaded the first time a field widget shows it, and MUST then stay available offline on that device until 30 days after a field widget last showed it.

@@ -2,13 +2,14 @@ import { getEntry } from '@/data/data-store';
 import type { Source } from '@/data/source';
 import { parseLogName } from '@/sync/log-names';
 import type { ModePeriod } from '@/timeline/events';
+import rebuilt from '@/widgets/field/seasons/2026';
 
 /** A timeframe of a 2026 match's teleop when the robot's alliance hub was active. Times in µs. */
 export type MatchShift = { readonly name: string; readonly start: number; readonly end: number };
 
-// 2026 match timing (REBUILT game manual section 6.4), in µs. Both hubs are active in the transition shift and end
+// 2026 teleop's shifts (REBUILT game manual section 6.4), in µs. Both hubs are active in the transition shift and end
 // game, the alliance shifts alternate starting with the alliance whose hub is active first.
-const autoDuration = 20_000_000;
+const autoDuration = rebuilt.match.auto * 1_000_000;
 const teleopShifts = [
 	{ name: 'Transition shift', duration: 10_000_000, active: 'both' },
 	{ name: 'Shift 1', duration: 25_000_000, active: 'first' },

@@ -8,7 +8,7 @@ Define the Settings page, where users configure Studio and see which version is 
 
 ### Requirement: Settings sections
 
-Settings SHALL group related settings under titled sections in this order: Appearance, Accessibility, Robot, Robot projects, Sharing (when signed out of Cloud), and System. Each section SHALL have its description beside its settings on wide windows and above them on narrow ones.
+Settings SHALL group related settings under titled sections in this order: Appearance, Accessibility, Robot, Simulator, Robot projects, Sharing (when signed out of Cloud), and System. Each section SHALL have its description beside its settings on wide windows and above them on narrow ones.
 
 #### Scenario: Find the theme
 
@@ -82,6 +82,16 @@ The Robot section SHALL offer a "Reduce live bandwidth" switch, off by default. 
 - **GIVEN** Studio is recording a live session
 - **WHEN** the user enables Reduce live bandwidth
 - **THEN** the recording continues with the same history and new incoming updates
+
+### Requirement: Simulator settings
+
+The Simulator section SHALL hold the simulator's controllers, their key bindings, and the practice match timings, as the simulator-controls spec's [controllers in Settings](../simulator-controls/spec.md#requirement-controllers-in-settings), [key bindings in Settings](../simulator-controls/spec.md#requirement-key-bindings-in-settings), and [practice timings](../simulator-controls/spec.md#requirement-practice-timings) say. The simulator controls card's … menu MUST open this section.
+
+#### Scenario: Open from the card
+
+- **GIVEN** the live session is connected to the simulator
+- **WHEN** the user chooses Simulator settings from the card's … menu
+- **THEN** Settings opens scrolled to the Simulator section
 
 ### Requirement: Robot projects setting
 

@@ -29,6 +29,7 @@
 	"openLogUrl": { "label": "Open from URL", "shortcut": "Mod+Shift+O", "ellipsis": true },
 	"exportLive": { "label": "Export live data as WPILOG", "shortcut": "Mod+S", "ellipsis": true },
 	"connect": { "label": "Connect", "shortcut": "Mod+K" },
+	"startSimulator": { "label": "Start simulator", "shortcut": "F5" },
 	"copyDashboardLink": { "label": "Copy dashboard link", "shortcut": "Mod+Shift+C" },
 	"copyDashboardImage": { "label": "Copy dashboard image" },
 	"exportVideo": { "label": "Export dashboard video", "shortcut": "Mod+R", "ellipsis": true }

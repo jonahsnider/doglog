@@ -8,7 +8,7 @@ import { useSelector } from '@tanstack/react-store';
 import { go } from 'fuzzysort';
 import CheckIcon from 'lucide-react/icons/check';
 import { useEffect, useRef, useState } from 'react';
-import { commandPaletteOpen } from '@/commands/command-palette-handle';
+import { commandPaletteOpen, commandPaletteStartPage } from '@/commands/command-palette-handle';
 import { HighlightedText } from '@/components/highlighted-text';
 import { Shortcut } from '@/components/shortcut';
 import { commandItems, dashboardItems, type PaletteItem, recentLogItems, themeItems } from '@/commands/palette-items';
@@ -201,7 +201,8 @@ export function CommandPaletteDialog() {
 	const sources = useBindingSources();
 	const mobile = useMobileLayout();
 	const [pages, setPages] = useState<readonly Page[]>([]);
-	const page = pages.at(-1);
+	const startPage = useSelector(commandPaletteStartPage);
+	const page: Page | undefined = pages.at(-1) ?? (startPage && { ...startPage, target: undefined });
 	/** The chosen item's action, run once the palette has closed and given focus back */
 	const pendingRef = useRef<(() => void) | undefined>(undefined);
 	/** Whether the chosen item opened a page, so the palette stays open */
@@ -247,6 +248,7 @@ export function CommandPaletteDialog() {
 				}
 				if (!next) {
 					setPages([]);
+					commandPaletteStartPage.set(undefined);
 				}
 				commandPaletteOpen.set(next);
 			}}
@@ -260,7 +262,12 @@ export function CommandPaletteDialog() {
 				<PaletteInput
 					page={page}
 					checkedId={page?.items().find((item) => item.checked === true)?.id}
-					onBack={() => setPages((shown) => shown.slice(0, -1))}
+					onBack={() => {
+						if (pages.length === 0) {
+							commandPaletteStartPage.set(undefined);
+						}
+						setPages((shown) => shown.slice(0, -1));
+					}}
 				/>
 			}
 			renderItem={(item) => renderItem(item, page !== undefined)}

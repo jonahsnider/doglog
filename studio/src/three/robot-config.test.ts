@@ -6,6 +6,7 @@ import {
 	placeRobotParts,
 	RobotConfigError,
 	readRobotConfigs,
+	starterDoglogConfig,
 } from '@/three/robot-config';
 import { transformMatrix } from '@/three/poses';
 
@@ -268,4 +269,10 @@ test('a doglog.jsonc made from an AdvantageScope robot draws it the same way', a
 	expect(placed(pose.clone().multiply(migrated!.parts[0]!.zero), point)).toEqual(
 		placed(pose.clone().multiply(original!.parts[0]!.zero), point),
 	);
+});
+
+test('the starter config is one robot without a model, drawn as the swerve drivebase', async () => {
+	const robots = await readRobotConfigs(folder({ 'doglog.jsonc': starterDoglogConfig('2027 "Kickoff" Robot') }));
+	expect(robots).toHaveLength(1);
+	expect(robots[0]).toMatchObject({ name: '2027 "Kickoff" Robot', body: undefined, parts: [] });
 });

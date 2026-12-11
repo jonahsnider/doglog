@@ -13,6 +13,8 @@ mod mcp_install;
 mod new_window;
 mod recent_logs;
 mod relaunch;
+#[cfg(desktop)]
+mod simulator;
 mod storage_sftp;
 mod sync;
 mod updater;
@@ -362,6 +364,8 @@ fn allow_video(app: AppHandle, path: PathBuf) -> Result<(), String> {
 fn handle_run_event(app: &AppHandle, event: RunEvent) {
     if let RunEvent::Exit = event {
         agent::window::close_all(app);
+        #[cfg(desktop)]
+        simulator::stop_on_exit(app);
     }
 
     // macOS sends opened files as an event, both on launch and while running
@@ -436,6 +440,8 @@ pub fn run() -> ExitCode {
     } else {
         builder.plugin(tauri_plugin_single_instance::init(open_started_window))
     };
+    #[cfg(desktop)]
+    let builder = builder.manage(simulator::Simulator::default());
     #[cfg(target_os = "macos")]
     let builder = builder
         .menu(app_menu::build)
@@ -590,7 +596,15 @@ pub fn run() -> ExitCode {
             #[cfg(desktop)]
             mcp_install::install_mcp,
             #[cfg(desktop)]
-            mcp_install::mcp_config
+            mcp_install::mcp_config,
+            #[cfg(desktop)]
+            simulator::simulator_gradle_changes,
+            #[cfg(desktop)]
+            simulator::simulator_running,
+            #[cfg(desktop)]
+            simulator::start_simulator,
+            #[cfg(desktop)]
+            simulator::stop_simulator
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

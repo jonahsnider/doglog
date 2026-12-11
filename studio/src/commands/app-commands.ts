@@ -25,7 +25,10 @@ import LockOpenIcon from 'lucide-react/icons/lock-open';
 import Maximize2Icon from 'lucide-react/icons/maximize-2';
 import PanelLeftIcon from 'lucide-react/icons/panel-left';
 import PanelRightOpenIcon from 'lucide-react/icons/panel-right-open';
+import PlayIcon from 'lucide-react/icons/play';
 import PlusIcon from 'lucide-react/icons/plus';
+import PowerIcon from 'lucide-react/icons/power';
+import PowerOffIcon from 'lucide-react/icons/power-off';
 import RadioTowerIcon from 'lucide-react/icons/radio-tower';
 import Redo2Icon from 'lucide-react/icons/redo-2';
 import RefreshCwIcon from 'lucide-react/icons/refresh-cw';
@@ -100,6 +103,8 @@ import { focusEntrySearch } from '@/entries/editing';
 import { canEditDashboards } from '@/embed/options';
 import { requestSidebarToggle } from '@/sidebar/sidebar';
 import { newFolderWithSelected, selectedOrOpenIds } from '@/sidebar/selection';
+import { setEnabled, simulatorStore } from '@/simulator/connection';
+import { runningSimulatorStore, runStartSimulator } from '@/simulator/start-simulator';
 import { shownTuningDashboard } from '@/tuning/dashboard';
 import { checkOrInstallUpdate } from '@/updater';
 import { mobileLayoutQuery } from '@/lib/mobile-layout';
@@ -495,6 +500,29 @@ export const commands = {
 		ownHotkey: true,
 		canRun: canCopyCurrentDashboardImage,
 		run: copyCurrentDashboardImage,
+	},
+	startSimulator: {
+		label: menuCommands.startSimulator.label,
+		icon: PlayIcon,
+		keywords: ['simulation', 'robot code', 'gradle'],
+		shortcut: shortcuts.startSimulator,
+		available: desktop,
+		canRun: () => runningSimulatorStore.get() === undefined,
+		run: runStartSimulator,
+	},
+	enableRobot: {
+		label: 'Enable robot',
+		icon: PowerIcon,
+		keywords: ['simulator', 'driver station'],
+		canRun: () => simulatorStore.get().status === 'connected',
+		run: () => setEnabled(true),
+	},
+	disableRobot: {
+		label: 'Disable robot',
+		icon: PowerOffIcon,
+		keywords: ['simulator', 'driver station'],
+		canRun: () => simulatorStore.get().status === 'connected',
+		run: () => setEnabled(false),
 	},
 	exportVideo: {
 		label: menuCommands.exportVideo.label,

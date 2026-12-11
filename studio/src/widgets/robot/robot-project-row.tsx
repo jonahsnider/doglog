@@ -8,6 +8,7 @@ import FolderIcon from 'lucide-react/icons/folder';
 import { useEffect, useState } from 'react';
 import { AppActionMenu } from '@/components/app-context-menu';
 import { useMobileLayout } from '@/lib/mobile-layout';
+import { runningSimulatorStore, startSimulator } from '@/simulator/start-simulator';
 import { type CloudProject, cloudProjectsStore } from '@/three/cloud-robots';
 import { folderName, type ProjectFolder, removeRobotProject, type RobotProject } from '@/three/robot-projects';
 import { shareWithTeam } from '@/widgets/robot/cloud-project-actions';
@@ -66,6 +67,7 @@ export function ProjectRow({
 	const navigate = useNavigate();
 	const mobile = useMobileLayout();
 	const cloudProjects = useSelector(cloudProjectsStore)?.projects;
+	const simulatorRunning = useSelector(runningSimulatorStore) !== undefined;
 	const [first] = robots;
 	const name = folderName(first);
 	const { cloud } = first;
@@ -75,7 +77,15 @@ export function ProjectRow({
 		: cloudProjects?.find((project) => robots.some((robot) => project.robots.includes(robot.name)));
 	const differs = useDiffersFromCloud(first, inTeam ? copy : undefined);
 	const ProjectIcon = cloud ? CloudIcon : FolderIcon;
-	const actions: { label: string; onSelect: () => void }[] = [];
+	const actions: { label: string; disabled?: boolean; onSelect: () => void }[] = [];
+	const { path } = first;
+	if (STUDIO_DESKTOP && path !== undefined) {
+		actions.push({
+			label: 'Start simulator',
+			disabled: simulatorRunning,
+			onSelect: () => void startSimulator({ path, name }),
+		});
+	}
 	if (!cloud && inTeam && copy === undefined) {
 		actions.push({ label: 'Share with team', onSelect: () => shareWithTeam(first, false) });
 	}
