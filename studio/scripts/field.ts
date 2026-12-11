@@ -54,7 +54,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import { IcosahedronGeometry } from 'three';
 import * as z from 'zod';
 import type { Season } from '../src/widgets/field/seasons/season.ts';
-import { drawField, stagedGamePiecesNode } from './field-drawing.ts';
+import { allianceShade, drawField, stagedGamePiecesNode } from './field-drawing.ts';
 
 const { positionals, values } = parseArgs({
 	allowPositionals: true,
@@ -529,6 +529,14 @@ function regroup(document: Document, cad: Cad, kind: keyof typeof sphereDetail):
 		);
 		for (const primitive of node.getMesh()!.listPrimitives()) {
 			primitive.setMaterial(material);
+		}
+	}
+	// The CAD's and the tape's reds and blues become FIRST's, like the 2D field's
+	for (const material of document.getRoot().listMaterials()) {
+		const color = material.getBaseColorFactor();
+		const shade = allianceShade(color);
+		if (shade !== undefined) {
+			material.setBaseColorFactor([...linearHex(shade), color[3]]);
 		}
 	}
 	scene.addChild(
