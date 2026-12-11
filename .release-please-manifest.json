@@ -1,6 +1,6 @@
 {
 	"lib": "2027.4.0",
 	"studio": "0.0.0",
-	"packages/log-formula": "1.2.0",
+	"packages/log-formula": "1.3.0",
 	"packages/doglog-studio-embed": "1.1.0"
 }
