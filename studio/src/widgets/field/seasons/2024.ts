@@ -20,10 +20,4 @@ export default {
 		hidden: /^Scoring Table$|^AprilTag \(FE-00083\)|^FE-00083_ID\d+$/u,
 		aprilTags: /^FE-00083_ID\d+$/u,
 	},
-	image: {
-		source:
-			'https://github.com/wpilibsuite/allwpilib/blob/v2026.2.2/fieldImages/src/main/native/resources/edu/wpi/first/fields/2024-field.png',
-		boundary: { left: 150.2, top: 79.1, right: 2961.8, bottom: 1476.9 },
-		redLeft: false,
-	},
 } satisfies Season;

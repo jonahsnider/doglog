@@ -55,7 +55,7 @@ Single `Pose3d` entries SHALL also offer a Camera role, and [part roles](../widg
 
 ### Requirement: Field view
 
-In 2D, the field widget SHALL draw its [season](#requirement-field-season)'s FRC field from a top-down render, at that field's size, fit to the widget. The view MUST fill the space the widget has for it at any shape, rather than keeping the field's shape, so the room around the field can be used when zoomed in. The field MUST show its boundary with the same small margin on every side, cropping the driver station areas. The field SHALL have the same neutral gray background in every theme.
+In 2D, the field widget SHALL draw its [season](#requirement-field-season)'s FRC field as its 3D model from above, at that field's size, fit to the widget. The view MUST fill the space the widget has for it at any shape, rather than keeping the field's shape, so the room around the field can be used when zoomed in. The field MUST show its boundary with the same small margin on every side, cropping the driver station areas. The field SHALL have the same neutral gray background in every theme.
 
 #### Scenario: Tall widget
 
@@ -70,7 +70,7 @@ In 2D, the field widget SHALL draw its [season](#requirement-field-season)'s FRC
 
 ### Requirement: Field season
 
-The field widget SHALL have a Season option listing each season's year from 2023 through the current season, the newest one Studio has. It MUST be inferred from the year the source is from: the date of the log's wall clock or file name, or now for a live session. A year newer than the current season, before 2023, or unknown MUST infer the current season. Each season MUST use its own field's size, render, and 3D model, of its welded field where there were two.
+The field widget SHALL have a Season option listing each season's year from 2023 through the current season, the newest one Studio has. It MUST be inferred from the year the source is from: the date of the log's wall clock or file name, or now for a live session. A year newer than the current season, before 2023, or unknown MUST infer the current season. Each season MUST use its own field's size, drawing, and 3D model, of its welded field where there were two.
 
 #### Scenario: Log from a past season
 
@@ -111,7 +111,7 @@ The current season's field SHALL be available offline wherever Studio is. A past
 
 ### Requirement: Unavailable field
 
-When a season's render or 3D model isn't available, ex. a past season offline before it was ever shown, the field widget SHALL draw that season's field boundary at its size on the gray background, flat in 3D, with the widget's drawings on it as usual. When loading failed, it MUST say the season's field isn't available offline, and it MUST draw the field once it can load it.
+When a season's drawing or 3D model isn't available, ex. a past season offline before it was ever shown, the field widget SHALL draw that season's field boundary at its size on the gray background, flat in 3D, with the widget's drawings on it as usual. When loading failed, it MUST say the season's field isn't available offline, and it MUST draw the field once it can load it.
 
 #### Scenario: Offline without a past season
 
@@ -651,7 +651,7 @@ The field widget SHALL have a Staged game pieces option, on by default, that dra
 
 ### Requirement: Loading the 3D field
 
-The current season's 3D field model MUST be available offline, see [Past seasons offline](#requirement-past-seasons-offline) for others. When opening a dashboard with a 3D field, the model and renderer SHALL start loading in parallel without blocking the dashboard. In 2D, the widget SHALL start loading both shortly after it appears. If the model is still loading when the 3D scene can draw, the scene SHALL draw the top-down field render on its floor.
+The current season's 3D field model MUST be available offline, see [Past seasons offline](#requirement-past-seasons-offline) for others. When opening a dashboard with a 3D field, the model and renderer SHALL start loading in parallel without blocking the dashboard. In 2D, the widget SHALL start loading both shortly after it appears. If the model is still loading when the 3D scene can draw, the scene SHALL draw the top-down field drawing on its floor.
 
 #### Scenario: Switch to 3D
 

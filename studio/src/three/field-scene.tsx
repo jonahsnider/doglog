@@ -117,8 +117,8 @@ export function FieldModel({
 }
 
 /**
- * The 2D field's top-down render on the floor, shown while the model loads, or only the field's boundary while the
- * render does too or isn't available, see the widget-field spec's unavailable field
+ * The 2D field's top-down drawing on the floor, shown while the model loads, or only the field's boundary while the
+ * drawing does too or isn't available, see the widget-field spec's unavailable field
  */
 export function FieldFloor({ size, image }: { size: FieldSize; image: string | undefined }) {
 	const boundary = <BoundaryFloor size={size} />;
@@ -131,7 +131,7 @@ export function FieldFloor({ size, image }: { size: FieldSize; image: string | u
 	);
 }
 
-/** Where the render goes on the floor: it covers the field and its margin, with blue on the left like the 2D view */
+/** Where the drawing goes on the floor: it covers the field and its margin, with blue on the left like the 2D view */
 function FloorPlane({ size: { length, width }, children }: { size: FieldSize; children: ReactNode }) {
 	return (
 		<mesh position={[length / 2, width / 2, 0]}>

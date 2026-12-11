@@ -1,14 +1,11 @@
 // What a season's field is built from, by `scripts/field.ts`, see the season modules beside this one. Kept free of
 // imports so the script can load the season modules directly.
 
-/** Meters of the render shown around the field's boundary on every side, so the driver stations are cropped */
+/** Meters of the 2D field shown around its boundary on every side, so the driver stations are cropped */
 export const fieldMargin = 0.5;
 
 /** The field's size in meters, inside its guardrails and alliance walls */
 export type FieldSize = { readonly length: number; readonly width: number };
-
-/** Pixel edges of the field's boundary in a render: the inside faces of the alliance walls and guardrails */
-type Boundary = { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
 
 /**
  * Parts are matched by name. `carpet` matches a part's own name, the others match it or an assembly it's in. Run
@@ -68,11 +65,4 @@ export type Season = FieldSize & {
 	readonly aprilTagFamily: 'tag16h5' | 'tag36h11';
 	/** FIRST's field CAD as a STEP file, passed to `--step` */
 	readonly cad?: CadParts & { readonly source: string };
-	/** A top-down render of the field, passed to `--image` */
-	readonly image?: {
-		readonly source: string;
-		readonly boundary: Boundary;
-		/** Whether the red alliance is on the image's left */
-		readonly redLeft: boolean;
-	};
 };

@@ -800,9 +800,6 @@ importers:
       sentry:
         specifier: 4.7.0
         version: 4.7.0
-      sharp:
-        specifier: 0.35.6
-        version: 0.35.6(@types/node@26.6.11)
       size-limit:
         specifier: 14.3.0
         version: 14.3.0

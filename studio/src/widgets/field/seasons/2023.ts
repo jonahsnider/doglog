@@ -26,12 +26,4 @@ export default {
 		hidden: /^Scoring Table$|^FE-00081-Vinyl|^gamePieceStagingLayout/u,
 		aprilTags: /^FE-00081-Vinyl/u,
 	},
-	image: {
-		// 2160p "Light" render
-		source: 'https://www.chiefdelphi.com/t/2023-top-down-field-renders/421365',
-		// The render is 160 px/m. Its guardrails' inside faces, and the grid fronts' tape, which is in front of the alliance
-		// walls, so they're placed from the tape's position in the CAD.
-		boundary: { left: 596.65, top: 438.85, right: 3243.33, bottom: 1721.05 },
-		redLeft: true,
-	},
 } satisfies Season;

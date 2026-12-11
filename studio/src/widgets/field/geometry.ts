@@ -8,7 +8,7 @@ import type { Bounds } from '@/widgets/field/zoom';
 // own size, see `@/widgets/field/seasons`.
 export type { FieldSize };
 
-/** Behind the image in every theme, close to the renders' own backgrounds */
+/** Behind the drawing in every theme, and the 3D field's carpet */
 export const fieldBackground = '#6f6f6f';
 
 // The view shows blue on the left, so +X points right, +Y points up, and the origin is the boundary's bottom left.

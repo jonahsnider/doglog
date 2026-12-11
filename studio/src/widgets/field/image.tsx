@@ -67,7 +67,7 @@ const styles = stylex.create({
 const boundaryWidth = 0.05;
 
 /**
- * The season's top-down render on its background, in SVG coordinates with blue on the left, or only the field's
+ * The season's top-down drawing on its background, in SVG coordinates with blue on the left, or only the field's
  * boundary while there's no image, see the widget-field spec's unavailable field
  */
 export function FieldImage({ size: { length, width }, image }: { size: FieldSize; image: string | undefined }) {

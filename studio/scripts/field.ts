@@ -1,9 +1,11 @@
-// Builds a season's field for the field widget: its 3D model from FIRST's field CAD, and its 2D image from a top-down
-// render, written beside its module in `src/widgets/field/seasons/`, which the app finds on its own.
+// Builds a season's field for the field widget: its 3D model from FIRST's field CAD, and its 2D field drawn from the
+// model, see `scripts/field-drawing.ts`, written beside its module in `src/widgets/field/seasons/`, which the app finds
+// on its own.
 //
-//   pnpm field <year> [--step <path>] [--image <path>]
+//   pnpm field <year> [--step <path>]
 //
-// Each is optional, so 3D can ship before 2D. Kickoff checklist for a new season:
+// Without `--step`, it only redraws the 2D field from the model, ex. after changing how it's drawn. Kickoff checklist
+// for a new season:
 // 1. Copy last season's module to `<year>.ts`. Set the field's size and AprilTag layout from WPILib's layout JSON, or
 //    leave the layout `undefined` until WPILib publishes it, which builds the model without tags. Add the year to the
 //    field widget's Season option in `src/widgets/widget-info.ts` and make it the default. Set the driver stations and
@@ -11,16 +13,14 @@
 // 2. Download FIRST's field STEP file (unzip it if it's zipped) and run with `--step`. It lists the CAD's assemblies
 //    by what they became, fix the module's part names until the carpet, perimeter, game pieces, and hidden parts are
 //    right. FIRST's CADs often color tape and game pieces wrong, see `allianceTape` and game pieces' `color`. It fails if the model's tags don't line up with WPILib's or it's over its size budget.
-// 3. Once there's a top-down render, measure its boundary in pixels, set it in the module, and run with `--image`.
-//    Check the edges preview it writes: the lines must sit on the inside faces of the walls and guardrails.
-// 4. Look at both in Studio, then rerun with the layout once it's out.
+// 3. Look at both in Studio, then rerun with the layout once it's out.
 //
 // The model is written in WPILib 2026's field coordinates: meters, origin at the blue alliance wall's corner on the
 // scoring table side, +X toward red, +Z up. Fasteners and other small hardware are removed, the rest is simplified and
 // compressed, and the staged game pieces and the field's perimeter are each put under one node so the widget can hide
-// them or make them see-through. The image is turned so blue is on the left and cropped to the field and its margin.
+// them or make them see-through.
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,33 +49,28 @@ import {
 	weld,
 } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
-import sharp from 'sharp';
 import { IcosahedronGeometry } from 'three';
 import * as z from 'zod';
-import { fieldMargin, type Season } from '../src/widgets/field/seasons/season.ts';
+import type { Season } from '../src/widgets/field/seasons/season.ts';
+import { drawField, stagedGamePiecesNode } from './field-drawing.ts';
 
 const { positionals, values } = parseArgs({
 	allowPositionals: true,
-	options: { step: { type: 'string' }, image: { type: 'string' } },
+	options: { step: { type: 'string' } },
 });
 const year = positionals[0];
-if (year === undefined || !/^\d{4}$/u.test(year) || (values.step === undefined && values.image === undefined)) {
-	throw new Error('Usage: pnpm field <year> [--step <path>] [--image <path>]');
+if (year === undefined || !/^\d{4}$/u.test(year)) {
+	throw new Error('Usage: pnpm field <year> [--step <path>]');
 }
 const season = z
 	.object({ default: z.custom<Season>() })
 	.parse(await import(`../src/widgets/field/seasons/${year}.ts`)).default;
 const seasons = new URL('../src/widgets/field/seasons/', import.meta.url);
-/** Where previews to check by eye are written */
-const previews = joinPath(tmpdir(), `doglog-field-${year}`);
-await mkdir(previews, { recursive: true });
 
 /** Each file's limit as downloaded, see the performance spec's light 3D field */
 const modelBudget = 1024 * 1024;
-const imageBudget = 1024 * 1024;
+const drawingBudget = 1024 * 1024;
 
-/** Node holding the staged game pieces, see `stagedGamePiecesNode` in `@/three/field-scene`. three.js replaces spaces in names. */
-const stagedGamePiecesNode = 'StagedGamePieces';
 /** Node holding the field's perimeter, which the widget can make see-through, see `fieldBorderNode` in `@/three/field-scene` */
 const fieldBorderNode = 'FieldBorder';
 /** Game pieces' meshes are named with this, so they can be found after instancing */
@@ -687,147 +682,24 @@ async function buildModel(cad: Cad, step: string): Promise<void> {
 	console.log(`Wrote ${fileURLToPath(output)}`);
 }
 
-const zoomSize = 48;
-const zoom = 8;
-
-/** Zoomed views of the middle of each of the field's edges in `image`, with its boundary drawn over them */
-async function edgesPreview(image: Buffer, width: number, height: number, inset: { x: number; y: number }) {
-	const edges = [
-		{ x: inset.x, y: height / 2, vertical: true },
-		{ x: width - inset.x, y: height / 2, vertical: true },
-		{ x: width / 3, y: inset.y, vertical: false },
-		{ x: width / 3, y: height - inset.y, vertical: false },
-	];
-	const tile = zoomSize * zoom;
-	const tiles = await Promise.all(
-		edges.map(async ({ x, y, vertical }) => {
-			const left = Math.round(x - zoomSize / 2);
-			const top = Math.round(y - zoomSize / 2);
-			const line = vertical
-				? `<line x1="${(x - left) * zoom}" y1="0" x2="${(x - left) * zoom}" y2="${tile}" stroke="#f0f" stroke-width="2"/>`
-				: `<line x1="0" y1="${(y - top) * zoom}" x2="${tile}" y2="${(y - top) * zoom}" stroke="#f0f" stroke-width="2"/>`;
-			const zoomed = await sharp(image)
-				.extract({ left, top, width: zoomSize, height: zoomSize })
-				.resize(tile, tile, { kernel: 'nearest' })
-				.toBuffer();
-			return sharp(zoomed)
-				.composite([
-					{
-						input: Buffer.from(
-							`<svg xmlns="http://www.w3.org/2000/svg" width="${tile}" height="${tile}">${line}</svg>`,
-						),
-					},
-				])
-				.png()
-				.toBuffer();
-		}),
-	);
-	return sharp({ create: { width: tile * 4 + 30, height: tile, channels: 4, background: '#000' } })
-		.composite(tiles.map((input, index) => ({ input, left: index * (tile + 10), top: 0 })))
-		.png()
-		.toBuffer();
-}
-
-/** The image with its boundary and WPILib's AprilTags drawn over it, so they can be checked to line up */
-function overviewPreview(image: Buffer, width: number, height: number, inset: { x: number; y: number }) {
-	const pixelsPerMeter = { x: (width - inset.x * 2) / season.length, y: (height - inset.y * 2) / season.width };
-	const tags = (layout?.tags ?? []).map(({ ID, pose: { translation } }) => {
-		const x = inset.x + translation.x * pixelsPerMeter.x;
-		// +Y is up in the image
-		const y = inset.y + (season.width - translation.y) * pixelsPerMeter.y;
-		return `<circle cx="${x}" cy="${y}" r="10" fill="none" stroke="#f0f" stroke-width="4"/><text x="${x + 14}" y="${y - 14}" fill="#f0f" font-size="40" font-family="sans-serif">${ID}</text>`;
-	});
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect x="${inset.x}" y="${inset.y}" width="${width - inset.x * 2}" height="${height - inset.y * 2}" fill="none" stroke="#f0f" stroke-width="3"/>${tags.join('')}</svg>`;
-	return sharp(image)
-		.composite([{ input: Buffer.from(svg) }])
-		.png()
-		.toBuffer();
-}
-
-/**
- * Turns the render so blue is on the left, and resamples it to the field and its margin, so the field's boundary lands
- * at the same place in every season's image, see `FieldImage` in `@/widgets/field/image`
- */
-async function buildImage({ boundary, redLeft }: NonNullable<Season['image']>, file: string): Promise<void> {
-	const turned = await sharp(file)
-		.ensureAlpha()
-		.rotate(redLeft ? 180 : 0)
-		.raw()
-		.toBuffer({ resolveWithObject: true });
-	const { width, height } = turned.info;
-	const { left, top, right, bottom } = redLeft
-		? {
-				left: width - boundary.right,
-				top: height - boundary.bottom,
-				right: width - boundary.left,
-				bottom: height - boundary.top,
-			}
-		: boundary;
-	// The render's pixels per meter, which can differ a little across and along the field
-	const scale = { x: (right - left) / season.length, y: (bottom - top) / season.width };
-	const outputWidth = Math.round((season.length + fieldMargin * 2) * scale.x);
-	const outputHeight = Math.round((season.width + fieldMargin * 2) * scale.x);
-	// The output's top-left corner in the render, and how much it's stretched to fit whole pixels
-	const corner = { x: left - fieldMargin * scale.x, y: top - fieldMargin * scale.y };
-	const stretch = {
-		x: outputWidth / ((season.length + fieldMargin * 2) * scale.x),
-		y: outputHeight / ((season.width + fieldMargin * 2) * scale.y),
-	};
-	// Past the render's edges, the margin is filled with its color at the nearest corner
-	const padding = Math.ceil(fieldMargin * Math.max(scale.x, scale.y)) + 2;
-	const nearest =
-		(Math.min(Math.max(Math.round(corner.y), 0), height - 1) * width +
-			Math.min(Math.max(Math.round(corner.x), 0), width - 1)) *
-		4;
-	const [red, green, blue, alpha] = turned.data.subarray(nearest, nearest + 4);
-	const background = { r: red!, g: green!, b: blue!, alpha: alpha! / 255 };
-	const padded = await sharp(turned.data, { raw: turned.info })
-		.extend({ top: padding, bottom: padding, left: padding, right: padding, background })
-		.raw()
-		.toBuffer({ resolveWithObject: true });
-	// libvips maps pixel centers: output pixel = stretch * (input pixel + offset)
-	const resampled = await sharp(padded.data, { raw: padded.info })
-		.affine([stretch.x, 0, 0, stretch.y], {
-			idx: 0.5 - 0.5 / stretch.x - (corner.x + padding),
-			idy: 0.5 - 0.5 / stretch.y - (corner.y + padding),
-			background,
-			interpolator: sharp.interpolators.locallyBoundedBicubic,
-		})
-		.raw()
-		.toBuffer({ resolveWithObject: true });
-	const output = await sharp(resampled.data, { raw: resampled.info })
-		.extract({ left: 0, top: 0, width: outputWidth, height: outputHeight })
-		.png()
-		.toBuffer();
-	const webp = await sharp(output).webp({ quality: 85, effort: 6 }).toBuffer();
-	console.log(`Image: ${outputWidth} × ${outputHeight}, ${kilobytes(webp.length)}`);
-	if (webp.length > imageBudget) {
-		throw new Error(`The image is over its ${kilobytes(imageBudget)} budget`);
+/** Draws the 2D field from the season's model, see `drawField()` */
+async function buildDrawing(): Promise<void> {
+	const svg = drawField(await io.read(fileURLToPath(new URL(`field-${season.year}.glb`, seasons))), season);
+	const downloaded = gzipSync(svg, { level: 9 }).length;
+	console.log(`Drawing: ${kilobytes(downloaded)} downloaded (${kilobytes(svg.length)} uncompressed)`);
+	if (downloaded > drawingBudget) {
+		throw new Error(`The drawing is over its ${kilobytes(drawingBudget)} budget`);
 	}
-	const inset = {
-		x: fieldMargin * (outputWidth / (season.length + fieldMargin * 2)),
-		y: fieldMargin * (outputHeight / (season.width + fieldMargin * 2)),
-	};
-	const overview = joinPath(previews, 'image.png');
-	const edges = joinPath(previews, 'edges.png');
-	await writeFile(overview, await overviewPreview(output, outputWidth, outputHeight, inset));
-	await writeFile(edges, await edgesPreview(output, outputWidth, outputHeight, inset));
-	console.log(`Check the boundary and AprilTags in ${overview}, and the boundary on each edge in ${edges}`);
-	const webpFile = new URL(`field-${season.year}.webp`, seasons);
-	await writeFile(webpFile, webp);
-	console.log(`Wrote ${fileURLToPath(webpFile)}`);
+	const output = new URL(`field-${season.year}.svg`, seasons);
+	await writeFile(output, svg);
+	console.log(`Wrote ${fileURLToPath(output)}`);
 }
 
-const layout = await aprilTagLayout();
+const layout = values.step === undefined ? undefined : await aprilTagLayout();
 if (values.step !== undefined) {
 	if (season.cad === undefined) {
 		throw new Error(`Add the CAD's part names to the ${year} module first`);
 	}
 	await buildModel(season.cad, values.step);
 }
-if (values.image !== undefined) {
-	if (season.image === undefined) {
-		throw new Error(`Add the image's boundary to the ${year} module first`);
-	}
-	await buildImage(season.image, values.image);
-}
+await buildDrawing();

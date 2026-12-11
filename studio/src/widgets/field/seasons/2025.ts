@@ -35,10 +35,4 @@ export default {
 		hidden: /^Scoring Table$|^FE-00083-Vinyl/u,
 		aprilTags: /^FE-00083-Vinyl/u,
 	},
-	image: {
-		source:
-			'https://github.com/wpilibsuite/allwpilib/blob/v2026.2.2/fieldImages/src/main/native/resources/edu/wpi/first/fields/2025-field.png',
-		boundary: { left: 535.1, top: 291.9, right: 3465.9, bottom: 1638.2 },
-		redLeft: false,
-	},
 } satisfies Season;

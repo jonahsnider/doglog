@@ -21,10 +21,4 @@ export default {
 		aprilTags: /apriltag vinyl/iu,
 		seamTape: /gaffer tape, black/iu,
 	},
-	image: {
-		// The render without the background or fuel
-		source: 'https://www.chiefdelphi.com/t/2026-rebuilt-high-resolution-field-image/510611',
-		boundary: { left: 523.07, top: 94.42, right: 3377.22, bottom: 1488.86 },
-		redLeft: true,
-	},
 } satisfies Season;

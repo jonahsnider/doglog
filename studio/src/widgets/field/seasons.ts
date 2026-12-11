@@ -5,12 +5,12 @@ import type { FieldSize, Season } from '@/widgets/field/seasons/season';
 
 const modules = import.meta.glob<Season>('./seasons/[0-9][0-9][0-9][0-9].ts', { eager: true, import: 'default' });
 const models = import.meta.glob<string>('./seasons/field-*.glb', { eager: true, query: '?url', import: 'default' });
-const images = import.meta.glob<string>('./seasons/field-*.webp', { eager: true, query: '?url', import: 'default' });
+const images = import.meta.glob<string>('./seasons/field-*.svg', { eager: true, query: '?url', import: 'default' });
 
 export type FieldSeason = FieldSize &
 	Pick<Season, 'driverStations' | 'mirrored'> & {
 		readonly year: number;
-		/** URLs of its 3D model and top-down image, `undefined` until they've been built */
+		/** URLs of its 3D model and top-down drawing of it, `undefined` until they've been built */
 		readonly model: string | undefined;
 		readonly image: string | undefined;
 		readonly aprilTags: AprilTagFamily;
@@ -36,7 +36,7 @@ export const fieldSeasons: readonly FieldSeason[] = Object.values(modules)
 		driverStations,
 		mirrored,
 		model: seasonFile(models[`./seasons/field-${year}.glb`], year),
-		image: seasonFile(images[`./seasons/field-${year}.webp`], year),
+		image: seasonFile(images[`./seasons/field-${year}.svg`], year),
 		aprilTags: aprilTagFamilies[aprilTagFamily],
 	}))
 	.toSorted((a, b) => a.year - b.year);

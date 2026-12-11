@@ -28,8 +28,9 @@ async function loadFile(url: string): Promise<string> {
 	}
 	// Kept for another 30 days, failing to keep it only means downloading it again
 	await set(url, { bytes, lastUsed: Date.now() } satisfies Kept, store).catch(() => undefined);
+	// Browsers only draw an SVG from a URL that says it's one
 	// react-doctor-disable-next-line react-doctor/no-create-object-url-without-revoke -- Kept for the session, the query caches one URL per file for every widget
-	return URL.createObjectURL(new Blob([bytes]));
+	return URL.createObjectURL(new Blob([bytes], { type: url.endsWith('.svg') ? 'image/svg+xml' : '' }));
 }
 
 function fileQuery(url: string) {
