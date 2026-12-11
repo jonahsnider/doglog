@@ -10,13 +10,12 @@ import { DashboardSplitZones } from '@/dashboards/dashboard-drag';
 import { DashboardPanes } from '@/dashboards/dashboard-panes';
 import { canCaptureDashboard, copyImage, dashboardCaptureTarget } from '@/desktop/capture';
 import { useVideoExport } from '@/desktop/video-export';
-import { getEntry, setDefinedFormulas } from '@/data/data-store';
+import { getEntry } from '@/data/data-store';
 import { VideoExportBar } from '@/timeline/video-export-bar';
 import { EntryBrowser } from '@/entries/entry-browser';
 import { useEmbedParts } from '@/embed/options';
-import { ComputedEditorDialog } from '@/computed/computed-section';
+import { DashboardComputedEntries } from '@/computed/computed-section';
 import { TimelineBar } from '@/timeline/timeline-bar';
-import { useComputedEntries } from '@/dashboards/computed';
 import { type Dashboard, getDashboard, getSidebarRows, useDashboards } from '@/dashboards/dashboards';
 import { expandFolders, folderPath } from '@/dashboards/folders';
 import { isPaneDrag } from '@/panes/drag';
@@ -131,12 +130,6 @@ function DashboardView() {
 		setViewedDashboard(dashboardId);
 		return () => setViewedDashboard(undefined);
 	}, [dashboardId]);
-	// Every shown source calculates the computed entries this dashboard defines
-	const computed = useComputedEntries(dashboardId);
-	useEffect(() => {
-		setDefinedFormulas(computed);
-		return () => setDefinedFormulas(new Map());
-	}, [computed]);
 	useNamePrompt(dashboard?.shared === true);
 	if (index !== -1 && index !== lastIndex) {
 		setLastIndex(index);
@@ -171,7 +164,7 @@ function DashboardView() {
 				</Panel>
 				<DashboardEntryBrowser dashboard={dashboard} />
 			</Group>
-			<ComputedEditorDialog dashboardId={dashboard.id} />
+			<DashboardComputedEntries dashboardId={dashboard.id} />
 		</div>
 	);
 }

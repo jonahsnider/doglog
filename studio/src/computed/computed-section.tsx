@@ -14,7 +14,7 @@ import ChevronRightIcon from 'lucide-react/icons/chevron-right';
 import PlusIcon from 'lucide-react/icons/plus';
 import { useDraggable } from '@dnd-kit/react';
 import { useSelector } from '@tanstack/react-store';
-import { type ComponentProps, Suspense, use } from 'react';
+import { type ComponentProps, Suspense, use, useEffect } from 'react';
 import {
 	computedSectionOpen,
 	type Editor,
@@ -28,7 +28,7 @@ import { useComputedEntries } from '@/dashboards/computed';
 import { addDashboardWidget } from '@/dashboards/add-widget';
 import { DashboardIdContext } from '@/dashboards/panes';
 import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
-import { getVisibleEntry } from '@/data/data-store';
+import { getVisibleEntry, setDefinedFormulas } from '@/data/data-store';
 import { computedMenuItems, entryMenuItems } from '@/entries/entry-menu';
 import { FittedEntryName } from '@/entries/fitted-entry-name';
 import { defaultWidget } from '@/widgets/registry';
@@ -266,11 +266,15 @@ export function ComputedSection() {
 	);
 }
 
-/**
- * The editor for the computed entry being edited. Rendered by the dashboard rather than the entry browser, so the draft
- * isn't lost when the entry browser unmounts, ex. when the window narrows to the phone layout.
- */
-export function ComputedEditorDialog({ dashboardId }: { dashboardId: string }) {
+/** Keep formulas active and the editor mounted even when the entry browser closes. */
+export function DashboardComputedEntries({ dashboardId }: { dashboardId: string }) {
+	// Every shown source calculates the computed entries this dashboard defines
+	const computed = useComputedEntries(dashboardId);
+	useEffect(() => {
+		setDefinedFormulas(computed);
+		return () => setDefinedFormulas(new Map());
+	}, [computed]);
+
 	const edit = useComputedEdit();
 	return (
 		edit && (

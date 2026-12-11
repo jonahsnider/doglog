@@ -4,6 +4,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Group, Panel } from 'react-resizable-panels';
 import { startConnect } from '@/commands/commands';
+import { DashboardComputedEntries } from '@/computed/computed-section';
 import { DashboardPanes } from '@/dashboards/dashboard-panes';
 import { getDashboard, subscribeDashboards } from '@/dashboards/dashboards';
 import { getSource } from '@/data/source';
@@ -54,16 +55,19 @@ function Tuning() {
 	}, []);
 
 	return (
-		<Group orientation="horizontal" {...stylex.props(styles.fill)}>
-			<Panel minSize="7rem" style={{ overflow: 'hidden' }}>
-				<section
-					aria-label="Tuning"
-					{...stylex.props(styles.panes, mobile && styles.mobilePanes, mobile && STUDIO_IOS && styles.iosPanes)}
-				>
-					<DashboardPanes dashboard={dashboard} />
-				</section>
-			</Panel>
-			<EntryBrowser dashboard={dashboard} />
-		</Group>
+		<>
+			<Group orientation="horizontal" {...stylex.props(styles.fill)}>
+				<Panel minSize="7rem" style={{ overflow: 'hidden' }}>
+					<section
+						aria-label="Tuning"
+						{...stylex.props(styles.panes, mobile && styles.mobilePanes, mobile && STUDIO_IOS && styles.iosPanes)}
+					>
+						<DashboardPanes dashboard={dashboard} />
+					</section>
+				</Panel>
+				<EntryBrowser dashboard={dashboard} />
+			</Group>
+			<DashboardComputedEntries dashboardId={dashboard.id} />
+		</>
 	);
 }

@@ -10,6 +10,12 @@ Define the Tuning page, where users change the robot's tunable values while conn
 
 The Tuning page SHALL show a Tuning widget's pane on its left half and other panes on its right half, with the entry browser beside them like on a dashboard. The right half MUST hold one widget, or two stacked vertically. The panes are kept when the user leaves the page or reloads Studio, and SHALL start with an empty Tuning widget and an empty graph. The page MUST NOT be listed with the dashboards.
 
+#### Scenario: Compute an entry on Tuning
+
+- **WHEN** the user adds a computed entry from the entry browser or command palette on Tuning
+- **THEN** the formula editor opens and the saved entry is available to the page's widgets
+- **AND** the formula belongs to Tuning and is active again when the user returns to the page
+
 #### Scenario: First visit
 
 - **WHEN** the user opens the Tuning page for the first time

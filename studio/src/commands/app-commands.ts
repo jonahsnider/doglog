@@ -167,7 +167,7 @@ export const commands = {
 		label: 'New computed entry',
 		icon: SigmaIcon,
 		keywords: ['formula', 'calculated', 'derived'],
-		canRun: (router) => currentDashboard(router) !== undefined,
+		canRun: (router) => paneCommandDashboard(router) !== undefined,
 		run: () => newComputed(),
 	},
 	close: {
