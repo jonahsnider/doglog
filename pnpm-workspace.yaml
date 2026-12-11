@@ -12,7 +12,7 @@ packages:
   - 'studio'
   - 'web'
 catalog:
-  three-mesh-bvh: 0.10.0
+  three-mesh-bvh: 0.10.1
   vite: npm:@voidzero-dev/vite-plus-core@8.4.0
   vite-plus: 1.9.0
 peerDependencyRules:

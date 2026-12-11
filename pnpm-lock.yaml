@@ -184,8 +184,8 @@ settings:
 catalogs:
   default:
     three-mesh-bvh:
-      specifier: 0.10.0
-      version: 0.10.0
+      specifier: 0.10.1
+      version: 0.10.1
     vite:
       specifier: npm:@voidzero-dev/vite-plus-core@8.4.0
       version: 8.4.0
@@ -195,7 +195,7 @@ catalogs:
 
 overrides:
   '@sentry/bundler-plugins>sentry': 4.7.0
-  '@react-three/drei>three-mesh-bvh': 0.10.0
+  '@react-three/drei>three-mesh-bvh': 0.10.1
 
 packageExtensionsChecksum: sha256-OxAKNAr6Las4d5pj+Dw/QVb3MWbKIx3U1a12i1ItCTA=
 
@@ -663,7 +663,7 @@ importers:
         version: 0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c)
       three-mesh-bvh:
         specifier: 'catalog:'
-        version: 0.10.0(@types/three@0.187.0)(three@0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c))
+        version: 0.10.1(@types/three@0.187.0)(three@0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c))
       torph:
         specifier: 0.2.0
         version: 0.2.0(patch_hash=3e4cc50dfd51799d7937b1aebcfcf3dc12efcd4903f624e4120189928ef150b9)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -3871,8 +3871,8 @@ packages:
       react:
         optional: true
 
-  '@maxim_mazurok/gapi.client.androidpublisher-v3@0.5.20261203':
-    resolution: {integrity: sha512-Tt896Yiloa3JNWAgaaxxI3eriHvMmSqZVNtlYrWFFSdzScfVH9kFV0h1inrInviu+n7zhrRgPlyj5IgKLxA2qg==}
+  '@maxim_mazurok/gapi.client.androidpublisher-v3@0.5.20261208':
+    resolution: {integrity: sha512-hQn60IRWyT5NBQt9fZKxY5ULG/MlqguvwKM1x5z6WqD1vVuqnw2pMlkLDAp1JVTohLqkA1ycJtIEytNnhOVNSQ==}
 
   '@maxim_mazurok/gapi.client.discovery-v1@0.7.20200806':
     resolution: {integrity: sha512-riyqpg72xKEGq/J0537prHI8MBKW7EnXrtoOkqWR+MJ+INP5v84GLIIt/NNZn8njtjO7UQyyisCa58YgQXJYGg==}
@@ -11192,8 +11192,8 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
-  three-mesh-bvh@0.10.0:
-    resolution: {integrity: sha512-QHKCD67pgd7YkAcPa4rvuPJjeUm1shFKcFSW8QqnJ0t2uhwi+yyadLpDWI8t0VQsivfFjhVCYvf6rVk9Z0R1gQ==}
+  three-mesh-bvh@0.10.1:
+    resolution: {integrity: sha512-iFaMOwSfUV34x6t5b5rxjfQ/uiobViRUh2xEZhFsNjsFB20mYeNfSSkLgSibysLuxMA0yPXhSrXiTvZNBjKRIw==}
     peerDependencies:
       '@types/three': '*'
       three: '>= 0.159.0'
@@ -15361,7 +15361,7 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
 
-  '@maxim_mazurok/gapi.client.androidpublisher-v3@0.5.20261203':
+  '@maxim_mazurok/gapi.client.androidpublisher-v3@0.5.20261208':
     dependencies:
       '@types/gapi.client': 1.0.8
       '@types/gapi.client.discovery-v1': 0.0.4
@@ -16253,7 +16253,7 @@ snapshots:
       stats.js: 0.17.0
       suspend-react: 0.1.3(react@19.3.1)
       three: 0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c)
-      three-mesh-bvh: 0.10.0(@types/three@0.187.0)(three@0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c))
+      three-mesh-bvh: 0.10.1(@types/three@0.187.0)(three@0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c))
       three-stdlib: 2.36.1(@types/three@0.187.0)(three@0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c))
       troika-three-text: 0.52.5(three@0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c))
       tunnel-rat: 0.1.2(@types/react@19.3.3)(react@19.3.1)
@@ -17281,7 +17281,7 @@ snapshots:
 
   '@types/gapi.client.androidpublisher@3.0.2':
     dependencies:
-      '@maxim_mazurok/gapi.client.androidpublisher-v3': 0.5.20261203
+      '@maxim_mazurok/gapi.client.androidpublisher-v3': 0.5.20261208
 
   '@types/gapi.client.discovery-v1@0.0.4':
     dependencies:
@@ -22615,7 +22615,7 @@ snapshots:
       commander: 2.20.3
       source-map-support: 0.5.21
 
-  three-mesh-bvh@0.10.0(@types/three@0.187.0)(three@0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c)):
+  three-mesh-bvh@0.10.1(@types/three@0.187.0)(three@0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c)):
     dependencies:
       '@types/three': 0.187.0
       three: 0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c)
