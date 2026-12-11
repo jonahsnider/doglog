@@ -1,7 +1,7 @@
 // Field widget math, in field meters with +Y up
 
 import { fieldMargin, type FieldSize } from '@/widgets/field/seasons/season';
-import type { Bounds } from '@/widgets/field/zoom';
+import type { Bounds, Zoom } from '@/widgets/field/zoom';
 
 // Drawings use WPILib's 2026 convention: the origin is the blue alliance wall's right corner, as seen from the blue
 // driver stations, +X points toward red, and +Y points left from the blue driver stations. Each season's field has its
@@ -119,6 +119,31 @@ export function fieldLayout(
 		},
 		area,
 	};
+}
+
+/**
+ * What the 2D view shows: the blue-wall point at the center of its box, and how many meters each pixel spans. The 3D
+ * view looks at the same when switching views, see `@/widgets/field/shared-view`.
+ */
+export type TopView = { center: FieldPoint; metersPerPixel: number };
+
+/** What the 2D view of `field` shows in `box`, with the view box `view` and `zoom`, or `undefined` before it's laid out */
+export function topViewOf(field: FieldView, view: Bounds, zoom: Zoom, box: FieldBox): TopView | undefined {
+	if (box.width === 0 || box.height === 0) {
+		return undefined;
+	}
+	const center = { x: view.x + view.width / 2, y: view.y + view.height / 2 };
+	return {
+		center: field.fromSvg({ x: (center.x - zoom.x) / zoom.scale, y: (center.y - zoom.y) / zoom.scale }),
+		metersPerPixel: view.width / box.width / zoom.scale,
+	};
+}
+
+/** The zoom that has the 2D view of `field` in `box`, with the view box `view`, show `top`, see `topViewOf()` */
+export function zoomShowing(field: FieldView, view: Bounds, box: FieldBox, { center, metersPerPixel }: TopView): Zoom {
+	const scale = view.width / box.width / metersPerPixel;
+	const point = field.toSvg(center);
+	return { scale, x: view.x + view.width / 2 - point.x * scale, y: view.y + view.height / 2 - point.y * scale };
 }
 
 /**

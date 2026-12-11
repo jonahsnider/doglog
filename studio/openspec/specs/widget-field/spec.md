@@ -161,6 +161,22 @@ The field widget SHALL have a View option with "2D" and "3D", which it MUST infe
 - **THEN** `/Drive/Pose` is drawn on the top-down field
 - **AND** `/Robot/Components` is marked "3D only" in the legend
 
+### Requirement: Switching views keeps the view
+
+Switching to 2D SHALL zoom the 2D view to what the 3D camera looks at, as close as the 2D view allows. Switching to 3D after moving the 2D view SHALL point the 3D camera at what the 2D view shows from the direction it last looked from, or at the whole field when the 2D view shows all of it. Like the 3D camera's view, this MUST NOT be saved with the dashboard.
+
+#### Scenario: Zoomed into a corner
+
+- **GIVEN** the user zoomed the 3D camera into the red hub
+- **WHEN** the user switches to 2D
+- **THEN** the 2D view is zoomed in on the red hub
+
+#### Scenario: Panned in 2D
+
+- **GIVEN** the user switched a zoomed-in field to 2D and panned to the trench
+- **WHEN** the user switches back to 3D
+- **THEN** the 3D camera looks at the trench at about the same zoom
+
 ### Requirement: View shortcuts
 
 Pressing `2` or `3` SHALL switch the field widget under the pointer to 2D or 3D, respectively, unless the user is typing in a text field. Pressing the key for the current view MUST leave it unchanged. The keys SHALL appear only in the corresponding view segment's hover tooltip, and MUST be hidden in the phone layout or with a coarse primary pointer.
