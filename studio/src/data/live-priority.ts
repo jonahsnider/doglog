@@ -38,7 +38,7 @@ export function prioritizeLiveTopics(nt: NtClient, prefix = '') {
 	const toServer = (names: Iterable<string>) =>
 		[...names].filter((name) => name.startsWith(`${prefix}/`)).map((name) => name.slice(prefix.length));
 	const announced = new Map<string, string>();
-	const groups = new Map<string, 'Alerts' | 'Mechanism2d'>();
+	const groups = new Map<string, 'Alerts' | 'Mechanism2d' | 'String Chooser'>();
 	let queued = false;
 	let closed = false;
 
@@ -64,6 +64,9 @@ export function prioritizeLiveTopics(nt: NtClient, prefix = '') {
 				}
 			}
 			for (const [name, type] of groups) {
+				if (type === 'String Chooser') {
+					prefixes.add(`${name}/`);
+				}
 				if (type === 'Alerts') {
 					topics.add(`${name}/errors`);
 					topics.add(`${name}/warnings`);
@@ -108,7 +111,7 @@ export function prioritizeLiveTopics(nt: NtClient, prefix = '') {
 				return;
 			}
 			const group = name.slice(0, -'/.type'.length);
-			if (value === 'Alerts' || value === 'Mechanism2d') {
+			if (value === 'Alerts' || value === 'Mechanism2d' || value === 'String Chooser') {
 				if (groups.get(group) !== value) {
 					groups.set(group, value);
 					refresh();

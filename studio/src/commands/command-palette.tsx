@@ -12,6 +12,7 @@ import { commandPaletteOpen, commandPaletteStartPage } from '@/commands/command-
 import { HighlightedText } from '@/components/highlighted-text';
 import { Shortcut } from '@/components/shortcut';
 import { commandItems, dashboardItems, type PaletteItem, recentLogItems, themeItems } from '@/commands/palette-items';
+import { simulatorItems } from '@/simulator/palette-items';
 import { widgetItems } from '@/commands/widget-palette-items';
 import { useDashboards } from '@/dashboards/dashboards';
 import { useRecentLogHandles, useRecentLogs } from '@/data/recent-logs';
@@ -219,6 +220,7 @@ export function CommandPaletteDialog() {
 			...commandList.filter((item) => item.kind === 'Page'),
 			...widgetItems(router, sources, mobile),
 			...commandList.filter((item) => item.kind !== 'Page'),
+			...simulatorItems(router),
 			...themeItems(),
 			...recentLogItems(savedPaths, handles),
 		];

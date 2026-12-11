@@ -3,14 +3,15 @@ import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { ListItem } from '@astryxdesign/core/List';
+import { Card } from '@astryxdesign/core/Card';
+import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
-import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { spacingVars, colorVars, radiusVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { getHotkeyManager } from '@tanstack/react-hotkeys';
 import XIcon from 'lucide-react/icons/x';
 import { useEffect, useState } from 'react';
-import { SettingsGroup } from '@/components/settings-group';
+import { Kbd } from '@/components/shortcut';
 import { toastManager } from '@/components/toast';
 import { reservedKeys } from '@/simulator/inputs';
 import {
@@ -26,13 +27,43 @@ import {
 	unbindKey,
 } from '@/simulator/key-bindings';
 import { type AssignedController, updateSimulatorSettings } from '@/simulator/settings';
+import { bindingMarker } from './markers.stylex';
 
 const styles = stylex.create({
 	groups: {
 		display: 'grid',
-		gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+		gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, max(30%, 11rem)), 1fr))',
 		gap: spacingVars['--spacing-3'],
 		alignItems: 'start',
+	},
+	heading: { paddingInline: spacingVars['--spacing-1'] },
+	row: { display: 'flex', alignItems: 'center' },
+	binding: {
+		display: 'flex',
+		flexGrow: 1,
+		flexWrap: 'wrap',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+		gap: spacingVars['--spacing-1'],
+		paddingInline: spacingVars['--spacing-1'],
+		minHeight: '1.75rem',
+		borderRadius: radiusVars['--radius-inner'],
+		backgroundColor: { default: 'transparent', ':hover': colorVars['--color-overlay-hover'] },
+		fontSize: typeScaleVars['--text-supporting-size'],
+		textAlign: 'start',
+		cursor: 'pointer',
+	},
+	unbind: {
+		width: '1.75rem',
+		flexShrink: 0,
+		opacity: {
+			default: 1,
+			'@media (hover: hover)': {
+				default: 0,
+				[stylex.when.ancestor(':hover', bindingMarker)]: 1,
+				[stylex.when.ancestor(':focus-within', bindingMarker)]: 1,
+			},
+		},
 	},
 });
 
@@ -65,52 +96,62 @@ function BindingRow({
 		buttonLabel = keyName(keyCode);
 	}
 	return (
-		<ListItem
-			label={label}
-			endContent={
-				<HStack gap={1} vAlign="center">
-					<Button
-						size="sm"
-						variant={listening ? 'primary' : 'secondary'}
-						label={buttonLabel}
-						aria-label={`${controlNames[binding.control]}: ${buttonLabel}`}
-						onClick={() => setListening(true)}
-						onBlur={() => setListening(false)}
-						onKeyDown={(event: React.KeyboardEvent) => {
-							if (!listening || event.code === 'Tab') {
-								// Tab moves focus, which stops listening
-								return;
-							}
-							event.preventDefault();
-							event.stopPropagation();
-							if (event.code === 'Escape') {
-								setListening(false);
-								return;
-							}
-							if (reservedKeys.has(event.code) || event.repeat) {
-								return;
-							}
-							const result = bindKey(controllers, binding, event.code);
-							setControllers(result.controllers);
-							setListening(false);
-							if (result.taken !== undefined) {
-								toastManager.add({
-									title: `Moved ${keyName(event.code)} from ${bindingName(result.taken)}`,
-								});
-							}
-						}}
-					/>
+		<div {...stylex.props(styles.row, bindingMarker)}>
+			<button
+				type="button"
+				{...stylex.props(styles.binding)}
+				aria-label={`${controlNames[binding.control]}: ${buttonLabel}`}
+				data-binding-key={listening || undefined}
+				onClick={(event) => {
+					event.currentTarget.focus();
+					setListening(true);
+				}}
+				onBlur={() => setListening(false)}
+				onKeyDown={(event: React.KeyboardEvent) => {
+					if (!listening || event.code === 'Tab') {
+						// Tab moves focus, which stops listening
+						return;
+					}
+					event.preventDefault();
+					event.stopPropagation();
+					if (event.code === 'Escape') {
+						setListening(false);
+						return;
+					}
+					if (reservedKeys.has(event.code) || event.repeat) {
+						return;
+					}
+					const result = bindKey(controllers, binding, event.code);
+					setControllers(result.controllers);
+					setListening(false);
+					if (result.taken !== undefined) {
+						toastManager.add({
+							title: `Moved ${keyName(event.code)} from ${bindingName(result.taken)}`,
+						});
+					}
+				}}
+			>
+				<span>{label}</span>
+				{listening || keyCode !== undefined ? (
+					<Kbd>{buttonLabel}</Kbd>
+				) : (
+					<Text type="supporting" color="secondary">
+						—
+					</Text>
+				)}
+			</button>
+			<div {...stylex.props(styles.unbind)}>
+				{keyCode !== undefined && (
 					<IconButton
 						size="sm"
 						variant="ghost"
 						label={`Unbind ${controlNames[binding.control]}`}
-						icon={<XIcon />}
-						isDisabled={keyCode === undefined}
+						icon={<XIcon size={14} />}
 						onClick={() => setControllers(unbindKey(controllers, binding))}
 					/>
-				</HStack>
-			}
-		/>
+				)}
+			</div>
+		</div>
 	);
 }
 
@@ -146,7 +187,11 @@ function confirmText(
 export function KeyBindings({
 	controller,
 	controllers,
+	ports,
+	onPortChange,
 }: {
+	ports: number[];
+	onPortChange: (port: number) => void;
 	controller: Extract<AssignedController, { type: 'keyboard' }>;
 	controllers: AssignedController[];
 }) {
@@ -154,10 +199,31 @@ export function KeyBindings({
 	const text = confirm === undefined ? undefined : confirmText(controllers, confirm);
 	return (
 		<VStack gap={2}>
-			<HStack gap={2} vAlign="center" wrap="wrap">
-				<Text type="label" weight="semibold">
-					Port {controller.port} keys
-				</Text>
+			<HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+				<HStack gap={2} vAlign="center">
+					<Text type="label" weight="semibold">
+						Key bindings
+					</Text>
+					{ports.length > 1 ? (
+						<Selector
+							label="Keyboard"
+							isLabelHidden
+							size="sm"
+							width={108}
+							value={String(controller.port)}
+							options={ports.map((port) => ({ label: `Port ${port}`, value: String(port) }))}
+							onChange={(value) => {
+								if (value !== null) {
+									onPortChange(Number(value));
+								}
+							}}
+						/>
+					) : (
+						<Text type="supporting" color="secondary">
+							Port {controller.port}
+						</Text>
+					)}
+				</HStack>
 				<HStack gap={1}>
 					<Button
 						size="sm"
@@ -172,21 +238,26 @@ export function KeyBindings({
 					/>
 				</HStack>
 			</HStack>
-			<div {...stylex.props(styles.groups)}>
-				{controlGroups.map((group) => (
-					<SettingsGroup key={group.title} title={group.title}>
-						{group.controls.map(([control, label]) => (
-							<BindingRow
-								key={control}
-								binding={{ port: controller.port, control }}
-								label={label}
-								keyCode={controller.bindings[control]}
-								controllers={controllers}
-							/>
-						))}
-					</SettingsGroup>
-				))}
-			</div>
+			<Card variant="muted" padding={3} width="100%">
+				<div {...stylex.props(styles.groups)}>
+					{controlGroups.map((group) => (
+						<VStack gap={0} key={group.title}>
+							<Text type="supporting" weight="semibold" color="secondary" xstyle={styles.heading}>
+								{group.title}
+							</Text>
+							{group.controls.map(([control, label]) => (
+								<BindingRow
+									key={control}
+									binding={{ port: controller.port, control }}
+									label={label}
+									keyCode={controller.bindings[control]}
+									controllers={controllers}
+								/>
+							))}
+						</VStack>
+					))}
+				</div>
+			</Card>
 			{confirm !== undefined && text !== undefined && (
 				<AlertDialog
 					isOpen

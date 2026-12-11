@@ -3,6 +3,7 @@ import { getEntryKind, protobufMessage } from '@doglog/dashboards/data/entry-kin
 import { ProtobufRegistry } from 'wpilib-protobuf';
 import { StructRegistry } from 'wpilib-struct';
 import { clearCameraStreams, updateCameraStreams } from '@/data/camera-streams';
+import { clearStringChoosers, updateStringChoosers } from '@/data/string-choosers';
 import type { DataSet } from '@/data/data-set';
 import { type Entry, liveTime, parseMetadata } from '@/data/data-store';
 import { setLiveConnection } from '@/data/live-connection';
@@ -176,6 +177,7 @@ export function connectLive(
 			const droppedAt = Math.max(connectedAt, newestValueAt, liveTime() - idleTimeout);
 			if (!systemcore) {
 				clearCameraStreams();
+				clearStringChoosers();
 				data.disconnect(droppedAt);
 			}
 			recording.record({ type: 'status', status: 'reconnecting', liveTime: droppedAt, server });
@@ -206,6 +208,7 @@ export function connectLive(
 				priority.unannounce(localName(name));
 				if (!closed && !systemcore) {
 					updateCameraStreams(name, undefined);
+					updateStringChoosers(name, undefined);
 				}
 			},
 			properties: (topicName, update) => {
@@ -230,6 +233,9 @@ export function connectLive(
 				const name = localName(topicName);
 				if (closed || isStudioEntry(name)) {
 					return;
+				}
+				if (!systemcore && (type === 'string[]' || type === 'string')) {
+					updateStringChoosers(topicName, value);
 				}
 				if (type === 'string[]' && !systemcore) {
 					updateCameraStreams(topicName, value);
@@ -294,6 +300,7 @@ export function connectLive(
 		if (!systemcore) {
 			setLiveConnection(undefined);
 			clearCameraStreams();
+			clearStringChoosers();
 			if (connected) {
 				data.disconnect(liveTime());
 			}

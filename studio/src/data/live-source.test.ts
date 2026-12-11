@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vite-plus/test';
 import { DataLogWriter, isDataRecord, parseDataLog } from 'wpilog-parser';
 import { createDashboard, deleteDashboard, updateDashboard } from '@/dashboards/dashboards';
 import { DataSet } from '@/data/data-set';
+import { stringChoosers } from '@/data/string-choosers';
 import { connectLive } from '@/data/live-source';
 import { parseLog } from '@/data/log-reader';
 import { Recorder, type RecordingEvent } from '@/data/recorder';
@@ -252,4 +253,24 @@ test("Systemcore's own server is read under /Systemcore, and the session is disc
 	expect(data.gaps).toHaveLength(1);
 	expect(data.gaps[0]!.start).toBe(data.start);
 	expect(data.disconnectedTimes()).toEqual(data.gaps);
+});
+
+test('a live chooser follows robot confirmation and disappears with its table', async ({ onTestFinished }) => {
+	const { nt, subscriptions } = fakeNt();
+	const disconnect = connectLive(nt, new DataSet(() => {}), new Recorder(new DataLogWriter(), 'localhost'), () => {});
+	onTestFinished(disconnect);
+	await Promise.resolve();
+	const { listener } = subscriptions.get('/')!;
+	const path = '/SmartDashboard/Autos/SelectedAuto';
+	listener.value?.(`${path}/options`, 'string[]', ['Idle', 'Left'], 1);
+	listener.value?.(`${path}/default`, 'string', 'Idle', 2);
+	expect(stringChoosers.get()).toEqual([]);
+	listener.value?.(`${path}/.type`, 'string', 'String Chooser', 3);
+	expect(stringChoosers.get()).toEqual([{ path, options: ['Idle', 'Left'], value: 'Idle' }]);
+	listener.value?.(`${path}/selected`, 'string', 'Left', 4);
+	expect(stringChoosers.get()[0]?.value).toBe('Idle');
+	listener.value?.(`${path}/active`, 'string', 'Left', 5);
+	expect(stringChoosers.get()[0]?.value).toBe('Left');
+	listener.unannounce?.(`${path}/.type`);
+	expect(stringChoosers.get()).toEqual([]);
 });

@@ -1,5 +1,6 @@
 // The inputs of the controllers assigned to the simulator's ports: keyboard controllers' held keys and gamepads, see the
 // simulator-controls spec
+import { createAtom } from '@tanstack/store';
 import { gamepadState, keyboardState, releasedState } from '@/simulator/inputs';
 import {
 	type AssignedController,
@@ -11,11 +12,11 @@ import type { ControllerState } from '@/widgets/controller/data';
 
 /** `KeyboardEvent.code`s held while the keyboard drives, see `setKeyboardDriving()` */
 const heldKeys = new Set<string>();
-let keyboardDriving = false;
+export const keyboardDriving = createAtom(false);
 
-/** Whether the keyboard drives the robot, set by the controls card while it has focus */
+/** Whether the keyboard drives the robot, shared by all ports with keyboard bindings */
 export function setKeyboardDriving(driving: boolean): void {
-	keyboardDriving = driving;
+	keyboardDriving.set(driving);
 	if (!driving) {
 		heldKeys.clear();
 	}
@@ -44,7 +45,7 @@ function controllerInput(
 	enabled: boolean,
 ): ControllerState | undefined {
 	if (controller.type === 'keyboard') {
-		return keyboardState(controller.bindings, keyboardDriving && enabled ? heldKeys : new Set());
+		return keyboardState(controller.bindings, keyboardDriving.get() && enabled ? heldKeys : new Set());
 	}
 	const pad = pads.find((gamepad) => gamepad.id === controller.name);
 	if (pad === undefined) {

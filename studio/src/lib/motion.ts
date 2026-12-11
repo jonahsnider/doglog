@@ -1,8 +1,8 @@
 import { resolveThemeTokens } from '@astryxdesign/core/theme/tokens';
 import { useSelector } from '@tanstack/react-store';
 import { team581Theme } from '@team581/astryx-theme/themes/team581';
-// oxlint-disable-next-line eslint/no-restricted-imports -- This module implements useMotionTransition().
-import { type Transition, useReducedMotion } from 'motion/react';
+import type { Transition } from 'motion/react';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { settingsStore } from '@/settings';
 
 // Motion tokens are the same in light and dark
@@ -46,7 +46,8 @@ export function reducesMotion(): boolean {
 
 /** A motion transition that's instant when the system or the reduce motion setting asks to reduce motion */
 export function useMotionTransition(transition: Transition): Transition {
-	const systemReducesMotion = useReducedMotion() ?? false;
+	// Motion samples the system setting on mount. Keep mounted sections in sync with changes too.
+	const systemReducesMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 	const settingReducesMotion = useSelector(settingsStore, (settings) => settings.reduceMotion);
 	return systemReducesMotion || settingReducesMotion ? { duration: 0 } : transition;
 }

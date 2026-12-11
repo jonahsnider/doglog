@@ -17,7 +17,7 @@ import {
 	type SimulatorView,
 	unknownReport,
 } from '@/simulator/driver-station';
-import { gamepads, readControllers, releaseKeys } from '@/simulator/controllers';
+import { gamepads, readControllers, releaseKeys, setKeyboardDriving } from '@/simulator/controllers';
 import { joystickData, type JoystickData, unplugged } from '@/simulator/inputs';
 import {
 	ports,
@@ -87,7 +87,11 @@ function view(now = Date.now()): SimulatorView {
 /** Update `simulatorStore` when what it shows changed, it's checked every 20 ms */
 function publish(now?: number): void {
 	const next = view(now);
-	if (JSON.stringify(next) !== JSON.stringify(simulatorStore.get())) {
+	const previous = simulatorStore.get();
+	if (previous.status !== next.status || previous.robot.enabled !== next.robot.enabled) {
+		setKeyboardDriving(next.status === 'connected' && next.robot.enabled);
+	}
+	if (JSON.stringify(next) !== JSON.stringify(previous)) {
 		simulatorStore.set(next);
 	}
 }
@@ -116,7 +120,7 @@ function tick(): void {
 		robot = running(fullRequest(settings), practiceTimings(settings), now);
 	}
 	const mapping = version() === 2027 ? 'sdl' : 'ni';
-	const sent = readControllers(settings, requested.enabled);
+	const sent = readControllers(settings, robot.enabled);
 	sendState(
 		(port) => {
 			const input = sent.get(port);

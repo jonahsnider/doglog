@@ -5,9 +5,11 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { ListItem } from '@astryxdesign/core/List';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { Text } from '@astryxdesign/core/Text';
+import { spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import * as stylex from '@stylexjs/stylex';
 import Gamepad2Icon from 'lucide-react/icons/gamepad-2';
 import KeyboardIcon from 'lucide-react/icons/keyboard';
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { AppActionMenu, MenuEntries, type MenuEntry } from '@/components/app-context-menu';
 import { SettingsGroup } from '@/components/settings-group';
 import { UtilityPageSection } from '@/components/utility-page';
@@ -27,6 +29,13 @@ import {
 import { currentSeason } from '@/widgets/field/seasons';
 
 const iconSize = 20;
+
+const styles = stylex.create({
+	// Match the field label and gap so validation messages grow below the controls.
+	reset: {
+		marginTop: `calc(${typeScaleVars['--text-label-size']} * ${typeScaleVars['--text-label-leading']} + ${spacingVars['--spacing-1']})`,
+	},
+});
 
 function setControllers(controllers: AssignedController[]): void {
 	updateSimulatorSettings({ controllers });
@@ -67,11 +76,12 @@ function PracticeTimings({ settings }: { settings: SimulatorSettings }) {
 	);
 	return (
 		<VStack gap={1.5}>
-			<HStack gap={2} vAlign="end" wrap="wrap">
+			<HStack gap={2} vAlign="start" wrap="wrap">
 				{field('auto', 'Auto')}
 				{field('delay', 'Delay')}
 				{field('teleop', 'Teleop')}
 				<Button
+					xstyle={styles.reset}
 					label="Reset"
 					isDisabled={!edited}
 					onClick={() => updateSimulatorSettings({ practice: { auto: null, delay: null, teleop: null } })}
@@ -86,7 +96,15 @@ function PracticeTimings({ settings }: { settings: SimulatorSettings }) {
 	);
 }
 
-function AddController({ controllers, connected }: { controllers: AssignedController[]; connected: string[] }) {
+function AddController({
+	controllers,
+	connected,
+	onAddKeyboard,
+}: {
+	controllers: AssignedController[];
+	connected: string[];
+	onAddKeyboard: (port: number) => void;
+}) {
 	const port = freePort(controllers);
 	const unassigned = connected.filter(
 		(name) => !controllers.some((controller) => controller.type === 'gamepad' && controller.name === name),
@@ -96,7 +114,13 @@ function AddController({ controllers, connected }: { controllers: AssignedContro
 		port === undefined
 			? []
 			: [
-					{ label: 'Keyboard', onSelect: () => add(newKeyboard(port)) },
+					{
+						label: 'Keyboard',
+						onSelect: () => {
+							add(newKeyboard(port));
+							onAddKeyboard(port);
+						},
+					},
 					...unassigned.map((name) => ({ label: name, onSelect: () => add({ type: 'gamepad', port, name }) })),
 				];
 	return (
@@ -153,7 +177,10 @@ export function SimulatorSettingsSection() {
 	const settings = useSimulatorSettings();
 	const connected = useSyncExternalStore(subscribeGamepads, connectedGamepads);
 	const pluggedIn = new Set(connected);
+	const [keyboardPort, setKeyboardPort] = useState<number>();
 	const controllers = settings.controllers.toSorted((a, b) => a.port - b.port);
+	const keyboards = controllers.filter((controller) => controller.type === 'keyboard');
+	const keyboard = keyboards.find((controller) => controller.port === keyboardPort) ?? keyboards[0];
 
 	return (
 		<UtilityPageSection
@@ -174,14 +201,19 @@ export function SimulatorSettingsSection() {
 				<ListItem
 					label="Add a controller"
 					description="Gamepads are added when you first press a button"
-					endContent={<AddController controllers={settings.controllers} connected={connected} />}
+					endContent={
+						<AddController controllers={settings.controllers} connected={connected} onAddKeyboard={setKeyboardPort} />
+					}
 				/>
 			</SettingsGroup>
-			{controllers.map(
-				(controller) =>
-					controller.type === 'keyboard' && (
-						<KeyBindings key={controller.port} controller={controller} controllers={settings.controllers} />
-					),
+			{keyboard && (
+				<KeyBindings
+					key={keyboard.port}
+					controller={keyboard}
+					controllers={settings.controllers}
+					ports={keyboards.map(({ port }) => port)}
+					onPortChange={setKeyboardPort}
+				/>
 			)}
 		</UtilityPageSection>
 	);

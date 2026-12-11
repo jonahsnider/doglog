@@ -23,7 +23,7 @@ Studio SHALL offer simulator controls only while the live session is connected t
 
 ### Requirement: Controls card
 
-While the live session is connected to the simulator, the source list SHALL show a card right below the live session's row with the robot's state (Enabled or Disabled, and its mode), the modes, Enable and Disable buttons, the alliance station, the game data, and one chip per assigned controller with its port and name. Clicking, tapping, or pressing Enter on the live session's row MUST still hide or show the source, as for any source.
+While the live session is connected to the simulator, the source list SHALL show a card right below the live session's row with a mode dropdown in the header, one full-width button to enable or disable the robot, the alliance station, the game data, and a keyboard switch when assigned, and a port menu for each controller. Clicking, tapping, or pressing Enter on the live session's row MUST still hide or show the source, as for any source.
 
 #### Scenario: Change the alliance station while connected
 
@@ -33,7 +33,7 @@ While the live session is connected to the simulator, the source list SHALL show
 
 ### Requirement: Collapse the card
 
-The card's header SHALL have a chevron that collapses the card to one line showing whether the robot is enabled and its mode, and expands it again. Studio MUST remember whether the card is collapsed on this device.
+The card's header SHALL show a chevron only when there are controls or troubleshooting instructions to expand. Collapsing connected controls MUST show the robot's enabled state and mode on one line. Studio MUST remember whether the card is collapsed on this device.
 
 #### Scenario: Collapsed card
 
@@ -71,6 +71,7 @@ Studio SHALL connect the controls to the simulator's WebSocket server at `localh
 - **GIVEN** Studio is controlling the simulator
 - **WHEN** the user chooses Disconnect controls
 - **THEN** another program can connect to the simulator's WebSocket server
+- **AND** the card shows the disconnected status and menu without a chevron
 - **AND** Studio keeps showing the simulator's live data
 
 ### Requirement: Stay disconnected
@@ -101,8 +102,8 @@ When the controls connect, the card SHALL show whether the robot is enabled and 
 
 - **GIVEN** a Studio window crashed while the robot was enabled in Auto
 - **WHEN** Studio connects the controls again
-- **THEN** the card shows Enabled and Auto
-- **AND** the user can press Disable
+- **THEN** the mode dropdown shows Auto and the button says Disable
+- **AND** pressing Disable disables the robot
 
 ### Requirement: Another client has the simulator
 
@@ -139,13 +140,55 @@ While the controls are connected, Studio SHALL send the robot's enabled state, m
 
 ### Requirement: Enable and disable
 
-The card SHALL offer Enable and Disable buttons. Pressing Enter while focus is in the card MUST disable the robot, like the Driver Station. While the controls are connected, the command palette MUST offer Enable robot and Disable robot. Studio MUST NOT offer an emergency stop.
+The expanded card SHALL show the available action, Enable or Disable, without repeating the mode and state in a summary. The button MUST show an Enter hint. With the button or expanded card itself focused, Enter MUST toggle the action once per press. While connected, the command palette MUST offer Enable robot and Disable robot. Studio MUST NOT offer an emergency stop.
+
+#### Scenario: Select a mode with the keyboard
+
+- **GIVEN** the mode dropdown is open
+- **WHEN** the user highlights Auto and presses Enter
+- **THEN** the dropdown closes and the mode changes to Auto
+
+#### Scenario: Hold Enter
+
+- **GIVEN** the robot is disabled and the Enable button has focus
+- **WHEN** the user holds Enter
+- **THEN** the robot enables and stays enabled until the next press
 
 #### Scenario: Disable with Enter
 
-- **GIVEN** the robot is enabled and focus is in the card
+- **GIVEN** the robot is enabled and the expanded card itself has focus
 - **WHEN** the user presses Enter
 - **THEN** the robot is disabled
+
+### Requirement: Simulator commands
+
+The command palette SHALL offer simulator settings, Stop simulator while Studio runs a project, and Connect or Disconnect simulator controls during a live simulator session. When controls are connected it MUST offer the simulator's modes and, while the robot is enabled with a keyboard assigned, a command to turn keyboard driving on or off.
+
+#### Scenario: Switch modes
+
+- **GIVEN** an enabled simulator in Teleop
+- **WHEN** the user chooses Auto in the command palette
+- **THEN** the simulator switches to Auto and disables
+
+### Requirement: Autonomous commands
+
+While connected and disabled in Auto or Practice, the command palette SHALL offer Select autonomous routine when the card has choices. It MUST mark the current choice and distinguish multiple selectors by name. Choosing a routine MUST have the same effect as selecting it on the card.
+
+#### Scenario: Search for a routine
+
+- **GIVEN** the disabled simulator in Auto offers Left and Right
+- **WHEN** the user searches for Left and selects it
+- **THEN** Studio sends Left to the chooser
+
+### Requirement: Mode shortcuts
+
+The mode dropdown SHALL show and accept T for Teleop, A for Auto, U for Test or Utility, and P for Practice or M for Match. These keys MUST select a mode only while the picker has focus. Selecting the current mode MUST leave the robot's enabled state unchanged.
+
+#### Scenario: Select Test
+
+- **GIVEN** the 2026 mode dropdown is open
+- **WHEN** the user presses U
+- **THEN** the dropdown closes with Test selected
 
 ### Requirement: Simulator version
 
@@ -185,9 +228,20 @@ Studio SHALL remember the OpMode picked for each mode on this device, and pick t
 - **WHEN** the user picks Auto, then Teleop
 - **THEN** the OpMode picker shows "Drive"
 
+### Requirement: Autonomous selection
+
+In Auto and Practice (Match in 2027), the card SHALL show each live NetworkTables String Chooser with options. While disabled, choosing an option MUST send its name to the table's `selected` topic. The card MUST show the robot's `active` option, or its default when no active option matches.
+
+#### Scenario: Choose a routine before enabling
+
+- **GIVEN** a disabled simulator in Auto with a chooser offering Idle and Left
+- **WHEN** the user picks Left and the robot reports Left as active
+- **THEN** the card shows Left and keeps the robot disabled
+- **AND** enabling locks the selection until the robot is disabled again
+
 ### Requirement: Practice matches
 
-In Practice (Match in WPILib 2027), Enable SHALL run a practice match: auto, then a delay with the robot disabled, then teleop, ending disabled. The card MUST show the match's phase and the time left in it. Robot code MUST see the match time counting down the current phase's time left during the match, and -1 otherwise, like the Driver Station. Disable MUST stop the match, and the next Enable MUST start it again from auto.
+In Practice (Match in 2027), the button SHALL switch between Start match and Stop match, including during the disabled delay between auto and teleop. The card MUST show the robot's state, phase and time left. Robot code MUST see the match time counting down the current phase's time left during the match, and -1 otherwise, like the Driver Station. Stop match MUST disable the robot and end the match. The next match MUST start again from auto.
 
 #### Scenario: 2026 practice match
 
@@ -201,7 +255,7 @@ In Practice (Match in WPILib 2027), Enable SHALL run a practice match: auto, the
 #### Scenario: Stop a practice match
 
 - **GIVEN** a practice match is in teleop
-- **WHEN** the user presses Disable, then Enable
+- **WHEN** the user presses Stop match, then Start match
 - **THEN** the match starts again from auto
 
 ### Requirement: Practice timings
@@ -226,13 +280,23 @@ The card SHALL offer the alliance station, Red 1 to Blue 3 and Red 1 by default,
 
 ### Requirement: Assigned controllers
 
-Studio SHALL assign controllers, each a keyboard controller or a gamepad, to the Driver Station's 6 ports, 0 to 5, leaving gaps where the user wants them. Studio MUST start with one keyboard controller on port 0. Each controller chip in the card MUST open a menu that moves it to a port without a controller, or removes it.
+Studio SHALL assign controllers, each a keyboard controller or a gamepad, to the Driver Station's 6 ports, 0 to 5, leaving gaps where the user wants them. Studio MUST start with one keyboard controller on port 0. Each controller's menu in the card and Settings MUST show its current port checked, offer each free port as a move destination, and allow removing the controller.
 
 #### Scenario: Driver and operator
 
 - **GIVEN** a keyboard controller on port 0 and a gamepad on port 1
 - **WHEN** the user moves the gamepad to port 2 from its chip
 - **THEN** robot code sees the gamepad on port 2 and nothing on port 1
+
+### Requirement: No controllers assigned
+
+With no controllers assigned, the card SHALL offer Add keyboard and explain that pressing a button on a connected gamepad assigns it.
+
+#### Scenario: Restore keyboard driving
+
+- **GIVEN** the user removed the last controller
+- **WHEN** the user clicks Add keyboard in the card
+- **THEN** port 0 has a keyboard with the default bindings
 
 ### Requirement: Gamepads
 
@@ -248,7 +312,7 @@ Gamepads SHALL drive the robot as Xbox controllers, using the browser's standard
 
 ### Requirement: Keyboard controllers
 
-A keyboard controller SHALL act as an Xbox controller driven by keys, and any number of ports MAY have one, each with its own key bindings. The keyboard controller Studio starts with MUST use the default key layout, and keyboard controllers added later MUST start with no keys bound. A key MUST drive only one control across all keyboard controllers.
+A keyboard controller SHALL act as an Xbox controller driven by keys, and any number of ports MAY have one, each with its own key bindings. The initial keyboard and one restored from the empty card MUST use the default key layout. Keyboards added in Settings MUST start with no keys bound. A key MUST drive only one control across all keyboard controllers.
 
 #### Scenario: Press buttons on two controllers
 
@@ -294,21 +358,31 @@ The default key layout SHALL press buttons the way FRC driving simulators common
 
 ### Requirement: When the keyboard drives
 
-Keyboard controllers SHALL drive the robot only while focus is in the card, outside the game data field, and the robot is enabled. While they do, Studio's shortcuts MUST be paused (see the keyboard-shortcuts spec) and the card MUST say the keyboard is driving. Esc MUST move focus out of the card. Studio MUST release every key when focus leaves the card or the window, and every gamepad input when focus leaves the window, without disabling the robot.
+The Keyboard switch SHALL turn on when the robot enables and off when it disables. While enabled, users MUST be able to switch all keyboard ports off or on without affecting the robot or gamepads. Esc MUST turn keyboard driving off. While driving, Studio MUST pause shortcuts except the command palette shortcut and send bound keys even after the user clicks a dashboard. Text fields, selectors, dialogs, menus and key binding capture MUST keep their own input.
 
-#### Scenario: Space doesn't pause playback
+#### Scenario: Drive in Teleop
 
-- **GIVEN** the robot is enabled and focus is in the card
-- **WHEN** the user presses Space
-- **THEN** robot code sees the right stick clicked
-- **AND** playback doesn't toggle
+- **GIVEN** a keyboard controller and a disabled robot in Teleop
+- **WHEN** the user clicks Enable, holds W and clicks a graph
+- **THEN** the left stick stays forward until the user releases W
+- **AND** Space clicks the right stick without pausing playback
 
-#### Scenario: Click away while driving
+#### Scenario: Turn the keyboard off for one run
 
 - **GIVEN** the user is holding W while driving
-- **WHEN** the user clicks a graph
-- **THEN** robot code sees the left stick centered
-- **AND** the robot stays enabled, and a gamepad can keep driving it
+- **WHEN** the user turns off Keyboard
+- **THEN** the left stick centers and the robot stays enabled
+- **AND** the keyboard stays off until the user turns it on or disables and re-enables the robot
+
+### Requirement: Release held controls
+
+Studio SHALL release held keys when the window loses focus or the user starts editing, and gamepads when the window loses focus. Repeated keydown events MUST NOT reactivate released keys.
+
+#### Scenario: Return to the window
+
+- **GIVEN** the user held W and switched windows
+- **WHEN** the user returns while W is still repeating
+- **THEN** the stick stays centered until a fresh press
 
 ### Requirement: Keyboard axes
 
@@ -328,6 +402,17 @@ Settings' Simulator section SHALL list only assigned controllers, one row each w
 - **WHEN** the user opens Settings for the first time
 - **THEN** the Simulator section lists one controller, Keyboard on port 0
 
+### Requirement: Keyboard selection in Settings
+
+Settings SHALL show bindings for one keyboard at a time, with a port selector when there are multiple keyboards. Adding a keyboard MUST select it for editing.
+
+#### Scenario: Configure a second keyboard
+
+- **GIVEN** the user is editing keys on port 0
+- **WHEN** the user adds a keyboard on port 1
+- **THEN** only port 1's bindings are shown
+- **AND** selecting port 0 shows its bindings again
+
 ### Requirement: Key bindings in Settings
 
 Each keyboard controller in Settings SHALL list its controls in groups: the left and right stick, each with four directions and its click, the triggers and bumpers, the face buttons, the D-pad, and Back and Start. Clicking a control and pressing a key MUST bind that key to it, replacing its key, and Esc MUST cancel. Each control MUST have a button to unbind it. Binding a key another control uses MUST move it, saying which control and controller it was taken from.
@@ -341,7 +426,7 @@ Each keyboard controller in Settings SHALL list its controls in groups: the left
 
 ### Requirement: Reserved keys
 
-Esc, Enter, and Tab SHALL NOT be bound to a control, since they leave the card, disable the robot, and move focus.
+Esc, Enter, and Tab SHALL NOT be bound to a control, since they release keyboard control, control the robot, and move focus.
 
 #### Scenario: Press Tab while binding
 

@@ -21,10 +21,12 @@ const controllerSchema = z.discriminatedUnion('type', [
 
 export type AssignedController = z.infer<typeof controllerSchema>;
 
+export const defaultKeyboard: AssignedController = { type: 'keyboard', port: 0, bindings: defaultBindings };
+
 const timingSchema = z.number().min(0).max(600).nullable().catch(null);
 
 const simulatorSettingsSchema = z.object({
-	controllers: z.array(controllerSchema).catch([{ type: 'keyboard', port: 0, bindings: defaultBindings }]),
+	controllers: z.array(controllerSchema).catch([defaultKeyboard]),
 	station: z.enum(stations).catch('red1'),
 	gameData: z.string().catch(''),
 	/** Practice timings the user changed, `null` to follow the current season */
@@ -96,11 +98,18 @@ export function controllerMenu(
 ): MenuEntry[] {
 	return [
 		...ports
-			.filter((port) => !controllers.some((other) => other.port === port))
+			.filter((port) => port === controller.port || !controllers.some((other) => other.port === port))
 			.map((port) => ({
-				label: `Move to port ${port}`,
-				onSelect: () =>
-					updateControllers((all) => all.map((other) => (other.port === controller.port ? { ...other, port } : other))),
+				label: `Port ${port}`,
+				checked: port === controller.port,
+				closeOnClick: true,
+				onCheckedChange: (checked: boolean) => {
+					if (checked) {
+						updateControllers((all) =>
+							all.map((other) => (other.port === controller.port ? { ...other, port } : other)),
+						);
+					}
+				},
 			})),
 		'separator',
 		{

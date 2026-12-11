@@ -37,6 +37,7 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sideb
 import { SourceIcon } from '@/sidebar/source-icon';
 import { SourceOffset } from '@/sidebar/source-offset';
 import { MoreRunLogs } from '@/sidebar/more-run-logs';
+import { useKeyboardDriving } from '@/simulator/keyboard-driving';
 import { simulatorStore } from '@/simulator/connection';
 import { SimulatorControlsCard } from '@/simulator/controls-card';
 import { SourceLabels, SourceRow } from '@/sidebar/source-row';
@@ -149,6 +150,7 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 	// Offered while the live session is connected to the simulator, never in the phone layout, see the simulator-controls spec
 	const simulatorControls = useSelector(simulatorStore, ({ status }) => status !== 'off') && !isMobile;
 	const robotEnabled = useSelector(simulatorStore, (view) => view.status === 'connected' && view.robot.enabled);
+	useKeyboardDriving(simulatorControls && robotEnabled);
 	const connect = useConnectTarget();
 	const openRecent = useOpenRecentEntry();
 	const moveTo = useMoveToEntry();

@@ -378,7 +378,7 @@ The close dashboard shortcut SHALL close the current dashboard the same way as a
 
 ### Requirement: Shortcuts while driving the simulator
 
-While a keyboard controller drives the simulator (see the simulator-controls spec's [when the keyboard drives](../simulator-controls/spec.md#requirement-when-the-keyboard-drives)), Studio's shortcuts SHALL NOT trigger, so every key can drive the robot. While focus is in the simulator controls card, Enter MUST disable the robot. The command palette MUST offer Enable robot and Disable robot while Studio controls the simulator.
+While [driving with the keyboard](../simulator-controls/spec.md#requirement-when-the-keyboard-drives), only the command palette shortcut SHALL remain active among Studio's global shortcuts. While driving, Enter MUST disable the robot outside editors, selectors and menus. With focus on the expanded card itself or its main button, Enter MUST toggle the robot. The command palette MUST offer Enable robot and Disable robot while Studio controls the simulator.
 
 #### Scenario: Drive with the arrow keys bound
 

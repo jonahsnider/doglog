@@ -1,28 +1,41 @@
 // The simulator controls card below the live session's row, see the simulator-controls spec
+import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
-import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import {
+	colorVars,
+	durationVars,
+	easeVars,
+	radiusVars,
+	sizeVars,
+	spacingVars,
+} from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { getHotkeyManager } from '@tanstack/react-hotkeys';
 import { useSelector } from '@tanstack/react-store';
 import { useRouter } from '@tanstack/react-router';
-import ChevronDownIcon from 'lucide-react/icons/chevron-down';
+import { InlineShortcut } from '@/components/shortcut';
+import { TextMorph } from '@/components/text-morph';
+import { SectionBody } from '@/entries/section-body';
 import ChevronRightIcon from 'lucide-react/icons/chevron-right';
-import { useEffect, useRef, useState } from 'react';
+import PlayIcon from 'lucide-react/icons/play';
+import SquareIcon from 'lucide-react/icons/square';
+import { useRef } from 'react';
+import { fade, groups } from 'torph';
+import { words } from 'torph/plugins/words';
 import { AppActionMenu, type MenuEntry } from '@/components/app-context-menu';
 import { connectControls, disconnectControls, setEnabled, simulatorStore } from '@/simulator/connection';
-import { pressKey, releaseKey, setKeyboardDriving } from '@/simulator/controllers';
+import { keyboardDriving } from '@/simulator/controllers';
+import { ModeSelector } from '@/simulator/mode-selector';
 import { SimulatorControlsBody } from '@/simulator/controls-body';
 import { runningSimulatorStore, stopSimulator } from '@/simulator/start-simulator';
 import { modeLabels, type SimulatorView } from '@/simulator/driver-station';
-import { reservedKeys } from '@/simulator/inputs';
-import { simulatorSettingsStore, updateSimulatorSettings, useSimulatorSettings } from '@/simulator/settings';
+import { updateSimulatorSettings, useSimulatorSettings } from '@/simulator/settings';
 
 const phaseLabels = { auto: 'Auto', delay: 'Delay', teleop: 'Teleop', done: 'Done' } as const;
 
 const statusLabels = {
 	connecting: 'Connecting',
-	taken: 'Another app is controlling the simulator',
+	taken: 'Controlled by another app',
 	unavailable: "Can't control this simulator",
 	disconnected: 'Controls disconnected',
 	off: 'Not connected',
@@ -32,7 +45,6 @@ const styles = stylex.create({
 	card: {
 		display: 'flex',
 		flexDirection: 'column',
-		gap: spacingVars['--spacing-2'],
 		marginBlock: spacingVars['--spacing-1'],
 		padding: spacingVars['--spacing-2'],
 		borderColor: {
@@ -45,9 +57,31 @@ const styles = stylex.create({
 		outline: 'none',
 		backgroundColor: colorVars['--color-background-card'],
 	},
-	collapsed: {
-		paddingBlock: spacingVars['--spacing-1'],
+	driving: {
+		borderColor: colorVars['--color-icon-success'],
+		boxShadow: 'inset 0 0 0 1px var(--color-icon-success)',
 	},
+	disclosure: {
+		display: 'flex',
+		justifyContent: 'center',
+		flexShrink: 0,
+		width: sizeVars['--size-element-sm'],
+		transitionProperty: 'width, margin-inline-end, opacity',
+		transitionDuration: `calc(${durationVars['--duration-medium-min']} * var(--motion-scale))`,
+		transitionTimingFunction: easeVars['--ease-move'],
+	},
+	hidden: {
+		width: 0,
+		marginInlineEnd: `calc(-1 * ${spacingVars['--spacing-1-5']})`,
+		opacity: 0,
+	},
+	chevron: {
+		transitionProperty: 'transform',
+		transitionDuration: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
+		transitionTimingFunction: easeVars['--ease-standard'],
+	},
+	open: { transform: 'rotate(90deg)' },
+	section: { paddingTop: spacingVars['--spacing-2'] },
 	header: {
 		display: 'flex',
 		alignItems: 'center',
@@ -73,116 +107,46 @@ const styles = stylex.create({
 	},
 });
 
-/** The status line, ex. "Enabled Teleop" or "Enabled Auto 12" in a practice match */
-function stateLine(view: SimulatorView): { label: string; detail: string } {
-	if (view.status !== 'connected') {
-		return { label: statusLabels[view.status], detail: '' };
+/** The summary replaces the controls when collapsed. During practice the phase can differ from the selected mode. */
+function StatusLine({ view }: { view: SimulatorView }) {
+	const connected = view.status === 'connected';
+	const label = connected ? (view.robot.enabled ? 'Enabled' : 'Disabled') : statusLabels[view.status];
+	let dot: 'success' | 'neutral' | 'warning' = 'neutral';
+	if (connected && view.robot.enabled) {
+		dot = 'success';
+	} else if (!connected && view.status !== 'connecting') {
+		dot = 'warning';
 	}
-	if (view.mode === 'practice' && view.robot.phase !== undefined) {
-		const time = view.robot.matchTime >= 0 ? ` ${view.robot.matchTime}` : '';
-		return { label: view.robot.enabled ? 'Enabled' : 'Disabled', detail: `${phaseLabels[view.robot.phase]}${time}` };
+	const { phase, matchTime } = view.robot;
+	const detail = phase === undefined ? modeLabels[view.version][view.mode] : `${phaseLabels[phase]} ${matchTime}s`;
+	return (
+		<>
+			<StatusDot variant={dot} label={label} />
+			<span {...stylex.props(styles.state)}>
+				<TextMorph as="span" plugins={connected ? undefined : [words(), groups(), fade()]}>
+					{label}
+				</TextMorph>
+				{connected && <span {...stylex.props(styles.secondary)}>{detail}</span>}
+			</span>
+		</>
+	);
+}
+
+function actionLabel(view: SimulatorView): string {
+	// A match can still be running while the robot is disabled between phases.
+	if (view.mode === 'practice') {
+		return view.enabled ? 'Stop match' : 'Start match';
 	}
-	return { label: view.enabled ? 'Enabled' : 'Disabled', detail: modeLabels[view.version][view.mode] };
+	return view.enabled ? 'Disable' : 'Enable';
 }
 
 function toggleCollapsed(): void {
 	updateSimulatorSettings(({ collapsed }) => ({ collapsed: !collapsed }));
 }
 
-/** `KeyboardEvent.code`s bound on any keyboard controller */
-function boundKeys(): Set<string> {
-	return new Set(
-		simulatorSettingsStore
-			.get()
-			.controllers.flatMap((controller) => (controller.type === 'keyboard' ? Object.values(controller.bindings) : [])),
-	);
-}
-
-/**
- * Tracks focus in the card, and while the keyboard drives, sends its keys to the robot and pauses Studio's shortcuts,
- * see the spec's when the keyboard drives
- */
-function useKeyboardDriving(card: React.RefObject<HTMLDivElement | null>, view: SimulatorView, canDrive: boolean) {
-	const [focused, setFocused] = useState(false);
-	const [typing, setTyping] = useState(false);
-	const connected = view.status === 'connected';
-	const driving = connected && focused && !typing && view.enabled && canDrive;
-
-	useEffect(() => {
-		setKeyboardDriving(driving);
-		const release = driving ? getHotkeyManager().activateScope('simulator', { exclusive: true }) : undefined;
-		return () => {
-			release?.();
-			setKeyboardDriving(false);
-		};
-	}, [driving]);
-
-	useEffect(() => {
-		// The card is rendered with its ref
-		const element = card.current!;
-		const followFocus = () => {
-			const active = document.activeElement;
-			setFocused(element.contains(active));
-			setTyping(element.contains(active) && active instanceof HTMLInputElement);
-		};
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (!connected || document.activeElement instanceof HTMLInputElement) {
-				return;
-			}
-			if (event.key === 'Escape') {
-				event.preventDefault();
-				if (document.activeElement instanceof HTMLElement) {
-					document.activeElement.blur();
-				}
-			} else if (event.code === 'Enter' || event.code === 'NumpadEnter') {
-				// Disables, like the Driver Station, even on the Enable button
-				event.preventDefault();
-				event.stopPropagation();
-				setEnabled(false);
-			} else if (driving && !reservedKeys.has(event.code) && boundKeys().has(event.code)) {
-				// Keeps focused controls, ex. the modes, from acting on the key
-				event.preventDefault();
-				event.stopPropagation();
-				pressKey(event.code);
-			}
-		};
-		const onKeyUp = (event: KeyboardEvent) => {
-			releaseKey(event.code);
-			if (driving && boundKeys().has(event.code)) {
-				// Buttons are pressed when Space is released
-				event.preventDefault();
-				event.stopPropagation();
-			}
-		};
-		// Focus moving inside the card fires focusout before focusin, so it's read once focus has moved
-		const onFocusOut = () => {
-			requestAnimationFrame(followFocus);
-		};
-		element.addEventListener('keydown', onKeyDown, true);
-		element.addEventListener('keyup', onKeyUp, true);
-		element.addEventListener('focusin', followFocus);
-		element.addEventListener('focusout', onFocusOut);
-		return () => {
-			element.removeEventListener('keydown', onKeyDown, true);
-			element.removeEventListener('keyup', onKeyUp, true);
-			element.removeEventListener('focusin', followFocus);
-			element.removeEventListener('focusout', onFocusOut);
-		};
-	}, [card, connected, driving]);
-
-	return { driving, focused };
-}
-
-export function SimulatorControlsCard() {
-	const view = useSelector(simulatorStore);
-	const settings = useSimulatorSettings();
+function ControlsMenu({ view }: { view: SimulatorView }) {
 	const router = useRouter();
 	const simulatorProcess = useSelector(runningSimulatorStore);
-	const cardRef = useRef<HTMLDivElement>(null);
-	const hasKeyboard = settings.controllers.some((controller) => controller.type === 'keyboard');
-	const { driving, focused } = useKeyboardDriving(cardRef, view, hasKeyboard);
-	const { collapsed } = settings;
-
 	const menuItems: MenuEntry[] = [
 		view.status === 'connected' || view.status === 'connecting'
 			? { label: 'Disconnect controls', onSelect: disconnectControls }
@@ -193,39 +157,87 @@ export function SimulatorControlsCard() {
 		'separator',
 		{ label: 'Simulator settings', onSelect: () => void router.navigate({ to: '/settings', hash: 'simulator' }) },
 	];
-	const { label, detail } = stateLine(view);
-	let dot: 'success' | 'neutral' | 'warning' = 'warning';
-	if (view.status === 'connected') {
-		dot = view.robot.enabled ? 'success' : 'neutral';
-	} else if (view.status === 'connecting') {
-		dot = 'neutral';
-	}
+	return <AppActionMenu items={() => menuItems} label="Simulator controls" menuWidth={220} />;
+}
+
+export function SimulatorControlsCard() {
+	const view = useSelector(simulatorStore);
+	const settings = useSimulatorSettings();
+	const cardRef = useRef<HTMLDivElement>(null);
+	const hasKeyboard = settings.controllers.some((controller) => controller.type === 'keyboard');
+	const driving = useSelector(keyboardDriving) && hasKeyboard;
+	const { collapsed } = settings;
+
+	const connected = view.status === 'connected';
+	const expandable = ['connected', 'taken', 'unavailable'].includes(view.status);
+	const expanded = connected && !collapsed;
+	const action = actionLabel(view);
 
 	return (
-		// Focusable, so clicking its empty space lets the keyboard drive
+		// Focus the group after enabling so Space cannot activate the button again.
 		<div
 			ref={cardRef}
 			tabIndex={-1}
 			role="group"
 			aria-label="Simulator controls"
-			{...stylex.props(styles.card, collapsed && styles.collapsed)}
+			onKeyDownCapture={(event) => {
+				if (
+					event.target === event.currentTarget &&
+					expanded &&
+					event.key === 'Enter' &&
+					!event.nativeEvent.isComposing
+				) {
+					event.preventDefault();
+					event.stopPropagation();
+					if (!event.repeat) {
+						setEnabled(!view.enabled);
+					}
+				}
+			}}
+			{...stylex.props(styles.card, driving && collapsed && styles.driving)}
 		>
 			<div {...stylex.props(styles.header)}>
-				<IconButton
-					size="sm"
-					variant="ghost"
-					label={collapsed ? 'Expand simulator controls' : 'Collapse simulator controls'}
-					icon={collapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}
-					onClick={toggleCollapsed}
-				/>
-				<StatusDot variant={dot} label={label} />
-				<span {...stylex.props(styles.state)}>
-					{label}
-					{detail !== '' && <span {...stylex.props(styles.secondary)}>{detail}</span>}
-				</span>
-				<AppActionMenu items={() => menuItems} label="Simulator controls" menuWidth={220} />
+				<div inert={!expandable} {...stylex.props(styles.disclosure, !expandable && styles.hidden)}>
+					<IconButton
+						size="sm"
+						variant="ghost"
+						label={collapsed ? 'Expand simulator controls' : 'Collapse simulator controls'}
+						aria-expanded={!collapsed}
+						icon={<ChevronRightIcon {...stylex.props(styles.chevron, !collapsed && styles.open)} />}
+						onClick={toggleCollapsed}
+					/>
+				</div>
+				{expanded ? <ModeSelector view={view} /> : <StatusLine view={view} />}
+				<ControlsMenu view={view} />
 			</div>
-			{!collapsed && <SimulatorControlsBody view={view} driving={driving} focused={focused} />}
+			<SectionBody open={expandable && !collapsed}>
+				{connected && (
+					<div {...stylex.props(styles.section)}>
+						<Button
+							width="100%"
+							size="lg"
+							variant={view.enabled ? 'primary' : 'secondary'}
+							icon={view.enabled ? <SquareIcon fill="currentColor" /> : <PlayIcon fill="currentColor" />}
+							label={action}
+							aria-keyshortcuts="Enter"
+							endContent={<InlineShortcut hotkey="Enter" />}
+							onClick={() => {
+								// Clicking a button doesn't focus it in every browser.
+								cardRef.current?.focus();
+								setEnabled(!view.enabled);
+							}}
+						>
+							<TextMorph as="span">{action}</TextMorph>
+						</Button>
+					</div>
+				)}
+				<SectionBody open={connected && view.robot.phase !== undefined}>
+					<div {...stylex.props(styles.header, styles.section)}>
+						<StatusLine view={view} />
+					</div>
+				</SectionBody>
+				<SimulatorControlsBody view={view} />
+			</SectionBody>
 		</div>
 	);
 }
