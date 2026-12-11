@@ -402,7 +402,8 @@ function regroup(document: Document, cad: Cad): Regrouped {
 		const name = names.at(-1)!;
 		const matches = (pattern: RegExp) => names.some((part) => pattern.test(part));
 		if (matches(cad.aprilTags)) {
-			const { min, max } = meshBounds(bake(document, node));
+			// Not baked, like driver stations below
+			const { min, max } = getBounds(node);
 			tags.push([0, 1, 2].map((axis) => (min[axis]! + max[axis]!) / 2));
 		}
 		if (driverStationPart.test(name)) {

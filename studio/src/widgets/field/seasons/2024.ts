@@ -16,7 +16,8 @@ export default {
 		carpet: /^FE-2024-01$/u,
 		perimeter: /\(FE-2024-0[2-5]\)/u,
 		gamePieces: [{ part: /^Note$/u, shape: 'mesh' }],
-		hidden: /^Scoring Table$|^AprilTag \(FE-00083\)/u,
+		// The stages' AprilTag stickers aren't in an AprilTag assembly
+		hidden: /^Scoring Table$|^AprilTag \(FE-00083\)|^FE-00083_ID\d+$/u,
 		aprilTags: /^FE-00083_ID\d+$/u,
 	},
 	image: {
