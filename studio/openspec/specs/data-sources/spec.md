@@ -1008,6 +1008,23 @@ Connect SHALL try the robot connection target and the simulator at the same time
 - **WHEN** the user presses the Connect shortcut, or disconnects and chooses "Connect to simulator"
 - **THEN** Studio connects to the simulator, replacing the robot's data
 
+### Requirement: Blocked live connections
+
+When the browser blocks every target Connect tries, ex. because the user denied local network access, Connect SHALL stop trying and explain how to allow access. Connect MUST keep trying targets that aren't blocked.
+
+#### Scenario: Local network access denied
+
+- **GIVEN** the user is on the web app
+- **WHEN** they choose Connect and deny the browser's local network permission prompts
+- **THEN** Studio closes the live session instead of leaving it connecting
+- **AND** shows an error that explains how to allow local network access or suggests the desktop app
+
+#### Scenario: Only one target denied
+
+- **GIVEN** the user denied local network access to the robot but not to the simulator
+- **WHEN** they choose Connect
+- **THEN** Studio keeps trying the simulator
+
 ### Requirement: Connect target preview
 
 The source list's Connect action SHALL show whether it would connect to the robot or the simulator. Studio SHALL check the targets when it starts and when the menu opens, and MUST NOT check them at any other time. Studio MUST NOT check a target when doing so would show a browser permission prompt.

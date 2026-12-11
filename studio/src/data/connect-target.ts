@@ -4,8 +4,10 @@ import { simulatorHost } from '@/robot-target';
 
 const probeTimeout = 1000;
 
-/** Whether an NT4 server at `host` accepts a WebSocket connection. The connection is closed right away. */
-export async function isReachable(host: string, port = robotCodePort): Promise<boolean> {
+/** `blocked` when the browser won't let Studio connect, even if the server is up */
+type Reachability = 'reachable' | 'unreachable' | 'blocked';
+
+async function probe(host: string, port: number): Promise<Reachability> {
 	let socket: WebSocket;
 	try {
 		socket = new WebSocket(`ws://${host}:${port}/nt/doglog-studio`, [
@@ -15,7 +17,7 @@ export async function isReachable(host: string, port = robotCodePort): Promise<b
 	} catch {
 		// Browsers block insecure connections to some addresses from HTTPS pages. Chrome 147+ allows them with its local
 		// network permission, only to IP literals and localhost. Safari always blocks them. The desktop app isn't limited.
-		return false;
+		return 'blocked';
 	}
 
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -27,40 +29,62 @@ export async function isReachable(host: string, port = robotCodePort): Promise<b
 	});
 	clearTimeout(timer);
 	socket.close();
-	return reachable;
+	return reachable ? 'reachable' : 'unreachable';
+}
+
+/** Whether an NT4 server at `host` accepts a WebSocket connection. The connection is closed right away. */
+export async function isReachable(host: string, port = robotCodePort): Promise<boolean> {
+	return (await probe(host, port)) === 'reachable';
 }
 
 /**
  * Whether Studio can connect to `host`: its robot code's NT4 server, or for a robot, Systemcore's own server too, which
- * is up while robot code isn't running
+ * is up while robot code isn't running. Hosts the user denied local network access to aren't tried.
  */
-export async function canConnect(host: string): Promise<boolean> {
-	if (host === simulatorHost) {
-		return isReachable(host);
+async function reachability(host: string): Promise<Reachability> {
+	const permission = host === simulatorHost ? 'loopback-network' : 'local-network';
+	if ((await networkPermission(permission)) === 'denied') {
+		return 'blocked';
 	}
-	const reachable = await Promise.all([isReachable(host), isReachable(host, systemcorePort)]);
-	return reachable.includes(true);
+	if (host === simulatorHost) {
+		return probe(host, robotCodePort);
+	}
+	const results = await Promise.all([probe(host, robotCodePort), probe(host, systemcorePort)]);
+	// Both ports are on the same host, so the browser blocks both or neither
+	return results.includes('reachable') ? 'reachable' : results[0];
+}
+
+/** Whether Studio can connect to `host`, see `reachability()` */
+export async function canConnect(host: string): Promise<boolean> {
+	return (await reachability(host)) === 'reachable';
 }
 
 const retryDelay = 1000;
 
 /**
  * Call `onReachable` with the first of `hosts` with a reachable NT4 server, in order of preference, checking again until
- * one is. Returns a function that stops checking.
+ * one is. Once the browser blocks every host, ex. the user denied the permission prompt, calls `onBlocked` instead.
+ * Returns a function that stops checking.
  */
-export function findReachable(hosts: readonly string[], onReachable: (host: string) => void): () => void {
+export function findReachable(
+	hosts: readonly string[],
+	onReachable: (host: string) => void,
+	onBlocked: () => void,
+): () => void {
 	let stopped = false;
 	let retryTimer: ReturnType<typeof setTimeout> | undefined;
 	const attempt = async () => {
-		const reachable = await Promise.all(hosts.map((host) => canConnect(host)));
+		const reachable = await Promise.all(hosts.map((host) => reachability(host)));
 		if (stopped) {
 			return;
 		}
-		const host = hosts.find((_, index) => reachable[index] === true);
-		if (host === undefined) {
-			retryTimer = setTimeout(() => void attempt(), retryDelay);
-		} else {
+		const host = hosts.find((_, index) => reachable[index] === 'reachable');
+		if (host !== undefined) {
 			onReachable(host);
+		} else if (reachable.every((result) => result === 'blocked')) {
+			onBlocked();
+		} else {
+			retryTimer = setTimeout(() => void attempt(), retryDelay);
 		}
 	};
 	void attempt();
@@ -70,20 +94,26 @@ export function findReachable(hosts: readonly string[], onReachable: (host: stri
 	};
 }
 
-/** Whether connecting to an address space won't show Chrome's Local Network Access permission prompt */
-export async function canConnectWithoutPrompt(permission: 'local-network' | 'loopback-network'): Promise<boolean> {
+type NetworkPermission = 'local-network' | 'loopback-network';
+
+/** The state of Chrome's Local Network Access permission for an address space, `granted` where it isn't needed */
+async function networkPermission(permission: NetworkPermission): Promise<PermissionState> {
 	// Pages served from this computer, ex. the dev server, are never asked, so the permission stays at "prompt"
 	if (STUDIO_DESKTOP || /^(localhost|127\.[\d.]+|\[::1\])$|\.localhost$/u.test(location.hostname)) {
-		return true;
+		return 'granted';
 	}
 	try {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TypeScript doesn't know the Local Network Access permissions yet
-		const status = await navigator.permissions.query({ name: permission as PermissionName });
-		return status.state === 'granted';
+		return (await navigator.permissions.query({ name: permission as PermissionName })).state;
 	} catch {
 		// Browsers without Local Network Access don't prompt
-		return true;
+		return 'granted';
 	}
+}
+
+/** Whether connecting to an address space won't show Chrome's Local Network Access permission prompt */
+export async function canConnectWithoutPrompt(permission: NetworkPermission): Promise<boolean> {
+	return (await networkPermission(permission)) === 'granted';
 }
 
 /** What Connect would connect to right now */

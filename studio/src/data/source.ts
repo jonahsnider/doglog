@@ -423,7 +423,19 @@ export async function connect(robotHost: string | undefined): Promise<void> {
 	updateSources({ live: { type: 'live', host: hosts.join(' or '), status: 'connecting' } });
 	goLive();
 	// Stopped when the live session is replaced or closed
-	sourceState.stopLive = findReachable(hosts, (host) => void connectToHost(host, 'connecting'));
+	sourceState.stopLive = findReachable(
+		hosts,
+		(host) => void connectToHost(host, 'connecting'),
+		() => {
+			// Retrying can't help until the user changes the browser's settings, and the session has no data yet
+			closeLive();
+			toastManager.add({
+				type: 'error',
+				title: robotHost === undefined ? 'Can’t connect to the simulator' : 'Can’t connect to the robot or simulator',
+				description: 'Allow local network access in your browser’s site settings, or open Studio on desktop.',
+			});
+		},
+	);
 }
 
 /** Add a live session restored from its recording, see `@/data/restore-live`. `false` if one was started first. */
