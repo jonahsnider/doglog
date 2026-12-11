@@ -31,6 +31,13 @@ Apple takes 5 to 30 minutes to process an upload and allows about 20 uploads per
 
 Reviewers have no robot, so the review notes link a demo match log: `https://doglog.studio/open?url=https://doglog.dev/demo/FRC_20250727_235138__E14.wpilogxz`. The docs site serves it from `web/public/demo/` with CORS.
 
+## Keep the iOS app off Macs
+
+Macs use the desktop app, so the iOS app shouldn't install on Apple silicon Macs. The project hides Xcode's Designed for iPad destination, but the build can't block installs. App Store Connect controls that:
+
+- In Pricing and Availability, under iPhone and iPad Apps on Apple Silicon Mac, keep "Make this app available" off.
+- In each TestFlight group's settings, keep testing on Apple silicon Macs off, including in new groups.
+
 ## CI
 
 The Studio iOS workflow only lints, so no workflow uploads builds yet. A runner has no Xcode account, so an upload workflow needs an App Store Connect API key with the Admin role to create the distribution certificate. Pass it to Tauri with `APPLE_API_KEY`, `APPLE_API_ISSUER`, and `APPLE_API_KEY_PATH`, export with `--export-method app-store-connect`, and upload the IPA with `xcrun altool --upload-package`. Don't combine those variables with `--archive-only`: Tauri then skips signing, and the archive loses its associated domains and Sign in with Apple entitlements. Run uploads nightly or on demand to stay under the daily limit.
