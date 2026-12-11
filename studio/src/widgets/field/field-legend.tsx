@@ -31,10 +31,8 @@ const styles = stylex.create({
 		transitionDuration: durationVars['--duration-fast'],
 		transitionTimingFunction: easeVars['--ease-standard'],
 	},
-	content: {
-		paddingInlineEnd: spacingVars['--spacing-2'],
-		paddingBottom: spacingVars['--spacing-2'],
-	},
+	// In the widget's corner, so it pads its rows from the pane's edges too
+	content: { padding: spacingVars['--spacing-2'] },
 	// Above the chips along the bottom
 	maxHeight: (bottomInset: number) => ({
 		maxHeight: {

@@ -56,22 +56,22 @@ test.each([
 	// Beside a narrow legend, the field is centered on the widget
 	[
 		{ width: 400, height: 100, legendWidth: 60, legendHeight: 60, bottomInset: 0 },
-		{ left: 100, top: 0 },
+		{ left: 108, top: 8 },
 	],
 	// A wider legend pushes it right only as far as the legend needs
 	[
 		{ width: 400, height: 100, legendWidth: 150, legendHeight: 60, bottomInset: 0 },
-		{ left: 150, top: 0 },
+		{ left: 150, top: 8 },
 	],
 	// In a tall box, the field fits bigger under the legend, centered in the space below it
 	[
 		{ width: 200, height: 300, legendWidth: 120, legendHeight: 40, bottomInset: 0 },
-		{ left: 0, top: 120 },
+		{ left: 8, top: 124 },
 	],
 	// Chips along the bottom take the extra height, so the field fits above them as it did without it
 	[
 		{ width: 400, height: 132, legendWidth: 60, legendHeight: 60, bottomInset: 32 },
-		{ left: 100, top: 0 },
+		{ left: 108, top: 8 },
 	],
 ])('field layout in %o puts the unzoomed field at %o and fills the box', (box, expected) => {
 	const bounds = { x: -1, y: -11, width: 20, height: 10 };

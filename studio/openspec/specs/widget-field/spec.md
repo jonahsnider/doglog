@@ -55,13 +55,20 @@ Single `Pose3d` entries SHALL also offer a Camera role, and [part roles](../widg
 
 ### Requirement: Field view
 
-In 2D, the field widget SHALL draw its [season](#requirement-field-season)'s FRC field as its 3D model from above, at that field's size, fit to the widget. The view MUST fill the space the widget has for it at any shape, rather than keeping the field's shape, so the room around the field can be used when zoomed in. The field MUST show its boundary with the same small margin on every side, cropping the driver station areas. The field SHALL have the same neutral gray background in every theme.
+In 2D, the field widget SHALL draw its [season](#requirement-field-season)'s FRC field as its 3D model from above, at that field's size, fit to the widget. The view MUST fill the pane below its header at any shape, with the pane's corners, so the room around the field can be used when zoomed in. The field MUST show its boundary with the same small margin on every side, cropping the driver station areas. The field SHALL have the same neutral gray background in every theme.
 
 #### Scenario: Tall widget
 
 - **GIVEN** a field widget in a tall, narrow pane
 - **WHEN** the user zooms in
 - **THEN** the field grows into the space above and below it until it fills the pane
+
+#### Scenario: Zoomed in to the pane's edges
+
+- **GIVEN** a 2D field widget
+- **THEN** the unzoomed field keeps a small margin from the pane's edges
+- **WHEN** the user zooms in
+- **THEN** the field reaches the pane's edges, with its bottom corners rounded like the pane's
 
 #### Scenario: No entries
 

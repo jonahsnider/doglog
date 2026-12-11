@@ -1,4 +1,4 @@
-import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { borderVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useHotkeys } from '@tanstack/react-hotkeys';
 import { lazy, type PointerEvent, type ReactNode, Suspense, useRef, useState } from 'react';
@@ -9,7 +9,13 @@ import { ViewToggle } from '@/widgets/view-toggle';
 import type { WidgetProps } from '@/widgets/widget-type';
 
 const styles = stylex.create({
-	root: { height: '100%', padding: spacingVars['--spacing-2'] },
+	// Fills the pane under its header, with bottom corners inside the pane's, see `PaneView`
+	root: {
+		height: '100%',
+		overflow: 'hidden',
+		borderEndStartRadius: `calc(var(--pane-radius, ${radiusVars['--radius-element']}) - var(--pane-border-width, ${borderVars['--border-width']}))`,
+		borderEndEndRadius: `calc(var(--pane-radius, ${radiusVars['--radius-element']}) - var(--pane-border-width, ${borderVars['--border-width']}))`,
+	},
 });
 
 const Field3d = lazy(loadField3d);
