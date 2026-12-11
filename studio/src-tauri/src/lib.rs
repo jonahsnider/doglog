@@ -661,7 +661,7 @@ pub fn run() -> ExitCode {
             #[cfg(desktop)]
             mcp_install::mcp_config,
             #[cfg(desktop)]
-            simulator::simulator_gradle_changes,
+            simulator::simulator_targets,
             #[cfg(desktop)]
             simulator::simulator_running,
             #[cfg(desktop)]

@@ -18,9 +18,9 @@ export type SimulatorProject = { readonly path: string; readonly name: string };
 export const runningSimulatorStore = createAtom<string | undefined>(undefined);
 
 /** A project whose `build.gradle` starting the simulator changes, until the user agrees or cancels */
-export const gradleChangesStore = createAtom<{ project: SimulatorProject; changes: readonly string[] } | undefined>(
-	undefined,
-);
+type SimulationTarget = { module: string | null; changes: readonly string[] };
+type SimulationRequest = SimulationTarget & { project: SimulatorProject };
+export const gradleChangesStore = createAtom<SimulationRequest | undefined>(undefined);
 
 /** Whether this window started the running simulation, so only it says when the simulation stops on its own */
 let startedHere = false;
@@ -45,13 +45,13 @@ function showError(error: unknown): void {
 }
 
 /** Runs the project's simulation, its `build.gradle` already set up or agreed to, and connects the live session to it */
-export async function launchSimulator(project: SimulatorProject): Promise<void> {
+export async function launchSimulator({ project, module, changes }: SimulationRequest): Promise<void> {
 	gradleChangesStore.set(undefined);
 	if (!STUDIO_DESKTOP) {
 		return;
 	}
 	try {
-		await invoke('start_simulator', { path: project.path });
+		await invoke('start_simulator', { path: project.path, module, changes });
 	} catch (error) {
 		showError(error);
 		return;
@@ -67,18 +67,36 @@ export async function startSimulator(project: SimulatorProject): Promise<void> {
 	if (!STUDIO_DESKTOP) {
 		return;
 	}
-	let changes: string[];
+	let targets: SimulationTarget[];
 	try {
-		changes = await invoke<string[]>('simulator_gradle_changes', { path: project.path });
+		targets = await invoke<SimulationTarget[]>('simulator_targets', { path: project.path });
 	} catch (error) {
 		showError(error);
 		return;
 	}
-	if (changes.length > 0) {
-		gradleChangesStore.set({ project, changes });
-	} else {
-		await launchSimulator(project);
+	function selectTarget(target: SimulationTarget) {
+		const request = { project, ...target };
+		if (target.changes.length > 0) {
+			gradleChangesStore.set(request);
+		} else {
+			void launchSimulator(request);
+		}
 	}
+	if (targets.length === 1) {
+		selectTarget(targets[0]!);
+		return;
+	}
+	openCommandPaletteAt({
+		label: 'Start simulator',
+		items: () =>
+			targets.map((target) => ({
+				id: `simulator:${project.path}:${target.module}`,
+				label: target.module ?? project.name,
+				icon: PlayIcon,
+				kind: 'Command',
+				run: () => selectTarget(target),
+			})),
+	});
 }
 
 /** The palette's choice of project to simulate, the last one started first */

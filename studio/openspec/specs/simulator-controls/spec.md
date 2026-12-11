@@ -369,6 +369,16 @@ In the desktop app, Studio SHALL offer Start simulator (F5, like WPILib's editor
 - **WHEN** the user presses F5
 - **THEN** the project's simulation starts, the live session connects to it, and the card shows its controls
 
+### Requirement: Simulate a Gradle subproject
+
+For a Gradle root that declares GradleRIO without applying it, Studio SHALL look for robot subprojects included in settings.gradle. It MUST ask which robot to simulate when there are several, change only the selected robot's build.gradle after confirmation, and run its qualified task with the root wrapper.
+
+#### Scenario: Several robots in one build
+
+- **GIVEN** a root declaring GradleRIO with `apply false`, a shared library and two robot subprojects
+- **WHEN** the user chooses Start simulator, picks one of the two robots and accepts the changes
+- **THEN** only that robot's build file changes and only its simulation starts
+
 ### Requirement: Which project F5 runs
 
 F5 SHALL run the project last started, or the only project, and otherwise ask which one in the command palette, which lists the project last started first. Without any project, F5 MUST ask for the robot code's folder, add it (see the widget-robot spec's [starter robot config](../widget-robot/spec.md#requirement-starter-robot-config)), then start its simulation.
