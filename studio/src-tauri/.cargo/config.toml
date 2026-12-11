@@ -1,0 +1,3 @@
+[env]
+# The iOS app's minimum, like Xcode's builds set, so `cargo check` builds Swift plugins for it too
+IPHONEOS_DEPLOYMENT_TARGET = "18.0"

@@ -53,9 +53,9 @@ A signed-in user SHALL be able to add passkeys and link Apple and Google to thei
 - **WHEN** the user tries to unlink Google
 - **THEN** Studio asks them to add another way to sign in first and Google stays linked
 
-### Requirement: Desktop sign-in
+### Requirement: Desktop and iOS sign-in
 
-The desktop app SHALL sign in without leaving the app when the OS provides the chosen method, ex. passkeys on macOS. Otherwise, it SHALL open sign-in in the default browser and return the user to the app signed in. When the browser can't open the app, the user MUST be able to paste a code from the browser instead. A browser sign-in MUST only sign in the app that started it. Passkeys MUST work the same in the web and desktop apps.
+The desktop and iOS apps SHALL sign in without leaving the app when the OS provides the chosen method, ex. passkeys on macOS and iOS. Otherwise, the desktop app SHALL open sign-in in the default browser and return the user to the app signed in, and the iOS app SHALL open it in a sign-in sheet over the app. A browser sign-in MUST only sign in the app that started it. Passkeys MUST work the same in the web, desktop, and iOS apps.
 
 #### Scenario: Sign in with a passkey in the macOS app
 
@@ -67,6 +67,15 @@ The desktop app SHALL sign in without leaving the app when the OS provides the c
 
 - **WHEN** a user chooses Sign in with Google in the desktop app
 - **THEN** Google's sign-in opens in their default browser, and once they finish, the desktop app is signed in to that account
+
+#### Scenario: Sign in with Apple on an iPhone
+
+- **WHEN** a user chooses Sign in with Apple in the iOS app
+- **THEN** Apple's sign-in opens in a sheet over Studio, and once they finish, the sheet closes and the iOS app is signed in to that account
+
+### Requirement: Sign-in code
+
+When the browser can't open the desktop app after signing in, the user MUST be able to paste a code from the browser into the app instead.
 
 #### Scenario: Paste the sign-in code when the browser can't open the app
 

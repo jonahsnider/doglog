@@ -1,1 +1,17 @@
-{ "webcredentials": { "apps": ["W8SSFFCVLR.studio.doglog"] } }
+{
+	"applinks": {
+		"details": [
+			{
+				"appIDs": ["W8SSFFCVLR.studio.doglog"],
+				"components": [
+					{ "/": "/shared/*" },
+					{ "/": "/logs/?*" },
+					{ "/": "/runs/*" },
+					{ "/": "/open" },
+					{ "/": "/import/*" }
+				]
+			}
+		]
+	},
+	"webcredentials": { "apps": ["W8SSFFCVLR.studio.doglog"] }
+}

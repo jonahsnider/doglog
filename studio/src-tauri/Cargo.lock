@@ -1505,6 +1505,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-quartz-core 0.3.2",
  "objc2-security",
+ "objc2-ui-kit 0.3.2",
  "objc2-web-kit 0.3.2",
  "percent-encoding",
  "reqwest 0.13.5",
@@ -1526,6 +1527,7 @@ dependencies = [
  "tauri-plugin-log",
  "tauri-plugin-macos-fps",
  "tauri-plugin-mcp-bridge",
+ "tauri-plugin-native-ui",
  "tauri-plugin-opener",
  "tauri-plugin-persisted-scope",
  "tauri-plugin-single-instance",
@@ -2628,6 +2630,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tower-service",
+ "webpki-roots",
 ]
 
 [[package]]
@@ -5026,6 +5029,7 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+ "webpki-roots",
 ]
 
 [[package]]
@@ -6672,6 +6676,15 @@ dependencies = [
  "webview2-com",
  "windows",
  "windows-core",
+]
+
+[[package]]
+name = "tauri-plugin-native-ui"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
 ]
 
 [[package]]

@@ -49,7 +49,7 @@ async function readSource(source: UploadSource, start: number, end: number): Pro
 	if (source.file) {
 		return new Uint8Array(await source.file.slice(start, end).arrayBuffer());
 	}
-	if (!STUDIO_DESKTOP) {
+	if (!STUDIO_NATIVE) {
 		throw new StorageError('Choose the file again to upload it.');
 	}
 	return new Uint8Array(
@@ -89,7 +89,7 @@ async function connectS3(connection: S3Connection, endpoint: string) {
 		requestChecksumCalculation: 'WHEN_REQUIRED',
 		responseChecksumValidation: 'WHEN_REQUIRED',
 		requestHandler: new sdk.FetchHttpHandler(
-			STUDIO_DESKTOP
+			STUDIO_NATIVE
 				? {
 						// Use the native HTTP client for local addresses and buckets without CORS rules.
 						customFetch: async (input, init) => {
@@ -459,7 +459,7 @@ export function createStorage(connection: StorageConnection): S3Storage | SftpSt
 	if (connection.kind === 's3') {
 		return new S3Storage(connection);
 	}
-	if (STUDIO_DESKTOP) {
+	if (STUDIO_NATIVE) {
 		return new SftpStorage(connection);
 	}
 	throw new StorageError('SFTP needs the desktop app.');

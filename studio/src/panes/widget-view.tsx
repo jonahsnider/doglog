@@ -130,7 +130,8 @@ export function WidgetView({
 	return (
 		<div ref={ref} {...stylex.props(styles.view)}>
 			<WidgetBindingsContext value={widgetBindings}>
-				<div {...stylex.props(styles.scroller, staged && bodiesShown && styles.fadeIn)}>
+				{/* `data-widget-scroller` keeps Tuning's widget clear of the iOS app's tab bar, see `ios.css` */}
+				<div data-widget-scroller="" {...stylex.props(styles.scroller, staged && bodiesShown && styles.fadeIn)}>
 					{/* A widget that crashes only replaces itself, and tries again when its entries or options change */}
 					<WidgetErrorBoundary resetKey={bindings}>
 						<Suspense

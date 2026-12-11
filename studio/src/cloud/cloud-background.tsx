@@ -42,7 +42,7 @@ const outdatedToastId = 'cloud-outdated';
 const ambientSignIns = location.pathname === '/desktop-sign-in' ? [] : undefined;
 
 function setNativeCrashIdentity(userId: Id<'users'> | null, teamId: Id<'teams'> | null) {
-	if (STUDIO_DESKTOP) {
+	if (STUDIO_NATIVE) {
 		void invoke('set_crash_report_identity', { userId, teamId }).catch(() => {});
 	}
 }

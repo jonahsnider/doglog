@@ -9,9 +9,10 @@ import { useSelector } from '@tanstack/react-store';
 import { useDebounceValue } from 'usehooks-ts';
 import menuCommands from './menu-commands.json';
 
-const desktop = STUDIO_DESKTOP;
+/** Apps get the ⌘ versions of shortcuts that browsers reserve */
+const desktop = STUDIO_NATIVE;
 /** The macOS menu handles the primary shortcuts for its commands */
-export const nativeMenu = desktop && detectPlatform() === 'mac';
+export const nativeMenu = STUDIO_DESKTOP && detectPlatform() === 'mac';
 
 function menuShortcut(command: { shortcut: string }): HotkeyChord {
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- JSON imports widen the shortcut literals to string

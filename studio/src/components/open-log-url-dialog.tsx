@@ -57,7 +57,7 @@ export function OpenLogUrlDialog() {
 			});
 	};
 
-	const offerBrowser = STUDIO_DESKTOP && (error?.kind === 'html' || error?.kind === 'auth') && error.url !== undefined;
+	const offerBrowser = STUDIO_NATIVE && (error?.kind === 'html' || error?.kind === 'auth') && error.url !== undefined;
 	const setOpen = (next: boolean) => {
 		if (!next) {
 			reset();

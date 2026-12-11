@@ -60,8 +60,8 @@ function OpenValidLogUrl({ url }: { url: string }) {
 	const [state, setState] = useState<OpenState>({ status: 'loading' });
 	const [attempt, setAttempt] = useState(0);
 	const handedOffRef = useRef(false);
-	const browser = STUDIO_DESKTOP ? 'mobile' : detectBrowser();
-	const desktopBrowser = !STUDIO_DESKTOP && browser !== 'mobile';
+	const browser = STUDIO_NATIVE ? 'mobile' : detectBrowser();
+	const desktopBrowser = !STUDIO_NATIVE && browser !== 'mobile';
 	const deepLink = buildOpenLogDeepLink(url);
 	const label = initialLogLabel(url);
 
@@ -105,7 +105,7 @@ function OpenValidLogUrl({ url }: { url: string }) {
 		};
 
 		// Desktop handoff only runs on the initial visit (attempt === 0), not on manual/focus retries
-		if (attempt === 0 && !STUDIO_DESKTOP) {
+		if (attempt === 0 && !STUDIO_NATIVE) {
 			if (browser === 'chromium') {
 				blurListener = () => {
 					cleanupHandoffListeners();

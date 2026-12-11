@@ -15,7 +15,7 @@ async function mediaUrl(storage: S3Storage | SftpStorage, path: string, kind: 'i
 	if (storage instanceof S3Storage) {
 		return storage.presign(path);
 	}
-	if (!STUDIO_DESKTOP) {
+	if (!STUDIO_NATIVE) {
 		throw new Error('SFTP needs the desktop app.');
 	}
 	if (kind === 'image') {

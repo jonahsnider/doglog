@@ -45,7 +45,7 @@ export function clearRecentLogs(): void {
 }
 
 /** Whether the web app can keep access to opened files, so it can list recent logs. Only Chromium browsers can. */
-export const supportsFileHandles = !STUDIO_DESKTOP && 'showOpenFilePicker' in globalThis;
+export const supportsFileHandles = !STUDIO_NATIVE && 'showOpenFilePicker' in globalThis;
 
 // Handles can't be saved to localStorage, but IndexedDB can store them
 const handlesKey = 'doglog-studio:recent-log-handles';

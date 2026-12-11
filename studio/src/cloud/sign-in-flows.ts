@@ -5,7 +5,7 @@ import { desktopCeremonies, signInWithOauthInBrowser } from '@/cloud/desktop-sig
 import { browserCeremonies } from '@/cloud/passkey-ceremonies';
 
 // The desktop app signs in through Studio's website, since that's where Cloud's passkeys work
-export const ceremonies = STUDIO_DESKTOP ? desktopCeremonies : browserCeremonies;
+export const ceremonies = STUDIO_NATIVE ? desktopCeremonies : browserCeremonies;
 
 const flowErrors = {
 	ACCESS_DENIED: 'Sign-in was canceled.',
@@ -30,7 +30,7 @@ export async function runOauthSignIn(
 	signIn: UseOauthSignInReturn['signIn'],
 	provider: 'Apple' | 'Google',
 ): Promise<string | undefined> {
-	const outcome = STUDIO_DESKTOP
+	const outcome = STUDIO_NATIVE
 		? await signInWithOauthInBrowser(signIn)
 		: await signIn().then(
 				(result) => (result.status === 'redirect' ? 'leaving' : 'unavailable'),

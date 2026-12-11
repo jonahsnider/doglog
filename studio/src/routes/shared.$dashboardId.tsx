@@ -13,7 +13,7 @@ import { api } from '../../../cloud/convex/_generated/api.js';
 
 export const Route = createFileRoute('/shared/$dashboardId')({
 	beforeLoad: ({ params: { dashboardId }, preload }) => {
-		if (!STUDIO_DESKTOP && !preload && dashboardIdPattern.test(dashboardId)) {
+		if (!STUDIO_NATIVE && !preload && dashboardIdPattern.test(dashboardId)) {
 			openLinkInDesktop(`/shared/${dashboardId}`);
 		}
 	},

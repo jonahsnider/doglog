@@ -1,5 +1,7 @@
 import { defineTheme } from '@astryxdesign/core/theme';
 import { team581Theme } from '@team581/astryx-theme/themes/team581';
+import ChevronDownIcon from 'lucide-react/icons/chevron-down';
+import { createElement } from 'react';
 import { liftVariable, liftedParts, themeColorTokenNames, themeColorVariable } from '@/theme/theme-color';
 
 /**
@@ -10,10 +12,20 @@ import { liftVariable, liftedParts, themeColorTokenNames, themeColorVariable } f
 export const studioTheme = defineTheme({
 	name: 'doglog-studio',
 	extends: team581Theme,
+	// The one icon the Team 581 theme leaves to Astryx's own drawing, so the iOS app draws it as an SF Symbol too
+	...(STUDIO_IOS && {
+		icons: { 'numberInput:stepperDown': createElement(ChevronDownIcon, { size: '1em', 'aria-hidden': true }) },
+	}),
 	tokens: {
 		...Object.fromEntries(themeColorTokenNames.map((token) => [token, `var(${themeColorVariable(token)})`])),
 		// Studio is a dense desktop app, so small controls match its 24px toolbar buttons
 		'--size-element-sm': '24px',
+		// The iOS app uses the system's fonts, SF Pro and SF Mono, like other iOS apps
+		...(STUDIO_IOS && {
+			'--font-family-body': 'system-ui, sans-serif',
+			'--font-family-heading': 'system-ui, sans-serif',
+			'--font-family-code': 'ui-monospace, monospace',
+		}),
 	},
 	components: {
 		...Object.fromEntries(

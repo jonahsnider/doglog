@@ -1169,13 +1169,19 @@ In the phone layout, a dashboard SHALL show a pane bar with its panes' widget ic
 
 ### Requirement: Pane bar placement on phones
 
-The pane bar SHALL be in the top bar, so it takes no row of its own: its icons centered between the sidebar's and entry browser's buttons in place of the app's name, and Add pane before the entry browser's button.
+The pane bar SHALL be in the top bar, so it takes no row of its own: its icons centered between the sidebar's and entry browser's buttons in place of the app's name, and Add pane before the entry browser's button. The iOS app's dashboard screen has the dashboard's name in its top bar (see app-shell), so it SHALL put the pane bar in a capsule centered below the timeline instead.
 
 #### Scenario: Several panes
 
 - **GIVEN** a dashboard with three panes in the phone layout
 - **THEN** the top bar shows the sidebar's button, the three pane icons centered on the screen, then Add pane and the entry browser's button
 - **AND** the timeline bar holds only playback controls
+
+#### Scenario: Several panes in the iOS app
+
+- **GIVEN** a dashboard with three panes in the iOS app's phone layout
+- **THEN** a capsule centered below the timeline shows the three pane icons, with Add pane in its own capsule beside it
+- **AND** the top bar shows the dashboard's name instead
 
 ### Requirement: Scrub the pane bar
 

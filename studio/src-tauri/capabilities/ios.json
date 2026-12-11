@@ -1,0 +1,8 @@
+{
+	"$schema": "../gen/schemas/mobile-schema.json",
+	"identifier": "ios",
+	"description": "Native controls on iOS",
+	"windows": ["main"],
+	"platforms": ["iOS"],
+	"permissions": ["native-ui:default"]
+}

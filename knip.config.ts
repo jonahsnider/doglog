@@ -46,6 +46,8 @@ const config: KnipConfig = {
 				'doctor.config.ts',
 				// The build prerenders it into `index.html` by its path, see `appShellPlugin()` in `vite.config.ts`
 				'src/app-shell.tsx',
+				// The iOS build's icon modules import it by its path, see `sfSymbolsPlugin()` in `scripts/sf-symbols.ts`
+				'src/ios/sf-symbol.tsx',
 			],
 		},
 	},

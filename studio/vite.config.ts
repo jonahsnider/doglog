@@ -19,6 +19,7 @@ import * as z from 'zod';
 import packageJson from './package.json' with { type: 'json' };
 import manifestScreenshots from './store-listing/manifest-screenshots.json' with { type: 'json' };
 import { projectSchema } from '@doglog/dashboards/three/project-schema';
+import { sfSymbolsPlugin } from './scripts/sf-symbols.ts';
 
 const lucideBarrelRestriction = {
 	// The barrel makes dev load every icon and TypeScript load a 2.5 MB declaration file
@@ -105,13 +106,14 @@ function startupPreloadPlugin(): Plugin {
 				const loroWasm = Object.values(bundle).find(
 					(output) => output.type === 'asset' && output.names.includes('loro_wasm_bg.wasm'),
 				);
-				if (!isDesktop && loroWasm) {
+				if (!isNative && loroWasm) {
 					links.set(loroWasm.fileName, { rel: 'preload', as: 'fetch' });
 				}
 				for (const output of Object.values(bundle)) {
 					if (output.type === 'chunk' && startupModules.some((pattern) => pattern.test(output.facadeModuleId ?? ''))) {
 						visit(output.fileName);
-					} else if (output.type === 'asset' && output.names.some((name) => startupFonts.has(name))) {
+					} else if (!isIOS && output.type === 'asset' && output.names.some((name) => startupFonts.has(name))) {
+						// The iOS app draws with the system's fonts instead
 						links.set(output.fileName, { rel: 'preload', as: 'font', type: 'font/woff2' });
 					}
 				}
@@ -168,7 +170,12 @@ function appShellPlugin(): Plugin {
 					'./src/app-shell.tsx',
 					{
 						resolve: { tsconfigPaths: true },
-						define: { STUDIO_DESKTOP: JSON.stringify(isDesktop), STUDIO_EMBED: JSON.stringify(isEmbed) },
+						define: Object.fromEntries(
+							Object.entries({ ...platformDefines, STUDIO_EMBED: isEmbed }).map(([name, value]) => [
+								name,
+								JSON.stringify(value),
+							]),
+						),
 						// Compiles the frame's styles to the same class names as the app's
 						plugins: [astryxStylex()],
 					},
@@ -224,9 +231,13 @@ function noPastSeasonsPlugin(): Plugin {
 }
 
 const commitHash = getCommitHash();
-// Tauri sets this for its frontend dev and build hooks. Use the constant directly in platform-only branches so
+// Tauri sets this for its frontend dev and build hooks. Use the constants directly in platform-only branches so
 // Rolldown can drop their imports before splitting chunks.
-const isDesktop = process.env['TAURI_ENV_PLATFORM'] !== undefined;
+const tauriPlatform = process.env['TAURI_ENV_PLATFORM'];
+const isNative = tauriPlatform !== undefined;
+const isIOS = tauriPlatform === 'ios';
+const isDesktop = isNative && !isIOS && tauriPlatform !== 'android';
+const platformDefines = { STUDIO_NATIVE: isNative, STUDIO_DESKTOP: isDesktop, STUDIO_IOS: isIOS };
 const nativeModule = /\/node_modules\/@tauri-apps\//u;
 
 function noNativeWebCode(): Plugin {
@@ -242,7 +253,7 @@ function noNativeWebCode(): Plugin {
 					([id, module]) => nativeModule.test(id) && module.renderedLength > 0,
 				);
 				if (native !== undefined) {
-					this.error(`Native module ${native[0]} is in ${output.fileName}. Guard its use with STUDIO_DESKTOP.`);
+					this.error(`Native module ${native[0]} is in ${output.fileName}. Guard its use with STUDIO_NATIVE.`);
 				}
 			}
 		},
@@ -255,7 +266,7 @@ const base = isEmbed ? '/embed/' : '/';
 // Desktop releases match the Rust SDK's `doglog-studio@<version>`; web deploys on every push to main, so include the
 // commit hash to tell deploys apart
 const sentryRelease =
-	!isDesktop && commitHash !== null
+	!isNative && commitHash !== null
 		? `doglog-studio@${packageJson.version}+${commitHash}`
 		: `doglog-studio@${packageJson.version}`;
 
@@ -400,7 +411,7 @@ export default defineConfig({
 						{
 							name: '@tauri-apps/api/core',
 							importNames: ['isTauri'],
-							message: 'Use STUDIO_DESKTOP so browser builds can drop desktop-only code.',
+							message: 'Use STUDIO_NATIVE so browser builds can drop native-only code.',
 						},
 						lucideBarrelRestriction,
 					],
@@ -491,16 +502,17 @@ export default defineConfig({
 		!isEmbed && linkPreviewPlugin(),
 		startupPreloadPlugin(),
 		appShellPlugin(),
-		!isDesktop && noNativeWebCode(),
-		isDesktop && noPastSeasonsPlugin(),
-		isDesktop && {
+		!isNative && noNativeWebCode(),
+		isNative && noPastSeasonsPlugin(),
+		isIOS && sfSymbolsPlugin(),
+		isNative && {
 			name: 'doglog-desktop-entry',
 			transformIndexHtml: {
 				order: 'pre',
 				handler: (html) => html.replace('/src/web-entry.ts', '/src/main.tsx'),
 			},
 		},
-		!isDesktop && {
+		!isNative && {
 			name: 'doglog-web-loro',
 			enforce: 'pre',
 			resolveId(source, importer) {
@@ -510,7 +522,7 @@ export default defineConfig({
 					: undefined;
 			},
 		},
-		!isDesktop && {
+		!isNative && {
 			name: 'doglog-web-head',
 			transformIndexHtml: () => [
 				// Insert before the inline theme script, which picks the mode and applies any cached palette.
@@ -637,7 +649,7 @@ export default defineConfig({
 			project: 'doglog-studio',
 			// Same as the desktop app's Rust side, Sentry links the commits through its GitHub integration
 			// CI finalizes the release once the build goes live, not when it's built
-			release: { name: sentryRelease, finalize: false, inject: isDesktop ? true : 'html' },
+			release: { name: sentryRelease, finalize: false, inject: isNative ? true : 'html' },
 			telemetry: false,
 			// Sentry's logger code only runs with `debug: true`, which Studio never sets
 			bundleSizeOptimizations: { excludeDebugStatements: true },
@@ -645,14 +657,14 @@ export default defineConfig({
 	]),
 	devtools: {
 		// Even in passive mode, the overlay intercepts the desktop app's Connect shortcut (Mod+K).
-		enabled: !isDesktop,
+		enabled: !isNative,
 		apply: 'serve',
 		embeddedVisibility: 'passive',
 	},
 	define: {
 		STUDIO_VERSION: JSON.stringify(packageJson.version),
-		STUDIO_DESKTOP_COMMIT: JSON.stringify(isDesktop ? commitHash : null),
-		STUDIO_DESKTOP: isDesktop,
+		STUDIO_NATIVE_COMMIT: JSON.stringify(isNative ? commitHash : null),
+		...platformDefines,
 		STUDIO_EMBED: isEmbed,
 	},
 	resolve: {
@@ -661,7 +673,7 @@ export default defineConfig({
 	build: {
 		// Browsers only fetch source maps with devtools open. Desktop builds leave them to the Sentry plugin, which uploads
 		// and removes them, so the apps don't bundle them.
-		sourcemap: !isDesktop,
+		sourcemap: !isNative,
 		outDir: isEmbed ? 'dist/embed' : 'dist',
 		modulePreload: { polyfill: false },
 		// Chunks stay as Rolldown splits them. Grouping the startup modules into one chunk made cold starts about 0.2 s
@@ -669,12 +681,12 @@ export default defineConfig({
 		// downloaded about 6 MB instead of 1 MB.
 		rolldownOptions: {
 			// Native APIs initialize enums and classes at import time. On the web, discard them when no exports are used.
-			treeshake: isDesktop ? undefined : { moduleSideEffects: [{ test: nativeModule, sideEffects: false }] },
+			treeshake: isNative ? undefined : { moduleSideEffects: [{ test: nativeModule, sideEffects: false }] },
 		},
 	},
 	worker: {
 		format: 'es',
-		plugins: () => (isDesktop ? [] : [noNativeWebCode()]),
+		plugins: () => (isNative ? [] : [noNativeWebCode()]),
 	},
 	test: {
 		benchmark: {
@@ -698,12 +710,17 @@ export default defineConfig({
 			'meshoptimizer/simplifier',
 			'draco3d/draco_decoder_nodejs.js',
 		],
-		// Pre-bundling loads Loro's WASM glue code twice, leaving the copy it uses uninitialized
-		exclude: ['loro-crdt'],
+		// Pre-bundling loads Loro's WASM glue code twice, leaving the copy it uses uninitialized. On iOS, pre-bundling the
+		// theme would keep its Lucide icons, since the SF Symbols plugin doesn't see dependencies' imports.
+		exclude: isIOS ? ['loro-crdt', '@team581/astryx-theme'] : ['loro-crdt'],
 	},
 	// Tauri expects a fixed dev server port
 	clearScreen: false,
 	server: {
 		strictPort: true,
+		// A physical iPhone loads the app over the network from the address Tauri picks, see `tauri ios dev --help`
+		host: process.env['TAURI_DEV_HOST'],
+		// The app's `tauri://localhost` origin has no port, so the HMR client needs to be told this one
+		hmr: isIOS ? { host: process.env['TAURI_DEV_HOST'], clientPort: 5173 } : undefined,
 	},
 });

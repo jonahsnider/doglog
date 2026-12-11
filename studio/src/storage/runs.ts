@@ -156,14 +156,17 @@ export function mergeRuns(local: readonly Run[], stored: readonly Run[]): Run[] 
 export const openableLogs = (run: Run) =>
 	run.logs.filter((log) => log.missing !== true && (log.path !== undefined || log.stored !== undefined));
 
+/** What the apps call where synced logs are, ex. `Save to this computer` */
+export const thisDevice = STUDIO_IOS ? 'this device' : 'this computer';
+
 /** Whether the logs opening a run opens are on this computer, so it opens without storage, see the runs table */
 export const isOnThisComputer = (run: Run) =>
 	defaultRunLogs(run).every((log) => log.path !== undefined || log.missing === true);
 
 /** Where a log opens from in the desktop app, and its size, ex. `In Cloud, 412 MB` */
 export const logLocation = (log: RunLog) =>
-	STUDIO_DESKTOP
-		? `${log.path === undefined ? 'In Cloud' : 'On this computer'}, ${formatSize(log.size)}`
+	STUDIO_NATIVE
+		? `${log.path === undefined ? 'In Cloud' : `On ${thisDevice}`}, ${formatSize(log.size)}`
 		: formatSize(log.size);
 
 /** Whether every log of a run is in storage */

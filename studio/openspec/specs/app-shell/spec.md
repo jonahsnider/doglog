@@ -432,6 +432,101 @@ Studio on the web SHALL use the phone layout in viewports narrower than 800 CSS 
 - **WHEN** the user navigates to another page or dashboard
 - **THEN** the sidebar closes, revealing the selected destination
 
+### Requirement: iOS app navigation
+
+The iOS app's phone layout SHALL replace the sidebar with iOS's own tab bar: Dashboards, Logs, Tuning, and Settings. Cloud MUST be reachable from the top of Settings, whose tab stays selected on it. The tab bar MUST hide while a dialog or the command palette is open. Pages MUST reach the bottom of the screen with the tab bar floating over them, and their content and toasts MUST be able to scroll or show clear of it. Wider layouts, ex. on iPad, SHALL keep the sidebar.
+
+#### Scenario: Switch tabs
+
+- **GIVEN** the iOS app's phone layout on the Dashboards tab
+- **WHEN** the user taps Logs in the tab bar
+- **THEN** the Logs page is shown with Logs selected
+
+#### Scenario: Open Cloud
+
+- **WHEN** the user taps Settings, then Open Cloud
+- **THEN** the Cloud page is shown with Settings still selected
+
+#### Scenario: Content under the tab bar
+
+- **GIVEN** the iOS app's phone layout on Settings
+- **WHEN** the user scrolls through the page
+- **THEN** the page's content shows through the tab bar's glass
+- **WHEN** the user reaches the end of the page
+- **THEN** its last setting is above the tab bar
+- **WHEN** a toast appears
+- **THEN** it's above the tab bar
+
+### Requirement: iOS app command palette
+
+The iOS app's phone layout SHALL NOT offer the command palette on screen, since phone apps don't have one, and its pages and menus MUST offer the commands people use on a phone. The command palette MUST stay available from a keyboard's shortcut, and from the sidebar on wider layouts, where it's faster than tapping.
+
+#### Scenario: Command palette from a keyboard
+
+- **GIVEN** the iOS app's phone layout with a keyboard connected
+- **WHEN** the user presses the command palette's shortcut
+- **THEN** the command palette opens and the tab bar hides
+- **WHEN** the user closes the palette
+- **THEN** the tab bar is back with the page's own tab selected
+
+### Requirement: iOS app Dashboards tab
+
+The iOS app's Dashboards tab SHALL list the sidebar's sources, then its Shared and other dashboards, with the same actions as the sidebar. Tapping a dashboard MUST open it full screen (see iOS app dashboard screen).
+
+#### Scenario: Dashboards tab with a log open
+
+- **GIVEN** a log is open and there are two dashboards
+- **WHEN** the user opens the Dashboards tab
+- **THEN** it shows the log under Sources, then both dashboards
+
+### Requirement: iOS app dashboard screen
+
+In the iOS app's phone layout, a dashboard SHALL fill the screen without the tab bar. Its top bar MUST have a round back button to the Dashboards tab, the dashboard's name above the first shown source's, and a round button for the dashboard's actions, including the entry browser.
+
+#### Scenario: Open a dashboard from the Dashboards tab
+
+- **GIVEN** the iOS app's phone layout on the Dashboards tab
+- **WHEN** the user taps a dashboard
+- **THEN** it fills the screen without the tab bar, with its name in the top bar
+- **WHEN** the user taps the back button
+- **THEN** the Dashboards tab is shown again
+
+### Requirement: iOS app dashboard overview
+
+Tapping a dashboard's name in the iOS app SHALL show every dashboard as a card side by side with page dots below, where the open dashboard keeps running in its card and the others show their pane layouts. Tapping a card MUST open its dashboard, and the back button MUST become a close button while the cards are shown.
+
+#### Scenario: Switch dashboards from the overview
+
+- **GIVEN** a dashboard open in the iOS app with another dashboard in the sidebar
+- **WHEN** the user taps the dashboard's name
+- **THEN** the dashboard shrinks into a card, with the other dashboard's pane layout in a card beside it
+- **WHEN** the user swipes to the other card and taps it
+- **THEN** that dashboard opens full screen
+
+### Requirement: iOS menus
+
+The iOS app SHALL show context menus and options menus as iOS menus, with the same items as the web app's. Separators MUST become the menu's sections, and choices, colors, and submenus MUST become submenus with the picked item checked. Long-pressing, or right-clicking with a pointer on iPad, MUST open context menus.
+
+#### Scenario: Long-press a dashboard on an iPhone
+
+- **GIVEN** the iOS app's Dashboards tab
+- **WHEN** the user long-presses a dashboard
+- **THEN** an iOS menu with the dashboard's actions opens at their finger
+
+### Requirement: iOS icons
+
+The iOS app SHALL draw its icons with iOS's own symbols wherever the web app shows an icon, and its tab bar MUST use their filled variants. An icon with no fitting system symbol MAY stay the web app's, as MAY drawings of robot parts, ex. the field and swerve widgets.
+
+#### Scenario: Icons on a dashboard
+
+- **GIVEN** a dashboard open in the iOS app
+- **THEN** its back, actions, and pane buttons show iOS's symbols
+
+#### Scenario: Tab bar icons
+
+- **WHEN** the user opens the iOS app's Dashboards tab
+- **THEN** the tab bar shows each tab's filled symbol
+
 ### Requirement: Dashboard bottom safe area
 
 The dashboard and timeline controls SHALL stay above the bottom safe area in the web app, even when no source is open and the timeline is hidden. They MUST share a single inset rather than each reserving space for it.

@@ -128,7 +128,7 @@ export function RunsSection({
 	const { ref: dropRef, over: dropOver } = useFileDropTarget(
 		(name) => reachable && view === 'runs' && isAddable(name),
 		(paths) => {
-			if (!STUDIO_DESKTOP) {
+			if (!STUDIO_NATIVE) {
 				return;
 			}
 			const add = async () => {

@@ -139,7 +139,7 @@ export interface AppCommand {
 
 /** The web app only has the Alt versions of shortcuts browsers reserve, which the desktop app also keeps */
 function reservedAlternate(hotkey: Hotkey): Hotkey[] {
-	return desktop ? [hotkey] : [];
+	return STUDIO_NATIVE ? [hotkey] : [];
 }
 
 /** Every command with a shortcut, except ones with `ownHotkey` or `notInMenuBar`, must be in the macOS menu bar, which handles it there */
@@ -228,6 +228,8 @@ export const commands = {
 		icon: RefreshCwIcon,
 		keywords: ['install', 'version'],
 		shortcut: shortcuts.update,
+		// The App Store updates the iOS app
+		available: !STUDIO_IOS,
 		run: () => void checkOrInstallUpdate(),
 	},
 	commandPalette: {
@@ -579,7 +581,7 @@ export function useGlobalShortcuts(): void {
 				{
 					hotkey: `Mod+${number}` as const,
 					callback: () => openDashboardAt(router, number - 1),
-					options: { enabled: desktop },
+					options: { enabled: STUDIO_NATIVE },
 				},
 			]),
 		],

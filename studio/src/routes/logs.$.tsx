@@ -20,7 +20,7 @@ import { api } from '../../../cloud/convex/_generated/api.js';
 
 export const Route = createFileRoute('/logs/$')({
 	beforeLoad: ({ location, preload }) => {
-		if (!STUDIO_DESKTOP && !preload && logLinkTarget(location.pathname) !== undefined) {
+		if (!STUDIO_NATIVE && !preload && logLinkTarget(location.pathname) !== undefined) {
 			openLinkInDesktop(location.pathname);
 		}
 	},

@@ -13,10 +13,10 @@ declare global {
 
 /** Copy the link to a page of Studio's site, ex. `/shared/<dashboard-id>`, toasting `copied` once it's copied */
 export async function copyStudioLink(pathname: string, copied: string, failed: string): Promise<void> {
-	const origin = import.meta.env.DEV && !STUDIO_DESKTOP ? window.location.origin : 'https://doglog.studio';
+	const origin = import.meta.env.DEV && !STUDIO_NATIVE ? window.location.origin : 'https://doglog.studio';
 	const text = origin + pathname;
 	try {
-		if (STUDIO_DESKTOP) {
+		if (STUDIO_NATIVE) {
 			await invoke('plugin:clipboard-manager|write_text', { text });
 		} else {
 			await navigator.clipboard.writeText(text);

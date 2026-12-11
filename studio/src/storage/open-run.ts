@@ -87,7 +87,7 @@ async function downloadLogs(run: Run, downloads: readonly Download[], storage: S
 	};
 	const loaded = new Set<Download>();
 	try {
-		if (STUDIO_DESKTOP) {
+		if (STUDIO_NATIVE) {
 			try {
 				await saveToSyncFolder(
 					downloads.map(({ log }) => log),

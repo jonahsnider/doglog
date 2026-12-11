@@ -24,6 +24,7 @@ import { embedded } from '@/embed/mode';
 import { useEmbedParts } from '@/embed/options';
 import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
 import { useMobileLayout } from '@/lib/mobile-layout';
+import { IosPaneCapsule, IosTabBar, IosTopBar } from '@/ios/ios-chrome';
 import { overlayTitleBar, useTrafficLights } from '@/desktop/title-bar';
 import { requestSidebarToggle, sidebarAnimationStore, sidebarCollapsedStore } from '@/sidebar/sidebar';
 import { queryClient } from '@/storage/listing';
@@ -76,7 +77,10 @@ function SidebarSlot({
 	inert,
 	mobile,
 	hasEntryBrowser,
+	route,
 }: {
+	/** The iOS app's phone layout has a top bar in its place, see `ios-chrome.tsx` */
+	route: string | undefined;
 	inert: boolean;
 	mobile: boolean;
 	hasEntryBrowser: boolean;
@@ -111,6 +115,9 @@ function SidebarSlot({
 	if (!useEmbedParts().sidebar) {
 		return null;
 	}
+	if (STUDIO_IOS && mobile) {
+		return <IosTopBar route={route} />;
+	}
 	return (
 		<div ref={slot} inert={inert} {...stylex.props(styles.contents)}>
 			<AppSidebar mobile={mobile} hasEntryBrowser={hasEntryBrowser} />
@@ -118,14 +125,16 @@ function SidebarSlot({
 	);
 }
 
-/** The timeline bar, which embeds only show when the host page turns it on */
+/** The timeline bar, which embeds only show when the host page turns it on. The iOS app's panes are below it. */
 function BottomBar({ hidden }: { hidden: boolean }) {
+	const mobile = useMobileLayout();
 	if (!useEmbedParts().timelineBar) {
 		return null;
 	}
 	return (
 		<>
 			<TimelineBar hidden={hidden} />
+			{STUDIO_IOS && mobile && <IosPaneCapsule />}
 			<div {...stylex.props(styles.bottomSafeArea)} />
 		</>
 	);
@@ -222,7 +231,11 @@ function useSidebarLayout(panes: boolean) {
 			'data-title-bar-notches': trafficLights && (collapsed || motion !== undefined) ? '' : undefined,
 		},
 		// Pages are in the top left, dashboards and Tuning notch their top left pane
-		main: { ref: mainRef, 'data-sidebar-motion': motion, 'data-title-bar-notch': panes ? undefined : '' },
+		main: {
+			ref: mainRef,
+			'data-sidebar-motion': motion,
+			'data-title-bar-notch': panes ? undefined : '',
+		},
 	};
 }
 
@@ -239,7 +252,8 @@ function RootLayout() {
 	const exporting = useVideoExport() !== undefined;
 	const mobile = useMobileLayout();
 	const pageSwipe = useSwipeToOpen(
-		mobile && !panes
+		// The iOS app's phone layout has a tab bar instead of the sidebar, see `ios-chrome.tsx`
+		mobile && !STUDIO_IOS && !panes
 			? (dx) => {
 					if (dx > 0) {
 						requestSidebarToggle();
@@ -259,7 +273,7 @@ function RootLayout() {
 							{...stylex.props(styles.frame, mobile && styles.mobileFrame, !STUDIO_DESKTOP && styles.webFrame)}
 						>
 							<div {...sidebarLayout.body} {...stylex.props(styles.body, mobile && styles.mobileBody)}>
-								<SidebarSlot inert={exporting} mobile={mobile} hasEntryBrowser={panes} />
+								<SidebarSlot inert={exporting} mobile={mobile} hasEntryBrowser={panes} route={route} />
 								<main
 									{...sidebarLayout.main}
 									{...pageSwipe}
@@ -277,6 +291,7 @@ function RootLayout() {
 						</div>
 					</DragProvider>
 					<AppDialogs />
+					<IosTabBar shown={mobile && !dashboard} />
 				</Cloud>
 			</QueryClientProvider>
 		</LinkProvider>

@@ -5,6 +5,7 @@ import { toastManager } from '@/components/toast';
 import { downloadFile } from '@/lib/download-file';
 import { createStorage } from '@/storage/client';
 import { canReach } from '@/storage/listing';
+import { thisDevice } from '@/storage/runs';
 import { saveDetails } from '@/storage/open-run';
 import { DownloadedSize } from '@/storage/downloaded-size';
 import { teamStorageStore } from '@/storage/team-storage';
@@ -22,7 +23,7 @@ export const savableLogs = (run: Run): RunLog[] =>
 			log.stored !== undefined &&
 			log.path === undefined &&
 			log.missing !== true &&
-			(!STUDIO_DESKTOP || parseLogName(log.name) !== undefined),
+			(!STUDIO_NATIVE || parseLogName(log.name) !== undefined),
 	);
 
 let saving = false;
@@ -81,7 +82,7 @@ export async function saveRuns(runs: readonly Run[]): Promise<void> {
 
 	let overLimit: string[] = [];
 	try {
-		if (STUDIO_DESKTOP) {
+		if (STUDIO_NATIVE) {
 			overLimit = await saveToSyncFolder(
 				todo.map(({ log }) => log),
 				(name, path) => save(name, (contents) => writeFile(path, new Uint8Array(contents))),
@@ -96,7 +97,7 @@ export async function saveRuns(runs: readonly Run[]): Promise<void> {
 			}
 		}
 	} catch (error) {
-		toastManager.add({ type: 'error', title: 'Couldn’t save to this computer', description: String(error) });
+		toastManager.add({ type: 'error', title: `Couldn’t save to ${thisDevice}`, description: String(error) });
 	} finally {
 		saving = false;
 		toastManager.close(toast);

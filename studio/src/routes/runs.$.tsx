@@ -18,7 +18,7 @@ import { useTeamStorage } from '@/storage/team-storage';
 
 export const Route = createFileRoute('/runs/$')({
 	beforeLoad: ({ location, preload }) => {
-		if (!STUDIO_DESKTOP && !preload && runLinkTarget(location.pathname) !== undefined) {
+		if (!STUDIO_NATIVE && !preload && runLinkTarget(location.pathname) !== undefined) {
 			openLinkInDesktop(location.pathname);
 		}
 	},

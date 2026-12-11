@@ -1,5 +1,5 @@
 // The desktop app's side of signing in. The OS's sheet runs passkeys when the build is entitled to, see
-// `cloud_sign_in_macos.rs`, otherwise sign-in runs on Studio's website, see sign-in-handoff.ts.
+// `cloud_sign_in_apple.rs`, otherwise sign-in runs on Studio's website, see sign-in-handoff.ts.
 import type { OauthFlowError, UseOauthSignInReturn } from '@convex-dev/auth/methods/oauth/react';
 import type { PasskeyCeremonies } from '@convex-dev/auth/methods/username-passkey/react-custom';
 import { createAtom } from '@tanstack/store';
@@ -48,6 +48,8 @@ async function signInInBrowser(start: (key: string) => Promise<unknown>): Promis
 	// Every window gets the link, only the one that started the sign-in can open it
 	const unlisten = await listen<string>('sign-in-link', ({ payload }) => void enterCode(codeFromLink(payload)));
 	const current = { cancel: () => settle?.(undefined), enterCode };
+	// iOS's sign-in sheet was closed without signing in, see `cloud_sign_in.rs`
+	const unlistenCanceled = await listen('sign-in-canceled', current.cancel);
 	pending = current;
 	browserSignInStore.set(true);
 	try {
@@ -55,6 +57,7 @@ async function signInInBrowser(start: (key: string) => Promise<unknown>): Promis
 		return await result;
 	} finally {
 		unlisten();
+		unlistenCanceled();
 		if (pending === current) {
 			pending = undefined;
 			browserSignInStore.set(false);

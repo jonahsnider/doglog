@@ -79,10 +79,10 @@ export function AppSidebarFooter({
 											</SidebarMenuButton>
 										</Tooltip>
 									</SidebarMenuItem>
-									{!STUDIO_DESKTOP && <SidebarDownload closing={closing} />}
+									{!STUDIO_NATIVE && <SidebarDownload closing={closing} />}
 								</>
 							)}
-							{!STUDIO_DESKTOP && isMobileDevice() && <SidebarInstall closing={closing} />}
+							{!STUDIO_NATIVE && isMobileDevice() && <SidebarInstall closing={closing} />}
 						</>
 					)}
 					{update && <SidebarUpdate state={update} />}

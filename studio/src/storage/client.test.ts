@@ -33,7 +33,7 @@ async function withStorage(handle: RequestListener, run: (connection: S3Connecti
 	}
 }
 
-test.skipIf(STUDIO_DESKTOP)('never deletes the source when a copy returns an error inside a 200 response', async () => {
+test.skipIf(STUDIO_NATIVE)('never deletes the source when a copy returns an error inside a 200 response', async () => {
 	const requests: { method: string | undefined; source: string | string[] | undefined }[] = [];
 	const replies = new Map<string | undefined, string>([
 		['GET', '<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>'],
@@ -54,7 +54,7 @@ test.skipIf(STUDIO_DESKTOP)('never deletes the source when a copy returns an err
 	expect(requests.some(({ method }) => method === 'DELETE')).toBe(false);
 });
 
-test.skipIf(STUDIO_DESKTOP)('signs the provider-specific CORS XML with a checksum matching the body', async () => {
+test.skipIf(STUDIO_NATIVE)('signs the provider-specific CORS XML with a checksum matching the body', async () => {
 	let received: { body: string; checksum: unknown; authorization: string | undefined } | undefined;
 	await withStorage(
 		(request, response) => {

@@ -145,7 +145,11 @@ export function EntryBrowser({ dashboard }: { dashboard: Dashboard }) {
 	});
 	const panelRef = usePanelRef();
 	const drawerRef = useRef<HTMLDialogElement>(null);
-	useSwipeToClose(drawerRef, { isOpen: mobile && open, side: 'end', onClose: () => setEntryBrowserOpen(false) });
+	useSwipeToClose(drawerRef, {
+		isOpen: mobile && open,
+		side: 'end',
+		onClose: () => setEntryBrowserOpen(false),
+	});
 	// Video export mode keeps the dashboard it previews as it is
 	const exporting = useVideoExport() !== undefined;
 	const swipeRail = useSwipeToOpen(
@@ -162,14 +166,17 @@ export function EntryBrowser({ dashboard }: { dashboard: Dashboard }) {
 		const title = edited ? `Editing ${edited.type.name}` : 'Entry browser';
 		return (
 			<DashboardIdContext value={dashboard.id}>
-				<IconButton
-					label="Show entry browser"
-					icon={<PanelRightOpenIcon />}
-					variant="ghost"
-					size="lg"
-					xstyle={styles.mobileToggle}
-					onClick={() => setEntryBrowserOpen(true)}
-				/>
+				{/* The iOS app's top bar opens it instead, see `ios-chrome.tsx` */}
+				{!STUDIO_IOS && (
+					<IconButton
+						label="Show entry browser"
+						icon={<PanelRightOpenIcon />}
+						variant="ghost"
+						size="lg"
+						xstyle={styles.mobileToggle}
+						onClick={() => setEntryBrowserOpen(true)}
+					/>
+				)}
 				<Drawer
 					ref={drawerRef}
 					isOpen={open}

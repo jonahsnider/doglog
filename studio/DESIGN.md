@@ -32,6 +32,14 @@ Keep feature behavior and functionality in `openspec/specs`.
   - Phone top bar has page navigation, similar to a dashboard's pane tabs
     - Bottom bar has only its controls in one row, like a native media player
     - Controls that are rarely used are put behind a menu to free up space for more important ones
+  - The iOS app's phone layout looks like an iOS app instead (see `src/ios/`)
+    - iOS draws the tab bar, menus, and share sheet
+    - Pages run under the tab bar like other iOS apps; scrolling areas and toasts pad their ends with `--ios-tab-bar-inset` instead, which is only set while it shows
+    - Bar buttons are round and raised like cards, and a dashboard's pane bar floats as capsules below the timeline
+    - `AppContextMenu` and `AppActionMenu` already show iOS menus there, so keep menus in `MenuEntry` lists rather than building `DropdownMenu`s by hand
+    - Scope iOS-only CSS under `[data-ios-app]` or an element only the iOS app renders, since the website loads the same stylesheets
+    - The iOS app draws text with SF Pro and SF Mono through the theme's font tokens, so set fonts with `--font-family-body`, `--font-family-heading`, or `--font-family-code` rather than naming a font
+    - iOS builds draw every Lucide icon as an SF Symbol, so pick one for each new Lucide icon in `scripts/sf-symbols.ts` or the iOS build stops. Native tab bars use a symbol's `.fill` variant.
 - Text isn't selectable by default, set `userSelect: 'text'` on content people copy, like console messages and table values
 - Use `text-wrap: balance` for short empty-state descriptions instead of hard line breaks. Leave confirmation dialogs on default wrapping.
 - Fade the end of overflowing sidebar labels, entry names, and pane titles, leaving the start readable even when space is tight

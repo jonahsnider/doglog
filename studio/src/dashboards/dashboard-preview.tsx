@@ -67,7 +67,8 @@ export function DashboardPreview({
 	);
 }
 
-function PreviewNode({ node }: { node: PaneNode }) {
+/** The pane layout and widget icons of `node`, filling its parent */
+export function PreviewNode({ node }: { node: PaneNode }) {
 	if (node.kind === 'pane') {
 		const Icon = node.widget === undefined ? undefined : getWidgetType(node.widget.type)?.icon;
 		return <div {...stylex.props(styles.pane)}>{Icon && <Icon {...stylex.props(styles.icon)} />}</div>;
