@@ -142,11 +142,12 @@ function BottomBar({ hidden }: { hidden: boolean }) {
 	);
 }
 
-/**
- * Freezes what's in the panes or the page at the size of the layout the sidebar is moving to, see `app-sidebar.css`. The
- * main area is laid out at that size for a moment to measure it, then the sidebar's frame moves from where it was.
- */
+/** Briefly lays out the main area at its final size to freeze content while the sidebar moves, see `app-sidebar.css`. */
 function freezeContent(main: HTMLElement, panes: boolean): void {
+	// Centered pages need the current width on every frame or their headings jump to the final offset.
+	if (!panes && main.querySelector('[data-page-scroll]')) {
+		return;
+	}
 	const frame = main.parentElement!.querySelector<HTMLElement>('[data-sidebar-frame]')!;
 	// Reading it starts the frame's transition, which is shorter when toggling again partway through
 	const from = frame.getBoundingClientRect().width;
