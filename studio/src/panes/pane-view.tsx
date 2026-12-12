@@ -134,7 +134,9 @@ export function PaneView({
 	pane,
 	closable: closableHere,
 }: PaneNodeProps & { pane: Pane; closable: boolean }) {
-	const locked = use(DashboardLockedContext);
+	// The standalone iOS viewer owns the layout and entry selection. The widget can still change its display options.
+	const nativeLayout = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
+	const locked = use(DashboardLockedContext) || nativeLayout;
 	const allowed = allowedActions(dashboardId, dashboardLayout, pane.id, locked);
 	const closable = closableHere && allowed.close;
 	const mobile = useMobileLayout();
@@ -191,6 +193,9 @@ export function PaneView({
 		const listedLabels = type ? resolveWidgetBindings(type, widget, listed, getEntry).map((b) => bindingLabel(b)) : [];
 		const boundIds = new Set(bindings.map((binding) => binding.id));
 		const { actions = [], contextual = [] } = widgetMenuItems(pane.id, targetBinding, target, point);
+		if (nativeLayout) {
+			return [...actions, ...contextual];
+		}
 		const capture: MenuEntry[] = captureTarget
 			? [{ label: 'Copy image', onSelect: () => void copyImage(captureTarget) }]
 			: [];

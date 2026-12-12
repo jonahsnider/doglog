@@ -2,12 +2,13 @@ import { Icon } from '@astryxdesign/core/Icon';
 import CloudOffIcon from 'lucide-react/icons/cloud-off';
 import { PageEmptyState } from '@/components/page-empty-state';
 import { LinkedRobots } from '@/cloud/linked-robots';
+import { iosCloud } from '@/embed/mode';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Center } from '@astryxdesign/core/Center';
 import { Divider } from '@astryxdesign/core/Divider';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
-import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { HStack, LayoutContent, VStack } from '@astryxdesign/core/Layout';
 import { ListItem } from '@astryxdesign/core/List';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
@@ -69,6 +70,13 @@ function CloudPage() {
 	if (!isAuthenticated || team === undefined) {
 		return <CloudSignIn />;
 	}
+	if (iosCloud) {
+		return (
+			<LayoutContent data-page-scroll padding={4}>
+				<SignedIn team={team} />
+			</LayoutContent>
+		);
+	}
 	return (
 		<UtilityPage title="Cloud">
 			<SignedIn team={team} />
@@ -114,7 +122,7 @@ function SignedIn({ team }: { team: Team }) {
 				{team && <TeamEncryption team={team} />}
 				{team && <TeamMembers memberCount={team.memberCount} />}
 				<ConnectedAgents />
-				{STUDIO_NATIVE && <PasteLink />}
+				{(STUDIO_NATIVE || iosCloud) && <PasteLink />}
 			</UtilityPageSection>
 
 			<Divider />

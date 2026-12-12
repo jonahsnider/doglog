@@ -1,0 +1,45 @@
+import Foundation
+import Testing
+
+@testable import Studio
+
+final class LogFileTests {
+  private let folder = FileManager.default.temporaryDirectory.appending(
+    component: UUID().uuidString, directoryHint: .isDirectory)
+  private var library: URL { folder.appending(component: "library", directoryHint: .isDirectory) }
+
+  init() throws {
+    try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+  }
+
+  deinit {
+    try? FileManager.default.removeItem(at: folder)
+  }
+
+  @Test func sameFilenameKeepsEachCopyAndTheOriginal() throws {
+    let source = folder.appending(component: "Match 14.WPILOG")
+    for number in 1...3 {
+      try Data([UInt8(number)]).write(to: source)
+      let imported = try LogFile.importCopy(of: source, into: library)
+      #expect(imported.lastPathComponent == (number == 1 ? "Match 14.WPILOG" : "Match 14 \(number).WPILOG"))
+      #expect(try Data(contentsOf: source) == Data([UInt8(number)]))
+    }
+    #expect(try Data(contentsOf: library.appending(component: "Match 14.WPILOG")) == Data([1]))
+    #expect(try Data(contentsOf: library.appending(component: "Match 14 2.WPILOG")) == Data([2]))
+    #expect(try Data(contentsOf: library.appending(component: "Match 14 3.WPILOG")) == Data([3]))
+  }
+
+  @Test func reopeningALibraryFileDoesNotDuplicateIt() throws {
+    let file = library.appending(component: "Practice.hoot")
+    try Data([1, 2]).write(to: file)
+    #expect(try LogFile.importCopy(of: file, into: library) == file)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: library.path) == ["Practice.hoot"])
+  }
+
+  @Test func onlyLocalLogFilesCanBeOpened() {
+    #expect(LogFile.supports(folder.appending(component: "match.WPILOGXZ")))
+    #expect(!LogFile.supports(folder.appending(component: "match.wpilog", directoryHint: .isDirectory)))
+    #expect(!LogFile.supports(folder.appending(component: "match.csv")))
+    #expect(!LogFile.supports(URL(string: "https://example.org/match.wpilog")!))
+  }
+}

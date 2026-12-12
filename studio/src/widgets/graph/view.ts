@@ -103,9 +103,32 @@ export function resetView(): void {
 	}));
 }
 
+/** Hold the last live window still when pausing, unless a seek already moved outside it. */
+export function holdLiveWindow(): void {
+	const source = getTimeRange();
+	const { time } = getTimeline();
+	if (source && time !== undefined) {
+		const last = clampRange(source.end - viewStore.get().liveWidth, source.end, source);
+		if (time >= last.start && time <= last.end) {
+			setRange(last);
+		}
+	}
+}
+
+/** Center a fixed window on the cursor, or keep it against the latest samples while following. */
+export function setTimeWindow(width: number): void {
+	const source = getTimeRange();
+	const { time, live, playback } = getTimeline();
+	if (!source || time === undefined || !Number.isFinite(width) || width < minWidth) {
+		return;
+	}
+	// Remember the requested width even when the live session is younger than the window.
+	const range = live && playback === 'following' ? undefined : clampRange(time - width / 2, time + width / 2, source);
+	viewStore.set((view) => ({ ...view, data: getSourceData(), range, liveWidth: live ? width : view.liveWidth }));
+}
+
 /** Zoom the time range by `factor` (below 1 zooms in) around `anchor`, a time in the range */
-export function zoomTime(anchor: number, factor: number): void {
-	const view = getViewRange();
+export function zoomTime(anchor: number, factor: number, view = getViewRange()): void {
 	const source = getTimeRange();
 	if (view === undefined || source === undefined) {
 		return;

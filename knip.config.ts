@@ -12,6 +12,8 @@ const config: KnipConfig = {
 		'convex',
 		// Runs the field model's Python project in CI, see `studio/scripts/field3d`
 		'uv',
+		// Installed separately to generate the native iOS project
+		'xcodegen',
 	],
 	compilers: {
 		// Finds packages Studio imports from CSS, like its fonts
@@ -44,6 +46,8 @@ const config: KnipConfig = {
 			// Installed separately by assets/og-video/package.json.
 			ignoreDependencies: ['remotion'],
 			entry: [
+				// Invoked by ios/build-renderer.sh
+				'ios/sample.mjs',
 				// Knip has no React Doctor plugin
 				'doctor.config.ts',
 				// scripts/build-systemcore.ts bundles the service by path.

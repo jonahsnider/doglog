@@ -1,4 +1,5 @@
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
 import * as stylex from '@stylexjs/stylex';
 import type { LegendItem } from '@/widgets/legend/legend';
 
@@ -16,6 +17,7 @@ const styles = stylex.create({
 		whiteSpace: 'nowrap',
 		color: colorVars['--color-text-secondary'],
 	},
+	compact: { maxWidth: '45%', overflowX: 'auto' },
 	tag: {
 		display: 'inline-flex',
 		alignItems: 'center',
@@ -56,13 +58,21 @@ export function SourceTags({ item: { binding, color, icon } }: { item: LegendIte
 	if (binding.source?.labeled !== true) {
 		return undefined;
 	}
+	const compact = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
 	const tags = [binding.source, ...binding.others.map((other) => other.source)];
 	return (
-		<span {...stylex.props(styles.tags)}>
+		<span {...stylex.props(styles.tags, compact && styles.compact)}>
 			{tags.map((tag) => (
 				<span key={tag.id} {...stylex.props(styles.tag)}>
 					<LineSample index={tag.index} color={icon === undefined ? color : undefined} />
-					{tag.label}
+					{compact ? (
+						<>
+							{tag.index + 1}
+							<VisuallyHidden>{tag.label}</VisuallyHidden>
+						</>
+					) : (
+						tag.label
+					)}
 				</span>
 			))}
 		</span>

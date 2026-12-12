@@ -13,7 +13,6 @@ import KeyboardIcon from 'lucide-react/icons/keyboard';
 import { useState, useSyncExternalStore } from 'react';
 import { AppActionMenu, MenuEntries, type MenuEntry } from '@/components/app-context-menu';
 import { SettingsGroup } from '@/components/settings-group';
-import { UtilityPageSection } from '@/components/utility-page';
 import { watchUsbGamepads } from '@/simulator/usb-gamepads';
 import { gamepads } from '@/simulator/controllers';
 import { KeyBindings } from '@/simulator/key-bindings-settings';
@@ -175,7 +174,7 @@ function ControllerRow({
 	);
 }
 
-export function SimulatorSettingsSection() {
+export function SimulatorSettingsFields() {
 	const settings = useSimulatorSettings();
 	const connected = useSyncExternalStore(subscribeGamepads, connectedGamepads);
 	const pluggedIn = new Set(connected);
@@ -185,11 +184,7 @@ export function SimulatorSettingsSection() {
 	const keyboard = keyboards.find((controller) => controller.port === keyboardPort) ?? keyboards[0];
 
 	return (
-		<UtilityPageSection
-			id="simulator"
-			title="Simulator"
-			description="Controllers and practice matches for driving the simulator from the sidebar."
-		>
+		<>
 			<PracticeTimings settings={settings} />
 			<SettingsGroup title="Controllers">
 				{controllers.map((controller) => (
@@ -202,7 +197,7 @@ export function SimulatorSettingsSection() {
 				))}
 				<ListItem
 					label="Add a controller"
-					description="Gamepads are added when you first press a button"
+					description={<>Gamepads are added when you first press a button</>}
 					endContent={
 						<AddController controllers={settings.controllers} connected={connected} onAddKeyboard={setKeyboardPort} />
 					}
@@ -217,6 +212,6 @@ export function SimulatorSettingsSection() {
 					onPortChange={setKeyboardPort}
 				/>
 			)}
-		</UtilityPageSection>
+		</>
 	);
 }
