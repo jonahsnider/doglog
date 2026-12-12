@@ -13,5 +13,5 @@ russh-sftp = "4"
 tokio = { version = "1", features = ["fs", "io-util", "time"] }
 
 [dev-dependencies]
-testcontainers = "0.28"
+testcontainers = "0.29"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
