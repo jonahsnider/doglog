@@ -207,7 +207,7 @@ patchedDependencies:
   '@tanstack/react-router@1.171.0': 85177afc4984d1f99cc1897acba42e1d775be7eca1c8ff3b353a7dc53a34e670
   '@tanstack/store': 64cb2afef9922ab9d26a86b6f2d286c58682094f87d219b442a01fe7f92dc1b7
   js-aruco2@2.0.0: 0d3780b292d104d27be84cdd204d07eaa7b88244665cd591e94b049632bb45bc
-  react-resizable-panels@4.27.1: 8431b65afea5e22fb7059c80c4030579f9c136e50fb71ef08c90992b0eb247de
+  react-resizable-panels@4.27.2: 8431b65afea5e22fb7059c80c4030579f9c136e50fb71ef08c90992b0eb247de
   three@0.187.0: bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c
   torph@0.2.0: 3e4cc50dfd51799d7937b1aebcfcf3dc12efcd4903f624e4120189928ef150b9
 
@@ -646,8 +646,8 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
       react-resizable-panels:
-        specifier: 4.27.1
-        version: 4.27.1(patch_hash=8431b65afea5e22fb7059c80c4030579f9c136e50fb71ef08c90992b0eb247de)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 4.27.2
+        version: 4.27.2(patch_hash=8431b65afea5e22fb7059c80c4030579f9c136e50fb71ef08c90992b0eb247de)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       shiki:
         specifier: 4.6.1
         version: 4.6.1
@@ -10767,8 +10767,8 @@ packages:
   react-is@17.0.2:
     resolution: {integrity: sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w==}
 
-  react-resizable-panels@4.27.1:
-    resolution: {integrity: sha512-lH1EodqMELEJkzdsTCqxS+6M4XmIOGWRwNN0kHb5TeRSVzrp+hIYRYhDri6iGN769eoHIo7AQiSi0OF1qz8+3A==}
+  react-resizable-panels@4.27.2:
+    resolution: {integrity: sha512-WpkTZZsBCbQxi9/gkBoKgb7QmJO6g4AYGyzm0b45DI0/zQmfinejFy7vIbPZmaDLUmcwRCPfPOQ+Lj869SNTng==}
     peerDependencies:
       '@types/react': ^18.2.6 || ^19.0.0
       react: ^18.0.0 || ^19.0.0
@@ -22495,7 +22495,7 @@ snapshots:
 
   react-is@17.0.2: {}
 
-  react-resizable-panels@4.27.1(patch_hash=8431b65afea5e22fb7059c80c4030579f9c136e50fb71ef08c90992b0eb247de)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  react-resizable-panels@4.27.2(patch_hash=8431b65afea5e22fb7059c80c4030579f9c136e50fb71ef08c90992b0eb247de)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
