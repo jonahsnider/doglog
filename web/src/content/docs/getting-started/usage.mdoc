@@ -39,6 +39,15 @@ DogLog.log("Shooter/Velocity", shooter.getVelocity().getValue());
 
 Units can be provided as a string, a [`Unit`](https://github.wpilib.org/allwpilib/docs/release/java/org/wpilib/units/Unit.html), or a [`Measure`](https://github.wpilib.org/allwpilib/docs/release/java/org/wpilib/units/measure/package-summary.html).
 
+### Logging 2D arrays
+
+When logging a 2D array, each inner array is logged to its index under the key:
+
+```java
+// Logs [0, 1, 2] to Example/Grid/0 and [3, 4, 5] to Example/Grid/1
+DogLog.log("Example/Grid", new double[][] {{0, 1, 2}, {3, 4, 5}});
+```
+
 ## Configuring
 
 DogLog comes with a safe, reasonable default configuration out of the box, but most users will want to customize it to their needs.

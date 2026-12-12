@@ -236,6 +236,20 @@ public class DogLog {
     Telemetry.log(key, value);
   }
 
+  /**
+   * Log a 2D boolean array, with each inner array logged to its index under the key, ex. {@code
+   * key/0}.
+   */
+  public static void log(String key, boolean @Nullable [][] value) {
+    if (!enabled.get() || value == null) {
+      return;
+    }
+
+    for (int i = 0; i < value.length; i++) {
+      log(key + "/" + i, value[i]);
+    }
+  }
+
   /** Log a double. */
   public static void log(String key, double value) {
     if (!enabled.get()) {
@@ -294,6 +308,20 @@ public class DogLog {
   /** Log a double array with unit metadata. */
   public static void log(String key, double @Nullable [] value, @Nullable Unit unit) {
     log(key, value, unit == null ? null : unit.name());
+  }
+
+  /**
+   * Log a 2D double array, with each inner array logged to its index under the key, ex. {@code
+   * key/0}.
+   */
+  public static void log(String key, double @Nullable [][] value) {
+    if (!enabled.get() || value == null) {
+      return;
+    }
+
+    for (int i = 0; i < value.length; i++) {
+      log(key + "/" + i, value[i]);
+    }
   }
 
   /** Log an enum. */
@@ -381,6 +409,20 @@ public class DogLog {
     Telemetry.log(key, value);
   }
 
+  /**
+   * Log a 2D float array, with each inner array logged to its index under the key, ex. {@code
+   * key/0}.
+   */
+  public static void log(String key, float @Nullable [][] value) {
+    if (!enabled.get() || value == null) {
+      return;
+    }
+
+    for (int i = 0; i < value.length; i++) {
+      log(key + "/" + i, value[i]);
+    }
+  }
+
   /** Log an int array. */
   public static void log(String key, int @Nullable [] value) {
     if (!enabled.get() || value == null) {
@@ -389,6 +431,19 @@ public class DogLog {
 
     prepareKey(key);
     Telemetry.log(key, value);
+  }
+
+  /**
+   * Log a 2D int array, with each inner array logged to its index under the key, ex. {@code key/0}.
+   */
+  public static void log(String key, int @Nullable [][] value) {
+    if (!enabled.get() || value == null) {
+      return;
+    }
+
+    for (int i = 0; i < value.length; i++) {
+      log(key + "/" + i, value[i]);
+    }
   }
 
   /** Log a long. */
@@ -441,6 +496,20 @@ public class DogLog {
     prepareKey(key);
     setUnit(key, unit);
     Telemetry.log(key, value);
+  }
+
+  /**
+   * Log a 2D long array, with each inner array logged to its index under the key, ex. {@code
+   * key/0}.
+   */
+  public static void log(String key, long @Nullable [][] value) {
+    if (!enabled.get() || value == null) {
+      return;
+    }
+
+    for (int i = 0; i < value.length; i++) {
+      log(key + "/" + i, value[i]);
+    }
   }
 
   /** Log a record. */
@@ -510,6 +579,20 @@ public class DogLog {
 
     prepareKey(key);
     Telemetry.log(key, value);
+  }
+
+  /**
+   * Log a 2D string array, with each inner array logged to its index under the key, ex. {@code
+   * key/0}.
+   */
+  public static void log(String key, @Nullable String[][] value) {
+    if (!enabled.get() || value == null) {
+      return;
+    }
+
+    for (int i = 0; i < value.length; i++) {
+      log(key + "/" + i, value[i]);
+    }
   }
 
   /** Log a struct or protobuf. Struct is preferred, with protobuf used as a fallback. */
