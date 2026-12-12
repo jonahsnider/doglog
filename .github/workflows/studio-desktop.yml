@@ -293,6 +293,27 @@ jobs:
                 "linux-x86_64-deb": entry(".deb")
               }
             }' > latest.json
+      - name: Stage Stable website installers
+        if: inputs.channel == 'stable'
+        run: |
+          set -euo pipefail
+          gh release download "$TAG_NAME" --dir bundles --pattern '*.dmg' --pattern '*_x64-setup.exe' --pattern '*.AppImage' --pattern '*.deb'
+          mkdir installers
+          shopt -s nullglob
+          stage() {
+            local key="$1"
+            shift
+            if [[ $# -ne 1 ]]; then
+              echo "Expected 1 installer for $key, found $#" >&2
+              exit 1
+            fi
+            mv "$1" "installers/$key"
+          }
+          stage DogLog-Studio-macos-apple-silicon.dmg bundles/*_aarch64.dmg
+          stage DogLog-Studio-macos-intel.dmg bundles/*_x64.dmg
+          stage DogLog-Studio-windows-setup.exe bundles/*_x64-setup.exe
+          stage DogLog-Studio-linux.AppImage bundles/*.AppImage
+          stage DogLog-Studio-linux.deb bundles/*.deb
       # The manifest links to the release's assets, which can't be downloaded while it's a draft
       - name: Publish Stable release
         if: inputs.channel == 'stable'
@@ -311,26 +332,13 @@ jobs:
           done
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      # The website uses these fixed names to serve Nightly installers before launch.
-      - name: Publish Nightly website installers
-        if: inputs.channel == 'nightly'
+      - name: Publish Stable website installers
+        if: inputs.channel == 'stable'
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          publish() {
-            local key="$1"
-            shift
-            if [[ $# -ne 1 ]]; then
-              echo "Expected 1 installer for $key, found $#" >&2
-              exit 1
-            fi
-            pnpm --dir studio exec wrangler r2 object put "doglog-updates/studio/$key" --file "$GITHUB_WORKSPACE/$1" --content-type application/octet-stream --cache-control 'public, max-age=300' --remote
-          }
-          publish DogLog-Studio-macos-apple-silicon.dmg bundles/*_aarch64.dmg
-          publish DogLog-Studio-macos-intel.dmg bundles/*_x64.dmg
-          publish DogLog-Studio-windows-setup.exe bundles/*-setup.exe
-          publish DogLog-Studio-linux.AppImage bundles/*.AppImage
-          publish DogLog-Studio-linux.deb bundles/*.deb
+          for file in installers/*; do
+            pnpm --dir studio exec wrangler r2 object put "doglog-updates/studio/${file##*/}" --file "$GITHUB_WORKSPACE/$file" --content-type application/octet-stream --cache-control 'public, max-age=300' --remote
+          done
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       # Keep the currently advertised bundles available to clients that already fetched the old manifest.

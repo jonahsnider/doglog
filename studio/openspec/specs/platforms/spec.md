@@ -407,13 +407,13 @@ Moving the live session to another window MUST keep it connected and keep its hi
 
 ### Requirement: Desktop installers in the web app
 
-Before the first Stable release, desktop app download links in the web app SHALL serve installers from the latest published Nightly build.
+Desktop app download links in the web app SHALL serve installers from the latest published Stable release.
 
 #### Scenario: Install from the web app
 
 - **WHEN** the user follows a desktop download link in the web app
-- **THEN** the link serves the latest Nightly installer for that platform without requiring a web app release
-- **AND** a fresh install checks Nightly for updates, not Dev
+- **THEN** the link serves the latest Stable installer for that platform without requiring a web app release
+- **AND** a fresh install checks Stable for updates by default
 
 ### Requirement: Desktop auto-update
 
