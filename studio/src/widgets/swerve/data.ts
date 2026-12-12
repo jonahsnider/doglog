@@ -56,7 +56,8 @@ export function historyMax(entry: Entry, role: Role): HistoryMax {
 }
 
 /** Fastest speed in the history of every shown module state and chassis speeds entry, for the arrow scale */
-export function maxBoundSpeed(bindings: readonly WidgetBinding[]): number {
+// Live samples grow in place. Include their version so React Compiler invalidates the scale even with the same bindings.
+export function maxBoundSpeed(bindings: readonly WidgetBinding[], _dataVersion: number): number {
 	let maxSpeed = 0;
 	for (const binding of bindings) {
 		const role = swerveRole(binding);

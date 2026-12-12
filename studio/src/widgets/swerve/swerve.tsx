@@ -154,8 +154,6 @@ export function Swerve({ bindings, layout, options }: WidgetProps) {
 		x * (chassis[0] - moduleInset),
 		y * (chassis[1] - moduleInset),
 	]);
-	// Values at the cursor and the arrow scale change as samples arrive
-	useDataVersion();
 
 	// Headings, module states, and speeds move between samples while the log plays, except number headings, since a
 	// heading in degrees could wrap around from 359 to 0
@@ -167,7 +165,7 @@ export function Swerve({ bindings, layout, options }: WidgetProps) {
 	const heading = headingRadians(valueOf(headingEntry), headingEntry);
 	const rotation = drivetrainRotation(heading, headingEntry, layout, mobile);
 
-	const maxSpeed = maxBoundSpeed(bindings);
+	const maxSpeed = maxBoundSpeed(bindings, useDataVersion());
 	const arrowLength = (speed: number) => scaledArrowLength(speed, maxSpeed);
 
 	let wheelAngles: number[] | undefined;
