@@ -184,6 +184,29 @@ The field widget SHALL have a View option with "2D" and "3D", which it MUST infe
 - **THEN** `/Drive/Pose` is drawn on the top-down field
 - **AND** `/Robot/Components` is marked "3D only" in the legend
 
+### Requirement: Switching views animates the camera
+
+Unless the system reduces motion, switching between 2D and 3D SHALL move the 3D camera between its view and looking straight down at what the 2D view shows, flattening the field into the 2D drawing. The views MUST fade into each other while the camera looks straight down, so the field doesn't jump. Switching to 3D MUST keep showing 2D until the 3D model is drawn, or isn't available. A camera matched to video MUST switch to 2D without animating.
+
+#### Scenario: Switch a zoomed-in field to 3D
+
+- **GIVEN** a field widget zoomed in on the blue hub in 2D
+- **WHEN** the user switches it to 3D
+- **THEN** the camera starts looking straight down at the blue hub at the same zoom
+- **AND** it rises and turns to its 3D view
+
+#### Scenario: Change your mind
+
+- **GIVEN** a field widget's camera is rising from 2D to 3D
+- **WHEN** the user switches it back to 2D
+- **THEN** the camera turns around from where it is and goes back down
+
+#### Scenario: Reduced motion
+
+- **GIVEN** the system reduces motion
+- **WHEN** the user switches a field widget to 3D
+- **THEN** the 3D view appears without the camera moving
+
 ### Requirement: Switching views keeps the view
 
 Switching to 2D SHALL zoom the 2D view to what the 3D camera looks at, as close as the 2D view allows. Switching to 3D after moving the 2D view SHALL point the 3D camera at what the 2D view shows from the direction it last looked from, or at the whole field when the 2D view shows all of it. Like the 3D camera's view, this MUST NOT be saved with the dashboard.

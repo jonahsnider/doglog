@@ -123,7 +123,8 @@ export function fieldLayout(
 
 /**
  * What the 2D view shows: the blue-wall point at the center of its box, and how many meters each pixel spans. The 3D
- * view looks at the same when switching views, see `@/widgets/field/shared-view`.
+ * view looks at the same when switching views, see `@/widgets/field/shared-view`, and looks down at it while the
+ * camera moves between them, see `LookDown` in `@/three/field-framing`.
  */
 export type TopView = { center: FieldPoint; metersPerPixel: number };
 
