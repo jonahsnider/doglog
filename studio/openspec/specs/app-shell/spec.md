@@ -464,7 +464,7 @@ The iOS app's phone layout SHALL replace the sidebar with iOS's own tab bar: Das
 
 #### Scenario: Open Cloud
 
-- **WHEN** the user taps Settings, then Open Cloud
+- **WHEN** the user taps Settings, then Cloud
 - **THEN** the Cloud page is shown with Settings still selected
 
 #### Scenario: Content under the tab bar
@@ -476,6 +476,162 @@ The iOS app's phone layout SHALL replace the sidebar with iOS's own tab bar: Das
 - **THEN** its last setting is above the tab bar
 - **WHEN** a toast appears
 - **THEN** it's above the tab bar
+
+### Requirement: iOS Settings form
+
+The phone layout SHALL use a native Settings form. Edits MUST use the same settings store, robot target validation, and team defaults as the rest of Studio. Robot projects, Simulator, and AI agents SHALL open their shared editors with a Done button to return to Settings.
+
+#### Scenario: Edit a robot connection
+
+- **GIVEN** the Settings tab is open
+- **WHEN** the user enters 581 in Robot connection
+- **THEN** the form shows that Connect uses 10.5.81.2
+- **WHEN** the user opens Simulator and taps Done
+- **THEN** the form still shows 581
+
+### Requirement: Native iOS appearance
+
+The native app SHALL offer System, Light, and Dark appearance and a separate visualization palette. The shell and widgets MUST use system foreground and background colors and follow system contrast and motion preferences. The native app MUST NOT offer custom or team interface themes.
+
+#### Scenario: Change appearance with a saved graph
+
+- **GIVEN** a saved graph has an explicitly colored series
+- **WHEN** the user changes appearance in Settings and returns to the graph
+- **THEN** the graph and playback controls use the chosen appearance
+- **AND** the explicitly assigned series color is preserved
+
+### Requirement: Native iOS Cloud access
+
+The native app SHALL open Cloud from Settings, use the system authentication sheet and list team data only while membership and access are verified. The app MUST keep team document sync separate from the local widget viewer.
+
+#### Scenario: Inspect a team dashboard
+
+- **GIVEN** a signed-in team member has a log open
+- **WHEN** they open a team dashboard
+- **THEN** they can browse supported widgets one at a time with the team's saved bindings
+- **AND** saving a local copy leaves the team's layout unchanged
+
+#### Scenario: Scroll Cloud settings
+
+- **WHEN** a user scrolls the native Cloud page or focuses a text field
+- **THEN** the content stays within the screen width at its initial scale
+- **AND** long pages scroll vertically
+
+#### Scenario: Browse team logs by run
+
+- **WHEN** a user opens Team logs
+- **THEN** the app groups runs by day, shows the event names and expands the latest dated day
+- **AND** a run with multiple logs expands to show the individual files
+- **AND** searching by match, event, date, or filename includes collapsed days
+
+#### Scenario: Download a team log
+
+- **WHEN** the user selects a log from accessible team storage
+- **THEN** the app opens a local copy without overwriting a file of the same name
+- **AND** signing out removes the team lists and keeps downloaded copies
+
+### Requirement: iOS dashboard viewer
+
+The iOS app SHALL let users save named dashboards on the device, edit their widgets and entry selections, and reuse them across logs. Missing entries MUST remain saved until the user removes them. Native playback controls SHALL share the widgets' clock, speed and time scale.
+
+#### Scenario: Inspect the iOS timeline
+
+- **WHEN** the user scrubs the timeline in the entry browser or a widget
+- **THEN** a tooltip shows the time under the scrubber, accounting for skipped spans
+- **AND** it lists the current robot mode or disconnection, active hub shift and alerts when available
+- **AND** releasing the scrubber dismisses the tooltip without moving the surrounding controls
+
+#### Scenario: Toggle the last visible log
+
+- **WHEN** the user hides the last visible source
+- **THEN** the source row stays in place and the timeline stays visible but disabled
+- **AND** the app does not dim the page or show the log import indicator
+
+#### Scenario: Open a local log on iOS
+
+- **WHEN** the user opens a WPILOG, WPILOGXZ or HOOT file
+- **THEN** Studio keeps a local copy without overwriting another file with the same name
+- **AND** the Dashboards tab shows the new log
+- **AND** switching between tabs preserves the current log and playback position
+
+#### Scenario: Edit the visible widget on a phone
+
+- **WHEN** the user opens the entry browser from a widget
+- **THEN** the picker offers widget types compatible with all selected entries and enforces the widget entry limit
+- **AND** confirming updates only that widget at the same playback time
+- **AND** changing logs preserves entry colors, visibility and connections for unavailable entries
+
+#### Scenario: Browse entries on a phone
+
+- **WHEN** a user browses a log or chooses entries for a widget in the iOS app
+- **THEN** the app groups entries into expandable folders by path and shows each folder's entry count
+- **AND** searching reveals matches under their parent folders without changing which folders are open after search
+- **AND** the picker marks folders containing selected entries
+
+#### Scenario: Inspect samples in the entry tree
+
+- **WHEN** a user searches by abbreviated path or a struct or protobuf type
+- **THEN** the tree highlights matching path characters and shows values at the playback cursor
+- **AND** the user can scrub from the log browser and open a widget at that same time
+- **AND** entries without a sample at the cursor show a dash
+
+#### Scenario: Manage entries on iOS
+
+- **WHEN** the user swipes or long-presses an entry or group
+- **THEN** they can pin, hide or restore it across logs and launches
+- **AND** long-pressing an entry offers its details, name and full value at the cursor
+- **AND** moving entries between sections does not change saved widget bindings
+
+#### Scenario: Compare signals on a phone
+
+- **WHEN** the user opens a graph with related entries in the same folder
+- **THEN** they can add a compatible, visible entry directly or open the full entry picker
+- **AND** the graph keeps the current playback position
+- **WHEN** they choose a 1, 5, 10 or 30 second window
+- **THEN** the graph centers on the cursor within the available data or follows the newest samples when live
+- **AND** pausing a live graph holds that interval until the user navigates or resumes
+
+#### Scenario: Pinch a numeric graph on iOS
+
+- **WHEN** the user pinches a graph in the iOS app
+- **THEN** the plot and visible duration update during the gesture
+- **AND** the time under the pinch stays anchored unless the window reaches a log boundary
+- **AND** releasing keeps the previewed window without moving the playback cursor
+
+#### Scenario: Inspect a numeric graph during iOS playback
+
+- **WHEN** the user starts playback on an iOS graph
+- **THEN** the timeline, cursor and tooltip advance together while the cursor is in view
+- **WHEN** the user drags on the plot
+- **THEN** playback pauses and the tooltip shows the visible series at the selected time
+- **AND** tapping again dismisses the tooltip without moving the cursor
+
+#### Scenario: Keep graph colors across platforms
+
+- **GIVEN** a numeric graph with a chosen series color
+- **WHEN** the user opens it on iOS
+- **THEN** the line and legend use that series' palette slot in the current visualization palette
+- **AND** a color or visibility change stays with the entry path when the dashboard is saved and reopened
+- **AND** inspecting a time reads the logged value even when several samples occupy one pixel
+
+#### Scenario: Connect from the native iOS log browser
+
+- **WHEN** the user opens Connect in Logs
+- **THEN** Studio accepts a team number or IPv4 address without offering a local simulator
+
+#### Scenario: Review one moment across widgets
+
+- **GIVEN** a saved dashboard with two widgets
+- **WHEN** the user pauses, scrubs the timeline and switches widgets
+- **THEN** the second widget shows the same log time
+- **WHEN** the user reopens the dashboard after restarting the app
+- **THEN** the widgets, their order, display options and entry selections are restored
+
+#### Scenario: Review a different log
+
+- **WHEN** a saved dashboard has entries missing from the open log
+- **THEN** the dashboard list reports how many entries are missing
+- **AND** the user can edit those entries or open another log without changing the dashboard
 
 ### Requirement: iOS app command palette
 

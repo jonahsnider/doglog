@@ -16,7 +16,7 @@ type SearchableEntry = {
  * Struct and protobuf entries also match their type, ex. `Pose2d`. Primitive types are left out since nearly every entry
  * would match them.
  */
-function structType({ type }: SearchableEntry): string | undefined {
+export function structType({ type }: SearchableEntry): string | undefined {
 	if (type === undefined) {
 		return undefined;
 	}

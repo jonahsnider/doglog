@@ -52,6 +52,7 @@ export class LiveRecording {
 	private deleted = false;
 	/** When the session first connected, on Studio's clock */
 	startedAt: number | undefined;
+	failure: string | undefined;
 
 	private constructor(id: string, host: string, release: Promise<(() => void) | undefined>, restored?: RestoredLog) {
 		this.id = id;
@@ -162,6 +163,7 @@ export class LiveRecording {
 	private handle(message: RecordingWorkerMessage): void {
 		switch (message.type) {
 			case 'failed':
+				this.failure = message.message;
 				toastManager.add({ type: 'warning', title: 'Stopped recording live data', description: message.message });
 				break;
 			case 'read': {

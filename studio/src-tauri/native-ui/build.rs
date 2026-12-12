@@ -1,6 +1,7 @@
 /// The Swift commands the frontend calls, see `ios/Sources/NativeUiPlugin.swift`
 const COMMANDS: &[&str] = &[
     "tabs",
+    "settings",
     "menu",
     "share",
     "authenticate",

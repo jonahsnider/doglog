@@ -66,7 +66,8 @@ export const systemcorePort = 6810;
  */
 export async function openNt(host: string, port = robotCodePort): Promise<NtClient> {
 	// The NT4 client is large, only load it where it's used
-	if (typeof SharedWorker !== 'undefined' && 'locks' in navigator) {
+	// The iOS transport is attached to the page and can't run inside a worker.
+	if (import.meta.env.VITE_DOGLOG_IOS_RENDERER !== '1' && typeof SharedWorker !== 'undefined' && 'locks' in navigator) {
 		const { openSharedNt } = await import('@/nt/shared');
 		return openSharedNt(host, port);
 	}

@@ -9,6 +9,7 @@ import { frameStyles as styles } from '@/app-frame-styles';
 import { useGlobalShortcuts } from '@/commands/app-commands';
 import { AppSidebar } from '@/sidebar/app-sidebar';
 import { useVideoExport } from '@/desktop/video-export';
+import { CloudLayout } from '@/embed/ios-cloud-layout';
 import { CloudProvider } from '@/cloud/cloud-background';
 import { CommandPaletteDialog } from '@/commands/command-palette';
 import { KeyboardShortcutsDialog } from '@/commands/keyboard-shortcuts-dialog';
@@ -21,7 +22,7 @@ import { GradleChangesDialog } from '@/simulator/gradle-changes-dialog';
 import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state';
 import { RouterLink } from '@/components/router-link';
 import { LogDropOverlay } from '@/components/log-drop-overlay';
-import { embedded } from '@/embed/mode';
+import { embedded, iosCloud } from '@/embed/mode';
 import { useEmbedParts } from '@/embed/options';
 import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
 import { useMobileLayout } from '@/lib/mobile-layout';
@@ -33,7 +34,7 @@ import { TimelineBar } from '@/timeline/timeline-bar';
 import { useWindowTitle } from '@/window-title';
 
 export const Route = createRootRoute({
-	component: RootLayout,
+	component: iosCloud ? CloudLayout : RootLayout,
 	errorComponent: CrashScreen,
 	notFoundComponent: NotFound,
 });
@@ -49,7 +50,6 @@ function NotFound() {
 	);
 }
 
-/** Embeds never connect to Cloud, see the embedding spec */
 function Cloud({ children }: { children: ReactNode }) {
 	return embedded ? children : <CloudProvider>{children}</CloudProvider>;
 }
@@ -71,8 +71,6 @@ function AppDialogs() {
 		</>
 	);
 }
-
-// Embeds only show the parts the host page turns on, see the embedding spec
 
 /** Embeds only show the sidebar as a dashboard switcher, when the host page turns it on */
 function SidebarSlot({

@@ -262,6 +262,7 @@ function noNativeWebCode(): Plugin {
 
 // The embed page's own build, which leaves out what only the full app uses, see `src/embed/mode.ts`
 const isEmbed = process.env['DOGLOG_EMBED'] === '1';
+const iosRenderer = process.env['VITE_DOGLOG_IOS_RENDERER'] === '1';
 const base = isEmbed ? '/embed/' : '/';
 // Desktop releases match the Rust SDK's `doglog-studio@<version>`; web deploys on every push to main, so include the
 // commit hash to tell deploys apart
@@ -553,6 +554,7 @@ export default defineConfig({
 		},
 		minifyHtmlPlugin(),
 		VitePWA({
+			disable: iosRenderer,
 			// A new version waits until every Studio tab closes or the user updates from the sidebar, so open tabs keep
 			// loading their own version's chunks
 			registerType: 'prompt',
@@ -677,7 +679,7 @@ export default defineConfig({
 	build: {
 		// Browsers only fetch source maps with devtools open. Desktop builds leave them to the Sentry plugin, which uploads
 		// and removes them, so the apps don't bundle them.
-		sourcemap: !isNative,
+		sourcemap: !isNative && !iosRenderer,
 		outDir: isEmbed ? 'dist/embed' : 'dist',
 		modulePreload: { polyfill: false },
 		// Chunks stay as Rolldown splits them. Grouping the startup modules into one chunk made cold starts about 0.2 s
