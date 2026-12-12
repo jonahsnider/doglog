@@ -111,7 +111,7 @@ The Android app SHALL open the Studio web app as a verified Trusted Web Activity
 
 ### Requirement: iOS app
 
-Studio SHALL be available as an iOS app for iPhone and iPad on iOS 18 and later. The app MUST include Studio's web app, so it works offline from its first launch, and MUST update through the App Store or TestFlight rather than from the website. It SHALL use the phone layout and wider layouts at the same sizes as the web app.
+Studio SHALL be available as an iOS app for iPhone and iPad on iOS 18 and later. The app MUST bundle its log reader and widget renderer so it works offline from its first launch, and MUST update through the App Store or TestFlight rather than from the website. It SHALL use the phone layout and wider layouts at the same sizes as the web app.
 
 #### Scenario: First launch without internet
 
@@ -129,6 +129,20 @@ Where another spec says a feature needs the desktop app because a browser can't 
 - **WHEN** they connect to a robot by team number
 - **THEN** iOS asks to let Studio find devices on the local network
 - **AND** once they allow it, the live connection works without a browser restriction
+
+#### Scenario: Review a live recording on iOS
+
+- **GIVEN** a live session is receiving samples
+- **WHEN** the user scrubs back in a widget
+- **THEN** the cursor stays at the selected time as the recording grows
+- **AND** Go live returns to the newest sample
+
+#### Scenario: Keep a live recording in Logs
+
+- **GIVEN** a connected or disconnected session with recorded samples
+- **WHEN** the user chooses Save as WPILOG from the source menu
+- **THEN** a copy appears in Logs on the device
+- **AND** closing the session leaves that copy available to open and share
 
 ### Requirement: Computer features left out of the iOS app
 

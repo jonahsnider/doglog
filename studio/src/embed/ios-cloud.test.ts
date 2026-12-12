@@ -1,0 +1,82 @@
+// oxlint-disable landmines/no-test-doubles -- Node has no web view or script message handler.
+import { expect, test, vi } from 'vite-plus/test';
+import type { Id } from '../../../cloud/convex/_generated/dataModel';
+import { cloudAccountStore } from '@/cloud/session';
+import { teamStorageStore } from '@/storage/team-storage';
+import { cloudRunsStore } from '@/storage/cloud-runs';
+
+vi.stubGlobal('location', new URL('studio://localhost/embed/index.html?cloud'));
+const { startCloudBridge, runDays } = await import('./ios-cloud');
+
+test('cached logs stay private until a signed-in account has a verified team', async ({ onTestFinished }) => {
+	onTestFinished(() => {
+		cloudAccountStore.set(null);
+		teamStorageStore.set(null);
+		vi.unstubAllGlobals();
+	});
+	teamStorageStore.set({
+		teamId: 'old',
+		connection: {
+			kind: 's3',
+			provider: 'other',
+			endpoint: 'https://example.invalid',
+			region: 'auto',
+			bucket: 'logs',
+			root: '',
+			accessKeyId: 'test',
+			secretAccessKey: 'private',
+		},
+	});
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- ID of the cached run
+	const runId = 'run' as Id<'runs'>;
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- ID of the cached log
+	const id = 'stale' as Id<'runFiles'>;
+	cloudRunsStore.set({
+		teamId: 'old',
+		syncedAt: 1,
+		position: { runs: 1n, runFiles: 1n, runDeletions: 0n },
+		runs: [{ id: runId }],
+		files: [{ id, runId, kind: 'log', path: 'practice.wpilog' }],
+	});
+
+	const states: unknown[] = [];
+	const page: { studioCloud?: { download(id: string): Promise<number> } } = {};
+	vi.stubGlobal('window', page);
+	vi.stubGlobal('webkit', { messageHandlers: { cloudState: { postMessage: (state: unknown) => states.push(state) } } });
+	startCloudBridge();
+	expect(states.at(-1)).toEqual({ signedIn: false, ready: false, dashboards: [], days: [], hasOlder: false });
+	cloudAccountStore.set({ displayName: null });
+	expect(states.at(-1)).toEqual({ signedIn: true, ready: false, dashboards: [], days: [], hasOlder: false });
+	await expect(page.studioCloud!.download(id)).rejects.toThrow('unavailable');
+});
+
+const id = <Table extends 'runs' | 'runFiles'>(value: string) =>
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Opaque database IDs in a local fixture
+	value as Id<Table>;
+
+test('team logs group companion files by run and keep undated runs separate', () => {
+	const runId = id<'runs'>('match');
+	const practice = id<'runs'>('practice');
+	const undated = id<'runs'>('unknown');
+	const days = runDays({
+		teamId: 'team',
+		runs: [
+			{ id: practice, start: '2026-03-07T09:00:00', duration: 65 },
+			{ id: runId, start: '2026-03-07T10:00:00', event: 'CAPH', match: 'Q12' },
+			{ id: undated },
+		],
+		files: [
+			{ id: id('a'), runId, kind: 'log', path: 'robot.wpilog' },
+			{ id: id('b'), runId, kind: 'log', path: 'motor.hoot' },
+			{ id: id('c'), runId, kind: 'log', path: 'missing.wpilog', missing: true },
+			{ id: id('d'), runId: practice, kind: 'log', path: 'practice.wpilog' },
+			{ id: id('e'), runId: undated, kind: 'log', path: 'raw.wpilog' },
+		],
+	});
+	expect(days).toHaveLength(2);
+	expect(days.find((item) => item.date !== 'No date')?.runs).toMatchObject([
+		{ match: 'CAPH Q12', logs: [{ name: 'robot.wpilog' }, { name: 'motor.hoot' }] },
+		{ duration: 65 },
+	]);
+	expect(days.find((item) => item.date === 'No date')).toMatchObject({ date: 'No date', runs: [{ time: null }] });
+});

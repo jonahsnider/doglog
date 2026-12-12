@@ -1,0 +1,44 @@
+# DogLog Studio for iOS
+
+The SwiftUI app targets iOS 18 and later. Release uses the Studio bundle ID (`studio.doglog`). Debug installs as Studio Dev (`studio.doglog.debug`) with its own files and preferences.
+
+## Run
+
+From `studio`, with the workspace dependencies, Xcode, and XcodeGen installed, run
+
+```sh
+pnpm ios:generate
+open ios/Studio.xcodeproj
+```
+
+Choose the Studio scheme and an iPhone simulator, then run. Run `pnpm ios:generate` again after changing the renderer, web assets, project settings, or source file list.
+
+For a simulator build without opening Xcode, use `pnpm ios:build`. After generation, run tests with `pnpm ios:test -destination 'platform=iOS Simulator,name=iPhone 18 Pro'`, substituting an installed simulator.
+
+## Try it
+
+1. In Logs, open Elimination 14. The Dashboards tab lists open logs. Switching tabs preserves them and the playback cursor. The build extracts the readable prefix of the demo match into the app bundle.
+2. Open Field, scrub to a pose, and switch to 3D. Swipe back and open Elevator current at the same time.
+3. Choose Open log to copy a WPILOG, WPILOGXZ, or HOOT file from Files. Expand folders under Entries or search by abbreviated path or struct type. Tap the time above Sources to scrub. A dash means no sample is available at the cursor. Select an entry to see its suggested widget. Swipe left on an imported file to delete the local copy.
+4. Use the bookmark on a widget to save it, or tap + in Dashboards to start from scratch. Name the dashboard and use Add widget to select entries. Studio suggests a widget for the first selection. Use the picker above the tree to switch between widgets that accept the entire selection. When editing, the Active section shows the original entries and a blue dot marks folders containing a selection.
+5. On a graph, use + to add a related entry or open Edit entries. Tap the magnifier to choose a time window and tap the graph to compare values. Use the pencil to edit the whole dashboard. Switch widgets above the canvas and use the native slider, frame buttons, play button, and speed menu below it.
+6. Long-press an entry for details, copy actions, or to add it to a new or existing widget. Swipe right to pin or left to hide. Search includes hidden entries.
+7. Open another log to compare both logs. The first visible source sets the time base. Tap a source to hide or show it, use Edit to reorder sources, or use the menu to isolate, share or close a log. Closing a log keeps its local copy. Missing entries stay in the dashboard and can be removed in the editor. Swipe on a saved dashboard to edit or delete it.
+
+8. In Logs, choose Connect and enter a team number or IPv4 address. Join the same network as the robot and allow local network access.
+9. Scrub back while connected or tap Live to pause. Go live follows new samples again. Use the live source menu to disconnect, reconnect, or save a WPILOG copy to Logs. Closing a session deletes its recording after confirmation and leaves saved copies intact.
+
+10. In Settings, open DogLog Cloud. Sign in using the system sheet and join a team or paste an invite. For encrypted teams, use Add a device on an authorized device and paste its link here.
+11. Open Logs → Team logs to download a file from web-accessible team storage. A download becomes a local copy and remains after sign-out. Open a log or live source to see Team dashboards in Dashboards.
+
+## Boundary
+
+SwiftUI owns navigation, file selection, the local dashboard library, entry selection, playback controls, and preferences. One WKWebView hosts the bundled renderer for the session. Each import gets a temporary local URL. The worker parses each log once and keeps hidden logs in memory until they close. Swift receives entry names, searchable types and suggested widget types. Visible rows request formatted values in batches at the playback cursor. Swift sends one widget at a time and saves settings by entry path, including colors, visibility, roles and field connections. Studio keeps the samples and playback clock, sends timeline markers when the log opens, and reports playback position up to eight times per second during normal playback.
+
+All widgets use the bundled renderer. On a graph, drag to scrub, pinch to zoom, and tap to pin or dismiss the tooltip. The renderer draws the cursor and reads the samples directly. Native playback controls share its timeline and time window.
+
+Suggested dashboards use known entry names. Saved dashboards store widget order, entry paths, widget types, and display options on the device. The app runs without a dev server or a Tauri runtime.
+
+Swift owns the NT4 WebSockets and delivers ordered batches to the page. The existing TypeScript client handles clock sync, subscriptions, decoding, reconnection and sample storage. The renderer bypasses the shared worker because only the page has the native transport. The recording worker writes WPILOG data in WebKit storage. On launch, Studio restores the session and reconnects unless the user disconnected. The live source stays above imported logs and sets the time base while visible.
+
+Cloud uses a separate bundled page for the account and team UI, session, encryption and document sync. The sign-in sheet uses the same public website and Cloud deployment as desktop releases, including in Studio Dev. Only opening Cloud or restoring an account starts this page. The native lists require a verified online membership. The widget page never loads the team documents directly. It displays one supported, entry-bound widget at a time, with the option to bookmark a local copy. Edits to these copies stay on the device. Unbound widgets, notepads, SFTP, uploads and publishing layouts from iOS are outside this integration.

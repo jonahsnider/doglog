@@ -2,6 +2,17 @@ import type { Value } from '@/data/samples';
 
 type Formattable = Value | bigint | Uint8Array | undefined | Formattable[] | { [key: string]: Formattable };
 
+/** A truncated array says little in the entry browser. Its elements are listed under it. */
+export function formatRowValue(value: Value | undefined): { text: string; count: boolean } {
+	// 15 characters fit the web row's 7rem at 12px. Brackets and separators alone take two per array item.
+	const maxLength = 15;
+	const text = Array.isArray(value) && value.length * 2 > maxLength ? undefined : formatValue(value);
+	if (Array.isArray(value) && (text === undefined || text.length > maxLength)) {
+		return { text: `${value.length} ${value.length === 1 ? 'item' : 'items'}`, count: true };
+	}
+	return { text: text ?? '', count: false };
+}
+
 /** Format a value compactly for display, ex. `1.23457`, `[1, 2]`, or `x: 1, y: 2` */
 export function formatValue(value: Formattable): string {
 	switch (typeof value) {

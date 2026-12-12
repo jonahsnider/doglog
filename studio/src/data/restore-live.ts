@@ -18,33 +18,39 @@ export async function restoreLive(): Promise<void> {
 	}
 
 	const data = createDataSet();
-	loadLog(
-		claimed.file,
-		data,
-		{
-			onProgress: () => {},
-			onLoaded: (_unread, restored) => {
-				if (restored === undefined) {
-					// Not a recording Studio can continue
+	return new Promise<void>((resolve) => {
+		loadLog(
+			claimed.file,
+			data,
+			{
+				onProgress: () => {},
+				onLoaded: (_unread, restored) => {
+					resolve();
+					if (restored === undefined) {
+						// Not a recording Studio can continue
+						claimed.delete();
+						return;
+					}
+					data.trimHistory();
+					data.disconnect(restored.disconnectedAt);
+					if (!restoreLiveSession(data, restored)) {
+						// Left for another window, or this one to restore later
+						claimed.release();
+						return;
+					}
+					// Before the session reconnects, which waits for the NT4 client to load
+					const recording = claimed.continue(restored);
+					if (restored.connected) {
+						// Studio closed without noting it disconnected
+						recording.record({ type: 'status', status: 'reconnecting', liveTime: restored.disconnectedAt });
+					}
+				},
+				onError: () => {
 					claimed.delete();
-					return;
-				}
-				data.trimHistory();
-				data.disconnect(restored.disconnectedAt);
-				if (!restoreLiveSession(data, restored)) {
-					// Left for another window, or this one to restore later
-					claimed.release();
-					return;
-				}
-				// Before the session reconnects, which waits for the NT4 client to load
-				const recording = claimed.continue(restored);
-				if (restored.connected) {
-					// Studio closed without noting it disconnected
-					recording.record({ type: 'status', status: 'reconnecting', liveTime: restored.disconnectedAt });
-				}
+					resolve();
+				},
 			},
-			onError: () => claimed.delete(),
-		},
-		{ live: true },
-	);
+			{ live: true },
+		);
+	});
 }

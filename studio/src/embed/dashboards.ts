@@ -35,7 +35,7 @@ function defined<T extends object>(object: T): T {
 	return Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined)) as T;
 }
 
-function exportWidget(widget: Widget): EmbedWidget {
+export function exportWidget(widget: Widget): EmbedWidget {
 	const saved = z
 		.object({ options: z.record(z.string(), z.unknown()).catch({}) })
 		.catch({ options: {} })

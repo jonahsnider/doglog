@@ -220,12 +220,16 @@ function LineTooltip({ at, time, top, above, plotted, units, offset, bounds }: L
 					const sources = binding.entry
 						? [{ entry: binding.entry, source: binding.source }, ...binding.others]
 						: [{ entry: undefined, source: undefined }];
+					const numbered = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
 					return sources.map(({ entry, source }) => (
 						<div key={`${binding.id}:${source?.id}`} {...stylex.props(styles.row)}>
 							<span {...stylex.props(styles.dot)} style={{ background: bindingColor(binding, index) }} />
 							<span {...stylex.props(styles.name)}>
+								{numbered && source?.labeled === true && (
+									<span {...stylex.props(styles.source)}>{source.index + 1} </span>
+								)}
 								<EntryName name={binding.name} />
-								{source?.labeled === true && <span {...stylex.props(styles.source)}> {source.label}</span>}
+								{!numbered && source?.labeled === true && <span {...stylex.props(styles.source)}> {source.label}</span>}
 							</span>
 							<LineValue entry={entry} time={time} unit={units.get(binding.id)!} />
 						</div>

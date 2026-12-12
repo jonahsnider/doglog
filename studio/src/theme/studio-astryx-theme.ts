@@ -18,6 +18,13 @@ export const studioTheme = defineTheme({
 	}),
 	tokens: {
 		...Object.fromEntries(themeColorTokenNames.map((token) => [token, `var(${themeColorVariable(token)})`])),
+		// Match the surrounding native view using WebKit's system colors in the active color scheme.
+		...(import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1' && {
+			'--color-background-body': 'Canvas',
+			'--color-background-surface': 'Canvas',
+			'--color-text-primary': 'CanvasText',
+			'--color-icon-primary': 'CanvasText',
+		}),
 		// Studio is a dense desktop app, so small controls match its 24px toolbar buttons
 		'--size-element-sm': '24px',
 		// The iOS app uses the system's fonts, SF Pro and SF Mono, like other iOS apps

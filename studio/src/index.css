@@ -389,3 +389,22 @@
 		display: none;
 	}
 }
+
+/* Only the content inside the native Cloud page scrolls. Keep inputs at native scale on focus. */
+html[data-ios-cloud] {
+	overflow: hidden;
+	& [data-page-scroll] {
+		min-width: 0;
+		max-width: 100%;
+		overflow-x: hidden;
+		overflow-wrap: anywhere;
+		touch-action: pan-y;
+	}
+	& [data-page-scroll] :is(section, form, section > *) {
+		min-width: 0;
+		max-width: 100%;
+	}
+	& :is(input, textarea, select) {
+		font-size: max(16px, 1rem);
+	}
+}

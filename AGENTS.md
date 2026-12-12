@@ -62,9 +62,9 @@ Testing the desktop app is necessary for some features, but should only be used 
 
 Use `agent-device` or the Safari WebDriver MCP to test on mobile device simulators.
 
-- Run the iOS app in a simulator with `pnpm tauri ios dev "<simulator name>"` in `studio`, and reload it if it stays blank
-- On a physical iPhone use `pnpm tauri ios run "<device name>"` instead, which bundles the frontend
-  - `tauri ios dev` proxies every module request through the app without a connection limit, so over the network most of them fail and the app stays black
+- From `studio`, run `pnpm ios:generate` and open `ios/Studio.xcodeproj`. Run the Studio scheme on a simulator or iPhone.
+- Debug installs as Studio Dev (`studio.doglog.debug`). Run `pnpm ios:generate` again after changing renderer sources or adding Swift files.
+- Run native tests with `pnpm ios:test -destination 'platform=iOS Simulator,name=<simulator name>'` after generation.
 - Format Swift with `swift format --in-place --recursive <path>`, the pre-commit hook and CI only check it
 
 ### Testing Cloud

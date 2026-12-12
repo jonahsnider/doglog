@@ -8,11 +8,21 @@ on:
       - .github/workflows/studio-ios.yml
       - .swift-format
       - studio/src-tauri/**
+      - studio/ios/**
+      - studio/src/embed/**
+      - studio/package.json
+      - studio/vite.config.ts
+      - web/public/demo/FRC_20250727_235138__E14.wpilogxz
   pull_request:
     paths:
       - .github/workflows/studio-ios.yml
       - .swift-format
       - studio/src-tauri/**
+      - studio/ios/**
+      - studio/src/embed/**
+      - studio/package.json
+      - studio/vite.config.ts
+      - web/public/demo/FRC_20250727_235138__E14.wpilogxz
 
 concurrency:
   group: studio-ios-${{ github.ref }}
@@ -41,7 +51,22 @@ jobs:
       - name: Checkout Git repository
         uses: actions/checkout@v7.0.1
       - name: Check Swift formatting and lint
-        run: swift format lint --strict --recursive --parallel native-ui/ios
+        run: swift format lint --strict --recursive --parallel native-ui/ios ../ios/Sources ../ios/Tests
+      - name: Setup pnpm
+        uses: pnpm/setup@v3.2.0
+        with:
+          cache: true
+          save-cache: false
+      - name: Generate the Studio project and bundle the renderer
+        working-directory: studio
+        run: |
+          command -v xcodegen || brew install xcodegen
+          pnpm ios:generate
+      - name: Build and test Studio on an iPhone simulator
+        working-directory: studio
+        run: |
+          device=$(xcrun simctl list devices available --json | jq -er '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          pnpm ios:test -destination "platform=iOS Simulator,id=$device"
       - name: Setup Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
         with:

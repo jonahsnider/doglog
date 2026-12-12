@@ -391,6 +391,18 @@ export function disconnect(): void {
 	setLive(live.host, 'disconnected');
 }
 
+/** Start an empty history before probing for a server or connecting to a chosen host directly. */
+export function startLiveSession(host: string): void {
+	sourceState.liveGeneration++;
+	sourceState.stopLive?.();
+	sourceState.stopLive = undefined;
+	deleteLiveRecording();
+	sourceState.liveData = createDataSet();
+	setLiveLineUp('data');
+	updateSources({ live: { type: 'live', host, status: 'connecting' } });
+	goLive();
+}
+
 /**
  * Connect the live session to the robot at `robotHost` if it's reachable, otherwise to the simulator.
  * Keeps trying both until one is reachable, only tries the simulator without a robot host.
@@ -413,15 +425,8 @@ export async function connect(robotHost: string | undefined): Promise<void> {
 		}
 	}
 
-	sourceState.liveGeneration++;
-	sourceState.stopLive?.();
-	sourceState.stopLive = undefined;
-	deleteLiveRecording();
-	sourceState.liveData = createDataSet();
-	setLiveLineUp('data');
 	const hosts = robotHost === undefined ? [simulatorHost] : [robotHost, simulatorHost];
-	updateSources({ live: { type: 'live', host: hosts.join(' or '), status: 'connecting' } });
-	goLive();
+	startLiveSession(hosts.join(' or '));
 	// Stopped when the live session is replaced or closed
 	sourceState.stopLive = findReachable(
 		hosts,

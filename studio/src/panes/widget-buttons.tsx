@@ -39,7 +39,7 @@ export function WidgetButtons({
 	const locked = use(DashboardLockedContext);
 	return (
 		<>
-			{bindsEntries(type) && !locked && (
+			{bindsEntries(type) && !locked && import.meta.env.VITE_DOGLOG_IOS_RENDERER !== '1' && (
 				// Marked so pressing it doesn't also switch editing to this pane, see `focusEditingPane()`
 				<span data-edit-entries {...stylex.props(styles.contents)}>
 					<PaneButton

@@ -16,7 +16,7 @@ export function canExportLive(): boolean {
 }
 
 /** The live session's recording, and a file name for it from when the session started like WPILib's */
-async function readLiveRecording(): Promise<{ file: Blob; name: string }> {
+export async function readLiveRecording(): Promise<{ file: Blob; name: string }> {
 	const recording = getLiveRecording();
 	if (recording?.startedAt === undefined) {
 		throw new Error("There's no live data to export.");

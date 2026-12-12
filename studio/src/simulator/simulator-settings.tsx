@@ -1,19 +1,6 @@
 // Settings' Simulator section: practice timings, assigned controllers, and key bindings, see the simulator-controls spec
-import { Button } from '@astryxdesign/core/Button';
-import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
-import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { ListItem } from '@astryxdesign/core/List';
-import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { Text } from '@astryxdesign/core/Text';
-import { spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
-import * as stylex from '@stylexjs/stylex';
-import Gamepad2Icon from 'lucide-react/icons/gamepad-2';
-import KeyboardIcon from 'lucide-react/icons/keyboard';
-import { useState, useSyncExternalStore } from 'react';
 import { AppActionMenu, MenuEntries, type MenuEntry } from '@/components/app-context-menu';
 import { SettingsGroup } from '@/components/settings-group';
-import { UtilityPageSection } from '@/components/utility-page';
-import { watchUsbGamepads } from '@/simulator/usb-gamepads';
 import { gamepads } from '@/simulator/controllers';
 import { KeyBindings } from '@/simulator/key-bindings-settings';
 import {
@@ -27,7 +14,19 @@ import {
 	updateSimulatorSettings,
 	useSimulatorSettings,
 } from '@/simulator/settings';
+import { watchUsbGamepads } from '@/simulator/usb-gamepads';
 import { currentSeason } from '@/widgets/field/seasons';
+import { Button } from '@astryxdesign/core/Button';
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { ListItem } from '@astryxdesign/core/List';
+import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { Text } from '@astryxdesign/core/Text';
+import { spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import * as stylex from '@stylexjs/stylex';
+import Gamepad2Icon from 'lucide-react/icons/gamepad-2';
+import KeyboardIcon from 'lucide-react/icons/keyboard';
+import { useState, useSyncExternalStore } from 'react';
 
 const iconSize = 20;
 
@@ -176,7 +175,7 @@ function ControllerRow({
 	);
 }
 
-export function SimulatorSettingsSection() {
+export function SimulatorSettingsFields() {
 	const settings = useSimulatorSettings();
 	const connected = useSyncExternalStore(subscribeGamepads, connectedGamepads);
 	const pluggedIn = new Set(connected);
@@ -186,11 +185,7 @@ export function SimulatorSettingsSection() {
 	const keyboard = keyboards.find((controller) => controller.port === keyboardPort) ?? keyboards[0];
 
 	return (
-		<UtilityPageSection
-			id="simulator"
-			title="Simulator"
-			description="Controllers and practice matches for driving the simulator from the sidebar."
-		>
+		<>
 			<PracticeTimings settings={settings} />
 			<SettingsGroup title="Controllers">
 				{controllers.map((controller) => (
@@ -203,7 +198,7 @@ export function SimulatorSettingsSection() {
 				))}
 				<ListItem
 					label="Add a controller"
-					description="Gamepads are added when you first press a button"
+					description={<>Gamepads are added when you first press a button</>}
 					endContent={
 						<AddController controllers={settings.controllers} connected={connected} onAddKeyboard={setKeyboardPort} />
 					}
@@ -218,6 +213,6 @@ export function SimulatorSettingsSection() {
 					onPortChange={setKeyboardPort}
 				/>
 			)}
-		</UtilityPageSection>
+		</>
 	);
 }

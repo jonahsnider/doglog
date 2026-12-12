@@ -15,7 +15,7 @@ import { Toasts } from './components/toasts.tsx';
 import { restoreLastPage, trackLastPage } from './last-page.ts';
 import { handleOpenedLinks } from './lib/studio-links.ts';
 import { startEmbed } from './embed/host.ts';
-import { embedded } from './embed/mode.ts';
+import { embedded, iosCloud } from './embed/mode.ts';
 import { handleDroppedLogPaths, handleLaunchedLogFiles, handleOpenedLogFiles } from './data/open-log.ts';
 import { restoreLive } from './data/restore-live.ts';
 import { isSourceWindow, startSourceWindows } from './desktop/source-windows.ts';
@@ -25,7 +25,7 @@ import { sentryDsn, sentryTunnelPath } from './lib/sentry-config.ts';
 import { isInstalledWebApp, trackWebInstallPrompt } from './lib/web-install.ts';
 import { syncMediaSession } from './timeline/media-session.ts';
 import { routeTree } from './routeTree.gen.ts';
-import { hasFrostedFrame, hasNativeBackdrop, syncTheme } from './settings.ts';
+import { hasFrostedFrame, hasNativeBackdrop, syncTheme, updateSettings } from './settings.ts';
 import { StudioTheme } from './theme/studio-theme.tsx';
 import { syncTeamColors } from './theme/team-colors.ts';
 import { syncRobotParts } from './three/robot-parts-store.ts';
@@ -100,13 +100,30 @@ Sentry.init({
 	}),
 });
 
+if (iosCloud) {
+	document
+		.querySelector('meta[name="viewport"]')
+		?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
+	document.documentElement.dataset['iosCloud'] = '';
+	// A pinch over a control must not turn into a tap when page zoom is disabled.
+	document.addEventListener(
+		'touchstart',
+		(event) => {
+			if (event.touches.length > 1) {
+				event.preventDefault();
+			}
+		},
+		{ passive: false },
+	);
+	updateSettings({ theme: 'system', themePreset: 'neutral' });
+}
 syncTheme();
 syncTeamColors();
 syncRobotParts();
 // Loaded separately, since it isn't needed to start
 void import('./widgets/field/season-files.ts').then(({ removeUnusedSeasons }) => removeUnusedSeasons()).catch(() => {});
 // Embeds only show what the host page gives them, see the embedding spec
-if (!embedded) {
+if (!embedded && !iosCloud) {
 	syncMediaSession();
 	startSharing();
 	void runUploads();
@@ -139,7 +156,7 @@ if (STUDIO_DESKTOP) {
 			void invoke('set_window_has_source', { hasSource }).catch(() => {});
 		}
 	});
-} else if (!STUDIO_NATIVE) {
+} else if (!STUDIO_NATIVE && !iosCloud) {
 	if (!embedded) {
 		trackWebInstallPrompt();
 		handleLaunchedLogFiles();
@@ -155,7 +172,7 @@ if (STUDIO_DESKTOP) {
 	}
 }
 // A window opened for a moved source gets its live session from the window it came from
-if (!isSourceWindow && !embedded) {
+if (!isSourceWindow && !embedded && !iosCloud) {
 	void restoreLive();
 }
 if (import.meta.env.DEV && !embedded) {
@@ -163,7 +180,7 @@ if (import.meta.env.DEV && !embedded) {
 }
 
 // Only apps reopen to the last page, the website shares their storage and shouldn't change where they reopen
-const reopensLastPage = !embedded && (STUDIO_NATIVE || isInstalledWebApp());
+const reopensLastPage = !embedded && !iosCloud && (STUDIO_NATIVE || isInstalledWebApp());
 if (reopensLastPage) {
 	restoreLastPage();
 }
@@ -171,7 +188,7 @@ if (reopensLastPage) {
 // An embed's page stays at `/embed` so reloading it is still an embed
 const router = createRouter({
 	routeTree,
-	...(embedded && { history: createMemoryHistory({ initialEntries: ['/'] }) }),
+	...((embedded || iosCloud) && { history: createMemoryHistory({ initialEntries: [iosCloud ? '/cloud' : '/'] }) }),
 });
 
 declare module '@tanstack/react-router' {
@@ -188,6 +205,8 @@ if (STUDIO_NATIVE) {
 if (STUDIO_DESKTOP) {
 	void setUpAppMenu(router);
 	void serveAgents(router);
+} else if (iosCloud) {
+	void import('./embed/ios-cloud').then(({ startCloudBridge }) => startCloudBridge());
 } else if (embedded) {
 	startEmbed(router);
 } else {
