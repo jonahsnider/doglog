@@ -590,7 +590,7 @@ export default defineConfig({
 						globPatterns: ['**/*'],
 						// Only devtools fetch source maps
 						// Fontsource lists WOFF only as a fallback after WOFF2, so browsers never request it
-						// Only link previewers fetch the Open Graph image, and only crawlers fetch robots.txt
+						// Only link previewers fetch the Open Graph image and video, and only crawlers fetch robots.txt
 						// The PWA plugin adds the web manifest itself; a second revision breaks precaching.
 						// Only the browser's install dialog shows the manifest's screenshots
 						globIgnores: [
@@ -598,6 +598,7 @@ export default defineConfig({
 							'**/*.map',
 							'**/*.woff',
 							'og.png',
+							'og.mp4',
 							'robots.txt',
 							'manifest.webmanifest',
 							'screenshots/**',

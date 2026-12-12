@@ -1,0 +1,14 @@
+{
+	"name": "studio-og-video",
+	"private": true,
+	"scripts": {
+		"render": "remotion render index.tsx OpenGraph ../../public/og.mp4 --image-format=png --crf=14 --muted --concurrency=4"
+	},
+	"dependencies": {
+		"@fontsource-variable/source-sans-3": "5.3.2",
+		"@remotion/cli": "4.0.549",
+		"react": "19.3.1",
+		"react-dom": "19.3.1",
+		"remotion": "4.0.549"
+	}
+}

@@ -50,3 +50,15 @@ The macOS bundle hook uses Xcode 26 or later to compile `assets/mac.icon` and `a
 ## Log file icons
 
 Finder draws the folded page and extension label. `assets/LogBadges.xcassets` supplies only the [WPILib extension logo](https://github.com/wpilibsuite/vscode-wpilib/blob/main/vscode-wpilib/resources/wpilib-icon.svg) and the [CTRE site icon](https://store.ctr-electronics.com/cdn/shop/files/android-chrome-512x512.png) as badges. Windows and Linux use their default file icons.
+
+## Animated link preview
+
+The six-second silent loop in `public/og.mp4` starts and ends on the complete logo. Its wordmark matches the generic preview in `src/link-previews/preview-image.tsx`. When changing `public/logo.svg`, update the animated paths in `assets/og-video/index.tsx` too.
+
+Run these commands from `studio` to regenerate the video. The renderer has its own dependencies so Studio builds can use the checked-in asset without installing Remotion.
+
+```sh
+cd assets/og-video
+npm install --no-package-lock
+npm run render
+```

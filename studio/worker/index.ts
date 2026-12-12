@@ -85,12 +85,20 @@ export default {
 			return page;
 		}
 
-		return new HTMLRewriter()
-			.on('meta[property="og:image"]', {
-				element(element) {
-					element.setAttribute('content', image);
-				},
-			})
-			.transform(page);
+		return (
+			new HTMLRewriter()
+				// Keep the generic logo animation from taking precedence over the shared link's image.
+				.on('meta[property^="og:video"]', {
+					element(element) {
+						element.remove();
+					},
+				})
+				.on('meta[property="og:image"]', {
+					element(element) {
+						element.setAttribute('content', image);
+					},
+				})
+				.transform(page)
+		);
 	},
 } satisfies ExportedHandler<{ ASSETS: Fetcher }>;

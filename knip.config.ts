@@ -41,9 +41,13 @@ const config: KnipConfig = {
 			vite: false,
 		},
 		studio: {
+			// Installed separately by assets/og-video/package.json.
+			ignoreDependencies: ['remotion'],
 			entry: [
 				// Knip has no React Doctor plugin
 				'doctor.config.ts',
+				// The standalone renderer loads the link preview composition by path.
+				'assets/og-video/index.tsx',
 				// The build prerenders it into `index.html` by its path, see `appShellPlugin()` in `vite.config.ts`
 				'src/app-shell.tsx',
 				// The iOS build's icon modules import it by its path, see `sfSymbolsPlugin()` in `scripts/sf-symbols.ts`
