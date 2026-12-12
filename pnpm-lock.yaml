@@ -695,8 +695,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@astryxdesign/build':
-        specifier: 0.7.22
-        version: 0.7.22(@babel/core@8.1.7)(@devframes/agentic@1.4.0)(@stylexjs/babel-plugin@0.19.2(supports-color@10.2.2))(@stylexjs/unplugin@0.19.2(supports-color@10.2.2)(unplugin@2.3.11))(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(@voidzero-dev/vite-plus-core@8.4.0)(cac@7.1.1)(postcss@8.5.34)
+        specifier: 0.7.23
+        version: 0.7.23(@babel/core@8.1.7)(@devframes/agentic@1.4.0)(@stylexjs/babel-plugin@0.19.2(supports-color@10.2.2))(@stylexjs/unplugin@0.19.2(supports-color@10.2.2)(unplugin@2.3.11))(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(@voidzero-dev/vite-plus-core@8.4.0)(cac@7.1.1)(postcss@8.5.34)
       '@astryxdesign/cli':
         specifier: 0.7.23
         version: 0.7.23(@astryxdesign/core@0.7.22(patch_hash=93b4b0f61fb5b141858e14661fe0760f82ee772b98b31111708ae17347769b29)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
@@ -1050,8 +1050,8 @@ packages:
     peerDependencies:
       vite: ^8.3.3
 
-  '@astryxdesign/build@0.7.22':
-    resolution: {integrity: sha512-P42BtgcJ9XQrkv+HJomQJiDngkGBBKAYGbLjgif6XgRBAIVQgsDvC0h2Fq4KEry/62L44Ev33Sxutkl7J5mXmg==}
+  '@astryxdesign/build@0.7.23':
+    resolution: {integrity: sha512-LBWtBUj9zN+bmDUpbdnsILLXlS15qVcLBjifXfz5T7lQBFsCYWbcwnru9TROV9LPb/M3h95OzRqji7DfGOotBQ==}
     peerDependencies:
       '@babel/core': '>=7.0.0'
       '@stylexjs/babel-plugin': '>=0.18.0'
@@ -12494,7 +12494,7 @@ snapshots:
       - '@vitejs/devtools'
       - '@vitejs/devtools-rolldown'
 
-  '@astryxdesign/build@0.7.22(@babel/core@8.1.7)(@devframes/agentic@1.4.0)(@stylexjs/babel-plugin@0.19.2(supports-color@10.2.2))(@stylexjs/unplugin@0.19.2(supports-color@10.2.2)(unplugin@2.3.11))(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(@voidzero-dev/vite-plus-core@8.4.0)(cac@7.1.1)(postcss@8.5.34)':
+  '@astryxdesign/build@0.7.23(@babel/core@8.1.7)(@devframes/agentic@1.4.0)(@stylexjs/babel-plugin@0.19.2(supports-color@10.2.2))(@stylexjs/unplugin@0.19.2(supports-color@10.2.2)(unplugin@2.3.11))(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(@voidzero-dev/vite-plus-core@8.4.0)(cac@7.1.1)(postcss@8.5.34)':
     dependencies:
       '@babel/core': 8.1.7
       '@stylexjs/babel-plugin': 0.19.2(supports-color@10.2.2)
