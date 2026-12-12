@@ -33,6 +33,37 @@ function previewImageUrl(pathname: string): string | undefined {
 		: `https://cloud.doglog.dev/log-links/preview.png?${new URLSearchParams({ path })}`;
 }
 
+// Static assets ignore Range, but media players probe the preview with bytes=0-1 before playing it.
+async function previewVideo(request: Request, asset: Response): Promise<Response> {
+	if (asset.status !== 200) {
+		return asset;
+	}
+	const headers = new Headers(asset.headers);
+	headers.set('Accept-Ranges', 'bytes');
+	const [, first = '', last = ''] = request.headers.get('Range')?.match(/^bytes=(\d*)-(\d*)$/iu) ?? [];
+	const ifRange = request.headers.get('If-Range');
+	if (
+		request.method === 'HEAD' ||
+		(first === '' && last === '') ||
+		(ifRange !== null && ifRange !== headers.get('ETag'))
+	) {
+		return new Response(asset.body, { headers });
+	}
+
+	// Only this small bundled clip is buffered.
+	const video = await asset.arrayBuffer();
+	const size = video.byteLength;
+	const start = first === '' ? Math.max(0, size - Number(last)) : Number(first);
+	const end = first !== '' && last !== '' ? Math.min(Number(last), size - 1) : size - 1;
+	headers.delete('Content-Length');
+	if (start > end) {
+		headers.set('Content-Range', `bytes */${size}`);
+		return new Response(null, { status: 416, headers });
+	}
+	headers.set('Content-Range', `bytes ${start}-${end}/${size}`);
+	return new Response(video.slice(start, end + 1), { status: 206, headers });
+}
+
 function isMissingAsset(request: Request, url: URL): boolean {
 	if (url.pathname.startsWith('/assets/')) {
 		return true;
@@ -62,6 +93,9 @@ export default {
 		}
 		if (request.method !== 'GET' && request.method !== 'HEAD') {
 			return new Response(null, { status: 405 });
+		}
+		if (url.pathname === '/og.mp4') {
+			return previewVideo(request, await env.ASSETS.fetch(request));
 		}
 		// The service worker's precache fetch for /index.html redirects to / without a navigation destination.
 		if (url.pathname !== '/' && isMissingAsset(request, url)) {

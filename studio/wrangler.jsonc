@@ -6,8 +6,8 @@
 		// Unmatched paths go to the Worker so missing `/assets/*` return 404 instead of `index.html` with immutable caching
 		"not_found_handling": "none",
 		// Dashboard and log links always run the Worker for Open Graph tags, and the home page for its frame policy;
-		// existing static assets bypass it
-		"run_worker_first": ["/shared/*", "/logs/*", "/"],
+		// the preview video needs byte ranges. Other static assets bypass the Worker.
+		"run_worker_first": ["/shared/*", "/logs/*", "/og.mp4", "/"],
 	},
 	"compatibility_date": "2026-11-15",
 	"name": "doglog-studio",

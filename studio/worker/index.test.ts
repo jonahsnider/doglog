@@ -113,3 +113,25 @@ test('only the home page can be indexed by search engines', async () => {
 	);
 	expect(others.map((other) => other.get('X-Robots-Tag'))).toEqual(['noindex', 'noindex', 'noindex', 'noindex']);
 });
+
+test('preview players can probe the video and resume from a byte offset', async () => {
+	const assets = {
+		fetch: () =>
+			Promise.resolve(new Response('abcdef', { headers: { 'Content-Type': 'video/mp4', 'Content-Length': '6' } })),
+		connect: unavailable,
+	};
+	const read = (range: string) =>
+		worker.fetch(new Request('https://doglog.studio/og.mp4', { headers: { Range: range } }), { ASSETS: assets });
+
+	const probe = await read('bytes=0-1');
+	expect(probe.status).toBe(206);
+	expect(probe.headers.get('Content-Range')).toBe('bytes 0-1/6');
+	expect(probe.headers.get('Content-Type')).toBe('video/mp4');
+	await expect(probe.text()).resolves.toBe('ab');
+	await expect((await read('bytes=2-')).text()).resolves.toBe('cdef');
+	await expect((await read('bytes=-2')).text()).resolves.toBe('ef');
+
+	const pastEnd = await read('bytes=6-');
+	expect(pastEnd.status).toBe(416);
+	expect(pastEnd.headers.get('Content-Range')).toBe('bytes */6');
+});
