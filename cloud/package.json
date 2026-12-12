@@ -21,7 +21,7 @@
 		"convex": "1.51.2",
 		"convex-helpers": "0.1.139",
 		"fetch-extras": "3.2.1",
-		"hono": "5.0.0",
+		"hono": "5.0.1",
 		"jsonc-parser": "3.3.1",
 		"zod": "4.6.7"
 	},
