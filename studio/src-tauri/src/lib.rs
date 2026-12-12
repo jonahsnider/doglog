@@ -8,6 +8,8 @@ mod capture;
 #[cfg(desktop)]
 mod cli;
 mod cloud_sign_in;
+#[cfg(target_os = "macos")]
+mod gamepads;
 #[cfg(target_os = "ios")]
 mod ios_files;
 mod live_export;
@@ -494,6 +496,7 @@ pub fn run() -> ExitCode {
         .manage(simulator::Simulator::default());
     #[cfg(target_os = "macos")]
     let builder = builder
+        .manage(gamepads::Gamepads::default())
         .menu(app_menu::build)
         .on_menu_event(app_menu::on_action)
         .plugin(tauri_plugin_macos_fps::init());
@@ -650,6 +653,8 @@ pub fn run() -> ExitCode {
             agent::window::agent_listen,
             #[cfg(desktop)]
             agent::window::agent_respond,
+            #[cfg(target_os = "macos")]
+            gamepads::usb_gamepads,
             #[cfg(target_os = "macos")]
             cli::cli_status,
             #[cfg(target_os = "macos")]

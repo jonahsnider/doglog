@@ -8,6 +8,8 @@ import { openCommandPaletteAt } from '@/commands/command-palette-handle';
 import type { PaletteItem } from '@/commands/palette-items';
 import { toastManager } from '@/components/toast';
 import { connect } from '@/data/source';
+import { sourcesStore, subscribeSource } from '@/data/source-store';
+import { simulatorHost } from '@/robot-target';
 import { simulatorSettingsStore, updateSimulatorSettings } from '@/simulator/settings';
 import { addRobotProject, folderName, getRobotProjects, watchRobotProjects } from '@/three/robot-projects';
 
@@ -24,6 +26,21 @@ export const gradleChangesStore = createAtom<SimulationRequest | undefined>(unde
 
 /** Whether this window started the running simulation, so only it says when the simulation stops on its own */
 let startedHere = false;
+let startingToast: string | undefined;
+
+function finishStarting(): void {
+	if (startingToast !== undefined) {
+		toastManager.close(startingToast);
+		startingToast = undefined;
+	}
+}
+
+function checkConnection(): void {
+	const { live } = sourcesStore.get();
+	if (live?.host !== simulatorHost || (live.status !== 'connecting' && live.status !== 'reconnecting')) {
+		finishStarting();
+	}
+}
 
 /** The added projects' folders, desktop only since it runs them by path */
 export function simulatorProjects(): SimulatorProject[] {
@@ -59,7 +76,13 @@ export async function launchSimulator({ project, module, changes }: SimulationRe
 	startedHere = true;
 	updateSimulatorSettings({ lastProject: project.path });
 	// Waits for the simulation, which Gradle builds first
-	void connect(undefined);
+	startingToast = toastManager.add({
+		type: 'loading',
+		title: 'Starting simulator…',
+		description: module ?? project.name,
+	});
+	await connect(undefined);
+	checkConnection();
 }
 
 /** Starts the project's simulation, asking first when its `build.gradle` needs changes */
@@ -147,8 +170,10 @@ export async function watchSimulator(): Promise<void> {
 		return;
 	}
 	watchRobotProjects();
+	subscribeSource(checkConnection);
 	await listen<string>('simulator-started', ({ payload }) => runningSimulatorStore.set(payload));
 	await listen<Exited>('simulator-exited', ({ payload }) => {
+		finishStarting();
 		runningSimulatorStore.set(undefined);
 		const show = startedHere && !payload.stopped;
 		startedHere = false;

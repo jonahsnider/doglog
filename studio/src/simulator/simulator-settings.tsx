@@ -13,6 +13,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { AppActionMenu, MenuEntries, type MenuEntry } from '@/components/app-context-menu';
 import { SettingsGroup } from '@/components/settings-group';
 import { UtilityPageSection } from '@/components/utility-page';
+import { watchUsbGamepads } from '@/simulator/usb-gamepads';
 import { gamepads } from '@/simulator/controllers';
 import { KeyBindings } from '@/simulator/key-bindings-settings';
 import {
@@ -43,9 +44,11 @@ function setControllers(controllers: AssignedController[]): void {
 
 /** Names of plugged in gamepads, updated as they're plugged in and out */
 function subscribeGamepads(onChange: () => void): () => void {
+	const stop = watchUsbGamepads(onChange);
 	addEventListener('gamepadconnected', onChange);
 	addEventListener('gamepaddisconnected', onChange);
 	return () => {
+		stop();
 		removeEventListener('gamepadconnected', onChange);
 		removeEventListener('gamepaddisconnected', onChange);
 	};

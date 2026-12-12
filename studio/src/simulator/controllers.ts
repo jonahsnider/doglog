@@ -1,7 +1,8 @@
 // The inputs of the controllers assigned to the simulator's ports: keyboard controllers' held keys and gamepads, see the
 // simulator-controls spec
+import { usbGamepads } from '@/simulator/usb-gamepads';
 import { createAtom } from '@tanstack/store';
-import { gamepadState, keyboardState, releasedState } from '@/simulator/inputs';
+import { type GamepadInput, gamepadState, keyboardState, releasedState } from '@/simulator/inputs';
 import {
 	type AssignedController,
 	freePort,
@@ -34,14 +35,16 @@ export function releaseKeys(): void {
 	heldKeys.clear();
 }
 
-export function gamepads(): Gamepad[] {
-	return (navigator.getGamepads?.() ?? []).filter((gamepad): gamepad is Gamepad => gamepad !== null);
+export function gamepads(): GamepadInput[] {
+	const browser = (navigator.getGamepads?.() ?? []).filter((gamepad): gamepad is Gamepad => gamepad !== null);
+	const native = usbGamepads();
+	return native.length === 0 ? browser : [...browser, ...native];
 }
 
 /** A controller's inputs, `undefined` for a gamepad that isn't plugged in */
 function controllerInput(
 	controller: AssignedController,
-	pads: readonly Gamepad[],
+	pads: readonly GamepadInput[],
 	enabled: boolean,
 ): ControllerState | undefined {
 	if (controller.type === 'keyboard') {
@@ -56,7 +59,7 @@ function controllerInput(
 }
 
 /** Give a gamepad that isn't assigned the first free port when it's first pressed, like the Driver Station */
-function assignPressedGamepads(pads: readonly Gamepad[], settings: SimulatorSettings): void {
+function assignPressedGamepads(pads: readonly GamepadInput[], settings: SimulatorSettings): void {
 	for (const pad of pads) {
 		const pressed = pad.buttons.some((button) => button.pressed);
 		const assigned = settings.controllers.some(

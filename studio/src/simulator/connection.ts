@@ -1,5 +1,6 @@
 // Controls a robot simulation on this computer through WPILib's simulation WebSocket server, which takes one client at a
 // time, like the Driver Station does a robot, see the simulator-controls spec
+import { watchUsbGamepads } from '@/simulator/usb-gamepads';
 import { createAtom } from '@tanstack/store';
 import * as z from 'zod';
 import { sourcesStore } from '@/data/source-store';
@@ -48,6 +49,7 @@ let reported: Reported = unknownReport;
 type Request = Pick<Requested, 'enabled' | 'mode' | 'practiceStart'>;
 const disabledRequest: Request = { enabled: false, mode: 'teleop', practiceStart: undefined };
 let requested = disabledRequest;
+let stopGamepads: (() => void) | undefined;
 let timer: ReturnType<typeof setInterval> | undefined;
 
 export const simulatorStore = createAtom<SimulatorView>(view());
@@ -138,6 +140,8 @@ function tick(): void {
 }
 
 function stopSending(): void {
+	stopGamepads?.();
+	stopGamepads = undefined;
 	clearInterval(timer);
 	timer = undefined;
 	if (sentKey !== '') {
@@ -202,6 +206,7 @@ export function connectControls(): void {
 			setTimeout(() => {
 				if (socket === ws) {
 					status = 'connected';
+					stopGamepads = watchUsbGamepads(() => publish());
 					timer = setInterval(tick, period);
 					tick();
 				}

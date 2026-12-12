@@ -19,7 +19,10 @@ import { SectionBody } from '@/entries/section-body';
 import ChevronRightIcon from 'lucide-react/icons/chevron-right';
 import PlayIcon from 'lucide-react/icons/play';
 import SquareIcon from 'lucide-react/icons/square';
-import { useRef } from 'react';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Layout, LayoutContent, LayoutFooter, HStack } from '@astryxdesign/core/Layout';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { useRef, useState } from 'react';
 import { fade, groups } from 'torph';
 import { words } from 'torph/plugins/words';
 import { AppActionMenu, type MenuEntry } from '@/components/app-context-menu';
@@ -42,6 +45,7 @@ const statusLabels = {
 } as const;
 
 const styles = stylex.create({
+	gameDataHint: { display: 'block', textWrap: 'balance' },
 	card: {
 		display: 'flex',
 		flexDirection: 'column',
@@ -144,8 +148,9 @@ function toggleCollapsed(): void {
 	updateSimulatorSettings(({ collapsed }) => ({ collapsed: !collapsed }));
 }
 
-function ControlsMenu({ view }: { view: SimulatorView }) {
+function ControlsMenu({ view, message }: { view: SimulatorView; message: string }) {
 	const router = useRouter();
+	const [gameData, setGameData] = useState<string>();
 	const simulatorProcess = useSelector(runningSimulatorStore);
 	const menuItems: MenuEntry[] = [
 		view.status === 'connected' || view.status === 'connecting'
@@ -155,9 +160,61 @@ function ControlsMenu({ view }: { view: SimulatorView }) {
 			? []
 			: [{ label: 'Stop simulator', destructive: true, onSelect: stopSimulator } satisfies MenuEntry]),
 		'separator',
+		{ label: 'Game data…', onSelect: () => setGameData(message) },
 		{ label: 'Simulator settings', onSelect: () => void router.navigate({ to: '/settings', hash: 'simulator' }) },
 	];
-	return <AppActionMenu items={() => menuItems} label="Simulator controls" menuWidth={220} />;
+	const close = () => setGameData(undefined);
+	return (
+		<>
+			<AppActionMenu items={() => menuItems} label="Simulator controls" menuWidth={220} />
+			<Dialog isOpen={gameData !== undefined} onOpenChange={close} purpose="form" width={400}>
+				<form
+					onSubmit={(event) => {
+						event.preventDefault();
+						if (gameData !== undefined) {
+							updateSimulatorSettings({ gameData });
+							close();
+						}
+					}}
+				>
+					<Layout
+						height="auto"
+						header={
+							<DialogHeader
+								title="Game data"
+								subtitle={
+									<span {...stylex.props(styles.gameDataHint)}>Optional game-specific message from the field.</span>
+								}
+								onOpenChange={close}
+							/>
+						}
+						content={
+							<LayoutContent>
+								<TextInput
+									label="Game data"
+									isLabelHidden
+									hasAutoFocus
+									width="100%"
+									autoComplete="off"
+									hasSpellCheck={false}
+									value={gameData ?? ''}
+									onChange={setGameData}
+								/>
+							</LayoutContent>
+						}
+						footer={
+							<LayoutFooter>
+								<HStack gap={2} hAlign="end">
+									<Button label="Cancel" variant="ghost" onClick={close} />
+									<Button type="submit" label="Save" variant="primary" />
+								</HStack>
+							</LayoutFooter>
+						}
+					/>
+				</form>
+			</Dialog>
+		</>
+	);
 }
 
 export function SimulatorControlsCard() {
@@ -208,7 +265,7 @@ export function SimulatorControlsCard() {
 					/>
 				</div>
 				{expanded ? <ModeSelector view={view} /> : <StatusLine view={view} />}
-				<ControlsMenu view={view} />
+				<ControlsMenu view={view} message={settings.gameData} />
 			</div>
 			<SectionBody open={expandable && !collapsed}>
 				{connected && (

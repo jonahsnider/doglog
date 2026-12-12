@@ -135,6 +135,10 @@ export function keyboardState(bindings: KeyBindings, held: ReadonlySet<string>):
 	};
 }
 
+export type GamepadInput = Pick<Gamepad, 'id' | 'axes'> & {
+	buttons: readonly Pick<GamepadButton, 'pressed' | 'value'>[];
+};
+
 /** The browser's standard gamepad mapping's buttons, in order, with the triggers as buttons 6 and 7 */
 const standardButtons = [
 	'faceDown',
@@ -156,7 +160,7 @@ const standardButtons = [
 ] as const;
 
 /** A gamepad with the browser's standard mapping as an Xbox controller */
-export function gamepadState(gamepad: Pick<Gamepad, 'axes' | 'buttons'>): ControllerState {
+export function gamepadState(gamepad: Pick<GamepadInput, 'axes' | 'buttons'>): ControllerState {
 	const pressed = new Set<ControllerButton>();
 	for (const [index, button] of standardButtons.entries()) {
 		if (button !== undefined && gamepad.buttons[index]?.pressed === true) {

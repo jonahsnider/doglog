@@ -139,6 +139,9 @@ objc2-authentication-services = { version = "0.3", default-features = false, fea
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+anyhow = "1"
+gip-pad = "0.4"
+nusb = "0.2.9"
 libc = "0.2"
 block2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = [

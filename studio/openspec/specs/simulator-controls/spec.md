@@ -23,7 +23,7 @@ Studio SHALL offer simulator controls only while the live session is connected t
 
 ### Requirement: Controls card
 
-While the live session is connected to the simulator, the source list SHALL show a card right below the live session's row with a mode dropdown in the header, one full-width button to enable or disable the robot, the alliance station, the game data, and a keyboard switch when assigned, and a port menu for each controller. Clicking, tapping, or pressing Enter on the live session's row MUST still hide or show the source, as for any source.
+While the live session is connected to the simulator, the source list SHALL show a card right below the live session's row with a mode dropdown in the header, one full-width button to enable or disable the robot, the alliance station, a keyboard switch when assigned, and a port menu for each controller. Clicking, tapping, or pressing Enter on the live session's row MUST still hide or show the source, as for any source.
 
 #### Scenario: Change the alliance station while connected
 
@@ -270,7 +270,7 @@ Settings' Simulator section SHALL have Auto, Delay, and Teleop fields, in second
 
 ### Requirement: Alliance station and game data
 
-The card SHALL offer the alliance station, Red 1 to Blue 3 and Red 1 by default, and a game data field. Studio MUST remember both on this device, send them whenever the controls connect, and let the user change them whether or not the robot is enabled.
+The card SHALL offer the alliance station, Red 1 to Blue 3 and Red 1 by default, and its "…" menu SHALL open a game data field explaining the game-specific message. Saving an empty field MUST clear the message. Studio MUST remember both on this device, send them whenever the controls connect, and let the user change them whether or not the robot is enabled.
 
 #### Scenario: Game data next time
 
@@ -309,6 +309,17 @@ Gamepads SHALL drive the robot as Xbox controllers, using the browser's standard
 - **THEN** its chip says Disconnected and robot code sees nothing on port 2
 - **WHEN** the user plugs it back in
 - **THEN** it's on port 2 again
+
+### Requirement: Wired gamepads on macOS
+
+On macOS, the desktop app SHALL also read wired gamepads using the USB Game Input Protocol that the OS does not handle, without a separate driver or service. They MUST use the same controls and port assignments as other gamepads. Studio MUST distinguish identical native gamepads by their physical USB ports and release the interfaces when no window uses simulator controls or Settings.
+
+#### Scenario: Two identical wired gamepads on macOS
+
+- **GIVEN** two identical USB gamepads assigned to ports 1 and 2
+- **WHEN** the user unplugs the gamepad on port 1
+- **THEN** port 2 keeps receiving only the second gamepad's inputs
+- **AND** reconnecting the first gamepad to the same USB port restores it on port 1
 
 ### Requirement: Keyboard controllers
 
@@ -446,7 +457,7 @@ Each keyboard controller in Settings SHALL offer Reset to defaults, which binds 
 
 ### Requirement: Start the simulator
 
-In the desktop app, Studio SHALL offer Start simulator (F5, like WPILib's editor extension) for the robot projects added in Settings, from the command palette and each project's menu in Settings. It MUST run the project's simulation and connect the live session to it, waiting while Gradle builds the project.
+In the desktop app, Studio SHALL offer Start simulator (F5, like WPILib's editor extension) for the robot projects added in Settings, from the command palette and each project's menu in Settings. It MUST run the project's simulation and connect the live session to it, showing a "Starting simulator…" toast while Gradle builds the project and the live session connects. The toast MUST disappear when the session connects, the connection attempt is cancelled, or the simulation exits.
 
 #### Scenario: Start with F5
 

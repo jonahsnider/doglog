@@ -2,7 +2,6 @@
 import { Button } from '@astryxdesign/core/Button';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { Selector } from '@astryxdesign/core/Selector';
-import { TextInput } from '@astryxdesign/core/TextInput';
 import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useSelector } from '@tanstack/react-store';
@@ -41,11 +40,6 @@ const styles = stylex.create({
 		flexDirection: 'column',
 		gap: spacingVars['--spacing-2'],
 		paddingTop: spacingVars['--spacing-2'],
-	},
-	row: {
-		display: 'flex',
-		gap: spacingVars['--spacing-1-5'],
-		minWidth: 0,
 	},
 	controllers: {
 		display: 'flex',
@@ -218,7 +212,7 @@ export function SimulatorControlsBody({ view }: { view: SimulatorView }) {
 	return (
 		<>
 			<ModeFields view={view} />
-			<div {...stylex.props(styles.row, styles.field)}>
+			<div {...stylex.props(styles.field)}>
 				<Selector
 					label="Alliance station"
 					isLabelHidden
@@ -232,17 +226,6 @@ export function SimulatorControlsBody({ view }: { view: SimulatorView }) {
 							updateSimulatorSettings({ station });
 						}
 					}}
-				/>
-				<TextInput
-					label="Game data"
-					isLabelHidden
-					size="sm"
-					width="100%"
-					placeholder="Game data"
-					autoComplete="off"
-					hasSpellCheck={false}
-					value={settings.gameData}
-					onChange={(gameData) => updateSimulatorSettings({ gameData })}
 				/>
 			</div>
 			<LazyMotion features={domAnimation} strict>

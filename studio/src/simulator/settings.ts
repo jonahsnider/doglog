@@ -15,7 +15,7 @@ const bindingsSchema: z.ZodType<KeyBindings> = z.partialRecord(z.enum(keyControl
 
 const controllerSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('keyboard'), port: z.number().int().min(0).max(5), bindings: bindingsSchema }),
-	/** Matched to a connected gamepad by its name, `Gamepad.id` */
+	/** Matched to a connected gamepad by its name, including the USB port for native gamepads */
 	z.object({ type: z.literal('gamepad'), port: z.number().int().min(0).max(5), name: z.string() }),
 ]);
 
