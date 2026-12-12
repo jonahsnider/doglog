@@ -57,12 +57,6 @@ function ItemEnd({
 	return (
 		<>
 			{dashboard.locked === true && !showShortcut && <DashboardLock dashboardId={dashboard.id} active={active} />}
-			{dashboard.shared && !showShortcut && (
-				// Makes room for the menu button while the row is hovered or focused
-				<SidebarMenuBadge data-hide-on-hover="">
-					<DashboardPresence dashboardId={dashboard.id} />
-				</SidebarMenuBadge>
-			)}
 			<DashboardOptions items={menuItems} hidden={showShortcut} />
 			{showShortcut && shortcut !== undefined && (
 				<SidebarMenuBadge>
@@ -291,7 +285,14 @@ export function DashboardItem({
 								isTooltipEnabled={clipped}
 							>
 								<Icon />
-								<span ref={labelRef}>{name}</span>
+								<span ref={labelRef} className="overflow-fade">
+									{name}
+								</span>
+								{dashboard.shared && (
+									<div data-dashboard-presence="" aria-hidden="true">
+										<DashboardPresence dashboardId={dashboard.id} />
+									</div>
+								)}
 							</SidebarMenuButton>
 							{preview.renderHoverCard(
 								<DashboardPreview

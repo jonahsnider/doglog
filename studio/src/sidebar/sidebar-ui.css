@@ -206,13 +206,9 @@
 	transform: translateX(calc(-1 * var(--lock-shift)));
 }
 
-/* Room for the lock as well as the menu button, and the presence avatars move over for it */
+/* Room for the lock as well as the menu button */
 [data-sidebar='menu-item']:has([data-sidebar='menu-lock'][data-active]) {
 	--menu-action-space: calc(var(--spacing-8) + var(--size-element-sm));
-
-	& [data-sidebar='menu-badge'] {
-		inset-inline-end: calc(var(--spacing-1) + var(--size-element-sm));
-	}
 }
 @media (hover: hover) {
 	[data-sidebar='menu-item']:has([data-sidebar='menu-lock']):is(:hover, :focus-within) {
@@ -321,8 +317,23 @@
 	}
 }
 
-[data-sidebar='menu-item']:is(:hover, :focus-within) [data-sidebar='menu-badge'][data-hide-on-hover] {
-	visibility: hidden;
+/* Keep avatars in the row's flow so the label leaves room for them and the always-visible touch controls. */
+[data-dashboard-presence] {
+	flex-shrink: 0;
+	margin-inline-start: auto;
+	pointer-events: none;
+
+	&:empty,
+	[data-collapsible='icon'] &,
+	[data-sidebar='menu-item']:has([data-sidebar='menu-action'][data-hidden]) & {
+		display: none;
+	}
+
+	@media (hover: hover) {
+		[data-sidebar='menu-item']:is(:hover, :focus-within, :has([data-sidebar='menu-action'] [aria-expanded='true'])) & {
+			display: none;
+		}
+	}
 }
 
 /* Section labels keep their space in the rail, so the dashboards don't move */
