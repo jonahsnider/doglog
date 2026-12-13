@@ -9,8 +9,10 @@ import {
 	sourcesStore,
 	sourceState,
 	updateLog,
+	updateSources,
 	visibleSources,
 } from '@/data/source-store';
+import { goLive } from '@/timeline/timeline';
 import { getModePeriods } from '@/timeline/events';
 
 /**
@@ -43,10 +45,6 @@ function lineUpBase(id: string): { data: DataSet; latestEnable: boolean } | unde
 	if (live?.timeRange !== undefined) {
 		return { data: live, latestEnable: true };
 	}
-	if (sourcesStore.get().live !== undefined) {
-		// Lined up once the live session has data, see `watchLiveLineUp()`
-		return undefined;
-	}
 	const base = visibleSources(sourcesStore.get()).find(
 		(source) => sourceId(source) !== id && source.status === 'loaded',
 	);
@@ -78,6 +76,9 @@ export function automaticLogOffset(id: string): number | undefined {
 
 /** Line every log the user didn't move up with the live session's latest enable */
 export function lineUpWithLatestEnable(includeManual = true): void {
+	if (sourceState.liveData?.timeRange === undefined) {
+		return;
+	}
 	for (const log of sourcesStore.get().logs) {
 		if (log.status === 'loaded' && (includeManual || log.manualOffset !== true)) {
 			lineUpLog(log.id);
@@ -113,6 +114,13 @@ export function watchLiveLineUp(): void {
 	if (liveLineUp === 'data' || enabled) {
 		liveLineUp = enabled ? 'done' : 'enable';
 		lineUpWithLatestEnable(false);
+		const session = sourcesStore.get().live;
+		if (session?.waitingForData === true) {
+			updateSources({ live: { ...session, waitingForData: false } });
+			if (session.hidden !== true) {
+				goLive();
+			}
+		}
 	}
 }
 

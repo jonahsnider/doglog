@@ -174,7 +174,7 @@ Every source's menu SHALL offer Hide or Show (see Hide a source), and while ther
 
 ### Requirement: Source order
 
-The top source in the source list SHALL be the time base that other sources line up with (see Line up sources), and MUST draw with a solid line. Users MUST be able to reorder logs by dragging their rows. The live session MUST stay at the top. Reordering MUST NOT move sources in time relative to each other.
+The top visible source in the source list, skipping a live session without data when a loaded log is visible, SHALL be the time base that other sources line up with (see Line up sources), and MUST draw with a solid line. Users MUST be able to reorder logs by dragging their rows. The live session MUST stay at the top. Reordering MUST NOT move sources in time relative to each other.
 
 #### Scenario: Compare against another log
 
@@ -269,9 +269,16 @@ Studio SHALL line each log up with the time base using one time offset, chosen b
 - **WHEN** the user opens `bench-test.wpilog`, in which the robot was never enabled
 - **THEN** both logs start at the same time on the timeline
 
+#### Scenario: Open a log while waiting for live data
+
+- **GIVEN** a live session that has yet to receive a sample
+- **WHEN** a log loads
+- **THEN** the timeline shows the log's enabled periods and allows playback
+- **AND** when the first live sample arrives, the timeline follows the live session and the log lines up with it
+
 ### Requirement: Line up with the live session
 
-While a live session is open, it's the time base, and logs MUST line up with its latest enable instead of its whole history. A log added before the live session was ever enabled MUST line up with the start of the live session, then line up with its first enable once it happens. The live session's menu SHALL offer Line up logs with latest enable, which lines every log up with its most recent enable.
+Once a visible live session has data, it's the time base, and logs MUST line up with its latest enable instead of its whole history. A log added before the live session was ever enabled MUST line up with the start of the live session, then line up with its first enable once it happens. The live session's menu SHALL offer Line up logs with latest enable, which lines every log up with its most recent enable.
 
 #### Scenario: Compare live with a reference log
 
