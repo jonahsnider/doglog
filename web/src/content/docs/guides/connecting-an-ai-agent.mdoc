@@ -17,13 +17,17 @@ To work with your Cloud team, its runs, and its Cloud dashboards without Studio 
 
 ## Use the `doglog` command
 
+{% steps %}
 1. On macOS, open Settings in Studio and choose **Install `doglog` command**. On Windows and Linux, Studio installs it for you.
-2. Tell your agent to run `doglog --help`, which lists the commands and how to use them.
+1. Tell your agent to run `doglog --help`, which lists the commands and how to use them.
+{% /steps %}
 
 ## Connect to Studio desktop
 
+{% steps %}
 1. On macOS, install the `doglog` command as in [Use the `doglog` command](#use-the-doglog-command).
-2. In Studio's Settings, under **AI agents**, choose **Local MCP**, then choose **Add to** your agent. If your agent isn't listed, copy the MCP config shown there into its settings.
+1. In Studio's Settings, under **AI agents**, choose **Local MCP**, then choose **Add to** your agent. If your agent isn't listed, copy the MCP config shown there into its settings.
+{% /steps %}
 
 ## Use Studio on the web
 
@@ -33,11 +37,16 @@ Open Studio in a browser with WebMCP. Studio offers its commands to the browser'
 
 You need a Cloud account, and your agent asks you to sign in when it connects. If you aren't on a team yet, the agent can create one or join one with an invite link.
 
-1. In Studio, open Settings, and under **AI agents** choose **Remote MCP**.
-2. Add the MCP server URL to your agent, or use the button there for your agent.
-3. Your agent opens Studio to finish connecting. If you're a team admin, choose who will use it:
+{% steps %}
+1. In Studio, open **Settings → AI agents** and choose **Remote MCP**.
+
+   ![Remote MCP selected under AI agents, with buttons to add the server to an agent](../../../assets/studio/ai-agents.png)
+
+1. Add the MCP server URL to your agent, or use the button there for your agent.
+1. Your agent opens Studio to finish connecting. If you're a team admin, choose who will use it:
    - **Just me** if the agent should act as you.
    - **Everyone on** your team if the whole team shares the agent, such as a team chat bot.
-4. Choose **Connect**.
+1. Choose **Connect**.
+{% /steps %}
 
 To disconnect an agent, open the Cloud page, find the agent under **Connected agents**, and choose **Disconnect**.

@@ -10,26 +10,43 @@ Where was the robot when its arm reached its lowest angle? In this tutorial, you
 
 ## Graph the arm angle
 
-1. [Open the sample match in Studio](https://doglog.studio/open?url=https%3A%2F%2Fdoglog.dev%2Fdemo%2FFRC_20250727_235138__E14.wpilogxz). Wait for the log to appear under **Sources**.
-2. Choose **New dashboard** in the sidebar. You'll see an empty dashboard with an entry browser on the right.
-3. Search for `Arm/Angle` and double-click `/Robot/Arm/Angle`. A graph appears with the arm angle over time.
-4. Search for `LowestAngle` and drag `/Robot/Arm/LowestAngle` onto the graph. This line tracks the lowest reading so far.
+{% steps %}
+1. [Open the sample match in Studio](https://doglog.studio/open?url=https%3A%2F%2Fdoglog.dev%2Fdemo%2FFRC_20250727_235138__E14.wpilogxz). Wait for the log to appear under **Sources**. Studio warns that the end of this log is unreadable. All the data you need is before that point.
+1. Choose **New dashboard** in the sidebar. You'll see an empty dashboard with an entry browser on the right.
+1. Search for `Arm/Angle` and double-click `/Robot/Arm/Angle`. A graph appears with the arm angle over time.
+
+   ![Search results with Angle under Robot and Arm](../../../assets/studio/arm-search.png)
+
+1. Search for `LowestAngle` and drag `/Robot/Arm/LowestAngle` onto the graph. This line tracks the lowest reading so far.
+
+   ![The arm angle rises again while the lowest angle stays flat](../../../assets/studio/arm-graph.png)
+{% /steps %}
 
 Notice where the lines overlap. Each time the arm reaches a new low, both lines move together. When the arm rises, only the current angle rises with it.
 
 ## Find the lowest reading
 
+{% steps %}
 1. Scroll over the deepest dip near the end of the graph to zoom in.
-2. Drag across the downward slope. The graph shows how long the movement took and how much the angle changed.
-3. Press **Escape** to clear the selection. Click the bottom of the dip to move the time cursor there.
+1. Drag across the downward slope. The graph shows how long the movement took and how much the angle changed.
 
-Both readings should be about **-132.8**. Leave the cursor there while you add the field view.
+   ![The selected slope shows a drop of about 131 degrees over 6.37 seconds](../../../assets/studio/arm-selection.png)
+
+1. Press **Escape** to clear the selection. Click the bottom of the dip to move the time cursor there.
+{% /steps %}
+
+At **1:42.93**, both readings should be about **-132.8**. Leave the cursor there while you add the field view.
 
 ## Locate the robot
 
+{% steps %}
 1. Search for `EstimatedPose` and double-click `/Robot/Localization/EstimatedPose`. A field view appears alongside the graph.
-2. Look for the robot near the edge of the field. At the lowest arm angle, its estimated position was **x = 10.29 m, y = 0.47 m**.
-3. Drag the timeline at the bottom of the window back toward the start of the match. Watch the robot move as the graph cursor follows the same instant.
+1. Look for the robot near the edge of the field. At the lowest arm angle, its estimated position was **x = 10.29 m, y = 0.47 m**.
+
+   ![The cursor at the lowest angle and the robot near the bottom edge of the field](../../../assets/studio/arm-dashboard.png)
+
+1. Drag the timeline at the bottom of the window back toward the start of the match. Watch the robot move as the graph cursor follows the same instant.
+{% /steps %}
 
 You now have a dashboard that shows both the arm movement and the robot's location. Try finding where the robot was the first time the arm moved.
 

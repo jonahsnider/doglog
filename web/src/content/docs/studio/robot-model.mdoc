@@ -1,0 +1,54 @@
+---
+title: Add an Onshape robot to Studio
+description: Export an assembly as a GLB, align it in the Robot editor, and animate moving parts from log entries.
+sidebar:
+  label: Robot models
+  order: 3
+---
+
+## Export the assembly
+
+{% steps %}
+1. In Onshape, put each mechanism at a known position, such as a fully extended intake.
+1. Right-click the top-level assembly tab and choose [**Export**](https://cad.onshape.com/help/Content/File/exporting_files.htm).
+
+   ![Export highlighted in the assembly tab's context menu](../../../assets/studio/onshape-menu.jpg)
+
+1. Name the file `robot`, select **GLB** as the format, and choose **Download** under **Options**. Leave **Export unique parts as individual files** unchecked to keep the assembly in one file.
+
+   ![Onshape export settings for a single GLB file named robot](../../../assets/studio/onshape-export.jpg)
+
+1. Click **Export** and save the file as `cad/robot.glb` in your robot code folder.
+{% /steps %}
+
+## Set up the model
+
+{% steps %}
+1. In Studio's desktop app, open **Settings → Robot projects**. Choose **Add project** and select the folder containing `build.gradle`. If Studio offers to generate `doglog.jsonc`, choose **Create**.
+1. Open the project's menu and choose **Edit robots**.
+
+   ![Edit robots in the project menu under Robot projects](../../../assets/studio/edit-robots.png)
+
+1. In the Robot editor, select `cad/robot.glb` under **Model**.
+1. Check **Up** and **Front** under **Mount**. If the robot sits off center or above the floor, use **Center drivebase** and **Set on floor**.
+
+   ![The Robot editor with the assembly tree on the left and the model and mount settings on the right](../../../assets/studio/robot-editor.png)
+
+1. Choose **Save**. On your dashboard, add a **Robot** widget and select your robot under **Robot** in the widget's options.
+{% /steps %}
+
+Keep the GLB and `doglog.jsonc` together in the project so teammates can add the same folder.
+
+## Animate a sliding intake
+
+Open a log that includes the intake position. From the widget's **Robot** menu, choose **Edit robot**.
+
+{% steps %}
+1. Select the parts that slide together in the model tree. Enter `Intake` under **Part name** and choose **Make part**.
+1. Set **Linked log entry** to the intake position. For an intake that extends forward, choose **Slides along X** under **Motion**.
+1. Set **Unit** and **Value in CAD** to match the sensor reading at the exported position. This intake reads 11.8 inches at full extension.
+
+   ![The selected intake highlighted in red, linked to the position entry and set to slide along X](../../../assets/studio/intake.png)
+
+1. Scrub the timeline to check the intake's travel, then choose **Save**.
+{% /steps %}

@@ -1,6 +1,8 @@
 (?i)bootable
+drivebase
 iCloud
 LEDs?
+Onshape
 Systemcore
 vendordeps?
 WPILib(?:'s)?

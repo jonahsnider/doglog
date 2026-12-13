@@ -1,0 +1,49 @@
+---
+title: Tune a mechanism with live data
+description: Connect Studio to a robot or simulator, tune values over NetworkTables, and save a live session.
+sidebar:
+  label: Live data and tuning
+  order: 2
+---
+
+Before you start, publish the target and measured values over NetworkTables. Make the setting you want to change [tunable](/reference/tunable-values). For example, to tune an elevator controller, publish its target height, measured height, and proportional gain.
+
+## Connect to NetworkTables
+
+{% steps %}
+1. For a robot, join its network and enter your team number or IP address in **Settings → Robot connection**. For a simulator, start the simulation on the same computer as Studio.
+1. Open the menu under **Sources**. If no log is open, click **No data source**. Check the target shown beside **Connect**, then select it. If the browser asks for local network access, allow it to reach the robot.
+
+   ![Connect to robot in the Sources menu](../../../assets/studio/connect.png)
+
+1. Check that the live source shows a connection and that your entries appear in the entry browser.
+{% /steps %}
+
+If the browser blocks the connection, choose **Download** on the [Studio card](/#studio) and connect from the desktop app.
+
+If **Reduce live bandwidth** is on, add the signals you need to the dashboard before the test. Studio receives fewer samples for background entries.
+
+## Tune a mechanism
+
+Tune one gain at a time so you can tell which change affected the response. The screenshots use simulated elevator data.
+
+{% steps %}
+1. Open **Tuning**. Drag the gain from the entry browser into the tuning pane and add both heights to the graph beside it.
+1. Enter a new gain. Studio shows the pending value beside the applied one. Choose **Discard** to cancel pending edits.
+
+   ![A staged gain of 3.5 beside the applied gain of 2, with Discard and Apply below](../../../assets/studio/tuning-staged.png)
+
+1. Choose **Apply** to send all staged changes together. Compare the time to reach the target and how far the elevator moves past it. The previous value stays visible for the session.
+
+   ![Measured elevator height in orange following the target in blue](../../../assets/studio/elevator-response.png)
+
+1. Copy the final values into your robot code to keep them after a restart.
+{% /steps %}
+
+If a setting is missing, check its type and topic. The tuning pane accepts numbers, booleans, strings, and arrays of those types under `/Tunables`. Older DogLog releases use `/Tunable`. Studio can't tune values that receive changes on a separate topic.
+
+## Save the test run
+
+Under **Sources**, open the **…** menu beside the live connection and choose **Export as WPILOG**. You can export while connected or after choosing **Disconnect**. Save your copy before clearing the session or connecting to a different target.
+
+![Export as WPILOG in the connected source menu](../../../assets/studio/live-export.png)

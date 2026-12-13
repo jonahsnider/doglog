@@ -2,7 +2,7 @@
 title: Using the Cloud API
 description: List team runs and register logs and match videos in DogLog Cloud from your own tools.
 sidebar:
-  order: 5
+  order: 7
 ---
 
 Use the API to group logs and videos from the same match into a run in DogLog Studio. Your tool uploads files to team storage and sends their paths and metadata to Cloud. Moving or removing a record in Cloud leaves the files in storage untouched.

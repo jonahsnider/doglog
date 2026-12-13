@@ -3,23 +3,33 @@ title: Share a dashboard with your team
 description: Edit Studio dashboards together over the robot network or through DogLog Cloud, and share the underlying logs separately.
 sidebar:
   label: Sharing dashboards
-  order: 3
+  order: 5
 ---
 
 To share during practice, connect everyone to the same robot. To keep working away from the robot, share through DogLog Cloud. Send the log separately if you want everyone to review the same match.
 
 ## Share on the robot network
 
-While signed out of Cloud, [connect to the robot](/studio/live#connect-to-networktables) and drag a dashboard into **Shared**. Teammates connected to the same robot can open it there without creating accounts.
+While signed out of Cloud, [connect to the robot](/studio/live#connect-to-networktables) and start dragging a dashboard. Drop it under **Shared** when the section appears. Teammates connected to the same robot can open it there without creating accounts.
 
 Use a real robot for this step. Studio can read simulator data, but it can't share dashboards through a simulator.
 
 ## Share through DogLog Cloud
 
+{% steps %}
 1. Open **Cloud** and sign in. Choose **Create team** or follow an invite link from an existing team.
-2. If you created the team, choose **Create invite link** and send it to your teammates.
-3. Drag a dashboard into **Shared** or choose **Move to** from its menu and select the shared destination. Signed-in members share with their team.
-4. Ask a teammate to open the dashboard from **Shared**. Add an entry to a graph and check that it appears on both devices.
+1. As a team admin, go to **Collaboration**, choose **Create invite link**, and send it to your teammates.
+
+   ![Create invite link under Your invite link](../../../assets/studio/invite.png)
+
+1. Right-click a dashboard, choose **Move to**, and select **Shared**.
+
+   ![Shared highlighted in the dashboard's Move to submenu](../../../assets/studio/move-shared.png)
+
+1. Ask a teammate to open the dashboard from **Shared**. Add an entry to a graph and check that it appears on both devices.
+
+   ![Arm & Localization listed under Shared in the sidebar](../../../assets/studio/shared-sidebar.png)
+{% /steps %}
 
 To prevent accidental edits, lock the dashboard. Any team member can unlock it.
 

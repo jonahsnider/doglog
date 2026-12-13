@@ -1,0 +1,45 @@
+---
+title: Define a computed entry
+description: Calculate shooter speed error from logged values in a Studio dashboard or define the formula in Java with DogLog.
+sidebar:
+  label: Computed entries
+  order: 4
+---
+
+To graph how far your shooter is below its target speed, subtract the measured RPM from the target RPM. Define the formula in Studio to try it on existing logs, or in robot code to include it in future logs.
+
+## In Studio
+
+{% steps %}
+1. Open a log and a dashboard. At the bottom of the entry browser, click **+** next to **Computed**.
+1. Enter the formula, using the full paths from your log. Write `/Robot/Shooter/TargetRPM` as `Robot.Shooter.TargetRPM`.
+
+   ```text
+   Shooter.ErrorRPM = Robot.Shooter.TargetRPM - Robot.Shooter.MeasuredRPM
+   ```
+
+   ![The formula editor previews the target and measured speeds alongside the calculated error](../../../assets/studio/formula.png)
+
+1. Choose **Save** and drag `Shooter/ErrorRPM` from **Computed** onto a graph. Positive values mean the shooter is below target.
+
+   ![Shooter speed error on a graph with the saved entry under Computed](../../../assets/studio/error-graph.png)
+{% /steps %}
+
+Studio saves the formula with the dashboard. Open another log with the same entries to reuse it.
+
+## In robot code
+
+Import `dev.doglog.DogLog` and `dev.doglog.Formula`. Log both speeds each loop and define the same calculation with `DogLog.computed()`.
+
+```java
+DogLog.log("Shooter/TargetRPM", targetRPM);
+DogLog.log("Shooter/MeasuredRPM", measuredRPM);
+DogLog.computed(
+    "Shooter/ErrorRPM",
+    Formula.entry("Shooter/TargetRPM")
+        .minus(Formula.entry("Shooter/MeasuredRPM")));
+```
+
+Use the same keys you pass to `DogLog.log()`. DogLog records the formula only when it changes. Open the new log in Studio and search for `ErrorRPM` in the entry browser.
+
+See the [computed entries reference](/reference/computed-entries) for units, conditions, structs, and functions.

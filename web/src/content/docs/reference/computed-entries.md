@@ -5,6 +5,8 @@ description: Log formulas that DogLog Studio calculates from other entries, like
 
 A computed entry is a number, true or false, or a WPILib struct that DogLog Studio calculates from other entries with a formula. Your robot logs only the formula, once, and Studio calculates the values when you open the log or watch a live session.
 
+To try a formula on an existing log, [define a computed entry in Studio](/studio/computed-entries#in-studio).
+
 ## Logging a computed entry
 
 Build a formula with the static methods on `Formula`, then log it with `DogLog.computed()`:
