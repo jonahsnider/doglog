@@ -21,6 +21,7 @@
 		"interestfor": "1.0.14",
 		"sharp": "^0.35.0",
 		"starlight-changelogs": "^0.7.0",
+		"starlight-openapi": "0.27.2",
 		"typescript": "7.1.0-dev.20261202.1"
 	},
 	"devDependencies": {

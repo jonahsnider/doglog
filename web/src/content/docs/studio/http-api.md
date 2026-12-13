@@ -1,14 +1,13 @@
 ---
-title: DogLog Cloud HTTP API
+title: Using the Cloud API
 description: List team runs and register logs and match videos in DogLog Cloud from your own tools.
 sidebar:
-  label: Cloud HTTP API
   order: 5
 ---
 
 Use the API to group logs and videos from the same match into a run in DogLog Studio. Your tool uploads files to team storage and sends their paths and metadata to Cloud. Moving or removing a record in Cloud leaves the files in storage untouched.
 
-**Base URL** `https://api.doglog.studio` · [OpenAPI 3.1 specification](https://api.doglog.studio/v1/openapi.json)
+**Base URL** `https://api.doglog.studio` · [API reference](/studio/http-api/reference) · [OpenAPI 3.1 specification](https://api.doglog.studio/v1/openapi.json)
 
 ## Authentication
 
@@ -18,24 +17,20 @@ Send the key in the `Authorization: Bearer <key>` header. Anyone with the key ca
 
 ## List runs and files
 
-`GET /v1/runs` returns files in path order and the runs they belong to. This example assumes your current directory is the root of mounted team storage.
+From the root of your mounted team storage, call [`GET /v1/runs`](/studio/http-api/reference/operations/listruns) to see which files Cloud already knows about.
 
 ```sh
 curl -H "Authorization: Bearer $(cat .doglog/api-key)" \
-  'https://api.doglog.studio/v1/runs?limit=100'
+  https://api.doglog.studio/v1/runs
 ```
 
-- `files` lists logs and videos. Match each file's optional `runId` to an `id` in `runs`. A file marked `missing: true` was absent when Studio last checked storage.
-- `runs` lists the runs on this page. A run can appear on multiple pages.
-- `nextCursor` is the value to send as the next request's `cursor` query parameter. Stop when it's `null`.
-
-Set `limit` to request 1–500 files per page. The default is 100.
+Pass each page's `nextCursor` as the next request's `cursor` until `nextCursor` is `null`. Cloud paginates by file, so the same run can appear on multiple pages. Match files to runs by `runId`.
 
 ## Register logs and videos
 
-`POST /v1/changes` accepts up to 500 changes in order. Send JSON with `Content-Type: application/json`. Cloud returns `{"ok":true}` on success.
+Upload the log and video to team storage, then send the following JSON to [`POST /v1/changes`](/studio/http-api/reference/operations/applychanges). Use paths relative to the storage root.
 
-After uploading both files, send this request body to group them under one run. Choose a unique key for each run. Cloud creates the run the first time it sees the key.
+Choose a unique key for each run. Cloud creates the run the first time it sees the key. Using the same key for both files groups them together in Studio.
 
 ```json
 {
@@ -61,28 +56,8 @@ After uploading both files, send this request body to group them under one run. 
 
 Studio adds `offset` in seconds to the log time. Here, 10 seconds into the log corresponds to 6.58 seconds into the video.
 
-## Change types
+## Recover from errors
 
-Identify a `file` by `{"id":"…"}` or `{"path":"…"}`. Identify a `run` by `{"id":"…"}` or `{"key":"…"}`, except for `removeRun`. Use paths relative to the storage root.
+If Cloud rejects a request, check the error message for invalid fields. If authentication fails, read the key from storage again and check the `Authorization` header.
 
-| `type`      | Fields and effect                                                                                                                                                                  |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `add`       | Register a `log` or `video` by `kind` and `path`. Optionally include `size` in bytes, `run`, and run `details`. For a YouTube video, supply `youtube` and `run` instead of a path. |
-| `update`    | Set a video's `camera`, `offset`, or `youtube` URL by `file`.                                                                                                                      |
-| `details`   | Set a run's metadata with `run` and `details`.                                                                                                                                     |
-| `move`      | Update a path after moving a file in storage. Supply `from` and `to` paths and an optional `run`. This replaces any record at the destination.                                     |
-| `assign`    | Attach a `file` to a `run`.                                                                                                                                                        |
-| `remove`    | Remove a `file` record. Cloud removes the run if it has no files left.                                                                                                             |
-| `removeRun` | Remove a run and all its file records. Pass the run ID as a string in `run`.                                                                                                       |
-
-All fields in `details` are optional. Use a timestamp with a UTC offset for `start`, seconds for `duration`, strings for `event` and `match`, a positive integer for `team`, and booleans for `auto` and `teleop`.
-
-## Errors
-
-Error responses include `statusCode`, `error`, `code`, and `message`.
-
-| Status | Code               | What to check                                                  |
-| ------ | ------------------ | -------------------------------------------------------------- |
-| 400    | `E_VALIDATION`     | Check `message` for invalid values or unknown fields.          |
-| 401    | `E_UNAUTHORIZED`   | Read the current key from storage and check the bearer header. |
-| 500    | `E_INTERNAL_ERROR` | Check which changes took effect before retrying.               |
+If a request times out or Cloud returns a server error, list the files again to see which changes took effect before retrying.

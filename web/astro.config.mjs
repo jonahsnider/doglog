@@ -4,6 +4,7 @@ import team581Theme from '@team581/starlight-theme';
 import { AstroPWAIntegration } from '@vite-pwa/astro';
 import { defineConfig } from 'astro/config';
 import starlightChangelogs from 'starlight-changelogs';
+import starlightOpenAPI, { openAPISidebarGroups } from 'starlight-openapi';
 
 // https://astro.build/config
 export default defineConfig({
@@ -12,7 +13,17 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'DogLog Docs',
-			plugins: [team581Theme(), starlightChangelogs()],
+			plugins: [
+				team581Theme(),
+				starlightChangelogs(),
+				starlightOpenAPI([
+					{
+						base: 'studio/http-api/reference',
+						schema: 'https://api.doglog.studio/v1/openapi.json',
+						sidebar: { label: 'Cloud API reference', operations: { labels: 'path', badges: true } },
+					},
+				]),
+			],
 			favicon: '/favicon.ico',
 			social: [
 				{
@@ -50,7 +61,7 @@ export default defineConfig({
 				},
 				{
 					label: 'DogLog Studio',
-					items: [{ autogenerate: { directory: 'studio' } }],
+					items: [{ autogenerate: { directory: 'studio' } }, ...openAPISidebarGroups],
 				},
 			],
 			components: {

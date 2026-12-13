@@ -42,6 +42,10 @@ packageExtensions:
   '@dnd-kit/react':
     peerDependencies:
       '@types/react': '*'
+  # The plugin ships TypeScript that imports openapi-types as a dev dependency.
+  'starlight-openapi@0.27.2':
+    dependencies:
+      openapi-types: ^12.1.3
   usehooks-ts:
     peerDependencies:
       '@types/react': '*'
