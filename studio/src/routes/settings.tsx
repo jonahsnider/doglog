@@ -234,7 +234,7 @@ function ReleaseChannelField() {
 				}
 			}}
 		>
-			<RadioListItem isDisabled value="stable" align="first-line" label="Stable" />
+			<RadioListItem value="stable" align="first-line" label="Stable" />
 			<RadioListItem value="nightly" align="first-line" description="Daily builds. May be unstable." label="Nightly" />
 			<RadioListItem
 				value="dev"
