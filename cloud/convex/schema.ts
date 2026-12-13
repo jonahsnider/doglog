@@ -30,6 +30,13 @@ export default defineSchema({
 		epoch: v.number(),
 		secretCheck: v.optional(v.bytes()),
 	}),
+	robotLinks: defineTable({
+		teamId: v.id('teams'),
+		robotId: v.string(),
+		name: v.string(),
+	})
+		.index('by_team', ['teamId'])
+		.index('by_robot', ['robotId']),
 	memberships: defineTable(
 		v.union(
 			v.object({

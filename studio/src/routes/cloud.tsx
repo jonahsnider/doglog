@@ -1,3 +1,4 @@
+import { LinkedRobots } from '@/cloud/linked-robots';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Center } from '@astryxdesign/core/Center';
@@ -107,6 +108,7 @@ function SignedIn({ team }: { team: Team }) {
 			<Divider />
 
 			<TeamDefaults team={team} />
+			{team && <LinkedRobots />}
 
 			<TeamStorageSettings team={team} />
 

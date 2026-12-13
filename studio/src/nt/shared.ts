@@ -109,9 +109,9 @@ export function openSharedNt(host: string, serverPort: number): NtClient {
 			};
 		},
 		setLivePriority: (priority) => send({ type: 'live-priority', client: id, priority }),
-		publish(name, topicType) {
+		publish(name, topicType, properties) {
 			const request = nextId++;
-			send({ type: 'publish', client: id, request, name, topicType });
+			send({ type: 'publish', client: id, request, name, topicType, properties });
 			return new Promise((resolve, reject) => {
 				publishes.set(request, { resolve, reject });
 			});

@@ -1,3 +1,5 @@
+import { isGuest } from '@/dashboards/scope';
+import { isCloudScope } from '@/cloud/session';
 // oxlint-disable max-lines -- Both sections share their rows, drops, and menus
 import { useEditableDashboards } from '@/embed/options';
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex';
@@ -234,7 +236,22 @@ function useSectionItems(
 			: rowItems;
 	// Shown with the Shared heading, see `SharedHeading`
 	const hint = rows.length === 0 && drop === undefined && dragged ? { dragged, crossing } : undefined;
-	return { ref, listRef, items, hint, hover };
+	const labeled = shared && !dragged ? withCollectionLabels(shown, items) : items;
+	return { ref, listRef, items: labeled, hint, hover };
+}
+
+function withCollectionLabels(shown: readonly SidebarRow[], items: readonly ReactNode[]) {
+	if (new Set(shown.map((row) => row.scope)).size < 2) {
+		return items;
+	}
+	return shown.flatMap((row, index) => {
+		const item = items[index];
+		if (row.scope === shown[index - 1]?.scope) {
+			return [item];
+		}
+		const label = isGuest(row.scope) ? 'Robot guest' : isCloudScope(row.scope) ? 'Team' : 'Robot only';
+		return [<SectionLabel key={`collection-${row.scope}`} label={label} />, item];
+	});
 }
 
 /**

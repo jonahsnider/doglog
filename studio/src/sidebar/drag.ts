@@ -1,3 +1,4 @@
+import { isGuest } from '@/dashboards/scope';
 import type { Draggable } from '@dnd-kit/dom';
 import { useDragDropMonitor, useDragOperation, useDroppable } from '@dnd-kit/react';
 import { type RefObject, useEffect, useState } from 'react';
@@ -215,7 +216,14 @@ function targetAt(
 		const scope = shared ? ((anchor ?? rows[0])?.scope ?? defaultSharedScope()) : undefined;
 		target = { scope, placement, depth };
 	}
-	if (item.kind === 'pane' || canMoveBetween(item.scope, target.scope)) {
+	if (shared && !intoRow && isGuest(target.scope) && (item.kind === 'pane' || item.scope === undefined)) {
+		const scope = defaultSharedScope();
+		if (scope === undefined) {
+			return undefined;
+		}
+		return { scope, placement: topPlacement, depth: 0 };
+	}
+	if (item.kind === 'pane' ? !isGuest(target.scope) : canMoveBetween(item.scope, target.scope)) {
 		return target;
 	}
 	// Robot-only dashboards that can't move to Cloud go to the top of the others, below the last Cloud dashboard

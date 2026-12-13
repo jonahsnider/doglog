@@ -1,3 +1,4 @@
+import { isGuest } from '@/dashboards/scope';
 import type { RegisteredRouter } from '@tanstack/react-router';
 import { createAtom } from '@tanstack/store';
 import { isCloudScope, requireCloud } from '@/cloud/session';
@@ -56,7 +57,7 @@ export function newSectionFolder(shared: boolean): void {
 
 /** Add an empty dashboard at `target` and open it */
 export function newDashboardIn(router: RegisteredRouter, target: SidebarTarget): void {
-	if (!canPlaceIn(target.scope)) {
+	if (isGuest(target.scope) || !canPlaceIn(target.scope)) {
 		return;
 	}
 	const { id } = createDashboard();
@@ -162,7 +163,7 @@ export function moveToMenu({
 			{
 				id: shared ? 'shared' : 'dashboards',
 				label: shared ? 'Shared' : 'Dashboards',
-				disabled: isIn(shared, undefined),
+				disabled: isIn(shared, undefined) || !allowed(topScope),
 				onSelect: () => move(shared, { scope: topScope, placement: topPlacement }),
 			},
 			...folders.filter((row) => row.parentId === undefined).map((row) => folderEntry(row)),

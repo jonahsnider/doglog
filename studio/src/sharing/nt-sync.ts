@@ -1,7 +1,17 @@
 import type * as z from 'zod';
-import { subscribeDashboards } from '@/dashboards/dashboards';
+import { getSharing, subscribeDashboards } from '@/dashboards/dashboards';
 import { getTreeDoc, importTree, treeSyncId } from '@/dashboards/folders';
-import { sharingScope } from '@/dashboards/scope';
+import { syncBridge } from './bridge';
+import {
+	connectedRobot,
+	liveLink,
+	verifiedLink,
+	guestScope,
+	bridgeScope,
+	localId,
+	wireId,
+	sharingScope,
+} from '@/dashboards/scope';
 import { getSharedDocs, receiveSharedDashboard } from '@/dashboards/sharing';
 import { studioTopicPrefix } from '@/data/samples';
 import type { NtClient } from '@/nt/client';
@@ -15,11 +25,14 @@ import {
 	watchLocalPresence,
 } from '@/sharing/presence';
 
-// Topics are `/DogLogStudio/{dashboard ID}/doc/{session ID}`, a snapshot of the dashboard's Loro document,
-// and `/DogLogStudio/{dashboard ID}/presence/{user ID}/{session ID}`, a JSON `presenceSchema`. The order and folders of
-// the robot's dashboards are a snapshot too, at `/DogLogStudio/sidebar/doc/{session ID}`, see `treeSyncId()`.
-const docTopicPattern = /^\/DogLogStudio\/([^/]+)\/doc\/([^/]+)$/u;
-const presenceTopicPattern = /^\/DogLogStudio\/([^/]+)\/presence\/([^/]+)\/([^/]+)$/u;
+// Include the robot and link lifetime so old clients ignore snapshots and stale peers cannot replay them.
+const prefix = `${studioTopicPrefix}v2/`;
+function activeScopes() {
+	if (connectedRobot.get() === undefined) {
+		return [];
+	}
+	return [sharingScope(), guestScope()].filter((scope) => scope !== undefined);
+}
 
 /** Changes are batched, so dragging a split or typing a name doesn't send a snapshot for every step */
 const docDelay = 250;
@@ -91,27 +104,25 @@ function updateSessions(update: (sessions: Map<string, Session>) => void): void 
 
 /** Receive another session's dashboard or presence */
 function receive(name: string, value: unknown): void {
-	const doc = docTopicPattern.exec(name);
-	if (doc?.[1] !== undefined && doc[2] !== sessionId && value instanceof Uint8Array) {
-		if (doc[1] !== treeSyncId()) {
-			receiveSharedDashboard(doc[1], value);
-		} else if (sharingScope() !== undefined) {
-			importTree(sharingScope(), value);
+	const [scope, id, kind, source, session] = name.slice(prefix.length).split('/');
+	if (scope === undefined || !activeScopes().includes(scope) || id === undefined || source === undefined) {
+		return;
+	}
+	if (kind === 'doc' && source !== sessionId && value instanceof Uint8Array) {
+		if (id === treeSyncId()) {
+			importTree(scope, value);
+		} else if (/^[a-zA-Z0-9]{16}$/u.test(id)) {
+			receiveSharedDashboard(scope, localId(scope, id), value);
 		}
 		return;
 	}
-
-	const [, dashboardId, sessionUserId, otherSessionId] = presenceTopicPattern.exec(name) ?? [];
-	// This user's other sessions aren't shown
-	if (
-		dashboardId === undefined ||
-		sessionUserId === undefined ||
-		otherSessionId === undefined ||
-		sessionUserId === userIdStore.get() ||
-		otherSessionId === sessionId
-	) {
+	if (kind !== 'presence' || session === undefined || session === sessionId || source === userIdStore.get()) {
 		return;
 	}
+	const sessionUserId = source;
+	const otherSessionId = session;
+	const displayScope = scope === guestScope() ? (bridgeScope() ?? scope) : scope;
+	const dashboardId = localId(displayScope, id);
 	const parsed = parsePresence(value);
 	updateSessions((sessions) => {
 		if (parsed) {
@@ -127,13 +138,22 @@ function receive(name: string, value: unknown): void {
  * `onConnectedChange` is called when the connection opens or drops. Returns a function that disconnects and closes `nt`.
  */
 export function connectSharing(nt: NtClient, onConnectedChange: (connected: boolean) => void): () => void {
+	// A new link's snapshots can arrive before its metadata, even in the same NT batch.
+	// Keep the subscription open across transfers and replay only the active link.
+	const guests = new Map<string, unknown>();
+	const guestPrefix = `${prefix}guest:`;
 	nt.subscribe(
-		studioTopicPrefix,
+		prefix,
 		{},
 		{
-			value: (name, _type, value) => receive(name, value),
-			// Sessions are gone once they stop publishing, ex. when their window closes or disconnects
-			unannounce: (name) => {
+			value(name, _type, value) {
+				if (name.startsWith(guestPrefix)) {
+					guests.set(name, value);
+				}
+				receive(name, value);
+			},
+			unannounce(name) {
+				guests.delete(name);
 				if (getSessions('robot').has(name)) {
 					updateSessions((sessions) => {
 						sessions.delete(name);
@@ -142,6 +162,20 @@ export function connectSharing(nt: NtClient, onConnectedChange: (connected: bool
 			},
 		},
 	);
+	function followGuest() {
+		updateSessions((sessions) => {
+			for (const name of sessions.keys()) {
+				if (name.startsWith(guestPrefix)) {
+					sessions.delete(name);
+				}
+			}
+		});
+		for (const [name, value] of guests) {
+			receive(name, value);
+		}
+	}
+	const link = liveLink.subscribe(followGuest);
+	const verified = verifiedLink.subscribe(followGuest);
 
 	const docPublishers = new Map<string, { publisher: Publisher; version: string | undefined }>();
 	let docTimer: ReturnType<typeof setTimeout> | undefined;
@@ -151,11 +185,12 @@ export function connectSharing(nt: NtClient, onConnectedChange: (connected: bool
 		if (!nt.isConnected()) {
 			return;
 		}
-		const scope = sharingScope();
-		const docs = getSharedDocs();
-		if (scope !== undefined) {
-			docs.push({ id: treeSyncId(), doc: getTreeDoc(scope) });
-		}
+		syncBridge();
+		const docs = activeScopes().flatMap((scope) => {
+			const entries = getSharedDocs(scope);
+			entries.push({ id: treeSyncId(), doc: getTreeDoc(scope) });
+			return entries.map(({ id, doc }) => ({ id: `${scope}/${wireId(id)}`, doc }));
+		});
 		const ids = new Set(docs.map(({ id }) => id));
 		for (const [id, { publisher }] of docPublishers) {
 			if (!ids.has(id)) {
@@ -168,7 +203,7 @@ export function connectSharing(nt: NtClient, onConnectedChange: (connected: bool
 			let sent = docPublishers.get(id);
 			if (!sent) {
 				sent = {
-					publisher: createPublisher(nt, `${studioTopicPrefix}${id}/doc/${sessionId}`, 'raw'),
+					publisher: createPublisher(nt, `${prefix}${id}/doc/${sessionId}`, 'raw'),
 					version: undefined,
 				};
 				docPublishers.set(id, sent);
@@ -191,10 +226,12 @@ export function connectSharing(nt: NtClient, onConnectedChange: (connected: bool
 			return;
 		}
 		const local = getLocalPresence();
+		const scope = local && getSharing(local.dashboardId).scope;
+		const path = scope !== undefined && scope === bridgeScope() ? guestScope() : scope;
 		const name =
-			local === undefined
-				? undefined
-				: `${studioTopicPrefix}${local.dashboardId}/presence/${userIdStore.get()}/${sessionId}`;
+			local && path !== undefined && activeScopes().includes(path)
+				? `${prefix}${path}/${wireId(local.dashboardId)}/presence/${userIdStore.get()}/${sessionId}`
+				: undefined;
 		if (presence?.name !== name) {
 			presence?.publisher.close();
 			presence =
@@ -229,6 +266,8 @@ export function connectSharing(nt: NtClient, onConnectedChange: (connected: bool
 
 	return () => {
 		clearTimeout(docTimer);
+		link.unsubscribe();
+		verified.unsubscribe();
 		stopPresence();
 		unsubscribeDashboards();
 		for (const { publisher } of docPublishers.values()) {

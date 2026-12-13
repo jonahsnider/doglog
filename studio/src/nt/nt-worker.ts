@@ -10,7 +10,14 @@ export type NtWorkerRequest =
 	| { type: 'subscribe'; client: number; subscription: number; prefix: string; options: NtSubscribeOptions }
 	| { type: 'unsubscribe'; client: number; subscription: number }
 	| { type: 'live-priority'; client: number; priority: NtLivePriority }
-	| { type: 'publish'; client: number; request: number; name: string; topicType: NtPublishType }
+	| {
+			type: 'publish';
+			client: number;
+			request: number;
+			name: string;
+			topicType: NtPublishType;
+			properties?: Parameters<NtClient['publish']>[2];
+	  }
 	| { type: 'set'; client: number; name: string; value: NtValue }
 	| { type: 'unpublish'; client: number; name: string }
 	| { type: 'close'; client: number };
@@ -95,7 +102,7 @@ addEventListener('connect', (event) => {
 				nt.setLivePriority(request.priority);
 				break;
 			case 'publish':
-				nt.publish(request.name, request.topicType).then(
+				nt.publish(request.name, request.topicType, request.properties).then(
 					() => send({ type: 'published', request: request.request }),
 					(error: unknown) => send({ type: 'published', request: request.request, error: String(error) }),
 				);

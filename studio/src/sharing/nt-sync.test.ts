@@ -1,6 +1,7 @@
 /// <reference types="node" />
 
 import { once } from 'node:events';
+import { connectedRobot, robotAddresses, sharingScope } from '@/dashboards/scope';
 import { decode, encode } from '@msgpack/msgpack';
 import { LoroDoc } from 'loro-crdt';
 import { expect, test, vi } from 'vite-plus/test';
@@ -22,6 +23,9 @@ const noop = () => {};
 
 // Dashboards are shared on the robot set in Settings
 updateSettings({ robotTarget: '581' });
+const robot = crypto.randomUUID();
+robotAddresses.set({ '10.5.81.2': robot });
+connectedRobot.set(robot);
 
 function serveAfterReconnect(socket: WebSocket, firstPublish: () => void, receive: (name?: string) => void): void {
 	let publisher: number | undefined;
@@ -165,7 +169,7 @@ test('robot presence switches between the Cloud and local sharing names without 
 
 		const presence = z.object({ name: z.string() });
 		const names = writes
-			.filter(([topic]) => topic.startsWith(`/DogLogStudio/${id}/presence/`))
+			.filter(([topic]) => topic.startsWith(`/DogLogStudio/v2/${sharingScope()}/${id}/presence/`))
 			.map(([, value]) => presence.parse(JSON.parse(z.string().parse(value))).name);
 		expect(names).toEqual([
 			'Local driver',

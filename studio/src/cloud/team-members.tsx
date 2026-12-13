@@ -106,7 +106,7 @@ function MemberOptions({ roster, member }: { roster: Roster; member: Roster['mem
 				onOpenChange={() => setConfirming(undefined)}
 				label="Make admin"
 				title={`Make ${name} a team admin?`}
-				description="Admins can manage team members, invite links, and linked robots."
+				description="Admins can manage team members, invite links, and storage."
 				failureMessage="Couldn’t change the team role. Try again."
 				onConfirm={() => promote({ membershipId: member.id })}
 			/>

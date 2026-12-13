@@ -39,6 +39,7 @@ type Host = {
 	connected: boolean;
 	connectionListeners: Set<(connected: boolean) => void>;
 	subscriptions: Map<string, Subscription>;
+	publishers: Map<string, number>;
 	liveRate: ReturnType<typeof liveRate>;
 	removeConnectionListener: () => void;
 };
@@ -127,6 +128,7 @@ export function openLocalNt(hostname: string, port = 5810): NtClient {
 			connected: nt.isRobotConnected(),
 			connectionListeners: new Set(),
 			subscriptions: new Map(),
+			publishers: new Map(),
 			liveRate: liveRate(nt),
 			removeConnectionListener: () => {},
 		};
@@ -210,17 +212,29 @@ export function openLocalNt(hostname: string, port = 5810): NtClient {
 			return unsubscribe;
 		},
 		setLivePriority: (priority) => host.liveRate.set(client, priority),
-		async publish(name, type) {
+		async publish(name, type, properties) {
 			const topic = nt.createTopic<NtValue>(name, typeInfos[type]);
+			// Tabs share one publisher for persistent robot metadata.
+			if (!published.has(name)) {
+				host.publishers.set(name, (host.publishers.get(name) ?? 0) + 1);
+			}
 			published.set(name, topic);
-			await topic.publish();
+			await topic.publish(properties);
 		},
 		setValue(name, value) {
 			published.get(name)?.setValue(value);
 		},
 		unpublish(name) {
 			const topic = published.get(name);
-			published.delete(name);
+			if (!published.delete(name)) {
+				return;
+			}
+			const count = host.publishers.get(name) ?? 0;
+			if (count > 1) {
+				host.publishers.set(name, count - 1);
+				return;
+			}
+			host.publishers.delete(name);
 			if (topic?.pubuid !== undefined) {
 				topic.unpublish();
 			}

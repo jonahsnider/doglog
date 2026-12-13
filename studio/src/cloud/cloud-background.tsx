@@ -1,3 +1,4 @@
+import { watchRobotLink } from './robot-links';
 import { ConvexAuthProvider } from '@convex-dev/auth/react';
 import * as Sentry from '@sentry/react';
 import { useSelector } from '@tanstack/react-store';
@@ -149,6 +150,9 @@ async function teamCodec(
 }
 
 function TeamAccess({ team, session }: { team: Team; session: CloudSession }) {
+	const client = useConvex();
+	useEffect(() => watchRobotLink(client, session), [client, session]);
+
 	const stored = useSelector(teamSecretStore);
 	const secret = stored?.teamId === team.id ? stored.secret : undefined;
 	const { id: teamId, epoch } = team;

@@ -1,3 +1,4 @@
+import { isGuest } from '@/dashboards/scope';
 import { canEditDashboards } from '@/embed/options';
 import { createContext } from 'react';
 import { toastManager } from '@/components/toast';
@@ -210,7 +211,11 @@ export function movePaneToNewDashboard(id: string, paneId: string, target: Sideb
 		return;
 	}
 
-	if (!canEditDashboards() || !requireCloud(isCloudScope(target.scope), 'share dashboards with your team')) {
+	if (
+		isGuest(target.scope) ||
+		!canEditDashboards() ||
+		!requireCloud(isCloudScope(target.scope), 'share dashboards with your team')
+	) {
 		return;
 	}
 	// Checked before the new dashboard is made, so a locked dashboard's pane isn't copied

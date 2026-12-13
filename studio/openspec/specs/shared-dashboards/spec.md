@@ -113,7 +113,7 @@ An account MUST belong to at most one team. When Cloud is available, Studio SHAL
 
 ### Requirement: Dashboard ownership and roles
 
-Dashboards shared in Cloud SHALL belong to the team, not to the member who shared them. Every member MUST be able to see and edit every Cloud dashboard in their team. Only admins may manage other accounts' membership, invite links, robot links, and the team's storage connection (see the log-storage spec). A team MUST NOT have viewer roles or per-dashboard permissions.
+Dashboards shared in Cloud SHALL belong to the team, not to the member who shared them. Every member MUST be able to see and edit every Cloud dashboard in their team. Only admins may manage other accounts' membership, invite links, and the team's storage connection (see the log-storage spec). A team MUST NOT have viewer roles or per-dashboard permissions.
 
 #### Scenario: A dashboard's creator leaves
 
@@ -484,13 +484,56 @@ Robot-only dashboards SHALL belong to the robot set in Settings. Robot-only dash
 - **WHEN** they change the robot connection to team 254
 - **THEN** team 581's shared dashboards are hidden, and aren't sent to team 254's robot
 
+### Requirement: Persistent robot identity
+
+Studio SHALL initialize a random UUID on the robot's sharing connection using a persistent NetworkTables topic. Both kinds of sharing MUST use this identity across addresses. The robot network is trusted. Copying its persistence file can duplicate its identity. The ID grants no direct Cloud access. Only identity and link metadata SHALL be persistent on the server. Any peer can retain dashboard copies through restarts without Cloud credentials or a special hosting role.
+
+#### Scenario: A peer stays on the robot
+
+- **WHEN** the peer restarts with saved copies
+- **THEN** it can resume sharing on the same robot and link without a Cloud account
+
+### Requirement: Identify before sharing
+
+Studio MAY remember the last robot at each address for offline use. Studio MUST verify identity on each connection before exchanging dashboards. If identification fails, warn the user and leave live data available. Losing the persistent ID creates a new robot requiring a new link. Studio MUST isolate this protocol from address-based sharing, keep existing Cloud clients working and move older address-based dashboards and folders to the device without publishing them.
+
+#### Scenario: Switch between radio and USB
+
+- **GIVEN** a robot has a linked team and robot-only dashboards
+- **WHEN** a member reconnects to the same robot over USB
+- **THEN** both collections follow the robot
+- **AND** another robot at that address receives neither collection
+
+#### Scenario: Upgrade with an address-based folder
+
+- **WHEN** a device upgrades with robot-only dashboards in a folder
+- **THEN** the folder and its dashboards are device-only until explicitly shared again
+
 ### Requirement: Link robots to a team
 
-An admin SHALL be able to link and unlink multiple real robot targets independently. Connecting to a robot MUST NOT link it by itself. Team numbers and IP addresses are connection targets, not Cloud identities or credentials. When Studio bridges a linked robot, it MUST make all the team's Cloud dashboards available on that robot, with no per-dashboard robot selection. Studio MUST NOT send Cloud dashboards to an unlinked robot.
+Any member SHALL be able to manage multiple robots independently in Linked robots on the Cloud page. Show each robot's editable name, identifier and local connection status. Suggest a name from the connection target. Linking MUST require a live connection to both Cloud and the identified robot and confirmation that anyone on that network can read, edit and close every team dashboard, even with encryption on. Renaming and unlinking MUST work remotely with a live Cloud connection.
+
+#### Scenario: Link from the Cloud page
+
+- **WHEN** a member confirms linking the connected robot
+- **THEN** every team member sees its name and identifier
+
+### Requirement: Transfer a robot
+
+A robot MUST belong to at most one team. Transferring it MUST explicitly confirm replacing the current link without revealing the previous team's name. A concurrent change to the link MUST invalidate that confirmation.
+
+#### Scenario: A different member transfers the robot first
+
+- **WHEN** a member confirms replacing a link that already ended
+- **THEN** the current link stays unchanged
+
+### Requirement: Expose dashboards only on linked robots
+
+Connecting to a robot MUST NOT link it by itself. Team numbers and IP addresses are connection targets, not Cloud identities or credentials. When Studio bridges a linked robot, it MUST make all the team's Cloud dashboards available on that robot, with no per-dashboard robot selection. Studio MUST NOT send Cloud dashboards to an unlinked robot.
 
 #### Scenario: Share across team numbers
 
-- **GIVEN** an admin links the varsity robot and a robot with a different offseason team number
+- **GIVEN** a member links the varsity robot and a robot with a different offseason team number
 - **WHEN** a member's Studio bridges either linked robot to Cloud
 - **THEN** peers on that robot can see every dashboard shared in the team's Cloud
 
@@ -507,17 +550,32 @@ Linking a robot MUST NOT upload any of its existing robot-only dashboards. A tea
 #### Scenario: Link a robot that already has dashboards
 
 - **GIVEN** a robot already has a robot-only dashboard
-- **WHEN** an admin links the robot to the team
+- **WHEN** a member links the robot to the team
 - **THEN** the dashboard stays robot-only until a member explicitly moves it to Cloud
 
 ### Requirement: Sync Cloud with a linked robot
 
 Cloud SHALL keep a durable copy of each Cloud dashboard. A signed-in member's Studio with access to the team's dashboards SHALL sync the same dashboards both ways while connected to Cloud and a linked robot, without new robot software or an always-on bridge. Studio MUST check the robot's link before resuming the bridge on reconnect and stop bridging when it learns the robot was unlinked. Unlinking MUST NOT recall copies or undo changes already synced.
 
+#### Scenario: Reconnect with a valid link
+
+- **WHEN** both connections return
+- **THEN** Studio checks the link with Cloud before sending new team content
+
+### Requirement: Link lifetime
+
+Every eligible Studio MAY bridge concurrently. Independent bridges MUST converge without duplicating edits. Every new link MUST have a fresh identity. A peer learning of unlink or transfer MUST hide the old guest collection, stop publishing it and never relay its pending changes through another link. Peers without that information can continue exchanging exposed copies. A connected member MUST communicate the current link state to the robot.
+
+#### Scenario: Relink after an offline edit
+
+- **GIVEN** a guest edited a dashboard after the last bridge disconnected
+- **WHEN** someone unlinks and relinks the same robot before that guest returns
+- **THEN** the guest's pending edits do not enter Cloud through the new link
+
 #### Scenario: A robot is unlinked while a bridge is disconnected
 
 - **GIVEN** Studio was bridging a linked robot before going offline
-- **WHEN** an admin unlinks that robot and Studio reconnects
+- **WHEN** a member unlinks that robot and Studio reconnects
 - **THEN** Studio does not resume bridging the robot
 - **AND** changes already synced to Cloud remain there
 
@@ -530,6 +588,29 @@ Cloud SHALL keep a durable copy of each Cloud dashboard. A signed-in member's St
 ### Requirement: Robot guests
 
 Anyone connected to a linked robot for sharing SHALL be able to receive, edit, organize, and close dashboards exposed there without signing in. This MUST NOT grant membership, direct Cloud access, team browsing, or admin rights. Guest changes SHALL reach Cloud when a Studio authorized to bridge that robot receives and relays them. If no bridge is active when the guest edits, a device carrying the change must sync with an authorized Studio later for it to reach Cloud.
+
+#### Scenario: A guest closes a dashboard without Cloud access
+
+- **WHEN** an authorized bridge receives the close
+- **THEN** it closes the team dashboard without granting the guest Cloud access
+
+### Requirement: Guest copies
+
+Guests SHALL retain and edit exposed dashboards offline, create folders, reopen dashboards and duplicate them locally. They MUST NOT publish new Cloud dashboards or move bridged ones out of Shared. Newly shared guest dashboards stay robot-only. A member without Cloud connectivity SHALL participate through the exposed copies while connected to the robot. Private Cloud edits MUST stay separate until the link is verified.
+
+#### Scenario: A member has unverified changes
+
+- **WHEN** a member connects to the robot without internet
+- **THEN** they can edit previously exposed copies without publishing private Cloud changes
+
+### Requirement: Visiting another team
+
+Members visiting another team's robot remain guests there. When multiple collections are present, Studio MUST distinguish the member's Cloud dashboards, guest dashboards and robot-only dashboards in that order, showing each dashboard once.
+
+#### Scenario: Visit another team's linked robot
+
+- **WHEN** a member connects to a robot linked to another team
+- **THEN** they can organize that robot's guest dashboards without sharing their own team's dashboards or uploading guest dashboards to their team
 
 #### Scenario: A member bridges a dashboard
 

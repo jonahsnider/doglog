@@ -1,3 +1,4 @@
+import { toastManager } from '@/components/toast';
 // oxlint-disable max-lines -- Dashboards and the functions that change them, which embeds can lock, are kept together
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
@@ -14,7 +15,7 @@ import {
 } from '@doglog/dashboards/dashboards/doc';
 import { type DashboardDoc, deleteDashboardDoc, loadDashboardDoc } from '@/dashboards/saved-doc';
 import { changesLockedParts, DashboardLockedError } from '@doglog/dashboards/dashboards/lock';
-import { cloudSessionStore, currentCloudScope, isCloudScope, requireCloud } from '@/cloud/session';
+import { cloudReadyStore, cloudSessionStore, currentCloudScope, isCloudScope, requireCloud } from '@/cloud/session';
 import {
 	collapsedFoldersStore,
 	folderContents,
@@ -29,7 +30,19 @@ import {
 	treesChangedStore,
 	visibleRows,
 } from '@/dashboards/folders';
-import { isShown, sharingScope } from '@/dashboards/scope';
+import {
+	guestScope,
+	liveLink,
+	connectedRobot,
+	robotLinks,
+	robotAddresses,
+	verifiedLink,
+	bridgeScope,
+	wireId,
+	isGuest,
+	isShown,
+	sharingScope,
+} from '@/dashboards/scope';
 import { allowsLayout, isUnlisted } from '@/dashboards/unlisted';
 import { embedded } from '@/embed/mode';
 import { canEditDashboards } from '@/embed/options';
@@ -119,7 +132,12 @@ function readDashboard(id: string): Dashboard {
 
 export function getSharing(id: string): DashboardSharing {
 	const entry = getDoc(id);
-	entry.sharing ??= readSharing(entry.doc);
+	if (!entry.sharing) {
+		entry.sharing = readSharing(entry.doc);
+		if (id.startsWith('guest:')) {
+			entry.sharing = { ...entry.sharing, scope: id.slice(0, id.lastIndexOf(':')) };
+		}
+	}
 	return entry.sharing;
 }
 
@@ -131,7 +149,7 @@ export type SidebarTarget = { scope: string | undefined; placement: Placement };
 
 /** The scopes of the Shared section's trees, Cloud's first */
 function sharedScopes(): string[] {
-	return [...new Set([currentCloudScope(), sharingScope()])].filter((scope) => scope !== undefined);
+	return [...new Set([currentCloudScope(), guestScope(), sharingScope()])].filter((scope) => scope !== undefined);
 }
 
 /** The shown dashboards with `scope`, in no particular order */
@@ -150,6 +168,9 @@ const store = createAtom<Dashboard[]>([]);
 const visibleStore = createAtom<Dashboard[]>([]);
 
 function readRows(scope: string | undefined): SidebarRow[] {
+	if (isGuest(scope) && bridgeScope() !== undefined) {
+		return [];
+	}
 	return readTree(scope, openIdsIn(scope)).map((row) => Object.assign(row, { scope }));
 }
 
@@ -158,7 +179,29 @@ function rowDashboards(rows: readonly SidebarRow[]): Dashboard[] {
 }
 
 function refresh(): void {
-	const rows = { local: readRows(undefined), shared: sharedScopes().flatMap((scope) => readRows(scope)) };
+	const guest = guestScope();
+	const cloud = currentCloudScope();
+	const shared = sharedScopes().flatMap((scope) => readRows(scope));
+	// On the robot without Cloud, edit the exposed collection and keep unpublished team changes private.
+	const copies = new Set<string>();
+	if (guest !== undefined && cloud !== undefined && bridgeScope() === undefined) {
+		for (const id of idsStore.get()) {
+			if (id.startsWith(`${guest}:`) && readSharing(getDoc(id).doc).scope === cloud) {
+				copies.add(wireId(id));
+			}
+		}
+	}
+	let listed = shared;
+	if (copies.size > 0) {
+		if (connectedRobot.get() === undefined) {
+			listed = shared.filter((row) => row.scope !== guest);
+		} else {
+			listed = shared
+				.filter((row) => row.scope !== cloud || (row.kind === 'dashboard' && !copies.has(row.id)))
+				.map((row) => (row.scope === cloud ? Object.assign(row, { parentId: undefined, depth: 0 }) : row));
+		}
+	}
+	const rows = { local: readRows(undefined), shared: listed };
 	const all = [...rows.shared, ...rows.local];
 	rowsStore.set(rows);
 	store.set(rowDashboards(all));
@@ -173,6 +216,12 @@ treesChangedStore.subscribe(refresh);
 collapsedFoldersStore.subscribe(refresh);
 settingsStore.subscribe(refresh);
 cloudSessionStore.subscribe(refresh);
+cloudReadyStore.subscribe(refresh);
+robotAddresses.subscribe(refresh);
+robotLinks.subscribe(refresh);
+liveLink.subscribe(refresh);
+verifiedLink.subscribe(refresh);
+connectedRobot.subscribe(refresh);
 focusedPanesStore.subscribe(refresh);
 zoomedPanesStore.subscribe(refresh);
 
@@ -345,20 +394,26 @@ export function deleteDashboard(id: string): void {
 
 function setDeletedAt(id: string, deletedAt: number | undefined): void {
 	const { doc } = getDoc(id);
-	writeSharing(doc, { ...getSharing(id), deletedAt });
+	writeSharing(doc, { ...readSharing(doc), deletedAt });
 	doc.commit();
 }
 
 /** Whether dashboards can be closed, telling the user why not */
+export function canCloseScope(scope: string | undefined) {
+	if (scope === undefined) {
+		return true;
+	}
+	if (isCloudScope(scope)) {
+		return requireCloud(true, 'close team dashboards');
+	}
+	if (connectedRobot.get() !== undefined && (scope === sharingScope() || scope === guestScope())) {
+		return true;
+	}
+	toastManager.add({ type: 'warning', title: 'Connect to the robot to close shared dashboards' });
+	return false;
+}
 export function canDeleteDashboards(ids: readonly string[]): boolean {
-	// Closing team dashboards closes them for everyone, which can't be queued until Studio reconnects
-	return (
-		canEditDashboards() &&
-		requireCloud(
-			ids.some((id) => isCloudScope(getSharing(id).scope)),
-			'close team dashboards',
-		)
-	);
+	return canEditDashboards() && ids.every((id) => canCloseScope(getSharing(id).scope));
 }
 
 /**
@@ -389,14 +444,7 @@ export function closeItems(
 ): void {
 	const shown = new Set(store.get().map((dashboard) => dashboard.id));
 	const closing = [...new Set(ids)].filter((id) => shown.has(id));
-	if (
-		!canDeleteDashboards(closing) ||
-		// Like team dashboards, closing team folders can't be queued until Studio reconnects
-		!requireCloud(
-			folders.some(({ scope }) => isCloudScope(scope)),
-			'close team dashboards',
-		)
-	) {
+	if (!canDeleteDashboards(closing) || !folders.every(({ scope }) => canCloseScope(scope))) {
 		return;
 	}
 	if (closing.length === 0 && folders.length === 0) {

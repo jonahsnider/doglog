@@ -1,6 +1,8 @@
+import { sharingRequested } from '@/dashboards/scope';
+import { getSidebarRows } from '@/dashboards/dashboards';
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
-import { getSharedDocs, removeExpired } from '@/dashboards/sharing';
+import { migrateRobotDashboards, removeExpired } from '@/dashboards/sharing';
 import { canConnectWithoutPrompt, isReachable } from '@/data/connect-target';
 import { getRobotHost } from '@/robot-target';
 import { robotTargetStore } from '@/settings';
@@ -42,6 +44,7 @@ const retryDelay = 5000;
  * Simulators are never used for sharing. This connection is separate from the data source.
  */
 export function startSharing(): void {
+	migrateRobotDashboards();
 	removeExpired();
 	trackActivity();
 	let disconnect: (() => void) | undefined;
@@ -72,7 +75,10 @@ export function startSharing(): void {
 		}
 		// Asking for local network access unprompted would be surprising, unless the user shared a dashboard
 		const reachable =
-			(getSharedDocs().length > 0 || (await canConnectWithoutPrompt('local-network'))) && (await isReachable(host));
+			(getSidebarRows().shared.length > 0 ||
+				sharingRequested.get() > 0 ||
+				(await canConnectWithoutPrompt('local-network'))) &&
+			(await isReachable(host));
 		if (attemptGeneration !== generation) {
 			return;
 		}
@@ -81,19 +87,21 @@ export function startSharing(): void {
 			return;
 		}
 
-		const modules = await Promise.all([import('@/nt/client'), import('@/sharing/nt-sync')]).catch(() => undefined);
+		const modules = await Promise.all([import('@/nt/client'), import('@/sharing/robot-identity')]).catch(
+			() => undefined,
+		);
 		if (modules === undefined) {
 			// A dynamic import can fail on a flaky network or right after a deploy; retry like an unreachable host
 			retry(attemptGeneration);
 			return;
 		}
-		const [{ openNt }, { connectSharing }] = modules;
+		const [{ openNt }, { identifyRobot }] = modules;
 		const nt = await openNt(host);
 		if (attemptGeneration !== generation) {
 			nt.close();
 			return;
 		}
-		disconnect = connectSharing(nt, (connected) => {
+		disconnect = identifyRobot(nt, host, (connected) => {
 			if (attemptGeneration !== generation) {
 				return;
 			}
@@ -111,6 +119,7 @@ export function startSharing(): void {
 
 	void attempt(generation);
 	// Only when the host changes, so typing a target that isn't valid yet doesn't reconnect to the same server
+	sharingRequested.subscribe(restart);
 	let robotHost = getRobotHost(robotTargetStore.get());
 	robotTargetStore.subscribe((robotTarget) => {
 		const changed = getRobotHost(robotTarget);

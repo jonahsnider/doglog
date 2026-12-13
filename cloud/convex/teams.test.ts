@@ -544,3 +544,35 @@ test('presence is shown only to current teammates, and deleted when a window lea
 		vi.useRealTimers();
 	}
 });
+
+test('members can transfer a robot only from the confirmed link and cannot manage the previous team', async () => {
+	const t = setup();
+	const a = await signIn(t);
+	const b = await signIn(t);
+	const teamId = await a.client.mutation(api.teams.create, { name: 'Practice' });
+	await b.client.mutation(api.teams.create, { name: 'Competition' });
+	const member = await signIn(t);
+	const membershipId = await t.run((ctx) =>
+		ctx.db.insert('memberships', { teamId, userId: member.userId, role: 'member' }),
+	);
+	const robotId = 'dfa49464-f859-4a0d-8c04-af174bc64435';
+	const args = { robotId, membershipId, name: 'Practice', replace: null };
+	const first = await member.client.mutation(api.teams.linkRobot, args);
+	const other = await b.client.query(api.teams.getMine);
+	if (!other) throw new Error('Expected a team');
+	const transfer = { ...args, membershipId: other.membershipId };
+	await expect(b.client.mutation(api.teams.linkRobot, transfer)).rejects.toThrow('link changed');
+	await expect(
+		b.client.query(api.teams.robotStatus, { robotId, membershipId: other.membershipId, connection: 'online' }),
+	).resolves.toEqual({ ours: false, id: first });
+	await expect(b.client.mutation(api.teams.updateRobotLink, { id: first, name: null })).rejects.toThrow();
+	const second = await b.client.mutation(api.teams.linkRobot, { ...transfer, replace: first });
+	expect(second).not.toBe(first);
+	expect(await a.client.query(api.teams.linkedRobots)).toEqual([]);
+	await expect(member.client.mutation(api.teams.linkRobot, { ...args, replace: first })).rejects.toThrow();
+	await b.client.mutation(api.teams.updateRobotLink, { id: second, name: null });
+	const third = await member.client.mutation(api.teams.linkRobot, args);
+	expect(third).not.toBe(first);
+	await member.client.mutation(api.teams.updateRobotLink, { id: third, name: 'New name' });
+	expect(await a.client.query(api.teams.linkedRobots)).toEqual([{ id: third, robotId, name: 'New name' }]);
+});

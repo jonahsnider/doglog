@@ -3,6 +3,7 @@
 import type { RegisteredRouter } from '@tanstack/react-router';
 import { LoroDoc } from 'loro-crdt';
 import {
+	canCloseScope,
 	closedStore,
 	deleteDashboards,
 	docs,
@@ -19,6 +20,7 @@ import {
 } from '@/dashboards/dashboards';
 import {
 	createFolder,
+	readTree,
 	forgetItems,
 	moveOut,
 	type Placement,
@@ -35,7 +37,7 @@ import { deleteDashboardDoc, saveDashboardDoc } from '@/dashboards/saved-doc';
 import { cloudReadyStore, currentCloudScope, isCloudScope, requireCloud } from '@/cloud/session';
 import { toastManager } from '@/components/toast';
 import { focusPane, zoomPane } from '@/dashboards/pane-state';
-import { sharingScope } from '@/dashboards/scope';
+import { isGuest, requestSharing, sharingScope } from '@/dashboards/scope';
 import { canEditDashboards } from '@/embed/options';
 import { createId } from '@doglog/dashboards/lib/random-id';
 
@@ -44,15 +46,14 @@ const deletedLifetime = 30 * 24 * 60 * 60 * 1000;
 
 /** Cloud keeps team dashboards, so only robot-only ones expire */
 function isExpired({ scope, deletedAt }: DashboardSharing): boolean {
-	return !isCloudScope(scope) && deletedAt !== undefined && Date.now() - deletedAt > deletedLifetime;
+	return !isGuest(scope) && !isCloudScope(scope) && deletedAt !== undefined && Date.now() - deletedAt > deletedLifetime;
 }
 
 /**
  * Dashboards this device sends to others connected to the robot: the shared ones, and ones deleted recently enough that
  * devices which weren't connected still need to find out
  */
-export function getSharedDocs(): { id: string; doc: LoroDoc }[] {
-	const scope = sharingScope();
+export function getSharedDocs(scope: string | undefined): { id: string; doc: LoroDoc }[] {
 	if (scope === undefined) {
 		return [];
 	}
@@ -63,10 +64,19 @@ export function getSharedDocs(): { id: string; doc: LoroDoc }[] {
 }
 
 /** Merge a shared dashboard received from another device. New ones are added to the bottom of the shared dashboards. */
-export function receiveSharedDashboard(id: string, bytes: Uint8Array): void {
-	const known = docs.get(id) ?? (idsStore.get().includes(id) ? getDoc(id) : undefined);
+export function receiveSharedDashboard(scope: string, id: string, bytes: Uint8Array): void {
 	try {
+		const incoming = new LoroDoc();
+		incoming.import(bytes);
+		const sharing = readSharing(incoming);
+		if (isGuest(scope) ? !isCloudScope(sharing.scope) : sharing.scope !== scope) {
+			return;
+		}
+		const known = docs.get(id) ?? (idsStore.get().includes(id) ? getDoc(id) : undefined);
 		if (known) {
+			if (getSharing(id).scope !== scope || readSharing(known.doc).scope !== sharing.scope) {
+				return;
+			}
 			const before = known.doc.oplogVersion();
 			known.doc.import(bytes);
 			if (known.doc.oplogVersion().compare(before) !== 0) {
@@ -74,28 +84,54 @@ export function receiveSharedDashboard(id: string, bytes: Uint8Array): void {
 			}
 			return;
 		}
-
-		const doc = new LoroDoc();
-		doc.import(bytes);
-		const sharing = readSharing(doc);
-		// Others still send dashboards they deleted
-		if (sharing.scope !== sharingScope() || sharing.deletedAt !== undefined) {
+		if (!isGuest(scope) && sharing.deletedAt !== undefined) {
 			return;
 		}
-		// Saved first so loading it doesn't start it with an empty layout
-		saveDashboardDoc(id, doc);
+		saveDashboardDoc(id, incoming);
+		getDoc(id);
+		idsStore.set((ids) => [...ids, id]);
 	} catch {
-		// Not a dashboard document, ex. sent by a newer version
-		return;
+		// Ignore malformed snapshots.
 	}
-	getDoc(id);
-	idsStore.set((ids) => (ids.includes(id) ? ids : [...ids, id]));
+}
+
+/** An address alone cannot tell us which robot should receive dashboards saved by an older Studio. */
+export function migrateRobotDashboards() {
+	const groups = new Map<string, string[]>();
+	for (const id of idsStore.get()) {
+		const { scope, deletedAt } = getSharing(id);
+		if (scope === undefined || deletedAt !== undefined || !/^\d+(?:\.\d+){3}$/u.test(scope)) {
+			continue;
+		}
+		const group = groups.get(scope) ?? [];
+		group.push(id);
+		groups.set(scope, group);
+	}
+	for (const [scope, ids] of groups) {
+		const rows = readTree(scope, ids);
+		const parents = new Map<string, string>();
+		const last = new Map<string | undefined, string | undefined>([[undefined, endPlacement(undefined).afterId]]);
+		for (const row of rows) {
+			const parentId = row.parentId === undefined ? undefined : parents.get(row.parentId);
+			const placement = { parentId, afterId: last.get(parentId) };
+			if (row.kind === 'folder') {
+				const id = createFolder(undefined, openIdsIn(undefined), placement, row.folder.name);
+				setFolderColor(undefined, id, row.folder.color);
+				parents.set(row.id, id);
+				last.set(parentId, id);
+			} else {
+				setScope(row.id, undefined, placement);
+				last.set(parentId, row.id);
+			}
+		}
+	}
 }
 
 /** Sharing with a team publishes to Cloud, see `requireCloud()`, and sharing without one needs a robot to share on */
 export function canShareDashboards(): boolean {
 	if (currentCloudScope() === undefined && sharingScope() === undefined) {
-		toastManager.add({ type: 'error', title: 'Set a robot connection in Settings to share dashboards' });
+		requestSharing();
+		toastManager.add({ type: 'error', title: 'Connect to a robot to share dashboards' });
 		return false;
 	}
 	return requireCloud(currentCloudScope() !== undefined, 'share dashboards with your team');
@@ -160,6 +196,9 @@ function unshareDashboard(id: string, placement: Placement): string | undefined 
  * robot-only dashboards can move to the team's Cloud while connected to it, but Cloud dashboards can't move to a robot
  */
 export function canMoveBetween(from: string | undefined, to: string | undefined): boolean {
+	if (isGuest(from) || isGuest(to)) {
+		return from === to;
+	}
 	return (
 		from === to ||
 		from === undefined ||
@@ -183,7 +222,7 @@ export function placeDashboard(id: string, { scope, placement }: SidebarTarget):
 		placeItems(scope, [id], placement);
 		return id;
 	}
-	if (!canMoveBetween(from, scope)) {
+	if (!canMoveBetween(from, scope) || (from !== undefined && !canCloseScope(from))) {
 		return id;
 	}
 	if (scope === undefined) {
@@ -191,6 +230,18 @@ export function placeDashboard(id: string, { scope, placement }: SidebarTarget):
 	}
 	if (!requireCloud(isCloudScope(scope), 'share dashboards with your team')) {
 		return id;
+	}
+	if (from !== undefined && isCloudScope(scope)) {
+		// Keep a robot tombstone so peers that missed the move cannot resurrect the old dashboard.
+		const copyId = createId();
+		saveDashboardDoc(copyId, getDoc(id).doc);
+		idsStore.set((ids) => [...ids, copyId]);
+		setScope(copyId, scope, placement);
+		const { doc } = getDoc(id);
+		writeSharing(doc, { scope: from, deletedAt: Date.now() });
+		doc.commit();
+		moveOut(from, openIdsIn(from), [id]);
+		return copyId;
 	}
 	setScope(id, scope, placement);
 	return id;
@@ -260,6 +311,7 @@ export function moveFolder(
 	}
 	if (
 		!canMoveBetween(from, scope) ||
+		!canCloseScope(from) ||
 		(scope !== undefined && !canShareDashboards()) ||
 		!requireCloud(isCloudScope(from) || isCloudScope(scope), 'move team folders')
 	) {

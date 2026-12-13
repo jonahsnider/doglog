@@ -3,6 +3,7 @@ import { Feedback } from '@dnd-kit/dom';
 import { useDraggable } from '@dnd-kit/react';
 import * as stylex from '@stylexjs/stylex';
 import { type RegisteredRouter, useRouter } from '@tanstack/react-router';
+import { isGuest } from '@/dashboards/scope';
 import { useSelector } from '@tanstack/react-store';
 import ChevronDownIcon from 'lucide-react/icons/chevron-down';
 import ChevronRightIcon from 'lucide-react/icons/chevron-right';
@@ -78,7 +79,11 @@ function folderMenu({
 				),
 		},
 		'separator',
-		{ label: 'New dashboard', onSelect: () => newDashboardIn(router, { scope: row.scope, placement: inFolder }) },
+		{
+			label: 'New dashboard',
+			disabled: isGuest(row.scope),
+			onSelect: () => newDashboardIn(router, { scope: row.scope, placement: inFolder }),
+		},
 		{
 			label: 'New folder',
 			onSelect: () => {

@@ -2,6 +2,7 @@
 // The order and folders of each part of the sidebar, kept in a Loro tree per scope: dashboards only on this device,
 // ones shared with the team in Cloud, and ones shared on a robot. A shared scope's tree syncs like its dashboards, see
 // `@/cloud/cloud-sync` and `@/sharing/nt-sync`. Which dashboards exist is kept by `idsStore`, the tree only orders them.
+import { localId, wireId } from './scope';
 import { createAtom } from '@tanstack/store';
 import type { LoroDoc, LoroTree, LoroTreeNode } from 'loro-crdt';
 import * as z from 'zod';
@@ -137,7 +138,8 @@ export function readTree(scope: string | undefined, openIds: readonly string[]):
 	const rows: TreeRow[] = [];
 	const visit = (nodes: readonly LoroTreeNode[], depth: number, parentId: string | undefined) => {
 		for (const node of nodes) {
-			const id = itemId(node);
+			const raw = itemId(node);
+			const id = raw === undefined || isFolder(node) ? raw : localId(scope, raw);
 			if (id === undefined || seen.has(id)) {
 				continue;
 			}
@@ -294,9 +296,11 @@ export function foldersEmptiedBy(
 	ids: readonly string[],
 ): string[] {
 	const tree = getTree(scope);
-	const closing = new Set(ids);
-	const parents = ids.map((id) => findNode(tree, id)?.parent());
-	return emptiedFolders(parents, new Set(openIds), closing).map((folder) => itemId(folder) ?? '');
+	const closing = new Set(ids.map((id) => wireId(id)));
+	const parents = ids.map((id) => findNode(tree, wireId(id))?.parent());
+	return emptiedFolders(parents, new Set(openIds.map((id) => wireId(id))), closing).map(
+		(folder) => itemId(folder) ?? '',
+	);
 }
 
 /**
@@ -311,12 +315,14 @@ export function moveItems(
 	{ parentId, afterId }: Placement,
 ): void {
 	const tree = getTree(scope);
-	ensureNodes(tree, openIds);
+	const open = openIds.map((id) => wireId(id));
+	ensureNodes(tree, open);
 	const parent = parentId === undefined ? undefined : findNode(tree, parentId);
-	const anchorNode = afterId === undefined ? undefined : findNode(tree, afterId);
+	const anchorNode = afterId === undefined ? undefined : findNode(tree, wireId(afterId));
 	let after = anchorNode && anchorIn(anchorNode, parent);
 	const formerParents: (LoroTreeNode | undefined)[] = [];
-	for (const id of ids) {
+	for (const key of ids) {
+		const id = wireId(key);
 		let node = findNode(tree, id);
 		if (!node) {
 			node = tree.createNode();
@@ -329,7 +335,7 @@ export function moveItems(
 		place(tree, node, parent, after);
 		after = node;
 	}
-	removeFolders(tree, emptiedFolders(formerParents, new Set(openIds), new Set()));
+	removeFolders(tree, emptiedFolders(formerParents, new Set(open), new Set()));
 	getTreeDoc(scope).commit();
 }
 
@@ -344,7 +350,7 @@ export function moveOut(scope: string | undefined, openIds: readonly string[], i
 	for (const node of nodes) {
 		tree.delete(node.id);
 	}
-	removeFolders(tree, emptiedFolders(formerParents, new Set(openIds), new Set()));
+	removeFolders(tree, emptiedFolders(formerParents, new Set(openIds.map((id) => wireId(id))), new Set()));
 	getTreeDoc(scope).commit();
 }
 
@@ -398,7 +404,7 @@ export function folderContents(scope: string | undefined, id: string): { folders
 			continue;
 		}
 		if (!isFolder(child)) {
-			contents.dashboards.push(childId);
+			contents.dashboards.push(localId(scope, childId));
 		} else if (!isClosed(child)) {
 			contents.folders.push(childId);
 		}
@@ -417,7 +423,10 @@ export function setFoldersClosed(
 	closedAt: number | undefined,
 ): void {
 	const tree = getTree(scope);
-	ensureNodes(tree, openIds);
+	ensureNodes(
+		tree,
+		openIds.map((id) => wireId(id)),
+	);
 	for (const id of ids) {
 		const node = findNode(tree, id);
 		if (!node) {
@@ -434,7 +443,10 @@ export function setFoldersClosed(
 
 /** Give a scope's open dashboards nodes where they're shown, before they're closed, so they reopen in place */
 export function keepPlaces(scope: string | undefined, openIds: readonly string[]): void {
-	ensureNodes(getTree(scope), openIds);
+	ensureNodes(
+		getTree(scope),
+		openIds.map((id) => wireId(id)),
+	);
 	getTreeDoc(scope).commit();
 }
 

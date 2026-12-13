@@ -47,7 +47,7 @@ export interface NtClient {
 	/** Increase the server's update rate for live data already followed by `subscribe()` */
 	setLivePriority(priority: NtLivePriority): void;
 	/** Publish the topic `name`, resolving once the server accepts it */
-	publish(name: string, type: NtPublishType): Promise<void>;
+	publish(name: string, type: NtPublishType, properties?: { persistent: true; robotId?: string }): Promise<void>;
 	/** Set a published topic's value, which must match the type it was published with */
 	setValue(name: string, value: NtValue): void;
 	unpublish(name: string): void;

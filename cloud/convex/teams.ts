@@ -178,6 +178,9 @@ export const remove = mutation({
 		await deleteTeamStorage(ctx, teamId);
 		await deleteTeamRuns(ctx, teamId);
 		await deleteTeamConnections(ctx, teamId);
+		for await (const link of ctx.db.query('robotLinks').withIndex('by_team', (q) => q.eq('teamId', teamId))) {
+			await ctx.db.delete('robotLinks', link._id);
+		}
 		await ctx.db.delete('teams', teamId);
 		await track(ctx, membership.userId, { event: 'cloud:team_delete', team_id: teamId, source: 'studio' });
 	},
@@ -453,5 +456,79 @@ export const getMine = query({
 					canLeave: !onlyMember && (membership.role === 'member' || (await hasOtherAdmin(ctx.db, membership))),
 				}
 			: null;
+	},
+});
+
+function robotLink(ctx: QueryCtx, robotId: string) {
+	return ctx.db
+		.query('robotLinks')
+		.withIndex('by_robot', (q) => q.eq('robotId', robotId))
+		.unique();
+}
+
+export const linkedRobots = query({
+	args: {},
+	returns: v.array(v.object({ id: v.id('robotLinks'), robotId: v.string(), name: v.string() })),
+	handler: async (ctx) => {
+		const member = await callerMembership(ctx);
+		if (!member) return [];
+		const robots = [];
+		for await (const link of ctx.db.query('robotLinks').withIndex('by_team', (q) => q.eq('teamId', member.teamId))) {
+			robots.push({ id: link._id, robotId: link.robotId, name: link.name });
+		}
+		return robots;
+	},
+});
+
+// A fresh subscription for each connection avoids trusting cached results after a reconnect.
+export const robotStatus = query({
+	args: { robotId: v.string(), membershipId: v.id('memberships'), connection: v.string() },
+	returns: v.union(v.null(), v.object({ id: v.union(v.null(), v.id('robotLinks')), ours: v.boolean() })),
+	handler: async (ctx, { membershipId, robotId }) => {
+		const member = await callerMembership(ctx);
+		if (member?._id !== membershipId) return null;
+		const link = await robotLink(ctx, robotId);
+		return { id: link?._id ?? null, ours: link?.teamId === member.teamId };
+	},
+});
+
+function robotName(name: string) {
+	const trimmed = name.trim();
+	if (!trimmed || trimmed.length > 80) throw new ConvexError('Enter a robot name between 1 and 80 characters.');
+	return trimmed;
+}
+
+export const linkRobot = mutation({
+	args: {
+		membershipId: v.id('memberships'),
+		robotId: v.string(),
+		name: v.string(),
+		replace: v.union(v.null(), v.id('robotLinks')),
+	},
+	returns: v.id('robotLinks'),
+	handler: async (ctx, { membershipId, robotId, name, replace }) => {
+		const member = await callerMembership(ctx);
+		if (member?._id !== membershipId) throw new ConvexError('Join a team to link a robot.');
+		if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(robotId))
+			throw new ConvexError('Invalid robot identity.');
+		const link = await robotLink(ctx, robotId);
+		if ((link?._id ?? null) !== replace || link?.teamId === member.teamId)
+			throw new ConvexError('The robot link changed. Try again.');
+		if (link) await ctx.db.delete('robotLinks', link._id);
+		return ctx.db.insert('robotLinks', { robotId, teamId: member.teamId, name: robotName(name) });
+	},
+});
+
+export const updateRobotLink = mutation({
+	args: { id: v.id('robotLinks'), name: v.union(v.string(), v.null()) },
+	returns: v.null(),
+	handler: async (ctx, { id, name }) => {
+		const member = await callerMembership(ctx);
+		const link = await ctx.db.get('robotLinks', id);
+		if (!member || member.teamId !== link?.teamId)
+			throw new ConvexError('This robot is no longer linked to your team.');
+		if (name === null) await ctx.db.delete('robotLinks', id);
+		else await ctx.db.patch('robotLinks', id, { name: robotName(name) });
+		return null;
 	},
 });
