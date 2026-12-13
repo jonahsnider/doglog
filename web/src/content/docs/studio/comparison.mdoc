@@ -1,6 +1,7 @@
 ---
-title: Compare FRC logging tools
-description: Compare DogLog Studio desktop and web, AdvantageScope, AdvantageScope Lite, and AdvantageTune for match review, live tuning, and teamwork.
+title: DogLog Studio vs. AdvantageScope
+description: Compare DogLog Studio for web and desktop with AdvantageScope and AdvantageScope Lite for dashboard sharing, match review, and live tuning.
+tableOfContents: false
 head:
   - tag: style
     content: |
@@ -26,46 +27,18 @@ head:
       }
 ---
 
-DogLog Studio lets teammates edit one dashboard while each person reviews a different log or moment in a match.
+In DogLog Studio, your team can [edit a dashboard together](/studio/sharing) while each person reviews a different match. Add a graph once and everyone sees it alongside their own log.
 
-Select **ⓘ** for details. **?** means unverified. **—** means outside the tool's scope.
+[Open Studio in your browser](https://doglog.studio) to get started without installing anything. [Download Studio for desktop](/#studio) to launch your robot simulator or open team logs over SFTP.
 
-## Teamwork
+| Feature                                                  | Studio web | Studio desktop | AdvantageScope | AdvantageScope Lite |
+| -------------------------------------------------------- | ---------- | -------------- | -------------- | ------------------- |
+| Where it runs                                            | Browser    | Desktop        | Desktop        | Browser             |
+| Edit dashboards together                                 | Yes        | Yes            | No             | No                  |
+| Share dashboards without an account on the robot network | Yes        | Yes            | No             | No                  |
+| Browse team logs in S3 storage                           | HTTPS only | Yes            | No             | No                  |
+| Sync match video with a log                              | Yes        | Yes            | Yes            | No                  |
+| Apply multiple tuning changes at once                    | Yes        | Yes            | No             | No                  |
+| Launch a Gradle simulation                               | No         | Yes            | No             | No                  |
 
-| Task | Studio desktop | Studio web | AdvantageScope | AdvantageScope Lite | AdvantageTune |
-| --- | --- | --- | --- | --- | --- |
-| Edit dashboards together | Yes | Yes | No | No | — |
-| Share over the robot network without an account | Yes | Yes | No | No | — |
-| Sync offline edits | Yes | Yes | No | No | — |
-| Browse team logs in S3 storage | Yes | {% caveat note="The browser requires an HTTPS storage endpoint." /%} | No | No | — |
-| Auto-upload robot logs | Yes | No | No | No | — |
-
-[Share a dashboard](/studio/sharing) or [register logs and videos through the Cloud API](/studio/http-api).
-
-## Match review
-
-| Task | Studio desktop | Studio web | AdvantageScope | AdvantageScope Lite | AdvantageTune |
-| --- | --- | --- | --- | --- | --- |
-| Open WPILOG files | Yes | Yes | Yes | Yes | — |
-| Graph signals | Yes | Yes | Yes | Yes | — |
-| Evaluate DogLog formulas | Yes | Yes | No | No | — |
-| Sync video with logs | Yes | Yes | Yes | No | — |
-| View the field in 2D and 3D | Yes | Yes | Yes | {% caveat note="Systemcore edition only." /%} | — |
-| Pair NI `.dslog` and `.dsevents` files | No | No | Yes | ? | — |
-| View the field in augmented reality | No | No | {% caveat note="AdvantageScope XR requires an iPhone or iPad on the same network as the desktop app." /%} | No | — |
-
-## Live data and tuning
-
-| Task | Studio desktop | Studio web | AdvantageScope | AdvantageScope Lite | AdvantageTune |
-| --- | --- | --- | --- | --- | --- |
-| Connect to robot NetworkTables | Yes | {% caveat note="The browser must allow a connection to the local network." /%} | Yes | {% caveat note="Systemcore edition only." /%} | Yes |
-| Recover a recording after a crash | Yes | Yes | ? | ? | — |
-| Apply several edits at once | Yes | Yes | No | No | ? |
-| Graph live tuning results | Yes | Yes | Yes | {% caveat note="Systemcore edition only." /%} | — |
-| Edit strings and arrays | {% caveat note="Studio edits topics under /Tunables or /Tunable directly." /%} | {% caveat note="Studio edits topics under /Tunables or /Tunable directly." /%} | No | No | Yes |
-| Edit structs and Protobuf values | No | No | No | No | Yes |
-| Start a Gradle simulation | Yes | No | No | No | — |
-
-[Start tuning in Studio](/studio/live#tune-a-mechanism).
-
-Compared in December 2026 with [AdvantageScope 2027 beta 1](https://github.com/Mechanical-Advantage/AdvantageScope/releases/tag/v27.0.0-beta-1), [AdvantageScope Lite](https://github.com/Mechanical-Advantage/AdvantageScope/blob/v27.0.0-beta-1/docs/docs/more-features/advantagescope-lite.md), and [AdvantageTune](https://apps.apple.com/us/app/advantagetune/id6811453643).
+Try [reviewing a sample match](/studio/getting-started) or [tuning a mechanism live](/studio/live) in Studio.
