@@ -66,8 +66,9 @@ const styles = stylex.create({
 	},
 	fill: (color: string) => ({ backgroundColor: color }),
 	edge: (color: string) => ({ borderColor: color }),
-	gradient: (from: string, to: string) => ({
-		backgroundImage: `linear-gradient(in oklch 45deg, ${from} 25%, ${to} 75%)`,
+	// The muted accent is close to the surface, so blend in the primary to keep the transition even.
+	gradient: (surface: string, accent: string, primary: string) => ({
+		backgroundImage: `linear-gradient(135deg in oklab, ${surface} 8%, color-mix(in oklab, ${accent} 65%, ${primary}) 50%, ${primary} 92%)`,
 	}),
 	width: (width: string) => ({ width }),
 });
@@ -121,7 +122,11 @@ export function ThemeSwatch({ colors }: { colors: ThemePreviewColors }) {
 	return (
 		<span
 			aria-hidden="true"
-			{...stylex.props(styles.swatch, styles.edge(colors.border), styles.gradient(...colors.swatch))}
+			{...stylex.props(
+				styles.swatch,
+				styles.edge(colors.border),
+				styles.gradient(colors.surface, colors.accent, colors.primary),
+			)}
 		/>
 	);
 }
