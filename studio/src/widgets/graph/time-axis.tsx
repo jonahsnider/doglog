@@ -112,15 +112,13 @@ export const TimeAxis = memo(function TimeAxis({
 	empty?: boolean;
 }) {
 	const element = useRef<HTMLDivElement>(null!);
-	const [width, setWidth] = useState(0);
+	const { width = 0 } = useResizeObserver({ ref: element });
 	/** How far into the axis the pointer is, in px */
 	const [hoverX, setHoverX] = useState<number>();
 	const shownView = useViewRange();
 	const view = empty ? undefined : shownView;
 	const range = useTimeRange();
 	const { timelineCompress } = useSettings();
-
-	useResizeObserver({ ref: element, onResize: () => setWidth(element.current.clientWidth) });
 
 	const ticks = view && range && width > 0 ? timeTicks(view, range.start, width) : undefined;
 	const periods = view && range ? getModePeriods(range) : [];

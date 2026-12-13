@@ -8,15 +8,23 @@ export function useFieldBox() {
 	const legendRef = useRef<HTMLDivElement>(null!);
 	const readoutRef = useRef<HTMLDivElement>(null!);
 	const [box, setBox] = useState<FieldBox>({ width: 0, height: 0, legendWidth: 0, legendHeight: 0, bottomInset: 0 });
-	const measure = () =>
+	const measure = () => {
+		// A queued resize can run after React clears the refs.
+		const container: HTMLDivElement | null = boxRef.current;
+		const legend: HTMLDivElement | null = legendRef.current;
+		const readout: HTMLDivElement | null = readoutRef.current;
+		if (container === null || legend === null || readout === null) {
+			return;
+		}
 		setBox({
-			width: boxRef.current.clientWidth,
-			height: boxRef.current.clientHeight,
-			legendWidth: legendRef.current.offsetWidth,
-			legendHeight: legendRef.current.offsetHeight,
+			width: container.clientWidth,
+			height: container.clientHeight,
+			legendWidth: legend.offsetWidth,
+			legendHeight: legend.offsetHeight,
 			// The readout is at the bottom of an overlay the size of the box
-			bottomInset: boxRef.current.clientHeight - readoutRef.current.offsetTop,
+			bottomInset: container.clientHeight - readout.offsetTop,
 		});
+	};
 	useResizeObserver({ ref: boxRef, onResize: measure });
 	useResizeObserver({ ref: legendRef, onResize: measure });
 	useResizeObserver({ ref: readoutRef, onResize: measure });
