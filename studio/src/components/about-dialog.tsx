@@ -18,7 +18,7 @@ const thanks = [
 	{ name: 'Saikiran Ramanan, Simon P, and the 581 software team', reason: 'Early testing and feedback' },
 	{ name: 'Chris Lawson', reason: 'ntcore-ts' },
 	{ name: 'Connor Horn', reason: 'Angel investor' },
-	{ name: 'Eugene Fang', reason: 'He knows what he did' },
+	{ name: 'Dr. Eugene Fang', reason: 'He knows what he did' },
 ];
 
 const setOpen = (next: boolean) => aboutDialogOpen.set(next);
