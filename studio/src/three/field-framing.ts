@@ -1,6 +1,7 @@
 // Where the field widget's 3D camera can be, and how it aims at what the user points at, see `@/three/field-camera`
 import type { RootState } from '@react-three/fiber';
 import { type Camera, MathUtils, Mesh, type Object3D, Plane, Raycaster, Vector2, Vector3 } from 'three';
+import type { TopView } from '@/widgets/field/geometry';
 
 /** The field's size in meters, from the origin along +X and +Y, and the direction the default view looks from */
 export type FieldFraming = {
@@ -11,6 +12,37 @@ export type FieldFraming = {
 	/** The camera's vertical field of view in degrees */
 	readonly fov: number;
 };
+
+/**
+ * Has the field widget's 3D camera look straight down like its 2D view, so switching between them moves the camera
+ * instead of cutting, see `FieldCameraRig`
+ */
+export type LookDown = {
+	/** Whether the camera looks down, or goes back to where it was */
+	active: boolean;
+	/**
+	 * What the 2D view shows, `undefined` before it's laid out or once it's gone, read every frame the camera moves. The
+	 * camera keeps the last one.
+	 */
+	topView: () => TopView | undefined;
+	/** Whether what the camera looks down at is loaded, ex. the field's model, which `onDown` waits for */
+	ready: boolean;
+	/**
+	 * Called while `active` and `ready` once the camera is drawn close enough to looking down for the views to fade into
+	 * each other. Going back waits until `active` is unset.
+	 */
+	onDown: () => void;
+};
+
+/** The camera's nearest and farthest drawn distances in meters, while it isn't looking down like the 2D view */
+export const cameraNear = 0.05;
+export const cameraFar = 200;
+
+/**
+ * The camera's vertical field of view in degrees while it looks down like the 2D view. It's narrow, from far above, so
+ * the field is drawn with almost no perspective, like the 2D view's drawing.
+ */
+export const topDownFov = 3;
 
 /** The default view's angle above the floor */
 export const resetElevation = 0.7;

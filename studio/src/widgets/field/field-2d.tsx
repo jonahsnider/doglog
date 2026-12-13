@@ -1,13 +1,13 @@
 // oxlint-disable max-lines -- The 2D field's drawing, tools, and zoom share the pointer and layout state
-import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useHotkey } from '@tanstack/react-hotkeys';
-import { type PointerEvent, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import { type PointerEvent, useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState } from 'react';
 import { type Entry, useDataVersion } from '@/data/data-store';
 import { useCursorTime, usePlaying } from '@/timeline/timeline';
 import { setCameraMatch } from '@/widgets/field/camera-match';
 import { fieldValueAt } from '@/widgets/field/data';
-import type { FieldViewProps } from '@/widgets/field/field';
+import type { Field2dProps } from '@/widgets/field/field';
 import {
 	type FieldCoordinates,
 	type FieldPoint,
@@ -18,6 +18,7 @@ import {
 	orientedField,
 	snapTo45,
 	toBlueWall,
+	topViewOf,
 } from '@/widgets/field/geometry';
 import { FieldImage, Minimap, UnavailableNote } from '@/widgets/field/image';
 import { preloadField3d } from '@/widgets/field/load-3d';
@@ -39,7 +40,13 @@ import { useSceneControls } from '@/widgets/use-scene-controls';
 
 const styles = stylex.create({
 	// The legend sizes itself to the room the field leaves in the stage
-	stage: { position: 'relative', height: '100%', containerType: 'size' },
+	stage: {
+		position: 'relative',
+		height: '100%',
+		containerType: 'size',
+		// Fade out the parts of the 3D field beyond the edges of the cropped drawing.
+		backgroundColor: colorVars['--color-background-surface'],
+	},
 	landscape: { containerName: 'field-landscape' },
 	portrait: { containerName: 'field-portrait' },
 	box: { position: 'absolute', inset: 0, overflow: 'hidden', touchAction: 'none' },
@@ -64,7 +71,7 @@ const preloadDelay = 2000;
 /** Shorter measurements are dropped as accidental clicks */
 const minMeasurePixels = 8;
 
-export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: FieldViewProps) {
+export function Field2d({ bindings, options, paneId, viewToggle, pointerIn, topView }: Field2dProps) {
 	useEffect(() => setCameraMatch(paneId, undefined), [paneId]);
 	const season = fieldSeason(options['season']);
 	// three.js and the field's model load in the background, so switching to 3D doesn't wait for them
@@ -163,6 +170,9 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn }: Fi
 		height: Math.min((view.y + view.height - zoom.y) / zoom.scale, bounds.y + bounds.height) - shownTop,
 	};
 	const pixelsPerUnit = box.width / view.width;
+	// For the 3D view to look down at the same part of the field when switching views
+	useImperativeHandle(topView, () => () => topViewOf(field, view, zoom, box));
+	useShared2dView(paneId, field, view, box, zoom, zoomTo);
 	// The zoomed field's top-left corner reaches under the legend. Rounded to pixels like the legend's size, since a field
 	// laid out right against the legend can land a fraction of a pixel under it.
 	const underLegend =

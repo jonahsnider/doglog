@@ -8,10 +8,10 @@ import { MOUSE, type Vector3 } from 'three';
 export const shiftSpeedup = 2;
 
 /** The parts of drei's orbit controls the camera rig moves */
-type Controls = { target: Vector3; update: () => void };
+type Controls = { target: Vector3; update: () => void; enabled: boolean };
 
 export function isControls(value: unknown): value is Controls {
-	return typeof value === 'object' && value !== null && 'target' in value && 'update' in value;
+	return typeof value === 'object' && value !== null && 'target' in value && 'update' in value && 'enabled' in value;
 }
 
 /** The angle from `from` to `to` the short way around */
