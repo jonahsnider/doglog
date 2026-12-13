@@ -313,8 +313,8 @@ importers:
         specifier: 1.0.0-rc.6
         version: 1.0.0-rc.6(@cloudflare/workers-types@5.20261208.1)(@opentelemetry/api@1.9.1)(arktype@2.2.10)(better-sqlite3@13.2.0)(mysql2@3.26.1(@types/node@26.6.12))(pg@8.23.1)(valibot@1.5.0(typescript@7.1.0-dev.20261202.1))(zod@4.6.7)
       hono:
-        specifier: 4.13.24
-        version: 4.13.24
+        specifier: 4.13.26
+        version: 4.13.26
       jose:
         specifier: 6.3.1
         version: 6.3.1
@@ -9094,8 +9094,8 @@ packages:
   hls.js@1.7.4:
     resolution: {integrity: sha512-3GlxGdPvT2YHvQYOt+yOzT/DEior/qJVNIylHA77kgeoBTdQQqi70GwefNEUmHQeNGyjC8U62+bruqW/Tpm+tg==}
 
-  hono@4.13.24:
-    resolution: {integrity: sha512-p981GJXImXdtToFBi2P9SiopUeDDqGiFYj/J29F0bNw9QiiTS/pyU5MwA2VhJCOdg0BD9rCamVrxVSv23PxPeg==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
   hono@5.0.0:
@@ -20562,7 +20562,7 @@ snapshots:
 
   hls.js@1.7.4: {}
 
-  hono@4.13.24: {}
+  hono@4.13.26: {}
 
   hono@5.0.0: {}
 
@@ -23929,7 +23929,7 @@ snapshots:
       esbuild: 0.28.2
       get-tsconfig: 4.14.6
       gray-matter: 4.0.3
-      hono: 4.13.24
+      hono: 4.13.26
       ignore: 7.0.17
       jiti: 2.7.0
       jsonc-parser: 3.3.1
