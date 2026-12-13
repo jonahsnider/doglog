@@ -1,5 +1,13 @@
 # Changelog
 
+## [2026.1.1](https://github.com/jonahsnider/doglog/compare/studio-v2026.1.0...studio-v2026.1.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **studio:** avoid reformatting unchanged table cells during video export ([#745](https://github.com/jonahsnider/doglog/issues/745)) ([cd91755](https://github.com/jonahsnider/doglog/commit/cd917553a38b50b632a30a3b566bf1a358722c22))
+* **studio:** keep the log timeline visible while connecting ([#744](https://github.com/jonahsnider/doglog/issues/744)) ([d77867b](https://github.com/jonahsnider/doglog/commit/d77867b0c2ce37dcf6825300ed2408e764634c96))
+
 ## [2026.1.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.0.0...studio-v2026.1.0) (2026-12-13)
 
 
