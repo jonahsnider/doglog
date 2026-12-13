@@ -51,7 +51,6 @@
 					"type": "json"
 				}
 			],
-			"release-as": "2026.0.0",
 			"release-type": "node"
 		},
 		"packages/log-formula": {
