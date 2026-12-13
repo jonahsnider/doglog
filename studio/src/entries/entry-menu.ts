@@ -1,3 +1,4 @@
+import { getFieldEntryParts } from '@/widgets/source-entries';
 import type { MenuAction, MenuEntry } from '@/components/app-context-menu';
 import { dropDashboardEntry } from '@/dashboards/entry-drop';
 import { getDashboard } from '@/dashboards/dashboards';
@@ -51,14 +52,15 @@ export function widgetDestinationItems(dashboardId: string, dragged: EntryDragDa
 		if (!type || type.optionFromEntry) {
 			return [];
 		}
-		const name = droppedEntryName(type, dragged);
+		const parts = getFieldEntryParts(type, widget);
+		const name = droppedEntryName(type, dragged, parts);
 		return [
 			{
 				id,
 				title: widgetTitle(type, optionValues(type, widget, [])),
 				available:
 					id !== dragged.paneId &&
-					acceptsDrop(type, name, getVisibleEntry(name)) &&
+					acceptsDrop(type, name, getVisibleEntry(name), parts) &&
 					boundEntryCount(widgetBindings(widget)) < maxWidgetEntries,
 			},
 		];

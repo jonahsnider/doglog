@@ -33,6 +33,7 @@ import {
 	createWidget,
 	disconnectBindings,
 	dropEntry,
+	fieldEntryParts,
 	removeBinding,
 	widgetBindings,
 } from '../widgets/bindings.ts';
@@ -156,9 +157,6 @@ export function createBindingsEdit<E extends EntryInfo>(
 	context: LayoutContext<E>,
 ): { layout: PaneNode; bindingIds: string[] } {
 	const type = requireWidgetType(requirePane(layout, paneId), context);
-	for (const { entry, role } of bindings) {
-		checkBinding(type, entry, role, context.entryOf);
-	}
 	let next = layout;
 	const bindingIds: string[] = [];
 	for (const input of bindings) {
@@ -167,6 +165,10 @@ export function createBindingsEdit<E extends EntryInfo>(
 		const binding = widgetBindings(findPane(next, paneId)?.widget).at(-1)!;
 		next = applyBindingInput(next, paneId, binding, input);
 		bindingIds.push(binding.id);
+	}
+	const parts = fieldEntryParts(type, findPane(next, paneId)?.widget, context.entryOf);
+	for (const { entry, role } of bindings) {
+		checkBinding(type, entry, role, context.entryOf, parts);
 	}
 	return { layout: next, bindingIds };
 }
@@ -178,7 +180,7 @@ export function updateBindingEdit<E extends EntryInfo>(
 ): PaneNode {
 	const { pane, binding } = requireBinding(layout, bindingId);
 	const type = requireWidgetType(pane, context);
-	checkBinding(type, binding.name, role, context.entryOf);
+	checkBinding(type, binding.name, role, context.entryOf, fieldEntryParts(type, pane.widget, context.entryOf));
 	if (robot !== undefined && type.id !== 'field') {
 		throw new AgentError(`${type.name} widgets don't pick a robot for each binding.`);
 	}

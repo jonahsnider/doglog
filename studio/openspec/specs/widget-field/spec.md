@@ -10,6 +10,14 @@ Define the field widget, which draws robots and other field-relative poses on th
 
 The field widget SHALL accept `Pose2d`, `Pose3d`, `Translation2d`, `Translation3d`, `Rectangle2d`, and `Ellipse2d` entries and arrays of them, `Mechanism2d` entries, and number and `Rotation2d` entries in [part axis roles](../widget-robot/spec.md#requirement-part-axis-roles), and any number of them MAY be bound.
 
+The field MUST only accept a number or `Rotation2d` when a robot bound to this field has a part that the entry can move.
+
+#### Scenario: No robot on the field
+
+- **GIVEN** a robot project with an arm that turns is available on the device
+- **WHEN** the user drops a number on a field with no robot
+- **THEN** the field rejects the drop
+
 #### Scenario: Several entries
 
 - **WHEN** the user binds `/Drive/Pose`, a `Pose2d` entry, and `/Auto/ShootingZone`, a `Rectangle2d` entry

@@ -103,7 +103,7 @@ export function EntryTree({ edited }: { edited: EditedWidget | undefined }) {
 	const allEntries = useDeferredValue(merged.entries);
 	const partial = useDeferredValue(merged.partial);
 	const editedType = edited?.type;
-	const entries = editedType ? allEntries.filter((entry) => acceptsEntry(editedType, entry)) : allEntries;
+	const entries = editedType ? allEntries.filter((entry) => acceptsEntry(editedType, entry, edited.parts)) : allEntries;
 	const [query, setQuery] = useState('');
 	const searchRef = useRef<HTMLInputElement>(null);
 	const searchFocus = useSelector(searchFocusStore);

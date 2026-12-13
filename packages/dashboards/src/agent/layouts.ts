@@ -1,10 +1,12 @@
 // Turns agents' layout and widget input into dashboard layouts, checking it the way the user's edits are limited
 import { AgentError } from './agent-error.ts';
 import type { LayoutInput, WidgetInput } from './schemas.ts';
+import type { PartEntry } from '../three/robot-parts.ts';
 import type { EntryInfo } from '../data/entry-kind.ts';
 import { createId } from '../lib/random-id.ts';
 import {
 	type Binding,
+	fieldEntryParts,
 	connectBindings,
 	createWidget,
 	resolveBindings,
@@ -62,6 +64,7 @@ export function checkBinding<E extends EntryInfo>(
 	name: string,
 	role: string | undefined,
 	entryOf: EntryOf<E>,
+	parts?: readonly PartEntry[],
 ): void {
 	if (!bindsEntries(type)) {
 		throw new AgentError(
@@ -71,7 +74,7 @@ export function checkBinding<E extends EntryInfo>(
 		);
 	}
 	const entry = entryOf(name);
-	if (entry && !acceptsEntry(type, entry)) {
+	if (entry && !acceptsEntry(type, entry, parts)) {
 		throw new AgentError(
 			`${type.name} widgets can't show \`${name}\` (${entry.type}). See \`dashboard_create\` for what they accept.`,
 		);
@@ -190,9 +193,6 @@ export function showInputWidget<E extends EntryInfo>(
 ): PaneNode {
 	const type = widgetType(input.type)!;
 	const { bindings } = input;
-	for (const binding of bindings ?? []) {
-		checkBinding(type, binding.entry, binding.role, entryOf);
-	}
 
 	const widget = createWidget(
 		type,
@@ -214,7 +214,12 @@ export function showInputWidget<E extends EntryInfo>(
 			next = connectBindings(next, paneId, source.id, target.id);
 		}
 	}
-	checkConnections(type, widgetBindings(findPane(next, paneId)?.widget), entryOf);
+	const shown = findPane(next, paneId)?.widget;
+	const parts = fieldEntryParts(type, shown, entryOf);
+	for (const binding of bindings ?? []) {
+		checkBinding(type, binding.entry, binding.role, entryOf, parts);
+	}
+	checkConnections(type, widgetBindings(shown), entryOf);
 	return next;
 }
 

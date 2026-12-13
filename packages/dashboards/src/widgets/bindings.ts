@@ -203,6 +203,27 @@ export function resolveWidgetBindings<E extends EntryInfo>(
 	);
 }
 
+/** Parts available when adding entries. Only resolved robot poses count, since an unassigned role can also be a point or path. */
+export function fieldEntryParts<E extends EntryInfo>(
+	type: WidgetDefinition<E>,
+	widget: Widget | undefined,
+	entryOf: (name: string) => E | undefined,
+	robotParts?: RobotParts,
+	sources?: readonly BindingSource<E>[],
+): readonly PartEntry[] | undefined {
+	if (type.id !== 'field') {
+		return undefined;
+	}
+	const saved = widgetBindings(widget, robotParts);
+	const bindings = resolveWidgetBindings(type, widget, saved, entryOf, sources, robotParts);
+	const robots = new Set(bindings.filter((binding) => binding.role?.id === 'robot').map((binding) => binding.id));
+	return widgetParts(
+		widget,
+		saved.filter((binding) => robots.has(binding.id)),
+		robotParts,
+	);
+}
+
 /** Connections to bindings that were removed or moved to another widget are removed with them */
 function withoutStaleSources(bindings: readonly Binding[]): Binding[] {
 	const ids = new Set(bindings.map((binding) => binding.id));

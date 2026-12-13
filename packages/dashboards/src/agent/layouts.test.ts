@@ -1,3 +1,4 @@
+import { setRobotPartsSource } from '../three/robot-parts.ts';
 import { expect, test } from 'vite-plus/test';
 import { describeLayout } from './describe-layout.ts';
 import { checkBinding, createInputLayout } from './layouts.ts';
@@ -127,4 +128,23 @@ test("dashboards point out bindings that won't show what was meant", () => {
 	]);
 	// Without a source, every entry would be missing
 	expect(bindingProblems(layout, false)[0]).toBeUndefined();
+});
+
+test('a field accepts a number only for a robot on it with a movable part', ({ onTestFinished }) => {
+	setRobotPartsSource(() => ({ Competition: [{ name: 'Arm', axis: 'pitch' }], Practice: [{ name: 'Arm' }] }));
+	onTestFinished(() => setRobotPartsSource(() => ({})));
+	const angle = { entry: '/Arm/Angle' };
+	const pose = { entry: '/Drive/Pose' };
+	const field = (bindings: { entry: string; role?: string; robot?: string }[]) =>
+		createInputLayout(
+			{
+				kind: 'pane',
+				widget: { type: 'field', options: { view: '3d', robot: 'Competition' }, bindings },
+			},
+			context,
+		);
+	expect(() => field([angle])).toThrow("can't show `/Arm/Angle`");
+	expect(() => field([{ ...pose, role: 'point' }, angle])).toThrow("can't show `/Arm/Angle`");
+	expect(() => field([{ ...pose, robot: 'Practice' }, angle])).toThrow("can't show `/Arm/Angle`");
+	expect(() => field([angle, pose])).not.toThrow();
 });

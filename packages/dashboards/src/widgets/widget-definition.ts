@@ -156,13 +156,13 @@ export function bindsEntries(type: Pick<WidgetDefinition, 'accepts'>): boolean {
 }
 
 /**
- * Whether a widget can show an entry, given the parts of its robot, see `widgetParts()`. Without them, the parts of
- * every robot, so an entry that moves one of them can be dropped on a widget that might show it.
+ * Whether a widget can show an entry, given the parts of its robot, see `widgetParts()`. A field without a robot has no
+ * part roles. Robot widgets can take entries for any robot on the device.
  */
 export function acceptsEntry<E extends EntryInfo>(
-	type: Pick<WidgetDefinition<E>, 'accepts' | 'roles'>,
+	type: Pick<WidgetDefinition<E>, 'id' | 'accepts' | 'roles'>,
 	entry: E,
-	parts: readonly PartEntry[] = Object.values(deviceRobotParts()).flat(),
+	parts: readonly PartEntry[] = type.id === 'robot' ? Object.values(deviceRobotParts()).flat() : [],
 ): boolean {
 	return (type.accepts as readonly string[]).includes(entry.kind) && (type.roles?.(entry, parts).length ?? 1) > 0;
 }
@@ -172,14 +172,15 @@ export function acceptsEntry<E extends EntryInfo>(
  * missing from the source (`entry` is `undefined`) might be accepted once they're loaded.
  */
 export function acceptsDrop<E extends EntryInfo>(
-	type: Pick<WidgetDefinition<E>, 'accepts' | 'roles' | 'optionFromEntry'>,
+	type: Pick<WidgetDefinition<E>, 'id' | 'accepts' | 'roles' | 'optionFromEntry'>,
 	name: string,
 	entry: E | undefined,
+	parts?: readonly PartEntry[],
 ): boolean {
 	if (type.optionFromEntry) {
 		return type.optionFromEntry(name) !== undefined;
 	}
-	return entry === undefined ? bindsEntries(type) : acceptsEntry(type, entry);
+	return entry === undefined ? bindsEntries(type) : acceptsEntry(type, entry, parts);
 }
 
 /** `options` with what's added to each by option ID, ex. how it's inferred. Throws for IDs none of them have. */

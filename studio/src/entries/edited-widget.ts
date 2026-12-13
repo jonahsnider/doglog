@@ -1,12 +1,15 @@
 import { useEffect, useMemo } from 'react';
 import type { Dashboard } from '@/dashboards/dashboards';
 import { updateLayout } from '@/dashboards/panes';
+import type { PartEntry } from '@doglog/dashboards/three/robot-parts';
+import { useRobotParts } from '@/three/robot-parts-store';
+import { useBindingSources } from '@/widgets/source-entries';
 import type { Entry } from '@/data/data-store';
 import type { EntryDragItem } from '@/entries/drag';
 import { stopEditing, useEditing } from '@/entries/editing';
 import type { EntryTreeNode } from '@/entries/tree';
 import { findPane } from '@doglog/dashboards/panes/layout';
-import { addEntries, setBoundEntries, widgetBindings } from '@doglog/dashboards/widgets/bindings';
+import { fieldEntryParts, addEntries, setBoundEntries, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { getWidgetType } from '@/widgets/registry';
 import type { WidgetType } from '@/widgets/widget-type';
 import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
@@ -15,6 +18,7 @@ import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
 export type EditedWidget = {
 	paneId: string;
 	type: WidgetType;
+	parts: readonly PartEntry[] | undefined;
 	/** Names of the entries the widget shows */
 	bound: readonly string[];
 	/** Bind or unbind every binding of entries, as one change */
@@ -36,16 +40,20 @@ export function useEditedWidget(dashboard: Dashboard): EditedWidget | undefined 
 	}, [stale]);
 
 	const widget = pane?.widget;
+	const robotParts = useRobotParts();
+	const saved = widgetBindings(widget, robotParts);
+	const sources = useBindingSources(saved);
 	// oxlint-disable-next-line studio/no-manual-memo -- React Compiler doesn't memoize this on its own
 	return useMemo(() => {
 		if (edited === undefined || editing === undefined) {
 			return undefined;
 		}
 		const { dashboardId, paneId } = editing;
-		const bound = [...new Set(widgetBindings(widget).map((binding) => binding.name))];
+		const bound = [...new Set(saved.map((binding) => binding.name))];
 		return {
 			paneId,
 			type: edited,
+			parts: fieldEntryParts(edited, widget, () => undefined, robotParts, sources),
 			bound,
 			setBound: (names, on) => {
 				const changed = new Set(names);
@@ -60,7 +68,7 @@ export function useEditedWidget(dashboard: Dashboard): EditedWidget | undefined 
 				);
 			},
 		};
-	}, [edited, editing, widget]);
+	}, [edited, editing, widget, robotParts, sources, saved]);
 }
 
 export function hiddenEntriesNote(all: readonly Entry[], shown: readonly Entry[], type: WidgetType): string {

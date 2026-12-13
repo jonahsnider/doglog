@@ -1,5 +1,6 @@
+import { getFieldEntryParts } from '@/widgets/source-entries';
 import { updateLayout } from '@/dashboards/panes';
-import { getEntry } from '@/data/data-store';
+import { getEntry, getVisibleEntry } from '@/data/data-store';
 import { droppedEntryName, droppedGroupNames, type EntryDragData } from '@/entries/drag';
 import { findPane, type PaneNode, setPaneWidget, type Widget } from '@doglog/dashboards/panes/layout';
 import { addEntries, dropEntry, type EntryDrop, removeBinding } from '@doglog/dashboards/widgets/bindings';
@@ -56,11 +57,12 @@ export function dropDashboardEntry(id: string, dragged: EntryDragData, to: Entry
 		if (!type) {
 			return layout;
 		}
+		const parts = getFieldEntryParts(type, widget);
 		if (dragged.group) {
-			return addEntries(layout, to.paneId, droppedGroupNames(type, dragged.group));
+			return addEntries(layout, to.paneId, droppedGroupNames(type, dragged.group, parts));
 		}
-		const name = droppedEntryName(type, dragged);
-		if (!acceptsDrop(type, name, getEntry(name))) {
+		const name = droppedEntryName(type, dragged, parts);
+		if (!acceptsDrop(type, name, getVisibleEntry(name), parts)) {
 			return layout;
 		}
 		const { paneId, bindingId } = dragged;

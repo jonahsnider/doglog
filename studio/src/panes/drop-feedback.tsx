@@ -1,3 +1,4 @@
+import { getFieldEntryParts } from '@/widgets/source-entries';
 import {
 	colorVars,
 	fontWeightVars,
@@ -8,7 +9,11 @@ import {
 import type { Draggable, Droppable } from '@dnd-kit/dom';
 import { useDragOperation } from '@dnd-kit/react';
 import * as stylex from '@stylexjs/stylex';
-import { getEntry } from '@/data/data-store';
+import type { PartEntry } from '@doglog/dashboards/three/robot-parts';
+import { use } from 'react';
+import { DashboardLayoutContext } from '@/dashboards/panes';
+import { findPane } from '@doglog/dashboards/panes/layout';
+import { getVisibleEntry } from '@/data/data-store';
 import { droppedWidget } from '@/dashboards/entry-drop';
 import { formatEntryType } from '@/data/samples';
 import {
@@ -109,13 +114,22 @@ export function DropFeedback({
 		return undefined;
 	}
 
-	const { accepted, message } = type ? entryDropFeedback(type, dragged, bindings) : emptyPaneDropFeedback(dragged);
+	const parts =
+		type?.id === 'field' ? getFieldEntryParts(type, findPane(use(DashboardLayoutContext), paneId)?.widget) : undefined;
+	const { accepted, message } = type
+		? entryDropFeedback(type, dragged, bindings, parts)
+		: emptyPaneDropFeedback(dragged);
 	return <div {...stylex.props(styles.feedback, accepted ? styles.accepted : styles.rejected)}>{message}</div>;
 }
 
-function entryDropFeedback(type: WidgetType, dragged: EntryDragData, bindings: readonly WidgetBinding[]) {
+function entryDropFeedback(
+	type: WidgetType,
+	dragged: EntryDragData,
+	bindings: readonly WidgetBinding[],
+	parts: readonly PartEntry[] | undefined,
+) {
 	if (dragged.group) {
-		const names = droppedGroupNames(type, dragged.group);
+		const names = droppedGroupNames(type, dragged.group, parts);
 		const count = unboundEntryNames(bindings, names).length;
 		if (count > 0 && boundEntryCount(bindings) + count > maxWidgetEntries) {
 			return { accepted: false, message: widgetEntryLimitMessage };
@@ -131,9 +145,9 @@ function entryDropFeedback(type: WidgetType, dragged: EntryDragData, bindings: r
 		};
 	}
 	// A single entry can be bound again, ex. to draw a pose as a robot and a ghost
-	const name = droppedEntryName(type, dragged);
-	const entry = getEntry(name);
-	const accepted = acceptsDrop(type, name, entry);
+	const name = droppedEntryName(type, dragged, parts);
+	const entry = getVisibleEntry(name);
+	const accepted = acceptsDrop(type, name, entry, parts);
 	if (accepted && type.optionFromEntry === undefined && boundEntryCount(bindings) >= maxWidgetEntries) {
 		return { accepted: false, message: widgetEntryLimitMessage };
 	}

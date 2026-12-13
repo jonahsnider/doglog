@@ -1,3 +1,4 @@
+import type { PartEntry } from '@doglog/dashboards/three/robot-parts';
 import { type Draggable, PointerActivationConstraints } from '@dnd-kit/dom';
 import { KeyboardSensor, PointerSensor } from '@dnd-kit/react';
 import { BindingDragRegistration } from '@/entries/binding-drag-registration';
@@ -29,20 +30,28 @@ export type EntryDragData = EntryDragItem & {
  * The entry a widget binds when `dragged` is dropped on it. Rows showing a struct's only field bind the field to
  * widgets that can't show the struct, ex. an enum logged as a struct dropped on a graph.
  */
-export function droppedEntryName(type: WidgetType, { name, field }: EntryDragItem): string {
+export function droppedEntryName(
+	type: WidgetType,
+	{ name, field }: EntryDragItem,
+	parts?: readonly PartEntry[],
+): string {
 	return field !== undefined &&
-		!acceptsDrop(type, name, getVisibleEntry(name)) &&
-		acceptsDrop(type, field, getVisibleEntry(field))
+		!acceptsDrop(type, name, getVisibleEntry(name), parts) &&
+		acceptsDrop(type, field, getVisibleEntry(field), parts)
 		? field
 		: name;
 }
 
-export function droppedGroupNames(type: WidgetType, group: readonly EntryDragItem[]): string[] {
+export function droppedGroupNames(
+	type: WidgetType,
+	group: readonly EntryDragItem[],
+	parts?: readonly PartEntry[],
+): string[] {
 	const names = new Set<string>();
 	for (const item of group) {
-		const name = droppedEntryName(type, item);
+		const name = droppedEntryName(type, item, parts);
 		const entry = getVisibleEntry(name);
-		if (entry && acceptsEntry(type, entry)) {
+		if (entry && acceptsEntry(type, entry, parts)) {
 			names.add(name);
 		}
 	}
