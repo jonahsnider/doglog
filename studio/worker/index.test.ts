@@ -1,5 +1,9 @@
 // oxlint-disable landmines/colocated-tests -- This test lives beside the Worker it exercises; the shared config is not its owner.
-import { afterEach, expect, test, vi } from 'vite-plus/test';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vite-plus/test';
+import { createTestHarness } from 'wrangler';
 import { sentryDsn, sentryTunnelPath } from '../src/lib/sentry-config.ts';
 import worker from './index.ts';
 
@@ -134,4 +138,69 @@ test('preview players can probe the video and resume from a byte offset', async 
 	const pastEnd = await read('bytes=6-');
 	expect(pastEnd.status).toBe(416);
 	expect(pastEnd.headers.get('Content-Range')).toBe('bytes */6');
+});
+
+const messagesAgent =
+	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0';
+
+describe('link previews', () => {
+	let server: ReturnType<typeof createTestHarness>;
+	const readHome = (agent: string) => server.fetch('/', { headers: { 'User-Agent': agent } });
+
+	beforeAll(async () => {
+		const assets = await mkdtemp(join(tmpdir(), 'studio-link-preview-'));
+		await writeFile(join(assets, 'index.html'), await readFile(new URL('../index.html', import.meta.url)));
+		server = createTestHarness({
+			workers: [
+				{
+					config: {
+						main: 'worker/index.ts',
+						compatibility_date: '2026-11-15',
+						assets: { directory: assets, binding: 'ASSETS', run_worker_first: true },
+					},
+				},
+			],
+		});
+		await server.listen();
+		return async () => {
+			await server.close();
+			await rm(assets, { recursive: true, force: true });
+		};
+	});
+
+	test('alternating crawler requests receive the correct home page preview', async () => {
+		const discord = await readHome('Discordbot/2.0');
+		const apple = await readHome(messagesAgent);
+		const slack = await readHome('Slackbot-LinkExpanding 1.0');
+		for (const response of [discord, apple, slack]) {
+			expect(response.status).toBe(200);
+			expect(response.headers.get('Vary')).toContain('User-Agent');
+			expect(response.headers.get('Cache-Control')).toContain('private');
+		}
+		await expect(discord.text()).resolves.not.toContain('og:video');
+		await expect(apple.text()).resolves.toContain('property="og:video" content="https://doglog.studio/og.mp4"');
+		await expect(slack.text()).resolves.not.toContain('og:video');
+	});
+
+	test.each(['Applebot', 'Twitterbot/1.0', 'facebookexternalhit/1.1 Facebot', 'Mozilla/5.0'])(
+		'%s receives only the still image',
+		async (agent) => {
+			const response = await server.fetch('/', { headers: { 'User-Agent': agent } });
+			const body = await response.text();
+			expect(body).toContain('property="og:image" content="https://doglog.studio/og.png"');
+			expect(body).not.toContain('og:video');
+		},
+	);
+
+	test.each([
+		['/settings', 'https://doglog.studio/og.png'],
+		['/shared/0123456789abcdef', 'https://cloud.doglog.dev/dashboard-links/0123456789abcdef/preview.png'],
+		['/logs/file.wpilog', 'https://cloud.doglog.dev/log-links/preview.png?path=file.wpilog'],
+		['/runs/01234567890123456789/Q18', 'https://cloud.doglog.dev/log-links/preview.png?run=Q18'],
+	])('keeps a still image on %s even in Messages', async (path, image) => {
+		const response = await server.fetch(path, { headers: { 'User-Agent': messagesAgent } });
+		const body = await response.text();
+		expect(body).toContain(`property="og:image" content="${image}"`);
+		expect(body).not.toContain('og:video');
+	});
 });

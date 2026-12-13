@@ -4,6 +4,15 @@ import { sentryDsn, sentryTunnelPath } from '../src/lib/sentry-config.ts';
 import { dashboardIdPattern } from '../src/link-previews/dashboard-link-preview.ts';
 import { logLinkTarget, runLinkTarget } from '../src/link-previews/log-link-preview.ts';
 
+// Observed on a LinkPresentation metadata request. Individual crawler tokens also occur on unrelated clients.
+const videoPreviewAgent =
+	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0';
+const videoTags = `<meta property="og:video" content="https://doglog.studio/og.mp4" />
+<meta property="og:video:secure_url" content="https://doglog.studio/og.mp4" />
+<meta property="og:video:type" content="video/mp4" />
+<meta property="og:video:width" content="1200" />
+<meta property="og:video:height" content="630" />`;
+
 const linkPrefix = '/shared/';
 const maxEnvelopeBytes = 2 * 1024 * 1024;
 
@@ -110,29 +119,32 @@ export default {
 		);
 		// Only the home page belongs in search results, every other path shows someone's own dashboards, logs, or links
 		if (url.pathname === '/') {
+			page.headers.set('Cache-Control', 'private, no-cache');
+			page.headers.append('Vary', 'User-Agent');
 			page.headers.append('Link', '<https://doglog.studio/>; rel="canonical"');
 		} else {
 			page.headers.set('X-Robots-Tag', 'noindex');
 		}
 		const image = previewImageUrl(url.pathname);
-		if (image === undefined) {
+		const video = url.pathname === '/' && request.headers.get('User-Agent') === videoPreviewAgent;
+		if (!video && image === undefined) {
 			return page;
 		}
 
-		return (
-			new HTMLRewriter()
-				// Keep the generic logo animation from taking precedence over the shared link's image.
-				.on('meta[property^="og:video"]', {
-					element(element) {
-						element.remove();
-					},
-				})
-				.on('meta[property="og:image"]', {
-					element(element) {
+		// The static asset's validators describe the unmodified HTML.
+		page.headers.set('Cache-Control', 'private, no-store');
+		page.headers.delete('ETag');
+		page.headers.delete('Last-Modified');
+		return new HTMLRewriter()
+			.on('meta[property="og:image"]', {
+				element(element) {
+					if (image === undefined) {
+						element.after(videoTags, { html: true });
+					} else {
 						element.setAttribute('content', image);
-					},
-				})
-				.transform(page)
-		);
+					}
+				},
+			})
+			.transform(page);
 	},
 } satisfies ExportedHandler<{ ASSETS: Fetcher }>;

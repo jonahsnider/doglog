@@ -10,7 +10,7 @@ Define what chat apps and social sites show when someone shares a Studio link. C
 
 Every Studio page SHALL have a link preview with the title "DogLog Studio", a short description of Studio, and an image of Studio's logo and name, large and centered on Studio's dark background. Dashboard links that are invalid or unsupported MUST show this preview too.
 
-The generic preview SHALL also offer a silent video of the logo redrawing beside the name. Links with a custom preview image MUST omit the generic video.
+Only the home page MAY offer the silent logo video, and only to preview clients known to autoplay and loop it. Caches MUST keep the video and image-only variants separate.
 
 #### Scenario: Share the home page
 
