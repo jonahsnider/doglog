@@ -1,7 +1,7 @@
 {
 	"$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
 	"productName": "DogLog Studio",
-	"version": "0.0.0",
+	"version": "2026.0.0",
 	"identifier": "studio.doglog",
 	"build": {
 		"frontendDist": "../dist",
