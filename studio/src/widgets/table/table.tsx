@@ -1,6 +1,7 @@
 import { useVirtualizer } from '@tanstack/react-virtual'; // oxlint-disable studio/no-manual-memo -- React Compiler skips this component, because of `useVirtualizer()` and the `react-hooks/exhaustive-deps` suppression
 import { colorVars, spacingVars, textSizeVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import { shallow } from '@tanstack/store';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useDataVersion, useTimeRange } from '@/data/data-store';
 import { formatValue } from '@/data/format-value';
@@ -255,7 +256,7 @@ export function TableWidget({ bindings }: WidgetProps) {
 									}}
 								>
 									{leaves.map((column) => (
-										<ValueCell key={column.path} column={column} time={rowTime} />
+										<ValueCell key={column.path} column={column} time={rowTime} dataVersion={dataVersion} />
 									))}
 								</div>
 							);
@@ -269,20 +270,30 @@ export function TableWidget({ bindings }: WidgetProps) {
 }
 
 /** A column's value at a row, dimmed unless the entry logged a different value at that row's time */
-const ValueCell = memo(function ValueCell({
-	column: { samples, fields, align },
-	time,
-}: {
-	column: Column;
-	time: number;
-}) {
-	const index = samples?.indexAtOrBefore(time) ?? -1;
-	if (!samples || index < 0) {
-		return <span {...stylex.props(styles.cell)} />;
-	}
-	const text = formatValue(fieldAt(samples.value(index), fields));
-	const changed =
-		samples.timestamps[index] === time &&
-		(index === 0 || formatValue(fieldAt(samples.value(index - 1), fields)) !== text);
-	return <span {...stylex.props(styles.cell, align === 'end' && styles.end, !changed && styles.held)}>{text}</span>;
-});
+const ValueCell = memo(
+	function ValueCell({
+		column: { samples, fields, align },
+		time,
+	}: {
+		column: Column;
+		time: number;
+		dataVersion: number;
+	}) {
+		const index = samples?.indexAtOrBefore(time) ?? -1;
+		if (!samples || index < 0) {
+			return <span {...stylex.props(styles.cell)} />;
+		}
+		const text = formatValue(fieldAt(samples.value(index), fields));
+		const changed =
+			samples.timestamps[index] === time &&
+			(index === 0 || formatValue(fieldAt(samples.value(index - 1), fields)) !== text);
+		return <span {...stylex.props(styles.cell, align === 'end' && styles.end, !changed && styles.held)}>{text}</span>;
+	},
+	(previous, next) =>
+		// Each video frame rebuilds columns at the cursor. Only reformat a row if its data or field changed.
+		previous.time === next.time &&
+		previous.dataVersion === next.dataVersion &&
+		previous.column.samples === next.column.samples &&
+		previous.column.align === next.column.align &&
+		shallow(previous.column.fields, next.column.fields),
+);
