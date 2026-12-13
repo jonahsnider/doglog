@@ -265,7 +265,9 @@ export function SidebarMenuButton({
 			// Over the label it completes in the expanded sidebar, clear of previews beside the row
 			placement={collapsed ? 'end' : 'above'}
 			alignment={collapsed ? 'center' : 'start'}
-			isEnabled={(collapsed || isTooltipEnabled) && !isMobile}
+			isEnabled={!isMobile}
+			// Close an already open rail tooltip once peeking reveals the full label.
+			isOpen={collapsed || isTooltipEnabled ? undefined : false}
 		>
 			{element}
 		</Tooltip>

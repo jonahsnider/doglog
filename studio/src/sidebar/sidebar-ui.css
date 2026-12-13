@@ -276,17 +276,68 @@
 	}
 }
 /* The open dashboard in a colored folder, or a collapsed one holding it, is selected in the folder's color */
-[data-sidebar='menu-item'][data-folder-color] [data-sidebar='menu-button'][data-active] {
+[data-sidebar='menu-item'][data-folder-color]:not([data-icon-only] *) [data-sidebar='menu-button'][data-active] {
 	background-color: color-mix(in srgb, var(--folder-color) 35%, var(--color-background-surface));
 }
-[data-collapsible='icon'] [data-sidebar='menu-item']::before,
-[data-collapsible='icon'] [data-sidebar='menu-item']::after {
-	display: none;
+
+/* Offset the tint as the row moves so the folder keeps a straight edge. */
+[data-animation] [data-sidebar='menu-item']:is([data-depth], [data-folder-id]) {
+	transition-property: margin-inline-start, margin-block-start;
+	transition-duration: calc(var(--duration-fast-max) * var(--motion-scale));
+	transition-timing-function: var(--ease-move);
+
+	&::before,
+	&::after {
+		transition:
+			opacity calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard),
+			inset-inline-start calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move);
+	}
 }
 
-/* The rail only shows icons, so rows in folders aren't indented there */
-[data-collapsible='icon'] [data-sidebar='menu-item'][data-depth] {
-	margin-inline-start: 0;
+/* Fold away the folder heading, its list gap and the space below the last dashboard. */
+[data-animation] [data-box~='end'] > :first-child {
+	transition: margin-block-end calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move);
+}
+[data-folder-id] > :first-child {
+	block-size: var(--size-element-md);
+}
+[data-animation] [data-folder-id] > :first-child {
+	overflow: clip;
+	transition:
+		block-size calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move),
+		margin-block-end calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move),
+		opacity calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard),
+		visibility calc(var(--duration-fast) * var(--motion-scale));
+}
+
+/* Only the icon rail hides folders. Peeking restores the full hierarchy. */
+[data-icon-only] [data-sidebar='menu-item'] {
+	&[data-folder-id] {
+		margin-block-start: calc(-1 * var(--spacing-1));
+
+		& > :first-child {
+			block-size: 0;
+			visibility: hidden;
+			opacity: 0;
+		}
+	}
+	&[data-box~='end'] > :first-child {
+		margin-block-end: 0;
+	}
+	&[data-depth] {
+		margin-inline-start: 0;
+	}
+	&::before,
+	&::after {
+		inset-inline-start: 0;
+		opacity: 0;
+	}
+}
+[data-instant][data-icon-only] [data-sidebar='menu-item'] {
+	&::before,
+	&::after {
+		display: none;
+	}
 }
 
 [data-sidebar='drop-placeholder'] > svg {
@@ -395,5 +446,21 @@
 	/* Fade without removing their space until the sidebar switches to the rail layout */
 	:is([data-animation='collapse'], [data-animation='unpeek']) & {
 		opacity: 0 !important;
+	}
+}
+
+/* Slide the update into the space Settings leaves as the footer becomes a single icon. */
+[data-animation] [data-footer-actions] > :has([data-update-ready]) + [data-expanded-row] {
+	transition:
+		opacity calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard),
+		margin-block-end calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move);
+
+	[data-icon-only] & {
+		margin-block-end: calc(-1 * (var(--size-element-sm) + var(--spacing-1)));
+	}
+
+	@starting-style {
+		opacity: 0;
+		margin-block-end: calc(-1 * (var(--size-element-sm) + var(--spacing-1)));
 	}
 }

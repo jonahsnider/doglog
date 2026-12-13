@@ -400,7 +400,7 @@ Outside the phone layout, users SHALL be able to collapse the sidebar to a narro
 - **THEN** the full sidebar grows out of the rail over the dashboard, as an opaque drawer
 - **AND** the drawer's lower edge lines up with the dashboard panes, leaving their gap above the timeline when it is visible, and reaches the window's bottom edge otherwise
 - **AND** the dashboard layout does not change
-- **AND** the rail's icons stay where they are as the drawer covers the rail and then grows past it
+- **AND** dashboard icons move to make room for folder rows and indentation as the drawer opens
 - **AND** the rail also peeks when the sidebar collapses under the pointer, even if the pointer stays still
 
 #### Scenario: Stop peeking on pointer exit

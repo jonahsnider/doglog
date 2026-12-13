@@ -212,6 +212,14 @@ Users SHALL be able to reorder dashboards and folders in the sidebar by dragging
 
 Users SHALL be able to organize dashboards into folders in either sidebar section. Folders MUST be able to hold dashboards and other folders, with no limit on how deeply they're nested. Each folder row MUST show a caret, pointing right while it's collapsed and down while it's expanded, then the folder's name, with its contents indented below it. A folder MUST belong to one section. The sidebar order is the order of the rows with every folder expanded, so a folder's contents come right after it.
 
+#### Scenario: Collapse the sidebar with folders
+
+- **WHEN** the sidebar collapses to the rail
+- **THEN** folder rows disappear without leaving gaps
+- **AND** expanded folders show their dashboard icons in order, without indentation
+- **AND** collapsed folders hide all their contents
+- **AND** peeking or expanding the sidebar restores the folder rows with their expansion state unchanged
+
 #### Scenario: Make a folder
 
 - **WHEN** the user chooses New folder in the Dashboards section menu
@@ -235,7 +243,7 @@ Like a browser's tab groups, an expanded top-level folder SHALL be shown as a bo
 
 ### Requirement: Folder colors
 
-Like a browser's tab groups, a folder's menu SHALL offer a row of colors: none, then the chart series colors. A folder's color MUST sync like its name and MUST be shown in each viewer's chart palette. A colored folder's caret and box MUST take its color, and the open dashboard in it, or the collapsed folder holding it, MUST show as selected in that color instead of the accent color. Picking a color MUST keep the menu open.
+A folder menu SHALL offer a row of colors starting with none, then the chart series colors. A folder's color MUST sync like its name and MUST be shown in each viewer's chart palette. The icon-only rail MUST use the standard selection color. In the expanded or peeking sidebar, a colored folder's caret and box MUST take its color, and the open dashboard in it, or the collapsed folder holding it, MUST use that color for selection. Picking a color MUST keep the menu open.
 
 #### Scenario: Color a folder
 
