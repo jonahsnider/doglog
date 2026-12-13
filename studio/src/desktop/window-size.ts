@@ -8,7 +8,28 @@ import { minNodeSize } from '@/panes/pane-size';
 /** The smallest the window can be on any page, in pixels */
 const baseMinSize: Size = { width: 720, height: 480 };
 
-let applied: string | undefined;
+const windows = STUDIO_DESKTOP && navigator.userAgent.includes('Windows');
+let requested: string | undefined;
+let pending: LogicalSize | undefined;
+
+// On Windows, setting a minimum also resizes the window and clears its maximized state.
+// Wait for a restore, keeping only the latest layout's minimum.
+async function applyPendingSize(): Promise<void> {
+	const size = pending;
+	if (size === undefined) {
+		return;
+	}
+	const current = getCurrentWindow();
+	if (windows && ((await current.isMaximized()) || pending !== size)) {
+		return;
+	}
+	pending = undefined;
+	await current.setMinSize(size);
+}
+
+if (windows) {
+	void getCurrentWindow().onResized(() => void applyPendingSize());
+}
 
 /** Keep the desktop window at least `size` in pixels, or the base size when `undefined`. A smaller window is grown to fit. */
 function setMinWindowSize(size: Size | undefined): void {
@@ -20,9 +41,10 @@ function setMinWindowSize(size: Size | undefined): void {
 	const height = Math.max(baseMinSize.height, Math.ceil(size?.height ?? 0));
 	// Called for every frame of a resize, but the size only changes with the layout
 	const key = `${width}x${height}`;
-	if (key !== applied) {
-		applied = key;
-		void getCurrentWindow().setMinSize(new LogicalSize(width, height));
+	if (key !== requested) {
+		requested = key;
+		pending = new LogicalSize(width, height);
+		void applyPendingSize();
 	}
 }
 

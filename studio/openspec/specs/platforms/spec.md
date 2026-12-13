@@ -543,6 +543,13 @@ The desktop app SHALL open its window with the size, position, and maximized sta
 
 The desktop window SHALL NOT be made smaller than 720 by 480 pixels. On a dashboard, it MUST also stay big enough for every pane to be at least 200 by 120 pixels beside the sidebar, entry browser, and timeline bar at their current sizes, and it MUST grow to fit when a split or a wider entry browser needs more room.
 
+#### Scenario: Navigate while maximized
+
+- **GIVEN** a maximized desktop window
+- **WHEN** the user switches between pages with different minimum sizes
+- **THEN** the window stays maximized
+- **AND** restoring it applies the current page's minimum size
+
 #### Scenario: Shrink the window
 
 - **WHEN** the user drags the window's corner to make it as small as possible on the Settings page
