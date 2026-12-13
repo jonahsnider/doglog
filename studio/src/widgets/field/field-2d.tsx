@@ -1,5 +1,5 @@
 // oxlint-disable max-lines -- The 2D field's drawing, tools, and zoom share the pointer and layout state
-import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { type PointerEvent, useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState } from 'react';
@@ -40,7 +40,13 @@ import { useSceneControls } from '@/widgets/use-scene-controls';
 
 const styles = stylex.create({
 	// The legend sizes itself to the room the field leaves in the stage
-	stage: { position: 'relative', height: '100%', containerType: 'size' },
+	stage: {
+		position: 'relative',
+		height: '100%',
+		containerType: 'size',
+		// Fade out the parts of the 3D field beyond the edges of the cropped drawing.
+		backgroundColor: colorVars['--color-background-surface'],
+	},
 	landscape: { containerName: 'field-landscape' },
 	portrait: { containerName: 'field-portrait' },
 	box: { position: 'absolute', inset: 0, overflow: 'hidden', touchAction: 'none' },

@@ -126,11 +126,8 @@ export function FieldCameraControls({ field, following }: { field: FieldFraming;
  */
 const keptViews = new Map<string, { orbit: Orbit; azimuth: number; size: Size }>();
 
-/**
- * How far the camera has moved to look down when the 2D and 3D views start fading into each other, close enough that
- * they line up. Moving down eases out, so it's most of the way there and moving slowly.
- */
-const fadeProgress = 0.97;
+/** With easeInOut, the last 13% of travel takes about a quarter of the move, matching the short fade. */
+const fadeProgress = 0.87;
 
 /** Reused by every frame of looking down, see `FieldCameraRig` */
 const topDownTarget = new Vector3();
@@ -196,7 +193,7 @@ export function FieldCameraRig({
 	const get = useThree((state) => state.get);
 	const controls = useThree((state) => state.controls);
 	const transition = useMotionTransition({ duration: duration.medium, ease: easing.move });
-	const lookDownTransition = useMotionTransition({ duration: duration.slow, ease: easing.move });
+	const lookDownTransition = useMotionTransition({ duration: duration.mediumMax, ease: 'easeInOut' });
 	const moving = useRef<AnimationPlaybackControls>(undefined);
 	const lookingDown = lookDown?.active ?? false;
 	/** How far the camera has moved from its orbit to looking down like the 2D view, from 0 to 1 */
@@ -481,7 +478,8 @@ export function FieldCameraRig({
 		const target = lookDownTarget.copy(start.target).lerp(end.target, progress);
 		moveCamera(camera, {
 			target,
-			azimuth: start.azimuth + turn(start.azimuth, end.azimuth) * progress,
+			// Finish turning before the fade so a rotated field never overlaps the upright drawing.
+			azimuth: start.azimuth + turn(start.azimuth, end.azimuth) * MathUtils.smoothstep(progress, 0, fadeProgress),
 			elevation: start.elevation + (end.elevation - start.elevation) * progress,
 			distance: span / lens,
 		});

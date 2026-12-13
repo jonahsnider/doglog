@@ -37,7 +37,7 @@ export const duration = {
 	mediumMin: seconds('--duration-medium-min'),
 	medium: seconds('--duration-medium'),
 	exit: seconds('--duration-exit'),
-	slow: seconds('--duration-slow'),
+	mediumMax: seconds('--duration-medium-max'),
 } as const;
 
 /** Whether to skip animations, because the system or the reduce motion setting asks to */

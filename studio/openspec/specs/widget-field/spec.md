@@ -186,7 +186,7 @@ The field widget SHALL have a View option with "2D" and "3D", which it MUST infe
 
 ### Requirement: Switching views animates the camera
 
-Unless the system reduces motion, switching between 2D and 3D SHALL move the 3D camera between its view and looking straight down at what the 2D view shows, flattening the field into the 2D drawing. The views MUST fade into each other while the camera looks straight down, so the field doesn't jump. Switching to 3D MUST keep showing 2D until the 3D model is drawn, or isn't available. A camera matched to video MUST switch to 2D without animating.
+Unless the system reduces motion, switching between 2D and 3D SHALL move the 3D camera between its view and looking straight down at what the 2D view shows, flattening the field into the 2D drawing. The views MUST fade into each other as the camera leaves or approaches the top-down view, while the fields still line up. Switching to 3D MUST keep showing 2D until the 3D model is drawn, or isn't available. A camera matched to video MUST switch to 2D without animating.
 
 #### Scenario: Switch a zoomed-in field to 3D
 

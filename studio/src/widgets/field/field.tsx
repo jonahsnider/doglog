@@ -95,12 +95,12 @@ export function Field(props: WidgetProps) {
 	const viewToggle = <ViewToggle view={view} onChange={setView} shortcuts={viewShortcuts} />;
 
 	const { shown, front, fadeTo, faded } = useShownView(view, props.paneId);
-	// Eases both ways, so neither view's lighting or drawing snaps in
-	const fade = useMotionTransition({ duration: duration.mediumMin, ease: 'easeInOut' });
+	// Keep the 2D drawing faint once the camera starts to tilt
+	const fade = useMotionTransition({ duration: duration.fastMin, ease: front === '3d' ? 'easeOut' : 'easeIn' });
 	const topView = useRef<() => TopView | undefined>(null);
 	const lookDown: Omit<LookDown, 'ready'> = {
-		// Down while 2D is shown or wanted, back up once 3D is shown
-		active: view === '2d' || shown === '2d',
+		// Start rising as soon as the first 3D frame starts fading in
+		active: view === '2d' || front === '2d',
 		topView: () => topView.current?.(),
 		onDown: fadeTo,
 	};
