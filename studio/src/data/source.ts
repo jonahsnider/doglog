@@ -420,8 +420,10 @@ export async function connect(robotHost: string | undefined): Promise<void> {
 	sourceState.liveData = createDataSet();
 	setLiveLineUp('data');
 	const hosts = robotHost === undefined ? [simulatorHost] : [robotHost, simulatorHost];
-	updateSources({ live: { type: 'live', host: hosts.join(' or '), status: 'connecting' } });
-	goLive();
+	updateSources({ live: { type: 'live', host: hosts.join(' or '), status: 'connecting', waitingForData: true } });
+	if (getSource()?.type === 'live') {
+		goLive();
+	}
 	// Stopped when the live session is replaced or closed
 	sourceState.stopLive = findReachable(
 		hosts,
@@ -445,7 +447,7 @@ export function restoreLiveSession(data: DataSet, { host, disconnected }: Restor
 	}
 	sourceState.liveData = data;
 	setLiveLineUp('data');
-	updateSources({ live: { type: 'live', host, status: 'disconnected' } });
+	updateSources({ live: { type: 'live', host, status: 'disconnected', waitingForData: data.end === undefined } });
 	watchLiveLineUp();
 	if (!disconnected) {
 		void connectToHost(host, 'reconnecting');

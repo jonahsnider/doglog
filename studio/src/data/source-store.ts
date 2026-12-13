@@ -28,7 +28,7 @@ export type LogSource = {
 	manualOffset?: boolean;
 };
 
-export type LiveSource = { type: 'live'; host: string; status: LiveStatus; hidden?: boolean };
+export type LiveSource = { type: 'live'; host: string; status: LiveStatus; waitingForData?: boolean; hidden?: boolean };
 
 /** A data source. A window has any number of logs and at most one live session, and shows every visible one at once. */
 export type Source = LogSource | LiveSource;
@@ -74,6 +74,10 @@ export function sourceList({ live, logs }: Sources): Source[] {
 export function visibleSources(sources: Sources): Source[] {
 	const shown = sourceList(sources).filter((source) => source.hidden !== true);
 	const ready = shown.filter((source) => source.status !== 'loading');
+	// Keep receiving live updates, but use the log's clock and robot mode until the first live sample.
+	if (ready.length > 1 && ready[0]?.type === 'live' && ready[0].waitingForData === true) {
+		return [...ready.slice(1), ready[0]];
+	}
 	if (ready.length > 0) {
 		return ready;
 	}

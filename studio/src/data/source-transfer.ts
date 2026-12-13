@@ -82,9 +82,10 @@ export function adoptLive({ live, data: transfer }: { live: LiveSource; data: Da
 	data.trimHistory();
 	data.publish();
 	sourceState.liveData = data;
-	setLiveLineUp('enable');
+	const waitingForData = data.timeRange === undefined;
+	setLiveLineUp(waitingForData ? 'data' : 'enable');
 	const status = live.status === 'disconnected' ? 'disconnected' : 'reconnecting';
-	updateSources({ live: { ...live, status } });
+	updateSources({ live: { ...live, status, waitingForData } });
 	lineUpWithLatestEnable(false);
 	return true;
 }
