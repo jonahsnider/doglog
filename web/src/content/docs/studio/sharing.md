@@ -1,6 +1,9 @@
 ---
 title: Share a dashboard with your team
 description: Edit Studio dashboards together over the robot network or through DogLog Cloud, and share the underlying logs separately.
+sidebar:
+  label: Sharing dashboards
+  order: 3
 ---
 
 To share during practice, connect everyone to the same robot. To keep working away from the robot, share through DogLog Cloud. Send the log separately if you want everyone to review the same match.

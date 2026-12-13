@@ -1,6 +1,9 @@
 ---
 title: Tune a mechanism with live data
 description: Connect Studio to a robot or simulator, tune values over NetworkTables, and save a live session.
+sidebar:
+  label: Live data and tuning
+  order: 2
 ---
 
 Before you start, publish the target and measured values over NetworkTables. Make the setting you want to change [tunable](/reference/tunable-values). For example, to tune an elevator controller, publish its target height, measured height, and proportional gain.
