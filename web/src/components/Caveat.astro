@@ -1,0 +1,78 @@
+---
+interface Props {
+	note: string;
+}
+const { note } = Astro.props;
+const id = 'caveat-' + crypto.randomUUID();
+---
+
+<button
+	type="button"
+	aria-label="Support details"
+	aria-describedby={id}
+	{...{ interestfor: id }}
+	popovertarget={id}
+	popovertargetaction="show"
+>
+	<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+		<circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5" />
+		<circle cx="10" cy="6.5" r="1.1" fill="currentColor" />
+		<path d="M10 10v4" stroke="currentColor" stroke-linecap="round" stroke-width="2" />
+	</svg>
+</button>
+<span id={id} role="tooltip" popover="hint">
+	{note}
+</span>
+
+<script>
+	document.addEventListener('focusin', ({ target }) => {
+		if (target instanceof HTMLButtonElement && target.matches('table button[interestfor]:focus-visible')) {
+			target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		}
+	});
+
+	if (!('interestForElement' in HTMLButtonElement.prototype)) {
+		await import('interestfor');
+	}
+</script>
+
+<style>
+	button {
+		display: inline-grid;
+		place-items: center;
+		vertical-align: middle;
+		width: 2rem;
+		height: 2rem;
+		color: var(--sl-color-text-accent);
+		background: transparent;
+		border: 0;
+		border-radius: 50%;
+		cursor: pointer;
+	}
+	button:hover,
+	button:focus-visible,
+	button:has(+ :popover-open) {
+		background: var(--sl-color-accent-low);
+	}
+	[popover] {
+		margin: auto;
+		width: min(16rem, 90vw);
+		padding: 0.65rem 0.875rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.6rem;
+		background: var(--sl-color-bg-nav);
+		color: var(--sl-color-white);
+		text-align: start;
+		font-size: var(--sl-text-sm);
+		line-height: 1.5;
+		box-shadow: 0 0.25rem 1rem #0003;
+	}
+	@supports (position-area: top) {
+		[popover] {
+			inset: auto;
+			margin: 0 0.5rem;
+			position-area: top;
+			position-try-fallbacks: flip-block;
+		}
+	}
+</style>

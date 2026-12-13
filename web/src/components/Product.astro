@@ -1,0 +1,100 @@
+---
+import studioLogo from '../../../studio/public/logo.svg?url';
+import dashboard from '../../../studio/public/screenshots/tablet-1-overview.webp';
+
+interface Props {
+	title: 'DogLog' | 'DogLog Studio';
+	subtitle: string;
+}
+const { title, subtitle } = Astro.props;
+const isStudio = title === 'DogLog Studio';
+---
+
+<section class="not-content" id={isStudio ? 'studio' : undefined}>
+	<header>
+		<img src={isStudio ? studioLogo : '/logo.svg'} alt="" width="50" height="50" />
+		<div>
+			<h2>{title}</h2>
+			<p class="subtitle">{subtitle}</p>
+		</div>
+	</header>
+	<slot />
+	{isStudio && (
+		<img
+			class="dashboard"
+			src={dashboard.src}
+			width={dashboard.width}
+			height={dashboard.height}
+			alt="Studio dashboard showing the robot's path on the field, shooter speed graph, and 3D robot model."
+		/>
+	)}
+</section>
+<style>
+	:global(.hero)::before {
+		content: '';
+		position: absolute;
+		inset: 0 0 auto;
+		height: 100vh;
+		z-index: -1;
+		background-image:
+			linear-gradient(var(--sl-color-text-accent) 1px, transparent 1px),
+			linear-gradient(90deg, var(--sl-color-text-accent) 1px, transparent 1px);
+		background-size: 3rem 3rem;
+		background-position: center top;
+		opacity: 0.1;
+		mask-image: linear-gradient(black 20%, transparent);
+	}
+	:global(.hero) {
+		padding-block: clamp(1rem, 3vw, 2.25rem);
+	}
+	:global(.hero h1) {
+		font-size: clamp(3rem, 1.5rem + 5vw, 6rem);
+		font-weight: 800;
+		letter-spacing: -0.04em;
+		line-height: 1;
+	}
+	:global(.hero > img) {
+		width: clamp(8rem, 20vw, 15rem);
+	}
+	section {
+		display: grid;
+		grid-row: span 4;
+		grid-template-rows: subgrid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1.25rem;
+		padding: clamp(1.25rem, 2.5vw, 2rem);
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 1rem;
+		background: var(--sl-color-bg-nav);
+	}
+	header {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+	h2 {
+		font-size: clamp(1.5rem, 1rem + 1.3vw, 2rem);
+		color: var(--sl-color-white);
+		line-height: var(--sl-line-height-headings);
+		font-weight: 750;
+		letter-spacing: -0.025em;
+	}
+	.subtitle {
+		color: var(--sl-color-text-accent);
+		font-weight: 600;
+	}
+	section > :global(p) {
+		text-wrap: pretty;
+	}
+	section > :global(p:nth-of-type(2)) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.dashboard {
+		width: 100%;
+		height: auto;
+		border-radius: 0.5rem;
+	}
+</style>

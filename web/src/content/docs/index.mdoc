@@ -1,63 +1,35 @@
 ---
 title: Home
-description: Simpler logging for FRC
+description: Log data from your Java robot code with DogLog. Replay matches and analyze logs in DogLog Studio.
 template: splash
 hero:
   title: DogLog
-  tagline: Simpler logging for FRC
+  tagline: Simple, powerful logging for FRC
   image:
     file: ../../../public/logo.svg
-  actions:
-    - text: Get started
-      link: /getting-started/installation
-      icon: right-arrow
-      variant: primary
-    - text: Javadoc
-      link: https://javadoc.doglog.dev
-      icon: external
-      variant: minimal
 ---
 
-{% cardgrid stagger=true %}
-{% card title="Get started in seconds" icon="puzzle" %}
-Add the vendordep and start logging, no configuration or setup boilerplate needed
-{% /card %}
+{% cardgrid %}
+{% product title="DogLog" subtitle="For robot code" %}
+Add the vendordep and start logging with 0 lines of config or setup boilerplate needed. Built on top of WPILib Telemetry and NetworkTables APIs.
 
-{% card title="Performance where it counts" icon="rocket" %}
-DogLog was designed for fast logging, powered by WPILib's highly optimized `Telemetry` API
-{% /card %}
+{% linkbutton href="/getting-started/installation" icon="right-arrow" %}Install DogLog{% /linkbutton %}
+{% linkbutton href="https://javadoc.doglog.dev" icon="external" variant="minimal" %}Javadoc{% /linkbutton %}
 
-{% card title="Configurable to the core" icon="setting" %}
-Customize practically all logger behavior with a simple, yet powerful, configuration API
-{% /card %}
-
-{% card title="Log with confidence" icon="approve-check-circle" %}
-DogLog was created to address the lack of a safe and fault-tolerant logging solution for FRC, without sacrificing
-developer experience
-{% /card %}
-{% /cardgrid %}
-
-## Example usage
-
-```java
-// Import
+```java {% meta="wrap" title="Shooter.java" %}
 import dev.doglog.DogLog;
-import dev.doglog.DogLogOptions;
 
-// Configure (optional)
-DogLog.setOptions(new DogLogOptions().withCaptureDs(true));
-
-// Log
-DogLog.log("Arm/Position", motor.getPosition().getValue());
+@Override
+public void periodic() {
+  DogLog.log("Shooter/Target", targetRpm);
+  DogLog.log("Shooter/Speed", getRpm());
+}
 ```
+{% /product %}
 
-## Quick start
+{% product title="DogLog Studio" subtitle="For log analysis" %}
+Review match logs, debug practice sessions, and tune mechanisms collaboratively through DogLog Studio.
 
-Jump straight in and try DogLog for yourself.
-Add to your project now via the WPILib VS Code extension, or manually with the vendordep URL:
-
-```text
-https://doglog.dev/vendordep.json
-```
-
-DogLog makes it easy to log data to WPILOGs and/or NetworkTables, enabling quicker development at home and smoother debugging at competitions.
+{% linkbutton href="https://doglog.studio" icon="external" %}Open Studio{% /linkbutton %} {% downloads %}Download{% icon name="down-caret" size="1.5rem" /%}{% /downloads %}
+{% /product %}
+{% /cardgrid %}

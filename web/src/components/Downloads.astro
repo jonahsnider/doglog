@@ -1,0 +1,66 @@
+---
+import { downloads, downloadsUrl } from '../../../studio/src/desktop/downloads';
+---
+
+<button popovertarget="studio-downloads">
+	<slot />
+</button>
+<span id="studio-downloads" popover="auto" role="group" aria-label="Download DogLog Studio for desktop">
+	{downloads.map(({ file, label }) => (
+		<a href={downloadsUrl + file}>{label}</a>
+	))}
+</span>
+
+<style>
+	button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5em;
+		background: transparent;
+		color: var(--sl-color-white);
+		border: 1px solid transparent;
+		outline-offset: 0.25rem;
+		font-size: var(--sl-text-sm);
+		line-height: 1.1875;
+		padding: 0.4375rem 0;
+		cursor: pointer;
+	}
+	@media (min-width: 50rem) {
+		button {
+			font-size: var(--sl-text-base);
+			padding: 0.9375rem 0;
+		}
+	}
+	[popover] {
+		margin: auto;
+		padding: 0.375rem;
+		border-radius: 0.75rem;
+		border: 1px solid var(--sl-color-gray-5);
+		background: var(--sl-color-bg);
+		box-shadow: 0 0.5rem 2rem #0003;
+	}
+	@supports (position-area: bottom) {
+		[popover] {
+			inset: auto;
+			position-area: bottom;
+			position-try-fallbacks: flip-block;
+			margin: 0.5rem;
+		}
+	}
+	a {
+		display: block;
+		padding: 0.5rem 0.875rem;
+		color: var(--sl-color-white);
+		border-radius: 0.375rem;
+		text-decoration: none;
+	}
+	button:hover,
+	button:has(+ :popover-open) {
+		color: var(--sl-color-text-accent);
+	}
+	a:hover,
+	a:focus-visible {
+		background: var(--sl-color-accent-low);
+		color: var(--sl-color-text-accent);
+	}
+</style>

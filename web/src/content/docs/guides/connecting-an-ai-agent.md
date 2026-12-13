@@ -1,15 +1,6 @@
 ---
 title: Connecting an AI agent
 description: Let an AI agent build dashboards in DogLog Studio or work with your team in DogLog Cloud.
-# Unlisted until Studio launches: not in the sidebar, site search, or search engines
-sidebar:
-  hidden: true
-pagefind: false
-head:
-  - tag: meta
-    attrs:
-      name: robots
-      content: noindex
 ---
 
 This guide shows you how to connect an AI agent to DogLog Studio or DogLog Cloud. For the commands each connection offers, see [AI agent commands](/reference/ai-agent-commands).

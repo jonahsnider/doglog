@@ -844,6 +844,9 @@ importers:
       astro:
         specifier: 7.5.1
         version: 7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1)
+      interestfor:
+        specifier: 1.0.14
+        version: 1.0.14
       sharp:
         specifier: ^0.35.0
         version: 0.35.6(@types/node@24.13.3)
@@ -9223,6 +9226,9 @@ packages:
   inquirer@8.2.7:
     resolution: {integrity: sha512-UjOaSel/iddGZJ5xP/Eixh6dY1XghiBw4XK13rCCIJcJfyhhoul/7KhLLUGtebEj6GDYM6Vnx/mVsjx2L/mFIA==}
     engines: {node: '>=12.0.0'}
+
+  interestfor@1.0.14:
+    resolution: {integrity: sha512-EVSz6IH9dmbicI+wt51ve5Sylq3aKAFF2ex8c1uM+2J6jf4L4PqWNNcCDu2IogZy1makQWZx/f6kY455JpmxTQ==}
 
   internal-slot@1.1.0:
     resolution: {integrity: sha512-4gd7VpWNQNB4UKKCFFVcp1AVv+FMOgs9NKzjHKusc8jTMhd5eL1NqQqOpE0KzMds804/yHlglp3uxgluOqAPLw==}
@@ -20686,6 +20692,8 @@ snapshots:
       wrap-ansi: 6.2.0
     transitivePeerDependencies:
       - '@types/node'
+
+  interestfor@1.0.14: {}
 
   internal-slot@1.1.0:
     dependencies:

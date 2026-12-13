@@ -1,6 +1,7 @@
 (?i)bootable
 iCloud
 LEDs?
+Systemcore
 vendordeps?
 WPILib(?:'s)?
 WPILOGs?

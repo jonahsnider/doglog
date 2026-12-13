@@ -1,50 +1,36 @@
 # DogLog
 
-![DogLog banner](./banner.png)
+![DogLog and DogLog Studio](./banner.png)
 
-DogLog is a logging library for FRC teams, created for use on [Team 581](https://github.com/team581).
+Log data from your robot with DogLog and review it in DogLog Studio. [Team 581](https://github.com/team581) builds both tools for FRC teams. You can use either one independently.
 
-See [**the documentation site**](https://doglog.dev) for more information.
+| Tool              | What it does                                                                                           | Get started                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| **DogLog**        | Record sensor readings, setpoints, and robot state from Java using WPILib Telemetry and NetworkTables. | [Install the library](https://doglog.dev/getting-started/installation) · [Javadoc](https://javadoc.doglog.dev) |
+| **DogLog Studio** | Review match logs, graph live data, tune mechanisms, and share dashboards with your team.              | [Open Studio](https://doglog.studio) · [Desktop downloads](https://doglog.dev/#studio)                         |
 
-## Installation
+## DogLog for robot code
 
-**Please see the [installation guide](https://doglog.dev/getting-started/installation/) for more information.**
-
-### Installing via WPILib VS Code extension
-
-DogLog is available to install through the WPILib VS Code extension.
-
-### Vendordep URL
+In the WPILib VS Code extension, install DogLog from this vendor dependency URL.
 
 ```text
 https://doglog.dev/vendordep.json
 ```
 
-## Usage
-
-**Please see the [usage guide](https://doglog.dev/getting-started/usage/) for more information.**
-
-First, import the library from the dev.doglog namespace:
+Import `dev.doglog.DogLog` and log values from a periodic method. For example, record the speed you asked for alongside the speed you measured.
 
 ```java
-import dev.doglog.DogLog;
+DogLog.log("Shooter/Target", targetRpm, "rpm");
+DogLog.log("Shooter/Speed", measuredRpm, "rpm");
 ```
 
-And then you can use Doglog.log() to log values like so:
+No logger setup is required. See the [usage guide](https://doglog.dev/getting-started/usage) for units and configuration, or [tunable values](https://doglog.dev/reference/tunable-values) to change settings without redeploying.
 
-```java
-DogLog.log("Arm/Position", motor.getPosition().getValue());
-```
+## DogLog Studio
 
-You can include these log statements in your periodic methods, or anywhere else you want to log data.
+Studio opens WPILOG files from any WPILib project. Graph `Shooter/Target` and `Shooter/Speed` together to see how long the shooter takes to reach its target speed.
 
-## Project goals
-
-- Get started in seconds
-  - Add the vendordep and start logging, no configuration or setup boilerplate needed
-- Performance where it counts
-  - DogLog was designed for fast logging, powered by WPILib's highly optimized `Telemetry` API
-- Configurable to the core
-  - Customize practically all logger behavior with a simple, yet powerful, configuration API
-- Log with confidence
-  - DogLog was created to address the lack of a safe and fault-tolerant logging solution for FRC, without sacrificing developer experience
+- [Review a sample match](https://doglog.dev/studio/getting-started) without a robot or an account.
+- [Connect live and tune a mechanism](https://doglog.dev/studio/live).
+- [Share a dashboard](https://doglog.dev/studio/sharing) while each teammate reviews a different run.
+- [Compare Studio with AdvantageScope, AdvantageScope Lite, and AdvantageTune](https://doglog.dev/studio/comparison).

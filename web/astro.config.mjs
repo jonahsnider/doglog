@@ -48,6 +48,18 @@ export default defineConfig({
 						},
 					],
 				},
+				{
+					label: 'DogLog Studio',
+					items: [
+						{ slug: 'studio/getting-started', label: 'Getting started' },
+						{ slug: 'studio/live', label: 'Live data and tuning' },
+						{ slug: 'studio/sharing', label: 'Sharing dashboards' },
+						{ slug: 'studio/comparison', label: 'Feature comparison' },
+						{ slug: 'studio/http-api', label: 'Cloud HTTP API' },
+						{ slug: 'studio/privacy', label: 'Privacy policy' },
+						{ slug: 'studio/delete-cloud-account', label: 'Delete your Cloud account' },
+					],
+				},
 			],
 			components: {
 				Head: './src/components/PwaHead.astro',

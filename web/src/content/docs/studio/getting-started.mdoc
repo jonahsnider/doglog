@@ -1,0 +1,33 @@
+---
+title: Get started with DogLog Studio
+description: Graph the arm angle in a sample FRC match and find where the robot was when the arm reached its lowest angle.
+---
+
+Where was the robot when its arm reached its lowest angle? In this tutorial, you'll build a dashboard to answer that question using a match log from Team 581. All you need is a computer with a browser.
+
+## Graph the arm angle
+
+1. [Open the sample match in Studio](https://doglog.studio/open?url=https%3A%2F%2Fdoglog.dev%2Fdemo%2FFRC_20250727_235138__E14.wpilogxz). Wait for the log to appear under **Sources**.
+2. Choose **New dashboard** in the sidebar. You'll see an empty dashboard with an entry browser on the right.
+3. Search for `Arm/Angle` and double-click `/Robot/Arm/Angle`. A graph appears with the arm angle over time.
+4. Search for `LowestAngle` and drag `/Robot/Arm/LowestAngle` onto the graph. This line tracks the lowest reading so far.
+
+Notice where the lines overlap. Each time the arm reaches a new low, both lines move together. When the arm rises, only the current angle rises with it.
+
+## Find the lowest reading
+
+1. Scroll over the deepest dip near the end of the graph to zoom in.
+2. Drag across the downward slope. The graph shows how long the movement took and how much the angle changed.
+3. Press **Escape** to clear the selection. Click the bottom of the dip to move the time cursor there.
+
+Both readings should be about **-132.8**. Leave the cursor there while you add the field view.
+
+## Locate the robot
+
+1. Search for `EstimatedPose` and double-click `/Robot/Localization/EstimatedPose`. A field view appears alongside the graph.
+2. Look for the robot near the edge of the field. At the lowest arm angle, its estimated position was **x = 10.29 m, y = 0.47 m**.
+3. Drag the timeline at the bottom of the window back toward the start of the match. Watch the robot move as the graph cursor follows the same instant.
+
+You now have a dashboard that shows both the arm movement and the robot's location. Try finding where the robot was the first time the arm moved.
+
+Next, [share your dashboard](/studio/sharing) or [connect to a robot](/studio/live).

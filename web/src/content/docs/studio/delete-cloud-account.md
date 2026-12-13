@@ -1,13 +1,6 @@
 ---
 title: How to delete your DogLog Cloud account
 description: Permanently delete your DogLog Studio Cloud account and its data.
-# Unlisted until Studio launches: not in the sidebar, site search, or search engines
-pagefind: false
-head:
-  - tag: meta
-    attrs:
-      name: robots
-      content: noindex
 ---
 
 This guide shows you how to permanently delete your DogLog Cloud account.
