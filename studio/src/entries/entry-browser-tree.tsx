@@ -21,6 +21,7 @@ import { searchFocusStore } from '@/entries/editing';
 import { EntryRows } from '@/entries/entry-browser-rows';
 import { PartialEntriesContext, useMergedEntries } from '@/entries/entry-sources';
 import { HiddenSection } from '@/entries/hidden-section';
+import { RecentSources } from '@/entries/recent-sources';
 import { useSearchExpansion } from '@/entries/search-expansion';
 import { entryPlacementsStore, moveToSection } from '@/entries/sections';
 import {
@@ -212,6 +213,7 @@ export function EntryTree({ edited }: { edited: EditedWidget | undefined }) {
 								<div {...stylex.props(styles.sourceActions)}>
 									<Button label="Open log" icon={<FileIcon />} size="sm" width="100%" onClick={chooseLog} />
 									<Button label="Connect" icon={<RadioTowerIcon />} size="sm" width="100%" onClick={startConnect} />
+									<RecentSources />
 								</div>
 							)}
 						</div>

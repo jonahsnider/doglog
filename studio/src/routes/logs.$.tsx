@@ -108,7 +108,7 @@ function OpenLogLink({ target }: { target: string }) {
 			return;
 		}
 		opened.current = true;
-		openRun(found.run);
+		void openRun(found.run);
 		void navigate({ to: '/', replace: true });
 	}, [found, navigate]);
 

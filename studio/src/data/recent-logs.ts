@@ -57,10 +57,10 @@ interface RecentLogHandle {
 }
 
 /** The logs the web app opened most recently, newest first */
-const recentLogHandlesStore = createAtom<readonly RecentLogHandle[]>([]);
+const recentLogHandlesStore = createAtom<readonly RecentLogHandle[] | undefined>(supportsFileHandles ? undefined : []);
 
 async function loadRecentLogHandles(): Promise<void> {
-	recentLogHandlesStore.set((await get<RecentLogHandle[]>(handlesKey)) ?? []);
+	recentLogHandlesStore.set((await get<RecentLogHandle[]>(handlesKey).catch(() => undefined)) ?? []);
 }
 
 if (supportsFileHandles) {
@@ -69,7 +69,7 @@ if (supportsFileHandles) {
 	window.addEventListener('focus', () => void loadRecentLogHandles());
 }
 
-export function useRecentLogHandles(): readonly RecentLogHandle[] {
+export function useRecentLogHandles(): readonly RecentLogHandle[] | undefined {
 	return useSelector(recentLogHandlesStore);
 }
 

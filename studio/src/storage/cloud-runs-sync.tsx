@@ -13,6 +13,7 @@ import { createStorage } from '@/storage/client';
 import {
 	type CloudRuns,
 	cachedCloudRuns,
+	loadingCloudRuns,
 	type SyncPosition,
 	type SyncedRuns,
 	cloudRunsStore,
@@ -251,7 +252,6 @@ async function syncRuns(
 	signal: AbortSignal,
 	onCaughtUp: () => void,
 ): Promise<void> {
-	await cachedCloudRuns;
 	const cached = cloudRunsStore.get();
 	const recent = cached?.teamId === teamId && Date.now() - cached.syncedAt < staleAfter ? cached : undefined;
 	const position = recent ? await catchUpChanges(convex, recent, signal) : await syncRecent(convex, teamId, signal);
@@ -284,9 +284,24 @@ export function CloudRunsSync({ teamId }: { teamId: string }) {
 
 	useEffect(() => {
 		const controller = new AbortController();
-		void syncRuns(convex, teamId, controller.signal, () => setCaughtUp(true));
+		const load = async () => {
+			await cachedCloudRuns;
+			if (controller.signal.aborted) {
+				return;
+			}
+			loadingCloudRuns.set(true);
+			try {
+				await syncRuns(convex, teamId, controller.signal, () => setCaughtUp(true));
+			} finally {
+				if (!controller.signal.aborted) {
+					loadingCloudRuns.set(false);
+				}
+			}
+		};
+		void load();
 		return () => {
 			controller.abort();
+			loadingCloudRuns.set(false);
 			setCaughtUp(false);
 		};
 	}, [convex, teamId]);

@@ -128,7 +128,7 @@ async function downloadLogs(run: Run, downloads: readonly Download[], storage: S
  * loading. Logs on this computer open from the sync folder, the rest download from storage, see `downloadLogs()`. Logs
  * missing from storage are named instead.
  */
-export function openRun(run: Run, logs: readonly RunLog[] = defaultRunLogs(run)): void {
+export async function openRun(run: Run, logs: readonly RunLog[] = defaultRunLogs(run)): Promise<void> {
 	const team = teamStorageStore.get();
 	const storage = team ? createStorage(team.connection) : undefined;
 	openedRunsStore.set((opened) => new Map([...opened, ...run.logs.map((log) => [log.name, run] as const)]));
@@ -140,11 +140,12 @@ export function openRun(run: Run, logs: readonly RunLog[] = defaultRunLogs(run))
 			description: missing.map((log) => log.name).join(', '),
 		});
 	}
+	const opening: Promise<unknown>[] = [];
 	const downloads: Download[] = [];
 	for (const log of logs) {
 		if (log.path !== undefined) {
 			// Adds the log before it's read
-			void openLogPath(log.path);
+			opening.push(openLogPath(log.path));
 		} else if (storage && log.stored !== undefined && log.missing !== true) {
 			const pending = openPendingLog(log.name);
 			if (pending) {
@@ -153,6 +154,7 @@ export function openRun(run: Run, logs: readonly RunLog[] = defaultRunLogs(run))
 		}
 	}
 	if (storage && downloads.length > 0) {
-		void downloadLogs(run, downloads, storage);
+		opening.push(downloadLogs(run, downloads, storage));
 	}
+	await Promise.all(opening);
 }

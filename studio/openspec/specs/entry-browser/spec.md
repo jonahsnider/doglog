@@ -59,6 +59,37 @@ The entry browser SHALL group all visible entries by path and show each entry's 
 - **GIVEN** no source is open
 - **THEN** the entry browser says there's no data source, with buttons to open a log and to connect
 
+### Requirement: Recent sources
+
+While no source is visible, the desktop and mobile entry browser SHALL show up to five recently opened files and five recent runs below Open log and Connect. Recently opened MUST use the command palette's labels, order and reopening behavior. Recent runs MUST use the Logs tab's merged local and Cloud runs with logs, independent of filters, newest first with undated runs last.
+
+#### Scenario: Choose a recent run
+
+- **GIVEN** six runs with logs and a newer video-only run
+- **THEN** Recent runs shows the five newest runs with logs, even if a file also appears in Recently opened
+- **AND** each row shows its match icon and name with local date and time, or the time with the date below it outside a match
+- **AND** an undated run without a match uses its first log's filename
+- **AND** See all opens Logs and only appears when more than five runs qualify
+
+#### Scenario: Initial load and refresh
+
+- **WHEN** a supported section first loads
+- **THEN** skeleton rows reserve space, and existing rows stay visible during subsequent refreshes
+- **AND** unsupported, empty or failed sections leave no heading or message
+
+#### Scenario: Open from the entry browser
+
+- **WHEN** the user chooses a file or run
+- **THEN** it opens in the current workspace, with the same run selection, Alt/Option-click, download progress and error feedback as Logs
+- **AND** while the row is still visible and opening, a spinner replaces its icon and only that row is disabled
+- **AND** the entry tree replaces the lists when a source becomes visible
+
+#### Scenario: Unreachable storage
+
+- **GIVEN** the app cannot reach the team's storage
+- **THEN** runs with local copies of any default logs still open those copies
+- **AND** unavailable runs stay visible but cannot open, with a tooltip explaining why and a toast on tap
+
 ### Requirement: Entries from several sources
 
 When several sources are visible, the entry browser SHALL list an entry once if any visible source has it, and MUST show its type and value at the cursor from the top visible source that has it. An entry that only some visible sources have MUST say which ones, ex. with a tooltip on a marker after its name. Entries with the same name but different types in different sources MUST be listed once with the type from the top source that has it.

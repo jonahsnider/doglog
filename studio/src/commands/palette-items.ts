@@ -146,7 +146,7 @@ export function recentLogItems(
 			keywords: [path],
 			run: () => void openLogPath(path),
 		})),
-		...handles.map((recent): PaletteItem => ({
+		...(handles ?? []).map((recent): PaletteItem => ({
 			id: `recent:${recent.id}`,
 			label: recent.handle.name,
 			icon: FileIcon,

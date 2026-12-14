@@ -156,6 +156,15 @@ export function mergeRuns(local: readonly Run[], stored: readonly Run[]): Run[] 
 export const openableLogs = (run: Run) =>
 	run.logs.filter((log) => log.missing !== true && (log.path !== undefined || log.stored !== undefined));
 
+/** A recent run can still open local copies while storage is offline, even ones marked missing in storage. */
+export function recentRunLogs(run: Run, { reachable, all = false }: { reachable: boolean; all?: boolean }): RunLog[] {
+	if (reachable) {
+		return all ? openableLogs(run) : defaultRunLogs(run);
+	}
+	const logs = all ? run.logs : defaultRunLogs(run);
+	return logs.filter((log) => log.path !== undefined);
+}
+
 /** What the apps call where synced logs are, ex. `Save to this computer` */
 export const thisDevice = STUDIO_IOS ? 'this device' : 'this computer';
 

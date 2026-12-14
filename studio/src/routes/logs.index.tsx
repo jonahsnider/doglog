@@ -11,9 +11,9 @@ import FolderOpenIcon from 'lucide-react/icons/folder-open';
 import FolderSyncIcon from 'lucide-react/icons/folder-sync';
 import MonitorDownIcon from 'lucide-react/icons/monitor-down';
 import PlayIcon from 'lucide-react/icons/play';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { DownloadSettingsDrawer } from '@/sync/download-settings-drawer';
-import type { BoardLog } from '@/sync/sync-board';
+import { useSyncedRuns } from '@/sync/synced-runs';
 import { SyncRow } from '@/sync/sync-row';
 import { RobotRow } from '@/sync/sync-status';
 import { NeedsSecret } from '@/cloud/add-device';
@@ -29,9 +29,8 @@ import { openRun } from '@/storage/open-run';
 import { RunsSection, type RunsView, UploadButton } from '@/storage/runs-section';
 import { useTeamStorage } from '@/storage/team-storage';
 import { UploadRow } from '@/storage/upload-row';
-import { type Run, type RunLog, groupRuns, runSquares } from '@/sync/runs';
-import { type SyncFolder, usePlannedLogs, useSyncFolder, useSyncStatus } from '@/sync/sync';
-import { updateSyncSettings, useSyncSettings } from '@/sync/sync-settings';
+import { type Run, type RunLog, runSquares } from '@/sync/runs';
+import { updateSyncSettings } from '@/sync/sync-settings';
 
 export const Route = createFileRoute('/logs/')({
 	// A folder to show in Files, from a link to a folder or a file that isn't a log
@@ -40,8 +39,6 @@ export const Route = createFileRoute('/logs/')({
 	}),
 	component: Logs,
 });
-
-const dayMs = 24 * 60 * 60 * 1000;
 
 const styles = stylex.create({
 	// Side by side when there's room, see the log-sync spec's Logs page header
@@ -121,7 +118,7 @@ function WebLogs() {
 					adding={adding}
 					onAdd={setAdding}
 					onOpen={async (run, logs) => {
-						openRun(run, logs);
+						void openRun(run, logs);
 						await navigate({ to: '/' });
 					}}
 				/>
@@ -130,21 +127,9 @@ function WebLogs() {
 	);
 }
 
-/** Runs of the logs in the sync folder, apart from logs that are still being copied and aren't ready to open */
-async function syncedRuns(folder: SyncFolder | undefined, unfinished: ReadonlySet<string>): Promise<Run[]> {
-	const logs = (folder?.logs ?? []).filter((log) => !unfinished.has(log.name));
-	return groupRuns(
-		await Promise.all(
-			logs.map(async (log) => ({ name: log.name, size: log.size, path: await join(folder!.path, log.dir, log.name) })),
-		),
-	);
-}
-
 function SyncOverview({ needsSecret }: { needsSecret: boolean }) {
-	const status = useSyncStatus();
-	const { enabled, days, demo } = useSyncSettings();
-	const planned = usePlannedLogs();
-	const folder = useSyncFolder();
+	const { status, folder, boardLogs, localRuns, enabled, demo } = useSyncedRuns();
+
 	const storage = useTeamStorage();
 	const reachable = useCanReachStorage();
 	const navigate = useNavigate();
@@ -152,50 +137,12 @@ function SyncOverview({ needsSecret }: { needsSecret: boolean }) {
 	const [view, setView] = useState<RunsView>(linkedFolder === undefined ? 'runs' : 'files');
 	const [adding, setAdding] = useState<AddFiles>();
 
-	const saved = new Map(folder?.logs.map((log) => [log.name, log.size]));
-	const since = planned.at - days * dayMs;
-	const boardLogs = planned.logs
-		.filter((log) => log.date >= since)
-		.map((log): BoardLog => {
-			const copying = status.type === 'syncing' && status.file === log.name;
-			const savedBytes = copying ? status.fileSaved : (saved.get(log.name) ?? 0);
-			let state: BoardLog['state'] = 'queued';
-			if (log.state === 'over-limit') {
-				state = 'over-limit';
-			} else if (copying) {
-				state = 'copying';
-			} else if (savedBytes >= log.size) {
-				state = 'synced';
-			}
-			// A log the robot is still writing can grow past the size it had when sync checked
-			return { name: log.name, date: log.date, size: Math.max(log.size, savedBytes), saved: savedBytes, state };
-		});
-	// Logs that are partly copied are in the folder, but aren't ready to open yet
-	const unfinishedKey = boardLogs
-		.filter((log) => log.state !== 'synced')
-		.map((log) => log.name)
-		.join('\n');
-	const [localRuns, setLocalRuns] = useState<Run[]>([]);
-	useEffect(() => {
-		let current = true;
-		const load = async () => {
-			const found = await syncedRuns(folder, new Set(unfinishedKey.split('\n')));
-			if (current) {
-				setLocalRuns(found);
-			}
-		};
-		void load();
-		return () => {
-			current = false;
-		};
-	}, [folder, unfinishedKey]);
-
 	const { squares, members } = runSquares(boardLogs);
 	const open = async (run: Run, logs?: readonly RunLog[]) => {
 		if (demo && run.logs.every((log) => log.stored === undefined)) {
 			return;
 		}
-		openRun(run, logs);
+		void openRun(run, logs);
 		await navigate({ to: '/' });
 	};
 	const openSquare = async (name: string) => {

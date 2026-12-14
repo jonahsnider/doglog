@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
 import type { CloudRuns, ListedFile, ListedRun } from './cloud-runs.ts';
-import { cloudRuns, isUploaded, mergeRuns, missingFiles } from './runs.ts';
+import { cloudRuns, isUploaded, mergeRuns, missingFiles, recentRunLogs } from './runs.ts';
 
 const q18 = 'WPILIB_20270313_231204_CAPH_Q18.wpilog';
 const q18Hoot = 'CAPH_Q18_rio_2027-03-13_23-12-04.hoot';
@@ -192,4 +192,29 @@ test("a smaller copy in storage doesn't count as uploaded", () => {
 	const [merged] = mergeRuns(local, stored);
 	expect(merged!.logs[0]).toMatchObject({ size: 100, stored: undefined });
 	expect(isUploaded(merged!)).toBe(false);
+});
+
+test('recent runs open local copies during an outage without adding unavailable downloads', () => {
+	const [match] = cloudRuns(
+		cloud(
+			[run('q18')],
+			[
+				file('robot', 'q18', { kind: 'log', path: q18, missing: true }),
+				file('other', 'q18', { kind: 'log', path: 'other.wpilog' }),
+				file('hoot', 'q18', { kind: 'log', path: q18Hoot }),
+			],
+		),
+		undefined,
+	);
+	const local = {
+		...match!,
+		logs: [
+			{ name: q18, path: `/logs/${q18}`, size: 1 },
+			{ name: q18Hoot, path: `/logs/${q18Hoot}`, size: 1 },
+		],
+	};
+	const [merged] = mergeRuns([local], [match!]);
+	expect(recentRunLogs(merged!, { reachable: false }).map((log) => log.name)).toEqual([q18]);
+	expect(recentRunLogs(merged!, { reachable: false, all: true }).map((log) => log.name)).toEqual([q18, q18Hoot]);
+	expect(recentRunLogs(match!, { reachable: false })).toEqual([]);
 });

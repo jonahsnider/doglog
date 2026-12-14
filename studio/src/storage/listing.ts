@@ -71,11 +71,11 @@ export function useCanReachStorage(): boolean {
 }
 
 /** The team's storage listing, `data` is `undefined` without storage or until it's listed */
-export function useListing() {
+export function useListing({ enabled = true } = {}) {
 	const storage = useTeamStorage();
 	return useQuery({
 		...listingQuery(storage?.connection ?? placeholder),
-		enabled: storage !== null && canReach(storage.connection),
+		enabled: enabled && storage !== null && canReach(storage.connection),
 	});
 }
 

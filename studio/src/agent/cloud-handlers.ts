@@ -126,7 +126,7 @@ export async function openCloudRun(runId: string): Promise<void> {
 		throw new AgentError('The run has no logs.');
 	}
 	const before = getSources().logs.length;
-	openRun(run);
+	void openRun(run);
 	if (getSources().logs.length === before) {
 		throw new AgentError("Studio couldn't open the run's logs, it showed the user why.");
 	}

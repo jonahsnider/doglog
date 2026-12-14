@@ -86,7 +86,7 @@ function OpenRunLink({ id }: { id: string }) {
 			return;
 		}
 		opened.current = true;
-		openRun(run);
+		void openRun(run);
 		void navigate({ to: '/', replace: true });
 	}, [navigate, run]);
 

@@ -7,7 +7,7 @@ export function useOpenRecentEntry(): MenuEntry {
 	const savedPaths = useRecentLogs();
 	// Only the desktop app can open paths, ignore any saved on the web
 	const paths = STUDIO_DESKTOP ? savedPaths : [];
-	const handles = useRecentLogHandles();
+	const handles = useRecentLogHandles() ?? [];
 	const labels = recentLogLabels(paths);
 	const empty = paths.length === 0 && handles.length === 0;
 	return {

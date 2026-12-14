@@ -38,6 +38,8 @@ async function loadCached(): Promise<void> {
 }
 /** Resolves once the copy kept on this device is loaded, a device that can't read it syncs without it */
 export const cachedCloudRuns = loadCached().catch(() => {});
+export const loadingCloudRuns = createAtom(true);
+void cachedCloudRuns.then(() => loadingCloudRuns.set(false));
 
 export function setCloudRuns(runs: SyncedRuns | undefined): void {
 	cloudRunsStore.set(runs);

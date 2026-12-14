@@ -22,7 +22,7 @@ const styles = stylex.create({
  * spec's other logs from a run
  */
 export function MoreRunLogs({ run, logs }: { run: Run; logs: readonly RunLog[] }) {
-	const open = (toOpen: readonly RunLog[]) => openRun(run, toOpen);
+	const open = (toOpen: readonly RunLog[]) => void openRun(run, toOpen);
 	const size = formatSize(logs.reduce((sum, log) => sum + log.size, 0));
 	const items: MenuEntry[] = [
 		...(logs.length > 1
