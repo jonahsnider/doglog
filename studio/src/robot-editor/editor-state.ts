@@ -1,3 +1,4 @@
+import { type DeviceRow, validateDevices } from './devices';
 // The Robot editor's robots while they're edited, with undo, and saving them to the project's config
 import { createAtom } from '@tanstack/store';
 import { type ParseError, parse } from 'jsonc-parser';
@@ -86,7 +87,7 @@ export async function openEditor(project: RobotProject): Promise<void> {
 	if (draft?.revision === 0) {
 		// A Cloud robot set up from a model, which saving creates, see `CloudDraft`
 		const key = createId();
-		const robot = { key, json: { name: project.name, model: draft.models[0]!.path } };
+		const robot = { key, json: { name: project.name, model: draft.models[0]?.path } };
 		sessionAtom.set({
 			project,
 			file: draft.file,
@@ -96,7 +97,7 @@ export async function openEditor(project: RobotProject): Promise<void> {
 			draft: [robot],
 			future: [],
 			robot: key,
-			orient: key,
+			orient: draft.models.length > 0 ? key : undefined,
 		});
 	} else {
 		const config = await readConfig(project);
@@ -148,7 +149,29 @@ function change(draft: readonly DraftRobot[]): void {
 export function editRobot(update: (robot: RobotJson) => RobotJson): void {
 	const session = sessionAtom.get()!;
 	const { key } = editedRobot(session);
-	change(session.draft.map((robot) => (robot.key === key ? { key, json: update(robot.json) } : robot)));
+	change(
+		session.draft.map((robot) => (robot.key === key ? { key, rows: robot.rows, json: update(robot.json) } : robot)),
+	);
+}
+
+export function editDevices(rows: readonly DeviceRow[], amend = false) {
+	const session = sessionAtom.get()!;
+	const robot = editedRobot(session);
+	const { devices } = validateDevices(rows);
+	const draft = session.draft.map((item) =>
+		item === robot ? { ...robot, rows, json: { ...robot.json, devices } } : item,
+	);
+	if (amend) {
+		sessionAtom.set({ ...session, draft });
+	} else {
+		change(draft);
+	}
+}
+
+export function invalidDevices(session: EditorSession | undefined) {
+	return (
+		session?.draft.some((robot) => robot.rows !== undefined && validateDevices(robot.rows).errors.size > 0) ?? false
+	);
 }
 
 export function selectRobot(key: string): void {
@@ -165,17 +188,19 @@ export function amendRobot(update: (robot: RobotJson) => RobotJson): void {
 	const { key } = editedRobot(session);
 	sessionAtom.set({
 		...session,
-		draft: session.draft.map((robot) => (robot.key === key ? { key, json: update(robot.json) } : robot)),
+		draft: session.draft.map((robot) =>
+			robot.key === key ? { key, rows: robot.rows, json: update(robot.json) } : robot,
+		),
 		orient: undefined,
 	});
 }
 
 /** Add a robot with a model, whose mount is guessed once the model loads */
-export function addRobot(name: string, model: string): void {
+export function addRobot(name: string, model?: string): void {
 	const key = createId();
 	change([...sessionAtom.get()!.draft, { key, json: { name, model } }]);
 	selectRobot(key);
-	sessionAtom.set({ ...sessionAtom.get()!, orient: key });
+	sessionAtom.set({ ...sessionAtom.get()!, orient: model === undefined ? undefined : key });
 }
 
 /** Pick another model for the edited robot, guessing its mount again once it loads */
@@ -221,7 +246,12 @@ export function redo(): void {
 }
 
 export function hasUnsavedChanges(session: EditorSession | undefined): boolean {
-	return session !== undefined && JSON.stringify(session.draft) !== JSON.stringify(session.saved);
+	return (
+		session !== undefined &&
+		(invalidDevices(session) ||
+			JSON.stringify(session.draft.map((robot) => robot.json)) !==
+				JSON.stringify(session.saved.map((robot) => robot.json)))
+	);
 }
 
 /**
@@ -230,6 +260,9 @@ export function hasUnsavedChanges(session: EditorSession | undefined): boolean {
  */
 export async function saveEditor(replace = false): Promise<boolean> {
 	const session = sessionAtom.get()!;
+	if (invalidDevices(session)) {
+		throw new Error('Fix device errors before saving');
+	}
 	const current = await readConfig(session.project);
 	if (!replace && current?.text !== session.text) {
 		return false;

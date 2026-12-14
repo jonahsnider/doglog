@@ -82,6 +82,7 @@
 		"@ui-sdk/react": "0.1.0-beta.25",
 		"convert": "8.2.1",
 		"convex": "1.51.2",
+		"csv-parse": "7.0.3",
 		"culori": "4.0.2",
 		"draco3d": "1.5.9",
 		"fraction.js": "5.3.4",

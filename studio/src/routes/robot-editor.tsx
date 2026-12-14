@@ -1,3 +1,4 @@
+import { DeviceProject } from '@/robot-editor/device-project';
 import { createFileRoute } from '@tanstack/react-router';
 import BoxIcon from 'lucide-react/icons/box';
 import MonitorIcon from 'lucide-react/icons/monitor';
@@ -12,7 +13,12 @@ import { type RobotProject, useRobotProject } from '@/three/robot-projects';
 
 export const Route = createFileRoute('/robot-editor')({
 	// `cloud` opens the team's Cloud project with the robot, even when an added project has one with its name
-	validateSearch: (search: Record<string, unknown>): { robot?: string; cloud?: true } => ({
+	validateSearch: (
+		search: Record<string, unknown>,
+	): { robot?: string; cloud?: true; devices?: boolean; target?: string; create?: true } => ({
+		devices: typeof search['devices'] === 'boolean' ? search['devices'] : undefined,
+		target: typeof search['target'] === 'string' ? search['target'] : undefined,
+		create: search['create'] === true ? true : undefined,
 		robot: typeof search['robot'] === 'string' ? search['robot'] : undefined,
 		cloud: search['cloud'] === true ? true : undefined,
 	}),
@@ -20,7 +26,7 @@ export const Route = createFileRoute('/robot-editor')({
 });
 
 function RobotEditorRoute() {
-	const { robot = '', cloud = false } = Route.useSearch();
+	const { robot = '', cloud = false, devices, target, create } = Route.useSearch();
 	const mobile = useMobileLayout();
 	const saved = useRobotProject(robot, cloud);
 	// A Cloud robot set up from a model isn't in Cloud until it's saved
@@ -52,8 +58,11 @@ function RobotEditorRoute() {
 			/>
 		);
 	}
+	if (!robot && devices === true) {
+		return <DeviceProject target={target} create={Boolean(create)} />;
+	}
 	if (kept !== undefined) {
-		return <RobotEditor key={kept.name} project={kept} />;
+		return <RobotEditor key={kept.name} project={kept} devices={devices} target={target} />;
 	}
 	if (project === null) {
 		return (

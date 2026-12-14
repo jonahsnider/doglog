@@ -10,7 +10,7 @@ import { shortcuts } from '@/commands/shortcuts';
 import { TextMorph } from '@/components/text-morph';
 import { TooltipLabel } from '@/components/tooltip-label';
 import { toastManager } from '@/components/toast';
-import { hasUnsavedChanges, saveEditor, sessionAtom } from '@/robot-editor/editor-state';
+import { invalidDevices, hasUnsavedChanges, saveEditor, sessionAtom } from '@/robot-editor/editor-state';
 
 /** Ask before leaving with unsaved changes, see "Save" in the spec */
 export function LeaveDialog() {
@@ -34,6 +34,7 @@ export function LeaveDialog() {
 
 export function SaveButton({ unsaved }: { unsaved: boolean }) {
 	const cloud = useSelector(sessionAtom, (session) => session?.project.cloud !== undefined);
+	const invalid = useSelector(sessionAtom, invalidDevices);
 	const [replacing, setReplacing] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const save = async (replace: boolean) => {
@@ -58,18 +59,22 @@ export function SaveButton({ unsaved }: { unsaved: boolean }) {
 		if (document.activeElement instanceof HTMLElement) {
 			document.activeElement.blur();
 		}
-		if (!saving && hasUnsavedChanges(sessionAtom.get())) {
+		if (!invalidDevices(sessionAtom.get()) && !saving && hasUnsavedChanges(sessionAtom.get())) {
 			void save(false);
 		}
 	});
 	return (
 		<>
-			<Tooltip content={<TooltipLabel label="Save" shortcut={shortcuts.save} />}>
+			<Tooltip
+				content={
+					invalid ? 'Fix errors in Devices before saving' : <TooltipLabel label="Save" shortcut={shortcuts.save} />
+				}
+			>
 				<Button
 					label={unsaved ? 'Save' : 'Saved'}
 					variant="primary"
 					size="sm"
-					isDisabled={!unsaved}
+					isDisabled={!unsaved || invalid}
 					isLoading={saving}
 					onClick={() => void save(false)}
 				>

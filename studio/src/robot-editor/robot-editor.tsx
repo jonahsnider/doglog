@@ -1,4 +1,4 @@
-// The Robot editor page: a project's robot's CAD, its nodes, and an inspector that writes its config
+import { Devices } from './devices-view';
 import { Button } from '@astryxdesign/core/Button';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { colorVars, radiusVars, shadowVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
@@ -11,7 +11,16 @@ import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state'
 import { claimsOf, type EditorModel } from '@/robot-editor/editor-model';
 import { useEditorModel, useMergedMeshes, useModelFiles } from '@/robot-editor/editor-meshes';
 import { Stage } from '@/robot-editor/editor-stage';
-import { amendRobot, closeEditor, editedRobot, openEditor, redo, sessionAtom, undo } from '@/robot-editor/editor-state';
+import {
+	type EditorSession,
+	amendRobot,
+	closeEditor,
+	editedRobot,
+	openEditor,
+	redo,
+	sessionAtom,
+	undo,
+} from '@/robot-editor/editor-state';
 import { EditorHeader } from '@/robot-editor/editor-header';
 import { editorHistory, editorHistoryChanged } from '@/robot-editor/history';
 import { Inspector } from '@/robot-editor/inspector';
@@ -148,14 +157,12 @@ function FlattenedBanner({ model }: { model: EditorModel | undefined }) {
 	);
 }
 
-export function RobotEditor({ project }: { project: RobotProject }) {
-	const { error, retry } = useEditorSession(project);
-	const session = useSelector(sessionAtom);
+function useRobotScene(project: RobotProject, session: EditorSession | undefined, showingDevices: boolean) {
 	const robot = session && editedRobot(session);
 	const parts = namedParts(robot?.json.parts);
 	// Parts with their own models aren't edited, see "Robots made from one model" in the spec
 	const split = parts.some((part) => part.model !== undefined);
-	const modelState = useEditorModel(project, split ? undefined : robot?.json.model);
+	const modelState = useEditorModel(project, split || showingDevices ? undefined : robot?.json.model);
 	const model = modelState?.status === 'loaded' ? modelState.model : undefined;
 	const claims = model && claimsOf(model, parts);
 	// The body's nodes are merged in group 0, each part's in its own from 1
@@ -164,16 +171,6 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 		claims?.owner.map((owner) => owner + 1),
 	);
 	const mount = transformMatrix(robot?.json.mount);
-	const [modelsRevision, setModelsRevision] = useState(0);
-	const models = useModelFiles(project, modelsRevision);
-	// The URL names the edited robot, so reloading opens it
-	const navigate = useNavigate();
-	const robotName = robot?.json.name;
-	useEffect(() => {
-		if (robotName !== undefined) {
-			void navigate({ to: '/robot-editor', search: (search) => ({ ...search, robot: robotName }), replace: true });
-		}
-	}, [navigate, robotName]);
 	// A robot whose model was just picked is placed by guessing once its model loads
 	const orient = session?.orient !== undefined && session.orient === robot?.key;
 	useEffect(() => {
@@ -183,6 +180,38 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 		}
 	}, [orient, model]);
 
+	return { split, modelState, model, claims, merged, mount };
+}
+
+export function RobotEditor({
+	project,
+	devices,
+	target,
+}: {
+	project: RobotProject;
+	devices: boolean | undefined;
+	target: string | undefined;
+}) {
+	const { error, retry } = useEditorSession(project);
+	const session = useSelector(sessionAtom);
+	const robot = session && editedRobot(session);
+	const showingDevices = devices ?? robot?.json.model === undefined;
+	const { split, modelState, model, claims, merged, mount } = useRobotScene(project, session, showingDevices);
+	const [modelsRevision, setModelsRevision] = useState(0);
+	const models = useModelFiles(project, modelsRevision);
+	// The URL names the edited robot, so reloading opens it
+	const navigate = useNavigate();
+	const robotName = robot?.json.name;
+	useEffect(() => {
+		if (robotName !== undefined) {
+			void navigate({
+				to: '/robot-editor',
+				search: (search) =>
+					search.robot === robotName ? search : { ...search, robot: robotName, devices: undefined, target: undefined },
+				replace: true,
+			});
+		}
+	}, [navigate, robotName]);
 	if (error !== undefined) {
 		return (
 			<PageEmptyState
@@ -212,11 +241,21 @@ export function RobotEditor({ project }: { project: RobotProject }) {
 				<EditorHeader
 					session={session}
 					robotKey={robot.key}
+					devices={showingDevices}
+					onDevices={(value) =>
+						void navigate({
+							to: '/robot-editor',
+							search: (search) => ({ ...search, devices: value, target: undefined }),
+							replace: true,
+						})
+					}
 					models={models}
 					onModelSaved={() => setModelsRevision((revision) => revision + 1)}
 					preparing={!split && merged.meshes !== undefined && !merged.pointable}
 				/>
-				{split ? (
+				{showingDevices ? (
+					<Devices key={robot.key} robot={robot} session={session} target={target} />
+				) : split ? (
 					<div {...stylex.props(styles.centered, styles.status)}>
 						This robot&apos;s parts have their own models. The editor only edits robots made from one model, with each
 						part picked from its nodes.

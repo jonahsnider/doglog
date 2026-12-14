@@ -184,7 +184,7 @@ Compressing a Cloud project's model SHALL ask first, then replace it in the stor
 
 ### Requirement: Make a Cloud robot from a model
 
-Settings SHALL offer "New Cloud robot" to members outside the phone layout, which uploads a `.glb` from the device and [sets up a robot from it](../widget-robot/spec.md#requirement-set-up-a-robot-from-cad) in the Robot editor. Saving MUST create the Cloud project; leaving without saving MUST remove the uploaded model. In browsers that can't add robot projects, dropping a `.glb` on the window MUST offer the same.
+Settings SHALL offer "New Cloud robot" to members outside the phone layout, which can start with a name alone or upload a `.glb` from the device and [set up a robot from it](../widget-robot/spec.md#requirement-set-up-a-robot-from-cad) in the Robot editor. Saving MUST create the Cloud project; leaving without saving MUST remove the uploaded model. In browsers that can't add robot projects, dropping a `.glb` on the window MUST offer the same.
 
 #### Scenario: Set up a robot in Safari
 

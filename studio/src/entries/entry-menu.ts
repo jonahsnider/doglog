@@ -1,3 +1,8 @@
+import { deviceTarget } from '@/data/device-names';
+import { isMobileLayout } from '@/lib/mobile-layout';
+import { getRobotProjects } from '@/three/robot-projects';
+import { embedded } from '@/embed/mode';
+import type { useNavigate } from '@tanstack/react-router';
 import { getFieldEntryParts } from '@/widgets/source-entries';
 import type { MenuAction, MenuEntry } from '@/components/app-context-menu';
 import { dropDashboardEntry } from '@/dashboards/entry-drop';
@@ -136,4 +141,22 @@ export function entryMenuItems(
 				]),
 		'separator',
 	];
+}
+
+export function deviceMenuItems(path: string, navigate: ReturnType<typeof useNavigate>): MenuEntry[] {
+	const target = !embedded && !isMobileLayout() && path.includes('/Phoenix6/') ? deviceTarget(path) : undefined;
+	const items: MenuEntry[] = [];
+	if (target) {
+		items.push({
+			label: 'Edit device name…',
+			onSelect: () => {
+				const projects = getRobotProjects();
+				const robot =
+					projects.length === 1 ? projects[0]?.name : projects.find((project) => project.name === target.robot)?.name;
+				const { bus, id, type } = target.device;
+				void navigate({ to: '/robot-editor', search: { robot, devices: true, target: `${bus}/${type}-${id}` } });
+			},
+		});
+	}
+	return items;
 }

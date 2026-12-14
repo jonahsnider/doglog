@@ -431,7 +431,7 @@ Studio SHALL rename the devices in a HOOT log, opened or embedded, with the name
 
 ### Requirement: Robot for HOOT device names
 
-Studio SHALL rename a HOOT log's devices with the names of the robot whose `devices` names the most of them on the same CAN bus, from every added robot project, without asking. When robots tie, the one added most recently MUST be used, and when no robot names any of them, nothing MUST be renamed.
+Studio SHALL rename a HOOT log's devices with the names of the robot whose `devices` names the most of them on the same CAN bus, from every added robot project, without asking. Each distinct matching device counts once. A bare ID MUST match only when a single model has that ID on the bus in that HOOT file, evaluated separately for each embedded file. When robots tie, the one added most recently MUST be used, and when no robot names any of them, nothing MUST be renamed.
 
 #### Scenario: Closest robot
 
@@ -1069,3 +1069,10 @@ The source list's Connect action SHALL show whether it would connect to the robo
 - **WHEN** the user opens the source list's header menu
 - **THEN** no permission prompt is shown
 - **AND** the Connect action reads "Connect"
+
+#### Scenario: One ID shared by two models
+
+- **GIVEN** a robot naming ID 1 on rio without a model
+- **WHEN** a recording contains two models at that address and another recording contains only one
+- **THEN** neither device in the first recording is renamed or counted toward the robot match
+- **AND** the device in the second recording counts once and gets its name if that robot wins

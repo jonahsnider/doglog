@@ -503,7 +503,7 @@ A robot config SHALL describe the robot's footprint including its bumpers in an 
 
 ### Requirement: Device names
 
-A robot config SHALL name the robot's CAN devices for HOOT logs in an optional `devices`, by CAN bus, then by model and ID as HOOT logs name them, with an ID from 0 to 62. A name MAY have `/` to group devices. Each of a robot's devices MUST have a different name, and a name MUST NOT be a group of another, ex. `Shooter` beside `Shooter/Left`.
+A robot config SHALL name the robot's CAN devices for HOOT logs in an optional `devices`, by CAN bus, then by ID from 0 to 62 or model and ID as HOOT logs name them. A bus MUST NOT mix a bare and model-qualified key for the same ID. A name MAY have `/` to group devices. Each of a robot's devices MUST have a different name, and a name MUST NOT be a group of another, ex. `Shooter` beside `Shooter/Left`.
 
 ```jsonc
 "devices": {

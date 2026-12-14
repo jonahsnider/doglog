@@ -1,3 +1,4 @@
+import type { DeviceRow } from './devices';
 // Writes the Robot editor's changes into a project's config text in place, keeping the comments and formatting of
 // everything it didn't change. Values it writes are formatted like Prettier formats JSON, so short ones fit on a line.
 import { applyEdits, type FormattingOptions, findNodeAtLocation, type JSONPath, modify, parseTree } from 'jsonc-parser';
@@ -6,7 +7,11 @@ import type * as PrettierStandalone from 'prettier/standalone';
 import type { RobotJson } from '@doglog/dashboards/three/project-schema';
 
 /** A robot being edited, by a key that stays the same while it's edited, ex. when it's renamed */
-export type DraftRobot = { readonly key: string; readonly json: RobotJson };
+export type DraftRobot = {
+	readonly key: string;
+	readonly json: RobotJson;
+	readonly rows?: readonly DeviceRow[] | undefined;
+};
 
 /** The file a project's config is in */
 export type ConfigFile = 'doglog.jsonc' | 'doglog.json';

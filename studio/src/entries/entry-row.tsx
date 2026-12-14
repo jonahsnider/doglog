@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 import { colorVars, focusVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -8,7 +9,7 @@ import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-
 import { SectionHeaderLabel } from '@/entries/section-header-label';
 import { GroupCheckbox, GroupMark, type RowCheck, TypeMark } from '@/entries/value-marks';
 import { EntryRowValue } from '@/entries/entry-value';
-import { entryMenuItems } from '@/entries/entry-menu';
+import { deviceMenuItems, entryMenuItems } from '@/entries/entry-menu';
 import { addDashboardWidget } from '@/dashboards/add-widget';
 import { DashboardIdContext } from '@/dashboards/panes';
 import type { EntryDragData, EntryDragItem, EntrySectionDropData } from '@/entries/drag';
@@ -109,6 +110,7 @@ export const EntryRowView = memo(function EntryRowView({
 	/** The row focused last, which holds the tree's tab stop */
 	focused: boolean;
 }) {
+	const navigate = useNavigate();
 	const dashboardId = use(DashboardIdContext);
 	const { item: node, level, section } = row;
 	const { entry, field } = node;
@@ -162,10 +164,10 @@ export const EntryRowView = memo(function EntryRowView({
 	}
 
 	const menuItems = (): MenuEntry[] => [
+		...deviceMenuItems(node.value, navigate),
 		...entryMenuItems(dashboardId, entry, field, add),
 		...sectionMenuItems(node.value, section),
 	];
-
 	return (
 		<AppContextMenu items={menuItems} label="Entry actions">
 			<TreeItem

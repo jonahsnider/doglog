@@ -1,10 +1,12 @@
 (?i)bootable
+CANcoder
 drivebase
 Esc
 [Gg]amepads?
 iCloud
 LEDs?
 Onshape
+rio
 Systemcore
 [Tt]eleop
 vendordeps?

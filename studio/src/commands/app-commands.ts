@@ -280,6 +280,22 @@ export const commands = {
 		page: true,
 		run: (router) => void router.navigate({ to: '/tuning' }),
 	},
+	deviceNames: {
+		label: 'Edit device names',
+		icon: ListTodoIcon,
+		keywords: ['CAN', 'Phoenix', 'HOOT', 'doglog.jsonc'],
+		canRun: () => desktop || !matchMedia(mobileLayoutQuery).matches,
+		run: (router) => {
+			const projects = getRobotProjects();
+			const robot =
+				router.state.location.pathname === '/robot-editor'
+					? router.state.location.search.robot
+					: projects.length === 1
+						? projects[0]?.name
+						: undefined;
+			void router.navigate({ to: '/robot-editor', search: (previous) => ({ ...previous, robot, devices: true }) });
+		},
+	},
 	robotEditor: {
 		label: 'Edit robot',
 		icon: BoxIcon,

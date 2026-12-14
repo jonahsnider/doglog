@@ -588,6 +588,9 @@ importers:
       convex:
         specifier: 1.51.2
         version: 1.51.2(react@19.3.1)
+      csv-parse:
+        specifier: 7.0.3
+        version: 7.0.3
       culori:
         specifier: 4.0.2
         version: 4.0.2
@@ -7956,6 +7959,9 @@ packages:
 
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
+
+  csv-parse@7.0.3:
+    resolution: {integrity: sha512-YFd3QM/yo17vH91L1IOZuvl09zM0zEEtdfTcOCKWcMdM++MNaQSyp09slXyFCLaPXvHstQFx/xC8myiFHSMUvw==}
 
   culori@4.0.2:
     resolution: {integrity: sha512-1+BhOB8ahCn4O0cep0Sh2l9KCOfOdY+BXJnKMHFFzDEouSr/el18QwXEMRlOj9UY5nCeA8UN3a/82rUWRBeyBw==}
@@ -19492,6 +19498,8 @@ snapshots:
   cssomnom@0.1.12: {}
 
   csstype@3.2.3: {}
+
+  csv-parse@7.0.3: {}
 
   culori@4.0.2: {}
 

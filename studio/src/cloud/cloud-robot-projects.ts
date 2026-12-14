@@ -96,13 +96,15 @@ export async function saveCloudConfig(opened: CloudProject, config: string): Pro
 	const latest = latestCloudProject(opened);
 	if (latest.revision === 0 && draft?.project.projectId === latest.projectId) {
 		checkNames(teamId, undefined, names);
-		const why = cantReachModels();
+		const why = latest.models.length > 0 ? cantReachModels() : undefined;
 		if (why !== undefined) {
 			throw new Error(why);
 		}
 		const folder = uniqueFolder(teamId, names[0] ?? draft.name);
 		const files = latest.models.map((model) => ({ ...model, bytes: draft.bytes.get(model.sha256)! }));
-		await uploadModels(folder, files);
+		if (files.length > 0) {
+			await uploadModels(folder, files);
+		}
 		await saveProject(context, latest.projectId, null, { folder, file: latest.file, config, models: latest.models });
 		// Edited from Cloud from now on, see `latestCloudProject()`
 		cloudDraftStore.set(undefined);

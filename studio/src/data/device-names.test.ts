@@ -102,3 +102,19 @@ test('finds renamed devices by their model and ID', () => {
 	const found = searchEntries([...data.entries.values()], 'talonfx16')?.map((result) => result.obj.name);
 	expect(found).toEqual(['/Phoenix6/rio/Intake/Left/Velocity']);
 });
+
+test('bare IDs count once only when unambiguous within the same embedded recording and bus', () => {
+	const data = log(
+		'/A/Phoenix6/rio/TalonFX-1/Speed',
+		'/A/Phoenix6/rio/CANcoder-1/Position',
+		'/A/Phoenix6/other/TalonFX-1/Speed',
+		'/B/Phoenix6/rio/TalonFX-1/Speed',
+	);
+	renameDevices(data, [{ robot: 'Comp', devices: { rio: { 1: 'Arm' }, other: { 1: 'Intake' } } }]);
+	expect(entries(data).map(([name]) => name)).toEqual([
+		'/A/Phoenix6/other/Intake/Speed',
+		'/A/Phoenix6/rio/CANcoder-1/Position',
+		'/A/Phoenix6/rio/TalonFX-1/Speed',
+		'/B/Phoenix6/rio/Arm/Speed',
+	]);
+});

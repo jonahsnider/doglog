@@ -161,17 +161,17 @@ export const cloudDraftStore = createAtom<CloudDraft | undefined>(undefined);
 /** A draft's config before its first robot is saved */
 export const draftConfig = '{\n\t"robots": [],\n}\n';
 
-/** Start a Cloud robot from a model, named after its file */
-export async function createCloudDraft(file: string, bytes: ArrayBuffer): Promise<CloudDraft> {
-	const name = file.replace(/\.glb$/iu, '') || 'Robot';
-	const model = { path: file, size: bytes.byteLength, sha256: await sha256(bytes) };
+/** Start a Cloud robot by name, or from a model named after its file */
+export async function createCloudDraft(file: string, bytes?: ArrayBuffer): Promise<CloudDraft> {
+	const name = bytes === undefined ? file : file.replace(/\.glb$/iu, '') || 'Robot';
+	const model = bytes && { path: file, size: bytes.byteLength, sha256: await sha256(bytes) };
 	const project = cloudProject(createId(), 0, {
 		folder: '',
 		file: 'doglog.jsonc',
 		config: draftConfig,
-		models: [model],
+		models: model ? [model] : [],
 	});
-	const draft = { name, project, bytes: new Map([[model.sha256, bytes]]) };
+	const draft = { name, project, bytes: new Map(model ? [[model.sha256, bytes]] : []) };
 	cloudDraftStore.set(draft);
 	return draft;
 }

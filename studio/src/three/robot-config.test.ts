@@ -173,7 +173,7 @@ test.each([
 	],
 	[
 		{ 'doglog.jsonc': JSON.stringify({ robots: [{ name: 'A', devices: { rio: { 'TalonFX-63': 'Shooter' } } }] }) },
-		'must be a model and an ID from 0 to 62',
+		'must be an ID from 0 to 62',
 	],
 	[
 		{

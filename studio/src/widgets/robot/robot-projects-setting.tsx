@@ -103,14 +103,22 @@ export function RobotProjectsSetting({ dragging }: { dragging: boolean }) {
 						startContent={<CloudIcon aria-hidden="true" size={iconSize} />}
 						label="New Cloud robot"
 						// A fragment wraps on narrow screens, where a string description is cut off
-						description={<>Set up a robot for your team from a .glb model</>}
+						description={<>Start with device names or a .glb model</>}
 						endContent={
-							<Button
-								label="Choose model"
-								onClick={() =>
-									void newCloudRobot((robot) => void navigate({ to: '/robot-editor', search: { robot, cloud: true } }))
-								}
-							/>
+							<>
+								<Button
+									label="Start without model"
+									onClick={() => void navigate({ to: '/robot-editor', search: { devices: true, create: true } })}
+								/>
+								<Button
+									label="Choose model"
+									onClick={() =>
+										void newCloudRobot(
+											(robot) => void navigate({ to: '/robot-editor', search: { robot, cloud: true } }),
+										)
+									}
+								/>
+							</>
 						}
 					/>
 				)}

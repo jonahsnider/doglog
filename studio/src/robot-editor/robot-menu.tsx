@@ -54,15 +54,14 @@ function NewRobotDialog({ models, onClose }: { models: readonly string[] | undef
 	const cloud = useSelector(sessionAtom, (session) => session?.project.cloud !== undefined);
 	const [name, setName] = useState('');
 	const [model, setModel] = useState<string>();
-	const picked = model ?? models?.[0];
 	let nameError: string | undefined;
 	if (names.includes(name.trim())) {
 		nameError = 'Another robot has this name';
 	}
 	const submit = (event: SubmitEvent) => {
 		event.preventDefault();
-		if (picked !== undefined && name.trim() !== '' && nameError === undefined) {
-			addRobot(name.trim(), picked);
+		if (name.trim() !== '' && nameError === undefined) {
+			addRobot(name.trim(), model);
 			onClose();
 		}
 	};
@@ -92,9 +91,12 @@ function NewRobotDialog({ models, onClose }: { models: readonly string[] | undef
 									hasSearch
 									isDisabled={models === undefined || models.length === 0}
 									placeholder={models?.length === 0 ? "The folder doesn't have any .glb models" : 'Finding models…'}
-									value={picked}
-									options={[...(models ?? [])]}
-									onChange={(value) => setModel(value ?? undefined)}
+									value={model ?? ''}
+									options={[
+										{ label: 'No model', value: '' },
+										...(models ?? []).map((value) => ({ label: value, value })),
+									]}
+									onChange={(value) => setModel(value || undefined)}
 								/>
 							</VStack>
 						</LayoutContent>
@@ -107,7 +109,7 @@ function NewRobotDialog({ models, onClose }: { models: readonly string[] | undef
 									type="submit"
 									label="Add robot"
 									variant="primary"
-									isDisabled={picked === undefined || name.trim() === '' || nameError !== undefined}
+									isDisabled={name.trim() === '' || nameError !== undefined}
 								/>
 							</HStack>
 						</LayoutFooter>

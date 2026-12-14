@@ -40,7 +40,7 @@ const modelPath = z
 /** A CAN device as HOOT logs name it, its model and its ID from 0 to 62, ex. `TalonFX-11` */
 const deviceKey = /^[A-Za-z0-9]+-(?:[0-9]|[1-5][0-9]|6[0-2])$/u;
 
-const devices = z
+export const deviceNamesSchema = z
 	.record(
 		z
 			.string()
@@ -48,7 +48,12 @@ const devices = z
 			.describe("The CAN bus, ex. `rio` or a CANivore's name"),
 		z
 			.record(
-				z.string().regex(deviceKey, 'must be a model and an ID from 0 to 62, ex. TalonFX-11'),
+				z
+					.string()
+					.regex(
+						/^(?:[A-Za-z0-9]+-)?(?:[0-9]|[1-5][0-9]|6[0-2])$/u,
+						'must be an ID from 0 to 62, optionally prefixed by a model, ex. TalonFX-11',
+					),
 				z
 					.string()
 					.regex(/^[^/]+(?:\/[^/]+)*$/u, "can't start or end with a /, or have // in it")
@@ -56,9 +61,17 @@ const devices = z
 					.refine((name) => !deviceKey.test(name.split('/')[0]!), "can't start with a model and an ID")
 					.describe('The name of the device in DogLog Studio, a `/` groups devices, ex. `Shooter/Left`'),
 			)
-			.describe('The CAN devices on the bus, by model and ID, ex. `TalonFX-11`'),
+			.describe('The CAN devices on the bus, by ID or model and ID, ex. `TalonFX-11`'),
 	)
 	.superRefine((buses, context) => {
+		for (const [bus, mappings] of Object.entries(buses)) {
+			for (const key of Object.keys(mappings)) {
+				const id = key.split('-')[1];
+				if (id !== undefined && Object.hasOwn(mappings, id)) {
+					context.addIssue({ code: 'custom', message: `specify a device type for every mapping at ${bus} ID ${id}` });
+				}
+			}
+		}
 		const names = Object.values(buses).flatMap((bus) => Object.values(bus));
 		const seen = new Set<string>();
 		for (const name of names) {
@@ -74,7 +87,7 @@ const devices = z
 			context.addIssue({ code: 'custom', message: `can't name a device ${group} and another ${inside}` });
 		}
 	})
-	.describe("Names for the robot's CAN devices in HOOT logs, by CAN bus, then by model and ID");
+	.describe("Names for the robot's CAN devices in HOOT logs, by CAN bus, then by ID or model and ID");
 
 /** A robot's footprint with its bumpers, in meters */
 export type RobotDimensions = { readonly length: number; readonly width: number };
@@ -253,7 +266,7 @@ const robot = z
 				'Parts by name, moved by their entries, or by a Pose3d[] entry whose pose at each index places the part in the same place in this list',
 			),
 		dimensions: dimensions.optional(),
-		devices: devices.optional(),
+		devices: deviceNamesSchema.optional(),
 	})
 	.refine(({ model, parts }) => model !== undefined || parts === undefined, {
 		message: 'parts need a model for the robot',
@@ -273,8 +286,8 @@ export function namedParts(parts: RobotJson['parts']): NamedPartJson[] {
 	return Object.entries(parts ?? {}).map(([name, json]) => ({ ...json, name }));
 }
 
-/** A robot's names for its CAN devices, by CAN bus, then by model and ID, ex. `{ rio: { 'TalonFX-11': 'Shooter/Left' } }` */
-export type DeviceNames = z.infer<typeof devices>;
+/** A robot's names for its CAN devices, by CAN bus, then by ID or model and ID, ex. `{ rio: { 'TalonFX-11': 'Shooter/Left' } }` */
+export type DeviceNames = z.infer<typeof deviceNamesSchema>;
 
 export const projectSchema = z.strictObject({
 	$schema: z.string().optional(),

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define the Robot editor, where teams turn one CAD export of their robot into a robot in its project's `doglog.jsonc`: placing the model on the robot's origin, picking which nodes of the model move as parts, and naming the entry that moves each part. It writes the [robot config](../widget-robot/spec.md#requirement-robot-config) so teams don't need to split their CAD into separate files or edit transforms by hand.
+Define the Robot editor, where teams name CAN devices and optionally configure a robot's model, moving parts and motion entries in the project's `doglog.jsonc`. It writes the [robot config](../widget-robot/spec.md#requirement-robot-config) so teams don't need to split their CAD into separate files or edit transforms by hand.
 
 ## Requirements
 
@@ -75,7 +75,7 @@ While the robot's model loads, the 3D view SHALL show it as soon as it's read, u
 
 ### Requirement: One robot at a time
 
-The Robot editor SHALL edit one robot of a project at a time, with a picker for the project's robots. It MUST offer "New robot", which asks for its name and its model from the project folder's `.glb` files, and "Delete robot", which asks first and removes the robot when the project is saved. "Delete robot" MUST be unavailable for a project's only robot. A robot's name MUST be different from the project's other robots.
+The Robot editor SHALL edit one robot of a project at a time, with a picker for the project's robots. It MUST offer "New robot", which asks for its name and optionally its model from the project folder's `.glb` files, and "Delete robot", which asks first and removes the robot when the project is saved. "Delete robot" MUST be unavailable for a project's only robot. A robot's name MUST be different from the project's other robots.
 
 #### Scenario: Practice robot
 
@@ -108,7 +108,7 @@ The Robot actions menu SHALL offer "Compress model" for a robot with a model fil
 
 ### Requirement: What the editor edits
 
-The Robot editor SHALL edit a robot's `name`, `model`, `mount`, `dimensions`, and `parts`. It MUST keep the robot's `devices` and every other key, comment, and formatting in the file it doesn't change. Values it writes SHALL be formatted like the file's indentation, putting an object or array on one line when it fits in 120 characters. A renamed part MUST keep its place and comments in `parts`.
+The Robot editor SHALL edit a robot's `name`, `model`, `mount`, `dimensions`, `parts`, and `devices`. It MUST preserve untouched keys, comments and formatting. Values it writes SHALL be formatted like the file's indentation, putting an object or array on one line when it fits in 120 characters. A renamed part MUST keep its place and comments in `parts`.
 
 #### Scenario: Hand-written devices
 
@@ -451,3 +451,49 @@ The Robot editor SHALL save only when the user presses Save or ⌘S (Ctrl+S on W
 - **GIVEN** the Robot editor with unsaved changes
 - **WHEN** the user opens a dashboard
 - **THEN** Studio asks whether to discard the changes first
+
+### Requirement: Device workspace
+
+The editor SHALL switch between Model and Devices, keeping the robot picker, draft, history and save controls. Devices replaces the scene and inspector. New robots including Cloud robots MUST allow omitting CAD. Robots without models start in Devices and can add models later. The command palette SHALL offer Edit device names wherever editing is available.
+
+#### Scenario: Document a robot before CAD is ready
+
+- **WHEN** a user creates a Cloud robot without a model
+- **THEN** Devices opens and Save writes the robot with its names to Cloud
+
+### Requirement: Edit device names
+
+Devices SHALL list configured mappings and distinct devices from every open HOOT file including embedded files. Columns are Name, ID, CAN bus and Device type. Search covers all four, each sorts, initially by numeric ID then bus and type. Rows MUST stay still while editing. Support Tab, Enter and arrow navigation, a trailing blank row carrying forward bus and explicit type, and deleting rows or clearing names. Explain grouping with a slash.
+
+#### Scenario: Add a row
+
+- **WHEN** a user fills the blank row
+- **THEN** another appears with the same bus and explicit type
+
+### Requirement: Save device changes
+
+Invalid edits MUST show inline errors and prevent saving across the project. Save uses existing project conflict handling and refreshes open logs. Warn about changed entry paths without modifying dashboards.
+
+#### Scenario: Duplicate name
+
+- **WHEN** two devices have the same name
+- **THEN** Save stays unavailable until corrected
+
+### Requirement: Detected devices
+
+Detected hardware MUST stay fixed. Unnamed detections are suggestions only. Show inferred types muted, explain inference on hover, and let users pin or unpin a type. Preserve existing explicit types. Suggest known and observed types and buses, accepting custom values. A single observed type defaults to a bare ID. Show conflicting observations and let users resolve a bare mapping by choosing a type. Naming a specific device among multiple models at its address MUST use its type.
+
+#### Scenario: Remove a name
+
+- **WHEN** a user clears a discovered device's name and saves
+- **THEN** its mapping disappears and the detected row remains unnamed
+
+### Requirement: Import and copy devices
+
+Import SHALL accept CSV files and pasted comma- or tab-separated text, recognize optional headers, allow mapping or ignoring columns, and use a selected bus (initially rio) if omitted. Preview additions and old and new names by hardware identity, reject invalid batches, and merge in one undo step without removing absent devices. Copy as CSV SHALL include headers and configured rows only, leaving inferred types blank.
+
+#### Scenario: Update names from a spreadsheet
+
+- **WHEN** a user maps a spreadsheet's name and ID columns, chooses a bus and applies the preview
+- **THEN** matching names change and new devices are added to the draft
+- **AND** one Undo restores the entire previous table

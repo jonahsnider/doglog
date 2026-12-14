@@ -1,3 +1,4 @@
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 // The Robot editor page's header: its title, which robot is edited, and undoing and saving
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Selector } from '@astryxdesign/core/Selector';
@@ -35,6 +36,8 @@ export function EditorHeader({
 	models,
 	onModelSaved,
 	preparing,
+	devices,
+	onDevices,
 }: {
 	session: EditorSession;
 	robotKey: string;
@@ -42,6 +45,8 @@ export function EditorHeader({
 	onModelSaved: () => void;
 	/** Whether the model is still being prepared to highlight nodes */
 	preparing: boolean;
+	devices: boolean;
+	onDevices: (devices: boolean) => void;
 }) {
 	return (
 		// Leaves room for the macOS title bar, see `app-sidebar.css`
@@ -65,7 +70,16 @@ export function EditorHeader({
 				</Tooltip>
 			)}
 			<RobotMenu models={models} onModelSaved={onModelSaved} />
-			{preparing && <span {...stylex.props(styles.status)}>Preparing to highlight nodes…</span>}
+			<SegmentedControl
+				size="sm"
+				label="View"
+				value={devices ? 'devices' : 'model'}
+				onChange={(value) => onDevices(value === 'devices')}
+			>
+				<SegmentedControlItem value="model" label="Model" />
+				<SegmentedControlItem value="devices" label="Devices" />
+			</SegmentedControl>
+			{!devices && preparing && <span {...stylex.props(styles.status)}>Preparing to highlight nodes…</span>}
 			<div {...stylex.props(styles.end)}>
 				<Tooltip content={<TooltipLabel label="Undo" shortcut={shortcuts.undo} />}>
 					<IconButton

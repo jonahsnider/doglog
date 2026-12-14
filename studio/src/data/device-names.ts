@@ -18,41 +18,58 @@ export type RenamedDevice = { readonly id: string; readonly robot: string };
 /** The groups of renamed devices in every log, by path, ex. `/Phoenix6/rio/Shooter/Left` */
 export const renamedDevicesStore = createAtom<ReadonlyMap<string, RenamedDevice>>(new Map());
 
-function nameOf({ devices }: RobotDevices, bus: string, id: string): string | undefined {
-	return Object.hasOwn(devices, bus) && Object.hasOwn(devices[bus]!, id) ? devices[bus]![id] : undefined;
+export type Hardware = { bus: string; id: string; type: string };
+
+export function hardware(bus: string, key: string): Hardware {
+	const [model, number] = key.split('-');
+	return { bus, id: number ?? key, type: number === undefined ? '' : model! };
 }
 
-/** The robot that names the most of a log's devices, by bus, preferring the one added last when they tie */
-function closestRobot(
-	devices: ReadonlyMap<string, ReadonlySet<string>>,
-	robots: readonly RobotDevices[],
-): RobotDevices | undefined {
-	let closest: RobotDevices | undefined;
+function nameOf({ devices }: RobotDevices, bus: string, key: string, unique: boolean) {
+	if (!Object.hasOwn(devices, bus)) {
+		return undefined;
+	}
+	const mappings = devices[bus]!;
+	return mappings[key] ?? (unique ? mappings[hardware(bus, key).id] : undefined);
+}
+
+/** Resolve bare IDs independently for each recording, counting a device once across all signals. */
+function matchRecording(entries: DeviceEntry[], robots: readonly RobotDevices[]) {
+	const devices = new Map<string, Hardware>();
+	const counts = new Map<string, number>();
+	for (const { bus, id } of entries) {
+		const key = `${bus}/${id}`;
+		if (devices.has(key)) {
+			continue;
+		}
+		const device = hardware(bus, id);
+		devices.set(key, device);
+		const address = `${bus}/${device.id}`;
+		counts.set(address, (counts.get(address) ?? 0) + 1);
+	}
+	const matches: RobotDevices[] = [];
 	let most = 0;
 	for (const robot of robots) {
 		let count = 0;
-		for (const [bus, ids] of devices) {
-			for (const id of ids) {
-				if (nameOf(robot, bus, id) !== undefined) {
-					count++;
-				}
+		for (const { bus, id, type } of devices.values()) {
+			if (nameOf(robot, bus, `${type}-${id}`, counts.get(`${bus}/${id}`) === 1) !== undefined) {
+				count++;
 			}
 		}
-		if (count > 0 && count >= most) {
-			closest = robot;
+		if (count > most) {
+			matches.length = 0;
 			most = count;
 		}
+		if (count > 0 && count === most) {
+			matches.push(robot);
+		}
 	}
-	return closest;
+	return { matches, devices, counts };
 }
 
 type DeviceEntry = { entry: Entry; original: string; bus: string; id: string; signal: string };
 
-/**
- * Rename the devices in each HOOT log in `data`, including HOOT files embedded in it, with the names of the closest
- * robot, see `closestRobot()`. Devices the robot doesn't name get their names from the log back.
- */
-export function renameDevices(data: DataSet, robots: readonly RobotDevices[]): void {
+function recordings(data: DataSet) {
 	const logs = new Map<string, DeviceEntry[]>();
 	for (const entry of data.entries.values()) {
 		const original = entry.device?.original ?? entry.name;
@@ -68,17 +85,61 @@ export function renameDevices(data: DataSet, robots: readonly RobotDevices[]): v
 		}
 	}
 
-	const names = new Map<Entry, string>();
-	for (const [log, devices] of logs) {
-		const buses = new Map<string, Set<string>>();
-		for (const { bus, id } of devices) {
-			buses.set(bus, (buses.get(bus) ?? new Set()).add(id));
+	return logs;
+}
+
+type DeviceTarget = { device: Hardware; robot: string | undefined };
+// Index groups when applying names. Opening an entry menu must not scan every signal in every log.
+const deviceGroups = new WeakMap<DataSet, Map<string, DeviceTarget>>();
+
+export function detectedDevices(): Hardware[] {
+	const all = new Map<string, Hardware>();
+	for (const data of sourceState.logData.values()) {
+		for (const { device } of deviceGroups.get(data)?.values() ?? []) {
+			all.set(`${device.bus}/${device.type}-${device.id}`, device);
 		}
-		const robot = closestRobot(buses, robots);
+	}
+	return [...all.values()];
+}
+
+export function deviceTarget(path: string) {
+	for (const data of sourceState.logData.values()) {
+		const groups = deviceGroups.get(data);
+		if (!groups) {
+			continue;
+		}
+		const entry = data.entries.get(path);
+		const signal = entry && devicePattern.exec(entry.device?.original ?? entry.name)?.[4];
+		const target = groups.get(signal === undefined ? path : path.slice(0, -signal.length));
+		if (target) {
+			return target;
+		}
+	}
+	return undefined;
+}
+
+/**
+ * Rename the devices in each HOOT log in `data`, including HOOT files embedded in it, with the names of the closest
+ * robot, see `matchRecording()`. Devices the robot doesn't name get their names from the log back.
+ */
+export function renameDevices(data: DataSet, robots: readonly RobotDevices[]): void {
+	const groups = new Map<string, DeviceTarget>();
+	deviceGroups.set(data, groups);
+	const names = new Map<Entry, string>();
+	for (const [log, devices] of recordings(data)) {
+		const { matches, counts, devices: hardwareByKey } = matchRecording(devices, robots);
+		const robot = matches.at(-1);
 		for (const { entry, original, bus, id, signal } of devices) {
-			const name = robot && nameOf(robot, bus, id);
+			const name = robot && nameOf(robot, bus, id, counts.get(`${bus}/${hardware(bus, id).id}`) === 1);
 			entry.device = name === undefined ? undefined : { original, id, robot: robot!.robot };
 			const renamed = name === undefined ? original : `${log}/Phoenix6/${bus}/${name}${signal}`;
+			const group = renamed.slice(0, -signal.length);
+			if (!groups.has(group)) {
+				groups.set(group, {
+					device: hardwareByKey.get(`${bus}/${id}`)!,
+					robot: matches.length === 1 ? robot?.robot : undefined,
+				});
+			}
 			if (renamed !== entry.name) {
 				names.set(entry, renamed);
 			}
@@ -125,9 +186,6 @@ function start(): void {
 /** Rename the devices in a log's HOOT files that just loaded, see `renameDevices()` */
 export function nameDevices(data: DataSet): void {
 	start();
-	const robots = robotDevicesStore.get();
-	if (robots !== undefined) {
-		renameDevices(data, robots);
-		showRenamedDevices();
-	}
+	renameDevices(data, robotDevicesStore.get() ?? []);
+	showRenamedDevices();
 }

@@ -750,3 +750,12 @@ The row's name and value SHALL use the button's space while it is hidden. When t
 - **THEN** that row's `…` button is focused
 - **WHEN** the user presses Tab again
 - **THEN** focus leaves the tree
+
+### Requirement: Edit device name from a recording
+
+Where the Robot editor is available, a HOOT device group or signal SHALL offer Edit device name… in both menus. Focus the device's name in Devices for the sole robot or unique best match to that recording. Ask which robot to edit for ties or no match. With no robots, offer adding a local project or creating a Cloud robot and continue to the device.
+
+#### Scenario: Edit a renamed signal's device
+
+- **WHEN** the user chooses Edit device name… on a signal under a grouped device name
+- **THEN** the editor focuses the original hardware's name cell
