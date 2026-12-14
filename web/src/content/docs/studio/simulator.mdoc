@@ -1,0 +1,81 @@
+---
+title: Drive a simulated robot in DogLog Studio
+description: Set up the WPILib simulator, drive with a keyboard or gamepad, and run a practice match in DogLog Studio.
+sidebar:
+  label: Simulator controls
+  order: 2.5
+---
+
+Run Studio and your WPILib robot project on the same computer. You can drive the simulated robot while you watch live data on your dashboard.
+
+## Start the simulator
+
+Using a browser or your own editor? [Start the simulator yourself](#if-you-start-the-simulator-yourself).
+
+{% steps %}
+1. In the [Studio desktop app](/#studio), press **F5** or choose **Start simulator** from the command palette.
+1. If Studio asks for your project, select the folder that contains `gradlew`. If the project contains several robots, choose one to simulate.
+1. Review any changes Studio proposes to `build.gradle`. Choose **Change and start** to turn on WPILib's WebSocket server and turn off the simulation GUI.
+1. Wait for Gradle to start the simulator. Studio connects automatically. Look for the controls under the live source in the sidebar.
+
+   ![Connected simulator in the Sources sidebar with Teleop selected, the Enable button, Red 1, and the keyboard on port 0](../../../assets/studio/simulator-teleop.png)
+{% /steps %}
+
+### If you start the simulator yourself
+
+{% steps %}
+1. In the robot project's `build.gradle`, update the existing simulation settings or add any missing lines.
+
+   ```groovy
+   wpi.sim.addWebsocketsServer().defaultEnabled = true
+   wpi.sim.addGui().defaultEnabled = false
+   ```
+
+   To keep the simulation GUI open, leave it enabled and select **Turn off DS** in the GUI each time you start it. Otherwise, its Driver Station overwrites your inputs.
+
+1. Start or restart the simulation on your computer.
+1. In Studio, open the menu under **Sources** and choose **Connect to simulator**. Allow local network access if your browser asks.
+
+   ![Connect to simulator in the No data source menu](../../../assets/studio/simulator-connect.png)
+{% /steps %}
+
+If live data appears but you can't enable the robot, check that WPILib's WebSocket server is running on `localhost:3300`. If another app or Studio window has control, disconnect it first. Then choose **… → Connect controls** on the controls card.
+
+## Drive in Teleop
+
+{% steps %}
+1. Select **Teleop** and choose your alliance station. If your code uses a game-specific message, open **… → Game data…** on the controls card.
+1. Match the controller port to the one your robot code reads.
+
+   - **Keyboard** — Studio treats the keyboard as an Xbox controller on port 0 by default.
+   - **Gamepad** — If your code reads port 0, use the keyboard's menu to move it to another port or remove it. Plug in the gamepad and press a button. Studio assigns it the first free port.
+
+1. Choose **Enable**. To test the keyboard, hold **W** to push the left stick forward, then release it to center the stick. Use **A**, **S**, and **D** for left, back, and right. Use **J** and **L** to move the right stick left and right.
+1. Choose **Disable** when you're done. Pressing **Esc** only turns off keyboard input. The robot stays enabled.
+{% /steps %}
+
+To change a key, open **Settings → Simulator**, select the control, and press the new key. To resume driving after pressing **Esc**, turn **Keyboard** back on in the sidebar.
+
+![Simulator settings with the keyboard on port 0 and the default keys for each Xbox control](../../../assets/studio/simulator-bindings.png)
+
+## Test an autonomous routine
+
+Select **Auto**. While the robot is disabled, choose a routine if your code publishes a NetworkTables string chooser. In WPILib 2027, select an OpMode if prompted. Choose **Enable** to run the routine, then **Disable** to try another.
+
+## Run a practice match
+
+{% steps %}
+1. To shorten the match, adjust **Auto**, **Delay**, and **Teleop** in **Settings → Simulator**. Enter each duration in seconds.
+1. Select **Practice** (**Match** in WPILib 2027) and choose your autonomous routine.
+1. Choose **Start match**. Watch the countdown in the sidebar. Studio disables the robot briefly after Auto, then enables it for Teleop. Take over with your keyboard or gamepad.
+
+   ![Practice match in Auto with 19 seconds left and the Stop match button above the countdown](../../../assets/studio/simulator-practice.png)
+
+1. To end the match early, choose **Stop match**. The next match starts in Auto.
+{% /steps %}
+
+## Stop the simulator
+
+If you started the simulator in Studio, choose **… → Stop simulator** on the controls card. Otherwise, stop it where you started it.
+
+To let another app drive while you [keep watching live data](/studio/live), choose **… → Disconnect controls**. Studio disables the robot and releases the controllers. Once the other app disconnects, choose **… → Connect controls** to take over again.

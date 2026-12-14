@@ -1,9 +1,13 @@
 (?i)bootable
 drivebase
+Esc
+[Gg]amepads?
 iCloud
 LEDs?
 Onshape
 Systemcore
+[Tt]eleop
 vendordeps?
 WPILib(?:'s)?
 WPILOGs?
+Xbox
