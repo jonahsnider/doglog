@@ -39,7 +39,7 @@ const phaseLabels = { auto: 'Auto', delay: 'Delay', teleop: 'Teleop', done: 'Don
 const statusLabels = {
 	connecting: 'Connecting',
 	taken: 'Controlled by another app',
-	unavailable: "Can't control this simulator",
+	unavailable: 'Controls unavailable',
 	disconnected: 'Controls disconnected',
 	off: 'Not connected',
 } as const;
