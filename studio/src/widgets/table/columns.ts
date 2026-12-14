@@ -57,12 +57,12 @@ export function fieldAt(value: FieldValue, fields: readonly (string | number)[])
 }
 
 /** The value a column shows at the cursor, or its first value before it, which decides the columns it expands to */
-function expansionValue(samples: Samples | undefined, fields: Column['fields'], time: number | undefined) {
+function expansionValue(samples: Samples | undefined, time: number | undefined) {
 	if (!samples || samples.length === 0) {
 		return undefined;
 	}
 	const index = time === undefined ? samples.length - 1 : Math.max(samples.indexAtOrBefore(time), 0);
-	return fieldAt(samples.value(index), fields);
+	return samples.value(index);
 }
 
 function alignOf(value: FieldValue): Column['align'] {
@@ -86,8 +86,10 @@ export function tableColumns(
 ): { columns: Column[]; leaves: Column[] } {
 	const columns: Column[] = [];
 	const leaves: Column[] = [];
-	const addColumn = (column: Omit<Column, 'expandable' | 'align' | 'children' | 'start' | 'span'>) => {
-		const value = expansionValue(column.samples, column.fields, time);
+	const addColumn = (
+		column: Omit<Column, 'expandable' | 'align' | 'children' | 'start' | 'span'>,
+		value: FieldValue,
+	) => {
 		const children = childrenOf(value);
 		const added: Column = {
 			...column,
@@ -99,16 +101,19 @@ export function tableColumns(
 		};
 		columns.push(added);
 		if (children && expanded.has(column.path)) {
-			for (const [key] of children) {
+			for (const [key, child] of children) {
 				added.children.push(
-					addColumn({
-						...column,
-						path: typeof key === 'number' ? `${column.path}[${key}]` : `${column.path}.${key}`,
-						label: typeof key === 'number' ? `[${key}]` : key,
-						type: undefined,
-						fields: [...column.fields, key],
-						depth: column.depth + 1,
-					}),
+					addColumn(
+						{
+							...column,
+							path: typeof key === 'number' ? `${column.path}[${key}]` : `${column.path}.${key}`,
+							label: typeof key === 'number' ? `[${key}]` : key,
+							type: undefined,
+							fields: [...column.fields, key],
+							depth: column.depth + 1,
+						},
+						child,
+					),
 				);
 			}
 			added.span = leaves.length - added.start;
@@ -121,17 +126,20 @@ export function tableColumns(
 	for (const { id, name, entry, source, others } of bindings) {
 		const sources = entry ? [{ entry, source }, ...others] : [{ entry: undefined, source: undefined }];
 		for (const [index, from] of sources.entries()) {
-			addColumn({
-				binding: { id, name },
-				path: index === 0 ? id : `${id}:${from.source?.id}`,
-				label: name,
-				type: from.entry?.type,
-				samples: from.entry?.samples,
-				fields: [],
-				depth: 0,
-				source: from.source?.labeled === true ? from.source.label : undefined,
-				extra: index > 0,
-			});
+			addColumn(
+				{
+					binding: { id, name },
+					path: index === 0 ? id : `${id}:${from.source?.id}`,
+					label: name,
+					type: from.entry?.type,
+					samples: from.entry?.samples,
+					fields: [],
+					depth: 0,
+					source: from.source?.labeled === true ? from.source.label : undefined,
+					extra: index > 0,
+				},
+				expansionValue(from.entry?.samples, time),
+			);
 		}
 	}
 	return { columns, leaves };

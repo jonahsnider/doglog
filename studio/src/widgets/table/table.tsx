@@ -8,7 +8,7 @@ import { formatValue } from '@/data/format-value';
 import { formatTime, seek, useCursorTime, useTimeline } from '@/timeline/timeline';
 import { ColumnHeader } from '@/widgets/table/column-header';
 import { type Column, fieldAt, tableColumns } from '@/widgets/table/columns';
-import { countAtOrBefore, mergeTimes } from '@/widgets/table/rows';
+import { countAtOrBefore, createTimeMerger } from '@/widgets/table/rows';
 import type { WidgetProps } from '@/widgets/widget-type';
 import './table.css';
 import { noDataText, useNoData } from '@/widgets/no-data-state';
@@ -128,16 +128,12 @@ export function TableWidget({ bindings }: WidgetProps) {
 	);
 	const headerRows = Math.max(...columns.map((column) => column.depth)) + 1;
 
+	const [mergeTimes] = useState(createTimeMerger);
 	const sources = useMemo(
 		() => bindings.flatMap(({ entry, others }) => (entry ? [entry, ...others.map((other) => other.entry)] : [])),
 		[bindings],
-	).map(({ samples }) => samples);
-	// Samples are mutated in place, so `signature` tells when a column's samples changed and need merging again
-	const signature = sources
-		.map((samples) => `${samples.length}:${samples.timestamps[0]}:${samples.timestamps[samples.length - 1]}`)
-		.join(',');
-	// oxlint-disable-next-line react-hooks/exhaustive-deps
-	const times = useMemo(() => mergeTimes(sources), [bindings, signature]);
+	);
+	const times = mergeTimes(sources.map(({ samples }) => samples));
 	// The cursor's row, the latest at or before it, -1 before the first row
 	const cursorRow = time === undefined ? -1 : countAtOrBefore(times, time) - 1;
 

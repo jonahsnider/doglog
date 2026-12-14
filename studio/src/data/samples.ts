@@ -175,6 +175,9 @@ export abstract class Samples {
 
 	/** Index of the latest sample at or before `time`, or -1 if there is none */
 	indexAtOrBefore(time: number): number {
+		if (this.length > 0 && time >= this.timestamps[this.length - 1]!) {
+			return this.length - 1;
+		}
 		let low = 0;
 		let high = this.length;
 		while (low < high) {
