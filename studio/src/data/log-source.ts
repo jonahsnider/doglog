@@ -3,7 +3,7 @@ import { parseMetadata } from '@/data/data-store';
 import { nameDevices } from '@/data/device-names';
 import { boundEntryNames, builtInPrefixes } from '@/data/live-priority';
 import { hasWpilogMagic } from '@/data/fetch-log';
-import type { LogPriority, LogWorkerMessage, LogWorkerRequest, RestoredLog } from '@/data/log-worker';
+import type { LogPriority, LogWorkerEntry, LogWorkerMessage, LogWorkerRequest, RestoredLog } from '@/data/log-worker';
 import type { OpenLogUrlError } from '@/data/open-log-url';
 import { fromTransfer } from '@/data/samples';
 
@@ -71,8 +71,8 @@ function attachLogWorker(
 	};
 
 	// Added together once loaded, since adding them one at a time redraws widgets and the entry browser for each
-	const rest: Extract<LogWorkerMessage, { type: 'entry' }>[] = [];
-	const addEntry = ({ name, entryType, samples, metadata, embeddedLog }: (typeof rest)[number]) => {
+	const rest: LogWorkerEntry[] = [];
+	const addEntry = ({ name, entryType, samples, metadata, embeddedLog }: LogWorkerEntry) => {
 		const entry = data.addEntry(name, entryType, fromTransfer(samples), parseMetadata(metadata));
 		if (embeddedLog) {
 			entry.embeddedLog = embeddedLog;
@@ -126,14 +126,16 @@ function attachLogWorker(
 				}
 				showProgress();
 				break;
-			case 'entry':
-				// The entries Studio shows are drawn as they arrive
-				if (message.priority) {
-					addEntry(message);
-				} else {
-					rest.push(message);
+			case 'entries':
+				for (const entry of message.entries) {
+					// The entries Studio shows are drawn as they arrive
+					if (entry.priority) {
+						addEntry(entry);
+					} else {
+						rest.push(entry);
+					}
+					sentSamples += entry.samples.length;
 				}
-				sentSamples += message.samples.length;
 				showProgress();
 				break;
 			case 'done': {

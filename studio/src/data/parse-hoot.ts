@@ -1,53 +1,179 @@
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
-import { parseHoot as readHoot } from 'hoot-parser';
+import { type HootColumn, indexHoot } from 'hoot-parser';
 import type { OnRecord, ParsedLog } from '@/data/parse-log';
-import { createSamples, isSchemaEntry, isStudioEntry, normalizeEntryName } from '@/data/samples';
+import {
+	createSamples,
+	fromTransfer,
+	isSchemaEntry,
+	isStudioEntry,
+	normalizeEntryName,
+	NumberSamples,
+	type Samples,
+} from '@/data/samples';
 
-/** Collect decoded HOOT records into Studio entries. */
-export function parseHoot(bytes: Uint8Array, onProgress: (progress: number) => void, onRecord?: OnRecord): ParsedLog {
-	const entries: ParsedLog['entries'] = new Map();
-	const structSchemas: ParsedLog['structSchemas'] = new Map();
-	const records = readHoot(bytes);
-	let start: number | undefined;
-	let end: number | undefined;
-	let percent = 0;
-	for (const record of records) {
-		const nextPercent = Math.floor((records.bytesRead / bytes.length) * 100);
-		if (nextPercent !== percent) {
-			percent = nextPercent;
-			onProgress(percent / 100);
+/** Store only changes if that saves at least half the space. Every timestamp remains addressable. */
+export function packNumbers(timestamps: Float64Array<ArrayBuffer>, numbers: Float64Array<ArrayBuffer>): NumberSamples {
+	const length = numbers.length;
+	let count = 1;
+	for (let i = 1; i < length; i++) {
+		if (!Object.is(numbers[i], numbers[i - 1])) {
+			count++;
 		}
-		if (record.kind === 'schema') {
-			structSchemas.set(record.name, record.fields);
-			continue;
+		if (count * 3 > length) {
+			break;
 		}
-		const name = normalizeEntryName(record.name);
-		if (isSchemaEntry(name) || isStudioEntry(name)) {
-			continue;
+	}
+	if (count * 3 > length) {
+		return new NumberSamples(timestamps, numbers, length);
+	}
+	const changes = new Uint32Array(count);
+	const values = new Float64Array(count);
+	values[0] = numbers[0]!;
+	let run = 0;
+	for (let i = 1; i < length; i++) {
+		if (!Object.is(numbers[i], numbers[i - 1])) {
+			changes[++run] = i;
+			values[run] = numbers[i]!;
 		}
-		const { type, unit, timestamp, payload } = record;
-		onRecord?.(records.bytesRead, timestamp);
-		let entry = entries.get(name);
-		if (entry?.type !== type) {
+	}
+	return new NumberSamples(timestamps, values, length, changes);
+}
+
+function readColumn(column: HootColumn): Samples {
+	const { timestamps } = column;
+	const data = column.read();
+	if ('numbers' in data) {
+		return packNumbers(timestamps, data.numbers);
+	}
+	if ('codes' in data) {
+		return fromTransfer({ timestamps, length: timestamps.length, ...data });
+	}
+	const samples = createSamples(getEntryKind(column.type));
+	for (let i = 0; i < timestamps.length; i++) {
+		samples.push(timestamps[i]!, data.values[i]!);
+	}
+	return samples;
+}
+
+/** A signal can be present in both short and long frames. Merge in file order so ties and type changes match the log. */
+function mergeColumns(columns: HootColumn[]) {
+	const sources = columns.map((column) => ({ column, values: column.read(), index: 0 }));
+	let type = '';
+	let unit: string | undefined;
+	let samples = createSamples('number');
+	for (;;) {
+		let next: (typeof sources)[number] | undefined;
+		let end = Infinity;
+		for (const source of sources) {
+			const offset = source.column.ends[source.index];
+			if (offset !== undefined && offset < end) {
+				end = offset;
+				next = source;
+			}
+		}
+		if (!next) {
+			return { type, unit, samples };
+		}
+		const { column, values } = next;
+		if (type !== column.type) {
+			type = column.type;
+			unit = column.unit;
+			samples = createSamples(getEntryKind(type));
+		}
+		const i = next.index++;
+		const value =
+			'numbers' in values
+				? values.numbers[i]
+				: 'codes' in values
+					? values.dictionary[values.codes[i]!]
+					: values.values[i];
+		samples.push(column.timestamps[i]!, value!);
+	}
+}
+
+/** Index frames once so dashboard entries can be sent before decoding unrelated fields. */
+export class HootReader {
+	readonly entries: ParsedLog['entries'] = new Map();
+	readonly structSchemas: ParsedLog['structSchemas'];
+	private readonly pending = new Map<string, HootColumn[]>();
+	private readonly unordered = new Set<Float64Array>();
+	private readonly unreadBytes: number;
+	private start = Infinity;
+	private end = -Infinity;
+
+	constructor(bytes: Uint8Array, onProgress: (progress: number) => void, onRecord?: OnRecord) {
+		const index = indexHoot(bytes, (end) => onProgress(end / bytes.length));
+		this.structSchemas = index.schemas;
+		this.unreadBytes = bytes.length - index.bytesRead;
+		const seen = new Set<Float64Array>();
+		for (const column of index.columns) {
+			const name = normalizeEntryName(column.name);
+			if (isSchemaEntry(name) || isStudioEntry(name)) {
+				continue;
+			}
+			const group = this.pending.get(name);
+			if (group) {
+				group.push(column);
+			} else {
+				this.pending.set(name, [column]);
+			}
+			const { timestamps, ends } = column;
+			if (seen.has(timestamps)) {
+				continue;
+			}
+			seen.add(timestamps);
+			for (let i = 0; i < timestamps.length; i++) {
+				const time = timestamps[i]!;
+				this.start = Math.min(this.start, time);
+				this.end = Math.max(this.end, time);
+				if (i > 0 && time < timestamps[i - 1]!) {
+					this.unordered.add(timestamps);
+				}
+				onRecord?.(ends[i]!, time);
+			}
+		}
+		if (this.start === Infinity) {
+			throw new Error('No supported signals could be read from this HOOT log.');
+		}
+	}
+
+	timeRange() {
+		return { start: this.start, end: this.end };
+	}
+
+	read(include: (name: string) => boolean): string[] {
+		const names: string[] = [];
+		for (const [name, columns] of this.pending) {
+			if (!include(name)) {
+				continue;
+			}
+			const first = columns[0]!;
+			const { type, unit, samples } =
+				columns.length === 1 && !this.unordered.has(first.timestamps)
+					? { type: first.type, unit: first.unit, samples: readColumn(first) }
+					: mergeColumns(columns);
 			const metadata = unit === undefined || unit === '' ? '' : JSON.stringify({ unit });
-			entry = { type, metadata, samples: createSamples(getEntryKind(type)) };
-			entries.set(name, entry);
+			this.entries.set(name, { type, metadata, samples });
+			this.pending.delete(name);
+			names.push(name);
 		}
-		entry.samples.push(timestamp, payload);
-		start = Math.min(start ?? timestamp, timestamp);
-		end = Math.max(end ?? timestamp, timestamp);
+		return names;
 	}
-	if (start === undefined) {
-		throw new Error('No supported signals could be read from this HOOT log.');
+
+	finish(): ParsedLog {
+		this.read(() => true);
+		return {
+			entries: this.entries,
+			structSchemas: this.structSchemas,
+			...this.timeRange(),
+			unreadBytes: this.unreadBytes,
+			recording: undefined,
+			openEntryIds: [],
+			embeddedLogs: [],
+		};
 	}
-	return {
-		entries,
-		structSchemas,
-		start,
-		end,
-		unreadBytes: bytes.length - records.bytesRead,
-		recording: undefined,
-		openEntryIds: [],
-		embeddedLogs: [],
-	};
+}
+
+export function parseHoot(bytes: Uint8Array, onProgress: (progress: number) => void, onRecord?: OnRecord): ParsedLog {
+	return new HootReader(bytes, onProgress, onRecord).finish();
 }

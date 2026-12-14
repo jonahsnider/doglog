@@ -4,10 +4,10 @@ import { createPersistedAtom } from '@/lib/persisted-store';
 
 /** The newest product update, shown in the sidebar. Increment `id` when changing it so it's shown again. */
 const update = {
-	id: 14,
-	title: 'Simulator controls',
+	id: 15,
+	title: 'HOOT parsing up to 8× faster',
 	description:
-		'Enable the simulator, pick its mode, and drive it with your keyboard or a gamepad from the sidebar. In the desktop app, press F5 to start it.',
+		'Our 145 MB test log went from 33 seconds to 4. Live tables update faster, too. You can now reopen recent logs and runs, rename Phoenix devices, share Cloud dashboards through linked robots, and run Studio on Systemcore.',
 };
 
 /** ID of the update the user dismissed. New users start caught up, so they only see updates made after they started. */

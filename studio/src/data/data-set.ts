@@ -239,9 +239,13 @@ export class DataSet {
 			return;
 		}
 		this.offset += delta;
+		const shifted = new Set<Float64Array>();
 		for (const samples of this.uniqueSamples()) {
-			for (let index = 0; index < samples.length; index++) {
-				samples.timestamps[index]! += delta;
+			if (!shifted.has(samples.timestamps)) {
+				shifted.add(samples.timestamps);
+				for (let index = 0; index < samples.length; index++) {
+					samples.timestamps[index]! += delta;
+				}
 			}
 			// Field entries and anything else that copied the samples start over
 			samples.rewrites++;

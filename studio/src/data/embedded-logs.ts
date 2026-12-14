@@ -56,9 +56,13 @@ function addEmbeddedLog(log: ParsedLog, embedded: EmbeddedLog, bytes: Uint8Array
 	}
 
 	const offset = clockOffset(robot, embedded, bound?.bound, child);
+	const shifted = new Set<Float64Array>();
 	for (const [name, entry] of child.entries) {
-		for (let i = 0; i < entry.samples.length; i++) {
-			entry.samples.timestamps[i]! += offset;
+		if (!shifted.has(entry.samples.timestamps)) {
+			shifted.add(entry.samples.timestamps);
+			for (let i = 0; i < entry.samples.length; i++) {
+				entry.samples.timestamps[i]! += offset;
+			}
 		}
 		log.entries.set(`${embedded.name}${name}`, entry);
 	}

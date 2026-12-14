@@ -178,10 +178,15 @@ export function toLiveTimes(
 	};
 	const toLive = (time: number): number => time + deltas[Math.max(0, connectionAt(time))]!;
 
+	const shifted = new Set<Float64Array>();
 	for (const entry of entries) {
 		// WPILOG names NT4's integers `int64`, the live session would replace entries whose type changed when reconnecting
 		entry.type = entry.type === 'int64' ? 'int' : entry.type === 'int64[]' ? 'int[]' : entry.type;
 		const { timestamps, length } = entry.samples;
+		if (shifted.has(timestamps)) {
+			continue;
+		}
+		shifted.add(timestamps);
 		// Samples are sorted, so the connection they're in only moves forward
 		let index = -1;
 		for (let sample = 0; sample < length; sample++) {

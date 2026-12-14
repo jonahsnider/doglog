@@ -84,10 +84,13 @@ type PackedStructs = {
 	array: boolean;
 };
 
+type EncodedStrings = { codes: Uint8Array<ArrayBuffer>; dictionary: string[] };
+
 /** Samples in a form a worker or another window can be sent, see `Samples.toTransfer()` */
 export type SamplesTransfer = { timestamps: Float64Array<ArrayBuffer>; length: number } & (
 	| { values: Value[] }
-	| { numbers: Float64Array<ArrayBuffer> }
+	| { numbers: Float64Array<ArrayBuffer>; changes?: Uint32Array<ArrayBuffer> }
+	| EncodedStrings
 	| { items: Float64Array<ArrayBuffer>; offsets: Uint32Array<ArrayBuffer> }
 	| { structs: PackedStructs }
 );
@@ -100,6 +103,20 @@ function grow<T extends Float64Array<ArrayBuffer> | Uint32Array<ArrayBuffer>>(ar
 	const grown = new (array.constructor as new (length: number) => T)(Math.max(16, size, array.length * 2));
 	grown.set(array);
 	return grown;
+}
+
+function lastAtOrBefore(values: Float64Array | Uint32Array, length: number, target: number): number {
+	let low = 0;
+	let high = length;
+	while (low < high) {
+		const middle = (low + high) >>> 1;
+		if (values[middle]! <= target) {
+			low = middle + 1;
+		} else {
+			high = middle;
+		}
+	}
+	return low - 1;
 }
 
 /**
@@ -178,17 +195,7 @@ export abstract class Samples {
 		if (this.length > 0 && time >= this.timestamps[this.length - 1]!) {
 			return this.length - 1;
 		}
-		let low = 0;
-		let high = this.length;
-		while (low < high) {
-			const middle = (low + high) >>> 1;
-			if (this.timestamps[middle]! <= time) {
-				low = middle + 1;
-			} else {
-				high = middle;
-			}
-		}
-		return low - 1;
+		return lastAtOrBefore(this.timestamps, this.length, time);
 	}
 
 	/** Index of the earliest sample at or after `time`, or `length` if there is none */
@@ -220,7 +227,12 @@ export abstract class Samples {
 		if (count <= 0) {
 			return 0;
 		}
-		this.timestamps.copyWithin(0, count, this.length);
+		// Full arrays from indexed frames can share their timestamps with other entries.
+		if (this.timestamps.length === this.length) {
+			this.timestamps = this.timestamps.slice(count);
+		} else {
+			this.timestamps.copyWithin(0, count, this.length);
+		}
 		this.removeValues(count);
 		this.length -= count;
 		this.rewrites++;
@@ -235,21 +247,27 @@ export abstract class Samples {
 /** Samples of any kind of value */
 class ValueSamples extends Samples {
 	protected stored: Value[];
+	private encoded: EncodedStrings | undefined;
 
-	constructor(timestamps = new Float64Array(16), values: Value[] = []) {
-		super(timestamps, values.length);
+	constructor(timestamps = new Float64Array(16), values: Value[] = [], encoded?: EncodedStrings) {
+		super(timestamps, encoded?.codes.length ?? values.length);
+		this.encoded = encoded;
 		this.stored = values;
 	}
 
 	value(index: number): Value | undefined {
-		return this.stored[index];
+		return this.encoded ? this.encoded.dictionary[this.encoded.codes[index]!] : this.stored[index];
 	}
 
 	override values(): Value[] {
-		return this.stored.slice();
+		return this.encoded ? super.values() : this.stored.slice();
 	}
 
 	protected insertValue(index: number, value: Value): void {
+		if (this.encoded) {
+			this.stored = this.values();
+			this.encoded = undefined;
+		}
 		if (index === this.stored.length) {
 			this.stored.push(value);
 		} else {
@@ -258,14 +276,25 @@ class ValueSamples extends Samples {
 	}
 
 	protected removeValues(count: number): void {
+		if (this.encoded) {
+			this.encoded.codes = this.encoded.codes.slice(count);
+			return;
+		}
 		this.stored.splice(0, count);
 	}
 
 	copy(): Samples {
-		return new ValueSamples(this.timestamps.slice(0, this.length), this.stored.slice());
+		return new ValueSamples(
+			this.timestamps.slice(0, this.length),
+			this.stored.slice(),
+			this.encoded && { codes: this.encoded.codes.slice(), dictionary: this.encoded.dictionary },
+		);
 	}
 
 	toTransfer(): SamplesTransfer {
+		if (this.encoded) {
+			return { timestamps: this.timestamps, length: this.length, ...this.encoded };
+		}
 		return { timestamps: this.timestamps, length: this.length, values: this.stored };
 	}
 }
@@ -365,26 +394,65 @@ class StructSamples extends ValueSamples {
 
 /** Samples of numbers, kept in a typed array */
 export class NumberSamples extends Samples {
-	/** The values, only the first `length` are used */
-	numbers: Float64Array<ArrayBuffer>;
+	private data: Float64Array<ArrayBuffer>;
+	/** First sample of each run when consecutive equal numbers share a value. */
+	changes: Uint32Array<ArrayBuffer> | undefined;
+	private run = 0;
 
-	constructor(timestamps = new Float64Array(16), numbers = new Float64Array(16), length = 0) {
+	constructor(
+		timestamps = new Float64Array(16),
+		numbers = new Float64Array(16),
+		length = 0,
+		changes?: Uint32Array<ArrayBuffer>,
+	) {
 		super(timestamps, length);
-		this.numbers = numbers;
+		this.data = numbers;
+		this.changes = changes;
+	}
+
+	/** Formulas and edits need one number per timestamp. */
+	get numbers(): Float64Array<ArrayBuffer> {
+		if (this.changes) {
+			const expanded = new Float64Array(this.length);
+			for (let i = 0; i < this.changes.length; i++) {
+				expanded.fill(this.data[i]!, this.changes[i], this.changes[i + 1]);
+			}
+			this.data = expanded;
+			this.changes = undefined;
+		}
+		return this.data;
+	}
+
+	private runAt(index: number): number {
+		const changes = this.changes!;
+		if (index >= changes[this.run]! && (this.run + 1 === changes.length || index < changes[this.run + 1]!)) {
+			return this.run;
+		}
+		if (index === changes[this.run + 1]) {
+			this.run++;
+			return this.run;
+		}
+		this.run = lastAtOrBefore(changes, changes.length, index);
+		return this.run;
+	}
+
+	/** First sample after the run containing index, or the end of the series. */
+	nextChange(index: number): number {
+		return this.changes?.[this.runAt(index) + 1] ?? this.length;
 	}
 
 	value(index: number): number | undefined {
-		return this.has(index) ? this.numbers[index] : undefined;
+		return this.has(index) ? this.data[this.changes ? this.runAt(index) : index] : undefined;
 	}
 
 	protected insertValue(index: number, value: Value): void {
-		this.numbers = grow(this.numbers, this.length + 1);
+		this.data = grow(this.numbers, this.length + 1);
 		// Almost always added at the end, from a log
 		if (index < this.length) {
-			this.numbers.copyWithin(index + 1, index, this.length);
+			this.data.copyWithin(index + 1, index, this.length);
 		}
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Samples are made for their entry's kind, see `createSamples()`
-		this.numbers[index] = value as number;
+		this.data[index] = value as number;
 	}
 
 	protected removeValues(count: number): void {
@@ -392,11 +460,21 @@ export class NumberSamples extends Samples {
 	}
 
 	copy(): Samples {
-		return new NumberSamples(this.timestamps.slice(0, this.length), this.numbers.slice(0, this.length), this.length);
+		return new NumberSamples(
+			this.timestamps.slice(0, this.length),
+			this.data.slice(0, this.length),
+			this.length,
+			this.changes?.slice(),
+		);
 	}
 
 	toTransfer(): SamplesTransfer {
-		return { timestamps: this.timestamps, length: this.length, numbers: this.numbers };
+		return {
+			timestamps: this.timestamps,
+			length: this.length,
+			numbers: this.data,
+			...(this.changes && { changes: this.changes }),
+		};
 	}
 }
 
@@ -503,7 +581,10 @@ export function createSamples(kind: EntryKind): Samples {
 export function fromTransfer(transfer: SamplesTransfer): Samples {
 	const { timestamps, length } = transfer;
 	if ('numbers' in transfer) {
-		return new NumberSamples(timestamps, transfer.numbers, length);
+		return new NumberSamples(timestamps, transfer.numbers, length, transfer.changes);
+	}
+	if ('codes' in transfer) {
+		return new ValueSamples(timestamps, [], { codes: transfer.codes, dictionary: transfer.dictionary });
 	}
 	if ('items' in transfer) {
 		return new NumberArraySamples(timestamps, transfer.items, transfer.offsets, length);
@@ -517,7 +598,14 @@ export function fromTransfer(transfer: SamplesTransfer): Samples {
 /** The buffers of samples to transfer instead of copying, see `Samples.toTransfer()` */
 export function transferables(transfer: SamplesTransfer): ArrayBuffer[] {
 	if ('numbers' in transfer) {
-		return [transfer.timestamps.buffer, transfer.numbers.buffer];
+		const buffers = [transfer.timestamps.buffer, transfer.numbers.buffer];
+		if (transfer.changes) {
+			buffers.push(transfer.changes.buffer);
+		}
+		return buffers;
+	}
+	if ('codes' in transfer) {
+		return [transfer.timestamps.buffer, transfer.codes.buffer];
 	}
 	if ('items' in transfer) {
 		return [transfer.timestamps.buffer, transfer.items.buffer, transfer.offsets.buffer];

@@ -1,5 +1,5 @@
 import type { TimeRange } from '@/data/data-store';
-import type { Samples } from '@/data/samples';
+import { NumberSamples, type Samples } from '@/data/samples';
 
 const sparsePixels = 6;
 /** Samples at least this many pixels apart are marked, only when zoomed far in so they don't clutter the graph */
@@ -50,7 +50,7 @@ export function stepLine(
 	const { timestamps } = samples;
 	const first = Math.max(0, samples.indexAtOrBefore(view.start));
 	const after = samples.indexAtOrAfter(view.end);
-	const last = after < 0 ? samples.length - 1 : after;
+	const last = Math.min(samples.length - 1, after);
 	const read: SampleExtent = { first, last, min: Infinity, max: -Infinity };
 	const line: StepLine = { xs: [], ys: [], samples: [], read };
 	if (last < first) {
@@ -87,6 +87,11 @@ export function stepLine(
 		return true;
 	};
 
+	// In a dense line, an unchanged run contributes once per pixel column. Keep every point when marking samples or crossing gaps.
+	const runs =
+		!sparse && columnWidth > 0 && gaps.length === 0 && samples instanceof NumberSamples && samples.changes
+			? samples
+			: undefined;
 	for (let index = first; index <= last; index++) {
 		const logged = samples.value(index);
 		if (typeof logged !== 'number') {
@@ -136,6 +141,17 @@ export function stepLine(
 			line.ys.push(value);
 		}
 		lastValue = value;
+		if (runs) {
+			const next = runs.nextChange(index);
+			if (next > index + 1) {
+				const edge = (valueColumn + 1) * columnWidth;
+				if (timestamps[next - 1]! < edge) {
+					index = next - 1;
+				} else if (timestamps[index + 1]! < edge) {
+					index = samples.indexAtOrAfter(edge) - 1;
+				}
+			}
+		}
 	}
 	flush();
 

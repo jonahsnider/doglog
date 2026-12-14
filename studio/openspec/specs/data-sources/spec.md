@@ -350,6 +350,13 @@ Users SHALL be able to open WPILOG files with a file picker or by dropping them 
 - **AND** supported entries can be viewed and graphed on the log's timeline
 - **AND** Studio skips signals it doesn't know how to decode
 
+#### Scenario: Repeated HOOT signals
+
+- **GIVEN** several fields in a CAN frame, including a number and a device mode that stay the same for many frames
+- **WHEN** the user opens the log with the number bound to a graph
+- **THEN** Studio makes the bound signal available before decoding unrelated CAN fields
+- **AND** every sample keeps its logged time and value, including repeats, for tables, formulas, and analysis
+
 #### Scenario: Unsupported HOOT version
 
 - **WHEN** the user opens a `.hoot` file in a format Studio doesn't support

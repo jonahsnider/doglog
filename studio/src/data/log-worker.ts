@@ -5,7 +5,7 @@ import { XzReadableStream } from 'xz-decompress';
 import { decompress } from '@/data/decompress';
 import { addEmbeddedLogs } from '@/data/embedded-logs';
 import { fetchLog } from '@/data/fetch-log';
-import { parseHoot } from '@/data/parse-hoot';
+import { HootReader } from '@/data/parse-hoot';
 import { LogReader } from '@/data/log-reader';
 import type { OpenLogUrlError } from '@/data/open-log-url';
 import type { ParsedLog } from '@/data/parse-log';
@@ -41,9 +41,21 @@ export type LogWorkerRequest =
 	| { kind: 'stream-end' }
 	| { kind: 'stream-error'; message: string };
 
+export type LogWorkerEntry = {
+	name: string;
+	entryType: string;
+	/** The entry's latest metadata string */
+	metadata: string;
+	samples: SamplesTransfer;
+	/** For an entry with a log embedded in it, the embedded log's file */
+	embeddedLog: Uint8Array<ArrayBuffer> | undefined;
+	/** Whether Studio reads it without being asked, ex. a dashboard binds it, see `LogPriority` */
+	priority: boolean;
+};
+
 /**
  * Messages posted by the worker, in order: `fetched` or `fetch-error` for a URL, `progress` while parsing/downloading,
- * then `schemas` and one `entry` per entry (sent again for entries of embedded logs), then `done` or `error`. Entries can
+ * then `schemas` and groups of `entries` (sent again for entries of embedded logs), then `done` or `error`. Entries can
  * be added as they arrive.
  */
 export type LogWorkerMessage =
@@ -70,18 +82,7 @@ export type LogWorkerMessage =
 			start: number | undefined;
 			end: number | undefined;
 	  }
-	| {
-			type: 'entry';
-			name: string;
-			entryType: string;
-			/** The entry's latest metadata string */
-			metadata: string;
-			samples: SamplesTransfer;
-			/** For an entry with a log embedded in it, the embedded log's file */
-			embeddedLog: Uint8Array<ArrayBuffer> | undefined;
-			/** Whether Studio reads it without being asked, ex. a dashboard binds it, see `LogPriority` */
-			priority: boolean;
-	  }
+	| { type: 'entries'; entries: LogWorkerEntry[] }
 	| {
 			type: 'done';
 			start: number | undefined;
@@ -152,35 +153,49 @@ function postEntries(
 	isPriority: (name: string) => boolean,
 	embeddedLogs: ReadonlyMap<string, Uint8Array<ArrayBuffer>> = new Map(),
 ): void {
-	let samples = 0;
+	let sampleCount = 0;
 	for (const name of names) {
-		samples += log.entries.get(name)!.samples.length;
+		sampleCount += log.entries.get(name)!.samples.length;
 	}
 	postMessage({
 		type: 'schemas',
 		structSchemas: new Map(log.structSchemas),
-		samples,
+		samples: sampleCount,
 		read,
 		start: range.start,
 		end: range.end,
 	} satisfies LogWorkerMessage);
 
 	const ordered = [...names.filter((name) => isPriority(name)), ...names.filter((name) => !isPriority(name))];
+	// Send fields from a frame together. Transferring the same clock separately would detach it after the first field.
+	const groups = new Map<Float64Array, LogWorkerEntry[]>();
 	for (const name of ordered) {
 		const { type, metadata, samples: entrySamples } = log.entries.get(name)!;
-		const embeddedLog = embeddedLogs.get(name);
-		const transferred = entrySamples.toTransfer();
-		const message: LogWorkerMessage = {
-			type: 'entry',
+		const samples = entrySamples.toTransfer();
+		const group = groups.get(samples.timestamps) ?? [];
+		group.push({
 			name,
 			entryType: type,
 			metadata,
-			samples: transferred,
-			embeddedLog,
+			samples,
+			embeddedLog: embeddedLogs.get(name),
 			priority: isPriority(name),
-		};
-		const buffers = transfer ? transferables(transferred) : [];
-		postMessage(message, { transfer: [...buffers, ...(embeddedLog ? [embeddedLog.buffer] : [])] });
+		});
+		groups.set(samples.timestamps, group);
+	}
+	for (const entries of groups.values()) {
+		const buffers = new Set<ArrayBuffer>();
+		for (const entry of entries) {
+			if (transfer) {
+				for (const buffer of transferables(entry.samples)) {
+					buffers.add(buffer);
+				}
+			}
+			if (entry.embeddedLog) {
+				buffers.add(entry.embeddedLog.buffer);
+			}
+		}
+		postMessage({ type: 'entries', entries } satisfies LogWorkerMessage, { transfer: [...buffers] });
 	}
 }
 
@@ -443,8 +458,7 @@ async function handleRequest(request: LogWorkerRequest): Promise<void> {
 				const onProgress = (progress: number) => {
 					postMessage({ type: 'progress', progress } satisfies LogWorkerMessage);
 				};
-				const log =
-					request.format === 'hoot' ? readLog(parseHoot(bytes, onProgress)) : new LogReader(bytes, onProgress);
+				const log = request.format === 'hoot' ? new HootReader(bytes, onProgress) : new LogReader(bytes, onProgress);
 				await postLog(log, bytes.byteLength, request.live, request.priority);
 			} catch (error) {
 				postMessage({

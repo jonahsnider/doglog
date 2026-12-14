@@ -1,3 +1,4 @@
+import { packNumbers } from '@/data/parse-hoot';
 import { expect, test } from 'vite-plus/test';
 import { createSamples, type Samples } from '@/data/samples';
 import { stepLine } from '@/widgets/graph/decimate';
@@ -143,4 +144,26 @@ test('zooming a y-axis stops before its labels would run out of precision or gro
 	// Already zoomed out further than that, ex. before zooming into time, it doesn't jump in
 	expect(zoomedSpan([0, 1000], 2, [0, 2])).toBe(1000);
 	expect(zoomedSpan([0, 1000], 0.5, [0, 2])).toBe(500);
+});
+
+test('compressed runs preserve pixel extrema, gaps, and individual markers when zoomed in', () => {
+	const points: [number, number][] = Array.from({ length: 3000 }, (_, i) => [i * 10, Number(i >= 1200)]);
+	points[511] = [5110, 8];
+	points[512] = [5120, -4];
+	const dense = samples(points);
+	const packed = packNumbers(
+		Float64Array.from(points, ([t]) => t),
+		Float64Array.from(points, ([, v]) => v),
+	);
+	for (const view of [
+		{ start: 0, end: 30000 },
+		{ start: 5100, end: 5200 },
+		{ start: 811, end: 24123 },
+	]) {
+		for (const gaps of [[], [{ start: 2000, end: 3000 }]]) {
+			expect(stepLine(packed, view, 500, 30000, undefined, gaps)).toEqual(
+				stepLine(dense, view, 500, 30000, undefined, gaps),
+			);
+		}
+	}
 });
