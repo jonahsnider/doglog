@@ -91,7 +91,7 @@ dependencies {
 	testImplementation "org.assertj:assertj-core:3.27.7"
 	testImplementation platform("org.junit:junit-bom:6.1.3")
 	testImplementation "org.junit.jupiter:junit-jupiter"
-	testImplementation "tools.jackson.core:jackson-databind:3.3.0"
+	testImplementation "tools.jackson.core:jackson-databind:3.3.1"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 
 	api "org.jspecify:jspecify:1.0.1"
