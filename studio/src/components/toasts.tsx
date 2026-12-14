@@ -42,25 +42,20 @@ const styles = stylex.create({
 		lineHeight: typeScaleVars['--text-body-leading'],
 	},
 	card: {
-		display: 'flex',
-		alignItems: 'flex-start',
-		gap: spacingVars['--spacing-3'],
-	},
-	body: {
-		display: 'flex',
-		flex: 1,
-		minWidth: 0,
-		gap: spacingVars['--spacing-2'],
+		display: 'grid',
+		gridTemplateColumns: 'auto minmax(0, 1fr) auto',
+		columnGap: spacingVars['--spacing-2'],
+		rowGap: spacingVars['--spacing-0-5'],
 	},
 	// As tall as a line of the title, so the icon and buttons line up with it
 	line: {
 		display: 'flex',
 		alignItems: 'center',
 		gap: spacingVars['--spacing-2'],
-		flexShrink: 0,
 		height: '1lh',
 	},
 	end: {
+		marginInlineStart: spacingVars['--spacing-1'],
 		marginInlineEnd: `calc(${spacingVars['--spacing-2']} * -1)`,
 	},
 	icon: {
@@ -74,20 +69,14 @@ const styles = stylex.create({
 	success: { color: colorVars['--color-icon-success'] },
 	warning: { color: colorVars['--color-icon-warning'] },
 	error: { color: colorVars['--color-icon-error'] },
-	text: {
-		display: 'flex',
-		flex: 1,
-		minWidth: 0,
-		flexDirection: 'column',
-		gap: spacingVars['--spacing-0-5'],
-	},
-	progress: { marginTop: spacingVars['--spacing-1'] },
+	progress: { gridColumn: '2 / -1', marginTop: spacingVars['--spacing-1'] },
 	title: {
 		fontWeight: fontWeightVars['--font-weight-medium'],
 		// Progress, ex. a download's percent, doesn't change the toast's width as it counts up
 		fontVariantNumeric: 'tabular-nums',
 	},
 	description: {
+		gridColumn: '2 / -1',
 		userSelect: 'text',
 		color: colorVars['--color-text-secondary'],
 	},
@@ -145,24 +134,8 @@ export function ToastCard({
 			: undefined;
 	return (
 		<div {...stylex.props(styles.card)}>
-			<div {...stylex.props(styles.body)}>
-				<span {...stylex.props(styles.line)}>{icons[type]}</span>
-				<span {...stylex.props(styles.text)}>
-					<span {...stylex.props(styles.title)}>{title}</span>
-					{description !== undefined && (
-						<span {...stylex.props(styles.description, copyText !== undefined && styles.clamped)}>{description}</span>
-					)}
-					{progress && (
-						<ProgressBar
-							label={typeof title === 'string' ? title : 'Progress'}
-							isLabelHidden
-							value={progress.value}
-							max={Math.max(progress.max, 1)}
-							xstyle={styles.progress}
-						/>
-					)}
-				</span>
-			</div>
+			<span {...stylex.props(styles.line)}>{icons[type]}</span>
+			<span {...stylex.props(styles.title)}>{title}</span>
 			<div {...stylex.props(styles.line, styles.end)}>
 				{copyText !== undefined && <CopyError text={copyText} />}
 				{actionProps && (
@@ -191,6 +164,18 @@ export function ToastCard({
 					}}
 				/>
 			</div>
+			{description !== undefined && (
+				<span {...stylex.props(styles.description, copyText !== undefined && styles.clamped)}>{description}</span>
+			)}
+			{progress && (
+				<ProgressBar
+					label={typeof title === 'string' ? title : 'Progress'}
+					isLabelHidden
+					value={progress.value}
+					max={Math.max(progress.max, 1)}
+					xstyle={styles.progress}
+				/>
+			)}
 		</div>
 	);
 }
