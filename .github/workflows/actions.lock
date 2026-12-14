@@ -153,7 +153,7 @@ dependencies:
         repo_id: 262236530
     'gradle/actions@v6.5.0':
         ref: 'v6.5.0'
-        commit: 'sha1-9de80aa3c95575db3e2f0b073e31fbed0151b9b6'
+        commit: 'sha1-e8fca55a592a1b6a1217db26eec54c8faaf5aceb'
         owner_id: 124156
         repo_id: 743626948
     'jdx/mise-action@v5.6.0':
@@ -193,7 +193,7 @@ dependencies:
         repo_id: 1133264797
     'wpilibsuite/vendor-json-repo@main':
         ref: 'main'
-        commit: 'sha1-f3c94a13ef006b9af78ef0a654d9d198909a51b7'
+        commit: 'sha1-06aeb07639fa7a9879ed5df9e167426361c67b34'
         owner_id: 19267233
         repo_id: 201599775
         uses:
