@@ -318,7 +318,7 @@ jobs:
         if: inputs.channel == 'stable'
         run: |
           set -euo pipefail
-          gh release download "$TAG_NAME" --dir bundles --pattern '*.dmg' --pattern '*_x64-setup.exe' --pattern '*.AppImage' --pattern '*.deb'
+          gh release download "$TAG_NAME" --dir bundles --pattern '*.dmg' --pattern '*_x64-setup.exe' --pattern '*.AppImage' --pattern '*.deb' --pattern '*.ipk'
           mkdir installers
           shopt -s nullglob
           stage() {
@@ -335,6 +335,7 @@ jobs:
           stage DogLog-Studio-windows-setup.exe bundles/*_x64-setup.exe
           stage DogLog-Studio-linux.AppImage bundles/*.AppImage
           stage DogLog-Studio-linux.deb bundles/*.deb
+          stage DogLog-Studio-systemcore.ipk bundles/*.ipk
       # The manifest links to the release's assets, which can't be downloaded while it's a draft
       - name: Publish Stable release
         if: inputs.channel == 'stable'
