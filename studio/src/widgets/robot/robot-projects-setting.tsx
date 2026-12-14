@@ -1,4 +1,5 @@
 import { Button } from '@astryxdesign/core/Button';
+import { DropdownMenu, DropdownMenuItem } from '@astryxdesign/core/DropdownMenu';
 import { ListItem } from '@astryxdesign/core/List';
 import {
 	colorVars,
@@ -105,12 +106,12 @@ export function RobotProjectsSetting({ dragging }: { dragging: boolean }) {
 						// A fragment wraps on narrow screens, where a string description is cut off
 						description={<>Start with device names or a .glb model</>}
 						endContent={
-							<>
-								<Button
+							<DropdownMenu button={{ label: 'Create robot' }} alignment="end">
+								<DropdownMenuItem
 									label="Start without model"
 									onClick={() => void navigate({ to: '/robot-editor', search: { devices: true, create: true } })}
 								/>
-								<Button
+								<DropdownMenuItem
 									label="Choose model"
 									onClick={() =>
 										void newCloudRobot(
@@ -118,7 +119,7 @@ export function RobotProjectsSetting({ dragging }: { dragging: boolean }) {
 										)
 									}
 								/>
-							</>
+							</DropdownMenu>
 						}
 					/>
 				)}

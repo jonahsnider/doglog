@@ -107,7 +107,14 @@ function Settings() {
 
 							<Divider />
 
-							<UtilityPageSection title="Robot projects">
+							<UtilityPageSection
+								title="Robot projects"
+								description={
+									<Link href="https://doglog.dev/studio/robot-model" isExternalLink type="inherit">
+										Learn how to set up a robot model
+									</Link>
+								}
+							>
 								<RobotProjectsSetting dragging={projectDrop.dragging} />
 							</UtilityPageSection>
 
