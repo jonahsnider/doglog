@@ -1,4 +1,5 @@
 # pnpm
+/convex-mcp
 /drizzle
 /migrate-from-react-router
 /migrate-vite-cloudflare-to-void

@@ -77,17 +77,8 @@ packageExtensions:
     peerDependencies:
       astro: '*'
 minimumReleaseAgeExclude:
-  - starlight-changelogs@0.7.0
-  - '@team581/starlight-theme@1.0.0'
-  - wpilib-struct@1.0.2 || 1.1.1
-  - wpilog-parser@4.2.1 || 4.4.1 || 4.5.0 || 4.5.1
-  - '@ui-sdk/core@0.1.0-beta.5'
-  - '@ui-sdk/react@0.1.0-beta.5'
-  - sentry@0.50.0
-  - '@ntcore-ts/client@2.0.0'
-  - '@team581/astryx-theme@1.3.0'
-  - hoot-parser@1.0.0 || 1.1.0 || 2.0.0 || 3.0.0
-  - wpilib-protobuf@1.0.1
+  - hoot-parser@3.0.0
+  - wpilog-parser@4.5.1
   - '@astryxdesign/build@0.7.24'
   - '@astryxdesign/cli@0.7.24'
   - '@astryxdesign/core@0.7.24'
@@ -109,6 +100,8 @@ patchedDependencies:
   three@0.187.0: patches/three@0.187.0.patch
   torph@0.2.0: patches/torph@0.2.0.patch
 permissions:
+  '@convex-dev/mcp':
+    skills: [convex-mcp]
   '@tanstack/react-hotkeys':
     skills: true
   '@tanstack/react-router':
@@ -125,3 +118,6 @@ permissions:
     skills: true
   wpilog-parser:
     skills: false
+skills:
+  dirs:
+    - .agents/skills
