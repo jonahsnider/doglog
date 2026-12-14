@@ -1,4 +1,5 @@
 // oxlint-disable max-lines, max-classes-per-file -- Each kind of samples is a small class that only makes sense next to the base it extends
+import { studioTopicPrefix } from '@/sharing/topics';
 import { StructRegistry } from 'wpilib-struct';
 import type { ProtobufPayload, ProtobufValue, StructPayload } from 'wpilog-parser';
 import { type EntryKind, protobufMessage } from '@doglog/dashboards/data/entry-kind';
@@ -54,9 +55,6 @@ export function isSchemaEntry(name: string): boolean {
 
 /** Where live sessions put the topics of Systemcore's own NT4 server, ex. `/Systemcore/sys/cpu` for its `/sys/cpu` */
 export const systemcorePrefix = '/Systemcore';
-
-/** Topics Studio uses to share dashboards, see `@/sharing/nt-sync` */
-export const studioTopicPrefix = '/DogLogStudio/';
 
 /** Studio's own topics, and robot logs' copies of them, aren't data to show */
 export function isStudioEntry(name: string): boolean {

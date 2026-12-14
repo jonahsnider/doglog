@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+systemctl stop doglog-studio.service
+if [ "$1" = remove ]; then
+ systemctl disable doglog-studio.service
+fi

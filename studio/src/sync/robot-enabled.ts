@@ -1,5 +1,34 @@
 import type { NtClient } from '@/nt/client';
-import { type RobotEnabledWatcher, trackEnabled } from '@/sync/backend';
+/** How long the robot must stay disabled before sync resumes, so the short pause between auto and teleop doesn't start it */
+const resumeDelay = 10_000;
+
+export interface RobotEnabledWatcher {
+	/** How many milliseconds until sync can run, 0 if it can run now */
+	pausedFor: () => number;
+	stop: () => void;
+}
+
+/** Track when the robot was enabled and disabled, to tell how long sync has to wait */
+export function trackEnabled(onChange: () => void): {
+	set: (enabled: boolean) => void;
+	pausedFor: () => number;
+} {
+	let enabled = false;
+	let disabledAt = Number.NEGATIVE_INFINITY;
+	return {
+		set: (value) => {
+			if (value === enabled) {
+				return;
+			}
+			enabled = value;
+			if (!value) {
+				disabledAt = Date.now();
+			}
+			onChange();
+		},
+		pausedFor: () => (enabled ? Number.POSITIVE_INFINITY : Math.max(0, disabledAt + resumeDelay - Date.now())),
+	};
+}
 
 /** WPILib 2027 and later, a little-endian 64-bit `ControlWord` struct with the enabled flag in bit 58 */
 const controlWordTopic = '/DriverStation/ControlWord';

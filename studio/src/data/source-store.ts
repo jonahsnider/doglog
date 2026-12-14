@@ -109,6 +109,9 @@ export function sourceName(source: Source): string {
 	if (source.type === 'log') {
 		return source.fileName;
 	}
+	if (STUDIO_SYSTEMCORE) {
+		return 'Systemcore';
+	}
 	return source.host === simulatorHost ? 'Simulator' : `Robot at ${source.host}`;
 }
 

@@ -220,7 +220,7 @@ export function CommandPaletteDialog() {
 			...commandList.filter((item) => item.kind === 'Page'),
 			...widgetItems(router, sources, mobile),
 			...commandList.filter((item) => item.kind !== 'Page'),
-			...simulatorItems(router),
+			...(STUDIO_SYSTEMCORE ? [] : simulatorItems(router)),
 			...themeItems(),
 			...recentLogItems(savedPaths, handles),
 		];

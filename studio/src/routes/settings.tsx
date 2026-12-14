@@ -41,31 +41,40 @@ const styles = stylex.create({
 	footer: { WebkitUserSelect: 'text', userSelect: 'text' },
 });
 
-function Settings() {
-	const {
-		name,
-		robotTarget,
-		reduceLiveBandwidth,
-		mediaControls,
-		naturalScrolling,
-		reduceMotion,
-		reduceTransparency,
-		highContrast,
-	} = useSettings();
-	const hasCloudAccount = useSelector(cloudAccountStore, (account) => account !== null);
-	const anonymousName = useAnonymousName();
+function RobotConnection() {
+	const { robotTarget } = useSettings();
 	const teamNumber = useSelector(teamDefaultsStore, (defaults) => defaults?.teamNumber ?? null);
 	const robotHost = getRobotHost(useRobotTarget());
 	const robotTargetInvalid = robotTarget.trim() !== '' && robotHost === undefined;
-	// Folders dropped anywhere on Settings are added as robot projects, instead of opening logs in them
-	const projectDrop = useRobotProjectDrop();
 	let robotTargetDescription = 'Team number or IP address of the robot';
 	if (robotHost !== undefined) {
 		robotTargetDescription = `Connect uses ${robotHost}`;
 	}
 
 	return (
-		<div {...projectDrop.dropProps} {...stylex.props(styles.dropTarget)}>
+		<TextInput
+			label="Robot connection"
+			description={robotTargetDescription}
+			value={robotTarget}
+			onChange={(value) => updateSettings({ robotTarget: value })}
+			placeholder={teamNumber === null ? '581 or 10.5.81.2' : String(teamNumber)}
+			hasClear={teamNumber !== null}
+			autoComplete="off"
+			hasSpellCheck={false}
+			status={robotTargetInvalid ? { type: 'error', message: 'Enter a team number or an IP address' } : undefined}
+		/>
+	);
+}
+
+function Settings() {
+	const { name, reduceLiveBandwidth, mediaControls, naturalScrolling, reduceMotion, reduceTransparency, highContrast } =
+		useSettings();
+	const hasCloudAccount = useSelector(cloudAccountStore, (account) => account !== null);
+	const anonymousName = useAnonymousName();
+	// Folders dropped anywhere on Settings are added as robot projects, instead of opening logs in them
+	const projectDrop = useRobotProjectDrop();
+	return (
+		<div {...(!STUDIO_SYSTEMCORE && projectDrop.dropProps)} {...stylex.props(styles.dropTarget)}>
 			<UtilityPage
 				title="Settings"
 				actions={<Button label="About DogLog Studio" onClick={() => aboutDialogOpen.set(true)} />}
@@ -81,19 +90,7 @@ function Settings() {
 						</>
 					)}
 					<UtilityPageSection title="Robot">
-						<TextInput
-							label="Robot connection"
-							description={robotTargetDescription}
-							value={robotTarget}
-							onChange={(value) => updateSettings({ robotTarget: value })}
-							placeholder={teamNumber === null ? '581 or 10.5.81.2' : String(teamNumber)}
-							hasClear={teamNumber !== null}
-							autoComplete="off"
-							hasSpellCheck={false}
-							status={
-								robotTargetInvalid ? { type: 'error', message: 'Enter a team number or an IP address' } : undefined
-							}
-						/>
+						{!STUDIO_SYSTEMCORE && <RobotConnection />}
 						<Switch
 							label="Reduce live bandwidth"
 							description="Decrease how often fields update when they aren't on the current dashboard. Reduces bandwidth usage, useful when several devices are connected to the robot."
@@ -104,16 +101,19 @@ function Settings() {
 
 					<Divider />
 
-					<SimulatorSettingsSection />
+					{!STUDIO_SYSTEMCORE && (
+						<>
+							<SimulatorSettingsSection />
 
-					<Divider />
+							<Divider />
 
-					<UtilityPageSection title="Robot projects">
-						<RobotProjectsSetting dragging={projectDrop.dragging} />
-					</UtilityPageSection>
+							<UtilityPageSection title="Robot projects">
+								<RobotProjectsSetting dragging={projectDrop.dragging} />
+							</UtilityPageSection>
 
-					<Divider />
-
+							<Divider />
+						</>
+					)}
 					<UtilityPageSection title="Appearance">
 						<AppearanceSettings />
 					</UtilityPageSection>
@@ -178,7 +178,7 @@ function Settings() {
 								onChange={(checked) => updateSettings({ naturalScrolling: checked })}
 							/>
 						)}
-						<CliField />
+						{!STUDIO_SYSTEMCORE && <CliField />}
 					</UtilityPageSection>
 
 					<Divider />
@@ -186,6 +186,7 @@ function Settings() {
 					<VStack gap={1} xstyle={styles.footer}>
 						<Text type="supporting" color="secondary">
 							DogLog Studio {STUDIO_VERSION}
+							{STUDIO_SYSTEMCORE && ' · Update through the Systemcore package manager.'}
 							{studioCommit !== null && (
 								<>
 									{' '}

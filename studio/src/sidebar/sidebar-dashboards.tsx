@@ -98,6 +98,9 @@ export function SidebarDashboards() {
 	// Blank space in the Shared section makes shared folders
 	const menuItems = (shared: boolean): MenuEntry[] => [
 		{ label: 'New dashboard', shortcut: shortcuts.newDashboard, onSelect: () => newDashboard(router) },
+		...(STUDIO_SYSTEMCORE
+			? [{ label: 'New personal dashboard', onSelect: () => newDashboard(router, undefined, false) }]
+			: []),
 		{ label: 'New folder', onSelect: () => newSectionFolder(shared) },
 		{
 			label: 'Reopen closed dashboard',

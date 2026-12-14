@@ -140,13 +140,11 @@ test('robot presence switches between the Cloud and local sharing names without 
 	const disconnect = connectSharing(
 		{
 			isConnected: () => true,
-			serverTime: () => undefined,
 			onConnectedChange: (listener) => {
 				queueMicrotask(() => listener(true));
 				return noop;
 			},
 			subscribe: () => noop,
-			setLivePriority: noop,
 			publish: async () => {},
 			setValue: (...write) => {
 				writes.push(write);

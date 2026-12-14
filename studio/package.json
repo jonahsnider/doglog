@@ -28,6 +28,10 @@
 		"prune:prerelease-bundles": "node scripts/prune-studio-bundles.ts",
 		"react-doctor": "react-doctor --no-telemetry --verbose",
 		"field": "node scripts/field.ts",
+		"systemcore:package": "pnpm systemcore:web && pnpm systemcore:build && sh systemcore/package.sh",
+		"systemcore:sim": "pnpm systemcore:web && pnpm systemcore:build && uv run systemcore/simulate.py",
+		"systemcore:web": "NODE_ENV=production DOGLOG_SYSTEMCORE=1 vp build",
+		"systemcore:build": "node scripts/build-systemcore.ts",
 		"store:images": "node scripts/store-images.ts",
 		"tauri": "tauri",
 		"test": "vp test run"

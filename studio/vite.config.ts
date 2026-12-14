@@ -239,7 +239,13 @@ const tauriPlatform = process.env['TAURI_ENV_PLATFORM'];
 const isNative = tauriPlatform !== undefined;
 const isIOS = tauriPlatform === 'ios';
 const isDesktop = isNative && !isIOS && tauriPlatform !== 'android';
-const platformDefines = { STUDIO_NATIVE: isNative, STUDIO_DESKTOP: isDesktop, STUDIO_IOS: isIOS };
+const isSystemcore = process.env['DOGLOG_SYSTEMCORE'] === '1';
+const platformDefines = {
+	STUDIO_SYSTEMCORE: isSystemcore,
+	STUDIO_NATIVE: isNative,
+	STUDIO_DESKTOP: isDesktop,
+	STUDIO_IOS: isIOS,
+};
 const nativeModule = /\/node_modules\/@tauri-apps\//u;
 
 function noNativeWebCode(): Plugin {
@@ -467,7 +473,7 @@ export default defineConfig({
 		{
 			name: 'require-convex-url',
 			// Tests don't connect to Cloud
-			apply: (_config, { mode }) => mode !== 'test',
+			apply: (_config, { mode }) => mode !== 'test' && !isSystemcore,
 			configResolved({ env, envDir, root }) {
 				const url: unknown = env['VITE_CONVEX_URL'];
 				if (typeof url !== 'string' || url.trim() === '') {
@@ -501,7 +507,7 @@ export default defineConfig({
 		svgr(),
 		// The full app's build publishes these
 		!isEmbed && projectSchemaPlugin(),
-		!isEmbed && linkPreviewPlugin(),
+		!isEmbed && !isSystemcore && linkPreviewPlugin(),
 		startupPreloadPlugin(),
 		appShellPlugin(),
 		!isNative && noNativeWebCode(),
@@ -555,6 +561,7 @@ export default defineConfig({
 		},
 		minifyHtmlPlugin(),
 		VitePWA({
+			disable: isSystemcore,
 			// A new version waits until every Studio tab closes or the user updates from the sidebar, so open tabs keep
 			// loading their own version's chunks
 			registerType: 'prompt',
@@ -651,16 +658,17 @@ export default defineConfig({
 			},
 		}),
 		// Uploads source maps when `SENTRY_AUTH_TOKEN` is set. Desktop builds don't write them to `dist`.
-		sentryVitePlugin({
-			org: 'jonah-snider',
-			project: 'doglog-studio',
-			// Same as the desktop app's Rust side, Sentry links the commits through its GitHub integration
-			// CI finalizes the release once the build goes live, not when it's built
-			release: { name: sentryRelease, finalize: false, inject: isNative ? true : 'html' },
-			telemetry: false,
-			// Sentry's logger code only runs with `debug: true`, which Studio never sets
-			bundleSizeOptimizations: { excludeDebugStatements: true },
-		}),
+		!isSystemcore &&
+			sentryVitePlugin({
+				org: 'jonah-snider',
+				project: 'doglog-studio',
+				// Same as the desktop app's Rust side, Sentry links the commits through its GitHub integration
+				// CI finalizes the release once the build goes live, not when it's built
+				release: { name: sentryRelease, finalize: false, inject: isNative ? true : 'html' },
+				telemetry: false,
+				// Sentry's logger code only runs with `debug: true`, which Studio never sets
+				bundleSizeOptimizations: { excludeDebugStatements: true },
+			}),
 	]),
 	devtools: {
 		// Even in passive mode, the overlay intercepts the desktop app's Connect shortcut (Mod+K).
@@ -680,8 +688,8 @@ export default defineConfig({
 	build: {
 		// Browsers only fetch source maps with devtools open. Desktop builds leave them to the Sentry plugin, which uploads
 		// and removes them, so the apps don't bundle them.
-		sourcemap: !isNative,
-		outDir: isEmbed ? 'dist/embed' : 'dist',
+		sourcemap: !isNative && !isSystemcore,
+		outDir: isSystemcore ? 'build/systemcore-web' : isEmbed ? 'dist/embed' : 'dist',
 		modulePreload: { polyfill: false },
 		// Chunks stay as Rolldown splits them. Grouping the startup modules into one chunk made cold starts about 0.2 s
 		// faster, but lazy chunks import it by its hashed name, so almost any edit renamed them all and each update

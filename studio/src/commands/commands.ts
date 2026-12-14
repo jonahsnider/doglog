@@ -3,6 +3,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { confirm } from '@tauri-apps/plugin-dialog';
 import type { RegisteredRouter } from '@tanstack/react-router';
+import { shareDashboards } from '@/dashboards/sharing';
+import { connectedRobot } from '@/dashboards/scope';
 import { closeFocusedPane } from '@/dashboards/panes';
 import { closeDashboards } from '@/dashboards/close-dashboards';
 import {
@@ -34,11 +36,15 @@ export { dashboardNumbers, dashboardShortcut, nativeMenu, redoAlternate, shortcu
 
 const desktop = STUDIO_DESKTOP;
 
-export function newDashboard(router: RegisteredRouter, position?: 'top' | 'bottom'): void {
+export function newDashboard(router: RegisteredRouter, position?: 'top' | 'bottom', shared = STUDIO_SYSTEMCORE): void {
 	if (!canEditDashboards()) {
 		return;
 	}
-	void showNewDashboard(router, createDashboard(position).id);
+	const { id } = createDashboard(position);
+	if (shared && connectedRobot.get() !== undefined) {
+		shareDashboards([id]);
+	}
+	void showNewDashboard(router, id);
 }
 
 /** Show a dashboard that was just created. Closing it before going anywhere else goes back to the page it was opened from. */

@@ -45,12 +45,13 @@ import {
 	useState,
 } from 'react';
 import { shortcuts } from '@/commands/commands';
-import { AppActionMenu, AppContextMenu } from '@/components/app-context-menu';
+import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
 import { Shortcut } from '@/components/shortcut';
 import { TextMorph } from '@/components/text-morph';
 import { groupBy } from '@/lib/group-by';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { youtubeId } from '@/storage/format';
+import { formatSize } from '@/sync/format';
 import { runMenu } from '@/storage/log-links';
 import { useStorageUrl } from '@/storage/media';
 import { useCanReachStorage } from '@/storage/listing';
@@ -91,7 +92,12 @@ const styles = stylex.create({
 	expanded: { transform: 'rotate(90deg)' },
 });
 
-const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+const dayFormat = new Intl.DateTimeFormat(undefined, {
+	weekday: 'long',
+	month: 'long',
+	day: 'numeric',
+	year: 'numeric',
+});
 const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 const minuteFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'minute', unitDisplay: 'long' });
 const hourFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'hour', unitDisplay: 'long' });
@@ -195,7 +201,15 @@ const rowHeight = 38;
 const isRunRow = (item: RunItem) => item.day === undefined && item.spacer === undefined;
 
 /** The run's match icon and name, which opens it, with a frame from its first video in a tooltip */
-function RunName({ run, onOpen }: { run: Run; onOpen: (run: Run, logs?: readonly RunLog[]) => void }) {
+function RunName({
+	run,
+	onOpen,
+	robot,
+}: {
+	robot: RobotActions | undefined;
+	run: Run;
+	onOpen: (run: Run, logs?: readonly RunLog[]) => void;
+}) {
 	const matchIcon = run.kind === 'other' ? undefined : matchIcons[run.kind];
 	const link = useRef<HTMLAnchorElement | HTMLButtonElement>(null);
 	const [video] = run.videos;
@@ -203,8 +217,13 @@ function RunName({ run, onOpen }: { run: Run; onOpen: (run: Run, logs?: readonly
 		<span {...stylex.props(styles.title)}>
 			{matchIcon && <matchIcon.icon aria-label={matchIcon.label} size={14} />}
 			{/* Option-click or Alt-click opens its HOOT logs too */}
-			<Link ref={link} onClick={(event) => onOpen(run, event.altKey ? openableLogs(run) : undefined)} type="inherit">
-				{runName(run)}
+			<Link
+				ref={link}
+				isDisabled={robot?.paused}
+				onClick={(event) => onOpen(run, event.altKey ? (robot ? run.logs : openableLogs(run)) : undefined)}
+				type="inherit"
+			>
+				{robot?.name(run) ?? runName(run)}
 			</Link>
 			{video && <RunPreview video={video} anchor={link} />}
 		</span>
@@ -250,6 +269,9 @@ function BulkMenu({
 			onClick: act(() => onRemoveMissing(missing)),
 		});
 	}
+	return <RunBulkActions items={items} />;
+}
+function RunBulkActions({ items }: { items: DropdownMenuOption[] }) {
 	return (
 		<MoreMenu
 			label="Actions for the selected runs"
@@ -323,8 +345,16 @@ function useWindowedRows(rows: RunItem[], columnCount: number) {
 	return { tableBox, windowed, windowing };
 }
 
+interface RobotActions {
+	paused: boolean;
+	name: (run: Run) => string | undefined;
+	storage: (run: Run) => string;
+	menu: (run: Run) => MenuEntry[];
+	bulk: (runs: Run[], clear: () => void) => DropdownMenuOption[];
+}
+
 /** Checkbox and shortcut selection over the search results, with ranges following expanded days in table order. */
-function useRunSelection(shown: RunItem[], rows: RunItem[]) {
+function useRunSelection(shown: RunItem[], rows: RunItem[], robot?: RobotActions) {
 	const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
 	const anchor = useRef<string>(undefined);
 	const ctrlClickHandled = useRef(false);
@@ -353,7 +383,7 @@ function useRunSelection(shown: RunItem[], rows: RunItem[]) {
 		onSelectAll: selectAll,
 		onSelectItem: selectItem,
 		getIsItemSelectable: isRunRow,
-		getRowLabel: ({ run }) => runName(run),
+		getRowLabel: ({ run }) => robot?.name(run) ?? runName(run),
 	});
 	const selectRun = (event: MouseEvent<HTMLTableRowElement>, item: RunItem) => {
 		// On macOS a Ctrl-left-click can fire contextmenu instead of click. Leave actual right-clicks alone.
@@ -418,6 +448,26 @@ function useRunSelection(shown: RunItem[], rows: RunItem[]) {
 	return { selection, runActions, selectedRuns, clearSelection };
 }
 
+function groupByDay(shown: RunItem[], collapsed: ReadonlySet<string>) {
+	// Each day starts with a divider naming its events, ex. `Saturday, March 13 · CAPH`
+	const rows: RunItem[] = [];
+	for (const [day, dayRuns] of groupBy(shown, ({ run }) => dayOf(run))) {
+		const dayEvents = [...new Set(dayRuns.flatMap(({ run }) => (run.event === undefined ? [] : [run.event])))];
+		const label = dayEvents.length > 0 ? `${day} · ${dayEvents.join(', ')}` : day;
+		const collapsedDay = collapsed.has(day);
+		rows.push({
+			key: `day:${day}`,
+			run: dayRuns[0]!.run,
+			day: { label, count: dayRuns.length, collapsed: collapsedDay },
+		});
+		if (!collapsedDay) {
+			rows.push(...dayRuns);
+		}
+	}
+
+	return rows;
+}
+
 /** Runs newest first, grouped by the day they started, with a search over them next to `tools` */
 export function RunsTable({
 	runs,
@@ -428,6 +478,7 @@ export function RunsTable({
 	onOpen,
 	onRemoveMissing,
 	onSearch,
+	robot,
 }: {
 	runs: readonly Run[];
 	hasStorage: boolean;
@@ -435,6 +486,7 @@ export function RunsTable({
 	/** The run being opened, which shows it's loading */
 	opening?: Run;
 	tools?: ReactNode;
+	robot?: RobotActions;
 	/** Open a run's logs, its robot logs unless `logs` names others */
 	onOpen: (run: Run, logs?: readonly RunLog[]) => void;
 	/** Remove runs' missing files from Cloud, after confirming */
@@ -447,9 +499,13 @@ export function RunsTable({
 		{ key: 'text', type: 'string', label: 'Match, event, date, or file' },
 		{ key: 'event', type: 'enum', label: 'Event', enumValues: events.map((event) => ({ value: event, label: event })) },
 		{ key: 'kind', type: 'enum', label: 'Kind', enumValues: kinds },
-		{ key: 'video', type: 'boolean', label: 'Has video' },
-		{ key: 'missing', type: 'boolean', label: 'Has missing files' },
-		{ key: 'details', type: 'boolean', label: 'Missing details' },
+		...(robot
+			? []
+			: ([
+					{ key: 'video', type: 'boolean', label: 'Has video' },
+					{ key: 'missing', type: 'boolean', label: 'Has missing files' },
+					{ key: 'details', type: 'boolean', label: 'Missing details' },
+				] as const)),
 		{ key: 'files', type: 'string_list', label: 'File name' },
 	] as const);
 	const [filters, setFilters] = useState<readonly PowerSearchFilter[]>([]);
@@ -464,7 +520,9 @@ export function RunsTable({
 		const files = [...run.logs.map((log) => log.name), ...run.videos.flatMap((video) => video.file ?? [])];
 		const date = run.start === 0 ? [] : [dayFormat.format(run.start), timeFormat.format(run.start)];
 		return {
-			text: [run.match, run.event, ...date, ...files].filter((part) => part !== undefined).join(' '),
+			text: [run.match, run.event, robot?.storage(run), ...date, ...files]
+				.filter((part) => part !== undefined)
+				.join(' '),
 			event: run.event ?? '',
 			kind: run.kind,
 			video: run.videos.length > 0,
@@ -484,30 +542,16 @@ export function RunsTable({
 			return next;
 		});
 	};
-	// Each day starts with a divider naming its events, ex. `Saturday, March 13 · CAPH`
-	const rows: RunItem[] = [];
-	for (const [day, dayRuns] of groupBy(shown, ({ run }) => dayOf(run))) {
-		const dayEvents = [...new Set(dayRuns.flatMap(({ run }) => (run.event === undefined ? [] : [run.event])))];
-		const label = dayEvents.length > 0 ? `${day} · ${dayEvents.join(', ')}` : day;
-		const collapsedDay = collapsed.has(day);
-		rows.push({
-			key: `day:${day}`,
-			run: dayRuns[0]!.run,
-			day: { label, count: dayRuns.length, collapsed: collapsedDay },
-		});
-		if (!collapsedDay) {
-			rows.push(...dayRuns);
-		}
-	}
-
-	const { selection, runActions, selectedRuns, clearSelection } = useRunSelection(shown, rows);
+	const rows = groupByDay(shown, collapsed);
+	const { selection, runActions, selectedRuns, clearSelection } = useRunSelection(shown, rows, robot);
+	const menuFor = (run: Run) => (robot ? robot.menu(run) : runMenu(run, { onOpen, onRemoveMissing }));
 
 	const columns: TableColumn<RunItem>[] = [
 		{
 			key: 'name',
 			header: selectedRuns.length > 0 ? `${count(selectedRuns.length, 'run')} selected` : 'Run',
 			width: mobile ? proportional(1, { minWidth: 70 }) : proportional(2),
-			renderCell: ({ run }) => <RunName run={run} onOpen={onOpen} />,
+			renderCell: ({ run }) => <RunName robot={robot} run={run} onOpen={onOpen} />,
 		},
 		...(mobile
 			? []
@@ -517,16 +561,19 @@ export function RunsTable({
 						header: 'Time',
 						width: pixel(96),
 						// Runs without a match are named after their time already
-						renderCell: ({ run }: RunItem) => (run.match === undefined ? undefined : runTime(run)),
+						renderCell: ({ run }: RunItem) =>
+							run.match === undefined && robot?.name(run) === undefined ? undefined : runTime(run),
 					},
 				]),
 		{
 			key: 'duration',
-			header: 'Duration',
+			header: robot ? 'Size' : 'Duration',
 			width: mobile ? proportional(1, { minWidth: 70 }) : pixel(156),
 			align: 'end',
 			renderCell: ({ run }) =>
-				run.duration === undefined ? undefined : (
+				robot ? (
+					formatSize(run.logs.reduce((sum, log) => sum + log.size, 0))
+				) : run.duration === undefined ? undefined : (
 					<div {...stylex.props(styles.duration)}>
 						<Tooltip content={formatTime(run.duration * 1_000_000, 0, 'clock')}>{formatDuration(run.duration)}</Tooltip>
 					</div>
@@ -537,7 +584,7 @@ export function RunsTable({
 			: [{ key: 'files', header: 'Files', width: proportional(2), renderCell: ({ run }: RunItem) => fileCounts(run) }]),
 		{
 			key: 'status',
-			header: 'Status',
+			header: robot ? 'Storage' : 'Status',
 			width: pixel(mobile ? 96 : 128),
 			renderCell: ({ key, run }) => {
 				if (opening !== undefined && key === runId(opening)) {
@@ -549,6 +596,9 @@ export function RunsTable({
 							</span>
 						</Text>
 					);
+				}
+				if (robot) {
+					return robot.storage(run);
 				}
 				const badge = runBadge(run, hasStorage, upload);
 				return (
@@ -565,14 +615,22 @@ export function RunsTable({
 		},
 		{
 			key: 'actions',
-			header: <BulkMenu runs={selectedRuns} onRemoveMissing={onRemoveMissing} onDone={clearSelection} />,
+			header: robot ? (
+				<RunBulkActions items={robot.bulk(selectedRuns, clearSelection)} />
+			) : (
+				<BulkMenu runs={selectedRuns} onRemoveMissing={onRemoveMissing} onDone={clearSelection} />
+			),
 			width: pixel(48),
 			align: 'end',
 			renderCell: ({ run }) => {
-				const menu = runMenu(run, { onOpen, onRemoveMissing });
+				const menu = menuFor(run);
 				return (
 					menu.length > 0 && (
-						<AppActionMenu label="Options" accessibleLabel={`Options for ${runName(run)}`} items={() => menu} />
+						<AppActionMenu
+							label="Options"
+							accessibleLabel={`Options for ${robot?.name(run) ?? runName(run)}`}
+							items={() => menu}
+						/>
 					)
 				);
 			},
@@ -617,7 +675,7 @@ export function RunsTable({
 	const runActionsAt = (target: Element) => {
 		const id = target.closest<HTMLElement>('[data-run]')?.dataset['run'];
 		const run = id === undefined ? undefined : runs.find((other) => runId(other) === id);
-		return run ? runMenu(run, { onOpen, onRemoveMissing }) : [];
+		return run ? menuFor(run) : [];
 	};
 	const skipEmptyMenu = (event: SyntheticEvent) => {
 		// ContextMenu opens even without entries. Keep the native behavior outside actionable run rows.

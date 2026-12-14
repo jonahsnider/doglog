@@ -19,7 +19,7 @@ import { embedded } from './embed/mode.ts';
 import { handleDroppedLogPaths, handleLaunchedLogFiles, handleOpenedLogFiles } from './data/open-log.ts';
 import { restoreLive } from './data/restore-live.ts';
 import { isSourceWindow, startSourceWindows } from './desktop/source-windows.ts';
-import { getSources, reopenDevLog, subscribeSource } from './data/source.ts';
+import { connect, getSources, reopenDevLog, subscribeSource } from './data/source.ts';
 import { reducesMotion } from './lib/motion.ts';
 import { sentryDsn, sentryTunnelPath } from './lib/sentry-config.ts';
 import { isInstalledWebApp, trackWebInstallPrompt } from './lib/web-install.ts';
@@ -68,7 +68,7 @@ const productionWeb = import.meta.env.PROD && !STUDIO_NATIVE && !localPreview;
 // error reports requirement for what may be sent.
 Sentry.init({
 	dsn: sentryDsn,
-	enabled: import.meta.env.PROD,
+	enabled: import.meta.env.PROD && !STUDIO_SYSTEMCORE,
 	environment: import.meta.env.DEV || localPreview ? 'development' : 'production',
 	initialScope: {
 		tags: {
@@ -109,8 +109,10 @@ void import('./widgets/field/season-files.ts').then(({ removeUnusedSeasons }) =>
 if (!embedded) {
 	syncMediaSession();
 	startSharing();
-	void runUploads();
-	startSimulatorControls();
+	if (!STUDIO_SYSTEMCORE) {
+		void runUploads();
+		startSimulatorControls();
+	}
 }
 if (STUDIO_NATIVE) {
 	void handleOpenedLogFiles();
@@ -139,7 +141,7 @@ if (STUDIO_DESKTOP) {
 			void invoke('set_window_has_source', { hasSource }).catch(() => {});
 		}
 	});
-} else if (!STUDIO_NATIVE) {
+} else if (!STUDIO_NATIVE && !STUDIO_SYSTEMCORE) {
 	if (!embedded) {
 		trackWebInstallPrompt();
 		handleLaunchedLogFiles();
@@ -155,7 +157,9 @@ if (STUDIO_DESKTOP) {
 	}
 }
 // A window opened for a moved source gets its live session from the window it came from
-if (!isSourceWindow && !embedded) {
+if (STUDIO_SYSTEMCORE) {
+	void connect(location.hostname);
+} else if (!isSourceWindow && !embedded) {
 	void restoreLive();
 }
 if (import.meta.env.DEV && !embedded) {
@@ -163,7 +167,7 @@ if (import.meta.env.DEV && !embedded) {
 }
 
 // Only apps reopen to the last page, the website shares their storage and shouldn't change where they reopen
-const reopensLastPage = !embedded && (STUDIO_NATIVE || isInstalledWebApp());
+const reopensLastPage = !embedded && (STUDIO_SYSTEMCORE || STUDIO_NATIVE || isInstalledWebApp());
 if (reopensLastPage) {
 	restoreLastPage();
 }
@@ -190,7 +194,7 @@ if (STUDIO_DESKTOP) {
 	void serveAgents(router);
 } else if (embedded) {
 	startEmbed(router);
-} else {
+} else if (!STUDIO_SYSTEMCORE) {
 	registerWebMcpTools();
 }
 if (reopensLastPage) {

@@ -20,5 +20,8 @@ const robotHostSchema = z.union([teamNumberSchema, z.ipv4()]);
  * Returns `undefined` if the target isn't a valid team number or IP address.
  */
 export function getRobotHost(target: string): string | undefined {
+	if (STUDIO_SYSTEMCORE) {
+		return location.hostname;
+	}
 	return robotHostSchema.safeParse(target.trim()).data;
 }

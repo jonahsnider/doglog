@@ -46,6 +46,8 @@ const config: KnipConfig = {
 			entry: [
 				// Knip has no React Doctor plugin
 				'doctor.config.ts',
+				// scripts/build-systemcore.ts bundles the service by path.
+				'systemcore/main.ts',
 				// The standalone renderer loads the link preview composition by path.
 				'assets/og-video/index.tsx',
 				// The build prerenders it into `index.html` by its path, see `appShellPlugin()` in `vite.config.ts`

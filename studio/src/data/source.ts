@@ -337,7 +337,7 @@ export async function connectToHost(host: string, status: LiveStatus): Promise<v
 	// A robot may be a Systemcore, whose own server has its diagnostics, and is up while robot code isn't running
 	const [nt, systemcoreNt] = await Promise.all([
 		openNt(host),
-		host === simulatorHost ? undefined : openNt(host, systemcorePort),
+		!STUDIO_SYSTEMCORE && host === simulatorHost ? undefined : openNt(host, systemcorePort),
 	]);
 	const data = sourceState.liveData;
 	if (sourceState.liveGeneration !== requestedAt || data === undefined) {
@@ -346,7 +346,7 @@ export async function connectToHost(host: string, status: LiveStatus): Promise<v
 		systemcoreNt?.close();
 		return;
 	}
-	const recording = recordLive(host);
+	const recording = STUDIO_SYSTEMCORE ? undefined : recordLive(host);
 	let robotCodeStatus: LiveStatus = status;
 	let systemcoreConnected = false;
 	const update = () => {
@@ -419,7 +419,11 @@ export async function connect(robotHost: string | undefined): Promise<void> {
 	deleteLiveRecording();
 	sourceState.liveData = createDataSet();
 	setLiveLineUp('data');
-	const hosts = robotHost === undefined ? [simulatorHost] : [robotHost, simulatorHost];
+	const hosts = STUDIO_SYSTEMCORE
+		? [location.hostname]
+		: robotHost === undefined
+			? [simulatorHost]
+			: [robotHost, simulatorHost];
 	updateSources({ live: { type: 'live', host: hosts.join(' or '), status: 'connecting', waitingForData: true } });
 	if (getSource()?.type === 'live') {
 		goLive();

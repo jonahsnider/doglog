@@ -1,3 +1,4 @@
+import { RobotLogs } from '@/systemcore/logs';
 import { Button } from '@astryxdesign/core/Button';
 import { VStack } from '@astryxdesign/core/Layout';
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
@@ -37,7 +38,7 @@ export const Route = createFileRoute('/logs/')({
 	validateSearch: (search: Record<string, unknown>): { folder?: string } => ({
 		folder: typeof search['folder'] === 'string' ? search['folder'] : undefined,
 	}),
-	component: Logs,
+	component: STUDIO_SYSTEMCORE ? RobotLogs : Logs,
 });
 
 const styles = stylex.create({

@@ -4,6 +4,8 @@
 
 Define how the desktop app copies logs from a roboRIO or Systemcore to the user's computer in the background, so logs from every match are on hand without plugging in a USB drive, and uploads them to the team's storage (see the log-storage spec). Logs are copied over the robot's network connection while Studio is open, and sync never slows the robot down while it's enabled or deletes anything on the robot. Studio's copy calls this downloading, since logs only go from the robot to the computer.
 
+Studio hosted on Systemcore uses the systemcore spec's direct log browser and explicit file operations. Desktop downloading continues to use SFTP even when the service is installed.
+
 ## Requirements
 
 ### Requirement: Apps only

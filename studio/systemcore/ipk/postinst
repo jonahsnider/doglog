@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+systemctl daemon-reload
+systemctl enable doglog-studio.service
+systemctl restart doglog-studio.service

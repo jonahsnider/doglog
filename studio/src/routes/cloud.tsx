@@ -1,3 +1,5 @@
+import CloudOffIcon from 'lucide-react/icons/cloud-off';
+import { PageEmptyState } from '@/components/page-empty-state';
 import { LinkedRobots } from '@/cloud/linked-robots';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
@@ -37,11 +39,20 @@ export const Route = createFileRoute('/cloud')({
 	validateSearch: (search: Record<string, unknown>): { invite?: string } => ({
 		invite: typeof search['invite'] === 'string' ? search['invite'] : undefined,
 	}),
-	component: CloudPage,
+	component: STUDIO_SYSTEMCORE ? SystemcoreCloud : CloudPage,
 });
 
 type Team = FunctionReturnType<typeof api.teams.getMine>;
 
+function SystemcoreCloud() {
+	return (
+		<PageEmptyState
+			icon={<CloudOffIcon />}
+			title="Cloud isn’t available on Systemcore"
+			description="Open Studio on your own device to sign in or link this robot. You can still edit shared dashboards here."
+		/>
+	);
+}
 function CloudPage() {
 	const { isLoading, isAuthenticated } = useConvexAuth();
 	// Waits for what decides which sections show, so they don't move the page as they load

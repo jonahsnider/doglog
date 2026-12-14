@@ -43,6 +43,27 @@ jobs:
         # Using the ID preserves Release Please's notes. Published releases cannot take more assets.
         run: gh release view "$TAG_NAME" --json databaseId,isDraft --jq '"id=\(.databaseId)\ndraft=\(.isDraft)"' >> "$GITHUB_OUTPUT"
 
+  systemcore:
+    name: Studio for Systemcore
+    needs: release
+    if: inputs.channel == 'stable' && needs.release.outputs.draft == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: pnpm/setup@v3.2.0
+        with:
+          runtime: node@26
+          cache: true
+          save-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir studio systemcore:package
+      - run: gh release upload "$TAG_NAME" studio/build/doglog-studio-*.ipk --clobber
+
   desktop:
     name: Studio desktop (${{ matrix.name }})
     needs: release
@@ -226,9 +247,9 @@ jobs:
 
   publish:
     name: Publish Studio release
-    needs: [release, desktop]
+    needs: [release, desktop, systemcore]
     # A Stable retry can finish publishing the feed without touching an already published release's assets.
-    if: ${{ !cancelled() && (needs.desktop.result == 'success' || (needs.release.result == 'success' && needs.release.outputs.draft == 'false')) }}
+    if: ${{ !cancelled() && ((needs.desktop.result == 'success' && (inputs.channel != 'stable' || needs.systemcore.result == 'success')) || (needs.release.result == 'success' && needs.release.outputs.draft == 'false')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:

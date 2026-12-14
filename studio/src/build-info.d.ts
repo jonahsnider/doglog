@@ -10,6 +10,7 @@ declare const STUDIO_DESKTOP: boolean;
 declare const STUDIO_IOS: boolean;
 /** Whether this is the embed page's build, see `src/embed/mode.ts` */
 declare const STUDIO_EMBED: boolean;
+declare const STUDIO_SYSTEMCORE: boolean;
 
 interface ImportMetaEnv {
 	readonly VITE_CONVEX_URL: string;

@@ -13,7 +13,7 @@ import {
 	sharingScope,
 } from '@/dashboards/scope';
 import { getSharedDocs, receiveSharedDashboard } from '@/dashboards/sharing';
-import { studioTopicPrefix } from '@/data/samples';
+import { createPublisher, sharingPrefix as prefix } from './protocol';
 import type { NtClient } from '@/nt/client';
 import { sessionId, userIdStore } from '@/sharing/identity';
 import {
@@ -25,8 +25,6 @@ import {
 	watchLocalPresence,
 } from '@/sharing/presence';
 
-// Include the robot and link lifetime so old clients ignore snapshots and stale peers cannot replay them.
-const prefix = `${studioTopicPrefix}v2/`;
 function activeScopes() {
 	if (connectedRobot.get() === undefined) {
 		return [];
@@ -37,55 +35,6 @@ function activeScopes() {
 /** Changes are batched, so dragging a split or typing a name doesn't send a snapshot for every step */
 const docDelay = 250;
 const presenceInterval = 500;
-const publishRetryDelay = 1000;
-
-/** The topic `name`, published by this session. Values set before the server accepts it are sent once it does. */
-function createPublisher(nt: NtClient, name: string, kind: 'raw' | 'string') {
-	let published = false;
-	let closed = false;
-	let pending: string | Uint8Array | undefined;
-	let retryTimer: ReturnType<typeof setTimeout> | undefined;
-	const close = () => {
-		closed = true;
-		clearTimeout(retryTimer);
-		if (published) {
-			nt.unpublish(name);
-		}
-	};
-	const publish = async () => {
-		if (!nt.isConnected()) {
-			return;
-		}
-		try {
-			await nt.publish(name, kind);
-		} catch {
-			// A missed announcement must not strand the latest value. Disconnect disposes this publisher.
-			if (!closed) {
-				retryTimer = setTimeout(() => void publish(), publishRetryDelay);
-			}
-			return;
-		}
-		published = true;
-		if (closed) {
-			close();
-		} else if (pending !== undefined) {
-			nt.setValue(name, pending);
-		}
-	};
-	void publish();
-
-	return {
-		set(value: string | Uint8Array) {
-			if (published) {
-				nt.setValue(name, value);
-			} else {
-				pending = value;
-			}
-		},
-		close,
-	};
-}
-
 type Publisher = ReturnType<typeof createPublisher>;
 
 function parsePresence(value: unknown): z.infer<typeof presenceSchema> | undefined {
@@ -137,7 +86,10 @@ function receive(name: string, value: unknown): void {
  * Sync shared dashboards and presence through `nt`.
  * `onConnectedChange` is called when the connection opens or drops. Returns a function that disconnects and closes `nt`.
  */
-export function connectSharing(nt: NtClient, onConnectedChange: (connected: boolean) => void): () => void {
+export function connectSharing(
+	nt: Omit<NtClient, 'serverTime' | 'setLivePriority'>,
+	onConnectedChange: (connected: boolean) => void,
+): () => void {
 	// A new link's snapshots can arrive before its metadata, even in the same NT batch.
 	// Keep the subscription open across transfers and replay only the active link.
 	const guests = new Map<string, unknown>();

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+if [ "$1" = remove ]; then
+ rm -f /var/lib/doglog-studio/studio.sqlite /var/lib/doglog-studio/studio.sqlite-journal
+fi
+systemctl daemon-reload

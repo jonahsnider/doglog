@@ -1,0 +1,17 @@
+[Unit]
+Description=DogLog Studio
+
+[Service]
+User=systemcore
+StateDirectory=doglog-studio
+WorkingDirectory=/opt/doglog-studio
+Environment=SYSTEMCORE_BIND=0.0.0.0
+Environment=SYSTEMCORE_WEB=/opt/doglog-studio/web
+ExecStart=/opt/doglog-studio/studio /var/lib/doglog-studio/studio.sqlite
+Restart=on-failure
+RestartSec=5
+Nice=10
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

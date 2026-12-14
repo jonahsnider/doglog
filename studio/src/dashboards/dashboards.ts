@@ -77,7 +77,7 @@ const inWindow = typeof window !== 'undefined';
 export const idsStore = createPersistedAtom(
 	'dashboard-ids',
 	z.array(z.string()),
-	embedded || !inWindow ? [] : [createId()],
+	embedded || STUDIO_SYSTEMCORE || !inWindow ? [] : [createId()],
 );
 
 /** Splitting, closing, or moving panes restores the zoomed pane's dashboard */

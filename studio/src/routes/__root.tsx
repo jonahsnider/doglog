@@ -1,6 +1,6 @@
 import { LinkProvider } from '@astryxdesign/core/Link';
 import * as stylex from '@stylexjs/stylex';
-import { Outlet, createRootRoute, useMatches } from '@tanstack/react-router';
+import { Outlet, createRootRoute, useMatches, redirect } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
@@ -33,6 +33,10 @@ import { TimelineBar } from '@/timeline/timeline-bar';
 import { useWindowTitle } from '@/window-title';
 
 export const Route = createRootRoute({
+	beforeLoad: ({ location }) =>
+		STUDIO_SYSTEMCORE && /^\/(connect-agent|desktop-sign-in|shared|runs|logs\/.+)(\/|$)/u.test(location.pathname)
+			? redirect({ to: '/cloud', replace: true })
+			: undefined,
 	component: RootLayout,
 	errorComponent: CrashScreen,
 	notFoundComponent: NotFound,
@@ -51,10 +55,9 @@ function NotFound() {
 
 /** Embeds never connect to Cloud, see the embedding spec */
 function Cloud({ children }: { children: ReactNode }) {
-	return embedded ? children : <CloudProvider>{children}</CloudProvider>;
+	return STUDIO_SYSTEMCORE || embedded ? children : <CloudProvider>{children}</CloudProvider>;
 }
 
-/** Embeds only have About, see the embedding spec */
 function AppDialogs() {
 	if (embedded) {
 		return <AboutDialog />;
@@ -71,8 +74,6 @@ function AppDialogs() {
 		</>
 	);
 }
-
-// Embeds only show the parts the host page turns on, see the embedding spec
 
 /** Embeds only show the sidebar as a dashboard switcher, when the host page turns it on */
 function SidebarSlot({

@@ -3,15 +3,7 @@ import { join } from '@tauri-apps/api/path';
 import { mkdir, readDir, remove, stat } from '@tauri-apps/plugin-fs';
 import type { LocalLog, RemoteLog } from '@/sync/plan';
 
-/** How long the robot must stay disabled before sync resumes, so the short pause between auto and teleop doesn't start it */
-const resumeDelay = 10_000;
-
-export interface RobotEnabledWatcher {
-	/** How many milliseconds until sync can run, 0 if it can run now */
-	pausedFor: () => number;
-	stop: () => void;
-}
-
+import type { RobotEnabledWatcher } from './robot-enabled';
 /** Where sync copies logs from and to */
 export interface SyncBackend {
 	/** List the logs on the robot, throws if the robot can't be reached */
@@ -36,28 +28,6 @@ export interface SyncBackend {
 	disconnect: () => Promise<void>;
 	/** Follow whether the robot is enabled, `onChange` is called whenever `pausedFor()` may have changed */
 	watchRobotEnabled: (host: string, onChange: () => void) => Promise<RobotEnabledWatcher>;
-}
-
-/** Track when the robot was enabled and disabled, to tell how long sync has to wait */
-export function trackEnabled(onChange: () => void): {
-	set: (enabled: boolean) => void;
-	pausedFor: () => number;
-} {
-	let enabled = false;
-	let disabledAt = Number.NEGATIVE_INFINITY;
-	return {
-		set: (value) => {
-			if (value === enabled) {
-				return;
-			}
-			enabled = value;
-			if (!value) {
-				disabledAt = Date.now();
-			}
-			onChange();
-		},
-		pausedFor: () => (enabled ? Number.POSITIVE_INFINITY : Math.max(0, disabledAt + resumeDelay - Date.now())),
-	};
 }
 
 /** A roboRIO or Systemcore, over SFTP in the desktop app */

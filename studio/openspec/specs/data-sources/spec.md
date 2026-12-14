@@ -4,6 +4,8 @@
 
 Define how users load data into Studio, by opening WPILOG files and connecting to a live NetworkTables 4 server, how several sources are shown together and lined up in time, and how Studio behaves when sources fail or disconnect.
 
+For Studio hosted on Systemcore, the systemcore spec replaces target selection, startup, simulator fallback and automatic live recording requirements.
+
 ## Requirements
 
 ### Requirement: Several sources

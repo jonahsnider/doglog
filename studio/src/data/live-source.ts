@@ -33,7 +33,7 @@ const textDecoder = new TextDecoder();
 export function connectLive(
 	nt: NtClient,
 	data: DataSet,
-	recording: Pick<LiveRecording, 'record'>,
+	recording: Pick<LiveRecording, 'record'> | undefined,
 	onStatus: (status: 'connecting' | 'connected' | 'reconnecting') => void,
 	systemcore = false,
 ): () => void {
@@ -65,7 +65,7 @@ export function connectLive(
 
 	// The recording is on robot code's server's clock, Systemcore's values are moved to it through Studio's
 	const recordValue = (name: string, topicType: string, value: NtValue, serverTime: number): void =>
-		recording.record({
+		recording?.record({
 			type: 'value',
 			name,
 			topicType,
@@ -170,7 +170,7 @@ export function connectLive(
 			if (!systemcore) {
 				data.connect(connectedAt);
 			}
-			recording.record({ type: 'connected', liveTime: connectedAt, serverTime, server });
+			recording?.record({ type: 'connected', liveTime: connectedAt, serverTime, server });
 		} else if (wasConnected) {
 			// The connection is dropped a while after the server went quiet, which is when it really dropped. That's the
 			// newest value's time while the robot sends data, and at most the idle timeout earlier otherwise.
@@ -180,7 +180,7 @@ export function connectLive(
 				clearStringChoosers();
 				data.disconnect(droppedAt);
 			}
-			recording.record({ type: 'status', status: 'reconnecting', liveTime: droppedAt, server });
+			recording?.record({ type: 'status', status: 'reconnecting', liveTime: droppedAt, server });
 		}
 
 		// Data from an earlier connection means this is reconnecting, ex. after the user disconnected
@@ -198,7 +198,7 @@ export function connectLive(
 				if (closed || isStudioEntry(name)) {
 					return;
 				}
-				recording.record({ type: 'announce', name, topicType: type, properties, liveTime: liveTime() });
+				recording?.record({ type: 'announce', name, topicType: type, properties, liveTime: liveTime() });
 				if (!isSchemaEntry(name)) {
 					data.addEntry(name, type, undefined, parseMetadata(properties));
 					priority.announce(name, type);
@@ -216,7 +216,7 @@ export function connectLive(
 				if (closed || isStudioEntry(name)) {
 					return;
 				}
-				recording.record({ type: 'properties', name, update, liveTime: liveTime() });
+				recording?.record({ type: 'properties', name, update, liveTime: liveTime() });
 				const entry = data.entries.get(name);
 				if (!entry) {
 					return;
@@ -306,7 +306,7 @@ export function connectLive(
 			}
 		}
 		// Unless the session is replaced or cleared, which deletes its recording, the user disconnected
-		recording.record({ type: 'status', status: 'disconnected', liveTime: liveTime(), server });
+		recording?.record({ type: 'status', status: 'disconnected', liveTime: liveTime(), server });
 		nt.close();
 	};
 }

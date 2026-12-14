@@ -18,7 +18,7 @@ export function sourceLabels(source: Source | undefined) {
 		return { name: 'No data source', detail: 'Open a log or connect' };
 	}
 	if (source.type === 'live') {
-		return { name: source.host, detail: statusLabels[source.status] };
+		return { name: STUDIO_SYSTEMCORE ? 'Systemcore' : source.host, detail: statusLabels[source.status] };
 	}
 	const parsed = parseLogName(source.fileName);
 	if (source.status === 'loading') {

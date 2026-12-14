@@ -4,6 +4,8 @@
 
 Define how people edit shared dashboards together over the internet or through a robot. A team can sync dashboards through Cloud, with optional end-to-end encryption (see the team-secret spec), and share readable dashboards with guests on explicitly linked robots. Robot-only sharing works without Cloud or an account.
 
+The systemcore spec describes a resident guest peer and direct collaboration during robot code outages. Hosted Studio uses that service for sharing and leaves Cloud connections and link management to regular clients.
+
 ## Requirements
 
 ### Requirement: Cloud accounts

@@ -74,15 +74,58 @@ export function startSharing(): void {
 			return;
 		}
 		// Asking for local network access unprompted would be surprising, unless the user shared a dashboard
-		const reachable =
-			(getSidebarRows().shared.length > 0 ||
-				sharingRequested.get() > 0 ||
-				(await canConnectWithoutPrompt('local-network'))) &&
-			(await isReachable(host));
+		const allowed =
+			STUDIO_SYSTEMCORE ||
+			getSidebarRows().shared.length > 0 ||
+			sharingRequested.get() > 0 ||
+			(await canConnectWithoutPrompt('local-network'));
+		const reachable = allowed && !STUDIO_SYSTEMCORE && (await isReachable(host));
 		if (attemptGeneration !== generation) {
 			return;
 		}
+		const changed = (connected: boolean) => {
+			if (attemptGeneration !== generation) {
+				return;
+			}
+			if (connected) {
+				setHost(host);
+				return;
+			}
+			clearTimeout(retryTimer);
+			disconnect?.();
+			disconnect = undefined;
+			setHost(undefined);
+			retry(attemptGeneration);
+		};
 		if (!reachable) {
+			if (allowed && (STUDIO_SYSTEMCORE || STUDIO_DESKTOP)) {
+				try {
+					const { directSharing } = await import('@/systemcore/sharing');
+					if (attemptGeneration !== generation) {
+						return;
+					}
+					const close = directSharing(host, changed);
+					disconnect = close;
+					if (STUDIO_DESKTOP) {
+						const checkRobot = async () => {
+							const ready = await isReachable(host);
+							if (attemptGeneration !== generation || disconnect !== close) {
+								return;
+							}
+							if (ready) {
+								restart();
+								return;
+							}
+							retryTimer = setTimeout(() => void checkRobot(), retryDelay);
+						};
+						retryTimer = setTimeout(() => void checkRobot(), retryDelay);
+					}
+					return;
+				} catch {
+					retry(attemptGeneration);
+					return;
+				}
+			}
 			retry(attemptGeneration);
 			return;
 		}
@@ -101,20 +144,7 @@ export function startSharing(): void {
 			nt.close();
 			return;
 		}
-		disconnect = identifyRobot(nt, host, (connected) => {
-			if (attemptGeneration !== generation) {
-				return;
-			}
-			if (connected) {
-				setHost(host);
-				return;
-			}
-
-			disconnect?.();
-			disconnect = undefined;
-			setHost(undefined);
-			retry(attemptGeneration);
-		});
+		disconnect = identifyRobot(nt, host, changed);
 	}
 
 	void attempt(generation);

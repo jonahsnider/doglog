@@ -79,7 +79,7 @@ function liveTarget(live: LiveSource): ConnectTarget | undefined {
 	if (live.status === 'connecting' && live.host.includes(' or ')) {
 		return undefined;
 	}
-	return live.host === simulatorHost ? 'simulator' : 'robot';
+	return !STUDIO_SYSTEMCORE && live.host === simulatorHost ? 'simulator' : 'robot';
 }
 
 const connectLabels: Record<ConnectTarget, string> = {

@@ -27,6 +27,9 @@ export function restoreLastPage(): void {
 export function trackLastPage(router: RegisteredRouter): void {
 	router.subscribe('onResolved', ({ toLocation }) => {
 		const routeId = router.state.matches.at(-1)?.routeId;
+		if (STUDIO_SYSTEMCORE && routeId !== '/dashboards/$dashboardId') {
+			return;
+		}
 		if (routeId === undefined || !reopenedRoutes.has(routeId)) {
 			return;
 		}

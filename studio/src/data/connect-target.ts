@@ -46,7 +46,7 @@ async function reachability(host: string): Promise<Reachability> {
 	if ((await networkPermission(permission)) === 'denied') {
 		return 'blocked';
 	}
-	if (host === simulatorHost) {
+	if (!STUDIO_SYSTEMCORE && host === simulatorHost) {
 		return probe(host, robotCodePort);
 	}
 	const results = await Promise.all([probe(host, robotCodePort), probe(host, systemcorePort)]);
@@ -124,6 +124,9 @@ export type ConnectTarget = 'robot' | 'simulator';
  * Hosts that would show a permission prompt aren't checked, so this returns `undefined` until the user grants it by connecting.
  */
 export async function findConnectTarget(robotHost: string | undefined): Promise<ConnectTarget | undefined> {
+	if (STUDIO_SYSTEMCORE) {
+		return 'robot';
+	}
 	const [robot, simulator] = await Promise.all([
 		robotHost !== undefined &&
 			canConnectWithoutPrompt('local-network').then((allowed) => allowed && canConnect(robotHost)),
@@ -143,6 +146,6 @@ export function isSourceTarget(source: Source | undefined, target: ConnectTarget
 	if (source?.type !== 'live' || source.status === 'connecting') {
 		return false;
 	}
-	const sourceTarget: ConnectTarget = source.host === simulatorHost ? 'simulator' : 'robot';
+	const sourceTarget: ConnectTarget = !STUDIO_SYSTEMCORE && source.host === simulatorHost ? 'simulator' : 'robot';
 	return target === undefined || target === sourceTarget;
 }
