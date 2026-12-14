@@ -265,10 +265,10 @@ index c6b43650503f4d7f0266a19eb1f0d8511e54b197..224ed8a55d9cfe0ab54abda987d3ce79
      if (dismissAfterMs != null) {
        timeoutRef.current = setTimeout(() => {
 diff --git a/dist/theme/generateThemeRules.js b/dist/theme/generateThemeRules.js
-index f78cdd384e4d050f21245c14d75ecb354f53f6d5..64f96edbf358ccb91eaa808e624231aa3595dc59 100644
+index 48aa4d72aad5e4e351da8e9401284f1213ee9b17..e2266c14c53a361aafca412bff4615fc17ce6ba3 100644
 --- a/dist/theme/generateThemeRules.js
 +++ b/dist/theme/generateThemeRules.js
-@@ -1150,7 +1150,7 @@ function expandComponentDeclarations(component, props, resetInheritedPaddingSpec
+@@ -1249,7 +1249,7 @@ function expandComponentDeclarations(component, props, resetInheritedPaddingSpec
   * sit below all component styles in the cascade.
   */
  function generateProseRules(val, parts) {
@@ -277,7 +277,7 @@ index f78cdd384e4d050f21245c14d75ecb354f53f6d5..64f96edbf358ccb91eaa808e624231aa
      font-family: var(--font-family-heading);
      color: var(--color-text-primary);
    }`);
-@@ -1174,7 +1174,7 @@ function generateProseRules(val, parts) {
+@@ -1273,7 +1273,7 @@ function generateProseRules(val, parts) {
      line-height: ${val('--text-supporting-leading')};
      color: var(--color-text-secondary);
    }`);
@@ -693,10 +693,10 @@ index 205c9c4b2aad4fcd724b25c01646204655023566..00568b1dd5c943e50e7285c7153d86a0
      color: var(--color-text-secondary, light-dark(#445564, #B0B5BB));
    }
 diff --git a/src/theme/generateThemeRules.ts b/src/theme/generateThemeRules.ts
-index 9d7f469684d22750b1e86f037be0861dcdfcd6ef..35995c7f6bb2ee14f6ed5ad83e09a18f00e898e2 100644
+index 081afb688ed72ffd8db91360ee17991d0f7451b6..7d2c5513cf87fa0b416dd7633677acc457f5d93b 100644
 --- a/src/theme/generateThemeRules.ts
 +++ b/src/theme/generateThemeRules.ts
-@@ -1633,7 +1633,7 @@ function generateProseRules(
+@@ -1742,7 +1742,7 @@ function generateProseRules(
    val: (key: string) => string,
    parts: string[],
  ): void {
@@ -705,7 +705,7 @@ index 9d7f469684d22750b1e86f037be0861dcdfcd6ef..35995c7f6bb2ee14f6ed5ad83e09a18f
      font-family: var(--font-family-heading);
      color: var(--color-text-primary);
    }`);
-@@ -1661,7 +1661,7 @@ function generateProseRules(
+@@ -1770,7 +1770,7 @@ function generateProseRules(
      color: var(--color-text-secondary);
    }`);
  
