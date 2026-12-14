@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026.3.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.2.0...studio-v2026.3.0) (2026-12-14)
+
+
+### Features
+
+* **studio:** sync preferred units and display them in charts and tables ([84e93a9](https://github.com/jonahsnider/doglog/commit/84e93a9c00c3c270afc06a794f18bf2a593f45e3))
+
 ## [2026.2.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.1.1...studio-v2026.2.0) (2026-12-14)
 
 
