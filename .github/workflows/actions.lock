@@ -24,6 +24,7 @@ workflows:
         - 'pnpm/setup@v3.2.0'
         - 'voidzero-dev/setup-vp@v1.22.1'
     '.github/workflows/release-please.yml':
+        - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-java@v6.3.0'
         - 'cloudflare/wrangler-action@v4.1.3'
