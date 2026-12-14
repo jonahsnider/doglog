@@ -1,0 +1,29 @@
+---
+title: Install DogLog Studio on Systemcore
+description: Install the Studio IPK through the Systemcore web interface and check live robot data.
+sidebar:
+  label: Systemcore
+---
+
+Download the IPK before you join the robot network. Once you install Studio, you can use it offline in your browser.
+
+{% linkbutton href=$systemcoreUrl icon="download" %}Download Studio (.ipk){% /linkbutton %}
+
+## Install and open Studio
+
+Use a trusted network. Anyone who can reach Studio on the robot can edit shared dashboards and manage robot logs.
+
+{% steps %}
+1. Turn on Systemcore and connect your computer via USB-C, Ethernet, or Wi-Fi.
+1. Open [http://robot.local](http://robot.local). If the page doesn't load, try the robot's IP address.
+1. Choose **Add Package** and select the `.ipk` file.
+1. When installation finishes, choose **DogLog Studio** or open [http://robot.local:5819](http://robot.local:5819).
+{% /steps %}
+
+## Check live data
+
+With your robot code running, open the menu under **Sources** and choose **Connect to robot**. Check that your NetworkTables entries appear in the entry browser.
+
+## Update Studio
+
+Download the new IPK and repeat the installation steps. Install the update over the current version to keep your shared dashboards on Systemcore.

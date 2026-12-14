@@ -78,7 +78,7 @@ export default defineConfig({
 							label: 'Live data and simulation',
 							items: ['studio/live', 'studio/simulator'],
 						},
-						{ label: 'Robot setup', items: ['studio/robot-model', 'studio/phoenix-devices'] },
+						{ label: 'Robot setup', items: ['studio/systemcore', 'studio/robot-model', 'studio/phoenix-devices'] },
 						{
 							label: 'Account and privacy',
 							collapsed: true,

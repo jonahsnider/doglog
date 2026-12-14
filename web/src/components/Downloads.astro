@@ -1,14 +1,16 @@
 ---
 import { downloads, downloadsUrl } from '../../../studio/src/desktop/downloads';
+import { systemcoreUrl } from '../systemcore.mjs';
 ---
 
 <button popovertarget="studio-downloads">
 	<slot />
 </button>
-<span id="studio-downloads" popover="auto" role="group" aria-label="Download DogLog Studio for desktop">
+<span id="studio-downloads" popover="auto" role="group" aria-label="Download DogLog Studio">
 	{downloads.map(({ file, label }) => (
 		<a href={downloadsUrl + file}>{label}</a>
 	))}
+	<a href={systemcoreUrl}>Systemcore (.ipk)</a>
 </span>
 
 <style>
@@ -39,12 +41,14 @@ import { downloads, downloadsUrl } from '../../../studio/src/desktop/downloads';
 		background: var(--sl-color-bg);
 		box-shadow: 0 0.5rem 2rem #0003;
 	}
-	@supports (position-area: bottom) {
-		[popover] {
-			inset: auto;
-			position-area: bottom;
-			position-try-fallbacks: flip-block;
-			margin: 0.5rem;
+	@media (min-height: 46rem) {
+		@supports (position-area: bottom) {
+			[popover] {
+				inset: auto;
+				position-area: bottom;
+				position-try-fallbacks: flip-block;
+				margin: 0.5rem;
+			}
 		}
 	}
 	a {
