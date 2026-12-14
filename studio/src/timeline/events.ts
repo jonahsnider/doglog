@@ -15,7 +15,7 @@ export type AlertSpan = {
 };
 
 /**
- * The robot's mode over time, from the Driver Station data in a log or NetworkTables. Empty without that data.
+ * The robot's mode over time, from Driver Station data or HOOT signals.
  * Reads the time base's entries unless `find` reads another source's, whose `disconnected` times are needed too.
  */
 export function getModePeriods(

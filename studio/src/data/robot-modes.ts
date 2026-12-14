@@ -1,4 +1,4 @@
-// The robot's mode over time from Driver Station data, apart from `@/timeline/events` so workers can read it too
+// Kept separate from `@/timeline/events` so workers can read robot modes too.
 import type { Entry, TimeRange } from '@/data/data-store';
 import {
 	controlBits,
@@ -9,7 +9,7 @@ import {
 	systemcoreControlDataName,
 } from '@/data/driver-station';
 
-export type RobotMode = 'disabled' | 'auto' | 'teleop' | 'test' | 'estop';
+export type RobotMode = 'disabled' | 'enabled' | 'auto' | 'teleop' | 'test' | 'estop';
 
 /** A span of time the robot stayed in one mode. Times in µs. */
 export type ModePeriod = { readonly mode: RobotMode; readonly start: number; readonly end: number };
@@ -148,8 +148,37 @@ function systemcoreModes(find: (name: string) => Entry | undefined): ModeReader 
 	};
 }
 
+function hootModes(find: (name: string) => Entry | undefined): ModeReader | undefined {
+	const mode = find('/RobotMode');
+	const enabled = find('/RobotEnable');
+	const entries = [
+		mode?.kind === 'string' && mode.samples.length > 0 ? mode : undefined,
+		enabled?.kind === 'boolean' && enabled.samples.length > 0 ? enabled : undefined,
+	].filter((entry) => entry !== undefined);
+	if (entries.length === 0) {
+		return undefined;
+	}
+	return {
+		entries,
+		modeAt: (time) => {
+			switch (mode?.samples.valueAt(time)) {
+				case 'Autonomous':
+					return 'auto';
+				case 'Teleop':
+					return 'teleop';
+				case 'Test':
+					return 'test';
+				case 'Disabled':
+					return 'disabled';
+				default:
+					return enabled?.samples.valueAt(time) === true ? 'enabled' : 'disabled';
+			}
+		},
+	};
+}
+
 /**
- * The robot's mode over time, from the Driver Station data in a log or NetworkTables. Empty without that data.
+ * The robot's mode over time, from Driver Station data or HOOT signals.
  * Robot code's is used, except while it wasn't connected (`disconnected`), when Systemcore's own is if the source has it.
  */
 export function readModePeriods(
@@ -160,7 +189,7 @@ export function readModePeriods(
 	const robotCode = robotCodeModes(find);
 	const systemcore = systemcoreModes(find);
 	if (robotCode === undefined || systemcore === undefined) {
-		const reader = robotCode ?? systemcore;
+		const reader = robotCode ?? systemcore ?? hootModes(find);
 		return reader === undefined ? [] : toPeriods(reader, range);
 	}
 	const isDisconnected = (time: number) => disconnected.some((gap) => gap.start <= time && time < gap.end);

@@ -50,6 +50,37 @@ const periods = [
 	{ mode: 'estop', start: 85, end: 100 },
 ];
 
+test('HOOT mode changes take priority over the enable flag', () => {
+	const data = new DataSet(() => {});
+	addSamples(data, '/RobotEnable', enabled);
+	addSamples(data, '/RobotMode', [
+		[10, 'Disabled'],
+		[31, 'Autonomous'],
+		[45, 'Teleop'],
+		[70, 'Disabled'],
+	]);
+	setActiveData(data);
+
+	expect(getModePeriods({ start: 0, end: 100 })).toEqual([
+		{ mode: 'disabled', start: 10, end: 31 },
+		{ mode: 'auto', start: 31, end: 45 },
+		{ mode: 'teleop', start: 45, end: 70 },
+		{ mode: 'disabled', start: 70, end: 100 },
+	]);
+});
+
+test('HOOT enable periods leave the game mode unspecified', () => {
+	const data = new DataSet(() => {});
+	addSamples(data, '/RobotEnable', enabled);
+	setActiveData(data);
+
+	expect(getModePeriods({ start: 0, end: 100 })).toEqual([
+		{ mode: 'disabled', start: 10, end: 30 },
+		{ mode: 'enabled', start: 30, end: 85 },
+		{ mode: 'disabled', start: 85, end: 100 },
+	]);
+});
+
 test.each<{ prefix: string; fields: Record<string, ModeSamples> }>([
 	{ prefix: '/DS:', fields: { enabled, autonomous, test: utility, estop } },
 	{ prefix: '/DriverStation/', fields: oldFlags },
@@ -61,6 +92,7 @@ test.each<{ prefix: string; fields: Record<string, ModeSamples> }>([
 		addSamples(data, `${prefix}${name}`, samples);
 	}
 	addSamples(data, '/FMSInfo/FMSControlData', [[0, 1]]);
+	addSamples(data, '/RobotMode', [[0, 'Disabled']]);
 	setActiveData(data);
 
 	expect(getModePeriods({ start: 0, end: 100 })).toEqual(periods);

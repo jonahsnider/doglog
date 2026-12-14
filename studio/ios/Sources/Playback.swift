@@ -104,7 +104,7 @@ private struct Mark {
     self.end = end / 100
     color = Self.color(for: kind)
     switch kind {
-    case "auto", "teleop", "test", "estop": row = 1
+    case "enabled", "auto", "teleop", "test", "estop": row = 1
     case "error", "warning": row = 0
     case "shift": row = 2
     default: return nil

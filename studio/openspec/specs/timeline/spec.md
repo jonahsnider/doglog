@@ -92,6 +92,16 @@ Clicking or dragging along the timeline bar SHALL snap the cursor to the start o
 
 When the source has Driver Station data, the timeline bar's track SHALL be colored by the robot's mode: autonomous, teleop, test, and e-stopped, leaving disabled periods uncolored. Studio MUST use the first source of mode data available: WPILib's `/DS:` flags, AdvantageKit's `/DriverStation/` entries in a log, its `/AdvantageKit/DriverStation/` or `/NT:/AdvantageKit/DriverStation/` entries from NetworkTables, `/DS:controlWord`, `/DriverStation/ControlWord`, then `/FMSInfo/FMSControlData`.
 
+#### Scenario: HOOT log with robot modes
+
+- **GIVEN** a HOOT log with a string `/RobotMode` entry and no Driver Station mode data
+- **THEN** Studio SHALL use `Disabled`, `Autonomous`, `Teleop`, and `Test` directly, even when `/RobotEnable` changes at a different time
+
+#### Scenario: HOOT log with only enable data
+
+- **GIVEN** a HOOT log with a boolean `/RobotEnable` entry and no Driver Station mode data
+- **THEN** Studio SHALL color periods when `/RobotEnable` is true, label them "Enabled" in the tooltip, and leave disabled periods uncolored
+
 #### Scenario: Teleop
 
 - **GIVEN** a match log where teleop ran from 2:34.94 to 4:49.84
