@@ -70,7 +70,9 @@ async function prune() {
 			return;
 		}
 		const response = await client.get(objectPath(manifestKey)).asResponse();
-		if (response.headers.get('etag') !== `"${manifest.etag}"`) {
+		// R2 can return a weak ETag for the same manifest listed with a bare hash.
+		const etag = response.headers.get('etag')?.replace(/^W\//u, '');
+		if (etag !== `"${manifest.etag}"`) {
 			console.log(`Skipping ${channel}: its manifest changed while listing bundles.`);
 			return;
 		}
