@@ -5,9 +5,9 @@ import { createPersistedAtom } from '@/lib/persisted-store';
 /** The newest product update, shown in the sidebar. Increment `id` when changing it so it's shown again. */
 const update = {
 	id: 15,
-	title: 'HOOT parsing up to 8× faster',
+	title: 'HOOT parsing 8x faster',
 	description:
-		'Our 145 MB test log went from 33 seconds to 4. Live tables update faster, too. You can now reopen recent logs and runs, rename Phoenix devices, share Cloud dashboards through linked robots, and run Studio on Systemcore.',
+		'Also: table widget even faster when live, easier ways to open logs, and run Studio directly on System core.',
 };
 
 /** ID of the update the user dismissed. New users start caught up, so they only see updates made after they started. */
