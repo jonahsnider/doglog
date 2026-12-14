@@ -716,8 +716,8 @@ importers:
         specifier: 6.1.1
         version: 6.1.1(@devframes/agentic@1.4.0)(@types/node@26.6.12)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.0)(cac@7.1.1)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)(tinybench@6.2.3)(vitest@5.1.2)
       '@fission-ai/openspec':
-        specifier: 2.4.0
-        version: 2.4.0(@types/node@26.6.12)
+        specifier: 2.4.1
+        version: 2.4.1(@types/node@26.6.12)
       '@fontsource-variable/ibm-plex-sans':
         specifier: 5.3.1
         version: 5.3.1
@@ -3097,8 +3097,8 @@ packages:
   '@expressive-code/plugin-text-markers@0.44.2':
     resolution: {integrity: sha512-SNI7EgUSiADqbqUzzMbj1ZeC/r2pa5eg3KyFOGAd3a7EsIA4qzjXQLp+ODWQtHVDKFCdGs4J3ovSJUqvKIK96g==}
 
-  '@fission-ai/openspec@2.4.0':
-    resolution: {integrity: sha512-FJTFweSS7fTSRQkK3wPkQk7j+QbBqHi4RX30uGQMJpJVtffaPyM/sIdTXOKwyiNAYFZVV6lOeqqWO8fQVT7eRQ==}
+  '@fission-ai/openspec@2.4.1':
+    resolution: {integrity: sha512-sHQEVw9/o4K4CVLONr8kt2zIAUqruOw8snOz7AS4SdaXuecGLLJgkyO0/GXC5pD6ad2SLltXkm57+Cs4gGlI+A==}
     engines: {node: '>=22.20.0'}
     hasBin: true
 
@@ -11139,8 +11139,8 @@ packages:
     engines: {node: ^22.19.0 || ^24.5.0 || >=26.0.0}
     hasBin: true
 
-  skills@1.9.0:
-    resolution: {integrity: sha512-8p27fa6SnpDLrGIpqbhNIHg8+uukR2lg/0qDoKPk85pU3/zyXiU67tEjvXHLrzybBefIAWpWZ2Oc+enlvSSVqg==}
+  skills@1.9.1:
+    resolution: {integrity: sha512-apCGOld13FyVhv3282T/PmDKdtaH/UI5idOGvzAfhOEsFu5lR5ih+oaYk8QbruH8Zyxh2DgBJORnnmOpz5s1Rw==}
     engines: {node: '>=22.20.0'}
     hasBin: true
 
@@ -15060,7 +15060,7 @@ snapshots:
     dependencies:
       '@expressive-code/core': 0.44.2
 
-  '@fission-ai/openspec@2.4.0(@types/node@26.6.12)':
+  '@fission-ai/openspec@2.4.1(@types/node@26.6.12)':
     dependencies:
       '@inquirer/core': 12.1.0(@types/node@26.6.12)
       '@inquirer/prompts': 8.8.0(@types/node@26.6.12)
@@ -15071,7 +15071,7 @@ snapshots:
       diff: 9.0.0
       ora: 9.4.1
       picomatch: 4.0.7
-      skills: 1.9.0
+      skills: 1.9.1
       tinyglobby: 0.2.17
       yaml: 2.9.1
       zod: 4.6.7
@@ -23177,7 +23177,7 @@ snapshots:
       lilconfig: 3.1.5
       nanospinner: 1.2.2
 
-  skills@1.9.0:
+  skills@1.9.1:
     dependencies:
       nostics: 1.4.0
       tar: 7.5.24
