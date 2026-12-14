@@ -13,12 +13,12 @@ Name a motor `Shooter` to see `/Phoenix6/sim/Shooter/Velocity` instead of `/Phoe
 {% steps %}
 1. In a HOOT log, right-click a device or one of its signals and choose **Edit device name…**. If you don't have a log open, run **Edit device names** from the command palette.
 
-   ![Edit device name in the context menu for the Shooter acceleration signal](../../../assets/studio/phoenix-menu.jpg)
+   ![Edit device name in the context menu for the Shooter acceleration signal](../../../assets/studio/phoenix-menu.png){% .screenshot-2x %}
 
 1. Choose a robot if prompted. You can add your robot code folder or create a Cloud robot for your team. You don't need a 3D model.
 1. In **Robot editor → Devices**, enter a unique name. Use `/` to group devices, like `Drive/LeftFront`. To add a device manually, use the last row and enter its ID (0–62) and exact bus name.
 
-   ![The Devices table with Shooter selected at ID 5 and two devices sharing ID 6 on rio](../../../assets/studio/phoenix-editor.jpg)
+   ![The Devices table with Shooter selected at ID 5 and two devices sharing ID 6 on rio](../../../assets/studio/phoenix-editor.png)
 
 1. Leave **Device type** blank unless multiple models share an ID on the same bus. Studio shows types inferred from the log in muted text. In the example above, ID 6 on `rio` needs explicit types to distinguish the CANcoder from the TalonFX.
 1. Choose **Save**. Studio updates `doglog.jsonc` for a local project or saves to your team's Cloud project. Open logs update immediately.
@@ -32,7 +32,7 @@ To remove a name, clear it or delete the row and save. Detected devices stay in 
 
 Choose **Import…** and paste rows or select a CSV file. Check the columns for name, ID, CAN bus, and optional device type. If your sheet omits the bus, choose one for the whole import.
 
-![Import preview showing one name change and two new devices from a pasted spreadsheet](../../../assets/studio/phoenix-preview.jpg)
+![Import preview showing one name change and two new devices from a pasted spreadsheet](../../../assets/studio/phoenix-preview.png)
 
 Review the preview, choose **Apply changes**, then **Save**. Studio keeps devices missing from the sheet. You can undo the whole import in one step before saving.
 

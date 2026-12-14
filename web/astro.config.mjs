@@ -2,17 +2,19 @@ import markdoc from '@astrojs/markdoc';
 import starlight from '@astrojs/starlight';
 import team581Theme from '@team581/starlight-theme';
 import { AstroPWAIntegration } from '@vite-pwa/astro';
-import { defineConfig } from 'astro/config';
+import { defineConfig, sharpImageService } from 'astro/config';
 import starlightChangelogs from 'starlight-changelogs';
 import starlightOpenAPI, { openAPISidebarGroups } from 'starlight-openapi';
 
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://doglog.dev',
+	image: { service: sharpImageService({ webp: { lossless: true } }) },
 	trailingSlash: 'never',
 	integrations: [
 		starlight({
 			title: 'DogLog Docs',
+			customCss: ['./src/screenshots.css'],
 			plugins: [
 				team581Theme(),
 				starlightChangelogs(),

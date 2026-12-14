@@ -1,0 +1,3 @@
+.sl-markdown-content .screenshot-2x img {
+	width: calc(attr(width px) / 2);
+}
