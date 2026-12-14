@@ -71,6 +71,7 @@ export function SplitPanel({
 	return (
 		<Panel
 			{...props}
+			className="split-panel-content"
 			data-split-animation={animation?.role}
 			data-split-closing={animation?.closing === true || undefined}
 			data-split-hidden={hidden || undefined}

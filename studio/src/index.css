@@ -336,6 +336,18 @@
 	--dialog-dir-x: 0px !important;
 	--dialog-dir-y: 0px !important;
 }
+
+/* Splits already size their panels. Keep the contents out of flex sizing to avoid repeatedly measuring nested
+   widgets on resize. During zoom the pane positions itself against the whole dashboard. */
+[data-dashboard-panes]:not([data-zooming]) [data-panel] {
+	position: relative;
+
+	& > .split-panel-content {
+		position: absolute;
+		inset: 0;
+	}
+}
+
 /* Hidden while a zoomed pane in another child fills the dashboard, the library sets `display` inline */
 [data-split-hidden] {
 	display: none !important;
