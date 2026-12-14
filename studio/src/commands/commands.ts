@@ -26,6 +26,7 @@ import {
 	useShortcutHint,
 } from '@/commands/shortcuts';
 import { isExportingVideo } from '@/desktop/video-export';
+import { prepareLogWorker } from '@/data/start-log-worker';
 import { connect } from '@/data/source';
 import { shownTuningDashboard } from '@/tuning/dashboard';
 import { getRobotHost } from '@/robot-target';
@@ -151,6 +152,7 @@ export function openLogs(router: RegisteredRouter): void {
 
 /** Open the dialog for loading a log from an HTTP(S) URL */
 export function openLogUrlPrompt(): void {
+	prepareLogWorker();
 	openLogUrlDialogOpen.set(true);
 }
 

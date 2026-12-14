@@ -17,6 +17,7 @@ import { handleOpenedLinks } from './lib/studio-links.ts';
 import { startEmbed } from './embed/host.ts';
 import { embedded, iosCloud } from './embed/mode.ts';
 import { handleDroppedLogPaths, handleLaunchedLogFiles, handleOpenedLogFiles } from './data/open-log.ts';
+import { setupLogPriority } from './data/setup-log-priority.ts';
 import { restoreLive } from './data/restore-live.ts';
 import { isSourceWindow, startSourceWindows } from './desktop/source-windows.ts';
 import { connect, getSources, reopenDevLog, subscribeSource } from './data/source.ts';
@@ -203,6 +204,7 @@ declare module '@tanstack/react-router' {
 
 trackHistory(router);
 setAgentRouter(router);
+setupLogPriority(router);
 if (STUDIO_NATIVE) {
 	void handleOpenedLinks(router);
 }

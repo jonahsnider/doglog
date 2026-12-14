@@ -224,7 +224,7 @@ export function TimelineBar({ hidden = false }: { hidden?: boolean }) {
 	// Pass this in so the exiting controls still show the last range after the source clears it, see
 	// `useTimelineBarState()` for the cursor
 	const range = useTimeRange();
-	const loading = source?.type === 'log' && source.status === 'loading';
+	const loading = source?.type === 'log' && source.status === 'loading' && range === undefined;
 	const enter = useMotionTransition({ duration: duration.medium, ease: easing.entrance });
 	const exit = useMotionTransition({ duration: duration.exit, ease: easing.exit });
 	// Only fade the controls in when they replace the progress, not every time a dashboard is opened

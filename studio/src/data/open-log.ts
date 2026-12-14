@@ -5,6 +5,7 @@ import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { toastManager } from '@/components/toast';
 import { logFileExtension } from '@/data/log-source';
 import { openLogUrl } from '@/data/open-log-url';
+import { prepareLogWorker } from '@/data/start-log-worker';
 import {
 	addRecentLog,
 	addRecentLogHandle,
@@ -104,6 +105,7 @@ export async function openRecentLogHandle(handle: FileSystemFileHandle): Promise
 
 /** Let the user pick a local log file to open */
 export function chooseLog(): void {
+	prepareLogWorker();
 	// The desktop app's menu can't open the web file picker, since it only opens during a click or key press in the page
 	if (STUDIO_NATIVE) {
 		void chooseLogWithDialog();
@@ -162,6 +164,7 @@ export async function openLogPath(path: string, onError?: (message: string) => v
 	if (pending === undefined) {
 		return true;
 	}
+	prepareLogWorker();
 	let contents: ArrayBuffer;
 	try {
 		contents = await invoke<ArrayBuffer>('read_log', { path });

@@ -3,11 +3,12 @@ import { colorVars, radiusVars, typeScaleVars } from '@astryxdesign/core/theme/t
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import * as stylex from '@stylexjs/stylex';
 import { useSelector } from '@tanstack/react-store';
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useResizeObserver } from 'usehooks-ts';
 import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
 import { TextMorph } from '@/components/text-morph';
 import { type Source, solo, sourceId, toggleHidden } from '@/data/source';
+import { getTimeRange, subscribeData } from '@/data/data-store';
 import { highlightedSourceStore } from '@/data/source-store';
 import { duration, reducesMotion } from '@/lib/motion';
 import { useSourceSortable } from '@/sidebar/move-source';
@@ -140,9 +141,13 @@ export function SourceRow({
 	const ref = useHighlight(id);
 	const { setElement, handleRef, isDragSource, draggable } = useSourceSortable(source, logIndex);
 	const [contextMenuOpen, setContextMenuOpen] = useState(false);
-	const { name, detail } = sourceLabels(source);
+	// Only the first visible log can be used while loading. Moving it to another window still needs all samples.
+	const interactive = useSyncExternalStore(subscribeData, () => visibleIndex === 0 && getTimeRange() !== undefined);
+	const display: Source =
+		source.type === 'log' && source.status === 'loading' && interactive ? { ...source, status: 'loaded' } : source;
+	const { name, detail } = sourceLabels(display);
 	const hidden = visibleIndex === undefined;
-	const description = rowDescription(source, collapsed, hidden);
+	const description = rowDescription(display, collapsed, hidden);
 
 	return (
 		<SidebarMenuItem
@@ -188,7 +193,7 @@ export function SourceRow({
 					>
 						{/* The checkbox takes the icon's place while the row is hovered, see `sidebar-ui.css` */}
 						<span data-source-icon="" {...stylex.props(styles.icon)}>
-							<SourceIcon source={source} />
+							<SourceIcon source={display} />
 							{collapsed && railDot && <RailDot />}
 							{!collapsed && (
 								<CheckboxIndicator
@@ -203,7 +208,7 @@ export function SourceRow({
 							name={name}
 							detail={detail}
 							live={source.type === 'live'}
-							status={source.status}
+							status={display.status}
 							hidden={hidden}
 						/>
 						{!hidden && sampled && (

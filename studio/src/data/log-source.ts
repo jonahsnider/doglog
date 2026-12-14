@@ -1,9 +1,10 @@
-import type { DataSet } from '@/data/data-set';
-import { parseMetadata } from '@/data/data-store';
+import { startLogWorker } from '@/data/start-log-worker';
+import { DataSet } from '@/data/data-set';
+import { flushData, parseMetadata } from '@/data/data-store';
 import { nameDevices } from '@/data/device-names';
-import { boundEntryNames, builtInPrefixes } from '@/data/live-priority';
+import { followBindings, logPriority } from '@/data/log-priority';
 import { hasWpilogMagic } from '@/data/fetch-log';
-import type { LogPriority, LogWorkerEntry, LogWorkerMessage, LogWorkerRequest, RestoredLog } from '@/data/log-worker';
+import type { LogWorkerEntry, LogWorkerMessage, LogWorkerRequest, RestoredLog } from '@/data/log-worker';
 import type { OpenLogUrlError } from '@/data/open-log-url';
 import { fromTransfer } from '@/data/samples';
 
@@ -47,16 +48,6 @@ export type LogStreamHandle = {
 	stop: () => void;
 };
 
-/**
- * Share of a log's progress for parsing or downloading it, the rest is for sending its entries from the worker. Sending
- * them takes about a fifth as long as parsing, so the progress moves at about the same speed through both.
- */
-const parseShare = 0.85;
-
-function startLogWorker(): Worker {
-	return new Worker(new URL('./log-worker.ts', import.meta.url), { type: 'module' });
-}
-
 /** Add the entries `worker` reads to `data` */
 function attachLogWorker(
 	data: DataSet,
@@ -64,9 +55,11 @@ function attachLogWorker(
 	worker = startLogWorker(),
 ): { worker: Worker; stop: () => void } {
 	let stopped = false;
+	let unsubscribe: (() => void) | undefined;
 
 	const stop = () => {
 		stopped = true;
+		unsubscribe?.();
 		worker.terminate();
 	};
 
@@ -78,24 +71,6 @@ function attachLogWorker(
 			entry.embeddedLog = embeddedLog;
 		}
 	};
-	// Fraction parsed or downloaded, `undefined` when indeterminate
-	let parsed: number | undefined = 0;
-	// Whether the whole log was read, until then the progress is only for reading it
-	let read = false;
-	let totalSamples = 0;
-	let sentSamples = 0;
-	let shown: number | undefined = 0;
-	// Whole percents, so a log with many entries doesn't rerender the progress bar for each
-	const showProgress = () => {
-		const sent = read && totalSamples > 0 ? sentSamples / totalSamples : 0;
-		const progress =
-			parsed === undefined ? undefined : Math.floor((parsed * parseShare + sent * (1 - parseShare)) * 100) / 100;
-		if (progress !== shown) {
-			shown = progress;
-			onProgress(progress);
-		}
-	};
-
 	worker.addEventListener('message', (event: MessageEvent<LogWorkerMessage>) => {
 		if (stopped) {
 			return;
@@ -104,8 +79,7 @@ function attachLogWorker(
 		const message = event.data;
 		switch (message.type) {
 			case 'progress':
-				parsed = message.progress;
-				showProgress();
+				onProgress(message.progress);
 				break;
 			case 'schemas':
 				for (const [name, fields] of message.structSchemas) {
@@ -116,16 +90,18 @@ function attachLogWorker(
 					data.setStartTime(message.start);
 					data.extendTimeRange(message.start, message.end);
 				}
-				totalSamples += message.samples;
-				// Read, even when a damaged end kept it from reaching 100%
-				if (message.read) {
-					read = true;
-					if (parsed !== undefined) {
-						parsed = 1;
-					}
-				}
-				showProgress();
 				break;
+			case 'catalog': {
+				const catalog = new DataSet(() => {}, data.structSchemas);
+				for (const { name, type, metadata } of message.entries) {
+					catalog.addEntry(name, type, undefined, parseMetadata(metadata));
+				}
+				catalog.publish();
+				data.setLogCatalog(catalog.entries);
+				flushData();
+				unsubscribe = followBindings(worker, message.bindings);
+				break;
+			}
 			case 'entries':
 				for (const entry of message.entries) {
 					// The entries Studio shows are drawn as they arrive
@@ -134,17 +110,18 @@ function attachLogWorker(
 					} else {
 						rest.push(entry);
 					}
-					sentSamples += entry.samples.length;
 				}
-				showProgress();
 				break;
 			case 'done': {
 				// The worker closes itself
 				stopped = true;
+				unsubscribe?.();
+				data.setLogCatalog(undefined);
 				for (const entry of rest) {
 					addEntry(entry);
 				}
 				nameDevices(data);
+				onProgress(1);
 				let unread: UnreadEnd | undefined;
 				if (message.start !== undefined && message.end !== undefined) {
 					data.setStartTime(message.start);
@@ -185,11 +162,6 @@ function attachLogWorker(
 	});
 
 	return { worker, stop };
-}
-
-/** The entries dashboards use, so they're sent first, see `LogPriority` */
-function logPriority(): LogPriority {
-	return { names: boundEntryNames(), prefixes: builtInPrefixes };
 }
 
 /**
@@ -274,10 +246,7 @@ export function fetchLogInWorker(url: string, signal: AbortSignal | undefined): 
 			const attach: FetchingLog['attach'] = (data, callbacks) => {
 				worker.removeEventListener('message', buffer);
 				const { stop: detach } = attachLogWorker(data, callbacks, worker);
-				// After the frame that shows the log, which the download would otherwise slow down on a computer with few cores
-				requestAnimationFrame(() => {
-					setTimeout(() => worker.postMessage({ kind: 'fetch-attached' } satisfies LogWorkerRequest, []));
-				});
+				worker.postMessage({ kind: 'fetch-attached' } satisfies LogWorkerRequest, []);
 				return detach;
 			};
 			settle({ ok: true, log: { fileName: message.fileName, totalBytes: message.totalBytes, attach, stop } });

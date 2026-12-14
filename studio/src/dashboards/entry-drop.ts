@@ -1,6 +1,6 @@
 import { getFieldEntryParts } from '@/widgets/source-entries';
 import { updateLayout } from '@/dashboards/panes';
-import { getEntry, getVisibleEntry } from '@/data/data-store';
+import { getVisibleEntry } from '@/data/data-store';
 import { droppedEntryName, droppedGroupNames, type EntryDragData } from '@/entries/drag';
 import { findPane, type PaneNode, setPaneWidget, type Widget } from '@doglog/dashboards/panes/layout';
 import { addEntries, dropEntry, type EntryDrop, removeBinding } from '@doglog/dashboards/widgets/bindings';
@@ -15,7 +15,7 @@ import { acceptsDrop } from '@doglog/dashboards/widgets/widget-definition';
 export function droppedWidget({ name, field, group }: EntryDragData): Widget | undefined {
 	const widgets = (group ?? [{ name, field }]).flatMap((item) => {
 		// Like double-clicking, rows showing a struct's only field add the field
-		const entry = getEntry(item.field ?? item.name);
+		const entry = getVisibleEntry(item.field ?? item.name);
 		const widget = entry && defaultWidget(entry);
 		return widget ? [widget] : [];
 	});

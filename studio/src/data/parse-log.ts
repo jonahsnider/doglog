@@ -4,6 +4,7 @@ import {
 	type ControlRecordPayload,
 	ControlRecordType,
 	type DataRecord,
+	DataLogIndexer,
 	type DecodedRecord,
 	type DecodeRecordsOptions,
 	type IndexedEntry,
@@ -66,6 +67,14 @@ const textDecoder = new TextDecoder();
  */
 export const logParseOptions = { strict: true, invalidValues: 'raw' } as const satisfies DecodeRecordsOptions;
 export const structSchemaPrefix = '/.schema/struct:';
+
+/** Recording metadata sets the clock, and nonempty embedded payloads contribute to the time range. */
+export function logIndexer(priority: (name: string) => boolean): DataLogIndexer {
+	return new DataLogIndexer({
+		strict: logParseOptions.strict,
+		select: (name, type) => isRecordingEntry(name) || embeddedLogFormat(type) !== undefined || priority(name),
+	});
+}
 
 function toValue(record: DataRecord, entryType: string): Value | undefined {
 	switch (record.type) {

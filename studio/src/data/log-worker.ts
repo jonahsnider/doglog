@@ -8,10 +8,10 @@ import { fetchLog } from '@/data/fetch-log';
 import { HootReader } from '@/data/parse-hoot';
 import { LogReader } from '@/data/log-reader';
 import type { OpenLogUrlError } from '@/data/open-log-url';
-import type { ParsedLog } from '@/data/parse-log';
+import { logIndexer, type ParsedLog } from '@/data/parse-log';
 import { recordedGaps, type RestoredRecording, toLiveTimes } from '@/data/read-recording';
 import { withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
-import { type SamplesTransfer, transferables } from '@/data/samples';
+import { embeddedLogFormat, type SamplesTransfer, transferables } from '@/data/samples';
 import { StreamingLogParser } from '@/data/stream-log';
 import { isXz } from '@/data/xz';
 
@@ -36,6 +36,7 @@ export type LogWorkerRequest =
 	| { kind: 'fetch'; url: string; priority: LogPriority }
 	/** The main thread added the log, so the download can continue without slowing that down */
 	| { kind: 'fetch-attached' }
+	| { kind: 'prioritize'; names: string[] }
 	| { kind: 'stream-start'; totalBytes: number | undefined; priority: LogPriority }
 	| { kind: 'stream-chunk'; chunk: ArrayBuffer; downloadedBytes: number }
 	| { kind: 'stream-end' }
@@ -55,8 +56,8 @@ export type LogWorkerEntry = {
 
 /**
  * Messages posted by the worker, in order: `fetched` or `fetch-error` for a URL, `progress` while parsing/downloading,
- * then `schemas` and groups of `entries` (sent again for entries of embedded logs), then `done` or `error`. Entries can
- * be added as they arrive.
+ * then `schemas` and groups of `entries`. Indexed logs also send a `catalog` after the first group.
+ * The worker ends with `done` or `error`.
  */
 export type LogWorkerMessage =
 	| {
@@ -74,14 +75,11 @@ export type LogWorkerMessage =
 			type: 'schemas';
 			/** Fields of the log's struct schemas by struct name */
 			structSchemas: Map<string, StructDeclaration[]>;
-			/** Samples in the entries that follow, for progress while they're sent */
-			samples: number;
-			/** Whether the whole log has been read, so the progress that's left is for sending its entries */
-			read: boolean;
 			/** The log's time range so far, `done` has the final one */
 			start: number | undefined;
 			end: number | undefined;
 	  }
+	| { type: 'catalog'; bindings: string[]; entries: { name: string; type: string; metadata: string }[] }
 	| { type: 'entries'; entries: LogWorkerEntry[] }
 	| {
 			type: 'done';
@@ -145,23 +143,13 @@ function readLog(parsed: ParsedLog): ReadingLog {
 function postEntries(
 	log: Pick<ReadingLog, 'entries' | 'structSchemas'>,
 	names: string[],
-	{
-		range,
-		read,
-		transfer,
-	}: { range: { start: number | undefined; end: number | undefined }; read: boolean; transfer: boolean },
+	{ range, transfer }: { range: { start: number | undefined; end: number | undefined }; transfer: boolean },
 	isPriority: (name: string) => boolean,
 	embeddedLogs: ReadonlyMap<string, Uint8Array<ArrayBuffer>> = new Map(),
 ): void {
-	let sampleCount = 0;
-	for (const name of names) {
-		sampleCount += log.entries.get(name)!.samples.length;
-	}
 	postMessage({
 		type: 'schemas',
 		structSchemas: new Map(log.structSchemas),
-		samples: sampleCount,
-		read,
 		start: range.start,
 		end: range.end,
 	} satisfies LogWorkerMessage);
@@ -183,9 +171,17 @@ function postEntries(
 		});
 		groups.set(samples.timestamps, group);
 	}
+	// Bound message overhead while keeping fields that share a clock in the same transfer.
+	let batch: LogWorkerEntry[] = [];
+	const buffers = new Set<ArrayBuffer>();
+	const send = () => {
+		postMessage({ type: 'entries', entries: batch } satisfies LogWorkerMessage, { transfer: [...buffers] });
+		batch = [];
+		buffers.clear();
+	};
 	for (const entries of groups.values()) {
-		const buffers = new Set<ArrayBuffer>();
 		for (const entry of entries) {
+			batch.push(entry);
 			if (transfer) {
 				for (const buffer of transferables(entry.samples)) {
 					buffers.add(buffer);
@@ -195,8 +191,68 @@ function postEntries(
 				buffers.add(entry.embeddedLog.buffer);
 			}
 		}
-		postMessage({ type: 'entries', entries } satisfies LogWorkerMessage, { transfer: [...buffers] });
+		if (batch.length >= 64) {
+			send();
+		}
 	}
+	if (batch.length > 0) {
+		send();
+	}
+}
+
+// Each worker opens one log. Only the latest dashboard needs priority between batches.
+let requested: string[] | undefined;
+
+/** Finish eagerly, letting newly bound signals jump ahead of the remaining work. */
+async function readBackground(log: LogReader, sent: Set<string>, priority: LogPriority): Promise<void> {
+	const entries = [];
+	for (const [name, entry] of log.entries) {
+		if (!sent.has(name)) {
+			entries.push({ name, type: entry.type, metadata: entry.metadata });
+		}
+	}
+	if (entries.length === 0) {
+		return;
+	}
+	postMessage({ type: 'catalog', entries, bindings: priority.names } satisfies LogWorkerMessage);
+
+	// A posted task lets binding changes through without the timer clamp on repeated setTimeout calls.
+	const { port1, port2 } = new MessageChannel();
+	port1.start();
+	const yieldTask = () =>
+		new Promise<void>((resolve) => {
+			port1.addEventListener('message', () => resolve(), { once: true });
+			port2.postMessage(null);
+		});
+	const batchSize = Math.max(32, Math.ceil(entries.length / 32));
+	let deadline = performance.now() + 8;
+	for (let i = 0; i < entries.length; i += batchSize) {
+		const batch = new Set(entries.slice(i, i + batchSize).map((entry) => entry.name));
+		log.read((name) => batch.has(name), true);
+		if (performance.now() < deadline) {
+			continue;
+		}
+		// react-doctor-disable-next-line react-doctor/async-await-in-loop -- Each batch reads from the same mutable log
+		await yieldTask(); // oxlint-disable-line no-await-in-loop
+		if (requested) {
+			const include = priorityTest({ names: requested, prefixes: [] });
+			requested = undefined;
+			// A signal may already be decoded but still waiting for the final transfer.
+			const names = entries
+				.filter(({ name, type }) => !sent.has(name) && embeddedLogFormat(type) === undefined && include(name))
+				.map((entry) => entry.name);
+			if (names.length > 0) {
+				log.read(include, true);
+				postEntries(log, names, { range: log.timeRange(), transfer: log.canTransferEarly }, include);
+				for (const name of names) {
+					sent.add(name);
+				}
+			}
+		}
+		deadline = performance.now() + 8;
+	}
+	port1.close();
+	port2.close();
 }
 
 async function postLog(log: ReadingLog, byteLength: number, live: boolean, priority: LogPriority): Promise<void> {
@@ -205,10 +261,17 @@ async function postLog(log: ReadingLog, byteLength: number, live: boolean, prior
 	// A live session's recording is sent once it's on Studio's clock, see `toLiveTimes()`
 	if (!live) {
 		const names = log.read(isPriority);
-		// Copied, since embedded logs are lined up with the robot's enables in them, see `addEmbeddedLogs()`
-		postEntries(log, names, { range: log.timeRange(), read: false, transfer: false }, isPriority);
+		postEntries(
+			log,
+			names,
+			{ range: log.timeRange(), transfer: log instanceof LogReader && log.canTransferEarly },
+			isPriority,
+		);
 		for (const name of names) {
 			sent.add(name);
+		}
+		if (log instanceof LogReader) {
+			await readBackground(log, sent, priority);
 		}
 	}
 	const parsed = log.finish();
@@ -217,12 +280,7 @@ async function postLog(log: ReadingLog, byteLength: number, live: boolean, prior
 	const embeddedLogs = new Map(parsed.embeddedLogs.map(({ name, bytes }) => [name, bytes]));
 	if (!live) {
 		const names = [...parsed.entries.keys()].filter((name) => !sent.has(name) && !embeddedLogs.has(name));
-		postEntries(
-			parsed,
-			names,
-			{ range: { start: parsed.start, end: parsed.end }, read: true, transfer: true },
-			isPriority,
-		);
+		postEntries(parsed, names, { range: { start: parsed.start, end: parsed.end }, transfer: true }, isPriority);
 		for (const name of names) {
 			sent.add(name);
 		}
@@ -244,7 +302,7 @@ async function postLog(log: ReadingLog, byteLength: number, live: boolean, prior
 		}
 	}
 	const rest = [...entries.keys()].filter((name) => !sent.has(name));
-	postEntries(parsed, rest, { range: { start, end }, read: true, transfer: true }, isPriority, embeddedLogs);
+	postEntries(parsed, rest, { range: { start, end }, transfer: true }, isPriority, embeddedLogs);
 
 	postMessage({
 		type: 'done',
@@ -268,8 +326,9 @@ class StreamSession {
 	private xzParser: StreamingLogParser | undefined;
 	private readonly totalBytes: number | undefined;
 	private readonly priority: LogPriority;
+	private readonly indexer: ReturnType<typeof logIndexer>;
 	private mode: 'detect' | 'raw' | 'xz' = 'detect';
-	private probe = new Uint8Array(0);
+	private probe: Uint8Array = new Uint8Array(0);
 	private decompressedBytes = 0;
 	private percent = -1;
 	private xzController: ReadableStreamDefaultController<Uint8Array> | undefined;
@@ -280,6 +339,7 @@ class StreamSession {
 	constructor(totalBytes: number | undefined, priority: LogPriority) {
 		this.totalBytes = totalBytes;
 		this.priority = priority;
+		this.indexer = logIndexer(priorityTest(priority));
 		postMessage({
 			type: 'progress',
 			progress: totalBytes !== undefined && totalBytes > 0 ? 0 : undefined,
@@ -299,10 +359,14 @@ class StreamSession {
 		}
 
 		if (this.mode === 'detect') {
-			const combined = new Uint8Array(this.probe.byteLength + chunk.byteLength);
-			combined.set(this.probe);
-			combined.set(chunk, this.probe.byteLength);
-			this.probe = combined;
+			if (this.probe.length === 0) {
+				this.probe = chunk;
+			} else {
+				const combined = new Uint8Array(this.probe.byteLength + chunk.byteLength);
+				combined.set(this.probe);
+				combined.set(chunk, this.probe.byteLength);
+				this.probe = combined;
+			}
 			if (this.probe.byteLength < 6) {
 				return;
 			}
@@ -339,6 +403,22 @@ class StreamSession {
 		}
 		this.raw!.set(chunk, this.decompressedBytes);
 		this.decompressedBytes = end;
+		try {
+			this.indexer.scan(this.raw!.subarray(0, end));
+		} catch {
+			this.fail("It's damaged, and none of it could be read.");
+		}
+	}
+
+	/** Index a browser file or the rest of a download as the bytes arrive. */
+	async read(reader: ReadableStreamDefaultReader<Uint8Array> | undefined, initial: number): Promise<number> {
+		let downloaded = initial;
+		// oxlint-disable-next-line no-await-in-loop -- Chunks are read in order
+		for (let step = await reader?.read(); step !== undefined && !step.done; step = await reader!.read()) {
+			downloaded += step.value.byteLength;
+			this.push(step.value, downloaded);
+		}
+		return downloaded;
 	}
 
 	private startXz(initial: Uint8Array): void {
@@ -381,12 +461,7 @@ class StreamSession {
 				}
 				await postLog(readLog(this.xzParser!.finish()), this.decompressedBytes, false, this.priority);
 			} else {
-				// Index the downloaded bytes before decoding values, so URL logs can send bound entries first too.
-				const raw = this.raw ?? this.probe;
-				// Only copied when the download's length was unknown or wrong
-				const bytes = raw.byteLength === this.decompressedBytes ? raw : raw.slice(0, this.decompressedBytes);
-				this.raw = undefined;
-				await postLog(new LogReader(bytes), bytes.byteLength, false, this.priority);
+				await postLog(new LogReader(this.indexer), this.decompressedBytes, false, this.priority);
 			}
 		} catch (error) {
 			postMessage({
@@ -431,11 +506,7 @@ async function downloadLog(url: string, priority: LogPriority): Promise<void> {
 	let downloaded = initial.byteLength;
 	try {
 		session.push(initial, downloaded);
-		// oxlint-disable-next-line no-await-in-loop -- Chunks are read in order
-		for (let step = await reader?.read(); step !== undefined && !step.done; step = await reader!.read()) {
-			downloaded += step.value.byteLength;
-			session.push(step.value, downloaded);
-		}
+		downloaded = await session.read(reader, downloaded);
 	} catch (caught) {
 		session.fail(`Download failed: ${caught instanceof Error ? caught.message : String(caught)}`);
 		return;
@@ -451,6 +522,12 @@ async function handleRequest(request: LogWorkerRequest): Promise<void> {
 	switch (request.kind) {
 		case 'buffer': {
 			try {
+				if (request.format === 'wpilog' && !request.live && request.contents instanceof File) {
+					const session = new StreamSession(request.contents.size, request.priority);
+					await session.read(request.contents.stream().getReader(), 0);
+					await session.finish();
+					return;
+				}
 				const input = new Uint8Array(
 					request.contents instanceof File ? await request.contents.arrayBuffer() : request.contents,
 				);
@@ -458,7 +535,16 @@ async function handleRequest(request: LogWorkerRequest): Promise<void> {
 				const onProgress = (progress: number) => {
 					postMessage({ type: 'progress', progress } satisfies LogWorkerMessage);
 				};
-				const log = request.format === 'hoot' ? new HootReader(bytes, onProgress) : new LogReader(bytes, onProgress);
+				let log: ReadingLog;
+				if (request.format === 'hoot') {
+					log = new HootReader(bytes, onProgress);
+				} else if (request.live) {
+					log = new LogReader(bytes, onProgress);
+				} else {
+					const indexer = logIndexer(priorityTest(request.priority));
+					indexer.scan(bytes);
+					log = new LogReader(indexer, onProgress);
+				}
 				await postLog(log, bytes.byteLength, request.live, request.priority);
 			} catch (error) {
 				postMessage({
@@ -470,6 +556,9 @@ async function handleRequest(request: LogWorkerRequest): Promise<void> {
 		}
 		case 'fetch':
 			await downloadLog(request.url, request.priority);
+			return;
+		case 'prioritize':
+			requested = request.names;
 			return;
 		case 'fetch-attached':
 			resumeDownload?.();

@@ -20,6 +20,14 @@ export function useMergedEntries(): MergedEntries {
 	const visible = useVisibleEntries();
 	// oxlint-disable-next-line studio/no-manual-memo -- The entry tree memoizes on the merged list, so it must stay the same between renders
 	return useMemo(() => {
+		const catalog = visible[0]?.data.logCatalog;
+		if (catalog) {
+			const entries = new Map(catalog);
+			for (const entry of top) {
+				entries.set(entry.name, entry);
+			}
+			return { entries: [...entries.values()].toSorted((a, b) => (a.name < b.name ? -1 : 1)), partial: noPartial };
+		}
 		if (visible.length <= 1) {
 			return { entries: top, partial: noPartial };
 		}

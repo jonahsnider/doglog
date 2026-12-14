@@ -1,5 +1,5 @@
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
-import { getDashboard, getDashboards, subscribeDashboards } from '@/dashboards/dashboards';
+import { type Dashboard, getDashboard, getDashboards, subscribeDashboards } from '@/dashboards/dashboards';
 import { withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
 import { isStudioEntry, systemcorePrefix } from '@/data/samples';
 import type { NtClient } from '@/nt/client';
@@ -19,9 +19,13 @@ export const builtInPrefixes = [
 ];
 
 /** Names of the entries dashboards bind, as live sessions name them, see `findEntry()` */
-export function boundEntryNames(): string[] {
+function boundEntryNames(): string[] {
 	const tuning = getDashboard(tuningDashboardId);
 	const dashboards = tuning ? [...getDashboards(), tuning] : getDashboards();
+	return dashboardEntryNames(dashboards);
+}
+
+export function dashboardEntryNames(dashboards: Dashboard[]): string[] {
 	return dashboards
 		.flatMap(({ layout }) => panes(layout))
 		.flatMap(({ widget }) => widgetBindings(widget))

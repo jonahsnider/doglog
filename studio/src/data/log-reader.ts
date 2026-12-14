@@ -1,10 +1,11 @@
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { StructRegistry } from 'wpilib-struct';
 import {
-	type DataLogIndex,
+	type DataLogPreview,
+	DataLogIndexer,
+	type PreviewEntry,
 	DataLogIndexDecoder,
 	type IndexedEntry,
-	indexDataLog,
 	type StructDeclaration,
 } from 'wpilog-parser';
 import {
@@ -16,7 +17,8 @@ import {
 	structSchemaPrefix,
 	type Target,
 } from '@/data/parse-log';
-import { fromTransfer, type Samples } from '@/data/samples';
+import { copyStructs } from '@/data/copy-structs';
+import { embeddedLogFormat, fromTransfer, type Samples } from '@/data/samples';
 
 /** Whether records of an entry of `type` hold values Studio shows, see `toValue()` */
 function hasValues(type: string): boolean {
@@ -29,10 +31,11 @@ function hasValues(type: string): boolean {
  */
 export class LogReader {
 	private readonly accumulator = new LogAccumulator();
-	private readonly index: DataLogIndex;
+	private readonly index: DataLogPreview;
+	readonly canTransferEarly: boolean;
 	private readonly decoder: DataLogIndexDecoder;
 	// Entries whose records aren't read yet, in the order they were started, with what their records are for
-	private unread: { entry: IndexedEntry; target: NonNullable<Target>; repeated: boolean }[] = [];
+	private unread: { entry: PreviewEntry; target: NonNullable<Target>; repeated: boolean }[] = [];
 	private readonly structDefinitions = new Map<string, string>();
 	private readonly structRegistry: StructRegistry | undefined;
 	private readonly onProgress: (progress: number) => void;
@@ -44,15 +47,28 @@ export class LogReader {
 	 * Calls `onProgress` with the fraction of records read, from 0 to 1, only when it changes by a whole percent so a
 	 * worker doesn't flood the main thread with messages.
 	 */
-	constructor(bytes: Uint8Array, onProgress: (progress: number) => void = () => {}, onRecord?: OnRecord) {
+	constructor(
+		input: Uint8Array | DataLogIndexer,
+		onProgress: (progress: number) => void = () => {},
+		onRecord?: OnRecord,
+	) {
 		this.onProgress = onProgress;
 		try {
 			// Unwritten blocks hold leftover data, not zeros, which reads as records for entries that were never started
-			this.index = indexDataLog(bytes, logParseOptions);
+			const indexer = input instanceof Uint8Array ? new DataLogIndexer(logParseOptions) : input;
+			if (input instanceof Uint8Array) {
+				indexer.scan(input);
+			}
+			this.index = indexer.end();
+			if (onRecord) {
+				this.index.complete();
+			}
 		} catch (error) {
 			throw new Error("It's damaged, and none of it could be read.", { cause: error });
 		}
 		const { entries, error } = this.index;
+		// Embedded log alignment needs the robot's enable samples after finish().
+		this.canTransferEarly = !entries.some((entry) => embeddedLogFormat(entry.type) !== undefined);
 		// An entry whose type changed replaces the entry with its name, so only its records since then are kept
 		const kept = new Map<string, { type: string; entries: IndexedEntry[] }>();
 		for (const entry of entries) {
@@ -85,13 +101,15 @@ export class LogReader {
 				continue;
 			}
 			this.unread.push({ entry, target, repeated: (kept.get(entry.name)?.entries.length ?? 0) > 1 });
-			records += entry.length;
+			records += entry.recordCount;
 			// The time range is known before reading values, so entries can be shown as they're read
-			if (target.kind === 'embedded' || (target.kind === 'samples' && hasValues(entry.type))) {
+			if (target.kind === 'samples' && hasValues(entry.type) && entry.minTimestamp <= entry.maxTimestamp) {
+				this.accumulator.extend(entry.minTimestamp);
+				this.accumulator.extend(entry.maxTimestamp);
+			} else if (target.kind === 'embedded') {
 				for (let i = 0; i < entry.length; i++) {
-					const timestamp = entry.timestamps[i]!;
-					if (timestamp >= 0 && (target.kind === 'samples' || entry.payloadSizes[i]! > 0)) {
-						this.accumulator.extend(timestamp);
+					if (entry.timestamps[i]! >= 0 && entry.payloadSizes[i]! > 0) {
+						this.accumulator.extend(entry.timestamps[i]!);
 					}
 				}
 			}
@@ -151,14 +169,15 @@ export class LogReader {
 	}
 
 	/** Read the samples of the entries `include` picks by name that weren't read yet, returns their names */
-	read(include: (name: string) => boolean): string[] {
-		return this.readWhere((_, name) => include(name));
+	read(include: (name: string) => boolean, packStructs = false): string[] {
+		return this.readWhere((kind, name) => kind === 'samples' && include(name), packStructs);
 	}
 
 	/** Keep a sorted, single-run struct entry in binary form. Log bytes stay in the worker; only these payloads are sent. */
 	private packStruct(entry: IndexedEntry): Samples | undefined {
 		const { structRegistry, structDefinitions } = this;
-		const { type, timestamps, payloadSizes, payloadOffsets, length } = entry;
+		const { type, timestamps, payloadSizes, compact, length } = entry;
+		const payloadOffsets = compact?.offsets ?? entry.payloadOffsets;
 		if (!structRegistry || !type.startsWith('struct:') || length === 0 || timestamps[0]! < 0) {
 			return undefined;
 		}
@@ -176,7 +195,7 @@ export class LogReader {
 		const offsets = new Uint32Array(length + 1);
 		let size = 0;
 		for (let i = 0; i < length; i++) {
-			const bytes = payloadSizes[i]!;
+			const bytes = compact?.size ?? payloadSizes[i]!;
 			if ((i > 0 && timestamps[i]! < timestamps[i - 1]!) || (array ? bytes % stride !== 0 : bytes < stride)) {
 				return undefined;
 			}
@@ -198,13 +217,7 @@ export class LogReader {
 				schemas.push([dependency, schema]);
 			}
 		}
-		const bytes = new Uint8Array(size);
-		const input = this.index.bytes;
-		for (let i = 0; i < length; i++) {
-			const start = payloadOffsets[i]!;
-			const offset = offsets[i]!;
-			bytes.set(input.subarray(start, start + (offsets[i + 1]! - offset)), offset);
-		}
+		const bytes = copyStructs(this.index.bytes, payloadOffsets, offsets);
 		return fromTransfer({ timestamps, length, structs: { bytes, offsets, name, schemas, stride, array } });
 	}
 
@@ -216,6 +229,10 @@ export class LogReader {
 		this.unread = this.unread.filter(({ entry, target, repeated }) => {
 			if (!include(target.kind, entry.name)) {
 				return true;
+			}
+			// A later request for a deferred entry fills all remaining offsets in one scan.
+			if (entry.length !== entry.recordCount) {
+				this.index.complete({ decodeNumbers: true, compact: true });
 			}
 			const packed = packStructs && !repeated && target.kind === 'samples' ? this.packStruct(entry) : undefined;
 			const numbers = !packed && target.kind === 'samples' ? this.decoder.decodeNumbers(entry) : undefined;
