@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import { Divider } from '@astryxdesign/core/Divider';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import {
@@ -74,10 +75,6 @@ const styles = stylex.create({
 		},
 	},
 	chevron: {
-		flexShrink: 0,
-		width: 16,
-		height: 16,
-		color: colorVars['--color-icon-secondary'],
 		transitionProperty: 'transform',
 		transitionDuration: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
 		transitionTimingFunction: easeVars['--ease-standard'],
@@ -222,7 +219,7 @@ export function ComputedSection() {
 					{...stylex.props(styles.toggle)}
 					onClick={() => computedSectionOpen.set(!open)}
 				>
-					<ChevronRightIcon {...stylex.props(styles.chevron, open && styles.open)} />
+					<Icon icon={ChevronRightIcon} size="sm" color="secondary" xstyle={[styles.chevron, open && styles.open]} />
 					<SectionHeaderLabel section="computed" count={computed.size} />
 				</button>
 				<IconButton

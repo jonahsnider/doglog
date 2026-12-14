@@ -1,3 +1,5 @@
+import { iconStyles } from '../components/icon.stylex';
+import { Icon } from '@astryxdesign/core/Icon';
 import { colorVars, fontWeightVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import EyeOffIcon from 'lucide-react/icons/eye-off';
@@ -7,12 +9,6 @@ import SigmaIcon from 'lucide-react/icons/sigma';
 import { TextMorph } from '@/components/text-morph';
 
 const styles = stylex.create({
-	icon: {
-		flexShrink: 0,
-		width: 14,
-		height: 14,
-		color: colorVars['--color-icon-secondary'],
-	},
 	label: {
 		flex: 1,
 		overflow: 'hidden',
@@ -39,10 +35,10 @@ const sectionHeaders = {
 };
 
 export function SectionHeaderLabel({ section, count }: { section: keyof typeof sectionHeaders; count: number }) {
-	const { icon: Icon, label } = sectionHeaders[section];
+	const { icon, label } = sectionHeaders[section];
 	return (
 		<>
-			<Icon {...stylex.props(styles.icon)} />
+			<Icon icon={icon} size="sm" color="secondary" xstyle={iconStyles.inline} />
 			<span {...stylex.props(styles.label)}>{label}</span>
 			<TextMorph {...stylex.props(styles.count)}>{count}</TextMorph>
 		</>

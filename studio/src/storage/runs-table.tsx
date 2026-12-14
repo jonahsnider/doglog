@@ -1,4 +1,6 @@
 // oxlint-disable max-lines -- The table's columns, search, and actions share its helpers
+import { iconStyles } from '../components/icon.stylex';
+import { Icon } from '@astryxdesign/core/Icon';
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
 import { MoreMenu } from '@astryxdesign/core/MoreMenu';
@@ -72,9 +74,16 @@ const styles = stylex.create({
 		borderRadius: radiusVars['--radius-element'],
 		backgroundColor: colorVars['--color-background-muted'],
 	},
-	title: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1-5'], minWidth: 0 },
+	title: {
+		display: 'flex',
+		whiteSpace: 'normal',
+		alignItems: 'center',
+		gap: spacingVars['--spacing-1-5'],
+		minWidth: 0,
+	},
 	duration: { whiteSpace: 'normal' },
 	status: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1'] },
+	locationIcon: { marginInline: 'auto' },
 	// Day rows are quiet dividers, not data, so they don't take the hover fill
 	dayRow: { backgroundColor: 'transparent' },
 	spacer: { padding: 0, borderWidth: 0 },
@@ -130,7 +139,7 @@ function runBadge(
 	run: Run,
 	hasStorage: boolean,
 	upload: UploadStatus,
-): { icon: LucideIcon; label: string } | undefined {
+): { icon: LucideIcon; label: string; iconOnly?: boolean } | undefined {
 	const missing = missingFiles(run).length;
 	if (missing > 0) {
 		const all = missing === run.logs.length + run.videos.length;
@@ -151,8 +160,62 @@ function runBadge(
 		return undefined;
 	}
 	return isOnThisComputer(run)
-		? { icon: CircleCheckIcon, label: `On ${thisDevice}` }
-		: { icon: CloudIcon, label: 'In Cloud' };
+		? { icon: CircleCheckIcon, label: `On ${thisDevice}`, iconOnly: true }
+		: { icon: CloudIcon, label: 'In Cloud', iconOnly: true };
+}
+
+function statusColumn({
+	mobile,
+	hasStorage,
+	upload,
+	opening,
+	robot,
+}: {
+	mobile: boolean;
+	hasStorage: boolean;
+	upload: UploadStatus;
+	opening: Run | undefined;
+	robot: RobotActions | undefined;
+}): TableColumn<RunItem> {
+	return {
+		key: 'status',
+		header: robot ? 'Storage' : 'Status',
+		width: pixel(robot ? (mobile ? 96 : 128) : mobile ? 104 : 112),
+		renderCell: ({ key, run }) => {
+			if (opening !== undefined && key === runId(opening)) {
+				return (
+					<Text type="supporting" color="secondary">
+						<span {...stylex.props(styles.status)}>
+							<Spinner size="sm" shade="subtle" aria-hidden />
+							Opening…
+						</span>
+					</Text>
+				);
+			}
+			if (robot) {
+				return robot.storage(run);
+			}
+			const badge = runBadge(run, hasStorage, upload);
+			if (!badge) {
+				return null;
+			}
+			if (badge.iconOnly === true) {
+				return (
+					<Tooltip content={badge.label}>
+						<Icon icon={badge.icon} size="sm" color="secondary" label={badge.label} xstyle={styles.locationIcon} />
+					</Tooltip>
+				);
+			}
+			return (
+				<Text type="supporting" color="secondary" hasTabularNumbers>
+					<span {...stylex.props(styles.status)}>
+						<Icon icon={badge.icon} size="xsm" xstyle={iconStyles.inline} />
+						<TextMorph as="span">{badge.label}</TextMorph>
+					</span>
+				</Text>
+			);
+		},
+	};
 }
 
 /** Identifies a run in the table, runs only on this computer don't have an ID in Cloud */
@@ -215,7 +278,7 @@ function RunName({
 	const [video] = run.videos;
 	return (
 		<span {...stylex.props(styles.title)}>
-			{matchIcon && <matchIcon.icon aria-label={matchIcon.label} size={14} />}
+			{matchIcon && <Icon icon={matchIcon.icon} label={matchIcon.label} size="sm" />}
 			{/* Option-click or Alt-click opens its HOOT logs too */}
 			<Link
 				ref={link}
@@ -582,37 +645,7 @@ export function RunsTable({
 		...(mobile
 			? []
 			: [{ key: 'files', header: 'Files', width: proportional(2), renderCell: ({ run }: RunItem) => fileCounts(run) }]),
-		{
-			key: 'status',
-			header: robot ? 'Storage' : 'Status',
-			width: pixel(mobile ? 96 : 128),
-			renderCell: ({ key, run }) => {
-				if (opening !== undefined && key === runId(opening)) {
-					return (
-						<Text type="supporting" color="secondary">
-							<span {...stylex.props(styles.status)}>
-								<Spinner size="sm" shade="subtle" aria-hidden />
-								Opening…
-							</span>
-						</Text>
-					);
-				}
-				if (robot) {
-					return robot.storage(run);
-				}
-				const badge = runBadge(run, hasStorage, upload);
-				return (
-					badge && (
-						<Text type="supporting" color="secondary" hasTabularNumbers>
-							<span {...stylex.props(styles.status)}>
-								<badge.icon size={12} aria-hidden />
-								<TextMorph as="span">{badge.label}</TextMorph>
-							</span>
-						</Text>
-					)
-				);
-			},
-		},
+		statusColumn({ mobile, hasStorage, upload, opening, robot }),
 		{
 			key: 'actions',
 			header: robot ? (
@@ -657,10 +690,10 @@ export function RunsTable({
 							onClick={() => toggleDay(dayOf(run))}
 							{...stylex.props(styles.dayToggle)}
 						>
-							<ChevronRightIcon
-								size={14}
-								aria-hidden
-								{...stylex.props(styles.chevron, !day.collapsed && styles.expanded)}
+							<Icon
+								icon={ChevronRightIcon}
+								size="sm"
+								xstyle={[iconStyles.inline, styles.chevron, !day.collapsed && styles.expanded]}
 							/>
 							<Text as="h2" type="supporting" color="secondary" hasTabularNumbers>
 								{day.label} ({day.count})

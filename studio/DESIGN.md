@@ -23,6 +23,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 
 ## Layout and styling
 
+- When an icon looks high beside a Studio label, use `iconStyles.inline` from `src/components/icon.stylex.ts` to align it with the lettering. Keep standalone icons centered in their controls.
 - The app sits on a darker frame (`--color-background-body`) where panes/pages are cards on it, separated by gaps instead of divider lines
   - Panes are bordered `Card`s, and pages use the same border and shadow
   - The sidebars and timeline sit directly on the frame

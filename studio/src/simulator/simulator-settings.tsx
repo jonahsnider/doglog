@@ -1,4 +1,5 @@
 // Settings' Simulator section: practice timings, assigned controllers, and key bindings, see the simulator-controls spec
+import { Icon } from '@astryxdesign/core/Icon';
 import { Button } from '@astryxdesign/core/Button';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
@@ -28,8 +29,6 @@ import {
 	useSimulatorSettings,
 } from '@/simulator/settings';
 import { currentSeason } from '@/widgets/field/seasons';
-
-const iconSize = 20;
 
 const styles = stylex.create({
 	// Match the field label and gap so validation messages grow below the controls.
@@ -153,10 +152,10 @@ function ControllerRow({
 	pluggedIn: boolean;
 }) {
 	const name = controller.type === 'keyboard' ? 'Keyboard' : controller.name;
-	const Icon = controller.type === 'keyboard' ? KeyboardIcon : Gamepad2Icon;
+	const ControllerIcon = controller.type === 'keyboard' ? KeyboardIcon : Gamepad2Icon;
 	return (
 		<ListItem
-			startContent={<Icon aria-hidden="true" size={iconSize} />}
+			startContent={<Icon icon={ControllerIcon} size="md" />}
 			label={`Port ${controller.port}`}
 			// A fragment wraps on narrow screens, where a string description is cut off
 			description={

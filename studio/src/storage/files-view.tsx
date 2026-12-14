@@ -1,5 +1,6 @@
 // oxlint-disable max-lines -- The Files view's rows, dialogs, and drag and drop share its helpers
 // The folders and files in the team's storage, see the log-storage spec's files
+import { Icon } from '@astryxdesign/core/Icon';
 import { BreadcrumbItem, Breadcrumbs } from '@astryxdesign/core/Breadcrumbs';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
@@ -273,7 +274,7 @@ function Crumb({
 
 function EntryRow({ entry, menu, onOpen }: { entry: Entry; menu: MenuEntry[]; onOpen: (path: string) => void }) {
 	const target = useMoveTarget(entry.path);
-	const Icon = entry.folder ? FolderIcon : FileIcon;
+	const EntryIcon = entry.folder ? FolderIcon : FileIcon;
 	return (
 		// Dragging is a shortcut, Move… in the row's menu moves it from the keyboard
 		// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- See above
@@ -294,12 +295,12 @@ function EntryRow({ entry, menu, onOpen }: { entry: Entry; menu: MenuEntry[]; on
 					onClick={() => onOpen(entry.path)}
 					{...focusOutlineProps.focusVisible(undefined, styles.name)}
 				>
-					<Icon size={16} aria-hidden />
+					<Icon icon={EntryIcon} size="sm" />
 					<Text maxLines={1}>{entry.name}</Text>
 				</button>
 			) : (
 				<span {...stylex.props(styles.name, styles.fileName)}>
-					<Icon size={16} aria-hidden />
+					<Icon icon={EntryIcon} size="sm" />
 					<Text maxLines={1}>{entry.name}</Text>
 				</span>
 			)}

@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import { DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuGroup } from '@astryxdesign/core/DropdownMenu';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import * as stylex from '@stylexjs/stylex';
@@ -14,7 +15,6 @@ import { LegendMenu } from '@/widgets/legend/legend-menu';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 const styles = stylex.create({
-	icon: { width: 14, height: 14, marginBlock: 2 },
 	following: { fill: 'currentColor' },
 });
 
@@ -46,7 +46,7 @@ export function FollowPicker({ binding, follow }: { binding: WidgetBinding; foll
 						setRobotStation(controls?.robotStation());
 					}
 				}}
-				trigger={<VideoIcon {...stylex.props(styles.icon, following && styles.following)} />}
+				trigger={<Icon icon={VideoIcon} size="sm" xstyle={following && styles.following} />}
 			>
 				<DropdownMenuCheckboxItem
 					label="Follow"

@@ -1,4 +1,5 @@
 // The Connect an agent page's consent step, see `routes/connect-agent.tsx`
+import { Icon } from '@astryxdesign/core/Icon';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Center } from '@astryxdesign/core/Center';
@@ -90,9 +91,9 @@ export function AgentConsent({
 					<VStack gap={3} hAlign="center">
 						<HStack gap={3} vAlign="center">
 							<img src="/logo.svg" alt="" width={56} height={56} />
-							<ArrowLeftRightIcon aria-hidden="true" width={20} height={20} {...stylex.props(styles.linked)} />
+							<Icon icon={ArrowLeftRightIcon} size="md" xstyle={styles.linked} />
 							<div {...stylex.props(styles.agentTile)}>
-								<AgentIcon name={clientName ?? ''} size={28} />
+								<AgentIcon name={clientName ?? ''} size="lg" />
 							</div>
 						</HStack>
 						<VStack gap={2} hAlign="center">

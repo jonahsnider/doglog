@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
@@ -58,17 +59,8 @@ const styles = stylex.create({
 		marginInlineStart: spacingVars['--spacing-1'],
 		marginInlineEnd: `calc(${spacingVars['--spacing-2']} * -1)`,
 	},
-	icon: {
-		flexShrink: 0,
-		width: 16,
-		height: 16,
-	},
 	// Fills the same 16px box as the icons, with the small spinner's 2px stroke on each side
 	spinner: { '--spinner-diameter': '12px' },
-	info: { color: colorVars['--color-icon-info'] },
-	success: { color: colorVars['--color-icon-success'] },
-	warning: { color: colorVars['--color-icon-warning'] },
-	error: { color: colorVars['--color-icon-error'] },
 	progress: { gridColumn: '2 / -1', marginTop: spacingVars['--spacing-1'] },
 	title: {
 		fontWeight: fontWeightVars['--font-weight-medium'],
@@ -112,10 +104,10 @@ function CopyError({ text }: { text: string }) {
 }
 
 const icons: Record<ToastType, ReactNode> = {
-	info: <InfoIcon {...stylex.props(styles.icon, styles.info)} />,
-	success: <CircleCheckIcon {...stylex.props(styles.icon, styles.success)} />,
-	warning: <TriangleAlertIcon {...stylex.props(styles.icon, styles.warning)} />,
-	error: <CircleAlertIcon {...stylex.props(styles.icon, styles.error)} />,
+	info: <Icon icon={InfoIcon} size="sm" color="info" />,
+	success: <Icon icon={CircleCheckIcon} size="sm" color="success" />,
+	warning: <Icon icon={TriangleAlertIcon} size="sm" color="warning" />,
+	error: <Icon icon={CircleAlertIcon} size="sm" color="error" />,
 	loading: <Spinner size="sm" className={stylex.props(styles.spinner).className} />,
 };
 

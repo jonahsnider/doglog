@@ -1,3 +1,5 @@
+import { iconStyles } from '../../components/icon.stylex';
+import { Icon } from '@astryxdesign/core/Icon';
 import { Button } from '@astryxdesign/core/Button';
 import { durationVars, easeVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { legendButton } from './legend-button.stylex';
@@ -7,8 +9,6 @@ import { TextMorph } from '@/components/text-morph';
 
 const styles = stylex.create({
 	chevron: {
-		width: 12,
-		height: 12,
 		transitionProperty: 'transform',
 		transitionDuration: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
 		transitionTimingFunction: easeVars['--ease-standard'],
@@ -30,7 +30,7 @@ export function PartsToggle({ count, open, onToggle }: { count: number; open: bo
 		>
 			<span {...stylex.props(legendButton.content)}>
 				<TextMorph as="span">{label}</TextMorph>
-				<ChevronRightIcon {...stylex.props(styles.chevron, open && styles.open)} />
+				<Icon icon={ChevronRightIcon} size="sm" xstyle={[iconStyles.inline, styles.chevron, open && styles.open]} />
 			</span>
 		</Button>
 	);

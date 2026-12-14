@@ -52,7 +52,6 @@ const styles = stylex.create({
 		color: colorVars['--color-text-secondary'],
 		whiteSpace: 'nowrap',
 	},
-	typeIcon: { flexShrink: 0, width: '0.875rem', height: '0.875rem' },
 	// Doesn't make headers taller than their text
 	expandButton: { flexShrink: 0, margin: `calc(-1 * ${spacingVars['--spacing-1']})` },
 	chevron: {
@@ -136,7 +135,7 @@ export function ColumnHeader({
 							<NoData />
 						) : (
 							<>
-								<EntryTypeIcon type={column.type} {...stylex.props(styles.typeIcon)} />
+								<EntryTypeIcon type={column.type} />
 								{formatEntryType(column.type)}
 							</>
 						)}

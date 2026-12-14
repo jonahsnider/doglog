@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import { Card } from '@astryxdesign/core/Card';
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
@@ -10,9 +11,8 @@ import type { ReactNode } from 'react';
 const spin = stylex.keyframes({ to: { transform: 'rotate(360deg)' } });
 
 const styles = stylex.create({
-	icon: { flexShrink: 0 },
 	// Lines up with the title, past the icon and the gap after it
-	below: { paddingInlineStart: `calc(20px + ${spacingVars['--spacing-3']})` },
+	below: { paddingInlineStart: `calc(1.25rem + ${spacingVars['--spacing-3']})` },
 	// Slows down instead of stopping when reducing motion, so it still shows that sync is working
 	spinning: {
 		animationName: spin,
@@ -27,7 +27,7 @@ const styles = stylex.create({
  * buttons, with anything else it shows below. Text stays on one line, with the rest in a tooltip.
  */
 export function SyncRow({
-	icon: Icon,
+	icon,
 	isSpinning = false,
 	title,
 	detail,
@@ -47,7 +47,7 @@ export function SyncRow({
 		<Card variant="muted" padding={3} width="100%">
 			<VStack gap={3}>
 				<HStack gap={3} vAlign="center">
-					<Icon size={20} aria-hidden {...stylex.props(styles.icon, isSpinning && styles.spinning)} />
+					<Icon icon={icon} size="md" xstyle={isSpinning && styles.spinning} />
 					<StackItem size="fill">
 						<VStack gap={0.5}>
 							<Text type="label" maxLines={1}>

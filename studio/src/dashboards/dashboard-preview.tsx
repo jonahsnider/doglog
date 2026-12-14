@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -26,7 +27,7 @@ const styles = stylex.create({
 		backgroundColor: colorVars['--color-background-muted'],
 		color: colorVars['--color-icon-secondary'],
 	},
-	icon: { width: 16, height: 16 },
+
 	split: {
 		display: 'flex',
 		gap: spacingVars['--spacing-1'],
@@ -70,8 +71,8 @@ export function DashboardPreview({
 /** The pane layout and widget icons of `node`, filling its parent */
 function PreviewNode({ node }: { node: PaneNode }) {
 	if (node.kind === 'pane') {
-		const Icon = node.widget === undefined ? undefined : getWidgetType(node.widget.type)?.icon;
-		return <div {...stylex.props(styles.pane)}>{Icon && <Icon {...stylex.props(styles.icon)} />}</div>;
+		const WidgetIcon = node.widget === undefined ? undefined : getWidgetType(node.widget.type)?.icon;
+		return <div {...stylex.props(styles.pane)}>{WidgetIcon && <Icon icon={WidgetIcon} size="sm" />}</div>;
 	}
 
 	const sizes = childSizes(node);

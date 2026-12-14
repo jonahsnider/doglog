@@ -1,3 +1,5 @@
+import { iconStyles } from '../components/icon.stylex';
+import { Icon } from '@astryxdesign/core/Icon';
 import { colorVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import * as stylex from '@stylexjs/stylex';
@@ -28,12 +30,6 @@ const styles = stylex.create({
 	},
 	muted: {
 		color: colorVars['--color-text-secondary'],
-	},
-	unsupported: {
-		flexShrink: 0,
-		width: 14,
-		height: 14,
-		color: colorVars['--color-icon-secondary'],
 	},
 });
 
@@ -83,7 +79,7 @@ export function EntryRowValue({ entry, field }: { entry: Entry; field: Entry | u
 		format === undefined ? unsupportedLabel : `Studio can't read .${format} logs yet, export it to open it elsewhere`;
 	return (
 		<Tooltip content={label}>
-			<BanIcon role="img" {...stylex.props(styles.unsupported)} aria-label={label} />
+			<Icon icon={BanIcon} color="secondary" size="sm" xstyle={iconStyles.inline} label={label} />
 		</Tooltip>
 	);
 }

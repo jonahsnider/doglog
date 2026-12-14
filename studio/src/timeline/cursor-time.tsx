@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import FastForwardIcon from 'lucide-react/icons/fast-forward';
 import { type ComponentPropsWithRef, use, useState } from 'react';
 import {
@@ -51,11 +52,6 @@ const styles = stylex.create({
 	},
 	visible: {
 		opacity: 1,
-	},
-	skippedIcon: {
-		width: 14,
-		height: 14,
-		color: colorVars['--color-icon-secondary'],
 	},
 	// Right-aligned so the icon stays pinned as the time widens. The negative margin offsets the padding.
 	button: {
@@ -120,7 +116,7 @@ export function CursorTime({ range }: { range: SourcesRange | undefined }) {
 	const maxLength = formatTime(range.end, range.start).length;
 	const skippedMark = stylex.props(styles.skippedMark, skipped && styles.visible);
 	return (
-		<span {...stylex.props(styles.time, styles.cursor)} style={{ width: `max(5rem, calc(${maxLength}ch + 1.125rem))` }}>
+		<span {...stylex.props(styles.time, styles.cursor)} style={{ width: `max(5rem, calc(${maxLength}ch + 1rem))` }}>
 			<span data-capture-time {...stylex.props(styles.captureTime)}>
 				{formatTime(time, range.start)}
 			</span>
@@ -137,7 +133,7 @@ export function CursorTime({ range }: { range: SourcesRange | undefined }) {
 							aria-label="Skipped idle time"
 							aria-hidden={!skipped}
 						>
-							<FastForwardIcon {...stylex.props(styles.skippedIcon)} />
+							<Icon icon={FastForwardIcon} size="xsm" color="secondary" />
 						</span>
 					</Tooltip>
 					<Tooltip content="Go to time">

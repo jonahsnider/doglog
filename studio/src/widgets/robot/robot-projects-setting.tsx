@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import { Button } from '@astryxdesign/core/Button';
 import { DropdownMenu, DropdownMenuItem } from '@astryxdesign/core/DropdownMenu';
 import { ListItem } from '@astryxdesign/core/List';
@@ -22,8 +23,6 @@ import { reducesMotion } from '@/lib/motion';
 import { addRobotProject, cantAddRobotProjects, useRobotProjectFolders } from '@/three/robot-projects';
 import { newCloudRobot, removeFromCloud, saveToFolder } from '@/widgets/robot/cloud-project-actions';
 import { type Confirm, ProjectRow } from '@/widgets/robot/robot-project-row';
-
-const iconSize = 20;
 
 const styles = stylex.create({
 	root: { position: 'relative' },
@@ -86,7 +85,7 @@ export function RobotProjectsSetting({ dragging }: { dragging: boolean }) {
 					/>
 				))}
 				<ListItem
-					startContent={<PlusIcon aria-hidden="true" size={iconSize} />}
+					startContent={<Icon icon={PlusIcon} size="md" />}
 					label="Add a project"
 					// A fragment wraps on narrow screens, where a string description is cut off
 					description={<>Select your robot code folder</>}
@@ -101,7 +100,7 @@ export function RobotProjectsSetting({ dragging }: { dragging: boolean }) {
 				/>
 				{inTeam && !mobile && (
 					<ListItem
-						startContent={<CloudIcon aria-hidden="true" size={iconSize} />}
+						startContent={<Icon icon={CloudIcon} size="md" />}
 						label="New Cloud robot"
 						// A fragment wraps on narrow screens, where a string description is cut off
 						description={<>Start with device names or a .glb model</>}

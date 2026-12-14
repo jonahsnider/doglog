@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import { Text } from '@astryxdesign/core/Text';
 import {
 	colorVars,
@@ -56,7 +57,7 @@ const styles = stylex.create({
 	},
 	legendItem: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1-5'] },
 	swatch: { width: 12, height: 12, borderRadius: 3 },
-	legendIcon: { width: 12, height: 12 },
+
 	square: {
 		position: 'relative',
 		display: 'grid',
@@ -110,7 +111,7 @@ const styles = stylex.create({
 	bottom: { top: '-100%' },
 	start: { insetInlineStart: 0 },
 	end: { insetInlineStart: '-100%' },
-	matchIcon: { position: 'absolute', inset: 0, width: 12, height: 12, margin: 'auto' },
+	matchIcon: { position: 'absolute', inset: 0, margin: 'auto' },
 	details: { display: 'flex', flexDirection: 'column' },
 	detailsLabel: { fontWeight: fontWeightVars['--font-weight-medium'] },
 });
@@ -188,10 +189,10 @@ export function SyncBoard({ logs, onOpen }: { logs: BoardLog[]; onOpen: (name: s
 				{(['practice', 'qualification', 'elimination'] as const)
 					.filter((type) => matchTypes.has(type))
 					.map((type) => {
-						const { icon: Icon, label } = matchIcons[type];
+						const { icon, label } = matchIcons[type];
 						return (
 							<li key={type} {...stylex.props(styles.legendItem)}>
-								<Icon {...stylex.props(styles.legendIcon)} />
+								<Icon icon={icon} size="xsm" />
 								{label}
 							</li>
 						);
@@ -215,7 +216,7 @@ const squareStyles: Record<BoardLog['state'], stylex.StyleXStyles> = {
 };
 
 /** The cells of a log that's waiting or being copied, the next one pulses while it's copied */
-function Cells({ log, icon: Icon }: { log: BoardLog; icon: LucideIcon | undefined }) {
+function Cells({ log, icon: Glyph }: { log: BoardLog; icon: LucideIcon | undefined }) {
 	const filled = log.size === 0 ? 0 : Math.floor((log.saved / log.size) * cellCount);
 	return logCells(log.name).map(({ row, column, order }) => (
 		<span
@@ -226,8 +227,8 @@ function Cells({ log, icon: Icon }: { log: BoardLog; icon: LucideIcon | undefine
 				order === filled && log.state === 'copying' && styles.nextCell,
 			)}
 		>
-			{Icon && row > 0 && row < 3 && column > 0 && column < 3 && (
-				<Icon
+			{Glyph && row > 0 && row < 3 && column > 0 && column < 3 && (
+				<Glyph
 					aria-hidden
 					{...stylex.props(
 						styles.cellIcon,
@@ -269,7 +270,7 @@ function LogSquare({ log, onOpen }: { log: BoardLog; onOpen: (name: string) => v
 				{log.state === 'copying' || log.state === 'queued' ? (
 					<Cells log={log} icon={MatchIcon} />
 				) : (
-					MatchIcon && <MatchIcon aria-hidden {...stylex.props(styles.matchIcon)} />
+					MatchIcon && <Icon icon={MatchIcon} size="xsm" xstyle={styles.matchIcon} />
 				)}
 			</button>
 		</Tooltip>

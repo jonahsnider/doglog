@@ -1,4 +1,5 @@
 // Settings' key bindings for a keyboard controller, see the simulator-controls spec's key bindings in Settings
+import { Icon } from '@astryxdesign/core/Icon';
 import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -146,7 +147,7 @@ function BindingRow({
 						size="sm"
 						variant="ghost"
 						label={`Unbind ${controlNames[binding.control]}`}
-						icon={<XIcon size={14} />}
+						icon={<Icon icon={XIcon} />}
 						onClick={() => setControllers(unbindKey(controllers, binding))}
 					/>
 				)}

@@ -1,3 +1,5 @@
+import { iconStyles } from '../../components/icon.stylex';
+import { Icon } from '@astryxdesign/core/Icon';
 import {
 	DropdownMenuDivider,
 	DropdownMenuGroup,
@@ -17,7 +19,6 @@ const { choices } = widgetOptions.robot.robot;
 
 const styles = stylex.create({
 	label: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-	chevron: { flexShrink: 0, width: 12, height: 12 },
 });
 
 /**
@@ -38,7 +39,7 @@ export function RobotPicker({ binding, robot }: { binding: WidgetBinding; robot:
 						{choices.find((choice) => choice.id === robot)?.label ?? robot}
 						{binding.role?.id === 'ghost' && ' (ghost)'}
 					</span>
-					<ChevronDownIcon {...stylex.props(styles.chevron)} />
+					<Icon icon={ChevronDownIcon} size="sm" xstyle={iconStyles.inline} />
 				</>
 			}
 		>

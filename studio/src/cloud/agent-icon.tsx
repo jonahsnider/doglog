@@ -1,3 +1,4 @@
+import { Icon, type IconSize } from '@astryxdesign/core/Icon';
 import {
 	ClaudeAI,
 	ClaudeCode,
@@ -35,10 +36,7 @@ const logos: [RegExp, Logo][] = [
 ];
 
 /** The logo of the agent a client name names, or a generic one */
-export function AgentIcon({ name, size }: { name: string; size: number }) {
+export function AgentIcon({ name, size }: { name: string; size: IconSize }) {
 	const Logo = logos.find(([pattern]) => pattern.test(name))?.[1];
-	if (!Logo) {
-		return <BotIcon aria-hidden="true" width={size} height={size} />;
-	}
-	return <Logo aria-hidden="true" data-agent-icon width={size} height={size} />;
+	return Logo ? <Icon icon={Logo} size={size} data-agent-icon /> : <Icon icon={BotIcon} size={size} />;
 }

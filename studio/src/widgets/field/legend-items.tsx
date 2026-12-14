@@ -1,4 +1,5 @@
-import * as stylex from '@stylexjs/stylex';
+import { iconStyles } from '../../components/icon.stylex';
+import { Icon } from '@astryxdesign/core/Icon';
 import { useState } from 'react';
 import BoxesIcon from 'lucide-react/icons/boxes';
 import SplineIcon from 'lucide-react/icons/spline';
@@ -11,13 +12,9 @@ import type { LegendItem } from '@/widgets/legend/legend';
 import { bindingColor } from '@/widgets/series-color';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
-const styles = stylex.create({
-	icon: { width: 14, height: 14 },
-});
-
 // Like the robot widget's legend, parts and mechanisms aren't drawn in the binding's color
-const mechanismIcon = <SplineIcon {...stylex.props(styles.icon)} />;
-const partsIcon = <BoxesIcon {...stylex.props(styles.icon)} />;
+const mechanismIcon = <Icon icon={SplineIcon} size="sm" xstyle={iconStyles.inline} />;
+const partsIcon = <Icon icon={BoxesIcon} size="sm" xstyle={iconStyles.inline} />;
 
 /** A field robot's parts listed under its row in 3D, see `configBindings()` */
 type PartGroups = {

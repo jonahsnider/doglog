@@ -1,3 +1,5 @@
+import { iconStyles } from '../../components/icon.stylex';
+import { Icon } from '@astryxdesign/core/Icon';
 import { DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu';
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -15,11 +17,12 @@ const styles = stylex.create({
 		alignItems: 'center',
 		gap: spacingVars['--spacing-0-5'],
 	},
-	chevron: { width: 12, height: 12 },
 	current: { gridArea: '1 / 1', display: 'flex', justifySelf: 'end' },
 });
 
-/** The binding's role, as wide as the entry's widest role so picking another doesn't resize the legend and move the field beside it */
+const chevron = <Icon icon={ChevronDownIcon} size="sm" xstyle={iconStyles.inline} />;
+
+/** Reserve the widest role's width so changing roles doesn't move the field. */
 export function RoleLabel({ binding, onPick }: { binding: WidgetBinding; onPick: (role: string) => void }) {
 	return (
 		<span {...stylex.props(styles.label)}>
@@ -27,7 +30,7 @@ export function RoleLabel({ binding, onPick }: { binding: WidgetBinding; onPick:
 				binding.roles.map((role) => (
 					<span key={role.id} aria-hidden {...stylex.props(styles.sizer)}>
 						{role.label}
-						<span {...stylex.props(styles.chevron)} />
+						{chevron}
 					</span>
 				))}
 			<span {...stylex.props(styles.current)}>
@@ -44,7 +47,7 @@ function RolePicker({ binding, onPick }: { binding: WidgetBinding; onPick: (role
 			trigger={
 				<>
 					{binding.roleLabel}
-					<ChevronDownIcon {...stylex.props(styles.chevron)} />
+					{chevron}
 				</>
 			}
 		>

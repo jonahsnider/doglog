@@ -1,3 +1,5 @@
+import { iconStyles } from '../components/icon.stylex';
+import { Icon } from '@astryxdesign/core/Icon';
 import { CheckboxIndicator } from '@astryxdesign/core/Indicator';
 import { colorVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
@@ -41,10 +43,6 @@ const styles = stylex.create({
 	checkboxIndicator: {
 		width: 16,
 		height: 16,
-	},
-	icon: {
-		width: 14,
-		height: 14,
 	},
 	error: {
 		color: colorVars['--color-error'],
@@ -97,15 +95,15 @@ const kindIcons: Record<EntryKind, LucideIcon> = {
 
 /** Icon for an entry type, ex. `#` for `int64` */
 export function EntryTypeIcon({ type, className }: { type: string; className?: string | undefined }) {
-	let Icon: LucideIcon;
+	let icon: LucideIcon;
 	if (type === 'json') {
-		Icon = BracesIcon;
+		icon = BracesIcon;
 	} else if (type === formulaType) {
-		Icon = SigmaIcon;
+		icon = SigmaIcon;
 	} else {
-		Icon = embeddedLogFormat(type) === undefined ? kindIcons[getEntryKind(type)] : FileArchiveIcon;
+		icon = embeddedLogFormat(type) === undefined ? kindIcons[getEntryKind(type)] : FileArchiveIcon;
 	}
-	return <Icon aria-hidden className={className} />;
+	return <Icon icon={icon} size="sm" xstyle={iconStyles.inline} className={className} />;
 }
 
 /**
@@ -120,7 +118,7 @@ export function TypeMark({ entry, check }: { entry: Entry; check: RowCheck | und
 	const type = formatEntryType(entry.type);
 	return (
 		<Mark tooltip={type} label={`Type: ${type}`} check={check}>
-			<EntryTypeIcon type={entry.type} {...stylex.props(styles.icon, check === 'unchecked' && styles.checkableIcon)} />
+			<EntryTypeIcon type={entry.type} {...stylex.props(check === 'unchecked' && styles.checkableIcon)} />
 		</Mark>
 	);
 }
@@ -143,7 +141,7 @@ function ComputedMark({ entry, check }: { entry: ComputedEntry; check: RowCheck 
 	// Inputs can arrive or change after the formula, ex. while a log loads
 	useDataVersion();
 	const { formula, problem } = entry;
-	const Icon = problem === undefined ? SigmaIcon : TriangleAlertIcon;
+	const icon = problem === undefined ? SigmaIcon : TriangleAlertIcon;
 	return (
 		<Mark
 			tooltip={
@@ -157,12 +155,13 @@ function ComputedMark({ entry, check }: { entry: ComputedEntry; check: RowCheck 
 			check={check}
 		>
 			<Icon
-				aria-hidden
-				{...stylex.props(
-					styles.icon,
+				icon={icon}
+				size="sm"
+				xstyle={[
+					iconStyles.inline,
 					problem !== undefined && styles.error,
 					check === 'unchecked' && styles.checkableIcon,
-				)}
+				]}
 			/>
 		</Mark>
 	);
@@ -241,11 +240,11 @@ export function GroupMark({ path }: { path: string }) {
 		return null;
 	}
 
-	const { name, icon: Icon } = group;
+	const { name, icon } = group;
 	return (
 		<Tooltip content={name}>
 			<span role="img" aria-label={name} {...stylex.props(styles.mark)}>
-				<Icon aria-hidden {...stylex.props(styles.icon)} />
+				<Icon icon={icon} size="sm" xstyle={iconStyles.inline} />
 			</span>
 		</Tooltip>
 	);

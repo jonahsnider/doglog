@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import {
 	colorVars,
 	fontWeightVars,
@@ -36,11 +37,6 @@ const styles = stylex.create({
 		lineHeight: typeScaleVars['--text-label-leading'],
 		fontWeight: fontWeightVars['--font-weight-medium'],
 		backdropFilter: 'blur(4px)',
-	},
-	icon: {
-		width: 24,
-		height: 24,
-		color: colorVars['--color-icon-accent'],
 	},
 });
 
@@ -126,7 +122,7 @@ export function LogDropOverlay() {
 
 	return (
 		<div {...stylex.props(styles.overlay)}>
-			<FileUpIcon {...stylex.props(styles.icon)} />
+			<Icon icon={FileUpIcon} size="lg" color="accent" />
 			{project ? 'Drop to add robot project' : 'Drop to open log'}
 		</div>
 	);

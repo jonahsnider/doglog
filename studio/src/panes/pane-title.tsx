@@ -1,3 +1,5 @@
+import { iconStyles } from '../components/icon.stylex';
+import { Icon } from '@astryxdesign/core/Icon';
 import {
 	colorVars,
 	durationVars,
@@ -42,11 +44,6 @@ const styles = stylex.create({
 	dragged: {
 		backgroundColor: colorVars['--color-overlay-hover'],
 		color: colorVars['--color-text-primary'],
-	},
-	icon: {
-		flexShrink: 0,
-		width: 14,
-		height: 14,
 	},
 	// The widget's icon makes way for the move icon while the title is hovered or dragged
 	movableIcon: {
@@ -93,7 +90,7 @@ export function PaneTitle({
 	/** Edits the widget's entries when the title is double-clicked, `undefined` when they can't be edited */
 	onEdit: (() => void) | undefined;
 }) {
-	const Icon = name === undefined ? LayoutDashboardIcon : type?.icon;
+	const TitleIcon = name === undefined ? LayoutDashboardIcon : type?.icon;
 	const nameStyle = stylex.props(styles.name);
 	return (
 		<span
@@ -106,12 +103,20 @@ export function PaneTitle({
 				movable && isDragging && styles.dragged,
 			)}
 		>
-			{Icon && (
+			{TitleIcon && (
 				<Icon
-					{...stylex.props(styles.icon, movable && styles.movableIcon, movable && isDragging && styles.draggedIcon)}
+					icon={TitleIcon}
+					size="sm"
+					xstyle={[iconStyles.inline, movable && styles.movableIcon, movable && isDragging && styles.draggedIcon]}
 				/>
 			)}
-			{movable && <MoveIcon {...stylex.props(styles.icon, styles.moveIcon, isDragging && styles.draggedMoveIcon)} />}
+			{movable && (
+				<Icon
+					icon={MoveIcon}
+					size="sm"
+					xstyle={[iconStyles.inline, styles.moveIcon, isDragging && styles.draggedMoveIcon]}
+				/>
+			)}
 			<span {...nameStyle} className={`${nameStyle.className} overflow-fade`}>
 				{name ?? 'Empty pane'}
 			</span>

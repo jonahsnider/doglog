@@ -1,14 +1,9 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import { DropdownMenuItem, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu';
-import { colorVars } from '@astryxdesign/core/theme/tokens.stylex';
-import * as stylex from '@stylexjs/stylex';
 import { useNavigate } from '@tanstack/react-router';
 import CloudIcon from 'lucide-react/icons/cloud';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { addRobotProject, cantAddRobotProjects, removeRobotProject, useRobotProjects } from '@/three/robot-projects';
-
-const styles = stylex.create({
-	cloud: { flexShrink: 0, color: colorVars['--color-text-secondary'] },
-});
 
 /** The robots of the projects the user added and the team's Cloud robots, marked with a cloud */
 export function RobotChoices() {
@@ -19,7 +14,7 @@ export function RobotChoices() {
 					key={project.name}
 					value={project.name}
 					label={project.name}
-					endContent={project.cloud && <CloudIcon aria-label="Cloud robot" size={16} {...stylex.props(styles.cloud)} />}
+					endContent={project.cloud && <Icon icon={CloudIcon} label="Cloud robot" size="sm" color="secondary" />}
 				/>
 			))}
 		</>

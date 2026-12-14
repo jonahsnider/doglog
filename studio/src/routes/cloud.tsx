@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import CloudOffIcon from 'lucide-react/icons/cloud-off';
 import { PageEmptyState } from '@/components/page-empty-state';
 import { LinkedRobots } from '@/cloud/linked-robots';
@@ -134,14 +135,14 @@ function SignedIn({ team }: { team: Team }) {
 				<SignInMethods />
 				<SettingsGroup>
 					<ListItem
-						startContent={<LogOutIcon aria-hidden="true" size={20} />}
+						startContent={<Icon icon={LogOutIcon} size="md" />}
 						label="Sign out"
 						endContent={<Button label="Sign out" isLoading={signingOut} onClick={() => void endSession()} />}
 					/>
 				</SettingsGroup>
 				<SettingsGroup>
 					<ListItem
-						startContent={<Trash2Icon aria-hidden="true" size={20} />}
+						startContent={<Icon icon={Trash2Icon} size="md" />}
 						label="Delete account"
 						endContent={
 							<ConfirmCloudAction

@@ -1,3 +1,5 @@
+import { iconStyles } from './icon.stylex';
+import { Icon } from '@astryxdesign/core/Icon';
 import {
 	colorVars,
 	fontWeightVars,
@@ -56,10 +58,6 @@ const styles = stylex.create({
 		paddingInline: spacingVars['--spacing-3'],
 		fontWeight: fontWeightVars['--font-weight-medium'],
 		boxShadow: shadowVars['--shadow-high'],
-	},
-	icon: {
-		width: 14,
-		height: 14,
 	},
 });
 
@@ -206,10 +204,10 @@ function hasPreview(source: Parameters<typeof isPaneDrag>[0]): boolean {
 
 function PanePreview({ data }: { data: PaneDragData }) {
 	const type = data.widgetType === undefined ? undefined : getWidgetType(data.widgetType);
-	const Icon = type?.icon ?? LayoutDashboardIcon;
+	const PaneIcon = type?.icon ?? LayoutDashboardIcon;
 	return (
 		<div {...stylex.props(styles.preview, styles.pane)}>
-			<Icon {...stylex.props(styles.icon)} />
+			<Icon icon={PaneIcon} size="sm" xstyle={iconStyles.inline} />
 			{type?.name ?? 'Empty pane'}
 		</div>
 	);

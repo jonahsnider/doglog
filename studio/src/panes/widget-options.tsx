@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import {
 	DropdownMenu,
@@ -17,7 +18,6 @@ import { useSelector } from '@tanstack/react-store';
 import { type ReactNode, useId, useState } from 'react';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import type { Widget } from '@doglog/dashboards/panes/layout';
-import { paneIconSize } from '@/panes/pane-button';
 import { widgetOptionsPane } from '@/panes/widget-options-handle';
 import { inferredOption, optionValues, pickedOption } from '@doglog/dashboards/widgets/options';
 import type { OptionMenu, WidgetBinding, WidgetOption, WidgetType } from '@/widgets/widget-type';
@@ -104,12 +104,7 @@ export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange, 
 				)
 			}
 		>
-			<IconButton
-				label="Widget options"
-				tooltip="Widget options"
-				icon={<SettingsIcon size={paneIconSize} aria-hidden />}
-				variant="ghost"
-			/>
+			<IconButton label="Widget options" tooltip="Widget options" icon={<Icon icon={SettingsIcon} />} variant="ghost" />
 		</Popover>
 	);
 }

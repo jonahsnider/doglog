@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import { CommandPalette, CommandPaletteInput, useCommandPaletteContext } from '@astryxdesign/core/CommandPalette';
 import { Token } from '@astryxdesign/core/Token';
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
@@ -31,18 +32,6 @@ interface Page {
 }
 
 const styles = stylex.create({
-	icon: {
-		flexShrink: 0,
-		width: 16,
-		height: 16,
-		color: colorVars['--color-icon-secondary'],
-	},
-	// Chips don't size their icons, this matches the items' icons
-	targetIcon: {
-		flexShrink: 0,
-		width: 16,
-		height: 16,
-	},
 	secondary: {
 		color: colorVars['--color-text-secondary'],
 	},
@@ -105,11 +94,10 @@ function search(items: readonly PaletteItem[], query: string): PaletteItem[] {
 
 /** Pages leave out the kind, which their items share, and mark the current choice instead */
 function renderItem(item: PaletteItem, onPage: boolean) {
-	const Icon = item.icon;
 	const parent = item.parent === undefined ? '' : `${item.parent} › `;
 	return (
 		<>
-			<Icon aria-hidden {...stylex.props(styles.icon)} />
+			<Icon icon={item.icon} size="sm" color="secondary" />
 			<span {...stylex.props(styles.label)}>
 				{parent && (
 					<span {...stylex.props(styles.secondary)}>
@@ -122,7 +110,7 @@ function renderItem(item: PaletteItem, onPage: boolean) {
 			<span {...stylex.props(styles.shortcut)}>
 				{item.shortcut !== undefined && <Shortcut hotkey={item.shortcut} />}
 			</span>
-			{item.checked === true && <CheckIcon aria-hidden {...stylex.props(styles.icon)} />}
+			{item.checked === true && <Icon icon={CheckIcon} size="sm" color="secondary" />}
 			{!onPage && <span {...stylex.props(styles.kind)}>{item.kind}</span>}
 		</>
 	);
@@ -171,11 +159,7 @@ function PaletteInput({
 		<>
 			{page?.target && (
 				<div {...stylex.props(styles.page)}>
-					<Token
-						label={page.target.label}
-						size="md"
-						icon={<page.target.icon aria-hidden {...stylex.props(styles.targetIcon)} />}
-					/>
+					<Token label={page.target.label} size="md" icon={<Icon icon={page.target.icon} size="sm" />} />
 				</div>
 			)}
 			<CommandPaletteInput

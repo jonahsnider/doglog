@@ -84,15 +84,20 @@ const styles = stylex.create({
 	indicator: {
 		display: 'flex',
 		flexShrink: 0,
-		width: 16,
-		height: 16,
+		width: spacingVars['--spacing-4'],
+		height: spacingVars['--spacing-4'],
 		color: colorVars['--color-icon-secondary'],
 		transform: { default: null, ':is([data-expanded])': 'rotate(90deg)' },
 		transitionProperty: 'transform',
 		transitionDuration: durationVars['--duration-fast'],
 		transitionTimingFunction: easeVars['--ease-standard'],
 	},
-	chevron: { width: 16, height: 16, fontSize: 16 },
+	// Keep the glyph aligned with the tree's fixed indent when text scales.
+	chevron: {
+		width: spacingVars['--spacing-4'],
+		height: spacingVars['--spacing-4'],
+		fontSize: spacingVars['--spacing-4'],
+	},
 	// A pinned row's slot, see `StickyNodeRow`, hiding the rows scrolled under it
 	stickySlot: {
 		position: 'absolute',

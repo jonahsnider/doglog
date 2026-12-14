@@ -1,5 +1,6 @@
 // A robot project's row in Settings, added on the device or one of the team's Cloud projects, and the Cloud actions it
 // offers, see the cloud-robot-projects spec
+import { Icon } from '@astryxdesign/core/Icon';
 import { ListItem } from '@astryxdesign/core/List';
 import { useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
@@ -12,8 +13,6 @@ import { runningSimulatorStore, startSimulator } from '@/simulator/start-simulat
 import { type CloudProject, cloudProjectsStore } from '@/three/cloud-robots';
 import { folderName, type ProjectFolder, removeRobotProject, type RobotProject } from '@/three/robot-projects';
 import { shareWithTeam } from '@/widgets/robot/cloud-project-actions';
-
-const iconSize = 20;
 
 async function checkDiffers(project: RobotProject, cloud: CloudProject): Promise<boolean> {
 	const { differsFromCloud } = await import('@/cloud/cloud-robot-folders');
@@ -98,13 +97,7 @@ export function ProjectRow({
 	const robotNames = robots.map((robot) => robot.name).join(', ');
 	return (
 		<ListItem
-			startContent={
-				<ProjectIcon
-					aria-label={cloud ? 'Cloud project' : undefined}
-					aria-hidden={cloud ? undefined : 'true'}
-					size={iconSize}
-				/>
-			}
+			startContent={<Icon icon={ProjectIcon} label={cloud ? 'Cloud project' : undefined} size="md" />}
 			label={name}
 			// A fragment wraps on narrow screens, where a string description is cut off
 			description={

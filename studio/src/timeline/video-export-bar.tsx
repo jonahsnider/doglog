@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import PauseIcon from 'lucide-react/icons/pause';
 import PlayIcon from 'lucide-react/icons/play';
 import TriangleAlertIcon from 'lucide-react/icons/triangle-exclamation-point';
@@ -56,11 +57,6 @@ const styles = stylex.create({
 		color: colorVars['--color-text-warning'],
 		fontSize: typeScaleVars['--text-label-size'],
 		lineHeight: typeScaleVars['--text-label-leading'],
-	},
-	warningIcon: {
-		flexShrink: 0,
-		width: 16,
-		height: 16,
 	},
 	warningText: {
 		overflow: 'hidden',
@@ -194,7 +190,7 @@ function VideoExportControls({
 					<div {...stylex.props(styles.spacer)} />
 					{youTube && (
 						<span {...stylex.props(styles.warning)}>
-							<TriangleAlertIcon {...stylex.props(styles.warningIcon)} />
+							<Icon icon={TriangleAlertIcon} size="sm" />
 							<span {...stylex.props(styles.warningText)}>YouTube videos are saved as their thumbnail</span>
 						</span>
 					)}

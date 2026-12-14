@@ -35,7 +35,7 @@ function ConnectedAgent({ connection }: { connection: Connection }) {
 	}
 	return (
 		<ListItem
-			startContent={<AgentIcon name={connection.clientName} size={20} />}
+			startContent={<AgentIcon name={connection.clientName} size="md" />}
 			label={connection.clientName}
 			description={
 				<>

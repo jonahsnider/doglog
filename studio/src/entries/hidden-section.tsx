@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import { useDroppable } from '@dnd-kit/react';
 import ChevronRightIcon from 'lucide-react/icons/chevron-right';
 import { useMemo, useState } from 'react';
@@ -40,10 +41,6 @@ const styles = stylex.create({
 		},
 	},
 	chevron: {
-		flexShrink: 0,
-		width: 16,
-		height: 16,
-		color: colorVars['--color-icon-secondary'],
 		transitionProperty: 'transform',
 		transitionDuration: durationVars['--duration-fast'],
 		transitionTimingFunction: easeVars['--ease-standard'],
@@ -87,7 +84,7 @@ export function HiddenSection({
 		<section ref={ref} aria-label="Hidden entries" {...stylex.props(styles.section, dropTarget && styles.dropTarget)}>
 			<Divider />
 			<button type="button" aria-expanded={open} {...stylex.props(styles.toggle)} onClick={() => setOpen(!open)}>
-				<ChevronRightIcon {...stylex.props(styles.chevron, open && styles.open)} />
+				<Icon icon={ChevronRightIcon} size="sm" color="secondary" xstyle={[styles.chevron, open && styles.open]} />
 				<SectionHeaderLabel section="hidden" count={view.items.length} />
 			</button>
 			<SectionBody open={open}>

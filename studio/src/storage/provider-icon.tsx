@@ -1,4 +1,5 @@
 // Logos for each kind of storage, in the storage setup and wherever the team's storage is named
+import { Icon, type IconSize } from '@astryxdesign/core/Icon';
 import { AmazonWebServicesLight, Cloudflare, GoogleCloud } from '@ridemountainpig/svgl-react';
 import HardDriveIcon from 'lucide-react/icons/hard-drive';
 import ServerIcon from 'lucide-react/icons/server';
@@ -23,15 +24,10 @@ const logos = {
 	b2: Backblaze,
 	aws: AmazonWebServicesLight,
 	gcs: GoogleCloud,
-} satisfies Partial<Record<S3Provider, unknown>>;
+	other: HardDriveIcon,
+	sftp: ServerIcon,
+} satisfies Record<S3Provider | 'sftp', unknown>;
 
-export function ProviderIcon({ kind, size = 20 }: { kind: S3Provider | 'sftp'; size?: number }) {
-	if (kind === 'sftp') {
-		return <ServerIcon aria-hidden size={size} />;
-	}
-	if (kind === 'other') {
-		return <HardDriveIcon aria-hidden size={size} />;
-	}
-	const Logo = logos[kind];
-	return <Logo aria-hidden width={size} height={size} data-provider-icon={kind} />;
+export function ProviderIcon({ kind, size = 'md' }: { kind: S3Provider | 'sftp'; size?: IconSize }) {
+	return <Icon icon={logos[kind]} size={size} data-provider-icon={kind} />;
 }

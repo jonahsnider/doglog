@@ -1,3 +1,5 @@
+import { iconStyles } from '../../components/icon.stylex';
+import { Icon } from '@astryxdesign/core/Icon';
 import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import BoxesIcon from 'lucide-react/icons/boxes';
@@ -78,11 +80,10 @@ const styles = stylex.create({
 		lineHeight: '1rem',
 	},
 	reset: { marginInlineStart: 'auto' },
-	icon: { width: 14, height: 14 },
 });
 
-const mechanismIcon = <SplineIcon {...stylex.props(styles.icon)} />;
-const partsIcon = <BoxesIcon {...stylex.props(styles.icon)} />;
+const mechanismIcon = <Icon icon={SplineIcon} size="sm" xstyle={iconStyles.inline} />;
+const partsIcon = <Icon icon={BoxesIcon} size="sm" xstyle={iconStyles.inline} />;
 
 function isMechanism(binding: WidgetBinding): boolean {
 	return binding.entry?.kind === 'mechanism2d';

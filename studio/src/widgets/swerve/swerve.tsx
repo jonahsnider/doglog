@@ -1,3 +1,5 @@
+import { iconStyles } from '../../components/icon.stylex';
+import { Icon } from '@astryxdesign/core/Icon';
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import CompassIcon from 'lucide-react/icons/compass';
@@ -39,12 +41,6 @@ const styles = stylex.create({
 	chassis: {
 		stroke: colorVars['--color-border'],
 	},
-	headingIcon: {
-		width: 14,
-		height: 14,
-		flexShrink: 0,
-		color: colorVars['--color-icon-secondary'],
-	},
 });
 
 // The chassis's longer side is 1 unit; leave room for arrows when it rotates.
@@ -65,7 +61,7 @@ const moduleCorners: readonly Point[] = [
 	[-1, -1],
 ];
 const moduleLabels = ['FL', 'FR', 'BL', 'BR'];
-const headingIcon = <CompassIcon {...stylex.props(styles.headingIcon)} />;
+const headingIcon = <Icon icon={CompassIcon} size="sm" color="secondary" xstyle={iconStyles.inline} />;
 
 /** Arrows for module states or lines for module positions, optionally over translucent wheels in the entry's color */
 function ModuleLayer({

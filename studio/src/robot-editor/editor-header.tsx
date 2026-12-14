@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 // The Robot editor page's header: its title, which robot is edited, and undoing and saving
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -26,7 +27,6 @@ const styles = stylex.create({
 	},
 	title: { margin: 0, fontSize: typeScaleVars['--text-label-size'], fontWeight: 600 },
 	status: { color: colorVars['--color-text-secondary'], fontSize: typeScaleVars['--text-supporting-size'] },
-	cloud: { flexShrink: 0, color: colorVars['--color-text-secondary'] },
 	end: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1'], marginInlineStart: 'auto' },
 });
 
@@ -66,7 +66,7 @@ export function EditorHeader({
 			/>
 			{session.project.cloud && (
 				<Tooltip content="Saves to your team's Cloud project">
-					<CloudIcon aria-label="Cloud robot" size={16} {...stylex.props(styles.cloud)} />
+					<Icon icon={CloudIcon} label="Cloud robot" size="sm" color="secondary" />
 				</Tooltip>
 			)}
 			<RobotMenu models={models} onModelSaved={onModelSaved} />

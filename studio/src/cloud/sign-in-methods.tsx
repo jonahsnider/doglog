@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { ListItem } from '@astryxdesign/core/List';
@@ -21,8 +22,6 @@ const styles = stylex.create({
 	// Apple's logo follows the text color
 	apple: { fill: 'currentColor' },
 });
-
-const iconSize = 20;
 
 type Method = 'passkey' | 'Apple' | 'Google';
 
@@ -123,7 +122,7 @@ export function SignInMethods() {
 				{methods.passkeys.map((passkey) => (
 					<ListItem
 						key={passkey.id}
-						startContent={<KeyRoundIcon aria-hidden="true" size={iconSize} />}
+						startContent={<Icon icon={KeyRoundIcon} size="md" />}
 						label={passkey.name ?? 'Passkey'}
 						description={passkey.name === null ? 'Provider unknown' : undefined}
 						endContent={
@@ -141,7 +140,7 @@ export function SignInMethods() {
 					/>
 				))}
 				<ListItem
-					startContent={<PlusIcon aria-hidden="true" size={iconSize} />}
+					startContent={<Icon icon={PlusIcon} size="md" />}
 					label="Add a passkey"
 					endContent={
 						<Button
@@ -160,14 +159,12 @@ export function SignInMethods() {
 			</SettingsGroup>
 			<SettingsGroup title="Linked accounts">
 				<ListItem
-					startContent={
-						<AppleLight aria-hidden="true" width={iconSize} height={iconSize} {...stylex.props(styles.apple)} />
-					}
+					startContent={<Icon icon={AppleLight} size="md" xstyle={styles.apple} />}
 					label="Apple"
 					endContent={providerAction('Apple', methods.apple)}
 				/>
 				<ListItem
-					startContent={<Google aria-hidden="true" width={iconSize} height={iconSize} />}
+					startContent={<Icon icon={Google} size="md" />}
 					label="Google"
 					endContent={providerAction('Google', methods.google)}
 				/>

@@ -1,4 +1,6 @@
 // The simulator controls card's controls, below its main action, see `SimulatorControlsCard`
+import { iconStyles } from '../components/icon.stylex';
+import { Icon } from '@astryxdesign/core/Icon';
 import { Button } from '@astryxdesign/core/Button';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { Selector } from '@astryxdesign/core/Selector';
@@ -83,7 +85,7 @@ function ControllerChip({
 					{...trigger}
 					size="sm"
 					variant="secondary"
-					endContent={<ChevronDownIcon size={14} />}
+					endContent={<Icon icon={ChevronDownIcon} size="sm" xstyle={iconStyles.inline} />}
 					label={
 						controller.type === 'keyboard'
 							? `Port ${controller.port}`

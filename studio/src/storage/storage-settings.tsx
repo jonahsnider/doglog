@@ -1,5 +1,6 @@
 // oxlint-disable max-lines -- The connection form's fields for each kind of storage are kept together
 // The team's storage connection on the Cloud page, see the log-storage spec's team storage connection
+import { Icon } from '@astryxdesign/core/Icon';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
@@ -470,7 +471,7 @@ function CheckProgress({ run }: { run: Run }) {
 			return 'auto';
 		}
 		// The error color is close to the theme's accent, so the icon is what marks the failed step
-		return failed ? <CircleXIcon aria-hidden size={16} /> : <Spinner size="sm" />;
+		return failed ? <Icon icon={CircleXIcon} size="sm" /> : <Spinner size="sm" />;
 	};
 	return (
 		<Stepper activeStep={active} orientation="vertical" density="compact" label="Connection check">
@@ -521,7 +522,7 @@ function ProviderPicker({ onPick }: { onPick: (kind: Kind) => void }) {
 			{kinds.map((kind) => (
 				<ClickableCard key={kind} label={kindLabel(kind)} padding={3} onClick={() => onPick(kind)}>
 					<HStack gap={3} vAlign="center">
-						<ProviderIcon kind={kind} size={24} />
+						<ProviderIcon kind={kind} size="lg" />
 						<VStack gap={0.5}>
 							<Text type="label">{kindLabel(kind)}</Text>
 							<Text type="supporting" color="secondary">
@@ -540,7 +541,7 @@ function ConnectionFields({ draft, update, showSetup }: FieldsProps & { showSetu
 	if (draft.kind === 'sftp' && !STUDIO_NATIVE) {
 		return (
 			<EmptyState
-				icon={<ProviderIcon kind="sftp" size={28} />}
+				icon={<ProviderIcon kind="sftp" size="lg" />}
 				title="SFTP needs the desktop app"
 				description="Browsers can’t open SSH connections, so set up SFTP and use it from the DogLog Studio desktop app."
 				actions={<DownloadButton />}
@@ -706,7 +707,7 @@ function ConnectionDialog({
 										sectionDescription
 									) : (
 										<HStack gap={1.5} vAlign="center">
-											<ProviderIcon kind={draft.kind} size={14} />
+											<ProviderIcon kind={draft.kind} size="sm" />
 											{kindLabel(draft.kind)}
 										</HStack>
 									)

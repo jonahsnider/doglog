@@ -1,3 +1,4 @@
+import { Icon } from '@astryxdesign/core/Icon';
 import {
 	colorVars,
 	durationVars,
@@ -84,7 +85,6 @@ const styles = stylex.create({
 		backgroundColor: `color-mix(in srgb, ${colorVars['--color-accent']} 10%, transparent)`,
 		color: colorVars['--color-text-accent'],
 	},
-	icon: { width: 20, height: 20 },
 });
 
 /** Dragging another dashboard over the open one shows zones to add it as a left or right split */
@@ -143,12 +143,12 @@ function SplitZone({
 		// dnd-kit's `CollisionPriority.Highest`, above the sidebar's dashboards
 		collisionPriority: 4,
 	});
-	const Icon = side === 'left' ? PanelLeftIcon : PanelRightIcon;
+	const PanelIcon = side === 'left' ? PanelLeftIcon : PanelRightIcon;
 
 	return (
 		<div ref={ref} {...stylex.props(styles.zone, disabled && styles.disabled)}>
 			<div {...stylex.props(styles.target, isDropTarget && styles.over)}>
-				<Icon {...stylex.props(styles.icon)} />
+				<Icon icon={PanelIcon} size="md" />
 				{disabled ? 'Too many side by side panes' : side === 'left' ? 'Add left split' : 'Add right split'}
 			</div>
 		</div>
