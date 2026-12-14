@@ -334,9 +334,12 @@ Users SHALL be able to open WPILOG files with a file picker or by dropping them 
 #### Scenario: Loading progress
 
 - **WHEN** the user opens a large log
-- **THEN** the timeline shows its loading progress, which reaches 100% only once every entry has been read and is ready to show
-- **AND** the entries dashboards show, and the ones the timeline reads, are drawn first, before the rest of the log is read
-- **AND** the log's other entries appear together once it's loaded, not one at a time while it loads
+- **THEN** the timeline shows loading progress until the log's time range is available
+- **AND** the entries the visible dashboard shows, and the ones the timeline reads, are drawn first, before the rest of the log is read
+- **AND** once playback and scrubbing are available, the timeline and the source row show their normal controls without a loading indicator
+- **AND** for an indexed WPILOG, the entry browser lists logged entries and known struct fields before all samples have been decoded
+- **AND** if the user changes dashboard bindings during decoding, newly bound entries take priority between batches
+- **AND** Studio finishes decoding every entry in the background and publishes the remaining samples together
 
 #### Scenario: Open a compressed log
 
@@ -486,7 +489,7 @@ Users SHALL be able to open a `.wpilog` or `.wpilogxz` file from an `http://` or
 
 ### Requirement: Streaming URL log download and progress
 
-Studio SHALL check HTTP status, `Content-Type`, and the first 6 magic bytes (`WPILOG` or XZ) before adding the log to the source list. Studio MUST stream downloads and decompress XZ incrementally. After download, Studio SHALL publish dashboard-bound entries before the rest. The timeline SHALL show determinate progress when `Content-Length` is known, indeterminate progress otherwise, and a Cancel button that aborts the download and removes the log.
+Studio SHALL check HTTP status, `Content-Type`, and the first 6 magic bytes (`WPILOG` or XZ) before adding the log to the source list. Studio MUST stream downloads and decompress XZ incrementally. Studio SHALL index raw WPILOGs as they arrive and publish visible dashboard and timeline entries first. The timeline SHALL show determinate progress when `Content-Length` is known, indeterminate progress otherwise, and a Cancel button that aborts the download and removes the log.
 
 #### Scenario: Busy interface during a download
 

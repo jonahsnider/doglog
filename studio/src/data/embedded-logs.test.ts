@@ -1,8 +1,8 @@
 import { expect, test } from 'vite-plus/test';
 import { DataLogWriter, readRecords } from 'wpilog-parser';
 import { addEmbeddedLogs } from '@/data/embedded-logs';
-import { parseLog } from '@/data/log-reader';
-import type { ParsedLog } from '@/data/parse-log';
+import { LogReader, parseLog } from '@/data/log-reader';
+import { logIndexer, type ParsedLog } from '@/data/parse-log';
 
 const second = 1_000_000;
 // A coprocessor's clock, 498 s ahead of the robot's
@@ -10,6 +10,7 @@ const ahead = 498 * second;
 // Logged every 20 ms from 2 s to 12 s on the robot's clock
 const robotTimes = Array.from({ length: 501 }, (_, index) => 2 * second + index * 20_000);
 
+const priority = (name: string) => name.startsWith('/DS:');
 const parse = (bytes: Uint8Array) => parseLog(bytes, () => {});
 
 async function bytesOf(writer: DataLogWriter): Promise<Uint8Array> {
@@ -128,7 +129,12 @@ test('an embedded log that was all captured late lines up by when the robot was 
 		times.map((time) => time + ahead),
 		[[second + ahead, false], ...robotEnabled.map(([time, value]): [number, boolean] => [time + ahead + 5000, value])],
 	);
-	const log = parse(await embed(child, [{ through: Infinity, at: 170 * second }], robotEnabled));
+	const indexer = logIndexer(priority);
+	indexer.scan(await embed(child, [{ through: Infinity, at: 170 * second }], robotEnabled));
+	const reader = new LogReader(indexer);
+	expect(reader.read(priority)).toEqual(['/DS:enabled']);
+	expect(reader.canTransferEarly).toBe(false);
+	const log = reader.finish();
 	await addEmbeddedLogs(log);
 	for (const error of errors(log, times)) {
 		expect(Math.abs(error)).toBeLessThanOrEqual(5000);

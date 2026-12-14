@@ -50,6 +50,9 @@ export type DataSetTransfer = {
  */
 export class DataSet {
 	readonly entries = new Map<string, Entry>();
+	/** Names available for browsing and binding while the worker decodes their samples. */
+	logCatalog: ReadonlyMap<string, Entry> | undefined;
+
 	/** Struct schemas by struct name, ex. `Pose2d` */
 	readonly structSchemas: Map<string, readonly StructDeclaration[]>;
 	/** When the live session, or the live session a log recorded, was disconnected, sorted. Gaps still going on aren't included. */
@@ -284,6 +287,15 @@ export class DataSet {
 			this.changed();
 		}
 		this.disconnectedAt = undefined;
+	}
+
+	setLogCatalog(catalog: ReadonlyMap<string, Entry> | undefined): void {
+		if (catalog === this.logCatalog) {
+			return;
+		}
+		this.logCatalog = catalog;
+		this.entriesChanged = true;
+		this.scheduleFlush(this);
 	}
 
 	/** Publish changes made since the last frame. Returns whether the entries and the data changed. */

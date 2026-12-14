@@ -230,7 +230,7 @@ export function getEntry(name: string): Entry | undefined {
 	return findEntry(active.entries, name);
 }
 
-/** An entry by name from the top visible source that has it, see `findEntry()` */
+/** Include catalog entries so a drag or menu can bind a signal before its samples arrive. */
 export function getVisibleEntry(name: string): Entry | undefined {
 	for (const { map } of visibleEntriesStore.get()) {
 		const entry = findEntry(map, name);
@@ -238,7 +238,7 @@ export function getVisibleEntry(name: string): Entry | undefined {
 			return entry;
 		}
 	}
-	return getEntry(name);
+	return getEntry(name) ?? (active.logCatalog && findEntry(active.logCatalog, name));
 }
 
 export function getStructSchemas(): ReadonlyMap<string, readonly StructDeclaration[]> {

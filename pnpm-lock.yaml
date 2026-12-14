@@ -688,8 +688,8 @@ importers:
         specifier: 1.1.1
         version: 1.1.1
       wpilog-parser:
-        specifier: 4.5.1
-        version: 4.5.1(cac@7.1.1)(commander@15.1.0)
+        specifier: 4.7.0
+        version: 4.7.0(cac@7.1.1)(commander@15.1.0)
       xz-decompress:
         specifier: 0.2.3
         version: 0.2.3
@@ -12184,8 +12184,8 @@ packages:
   wpilib-struct@1.1.1:
     resolution: {integrity: sha512-8E3FEJgqp9221XV5UUlx4Gy/ci4o2Hcr/kmC+CiXjcltwg9YACwbKqT7rq7qn75BjHr01oIBWOaeAtRVRYEEcg==}
 
-  wpilog-parser@4.5.1:
-    resolution: {integrity: sha512-GT9LhAgcUUjCZeWt3upP/B10UyoKrXBVZzrjO5rPZWK/HMw5JSCH0axKTMTN2HpBHXGDHPuJsbpNVCNehdbtVg==}
+  wpilog-parser@4.7.0:
+    resolution: {integrity: sha512-pTZ4/YbDV9DI/lR2NbhqQGAb4XnzVaK6QHnj79hacIeJylsV3lRBDkH0AwOU556PFahjPjm6QT9Szxcw1bSH9g==}
     hasBin: true
 
   wrangler@4.173.1:
@@ -24424,7 +24424,7 @@ snapshots:
 
   wpilib-struct@1.1.1: {}
 
-  wpilog-parser@4.5.1(cac@7.1.1)(commander@15.1.0):
+  wpilog-parser@4.7.0(cac@7.1.1)(commander@15.1.0):
     dependencies:
       '@bomb.sh/tab': 0.0.24(cac@7.1.1)(commander@15.1.0)
       '@drizzle-team/brocli': 0.12.1

@@ -1,6 +1,9 @@
+import { parseStructSpecification } from 'wpilog-parser';
+import { logIndexer } from '@/data/parse-log';
 import { expect, test } from 'vite-plus/test';
 import { DataSet } from '@/data/data-set';
-import { parseLog } from '@/data/log-reader';
+import { getEntry, getVisibleEntry, setActiveData } from '@/data/data-store';
+import { parseLog, LogReader } from '@/data/log-reader';
 import { fromTransfer, transferables } from '@/data/samples';
 import { syntheticLog } from '@/data/synthetic-log';
 
@@ -144,4 +147,73 @@ test('a log with no readable entries throws', () => {
 	const bytes = new Uint8Array(76);
 	bytes.set(log.subarray(0, 12));
 	expect(() => parse(bytes)).toThrow("It's damaged, and none of it could be read.");
+});
+
+test('transferring priority samples before completing a streamed index preserves the rest of the log', () => {
+	const bytes = withTail(log.subarray(12, 17));
+	const expected = parse(bytes);
+	const name = '/Robot/SystemStats/BatteryVoltage';
+	const bound = (n: string) => n === name;
+	const indexer = logIndexer(bound);
+	for (let end = 31; end < bytes.length; end += 997) {
+		indexer.scan(bytes.subarray(0, end));
+	}
+	indexer.scan(bytes);
+	const reader = new LogReader(indexer);
+	expect(reader.timeRange()).toEqual({ start: expected.start, end: expected.end });
+	expect(reader.canTransferEarly).toBe(true);
+	expect(reader.read(bound)).toEqual([name]);
+	const samples = reader.entries.get(name)!.samples.toTransfer();
+	const received = fromTransfer(structuredClone(samples, { transfer: transferables(samples) }));
+	const parsed = reader.finish();
+	expect(parsed.unreadBytes).toBe(5);
+	expect(parsed.entries.size).toBe(expected.entries.size);
+	parsed.entries.get(name)!.samples = received;
+	for (const [key, entry] of expected.entries) {
+		const actual = parsed.entries.get(key)!.samples;
+		expect(actual.values()).toEqual(entry.samples.values());
+		expect(actual.timestamps.subarray(0, actual.length)).toEqual(
+			entry.samples.timestamps.subarray(0, entry.samples.length),
+		);
+	}
+});
+
+test('packing deferred structs copies odd-sized records and skips padding', () => {
+	const tail = [
+		record(0, 0n, startPayload(200, '/.schema/struct:Reading', 'structschema')),
+		record(200, 0n, new TextEncoder().encode('int32 value; uint8 status')),
+		record(0, 0n, startPayload(201, '/Reading', 'struct:Reading')),
+		record(201, 1_000n, new Uint8Array([1, 2, 3, 4, 5, 99])),
+		record(201, 2_000n, new Uint8Array([255, 255, 255, 255, 7])),
+	];
+	const indexer = logIndexer(() => false);
+	indexer.scan(withTail(new Uint8Array(tail.flatMap((bytes) => Array.from(bytes)))));
+	const samples = new LogReader(indexer).finish().entries.get('/Reading')!.samples;
+	expect(samples.toTransfer()).toMatchObject({
+		structs: { bytes: new Uint8Array([1, 2, 3, 4, 5, 255, 255, 255, 255, 7]) },
+	});
+	expect(samples.values()).toEqual([
+		{ value: 0x04030201, status: 5 },
+		{ value: -1, status: 7 },
+	]);
+});
+
+test('a binding can use a catalog field while widgets wait for real samples', ({ onTestFinished }) => {
+	const catalog = new DataSet(() => {});
+	catalog.addEntry('/Drive/Position', 'struct:Point');
+	catalog.addStructSchema('Point', parseStructSpecification('double x'));
+	catalog.publish();
+	const data = new DataSet(() => {}, catalog.structSchemas);
+	data.setLogCatalog(catalog.entries);
+	setActiveData(data);
+	onTestFinished(() => setActiveData(undefined));
+	const field = '/Drive/Position/x';
+	expect(getVisibleEntry(field)?.kind).toBe('number');
+	expect(getEntry(field)).toBeUndefined();
+
+	const point = data.addEntry('/Drive/Position', 'struct:Point');
+	data.addSample(point, 15, { x: 42 });
+	setActiveData(data);
+	expect(getVisibleEntry(field)?.samples.valueAt(15)).toBe(42);
+	expect(getVisibleEntry(field)).toBe(getEntry(field));
 });
