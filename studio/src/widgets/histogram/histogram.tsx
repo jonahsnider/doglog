@@ -6,6 +6,7 @@ import { useEventListener } from 'usehooks-ts';
 import { type Entry, subscribeData, type TimeRange } from '@/data/data-store';
 import { formatValue } from '@/data/format-value';
 import { useWidgetMenu } from '@/panes/widget-menu';
+import { usePreferredUnits } from '@/settings';
 import { type SeriesUnit, seriesUnits } from '@/widgets/graph/axis-units';
 import { axisWidth } from '@/widgets/graph/plot';
 import { type Gesture, scrollTime, useMiddleDragPan, wheelListenerOptions } from '@/widgets/graph/scroll';
@@ -137,9 +138,9 @@ export function Histogram({ bindings }: WidgetProps) {
 	useGraphShown();
 	// oxlint-disable-next-line studio/no-manual-memo -- React Compiler doesn't memoize this on its own
 	const names = useMemo(() => bindings.map((binding) => binding.name), [bindings]);
-	// Entries measuring the same thing are converted to the first one's unit, like on a graph's axis
+	const preferences = usePreferredUnits();
 	// oxlint-disable-next-line studio/no-manual-memo -- React Compiler skips the component without it
-	const { units, axes } = useMemo(() => seriesUnits(bindings), [bindings]);
+	const { units, axes } = useMemo(() => seriesUnits(bindings, preferences), [bindings, preferences]);
 	const series = bindings.flatMap((binding, index): Series[] =>
 		binding.entry
 			? [{ binding, entry: binding.entry, unit: units.get(binding.id)!, color: bindingColor(binding, index) }]
@@ -157,18 +158,15 @@ export function Histogram({ bindings }: WidgetProps) {
 			}),
 		[series, analyses],
 	);
-
 	const [highlighted, setHighlighted] = useState<string>();
 	const highlight = useLegendHighlight(setHighlighted);
-
 	// Keep zoom while the time range moves or series are hidden, but not for other entries, ex. another source's
-	const [zoom, setZoom] = useState<{ entries: readonly Entry[]; range: Range }>();
-	const range =
-		zoom?.entries.length === series.length && zoom.entries.every((entry, index) => entry === series[index]!.entry)
-			? zoom.range
-			: undefined;
+	const [zoom, setZoom] = useState<{ entries: readonly Entry[]; preferences: typeof preferences; range: Range }>();
+	const sameEntries =
+		zoom?.entries.length === series.length && zoom.entries.every((entry, index) => entry === series[index]!.entry);
+	const range = sameEntries && zoom.preferences === preferences ? zoom.range : undefined;
 	const changeZoom = (next: Range | undefined) =>
-		setZoom(next && { entries: series.map((item) => item.entry), range: next });
+		setZoom(next && { preferences, entries: series.map((item) => item.entry), range: next });
 	const histogram =
 		shown.length > 0
 			? histogramBins(

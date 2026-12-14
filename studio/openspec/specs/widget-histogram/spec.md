@@ -28,7 +28,7 @@ Hovering a binding's legend item in the summary table SHALL fade the other serie
 
 ### Requirement: Units
 
-Units SHALL follow a graph's axis (see widget-graph and entry-units): the value axis takes the first entry's unit and shows it at the end of the axis, entries measuring the same thing are converted to it, and other entries are shown as logged. Each binding's legend item MUST show the unit its values are shown in.
+Units SHALL follow a graph's axis (see widget-graph and entry-units): the value axis shows the first entry's display unit at the end of the axis. Bins and summary statistics MUST use the same converted values as a graph. Each binding's legend item MUST show the unit its values are shown in.
 
 #### Scenario: Compare two loop timings
 

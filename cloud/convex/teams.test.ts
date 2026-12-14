@@ -43,6 +43,20 @@ async function signIn(t: TestConvex<typeof schema>) {
 	return { userId, client: t.withIdentity(sessionIdentity(tokens)) };
 }
 
+test('preferred units belong to the account and edits merge across sessions', async () => {
+	const t = setup();
+	const { client, userId } = await signIn(t);
+	const { client: other } = await signIn(t);
+	await client.mutation(api.users.setUnits, { userId, key: 'angle', value: 'deg' });
+	await client.mutation(api.users.setUnits, { userId, key: 'temperature', value: '°F' });
+	await expect(other.mutation(api.users.setUnits, { userId, key: 'angle', value: 'rad' })).rejects.toThrow('Sign in');
+	expect((await other.query(api.users.getCurrent))?.units).toEqual({});
+	expect((await client.query(api.users.getCurrent))?.units).toEqual({ angle: 'deg', temperature: '°F' });
+	await client.mutation(api.users.setUnits, { userId, key: 'angle', value: null });
+	expect((await client.query(api.users.getCurrent))?.units).toEqual({ temperature: '°F' });
+	await expect(client.mutation(api.users.setUnits, { userId, key: 'angle', value: 'ft' })).rejects.toThrow();
+});
+
 test('team creation requires a signed-in account', async () => {
 	const t = setup();
 	await expect(t.query(api.users.getCurrent)).resolves.toBeNull();
@@ -52,7 +66,7 @@ test('team creation requires a signed-in account', async () => {
 
 test('simultaneous creates leave the account as admin of just one team', async () => {
 	const { client, userId } = await signIn(setup());
-	await expect(client.query(api.users.getCurrent)).resolves.toEqual({ id: userId, displayName: null });
+	await expect(client.query(api.users.getCurrent)).resolves.toEqual({ id: userId, displayName: null, units: {} });
 	const attempts = ['Robodogs', 'Space Dogs'].map(async (name) => ({
 		id: await client.mutation(api.teams.create, { name }),
 		name,
@@ -124,7 +138,7 @@ test('only a solo admin can delete their team and its invite, without deleting t
 	await t.run((ctx) => ctx.db.delete('memberships', membershipId));
 	await admin.mutation(api.teams.remove, { teamId });
 	await expect(admin.query(api.teams.getMine)).resolves.toBeNull();
-	await expect(admin.query(api.users.getCurrent)).resolves.toEqual({ id: adminId, displayName: null });
+	await expect(admin.query(api.users.getCurrent)).resolves.toEqual({ id: adminId, displayName: null, units: {} });
 	await expect(invitee.mutation(api.invites.accept, { token })).rejects.toThrow('no longer valid');
 	const newTeamId = await admin.mutation(api.teams.create, { name: 'Space Dogs' });
 	await expect(admin.mutation(api.teams.remove, { teamId })).rejects.toThrow('only member');

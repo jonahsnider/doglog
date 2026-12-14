@@ -1,5 +1,6 @@
 import 'uplot/dist/uPlot.min.css';
 import * as stylex from '@stylexjs/stylex';
+import { usePreferredUnits } from '@/settings';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { seriesUnits } from '@/widgets/graph/axis-units';
 import { BandRow } from '@/widgets/graph/band-row';
@@ -65,7 +66,7 @@ export function Graph({ bindings }: WidgetProps) {
 		const lines = bindings.filter((binding) => graphSection(binding.role) !== 'bands');
 		return { plotted: lines, bandBindings: bindings.filter((binding) => graphSection(binding.role) === 'bands') };
 	}, [bindings]);
-	const units = seriesUnits(plotted);
+	const units = seriesUnits(plotted, usePreferredUnits());
 	const series = plotted.flatMap((binding, index): PlotSeries[] => {
 		const line = {
 			binding: binding.id,

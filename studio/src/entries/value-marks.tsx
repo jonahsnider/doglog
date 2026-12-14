@@ -94,7 +94,7 @@ const kindIcons: Record<EntryKind, LucideIcon> = {
 };
 
 /** Icon for an entry type, ex. `#` for `int64` */
-export function EntryTypeIcon({ type, className }: { type: string; className?: string | undefined }) {
+function EntryTypeIcon({ type, className }: { type: string; className?: string | undefined }) {
 	let icon: LucideIcon;
 	if (type === 'json') {
 		icon = BracesIcon;
@@ -115,10 +115,14 @@ export function TypeMark({ entry, check }: { entry: Entry; check: RowCheck | und
 	if (entry instanceof ComputedEntry) {
 		return <ComputedMark entry={entry} check={check} />;
 	}
-	const type = formatEntryType(entry.type);
+	return <EntryTypeMark type={entry.type} check={check} />;
+}
+
+export function EntryTypeMark({ type, check }: { type: string; check?: RowCheck | undefined }) {
+	const label = formatEntryType(type);
 	return (
-		<Mark tooltip={type} label={`Type: ${type}`} check={check}>
-			<EntryTypeIcon type={entry.type} {...stylex.props(check === 'unchecked' && styles.checkableIcon)} />
+		<Mark tooltip={label} label={`Type: ${label}`} check={check}>
+			<EntryTypeIcon type={type} {...stylex.props(check === 'unchecked' && styles.checkableIcon)} />
 		</Mark>
 	);
 }

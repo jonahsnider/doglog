@@ -1,3 +1,6 @@
+import type { Entry, VisibleEntries } from '@/data/data-store';
+import { columnFormat, type ColumnFormat } from './column-format';
+import type { Unit } from '@doglog/dashboards/data/units';
 import type { formatValue } from '@/data/format-value';
 import type { Samples } from '@/data/samples';
 import type { WidgetBinding } from '@/widgets/widget-type';
@@ -11,6 +14,7 @@ export type Column = {
 	/** The entry's name, or the field's name or index */
 	label: string;
 	type: string | undefined;
+	format: ColumnFormat | undefined;
 	/** `undefined` when no visible source has the entry */
 	samples: Samples | undefined;
 	/** Where the column's value is in the entry's values, ex. `['translation', 'x']` */
@@ -80,19 +84,24 @@ function alignOf(value: FieldValue): Column['align'] {
  * `columns` has every column, including expanded ones, and `leaves` has the columns that show values, in order.
  */
 export function tableColumns(
-	bindings: readonly WidgetBinding[],
+	bindings: readonly Pick<WidgetBinding, 'id' | 'name' | 'source' | 'entry' | 'others'>[],
+	visible: VisibleEntries,
+	targets: readonly Unit[],
 	expanded: ReadonlySet<string>,
 	time: number | undefined,
 ): { columns: Column[]; leaves: Column[] } {
 	const columns: Column[] = [];
 	const leaves: Column[] = [];
 	const addColumn = (
-		column: Omit<Column, 'expandable' | 'align' | 'children' | 'start' | 'span'>,
+		column: Omit<Column, 'format' | 'expandable' | 'align' | 'children' | 'start' | 'span'>,
 		value: FieldValue,
+		entry: Entry | undefined,
+		map: ReadonlyMap<string, Entry> | undefined,
 	) => {
 		const children = childrenOf(value);
 		const added: Column = {
 			...column,
+			format: undefined,
 			expandable: children !== undefined,
 			align: alignOf(value),
 			children: [],
@@ -113,11 +122,14 @@ export function tableColumns(
 							depth: column.depth + 1,
 						},
 						child,
+						entry?.kind === 'number[]' ? entry : map?.get(`${entry?.name}/${key}`),
+						map,
 					),
 				);
 			}
 			added.span = leaves.length - added.start;
 		} else {
+			added.format = entry && columnFormat(entry, map, targets);
 			leaves.push(added);
 		}
 		return added;
@@ -139,6 +151,8 @@ export function tableColumns(
 					extra: index > 0,
 				},
 				expansionValue(from.entry?.samples, time),
+				from.entry,
+				visible.find(({ map }) => from.entry !== undefined && map.get(from.entry.name) === from.entry)?.map,
 			);
 		}
 	}

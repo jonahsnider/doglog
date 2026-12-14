@@ -1,4 +1,5 @@
 // Cloud state the rest of Studio reads, kept free of Convex imports so dashboards can use it without loading Cloud
+import { unitPreferences } from '@doglog/dashboards/data/unit-preferences';
 import { createAtom } from '@tanstack/store';
 import * as z from 'zod';
 import { toastManager } from '@/components/toast';
@@ -11,7 +12,13 @@ const idSchema = <Table extends 'users' | 'teams' | 'memberships'>() =>
 /** The signed-in profile, including accounts without a team or a display name. Kept while offline. */
 export const cloudAccountStore = createPersistedAtom(
 	'cloud-account',
-	z.object({ displayName: z.string().nullable() }).nullable(),
+	z
+		.object({
+			displayName: z.string().nullable(),
+			id: idSchema<'users'>().optional(),
+			units: unitPreferences.optional(),
+		})
+		.nullable(),
 	null,
 );
 

@@ -12,6 +12,7 @@ import { reportsNaturalScrolling, updateSettings, type Settings } from '@/settin
 import { SimulatorSettingsFields } from '@/simulator/simulator-settings';
 import { AppearanceSettings, VisualizationPaletteSetting } from '@/theme/appearance-settings';
 import { colorsTeamNumberStore } from '@/theme/team-colors';
+import { UnitSettings } from '@/unit-settings';
 import { RobotProjectsSetting } from '@/widgets/robot/robot-projects-setting';
 import { defaultThemePreset, themeLabels, themePresetLabels } from '@doglog/dashboards/theme/choices';
 
@@ -19,6 +20,7 @@ const editors = {
 	simulator: 'Simulator',
 	projects: 'Robot projects',
 	appearance: 'Appearance',
+	units: 'Preferred units',
 	agents: 'Connect agents',
 };
 
@@ -35,7 +37,7 @@ type FormProps = {
 export function IosSettings({ dragging, ...form }: FormProps & { dragging: boolean }) {
 	const hash = useLocation({ select: (location) => location.hash });
 	const router = useRouter();
-	if (hash !== 'simulator' && hash !== 'projects' && hash !== 'appearance' && hash !== 'agents') {
+	if (hash !== 'simulator' && hash !== 'projects' && hash !== 'appearance' && hash !== 'agents' && hash !== 'units') {
 		return <SettingsForm {...form} />;
 	}
 	return (
@@ -49,6 +51,11 @@ export function IosSettings({ dragging, ...form }: FormProps & { dragging: boole
 				</VStack>
 			)}
 			{hash === 'projects' && <RobotProjectsSetting dragging={dragging} />}
+			{hash === 'units' && (
+				<VStack gap={6}>
+					<UnitSettings />
+				</VStack>
+			)}
 			{hash === 'agents' && <CliField />}
 			{hash === 'appearance' && (
 				<VStack gap={4}>

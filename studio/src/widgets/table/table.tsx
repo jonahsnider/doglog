@@ -3,7 +3,9 @@ import { colorVars, spacingVars, textSizeVars, typographyVars } from '@astryxdes
 import * as stylex from '@stylexjs/stylex';
 import { shallow } from '@tanstack/store';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useDataVersion, useTimeRange } from '@/data/data-store';
+import { usePreferredUnits } from '@/settings';
+import { preferredTargets } from '@/preferred-units';
+import { useVisibleEntries, useDataVersion, useTimeRange } from '@/data/data-store';
 import { formatValue } from '@/data/format-value';
 import { formatTime, seek, useCursorTime, useTimeline } from '@/timeline/timeline';
 import { ColumnHeader } from '@/widgets/table/column-header';
@@ -27,6 +29,7 @@ const styles = stylex.create({
 	content: { minWidth: 'min-content' },
 	grid: { display: 'grid', minWidth: 'min-content' },
 	header: {
+		fontFamily: typographyVars['--font-family-body'],
 		position: 'sticky',
 		top: 0,
 		zIndex: 2,
@@ -89,8 +92,7 @@ const styles = stylex.create({
 		gridColumn: 1,
 		gridRow: '1 / -1',
 		alignItems: 'flex-end',
-		paddingBlock: spacingVars['--spacing-1'],
-		fontFamily: typographyVars['--font-family-body'],
+		lineHeight: '32px',
 	},
 	empty: {
 		padding: spacingVars['--spacing-2'],
@@ -121,10 +123,13 @@ export function TableWidget({ bindings }: WidgetProps) {
 
 	// The same columns while the virtualizer re-renders, so cells only re-render when their row or values change. Samples
 	// are mutated in place, so new data makes new columns.
+	const visible = useVisibleEntries();
+	const preferences = usePreferredUnits();
+	const targets = useMemo(() => preferredTargets(preferences), [preferences]);
 	const { columns, leaves } = useMemo(
-		() => tableColumns(bindings, expanded, time),
+		() => tableColumns(bindings, visible, targets, expanded, time),
 		// oxlint-disable-next-line react-hooks/exhaustive-deps
-		[bindings, expanded, time, dataVersion],
+		[bindings, visible, targets, expanded, time, dataVersion],
 	);
 	const headerRows = Math.max(...columns.map((column) => column.depth)) + 1;
 
@@ -268,7 +273,7 @@ export function TableWidget({ bindings }: WidgetProps) {
 /** A column's value at a row, dimmed unless the entry logged a different value at that row's time */
 const ValueCell = memo(
 	function ValueCell({
-		column: { samples, fields, align },
+		column: { samples, fields, align, format },
 		time,
 	}: {
 		column: Column;
@@ -279,10 +284,9 @@ const ValueCell = memo(
 		if (!samples || index < 0) {
 			return <span {...stylex.props(styles.cell)} />;
 		}
-		const text = formatValue(fieldAt(samples.value(index), fields));
-		const changed =
-			samples.timestamps[index] === time &&
-			(index === 0 || formatValue(fieldAt(samples.value(index - 1), fields)) !== text);
+		const at = (i: number) => formatValue(fieldAt(samples.value(i), fields), format);
+		const text = at(index);
+		const changed = samples.timestamps[index] === time && (index === 0 || at(index - 1) !== text);
 		return <span {...stylex.props(styles.cell, align === 'end' && styles.end, !changed && styles.held)}>{text}</span>;
 	},
 	(previous, next) =>
@@ -291,5 +295,6 @@ const ValueCell = memo(
 		previous.dataVersion === next.dataVersion &&
 		previous.column.samples === next.column.samples &&
 		previous.column.align === next.column.align &&
+		previous.column.format?.targets === next.column.format?.targets &&
 		shallow(previous.column.fields, next.column.fields),
 );

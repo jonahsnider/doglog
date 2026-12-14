@@ -13,11 +13,18 @@ export function formatRowValue(value: Value | undefined): { text: string; count:
 	return { text: text ?? '', count: false };
 }
 
+export type ValueFormatter = {
+	number: (value: number) => string;
+	child: (key: string | number) => ValueFormatter | undefined;
+};
+
 /** Format a value compactly for display, ex. `1.23457`, `[1, 2]`, or `x: 1, y: 2` */
-export function formatValue(value: Formattable): string {
+export function formatValue(value: Formattable, formatter?: ValueFormatter): string {
 	switch (typeof value) {
 		case 'number':
-			return Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(6)));
+			return (
+				formatter?.number(value) ?? (Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(6))))
+			);
 		case 'string':
 			return value;
 		case 'boolean':
@@ -28,24 +35,24 @@ export function formatValue(value: Formattable): string {
 		default:
 			// Protobuf bytes fields are shown as arrays of bytes
 			if (Array.isArray(value) || value instanceof Uint8Array) {
-				return `[${Array.from(value, (item) => formatNested(item)).join(', ')}]`;
+				return `[${Array.from(value, (item, index) => formatNested(item, formatter?.child(index))).join(', ')}]`;
 			}
 
 			return Object.entries(value)
-				.map(([key, field]) => `${key}: ${formatNested(field)}`)
+				.map(([key, field]) => `${key}: ${formatNested(field, formatter?.child(key))}`)
 				.join(', ');
 	}
 }
 
 /** Strings inside arrays and structs are quoted so commas in them stay readable, and structs are braced so their fields stay grouped */
-function formatNested(value: Formattable): string {
+function formatNested(value: Formattable, formatter?: ValueFormatter): string {
 	if (typeof value === 'string') {
 		return JSON.stringify(value);
 	}
 
 	return typeof value === 'object' && !Array.isArray(value) && !(value instanceof Uint8Array)
-		? `{${formatValue(value)}}`
-		: formatValue(value);
+		? `{${formatValue(value, formatter)}}`
+		: formatValue(value, formatter);
 }
 
 /** Format a value for the clipboard, JSON except plain strings which aren't quoted */

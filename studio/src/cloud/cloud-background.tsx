@@ -95,7 +95,7 @@ function SignedIn() {
 	}, [userId, teamId, identitySettled]);
 	useEffect(() => {
 		if (account !== undefined) {
-			cloudAccountStore.set(account === null ? null : { displayName: account.displayName });
+			cloudAccountStore.set(account);
 		}
 	}, [account]);
 	useEffect(() => {

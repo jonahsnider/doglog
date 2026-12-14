@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Define the Settings page, where users configure Studio and see which version is running. Settings persist locally on the device.
+Define the Settings page, where users configure Studio and see which version is running. Settings persist locally on the device unless specified otherwise.
 
 ## Requirements
 
 ### Requirement: Settings sections
 
-Settings SHALL group related settings under titled sections in this order: Appearance, Accessibility, Robot, Simulator, Robot projects, Sharing (when signed out of Cloud), and System. Each section SHALL have its description beside its settings on wide windows and above them on narrow ones.
+Settings SHALL group related settings under titled sections in this order: Appearance, Preferred units, Accessibility, Robot, Simulator, Robot projects, Sharing (when signed out of Cloud), and System. Each section SHALL have its description beside its settings on wide windows and above them on narrow ones.
 
 #### Scenario: Find the theme
 
@@ -309,3 +309,24 @@ Settings SHALL link to the DogLog GitHub repository and to the author's website 
 - **GIVEN** the user is using the desktop app
 - **WHEN** the user clicks the GitHub link in Settings
 - **THEN** the repository opens in the system's default browser
+
+### Requirement: Preferred units
+
+Studio SHALL let users choose distance, linear velocity, angle, angular velocity and temperature units independently for graphs, histograms and tables. Users MAY choose the logged unit for each. Automatic defaults SHALL use the device locale's region, with feet, feet per second and Fahrenheit in the US and meters, meters per second and Celsius elsewhere. Angles SHALL default to degrees and angular velocities to RPM in every region.
+
+#### Scenario: Automatic distance
+
+- **GIVEN** a user with a US locale and no distance preference
+- **WHEN** they plot an elevator height logged in inches
+- **THEN** the graph shows feet
+
+### Requirement: Account unit preferences
+
+Signed-in choices SHALL sync with the Cloud account, including accounts without a team. Studio MUST cache them for offline viewing and keep signed-out choices separate on the device. Automatic settings MUST resolve on each device.
+
+#### Scenario: Same account in two regions
+
+- **GIVEN** a user chooses degrees and leaves temperature on Automatic on a device with a US locale
+- **WHEN** they sign in on a device with a Canadian locale
+- **THEN** angles use degrees and temperature uses Celsius
+- **AND** their original device still uses Fahrenheit

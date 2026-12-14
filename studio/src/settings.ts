@@ -1,9 +1,10 @@
+import { unitPreferences } from '@doglog/dashboards/data/unit-preferences';
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import * as z from 'zod';
-import { teamDefaultsStore } from '@/cloud/session';
+import { cloudAccountStore, teamDefaultsStore } from '@/cloud/session';
 import { createPersistedAtom } from '@/lib/persisted-store';
 import {
 	defaultThemePreset,
@@ -23,6 +24,8 @@ export const releaseChannels = releaseChannelSchema.options;
 export const installedReleaseChannel = releaseChannelSchema.parse(plugins.updater.endpoints[0]?.split('/').at(-2));
 
 const settingsSchema = z.object({
+	/** Device preferences while signed out. */
+	units: unitPreferences.catch({}),
 	theme: z.enum(themes).catch('system'),
 	/** The chosen theme color preset, `null` until the user picks one, which uses `defaultThemePreset` */
 	themePreset: z.enum(themePresets).nullable().catch(null),
@@ -83,6 +86,12 @@ export const hasNativeBackdrop = hasFrostedFrame && '__DOGLOG_NATIVE_BACKDROP__'
  * @public
  */
 export const settingsStore = createPersistedAtom('settings', settingsSchema, settingsSchema.parse({}));
+
+const preferredUnitsStore = createAtom(() => cloudAccountStore.get()?.units ?? settingsStore.get().units);
+
+export function usePreferredUnits() {
+	return useSelector(preferredUnitsStore);
+}
 
 export function useSettings(): Settings {
 	return useSelector(settingsStore);

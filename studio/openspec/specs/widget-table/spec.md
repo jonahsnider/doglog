@@ -8,12 +8,14 @@ Define the table widget, a spreadsheet of the bound entries' values over time: o
 
 ### Requirement: Entry columns
 
-The table SHALL accept entries of any supported type and show each bound entry as a column, in binding order, headed by the entry's name and type. A bound entry no visible source has SHALL still have a column, headed with "No data". While several sources are visible, each source's copy of an entry SHALL have its own column, labeled with the source.
+The table SHALL show bound entries of any type in binding order. Each single-line header SHALL start with a type icon and entry name. Hovering the icon SHALL show the full type name. Missing entries SHALL show "No data" beside the name.
+
+Each visible source's copy of an entry SHALL have its own column. With multiple sources, headers SHALL show the source label and MAY hide the icon in narrow columns.
 
 #### Scenario: Mixed types
 
 - **GIVEN** the table is bound to a boolean, a string, and a number
-- **THEN** it has a column for each, headed with the entry's name and type
+- **THEN** it has a column for each, with the entry's name and a type icon
 
 ### Requirement: Rows over time
 
@@ -27,12 +29,12 @@ The table SHALL have a row for each time any bound entry has a sample at, in tim
 
 ### Requirement: Numbers aligned to the end
 
-Like a spreadsheet, number columns and their headers SHALL be aligned to the end, so digits line up.
+Numeric values and the units in their headers SHALL be aligned to the end, so digits line up.
 
 #### Scenario: Number column
 
 - **GIVEN** the table is bound to a number
-- **THEN** its values and header line up at the right of its column
+- **THEN** its values and unit line up at the right of its column
 
 ### Requirement: Changed values stand out
 
@@ -92,3 +94,13 @@ Columns SHALL share the table's width, and the table SHALL scroll sideways once 
 - **GIVEN** a narrow table bound to 10 entries
 - **WHEN** the user scrolls it sideways
 - **THEN** the time column stays at the left edge
+
+### Requirement: Display units
+
+Each numeric column SHALL use its [preferred unit](../settings/spec.md#requirement-preferred-units) and show the unit in its header. This includes numeric arrays and expanded fields. Collapsed structs MUST show units beside the corresponding numbers. Pose coordinates MUST stay in meters. Choosing "As logged" MUST use each column's own logged unit.
+
+#### Scenario: Expand a pose with a heading
+
+- **GIVEN** a pose at (1, 2) meters with a heading of π radians and preferences for feet and degrees
+- **WHEN** the user expands the pose, translation and rotation
+- **THEN** the coordinate columns show 1 and 2 in meters and the heading column shows 180 in degrees

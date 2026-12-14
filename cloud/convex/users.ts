@@ -1,3 +1,5 @@
+import { unitKeys, setPreferredUnit } from '@doglog/dashboards/data/unit-preferences';
+import { zodToConvex } from 'convex-helpers/server/zod4';
 import { vAppleProfile } from '@convex-dev/auth/methods/apple/server';
 import { vGoogleProfile } from '@convex-dev/auth/methods/google/server';
 import { getAuthUserId } from '@convex-dev/auth/server';
@@ -61,7 +63,18 @@ export const getCurrent = query({
 	handler: async (ctx) => {
 		const userId = await getAuthUserId(ctx);
 		const user = userId ? await ctx.db.get('users', userId) : null;
-		return user ? { id: user._id, displayName: user.displayName ?? null } : null;
+		return user ? { id: user._id, units: user.units ?? {}, displayName: user.displayName ?? null } : null;
+	},
+});
+
+export const setUnits = mutation({
+	args: { userId: v.id('users'), key: zodToConvex(unitKeys), value: v.union(v.string(), v.null()) },
+	handler: async (ctx, { userId, key, value }) => {
+		const user = (await getAuthUserId(ctx)) === userId ? await ctx.db.get('users', userId) : null;
+		if (!user) {
+			throw new ConvexError('Sign in to change your preferred units.');
+		}
+		await ctx.db.patch('users', userId, { units: setPreferredUnit(user.units ?? {}, key, value) });
 	},
 });
 

@@ -1,8 +1,11 @@
+import { unitPreferences } from '@doglog/dashboards/data/unit-preferences';
+import { zodToConvex } from 'convex-helpers/server/zod4';
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
 
 export default defineSchema({
 	users: defineTable({
+		units: v.optional(zodToConvex(unitPreferences)),
 		displayName: v.optional(v.string()),
 		// Set once the account signs up with or links the provider
 		apple: v.optional(v.literal(true)),

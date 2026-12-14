@@ -39,6 +39,7 @@ test('new settings keep the DogLog default', async () => {
 		timelineCompress: true,
 		timelineShifts: true,
 		naturalScrolling: true,
+		units: {},
 	});
 });
 
@@ -70,6 +71,7 @@ test('custom colors survive preset changes and a reload', async () => {
 		timelineCompress: true,
 		timelineShifts: true,
 		naturalScrolling: true,
+		units: {},
 	});
 });
 

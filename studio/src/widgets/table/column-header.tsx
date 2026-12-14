@@ -1,11 +1,17 @@
 import { IconButton } from '@astryxdesign/core/IconButton';
-import { colorVars, durationVars, easeVars, spacingVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
+import {
+	colorVars,
+	fontWeightVars,
+	textSizeVars,
+	durationVars,
+	easeVars,
+	spacingVars,
+} from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import ChevronRightIcon from 'lucide-react/icons/chevron-right';
-import { formatEntryType } from '@/data/samples';
 import { useBindingDrag } from '@/entries/drag';
 import { EntryName } from '@/entries/entry-name';
-import { EntryTypeIcon } from '@/entries/value-marks';
+import { EntryTypeMark } from '@/entries/value-marks';
 import { NoData } from '@/widgets/no-data';
 import type { Column } from '@/widgets/table/columns';
 
@@ -16,9 +22,8 @@ const styles = stylex.create({
 		flexDirection: 'column',
 		// Headers spanning several header rows line up with the fields' headers at the bottom
 		justifyContent: 'flex-end',
-		gap: spacingVars['--spacing-0-5'],
+		containerType: 'inline-size',
 		paddingInline: spacingVars['--spacing-2'],
-		paddingBlock: spacingVars['--spacing-1'],
 		borderInlineStartWidth: 1,
 		borderInlineStartStyle: 'solid',
 		borderInlineStartColor: colorVars['--color-border'],
@@ -33,26 +38,27 @@ const styles = stylex.create({
 	name: {
 		display: 'flex',
 		minWidth: 0,
-		maxWidth: '100%',
-		alignItems: 'center',
-		gap: spacingVars['--spacing-1'],
-		whiteSpace: 'nowrap',
-	},
-	label: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
-	grab: { cursor: 'grab' },
-	source: {
-		flexShrink: 0,
-		fontFamily: typographyVars['--font-family-body'],
-		color: colorVars['--color-text-secondary'],
-	},
-	type: {
-		display: 'flex',
+		height: 32,
+		fontSize: { default: '0.8125rem', '@container (width < 9.25rem)': textSizeVars['--font-size-sm'] },
 		alignItems: 'center',
 		gap: spacingVars['--spacing-1-5'],
-		color: colorVars['--color-text-secondary'],
 		whiteSpace: 'nowrap',
 	},
-	// Doesn't make headers taller than their text
+	label: {
+		minWidth: 0,
+		overflow: 'hidden',
+		textOverflow: 'ellipsis',
+		fontWeight: fontWeightVars['--font-weight-medium'],
+	},
+	grab: { cursor: 'grab' },
+	note: {
+		flexShrink: 0,
+		fontSize: textSizeVars['--font-size-sm'],
+		color: colorVars['--color-text-secondary'],
+	},
+	unit: { marginInlineStart: 'auto' },
+	source: { maxWidth: '40%', overflow: 'hidden', textOverflow: 'ellipsis' },
+	sourcedIcon: { display: { default: 'flex', '@container (width < 9.25rem)': 'none' } },
 	expandButton: { flexShrink: 0, margin: `calc(-1 * ${spacingVars['--spacing-1']})` },
 	chevron: {
 		transitionProperty: 'rotate',
@@ -60,12 +66,6 @@ const styles = stylex.create({
 		transitionTimingFunction: easeVars['--ease-standard'],
 	},
 	chevronExpanded: { rotate: '90deg' },
-});
-
-// Headers line up with their column's values
-const alignStyles = stylex.create({
-	start: {},
-	end: { alignItems: 'flex-end' },
 });
 
 /** A column's header, which spans the columns of its fields while it's expanded */
@@ -96,7 +96,6 @@ export function ColumnHeader({
 				{...stylex.props(
 					styles.headerCell,
 					isParent && styles.parentCell,
-					!isParent && alignStyles[column.align],
 					styles.placement(
 						`${column.start + 2} / span ${column.span}`,
 						isParent ? String(column.depth + 1) : `${column.depth + 1} / ${headerRows + 1}`,
@@ -115,6 +114,11 @@ export function ColumnHeader({
 							onClick={onToggle}
 						/>
 					)}
+					{column.type !== undefined && (
+						<span {...stylex.props(column.source !== undefined && styles.sourcedIcon)}>
+							<EntryTypeMark type={column.type} />
+						</span>
+					)}
 					{column.depth === 0 ? (
 						// Only the name starts a drag, not the expand button
 						<span
@@ -127,22 +131,22 @@ export function ColumnHeader({
 					) : (
 						<span {...stylex.props(styles.label)}>{column.label}</span>
 					)}
-					{column.source !== undefined && <span {...stylex.props(styles.source)}>{column.source}</span>}
+					<HeaderDetails column={column} />
 				</div>
-				{column.depth === 0 && (
-					<div {...stylex.props(styles.type)}>
-						{column.type === undefined ? (
-							<NoData />
-						) : (
-							<>
-								<EntryTypeIcon type={column.type} />
-								{formatEntryType(column.type)}
-							</>
-						)}
-					</div>
-				)}
 			</div>
 			{registration}
+		</>
+	);
+}
+
+function HeaderDetails({ column }: { column: Column }) {
+	return (
+		<>
+			{column.source !== undefined && <span {...stylex.props(styles.note, styles.source)}>{column.source}</span>}
+			{column.depth === 0 && column.type === undefined && <NoData />}
+			{column.format?.label !== undefined && (
+				<span {...stylex.props(styles.note, styles.unit)}>{column.format.label}</span>
+			)}
 		</>
 	);
 }

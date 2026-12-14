@@ -387,10 +387,16 @@ Dragging SHALL select a time range, labeled with its duration, the loops it span
 
 ### Requirement: Units on axes
 
-Each y-axis SHALL be labeled with the unit of its entries. Entries on the same axis whose units measure the same thing MUST be converted to the unit of the axis's first entry, and entries whose units can't be converted MUST be plotted as logged.
+Each y-axis SHALL show the display unit of its first available entry. Compatible entries MUST share that unit. Each quantity uses its [preferred unit](../settings/spec.md#requirement-preferred-units) including automatic defaults, or the logged unit for "As logged". Distances sharing an axis with pose coordinates MUST use meters. Display conversions MUST leave samples and formula inputs unchanged.
 
 #### Scenario: Converted units
 
-- **GIVEN** the left axis shows `/Arm/AngleRadians`
+- **GIVEN** the user chose "As logged" for angles and the left axis shows `/Arm/AngleRadians`
 - **WHEN** the user binds `/Wrist/AngleDegrees` to the left axis
 - **THEN** `/Wrist/AngleDegrees` is plotted in radians and the axis is labeled `rad`
+
+#### Scenario: Pose with a preferred angle
+
+- **GIVEN** the user prefers feet and degrees
+- **WHEN** the user plots a pose's x coordinate and heading on separate axes
+- **THEN** the axes show meters and degrees

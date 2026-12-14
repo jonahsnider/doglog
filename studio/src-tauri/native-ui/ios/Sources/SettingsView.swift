@@ -80,6 +80,7 @@ struct SettingsView: View {
         }
         Section {
           destination("Appearance", "paintpalette.fill", .purple, "appearance", detail: page.appearance)
+          destination("Preferred units", "ruler.fill", .blue, "units")
           toggle("High contrast", "highContrast", values.highContrast)
           toggle("Reduce motion", "reduceMotion", values.reduceMotion)
         } footer: {

@@ -31,6 +31,7 @@ import {
 } from '@/settings';
 import { AppearanceSettings, VisualizationPaletteSetting } from '@/theme/appearance-settings';
 import { isUpdateBusy, useUpdate } from '@/updater';
+import { UnitSettings } from '@/unit-settings';
 import { RobotProjectsSetting } from '@/widgets/robot/robot-projects-setting';
 import { useRobotProjectDrop } from '@/widgets/robot/use-robot-project-drop';
 
@@ -167,6 +168,10 @@ function SettingsPage() {
 
 					<Divider />
 
+					<UtilityPageSection title="Preferred units">
+						<UnitSettings />
+					</UtilityPageSection>
+					<Divider />
 					<UtilityPageSection title="Accessibility">
 						<Switch
 							label="High contrast"
