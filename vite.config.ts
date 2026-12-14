@@ -15,6 +15,7 @@ export default defineConfig({
 			'.claude/',
 			'pnpm-lock.yaml',
 			'CHANGELOG.md',
+			'studio/src-tauri/tauri.conf.json',
 			'void.lock.json',
 			'void.dev.lock.json',
 			// Formatted with Spotless
