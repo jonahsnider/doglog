@@ -1,0 +1,13 @@
+version = 1
+name = "DogLog"
+
+[setup]
+script = '''
+set -e
+for file in .env .env.local .env.development.local .env.production.local; do
+  if [ -f "$CODEX_SOURCE_TREE_PATH/studio/$file" ] && [ ! -e "studio/$file" ]; then
+    cp "$CODEX_SOURCE_TREE_PATH/studio/$file" "studio/$file"
+  fi
+done
+pnpm install --frozen-lockfile
+'''
