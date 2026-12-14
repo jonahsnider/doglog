@@ -8,6 +8,7 @@ import type { DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import {
 	PowerSearch,
+	type PowerSearchField,
 	type PowerSearchFilter,
 	type PowerSearchHandle,
 	usePowerSearchConfig,
@@ -111,6 +112,19 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 const minuteFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'minute', unitDisplay: 'long' });
 const hourFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'hour', unitDisplay: 'long' });
 const dayDurationFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'day', unitDisplay: 'long' });
+
+// Suggest exact filters alongside free text, e.g. "prac" offers "Kind is Practice match".
+function suggestRunFilters(field: PowerSearchField): PowerSearchField {
+	if (field.key !== 'event' && field.key !== 'kind') {
+		return field;
+	}
+	return {
+		...field,
+		operators: field.operators.map((operator) =>
+			operator.key === field.defaultOperator ? { ...operator, isValueOnlyMatchAllowed: true } : operator,
+		),
+	};
+}
 
 const kinds = [
 	{ value: 'qualification', label: 'Qualification' },
@@ -577,7 +591,11 @@ export function RunsTable({
 	useHotkey(shortcuts.searchRuns, () => search.current?.focusTypeahead());
 	const mobile = useMobileLayout();
 	// Typing without picking a field searches everything a run is known by
-	const searchConfig = { ...config, contentSearchFieldKey: 'text' };
+	const searchConfig = {
+		...config,
+		contentSearchFieldKey: 'text',
+		fields: config.fields.map(suggestRunFilters),
+	};
 
 	const fields = runs.map((run) => {
 		const files = [...run.logs.map((log) => log.name), ...run.videos.flatMap((video) => video.file ?? [])];

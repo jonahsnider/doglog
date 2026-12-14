@@ -1,3 +1,4 @@
+import { useCollapsible } from '@astryxdesign/core/Collapsible';
 import { Icon } from '@astryxdesign/core/Icon';
 import { useDroppable } from '@dnd-kit/react';
 import ChevronRightIcon from 'lucide-react/icons/chevron-right';
@@ -69,7 +70,7 @@ export function HiddenSection({
 	dropTarget: boolean;
 	edited: EditedWidget | undefined;
 }) {
-	const [open, setOpen] = useState(false);
+	const { isOpen: open, triggerProps, regionProps } = useCollapsible({ isCollapsible: { defaultIsOpen: false } });
 	const [expanded, setExpanded] = useState<string[]>([]);
 	// oxlint-disable-next-line studio/no-manual-memo -- Without it, React Compiler also reruns this when search groups are toggled
 	const results = useMemo(() => entryTreeView(nodes, expanded, query, 'hidden'), [nodes, expanded, query]);
@@ -83,11 +84,11 @@ export function HiddenSection({
 	return (
 		<section ref={ref} aria-label="Hidden entries" {...stylex.props(styles.section, dropTarget && styles.dropTarget)}>
 			<Divider />
-			<button type="button" aria-expanded={open} {...stylex.props(styles.toggle)} onClick={() => setOpen(!open)}>
+			<button type="button" {...triggerProps} {...stylex.props(styles.toggle)}>
 				<Icon icon={ChevronRightIcon} size="sm" color="secondary" xstyle={[styles.chevron, open && styles.open]} />
 				<SectionHeaderLabel section="hidden" count={view.items.length} />
 			</button>
-			<SectionBody open={open}>
+			<SectionBody open={open} {...regionProps}>
 				<EntryRows
 					view={view}
 					label="Hidden entries"

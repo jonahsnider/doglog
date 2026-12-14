@@ -37,7 +37,7 @@
 		"test": "vp test run"
 	},
 	"dependencies": {
-		"@astryxdesign/core": "0.7.23",
+		"@astryxdesign/core": "0.7.24",
 		"@aws-sdk/client-s3": "3.1189.0",
 		"@aws-sdk/s3-request-presigner": "3.1189.0",
 		"@codemirror/autocomplete": "6.20.4",
@@ -124,8 +124,8 @@
 		"zod": "4.6.7"
 	},
 	"devDependencies": {
-		"@astryxdesign/build": "0.7.23",
-		"@astryxdesign/cli": "0.7.23",
+		"@astryxdesign/build": "0.7.24",
+		"@astryxdesign/cli": "0.7.24",
 		"@babel/core": "8.1.7",
 		"@bubblewrap/cli": "1.28.1",
 		"@cloudflare/workers-types": "5.20261210.1",

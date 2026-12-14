@@ -88,9 +88,9 @@ minimumReleaseAgeExclude:
   - '@team581/astryx-theme@1.3.0'
   - hoot-parser@1.0.0 || 1.1.0 || 2.0.0 || 3.0.0
   - wpilib-protobuf@1.0.1
-  - '@astryxdesign/build@0.7.18'
-  - '@astryxdesign/cli@0.7.18'
-  - '@astryxdesign/core@0.7.18'
+  - '@astryxdesign/build@0.7.24'
+  - '@astryxdesign/cli@0.7.24'
+  - '@astryxdesign/core@0.7.24'
 overrides:
   # The Sentry Vite plugin's upload step in sentry 0.49 doesn't recognize debug IDs in backtick strings, which Vite+'s
   # minifier produces, so it injects a second one into the uploaded copy and every stack frame maps one line off
@@ -98,7 +98,7 @@ overrides:
   # Both copies augment BufferGeometry.boundsTree, so Studio and Drei must use the same version.
   '@react-three/drei>three-mesh-bvh': 'catalog:'
 patchedDependencies:
-  '@astryxdesign/core@0.7.23': patches/@astryxdesign__core@0.7.23.patch
+  '@astryxdesign/core@0.7.24': patches/@astryxdesign__core@0.7.24.patch
   '@convex-dev/auth@2.1.0': patches/@convex-dev__auth@2.1.0.patch
   '@convex-dev/mcp@0.1.0-alpha.7': patches/@convex-dev__mcp@0.1.0-alpha.7.patch
   '@ntcore-ts/client@2.0.0': patches/@ntcore-ts__client@2.0.0.patch

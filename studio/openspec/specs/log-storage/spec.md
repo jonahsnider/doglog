@@ -419,6 +419,12 @@ Members SHALL be able to select one run, a range, or all search results. The tab
 
 The runs table SHALL have a search field matching event, match, date, and file names, and filters for event, kind of run (qualification, elimination, practice match, or other), runs with video, runs with missing files, and runs missing details.
 
+#### Scenario: Suggest exact filters while typing
+
+- **WHEN** the user types part of an event name or run kind in the search field
+- **THEN** the search offers matching event and kind filters alongside the free-text search
+- **AND** choosing a suggestion filters runs to that exact event or kind
+
 #### Scenario: Find a match
 
 - **WHEN** the user types `q18` in the search field

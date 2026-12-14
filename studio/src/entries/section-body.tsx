@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
 
 const styles = stylex.create({
+	region: { display: 'contents' },
 	body: {
 		display: 'flex',
 		flexDirection: 'column',
@@ -13,11 +14,18 @@ const styles = stylex.create({
 });
 
 /** A collapsible section's contents, which slide open and closed under its header */
-export function SectionBody({ open, children }: { open: boolean; children: ReactNode }) {
-	return (
+export function SectionBody({ open, id, children }: { open: boolean; id?: string; children: ReactNode }) {
+	const body = (
 		<LazyMotion features={domAnimation} strict>
 			<AnimatePresence initial={false}>{open && <SectionRow>{children}</SectionRow>}</AnimatePresence>
 		</LazyMotion>
+	);
+	return id === undefined ? (
+		body
+	) : (
+		<div id={id} {...stylex.props(styles.region)}>
+			{body}
+		</div>
 	);
 }
 

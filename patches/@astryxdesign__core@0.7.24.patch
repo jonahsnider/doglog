@@ -2,7 +2,7 @@ diff --git a/dist/ContextMenu/ContextMenu.js b/dist/ContextMenu/ContextMenu.js
 index 64934b3eeed7f52f94e5450064e1c3f432311de7..aadfd9cbd43a6abfe9ade662fb6599df46cc8a0c 100644
 --- a/dist/ContextMenu/ContextMenu.js
 +++ b/dist/ContextMenu/ContextMenu.js
-@@ -614,7 +614,14 @@ export function ContextMenu({
+@@ -648,7 +648,14 @@ export function ContextMenu({
      onKeyDown: listKeyDown,
      onContextMenu: e => e.preventDefault(),
      ...menuPress.menuProps,
@@ -290,7 +290,7 @@ diff --git a/src/ContextMenu/ContextMenu.tsx b/src/ContextMenu/ContextMenu.tsx
 index 9702c109fb084982351e9038a04d268a0af653d0..b71fd55bd1d5fdb1467efbf602bec3b9361e0d27 100644
 --- a/src/ContextMenu/ContextMenu.tsx
 +++ b/src/ContextMenu/ContextMenu.tsx
-@@ -839,7 +839,12 @@ export function ContextMenu({
+@@ -873,7 +873,12 @@ export function ContextMenu({
            xstyle,
          ),
          className,

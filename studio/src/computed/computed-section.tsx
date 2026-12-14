@@ -1,3 +1,4 @@
+import { useCollapsible } from '@astryxdesign/core/Collapsible';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Divider } from '@astryxdesign/core/Divider';
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -207,18 +208,19 @@ function ComputedRow({
 export function ComputedSection() {
 	const dashboardId = use(DashboardIdContext);
 	const computed = useComputedEntries(dashboardId);
-	const open = useSelector(computedSectionOpen);
+	const {
+		isOpen: open,
+		triggerProps,
+		regionProps,
+	} = useCollapsible({
+		isCollapsible: { isOpen: useSelector(computedSectionOpen), onOpenChange: computedSectionOpen.set },
+	});
 
 	return (
 		<section aria-label="Computed entries" {...stylex.props(styles.section)}>
 			<Divider />
 			<div {...stylex.props(styles.header)} onPointerEnter={preloadEditor} onFocus={preloadEditor}>
-				<button
-					type="button"
-					aria-expanded={open}
-					{...stylex.props(styles.toggle)}
-					onClick={() => computedSectionOpen.set(!open)}
-				>
+				<button type="button" {...triggerProps} {...stylex.props(styles.toggle)}>
 					<Icon icon={ChevronRightIcon} size="sm" color="secondary" xstyle={[styles.chevron, open && styles.open]} />
 					<SectionHeaderLabel section="computed" count={computed.size} />
 				</button>
@@ -232,7 +234,7 @@ export function ComputedSection() {
 					}}
 				/>
 			</div>
-			<SectionBody open={open}>
+			<SectionBody open={open} {...regionProps}>
 				<div
 					{...stylex.props(styles.list)}
 					onPointerEnter={preloadEditor}
