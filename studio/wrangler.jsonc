@@ -11,6 +11,7 @@
 	},
 	"compatibility_date": "2026-11-15",
 	"name": "doglog-studio",
+	"placement": { "mode": "smart" },
 	"upload_source_maps": true,
 	// Request telemetry must not log dashboard links.
 	"observability": {
