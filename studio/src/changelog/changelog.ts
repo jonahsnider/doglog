@@ -7,7 +7,7 @@ const update = {
 	id: 15,
 	title: 'HOOT parsing 8x faster',
 	description:
-		'Also: table widget even faster when live, easier ways to open logs, and run Studio directly on System core.',
+		'Also: table widget even faster when live, easier ways to open logs, and run Studio directly on Systemcore.',
 };
 
 /** ID of the update the user dismissed. New users start caught up, so they only see updates made after they started. */
