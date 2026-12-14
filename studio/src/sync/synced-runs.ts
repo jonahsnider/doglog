@@ -46,7 +46,7 @@ export function useSyncedRuns() {
 		.join('\n');
 	const [localRuns, setLocalRuns] = useState<Run[]>();
 	useEffect(() => {
-		if (!folder) {
+		if (!STUDIO_NATIVE || !folder) {
 			return undefined;
 		}
 		let current = true;
