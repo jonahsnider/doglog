@@ -1,4 +1,5 @@
 import AuthenticationServices
+import SwiftUI
 import Tauri
 import UIKit
 import WebKit
@@ -78,6 +79,51 @@ class MenuButton: UIButton {
 class NativeUiPlugin: Plugin, UITabBarDelegate, ASWebAuthenticationPresentationContextProviding {
   var webview: WKWebView?
   var tabBar: UITabBar?
+  private var settingsHost: UIHostingController<SettingsView>?
+
+  @objc public func settings(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(SettingsArgs.self)
+    DispatchQueue.main.async {
+      guard let page = args.page else {
+        self.settingsHost?.willMove(toParent: nil)
+        self.settingsHost?.view.removeFromSuperview()
+        self.settingsHost?.removeFromParent()
+        self.settingsHost = nil
+        invoke.resolve()
+        return
+      }
+      guard let parent = self.manager.viewController else {
+        invoke.reject("No view controller for Settings")
+        return
+      }
+      let screen = SettingsView(page: page) { [weak self] data in
+        self?.trigger("settingsAction", data: data)
+      }
+      if let host = self.settingsHost {
+        host.rootView = screen
+      } else {
+        let host = UIHostingController(rootView: screen)
+        parent.addChild(host)
+        host.view.frame = parent.view.bounds
+        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        parent.view.addSubview(host.view)
+        host.didMove(toParent: parent)
+        self.settingsHost = host
+        if let tabBar = self.tabBar {
+          parent.view.bringSubviewToFront(tabBar)
+          host.view.isHidden = !tabBar.isUserInteractionEnabled
+        }
+      }
+      self.updateSettingsInset()
+      invoke.resolve()
+    }
+  }
+
+  @MainActor private func updateSettingsInset() {
+    guard let host = settingsHost, let tabBar, let view = tabBar.superview else { return }
+    host.additionalSafeAreaInsets.bottom = max(0, view.bounds.height - tabBar.frame.minY - view.safeAreaInsets.bottom)
+  }
+
   var authSession: ASWebAuthenticationSession?
 
   @objc public override func load(webview: WKWebView) {
@@ -114,7 +160,9 @@ class NativeUiPlugin: Plugin, UITabBarDelegate, ASWebAuthenticationPresentationC
         tabBar.alpha = args.visible ? 1 : 0
       }
       tabBar.isUserInteractionEnabled = args.visible
+      self.settingsHost?.view.isHidden = !args.visible
       view.layoutIfNeeded()
+      self.updateSettingsInset()
       invoke.resolve(["height": args.visible ? Double(view.bounds.height - tabBar.frame.minY) : 0])
     }
   }

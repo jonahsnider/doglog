@@ -12,6 +12,7 @@ import { type SubmitEvent, useEffect, useState } from 'react';
 import { encode } from 'uqr';
 import { CopyField } from '@/components/copy-field';
 import type { api } from '../../../cloud/convex/_generated/api.js';
+import { iosCloud } from '@/embed/mode';
 import { linkOrigin } from './deployment';
 import { isCurrentSecret, linkSecret, secretLink, teamSecretStore } from './team-secret';
 
@@ -23,7 +24,7 @@ export function NeedsSecret() {
 		<Banner
 			status="warning"
 			title="Add this device to your team"
-			description={`Your team uses end-to-end encryption. On a device that has your team’s dashboards, open Cloud and choose Add a device, or open your team’s invite link${STUDIO_NATIVE ? ', then paste the link on this device’s Cloud page' : ''}.`}
+			description={`Your team uses end-to-end encryption. On a device that has your team’s dashboards, open Cloud and choose Add a device, or open your team’s invite link${STUDIO_NATIVE || iosCloud ? ', then paste the link on this device’s Cloud page' : ''}.`}
 		/>
 	);
 }

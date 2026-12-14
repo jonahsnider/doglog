@@ -3,9 +3,10 @@ import type { OauthFlowError, UseOauthSignInReturn } from '@convex-dev/auth/meth
 import { ConvexError } from 'convex/values';
 import { desktopCeremonies, signInWithOauthInBrowser } from '@/cloud/desktop-sign-in';
 import { browserCeremonies } from '@/cloud/passkey-ceremonies';
+import { iosCloud } from '@/embed/mode';
 
-// The desktop app signs in through Studio's website, since that's where Cloud's passkeys work
-export const ceremonies = STUDIO_NATIVE ? desktopCeremonies : browserCeremonies;
+// Native apps sign in through Studio's website, where Cloud's passkeys work
+export const ceremonies = STUDIO_NATIVE || iosCloud ? desktopCeremonies : browserCeremonies;
 
 const flowErrors = {
 	ACCESS_DENIED: 'Sign-in was canceled.',
@@ -24,18 +25,19 @@ export function oauthErrorMessage(flowError: OauthFlowError) {
 
 /**
  * Runs an Apple or Google sign-in. Resolves with `leaving` when the browser leaves this page for the provider, why it
- * failed, or `undefined` once the desktop app finished it or it was canceled.
+ * failed, or `undefined` once the native app finished it or it was canceled.
  */
 export async function runOauthSignIn(
 	signIn: UseOauthSignInReturn['signIn'],
 	provider: 'Apple' | 'Google',
 ): Promise<string | undefined> {
-	const outcome = STUDIO_NATIVE
-		? await signInWithOauthInBrowser(signIn)
-		: await signIn().then(
-				(result) => (result.status === 'redirect' ? 'leaving' : 'unavailable'),
-				() => 'unavailable' as const,
-			);
+	const outcome =
+		STUDIO_NATIVE || iosCloud
+			? await signInWithOauthInBrowser(signIn)
+			: await signIn().then(
+					(result) => (result.status === 'redirect' ? 'leaving' : 'unavailable'),
+					() => 'unavailable' as const,
+				);
 	if (outcome === 'leaving' || outcome === undefined) {
 		return outcome;
 	}

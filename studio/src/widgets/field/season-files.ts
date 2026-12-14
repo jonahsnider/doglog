@@ -47,26 +47,31 @@ function fileQuery(url: string) {
 	} as const;
 }
 
+// The standalone app reads every season directly from its bundle.
+function bundled(season: FieldSeason): boolean {
+	return season === currentSeason || import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
+}
+
 export type SeasonFile = { readonly url: string | undefined; readonly failed: boolean };
 
 /** A season's file, `failed` when it couldn't be downloaded, ex. offline before the season was ever shown */
 export function useSeasonFile(season: FieldSeason, kind: 'model' | 'image' | 'gamePieces'): SeasonFile {
 	const url = season[kind];
-	const past = url !== undefined && season !== currentSeason;
+	const past = url !== undefined && !bundled(season);
 	const { data, isError } = useQuery({ ...fileQuery(url ?? ''), enabled: past });
 	return past ? { url: data, failed: isError } : { url, failed: false };
 }
 
 /** A URL of a season's model to fetch, ex. from a worker, downloading and keeping a past season's */
 export function seasonModelUrl(season: FieldSeason): Promise<string | undefined> {
-	return season.model === undefined || season === currentSeason
+	return season.model === undefined || bundled(season)
 		? Promise.resolve(season.model)
 		: queryClient.query(fileQuery(season.model));
 }
 
 /** Starts downloading a past season's model, so switching to 3D doesn't wait for it */
 export function prefetchSeasonModel(season: FieldSeason): void {
-	if (season.model !== undefined && season !== currentSeason) {
+	if (season.model !== undefined && !bundled(season)) {
 		queryClient.query(fileQuery(season.model)).catch(() => undefined);
 	}
 }

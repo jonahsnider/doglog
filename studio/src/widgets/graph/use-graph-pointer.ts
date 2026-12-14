@@ -9,6 +9,7 @@ import { getViewRange, panTime } from '@/widgets/graph/view';
 import type { TimeRange } from '@/data/data-store';
 import { type BandHover, flipsAt, type LineHover } from '@/widgets/graph/tooltip-side';
 import { emptyAxisRange } from '@/widgets/graph/plot';
+import { useGraphTouch } from './use-graph-touch';
 import { zoomedSpan } from '@/widgets/graph/y-range';
 
 /** Pointer moves shorter than this are clicks */
@@ -44,6 +45,8 @@ export function useGraphPointer(
 	const [selection, setSelection] = useState<TimeRange>();
 	/** Clicking keeps the tooltip shown at the cursor */
 	const [pinned, setPinned] = useState(false);
+	const touch = useGraphTouch(area, pinned, setPinned);
+	const ios = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
 	useHotkey(
 		'Escape',
 		() => {
@@ -182,7 +185,11 @@ export function useGraphPointer(
 		selection: hasData ? selection : undefined,
 		pinned: hasData && pinned,
 		handlers: {
+			...(ios && hasData ? touch : {}),
 			onPointerDown: (event: PointerEvent) => {
+				if (ios && event.pointerType === 'touch') {
+					return;
+				}
 				const middle = event.button === 1;
 				// Labels are dragged to reorder or move entries
 				if (
@@ -214,6 +221,9 @@ export function useGraphPointer(
 				event.currentTarget.setPointerCapture(event.pointerId);
 			},
 			onPointerMove: (event: PointerEvent) => {
+				if (ios && event.pointerType === 'touch') {
+					return;
+				}
 				if (!hasData) {
 					drag.current = undefined;
 					return;

@@ -1,4 +1,4 @@
-// The desktop app's side of signing in. The OS's sheet runs passkeys when the build is entitled to, see
+// The native apps' side of signing in. The OS's sheet runs passkeys when the build is entitled to, see
 // `cloud_sign_in_apple.rs`, otherwise sign-in runs on Studio's website, see sign-in-handoff.ts.
 import type { OauthFlowError, UseOauthSignInReturn } from '@convex-dev/auth/methods/oauth/react';
 import type { PasskeyCeremonies } from '@convex-dev/auth/methods/username-passkey/react-custom';
@@ -10,6 +10,8 @@ import * as z from 'zod';
 import { studioWebsiteOrigin } from './deployment';
 import { authenticationResponse, registrationResponse } from './passkey-ceremonies';
 import { codeFromLink, createHandoffKey, openSignInResult } from './sign-in-handoff';
+
+declare const webkit: { messageHandlers: { cloudSignIn: { postMessage(url: string): Promise<string | undefined> } } };
 
 /** Whether a sign-in is waiting on the browser */
 export const browserSignInStore = createAtom(false);
@@ -30,9 +32,16 @@ export async function enterSignInCode(code: string) {
  * `doglog://sign-in` link arrives or the user enters its code, or `undefined` if the sign-in is canceled. Starting
  * another sign-in cancels this one.
  */
-async function signInInBrowser(start: (key: string) => Promise<unknown>): Promise<unknown> {
+async function signInInBrowser(start: (key: string) => Promise<URL>): Promise<unknown> {
 	cancelBrowserSignIn();
 	const { privateKey, publicKey, encoded } = await createHandoffKey();
+	// The iOS sheet returns the callback directly to the requesting page.
+	if (!STUDIO_NATIVE) {
+		const url = await start(encoded);
+		// oxlint-disable-next-line unicorn/require-post-message-target-origin -- A native script handler
+		const link = await webkit.messageHandlers.cloudSignIn.postMessage(url.href);
+		return link === undefined ? undefined : openSignInResult(codeFromLink(link), privateKey, publicKey);
+	}
 	let settle: ((value: unknown) => void) | undefined;
 	const result = new Promise<unknown>((resolve) => {
 		settle = resolve;
@@ -72,8 +81,15 @@ function signInPage(key: string) {
 }
 
 /** The request for a passkey ceremony, in the sign-in page's hash */
-function passkeyRequestHash(request: object) {
-	return new URLSearchParams({ passkey: JSON.stringify(request) }).toString();
+function passkeyInBrowser(request: object) {
+	return signInInBrowser(async (key) => {
+		const url = signInPage(key);
+		url.hash = new URLSearchParams({ passkey: JSON.stringify(request) }).toString();
+		if (STUDIO_NATIVE) {
+			await openUrl(url.href);
+		}
+		return url;
+	});
 }
 
 const canceled = { success: false, userError: { error: 'CEREMONY_ABORTED' } } as const;
@@ -109,24 +125,18 @@ async function runNative(request: object): Promise<unknown> {
 export const desktopCeremonies = {
 	isSupported: () => true,
 	async register(options) {
-		const result = (await supportsNativePasskeys())
-			? { response: await runNative({ ceremony: 'register', options }) }
-			: await signInInBrowser((key) => {
-					const url = signInPage(key);
-					url.hash = passkeyRequestHash({ ceremony: 'register', options });
-					return openUrl(url.href);
-				});
+		const result =
+			STUDIO_NATIVE && (await supportsNativePasskeys())
+				? { response: await runNative({ ceremony: 'register', options }) }
+				: await passkeyInBrowser({ ceremony: 'register', options });
 		const parsed = z.object({ response: registrationResponse }).safeParse(result);
 		return parsed.success ? { success: true, response: parsed.data.response } : canceled;
 	},
 	async authenticate(options) {
-		const result = (await supportsNativePasskeys())
-			? { response: await runNative({ ceremony: 'authenticate', options }) }
-			: await signInInBrowser((key) => {
-					const url = signInPage(key);
-					url.hash = passkeyRequestHash({ ceremony: 'authenticate', options });
-					return openUrl(url.href);
-				});
+		const result =
+			STUDIO_NATIVE && (await supportsNativePasskeys())
+				? { response: await runNative({ ceremony: 'authenticate', options }) }
+				: await passkeyInBrowser({ ceremony: 'authenticate', options });
 		const parsed = z.object({ response: authenticationResponse }).safeParse(result);
 		return parsed.success ? { success: true, response: parsed.data.response } : canceled;
 	},
@@ -148,6 +158,7 @@ export async function signInWithOauthInBrowser(
 			if (started.status === 'error') {
 				throw started.userError.cause;
 			}
+			return started.redirect;
 		});
 		const parsed = oauthResult.safeParse(result);
 		if (!parsed.success) {

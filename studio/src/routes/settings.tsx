@@ -14,10 +14,12 @@ import { cloudAccountStore, teamDefaultsStore } from '@/cloud/session';
 import { aboutDialogOpen } from '@/components/about-dialog-handle';
 import { CliField } from '@/components/cli-field';
 import { UtilityPage, UtilityPageSection } from '@/components/utility-page';
+import { IosSettings } from '@/ios/settings';
+import { useMobileLayout } from '@/lib/mobile-layout';
 import { studioCommit } from '@/lib/build-info';
 import { getRobotHost } from '@/robot-target';
 import { useAnonymousName } from '@/sharing/identity';
-import { SimulatorSettingsSection } from '@/simulator/simulator-settings';
+import { SimulatorSettingsFields } from '@/simulator/simulator-settings';
 import {
 	hasFrostedFrame,
 	installedReleaseChannel,
@@ -41,8 +43,7 @@ const styles = stylex.create({
 	footer: { WebkitUserSelect: 'text', userSelect: 'text' },
 });
 
-function RobotConnection() {
-	const { robotTarget } = useSettings();
+function useRobotField(robotTarget: string) {
 	const teamNumber = useSelector(teamDefaultsStore, (defaults) => defaults?.teamNumber ?? null);
 	const robotHost = getRobotHost(useRobotTarget());
 	const robotTargetInvalid = robotTarget.trim() !== '' && robotHost === undefined;
@@ -51,22 +52,55 @@ function RobotConnection() {
 		robotTargetDescription = `Connect uses ${robotHost}`;
 	}
 
+	const placeholder = teamNumber === null ? '581 or 10.5.81.2' : String(teamNumber);
+	const error = robotTargetInvalid ? 'Enter a team number or an IP address' : undefined;
+	return { placeholder, error, description: robotTargetDescription, hasClear: teamNumber !== null };
+}
+
+function RobotConnection() {
+	const { robotTarget } = useSettings();
+	const robot = useRobotField(robotTarget);
 	return (
 		<TextInput
 			label="Robot connection"
-			description={robotTargetDescription}
+			description={robot.description}
 			value={robotTarget}
 			onChange={(value) => updateSettings({ robotTarget: value })}
-			placeholder={teamNumber === null ? '581 or 10.5.81.2' : String(teamNumber)}
-			hasClear={teamNumber !== null}
+			placeholder={robot.placeholder}
+			hasClear={robot.hasClear}
 			autoComplete="off"
 			hasSpellCheck={false}
-			status={robotTargetInvalid ? { type: 'error', message: 'Enter a team number or an IP address' } : undefined}
+			status={robot.error === undefined ? undefined : { type: 'error', message: robot.error }}
 		/>
 	);
 }
 
 function Settings() {
+	const mobile = useMobileLayout();
+	return STUDIO_IOS && mobile ? <MobileSettings /> : <SettingsPage />;
+}
+
+function MobileSettings() {
+	const values = useSettings();
+	const robot = useRobotField(values.robotTarget);
+	const hasCloudAccount = useSelector(cloudAccountStore, (account) => account !== null);
+	const anonymousName = useAnonymousName();
+	const projectDrop = useRobotProjectDrop();
+	return (
+		<div {...projectDrop.dropProps} {...stylex.props(styles.dropTarget)}>
+			<IosSettings
+				dragging={projectDrop.dragging}
+				values={values}
+				targetPlaceholder={robot.placeholder}
+				targetDescription={robot.error ?? robot.description}
+				invalidTarget={robot.error !== undefined}
+				namePlaceholder={hasCloudAccount ? null : anonymousName}
+			/>
+		</div>
+	);
+}
+
+function SettingsPage() {
 	const { name, reduceLiveBandwidth, mediaControls, naturalScrolling, reduceMotion, reduceTransparency, highContrast } =
 		useSettings();
 	const hasCloudAccount = useSelector(cloudAccountStore, (account) => account !== null);
@@ -103,7 +137,13 @@ function Settings() {
 
 					{!STUDIO_SYSTEMCORE && (
 						<>
-							<SimulatorSettingsSection />
+							<UtilityPageSection
+								id="simulator"
+								title="Simulator"
+								description="Controllers and practice matches for driving the simulator from the sidebar."
+							>
+								<SimulatorSettingsFields />
+							</UtilityPageSection>
 
 							<Divider />
 

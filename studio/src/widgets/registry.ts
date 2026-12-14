@@ -101,7 +101,7 @@ export function getWidgetType(id: string): WidgetType | undefined {
 	return id === tuningWidgetType.id ? tuningWidgetType : widgetTypes.find((type) => type.id === id);
 }
 
-function defaultWidgetTypeId(entry: Entry): string {
+export function defaultWidgetTypeId(entry: Entry): string {
 	if (entry.kind === 'string' && (entry.name === '/console' || entry.name === '/messages')) {
 		return 'console';
 	}

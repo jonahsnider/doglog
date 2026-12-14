@@ -461,6 +461,13 @@ function onCommand(event: MessageEvent<CommandMessage>): void {
 /** Wait for the page that framed this one to connect, then follow its commands. Call once the router is created. */
 export function startEmbed(appRouter: RegisteredRouter): void {
 	router = appRouter;
+	if (import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1') {
+		const unsubscribe = appRouter.subscribe('onResolved', () => {
+			unsubscribe();
+			void import('./ios').then(({ startRenderer }) => startRenderer(handlers));
+		});
+		return;
+	}
 	addEventListener('message', (event: MessageEvent<{ tag?: unknown; type?: unknown; version?: unknown }>) => {
 		const connection = event.ports[0];
 		// Only the page that framed this one can connect, once
