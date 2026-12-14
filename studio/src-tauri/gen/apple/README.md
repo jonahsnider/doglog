@@ -40,4 +40,4 @@ Macs use the desktop app, so the iOS app shouldn't install on Apple silicon Macs
 
 ## CI
 
-The Studio iOS workflow only lints, so no workflow uploads builds yet. A runner has no Xcode account, so an upload workflow needs an App Store Connect API key with the Admin role to create the distribution certificate. Pass it to Tauri with `APPLE_API_KEY`, `APPLE_API_ISSUER`, and `APPLE_API_KEY_PATH`, export with `--export-method app-store-connect`, and upload the IPA with `xcrun altool --upload-package`. Don't combine those variables with `--archive-only`: Tauri then skips signing, and the archive loses its associated domains and Sign in with Apple entitlements. Run uploads nightly or on demand to stay under the daily limit.
+The Studio iOS workflow uploads [the SwiftUI app](../../../ios/README.md#internal-testflight-builds) to internal TestFlight. The manual instructions above apply to the Tauri app.

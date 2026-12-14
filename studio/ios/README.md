@@ -15,6 +15,18 @@ Choose the Studio scheme and an iPhone simulator, then run. Run `pnpm ios:genera
 
 For a simulator build without opening Xcode, use `pnpm ios:build`. After generation, run tests with `pnpm ios:test -destination 'platform=iOS Simulator,name=iPhone 18 Pro'`, substituting an installed simulator.
 
+## Internal TestFlight builds
+
+The Studio iOS workflow queues every push to `main`. After the simulator tests and Clippy pass, it archives the SwiftUI app for `studio.doglog` and uploads it for internal testing only. It uses the existing `0.1.1` marketing version and the workflow run number as the build number. Pull requests only run checks.
+
+Set these repository secrets for an App Store Connect team key with access to automatic signing and uploads for team `W8SSFFCVLR`. The workflow fails on pushes to `main` if any are missing.
+
+- `APPLE_API_KEY` holds the key ID.
+- `APPLE_API_ISSUER` holds the issuer ID.
+- `APPLE_API_KEY_P8` holds the full text of the private key file, including its header and footer.
+
+After processing, check TestFlight for export compliance questions and confirm automatic distribution is enabled for the internal group. If an upload fails, check whether Apple already received that build before retrying. A rerun uses the same build number.
+
 ## Try it
 
 1. In Logs, open Elimination 14. The Dashboards tab lists open logs. Switching tabs preserves them and the playback cursor. The build extracts the readable prefix of the demo match into the app bundle.
