@@ -842,8 +842,8 @@ importers:
         specifier: 0.2.1
         version: 0.2.1
       '@team581/starlight-theme':
-        specifier: ^1.1.0
-        version: 1.1.0(@astrojs/starlight@0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1))(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))
+        specifier: ^1.2.0
+        version: 1.2.0(@astrojs/starlight@0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1))(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))
       astro:
         specifier: 7.5.1
         version: 7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1)
@@ -6448,10 +6448,10 @@ packages:
       '@astryxdesign/cli':
         optional: true
 
-  '@team581/starlight-theme@1.1.0':
-    resolution: {integrity: sha512-S8mi0/YOrliM+8pfzao7z9nIBrViwHeubVc3l4XKDh8xVAxhPkym5gBwrh0TKvb8Mkk29QjgyDcCQ/PPKUkQ2Q==}
+  '@team581/starlight-theme@1.2.0':
+    resolution: {integrity: sha512-4B1yVIm4rJVQ1DSebEZCpfs3HaNNU8EER7ADLwPdh5V2fEEGTx5ukbCeTMEiMTsBiwbXETSnYAR00XxuMbNjqA==}
     peerDependencies:
-      '@astrojs/starlight': ^0.42.6
+      '@astrojs/starlight': ^0.42.6 || ^0.43.0
       astro: ^7.2.10
 
   '@testing-library/dom@10.4.2':
@@ -17691,7 +17691,7 @@ snapshots:
     optionalDependencies:
       '@astryxdesign/cli': 0.7.24(@astryxdesign/core@0.7.24(patch_hash=b36b1f35bf83156493142ab6b438d56f791d34b2eb59202d677195300011ce8b)(@stylexjs/stylex@0.19.2)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
 
-  '@team581/starlight-theme@1.1.0(@astrojs/starlight@0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1))(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))':
+  '@team581/starlight-theme@1.2.0(@astrojs/starlight@0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1))(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))':
     dependencies:
       '@astrojs/starlight': 0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1)
       '@fontsource-variable/source-sans-3': 5.3.2

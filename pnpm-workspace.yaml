@@ -77,6 +77,7 @@ packageExtensions:
     peerDependencies:
       astro: '*'
 minimumReleaseAgeExclude:
+  - '@team581/*'
   - hoot-parser@3.0.0
   - wpilog-parser@4.5.1
   - '@astryxdesign/build@0.7.24'
