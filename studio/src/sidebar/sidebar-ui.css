@@ -21,7 +21,7 @@
 }
 
 /* The rail only shows the icons, centered in squares */
-[data-collapsible='icon'] [data-sidebar='menu-button'] {
+:is([data-collapsible='icon'], [data-whats-new-icon]) [data-sidebar='menu-button'] {
 	justify-content: flex-start;
 	inline-size: var(--size-element-md);
 	block-size: var(--size-element-md);
@@ -410,6 +410,56 @@
 	}
 }
 
+[data-animation] :is([data-whats-new-icon], [data-whats-new-card]) {
+	interactivity: inert;
+	transition-property: opacity, transform;
+	transition-duration: calc(var(--duration-fast-max) * var(--motion-scale));
+	transition-timing-function: var(--ease-move);
+}
+
+/* Keep the sparkle in its rail position without shifting the card or footer rows. */
+[data-animation] [data-whats-new-icon] {
+	display: flex;
+	position: absolute;
+	inset-block-end: var(--spacing-2);
+	inline-size: var(--size-element-md);
+
+	&:has(~ [data-footer-actions] [data-update-ready]) {
+		inset-block-end: calc(2 * var(--spacing-2) + var(--size-element-sm));
+	}
+
+	& span {
+		display: none;
+	}
+
+	@starting-style {
+		opacity: 0;
+	}
+}
+[data-animation] [data-icon-only] [data-whats-new-icon] {
+	transition-timing-function: ease-in-out;
+}
+:is([data-animation='expand'], [data-animation='peek']) [data-whats-new-icon] {
+	opacity: 0;
+}
+
+[data-animation] [data-whats-new-card] {
+	transform-origin: bottom left;
+	transition-timing-function: ease-in-out, var(--ease-move);
+
+	@starting-style {
+		opacity: 0;
+		transform: scale(0.65);
+	}
+}
+[data-animation] [data-icon-only] [data-whats-new-card] {
+	opacity: 0;
+	transform: scale(0.65);
+	transition-timing-function: var(--ease-move);
+	transition-duration:
+		calc(var(--duration-fast) * var(--motion-scale)), calc(var(--duration-fast-max) * var(--motion-scale));
+}
+
 /* The footer's actions are muted, except an update that's ready to install or the open settings page */
 [data-footer-actions] [data-sidebar='menu-button']:not([data-update-ready], [data-active]) {
 	color: var(--color-text-secondary);
@@ -446,6 +496,12 @@
 	/* Fade without removing their space until the sidebar switches to the rail layout */
 	:is([data-animation='collapse'], [data-animation='unpeek']) & {
 		opacity: 0 !important;
+	}
+}
+
+@starting-style {
+	[data-animation] [data-whats-new-card] ~ [data-footer-actions] [data-expanded-row] {
+		opacity: 0;
 	}
 }
 

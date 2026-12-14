@@ -75,7 +75,6 @@ export function WhatsNewCard({ onShow }: { onShow: () => void }) {
 							exit={{ opacity: 0, scale: 0.95 }}
 							transition={transition}
 							data-whats-new-card=""
-							data-sidebar-label=""
 							{...stylex.props(styles.card)}
 						>
 							<span {...stylex.props(styles.eyebrow)}>What’s new</span>

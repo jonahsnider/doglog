@@ -87,7 +87,8 @@ The expanded or peeking sidebar footer SHALL offer Command palette, Keyboard sho
 
 - **GIVEN** the What's new card is visible
 - **WHEN** the sidebar animates into the rail
-- **THEN** the expanded-only actions fade out without moving the card
+- **THEN** the card shrinks toward its own bottom-left corner and fades out without crossing the footer actions
+- **AND** the expanded-only actions fade out
 - **AND** the actions stop taking up space once the sidebar reaches the rail layout
 
 ### Requirement: Add to home screen
