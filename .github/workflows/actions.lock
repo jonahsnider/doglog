@@ -50,6 +50,7 @@ workflows:
     '.github/workflows/studio-ios.yml':
         - 'actions-rust-lang/setup-rust-toolchain@v2.0.1'
         - 'actions/checkout@v7.0.1'
+        - 'pnpm/setup@v3.2.0'
     '.github/workflows/studio-prerelease.yml': []
     '.github/workflows/studio-size-limit.yml':
         - 'actions/checkout@v7.0.1'
