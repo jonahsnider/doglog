@@ -688,8 +688,8 @@ importers:
         specifier: 1.1.1
         version: 1.1.1
       wpilog-parser:
-        specifier: 4.5.0
-        version: 4.5.0(cac@7.1.0)(commander@14.0.3)
+        specifier: 4.5.1
+        version: 4.5.1(cac@7.1.1)(commander@15.1.0)
       xz-decompress:
         specifier: 0.2.3
         version: 0.2.3
@@ -1891,8 +1891,8 @@ packages:
   '@blazediff/core@1.10.0':
     resolution: {integrity: sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ==}
 
-  '@bomb.sh/tab@0.0.23':
-    resolution: {integrity: sha512-EEVg7jd4zpc0RJLI/pMCvJ3PKCF1NGcgH8eXaJOKnnQU9EzwYmOnvaIZUErd5t3sVIEzIrA+QGwTCaeTVlG1zA==}
+  '@bomb.sh/tab@0.0.24':
+    resolution: {integrity: sha512-H8u9G+1PcrTHs8pkbx9oXKrTcuDFWP9rHqan4WZkCzB5tEod94gggDrJoJpWBaJY7Wc+W9tJtgGfSvLZpv9gHQ==}
     hasBin: true
     peerDependencies:
       cac: ^6.7.14 || ^7.0.0
@@ -12184,8 +12184,8 @@ packages:
   wpilib-struct@1.1.1:
     resolution: {integrity: sha512-8E3FEJgqp9221XV5UUlx4Gy/ci4o2Hcr/kmC+CiXjcltwg9YACwbKqT7rq7qn75BjHr01oIBWOaeAtRVRYEEcg==}
 
-  wpilog-parser@4.5.0:
-    resolution: {integrity: sha512-KVoBFayl3vg3npL/rDCeRxGTPSSkGJ23/LauHak1iVod2MWUVarWTGEtj9NK013PqLj4FgXIggRiJ4XHcuOwbA==}
+  wpilog-parser@4.5.1:
+    resolution: {integrity: sha512-GT9LhAgcUUjCZeWt3upP/B10UyoKrXBVZzrjO5rPZWK/HMw5JSCH0axKTMTN2HpBHXGDHPuJsbpNVCNehdbtVg==}
     hasBin: true
 
   wrangler@4.173.1:
@@ -13834,10 +13834,10 @@ snapshots:
 
   '@blazediff/core@1.10.0': {}
 
-  '@bomb.sh/tab@0.0.23(cac@7.1.0)(commander@14.0.3)':
+  '@bomb.sh/tab@0.0.24(cac@7.1.1)(commander@15.1.0)':
     optionalDependencies:
-      cac: 7.1.0
-      commander: 14.0.3
+      cac: 7.1.1
+      commander: 15.1.0
 
   '@bruits/satteri-android-arm64@0.11.7':
     optional: true
@@ -24424,9 +24424,9 @@ snapshots:
 
   wpilib-struct@1.1.1: {}
 
-  wpilog-parser@4.5.0(cac@7.1.0)(commander@14.0.3):
+  wpilog-parser@4.5.1(cac@7.1.1)(commander@15.1.0):
     dependencies:
-      '@bomb.sh/tab': 0.0.23(cac@7.1.0)(commander@14.0.3)
+      '@bomb.sh/tab': 0.0.24(cac@7.1.1)(commander@15.1.0)
       '@drizzle-team/brocli': 0.12.1
       '@toon-format/toon': 4.4.0
       nostics: 1.4.0
