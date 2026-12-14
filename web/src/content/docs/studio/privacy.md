@@ -3,7 +3,6 @@ title: DogLog Studio privacy policy
 description: What data DogLog Studio collects, who receives it, and how long it's kept.
 sidebar:
   label: Privacy policy
-  order: 8
 ---
 
 _Effective December 10, 2026_

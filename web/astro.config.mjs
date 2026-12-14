@@ -40,30 +40,60 @@ export default defineConfig({
 			},
 			sidebar: [
 				{
-					label: 'Getting started',
-					items: [{ autogenerate: { directory: 'getting-started' } }],
-				},
-				{
-					label: 'Guides',
-					items: [{ autogenerate: { directory: 'guides' } }],
-				},
-				{
-					label: 'Reference',
+					label: 'DogLog library',
 					items: [
-						{ autogenerate: { directory: 'reference' } },
+						'getting-started/installation',
+						'getting-started/usage',
+						'getting-started/faq',
 						{
-							label: 'Changelog',
-							link: '/reference/changelog',
+							label: 'Guides',
+							collapsed: true,
+							items: ['guides/updating', 'guides/formatting-a-usb-drive', 'guides/extending-the-logger'],
 						},
 						{
-							label: 'Javadoc',
-							link: 'https://javadoc.doglog.dev',
+							label: 'Reference',
+							collapsed: true,
+							items: [
+								'reference/configuring',
+								'reference/convenience-features',
+								'reference/faults',
+								'reference/tunable-values',
+								{ slug: 'reference/computed-entries', label: 'Computed entry formulas' },
+								{ label: 'Javadoc', link: 'https://javadoc.doglog.dev' },
+							],
 						},
+						{ label: 'Changelog', link: '/reference/changelog' },
 					],
 				},
 				{
 					label: 'DogLog Studio',
-					items: [{ autogenerate: { directory: 'studio' } }, ...openAPISidebarGroups],
+					items: [
+						'studio/getting-started',
+						'studio/comparison',
+						{
+							label: 'Dashboards',
+							items: ['studio/computed-entries', 'studio/sharing'],
+						},
+						{
+							label: 'Live data and simulation',
+							items: ['studio/live', 'studio/simulator'],
+						},
+						{ label: 'Robot setup', items: ['studio/robot-model', 'studio/phoenix-devices'] },
+						{
+							label: 'Account and privacy',
+							collapsed: true,
+							items: ['studio/privacy', 'studio/delete-cloud-account'],
+						},
+					],
+				},
+				{
+					label: 'Integrations',
+					items: [
+						'guides/connecting-an-ai-agent',
+						'reference/ai-agent-commands',
+						'studio/http-api',
+						...openAPISidebarGroups,
+					],
 				},
 			],
 			components: {
