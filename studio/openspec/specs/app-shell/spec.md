@@ -19,15 +19,15 @@ The app SHALL show a vertical sidebar on the left containing, from top to bottom
 - **AND** the shared dashboards below the pages section
 - **AND** a divider, then New dashboard and the other dashboards, below the shared dashboards
 
-### Requirement: Sidebar scroll shadows
+### Requirement: Sidebar scroll fades
 
-The scrolling section between the source list and footer SHALL show a shadow at each edge with more rows beyond it, except in forced colors.
+The sidebar between the source list and footer, capped settings lists and widget legends SHALL fade rows at edges with more rows beyond them. The fade MUST grow over the first 96 pixels of scrolling away from an edge to 12% of the scroll area height, capped at 40 pixels. Forced colors and browsers without scroll-driven animations MUST show the rows without a fade.
 
 #### Scenario: Scroll to the last dashboard
 
 - **GIVEN** the sidebar has more rows than fit
 - **WHEN** the user scrolls to the bottom
-- **THEN** only the top shadow remains
+- **THEN** only the top fade remains
 
 ### Requirement: Sidebar row labels
 

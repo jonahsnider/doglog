@@ -45,8 +45,8 @@ Keep feature behavior and functionality in `openspec/specs`.
 - Text isn't selectable by default, set `userSelect: 'text'` on content people copy, like console messages and table values
 - Use `text-wrap: balance` for short empty-state descriptions instead of hard line breaks. Leave confirmation dialogs on default wrapping.
 - Fade the end of overflowing sidebar labels, entry names, and pane titles, leaving the start readable even when space is tight
-- Use `data-scroll-shadows` on `ScrollableArea` for the sidebar and capped settings lists. Show a shadow only at edges with more rows beyond them.
-- Fade scrollable widget legend rows only at edges with more rows beyond them. Keep the legend surface and scrollbar visible.
+- Use `data-scroll-fade` and `ref={scrollFade}` on the viewport of `ScrollableArea` or `useScrollableArea` for the sidebar, capped settings lists and widget legends. Fade the rows at edges with more content, leaving the background and native scrollbar intact.
+- Put legend padding inside the scroll area so it leaves room for swatch buttons and focus rings.
 - Keep content that loads after the page from moving what's below it. Show `Skeleton` rows the size of the loaded ones, counted from data the page already has. Cap lists that can grow long with `SettingsGroup`'s `maxHeight`, so they scroll inside their card (see `src/cloud/team-members.tsx`).
 - Indent sidebar rows in folders with `SidebarMenuItem`'s `depth`, one `--spacing-3` per level, and leave the rail unindented since it only shows icons
   - Box an expanded top-level folder and its rows with `--color-overlay-hover`, and a nested one the same way while it's hovered, like a browser's tab groups. Each row draws its part from `SidebarMenuItem`'s `box`, so the rows stay one list. Folder rows show a caret instead of an icon and don't fill on hover (`hasHoverFill={false}`). A colored folder's caret, box, and the open dashboard's selected fill in it take its chart series color.

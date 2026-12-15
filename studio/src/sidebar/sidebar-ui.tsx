@@ -4,6 +4,7 @@ import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex';
 import { interactionOverlayStyles } from '@astryxdesign/core/utils/interactionOverlay.stylex';
+import { scrollFade } from '@/components/scroll-fade';
 import * as stylex from '@stylexjs/stylex';
 import { useRouter } from '@tanstack/react-router';
 import { type ComponentProps, type HTMLAttributes, type ReactNode, useRef } from 'react';
@@ -89,7 +90,8 @@ export function SidebarContent({ children }: { children: ReactNode }) {
 	return (
 		<ScrollableArea
 			data-sidebar="content"
-			data-scroll-shadows=""
+			ref={scrollFade}
+			data-scroll-fade=""
 			label="Pages and dashboards"
 			overscroll="contain"
 			xstyle={styles.content}

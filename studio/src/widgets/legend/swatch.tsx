@@ -38,6 +38,7 @@ const styles = stylex.create({
 	}),
 	swatch: {
 		margin: -6,
+		outlineOffset: { default: null, ':focus-visible': -2 },
 		borderRadius: radiusVars['--radius-full'],
 		backgroundColor: 'transparent',
 		color: 'inherit',

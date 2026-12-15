@@ -9,10 +9,6 @@ import { bindingColor } from '@/widgets/series-color';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 const styles = stylex.create({
-	viewport: {
-		maxHeight: '30%',
-		flexShrink: 0,
-	},
 	legends: {
 		display: 'flex',
 		alignItems: 'flex-start',
@@ -72,7 +68,7 @@ export function GraphLegend({
 	return items.length === 0 ? undefined : (
 		// Each side takes up to half the width and wraps within it, or more when the other side is shorter. Long legends
 		// scroll, so the plot keeps most of the widget.
-		<LegendScrollArea xstyle={styles.viewport} contentStyle={styles.legends} {...highlight}>
+		<LegendScrollArea contentStyle={styles.legends} {...highlight}>
 			{left.length > 0 && (
 				<Legend items={left} dropRole="left" roles={false} distinctFrom={names} xstyle={styles.side} />
 			)}

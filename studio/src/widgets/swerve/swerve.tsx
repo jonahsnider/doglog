@@ -22,6 +22,7 @@ import { Arrow, ChassisSpeeds, Line, ModuleLabel, Wheel } from '@/widgets/swerve
 import type { WidgetProps } from '@/widgets/widget-type';
 import type { PaneNode } from '@doglog/dashboards/panes/layout';
 import { Legend, type LegendItem } from '@/widgets/legend/legend';
+import { LegendScrollArea } from '@/widgets/legend/legend-scroll-area';
 import { bindingColor } from '@/widgets/series-color';
 import { WidgetNoData } from '@/widgets/no-data';
 
@@ -30,10 +31,13 @@ const styles = stylex.create({
 		display: 'flex',
 		height: '100%',
 		flexDirection: 'column',
-		gap: spacingVars['--spacing-2'],
+		paddingBottom: spacingVars['--spacing-2'],
+	},
+	legend: {
 		padding: spacingVars['--spacing-2'],
 	},
 	drawing: {
+		paddingInline: spacingVars['--spacing-2'],
 		minHeight: 0,
 		width: '100%',
 		flex: 1,
@@ -251,7 +255,9 @@ export function Swerve({ bindings, layout, options }: WidgetProps) {
 
 	return (
 		<div {...stylex.props(styles.swerve)}>
-			<Legend items={legend} />
+			<LegendScrollArea contentStyle={styles.legend}>
+				<Legend items={legend} />
+			</LegendScrollArea>
 			<svg
 				{...swipe}
 				{...stylex.props(styles.drawing)}

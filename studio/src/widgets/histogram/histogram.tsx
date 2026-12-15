@@ -16,6 +16,7 @@ import { type Analysis, analyzeSamples, histogramBins } from '@/widgets/histogra
 import { valueAxisEnd } from '@/widgets/histogram/format';
 import { HistogramPlot } from '@/widgets/histogram/plot';
 import { Legend } from '@/widgets/legend/legend';
+import { LegendScrollArea } from '@/widgets/legend/legend-scroll-area';
 import { useLegendHighlight } from '@/widgets/legend/use-legend-highlight';
 import { NoData, NoDataNote } from '@/widgets/no-data';
 import { useNoData } from '@/widgets/no-data-state';
@@ -31,9 +32,7 @@ const styles = stylex.create({
 		flexDirection: 'column',
 	},
 	summary: {
-		maxHeight: '30%',
-		flexShrink: 0,
-		overflow: 'auto',
+		minWidth: 'min-content',
 		paddingInline: spacingVars['--spacing-2'],
 		paddingTop: spacingVars['--spacing-2'],
 		paddingBottom: spacingVars['--spacing-3'],
@@ -214,7 +213,7 @@ export function Histogram({ bindings }: WidgetProps) {
 	return (
 		<div {...stylex.props(styles.histogram)}>
 			{bindings.length > 0 && (
-				<div {...stylex.props(styles.summary)} {...highlight}>
+				<LegendScrollArea axis="both" contentStyle={styles.summary} {...highlight}>
 					<table {...stylex.props(styles.table)} aria-label="Summary">
 						<thead>
 							<tr {...stylex.props(styles.headings)}>
@@ -269,7 +268,7 @@ export function Histogram({ bindings }: WidgetProps) {
 							})}
 						</tbody>
 					</table>
-				</div>
+				</LegendScrollArea>
 			)}
 			<div ref={body} {...stylex.props(styles.body)} {...middleDragPan}>
 				{histogram || noData ? (

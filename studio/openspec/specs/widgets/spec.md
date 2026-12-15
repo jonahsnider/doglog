@@ -442,7 +442,9 @@ A legend row's name SHALL give up its room before the row's notes and robot pick
 
 ### Requirement: Scrollable legends
 
-Legends that scroll vertically SHALL fade their rows at each edge with more rows beyond it, except in forced colors. The fades MUST leave the legend background and native scrollbar intact. An overflowing legend MUST be reachable by keyboard for scrolling.
+Graph, histogram and swerve legends SHALL scroll once they reach about a third of the widget height. Wide histogram summaries MUST scroll horizontally.
+
+Overflowing legends MUST support keyboard scrolling and leave swatch buttons fully visible. They SHALL use the same scroll fade as the sidebar (see app-shell), leaving the background and native scrollbar intact.
 
 #### Scenario: Scroll through a long legend
 

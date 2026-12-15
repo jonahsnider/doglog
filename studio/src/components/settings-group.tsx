@@ -3,6 +3,7 @@ import { VStack } from '@astryxdesign/core/Layout';
 import { List } from '@astryxdesign/core/List';
 import { ScrollableArea } from '@astryxdesign/core/ScrollableArea';
 import { Text } from '@astryxdesign/core/Text';
+import { scrollFade } from '@/components/scroll-fade';
 import * as stylex from '@stylexjs/stylex';
 import { type ReactNode, useId } from 'react';
 
@@ -38,7 +39,12 @@ export function SettingsGroup({
 				{maxHeight === undefined ? (
 					list
 				) : (
-					<ScrollableArea data-scroll-shadows="" label={title ?? 'Settings'} xstyle={styles.scroll(maxHeight)}>
+					<ScrollableArea
+						ref={scrollFade}
+						data-scroll-fade=""
+						label={title ?? 'Settings'}
+						xstyle={styles.scroll(maxHeight)}
+					>
 						{list}
 					</ScrollableArea>
 				)}
