@@ -51,6 +51,9 @@ public class DogLog {
   /** Whether the logger is enabled. */
   protected static final AtomicBoolean enabled = new AtomicBoolean(true);
 
+  // Keep Commands v3 types out of DogLog's signatures, including when resolving log() overloads.
+  static final Map<String, Consumer<WPISerializable>> SCHEDULER_LOGS = new ConcurrentHashMap<>();
+
   private static final Map<String, Boolean> SOURCED_KEYS = new ConcurrentHashMap<>();
   // The formula and unit last logged to each computed entry's key
   private static final Map<String, String> COMPUTED_KEYS = new ConcurrentHashMap<>();
@@ -518,6 +521,10 @@ public class DogLog {
       return;
     }
 
+    var flush = SCHEDULER_LOGS.get(key);
+    if (flush != null) {
+      flush.accept(value);
+    }
     prepareKey(key);
     Telemetry.log(key, value);
   }
