@@ -1,9 +1,12 @@
+import { useHotkey } from '@tanstack/react-hotkeys';
 import { defaultRangeExtractor, type Range, useVirtualizer } from '@tanstack/react-virtual'; // oxlint-disable studio/no-manual-memo -- React Compiler skips this component because of `useVirtualizer()`
 import { Tree } from '@ui-sdk/react/tree';
 import { Fragment, type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { Divider } from '@astryxdesign/core/Divider';
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import { shortcuts } from '@/commands/commands';
+import { focusEntrySearch } from '@/entries/editing';
 import { EntryRowView, rowHeight, StickyRow } from '@/entries/entry-row';
 import type { EntrySection } from '@/entries/sections';
 import { changedCheckbox, type EditedWidget, groupEntries } from '@/entries/edited-widget';
@@ -74,6 +77,12 @@ export function EntryRows({
 	// Fully checked groups are checked in the tree too, so unchecking one is a change it reports
 	const checkedGroups = new Set([...groups.keys()].filter((value) => groupCheck(value) === 'checked'));
 	const container = useRef<HTMLDivElement>(null);
+	// Tree typeahead blocks the global shortcut. The formula picker has its own search box.
+	useHotkey(shortcuts.searchEntries, focusEntrySearch, {
+		target: container,
+		ignoreInputs: false,
+		enabled: onEntryAction === undefined,
+	});
 	// Index of the row keyboard focus moved to, see `rangeExtractor`
 	const [highlighted, setHighlighted] = useState(0);
 	// react-doctor-disable-next-line react-hooks-js/incompatible-library -- React Compiler skips this component rather than memoizing the mutable virtualizer
