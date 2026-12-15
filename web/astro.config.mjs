@@ -48,7 +48,12 @@ export default defineConfig({
 						{
 							label: 'Guides',
 							collapsed: true,
-							items: ['guides/updating', 'guides/formatting-a-usb-drive', 'guides/extending-the-logger'],
+							items: [
+								'guides/updating',
+								'guides/formatting-a-usb-drive',
+								'guides/command-outcomes',
+								'guides/extending-the-logger',
+							],
 						},
 						{
 							label: 'Reference',
