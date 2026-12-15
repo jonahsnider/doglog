@@ -89,6 +89,7 @@ let progressLog: string | undefined;
 function startLogLoad(options: {
 	name: string;
 	initialProgress: number | undefined;
+	run?: LogSource['run'];
 	cancelable?: boolean;
 	devFile?: File | false;
 	onError?: (message: string) => void;
@@ -100,7 +101,7 @@ function startLogLoad(options: {
 	sourceState.logData.set(id, data);
 	progressLog = id;
 	logProgressStore.set(initialProgress);
-	const log: LogSource = { type: 'log', id, fileName: name, status: 'loading', cancelable };
+	const log: LogSource = { type: 'log', id, fileName: name, run: options.run, status: 'loading', cancelable };
 	updateSources({ logs: [...sourcesStore.get().logs, log] });
 
 	let finished = false;
@@ -219,13 +220,22 @@ export async function openLog(input: LogInput, onError?: (message: string) => vo
 export function openPendingLog(
 	name: string,
 	onError?: (message: string) => void,
+	run?: LogSource['run'],
 ): { load: (contents: ArrayBuffer) => Promise<boolean>; fail: (message: string) => void } | undefined {
 	const open = openLogNamed(name);
 	if (open !== undefined) {
+		if (run && !open.run) {
+			updateLog(open.id, { run });
+		}
 		highlightSource(open.id);
 		return undefined;
 	}
-	const { id, data, callbacks, isActive, keepForDev } = startLogLoad({ name, initialProgress: undefined, onError });
+	const { id, data, callbacks, isActive, keepForDev } = startLogLoad({
+		name,
+		initialProgress: undefined,
+		onError,
+		run,
+	});
 	return {
 		load: async (contents) => {
 			const format = await checkLog(name, contents);

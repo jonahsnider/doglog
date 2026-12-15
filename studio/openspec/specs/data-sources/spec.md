@@ -140,7 +140,7 @@ While the live session is connected to a simulator with controls configured, the
 
 ### Requirement: Other logs from a run
 
-When the user opened a run from the Logs page (see the log-storage spec's open a run), the source list SHALL show a row below the run's last open log naming how many of its logs aren't open, which run they're from, and their size. Its menu MUST offer to open all of them, or any one, with whether each is on this computer or only in Cloud in the desktop app, and its size. The row MUST NOT show once every log of the run is open, or in the sidebar rail.
+When the user opens a run or one of its logs, the source list SHALL show a row below the run's last open log naming how many of its logs aren't open, which run they're from, and their size. Its menu MUST offer to open all of them, or any one, with whether each is on this computer or only in Cloud in the desktop app, and its size. The row MUST NOT show once every log of the run is open, or in the sidebar rail.
 
 #### Scenario: Add the CAN bus logs
 
@@ -148,6 +148,20 @@ When the user opened a run from the Logs page (see the log-storage spec's open a
 - **THEN** below the robot log, the source list shows `2 more logs` from CAPH Q18 with their size
 - **WHEN** the user chooses Open all from its menu
 - **THEN** both HOOT logs open, and the row goes away
+
+### Requirement: Match a standalone log to a run
+
+For a log opened locally or from a URL, Studio SHALL offer other logs and synced videos when exactly one available Cloud run contains that file name. An explicit run or storage link MUST take precedence over a file name match.
+
+#### Scenario: Open a standalone robot log
+
+- **WHEN** the user opens a download whose file name matches one Cloud run with a HOOT log
+- **THEN** the sidebar offers the HOOT log without downloading it
+
+#### Scenario: Ambiguous file name
+
+- **WHEN** a local file shares its name with logs in two Cloud runs
+- **THEN** Studio offers neither run's other logs or videos
 
 ### Requirement: Sources in the sidebar rail
 

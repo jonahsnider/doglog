@@ -15,7 +15,7 @@ import { type Listing, canReach, useListing } from '@/storage/listing';
 import { openRun } from '@/storage/open-run';
 import { cloudRuns } from '@/storage/runs';
 import { useTeamStorage } from '@/storage/team-storage';
-import type { Run } from '@/sync/runs';
+import type { Run, RunLog } from '@/sync/runs';
 import { api } from '../../../cloud/convex/_generated/api.js';
 
 export const Route = createFileRoute('/logs/$')({
@@ -28,14 +28,14 @@ export const Route = createFileRoute('/logs/$')({
 });
 
 /** A run's logs to open, or the folder to show in Files */
-type LinkTarget = { type: 'run'; run: Run } | { type: 'folder'; folder: string };
+type LinkTarget = { type: 'run'; run: Run; log: RunLog } | { type: 'folder'; folder: string };
 
 /** What a link points to in the storage: a log opens only that log, other folders and files show in Files */
 function resolve(cloud: CloudRuns, listing: Listing, path: string): LinkTarget | undefined {
 	for (const run of cloudRuns(cloud, listing)) {
 		const log = run.logs.find((other) => other.stored === path);
 		if (log) {
-			return { type: 'run', run: { ...run, logs: [log] } };
+			return { type: 'run', run, log };
 		}
 	}
 	if (listing.files.some((file) => file.path.startsWith(`${path}/`))) {
@@ -108,7 +108,7 @@ function OpenLogLink({ target }: { target: string }) {
 			return;
 		}
 		opened.current = true;
-		void openRun(found.run);
+		void openRun(found.run, [found.log]);
 		void navigate({ to: '/', replace: true });
 	}, [found, navigate]);
 

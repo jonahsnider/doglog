@@ -132,6 +132,9 @@ export function useCloudRuns(): CloudRuns | undefined {
 	if (!runs || runs.teamId !== teamId) {
 		return undefined;
 	}
+	if (pending.length === 0) {
+		return runs;
+	}
 	return withPending(
 		runs,
 		pending.filter((item) => item.teamId === teamId).map((item) => item.change),

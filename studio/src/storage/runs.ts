@@ -91,6 +91,23 @@ export function cloudRuns(cloud: CloudRuns, listing: Listing | undefined): Run[]
 	return runs.toSorted(compareRuns);
 }
 
+// A downloaded or local file only identifies a run when its name is unique across the team's runs.
+export function runForLog(runs: readonly Run[], name: string, runId?: string): Run | undefined {
+	if (runId !== undefined) {
+		return runs.find((run) => run.id === runId);
+	}
+	let match: Run | undefined;
+	for (const run of runs) {
+		if (run.logs.some((log) => log.name === name)) {
+			if (match) {
+				return undefined;
+			}
+			match = run;
+		}
+	}
+	return match;
+}
+
 /** The date in a run folder's path, ex. `2027/2027-03-13/14-02-04`, in the computer's time zone */
 function folderDate(path: string): number | undefined {
 	const match = /(\d{4})-(\d{2})-(\d{2})(?:\/(\d{2})-(\d{2})-(\d{2}))?/u.exec(path);

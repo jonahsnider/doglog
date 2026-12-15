@@ -543,7 +543,7 @@ Members SHALL be able to copy a link to a run in Cloud from its menu. The link M
 
 ### Requirement: Link to a file or folder
 
-Members SHALL be able to copy a link to any folder or file in Files from its menu. The link MUST name its path relative to the root folder, ex. `https://doglog.studio/logs/2027/CAPH/Q18/stands.mp4`, without credentials. Opening a link to a log SHALL open its run like the runs table does, and a link to anything else SHALL show its folder in Files. Signed-out users MUST sign in first, and a link to something moved, deleted, or from another team MUST say it couldn't be opened.
+Members SHALL be able to copy file and folder links from menus in Files. The link MUST name its path relative to the root folder, ex. `https://doglog.studio/logs/2027/CAPH/Q18/stands.mp4`, without credentials. Opening a link to a log SHALL open only that log and offer the rest of its run in the source list, and a link to anything else SHALL show its folder in Files. Signed-out users MUST sign in first, and a link to something moved, deleted, or from another team MUST say it couldn't be opened.
 
 #### Scenario: Link to a video
 

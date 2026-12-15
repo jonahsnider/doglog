@@ -1,38 +1,38 @@
 // Opens a run's logs as sources, see the log-storage spec's open a run, missing files, and run details
 import { runMatchLabel } from '@/sync/format';
-import { useSelector } from '@tanstack/react-store';
-import { createAtom } from '@tanstack/store';
 import { writeFile } from '@tauri-apps/plugin-fs';
 import { createElement } from 'react';
 import { toastManager } from '@/components/toast';
 import { openLogPath } from '@/data/open-log';
 import { type LogSource, type Source, openPendingLog } from '@/data/source';
 import { type StorageClient, createStorage } from '@/storage/client';
-import { queueChanges } from '@/storage/cloud-runs';
+import { queueChanges, useCloudRuns } from '@/storage/cloud-runs';
 import { logDetails, summarizeLog } from '@/storage/run-details';
 import { DownloadedSize } from '@/storage/downloaded-size';
-import { openableLogs } from '@/storage/runs';
+import { cloudRuns, openableLogs, runForLog } from '@/storage/runs';
 import { teamStorageStore } from '@/storage/team-storage';
 import { type Run, type RunLog, defaultRunLogs } from '@/sync/runs';
 import { saveToSyncFolder } from '@/sync/sync';
 
-/** The run each log opened from a run is from, by log name, so the source list can offer the run's other logs */
-const openedRunsStore = createAtom<ReadonlyMap<string, Run>>(new Map());
-
 /** Each opened run's logs that aren't open, by the ID of the run's last log in `sources`, which they're shown below */
 export function useMoreRunLogs(sources: readonly Source[]): Map<string, { run: Run; logs: RunLog[] }> {
-	const openedRuns = useSelector(openedRunsStore);
+	const cloud = useCloudRuns();
 	const logSources = sources.filter((source): source is LogSource => source.type === 'log');
 	const open = new Set(logSources.map((source) => source.fileName));
-	const lastOfRun = new Map<Run, string>();
+	const infer = logSources.some((source) => !source.run);
+	const runs = infer && cloud ? cloudRuns(cloud, undefined) : [];
+	const lastOfRun = new Map<string | Run, { run: Run; id: string }>();
 	for (const source of logSources) {
-		const run = openedRuns.get(source.fileName);
+		const run = source.run ?? runForLog(runs, source.fileName);
 		if (run) {
-			lastOfRun.set(run, source.id);
+			lastOfRun.set(run.id ?? run, { run, id: source.id });
 		}
 	}
 	return new Map(
-		[...lastOfRun].map(([run, id]) => [id, { run, logs: openableLogs(run).filter((log) => !open.has(log.name)) }]),
+		[...lastOfRun.values()].map(({ run, id }) => [
+			id,
+			{ run, logs: openableLogs(run).filter((log) => !open.has(log.name)) },
+		]),
 	);
 }
 
@@ -132,7 +132,7 @@ async function downloadLogs(run: Run, downloads: readonly Download[], storage: S
 export async function openRun(run: Run, logs: readonly RunLog[] = defaultRunLogs(run)): Promise<void> {
 	const team = teamStorageStore.get();
 	const storage = team ? createStorage(team.connection) : undefined;
-	openedRunsStore.set((opened) => new Map([...opened, ...run.logs.map((log) => [log.name, run] as const)]));
+
 	const missing = logs.filter((log) => log.path === undefined && log.missing === true);
 	if (missing.length > 0) {
 		toastManager.add({
@@ -146,9 +146,9 @@ export async function openRun(run: Run, logs: readonly RunLog[] = defaultRunLogs
 	for (const log of logs) {
 		if (log.path !== undefined) {
 			// Adds the log before it's read
-			opening.push(openLogPath(log.path));
+			opening.push(openLogPath(log.path, undefined, run));
 		} else if (storage && log.stored !== undefined && log.missing !== true) {
-			const pending = openPendingLog(log.name);
+			const pending = openPendingLog(log.name, undefined, run);
 			if (pending) {
 				downloads.push({ log, pending });
 			}

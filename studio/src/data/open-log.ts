@@ -13,7 +13,7 @@ import {
 	removeRecentLogHandle,
 	supportsFileHandles,
 } from '@/data/recent-logs';
-import { openLog, openPendingLog } from '@/data/source';
+import { type LogSource, openLog, openPendingLog } from '@/data/source';
 import { handleFileDrops } from '@/desktop/file-drop';
 import { cloudSessionStore } from '@/cloud/session';
 import { embedded } from '@/embed/mode';
@@ -155,12 +155,16 @@ async function openTakenLog(): Promise<void> {
  * read, so it shows at once. Returns whether it was added, or was already open. `onError` gets why it couldn't be
  * opened, which is also shown in a toast.
  */
-export async function openLogPath(path: string, onError?: (message: string) => void): Promise<boolean> {
+export async function openLogPath(
+	path: string,
+	onError?: (message: string) => void,
+	run?: LogSource['run'],
+): Promise<boolean> {
 	if (!STUDIO_NATIVE) {
 		return false;
 	}
 	// Added before anything is awaited, so logs opened one after another keep their order
-	const pending = openPendingLog(path.split(/[/\\]/u).at(-1)!, onError);
+	const pending = openPendingLog(path.split(/[/\\]/u).at(-1)!, onError, run);
 	if (pending === undefined) {
 		return true;
 	}

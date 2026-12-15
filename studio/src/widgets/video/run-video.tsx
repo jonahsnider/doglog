@@ -6,6 +6,7 @@ import { useSource } from '@/data/source';
 import { queueChanges } from '@/storage/cloud-runs';
 import { youtubeId } from '@/storage/format';
 import { canReach } from '@/storage/listing';
+import { runForLog } from '@/storage/runs';
 import { useStorageUrl } from '@/storage/media';
 import { useTeamStorage } from '@/storage/team-storage';
 import type { Run, RunVideo as RunVideoFile } from '@/sync/runs';
@@ -27,9 +28,7 @@ const clipId = (video: RunVideoFile) => video.fileId ?? video.file ?? video.yout
 function useRunClip(camera: string, paneId: string): { run: Run | undefined; video: RunVideoFile | undefined } {
 	const runs = useRuns();
 	const source = useSource();
-	const fileName = source?.type === 'log' ? source.fileName : undefined;
-	const run =
-		fileName === undefined ? undefined : runs?.find((candidate) => candidate.logs.some((log) => log.name === fileName));
+	const run = source?.type === 'log' && runs ? runForLog(runs, source.fileName, source.run?.id) : undefined;
 	const clips =
 		run?.videos.filter(
 			(candidate) => candidate.missing !== true && candidate.camera.toLowerCase() === camera.toLowerCase(),

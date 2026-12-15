@@ -12,12 +12,15 @@ import { isRemoteSimulator } from '@/simulator/target';
 import { simulatorHost } from '@/robot-target';
 import { setTimeBase } from '@/timeline/timeline';
 import { keepViewWidth, showWholeSource } from '@/widgets/graph/view';
+import type { Run } from '@/sync/runs';
 
 export type LogSource = {
 	type: 'log';
 	/** Tells apart logs in the window */
 	id: string;
 	fileName: string;
+	/** Set when opened from a run, including local copies in the sync folder. */
+	run?: Run;
 	status: 'loading' | 'loaded';
 	/** Whether the in-progress load can be canceled by the user (ex. a network download) */
 	cancelable?: boolean;

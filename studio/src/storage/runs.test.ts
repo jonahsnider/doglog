@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
 import type { CloudRuns, ListedFile, ListedRun } from './cloud-runs.ts';
-import { cloudRuns, isUploaded, mergeRuns, missingFiles, recentRunLogs } from './runs.ts';
+import { cloudRuns, isUploaded, mergeRuns, missingFiles, runForLog, recentRunLogs } from './runs.ts';
 
 const q18 = 'WPILIB_20270313_231204_CAPH_Q18.wpilog';
 const q18Hoot = 'CAPH_Q18_rio_2027-03-13_23-12-04.hoot';
@@ -217,4 +217,22 @@ test('recent runs open local copies during an outage without adding unavailable 
 	expect(recentRunLogs(merged!, { reachable: false }).map((log) => log.name)).toEqual([q18]);
 	expect(recentRunLogs(merged!, { reachable: false, all: true }).map((log) => log.name)).toEqual([q18, q18Hoot]);
 	expect(recentRunLogs(match!, { reachable: false })).toEqual([]);
+});
+
+test('a standalone file identifies a run only when its name is unambiguous', () => {
+	const runs = cloudRuns(
+		cloud(
+			[run('a'), run('b')],
+			[
+				file('one', 'a', { kind: 'log', path: `a/${q18}` }),
+				file('two', 'b', { kind: 'log', path: `b/${q18}` }),
+				file('hoot', 'a', { kind: 'log', path: `a/${q18Hoot}` }),
+			],
+		),
+		undefined,
+	);
+	expect(runForLog(runs, q18)).toBeUndefined();
+	expect(runForLog(runs, q18, 'b')?.id).toBe('b');
+	expect(runForLog(runs, q18Hoot)?.logs.map((log) => log.name)).toContain(q18);
+	expect(runForLog(runs, q19)).toBeUndefined();
 });
