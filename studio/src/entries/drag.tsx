@@ -1,3 +1,4 @@
+import * as stylex from '@stylexjs/stylex';
 import type { PartEntry } from '@doglog/dashboards/three/robot-parts';
 import { type Draggable, PointerActivationConstraints } from '@dnd-kit/dom';
 import { KeyboardSensor, PointerSensor } from '@dnd-kit/react';
@@ -9,6 +10,10 @@ import { PaneInteractedContext } from '@/panes/pane-interaction';
 import type { EntryDrop } from '@doglog/dashboards/widgets/bindings';
 import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
 import { acceptsDrop, acceptsEntry } from '@doglog/dashboards/widgets/widget-definition';
+
+const styles = stylex.create({
+	grab: { cursor: 'grab' },
+});
 
 export type EntryDragItem = {
 	name: string;
@@ -151,6 +156,7 @@ export function useBindingDrag(
 		handleRef: (node: Element | null) => {
 			handle.current = node;
 		},
+		handleStyle: enabled && styles.grab,
 		// What dnd-kit adds once it's registered, so the handle can be reached and is announced the same way before then
 		handleProps: enabled ? ({ tabIndex: 0, role: 'button', 'aria-roledescription': 'draggable' } as const) : {},
 		registration: enabled && interacted && (

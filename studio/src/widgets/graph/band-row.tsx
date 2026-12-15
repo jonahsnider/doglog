@@ -27,7 +27,6 @@ const styles = stylex.create({
 	},
 	name: {
 		minWidth: 0,
-		cursor: 'grab',
 		overflow: 'hidden',
 		textOverflow: 'ellipsis',
 		whiteSpace: 'nowrap',
@@ -62,7 +61,7 @@ export function BandRow({
 	height: number;
 	insets: { left: number; right: number };
 }) {
-	const { ref, handleRef, handleProps, registration } = useBindingDrag(binding, { dropRole: 'bands' });
+	const { ref, handleRef, handleProps, handleStyle, registration } = useBindingDrag(binding, { dropRole: 'bands' });
 	return (
 		<>
 			<div
@@ -74,7 +73,7 @@ export function BandRow({
 			>
 				<div {...stylex.props(legendEntryMarker, styles.label)} data-graph-label>
 					{/* Dragged by the name, dragging the band pans. Numbers can be moved back to an axis from the context menu. */}
-					<span ref={handleRef} {...handleProps} {...stylex.props(styles.name)}>
+					<span ref={handleRef} {...handleProps} {...stylex.props(styles.name, handleStyle)}>
 						<EntryName name={binding.name} />
 					</span>
 					<RemoveEntry binding={binding} layout="band" />

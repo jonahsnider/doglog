@@ -28,7 +28,6 @@ const styles = stylex.create({
 		minWidth: `min(${shortest}px, 50%)`,
 		paddingBlock: spacingVars['--spacing-0-5'],
 		fontFamily: typographyVars['--font-family-code'],
-		cursor: 'grab',
 	}),
 	// Role labels have their own width limit. Let the name yield the remaining space to the controls.
 	withRole: { minWidth: 0 },
@@ -80,7 +79,7 @@ export function LegendEntry({
 	const { binding } = item;
 	const showRole = roles && binding.roleLabel !== undefined && item.robot === undefined;
 	const widget = use(WidgetBindingsContext);
-	const { ref, handleRef, handleProps, registration } = useBindingDrag(binding, {
+	const { ref, handleRef, handleProps, handleStyle, registration } = useBindingDrag(binding, {
 		orientation: vertical ? 'vertical' : 'horizontal',
 		dropRole,
 	});
@@ -101,7 +100,7 @@ export function LegendEntry({
 					distinctFrom={distinctFrom}
 					handleRef={handleRef}
 					handleProps={handleProps}
-					xstyle={[showRole && styles.withRole, binding.hidden && styles.secondary]}
+					xstyle={[handleStyle, showRole && styles.withRole, binding.hidden && styles.secondary]}
 				/>
 				{vertical && <span {...stylex.props(styles.spacer)} />}
 				{/* Robots pick their role with their robot */}

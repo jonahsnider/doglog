@@ -38,7 +38,6 @@ const styles = stylex.create({
 		whiteSpace: 'nowrap',
 		overflow: 'hidden',
 		textOverflow: 'ellipsis',
-		cursor: 'grab',
 		touchAction: 'none',
 	},
 	box: {
@@ -117,11 +116,11 @@ function Reading({ entry, source }: { entry: WidgetBinding['entry']; source: Wid
 export function ValueWidget({ bindings }: WidgetProps) {
 	const swipe = usePaneSidebarSwipe();
 	const binding = bindings[0]!;
-	const { ref, handleRef, handleProps, registration } = useBindingDrag(binding);
+	const { ref, handleRef, handleProps, handleStyle, registration } = useBindingDrag(binding);
 
 	return (
 		<div {...swipe} {...stylex.props(styles.list)} ref={ref} data-binding-id={binding.id}>
-			<div ref={handleRef} {...handleProps} {...stylex.props(styles.label)}>
+			<div ref={handleRef} {...handleProps} {...stylex.props(styles.label, handleStyle)}>
 				<EntryName name={binding.name} />
 			</div>
 			{registration}

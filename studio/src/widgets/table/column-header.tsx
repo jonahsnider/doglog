@@ -50,7 +50,6 @@ const styles = stylex.create({
 		textOverflow: 'ellipsis',
 		fontWeight: fontWeightVars['--font-weight-medium'],
 	},
-	grab: { cursor: 'grab' },
 	note: {
 		flexShrink: 0,
 		fontSize: textSizeVars['--font-size-sm'],
@@ -82,7 +81,7 @@ export function ColumnHeader({
 }) {
 	// Fields' columns are part of their entry's column, only the entry's own column can be dragged or dropped on
 	const own = column.depth === 0 && !column.extra;
-	const { ref, handleRef, handleProps, registration } = useBindingDrag(column.binding, {
+	const { ref, handleRef, handleProps, handleStyle, registration } = useBindingDrag(column.binding, {
 		orientation: 'horizontal',
 		disabled: !own,
 	});
@@ -121,11 +120,7 @@ export function ColumnHeader({
 					)}
 					{column.depth === 0 ? (
 						// Only the name starts a drag, not the expand button
-						<span
-							ref={own ? handleRef : undefined}
-							{...handleProps}
-							{...stylex.props(styles.label, own && styles.grab)}
-						>
+						<span ref={own ? handleRef : undefined} {...handleProps} {...stylex.props(styles.label, handleStyle)}>
 							<EntryName name={column.label} />
 						</span>
 					) : (
