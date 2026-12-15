@@ -65,6 +65,20 @@ test('messageLevel uses the prefixes WPILib prints', () => {
 
 const plain: SearchOptions = { caseSensitive: false, wholeWord: false, regex: false };
 
+test('styled prefixes and indentation use visible text, even after filtering', () => {
+	const merged = mergeMessages([
+		samplesOf(
+			[1, 'Ready\n\u001B[33mWarn\u001B[0ming at Drive.java\n\u001B[0m\n\u001B[31mError at Motor.java'],
+			[2, '\u001B[2m    at Drive.periodic()'],
+		),
+	]);
+	expect(merged.levels).toEqual(['info', 'warning', 'error']);
+	expect(merged.texts).toEqual(['Ready', 'Warning at Drive.java', 'Error at Motor.java\n    at Drive.periodic()']);
+	const filtered = filterMessages(merged, searchPattern('Warning', plain), 'warning');
+	expect(filtered.texts).toEqual(['Warning at Drive.java']);
+	expect(filtered.ansi.get(filtered.ids[0]!)).toBe('\u001B[33mWarn\u001B[0ming at Drive.java');
+});
+
 test('filterMessages ignores case by default', () => {
 	const merged = mergeMessages([samplesOf([10, 'CAN bus error'], [20, 'Loop overrun'], [30, 'can timeout'])]);
 

@@ -111,6 +111,21 @@ The console SHALL show each line of a sample as its own message, skipping blank 
 - **GIVEN** `console` has a sample `Error at Main.java:9: Unhandled exception` followed by a sample with indented `at ...` lines
 - **THEN** the console shows one message containing the error and its stack trace
 
+### Requirement: ANSI formatting
+
+The console SHALL render ANSI foreground and background colors, bold, dim, italic, underline and strikethrough. Resets SHALL restore the affected attributes to the row defaults. Each message SHALL start with its own defaults. Line grouping, level detection, search, highlighting and copying SHALL use visible text without formatting codes.
+
+#### Scenario: Styled warning
+
+- **GIVEN** a message starts with a bold "Warning" followed by a reset and " at Drive.java"
+- **THEN** the console marks the message as a warning and only "Warning" is bold
+- **AND** searching for "Warning at" matches across the reset
+
+#### Scenario: Missing reset
+
+- **GIVEN** a message ends in green text without a reset
+- **THEN** the following message starts in its default color
+
 ### Requirement: Message levels
 
 The console SHALL mark messages starting with `Error at ` or `Exception in thread ` as errors, messages starting with `Warning at ` or `CommandScheduler loop overrun` as warnings, and all other messages as info. These are the prefixes WPILib prints for `DriverStation.reportError()`, `DriverStation.reportWarning()`, uncaught exceptions, and command scheduler overruns. Errors and warnings SHALL be tinted with distinct colors.

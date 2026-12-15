@@ -12,16 +12,14 @@ import { colorVars, spacingVars, typeScaleVars, typographyVars } from '@astryxde
 import * as stylex from '@stylexjs/stylex';
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppContextMenu } from '@/components/app-context-menu';
-import { HighlightedText } from '@/components/highlighted-text';
 import { TooltipLabel } from '@/components/tooltip-label';
 import { useDataVersion, useTimeRange } from '@/data/data-store';
 import { formatTime, seek, stopFollowing, useCursorTime, useTimeline } from '@/timeline/timeline';
 import { ConsoleFilter } from '@/widgets/console/console-filter';
+import { MessageText } from '@/widgets/console/message-text';
 import {
-	type ConsoleMessages,
 	countAtOrBefore,
 	filterMessages,
-	matchRanges,
 	mergeMessages,
 	type MessageLevel,
 	messageLevels,
@@ -61,7 +59,7 @@ const searchToggles: readonly { option: keyof SearchOptions; label: string; icon
 	{ option: 'regex', label: 'Use regular expression', icon: <RegexIcon /> },
 ];
 
-const noMessages: ConsoleMessages = { ids: new Uint32Array(), times: new Float64Array(), texts: [], levels: [] };
+const noMessages = mergeMessages([]);
 
 export function Console({ bindings, paneId }: WidgetProps) {
 	const noData = useNoData(bindings);
@@ -267,10 +265,7 @@ export function Console({ bindings, paneId }: WidgetProps) {
 										{formatTime(messages.times[item.index]!, range?.start ?? 0)}
 									</span>
 									<span {...stylex.props(styles.text)}>
-										<HighlightedText
-											text={messages.texts[item.index]!}
-											ranges={pattern ? matchRanges(messages.texts[item.index]!, pattern) : undefined}
-										/>
+										<MessageText messages={messages} index={item.index} pattern={pattern} />
 									</span>
 								</div>
 							</AppContextMenu>

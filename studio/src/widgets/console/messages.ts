@@ -1,11 +1,15 @@
 import { formatValue } from '@/data/format-value';
 import type { Samples } from '@/data/samples';
 
+import { stripAnsi } from './ansi';
+
 export const messageLevels = ['info', 'warning', 'error'] as const;
 export type MessageLevel = (typeof messageLevels)[number];
 
 /** Console messages in time order, `times[i]` (µs) is the time of `texts[i]`, `levels[i]` is its level, and `ids[i]` is its index in the merged messages */
 export type ConsoleMessages = {
+	// Only styled messages need the original escape sequences, keyed by the merged id across filters.
+	readonly ansi: ReadonlyMap<number, string>;
 	readonly ids: Uint32Array;
 	readonly times: Float64Array;
 	readonly texts: readonly string[];
@@ -32,6 +36,7 @@ export function mergeMessages(sources: readonly Samples[]): ConsoleMessages {
 	const times: number[] = [];
 	const texts: string[] = [];
 	const levels: MessageLevel[] = [];
+	const ansi = new Map<number, string>();
 	const next = sources.map(() => 0);
 	const latest = sources.map(() => -1);
 
@@ -46,14 +51,22 @@ export function mergeMessages(sources: readonly Samples[]): ConsoleMessages {
 			}
 		}
 
-		for (const line of formatValue(sources[best]!.value(next[best]!)).split('\n')) {
+		for (const raw of formatValue(sources[best]!.value(next[best]!)).split('\n')) {
+			const line = stripAnsi(raw);
 			if (line.trim() === '') {
 				continue;
 			}
 			if (/^\s/u.test(line) && latest[best] !== -1) {
-				texts[latest[best]!] += `\n${line}`;
+				const id = latest[best]!;
+				if (raw !== line || ansi.has(id)) {
+					ansi.set(id, `${ansi.get(id) ?? texts[id]!}\n${raw}`);
+				}
+				texts[id] += `\n${line}`;
 			} else {
 				latest[best] = texts.length;
+				if (raw !== line) {
+					ansi.set(texts.length, raw);
+				}
 				times.push(time);
 				texts.push(line);
 				levels.push(messageLevel(line));
@@ -62,7 +75,7 @@ export function mergeMessages(sources: readonly Samples[]): ConsoleMessages {
 		next[best]!++;
 	}
 
-	return { ids: Uint32Array.from(texts.keys()), times: Float64Array.from(times), texts, levels };
+	return { ansi, ids: Uint32Array.from(texts.keys()), times: Float64Array.from(times), texts, levels };
 }
 
 export type SearchOptions = { readonly caseSensitive: boolean; readonly wholeWord: boolean; readonly regex: boolean };
@@ -99,7 +112,7 @@ export function filterMessages(
 		}
 	}
 
-	return { ids: Uint32Array.from(ids), times: Float64Array.from(times), texts, levels };
+	return { ansi: messages.ansi, ids: Uint32Array.from(ids), times: Float64Array.from(times), texts, levels };
 }
 
 /** Where `pattern` matches `text` as `[start, end, start, end, ...]`, skipping empty matches */

@@ -27,3 +27,8 @@
 		background-color: color-mix(in srgb, var(--color-accent) 20%, transparent);
 	}
 }
+
+/* A message's background may be the same color as the search highlight. */
+[data-ansi-background] > mark {
+	background-color: var(--color-background-body);
+}
