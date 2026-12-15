@@ -1,3 +1,10 @@
+import { useSelector } from '@tanstack/react-store';
+import { useConvexConnectionState } from 'convex/react';
+import { useEffect, useState } from 'react';
+import CloudOffIcon from 'lucide-react/icons/cloud-off';
+import CloudCheckIcon from 'lucide-react/icons/cloud-check';
+import { cloudAccountStore } from '@/cloud/session';
+import { useOnline } from '@/lib/use-online';
 import InfoIcon from 'lucide-react/icons/info';
 import { aboutDialogOpen } from '@/components/about-dialog-handle';
 import { embedded } from '@/embed/mode';
@@ -85,10 +92,7 @@ export function SidebarItems({
 							</SidebarMenuButton>
 						</SidebarMenuItem>
 						<SidebarMenuItem>
-							<SidebarMenuButton isActive={pathname === '/cloud'} href="/cloud" tooltip="Cloud">
-								<CloudIcon />
-								<span>Cloud</span>
-							</SidebarMenuButton>
+							<CloudButton active={pathname === '/cloud'} />
 						</SidebarMenuItem>
 					</SidebarMenu>
 				</SidebarGroup>
@@ -96,5 +100,47 @@ export function SidebarItems({
 			</SidebarContent>
 			<AppSidebarFooter expanded={expanded} closing={closing} onShow={onShow} />
 		</>
+	);
+}
+
+function CloudButton({ active }: { active: boolean }) {
+	const linked = useSelector(cloudAccountStore, (account) => account !== null);
+	return linked && !STUDIO_SYSTEMCORE ? <LinkedCloudButton active={active} /> : <CloudLink active={active} />;
+}
+
+function LinkedCloudButton({ active }: { active: boolean }) {
+	const { isWebSocketConnected, hasEverConnected } = useConvexConnectionState();
+	const online = useOnline();
+	const connected = online && isWebSocketConnected;
+	const [showStatus, setShowStatus] = useState(false);
+	useEffect(() => {
+		// Skip a normal startup and briefly confirm recovery after a visible outage.
+		const timer = setTimeout(() => setShowStatus(!connected), connected ? 3000 : 1000);
+		return () => clearTimeout(timer);
+	}, [connected]);
+	const connecting = hasEverConnected ? 'Reconnecting…' : 'Connecting…';
+	const status = connected ? 'Connected' : online ? connecting : 'Disconnected';
+	return <CloudLink active={active} status={status} showStatus={showStatus} />;
+}
+
+function CloudLink({ active, status, showStatus = false }: { active: boolean; status?: string; showStatus?: boolean }) {
+	const Icon = showStatus ? (status === 'Connected' ? CloudCheckIcon : CloudOffIcon) : CloudIcon;
+	const label = showStatus ? `Cloud, ${status}` : 'Cloud';
+	return (
+		<SidebarMenuButton
+			isActive={active}
+			href="/cloud"
+			tooltip={label}
+			aria-label={label}
+			data-cloud-status={showStatus ? status : undefined}
+		>
+			<Icon />
+			<span>Cloud</span>
+			{status !== undefined && (
+				<span key={status} role="status" aria-hidden={!showStatus} data-cloud-label="">
+					{status}
+				</span>
+			)}
+		</SidebarMenuButton>
 	);
 }

@@ -10,7 +10,8 @@ import * as stylex from '@stylexjs/stylex';
 import ClapperboardIcon from 'lucide-react/icons/clapperboard';
 import FileVideoIcon from 'lucide-react/icons/file-video';
 import TriangleAlertIcon from 'lucide-react/icons/triangle-exclamation-point';
-import { type ReactNode, useSyncExternalStore } from 'react';
+import type { ReactNode } from 'react';
+import { useOnline } from '@/lib/use-online';
 import { Button } from '@astryxdesign/core/Button';
 import { useSource } from '@/data/source';
 import { WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
@@ -109,21 +110,6 @@ export function Video({ options, setOption, paneId }: WidgetProps) {
 				</div>
 			)}
 		</div>
-	);
-}
-
-/** Whether the device is online, YouTube needs a connection */
-function useOnline(): boolean {
-	return useSyncExternalStore(
-		(onChange) => {
-			window.addEventListener('online', onChange);
-			window.addEventListener('offline', onChange);
-			return () => {
-				window.removeEventListener('online', onChange);
-				window.removeEventListener('offline', onChange);
-			};
-		},
-		() => navigator.onLine,
 	);
 }
 

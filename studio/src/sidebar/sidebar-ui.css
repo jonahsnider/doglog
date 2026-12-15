@@ -20,6 +20,31 @@
 	}
 }
 
+[data-sidebar='menu-button'][data-cloud-status] {
+	& > svg,
+	& > [role='status'] {
+		color: var(--color-text-warning);
+	}
+	&[data-cloud-status='Connected'] > :is(svg, [role='status']) {
+		color: var(--color-text-success);
+	}
+}
+
+[data-cloud-label] {
+	margin-inline-start: auto;
+	font-size: var(--text-supporting-size);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--color-text-success);
+	transition: opacity calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move);
+	&[aria-hidden='true'] {
+		opacity: 0;
+	}
+	@starting-style {
+		opacity: 0;
+	}
+}
+
 /* The rail only shows the icons, centered in squares */
 :is([data-collapsible='icon'], [data-whats-new-icon]) [data-sidebar='menu-button'] {
 	justify-content: flex-start;

@@ -17,6 +17,13 @@ Cloud accounts SHALL belong to individuals and work in the web and desktop apps.
 - **WHEN** a signed-out user opens Studio
 - **THEN** they can use local dashboards and robot-only sharing without signing in
 
+#### Scenario: Cloud loses its connection
+
+- **GIVEN** a user has a linked Cloud account
+- **WHEN** the connection stays down beyond a brief startup or network interruption
+- **THEN** the sidebar's Cloud link shows whether Studio is offline or attempting to connect
+- **AND** when the connection returns, the link briefly confirms it before returning to its usual appearance
+
 ### Requirement: Cloud sign-in methods
 
 Studio SHALL offer Sign in with Apple, Sign in with Google, and passkey sign-in. A user MUST be able to create and use an account with only a passkey, without a username or an Apple, Google, school, or team-managed account. DogLog MUST NOT ask for, store, or reset account passwords.
