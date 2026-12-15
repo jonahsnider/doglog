@@ -18,7 +18,7 @@ const styles = stylex.create({
 	},
 	colors: {
 		display: 'grid',
-		gridTemplateColumns: 'repeat(5, auto)',
+		gridTemplateColumns: 'repeat(3, auto)',
 		gap: spacingVars['--spacing-0-5'],
 	},
 	choice: {

@@ -524,8 +524,8 @@
 																"color": {
 																	"type": "integer",
 																	"minimum": 0,
-																	"maximum": 4,
-																	"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+																	"maximum": 8,
+																	"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 																},
 																"hidden": {
 																	"type": "boolean",
@@ -699,8 +699,8 @@
 																"color": {
 																	"type": "integer",
 																	"minimum": 0,
-																	"maximum": 4,
-																	"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+																	"maximum": 8,
+																	"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 																},
 																"hidden": {
 																	"type": "boolean",
@@ -812,8 +812,8 @@
 																"color": {
 																	"type": "integer",
 																	"minimum": 0,
-																	"maximum": 4,
-																	"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+																	"maximum": 8,
+																	"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 																},
 																"hidden": {
 																	"type": "boolean",
@@ -883,8 +883,8 @@
 																"color": {
 																	"type": "integer",
 																	"minimum": 0,
-																	"maximum": 4,
-																	"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+																	"maximum": 8,
+																	"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 																},
 																"hidden": {
 																	"type": "boolean",
@@ -936,8 +936,8 @@
 																"color": {
 																	"type": "integer",
 																	"minimum": 0,
-																	"maximum": 4,
-																	"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+																	"maximum": 8,
+																	"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 																},
 																"hidden": {
 																	"type": "boolean",
@@ -978,8 +978,8 @@
 																"color": {
 																	"type": "integer",
 																	"minimum": 0,
-																	"maximum": 4,
-																	"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+																	"maximum": 8,
+																	"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 																},
 																"hidden": {
 																	"type": "boolean",
@@ -1020,8 +1020,8 @@
 																"color": {
 																	"type": "integer",
 																	"minimum": 0,
-																	"maximum": 4,
-																	"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+																	"maximum": 8,
+																	"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 																},
 																"hidden": {
 																	"type": "boolean",
@@ -1062,8 +1062,8 @@
 																"color": {
 																	"type": "integer",
 																	"minimum": 0,
-																	"maximum": 4,
-																	"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+																	"maximum": 8,
+																	"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 																},
 																"hidden": {
 																	"type": "boolean",
@@ -1345,8 +1345,8 @@
 																"color": {
 																	"type": "integer",
 																	"minimum": 0,
-																	"maximum": 4,
-																	"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+																	"maximum": 8,
+																	"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 																},
 																"hidden": {
 																	"type": "boolean",
@@ -2328,8 +2328,8 @@
 												"color": {
 													"type": "integer",
 													"minimum": 0,
-													"maximum": 4,
-													"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+													"maximum": 8,
+													"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 												},
 												"hidden": {
 													"type": "boolean",
@@ -2503,8 +2503,8 @@
 												"color": {
 													"type": "integer",
 													"minimum": 0,
-													"maximum": 4,
-													"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+													"maximum": 8,
+													"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 												},
 												"hidden": {
 													"type": "boolean",
@@ -2616,8 +2616,8 @@
 												"color": {
 													"type": "integer",
 													"minimum": 0,
-													"maximum": 4,
-													"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+													"maximum": 8,
+													"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 												},
 												"hidden": {
 													"type": "boolean",
@@ -2687,8 +2687,8 @@
 												"color": {
 													"type": "integer",
 													"minimum": 0,
-													"maximum": 4,
-													"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+													"maximum": 8,
+													"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 												},
 												"hidden": {
 													"type": "boolean",
@@ -2740,8 +2740,8 @@
 												"color": {
 													"type": "integer",
 													"minimum": 0,
-													"maximum": 4,
-													"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+													"maximum": 8,
+													"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 												},
 												"hidden": {
 													"type": "boolean",
@@ -2782,8 +2782,8 @@
 												"color": {
 													"type": "integer",
 													"minimum": 0,
-													"maximum": 4,
-													"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+													"maximum": 8,
+													"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 												},
 												"hidden": {
 													"type": "boolean",
@@ -2824,8 +2824,8 @@
 												"color": {
 													"type": "integer",
 													"minimum": 0,
-													"maximum": 4,
-													"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+													"maximum": 8,
+													"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 												},
 												"hidden": {
 													"type": "boolean",
@@ -2866,8 +2866,8 @@
 												"color": {
 													"type": "integer",
 													"minimum": 0,
-													"maximum": 4,
-													"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+													"maximum": 8,
+													"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 												},
 												"hidden": {
 													"type": "boolean",
@@ -3149,8 +3149,8 @@
 												"color": {
 													"type": "integer",
 													"minimum": 0,
-													"maximum": 4,
-													"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+													"maximum": 8,
+													"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 												},
 												"hidden": {
 													"type": "boolean",
@@ -4642,8 +4642,8 @@
 								"color": {
 									"type": "integer",
 									"minimum": 0,
-									"maximum": 4,
-									"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+									"maximum": 8,
+									"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 								},
 								"hidden": {
 									"type": "boolean",
@@ -4886,13 +4886,13 @@
 						"type": "string"
 					},
 					"color": {
-						"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one. `null` lets the widget pick again.",
+						"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one. `null` lets the widget pick again.",
 						"anyOf": [
 							{
 								"type": "integer",
 								"minimum": 0,
-								"maximum": 4,
-								"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+								"maximum": 8,
+								"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
 							},
 							{
 								"type": "null"

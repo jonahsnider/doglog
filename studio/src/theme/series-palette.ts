@@ -25,32 +25,36 @@ export const categoricalColors = [
 export const dataColor = (name: string, dark: boolean) =>
 	dataColors[dark ? 'dark' : 'light'][`--color-data-${name}`]!.toLowerCase();
 
-/**
- * Astryx's categorical order, leaving out colors under 3:1 against light or dark panes (purple, cyan, and brown) and red,
- * which reads as an error
- */
-const defaultSeries = ['blue', 'orange', 'green', 'pink', 'teal'] as const;
+// Keep the original five slots stable for saved bindings. Purple needs a lighter shade on dark panes.
+function defaultSeries(dark: boolean) {
+	const purple = dataColor('categorical-purple', dark);
+	return [
+		...['blue', 'orange', 'green', 'pink', 'teal'].map((name) => dataColor(`categorical-${name}`, dark)),
+		dark ? shade(purple, 70) : purple,
+		shade('#d6b200', dark ? 80 : 50),
+		shade('#858585', dark ? 80 : 15),
+		dataColor('categorical-red', dark),
+	];
+}
 
 // Fixed light and dark palettes checked under color vision simulation.
 // Don't harmonize them with the theme: it could bring two colors closer together again.
 export const seriesPaletteColors = {
 	default: {
-		light: defaultSeries.map((name) => dataColor(`categorical-${name}`, false)),
-		dark: defaultSeries.map((name) => dataColor(`categorical-${name}`, true)),
+		light: defaultSeries(false),
+		dark: defaultSeries(true),
 	},
 	protan: {
-		light: ['#a124ff', '#2d4d00', '#778a00', '#6d1e84', '#9e6894'],
-		dark: ['#b055ff', '#8de200', '#798c00', '#fee2ff', '#ce93c2'],
+		light: ['#2f86ff', '#8b9c00', '#040062', '#032800', '#c73f68', '#4300ec', '#bb4900', '#00000c', '#7d978a'],
+		dark: ['#b306fa', '#ffff00', '#6ffbfe', '#b8663d', '#f54078', '#00b2ff', '#28b30b', '#faffd7', '#5eae99'],
 	},
-	// Chrome's deuteranopia emulation reduces these to two blues, two golden browns, and a neutral.
-	// Give each same-hue pair a light and a dark member; the neutral stays out of both groups.
 	deutan: {
-		light: ['#692d00', '#4b78ff', '#b46900', '#0f0f0f', '#0000a5'],
-		dark: ['#4b871e', '#0fd2ff', '#ffb400', '#f0f0f0', '#0078f0'],
+		light: ['#c77c02', '#0100fb', '#514942', '#000046', '#a879ff', '#a72000', '#ba1389', '#000000', '#93938b'],
+		dark: ['#ffff00', '#0064ff', '#6d7556', '#ffffff', '#05d0ff', '#f03d00', '#088482', '#ddbe95', '#cc96ad'],
 	},
 	tritan: {
-		light: ['#e82cae', '#00961b', '#8f000d', '#00510a', '#8f00eb'],
-		dark: ['#ffe4ef', '#00991c', '#f53c39', '#3dea45', '#c98bff'],
+		light: ['#ff0100', '#0097c4', '#620001', '#001600', '#96909d', '#f22ffa', '#066000', '#0000ff', '#2e0146'],
+		dark: ['#e30000', '#0c8238', '#ffc8f7', '#dafd28', '#9735ff', '#ff50d4', '#6affff', '#a097ff', '#949500'],
 	},
 } satisfies Record<VisualizationPalette, Record<'light' | 'dark', readonly string[]>>;
 

@@ -40,4 +40,4 @@ export const visualizationPalettes = ['default', 'protan', 'deutan', 'tritan'] a
 export type VisualizationPalette = (typeof visualizationPalettes)[number];
 
 /** Number of colors in each series palette */
-export const chartCount = 5;
+export const chartCount = 9;

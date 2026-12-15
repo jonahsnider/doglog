@@ -266,7 +266,7 @@ Settings SHALL offer a "High contrast" switch, off by default. It MUST explain t
 
 ### Requirement: Visualization colors setting
 
-Settings SHALL let users choose Default, Red–green (protan), Red–green (deutan), or Blue–yellow (tritan) for widget series colors, defaulting to Default. The selected value and each option SHALL show the palette's five series colors for the current appearance, in series order.
+Settings SHALL let users choose Default, Red–green (protan), Red–green (deutan), or Blue–yellow (tritan) for widget series colors, defaulting to Default. The selected value and each option SHALL show the palette's nine series colors for the current appearance, in series order.
 
 #### Scenario: Change visualization colors
 

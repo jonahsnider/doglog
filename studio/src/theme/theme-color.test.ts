@@ -1,7 +1,21 @@
 // oxlint-disable landmines/no-test-doubles -- Tests run without a DOM, so they provide the browser globals themselves
-import { modeOklch, useMode as registerMode } from 'culori/fn';
+import {
+	differenceCiede2000,
+	filterDeficiencyDeuter,
+	filterDeficiencyProt,
+	filterDeficiencyTrit,
+	formatHex,
+	lab65,
+	lrgb,
+	oklch,
+} from 'culori';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
-import { themePresets, visualizationPalettes } from '@doglog/dashboards/theme/choices';
+import {
+	chartCount,
+	themePresets,
+	type VisualizationPalette,
+	visualizationPalettes,
+} from '@doglog/dashboards/theme/choices';
 import { seriesOutline, seriesPaletteColors, seriesPaletteVariables } from './series-palette.ts';
 import {
 	applyThemeColor,
@@ -34,9 +48,7 @@ function contrastRatio(a: string, b: string): number {
 }
 
 /** CIE L* of a `#rrggbb` color */
-const lstar = (color: string) => 116 * Math.cbrt(luminance(color)) - 16;
-
-const oklch = registerMode(modeOklch);
+const lstar = (color: string) => lab65(color)!.l;
 
 const inputs = (themeColor: string, teamColors: TeamColors | null = null): PresetInputs => ({ themeColor, teamColors });
 
@@ -170,17 +182,42 @@ test('high contrast applies when the system asks for more contrast, and always w
 	expect(style.textContent).not.toContain('prefers-contrast');
 });
 
+const simulations = {
+	protan: filterDeficiencyProt(),
+	deutan: filterDeficiencyDeuter(),
+	tritan: filterDeficiencyTrit(),
+};
+
+function simulate(palette: VisualizationPalette, color: string) {
+	if (palette === 'default') {
+		return color;
+	}
+	// The Machado matrices operate on linear channels, but the filters expect RGB inputs.
+	const linear = simulations[palette]({ ...lrgb(color)!, mode: 'rgb' });
+	return formatHex({ ...linear, mode: 'lrgb' });
+}
+
+const difference = differenceCiede2000();
+
 test.each(
 	visualizationPalettes.flatMap((palette) =>
 		(['light', 'dark'] as const).map((mode) => [palette, mode, mode === 'dark'] as const),
 	),
 )('%s %s series are distinct, stand out from every preset, and have outlines a step away', (palette, mode, dark) => {
 	const colors = seriesPaletteColors[palette][mode];
-	expect(new Set(colors).size).toBe(5);
+	expect(colors).toHaveLength(chartCount);
+	const perceived = colors.map((color) => simulate(palette, color));
+	for (const [index, color] of perceived.entries()) {
+		for (const other of perceived.slice(0, index)) {
+			expect(difference(color, other), `${color} and ${other}`).toBeGreaterThanOrEqual(20);
+		}
+	}
 	for (const preset of themePresets) {
 		const surface = themeColors(inputs(defaultThemeColor), dark, false, preset).tokens['--color-background-surface']!;
-		for (const color of colors) {
+		const background = simulate(palette, surface);
+		for (const [index, color] of colors.entries()) {
 			expect(contrastRatio(color, surface)).toBeGreaterThanOrEqual(3);
+			expect(contrastRatio(perceived[index]!, background)).toBeGreaterThanOrEqual(3);
 		}
 	}
 	for (const color of colors) {
@@ -193,5 +230,5 @@ test.each(
 });
 
 test.each([false, true])('deutan includes a neutral series color instead of another hue (dark: %s)', (dark) => {
-	expect(seriesPaletteVariables('deutan', dark)).toMatch(/--series-[1-5]:#([\da-f]{2})\1\1;/u);
+	expect(seriesPaletteVariables('deutan', dark)).toMatch(/--series-\d+:#([\da-f]{2})\1\1;/u);
 });

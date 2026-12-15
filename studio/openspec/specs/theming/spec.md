@@ -155,12 +155,12 @@ The theme SHALL provide success, info, warning, and error status colors, each wi
 
 ### Requirement: Series colors
 
-The theme SHALL provide 5 distinguishable series colors in light and dark, each with a darker outline from its own ramp (lighter for fills near black). Default MUST use Astryx's categorical data colors in their order, leaving out colors under 3:1 against light or dark panes and red, which reads as an error. Protan, deutan, and tritan MUST use fixed light and dark palettes checked under the corresponding color vision simulation. They MUST NOT change logged colors or the game field.
+Both modes SHALL provide 9 series colors with darker outlines from the same ramp (lighter near black). Default MUST use blue, orange, green, pink, teal, purple, gold, gray, and red in that order. Each MUST contrast at least 3:1 with the pane. Protan, deutan, and tritan MUST use fixed light and dark palettes with pairwise CIEDE2000 differences of at least 20 under the matching full deficiency simulation. They MUST NOT change logged colors or the game field.
 
-#### Scenario: Five entries in light theme
+#### Scenario: Nine entries in light theme
 
 - **GIVEN** the light theme is active
-- **WHEN** a widget colors 5 entries
+- **WHEN** a widget colors 9 entries
 - **THEN** each entry has a visibly different color
 
 #### Scenario: Series colors in any preset

@@ -213,7 +213,7 @@ export function VisualizationPaletteSetting() {
 			}
 			renderOption={(option) => <PaletteOption value={option.value} />}
 			renderValue={(option) => <PaletteOption value={option.value} />}
-			width={288}
+			width={320}
 		/>
 	);
 }
@@ -235,7 +235,7 @@ function PaletteSwatches({ palette }: { palette: VisualizationPalette }) {
 	);
 
 	return (
-		<HStack gap={1} aria-hidden="true">
+		<HStack gap={0.5} aria-hidden="true">
 			{colors.map((color) => (
 				<span key={color} {...stylex.props(styles.paletteSwatch, styles.fill(color))} />
 			))}
