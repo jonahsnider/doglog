@@ -136,3 +136,21 @@ test('findEntry finds NetworkTables topics with or without the prefix logs recor
 	expect(findEntry(new Map([['/NT:Other/Value', 'other']]), '/Other/Value')).toBeUndefined();
 	expect(findEntry(recorded, '/Arm/Angle')).toBeUndefined();
 });
+
+test('dashboard bindings follow live and recorded paths without combining distinct entries', () => {
+	const recorded = '/RealOutputs/Drive/Pose/x';
+	const live = `/AdvantageKit${recorded}`;
+	const topics = new Map([[`/NT:${live}`, 1]]);
+	expect(findEntry(topics, recorded)).toBe(1);
+	topics.set(live, 2);
+	expect(findEntry(topics, recorded)).toBe(2);
+	topics.set(recorded, 3);
+	expect(findEntry(topics, recorded)).toBe(3);
+	expect(findEntry(topics, live)).toBe(2);
+	expect(findEntry(topics, `/NT:${live}`)).toBe(1);
+
+	const log = new Map([[recorded, 3]]);
+	expect(findEntry(log, live)).toBe(3);
+	expect(findEntry(log, `/NT:${live}`)).toBe(3);
+	expect(findEntry(log, `/AdvantageKitOther${recorded}`)).toBeUndefined();
+});

@@ -990,6 +990,17 @@ Logs that record NetworkTables keep its topics under `/NT:`, ex. `/NT:/FMSInfo/E
 - **THEN** the entry browser lists both
 - **AND** a widget bound to `/Robot/Pose` shows the directly logged entry
 
+### Requirement: Live tables recorded at the log root
+
+When neither the exact entry nor its NetworkTables counterpart exists, Studio SHALL resolve dashboard bindings with or without the leading `/AdvantageKit/` table, including topics recorded under `/NT:`. Studio MUST preserve the saved binding and list only the source's own entries.
+
+#### Scenario: Switching between a live table and a recorded log
+
+- **GIVEN** a robot publishes `/AdvantageKit/RealOutputs/Speed` and logs `/RealOutputs/Speed`
+- **THEN** a widget bound live shows the recorded speed when the log opens
+- **AND** a widget bound in the log shows the live speed when the robot connects
+- **AND** if both paths exist, each widget shows its exact entry
+
 ### Requirement: Studio's own topics
 
 Entries under `/DogLogStudio/`, which Studio uses to share dashboards and record live sessions, SHALL NOT be shown, whether they come from a live NT4 server or from a log that recorded NetworkTables (ex. `NT:/DogLogStudio/`).

@@ -1,7 +1,7 @@
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { type Dashboard, getDashboard, getDashboards, subscribeDashboards } from '@/dashboards/dashboards';
 import { withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
-import { isStudioEntry, systemcorePrefix } from '@/data/samples';
+import { alternateEntryName, isStudioEntry, systemcorePrefix } from '@/data/samples';
 import type { NtClient } from '@/nt/client';
 import { panes } from '@doglog/dashboards/panes/layout';
 import { settingsStore } from '@/settings';
@@ -76,10 +76,10 @@ export function prioritizeLiveTopics(nt: NtClient, prefix = '') {
 					topics.add(`${name}/warnings`);
 				}
 			}
-			for (const name of boundEntryNames()) {
+			function addTopic(name: string): boolean {
 				if (groups.get(name) === 'Mechanism2d' && !announced.has(name)) {
 					prefixes.add(`${name}/`);
-					continue;
+					return true;
 				}
 				// Generated struct fields and array elements get their samples from a real NT topic.
 				let root = name;
@@ -87,7 +87,16 @@ export function prioritizeLiveTopics(nt: NtClient, prefix = '') {
 					root = root.slice(0, root.lastIndexOf('/'));
 				}
 				const kind = getEntryKind(announced.get(root) ?? '');
-				topics.add(kind === 'struct' || kind.endsWith('[]') ? root : name);
+				if (!announced.has(name) && kind !== 'struct' && !kind.endsWith('[]')) {
+					return false;
+				}
+				topics.add(root);
+				return true;
+			}
+			for (const name of boundEntryNames()) {
+				if (!addTopic(name) && !addTopic(alternateEntryName(name))) {
+					topics.add(name);
+				}
 			}
 			nt.setLivePriority({ topics: toServer(topics), prefixes: toServer(prefixes) });
 		});

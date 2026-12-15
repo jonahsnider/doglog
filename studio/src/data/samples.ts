@@ -61,13 +61,24 @@ export function isStudioEntry(name: string): boolean {
 	return withoutNtPrefix(name).startsWith(studioTopicPrefix);
 }
 
-/**
- * The entry named `name`, or the same NetworkTables topic under its other name when there isn't one, so
- * `/FMSInfo/EventName` finds `/NT:/FMSInfo/EventName` in a log that recorded NetworkTables and the other way around
- */
+const advantageKitPrefix = '/AdvantageKit';
+
+/** Switch between the live table and the root of a recorded log, after removing any /NT: prefix. */
+export function alternateEntryName(name: string): string {
+	return name.startsWith(`${advantageKitPrefix}/`)
+		? name.slice(advantageKitPrefix.length)
+		: `${advantageKitPrefix}${name}`;
+}
+
+/** Prefer an exact match, then the same NetworkTables topic, then its other live or recorded path. */
 export function findEntry<T>(entries: ReadonlyMap<string, T>, name: string): T | undefined {
 	const bare = withoutNtPrefix(name);
-	return entries.get(name) ?? entries.get(bare === name ? `${ntLogPrefix}${name}` : bare);
+	const match = entries.get(name) ?? entries.get(bare === name ? `${ntLogPrefix}${name}` : bare);
+	if (match !== undefined) {
+		return match;
+	}
+	const alternate = alternateEntryName(bare);
+	return entries.get(alternate) ?? entries.get(`${ntLogPrefix}${alternate}`);
 }
 
 /** Entry names always start with `/`, matching how WPILOG and NT4 names are usually written */
