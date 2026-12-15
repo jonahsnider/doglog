@@ -42,8 +42,8 @@ Ideally, most changes can be validated through the web app.
 1. Check if a dev server is already running at `https://doglog.studio.localhost` or `http://localhost:5173`
 2. If not, start one with `pnpm dev` in the `studio` directory
 3. Open a log by adding `?log=<url>` to the page URL, ex. `?log=/@fs/<absolute path to a .wpilog in this repository>`, since the file picker can't be automated (dev server only, errors are logged to the console)
-4. Interact with the dev server using built-in browser tools
-   - If built-in browser tools are broken or unavailable, use `agent-browser --session yourfeature` as a fallback
+4. Interact with the dev server using built-in browser tools (ex. Codex browser use)
+   - If built-in browser tools are broken, use is available as a last-resort fallback `agent-browser --session yourfeature`
    - Safari WebDriver MCP is available for WebKit specific testing
    - `playwright-cli -s=yourfeature` is also an option
 
