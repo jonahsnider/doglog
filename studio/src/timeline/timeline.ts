@@ -204,13 +204,10 @@ export function useTimeline(): Timeline {
 	return useSelector(store);
 }
 
-/**
- * Like `useTimeline()`, but keeps the last placed cursor once the timeline starts over without one, which only happens
- * while the timeline bar animates out after its source closes
- */
-export function useTimelineBarState(): Timeline {
+/** Keep the last displayed controls during exit, even before a live source has its first timestamp. */
+export function useTimelineBarState(present: boolean): Timeline {
 	return useSelector(store, undefined, {
-		compare: (shown, next) => shown.time !== undefined && next.time === undefined,
+		compare: (shown, next) => !present || shown === next,
 	});
 }
 
