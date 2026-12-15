@@ -233,7 +233,7 @@ function GraphWindow({ close }: { close: () => void }) {
 	if (!view) {
 		return null;
 	}
-	const label = following ? 'Time window · Latest samples' : 'Time window · Around cursor';
+	const label = following ? 'Time window for latest samples' : 'Time window around cursor';
 	const seconds = (view.end - view.start) / 1_000_000;
 	return (
 		<ChoiceField label={label}>

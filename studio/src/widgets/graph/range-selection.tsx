@@ -118,7 +118,7 @@ export function RangeSelection({
 				<div {...stylex.props(styles.duration)}>
 					{' '}
 					{formatDuration(selection.end - selection.start)}
-					{loops !== undefined && ` · ${loops}`}
+					{loops !== undefined && `\u2003${loops}`}
 				</div>
 				<div {...stylex.props(styles.changes)}>
 					{plotted.map((binding, index) =>

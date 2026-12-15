@@ -219,7 +219,11 @@ private struct StudioWindow: View {
             Label {
               VStack(alignment: .leading) {
                 Text("Elimination 2")
-                Text("November 9, 2025 · Full match").foregroundStyle(.secondary).font(.subheadline)
+                HStack {
+                  Text("November 9, 2025")
+                  Text("Full match")
+                }
+                .foregroundStyle(.secondary).font(.subheadline)
               }
             } icon: {
               Image(systemName: "flag.checkered")

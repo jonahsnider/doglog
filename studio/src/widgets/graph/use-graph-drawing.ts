@@ -148,7 +148,7 @@ export function useGraphDrawing(
 					`clamp(${inset - center}px, -50%, calc(${width - inset - center}px - 100%))`,
 				);
 				const loops = loopsAcross(visibleEntries, { start: Math.min(cursor, hover!), end: Math.max(cursor, hover!) });
-				ruler.firstElementChild!.textContent = `${delta < 0 ? '−' : '+'}${formatDuration(Math.abs(delta))}${loops === undefined ? '' : ` · ${loops}`}`;
+				ruler.firstElementChild!.textContent = `${delta < 0 ? '−' : '+'}${formatDuration(Math.abs(delta))}${loops === undefined ? '' : `\u2003${loops}`}`;
 			}
 
 			const dotsElement = elements.hoverDots.current;

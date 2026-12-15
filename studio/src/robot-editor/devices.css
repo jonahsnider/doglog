@@ -24,6 +24,8 @@
 	font-size: var(--text-supporting-size);
 }
 .device-count {
+	display: flex;
+	gap: var(--spacing-2);
 	margin-inline-end: auto;
 }
 .device-footer {

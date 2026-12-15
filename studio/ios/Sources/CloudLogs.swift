@@ -116,11 +116,16 @@ struct CloudLogs: View {
       Duration.seconds($0).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
     }
     let files = run.logs.count > 1 ? "\(run.logs.count) logs" : run.logs.first.map(size)
-    let details = [run.match == nil ? nil : run.time, duration, files].compactMap { $0 }.joined(separator: " · ")
+
     return Label {
       VStack(alignment: .leading, spacing: 3) {
         Text(run.title).font(.body.weight(.medium)).lineLimit(2)
-        Text(details).font(.subheadline).foregroundStyle(.secondary)
+        HStack {
+          if run.match != nil, let time = run.time { Text(time) }
+          if let duration { Text(duration) }
+          if let files { Text(files) }
+        }
+        .font(.subheadline).foregroundStyle(.secondary)
       }
     } icon: {
       Image(systemName: run.symbol).foregroundStyle(.tint)

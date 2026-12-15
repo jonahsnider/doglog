@@ -131,7 +131,10 @@ export function RobotLogs() {
 				<HStack gap={3} wrap="wrap">
 					{data?.volumes.map((v) => (
 						<Text key={v.name} type="supporting" color="secondary">
-							{v.name} · {formatSize(v.free)} free
+							<Text type="inherit" weight="medium">
+								{v.name}
+							</Text>{' '}
+							has {formatSize(v.free)} free
 						</Text>
 					))}
 				</HStack>
@@ -151,7 +154,7 @@ export function RobotLogs() {
 							menu: (run) =>
 								run.logs.length === 1
 									? actions(run.logs[0]!)
-									: run.logs.map((log) => ({ label: `${log.name} · ${file(log).volume}`, items: actions(log) })),
+									: run.logs.map((log) => ({ label: `${log.name} on ${file(log).volume}`, items: actions(log) })),
 							bulk: (selected, clear) => {
 								const files = selected.flatMap((run) => run.logs.map((log) => file(log)));
 								if (paused || files.length === 0 || files.some((item) => item.recent)) {

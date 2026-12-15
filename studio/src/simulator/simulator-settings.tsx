@@ -158,11 +158,10 @@ function ControllerRow({
 		<ListItem
 			startContent={<Icon icon={ControllerIcon} size="md" />}
 			label={`Port ${controller.port}`}
-			// A fragment wraps on narrow screens, where a string description is cut off
 			description={
 				<>
 					{name}
-					{!pluggedIn && ' · Disconnected'}
+					{!pluggedIn && ' (disconnected)'}
 				</>
 			}
 			endContent={

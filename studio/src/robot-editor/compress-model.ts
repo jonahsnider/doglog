@@ -80,7 +80,7 @@ export async function compressRobotModel(project: RobotProject, file: string): P
 			toastManager.update(toast, {
 				type: 'success',
 				title: 'Replaced the model with a compressed copy',
-				description: `${filename} · ${formatSize(originalSize)} → ${formatSize(bytes.byteLength)}`,
+				description: `${filename} shrank from ${formatSize(originalSize)} to ${formatSize(bytes.byteLength)}`,
 			});
 			return true;
 		}
@@ -103,7 +103,7 @@ export async function compressRobotModel(project: RobotProject, file: string): P
 		toastManager.update(toast, {
 			type: 'success',
 			title: STUDIO_DESKTOP ? 'Compressed model saved' : 'Model download started',
-			description: `${outputName} · ${formatSize(originalSize)} → ${formatSize(bytes.byteLength)}`,
+			description: `${outputName} shrank from ${formatSize(originalSize)} to ${formatSize(bytes.byteLength)}`,
 		});
 		return STUDIO_DESKTOP;
 	} catch (error) {

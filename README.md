@@ -4,10 +4,10 @@
 
 Log data from your robot with DogLog and review it in DogLog Studio. [Team 581](https://github.com/team581) builds both tools for FRC teams. You can use either one independently.
 
-| Tool              | What it does                                                                                           | Get started                                                                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| **DogLog**        | Record sensor readings, setpoints, and robot state from Java using WPILib Telemetry and NetworkTables. | [Install the library](https://doglog.dev/getting-started/installation) · [Javadoc](https://javadoc.doglog.dev) |
-| **DogLog Studio** | Review match logs, graph live data, tune mechanisms, and share dashboards with your team.              | [Open Studio](https://doglog.studio) · [Desktop downloads](https://doglog.dev/#studio)                         |
+| Tool              | What it does                                                                                           | Get started                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| **DogLog**        | Record sensor readings, setpoints, and robot state from Java using WPILib Telemetry and NetworkTables. | [Install the library](https://doglog.dev/getting-started/installation)<br>[Javadoc](https://javadoc.doglog.dev) |
+| **DogLog Studio** | Review match logs, graph live data, tune mechanisms, and share dashboards with your team.              | [Open Studio](https://doglog.studio)<br>[Desktop downloads](https://doglog.dev/#studio)                         |
 
 ## DogLog for robot code
 

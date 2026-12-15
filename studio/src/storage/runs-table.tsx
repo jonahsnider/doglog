@@ -526,11 +526,11 @@ function useRunSelection(shown: RunItem[], rows: RunItem[], robot?: RobotActions
 }
 
 function groupByDay(shown: RunItem[], collapsed: ReadonlySet<string>) {
-	// Each day starts with a divider naming its events, ex. `Saturday, March 13 · CAPH`
+	// Each day starts with a divider naming its events, ex. `Saturday, March 13  CAPH`
 	const rows: RunItem[] = [];
 	for (const [day, dayRuns] of groupBy(shown, ({ run }) => dayOf(run))) {
 		const dayEvents = [...new Set(dayRuns.flatMap(({ run }) => (run.event === undefined ? [] : [run.event])))];
-		const label = dayEvents.length > 0 ? `${day} · ${dayEvents.join(', ')}` : day;
+		const label = dayEvents.length > 0 ? `${day}\u2003${dayEvents.join(', ')}` : day;
 		const collapsedDay = collapsed.has(day);
 		rows.push({
 			key: `day:${day}`,

@@ -228,7 +228,7 @@ Hovering the graph SHALL show a tooltip diagonally off the pointer, toward the m
 #### Scenario: Hover
 
 - **WHEN** the user hovers the graph at 12 s during teleop
-- **THEN** a tooltip shows `0:12.00 · Teleop` and each plotted entry's value at 12 s
+- **THEN** a tooltip shows the time `0:12.00`, the mode `Teleop`, and each plotted entry's value at 12 s
 - **AND** each line is marked where it crosses 12 s
 
 #### Scenario: Move the tooltip off a line
@@ -261,7 +261,7 @@ The cursor offset and drag measurement SHALL show about how many robot loops the
 
 - **GIVEN** `/Arm/Angle` is logged every 20 ms and the global cursor is on one of its samples
 - **WHEN** the user hovers the graph on the third sample after it
-- **THEN** the bracket is labeled `+0.060 s · 3 loops`
+- **THEN** the bracket shows both `+0.060 s` and `3 loops`
 
 ### Requirement: Tooltip placement
 

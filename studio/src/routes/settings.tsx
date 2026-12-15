@@ -202,7 +202,6 @@ function Settings() {
 					<VStack gap={1} xstyle={styles.footer}>
 						<Text type="supporting" color="secondary">
 							DogLog Studio {STUDIO_VERSION}
-							{STUDIO_SYSTEMCORE && ' · Update through the Systemcore package manager.'}
 							{studioCommit !== null && (
 								<>
 									{' '}
@@ -214,6 +213,11 @@ function Settings() {
 								</>
 							)}
 						</Text>
+						{STUDIO_SYSTEMCORE && (
+							<Text type="supporting" color="secondary">
+								Update through the Systemcore package manager.
+							</Text>
+						)}
 						<Text type="supporting" color="secondary">
 							<Link href="https://github.com/jonahsnider/doglog" isExternalLink type="inherit" color="inherit">
 								GitHub

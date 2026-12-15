@@ -42,14 +42,14 @@ export function sourceLabels(source: Source | undefined) {
 	const label = matchLabel(match?.label, parsed.date.getTime()) ?? parsed.event;
 	let detail = label === undefined ? statusLabels.loaded : date;
 	if (parsed.canBus !== undefined) {
-		// Ex. `roboRIO HOOT`, or `CANivore HOOT · Nov 8, 2026, 1:20 AM` for a match
+		// Ex. `roboRIO HOOT`, or `CANivore HOOT  Nov 8, 2026, 1:20 AM` for a match
 		// The bus goes first since it's what tells a match's logs apart, and the date may not fit
 		const hoot = `${parsed.canBus} HOOT`;
-		detail = label === undefined ? hoot : `${hoot} · ${date}`;
+		detail = label === undefined ? hoot : `${hoot}\u2003${date}`;
 	}
 	if (parsed.part !== undefined) {
-		// Ex. `Part 2 · Mar 15, 2027, 2:30 PM` for the second file of a split match log
-		detail = label === undefined ? `Part ${parsed.part}` : `Part ${parsed.part} · ${detail}`;
+		// Ex. `Part 2  Mar 15, 2027, 2:30 PM` for the second file of a split match log
+		detail = label === undefined ? `Part ${parsed.part}` : `Part ${parsed.part}\u2003${detail}`;
 	}
 	return { name: label ?? date, detail, matchType: match?.type };
 }

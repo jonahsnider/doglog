@@ -136,7 +136,7 @@ export function AddFilesDialog({ add, runs, onClose }: { add: AddFiles; runs: re
 			label:
 				run.start === 0
 					? (runMatchLabel(run) ?? run.folder)
-					: `${runMatchLabel(run) ?? 'Run'} · ${runFormat.format(run.start)}`,
+					: `${runMatchLabel(run) ?? 'Run'} on ${runFormat.format(run.start)}`,
 		})),
 		...(add.type === 'files' ? [{ value: unsorted, label: 'Unsorted, link it later' }] : []),
 	];

@@ -34,7 +34,11 @@ export function LinkedRobots() {
 						<ListItem
 							key={robot.id}
 							label={robot.name}
-							description={`${connected === robot.robotId ? 'Connected' : 'Disconnected'} · ${robot.robotId}`}
+							description={
+								<>
+									{robot.robotId} ({connected === robot.robotId ? 'connected' : 'disconnected'})
+								</>
+							}
 							endContent={
 								<MoreMenu
 									label={`Options for ${robot.name}`}

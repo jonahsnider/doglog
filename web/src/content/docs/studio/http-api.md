@@ -5,7 +5,9 @@ description: List team runs and register logs and match videos in DogLog Cloud f
 
 Use the API to group logs and videos from the same match into a run in DogLog Studio. Your tool uploads files to team storage and sends their paths and metadata to Cloud. Moving or removing a record in Cloud leaves the files in storage untouched.
 
-**Base URL** `https://api.doglog.studio` · [API reference](/studio/http-api/reference) · [OpenAPI 3.1 specification](https://api.doglog.studio/v1/openapi.json)
+**Base URL** `https://api.doglog.studio`
+
+See the [API reference](/studio/http-api/reference) or download the [OpenAPI 3.1 specification](https://api.doglog.studio/v1/openapi.json).
 
 ## Authentication
 

@@ -236,7 +236,7 @@ export function Devices({
 					}}
 				/>
 				<span className="device-count">
-					{rows.filter((row) => row.name).length} named · {detected.length} detected
+					{rows.filter((row) => row.name).length} named<span>{detected.length} detected</span>
 				</span>
 				<Button
 					size="sm"

@@ -99,11 +99,10 @@ export function ProjectRow({
 		<ListItem
 			startContent={<Icon icon={ProjectIcon} label={cloud ? 'Cloud project' : undefined} size="md" />}
 			label={name}
-			// A fragment wraps on narrow screens, where a string description is cut off
 			description={
 				<>
 					{robotNames}
-					{differs === true && ' · Differs from Cloud'}
+					{differs === true && ' (differs from Cloud)'}
 				</>
 			}
 			endContent={

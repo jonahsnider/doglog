@@ -31,7 +31,7 @@ function ConnectedAgent({ connection }: { connection: Connection }) {
 	const yours = useSelector(cloudSessionStore, (session) => session?.membershipId === connection.membershipId);
 	let actsAs = 'Acts on your behalf';
 	if (connection.kind === 'team') {
-		actsAs = `Shared with the team · Added by ${yours ? 'you' : (connection.connectedBy ?? 'an unnamed account')}`;
+		actsAs = `Shared with the team by ${yours ? 'you' : (connection.connectedBy ?? 'an unnamed account')}`;
 	}
 	return (
 		<ListItem
@@ -39,13 +39,14 @@ function ConnectedAgent({ connection }: { connection: Connection }) {
 			label={connection.clientName}
 			description={
 				<>
-					{actsAs} ·{' '}
+					{actsAs}{' '}
 					{connection.lastUsedAt === null ? (
-						'Not used yet'
+						'(not used yet)'
 					) : (
 						<>
-							Last used{' '}
+							(last used{' '}
 							<Timestamp value={connection.lastUsedAt / 1000} format="relative" type="inherit" color="inherit" isLive />
+							)
 						</>
 					)}
 				</>

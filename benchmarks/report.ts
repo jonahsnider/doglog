@@ -352,7 +352,7 @@ async function reportSection(file: string) {
 		first.browserVersion && `Chrome ${first.browserVersion}${first.headless ? ' (headless)' : ''}`,
 	]
 		.filter(Boolean)
-		.join(' · ');
+		.join(', ');
 	if (first.benchmark === 'widgets:chrome') return widgetSection(file, first, samples, machine);
 
 	const { title, baseline: baselineName, metrics } = benchmarks[first.benchmark];
@@ -371,7 +371,7 @@ async function reportSection(file: string) {
 		'',
 		machine,
 		'',
-		`${versionLabel('Studio', byApp.studio[0])} · ${versionLabel(baselineName, byApp.baseline[0])}`,
+		`${versionLabel('Studio', byApp.studio[0])} vs. ${versionLabel(baselineName, byApp.baseline[0])}`,
 		'',
 		`| Benchmark | Studio | ${baselineName} | Studio vs. baseline |`,
 		'| --- | --- | --- | --- |',
