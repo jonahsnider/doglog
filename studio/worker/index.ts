@@ -2,6 +2,7 @@
 import { handleTunnelRequest } from '@sentry/core';
 import { sentryDsn, sentryTunnelPath } from '../src/lib/sentry-config.ts';
 import { dashboardIdPattern } from '../src/link-previews/dashboard-link-preview.ts';
+import { inviteTokenPattern } from '../src/link-previews/invite-link-preview.ts';
 import { logLinkTarget, runLinkTarget } from '../src/link-previews/log-link-preview.ts';
 
 // Observed on a LinkPresentation metadata request. Individual crawler tokens also occur on unrelated clients.
@@ -24,8 +25,15 @@ function withFramePolicy(response: Response, url: URL): Response {
 	return framed;
 }
 
-/** The preview image for a dashboard link or a link to a run or file in storage */
-function previewImageUrl(pathname: string): string | undefined {
+/** The preview image for a team invite, dashboard, run, or file in storage */
+function previewImageUrl({ pathname, searchParams }: URL): string | undefined {
+	if (pathname === '/cloud' || pathname === '/cloud/') {
+		// react-doctor-disable-next-line react-doctor/url-prefilled-privileged-action -- The image endpoint only reads the team name. Joining requires a separate signed-in action.
+		const invite = searchParams.get('invite') ?? '';
+		return inviteTokenPattern.test(invite)
+			? `https://cloud.doglog.dev/invite-links/preview.png?invite=${invite}`
+			: undefined;
+	}
 	if (pathname.startsWith(linkPrefix)) {
 		const dashboardId = pathname.slice(linkPrefix.length).replace(/\/$/u, '');
 		return dashboardIdPattern.test(dashboardId)
@@ -125,7 +133,7 @@ export default {
 		} else {
 			page.headers.set('X-Robots-Tag', 'noindex');
 		}
-		const image = previewImageUrl(url.pathname);
+		const image = previewImageUrl(url);
 		const video = url.pathname === '/' && request.headers.get('User-Agent') === videoPreviewAgent;
 		if (!video && image === undefined) {
 			return page;

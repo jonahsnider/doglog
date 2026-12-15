@@ -193,6 +193,12 @@ describe('link previews', () => {
 	);
 
 	test.each([
+		['/cloud', 'https://doglog.studio/og.png'],
+		['/cloud?invite=invalid', 'https://doglog.studio/og.png'],
+		[
+			`/cloud?invite=${'a'.repeat(41)}_-&other=private#secret=private`,
+			`https://cloud.doglog.dev/invite-links/preview.png?invite=${'a'.repeat(41)}_-`,
+		],
 		['/settings', 'https://doglog.studio/og.png'],
 		['/shared/0123456789abcdef', 'https://cloud.doglog.dev/dashboard-links/0123456789abcdef/preview.png'],
 		['/logs/file.wpilog', 'https://cloud.doglog.dev/log-links/preview.png?path=file.wpilog'],

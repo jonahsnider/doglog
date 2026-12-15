@@ -32,6 +32,20 @@ A Cloud dashboard link SHALL show the owning team's name centered in the preview
 - **WHEN** a chat app fetches the preview without signing in
 - **THEN** the image shows the team name and Studio branding, without the team number, dashboard name, entry name, pane layout, or sharer
 
+### Requirement: Team invite preview
+
+A valid Cloud invite SHALL show the team name centered, "Team invite" in the upper-left corner, and Studio branding in the lower-left corner. The image MUST NOT include the invite token, team secret, or inviter's identity. Fetching the image MUST NOT accept the invite.
+
+#### Scenario: Share a team invite
+
+- **WHEN** a chat app fetches a valid invite without signing in
+- **THEN** it receives the team's invite image without needing the team secret
+
+#### Scenario: Revoke a team invite
+
+- **WHEN** a chat app requests the image after an admin revokes the invite
+- **THEN** it receives the generic Studio image
+
 ### Requirement: Log link preview
 
 A link to a run or file in a team's storage SHALL show what it points to centered in the preview, with "Shared run", "Shared file", or "Shared folder" in the upper-left corner and the Studio logo and wordmark in the lower-left corner like Cloud dashboard links. A run MUST show as its match or start time, and a file as its name under its run. Previews SHALL be made from the link alone, without reaching storage or Cloud, so they MUST NOT show the team or anything not in the link.
@@ -53,7 +67,7 @@ Preview images SHALL be 1200 by 630 pixels, in dark mode with the default theme 
 
 ### Requirement: Privacy
 
-Link previews SHALL be made from public metadata without decrypting dashboard data. Dashboard and log links MUST NOT be stored or logged by the servers that make their previews. Opening a Cloud dashboard link MUST NOT publish a dashboard to Cloud or a robot.
+Link previews SHALL be made from public metadata without decrypting dashboard data. Dashboard, invite, and log links MUST NOT be stored or logged by the servers that make their previews. Opening a Cloud dashboard link MUST NOT publish a dashboard to Cloud or a robot.
 
 #### Scenario: Preview a link
 
