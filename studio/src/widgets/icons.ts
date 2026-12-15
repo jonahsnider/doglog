@@ -1,4 +1,3 @@
-import SquareEqualIcon from 'lucide-react/icons/square-equal';
 import BotIcon from 'lucide-react/icons/bot';
 import CameraIcon from 'lucide-react/icons/camera';
 import ChartColumnIcon from 'lucide-react/icons/chart-column';
@@ -9,6 +8,7 @@ import NotebookPenIcon from 'lucide-react/icons/notebook-pen';
 import PaletteIcon from 'lucide-react/icons/palette';
 import TableIcon from 'lucide-react/icons/table';
 import TerminalIcon from 'lucide-react/icons/terminal';
+import TypeIcon from 'lucide-react/icons/type';
 import type { ComponentType, SVGProps } from 'react';
 import CompetitionFieldIcon from '@/widgets/field/competition-field.svg?react';
 import SwerveDriveIcon from '@/widgets/swerve/swerve-drive.svg?react';
@@ -17,7 +17,7 @@ import type { WidgetTypeId } from '@doglog/dashboards/widgets/widget-info';
 /** Each widget type's icon, a Lucide icon or a single color SVG imported with `?react`. */
 export const widgetIcons: Record<WidgetTypeId, ComponentType<SVGProps<SVGSVGElement>>> = {
 	graph: ChartLineIcon,
-	value: SquareEqualIcon,
+	value: TypeIcon,
 	histogram: ChartColumnIcon,
 	field: CompetitionFieldIcon,
 	robot: BotIcon,
