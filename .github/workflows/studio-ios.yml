@@ -41,8 +41,8 @@ on:
 
 concurrency:
   group: studio-ios-${{ github.ref }}
-  # Upload builds in order without replacing pending pushes to main.
-  queue: max
+  # Let the current TestFlight upload finish and keep only the newest pending build.
+  cancel-in-progress: false
 
 jobs:
   ios:
