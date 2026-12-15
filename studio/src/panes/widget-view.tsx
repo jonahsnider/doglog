@@ -111,7 +111,15 @@ export function WidgetView({
 			<WidgetEmpty
 				icon={<ListPlusIcon aria-hidden />}
 				title="No entries"
-				description={locked ? 'Unlock the dashboard to add entries.' : 'Drag entries here from the entry browser.'}
+				// oxlint-disable-next-line no-warning-comments -- Track the prerelease color formats
+				// TODO: Mention color structs here once they ship.
+				description={
+					locked
+						? 'Unlock the dashboard to add entries.'
+						: type.id === 'leds'
+							? 'Drag a string array here with one #RRGGBB color per LED.'
+							: 'Drag entries here from the entry browser.'
+				}
 			>
 				{!locked && (
 					<Button

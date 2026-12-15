@@ -30,6 +30,7 @@ export const gamePieceRoles = {
 
 /** The roles bindings can take in each widget, see `WidgetType.roles`. IDs are saved in dashboards, don't change them. */
 export const widgetRoles = {
+	leds: { strip: { id: 'strip', label: 'LED strip' } },
 	graph: {
 		left: { id: 'left', label: 'Left axis' },
 		right: { id: 'right', label: 'Right axis' },
@@ -110,6 +111,48 @@ export const widgetOptions = {
 				{ id: 'off', label: 'Off' },
 				{ id: 'signed', label: '−180° to 180°' },
 				{ id: 'positive', label: '0° to 360°' },
+			],
+			default: 'off',
+		},
+	},
+	leds: {
+		columns: {
+			kind: 'text',
+			id: 'columns',
+			label: 'Columns',
+			description: 'Positive number of columns as a decimal integer, default 10.',
+			pattern: /^[1-9]\d*$/u,
+			default: '',
+		},
+		order: {
+			kind: 'choice',
+			id: 'order',
+			label: 'Order',
+			choices: [
+				{ id: 'row', label: 'Row major' },
+				{ id: 'column', label: 'Column major' },
+			],
+			default: 'row',
+		},
+		start: {
+			kind: 'choice',
+			id: 'start',
+			label: 'Start',
+			choices: [
+				{ id: 'upper-left', label: 'Upper left' },
+				{ id: 'lower-left', label: 'Lower left' },
+				{ id: 'upper-right', label: 'Upper right' },
+				{ id: 'lower-right', label: 'Lower right' },
+			],
+			default: 'upper-left',
+		},
+		serpentine: {
+			kind: 'choice',
+			id: 'serpentine',
+			label: 'Serpentine',
+			choices: [
+				{ id: 'off', label: 'Off' },
+				{ id: 'on', label: 'On' },
 			],
 			default: 'off',
 		},
@@ -402,6 +445,15 @@ export const widgetInfos = [
 		accepts: [],
 		roles: [],
 		options: [],
+	},
+	{
+		id: 'leds',
+		name: 'LEDs',
+		description:
+			'Shows addressable LED strips at the timeline cursor. Bind a string array per strip, one #RRGGBB color per LED in index order. Set columns, row or column order, and the starting corner to match the wiring. Serpentine reverses every other row or column.',
+		accepts: ['string[]', 'struct', 'struct[]'],
+		roles: Object.values(widgetRoles.leds),
+		options: Object.values(widgetOptions.leds),
 	},
 ] as const satisfies readonly WidgetInfo[];
 

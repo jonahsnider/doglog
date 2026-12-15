@@ -273,6 +273,7 @@ extension Entry {
   static func symbol(for widget: String) -> Image {
     switch widget {
     case "histogram": Image(systemName: "chart.bar")
+    case "leds": Image(systemName: "paintpalette")
     case "graph": Image(systemName: "chart.xyaxis.line")
     case "field": Image(.competitionField)
     case "console": Image(systemName: "terminal")

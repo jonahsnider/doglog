@@ -5,6 +5,7 @@ import ChartLineIcon from 'lucide-react/icons/chart-line';
 import ClapperboardIcon from 'lucide-react/icons/clapperboard';
 import Gamepad2Icon from 'lucide-react/icons/gamepad-2';
 import NotebookPenIcon from 'lucide-react/icons/notebook-pen';
+import PaletteIcon from 'lucide-react/icons/palette';
 import TableIcon from 'lucide-react/icons/table';
 import TerminalIcon from 'lucide-react/icons/terminal';
 import type { ComponentType, SVGProps } from 'react';
@@ -25,4 +26,5 @@ export const widgetIcons: Record<WidgetTypeId, ComponentType<SVGProps<SVGSVGElem
 	notepad: NotebookPenIcon,
 	video: ClapperboardIcon,
 	camera: CameraIcon,
+	leds: PaletteIcon,
 };

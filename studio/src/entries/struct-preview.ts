@@ -1,3 +1,5 @@
+import { colorChannelMax } from '@doglog/dashboards/widgets/leds';
+import { colorHex, isHexColor } from '@/data/color';
 import { parseStructSpecification, type StructDeclaration } from 'wpilib-struct';
 import type { Entry } from '@/data/data-store';
 import { quaternionYaw, structField } from '@/data/struct-fields';
@@ -16,6 +18,36 @@ const layouts = new Map(
 		SwerveModulePosition: 'double distance;Rotation2d angle',
 	}).map(([name, schema]) => [name, parseStructSpecification(schema)]),
 );
+
+const channels = ['red', 'green', 'blue'];
+
+function matchesField(field: StructDeclaration, name: string, value: string) {
+	return (
+		field.name === name &&
+		field.value === value &&
+		field.arraySize === undefined &&
+		field.bitWidth === undefined &&
+		field.enumSpecification === undefined
+	);
+}
+
+export function colorPreview(type: string, value: unknown, schemas: ReadonlyMap<string, readonly StructDeclaration[]>) {
+	if (isHexColor(value)) {
+		return value;
+	}
+	const max = colorChannelMax(type);
+	if (max === undefined || type.endsWith('[]')) {
+		return undefined;
+	}
+	const fields = schemas.get(type.slice('struct:'.length));
+	if (
+		fields?.length !== channels.length ||
+		!fields.every((field, index) => matchesField(field, channels[index]!, max === 1 ? 'double' : 'uint8'))
+	) {
+		return undefined;
+	}
+	return colorHex(value, max);
+}
 
 const headingLabel = 'θ';
 type Component = { label: string; value: number };
@@ -51,13 +83,7 @@ function readComponents(
 	const parts: Component[] = [];
 	for (const [index, expected] of layout.entries()) {
 		const field = fields[index]!;
-		if (
-			field.name !== expected.name ||
-			field.value !== expected.value ||
-			field.arraySize !== undefined ||
-			field.bitWidth !== undefined ||
-			field.enumSpecification !== undefined
-		) {
+		if (!matchesField(field, expected.name, expected.value)) {
 			return undefined;
 		}
 		const component = structField(value, field.name);

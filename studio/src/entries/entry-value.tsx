@@ -1,6 +1,6 @@
 import { iconStyles } from '../components/icon.stylex';
 import { Icon } from '@astryxdesign/core/Icon';
-import { colorVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, spacingVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import * as stylex from '@stylexjs/stylex';
 import BanIcon from 'lucide-react/icons/ban';
@@ -8,7 +8,7 @@ import { Fragment } from 'react';
 import { type Entry, getStructSchemas, useDataVersion } from '@/data/data-store';
 import { formatRowValue } from '@/data/format-value';
 import { embeddedLogFormat, readableEmbeddedLogFormats } from '@/data/samples';
-import { formatStructPreview } from '@/entries/struct-preview';
+import { colorPreview, formatStructPreview } from '@/entries/struct-preview';
 import { useCursorTime } from '@/timeline/timeline';
 
 const styles = stylex.create({
@@ -25,6 +25,15 @@ const styles = stylex.create({
 		fontVariantNumeric: 'tabular-nums',
 		maxWidth: '7rem',
 	},
+	color: { display: 'inline-flex', flexShrink: 0, alignItems: 'center', gap: spacingVars['--spacing-1-5'] },
+	swatch: (color: string) => ({
+		width: spacingVars['--spacing-3'],
+		height: spacingVars['--spacing-3'],
+		flexShrink: 0,
+		borderRadius: spacingVars['--spacing-0-5'],
+		backgroundColor: color,
+		boxShadow: `inset 0 0 0 1px ${colorVars['--color-border-emphasized']}`,
+	}),
 	preview: {
 		maxWidth: '66.666667%',
 	},
@@ -37,8 +46,18 @@ function EntryValue({ entry, field }: { entry: Entry; field: Entry | undefined }
 	const time = useCursorTime();
 	// Values at the cursor can change as samples arrive, ex. while a log loads
 	useDataVersion();
-	const preview = time === undefined ? undefined : formatStructPreview(entry, time, getStructSchemas());
+	const schemas = getStructSchemas();
+	const preview = time === undefined ? undefined : formatStructPreview(entry, time, schemas);
 	const value = time === undefined || preview !== undefined ? undefined : (field ?? entry).samples.valueAt(time);
+	const hex = colorPreview((field ?? entry).type, value, schemas);
+	if (hex !== undefined) {
+		return (
+			<span {...stylex.props(styles.value, styles.color)}>
+				{hex}
+				<span aria-hidden {...stylex.props(styles.swatch(hex))} />
+			</span>
+		);
+	}
 	const { text, count } = formatRowValue(value);
 
 	return (

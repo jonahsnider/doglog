@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import { parseStructSpecification } from 'wpilib-struct';
 import { DataSet } from '@/data/data-set';
-import { formatStructPreview } from './struct-preview';
+import { colorPreview, formatStructPreview } from './struct-preview';
 
 function poseData(rotationSchema?: string) {
 	const data = new DataSet(() => {});
@@ -80,4 +80,25 @@ test.each([
 	const { data, pose } = pose3dData();
 	data.addStructSchema(name, parseStructSpecification(schema));
 	expect(formatStructPreview(pose, 10, data.structSchemas)).toBeUndefined();
+});
+
+test('color previews require the matching channel types and order', () => {
+	const rgb = { red: 1, green: 0, blue: 1 };
+	const schemas = new Map([
+		['Color', parseStructSpecification('double red;double green;double blue')],
+		['Color8Bit', parseStructSpecification('uint8 red;uint8 green;uint8 blue')],
+	]);
+	expect(colorPreview('struct:Color', rgb, schemas)).toBe('#ff00ff');
+	expect(colorPreview('struct:Color8Bit', rgb, schemas)).toBe('#010001');
+	expect(colorPreview('struct:Color[]', [rgb], schemas)).toBeUndefined();
+	schemas.set('Color', parseStructSpecification('double blue;double green;double red'));
+	schemas.set('Color8Bit', parseStructSpecification('double red;double green;double blue'));
+	expect(colorPreview('struct:Color', rgb, schemas)).toBeUndefined();
+	expect(colorPreview('struct:Color8Bit', rgb, schemas)).toBeUndefined();
+});
+
+test('only complete hex color strings get a swatch', () => {
+	expect(colorPreview('string', '#Fab604', new Map())).toBe('#Fab604');
+	expect(colorPreview('string', 'color #fab604', new Map())).toBeUndefined();
+	expect(colorPreview('string', '#abcdef00', new Map())).toBeUndefined();
 });

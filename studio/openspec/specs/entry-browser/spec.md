@@ -176,9 +176,19 @@ An array's row SHALL show its value at the cursor when it fits in the row, and M
 - **GIVEN** `/Drive/ModuleStates` has four modules at the cursor
 - **THEN** its row shows `4 items`
 
+### Requirement: Color previews
+
+The entry browser SHALL show a small swatch after a six-digit RGB hex color prefixed with `#`. The text and swatch MUST follow the cursor together. Array rows MUST keep their usual summaries.
+
+#### Scenario: Color change
+
+- **GIVEN** an entry changes from `#fab604` to `#000000`
+- **WHEN** the cursor reaches the second sample
+- **THEN** the row shows `#000000` with a black swatch
+
 ### Requirement: Compact struct previews
 
-Known geometry and swerve structs SHALL show space-separated values with muted labels, up to two decimal places, and angles in degrees. `Pose3d` MUST show only X, Y, and yaw; `Rotation3d` MUST show only yaw. Compact previews MUST require matching schemas for the entire struct, including nested and omitted fields. Other structs MUST keep their existing previews. Field rows and bindings MUST stay unchanged.
+Known geometry and swerve structs SHALL show space-separated values with muted labels, up to two decimal places, and angles in degrees. `Pose3d` MUST show only X, Y, and yaw; `Rotation3d` MUST show only yaw. Compact previews MUST require matching schemas for the entire struct, including nested and omitted fields. Other structs MUST keep their existing previews unless they have a color preview. Field rows and bindings MUST stay unchanged.
 
 #### Scenario: Compact pose
 

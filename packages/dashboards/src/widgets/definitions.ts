@@ -4,11 +4,12 @@ import { inferPartRole, isListedBinding, partOf } from './config-bindings.ts';
 import { controllerOptionFromEntry, controllerTypeId, freeControllerPorts } from './controller/ports.ts';
 import { fieldConnects, fieldRoles, inferFieldRole, is3dRole } from './field/roles.ts';
 import { graphRoles, inferGraphRole } from './graph/roles.ts';
+import { colorChannelMax } from './leds.ts';
 import { robotRoles } from './robot/roles.ts';
 import { swerveRoles } from './swerve/roles.ts';
 import { isAbsolutePath } from './video/paths.ts';
 import { extendOptions, type WidgetDefinition, type WidgetOptionDefinition } from './widget-definition.ts';
-import { getWidgetInfo, type WidgetTypeId } from './widget-info.ts';
+import { getWidgetInfo, widgetRoles, type WidgetTypeId } from './widget-info.ts';
 
 type OptionParts = Partial<Pick<WidgetOptionDefinition, 'infer' | 'initial' | 'fromAgent'>>;
 
@@ -80,6 +81,10 @@ export const widgetDefinitions = {
 	),
 	camera: define('camera'),
 	notepad: define('notepad'),
+	leds: define('leds', {
+		roles: (entry) =>
+			entry.kind === 'string[]' || colorChannelMax(entry.type) !== undefined ? [widgetRoles.leds.strip] : [],
+	}),
 } satisfies Record<WidgetTypeId, WidgetDefinition>;
 
 const byId = new Map<string, WidgetDefinition>(Object.entries(widgetDefinitions));

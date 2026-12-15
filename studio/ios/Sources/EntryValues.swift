@@ -49,14 +49,26 @@ struct EntryValue: View {
   let name: String
 
   var body: some View {
-    Text(values.text[name] ?? "—")
-      .font(.footnote.monospaced())
-      .foregroundStyle(.secondary)
-      .lineLimit(2)
-      .multilineTextAlignment(.trailing)
-      .frame(maxWidth: 116, alignment: .trailing)
-      .fixedSize(horizontal: true, vertical: true)
-      .onAppear { values.show(name) }
-      .onDisappear { values.hide(name) }
+    let text = values.text[name] ?? "—"
+    HStack(spacing: 6) {
+      Text(text)
+      if text.utf8.count == 7, text.first == "#", let rgb = UInt32(text.dropFirst(), radix: 16) {
+        RoundedRectangle(cornerRadius: 3)
+          .fill(
+            Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
+          )
+          .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.secondary, lineWidth: 0.5))
+          .frame(width: 12, height: 12)
+          .accessibilityHidden(true)
+      }
+    }
+    .font(.footnote.monospaced())
+    .foregroundStyle(.secondary)
+    .lineLimit(2)
+    .multilineTextAlignment(.trailing)
+    .frame(maxWidth: 116, alignment: .trailing)
+    .fixedSize(horizontal: true, vertical: true)
+    .onAppear { values.show(name) }
+    .onDisappear { values.hide(name) }
   }
 }

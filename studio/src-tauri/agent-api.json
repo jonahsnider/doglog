@@ -1222,6 +1222,120 @@
 												],
 												"additionalProperties": false,
 												"description": "Notepad: Notes the user types, shared by the notepads on one dashboard. Doesn't take entries."
+											},
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string",
+														"const": "leds"
+													},
+													"options": {
+														"type": "object",
+														"properties": {
+															"columns": {
+																"description": "Columns: Positive number of columns as a decimal integer, default 10. `null` unsets it.",
+																"anyOf": [
+																	{
+																		"type": "string",
+																		"pattern": "^[1-9]\\d*$"
+																	},
+																	{
+																		"type": "null"
+																	}
+																]
+															},
+															"order": {
+																"description": "Order, `row` by default. `null` goes back to inferring it or the default.",
+																"anyOf": [
+																	{
+																		"type": "string",
+																		"enum": [
+																			"row",
+																			"column"
+																		]
+																	},
+																	{
+																		"type": "null"
+																	}
+																]
+															},
+															"start": {
+																"description": "Start, `upper-left` by default. `null` goes back to inferring it or the default.",
+																"anyOf": [
+																	{
+																		"type": "string",
+																		"enum": [
+																			"upper-left",
+																			"lower-left",
+																			"upper-right",
+																			"lower-right"
+																		]
+																	},
+																	{
+																		"type": "null"
+																	}
+																]
+															},
+															"serpentine": {
+																"description": "Serpentine, `off` by default. `null` goes back to inferring it or the default.",
+																"anyOf": [
+																	{
+																		"type": "string",
+																		"enum": [
+																			"off",
+																			"on"
+																		]
+																	},
+																	{
+																		"type": "null"
+																	}
+																]
+															}
+														},
+														"additionalProperties": false
+													},
+													"bindings": {
+														"description": "Entries to show, in order. Accepted kinds: string[], struct, struct[]. Left out, the widget starts like one the user adds.",
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"entry": {
+																	"type": "string",
+																	"minLength": 1,
+																	"description": "Full entry name, ex. `/Robot/Drive/Pose`. Entries missing from the source can be bound too."
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 4,
+																	"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"description": "Listed in the legend but not drawn"
+																},
+																"role": {
+																	"description": "How the widget shows the entry. Left out, it's inferred from the entry and the bindings before it.",
+																	"type": "string",
+																	"enum": [
+																		"strip"
+																	]
+																}
+															},
+															"required": [
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false,
+												"description": "LEDs: Shows addressable LED strips at the timeline cursor. Bind a string array per strip, one #RRGGBB color per LED in index order. Set columns, row or column order, and the starting corner to match the wiring. Serpentine reverses every other row or column."
 											}
 										]
 									},
@@ -2876,6 +2990,120 @@
 								],
 								"additionalProperties": false,
 								"description": "Notepad: Notes the user types, shared by the notepads on one dashboard. Doesn't take entries."
+							},
+							{
+								"type": "object",
+								"properties": {
+									"type": {
+										"type": "string",
+										"const": "leds"
+									},
+									"options": {
+										"type": "object",
+										"properties": {
+											"columns": {
+												"description": "Columns: Positive number of columns as a decimal integer, default 10. `null` unsets it.",
+												"anyOf": [
+													{
+														"type": "string",
+														"pattern": "^[1-9]\\d*$"
+													},
+													{
+														"type": "null"
+													}
+												]
+											},
+											"order": {
+												"description": "Order, `row` by default. `null` goes back to inferring it or the default.",
+												"anyOf": [
+													{
+														"type": "string",
+														"enum": [
+															"row",
+															"column"
+														]
+													},
+													{
+														"type": "null"
+													}
+												]
+											},
+											"start": {
+												"description": "Start, `upper-left` by default. `null` goes back to inferring it or the default.",
+												"anyOf": [
+													{
+														"type": "string",
+														"enum": [
+															"upper-left",
+															"lower-left",
+															"upper-right",
+															"lower-right"
+														]
+													},
+													{
+														"type": "null"
+													}
+												]
+											},
+											"serpentine": {
+												"description": "Serpentine, `off` by default. `null` goes back to inferring it or the default.",
+												"anyOf": [
+													{
+														"type": "string",
+														"enum": [
+															"off",
+															"on"
+														]
+													},
+													{
+														"type": "null"
+													}
+												]
+											}
+										},
+										"additionalProperties": false
+									},
+									"bindings": {
+										"description": "Entries to show, in order. Accepted kinds: string[], struct, struct[]. Left out, the widget starts like one the user adds.",
+										"type": "array",
+										"items": {
+											"type": "object",
+											"properties": {
+												"entry": {
+													"type": "string",
+													"minLength": 1,
+													"description": "Full entry name, ex. `/Robot/Drive/Pose`. Entries missing from the source can be bound too."
+												},
+												"color": {
+													"type": "integer",
+													"minimum": 0,
+													"maximum": 4,
+													"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+												},
+												"hidden": {
+													"type": "boolean",
+													"description": "Listed in the legend but not drawn"
+												},
+												"role": {
+													"description": "How the widget shows the entry. Left out, it's inferred from the entry and the bindings before it.",
+													"type": "string",
+													"enum": [
+														"strip"
+													]
+												}
+											},
+											"required": [
+												"entry"
+											],
+											"additionalProperties": false
+										}
+									}
+								},
+								"required": [
+									"type"
+								],
+								"additionalProperties": false,
+								"description": "LEDs: Shows addressable LED strips at the timeline cursor. Bind a string array per strip, one #RRGGBB color per LED in index order. Set columns, row or column order, and the starting corner to match the wiring. Serpentine reverses every other row or column."
 							}
 						]
 					}
@@ -3583,6 +3811,85 @@
 										],
 										"additionalProperties": false,
 										"description": "Notepad: Notes the user types, shared by the notepads on one dashboard. Doesn't take entries."
+									},
+									{
+										"type": "object",
+										"properties": {
+											"type": {
+												"type": "string",
+												"const": "leds"
+											},
+											"options": {
+												"type": "object",
+												"properties": {
+													"columns": {
+														"description": "Columns: Positive number of columns as a decimal integer, default 10. `null` unsets it.",
+														"anyOf": [
+															{
+																"type": "string",
+																"pattern": "^[1-9]\\d*$"
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"order": {
+														"description": "Order, `row` by default. `null` goes back to inferring it or the default.",
+														"anyOf": [
+															{
+																"type": "string",
+																"enum": [
+																	"row",
+																	"column"
+																]
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"start": {
+														"description": "Start, `upper-left` by default. `null` goes back to inferring it or the default.",
+														"anyOf": [
+															{
+																"type": "string",
+																"enum": [
+																	"upper-left",
+																	"lower-left",
+																	"upper-right",
+																	"lower-right"
+																]
+															},
+															{
+																"type": "null"
+															}
+														]
+													},
+													"serpentine": {
+														"description": "Serpentine, `off` by default. `null` goes back to inferring it or the default.",
+														"anyOf": [
+															{
+																"type": "string",
+																"enum": [
+																	"off",
+																	"on"
+																]
+															},
+															{
+																"type": "null"
+															}
+														]
+													}
+												},
+												"additionalProperties": false
+											}
+										},
+										"required": [
+											"type"
+										],
+										"additionalProperties": false,
+										"description": "LEDs: Shows addressable LED strips at the timeline cursor. Bind a string array per strip, one #RRGGBB color per LED in index order. Set columns, row or column order, and the starting corner to match the wiring. Serpentine reverses every other row or column."
 									}
 								]
 							},

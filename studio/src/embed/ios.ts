@@ -13,7 +13,7 @@ import { formatRowValue, formatValueForCopy } from '@/data/format-value';
 import { formatEntryType } from '@/data/samples';
 import { closeLive, getSource, getSources, moveLog, solo, sourceState, toggleHidden } from '@/data/source-store';
 import { structType } from '@/entries/search';
-import { formatStructPreview } from '@/entries/struct-preview';
+import { colorPreview, formatStructPreview } from '@/entries/struct-preview';
 import { getCursorTime, seek } from '@/timeline/timeline';
 import { playbackControls } from './ios-playback';
 import { defaultWidgetTypeId, widgetTypes } from '@/widgets/registry';
@@ -61,7 +61,7 @@ function entryValues(names: string[]): Record<string, string> {
 		const value = entry.samples.valueAt(time);
 		if (value !== undefined) {
 			// A console line can be much longer than a phone row.
-			const { text } = formatRowValue(value);
+			const text = colorPreview(entry.type, value, structSchemas) ?? formatRowValue(value).text;
 			values[name] = text.length > 80 ? `${text.slice(0, 80)}…` : text;
 		}
 	}
