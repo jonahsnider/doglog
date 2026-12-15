@@ -59,6 +59,8 @@ export interface NtClient {
 export const robotCodePort = 5810;
 /** The port of Systemcore's own NT4 server, which has its diagnostics */
 export const systemcorePort = 6810;
+/** The Driver Station serves its log topics on the same computer as Studio. */
+export const driverStationPort = 6767;
 
 /**
  * Open a client of the NT4 server at `host`. Tabs and windows share one connection to each server through a shared

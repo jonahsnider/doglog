@@ -561,6 +561,23 @@ Users SHALL be able to connect to a robot or simulator over NT4 with a single Co
 - **WHEN** the user chooses Connect
 - **THEN** Studio connects to an NT4 server on localhost by default
 
+### Requirement: Local Driver Station topics
+
+When a robot or its Systemcore diagnostics connects, Studio on web and desktop SHALL also read the local Driver Station NT4 server at `127.0.0.1:6767` until the live session stops. Studio MUST skip this for simulator sessions. The Driver Station MUST NOT affect robot reachability, connection status, gaps or tuning. Its topics SHALL use the same `/DS:` prefix as Driver Station logs and be recorded on the session clock.
+
+#### Scenario: Driver Station starts after robot code
+
+- **GIVEN** a connected robot and no local Driver Station
+- **WHEN** a Driver Station starts and publishes incremental writes to `/Dscomm/Display/AnsiText`
+- **THEN** Studio receives each write under `/DS:/Dscomm/Display/AnsiText` even with reduced live bandwidth
+- **AND** the Value widget reconstructs the display both live and in the exported recording
+
+#### Scenario: Driver Station reconnects
+
+- **GIVEN** robot code stays connected
+- **WHEN** the local Driver Station stops and starts again
+- **THEN** its values resume in the same session with no robot disconnection gap
+
 ### Requirement: Systemcore diagnostics
 
 When Studio connects to a robot, it SHALL also connect to Systemcore's own NT4 server on port 6810 at the same address, and show its topics in the live session under `/Systemcore/`, ex. `/Systemcore/sys/cpu` for its `/sys/cpu`. Connect MUST connect to the robot when either server is reachable. Studio MUST NOT try Systemcore's server for a simulator, and MUST NOT tell the user when a robot doesn't have one, ex. a roboRIO.

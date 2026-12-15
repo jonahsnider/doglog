@@ -9,7 +9,7 @@ import { Recorder, type RecordingEvent } from '@/data/recorder';
 import { closeLive, disconnect as disconnectSource, getSources } from '@/data/source';
 import { sourceState, updateSources } from '@/data/source-store';
 import { adoptLive } from '@/data/source-transfer';
-import type { NtClient, NtListener, NtLivePriority, NtSubscribeOptions } from '@/nt/client';
+import { fakeNt } from './fake-nt';
 import { createPane } from '@doglog/dashboards/panes/layout';
 import { settingsStore, updateSettings } from '@/settings';
 import { getTimeline, seek } from '@/timeline/timeline';
@@ -77,34 +77,6 @@ test('after clearing live data, the graph window only pans for seeks outside it'
 	seek(128_000_000);
 	expect(getViewRange()).toEqual({ start: 110_000_000, end: 130_000_000 });
 });
-
-/** An NT client that's connected once a microtask passes, with the subscriptions live sessions make and the priority they set */
-function fakeNt() {
-	const subscriptions = new Map<string, { options: NtSubscribeOptions; listener: NtListener }>();
-	const state: { priority: NtLivePriority | undefined } = { priority: undefined };
-	const nt: NtClient = {
-		isConnected: () => true,
-		serverTime: () => 1,
-		onConnectedChange(listener) {
-			queueMicrotask(() => listener(true));
-			return () => {};
-		},
-		subscribe(prefix, options, listener) {
-			subscriptions.set(prefix, { options, listener });
-			return () => {
-				subscriptions.delete(prefix);
-			};
-		},
-		setLivePriority(value) {
-			state.priority = value;
-		},
-		publish: () => Promise.resolve(),
-		setValue: () => {},
-		unpublish: () => {},
-		close: () => {},
-	};
-	return { nt, subscriptions, state };
-}
 
 test('tuning writes to the live topic and ignores its logged copy', async ({ onTestFinished }) => {
 	const data = new DataSet(() => {});
@@ -252,7 +224,7 @@ test("Systemcore's own server is read under /Systemcore, and the session is disc
 	};
 	const dashboard = createDashboard('top', { layout: pane });
 	const systemcore = fakeNt();
-	const stopSystemcore = connectLive(systemcore.nt, data, recording, () => {}, true);
+	const stopSystemcore = connectLive(systemcore.nt, data, recording, () => {}, 'systemcore');
 	onTestFinished(() => {
 		stopSystemcore();
 		deleteDashboard(dashboard.id);

@@ -27,26 +27,26 @@ const textDecoder = new TextDecoder();
 /**
  * Add every topic and received value from `nt` to `data` and `recording`, noting when the connection drops.
  * Reconnects automatically and keeps adding to the same history. Returns a function that disconnects and closes `nt`.
- * `systemcore` is for Systemcore's own server, whose topics are put under `/Systemcore`. It's only read from, and the
- * session's gaps are when robot code wasn't connected, so it doesn't change them.
+ * Only robot code owns the writable connection and determines gaps. The local Driver Station follows an
+ * established robot session, so its connection never starts the recording or changes the session's status.
  */
 export function connectLive(
 	nt: NtClient,
 	data: DataSet,
 	recording: Pick<LiveRecording, 'record'> | undefined,
-	onStatus: (status: 'connecting' | 'connected' | 'reconnecting') => void,
-	systemcore = false,
+	onStatus: ((status: 'connecting' | 'connected' | 'reconnecting') => void) | undefined,
+	server?: 'systemcore' | 'ds',
 ): () => void {
-	// Studio never writes to Systemcore's server
-	if (!systemcore) {
+	const robotCode = server === undefined;
+	if (robotCode) {
 		setLiveConnection(nt);
 	}
-	const priority = prioritizeLiveTopics(nt, systemcore ? systemcorePrefix : '');
-	const server = systemcore ? 'systemcore' : undefined;
+	const prefix = server === 'ds' ? '/DS:' : server === 'systemcore' ? systemcorePrefix : '';
+	const priority = server === 'ds' ? undefined : prioritizeLiveTopics(nt, prefix);
 	/** The session's name for a topic. Schemas aren't moved, since they're named by the type they describe. */
 	const localName = (topicName: string): string => {
 		const name = normalizeEntryName(topicName);
-		return systemcore && !isSchemaEntry(name) ? systemcorePrefix + name : name;
+		return isSchemaEntry(name) ? name : prefix + name;
 	};
 	const structs = new StructRegistry();
 	const protobufs = new ProtobufRegistry();
@@ -63,7 +63,7 @@ export function connectLive(
 	/** When a value changed, on Studio's clock. Values that changed before this connection are placed at its start. */
 	const toLiveTime = (serverTime: number): number => Math.max(serverTime + clockOffset, connectedAt);
 
-	// The recording is on robot code's server's clock, Systemcore's values are moved to it through Studio's
+	// Studio's clock lets the recorder align Systemcore and Driver Station values with robot time.
 	const recordValue = (name: string, topicType: string, value: NtValue, serverTime: number): void =>
 		recording?.record({
 			type: 'value',
@@ -71,7 +71,7 @@ export function connectLive(
 			topicType,
 			value,
 			serverTime,
-			...(systemcore && { liveTime: toLiveTime(serverTime) }),
+			...(!robotCode && { liveTime: toLiveTime(serverTime) }),
 		});
 
 	/** Decode a struct or protobuf value, or get the name of the type whose schema is missing */
@@ -160,22 +160,25 @@ export function connectLive(
 			// Synced by the NT4 client before it says it's connected
 			const serverTime = nt.serverTime() ?? connectedAt;
 			clockOffset = connectedAt - serverTime;
+			if (server === 'ds') {
+				return;
+			}
 			if (data.start === undefined) {
 				data.setStartTime(connectedAt);
-				if (systemcore) {
+				if (!robotCode) {
 					// Robot code isn't connected yet
 					data.disconnect(connectedAt);
 				}
 			}
-			if (!systemcore) {
+			if (robotCode) {
 				data.connect(connectedAt);
 			}
 			recording?.record({ type: 'connected', liveTime: connectedAt, serverTime, server });
-		} else if (wasConnected) {
+		} else if (wasConnected && server !== 'ds') {
 			// The connection is dropped a while after the server went quiet, which is when it really dropped. That's the
 			// newest value's time while the robot sends data, and at most the idle timeout earlier otherwise.
 			const droppedAt = Math.max(connectedAt, newestValueAt, liveTime() - idleTimeout);
-			if (!systemcore) {
+			if (robotCode) {
 				clearCameraStreams();
 				clearStringChoosers();
 				data.disconnect(droppedAt);
@@ -184,13 +187,13 @@ export function connectLive(
 		}
 
 		// Data from an earlier connection means this is reconnecting, ex. after the user disconnected
-		onStatus(connected ? 'connected' : data.start === undefined ? 'connecting' : 'reconnecting');
+		onStatus?.(connected ? 'connected' : data.start === undefined ? 'connecting' : 'reconnecting');
 	});
 
 	nt.subscribe(
 		'/',
-		// The server coalesces background values. The priority subscriptions speed up selected topics on this same stream.
-		{ periodic: 2 },
+		// Local DS updates can be incremental ANSI writes. Coalescing them loses parts of the screen.
+		server === 'ds' ? { all: true, periodic: 0.02 } : { periodic: 2 },
 		{
 			// Topics without values are listed too
 			announce: ({ name: topicName, type, properties }) => {
@@ -201,12 +204,12 @@ export function connectLive(
 				recording?.record({ type: 'announce', name, topicType: type, properties, liveTime: liveTime() });
 				if (!isSchemaEntry(name)) {
 					data.addEntry(name, type, undefined, parseMetadata(properties));
-					priority.announce(name, type);
+					priority?.announce(name, type);
 				}
 			},
 			unannounce: (name) => {
-				priority.unannounce(localName(name));
-				if (!closed && !systemcore) {
+				priority?.unannounce(localName(name));
+				if (!closed && robotCode) {
 					updateCameraStreams(name, undefined);
 					updateStringChoosers(name, undefined);
 				}
@@ -234,10 +237,10 @@ export function connectLive(
 				if (closed || isStudioEntry(name)) {
 					return;
 				}
-				if (!systemcore && (type === 'string[]' || type === 'string')) {
+				if (robotCode && (type === 'string[]' || type === 'string')) {
 					updateStringChoosers(topicName, value);
 				}
-				if (type === 'string[]' && !systemcore) {
+				if (type === 'string[]' && robotCode) {
 					updateCameraStreams(topicName, value);
 				}
 				recordValue(name, type, value, serverTime);
@@ -255,7 +258,7 @@ export function connectLive(
 					return;
 				}
 
-				priority.value(name, decoded);
+				priority?.value(name, decoded);
 				data.addSample(entry, timestamp, decoded);
 			},
 		},
@@ -296,8 +299,8 @@ export function connectLive(
 
 	return () => {
 		closed = true;
-		priority.close();
-		if (!systemcore) {
+		priority?.close();
+		if (robotCode) {
 			setLiveConnection(undefined);
 			clearCameraStreams();
 			clearStringChoosers();
@@ -306,7 +309,9 @@ export function connectLive(
 			}
 		}
 		// Unless the session is replaced or cleared, which deletes its recording, the user disconnected
-		recording?.record({ type: 'status', status: 'disconnected', liveTime: liveTime(), server });
+		if (server !== 'ds') {
+			recording?.record({ type: 'status', status: 'disconnected', liveTime: liveTime(), server });
+		}
 		nt.close();
 	};
 }

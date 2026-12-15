@@ -340,7 +340,7 @@ export async function connectToHost(host: string, status: LiveStatus): Promise<v
 			return;
 		}
 	}
-	const [{ connectLive }, { openNt, systemcorePort }] = await Promise.all([
+	const [{ connectLive }, { openNt, systemcorePort, driverStationPort }] = await Promise.all([
 		import('@/data/live-source'),
 		import('@/nt/client'),
 	]);
@@ -359,7 +359,22 @@ export async function connectToHost(host: string, status: LiveStatus): Promise<v
 	const recording = STUDIO_SYSTEMCORE ? undefined : recordLive(host);
 	let robotCodeStatus: LiveStatus = status;
 	let systemcoreConnected = false;
+	// A DS can be running even when the robot is unreachable. Wait for the session's recording clock.
+	let driverStationPending = !isSimulator(host) && import.meta.env.VITE_DOGLOG_IOS_RENDERER !== '1';
+	let stopDriverStation: (() => void) | undefined;
+	const startDriverStation = async () => {
+		driverStationPending = false;
+		const ds = await openNt('127.0.0.1', driverStationPort);
+		if (sourceState.liveGeneration !== requestedAt) {
+			ds.close();
+			return;
+		}
+		stopDriverStation = connectLive(ds, data, recording, undefined, 'ds');
+	};
 	const update = () => {
+		if (driverStationPending && (robotCodeStatus === 'connected' || systemcoreConnected)) {
+			void startDriverStation();
+		}
 		// A robot without Systemcore never connects to it, so it's only mentioned once it did
 		setLive(host, robotCodeStatus !== 'connected' && systemcoreConnected ? 'no-robot-code' : robotCodeStatus);
 	};
@@ -377,11 +392,12 @@ export async function connectToHost(host: string, status: LiveStatus): Promise<v
 				systemcoreConnected = liveStatus === 'connected';
 				update();
 			},
-			true,
+			'systemcore',
 		);
 	sourceState.stopLive = () => {
 		stopRobotCode();
 		stopSystemcore?.();
+		stopDriverStation?.();
 	};
 }
 
