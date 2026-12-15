@@ -167,6 +167,7 @@ export function FolderItem({
 			depth={row.depth}
 			box={box}
 			data-row-index={rowIndex}
+			data-exiting={present ? undefined : ''}
 			data-folder-id={row.id}
 			// Slides in like dashboards, see `DashboardItem`
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the rows below
@@ -174,7 +175,7 @@ export function FolderItem({
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the rows below
 			animate={{ height: 'auto', marginBottom: '0rem', opacity: 1, zIndex: 'auto', '--row-cover': 'transparent' }}
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the rows below
-			exit={{ height: 0, marginBottom: '-0.25rem', opacity: 0, overflow: 'hidden', transition: rowExit }}
+			exit={{ height: 0, marginBottom: '-0.25rem', opacity: 0, transition: rowExit }}
 			transition={{ ...transition, zIndex: afterEntry, '--row-cover': afterEntry }}
 		>
 			<AppContextMenu items={menuItems} label="Folder actions" disabled={renaming}>

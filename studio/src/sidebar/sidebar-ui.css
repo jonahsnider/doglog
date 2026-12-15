@@ -273,6 +273,13 @@
 		inset-inline-start: calc(-1 * var(--nested-box-indent, 0) * var(--spacing-3));
 		background-color: var(--nested-box-fill, var(--color-overlay-hover));
 	}
+	/* Clip the sliding content without cutting off the folder indent or the gap between rows. */
+	&[data-exiting] {
+		clip-path: inset(0);
+	}
+	&[data-exiting][data-box] {
+		clip-path: inset(0 calc(-1 * var(--box-indent) * var(--spacing-3)) calc(-1 * var(--spacing-1)));
+	}
 	&[data-box]::before,
 	&[data-nested-box]::after {
 		opacity: 1;
@@ -286,8 +293,9 @@
 		border-start-start-radius: var(--radius-element);
 		border-start-end-radius: var(--radius-element);
 	}
-	&[data-box~='end']::before,
-	&[data-nested-box~='end']::after {
+	/* Keep the bottom corners on the exiting row until it leaves the list. */
+	&[data-box~='end']:not(:has(+ [data-exiting][data-depth]))::before,
+	&[data-nested-box~='end']:not(:has(+ [data-exiting][data-nested-box]))::after {
 		inset-block-end: 0;
 		border-end-start-radius: var(--radius-element);
 		border-end-end-radius: var(--radius-element);

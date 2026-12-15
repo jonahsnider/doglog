@@ -219,6 +219,7 @@ export function DashboardItem({
 			depth={row.depth}
 			box={box}
 			data-row-index={rowIndex}
+			data-exiting={present ? undefined : ''}
 			// The new row covers its neighbor while it slides down. The negative margin cancels the gap at zero height.
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the dashboards below
 			initial={
@@ -229,7 +230,7 @@ export function DashboardItem({
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the dashboards below
 			animate={{ height: 'auto', marginBottom: '0rem', opacity: 1, zIndex: 'auto', '--row-cover': 'transparent' }}
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the dashboards below
-			exit={{ height: 0, marginBottom: '-0.25rem', opacity: 0, overflow: 'hidden', transition: rowExit }}
+			exit={{ height: 0, marginBottom: '-0.25rem', opacity: 0, transition: rowExit }}
 			transition={{ ...transition, zIndex: afterEntry, '--row-cover': afterEntry }}
 		>
 			{/* The input keeps the browser's menu while renaming */}
