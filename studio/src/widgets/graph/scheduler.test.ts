@@ -101,3 +101,48 @@ test('a later command cannot become the parent of an existing run by reusing an 
 	const runs = commandLanes(samples).map((lane) => lane.runs[0]!);
 	expect([...relatedRuns(runs[0]!, runs)]).toEqual([runs[0]]);
 });
+
+test('a late event batch resolves a snapshot stop and preserves commands between snapshots', () => {
+	const samples = createSamples('struct');
+	const events = createSamples('string[]');
+	const wrist = { name: 'Wrist' };
+	samples.push(1000, { running_commands: [{ id: 1, name: 'Move', requirements: [wrist] }] });
+	samples.push(2000, { running_commands: [{ id: 2, name: 'Stow', requirements: [wrist] }] });
+	expect(commandLanes(samples, events)[0]?.runs[0]?.outcome).toBeUndefined();
+
+	events.push(
+		1990,
+		[
+			['DogLog/Commands/1', '50000'],
+			['interrupted', '1', '49900', 'Stow', '2'],
+			['start', '2', '49901', 'Stow', '0', '1', 'Wrist'],
+			['start', '3', '49902', 'Instant', '2', '0'],
+			['completed', '3', '49905'],
+		].flat(),
+	);
+	const [wristLane, other] = commandLanes(samples, events);
+	expect(wristLane?.runs).toMatchObject([
+		{ id: 1, end: 1890, outcome: 'Interrupted by Stow #2' },
+		{ id: 2, start: 1891, end: 2000, ended: false },
+	]);
+	const instant = other!.runs[0]!;
+	expect(instant).toMatchObject({ id: 3, start: 1892, end: 1895, outcome: 'Completed' });
+	expect(instant.parentRun).toBe(wristLane?.runs[1]);
+	expect(commandTiming(instant, 0, 'loaded').duration).toBe('<1 ms');
+
+	events.push(2500, ['DogLog/Commands/1', '50510', 'canceled', '2', '50500']);
+	expect(commandLanes(samples, events)[0]?.runs[1]).toMatchObject({ end: 2490, outcome: 'Canceled' });
+	events.clear();
+	expect(commandLanes(samples, events)).toHaveLength(1);
+});
+
+test('malformed or unrelated companion data cannot invent an outcome', () => {
+	const samples = createSamples('struct');
+	const events = createSamples('string[]');
+	samples.push(1, { running_commands: [{ id: 9, name: 'Drive' }] });
+	events.push(2, ['other', '2', 'completed', '9', '2']);
+	events.push(3, ['DogLog/Commands/1', '3', 'canceled', '9', '3', 'start', '2', '3', 'missing fields']);
+	expect(commandLanes(samples, events)[0]?.runs[0]?.ended).toBe(false);
+	events.push(4, ['DogLog/Commands/1', '4', 'error', '9', '4']);
+	expect(commandLanes(samples, events)[0]?.runs[0]).toMatchObject({ ended: true, outcome: 'Ended with error' });
+});

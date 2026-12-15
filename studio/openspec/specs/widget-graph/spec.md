@@ -449,7 +449,7 @@ The plot, hover markers and tooltip SHALL use the wrapped values. Steps greater 
 
 ### Requirement: Command runs
 
-The graph SHALL show each Commands v3 run as a band on every required mechanism's row and ignore queued commands. Commands without requirements share a separate group. Overlaps use adjacent lanes. Hovering a run SHALL show its name, run ID, parent ID when present, time range, and observed duration. A run starts at its first observation and ends at the first snapshot where it is absent. The graph MUST NOT infer why a command stopped.
+The graph SHALL show each Commands v3 run as a band on every required mechanism's row and ignore queued commands. Commands without requirements share a separate group. Overlaps use adjacent lanes. Hovering a run SHALL show its name, run ID, parent ID when present, time range, and observed duration. With snapshots alone, a run starts at its first observation and ends at the first snapshot where it is absent. The graph MUST NOT infer why a command stopped.
 
 #### Scenario: Command still present in the latest snapshot
 
@@ -471,6 +471,20 @@ The graph SHALL show each Commands v3 run as a band on every required mechanism'
 
 - **WHEN** a child command starts while its parent is visible and both bands have room for a connector
 - **THEN** an arrow connects the parent band to the child at the child's start time
+
+### Requirement: Command lifecycle events
+
+The graph SHALL merge the scheduler's optional `/Events` batches from the same source by run ID, use their event times, and show recorded completion, cancellation, error, or interruption in the tooltip. An interruption SHALL include the interrupting command's name and its ID when available.
+
+#### Scenario: A command finishes between snapshots
+
+- **WHEN** a batch contains a command's first mount and completion between two scheduler snapshots
+- **THEN** the graph shows a hoverable band for that run with its observed duration and outcome
+
+#### Scenario: A command interrupts another
+
+- **WHEN** a scheduler reports an interruption followed by cancellation of the same run
+- **THEN** the run has one outcome identifying the interrupting command
 
 ### Requirement: Related commands
 

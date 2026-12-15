@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { schedulerType } from '@doglog/dashboards/widgets/graph/roles';
 import { subscribeData, type Entry } from '@/data/data-store';
-import { commandLanes } from './scheduler';
+import { schedulerLanes } from './command-bands';
 import { colorVars, spacingVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useBindingDrag } from '@/entries/drag';
@@ -89,7 +89,7 @@ export function BandRow({
 }
 
 function Mechanisms({ entry, width }: { entry: Entry; width: number }) {
-	const lanes = useSyncExternalStore(subscribeData, () => commandLanes(entry.samples));
+	const lanes = useSyncExternalStore(subscribeData, () => schedulerLanes(entry));
 	return lanes.map(({ requirement, key }, index) => {
 		const name = requirement ?? 'No requirements';
 		return (

@@ -1,8 +1,14 @@
 import { groupBy } from '@/lib/group-by';
 import { mutedOpacity } from './fade';
-import type { Entry, TimeRange } from '@/data/data-store';
+import { getVisibleEntries, type Entry, type TimeRange } from '@/data/data-store';
 import { bandColor, type BandPalette, type ColorAssignments } from '@/widgets/graph/colors';
 import { commandLanes, firstRun, relatedRuns, type Run } from './scheduler';
+
+export function schedulerLanes(entry: Entry) {
+	const source = getVisibleEntries().find(({ map }) => map.get(entry.name) === entry);
+	const events = source?.map.get(`${entry.name}/Events`);
+	return commandLanes(entry.samples, events?.kind === 'string[]' ? events.samples : undefined);
+}
 
 type Band = {
 	run: Run;
@@ -60,10 +66,9 @@ export function drawCommands(
 	{ bandHeight, laneHeight, hovered }: { bandHeight: number; laneHeight: number; hovered: Run | undefined },
 ) {
 	const width = toX(view.end);
-	const { samples } = entry;
 	const bands: Band[] = [];
 
-	for (const [index, { requirement, runs: lane }] of commandLanes(samples).entries()) {
+	for (const [index, { requirement, runs: lane }] of schedulerLanes(entry).entries()) {
 		const laneY = y + index * laneHeight;
 		for (let i = firstRun(lane, view.start); i < lane.length; i++) {
 			const run = lane[i]!;

@@ -1,8 +1,8 @@
-import { drawCommands } from './command-bands';
+import { drawCommands, schedulerLanes } from './command-bands';
 import type { BandHover } from './tooltip-side';
 import { formatTime } from '@/timeline/format-time';
 import { schedulerType } from '@doglog/dashboards/widgets/graph/roles';
-import { commandLanes, commandTiming, firstRun, type Run } from './scheduler';
+import { commandTiming, firstRun, type Run } from './scheduler';
 import { sourceData, sourceList, type Sources } from '@/data/source-store';
 import type { Entry, TimeRange } from '@/data/data-store';
 import { formatValue } from '@/data/format-value';
@@ -16,9 +16,7 @@ export const bandHeight = 20;
 export const laneHeight = bandHeight + 3;
 
 export function rowSize(entry: Entry | undefined) {
-	return (
-		rowHeight + (entry?.type === schedulerType ? Math.max(0, commandLanes(entry.samples).length - 1) * laneHeight : 0)
-	);
+	return rowHeight + (entry?.type === schedulerType ? Math.max(0, schedulerLanes(entry).length - 1) * laneHeight : 0);
 }
 
 /** The period of unchanged value around `time`, or `undefined` before the first sample */
@@ -227,9 +225,20 @@ export function hoveredCommand(entry: Entry, hover: BandHover) {
 	if (y < 0 || y % laneHeight >= bandHeight) {
 		return undefined;
 	}
-	const lane = commandLanes(entry.samples)[Math.floor(y / laneHeight)]?.runs;
-	const run = lane?.[firstRun(lane, hover.time)];
-	return run && run.start <= hover.time ? run : undefined;
+	const lane = schedulerLanes(entry)[Math.floor(y / laneHeight)]?.runs;
+	if (!lane) {
+		return undefined;
+	}
+	const index = firstRun(lane, hover.time);
+	const run = lane[index];
+	if (run && run.start <= hover.time) {
+		return run;
+	}
+	// A command shorter than a pixel still has a one-pixel band.
+	return [lane[index - 1], run].find(
+		(item) =>
+			item !== undefined && item.end - item.start < hover.pixel && Math.abs(hover.time - item.start) <= hover.pixel / 2,
+	);
 }
 
 export function bandDetails(entry: Entry, hover: BandHover, range: TimeRange, sources: Sources) {
@@ -246,6 +255,7 @@ export function bandDetails(entry: Entry, hover: BandHover, range: TimeRange, so
 			label: run.name,
 			id: run.id,
 			parent: run.parent,
+			outcome: run.outcome,
 			time: interval,
 			duration,
 		};

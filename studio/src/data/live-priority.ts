@@ -1,3 +1,4 @@
+import { schedulerType } from '@doglog/dashboards/widgets/graph/roles';
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { type Dashboard, getDashboard, getDashboards, subscribeDashboards } from '@/dashboards/dashboards';
 import { withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
@@ -91,6 +92,9 @@ export function prioritizeLiveTopics(nt: NtClient, prefix = '') {
 					return false;
 				}
 				topics.add(root);
+				if (announced.get(root) === schedulerType) {
+					topics.add(`${root}/Events`);
+				}
 				return true;
 			}
 			for (const name of boundEntryNames()) {

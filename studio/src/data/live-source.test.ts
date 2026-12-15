@@ -172,12 +172,13 @@ test('a live session prioritizes the topics behind dashboard fields but still re
 		serverTime: 1,
 	});
 
+	listener.announce?.({ name: '/Scheduler', type: 'proto:wpi.proto.ProtobufScheduler', properties: {} });
 	updateDashboard(dashboard.id, (current) => ({
 		...current,
-		layout: setBoundEntries(current.layout, pane.id, ['/Drive/HeadingRaw']),
+		layout: setBoundEntries(current.layout, pane.id, ['/Drive/HeadingRaw', '/Scheduler']),
 	}));
 	await Promise.resolve();
-	expect(state.priority).toMatchObject({ topics: ['/Drive/HeadingRaw'] });
+	expect(state.priority).toMatchObject({ topics: ['/Drive/HeadingRaw', '/Scheduler', '/Scheduler/Events'] });
 
 	updateSettings({ reduceLiveBandwidth: false });
 	await Promise.resolve();

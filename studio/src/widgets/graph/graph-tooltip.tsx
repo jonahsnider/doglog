@@ -121,10 +121,7 @@ function TimeHeader({ time }: { time: number }) {
 	);
 }
 
-/**
- * The hovered band's tooltip, or the plotted entries' values at the hovered time, or at the cursor while the tooltip is
- * pinned by clicking
- */
+/** Shows the hovered band or series values at the pointer, or at the cursor when pinned. */
 export function GraphTooltip({
 	bandHover,
 	bandEntry,
@@ -291,6 +288,9 @@ function BandTooltip({
 				</span>
 			</div>
 			{details.parent !== undefined && <div {...stylex.props(styles.bandMeta)}>Scheduled by #{details.parent}</div>}
+			{details.outcome !== undefined && (
+				<div {...stylex.props(styles.bandMeta, styles.commandName)}>{details.outcome}</div>
+			)}
 			<div {...stylex.props(styles.bandMeta)}>
 				<span>{details.time}</span>
 				{details.duration !== undefined && <span>{details.duration}</span>}

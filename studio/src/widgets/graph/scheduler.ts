@@ -1,3 +1,4 @@
+import { commandEvents } from './command-events';
 import type { Source } from '@/data/source-store';
 import { formatDuration, formatTime } from '@/timeline/format-time';
 import { groupBy } from '@/lib/group-by';
@@ -11,13 +12,19 @@ export type Run = {
 	start: number;
 	end: number;
 	ended: boolean;
+	outcome?: string;
 };
 
 export function commandTiming(run: Run, origin: number, status: Source['status'] | undefined) {
 	const start = formatTime(run.start, origin);
 	const end = formatTime(run.end, origin);
 	const elapsed = run.end - run.start;
-	const duration = elapsed < 1_000_000 ? `${Math.round(elapsed / 1000)} ms` : formatDuration(elapsed);
+	const duration =
+		elapsed > 0 && elapsed < 1000
+			? '<1 ms'
+			: elapsed < 1_000_000
+				? `${Math.round(elapsed / 1000)} ms`
+				: formatDuration(elapsed);
 	if (run.ended) {
 		return { time: `${start} - ${end}`, duration };
 	}
@@ -65,8 +72,14 @@ class Scheduler {
 
 	private readonly active = new Map<number, Run>();
 	private checked = 0;
+	private batches = 0;
+	private lastTime = -Infinity;
+	readonly eventRewrites: number | undefined;
+	readonly events: Samples | undefined;
 	readonly rewrites: number;
-	constructor(rewrites: number) {
+	constructor(rewrites: number, events: Samples | undefined) {
+		this.events = events;
+		this.eventRewrites = events?.rewrites;
 		this.rewrites = rewrites;
 	}
 
@@ -84,58 +97,103 @@ class Scheduler {
 		}
 	}
 
-	append(samples: Samples) {
-		for (; this.checked < samples.length; this.checked++) {
-			const snapshot = samples.value(this.checked);
-			if (
-				typeof snapshot !== 'object' ||
-				!('running_commands' in snapshot) ||
-				!Array.isArray(snapshot['running_commands'])
-			) {
+	private start(run: Run, requirements: (string | undefined)[]) {
+		this.active.set(run.id, run);
+		for (const requirement of requirements) {
+			this.place(run, requirement);
+		}
+	}
+
+	private applyEvents(value: unknown, timestamp: number) {
+		for (const event of commandEvents(value, timestamp)) {
+			const active = this.active.get(event.id);
+			if ('outcome' in event) {
+				if (active) {
+					active.end = Math.max(active.start, event.time);
+					active.ended = true;
+					active.outcome = event.outcome;
+					this.active.delete(event.id);
+				}
+			} else if (!active) {
+				const { id, name, parent, time, requirements } = event;
+				const run: Run = { id, name, parent, start: time, end: time, ended: false };
+				const owner = parent === undefined ? undefined : this.active.get(parent);
+				if (owner) {
+					run.parentRun = owner;
+				}
+				this.start(run, requirements.length > 0 ? [...new Set(requirements)] : [undefined]);
+			}
+		}
+	}
+
+	private snapshot(snapshot: unknown, time: number) {
+		if (
+			snapshot === null ||
+			typeof snapshot !== 'object' ||
+			!('running_commands' in snapshot) ||
+			!Array.isArray(snapshot.running_commands)
+		) {
+			return;
+		}
+		const running = new Map<number, Command>();
+		for (const command of snapshot.running_commands) {
+			if (isCommand(command)) {
+				running.set(command.id, command);
+			}
+		}
+		// A disappearance alone gives no reason for the stop.
+		for (const [id, run] of this.active) {
+			run.end = time;
+			if (!running.has(id)) {
+				run.ended = true;
+				this.active.delete(id);
+			}
+		}
+		const children: Run[] = [];
+		for (const [id, command] of running) {
+			if (this.active.has(id)) {
 				continue;
 			}
-			const time = samples.timestamps[this.checked]!;
-			const running = new Map<number, Command>();
-			for (const command of snapshot['running_commands']) {
-				if (isCommand(command)) {
-					running.set(command.id, command);
-				}
+			const run = {
+				id,
+				name: command.name,
+				parent: typeof command.parent_id === 'number' ? command.parent_id : undefined,
+				start: time,
+				end: time,
+				ended: false,
+			};
+			this.start(run, mechanismNames(command.requirements));
+			if (run.parent !== undefined && run.parent !== id) {
+				children.push(run);
 			}
-			// A disappearance records a stop. The scheduler doesn't say whether the command was interrupted.
-			for (const [id, run] of this.active) {
-				run.end = time;
-				if (!running.has(id)) {
-					run.ended = true;
-					this.active.delete(id);
-				}
+		}
+		// Parents can follow children in a snapshot.
+		for (const child of children) {
+			const parent = this.active.get(child.parent!);
+			if (parent) {
+				child.parentRun = parent;
 			}
-			const children: Run[] = [];
-			for (const [id, command] of running) {
-				if (this.active.has(id)) {
-					continue;
-				}
-				const run = {
-					id,
-					name: command.name,
-					parent: typeof command.parent_id === 'number' ? command.parent_id : undefined,
-					start: time,
-					end: time,
-					ended: false,
-				};
-				for (const requirement of mechanismNames(command.requirements)) {
-					this.place(run, requirement);
-				}
-				this.active.set(run.id, run);
-				if (run.parent !== undefined && run.parent !== id) {
-					children.push(run);
-				}
-			}
-			// Resolve parents after all starts in this snapshot, before a later run can reuse an ID.
-			for (const child of children) {
-				const parent = this.active.get(child.parent!);
-				if (parent) {
-					child.parentRun = parent;
-				}
+		}
+	}
+
+	// Live topics may arrive in either order, even when each stream is individually sorted.
+	isLate(samples: Samples, events: Samples | undefined) {
+		return (
+			(this.checked < samples.length && samples.timestamps[this.checked]! < this.lastTime) ||
+			(events !== undefined && this.batches < events.length && events.timestamps[this.batches]! <= this.lastTime)
+		);
+	}
+
+	append(samples: Samples) {
+		const events = this.events;
+		while (this.checked < samples.length || this.batches < (events?.length ?? 0)) {
+			const next = this.checked < samples.length ? samples.timestamps[this.checked]! : Infinity;
+			if (events && this.batches < events.length && events.timestamps[this.batches]! <= next) {
+				this.lastTime = events.timestamps[this.batches]!;
+				this.applyEvents(events.value(this.batches++), this.lastTime);
+			} else {
+				this.lastTime = next;
+				this.snapshot(samples.value(this.checked++), next);
 			}
 		}
 
@@ -149,10 +207,16 @@ class Scheduler {
 const schedulers = new WeakMap<Samples, Scheduler>();
 
 /** Decode only new snapshots on live updates. A history edit invalidates the run boundaries. */
-export function commandLanes(samples: Samples) {
+export function commandLanes(samples: Samples, events?: Samples) {
 	let scheduler = schedulers.get(samples);
-	if (!scheduler || scheduler.rewrites !== samples.rewrites) {
-		scheduler = new Scheduler(samples.rewrites);
+	if (
+		!scheduler ||
+		scheduler.rewrites !== samples.rewrites ||
+		scheduler.events !== events ||
+		scheduler.eventRewrites !== events?.rewrites ||
+		scheduler.isLate(samples, events)
+	) {
+		scheduler = new Scheduler(samples.rewrites, events);
 		schedulers.set(samples, scheduler);
 	}
 	scheduler.append(samples);
