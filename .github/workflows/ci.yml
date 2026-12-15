@@ -6,6 +6,10 @@ on:
       - main
   pull_request:
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   changes:
     name: Select builds
@@ -17,38 +21,29 @@ jobs:
       doglog: ${{ steps.paths.outputs.doglog }}
       docs: ${{ steps.paths.outputs.docs }}
       rust: ${{ steps.paths.outputs.rust }}
+      formula: ${{ steps.paths.outputs.formula }}
+      embed: ${{ steps.paths.outputs.embed }}
+      dashboards: ${{ steps.paths.outputs.dashboards }}
+      benchmarks: ${{ steps.paths.outputs.benchmarks }}
+      cloud: ${{ steps.paths.outputs.cloud }}
+      studio: ${{ steps.paths.outputs.studio }}
+      python: ${{ steps.paths.outputs.python }}
       published: ${{ steps.vendordep-cache.outputs.cache-hit }}
       cache-key: ${{ steps.vendordep-cache.outputs.cache-primary-key }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 2
-          sparse-checkout: /version.txt
+          sparse-checkout: |
+            /version.txt
+            /.github/check-inputs.sh
           sparse-checkout-cone-mode: false
       - name: Check build inputs
         id: paths
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          # PR checkouts are merge commits with the base as their first parent.
-          # A push can include several commits, so fetch its starting point if needed.
-          if ! git cat-file -e "$BASE^{commit}"; then
-            git fetch --no-tags --depth=1 --filter=blob:none origin "$BASE"
-          fi
-          check() {
-            local job=$1
-            shift
-            if ! git diff --quiet --no-renames "$BASE" HEAD -- .github/workflows/ci.yml "$@"; then
-              echo "$job=true" >> "$GITHUB_OUTPUT"
-            fi
-          }
-          shared=(package.json pnpm-lock.yaml pnpm-workspace.yaml patches)
-          check doglog lib test-project gradle gradlew gradle.properties settings.gradle version.txt vendordep.json \
-            LICENSE packages/log-formula/fixtures
-          check docs "${shared[@]}" web .vale .vale.ini mise.toml CHANGELOG.md version.txt vendordep.json \
-            studio/src/desktop/downloads.ts studio/public/logo.svg studio/public/screenshots cloud/convex/http.ts
-          check rust "${shared[@]}" rust-toolchain.toml studio/src-tauri studio/src/commands/menu-commands.json \
-            studio/package.json studio/vite.config.ts
+          WORKFLOW: .github/workflows/ci.yml
+        run: bash .github/check-inputs.sh
 
       # Retry deferred docs deployments on the next push, even if only unrelated files changed.
       - name: Look up vendordep availability
@@ -60,8 +55,9 @@ jobs:
           key: doglog-maven-central-${{ hashFiles('version.txt') }}
           lookup-only: true
 
-  openspec:
-    name: Validate OpenSpec
+  packages:
+    name: Packages and specs
+    needs: changes
 
     runs-on: ubuntu-latest
 
@@ -78,10 +74,53 @@ jobs:
         with:
           cache: true
           save-cache: false
-      - name: Check formatting with Oxfmt
-        run: pnpm format
-      - name: Validate Studio specs
-        run: pnpm --dir studio openspec:check
+          install: false
+      - name: Install formatting, OpenSpec and package dependencies
+        run: >-
+          pnpm --filter @doglog/root --filter './packages/*' --filter '@doglog/studio>@fission-ai/openspec'
+          install --frozen-lockfile --no-runtime
+      # Finish rewriting parser.ts before the parallel checks read it.
+      - name: log-formula generated parser
+        if: needs.changes.outputs.formula == 'true'
+        working-directory: packages/log-formula
+        run: pnpm grammar && git diff --exit-code src/parser.ts
+      - parallel:
+          - name: Repository formatting
+            run: pnpm format
+          - name: Studio OpenSpec validation
+            run: pnpm --dir studio openspec:check
+          - name: log-formula lint, formatting and types
+            if: needs.changes.outputs.formula == 'true'
+            working-directory: packages/log-formula
+            run: pnpm check
+          - name: log-formula tests
+            if: needs.changes.outputs.formula == 'true'
+            working-directory: packages/log-formula
+            run: pnpm test
+          - name: log-formula build
+            if: needs.changes.outputs.formula == 'true'
+            working-directory: packages/log-formula
+            run: pnpm build
+          - name: doglog-studio-embed lint, formatting and types
+            if: needs.changes.outputs.embed == 'true'
+            working-directory: packages/doglog-studio-embed
+            run: pnpm check
+          - name: doglog-studio-embed build
+            if: needs.changes.outputs.embed == 'true'
+            working-directory: packages/doglog-studio-embed
+            run: pnpm build
+          - name: dashboards lint, formatting and types
+            if: needs.changes.outputs.dashboards == 'true'
+            working-directory: packages/dashboards
+            run: pnpm check
+          - name: dashboards tests
+            if: needs.changes.outputs.dashboards == 'true'
+            working-directory: packages/dashboards
+            run: pnpm test
+      - name: log-formula API report
+        if: needs.changes.outputs.formula == 'true'
+        working-directory: packages/log-formula
+        run: pnpm api:check
 
   doglog:
     needs: changes
@@ -156,87 +195,6 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           command: deploy
           workingDirectory: lib
-  log-formula:
-    name: log-formula
-
-    runs-on: ubuntu-latest
-
-    timeout-minutes: 10
-
-    defaults:
-      run:
-        working-directory: packages/log-formula
-
-    steps:
-      - name: Checkout Git repository
-        uses: actions/checkout@v7.0.1
-      - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.23.0
-        with:
-          version-file: packages/log-formula/package.json
-          cache: true
-          cache-save: false
-      # Finish rewriting parser.ts before the parallel checks read it.
-      - name: Check the generated parser is up to date
-        run: pnpm grammar && git diff --exit-code src/parser.ts
-      - parallel:
-          - name: Lint, format, and type check
-            run: vp check
-          - name: Test
-            run: vp test run
-          - name: Build and check API report
-            run: vp pack && pnpm api:check
-  doglog-studio-embed:
-    name: doglog-studio-embed
-
-    runs-on: ubuntu-latest
-
-    timeout-minutes: 10
-
-    defaults:
-      run:
-        working-directory: packages/doglog-studio-embed
-
-    steps:
-      - name: Checkout Git repository
-        uses: actions/checkout@v7.0.1
-      - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.23.0
-        with:
-          version-file: packages/doglog-studio-embed/package.json
-          cache: true
-          cache-save: false
-      - parallel:
-          - name: Lint, format, and type check
-            run: vp check
-          - name: Build
-            run: vp pack
-
-  dashboards:
-    name: dashboards
-
-    runs-on: ubuntu-latest
-
-    timeout-minutes: 10
-
-    defaults:
-      run:
-        working-directory: packages/dashboards
-
-    steps:
-      - name: Checkout Git repository
-        uses: actions/checkout@v7.0.1
-      - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.23.0
-        with:
-          version-file: packages/dashboards/package.json
-          cache: true
-          cache-save: false
-      - parallel:
-          - name: Lint, format, and type check
-            run: vp check
-          - name: Test
-            run: vp test run
 
   docs:
     needs: changes
@@ -383,18 +341,13 @@ jobs:
         env:
           VITE_CONVEX_URL: https://convex.doglog.studio
   studio:
+    needs: changes
+    if: needs.changes.outputs.studio == 'true'
     name: Studio
-    # The Worker must accept team tickets before Convex starts issuing them.
-    needs: cloud
 
     runs-on: ubuntu-latest
 
     timeout-minutes: 10
-
-    concurrency:
-      # Don't interleave production Convex deploys and their Studio web publishes.
-      group: ${{ github.event_name == 'push' && 'studio-production' || format('studio-check-{0}', github.run_id) }}
-      cancel-in-progress: false
 
     steps:
       - name: Checkout Git repository
@@ -404,41 +357,114 @@ jobs:
         with:
           cache: true
           save-cache: false
-      - name: Lint, format, and type check
-        run: pnpm check
-        working-directory: studio
+      - parallel:
+          - name: Lint, format, and type check
+            run: pnpm check
+            working-directory: studio
+          - name: React Doctor
+            # `pnpm doctor` is a built-in pnpm command
+            run: pnpm react-doctor
+            working-directory: studio
       - name: Setup uv
+        if: needs.changes.outputs.python == 'true'
         uses: astral-sh/setup-uv@v10.4.2
         with:
           working-directory: studio/scripts/field3d
           cache-dependency-glob: uv.lock
           save-cache: ${{ github.ref == 'refs/heads/main' }}
       - name: Check Python formatting
+        if: needs.changes.outputs.python == 'true'
         run: uv run --locked --only-group dev ruff format --check
         working-directory: studio/scripts/field3d
       - name: Lint Python
+        if: needs.changes.outputs.python == 'true'
         run: uv run --locked --only-group dev ruff check
         working-directory: studio/scripts/field3d
       - name: Type check Python
+        if: needs.changes.outputs.python == 'true'
         run: uv run --locked --only-group dev ty check
         working-directory: studio/scripts/field3d
-      - name: React Doctor
-        # `pnpm doctor` is a built-in pnpm command
-        run: pnpm react-doctor
-        working-directory: studio
-      - name: Test
-        run: pnpm test
-        working-directory: studio
-      - name: Knip
-        run: pnpm knip
+      - parallel:
+          - name: Test
+            run: pnpm test
+            working-directory: studio
+          - name: Knip
+            run: pnpm knip
       - name: Build
         if: github.event_name == 'pull_request'
         run: pnpm build
         working-directory: studio
         env:
           VITE_CONVEX_URL: https://convex.doglog.studio
+  cloud:
+    needs: changes
+    if: needs.changes.outputs.cloud == 'true'
+    name: Cloud
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Git repository
+        uses: actions/checkout@v7.0.1
+      - name: Setup pnpm
+        uses: pnpm/setup@v3.2.0
+        with:
+          cache: true
+          save-cache: false
+      - parallel:
+          - name: Lint and format Convex
+            run: pnpm check
+            working-directory: cloud
+          - name: Lint, format, and type check the Worker
+            run: pnpm check
+            working-directory: cloud/worker
+      - name: Test
+        run: pnpm test
+        working-directory: cloud/worker
+      - name: Build
+        # Void builds before deploying on pushes.
+        if: github.event_name == 'pull_request'
+        run: pnpm build
+        working-directory: cloud/worker
+
+  publish:
+    name: Publish Studio
+    needs: [changes, studio, cloud]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.studio.result == 'success' &&
+      (needs.cloud.result == 'success' || needs.cloud.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      # A pending push may contain a Cloud update that the next push won't repeat.
+      group: studio-production
+      queue: max
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/setup@v3.2.0
+        with:
+          cache: true
+          save-cache: false
+      # The Worker must accept team tickets before Convex starts issuing them.
+      - name: Publish Cloud to Cloudflare Workers
+        if: needs.changes.outputs.cloud == 'true'
+        # `pnpm deploy` is a built-in pnpm command.
+        run: pnpm run deploy
+        working-directory: cloud/worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Build Studio
+        if: needs.changes.outputs.cloud != 'true'
+        run: pnpm build
+        working-directory: studio
+        env:
+          VITE_CONVEX_URL: https://convex.doglog.studio
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       - name: Build Studio and deploy Convex to production
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: needs.changes.outputs.cloud == 'true'
         run: >-
           pnpm exec convex deploy --typecheck enable --cmd-url-env-var-name VITE_CONVEX_URL
           --cmd 'env -u CONVEX_DEPLOY_KEY pnpm --dir ../studio build'
@@ -447,14 +473,12 @@ jobs:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       - name: Publish Studio to Cloudflare Workers
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: cloudflare/wrangler-action@v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           command: deploy
           workingDirectory: studio
       - name: Finalize Sentry release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           version="$(jq -r .version package.json)"
           commit="$(git rev-parse --short HEAD)"
@@ -462,46 +486,10 @@ jobs:
         working-directory: studio
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-  cloud:
-    name: Cloud
 
-    runs-on: ubuntu-latest
-
-    timeout-minutes: 10
-
-    concurrency:
-      # Overlapping Void deploys see each other's uploads and abort.
-      group: ${{ github.event_name == 'push' && 'cloud-production' || format('cloud-check-{0}', github.run_id) }}
-      cancel-in-progress: false
-
-    steps:
-      - name: Checkout Git repository
-        uses: actions/checkout@v7.0.1
-      - name: Setup pnpm
-        uses: pnpm/setup@v3.2.0
-        with:
-          cache: true
-          save-cache: false
-      - name: Lint and format Convex
-        run: pnpm check
-        working-directory: cloud
-      - name: Lint, format, and type check the Worker
-        run: pnpm check
-        working-directory: cloud/worker
-      - name: Test
-        run: pnpm test
-        working-directory: cloud/worker
-      - name: Build
-        run: pnpm build
-        working-directory: cloud/worker
-      - name: Publish Cloud to Cloudflare Workers
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        # `pnpm deploy` is a built-in pnpm command. Void builds again before deploying.
-        run: pnpm run deploy
-        working-directory: cloud/worker
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   studio-benchmarks:
+    needs: changes
+    if: needs.changes.outputs.benchmarks == 'true'
     name: Studio benchmarks
 
     runs-on: ubuntu-latest

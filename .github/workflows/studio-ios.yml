@@ -41,8 +41,8 @@ on:
 
 concurrency:
   group: studio-ios-${{ github.ref }}
-  # Let the current TestFlight upload finish and keep only the newest pending build.
-  cancel-in-progress: false
+  # Let the current TestFlight upload finish. Only PR simulator checks are disposable.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ios:

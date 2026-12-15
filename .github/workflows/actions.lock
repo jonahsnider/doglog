@@ -22,7 +22,6 @@ workflows:
         - 'gradle/actions@v6.5.0'
         - 'jdx/mise-action@v5.6.1'
         - 'pnpm/setup@v3.2.0'
-        - 'voidzero-dev/setup-vp@v1.23.0'
     '.github/workflows/release-please.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
@@ -48,7 +47,6 @@ workflows:
         - 'pnpm/setup@v3.2.0'
         - 'tauri-apps/tauri-action@v1.0.0'
     '.github/workflows/studio-ios.yml':
-        - 'actions-rust-lang/setup-rust-toolchain@v2.0.1'
         - 'actions/checkout@v7.0.1'
         - 'pnpm/setup@v3.2.0'
     '.github/workflows/studio-prerelease.yml': []

@@ -13,14 +13,24 @@ jobs:
     steps:
       - name: Checkout Git repository
         uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Check build inputs
+        id: paths
+        env:
+          BASE: ${{ github.event.before }}
+          WORKFLOW: .github/workflows/autofix.yml
+        run: bash .github/check-inputs.sh
 
       - name: Setup Java
+        if: steps.paths.outputs.doglog == 'true'
         uses: actions/setup-java@v6.3.0
         with:
           distribution: 'temurin'
           java-version: 25
 
       - name: Setup Gradle
+        if: steps.paths.outputs.doglog == 'true'
         uses: gradle/actions/setup-gradle@v6.5.0
         with:
           cache-read-only: true
@@ -31,14 +41,17 @@ jobs:
           GRADLE_BUILD_ACTION_CACHE_KEY_JOB: doglog
 
       - name: Fix Error Prone issues
+        if: steps.paths.outputs.doglog == 'true'
         run: ./gradlew assemble
         env:
           ERRORPRONE_AUTOFIX: 1
 
       - name: Format library with Spotless
+        if: steps.paths.outputs.doglog == 'true'
         run: ./gradlew spotlessApply
 
       - name: Format test project with Spotless
+        if: steps.paths.outputs.doglog == 'true'
         run: ./gradlew spotlessApply
         working-directory: test-project
 
@@ -47,26 +60,38 @@ jobs:
         with:
           cache: true
           save-cache: false
+          install: false
 
-      - name: Format docs with Oxfmt
+      - name: Install workspace dependencies
+        if: steps.paths.outputs.studio == 'true'
+        run: pnpm install --frozen-lockfile --no-runtime
+      - name: Install formatting dependencies
+        if: steps.paths.outputs.studio != 'true'
+        run: pnpm --filter @doglog/root install --frozen-lockfile --no-runtime
+
+      - name: Format repository with Oxfmt
         run: pnpm format:write
 
       - name: Fix Studio lint and formatting issues
+        if: steps.paths.outputs.studio == 'true'
         run: pnpm check:fix
         working-directory: studio
         continue-on-error: true
 
       - name: Fix log-formula lint and formatting issues
+        if: steps.paths.outputs.formula == 'true'
         run: pnpm grammar && pnpm check:fix
         working-directory: packages/log-formula
         continue-on-error: true
 
       - name: Fix doglog-studio-embed lint and formatting issues
+        if: steps.paths.outputs.embed == 'true'
         run: pnpm check:fix
         working-directory: packages/doglog-studio-embed
         continue-on-error: true
 
       - name: Setup uv
+        if: steps.paths.outputs.python == 'true'
         uses: astral-sh/setup-uv@v10.4.2
         with:
           working-directory: studio/scripts/field3d
@@ -74,15 +99,18 @@ jobs:
           save-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Fix Studio Python lint and formatting issues
+        if: steps.paths.outputs.python == 'true'
         run: uv run --locked --only-group dev ruff check --fix && uv run --locked --only-group dev ruff format
         working-directory: studio/scripts/field3d
         continue-on-error: true
 
       - name: Fix Knip issues
+        if: steps.paths.outputs.studio == 'true'
         run: pnpm knip --fix
         continue-on-error: true
 
       - name: Setup Rust
+        if: steps.paths.outputs.rust == 'true'
         uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
         with:
           toolchain: stable
@@ -90,6 +118,7 @@ jobs:
           cache: false
 
       - name: Format Studio Rust code
+        if: steps.paths.outputs.rust == 'true'
         run: cargo fmt --all
         working-directory: studio/src-tauri
 
