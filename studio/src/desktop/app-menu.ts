@@ -6,6 +6,7 @@ import { nativeMenu } from '@/commands/commands';
 import menuCommands from '@/commands/menu-commands.json';
 import { aboutDialogOpen } from '@/components/about-dialog-handle';
 import { closedStore, subscribeDashboards } from '@/dashboards/dashboards';
+import { hoveredPaneIdStore } from '@/dashboards/pane-state';
 import { subscribeData } from '@/data/data-store';
 import { openLogPath } from '@/data/open-log';
 import { clearRecentLogs, recentLogLabels, recentLogsStore } from '@/data/recent-logs';
@@ -78,6 +79,7 @@ export async function setUpAppMenu(router: RegisteredRouter): Promise<void> {
 	};
 	router.subscribe('onResolved', publish);
 	subscribeDashboards(publish);
+	hoveredPaneIdStore.subscribe(publish);
 	closedStore.subscribe(publish);
 	subscribeSource(publish);
 	subscribeData(publish);

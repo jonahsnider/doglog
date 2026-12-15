@@ -33,7 +33,7 @@ import { shortcuts } from '@/commands/commands';
 import { lockDashboards } from '@/dashboards/dashboards';
 import { allowedActions, closeDashboardPane, splitDashboardPane, toggleZoom, updateLayout } from '@/dashboards/panes';
 import { DashboardLockedContext } from '@/dashboards/lock-ui';
-import { focusPane } from '@/dashboards/pane-state';
+import { focusPane, hoveredPaneIdStore } from '@/dashboards/pane-state';
 import { canCapture, copyImage } from '@/desktop/capture';
 import { useVideoExport } from '@/desktop/video-export';
 import { dragRegion } from '@/desktop/title-bar';
@@ -274,10 +274,12 @@ export function PaneView({
 				}}
 				// Before the pointer reaches a button in the same move, which React would otherwise render after
 				onPointerEnter={() => {
+					hoveredPaneIdStore.set(pane.id);
 					if (!interacted) {
 						flushSync(() => setInteracted(true));
 					}
 				}}
+				onPointerLeave={() => hoveredPaneIdStore.set(undefined)}
 				// Middle-clicking a binding removes it
 				onAuxClick={(event) => {
 					const bindingId = event.button === 1 && !locked ? bindingIdAt(event.target) : undefined;

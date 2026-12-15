@@ -1,6 +1,9 @@
 // Which pane of each dashboard is focused and zoomed, kept outside the dashboards' documents
+import { createAtom } from '@tanstack/store';
 import * as z from 'zod';
 import { createPersistedAtom } from '@/lib/persisted-store';
+
+export const hoveredPaneIdStore = createAtom<string | undefined>(undefined);
 
 /** Each dashboard's focused pane, kept outside its document since it isn't part of the dashboard */
 export const focusedPanesStore = createPersistedAtom(

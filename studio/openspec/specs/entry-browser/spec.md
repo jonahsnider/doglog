@@ -539,16 +539,23 @@ The entry browser SHALL be able to edit one widget's entries, started from the w
 
 ### Requirement: Start editing from a widget
 
-Users SHALL also be able to edit a widget's entries by double-clicking its title, or by pressing ⌘E (Ctrl+E on Windows and Linux) to toggle editing the focused widget's entries. Neither MUST do anything for widgets that don't accept entries.
+Users SHALL also be able to edit a widget's entries by double-clicking its title, or by pressing ⌘E (Ctrl+E on Windows and Linux) to toggle editing the entries of the widget under the pointer. If no widget is under the pointer, the shortcut MUST target the focused widget. Neither action applies to widgets that don't accept entries.
 
 #### Scenario: Double-click the title
 
 - **WHEN** the user double-clicks a graph widget's title
 - **THEN** the entry browser edits the graph's entries
 
+#### Scenario: Hovered widget shortcut
+
+- **GIVEN** another pane is focused
+- **WHEN** the user presses ⌘E while hovering over a table
+- **THEN** the table's pane gains focus and the entry browser edits the table's entries
+- **AND** moving the pointer to the entry browser and pressing ⌘E again stops editing
+
 #### Scenario: Focused widget shortcut
 
-- **GIVEN** the focused pane has a table
+- **GIVEN** the focused pane has a table and the pointer is outside all widgets
 - **WHEN** the user presses ⌘E
 - **THEN** the entry browser edits the table's entries
 - **AND** pressing ⌘E again stops editing

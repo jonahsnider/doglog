@@ -9,12 +9,13 @@ import {
 	splitDirectionFor,
 	toggleZoom,
 } from '@/dashboards/panes';
+import { focusPane, hoveredPaneIdStore } from '@/dashboards/pane-state';
 import { getSource } from '@/data/source';
 import { canCaptureDashboard, copyDashboardImage } from '@/desktop/capture';
 import { canExportVideo, isExportingVideo, startVideoExport } from '@/desktop/video-export';
 import { toggleEditing, toggleEntryBrowser } from '@/entries/editing';
 import { isMobileLayout } from '@/lib/mobile-layout';
-import { balanceLayout, isBalanced, panes, type SplitDirection } from '@doglog/dashboards/panes/layout';
+import { balanceLayout, findPane, isBalanced, panes, type SplitDirection } from '@doglog/dashboards/panes/layout';
 import { shownTuningDashboard } from '@/tuning/dashboard';
 import { consoleFilterInputs } from '@/widgets/console/filter-inputs';
 import { getWidgetType } from '@/widgets/registry';
@@ -82,17 +83,27 @@ export function toggleFocusedZoom(router: RegisteredRouter): void {
 	}
 }
 
-export function canEditFocusedEntries(router: RegisteredRouter): boolean {
+function entryEditingTarget(router: RegisteredRouter) {
 	const dashboard = paneCommandDashboard(router);
-	const widget = dashboard && getFocusedPane(dashboard).widget;
-	const type = widget && getWidgetType(widget.type);
-	return type !== undefined && bindsEntries(type);
+	if (!dashboard) {
+		return undefined;
+	}
+	const hoveredId = hoveredPaneIdStore.get();
+	const hovered = hoveredId === undefined ? undefined : findPane(dashboard.layout, hoveredId);
+	const pane = hovered?.widget ? hovered : getFocusedPane(dashboard);
+	const type = pane.widget && getWidgetType(pane.widget.type);
+	return type !== undefined && bindsEntries(type) ? { dashboardId: dashboard.id, paneId: pane.id } : undefined;
 }
 
-export function toggleFocusedEditing(router: RegisteredRouter): void {
-	const dashboard = paneCommandDashboard(router);
-	if (dashboard && canEditFocusedEntries(router)) {
-		toggleEditing(dashboard.id, getFocusedPane(dashboard).id);
+export function canEditEntries(router: RegisteredRouter): boolean {
+	return entryEditingTarget(router) !== undefined;
+}
+
+export function toggleEntryEditing(router: RegisteredRouter): void {
+	const target = entryEditingTarget(router);
+	if (target) {
+		focusPane(target.dashboardId, target.paneId);
+		toggleEditing(target.dashboardId, target.paneId);
 	}
 }
 

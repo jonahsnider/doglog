@@ -70,7 +70,7 @@ import {
 	canBalancePanes,
 	canCopyCurrentDashboardImage,
 	canCopyCurrentDashboardLink,
-	canEditFocusedEntries,
+	canEditEntries,
 	canExportCurrentDashboardVideo,
 	canFindInConsole,
 	canSplitFocused,
@@ -86,7 +86,7 @@ import {
 	splitFocused,
 	splitFocusedBestFit,
 	toggleDashboardEntryBrowser,
-	toggleFocusedEditing,
+	toggleEntryEditing,
 	toggleFocusedZoom,
 } from '@/commands/dashboard-commands';
 import { canGoInHistory, goInHistory } from '@/commands/history';
@@ -463,8 +463,8 @@ export const commands = {
 		label: menuCommands.editEntries.label,
 		icon: ListTodoIcon,
 		shortcut: shortcuts.editEntries,
-		canRun: canEditFocusedEntries,
-		run: toggleFocusedEditing,
+		canRun: canEditEntries,
+		run: toggleEntryEditing,
 	},
 	openLog: {
 		label: menuCommands.openLog.label,
