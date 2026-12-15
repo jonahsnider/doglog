@@ -69,6 +69,21 @@ hooks {
       ["check-conventional-commit"] = (Builtins.check_conventional_commit) {
         allowed_scopes = List("logger", "docs", "studio", "deps", "cloud", "formula")
       }
+      ["check-issue-references"] {
+        check =
+          """
+          awk '
+            /^#/ { next }
+            {
+              gsub(/(^|[[:space:]])Closes #[0-9]+/, "")
+              if (/(^|[[:space:]])#[0-9]+/) {
+                print "Use Closes #123 for each issue reference."
+                exit 1
+              }
+            }
+          ' "{{commit_msg_file}}"
+          """
+      }
     }
   }
 }
