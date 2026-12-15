@@ -29,7 +29,7 @@ Apple takes 5 to 30 minutes to process an upload and allows about 20 uploads per
 - Internal testers get every build without review.
 - Alpha testers is the external group with the public link. Add each build to it. Beta App Review must approve the first build of each marketing version, usually within a day, and the public link turns away new testers until then.
 
-Reviewers have no robot, so the review notes link a demo match log: `https://doglog.studio/open?url=https://doglog.dev/demo/FRC_20250727_235138__E14.wpilogxz`. The docs site serves it from `web/public/demo/` with CORS.
+Reviewers have no robot, so the review notes link a demo match log: `https://doglog.studio/open?url=https://doglog.dev/demo/FRC_20251109_211045__E2.wpilogxz`. The docs site serves it from `web/public/demo/` with CORS.
 
 ## Keep the iOS app off Macs
 

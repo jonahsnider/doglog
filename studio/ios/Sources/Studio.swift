@@ -16,7 +16,7 @@ struct Studio: App {
 private struct StudioWindow: View {
   private enum Page { case dashboards, logs, settings }
   @State private var page = Page.logs
-  private let demo = Bundle.main.url(forResource: "Elimination 14", withExtension: "wpilog", subdirectory: "Renderer")!
+  private let demo = Bundle.main.url(forResource: "Elimination 2", withExtension: "wpilog", subdirectory: "Renderer")!
   @State private var cloud = Cloud()
   @State private var library = DashboardLibrary()
   private let documents = URL.documentsDirectory
@@ -155,8 +155,8 @@ private struct StudioWindow: View {
           logButton(demo) {
             Label {
               VStack(alignment: .leading) {
-                Text("Elimination 14")
-                Text("July 27, 2025 · Match excerpt").foregroundStyle(.secondary).font(.subheadline)
+                Text("Elimination 2")
+                Text("November 9, 2025 · Full match").foregroundStyle(.secondary).font(.subheadline)
               }
             } icon: {
               Image(systemName: "flag.checkered")

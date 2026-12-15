@@ -29,8 +29,8 @@ After processing, check TestFlight for export compliance questions and confirm a
 
 ## Try it
 
-1. In Logs, open Elimination 14. The Dashboards tab lists open logs. Switching tabs preserves them and the playback cursor. The build extracts the readable prefix of the demo match into the app bundle.
-2. Open Field, scrub to a pose, and switch to 3D. Swipe back and open Elevator current at the same time.
+1. In Logs, open Elimination 2. The Dashboards tab lists open logs. Switching tabs preserves them and the playback cursor. The app bundles the full demo match.
+2. Open Field, scrub to a pose, and switch to 3D. Swipe back and open Battery voltage at the same time.
 3. Choose Open log to copy a WPILOG, WPILOGXZ, or HOOT file from Files. Expand folders under Entries or search by abbreviated path or struct type. Tap the time above Sources to scrub. A dash means no sample is available at the cursor. Select an entry to see its suggested widget. Swipe left on an imported file to delete the local copy.
 4. Use the bookmark on a widget to save it, or tap + in Dashboards to start from scratch. Name the dashboard and use Add widget to select entries. Studio suggests a widget for the first selection. Use the picker above the tree to switch between widgets that accept the entire selection. When editing, the Active section shows the original entries and a blue dot marks folders containing a selection.
 5. On a graph, use + to add a related entry or open Edit entries. Tap the magnifier to choose a time window and tap the graph to compare values. Use the pencil to edit the whole dashboard. Switch widgets above the canvas and use the native slider, frame buttons, play button, and speed menu below it.

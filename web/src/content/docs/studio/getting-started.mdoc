@@ -1,52 +1,51 @@
 ---
 title: Get started with DogLog Studio
-description: Graph the arm angle in a sample FRC match and find where the robot was when the arm reached its lowest angle.
+description: Measure the first elevator lift in a full FRC match and find where the robot was when the elevator reached its target.
 sidebar:
   label: Getting started
 ---
 
-Where was the robot when its arm reached its lowest angle? In this tutorial, you'll build a dashboard to answer that question using a match log from Team 581. All you need is a computer with a browser.
+How long did Team 581's elevator take to reach its target on the first lift in autonomous? Where was the robot when it got there? In this tutorial, you'll build a dashboard to answer both questions. All you need is a computer with a browser.
 
-## Graph the arm angle
+## Graph the elevator height
 
 {% steps %}
-1. [Open the sample match in Studio](https://doglog.studio/open?url=https%3A%2F%2Fdoglog.dev%2Fdemo%2FFRC_20250727_235138__E14.wpilogxz). Wait for the log to appear under **Sources**. Studio warns that the end of this log is unreadable. All the data you need is before that point.
+1. [Open the sample match in Studio](https://doglog.studio/open?url=https%3A%2F%2Fdoglog.dev%2Fdemo%2FFRC_20251109_211045__E2.wpilogxz). Wait for **E2** to appear under **Sources**.
 1. Choose **New dashboard** in the sidebar. You'll see an empty dashboard with an entry browser on the right.
-1. Search for `Arm/Angle` and double-click `/Robot/Arm/Angle`. A graph appears with the arm angle over time.
+1. Search for `Elevator/Height` and double-click `/Robot/Elevator/Height`. A graph appears with the elevator height over time.
 
-   ![Search results with Angle under Robot and Arm](../../../assets/studio/arm-search.png)
+   ![Search results with Height under Robot and Elevator](../../../assets/studio/elevator-search.png)
 
-1. Search for `LowestAngle` and drag `/Robot/Arm/LowestAngle` onto the graph. This line tracks the lowest reading so far.
-
-   ![The arm angle rises again while the lowest angle stays flat](../../../assets/studio/arm-graph.png)
+1. Search for `Elevator/AtGoal` and drag `/Robot/Elevator/AtGoal` onto the graph. The strip below the graph turns green when the robot reports that the elevator has reached its target.
 {% /steps %}
 
-Notice where the lines overlap. Each time the arm reaches a new low, both lines move together. When the arm rises, only the current angle rises with it.
-
-## Find the lowest reading
+## Measure the first lift
 
 {% steps %}
-1. Scroll over the deepest dip near the end of the graph to zoom in.
-1. Drag across the downward slope. The graph shows how long the movement took and how much the angle changed.
+1. Scroll over the first tall peak around **2:17** to zoom in. The green line along the bottom of the graph marks autonomous.
 
-   ![The selected slope shows a drop of about 131 degrees over 6.37 seconds](../../../assets/studio/arm-selection.png)
+   ![Elevator height levels off just as AtGoal turns true](../../../assets/studio/elevator-graph.png)
 
-1. Press **Escape** to clear the selection. Click the bottom of the dip to move the time cursor there.
+1. Drag from the foot of the rising slope to where it levels off. The graph shows how long the lift took and how far the elevator moved.
+
+   ![The elevator rises about 3.84 feet in 0.86 seconds](../../../assets/studio/elevator-selection.png)
+
+1. Press **Escape** to clear the selection. Click the flat top of the peak at **2:18** to move the time cursor there.
 {% /steps %}
 
-At **1:42.93**, both readings should be about **-132.8**. Leave the cursor there while you add the field view.
+The lift took about **0.86 seconds**. At 2:18, the elevator is about **3.87 ft** (1.18 m) high and `AtGoal` is true. Leave the cursor there while you add the field view.
 
 ## Locate the robot
 
 {% steps %}
 1. Search for `EstimatedPose` and double-click `/Robot/Localization/EstimatedPose`. A field view appears alongside the graph.
-1. Look for the robot near the edge of the field. At the lowest arm angle, its estimated position was **x = 10.29 m, y = 0.47 m**.
+1. Look for the robot next to the red reef. At **2:18**, its estimated position was **x = 12.15 m, y = 2.66 m**.
 
-   ![The cursor at the lowest angle and the robot near the bottom edge of the field](../../../assets/studio/arm-dashboard.png)
+   ![The graph cursor at 2:18 and the robot next to the red reef](../../../assets/studio/elevator-dashboard.png)
 
-1. Drag the timeline at the bottom of the window back toward the start of the match. Watch the robot move as the graph cursor follows the same instant.
+1. Drag the timeline at the bottom of the window back toward the start of autonomous. Watch the robot move as the graph cursor follows the same instant.
 {% /steps %}
 
-You now have a dashboard that shows both the arm movement and the robot's location. Try finding where the robot was the first time the arm moved.
+You now have a dashboard that shows both the elevator height and the robot's location. Try finding where the robot was on the next lift.
 
 Next, [share your dashboard](/studio/sharing) or [connect to a robot](/studio/live).
