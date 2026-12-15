@@ -56,6 +56,7 @@ export const widgetDefinitions = {
 	swerve: define('swerve', { roles: swerveRoles }),
 	histogram: define('histogram'),
 	table: define('table'),
+	value: define('value'),
 	console: define('console'),
 	controller: define(
 		controllerTypeId,

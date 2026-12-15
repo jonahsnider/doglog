@@ -1004,6 +1004,48 @@
 												"properties": {
 													"type": {
 														"type": "string",
+														"const": "value"
+													},
+													"bindings": {
+														"description": "Entries to show, in order. Accepted kinds: number, boolean, string. Left out, the widget starts like one the user adds.",
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"entry": {
+																	"type": "string",
+																	"minLength": 1,
+																	"description": "Full entry name, ex. `/Robot/Drive/Pose`. Entries missing from the source can be bound too."
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 4,
+																	"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"description": "Listed in the legend but not drawn"
+																}
+															},
+															"required": [
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false,
+												"description": "Value: Shows one number, boolean or string at the cursor in large text. Replays Driver Station display updates including cursor movement and colors."
+											},
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string",
 														"const": "console"
 													},
 													"bindings": {
@@ -2766,6 +2808,48 @@
 								"properties": {
 									"type": {
 										"type": "string",
+										"const": "value"
+									},
+									"bindings": {
+										"description": "Entries to show, in order. Accepted kinds: number, boolean, string. Left out, the widget starts like one the user adds.",
+										"type": "array",
+										"items": {
+											"type": "object",
+											"properties": {
+												"entry": {
+													"type": "string",
+													"minLength": 1,
+													"description": "Full entry name, ex. `/Robot/Drive/Pose`. Entries missing from the source can be bound too."
+												},
+												"color": {
+													"type": "integer",
+													"minimum": 0,
+													"maximum": 4,
+													"description": "One of the theme's 5 chart colors, by index. Left out, the widget picks one."
+												},
+												"hidden": {
+													"type": "boolean",
+													"description": "Listed in the legend but not drawn"
+												}
+											},
+											"required": [
+												"entry"
+											],
+											"additionalProperties": false
+										}
+									}
+								},
+								"required": [
+									"type"
+								],
+								"additionalProperties": false,
+								"description": "Value: Shows one number, boolean or string at the cursor in large text. Replays Driver Station display updates including cursor movement and colors."
+							},
+							{
+								"type": "object",
+								"properties": {
+									"type": {
+										"type": "string",
 										"const": "console"
 									},
 									"bindings": {
@@ -3603,6 +3687,20 @@
 										],
 										"additionalProperties": false,
 										"description": "Table: A spreadsheet of the bound entries' values over time, a column per entry and a row per time any of them was logged, with the timeline cursor's row highlighted. Accepts every kind but Mechanism2d."
+									},
+									{
+										"type": "object",
+										"properties": {
+											"type": {
+												"type": "string",
+												"const": "value"
+											}
+										},
+										"required": [
+											"type"
+										],
+										"additionalProperties": false,
+										"description": "Value: Shows one number, boolean or string at the cursor in large text. Replays Driver Station display updates including cursor movement and colors."
 									},
 									{
 										"type": "object",

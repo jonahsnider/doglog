@@ -48,7 +48,8 @@ struct EntryActions: ViewModifier {
                     }.disabled(panel.type != nil && !panel.right && !panel.down)
                   }
                   ForEach(dashboard.panes ?? []) { panel in
-                    if let type = panel.type, tree.accepts(entry, widget: type), panel.entries.count < tree.limit,
+                    if let type = panel.type, tree.accepts(entry, widget: type),
+                      panel.entries.count < tree.limit(for: type),
                       !panel.entries.contains(entry.name)
                     {
                       Button(panel.label) {

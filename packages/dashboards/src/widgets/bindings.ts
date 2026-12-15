@@ -45,11 +45,16 @@ export const bindingSchema = z.object({
 export type Binding = z.infer<typeof bindingSchema>;
 
 export const maxWidgetEntries = 30;
-export const widgetEntryLimitMessage = `A widget can have up to ${maxWidgetEntries} entries.`;
+export function entryLimit(type: string) {
+	return type === 'value' ? 1 : maxWidgetEntries;
+}
+export function widgetEntryLimitMessage(type: string) {
+	return type === 'value' ? 'Value can show only one entry.' : `A widget can have up to ${maxWidgetEntries} entries.`;
+}
 
 export class WidgetEntryLimitError extends Error {
-	constructor() {
-		super(widgetEntryLimitMessage);
+	constructor(type: string) {
+		super(widgetEntryLimitMessage(type));
 	}
 }
 
@@ -129,8 +134,8 @@ export function createWidget(
 	entryNames: readonly string[] = type.defaultEntryNames ?? [],
 	options: Readonly<Record<string, string>> = {},
 ): Widget {
-	if (entryNames.length > maxWidgetEntries) {
-		throw new WidgetEntryLimitError();
+	if (entryNames.length > entryLimit(type.id)) {
+		throw new WidgetEntryLimitError(type.id);
 	}
 	const bindings = entryNames.map((name) => createBinding(name));
 	return { type: type.id, config: Object.keys(options).length > 0 ? { bindings, options } : { bindings } };
@@ -155,8 +160,8 @@ function updateBindings(
 	}
 	// Existing widgets over the limit can still be edited, just not enlarged.
 	const count = boundEntryCount(updated);
-	if (count > maxWidgetEntries && count > boundEntryCount(bindings)) {
-		throw new WidgetEntryLimitError();
+	if (count > entryLimit(widget.type) && count > boundEntryCount(bindings)) {
+		throw new WidgetEntryLimitError(widget.type);
 	}
 	// A field robot's parts are removed with it
 	const ownIds = new Set(updated.map(({ id }) => id));
@@ -378,15 +383,16 @@ export function changeWidgetType<E extends EntryInfo>(
 	type: WidgetDefinition<E>,
 	entryOf: (name: string) => E | undefined,
 ): PaneNode {
-	const kept = widgetBindings(findPane(layout, paneId)?.widget).filter(({ name }) => {
+	const compatible = widgetBindings(findPane(layout, paneId)?.widget).filter(({ name }) => {
 		const entry = entryOf(name);
 		return entry === undefined ? type.accepts.length > 0 : acceptsEntry(type, entry);
 	});
+	const bindings = type.id === 'value' ? compatible.slice(0, 1) : compatible;
 	return setPaneWidget(
 		layout,
 		paneId,
-		kept.length > 0
-			? withInitialOptions(type, { type: type.id, config: { bindings: kept } }, layout)
+		bindings.length > 0
+			? withInitialOptions(type, { type: type.id, config: { bindings } }, layout)
 			: createWidget(type, undefined, initialOptions(type, layout)),
 	);
 }

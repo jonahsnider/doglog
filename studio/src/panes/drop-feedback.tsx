@@ -25,7 +25,7 @@ import {
 } from '@/entries/drag';
 import {
 	boundEntryCount,
-	maxWidgetEntries,
+	entryLimit,
 	unboundEntryNames,
 	widgetEntryLimitMessage,
 } from '@doglog/dashboards/widgets/bindings';
@@ -131,8 +131,8 @@ function entryDropFeedback(
 	if (dragged.group) {
 		const names = droppedGroupNames(type, dragged.group, parts);
 		const count = unboundEntryNames(bindings, names).length;
-		if (count > 0 && boundEntryCount(bindings) + count > maxWidgetEntries) {
-			return { accepted: false, message: widgetEntryLimitMessage };
+		if (count > 0 && boundEntryCount(bindings) + count > entryLimit(type.id)) {
+			return { accepted: false, message: widgetEntryLimitMessage(type.id) };
 		}
 		return {
 			accepted: count > 0,
@@ -148,8 +148,8 @@ function entryDropFeedback(
 	const name = droppedEntryName(type, dragged, parts);
 	const entry = getVisibleEntry(name);
 	const accepted = acceptsDrop(type, name, entry, parts);
-	if (accepted && type.optionFromEntry === undefined && boundEntryCount(bindings) >= maxWidgetEntries) {
-		return { accepted: false, message: widgetEntryLimitMessage };
+	if (accepted && type.optionFromEntry === undefined && boundEntryCount(bindings) >= entryLimit(type.id)) {
+		return { accepted: false, message: widgetEntryLimitMessage(type.id) };
 	}
 	return {
 		accepted,
@@ -174,8 +174,8 @@ function emptyPaneDropFeedback(dragged: EntryDragData) {
 		return { accepted: true, message: `Drop to show ${dragged.field ?? dragged.name} in ${type.name}` };
 	}
 	const count = droppedGroupNames(type, dragged.group).length;
-	if (count > maxWidgetEntries) {
-		return { accepted: false, message: widgetEntryLimitMessage };
+	if (count > entryLimit(type.id)) {
+		return { accepted: false, message: widgetEntryLimitMessage(type.id) };
 	}
 	return {
 		accepted: true,

@@ -1,6 +1,8 @@
 import { expect, test } from 'vite-plus/test';
 import {
 	addEntries,
+	changeWidgetType,
+	WidgetEntryLimitError,
 	type Binding,
 	connectBindings,
 	disconnectBindings,
@@ -260,4 +262,19 @@ test('connections are removed with either end', () => {
 	const moved = dropEntry(layout, { name: '/b', from: { paneId: left, bindingId: 'b' } }, { paneId: right });
 	expect(sources(moved, left)).toEqual([undefined, undefined]);
 	expect(sources(moved, right)).toEqual([undefined]);
+});
+
+test('switching to Value keeps the first compatible entry and rejects moving another into the full pane', () => {
+	const { layout, left, right } = twoPanes([a, b], [c]);
+	const changed = changeWidgetType(layout, left, getWidgetDefinition('value')!, (name) => ({
+		name,
+		metadata: {},
+		type: name === a.name ? 'double[]' : 'string',
+		kind: name === a.name ? 'number[]' : 'string',
+	}));
+	expect(names(changed, left)).toEqual(['/b']);
+	expect(() =>
+		dropEntry(changed, { name: c.name, from: { paneId: right, bindingId: c.id } }, { paneId: left }),
+	).toThrow(WidgetEntryLimitError);
+	expect(names(changed, right)).toEqual(['/c']);
 });

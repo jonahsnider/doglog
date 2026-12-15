@@ -24,6 +24,8 @@ import { robotOptionParts } from '@/widgets/robot/robot-option';
 import { Swerve } from '@/widgets/swerve/swerve';
 import { swerveRoles } from '@doglog/dashboards/widgets/swerve/roles';
 import { TableWidget } from '@/widgets/table/table';
+import { ValueWidget } from './value/value';
+import { isDriverDisplay } from './value/display';
 import { Video } from '@/widgets/video/video';
 import { videoOptions } from '@/widgets/video/video-options';
 import { arrayLayouts, inferArrayLayout, isTunable } from '@/tuning/tunables';
@@ -83,6 +85,7 @@ const allWidgetTypes: readonly WidgetType[] = [
 	},
 	{ ...definition('histogram'), hotkey: 'H', component: Histogram },
 	{ ...definition('table'), hotkey: 'T', component: TableWidget },
+	{ ...definition('value'), component: ValueWidget },
 	{ ...definition('console'), hotkey: 'C', component: Console },
 	{ ...definition(controllerTypeId), rendersEmpty: true, options: controllerOptions, component: Controller },
 	{ ...definition('video'), hotkey: 'V', rendersEmpty: true, options: videoOptions, component: Video },
@@ -109,6 +112,9 @@ export function getWidgetType(id: string): WidgetType | undefined {
 }
 
 export function defaultWidgetTypeId(entry: Entry): string {
+	if (entry.kind === 'string' && isDriverDisplay(entry.name)) {
+		return 'value';
+	}
 	if (entry.kind === 'string' && (entry.name === '/console' || entry.name === '/messages')) {
 		return 'console';
 	}

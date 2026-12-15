@@ -1,4 +1,4 @@
-import { parseAnsiSequences, createColorPalette } from 'ansi-sequence-parser';
+import { type ParseToken, parseAnsiSequences, createColorPalette } from 'ansi-sequence-parser';
 import type { CSSProperties } from 'react';
 import { dataColor, shade } from '@/theme/series-palette';
 
@@ -50,32 +50,35 @@ export function ansiRuns(message: string) {
 		return sequence === '\u001B[m' ? '\u001B[0m' : sequence;
 	});
 	let offset = 0;
-	return parseAnsiSequences(normalized).map(({ value, foreground, background, decorations }) => {
-		const style: CSSProperties = {};
-		if (foreground) {
-			style.color = (background ? backgrounds : foregrounds).value(foreground);
-		}
-		if (background) {
-			style.backgroundColor = backgrounds.value(background);
-		}
-		if (decorations.has('bold')) {
-			style.fontWeight = 'bold';
-		}
-		if (decorations.has('dim')) {
-			style.opacity = 0.65;
-		}
-		if (decorations.has('italic')) {
-			style.fontStyle = 'italic';
-		}
-		const lines = [
-			decorations.has('underline') && 'underline',
-			decorations.has('strikethrough') && 'line-through',
-		].filter(Boolean);
-		if (lines.length > 0) {
-			style.textDecorationLine = lines.join(' ');
-		}
-		const run = { text: value, offset, style };
-		offset += value.length;
+	return parseAnsiSequences(normalized).map((token) => {
+		const run = { text: token.value, offset, style: ansiStyle(token) };
+		offset += token.value.length;
 		return run;
 	});
+}
+export function ansiStyle({ foreground, background, decorations }: ParseToken) {
+	const style: CSSProperties = {};
+	if (foreground) {
+		style.color = (background ? backgrounds : foregrounds).value(foreground);
+	}
+	if (background) {
+		style.backgroundColor = backgrounds.value(background);
+	}
+	if (decorations.has('bold')) {
+		style.fontWeight = 'bold';
+	}
+	if (decorations.has('dim')) {
+		style.opacity = 0.65;
+	}
+	if (decorations.has('italic')) {
+		style.fontStyle = 'italic';
+	}
+	const lines = [
+		decorations.has('underline') && 'underline',
+		decorations.has('strikethrough') && 'line-through',
+	].filter(Boolean);
+	if (lines.length > 0) {
+		style.textDecorationLine = lines.join(' ');
+	}
+	return style;
 }

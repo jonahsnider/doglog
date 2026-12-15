@@ -14,7 +14,7 @@ struct DashboardPane: Decodable, Identifiable, Hashable {
   let right: Bool
   let down: Bool
   var needsEntries: Bool {
-    entries.isEmpty && ["graph", "swerve", "histogram", "console", "table"].contains(type ?? "")
+    entries.isEmpty && ["graph", "swerve", "histogram", "value", "console", "table"].contains(type ?? "")
   }
   var label: String { type?.capitalized ?? "Empty pane" }
 }

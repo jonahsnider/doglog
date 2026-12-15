@@ -28,7 +28,7 @@ Each widget type SHALL declare the data types it accepts, which MAY be specific 
 
 ### Requirement: Entry limit
 
-Adding entries MUST NOT grow a widget beyond 30 bindings. Hidden entries, missing entries, and repeated bindings all count. A group that doesn't fit MUST be rejected as a whole, and the user MUST be told why. Existing widgets above the limit MUST keep their bindings and still allow editing, reordering, and removal.
+Adding entries MUST NOT grow a widget beyond 30 bindings, or one binding for Value. Hidden entries, missing entries, and repeated bindings all count. A group that doesn't fit MUST be rejected as a whole, and the user MUST be told why. Existing widgets above the limit MUST keep their bindings and still allow editing, reordering, and removal.
 
 #### Scenario: Move to a full widget
 
@@ -466,7 +466,7 @@ Widgets and the entry browser SHALL show the slashes in full entry names dimmed,
 
 ### Requirement: Default widget for an entry
 
-Each bindable entry SHALL have a default widget, used when the entry is added without choosing a widget: Driver Station controller entries use the controller widget, `/console` and `/messages` use the console, other numeric, string, and boolean entries use the graph, `SwerveModuleState[]` and `SwerveModuleVelocity[]` entries use the swerve widget, `Mechanism2d` entries use the robot widget, entries the field widget accepts use the field widget, and all other entries use the table.
+When added without a widget, entries SHALL use these defaults. Driver Station controller entries use the controller widget, `/console` and `/messages` use the console, Driver Station display strings use Value, other numeric, string, and boolean entries use the graph, `SwerveModuleState[]` and `SwerveModuleVelocity[]` entries use the swerve widget, `Mechanism2d` entries use the robot widget, entries the field widget accepts use the field widget, and all other entries use the table.
 
 #### Scenario: Numeric entry
 

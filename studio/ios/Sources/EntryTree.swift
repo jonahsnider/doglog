@@ -137,10 +137,12 @@ private struct EntryQuery {
     compatible[entry.name]?.contains(widget) == true
   }
 
+  func limit(for widget: String?) -> Int { widget == "value" ? 1 : limit }
+
   func widgetChoices(for selected: [Entry]) -> [String] {
     guard let first = selected.first else { return [] }
     return (compatible[first.name] ?? []).filter { widget in
-      selected.dropFirst().allSatisfy { accepts($0, widget: widget) }
+      selected.count <= limit(for: widget) && selected.dropFirst().allSatisfy { accepts($0, widget: widget) }
     }
   }
 

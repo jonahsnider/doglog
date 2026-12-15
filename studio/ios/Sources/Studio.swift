@@ -344,6 +344,7 @@ extension Entry {
     case "leds": Image(systemName: "paintpalette")
     case "graph": Image(systemName: "chart.xyaxis.line")
     case "field": Image(.competitionField)
+    case "value": Image(systemName: "equal.square")
     case "console": Image(systemName: "terminal")
     case "swerve": Image(.swerveDrive)
     case "robot": Image(systemName: "cube")

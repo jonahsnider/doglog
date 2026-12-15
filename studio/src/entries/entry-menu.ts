@@ -19,7 +19,7 @@ import { getSource } from '@/data/source-store';
 import { droppedEntryName, type EntryDragData } from '@/entries/drag';
 import { panes } from '@doglog/dashboards/panes/layout';
 import { getCursorTime } from '@/timeline/timeline';
-import { boundEntryCount, maxWidgetEntries, widgetBindings } from '@doglog/dashboards/widgets/bindings';
+import { boundEntryCount, entryLimit, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { optionValues } from '@doglog/dashboards/widgets/options';
 import { getWidgetType } from '@/widgets/registry';
 import { acceptsDrop, widgetTitle } from '@doglog/dashboards/widgets/widget-definition';
@@ -66,7 +66,7 @@ export function widgetDestinationItems(dashboardId: string, dragged: EntryDragDa
 				available:
 					id !== dragged.paneId &&
 					acceptsDrop(type, name, getVisibleEntry(name), parts) &&
-					boundEntryCount(widgetBindings(widget)) < maxWidgetEntries,
+					boundEntryCount(widgetBindings(widget)) < entryLimit(type.id),
 			},
 		];
 	});

@@ -63,8 +63,8 @@ struct EntryPicker: View {
             } else {
               Text(widget.capitalized)
             }
-            Text("\(selection.count)/\(tree.limit)").monospacedDigit().foregroundStyle(.secondary)
-              .accessibilityLabel("\(selection.count) of \(tree.limit) selected")
+            Text("\(selection.count)/\(tree.limit(for: widget))").monospacedDigit().foregroundStyle(.secondary)
+              .accessibilityLabel("\(selection.count) of \(tree.limit(for: widget)) selected")
             Spacer()
             Button("Clear") {
               selection.removeAll()
@@ -124,7 +124,7 @@ struct EntryPicker: View {
     .buttonStyle(.plain)
     .disabled(
       !selected
-        && (selection.count >= tree.limit
+        && (selection.count >= tree.limit(for: widget)
           || widget.map { !tree.accepts(entry, widget: $0) && !(missing.contains(entry) && entry.widget == $0) } == true)
     )
     .accessibilityAddTraits(selected ? .isSelected : [])

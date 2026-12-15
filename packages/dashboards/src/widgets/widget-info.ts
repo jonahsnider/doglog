@@ -402,6 +402,15 @@ export const widgetInfos = [
 		options: [],
 	},
 	{
+		id: 'value',
+		name: 'Value',
+		description:
+			'Shows one number, boolean or string at the cursor in large text. Replays Driver Station display updates including cursor movement and colors.',
+		accepts: ['number', 'boolean', 'string'],
+		roles: [],
+		options: [],
+	},
+	{
 		id: 'console',
 		name: 'Console',
 		description:
