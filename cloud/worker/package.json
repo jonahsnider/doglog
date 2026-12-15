@@ -18,7 +18,7 @@
 		"drizzle-orm": "1.0.0-rc.6",
 		"hono": "4.13.27",
 		"jose": "6.3.1",
-		"loro-crdt": "1.21.0",
+		"loro-crdt": "1.21.1",
 		"zod": "4.6.7"
 	},
 	"devDependencies": {
