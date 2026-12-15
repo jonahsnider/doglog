@@ -8,7 +8,7 @@ Define the graph widget, which plots numeric entries as lines and shows boolean,
 
 ### Requirement: Sections
 
-The graph SHALL accept numeric, boolean, and string entries and show each in one of three sections, picked as its role: Left axis, Right axis, or Bands. Numeric entries MUST default to the left axis, or to the right axis when their unit's measure differs from the left axis's. Boolean and string entries MUST only be shown as bands, and numeric entries MAY be moved to any section.
+The graph SHALL accept numeric, boolean, string, and Commands v3 scheduler entries and show each in one of three sections, picked as its role: Left axis, Right axis, or Bands. Numeric entries MUST default to the left axis, or to the right axis when their unit's measure differs from the left axis's. Boolean, string, and scheduler entries MUST only be shown as bands, and numeric entries MAY be moved to any section.
 
 #### Scenario: Mixed entries
 
@@ -65,7 +65,7 @@ Where many samples fall in one pixel column, the line SHALL span their minimum a
 
 ### Requirement: Bands
 
-Each entry in Bands SHALL show its name above a row with a band per period of unchanged value, labeled with the value when it fits. Bands MUST NOT mark individual samples. Hovering a band SHALL show its value, time range, and a swatch matching the band color. Where a value changes more than once within a pixel, the band MUST be hatched in a neutral color and the tooltip MUST show a change count instead of a value or swatch.
+Each non-scheduler entry in Bands SHALL show its name above a row with a band per period of unchanged value, labeled with the value when it fits. Bands MUST NOT mark individual samples. Hovering a band SHALL show its value, time range, and a swatch matching the band color. Where a value changes more than once within a pixel, the band MUST be hatched in a neutral color and the tooltip MUST show a change count instead of a value or swatch.
 
 #### Scenario: Enum-like string entry
 
@@ -85,7 +85,7 @@ Each entry in Bands SHALL show its name above a row with a band per period of un
 
 ### Requirement: Band colors
 
-String values SHALL use Astryx's categorical data colors in order. True uses the success color, and false uses Astryx's data neutral. Band colors MUST share one lightness that keeps black value labels readable on every band in both light and dark variants, and MUST be the same in every preset.
+String values SHALL use Astryx's categorical data colors in order. True uses the success color, and false uses Astryx's data neutral. Command bands SHALL use a darker shade in dark mode so labels and connectors stay legible across bands and gaps. Other band colors MUST share one lightness that keeps black value labels readable on every band in both light and dark variants, and MUST be the same in every preset.
 
 #### Scenario: String values
 
@@ -421,3 +421,38 @@ The plot, hover markers and tooltip SHALL use the wrapped values. Steps greater 
 - **WHEN** adjacent samples advance from 0.99 to 1.01 rotations
 - **THEN** the line resumes at 0.01 without a vertical stroke across the plot
 - **AND** measuring across the samples shows a change of +0.02 rotations
+
+### Requirement: Command runs
+
+The graph SHALL show each Commands v3 run as a band on every required mechanism's row and ignore queued commands. Commands without requirements share a separate group. Overlaps use adjacent lanes. Hovering a run SHALL show its name, run ID, parent ID when present, time range, and observed duration. A run starts at its first observation and ends at the first snapshot where it is absent. The graph MUST NOT infer why a command stopped.
+
+#### Scenario: Command still present in the latest snapshot
+
+- **WHEN** the user hovers a run without an observed stop
+- **THEN** the range ends with "Now" for a connected live source, "End of log" for a loaded log, or the last observed time otherwise
+- **AND** the duration counts only through the last observation
+
+#### Scenario: Consecutive runs with the same name
+
+- **WHEN** one run replaces another of the same name in the next snapshot
+- **THEN** the graph shows separate bands meeting at that snapshot's time
+
+#### Scenario: A command takes over two mechanisms
+
+- **WHEN** a command requires both the drive and the arm
+- **THEN** its band appears in both rows with the same color, run ID, and time range
+
+#### Scenario: Commands started by another command
+
+- **WHEN** a child command starts while its parent is visible and both bands have room for a connector
+- **THEN** an arrow connects the parent band to the child at the child's start time
+
+### Requirement: Related commands
+
+Hovering a command band SHALL dim unrelated command runs in that scheduler, keeping every copy of the hovered run, its ancestors and its descendants highlighted.
+
+#### Scenario: Inspecting one branch
+
+- **WHEN** a user hovers a child with a sibling
+- **THEN** its parent stays bright and the sibling dims
+- **AND** leaving the bands restores every run

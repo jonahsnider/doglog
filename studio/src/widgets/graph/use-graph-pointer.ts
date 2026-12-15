@@ -35,7 +35,7 @@ export function useGraphPointer(
 	area: RefObject<HTMLDivElement | null>,
 	bands: RefObject<HTMLCanvasElement | null>,
 	graph: RefObject<GraphPlot>,
-	bandRowHeight: number,
+
 	hasData: boolean,
 ) {
 	const drag = useRef<Drag>(undefined);
@@ -152,7 +152,7 @@ export function useGraphPointer(
 				event.clientY >= canvas.top &&
 				event.clientY <= canvas.bottom
 				? {
-						row: Math.floor((event.clientY - canvas.top) / bandRowHeight),
+						y: event.clientY - canvas.top,
 						x: event.clientX - canvas.left,
 						width: canvas.width,
 						flip: flipsAt(event.clientX - canvas.left, canvas.width, bandHover?.flip),

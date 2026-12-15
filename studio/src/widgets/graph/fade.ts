@@ -5,7 +5,7 @@ import { duration, easing, reducesMotion } from '@/lib/motion';
 const fadeMs = duration.fast * 1000;
 const ease = cubicBezier(...easing.standard);
 /** How visible the lines of bindings other than the highlighted one stay, the design rules' dragged state opacity */
-const mutedOpacity = 0.16;
+export const mutedOpacity = 0.16;
 
 /** A line's opacity heading from `from` to `to` since `start` */
 export type Fade = { from: number; to: number; start: number };

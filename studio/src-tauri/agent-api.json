@@ -511,7 +511,7 @@
 														"additionalProperties": false
 													},
 													"bindings": {
-														"description": "Entries to show, in order. Accepted kinds: number, boolean, string. Left out, the widget starts like one the user adds.",
+														"description": "Entries to show, in order. Accepted kinds: number, boolean, string, struct. Left out, the widget starts like one the user adds.",
 														"type": "array",
 														"items": {
 															"type": "object",
@@ -552,7 +552,7 @@
 													"type"
 												],
 												"additionalProperties": false,
-												"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's. The `angleWrap` option folds angular lines into one turn in their display units, centered on zero (`signed`) or starting at zero (`positive`), defaulting to `off`."
+												"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans, strings and Commands v3 scheduler snapshots (proto:wpi.proto.ProtobufScheduler) can only be bands. A number goes on the right axis when its unit measures something else than the left axis's. The `angleWrap` option folds angular lines into one turn in their display units, centered on zero (`signed`) or starting at zero (`positive`), defaulting to `off`."
 											},
 											{
 												"type": "object",
@@ -2273,7 +2273,7 @@
 										"additionalProperties": false
 									},
 									"bindings": {
-										"description": "Entries to show, in order. Accepted kinds: number, boolean, string. Left out, the widget starts like one the user adds.",
+										"description": "Entries to show, in order. Accepted kinds: number, boolean, string, struct. Left out, the widget starts like one the user adds.",
 										"type": "array",
 										"items": {
 											"type": "object",
@@ -2314,7 +2314,7 @@
 									"type"
 								],
 								"additionalProperties": false,
-								"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's. The `angleWrap` option folds angular lines into one turn in their display units, centered on zero (`signed`) or starting at zero (`positive`), defaulting to `off`."
+								"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans, strings and Commands v3 scheduler snapshots (proto:wpi.proto.ProtobufScheduler) can only be bands. A number goes on the right axis when its unit measures something else than the left axis's. The `angleWrap` option folds angular lines into one turn in their display units, centered on zero (`signed`) or starting at zero (`positive`), defaulting to `off`."
 							},
 							{
 								"type": "object",
@@ -3355,7 +3355,7 @@
 											"type"
 										],
 										"additionalProperties": false,
-										"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's. The `angleWrap` option folds angular lines into one turn in their display units, centered on zero (`signed`) or starting at zero (`positive`), defaulting to `off`."
+										"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans, strings and Commands v3 scheduler snapshots (proto:wpi.proto.ProtobufScheduler) can only be bands. A number goes on the right axis when its unit measures something else than the left axis's. The `angleWrap` option folds angular lines into one turn in their display units, centered on zero (`signed`) or starting at zero (`positive`), defaulting to `off`."
 									},
 									{
 										"type": "object",

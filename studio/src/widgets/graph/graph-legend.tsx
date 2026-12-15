@@ -80,11 +80,19 @@ export function GraphLegend({
 }
 
 /** The unit of a y-axis, above its labels */
-export function AxisUnit({ label, side }: { label: string | undefined; side: 'left' | 'right' }) {
+export function AxisUnit({
+	label,
+	side,
+	offset = 0,
+}: {
+	offset?: number;
+	label: string | undefined;
+	side: 'left' | 'right';
+}) {
 	return label === undefined ? undefined : (
 		<span
 			{...stylex.props(styles.unit)}
-			style={{ width: axisWidth, [side]: 0, textAlign: side === 'left' ? 'right' : 'left' }}
+			style={{ width: axisWidth, [side]: offset, textAlign: side === 'left' ? 'right' : 'left' }}
 		>
 			{label}
 		</span>

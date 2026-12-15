@@ -1,8 +1,12 @@
+import { useSyncExternalStore } from 'react';
+import { schedulerType } from '@doglog/dashboards/widgets/graph/roles';
+import { subscribeData, type Entry } from '@/data/data-store';
+import { commandLanes } from './scheduler';
 import { colorVars, spacingVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useBindingDrag } from '@/entries/drag';
 import { EntryName } from '@/entries/entry-name';
-import { bandHeight, bandTop, labelHeight, rowHeight } from '@/widgets/graph/bands';
+import { bandHeight, bandTop, labelHeight, laneHeight } from '@/widgets/graph/bands';
 import { NoData } from '@/widgets/no-data';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
@@ -28,6 +32,16 @@ const styles = stylex.create({
 		fontFamily: typographyVars['--font-family-code'],
 		color: colorVars['--color-text-secondary'],
 	},
+	mechanism: {
+		position: 'absolute',
+		textAlign: 'right',
+		color: colorVars['--color-text-secondary'],
+		whiteSpace: 'nowrap',
+		overflow: 'hidden',
+		textOverflow: 'ellipsis',
+		right: '100%',
+		paddingRight: spacingVars['--spacing-2'],
+	},
 	noData: {
 		display: 'flex',
 		alignItems: 'center',
@@ -37,11 +51,13 @@ const styles = stylex.create({
 /** An entry's name above its bands, which are drawn on a canvas behind it */
 export function BandRow({
 	binding,
-	row,
+	top,
+	height,
 	insets,
 }: {
 	binding: WidgetBinding;
-	row: number;
+	top: number;
+	height: number;
 	insets: { left: number; right: number };
 }) {
 	const { ref, handleRef, handleProps, registration } = useBindingDrag(binding, { dropRole: 'bands' });
@@ -50,7 +66,7 @@ export function BandRow({
 			<div
 				ref={ref}
 				{...stylex.props(styles.row)}
-				style={{ top: row * rowHeight, height: rowHeight, left: insets.left, right: insets.right }}
+				style={{ top, height, left: insets.left, right: insets.right }}
 				// Right-clicking the row offers to remove its binding, middle-clicking removes it
 				data-binding-id={binding.id}
 			>
@@ -60,6 +76,7 @@ export function BandRow({
 						<EntryName name={binding.name} />
 					</span>
 				</div>
+				{binding.entry?.type === schedulerType && <Mechanisms entry={binding.entry} width={insets.left - 8} />}
 				{!binding.entry && (
 					<div {...stylex.props(styles.noData)} style={{ height: bandHeight, marginTop: bandTop - labelHeight - 2 }}>
 						<NoData />
@@ -69,4 +86,21 @@ export function BandRow({
 			{registration}
 		</>
 	);
+}
+
+function Mechanisms({ entry, width }: { entry: Entry; width: number }) {
+	const lanes = useSyncExternalStore(subscribeData, () => commandLanes(entry.samples));
+	return lanes.map(({ requirement, key }, index) => {
+		const name = requirement ?? 'No requirements';
+		return (
+			<span
+				key={key}
+				{...stylex.props(styles.mechanism)}
+				style={{ width, top: bandTop + laneHeight * index, lineHeight: `${bandHeight}px` }}
+				title={name}
+			>
+				{name}
+			</span>
+		);
+	});
 }

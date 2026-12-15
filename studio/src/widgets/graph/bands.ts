@@ -1,15 +1,28 @@
+import { drawCommands } from './command-bands';
+import type { BandHover } from './tooltip-side';
+import { formatTime } from '@/timeline/format-time';
+import { schedulerType } from '@doglog/dashboards/widgets/graph/roles';
+import { commandLanes, commandTiming, firstRun, type Run } from './scheduler';
+import { sourceData, sourceList, type Sources } from '@/data/source-store';
 import type { Entry, TimeRange } from '@/data/data-store';
 import { formatValue } from '@/data/format-value';
 import { bandColor, type BandPalette, bandTextColor, type ColorAssignments } from '@/widgets/graph/colors';
 
-// Layout (px): each row is a label above a band
-export const rowHeight = 44;
+// Each row has a label above one or more lanes. Heights are in pixels.
+const rowHeight = 44;
 export const labelHeight = 16;
 export const bandTop = 18;
 export const bandHeight = 20;
+export const laneHeight = bandHeight + 3;
+
+export function rowSize(entry: Entry | undefined) {
+	return (
+		rowHeight + (entry?.type === schedulerType ? Math.max(0, commandLanes(entry.samples).length - 1) * laneHeight : 0)
+	);
+}
 
 /** The period of unchanged value around `time`, or `undefined` before the first sample */
-export function bandAt(entry: Entry, time: number, end: number) {
+function bandAt(entry: Entry, time: number, end: number) {
 	const { samples } = entry;
 	const { timestamps, length } = samples;
 	const index = samples.indexAtOrBefore(time);
@@ -30,7 +43,7 @@ export function bandAt(entry: Entry, time: number, end: number) {
 }
 
 /** How many times the value changes from `start` to `end` */
-export function changesIn(entry: Entry, start: number, end: number): number {
+function changesIn(entry: Entry, start: number, end: number): number {
 	const { samples } = entry;
 	const { timestamps, length } = samples;
 	let changes = 0;
@@ -112,6 +125,7 @@ export function drawBands(
 	gaps: readonly TimeRange[],
 	assignments: ColorAssignments,
 	palette: BandPalette,
+	hovered: Run | undefined,
 ): void {
 	const width = canvas.clientWidth;
 	const height = canvas.clientHeight;
@@ -133,14 +147,20 @@ export function drawBands(
 	const busy = hatch(context, palette.false);
 	const toX = (time: number) => ((time - view.start) / (view.end - view.start)) * width;
 
-	for (const [row, entry] of entries.entries()) {
+	let top = 0;
+	for (const entry of entries) {
+		const y = top + bandTop;
+		top += rowSize(entry);
 		if (!entry) {
 			continue;
 		}
 
 		const { samples } = entry;
 		const { timestamps, length } = samples;
-		const y = row * rowHeight + bandTop;
+		if (entry.type === schedulerType) {
+			drawCommands(context, entry, view, y, toX, assignments, palette, { bandHeight, laneHeight, hovered });
+			continue;
+		}
 		const first = Math.max(0, samples.indexAtOrBefore(view.start));
 		// Changes narrower than a pixel are gathered until a wider band, then drawn hatched
 		let narrow: { start: number; end: number; count: number } | undefined;
@@ -200,4 +220,44 @@ export function drawBands(
 		const left = toX(gap.start);
 		context.clearRect(left, 0, toX(gap.end) - left, height);
 	}
+}
+
+export function hoveredCommand(entry: Entry, hover: BandHover) {
+	const y = hover.y - bandTop;
+	if (y < 0 || y % laneHeight >= bandHeight) {
+		return undefined;
+	}
+	const lane = commandLanes(entry.samples)[Math.floor(y / laneHeight)]?.runs;
+	const run = lane?.[firstRun(lane, hover.time)];
+	return run && run.start <= hover.time ? run : undefined;
+}
+
+export function bandDetails(entry: Entry, hover: BandHover, range: TimeRange, sources: Sources) {
+	const time = (t: number) => formatTime(t, range.start);
+	if (entry.type === schedulerType) {
+		const run = hoveredCommand(entry, hover);
+		if (!run) {
+			return undefined;
+		}
+		const source = sourceList(sources).find((item) => sourceData(item)?.entries.get(entry.name) === entry);
+		const { time: interval, duration } = commandTiming(run, range.start, source?.status);
+		return {
+			value: run.name,
+			label: run.name,
+			id: run.id,
+			parent: run.parent,
+			time: interval,
+			duration,
+		};
+	}
+	const band = bandAt(entry, hover.time, range.end);
+	if (!band) {
+		return undefined;
+	}
+	const from = hover.time - hover.pixel / 2;
+	const to = hover.time + hover.pixel / 2;
+	const changes = changesIn(entry, from, to);
+	return changes > 1
+		? { value: undefined, label: `${changes} changes`, time: `${time(from)} - ${time(to)}` }
+		: { value: band.value, label: formatValue(band.value), time: `${time(band.start)} - ${time(band.end)}` };
 }

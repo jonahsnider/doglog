@@ -7,12 +7,12 @@ export type GraphSection = (typeof widgetRoles.graph)[keyof typeof widgetRoles.g
 
 const { left, right, bands } = widgetRoles.graph;
 
-/** Numbers are plotted on an axis unless moved, booleans and strings can only be bands */
+export const schedulerType = 'proto:wpi.proto.ProtobufScheduler';
 export function graphRoles(entry: EntryInfo): readonly RoleOption[] {
 	if (entry.kind === 'number') {
 		return [left, right, bands];
 	}
-	return entry.kind === 'boolean' || entry.kind === 'string' ? [bands] : [];
+	return entry.kind === 'boolean' || entry.kind === 'string' || entry.type === schedulerType ? [bands] : [];
 }
 
 export function graphSection(role: RoleOption | undefined): GraphSection {

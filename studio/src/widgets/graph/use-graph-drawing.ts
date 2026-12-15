@@ -1,4 +1,5 @@
 // Draws the plot, bands, and lines over them outside React, so zooming, scrubbing, and streaming don't re-render
+import type { Run } from './scheduler';
 import { type RefObject, useEffect, useRef } from 'react';
 import type uPlot from 'uplot';
 import { type Entry, getGaps, getTimeRange, subscribeData } from '@/data/data-store';
@@ -40,6 +41,7 @@ export type GraphElements = {
 
 /** The uPlot instance, for reading positions, the ranges that fit the data in view, and the ones the user fixed by zooming */
 export type GraphPlot = {
+	highlightCommand: (run: Run | undefined) => void;
 	plot: uPlot | undefined;
 	targets: YTargets;
 	manual: ManualRanges;
@@ -61,7 +63,12 @@ export function useGraphDrawing(
 ): RefObject<GraphPlot> {
 	// Kept while the plot is made again for other entries, so lines stay muted, ex. when another entry is added
 	const highlighted = useRef<string>(undefined);
+	const hoveredCommand = useRef<Run>(undefined);
 	const state = useRef<GraphPlot>({
+		highlightCommand(run) {
+			hoveredCommand.current = run;
+			state.current.redraw();
+		},
 		plot: undefined,
 		targets: {},
 		manual: {},
@@ -227,7 +234,7 @@ export function useGraphDrawing(
 			}
 			const canvas = elements.bands.current;
 			if (canvas && bandEntries.length > 0) {
-				drawBands(canvas, bandEntries, view, gaps, assignments, palette);
+				drawBands(canvas, bandEntries, view, gaps, assignments, palette, hoveredCommand.current);
 			}
 			drawOverlays();
 		};

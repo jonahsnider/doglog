@@ -1,17 +1,20 @@
+import { useSelector } from '@tanstack/react-store';
+import type { BandHover } from './tooltip-side';
 import 'uplot/dist/uPlot.min.css';
 import * as stylex from '@stylexjs/stylex';
-import { usePreferredUnits } from '@/settings';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { colorModeStore, usePreferredUnits } from '@/settings';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { seriesUnits } from '@/widgets/graph/axis-units';
 import { BandRow } from '@/widgets/graph/band-row';
 import { DropZones } from '@/widgets/graph/drop-zones';
-import { rowHeight } from '@/widgets/graph/bands';
-import { bandPalette, type ColorAssignments } from '@/widgets/graph/colors';
+import { subscribeData } from '@/data/data-store';
+import { rowSize, hoveredCommand } from '@/widgets/graph/bands';
+import { bandPalette, darkBandPalette, type ColorAssignments } from '@/widgets/graph/colors';
 import { AxisUnit, GraphLegend } from '@/widgets/graph/graph-legend';
 import { GraphOverlay } from '@/widgets/graph/graph-overlay';
 import { GraphTooltip } from '@/widgets/graph/graph-tooltip';
 import { axisWidth, edgeInset, type PlotSeries } from '@/widgets/graph/plot';
-import { graphSection } from '@doglog/dashboards/widgets/graph/roles';
+import { graphSection, schedulerType } from '@doglog/dashboards/widgets/graph/roles';
 import { TimeAxis } from '@/widgets/graph/time-axis';
 import { type GraphElements, useGraphDrawing } from '@/widgets/graph/use-graph-drawing';
 import { useGraphPointer } from '@/widgets/graph/use-graph-pointer';
@@ -87,11 +90,11 @@ export function Graph({ bindings, options }: WidgetProps) {
 				]
 			: [];
 	});
-	const bandEntries = bandBindings.map((binding) => binding.entry);
 	const hasData = bindings.some((binding) => binding.entry !== undefined);
 	const hasPlot = plotted.length > 0;
+	const { bandEntries, rows, bandsHeight, leftInset } = useBandRows(bandBindings, hasPlot);
 	const hasRight = series.some((line) => line.axis === 'y2');
-	const insets = { left: hasPlot ? axisWidth : edgeInset, right: hasRight ? axisWidth : edgeInset };
+	const insets = { left: leftInset, right: hasRight ? axisWidth : edgeInset };
 
 	const plotRef = useRef<HTMLDivElement>(null);
 	const bandsRef = useRef<HTMLCanvasElement>(null);
@@ -116,7 +119,8 @@ export function Graph({ bindings, options }: WidgetProps) {
 	const plotTop = units.axes.y === undefined && units.axes.y2 === undefined ? edgeInset : 20;
 	// The timeline bar marks the time graphs show
 	useGraphShown();
-	const graph = useGraphDrawing(elements, series, bandEntries, bandPalette, assignments, plotTop, hasData);
+	const palette = useSelector(colorModeStore) === 'dark' ? darkBandPalette : bandPalette;
+	const graph = useGraphDrawing(elements, series, bandEntries, palette, assignments, plotTop, hasData);
 	useWidgetMenu(() => ({
 		actions: [
 			{
@@ -135,7 +139,6 @@ export function Graph({ bindings, options }: WidgetProps) {
 		areaRef,
 		bandsRef,
 		graph,
-		rowHeight,
 		hasData,
 	);
 	/**
@@ -186,6 +189,11 @@ export function Graph({ bindings, options }: WidgetProps) {
 		};
 	}, [measureOrigin, pinned]);
 
+	const hovered = hoveredBand(rows, bandHover);
+	const command = hovered?.command;
+	useEffect(() => {
+		graph.current.highlightCommand(command);
+	}, [graph, command]);
 	const measurePointerOrigin = hasData ? measureOrigin : undefined;
 	return (
 		<div {...stylex.props(styles.graph)}>
@@ -200,14 +208,14 @@ export function Graph({ bindings, options }: WidgetProps) {
 				{hasPlot && (
 					// Contained so uPlot resizing its elements, then measuring, doesn't lay out the whole page again every frame
 					// while panes resize
-					<div ref={plotRef} {...stylex.props(styles.plot)} />
+					<div style={{ marginLeft: leftInset - axisWidth }} ref={plotRef} {...stylex.props(styles.plot)} />
 				)}
 				{hasPlot && <WidgetNoData bindings={bindings} overlay />}
-				{hasPlot && <AxisUnit label={units.axes.y} side="left" />}
+				{hasPlot && <AxisUnit label={units.axes.y} side="left" offset={leftInset - axisWidth} />}
 				{hasRight && <AxisUnit label={units.axes.y2} side="right" />}
-				<div {...stylex.props(styles.bands)} style={{ height: bandBindings.length * rowHeight }}>
-					{bandBindings.map((binding, row) => (
-						<BandRow key={binding.id} binding={binding} row={row} insets={insets} />
+				<div {...stylex.props(styles.bands)} style={{ height: bandsHeight }}>
+					{rows.map(({ binding, top, height }) => (
+						<BandRow key={binding.id} binding={binding} top={top} height={height} insets={insets} />
 					))}
 					<canvas
 						ref={bandsRef}
@@ -216,7 +224,7 @@ export function Graph({ bindings, options }: WidgetProps) {
 						style={{
 							left: insets.left,
 							width: `calc(100% - ${insets.left + insets.right}px)`,
-							height: bandBindings.length * rowHeight,
+							height: bandsHeight,
 						}}
 					/>
 				</div>
@@ -234,12 +242,12 @@ export function Graph({ bindings, options }: WidgetProps) {
 					units={units.units}
 					insets={insets}
 					deltaHidden={!pointerAt || selection !== undefined}
-					deltaBottom={(hasPlot ? bandBindings.length * rowHeight : 0) + 8}
+					deltaBottom={(hasPlot ? bandsHeight : 0) + 8}
 				/>
 				<GraphTooltip
-					bandHover={bandHover}
-					bandEntry={bandHover && bandBindings[bandHover.row]?.entry}
-					palette={bandPalette}
+					bandHover={hovered?.hover}
+					bandEntry={hovered?.entry}
+					palette={palette}
 					assignments={assignments}
 					at={pointerAt}
 					pinned={pinned}
@@ -248,9 +256,40 @@ export function Graph({ bindings, options }: WidgetProps) {
 					units={units.units}
 					insets={insets}
 				/>
-				<DropZones bandsHeight={bandBindings.length * rowHeight} />
+				<DropZones bandsHeight={bandsHeight} />
 			</div>
 			<TimeAxis leftInset={insets.left} rightInset={insets.right} empty={!hasData} />
 		</div>
 	);
+}
+
+function useBandRows(bandBindings: WidgetProps['bindings'], hasPlot: boolean) {
+	const bandEntries = bandBindings.map((binding) => binding.entry);
+	// Only new lanes resize a scheduler row during streaming.
+	const sizes = useSyncExternalStore(subscribeData, () => bandEntries.map((entry) => rowSize(entry)).join(','));
+	const heights = sizes.split(',').map(Number);
+	let bandsHeight = 0;
+	const rows = [];
+	for (const [index, binding] of bandBindings.entries()) {
+		const top = bandsHeight;
+		const height = heights[index]!;
+		bandsHeight += height;
+		rows.push({ binding, top, height });
+	}
+
+	const leftInset = bandEntries.some((entry) => entry?.type === schedulerType) ? 112 : hasPlot ? axisWidth : edgeInset;
+	return { bandEntries, rows, bandsHeight, leftInset };
+}
+
+function hoveredBand(rows: ReturnType<typeof useBandRows>['rows'], hover: BandHover | undefined) {
+	if (!hover) {
+		return undefined;
+	}
+	const row = rows.find(({ top, height }) => hover.y >= top && hover.y < top + height);
+	if (!row) {
+		return undefined;
+	}
+	const { entry } = row.binding;
+	const local = { ...hover, top: hover.top + row.top, y: hover.y - row.top };
+	return { entry, hover: local, command: entry?.type === schedulerType ? hoveredCommand(entry, local) : undefined };
 }

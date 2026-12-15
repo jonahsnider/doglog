@@ -14,6 +14,8 @@ function entry(name: string, type: string): Entry {
 }
 
 test.each([
+	['/Robot/Scheduler', 'proto:wpi.proto.ProtobufScheduler', 'graph'],
+	['/Robot/Other', 'proto:wpi.proto.Other', 'table'],
 	['/console', 'string', 'console'],
 	['/messages', 'string', 'console'],
 	['/Arm/State', 'string', 'graph'],

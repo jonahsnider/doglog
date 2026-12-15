@@ -5,7 +5,7 @@ export type PointerAt = { x: number; width: number; flip: boolean };
  * Where the pointer is over the bands, for their tooltip. `pixel` is the time (µs) a pixel spans, and `top` is where the
  * bands start in the graph.
  */
-export type BandHover = PointerAt & { row: number; time: number; pixel: number; top: number };
+export type BandHover = PointerAt & { y: number; time: number; pixel: number; top: number };
 
 /** Where the pointer is over the lines, for their tooltip, `y` px into the graph. `above` puts the tooltip above it. */
 export type LineHover = PointerAt & { time: number; y: number; above: boolean };

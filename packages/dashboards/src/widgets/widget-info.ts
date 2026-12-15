@@ -352,8 +352,8 @@ export const widgetInfos = [
 		id: 'graph',
 		name: 'Graph',
 		description:
-			"Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's. The `angleWrap` option folds angular lines into one turn in their display units, centered on zero (`signed`) or starting at zero (`positive`), defaulting to `off`.",
-		accepts: ['number', 'boolean', 'string'],
+			"Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans, strings and Commands v3 scheduler snapshots (proto:wpi.proto.ProtobufScheduler) can only be bands. A number goes on the right axis when its unit measures something else than the left axis's. The `angleWrap` option folds angular lines into one turn in their display units, centered on zero (`signed`) or starting at zero (`positive`), defaulting to `off`.",
+		accepts: ['number', 'boolean', 'string', 'struct'],
 		roles: Object.values(widgetRoles.graph),
 		options: Object.values(widgetOptions.graph),
 	},

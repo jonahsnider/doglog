@@ -1,3 +1,4 @@
+import { schedulerType } from '@doglog/dashboards/widgets/graph/roles';
 import {
 	colorVars,
 	fontWeightVars,
@@ -8,7 +9,7 @@ import {
 import * as stylex from '@stylexjs/stylex';
 import { use, useSyncExternalStore } from 'react';
 import { type Entry, subscribeData, useTimeRange } from '@/data/data-store';
-import { formatValue } from '@/data/format-value';
+import { useSources } from '@/data/source-store';
 import { useCaptureFrame } from '@/desktop/capture';
 import { WidgetBindingsContext } from '@/entries/drag';
 import { EntryName } from '@/entries/entry-name';
@@ -17,7 +18,7 @@ import { getModePeriods } from '@/timeline/events';
 import { useHoverTime } from '@/timeline/hover';
 import { formatTime, useCursorTime } from '@/timeline/timeline';
 import type { SeriesUnit } from '@/widgets/graph/axis-units';
-import { bandAt, bandHeight, bandTop, changesIn, rowHeight } from '@/widgets/graph/bands';
+import { bandDetails, rowSize } from '@/widgets/graph/bands';
 import { bandColor, type BandPalette, type ColorAssignments } from '@/widgets/graph/colors';
 import { formatInUnit } from '@/widgets/graph/format';
 import { type Offset, Popup } from '@/widgets/graph/popup';
@@ -80,7 +81,16 @@ const styles = stylex.create({
 		fontFamily: typographyVars['--font-family-code'],
 		fontWeight: fontWeightVars['--font-weight-medium'],
 	},
-	bandTime: {
+	commandName: {
+		maxWidth: 'min(18rem, 80vw)',
+		whiteSpace: 'normal',
+		overflowWrap: 'anywhere',
+		textWrap: 'balance',
+	},
+	bandMeta: {
+		display: 'flex',
+		justifyContent: 'space-between',
+		gap: spacingVars['--spacing-3'],
 		color: colorVars['--color-text-secondary'],
 		fontVariantNumeric: 'tabular-nums',
 	},
@@ -260,24 +270,30 @@ function BandTooltip({
 	offset: Offset;
 }) {
 	const range = useTimeRange();
-	const band = entry && range && bandAt(entry, hover.time, range.end);
-	if (!entry || !range || !band) {
+	const sources = useSources();
+	if (!entry || !range) {
 		return undefined;
 	}
-	const from = hover.time - hover.pixel / 2;
-	const to = hover.time + hover.pixel / 2;
-	const changes = changesIn(entry, from, to);
-	const color = changes > 1 ? undefined : bandColor(assignments, palette, entry, band.value, 'lookup');
+	const details = bandDetails(entry, hover, range, sources);
+	if (!details) {
+		return undefined;
+	}
+	const color =
+		details.value === undefined ? undefined : bandColor(assignments, palette, entry, details.value, 'lookup');
+	const above = entry.type === schedulerType && hover.top > 60;
 	return (
-		<Popup at={hover} top={hover.top + hover.row * rowHeight + bandTop + bandHeight + 4} offset={offset}>
+		<Popup at={hover} above={above} top={above ? hover.top - 4 : hover.top + rowSize(entry) - 2} offset={offset}>
 			<div {...stylex.props(styles.bandValue)}>
 				{color !== undefined && <span aria-hidden="true" {...stylex.props(styles.dot)} style={{ background: color }} />}
-				{changes > 1 ? `${changes} changes` : formatValue(band.value)}
+				<span {...stylex.props(details.id !== undefined && styles.commandName)}>
+					{details.label}
+					{details.id !== undefined && <span {...stylex.props(styles.source)}>&nbsp;#{details.id}</span>}
+				</span>
 			</div>
-			<div {...stylex.props(styles.bandTime)}>
-				{changes > 1
-					? `${formatTime(from, range.start)} - ${formatTime(to, range.start)}`
-					: `${formatTime(band.start, range.start)} - ${formatTime(band.end, range.start)}`}
+			{details.parent !== undefined && <div {...stylex.props(styles.bandMeta)}>Scheduled by #{details.parent}</div>}
+			<div {...stylex.props(styles.bandMeta)}>
+				<span>{details.time}</span>
+				{details.duration !== undefined && <span>{details.duration}</span>}
 			</div>
 		</Popup>
 	);

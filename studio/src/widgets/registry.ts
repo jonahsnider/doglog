@@ -1,3 +1,4 @@
+import { graphRoles } from '@doglog/dashboards/widgets/graph/roles';
 import { embedded } from '@/embed/mode';
 import SlidersHorizontalIcon from 'lucide-react/icons/sliders-horizontal';
 import { lazy } from 'react';
@@ -112,7 +113,7 @@ export function defaultWidgetTypeId(entry: Entry): string {
 		return 'console';
 	}
 
-	if (entry.kind === 'number' || entry.kind === 'string' || entry.kind === 'boolean') {
+	if (graphRoles(entry).length > 0) {
 		return 'graph';
 	}
 

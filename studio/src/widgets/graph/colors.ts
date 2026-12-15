@@ -1,13 +1,14 @@
+import { schedulerType } from '@doglog/dashboards/widgets/graph/roles';
 import { statusSeeds } from '@team581/astryx-theme/colors';
 import type { Entry } from '@/data/data-store';
 import { categoricalColors, dataColor, shade } from '@/theme/series-palette';
 
-/** Every band color is light enough for black text, at stop 70 black text has a contrast ratio of about 9:1 */
+/** Every standard band color is light enough for black text, at stop 70 black text has a contrast ratio of about 9:1 */
 export const bandTextColor = '#000000';
 
 const bandStop = 70;
 
-export type BandPalette = { values: string[]; true: string; false: string };
+export type BandPalette = { commandValues?: string[]; values: string[]; true: string; false: string };
 
 /**
  * Band colors from Astryx's data colors, sharing one stop so they stand out equally on light and dark backgrounds. String
@@ -17,6 +18,12 @@ export const bandPalette: BandPalette = {
 	values: categoricalColors.map((name) => shade(dataColor(`categorical-${name}`, false), bandStop)),
 	true: shade(statusSeeds.success, bandStop),
 	false: shade(dataColor('neutral', false), bandStop, true),
+};
+
+// Darker command bands keep the same foreground legible across bands and the space between them.
+export const darkBandPalette: BandPalette = {
+	...bandPalette,
+	commandValues: categoricalColors.map((name) => shade(dataColor(`categorical-${name}`, false), 35)),
 };
 
 export type ColorAssignments = Map<Entry, Map<string, number>>;
@@ -54,5 +61,6 @@ export function bandColor(
 		index = colors.size;
 		colors.set(text, index);
 	}
-	return palette.values[index % palette.values.length]!;
+	const values = entry.type === schedulerType && palette.commandValues ? palette.commandValues : palette.values;
+	return values[index % values.length]!;
 }
