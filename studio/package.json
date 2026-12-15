@@ -129,7 +129,7 @@
 	},
 	"devDependencies": {
 		"@astryxdesign/build": "0.7.25",
-		"@astryxdesign/cli": "0.7.24",
+		"@astryxdesign/cli": "0.7.25",
 		"@babel/core": "8.1.7",
 		"@bubblewrap/cli": "1.28.1",
 		"@cloudflare/workers-types": "5.20261211.1",
