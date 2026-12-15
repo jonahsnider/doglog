@@ -20,7 +20,7 @@ import { AddWidgetPrompt, LockedPanePrompt } from '@/panes/add-widget-prompt';
 import { AppContextMenu, type MenuCheckbox, type MenuEntry, type MenuPoint } from '@/components/app-context-menu';
 import { WidgetButtons } from '@/panes/widget-buttons';
 import { PaneButton } from '@/panes/pane-button';
-import { PaneInteractedContext } from '@/panes/pane-interaction';
+import { PaneInteractedContext, PaneMenuOpenContext } from '@/panes/pane-interaction';
 import { PaneTitle } from '@/panes/pane-title';
 import { PaneLayoutButtons } from '@/panes/pane-layout-buttons';
 import { layoutMenuItems } from '@/panes/split-menu';
@@ -353,16 +353,18 @@ export function PaneView({
 					</div>
 					{/* Keeps its size while the macOS sidebar animates, see `useSidebarLayout()` */}
 					<div data-pane-content="" {...stylex.props(styles.content)}>
-						<PaneBody
-							dashboardId={dashboardId}
-							pane={pane}
-							type={type}
-							bindings={bindings}
-							options={options}
-							focused={focused}
-							locked={locked}
-							onAdd={setWidget}
-						/>
+						<PaneMenuOpenContext value={menuBindings !== undefined}>
+							<PaneBody
+								dashboardId={dashboardId}
+								pane={pane}
+								type={type}
+								bindings={bindings}
+								options={options}
+								focused={focused}
+								locked={locked}
+								onAdd={setWidget}
+							/>
+						</PaneMenuOpenContext>
 					</div>
 				</PaneInteractedContext>
 			</Card>

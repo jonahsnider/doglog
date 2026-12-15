@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { iconStyles } from '../../components/icon.stylex';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Button } from '@astryxdesign/core/Button';
@@ -8,6 +9,7 @@ import ChevronRightIcon from 'lucide-react/icons/chevron-right';
 import { TextMorph } from '@/components/text-morph';
 
 const styles = stylex.create({
+	button: { outlineOffset: { default: null, ':focus-visible': -2 } },
 	chevron: {
 		transitionProperty: 'transform',
 		transitionDuration: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
@@ -16,17 +18,26 @@ const styles = stylex.create({
 	open: { transform: 'rotate(90deg)' },
 });
 
-/** Shows or hides the part bindings listed under a robot's legend row, ex. "6 parts" */
-export function PartsToggle({ count, open, onToggle }: { count: number; open: boolean; onToggle: () => void }) {
-	const label = count === 1 ? '1 part' : `${count} parts`;
+export function LegendToggle({
+	ref,
+	label,
+	open,
+	onToggle,
+}: {
+	ref?: Ref<HTMLButtonElement>;
+	label: string;
+	open: boolean;
+	onToggle: () => void;
+}) {
 	return (
 		<Button
+			ref={ref}
 			label={label}
 			variant="ghost"
 			size="sm"
 			aria-expanded={open}
 			onClick={onToggle}
-			xstyle={legendButton.inline}
+			xstyle={[legendButton.inline, styles.button]}
 		>
 			<span {...stylex.props(legendButton.content)}>
 				<TextMorph as="span">{label}</TextMorph>

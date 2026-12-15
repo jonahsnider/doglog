@@ -6,7 +6,7 @@ import SplineIcon from 'lucide-react/icons/spline';
 import type { Mechanism } from '@/data/mechanism';
 import { isListedBinding, listedOwner } from '@doglog/dashboards/widgets/config-bindings';
 import { fieldRobot, isRobotBinding } from '@/widgets/field/robots';
-import { PartsToggle } from '@/widgets/legend/parts-toggle';
+import { LegendToggle } from '@/widgets/legend/legend-toggle';
 import { is3dRole } from '@doglog/dashboards/widgets/field/roles';
 import type { LegendItem } from '@/widgets/legend/legend';
 import { bindingColor } from '@/widgets/series-color';
@@ -104,8 +104,8 @@ export function fieldLegendItems(
 			nested,
 			controls:
 				partGroups !== undefined && parts > 0 ? (
-					<PartsToggle
-						count={parts}
+					<LegendToggle
+						label={parts === 1 ? '1 part' : `${parts} parts`}
 						open={partGroups.expanded.has(binding.id)}
 						onToggle={() => partGroups.toggle(binding.id)}
 					/>

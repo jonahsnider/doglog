@@ -155,12 +155,37 @@ Hovering a shown entry in the legend with a mouse SHALL fade the other plotted l
 
 ### Requirement: Long legends
 
-A legend with many entries SHALL scroll instead of taking up more than about a third of the graph, so the plot keeps most of it.
+When the wrapped legend would take more than 30% of the graph's height, it SHALL collapse to a button showing the number of plotted entries. The button MUST open and close a scrollable legend over the plot with the same entry names and controls. When the rows fit again, the graph MUST show the legend inline.
 
-#### Scenario: Twelve entries
+#### Scenario: Resize a graph with several entries
 
-- **GIVEN** the graph plots twelve entries in a short pane
-- **THEN** the legend scrolls and the plot fills the rest
+- **GIVEN** a graph showing eight entries in its legend
+- **WHEN** the pane narrows until the wrapped rows exceed 30% of its height
+- **THEN** the graph shows an "8 entries" button in place of the rows
+- **WHEN** the user opens the legend and hides the last entry with its swatch
+- **THEN** the line disappears and the entry stays in the legend
+- **WHEN** the pane widens enough for the rows to fit
+- **THEN** the legend appears inline with the last swatch still hollow
+
+### Requirement: Preview a collapsed legend
+
+Resting the mouse on the button for 200 ms SHALL preview the legend. The preview MUST close 150 ms after the mouse leaves both the button and the legend, unless the user returns, has keyboard focus inside, is dragging an entry, or has a menu or color picker open. Clicking or tapping the button MUST pin the legend open, including during a preview. Clicking again or pressing Escape MUST close it.
+
+#### Scenario: Inspect an entry briefly
+
+- **WHEN** the pointer passes over the button on the way to the plot
+- **THEN** the legend stays collapsed
+- **WHEN** the user rests the pointer on the button, then moves to an entry and opens its color picker
+- **THEN** the preview stays open while the user picks a color
+- **WHEN** the user closes the picker and moves away
+- **THEN** the preview closes
+
+#### Scenario: Pin the preview
+
+- **WHEN** the user clicks the button while previewing the legend and moves away
+- **THEN** the legend stays open
+- **WHEN** the user presses Escape
+- **THEN** the legend collapses
 
 ### Requirement: Short legend names
 

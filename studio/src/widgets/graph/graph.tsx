@@ -26,6 +26,7 @@ import type { WidgetProps } from '@/widgets/widget-type';
 
 const styles = stylex.create({
 	graph: {
+		position: 'relative',
 		display: 'flex',
 		height: '100%',
 		flexDirection: 'column',
@@ -96,6 +97,7 @@ export function Graph({ bindings, options }: WidgetProps) {
 	const hasRight = series.some((line) => line.axis === 'y2');
 	const insets = { left: leftInset, right: hasRight ? axisWidth : edgeInset };
 
+	const graphRef = useRef<HTMLDivElement>(null!);
 	const plotRef = useRef<HTMLDivElement>(null);
 	const bandsRef = useRef<HTMLCanvasElement>(null);
 	const areaRef = useRef<HTMLDivElement>(null);
@@ -194,10 +196,11 @@ export function Graph({ bindings, options }: WidgetProps) {
 	useEffect(() => {
 		graph.current.highlightCommand(command);
 	}, [graph, command]);
+	const highlight = (bindingId: string | undefined) => graph.current.highlight(bindingId);
 	const measurePointerOrigin = hasData ? measureOrigin : undefined;
 	return (
-		<div {...stylex.props(styles.graph)}>
-			<GraphLegend plotted={plotted} onHighlight={(bindingId) => graph.current.highlight(bindingId)} />
+		<div ref={graphRef} {...stylex.props(styles.graph)}>
+			<GraphLegend graphRef={graphRef} plotted={plotted} onHighlight={highlight} />
 			<div
 				ref={body}
 				{...stylex.props(styles.body, hasData && styles.interactive)}
