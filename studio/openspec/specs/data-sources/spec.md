@@ -74,6 +74,13 @@ The source list at the top of the sidebar SHALL show one row per source, with th
 - **THEN** its row shows `CAPH Q12` with a file icon and the local date and time
 - **AND** hovering or focusing the row reveals the match type and original filename
 
+#### Scenario: Finals labels
+
+- **GIVEN** a log or run dated 2023 or later, including offseason events
+- **THEN** Studio displays E14, E15, and E16 as F1, F2, and F3, keeping the event name and any part number
+- **AND** filenames, sync folders, and stored match identifiers keep the original match number
+- **AND** older and undated logs keep their original match labels
+
 #### Scenario: Long log name
 
 - **GIVEN** the user opened `practice_session_with_a_really_long_name.wpilog`, which is too long for the sidebar

@@ -26,7 +26,7 @@ export interface LogName {
 // Match numbers can be 0, ex. practice matches on a practice field.
 // Logs over 1.8 GB continue in numbered files, ex. `WPILIB_20270315_143000_CAPH_Q12.2.wpilog`.
 const wpilibPattern =
-	/^(?:FRC|WPILIB)_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(_.*_[PQE]\d+)?(?:\.(\d+))?\.wpilog$/u;
+	/^(?:FRC|WPILIB)_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(_.*_[PQE]\d+)?(?:\.(\d+))?\.wpilog(?:xz)?$/u;
 // AdvantageKit's WPILOGWriter, ex. `akit_26-03-15_14-30-00_caph_q12.wpilog`, or `.wpilogxz` when compressed
 const advantageKitPattern = /^akit_(\d{2})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})(_.+)?\.wpilog(?:xz)?$/u;
 const advantageKitMatchPattern = /_[pqe]\d+$/u;

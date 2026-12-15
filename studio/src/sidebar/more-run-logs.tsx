@@ -7,7 +7,7 @@ import { SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
 import { SourceLabels } from '@/sidebar/source-row';
 import { openRun } from '@/storage/open-run';
 import { logLocation } from '@/storage/runs';
-import { formatSize } from '@/sync/format';
+import { formatSize, runMatchLabel } from '@/sync/format';
 import type { Run, RunLog } from '@/sync/runs';
 
 const styles = stylex.create({
@@ -43,7 +43,7 @@ export function MoreRunLogs({ run, logs }: { run: Run; logs: readonly RunLog[] }
 				renderTrigger={(trigger) => (
 					<SidebarMenuButton {...trigger} size="lg" xstyle={styles.moreLogs}>
 						<FilePlusIcon />
-						<SourceLabels name={name} detail={`From ${run.match ?? 'this run'}, ${size}`} />
+						<SourceLabels name={name} detail={`From ${runMatchLabel(run) ?? 'this run'}, ${size}`} />
 					</SidebarMenuButton>
 				)}
 			>

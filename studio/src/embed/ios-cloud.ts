@@ -1,3 +1,4 @@
+import { runMatchLabel } from '@/sync/format';
 import { widgetWithBindings } from '@doglog/dashboards/agent/schemas';
 import { dashboardName } from '@doglog/dashboards/dashboards/label';
 import { panes } from '@doglog/dashboards/panes/layout';
@@ -53,7 +54,7 @@ export function runDays(data: CloudRuns) {
 				id: run.id,
 				day: run.start === 0 ? 'No date' : day.format(run.start),
 				time: run.start === 0 ? null : time.format(run.start),
-				match: run.match ?? null,
+				match: runMatchLabel(run) ?? null,
 				event: run.event ?? null,
 				kind: run.kind,
 				duration: run.duration ?? null,

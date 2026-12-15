@@ -1,4 +1,5 @@
 // Saves runs' logs from the team's storage for viewing offline, see the log-storage spec's save runs to this computer
+import { runMatchLabel } from '@/sync/format';
 import { writeFile } from '@tauri-apps/plugin-fs';
 import { createElement } from 'react';
 import { toastManager } from '@/components/toast';
@@ -63,7 +64,7 @@ export async function saveRuns(runs: readonly Run[]): Promise<void> {
 		const show = (read: number) =>
 			toastManager.update(toast, {
 				type: 'loading',
-				title: `Saving ${run.match ?? log.name}`,
+				title: `Saving ${runMatchLabel(run) ?? log.name}`,
 				description: createElement(DownloadedSize, { value: downloaded + read, max: total }),
 				progress: { value: downloaded + read, max: total },
 				actionProps: { children: 'Stop', onClick: () => controller.abort() },

@@ -1,4 +1,5 @@
 // Opens a run's logs as sources, see the log-storage spec's open a run, missing files, and run details
+import { runMatchLabel } from '@/sync/format';
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import { writeFile } from '@tauri-apps/plugin-fs';
@@ -61,7 +62,7 @@ type Download = { log: RunLog; pending: NonNullable<ReturnType<typeof openPendin
 async function downloadLogs(run: Run, downloads: readonly Download[], storage: StorageClient): Promise<void> {
 	const total = downloads.reduce((sum, { log }) => sum + log.size, 0);
 	// Like the update toast, the ellipsis goes once there's progress to show
-	const title = `Downloading ${run.match ?? 'run'}`;
+	const title = `Downloading ${runMatchLabel(run) ?? 'run'}`;
 	const toast = toastManager.add({ type: 'loading', title: `${title}…` });
 	let downloaded = 0;
 	let shownPercent: number | undefined;

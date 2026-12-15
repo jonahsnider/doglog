@@ -54,7 +54,7 @@ import { TextMorph } from '@/components/text-morph';
 import { groupBy } from '@/lib/group-by';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { youtubeId } from '@/storage/format';
-import { formatSize } from '@/sync/format';
+import { formatSize, runMatchLabel } from '@/sync/format';
 import { runMenu } from '@/storage/log-links';
 import { useStorageUrl } from '@/storage/media';
 import { useCanReachStorage } from '@/storage/listing';
@@ -309,7 +309,7 @@ function RunName({
 
 /** A video that isn't linked to a log only knows its day, from its `Unsorted` folder */
 const runTime = (run: Run) => (run.logs.length === 0 || run.start === 0 ? undefined : timeFormat.format(run.start));
-const runName = (run: Run) => run.match ?? runTime(run) ?? run.videos[0]?.camera ?? '';
+const runName = (run: Run) => runMatchLabel(run) ?? runTime(run) ?? run.videos[0]?.camera ?? '';
 
 /** Actions for the selected runs in the table's header: saving, filling in details, and removing missing files */
 function BulkMenu({
@@ -601,7 +601,7 @@ export function RunsTable({
 		const files = [...run.logs.map((log) => log.name), ...run.videos.flatMap((video) => video.file ?? [])];
 		const date = run.start === 0 ? [] : [dayFormat.format(run.start), timeFormat.format(run.start)];
 		return {
-			text: [run.match, run.event, robot?.storage(run), ...date, ...files]
+			text: [run.match, runMatchLabel(run), run.event, robot?.storage(run), ...date, ...files]
 				.filter((part) => part !== undefined)
 				.join(' '),
 			event: run.event ?? '',

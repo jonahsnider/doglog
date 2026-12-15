@@ -1,4 +1,5 @@
 // Works out a run's details from its logs, see the log-storage spec's run details
+import { runMatchLabel } from '@/sync/format';
 import { teamDefaultsStore } from '@/cloud/session';
 import { toastManager } from '@/components/toast';
 import { settingsStore } from '@/settings';
@@ -85,7 +86,7 @@ export async function fillDetails(runs: readonly Run[]): Promise<void> {
 			}
 			toastManager.update(toast, {
 				type: 'loading',
-				title: `Filling in details for ${run.match ?? log.name}`,
+				title: `Filling in details for ${runMatchLabel(run) ?? log.name}`,
 				description: `${done + 1} of ${todo.length} runs`,
 				progress: { value: done, max: todo.length },
 				actionProps: { children: 'Stop', onClick: () => controller.abort() },
@@ -98,7 +99,7 @@ export async function fillDetails(runs: readonly Run[]): Promise<void> {
 					queueChanges([{ type: 'details', run: { id: run.id! }, details }]);
 				}
 			} catch {
-				failed.push(run.match ?? log.name);
+				failed.push(runMatchLabel(run) ?? log.name);
 			}
 			done++;
 		}

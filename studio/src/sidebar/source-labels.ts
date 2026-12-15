@@ -1,5 +1,5 @@
 import { getLogEntry, type LiveSource, type Source } from '@/data/source';
-import { dateTimeFormat } from '@/sync/format';
+import { dateTimeFormat, matchLabel } from '@/sync/format';
 import { parseLogName, readLogMatch } from '@/sync/log-names';
 
 const statusLabels: Record<Source['status'], string> = {
@@ -23,19 +23,23 @@ export function sourceLabels(source: Source | undefined) {
 	const parsed = parseLogName(source.fileName);
 	if (source.status === 'loading') {
 		// Named like it will be once it's loaded, apart from Driver Station data it doesn't have yet
-		const name = parsed && (parsed.match?.label ?? parsed.event ?? dateTimeFormat.format(parsed.date));
+		const name =
+			parsed &&
+			(matchLabel(parsed.match?.label, parsed.date.getTime()) ?? parsed.event ?? dateTimeFormat.format(parsed.date));
 		return { name: name ?? source.fileName, detail: statusLabels.loading };
 	}
 	// Driver Station data takes precedence over the name, which may have been edited.
 	const match = readLogMatch((name) => getLogEntry(name, source.id)) ?? parsed?.match;
 	if (parsed === undefined) {
+		const systemTime = getLogEntry('/systemTime', source.id)?.samples.valueAt(Infinity);
+		const label = matchLabel(match?.label, typeof systemTime === 'number' ? systemTime / 1000 : undefined);
 		return {
 			name: source.fileName,
-			detail: match === undefined ? statusLabels.loaded : `Log file for ${match.label}`,
+			detail: label === undefined ? statusLabels.loaded : `Log file for ${label}`,
 		};
 	}
 	const date = dateTimeFormat.format(parsed.date);
-	const label = match?.label ?? parsed.event;
+	const label = matchLabel(match?.label, parsed.date.getTime()) ?? parsed.event;
 	let detail = label === undefined ? statusLabels.loaded : date;
 	if (parsed.canBus !== undefined) {
 		// Ex. `roboRIO HOOT`, or `CANivore HOOT · Nov 8, 2026, 1:20 AM` for a match

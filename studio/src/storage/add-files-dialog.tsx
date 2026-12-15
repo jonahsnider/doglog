@@ -1,4 +1,5 @@
 // Adds logs and videos to the team's runs, see the log-storage spec's upload logs and videos
+import { runMatchLabel } from '@/sync/format';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { HStack, Layout, LayoutContent, LayoutFooter, StackItem, VStack } from '@astryxdesign/core/Layout';
@@ -132,7 +133,10 @@ export function AddFilesDialog({ add, runs, onClose }: { add: AddFiles; runs: re
 	const options = [
 		...withLogs.map((run) => ({
 			value: runValue(run),
-			label: run.start === 0 ? (run.match ?? run.folder) : `${run.match ?? 'Run'} · ${runFormat.format(run.start)}`,
+			label:
+				run.start === 0
+					? (runMatchLabel(run) ?? run.folder)
+					: `${runMatchLabel(run) ?? 'Run'} · ${runFormat.format(run.start)}`,
 		})),
 		...(add.type === 'files' ? [{ value: unsorted, label: 'Unsorted, link it later' }] : []),
 	];

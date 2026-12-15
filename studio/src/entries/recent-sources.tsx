@@ -1,3 +1,4 @@
+import { runMatchLabel } from '@/sync/format';
 import { Link } from '@astryxdesign/core/Link';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Spinner } from '@astryxdesign/core/Spinner';
@@ -158,7 +159,7 @@ function RunRow({ run, offline }: { run: Run; offline?: string }) {
 	const available = logs.some((log) => log.path !== undefined || (log.stored !== undefined && log.missing !== true));
 	return (
 		<RecentRow
-			label={run.match ?? started ?? run.logs[0]!.name}
+			label={runMatchLabel(run) ?? started ?? run.logs[0]!.name}
 			detail={day !== undefined && run.match !== undefined ? `${day}, ${started}` : day}
 			icon={<Icon />}
 			unavailable={available ? undefined : (offline ?? 'This run’s logs are missing from storage.')}
