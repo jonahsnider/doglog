@@ -3,58 +3,30 @@ import Testing
 
 @testable import Studio
 
-struct PanelTests {
-  private let a = Entry(name: "/A", widget: "field")
-  private let b = Entry(name: "/B", widget: "field")
-  private let c = Entry(name: "/C", widget: "field")
+@Test func legacyDashboardKeepsFieldConnectionsAndStyles() throws {
+  let json = #"""
+    {"id":"90782E2B-6794-4B96-AB5A-519B426963EE","title":"Drive","panels":[
+    {"widget":"field","entries":[{"name":"/A","widget":"field"},{"name":"/B","widget":"field"}],
+    "options":{"view":"3d"},"styles":{"/A":{"hidden":true,"color":3,"sources":[]},"/B":{"role":"ghost","sources":["/A"]}}}]}
+    """#
+  let saved = try JSONDecoder().decode(LegacyDashboard.self, from: Data(json.utf8))
+  let widget = try #require(saved.panels.first?.layout["widget"] as? [String: Any])
+  let entries = try #require(widget["bindings"] as? [[String: Any]])
+  #expect(entries[0]["hidden"] as? Bool == true)
+  #expect(entries[0]["color"] as? Int == 3)
+  #expect(entries[1]["connectedFrom"] as? [Int] == [0])
+  #expect(entries[1]["role"] as? String == "ghost")
+  #expect((widget["options"] as? [String: String])?["view"] == "3d")
+}
 
-  private func bindings(_ panel: Panel) throws -> [[String: Any]] {
-    let widget = try #require(panel.layout["widget"] as? [String: Any])
-    return try #require(widget["bindings"] as? [[String: Any]])
-  }
-
-  @Test func partialLogDoesNotEraseMissingSeriesOrRetargetConnections() throws {
-    var saved = Panel(entries: [a, b, c])
-    let original =
-      #"{"type":"field","bindings":[{"entry":"/A","hidden":true},{"entry":"/B","color":2},{"entry":"/C","connectedFrom":[0,1]}]}"#
-    saved.update(from: try JSONDecoder().decode(RenderedWidget.self, from: Data(original.utf8)))
-    var display = saved
-    display.entries.removeFirst()
-    let partial = try bindings(display)
-    #expect(partial[1]["connectedFrom"] as? [Int] == [0])
-    let edit = #"{"type":"field","bindings":[{"entry":"/B","color":3},{"entry":"/C"}]}"#
-    saved.update(from: try JSONDecoder().decode(RenderedWidget.self, from: Data(edit.utf8)))
-    let reopened = try JSONDecoder().decode(Panel.self, from: JSONEncoder().encode(saved))
-    let restored = try bindings(reopened)
-    #expect(restored[0]["hidden"] as? Bool == true)
-    #expect(restored[1]["color"] as? Int == 3)
-    #expect(restored[2]["connectedFrom"] as? [Int] == [0])
-  }
-
-  @Test func graphPaletteSlotsFollowPathsWhenReordered() throws {
-    var graph = Panel(entries: [a, b, c], widget: "graph")
-    let incoming =
-      #"{"type":"graph","bindings":[{"entry":"/A","color":0,"hidden":true},{"entry":"/B","color":3,"role":"left"},{"entry":"/C"}]}"#
-    graph.update(from: try JSONDecoder().decode(RenderedWidget.self, from: Data(incoming.utf8)))
-    graph.setEntries([c, b, a], widget: "graph")
-    let restored = try JSONDecoder().decode(Panel.self, from: JSONEncoder().encode(graph))
-    let outgoing = try bindings(restored)
-    #expect(outgoing[0]["color"] == nil)
-    #expect(outgoing[1]["color"] as? Int == 3)
-    #expect(outgoing[1]["role"] as? String == "left")
-    #expect(outgoing[2]["color"] as? Int == 0)
-    #expect(outgoing[2]["hidden"] as? Bool == true)
-  }
-
-  @Test func changingWidgetDropsIncompatibleOptionsAndLateChanges() throws {
-    var panel = Panel(entries: [a])
-    let field = #"{"type":"field","options":{"view":"3d"},"bindings":[{"entry":"/A","role":"robot"}]}"#
-    let update = try JSONDecoder().decode(RenderedWidget.self, from: Data(field.utf8))
-    panel.update(from: update)
-    panel.setEntries([a], widget: "table")
-    panel.update(from: update)
-    let widget = try #require(panel.layout["widget"] as? [String: Any])
-    #expect(widget["options"] == nil)
-    #expect(try bindings(panel)[0]["role"] == nil)
-  }
+@Test func sharedLinksOnlyOpenVerifiedTeamDashboards() throws {
+  let url = try #require(URL(string: "https://doglog.studio/shared/1234567890abcdef"))
+  let id = try #require(DashboardRow.linkID(url))
+  #expect(id == "1234567890abcdef")
+  let other = try #require(URL(string: "https://example.org/shared/1234567890abcdef"))
+  #expect(DashboardRow.linkID(other) == nil)
+  let row = DashboardRow(id: id, scope: "cloud:team", title: "Drive", folder: false, depth: 0)
+  #expect(!DashboardRow.canOpen(id, in: [row], scope: nil))
+  #expect(!DashboardRow.canOpen(id, in: [row], scope: "cloud:other"))
+  #expect(DashboardRow.canOpen(id, in: [row], scope: "cloud:team"))
 }

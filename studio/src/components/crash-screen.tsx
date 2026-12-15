@@ -59,15 +59,12 @@ export function CrashScreen({ error }: { error: unknown }) {
 						<Text as="p" color="secondary">
 							{embedded
 								? 'Reload Studio to try again.'
-								: STUDIO_IOS
-									? 'Reload Studio to try again. If the error keeps happening, check the App Store for an update.'
-									: 'Reload Studio to try again. If the error keeps happening, check for an update.'}
+								: 'Reload Studio to try again. If the error keeps happening, check for an update.'}
 						</Text>
 					</VStack>
 					<HStack gap={2} wrap="wrap">
 						<Button label="Reload" variant="primary" onClick={() => location.reload()} />
-						{/* The App Store updates the iOS app */}
-						{!embedded && !STUDIO_IOS && (
+						{!embedded && (
 							<Button
 								label={update ? updateLabel(update) : 'Check for updates'}
 								isLoading={update !== undefined && isUpdateBusy(update)}

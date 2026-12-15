@@ -1,3 +1,5 @@
+import { useLiveFollow } from '@/timeline/timeline';
+import { setTimeWindow, useViewRange } from '@/widgets/graph/view';
 import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import {
@@ -63,6 +65,9 @@ export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange, 
 			content={
 				opened && (
 					<VStack gap={3}>
+						{import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1' && type.id === 'graph' && (
+							<GraphWindow close={() => setOpen(false)} />
+						)}
 						{disabled && (
 							<Text as="p" size="sm" color="secondary">
 								Unlock the dashboard to change its options.
@@ -217,6 +222,34 @@ function MenuOptionControl({
 				<DropdownMenuDivider />
 				<menu.Commands value={value} pick={onChange} />
 			</DropdownMenu>
+		</ChoiceField>
+	);
+}
+
+function GraphWindow({ close }: { close: () => void }) {
+	const view = useViewRange();
+	const following = useLiveFollow();
+	if (!view) {
+		return null;
+	}
+	const label = following ? 'Time window · Latest samples' : 'Time window · Around cursor';
+	const seconds = (view.end - view.start) / 1_000_000;
+	return (
+		<ChoiceField label={label}>
+			<SegmentedControl
+				label={label}
+				value={String(seconds)}
+				onChange={(value) => {
+					if (value !== null) {
+						setTimeWindow(Number(value) * 1_000_000);
+						close();
+					}
+				}}
+			>
+				{[1, 5, 10, 30].map((width) => (
+					<SegmentedControlItem key={width} value={String(width)} label={`${width} s`} />
+				))}
+			</SegmentedControl>
 		</ChoiceField>
 	);
 }

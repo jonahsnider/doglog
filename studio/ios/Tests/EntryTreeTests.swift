@@ -120,24 +120,6 @@ final class EntryTreeTests {
     #expect(specific.children.compactMap(\.entry) == [z])
   }
 
-  @Test func compareOnlyVisibleGraphableSiblingsAndPreferTheMatchingTarget() {
-    let actual = Entry(name: "/Robot/Shooter/ActualRPM", widget: "graph")
-    let target = Entry(name: "/Robot/Shooter/RPM_Setpoint", widget: "graph")
-    let other = Entry(name: "/Robot/Shooter/AppliedVoltage", widget: "graph")
-    let hidden = Entry(name: "/Robot/Shooter/TargetRPM", widget: "graph")
-    let source = tree([
-      actual, other, hidden, target,
-      Entry(name: "/Robot/Intake/TargetRPM", widget: "graph"),
-      Entry(name: "/Robot/Shooter/State", widget: "console"),
-    ])
-    source.move(hidden.name, to: .hidden)
-    source.move(target.name, to: .pinned)
-    #expect(source.graphSuggestions(for: [actual]) == [target, other])
-    #expect(source.graphSuggestions(for: [actual, target]) == [other])
-    source.move("/Robot/Shooter", to: .hidden)
-    #expect(source.graphSuggestions(for: [actual]) == [target])
-  }
-
   @Test func choicesRequireEveryBindingToBeCompatible() {
     let angle = Entry(name: "/Angle", widget: "graph")
     let state = Entry(name: "/State", widget: "graph")

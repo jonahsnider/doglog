@@ -19,7 +19,6 @@ import * as z from 'zod';
 import packageJson from './package.json' with { type: 'json' };
 import manifestScreenshots from './store-listing/manifest-screenshots.json' with { type: 'json' };
 import { projectSchema } from '@doglog/dashboards/three/project-schema';
-import { sfSymbolsPlugin } from './scripts/sf-symbols.ts';
 
 const lucideBarrelRestriction = {
 	// The barrel makes dev load every icon and TypeScript load a 2.5 MB declaration file
@@ -114,8 +113,7 @@ function startupPreloadPlugin(): Plugin {
 				for (const output of Object.values(bundle)) {
 					if (output.type === 'chunk' && startupModules.some((pattern) => pattern.test(output.facadeModuleId ?? ''))) {
 						visit(output.fileName);
-					} else if (!isIOS && output.type === 'asset' && output.names.some((name) => startupFonts.has(name))) {
-						// The iOS app draws with the system's fonts instead
+					} else if (output.type === 'asset' && output.names.some((name) => startupFonts.has(name))) {
 						links.set(output.fileName, { rel: 'preload', as: 'font', type: 'font/woff2' });
 					}
 				}
@@ -237,14 +235,12 @@ const commitHash = getCommitHash();
 // Rolldown can drop their imports before splitting chunks.
 const tauriPlatform = process.env['TAURI_ENV_PLATFORM'];
 const isNative = tauriPlatform !== undefined;
-const isIOS = tauriPlatform === 'ios';
-const isDesktop = isNative && !isIOS && tauriPlatform !== 'android';
+const isDesktop = isNative && tauriPlatform !== 'android';
 const isSystemcore = process.env['DOGLOG_SYSTEMCORE'] === '1';
 const platformDefines = {
 	STUDIO_SYSTEMCORE: isSystemcore,
 	STUDIO_NATIVE: isNative,
 	STUDIO_DESKTOP: isDesktop,
-	STUDIO_IOS: isIOS,
 };
 const nativeModule = /\/node_modules\/@tauri-apps\//u;
 
@@ -513,15 +509,12 @@ export default defineConfig({
 		appShellPlugin(),
 		!isNative && noNativeWebCode(),
 		isNative && noPastSeasonsPlugin(),
-		isIOS && sfSymbolsPlugin(),
 		isNative && {
 			name: 'doglog-desktop-entry',
 			transformIndexHtml: {
 				order: 'pre',
 				handler: (html) => {
-					const nativeHtml = html.replace('/src/web-entry.ts', '/src/main.tsx');
-					// Keep the iOS app at native scale while widgets handle their own zoom gestures.
-					return isIOS ? nativeHtml.replace('initial-scale=1.0', 'initial-scale=1.0, user-scalable=no') : nativeHtml;
+					return html.replace('/src/web-entry.ts', '/src/main.tsx');
 				},
 			},
 		},
@@ -726,17 +719,12 @@ export default defineConfig({
 			'meshoptimizer/simplifier',
 			'draco3d/draco_decoder_nodejs.js',
 		],
-		// Pre-bundling loads Loro's WASM glue code twice, leaving the copy it uses uninitialized. On iOS, pre-bundling the
-		// theme would keep its Lucide icons, since the SF Symbols plugin doesn't see dependencies' imports.
-		exclude: isIOS ? ['loro-crdt', '@team581/astryx-theme'] : ['loro-crdt'],
+		// Pre-bundling loads Loro's WASM glue code twice, leaving the copy it uses uninitialized.
+		exclude: ['loro-crdt'],
 	},
 	// Tauri expects a fixed dev server port
 	clearScreen: false,
 	server: {
 		strictPort: true,
-		// A physical iPhone loads the app over the network from the address Tauri picks, see `tauri ios dev --help`
-		host: process.env['TAURI_DEV_HOST'],
-		// The app's `tauri://localhost` origin has no port, so the HMR client needs to be told this one
-		hmr: isIOS ? { host: process.env['TAURI_DEV_HOST'], clientPort: 5173 } : undefined,
 	},
 });

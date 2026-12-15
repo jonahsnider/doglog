@@ -1,11 +1,10 @@
+import { dashboardRows, widgetChoices } from './ios-sidebar';
+import { importNativeDashboards } from './ios-import';
 import { runMatchLabel } from '@/sync/format';
-import { widgetWithBindings } from '@doglog/dashboards/agent/schemas';
-import { dashboardName } from '@doglog/dashboards/dashboards/label';
-import { panes } from '@doglog/dashboards/panes/layout';
 import { cloudClient } from '@/cloud/deployment';
-import { cloudAccountStore, cloudReadyStore, cloudScope, cloudSessionStore } from '@/cloud/session';
+import { cloudAccountStore, cloudReadyStore, cloudSessionStore } from '@/cloud/session';
 import { teamCodecStore } from '@/cloud/team-secret';
-import { getDashboards, getSharing, subscribeDashboards } from '@/dashboards/dashboards';
+import { closedStore, subscribeDashboards } from '@/dashboards/dashboards';
 import { createStorage } from '@/storage/client';
 import { groupBy } from '@/lib/group-by';
 import { loadOlderRuns, olderRunsStore, searchRuns } from '@/storage/cloud-runs-fetch';
@@ -15,27 +14,12 @@ import { isLogFileName } from '@/storage/format';
 import { cloudRuns, openableLogs } from '@/storage/runs';
 import { teamStorageStore } from '@/storage/team-storage';
 import { api } from '../../../cloud/convex/_generated/api.js';
-import { exportWidget } from './dashboards';
-import { encodeBase64 } from './ios-socket';
+import { followLiveRobot, sharingDestination } from './ios-sharing';
+import { encodeBase64, socketEvents } from './ios-socket';
+
+import { changeDashboard } from './ios-dashboards';
 
 declare const webkit: { messageHandlers: { cloudState: { postMessage(state: object): void } } };
-
-function teamDashboards(teamId: string) {
-	const scope = cloudScope(teamId);
-	return getDashboards().flatMap((dashboard) => {
-		if (getSharing(dashboard.id).scope !== scope) {
-			return [];
-		}
-		const panels = panes(dashboard.layout).flatMap(({ widget }) => {
-			if (!widget || widget.type === 'notepad') {
-				return [];
-			}
-			const panel = exportWidget(widget);
-			return (panel.bindings?.length ?? 0) > 0 && widgetWithBindings.safeParse(panel).success ? [panel] : [];
-		});
-		return panels.length > 0 ? [{ id: dashboard.id, title: dashboardName(dashboard), panels }] : [];
-	});
-}
 
 const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
@@ -109,7 +93,10 @@ export function startCloudBridge() {
 			...(current && { team: current.name }),
 			...(current && current.defaults.teamNumber !== null && { teamNumber: current.defaults.teamNumber }),
 			ready,
-			dashboards: ready && current ? teamDashboards(current.id) : [],
+			shareScope: sharingDestination(ready ? current?.id : undefined),
+			dashboards: dashboardRows(ready ? current?.id : undefined),
+			widgets: widgetChoices,
+			reopen: closedStore.get().length > 0,
 			days: available ? runDays(runs) : [],
 			hasOlder: available && !olderRunsStore.get().done,
 		};
@@ -130,6 +117,13 @@ export function startCloudBridge() {
 
 	Object.assign(window, {
 		studioCloud: {
+			robot: followLiveRobot(),
+			socketEvents,
+			importNativeDashboards,
+			change(input: Parameters<typeof changeDashboard>[0]) {
+				const { current, ready } = access();
+				return changeDashboard(input, ready ? current?.id : undefined);
+			},
 			async older(search: string) {
 				if (!access().storage) {
 					return;
@@ -187,5 +181,6 @@ export function startCloudBridge() {
 	});
 	cloudRunsStore.subscribe(publish);
 	subscribeDashboards(publish);
+	closedStore.subscribe(publish);
 	membershipChanged();
 }

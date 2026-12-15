@@ -30,10 +30,6 @@ const styles = stylex.create({
 		paddingBottom: `calc(${spacingVars['--spacing-1-5']} + env(safe-area-inset-bottom, 0px))`,
 		paddingInlineStart: 0,
 	},
-	// The iOS app's tab bar floats over the bottom of the screen instead, and the widget scrolls clear of it
-	iosPanes: {
-		paddingBottom: 0,
-	},
 });
 
 export const Route = createFileRoute('/tuning')({
@@ -59,10 +55,7 @@ function Tuning() {
 		<>
 			<Group orientation="horizontal" {...stylex.props(styles.fill)}>
 				<Panel minSize="7rem" style={{ overflow: 'hidden' }}>
-					<section
-						aria-label="Tuning"
-						{...stylex.props(styles.panes, mobile && styles.mobilePanes, mobile && STUDIO_IOS && styles.iosPanes)}
-					>
+					<section aria-label="Tuning" {...stylex.props(styles.panes, mobile && styles.mobilePanes)}>
 						<DashboardPanes dashboard={dashboard} />
 					</section>
 				</Panel>

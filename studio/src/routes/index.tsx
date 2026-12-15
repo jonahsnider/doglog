@@ -7,15 +7,9 @@ import { newDashboard } from '@/commands/commands';
 import { getDashboards, useDashboards } from '@/dashboards/dashboards';
 import { embedded } from '@/embed/mode';
 import { useEditableDashboards } from '@/embed/options';
-import { DashboardsTab } from '@/ios/dashboards-tab';
-import { isMobileLayout, useMobileLayout } from '@/lib/mobile-layout';
 
 export const Route = createFileRoute('/')({
 	beforeLoad: () => {
-		// The iOS app's phone layout lists them in its Dashboards tab instead
-		if (STUDIO_IOS && isMobileLayout()) {
-			return undefined;
-		}
 		const [dashboard] = getDashboards();
 		return dashboard
 			? redirect({
@@ -42,12 +36,6 @@ function Index() {
 	const [dashboard] = useDashboards();
 	const router = useRouter();
 	const editable = useEditableDashboards();
-	const mobile = useMobileLayout();
-	const dashboardsTab = STUDIO_IOS && mobile;
-
-	if (dashboardsTab) {
-		return <DashboardsTab />;
-	}
 	// Another window can add a dashboard while this one is on the empty page.
 	if (dashboard) {
 		return <Navigate to="/dashboards/$dashboardId" params={{ dashboardId: dashboard.id }} replace />;

@@ -1137,6 +1137,16 @@ In the phone layout (see app-shell), a dashboard SHALL show only its focused pan
 - **WHEN** the user taps Close in the graph's header
 - **THEN** the field is shown
 
+### Requirement: Preserve pane sizes on phones
+
+The phone layout SHALL preserve saved split sizes and use them in the minimap. It MUST NOT offer divider resizing or a command to balance the layout.
+
+#### Scenario: Open a dashboard sized on a larger screen
+
+- **GIVEN** the first pane occupies three quarters of a row
+- **WHEN** the user switches panes on a phone
+- **THEN** the minimap shows that proportion and the saved sizes stay unchanged
+
 ### Requirement: Swipe between panes on phones
 
 Swiping sideways on the shown pane's header SHALL switch to the pane beside it, while swipes on a widget's content MUST go to the widget. The panes MUST follow the finger and switch once released past halfway or flicked, otherwise sliding back. Swiping past the first or last pane MUST resist the finger instead of wrapping around. Swipes MUST NOT start at the screen's edge (see app-shell), and panes MUST switch without sliding when reducing motion.
@@ -1177,7 +1187,7 @@ In the phone layout, a dashboard SHALL show a pane bar with its panes' widget ic
 
 ### Requirement: Pane bar placement on phones
 
-The pane bar SHALL be in the top bar, so it takes no row of its own: its icons centered between the sidebar's and entry browser's buttons in place of the app's name, and Add pane before the entry browser's button. The iOS app's dashboard screen has the dashboard's name in its top bar (see app-shell), so it SHALL center the pane bar below the timeline instead.
+The pane bar SHALL be in the top bar, so it takes no row of its own: its icons centered between the sidebar's and entry browser's buttons in place of the app's name, and Add pane before the entry browser's button. The iOS app's dashboard screen has the dashboard's name in its top bar (see app-shell), so it SHALL center a compact floating pane bar at the bottom, below any playback controls, with Add pane in a separate button beside it.
 
 #### Scenario: Several panes
 
@@ -1188,7 +1198,7 @@ The pane bar SHALL be in the top bar, so it takes no row of its own: its icons c
 #### Scenario: Several panes in the iOS app
 
 - **GIVEN** a dashboard with three panes in the iOS app's phone layout
-- **THEN** the pane bar centered below the timeline shows the three pane icons with Add pane beside them
+- **THEN** the bottom pane bar shows three pane icons with Add pane beside them
 - **AND** the top bar shows the dashboard's name instead
 
 ### Requirement: Scrub the pane bar

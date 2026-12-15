@@ -492,7 +492,7 @@ The phone layout SHALL use a native Settings form. Edits MUST use the same setti
 
 ### Requirement: Native iOS appearance
 
-The native app SHALL offer System, Light, and Dark appearance and a separate visualization palette. The shell and widgets MUST use system foreground and background colors and follow system contrast and motion preferences. The native app MUST NOT offer custom or team interface themes.
+The native app SHALL offer System, Light, and Dark appearance and a separate visualization palette. The native shell SHALL use Studio's accent over system surfaces. Widgets SHALL use Studio's default theme. Both MUST follow system contrast and motion preferences. The native app MUST NOT offer custom or team interface themes.
 
 #### Scenario: Change appearance with a saved graph
 
@@ -509,7 +509,7 @@ The native app SHALL open Cloud from Settings, use the system authentication she
 
 - **GIVEN** a signed-in team member has a log open
 - **WHEN** they open a team dashboard
-- **THEN** they can browse supported widgets one at a time with the team's saved bindings
+- **THEN** they can switch between all panes with the team's saved bindings, options, notes and computed entries
 - **AND** saving a local copy leaves the team's layout unchanged
 
 #### Scenario: Scroll Cloud settings
@@ -534,6 +534,36 @@ The native app SHALL open Cloud from Settings, use the system authentication she
 ### Requirement: iOS dashboard viewer
 
 The iOS app SHALL let users save named dashboards on the device, edit their widgets and entry selections, and reuse them across logs. Missing entries MUST remain saved until the user removes them. Native playback controls SHALL share the widgets' clock, speed and time scale.
+
+#### Scenario: Edit the original dashboard on a phone
+
+- **GIVEN** a dashboard with nested splits and an unavailable binding
+- **WHEN** the user changes an entry in a different pane
+- **THEN** the dashboard retains its split directions, sizes, other panes and unavailable binding
+- **AND** undo restores the previous selection
+
+#### Scenario: Share a dashboard with a team
+
+- **WHEN** a verified member confirms sharing a local dashboard
+- **THEN** the team receives the dashboard including its notes and computed entries
+- **AND** subsequent edits sync with the team
+- **WHEN** the member stops sharing it
+- **THEN** the team dashboard is removed and a private copy remains on the device
+
+#### Scenario: Upgrade a native library
+
+- **GIVEN** the device has saved dashboard lists from an earlier native build
+- **WHEN** the app opens after an update
+- **THEN** the library imports the widgets in order with their saved options and bindings
+- **AND** reopening the app does not import them again
+
+#### Scenario: Browse a log on a phone
+
+- **WHEN** the app opens without a source
+- **THEN** the Dashboards tab offers to open a log, connect to a robot or try the sample
+- **WHEN** a log opens
+- **THEN** sources, team and saved dashboards, and the entry tree appear in that order, without generated dashboards
+- **AND** the timeline stays at the bottom while the user browses entries
 
 #### Scenario: Inspect the iOS timeline
 
@@ -585,8 +615,8 @@ The iOS app SHALL let users save named dashboards on the device, edit their widg
 
 #### Scenario: Compare signals on a phone
 
-- **WHEN** the user opens a graph with related entries in the same folder
-- **THEN** they can add a compatible, visible entry directly or open the full entry picker
+- **WHEN** the user chooses Edit entries on a graph
+- **THEN** the full entry picker opens directly so they can choose compatible entries
 - **AND** the graph keeps the current playback position
 - **WHEN** they choose a 1, 5, 10 or 30 second window
 - **THEN** the graph centers on the cursor within the available data or follows the newest samples when live
@@ -595,9 +625,16 @@ The iOS app SHALL let users save named dashboards on the device, edit their widg
 #### Scenario: Pinch a numeric graph on iOS
 
 - **WHEN** the user pinches a graph in the iOS app
-- **THEN** the plot and visible duration update during the gesture
+- **THEN** the plot and time axis update during the gesture
 - **AND** the time under the pinch stays anchored unless the window reaches a log boundary
 - **AND** releasing keeps the previewed window without moving the playback cursor
+
+#### Scenario: Choose a graph time window on iOS
+
+- **WHEN** the user selects 1, 5, 10 or 30 seconds in graph settings
+- **THEN** the graph centers that window on the cursor or shows the latest samples while following live data
+- **WHEN** the user chooses Reset view in the graph's context menu
+- **THEN** the graph shows the full log or the latest 30 seconds of live data without moving the cursor
 
 #### Scenario: Inspect a numeric graph during iOS playback
 

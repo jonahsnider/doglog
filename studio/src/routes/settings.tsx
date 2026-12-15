@@ -14,8 +14,6 @@ import { cloudAccountStore, teamDefaultsStore } from '@/cloud/session';
 import { aboutDialogOpen } from '@/components/about-dialog-handle';
 import { CliField } from '@/components/cli-field';
 import { UtilityPage, UtilityPageSection } from '@/components/utility-page';
-import { IosSettings } from '@/ios/settings';
-import { useMobileLayout } from '@/lib/mobile-layout';
 import { studioCommit } from '@/lib/build-info';
 import { getRobotHost } from '@/robot-target';
 import { useAnonymousName } from '@/sharing/identity';
@@ -77,31 +75,6 @@ function RobotConnection() {
 }
 
 function Settings() {
-	const mobile = useMobileLayout();
-	return STUDIO_IOS && mobile ? <MobileSettings /> : <SettingsPage />;
-}
-
-function MobileSettings() {
-	const values = useSettings();
-	const robot = useRobotField(values.robotTarget);
-	const hasCloudAccount = useSelector(cloudAccountStore, (account) => account !== null);
-	const anonymousName = useAnonymousName();
-	const projectDrop = useRobotProjectDrop();
-	return (
-		<div {...projectDrop.dropProps} {...stylex.props(styles.dropTarget)}>
-			<IosSettings
-				dragging={projectDrop.dragging}
-				values={values}
-				targetPlaceholder={robot.placeholder}
-				targetDescription={robot.error ?? robot.description}
-				invalidTarget={robot.error !== undefined}
-				namePlaceholder={hasCloudAccount ? null : anonymousName}
-			/>
-		</div>
-	);
-}
-
-function SettingsPage() {
 	const { name, reduceLiveBandwidth, mediaControls, naturalScrolling, reduceMotion, reduceTransparency, highContrast } =
 		useSettings();
 	const hasCloudAccount = useSelector(cloudAccountStore, (account) => account !== null);
@@ -115,15 +88,6 @@ function SettingsPage() {
 				actions={<Button label="About DogLog Studio" onClick={() => aboutDialogOpen.set(true)} />}
 			>
 				<VStack gap={8}>
-					{/* The iOS app's tab bar has no room for Cloud, so it's here like an account in iOS's Settings */}
-					{STUDIO_IOS && (
-						<>
-							<UtilityPageSection title="Cloud" description="Your account, team, and shared storage">
-								<Link href="/cloud">Open Cloud</Link>
-							</UtilityPageSection>
-							<Divider />
-						</>
-					)}
 					<UtilityPageSection title="Robot">
 						{!STUDIO_SYSTEMCORE && <RobotConnection />}
 						<Switch

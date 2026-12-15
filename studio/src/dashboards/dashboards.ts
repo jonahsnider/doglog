@@ -44,7 +44,7 @@ import {
 	sharingScope,
 } from '@/dashboards/scope';
 import { allowsLayout, isUnlisted } from '@/dashboards/unlisted';
-import { embedded } from '@/embed/mode';
+import { embedded, iosCloud } from '@/embed/mode';
 import { canEditDashboards } from '@/embed/options';
 import { createPersistedAtom } from '@/lib/persisted-store';
 import { createId } from '@doglog/dashboards/lib/random-id';
@@ -77,7 +77,7 @@ const inWindow = typeof window !== 'undefined';
 export const idsStore = createPersistedAtom(
 	'dashboard-ids',
 	z.array(z.string()),
-	embedded || STUDIO_SYSTEMCORE || !inWindow ? [] : [createId()],
+	embedded || iosCloud || STUDIO_SYSTEMCORE || !inWindow ? [] : [createId()],
 );
 
 /** Splitting, closing, or moving panes restores the zoomed pane's dashboard */

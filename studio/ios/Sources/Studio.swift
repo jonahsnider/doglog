@@ -15,17 +15,17 @@ struct Studio: App {
 
 private struct StudioWindow: View {
   private enum Page { case dashboards, logs, settings }
-  @State private var page = Page.logs
+  @State private var page = Page.dashboards
   private let demo = Bundle.main.url(forResource: "Elimination 2", withExtension: "wpilog", subdirectory: "Renderer")!
   @State private var cloud = Cloud()
-  @State private var library = DashboardLibrary()
   private let documents = URL.documentsDirectory
   @State private var files: [URL] = []
   @State private var renderer = Renderer()
-  @State private var dashboardPath: [Dashboard] = []
+  @State private var dashboardPath: [String] = []
   private var preferences = Preferences()
   @State private var connecting = false
   @State private var importing = false
+  @State private var sharedLink: String?
   @State private var pending: [URL] = []
   @State private var error: String?
 
@@ -33,18 +33,12 @@ private struct StudioWindow: View {
     TabView(selection: $page) {
       Tab("Dashboards", systemImage: "rectangle.grid.2x2", value: .dashboards) {
         NavigationStack(path: $dashboardPath) {
-          if !renderer.sources.isEmpty || renderer.busy {
-            Dashboards(renderer: renderer, library: library)
-          } else {
-            ContentUnavailableView {
-              Label("No log open", systemImage: "rectangle.grid.2x2")
-            } description: {
-              Text("Open a log or connect to a robot to view dashboards and browse entries.")
-            } actions: {
-              Button("Go to Logs") { page = .logs }.buttonStyle(.borderedProminent)
-              Button("Try sample log") { show(demo) }
-            }
-            .navigationTitle("Dashboards")
+          Dashboards(renderer: renderer, path: $dashboardPath) {
+            welcome
+          } sourceActions: {
+            Button("Open log", systemImage: "folder") { importing = true }
+            Button("Connect to robot", systemImage: "antenna.radiowaves.left.and.right") { connecting = true }
+            Button("Try sample log", systemImage: "flag.checkered") { show(demo) }
           }
         }
       }
@@ -54,12 +48,24 @@ private struct StudioWindow: View {
       }
     }
     .environment(cloud)
+    .environment(renderer)
+    .environment(renderer.values)
+    .onChange(of: cloud.dashboardError) { _, message in
+      if let message {
+        error = message
+        cloud.dashboardError = nil
+      }
+    }
     .onAppear {
       renderer.prepare(options: preferences.options)
-      cloud.resume()
+      cloud.start()
     }
     .task(id: renderer.monitoredHost) { await renderer.monitorLive() }
-    .onDisappear { renderer.transport.stop() }
+    .task(id: cloud.state == nil ? nil : renderer.monitoredHost) { await cloud.followRobot(renderer.monitoredHost) }
+    .onDisappear {
+      renderer.transport.stop()
+      cloud.transport.stop()
+    }
     .sheet(isPresented: $connecting) {
       ConnectSheet(teamNumber: cloud.state?.teamNumber) { target in
         dashboardPath = []
@@ -68,6 +74,29 @@ private struct StudioWindow: View {
       }
     }
     .onOpenURL(perform: open)
+    .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+      guard let url = activity.webpageURL, url.scheme == "https", url.host == "doglog.studio" else { return }
+      if let id = DashboardRow.linkID(url) {
+        sharedLink = id
+        page = .dashboards
+      } else {
+        // Other site links still belong in the browser.
+        UIApplication.shared.open(url)
+      }
+    }
+    .task(id: sharedLink) {
+      guard let id = sharedLink else { return }
+      defer { if !Task.isCancelled { sharedLink = nil } }
+      for _ in 0..<150 {
+        guard !Task.isCancelled else { return }
+        if let state = cloud.state, DashboardRow.canOpen(id, in: state.dashboards, scope: state.shareScope) {
+          dashboardPath = [id]
+          return
+        }
+        try? await Task.sleep(for: .milliseconds(100))
+      }
+      if !Task.isCancelled { error = "Dashboard unavailable. Check your team account in Settings." }
+    }
     .onChange(of: renderer.recordingError) { _, message in
       if let message { error = "Live recording stopped. \(message)" }
     }
@@ -85,6 +114,40 @@ private struct StudioWindow: View {
     } message: {
       Text(error ?? "")
     }
+  }
+
+  private var welcome: some View {
+    ScrollView {
+      VStack(spacing: 16) {
+        if let path = Bundle.main.path(forResource: "AppIcon-60x60@3x", ofType: "png"),
+          let logo = UIImage(contentsOfFile: path)
+        {
+          Image(uiImage: logo).resizable().frame(width: 80, height: 80)
+            .clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityHidden(true)
+        }
+        Text("DogLog Studio").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+          .padding(.bottom, 16)
+        Button {
+          importing = true
+        } label: {
+          Label("Open log", systemImage: "folder").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        Button {
+          connecting = true
+        } label: {
+          Label("Connect to robot", systemImage: "antenna.radiowaves.left.and.right").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        Button("Try sample log") { show(demo) }
+      }
+      .controlSize(.large)
+      .frame(maxWidth: 320)
+      .padding(24)
+    }
+    .defaultScrollAnchor(.center, for: .alignment)
+    .frame(maxWidth: .infinity)
+    .disabled(!pending.isEmpty)
   }
 
   private var logs: some View {
@@ -272,6 +335,11 @@ extension Entry {
 
   static func symbol(for widget: String) -> Image {
     switch widget {
+    case "": Image(systemName: "rectangle.dashed")
+    case "controller": Image(systemName: "gamecontroller")
+    case "notepad": Image(systemName: "note.text")
+    case "camera": Image(systemName: "video")
+    case "video": Image(systemName: "film")
     case "histogram": Image(systemName: "chart.bar")
     case "leds": Image(systemName: "paintpalette")
     case "graph": Image(systemName: "chart.xyaxis.line")

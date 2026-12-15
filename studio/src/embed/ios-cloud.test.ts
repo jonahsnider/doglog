@@ -46,9 +46,9 @@ test('cached logs stay private until a signed-in account has a verified team', a
 	vi.stubGlobal('window', page);
 	vi.stubGlobal('webkit', { messageHandlers: { cloudState: { postMessage: (state: unknown) => states.push(state) } } });
 	startCloudBridge();
-	expect(states.at(-1)).toEqual({ signedIn: false, ready: false, dashboards: [], days: [], hasOlder: false });
+	expect(states.at(-1)).toMatchObject({ signedIn: false, ready: false, dashboards: [], days: [], hasOlder: false });
 	cloudAccountStore.set({ displayName: null });
-	expect(states.at(-1)).toEqual({ signedIn: true, ready: false, dashboards: [], days: [], hasOlder: false });
+	expect(states.at(-1)).toMatchObject({ signedIn: true, ready: false, dashboards: [], days: [], hasOlder: false });
 	await expect(page.studioCloud!.download(id)).rejects.toThrow('unavailable');
 });
 

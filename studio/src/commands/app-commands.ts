@@ -233,8 +233,6 @@ export const commands = {
 		icon: RefreshCwIcon,
 		keywords: ['install', 'version'],
 		shortcut: shortcuts.update,
-		// The App Store updates the iOS app
-		available: !STUDIO_IOS,
 		run: () => void checkOrInstallUpdate(),
 	},
 	commandPalette: {

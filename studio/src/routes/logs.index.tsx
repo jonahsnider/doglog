@@ -7,7 +7,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import { join } from '@tauri-apps/api/path';
 import { mkdir } from '@tauri-apps/plugin-fs';
-import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
+import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import FolderOpenIcon from 'lucide-react/icons/folder-open';
 import FolderSyncIcon from 'lucide-react/icons/folder-sync';
 import MonitorDownIcon from 'lucide-react/icons/monitor-down';
@@ -169,11 +169,7 @@ function SyncOverview({ needsSecret }: { needsSecret: boolean }) {
 			return;
 		}
 		const newest = localRuns[0]?.logs[0]?.path;
-		if (STUDIO_IOS) {
-			// iOS can't select a file in Files, so it opens the folder there
-			await mkdir(folder.path, { recursive: true });
-			await openUrl(`shareddocuments://${folder.path}`);
-		} else if (newest === undefined) {
+		if (newest === undefined) {
 			await mkdir(folder.path, { recursive: true });
 			await revealItemInDir(folder.path);
 		} else {
@@ -209,7 +205,7 @@ function SyncOverview({ needsSecret }: { needsSecret: boolean }) {
 				<>
 					{reachable && view === 'runs' && <UploadButton onAdd={setAdding} />}
 					<Button
-						label={STUDIO_IOS ? 'Show in Files' : 'Open folder'}
+						label="Open folder"
 						variant="ghost"
 						size="sm"
 						icon={<FolderOpenIcon />}

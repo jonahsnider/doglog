@@ -6,8 +6,8 @@ struct EntryActions: ViewModifier {
   let section: EntryTree.Placement?
   var inspect: (() -> Void)?
   var entry: Entry?
-  var dashboards: [Dashboard] = []
-  var edit: ((Dashboard) -> Void)?
+  @Environment(Cloud.self) private var cloud
+  var openDashboard: ((String) -> Void)?
 
   @ViewBuilder private var pin: some View {
     if tree.placement(path) == .pinned {
@@ -32,32 +32,28 @@ struct EntryActions: ViewModifier {
       .contextMenu {
         if let inspect {
           Button("Details", systemImage: "info.circle", action: inspect)
-          if let entry, let edit {
+          if let entry, let openDashboard {
             Menu("Add to dashboard", systemImage: "plus.rectangle") {
               Button("New dashboard", systemImage: "plus") {
-                edit(Dashboard(title: entry.title, panels: [Panel(entries: [entry])]))
+                cloud.change("create", value: entry.widget, entries: [entry.name], open: openDashboard)
               }
-              ForEach(dashboards) { dashboard in
+              ForEach((cloud.state?.dashboards ?? []).filter { !$0.folder && $0.locked != true }) { dashboard in
                 Menu(dashboard.title) {
-                  Button("New widget", systemImage: "plus") {
-                    var draft = dashboard
-                    draft.panels.append(Panel(entries: [entry]))
-                    edit(draft)
+                  if let panel = dashboard.panes?.last {
+                    Button("New widget", systemImage: "plus") {
+                      cloud.change(
+                        panel.type == nil ? "widget" : "split", dashboard, pane: panel.id, value: entry.widget,
+                        entries: [entry.name], extra: ["direction": panel.right ? "row" : "column"])
+                      openDashboard(dashboard.id)
+                    }.disabled(panel.type != nil && !panel.right && !panel.down)
                   }
-                  ForEach(Array(dashboard.panels.enumerated()), id: \.element.id) { index, panel in
-                    if panel.entries.count < tree.limit, tree.accepts(entry, widget: panel.widget),
-                      !panel.entries.contains(where: { $0.name == entry.name })
+                  ForEach(dashboard.panes ?? []) { panel in
+                    if let type = panel.type, tree.accepts(entry, widget: type), panel.entries.count < tree.limit,
+                      !panel.entries.contains(entry.name)
                     {
-                      Button {
-                        var draft = dashboard
-                        draft.panels[index].entries.append(entry)
-                        edit(draft)
-                      } label: {
-                        Label {
-                          Text("\(index + 1) · \(panel.widget.capitalized) · \(panel.entries[0].title)")
-                        } icon: {
-                          Entry.symbol(for: panel.widget)
-                        }
+                      Button(panel.label) {
+                        cloud.change("add", dashboard, pane: panel.id, value: type, entries: [entry.name])
+                        openDashboard(dashboard.id)
                       }
                     }
                   }

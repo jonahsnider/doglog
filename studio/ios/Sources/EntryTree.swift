@@ -135,41 +135,6 @@ private struct EntryQuery {
     compatible[entry.name]?.contains(widget) == true
   }
 
-  /// Offer a few graphable siblings without making the user search the entire log again.
-  func graphSuggestions(for selected: [Entry]) -> [Entry] {
-    guard selected.count < limit, let first = selected.first(where: { accepts($0, widget: "graph") }) else { return [] }
-    let folder = first.name.dropLast(first.title.count)
-    let names = Set(selected.map(\.name))
-    var candidates: [Entry] = []
-    func visit(_ nodes: [Node]) {
-      for node in nodes {
-        if let entry = node.entry, !names.contains(entry.name), entry.name.dropLast(entry.title.count) == folder,
-          accepts(entry, widget: "graph")
-        {
-          candidates.append(entry)
-        }
-        if folder.hasPrefix(node.id + "/") { visit(node.children) }
-      }
-    }
-    visit(sections.main)
-    visit(sections.pinned)
-    let roles = /actual|measured|setpoint|target|desired|reference|goal|commanded/
-    func signal(_ entry: Entry) -> String {
-      entry.title.lowercased().replacing(roles, with: "").filter { $0.isLetter || $0.isNumber }
-    }
-    let base = signal(first)
-    func priority(_ entry: Entry) -> Int {
-      if !base.isEmpty && signal(entry) == base { return 0 }
-      return entry.title.lowercased().contains(roles) ? 1 : 2
-    }
-    return Array(
-      candidates.sorted {
-        let left = priority($0)
-        let right = priority($1)
-        return left == right ? $0.title.localizedStandardCompare($1.title) == .orderedAscending : left < right
-      }.prefix(5))
-  }
-
   func widgetChoices(for selected: [Entry]) -> [String] {
     guard let first = selected.first else { return [] }
     return (compatible[first.name] ?? []).filter { widget in
@@ -286,8 +251,7 @@ struct EntryRows<Leaf: View>: View {
   let defaults: Set<String>
   let search: String
   var selected: [Entry] = []
-  var dashboards: [Dashboard] = []
-  var edit: ((Dashboard) -> Void)?
+  var openDashboard: ((String) -> Void)?
   @ViewBuilder let leaf: (Entry, Text) -> Leaf
   @State private var toggled: Set<String> = []
   @State private var searchToggled: Set<String> = []
@@ -372,13 +336,13 @@ struct EntryRows<Leaf: View>: View {
             Label {
               node.title(node.label)
             } icon: {
-              Image(systemName: open ? "folder.fill" : "folder")
+              Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                .rotationEffect(.degrees(open ? 90 : 0))
             }
             if active { Circle().fill(.tint).frame(width: 6, height: 6) }
             Spacer()
             Text(node.count, format: .number).foregroundStyle(.secondary).font(.subheadline)
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-              .rotationEffect(.degrees(open ? 90 : 0))
           }
           .contentShape(Rectangle())
         }
@@ -392,7 +356,7 @@ struct EntryRows<Leaf: View>: View {
           .modifier(
             EntryActions(
               tree: tree, path: node.id, section: section, inspect: { details = entry },
-              entry: entry, dashboards: dashboards, edit: edit))
+              entry: entry, openDashboard: openDashboard))
       }
     }
   }

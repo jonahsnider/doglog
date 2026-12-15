@@ -54,107 +54,6 @@ struct Entry: Hashable, Identifiable, Codable {
   var title: String { name.split(separator: "/").last.map(String.init) ?? name }
 }
 
-/// The renderer uses binding indexes. Save connections by path so they survive changes in visible entries.
-struct RenderedWidget: Decodable, Hashable {
-  struct Binding: Decodable, Hashable {
-    let entry: String
-    let role: String?
-    let color: Int?
-    let hidden: Bool?
-    let robot: String?
-    let connectedFrom: [Int]?
-  }
-
-  let type: String
-  let options: [String: String]?
-  let bindings: [Binding]?
-}
-
-struct Panel: Hashable, Identifiable, Codable {
-  let id: UUID
-  var entries: [Entry]
-  var widget: String
-  private struct Style: Hashable, Codable {
-    let role: String?
-    let color: Int?
-    let hidden: Bool?
-    let robot: String?
-    var sources: [String]
-  }
-
-  private var styles: [String: Style]?
-  private var options: [String: String] = [:]
-
-  init(entries: [Entry], widget: String? = nil) {
-    self.widget = widget ?? entries[0].widget
-    self.id = UUID()
-    self.entries = entries
-  }
-
-  mutating func setEntries(_ selection: [Entry], widget: String) {
-    if self.widget != widget {
-      self.widget = widget
-      options = [:]
-      styles = nil
-    } else if let styles {
-      let kept = Set(selection.map(\.name))
-      self.styles = styles.filter { kept.contains($0.key) }.mapValues { style in
-        var updated = style
-        updated.sources.removeAll { !kept.contains($0) }
-        return updated
-      }
-    }
-    entries = selection
-  }
-
-  mutating func update(from rendered: RenderedWidget) {
-    guard rendered.type == widget else { return }
-    options = rendered.options ?? [:]
-    let bindings = rendered.bindings ?? []
-    var updated = styles ?? [:]
-    let visible = Set(bindings.map(\.entry))
-    for binding in bindings where entries.contains(where: { $0.name == binding.entry }) {
-      let absent = updated[binding.entry]?.sources.filter { !visible.contains($0) } ?? []
-      let sources = (binding.connectedFrom ?? []).compactMap { index in
-        bindings.indices.contains(index) ? bindings[index].entry : nil
-      }
-      updated[binding.entry] = Style(
-        role: binding.role, color: binding.color, hidden: binding.hidden, robot: binding.robot,
-        sources: absent + sources)
-    }
-    styles = updated
-  }
-
-  var layout: [String: Any] {
-    let bindings = entries.map { entry -> [String: Any] in
-      var binding: [String: Any] = ["entry": entry.name]
-      guard let style = styles?[entry.name] else { return binding }
-      binding["role"] = style.role
-      binding["color"] = style.color
-      binding["hidden"] = style.hidden
-      binding["robot"] = style.robot
-      let indexes = style.sources.compactMap { source in entries.firstIndex { $0.name == source } }
-      if !indexes.isEmpty { binding["connectedFrom"] = indexes }
-      return binding
-    }
-    var widget: [String: Any] = ["type": self.widget, "bindings": bindings]
-    if !options.isEmpty { widget["options"] = options }
-    return ["kind": "pane", "widget": widget]
-  }
-}
-
-struct Dashboard: Hashable, Identifiable, Codable {
-  let id: UUID
-  var title: String
-  var panels: [Panel]
-
-  init(title: String = "", panels: [Panel] = []) {
-    id = UUID()
-    self.title = title
-    self.panels = panels
-  }
-}
-
 struct LogSource: Identifiable, Hashable {
   let id: String
   let file: URL?
@@ -190,6 +89,7 @@ final class Renderer: NSObject, WKNavigationDelegate {
   private var pending: [URL] = []
   private enum Startup { case idle, loading, ready }
   private var startup = Startup.idle
+  private(set) var ready = false
   private(set) var busy = false
   private var changingVisibility = false
   var loading: Bool { busy && !changingVisibility }
@@ -280,6 +180,7 @@ final class Renderer: NSObject, WKNavigationDelegate {
           }
           """, arguments: [:], in: nil, contentWorld: .page)
         startup = .ready
+        ready = true
         busy = false
         playback.attach(self)
         openNext()
@@ -377,6 +278,18 @@ final class Renderer: NSObject, WKNavigationDelegate {
     if sources != next { sources = next }
     recordingError = data["recordingError"] as? String
     UserDefaults.standard.set(live != nil, forKey: Self.sessionKey)
+    tree = entryTree(metadata, limit: limit)
+  }
+
+  func pickerTree() async throws -> EntryTree? {
+    guard let tree else { return nil }
+    let result = try await view.callAsyncJavaScript(
+      "return window.studio.pickerEntries()", arguments: [:], in: nil, contentWorld: .page)
+    guard let metadata = result as? [[String: Any]] else { throw URLError(.cannotParseResponse) }
+    return entryTree(metadata, limit: tree.limit)
+  }
+
+  private func entryTree(_ metadata: [[String: Any]], limit: Int) -> EntryTree {
     var fieldRoots: [String: String] = [:]
     var compatible: [String: [String]] = [:]
     var searchTypes: [String: String] = [:]
@@ -389,8 +302,21 @@ final class Renderer: NSObject, WKNavigationDelegate {
       searchTypes[name] = item["searchType"] as? String
       return Entry(name: name, widget: widget)
     }
-    tree = EntryTree(
+    return EntryTree(
       entries, searchTypes: searchTypes, compatible: compatible, fieldRoots: fieldRoots, limit: limit)
+  }
+
+  func show(_ panel: DashboardPane, in dashboard: DashboardRow, options: [String: Any]) async throws {
+    guard let widget = panel.widget else { return }
+    let formulas = try JSONSerialization.jsonObject(with: JSONEncoder().encode(dashboard.computed ?? []))
+    _ = try await view.callAsyncJavaScript(
+      """
+      await window.studio.show(key,JSON.parse(widget),locked,computed,options,(previous,value) =>
+        window.webkit.messageHandlers.widgetOptions?.postMessage({key,previous,value}))
+      """,
+      arguments: [
+        "key": panel.id, "widget": widget, "locked": dashboard.locked == true, "computed": formulas, "options": options,
+      ], in: nil, contentWorld: .page)
   }
 
   func saveRecording() async throws -> URL {
@@ -411,6 +337,7 @@ final class Renderer: NSObject, WKNavigationDelegate {
 
   private func failed(_ error: Error) {
     startup = .idle
+    ready = false
     guard busy || tree != nil else { return }
     busy = false
     transport.stop()
@@ -420,12 +347,6 @@ final class Renderer: NSObject, WKNavigationDelegate {
     sources = []
     tree = nil
     report(error)
-  }
-
-  func show(_ panel: Panel, options: [String: Any]) async throws {
-    _ = try await view.callAsyncJavaScript(
-      "await window.studio.show(layout, options, widget => window.webkit.messageHandlers.widgetOptions?.postMessage({ id, widget }))",
-      arguments: ["layout": panel.layout, "id": panel.id.uuidString, "options": options], in: nil, contentWorld: .page)
   }
 
   func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

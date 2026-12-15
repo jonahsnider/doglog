@@ -10,8 +10,6 @@ mod cli;
 mod cloud_sign_in;
 #[cfg(target_os = "macos")]
 mod gamepads;
-#[cfg(target_os = "ios")]
-mod ios_files;
 mod live_export;
 mod log_url;
 #[cfg(desktop)]
@@ -126,22 +124,8 @@ fn take_opened_log(window: WebviewWindow, opened_log: State<OpenedLog>) -> Optio
 #[derive(Default)]
 struct OpenedLink(Mutex<HashMap<String, String>>);
 
-/// Handle a `doglog://` deep link the OS asked Studio to open, or on iOS a link to Studio's website
+/// Handle a `doglog://` deep link the OS asked Studio to open
 fn handle_deep_link(app: &AppHandle, url: &tauri::Url) {
-    // iOS opens the website's pages that the app handles in the app, see `apple-app-site-association`
-    if url.scheme() == "https" && url.host_str() == Some("doglog.studio") {
-        if url.path() == "/open" {
-            let target_url = url
-                .query_pairs()
-                .find(|(key, _)| key == "url")
-                .map(|(_, value)| value.into_owned())
-                .unwrap_or_default();
-            open_log_url_deep_link(app, target_url);
-        } else {
-            open_link(app, url.path().to_owned());
-        }
-        return;
-    }
     if url.scheme() != "doglog" {
         return;
     }
@@ -402,20 +386,17 @@ fn handle_run_event(app: &AppHandle, event: RunEvent) {
         simulator::stop_on_exit(app);
     }
 
-    // macOS and iOS send opened files as an event, both on launch and while running
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    // macOS sends opened files as an event, both on launch and while running
+    #[cfg(target_os = "macos")]
     if let RunEvent::Opened { urls } = event
         && let Some(url) = urls.into_iter().rfind(|url| url.scheme() == "file")
         && let Ok(path) = url.to_file_path()
     {
-        // Files from other apps stay in their folders, which iOS only lets Studio read once it asks
-        #[cfg(target_os = "ios")]
-        ios_files::start_accessing(&url);
         set_opened_log(app, &new_window::last_focused(app), OpenedLogTarget::Path(path));
     }
 }
 
-/// iOS and Android start the app here, they have no exit code to return
+/// Android starts the app here, it has no exit code to return
 #[cfg(mobile)]
 #[tauri::mobile_entry_point]
 fn mobile_main() {
@@ -521,9 +502,6 @@ pub fn run() -> ExitCode {
             .build(),
     );
 
-    #[cfg(target_os = "ios")]
-    let builder = builder.plugin(tauri_plugin_native_ui::init());
-
     builder
         .plugin(tauri_plugin_fs::init())
         // After the file system plugin, keeps access to the sync folder the user picked after Studio restarts
@@ -579,7 +557,7 @@ pub fn run() -> ExitCode {
         .invoke_handler(tauri::generate_handler![
             take_opened_log,
             cloud_sign_in::native_passkeys,
-            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            #[cfg(target_os = "macos")]
             cloud_sign_in::apple::native_passkey,
             set_window_has_source,
             #[cfg(target_os = "macos")]

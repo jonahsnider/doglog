@@ -51,35 +51,22 @@ final class Cloud: NSObject, WKNavigationDelegate {
     }
   }
 
-  struct SharedDashboard: Decodable, Identifiable {
-    let id: String
-    let title: String
-    let panels: [RenderedWidget]
-
-    var dashboard: Dashboard {
-      let items = panels.compactMap { widget -> Panel? in
-        guard let bindings = widget.bindings, !bindings.isEmpty else { return nil }
-        var panel = Panel(entries: bindings.map { Entry(name: $0.entry, widget: widget.type) }, widget: widget.type)
-        panel.update(from: widget)
-        return panel
-      }
-      return Dashboard(title: title, panels: items)
-    }
-  }
-
   struct Snapshot: Decodable {
     let signedIn: Bool
     let account: String?
     let team: String?
     let teamNumber: Int?
     let ready: Bool
-    let dashboards: [SharedDashboard]
+    let shareScope: String?
+    let dashboards: [DashboardRow]
+    let widgets: [WidgetChoice]
+    let reopen: Bool
     let days: [Day]
     let hasOlder: Bool
   }
 
   private static let url = URL(string: "studio://localhost/embed/index.html?cloud")!
-  private static let resumeKey = "resumeCloud"
+  var dashboardError: String?
   private(set) var state: Snapshot?
   private(set) var failed = false
   private(set) var downloading: String?
@@ -95,11 +82,12 @@ final class Cloud: NSObject, WKNavigationDelegate {
         let next = try JSONDecoder().decode(Snapshot.self, from: data)
         cloud.state = next
         cloud.loading = false
-        UserDefaults.standard.set(next.signedIn, forKey: Cloud.resumeKey)
+        cloud.importDashboards()
       } catch { cloud.fail() }
     }
   }
 
+  let transport = NTTransport()
   @ObservationIgnored lazy var view: WKWebView = {
     let config = WKWebViewConfiguration()
     config.setURLSchemeHandler(Resources(), forURLScheme: "studio")
@@ -109,6 +97,8 @@ final class Cloud: NSObject, WKNavigationDelegate {
     config.userContentController.addScriptMessageHandler(CloudSignIn(), contentWorld: .page, name: "cloudSignIn")
     config.preferences.inactiveSchedulingPolicy = .throttle
     let view = WKWebView(frame: .zero, configuration: config)
+    config.userContentController.add(transport, name: "ntSocket")
+    transport.view = view
     view.navigationDelegate = self
     view.scrollView.contentInsetAdjustmentBehavior = .never
     view.scrollView.bounces = false
@@ -119,10 +109,52 @@ final class Cloud: NSObject, WKNavigationDelegate {
     return view
   }()
 
-  func resume() {
-    if UserDefaults.standard.bool(forKey: Self.resumeKey) { start() }
+  private var attemptedImport = false
+  private func importDashboards() {
+    guard !attemptedImport, let data = UserDefaults.standard.data(forKey: "dashboards") else { return }
+    attemptedImport = true
+    Task {
+      do {
+        let saved = try JSONDecoder().decode([LegacyDashboard].self, from: data)
+        let items: [[String: Any]] = saved.map {
+          ["id": $0.id.uuidString, "title": $0.title, "panels": $0.panels.map(\.layout)]
+        }
+        _ = try await view.callAsyncJavaScript(
+          "window.studioCloud.importNativeDashboards(items)", arguments: ["items": items], in: nil, contentWorld: .page)
+      } catch { report(error) }
+    }
   }
 
+  func report(_ error: Error) {
+    dashboardError =
+      (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
+  }
+
+  func change(
+    _ action: String, _ row: DashboardRow? = nil, pane: String = "", value: String = "", entries: [String] = [],
+    extra: [String: Any] = [:], open: ((String) -> Void)? = nil
+  ) {
+    var input: [String: Any] = [
+      "action": action, "id": row?.id ?? "", "pane": pane, "value": value, "entries": entries,
+    ]
+    input["scope"] = row?.scope
+    input.merge(extra) { _, new in new }
+    Task {
+      do {
+        let result = try await view.callAsyncJavaScript(
+          "return window.studioCloud.change(input)", arguments: ["input": input], in: nil, contentWorld: .page)
+        if let id = result as? String { open?(id) }
+      } catch { report(error) }
+    }
+  }
+
+  func followRobot(_ host: String?) async {
+    guard state != nil else { return }
+    do {
+      _ = try await view.callAsyncJavaScript(
+        "await window.studioCloud.robot(host)", arguments: ["host": host ?? ""], in: nil, contentWorld: .page)
+    } catch { report(error) }
+  }
   func start() {
     guard !loading, state == nil else { return }
     failed = false

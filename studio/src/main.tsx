@@ -73,7 +73,7 @@ Sentry.init({
 	environment: import.meta.env.DEV || localPreview ? 'development' : 'production',
 	initialScope: {
 		tags: {
-			platform: STUDIO_DESKTOP ? 'desktop' : STUDIO_IOS ? 'ios' : 'web',
+			platform: STUDIO_DESKTOP ? 'desktop' : 'web',
 			// Only the host page's origin, its path can say what's being reviewed
 			...(embedded && { embed: true, embed_host: hostOrigin() }),
 		},
@@ -135,10 +135,6 @@ if (!embedded && !iosCloud) {
 if (STUDIO_NATIVE) {
 	void handleOpenedLogFiles();
 	void runLogSync();
-}
-if (STUDIO_IOS) {
-	// Scopes the iOS app's styles, see `ios.css`
-	document.documentElement.dataset['iosApp'] = '';
 }
 if (STUDIO_DESKTOP) {
 	if (hasFrostedFrame) {

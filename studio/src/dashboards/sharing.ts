@@ -262,7 +262,7 @@ function keepShowing(router: RegisteredRouter, id: string, placedId: string | un
  * dashboards, or stop being shared at the top of the others. Returns their IDs.
  */
 export function moveDashboards(
-	router: RegisteredRouter,
+	router: RegisteredRouter | undefined,
 	ids: readonly string[],
 	shared: boolean,
 	target?: SidebarTarget,
@@ -274,7 +274,9 @@ export function moveDashboards(
 	let placement = target?.placement ?? (shared ? endPlacement(scope) : topPlacement);
 	return ids.map((id) => {
 		const placedId = placeDashboard(id, { scope, placement });
-		keepShowing(router, id, placedId);
+		if (router) {
+			keepShowing(router, id, placedId);
+		}
 		if (placedId !== undefined && getSharing(placedId).scope === scope) {
 			placement = { parentId: placement.parentId, afterId: placedId };
 		}
@@ -297,7 +299,7 @@ export function moveDashboardToSection(
  * moves its contents into it, keeping their folders and order. Shared folders left behind are closed for everyone.
  */
 export function moveFolder(
-	router: RegisteredRouter,
+	router: RegisteredRouter | undefined,
 	id: string,
 	from: string | undefined,
 	{ scope, placement }: SidebarTarget,
@@ -321,7 +323,7 @@ export function moveFolder(
 }
 
 function copyFolder(
-	router: RegisteredRouter,
+	router: RegisteredRouter | undefined,
 	id: string,
 	from: string | undefined,
 	to: string | undefined,

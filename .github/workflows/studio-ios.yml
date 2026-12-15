@@ -8,7 +8,6 @@ on:
     paths:
       - .github/workflows/studio-ios.yml
       - .swift-format
-      - studio/src-tauri/**
       - studio/ios/**
       - studio/src/**
       - '!studio/src/**/*.test.*'
@@ -16,14 +15,12 @@ on:
       - studio/index.html
       - studio/public/logo.svg
       - studio/public/favicon.svg
-      - studio/scripts/sf-symbols.ts
       - studio/store-listing/manifest-screenshots.json
       - studio/tsconfig*.json
       - packages/**
       - cloud/convex/_generated/**
       - cloud/convex/compatibility.ts
       - cloud/worker/dashboard-sync/protocol.ts
-      - rust-toolchain.toml
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
@@ -36,14 +33,10 @@ on:
     paths:
       - .github/workflows/studio-ios.yml
       - .swift-format
-      - rust-toolchain.toml
-      - studio/src-tauri/**
       - studio/ios/**
-      - studio/src/ios/**
       - studio/src/embed/**
       - studio/package.json
       - studio/vite.config.ts
-      - studio/scripts/sf-symbols.ts
       - web/public/demo/FRC_20251109_211045__E2.wpilogxz
 
 concurrency:
@@ -66,10 +59,6 @@ jobs:
       # The Xcode the iOS app is built with, so swift-format and the iOS SDK match local builds
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
-    defaults:
-      run:
-        working-directory: studio/src-tauri
-
     steps:
       - name: Checkout Git repository
         uses: actions/checkout@v7.0.1
@@ -81,7 +70,7 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           echo "device=$device" >> "$GITHUB_OUTPUT"
       - name: Check Swift formatting and lint
-        run: swift format lint --strict --recursive --parallel native-ui/ios ../ios/Sources ../ios/Tests
+        run: swift format lint --strict --recursive --parallel studio/ios/Sources studio/ios/Tests
       - name: Setup pnpm
         uses: pnpm/setup@v3.2.0
         with:
@@ -96,17 +85,6 @@ jobs:
       - name: Build and test Studio on an iPhone simulator
         working-directory: studio
         run: pnpm ios:test -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.device }}"
-      - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
-        with:
-          toolchain: stable
-          target: aarch64-apple-ios
-          components: clippy
-          cache-workspaces: studio/src-tauri -> target
-          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-      # Desktop CI never compiles the iOS-only Rust, and `native-ui`'s build script compiles its Swift for iOS here
-      - name: Clippy
-        run: cargo clippy --locked --workspace --all-targets --target aarch64-apple-ios -- -D warnings
       - name: Upload Studio to internal TestFlight
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: studio

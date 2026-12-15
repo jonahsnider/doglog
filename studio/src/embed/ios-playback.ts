@@ -7,7 +7,7 @@ import {
 	type TimeRange,
 } from '@/data/data-store';
 import { getSource, type Source } from '@/data/source-store';
-import { getViewRange, holdLiveWindow, resetView, setTimeWindow, subscribeView } from '@/widgets/graph/view';
+import { holdLiveWindow } from '@/widgets/graph/view';
 import { settingsStore } from '@/settings';
 import { getAlertSpans, getCompressedSpans, getModePeriods } from '@/timeline/events';
 import { modeLabels } from '@/timeline/colors';
@@ -89,13 +89,6 @@ export function playbackControls() {
 	let timeline: ReturnType<typeof playbackTrack> | undefined;
 	return {
 		goLive,
-		graphWindow(seconds: number) {
-			if (seconds === 0) {
-				resetView();
-			} else {
-				setTimeWindow(seconds * 1_000_000);
-			}
-		},
 		togglePlayback() {
 			const current = getTimeline();
 			const range = getTimeRange();
@@ -131,18 +124,12 @@ export function playbackControls() {
 			let lastSent = -Infinity;
 			let previous = getTimeline();
 			let timer: number | undefined;
-			let viewChanged = false;
 			const update = () => {
 				const current = getTimeline();
 				const { time, playback, speed, seekRevision } = current;
 				const range = getTimeRange();
 				const source = getSource();
-				if (
-					time === undefined ||
-					!range ||
-					!source ||
-					(!viewChanged && current === previous && range === scaledRange)
-				) {
+				if (time === undefined || !range || !source || (current === previous && range === scaledRange)) {
 					return;
 				}
 				const now = performance.now();
@@ -164,7 +151,6 @@ export function playbackControls() {
 				}
 				window.clearTimeout(timer);
 				timer = undefined;
-				viewChanged = false;
 				lastSent = now;
 				previous = current;
 				let track: ReturnType<typeof playbackTrack>['track'] | undefined;
@@ -173,10 +159,7 @@ export function playbackControls() {
 					track = timeline.track;
 					scaledRange = range;
 				}
-				const view = getViewRange();
-				const zoomed = view !== undefined && (view.start > range.start || view.end < range.end);
 				send({
-					windowSeconds: zoomed ? (view.end - view.start) / 1_000_000 : 0,
 					...track,
 					percent: timeline.scale.toPercent(time),
 					elapsed: formatTime(time, range.origin),
@@ -186,10 +169,6 @@ export function playbackControls() {
 					following: playback === 'following',
 				});
 			};
-			const stopView = subscribeView(() => {
-				viewChanged = true;
-				update();
-			});
 			const stopTimeline = subscribeTimeline(() => {
 				const current = getTimeline();
 				if (previous.playback === 'following' && current.live && current.playback === 'paused') {
@@ -201,7 +180,6 @@ export function playbackControls() {
 			const stopData = subscribeData(update);
 			unsubscribe = () => {
 				window.clearTimeout(timer);
-				stopView();
 				stopTimeline();
 				stopData();
 			};

@@ -262,7 +262,7 @@ export function SimulatorSettingsFields() {
 
 	return (
 		<>
-			{!STUDIO_IOS && <SimulatorConnection />}
+			<SimulatorConnection />
 			<PracticeTimings settings={settings} />
 			<SettingsGroup title="Controllers">
 				{controllers.map((controller) => (

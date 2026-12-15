@@ -9,7 +9,6 @@ final class Playback: NSObject, WKScriptMessageHandler {
   var duration = "0:00.00"
   var speed = 1.0
   var speeds: [Double] = []
-  var windowSeconds = 0.0
   var playing = false
   var live = false
   var following = false
@@ -72,7 +71,6 @@ final class Playback: NSObject, WKScriptMessageHandler {
       live = data["live"] as? Bool ?? false
       following = data["following"] as? Bool ?? false
       playing = data["playing"] as? Bool ?? false
-      windowSeconds = data["windowSeconds"] as? Double ?? 0
       speed = data["speed"] as? Double ?? speed
     }
   }
@@ -162,7 +160,6 @@ private struct ScrubTooltip: View {
 
 private struct CursorSlider: View {
   let playback: Playback
-  var below = false
 
   var body: some View {
     Slider(value: Binding(get: { playback.percent }, set: playback.scrub), in: 0...100) {
@@ -175,12 +172,11 @@ private struct CursorSlider: View {
       if playback.scrubbing, let preview = playback.preview {
         GeometryReader { geometry in
           let width = geometry.size.width
-          let height = geometry.size.height
           let x = width * playback.percent / 100
           ScrubTooltip(preview: preview)
             .frame(maxWidth: preview.items.isEmpty ? nil : min(332, width))
             .alignmentGuide(.leading) { size in -max(0, min(width - size.width, x - size.width / 2)) }
-            .alignmentGuide(.top) { size in below ? -height - 6 : size.height + 20 }
+            .alignmentGuide(.top) { size in size.height + 20 }
             .frame(width: width, height: geometry.size.height, alignment: .topLeading)
         }
         .allowsHitTesting(false)
@@ -210,93 +206,29 @@ private struct LiveButton: View {
   }
 }
 
-struct GraphWindow: View {
-  static func duration(_ seconds: Double) -> String {
-    if seconds < 1 { return "\((seconds*1000).formatted(.number.precision(.fractionLength(0))))ms" }
-    if seconds >= 60 {
-      let rounded = Int(seconds.rounded())
-      return String(format: "%d:%02d", rounded / 60, rounded % 60)
-    }
-    return "\(seconds.formatted(.number.precision(.fractionLength(0...1))))s"
-  }
-
-  let playback: Playback
-
-  var body: some View {
-    let width = playback.windowSeconds
-    Menu {
-      Section(playback.following && playback.live ? "Latest samples" : "Around cursor") {
-        ForEach([1, 5, 10, 30], id: \.self) { seconds in
-          Button {
-            playback.command("graphWindow(\(seconds))")
-          } label: {
-            let title = seconds == 1 ? "1 second" : "\(seconds) seconds"
-            if abs(width - Double(seconds)) < 0.001 {
-              Label(title, systemImage: "checkmark")
-            } else {
-              Text(title)
-            }
-          }
-        }
-      }
-      Button("Reset zoom", systemImage: "arrow.counterclockwise") { playback.command("graphWindow(0)") }
-    } label: {
-      if width > 0 {
-        Text(Self.duration(width))
-          .font(.subheadline.monospacedDigit())
-      } else {
-        Image(systemName: "plus.magnifyingglass")
-      }
-    }
-    .accessibilityLabel("Graph time window")
-  }
-}
-
 struct EntryCursor: View {
   let renderer: Renderer
-  @State private var expanded = false
-
   var body: some View {
     let playback = renderer.playback
     let available = renderer.tree?.entries.isEmpty == false
-    VStack(spacing: 0) {
-      HStack {
-        if available && playback.live {
-          LiveButton(playback: playback)
-        } else {
-          Text("Timeline")
-            .font(.subheadline).foregroundStyle(.secondary)
-            .lineLimit(1).truncationMode(.middle)
-        }
-        Spacer()
-        Button {
-          expanded.toggle()
-        } label: {
-          HStack(spacing: 6) {
-            Image(systemName: "clock")
-            Text(available ? "\(playback.elapsed) / \(playback.duration)" : "— / —")
-              .monospacedDigit()
-            Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption2.bold())
-          }
-          .font(.subheadline)
-          .frame(minHeight: 44)
-          .contentShape(Rectangle())
-        }
-        .accessibilityLabel(expanded ? "Hide playback position" : "Show playback position")
-        .accessibilityValue(available ? playback.elapsed : "Unavailable")
+    HStack(spacing: 12) {
+      if playback.live { LiveButton(playback: playback) }
+      VStack(alignment: .leading) {
+        Text(available ? playback.elapsed : "—")
+        if !playback.live { Text(available ? playback.duration : "—").foregroundStyle(.secondary) }
       }
-      if expanded { CursorSlider(playback: playback, below: true).accessibilityHidden(!available).padding(.bottom, 4) }
+      .font(.footnote.monospaced())
+      TimelineTrack(playback: playback).accessibilityHidden(!available)
     }
-    .padding(.horizontal, 20)
-    .background(Color(.systemGroupedBackground))
+    .padding(.horizontal)
+    .padding(.vertical, 4)
+    .background(.bar)
     .disabled(!available)
   }
 }
 
-struct PlaybackControls: View {
-  let renderer: Renderer
-  private var playback: Playback { renderer.playback }
-
+private struct TimelineTrack: View {
+  let playback: Playback
   var body: some View {
     VStack(spacing: 0) {
       if !playback.marks.isEmpty {
@@ -325,6 +257,17 @@ struct PlaybackControls: View {
         .accessibilityHidden(true)
       }
       CursorSlider(playback: playback)
+    }
+  }
+}
+
+struct PlaybackControls: View {
+  let renderer: Renderer
+  private var playback: Playback { renderer.playback }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      TimelineTrack(playback: playback)
       HStack(spacing: 0) {
         Button {
           playback.command("step(-1)")

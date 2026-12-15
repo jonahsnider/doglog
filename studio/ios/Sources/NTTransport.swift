@@ -30,7 +30,8 @@ final class NTTransport: NSObject, WKScriptMessageHandler, @preconcurrency URLSe
 
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
     guard message.frameInfo.isMainFrame, message.webView === view,
-      message.frameInfo.request.url?.absoluteString == "studio://localhost/embed/index.html",
+      let page = message.frameInfo.request.url?.absoluteString,
+      page == "studio://localhost/embed/index.html" || page == "studio://localhost/embed/index.html?cloud",
       let body = message.body as? [String: Any], let id = body["id"] as? Int
     else { return }
 
@@ -115,7 +116,8 @@ final class NTTransport: NSObject, WKScriptMessageHandler, @preconcurrency URLSe
         let events = batch.events
         batch = NTBatch()
         _ = try await view?.callAsyncJavaScript(
-          "window.studio.socketEvents(events)", arguments: ["events": events], in: nil, contentWorld: .page)
+          "(window.studioCloud ?? window.studio).socketEvents(events)", arguments: ["events": events], in: nil,
+          contentWorld: .page)
         guard !Task.isCancelled else { return }
         delivery = nil
         if !batch.events.isEmpty { deliver() }

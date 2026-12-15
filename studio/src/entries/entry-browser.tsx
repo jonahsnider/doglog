@@ -166,8 +166,7 @@ export function EntryBrowser({ dashboard }: { dashboard: Dashboard }) {
 		const title = edited ? `Editing ${edited.type.name}` : 'Entry browser';
 		return (
 			<DashboardIdContext value={dashboard.id}>
-				{/* On iOS use the dashboard menu or the widget's Edit entries button. */}
-				{!STUDIO_IOS && import.meta.env.VITE_DOGLOG_IOS_RENDERER !== '1' && (
+				{import.meta.env.VITE_DOGLOG_IOS_RENDERER !== '1' && (
 					<IconButton
 						label="Show entry browser"
 						icon={<PanelRightOpenIcon />}

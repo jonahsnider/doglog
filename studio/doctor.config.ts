@@ -4,6 +4,8 @@ export default defineConfig({
 	ignore: {
 		files: [
 			'src/routeTree.gen.ts',
+			// The simulator build bundles minified third-party code and copies Studio sources already checked above.
+			'ios/Renderer/**',
 			// Rust build output, the crypto libraries' test keys look like leaked secrets
 			'src-tauri/target/**',
 		],

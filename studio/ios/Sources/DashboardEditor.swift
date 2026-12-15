@@ -1,96 +1,5 @@
 import SwiftUI
-
-struct DashboardEditor: View {
-  @Environment(\.dismiss) private var dismiss
-  @State private var draft: Dashboard
-  private let heading: String
-  private let tree: EntryTree
-  private let save: (Dashboard) -> Void
-
-  init(
-    dashboard: Dashboard, tree: EntryTree, isNew: Bool = false, save: @escaping (Dashboard) -> Void
-  ) {
-    _draft = State(initialValue: dashboard)
-    heading = dashboard.panels.isEmpty ? "New Dashboard" : isNew ? "Save Dashboard" : "Edit Dashboard"
-    self.tree = tree
-    self.save = save
-  }
-
-  var body: some View {
-    let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
-    NavigationStack {
-      Form {
-        Section("Name") {
-          TextField("Dashboard name", text: $draft.title)
-            .submitLabel(.done)
-        }
-
-        Section {
-          ForEach(draft.panels) { panel in
-            if !panel.entries.isEmpty {
-              NavigationLink {
-                EntryPicker(tree: tree, selected: panel.entries, widget: panel.widget) { selection, widget in
-                  if let index = draft.panels.firstIndex(where: { $0.id == panel.id }) {
-                    draft.panels[index].setEntries(selection, widget: widget)
-                  }
-                }
-              } label: {
-                Label {
-                  VStack(alignment: .leading) {
-                    Text(panel.widget.capitalized)
-                    Text(summary(panel.entries))
-                      .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                  }
-                } icon: {
-                  Entry.symbol(for: panel.widget)
-                }
-              }
-            }
-          }
-          .onDelete { draft.panels.remove(atOffsets: $0) }
-          .onMove { draft.panels.move(fromOffsets: $0, toOffset: $1) }
-
-          NavigationLink {
-            EntryPicker(tree: tree, selected: []) { selection, widget in
-              draft.panels.append(Panel(entries: selection, widget: widget))
-            }
-          } label: {
-            Label("Add widget", systemImage: "plus")
-              .foregroundStyle(.tint)
-          }
-        } header: {
-          HStack {
-            Text("Widgets")
-            Spacer()
-            if !draft.panels.isEmpty { EditButton().textCase(nil) }
-          }
-        }
-      }
-      .navigationTitle(heading)
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel") { dismiss() }
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Save") {
-            draft.title = title
-            save(draft)
-            dismiss()
-          }
-          .disabled(title.isEmpty || draft.panels.isEmpty)
-        }
-      }
-    }
-  }
-
-  private func summary(_ entries: [Entry]) -> String {
-    let titles = entries.map(\.title)
-    // Left and right motors, for example, often log the same field names.
-    let labels = Set(titles).count == entries.count ? titles : entries.map(\.name)
-    return labels.joined(separator: ", ")
-  }
-}
+import WebKit
 
 struct EntryPicker: View {
   @Environment(\.dismiss) private var dismiss
@@ -98,11 +7,13 @@ struct EntryPicker: View {
   @State private var widget: String?
   @State private var selection: [Entry]
   private let tree: EntryTree
+  private let initialWidget: String?
   private let active: [Entry]
   private let missing: [Entry]
   private let apply: ([Entry], String) -> Void
 
   init(tree: EntryTree, selected: [Entry], widget: String? = nil, apply: @escaping ([Entry], String) -> Void) {
+    initialWidget = widget
     _widget = State(initialValue: widget)
     _selection = State(initialValue: selected)
     self.tree = tree
@@ -175,11 +86,11 @@ struct EntryPicker: View {
     .toolbar {
       ToolbarItem(placement: .confirmationAction) {
         Button("Done") {
-          guard let widget else { return }
+          guard let widget = widget ?? initialWidget else { return }
           apply(selection, widget)
           dismiss()
         }
-        .disabled(selection.isEmpty)
+        .disabled(selection.isEmpty && (initialWidget == nil || (active.isEmpty && missing.isEmpty)))
       }
     }
   }
@@ -217,5 +128,194 @@ struct EntryPicker: View {
           || widget.map { !tree.accepts(entry, widget: $0) && !(missing.contains(entry) && entry.widget == $0) } == true)
     )
     .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+}
+
+struct DashboardEditor: View {
+  @Environment(Cloud.self) private var cloud
+  @Environment(\.dismiss) private var dismiss
+  let id: String
+  @Environment(Renderer.self) private var renderer
+  @State private var formula: Formula?
+  @State private var combine: DashboardRow?
+  var body: some View {
+    NavigationStack {
+      if let row = cloud.state?.dashboards.first(where: { $0.id == id }) {
+        editor(row)
+          .navigationTitle("Edit dashboard")
+          .navigationBarTitleDisplayMode(.inline)
+          .toolbar {
+            ToolbarItemGroup(placement: .topBarLeading) {
+              Button("Undo", systemImage: "arrow.uturn.backward") { cloud.change("undo", row) }.disabled(
+                row.undo != true || row.locked == true)
+              Button("Redo", systemImage: "arrow.uturn.forward") { cloud.change("redo", row) }.disabled(
+                row.redo != true || row.locked == true)
+            }
+            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+          }
+          .confirmationDialog(
+            "Combine dashboards?", isPresented: Binding(get: { combine != nil }, set: { if !$0 { combine = nil } }),
+            titleVisibility: .visible, presenting: combine
+          ) { other in
+            Button("Combine", role: .destructive) { cloud.change("combine", row, extra: ["target": other.id]) }
+          } message: { other in
+            Text(
+              "Move the panes from \(other.title) here and close that dashboard. Its notes and computed entries stay with the closed dashboard."
+            )
+          }
+          .sheet(item: $formula) { item in FormulaEditor(dashboard: row, initial: item) }
+      } else {
+        Text("Dashboard unavailable")
+      }
+    }
+  }
+
+  private func editor(_ row: DashboardRow) -> some View {
+    let panels = row.panes ?? []
+    let active = panels.first { $0.id == row.focus } ?? panels.first
+    return List {
+      if row.locked == true {
+        Button("Unlock dashboard", systemImage: "lock.open") { cloud.change("lock", row, value: "false") }
+      }
+      Section("Panes") {
+        ForEach(panels) { panel in
+          HStack {
+            Button {
+              cloud.change("focus", row, pane: panel.id)
+            } label: {
+              Label {
+                VStack(alignment: .leading) {
+                  Text(panel.label).foregroundStyle(Color.primary)
+                  if !panel.entries.isEmpty {
+                    Text(panel.entries.joined(separator: ", ")).lineLimit(1).font(.caption).foregroundStyle(
+                      Color.secondary)
+                  }
+                }
+              } icon: {
+                Entry.symbol(for: panel.type ?? "")
+              }
+            }.buttonStyle(.borderless)
+            Spacer()
+            if panel.id == active?.id { Image(systemName: "checkmark").foregroundStyle(.tint) }
+            Menu("Pane actions", systemImage: "ellipsis") {
+              Menu("Change widget", systemImage: "rectangle.grid.2x2") {
+                ForEach(cloud.state?.widgets ?? []) { choice in
+                  Button(choice.name) {
+                    let kept =
+                      choice.entries
+                      ? panel.entries.filter { path in
+                        guard let tree = renderer.tree else { return true }
+                        return !tree.entries.contains { $0.name == path }
+                          || tree.accepts(Entry(name: path, widget: choice.id), widget: choice.id)
+                      } : []
+                    cloud.change(
+                      "widget", row, pane: panel.id, value: choice.id, entries: kept,
+                      extra: ["previous": panel.widget ?? ""])
+                  }.disabled(
+                    choice.id == panel.type)
+                }
+                Button("Clear pane") { cloud.change("widget", row, pane: panel.id) }
+              }
+              Button("Split right", systemImage: "rectangle.split.2x1") { split(row, panel, "row") }.disabled(
+                !panel.right)
+              Button("Split down", systemImage: "rectangle.split.1x2") { split(row, panel, "column") }.disabled(
+                !panel.down)
+              if panels.count > 1 {
+                Button("Move to new dashboard", systemImage: "rectangle.portrait.on.rectangle.portrait") {
+                  cloud.change("detach", row, pane: panel.id)
+                }
+              }
+              Button("Close pane", systemImage: "xmark", role: .destructive) {
+                cloud.change("remove", row, pane: panel.id)
+              }
+            }.labelStyle(.iconOnly).disabled(row.locked == true)
+          }.moveDisabled(row.locked == true)
+        }
+        .onMove { offsets, to in
+          guard let from = offsets.first, to != from, to != from + 1 else { return }
+          let forward = to > from
+          let target = panels[forward ? to - 1 : to]
+          cloud.change(
+            "reorder", row, pane: panels[from].id, extra: ["target": target.id, "side": forward ? "right" : "left"])
+        }
+        if let active, row.locked != true {
+          Button("Add pane", systemImage: "plus") { split(row, active, active.right ? "row" : "column") }.disabled(
+            !active.right && !active.down)
+        }
+      }
+      if row.locked != true {
+        let others = (cloud.state?.dashboards ?? []).filter {
+          !$0.folder && $0.id != row.id && $0.scope == row.scope && $0.locked != true
+        }
+        if !others.isEmpty {
+          Menu("Combine with", systemImage: "rectangle.split.2x1") {
+            ForEach(others) { other in Button(other.title) { combine = other } }
+          }
+        }
+      }
+      Section("Computed entries") {
+        ForEach(row.computed ?? []) { entry in
+          Button(entry.name) { formula = entry }
+            .swipeActions {
+              Button("Delete", role: .destructive) { cloud.change("formula", row, extra: ["target": entry.name]) }
+            }
+        }
+        Button("New computed entry", systemImage: "plus") { formula = Formula(name: "", formula: "") }
+      }.disabled(row.locked == true)
+    }
+    .environment(\.editMode, .constant(panels.count > 1 && row.locked != true ? .active : .inactive))
+  }
+  private func split(_ row: DashboardRow, _ panel: DashboardPane, _ direction: String) {
+    cloud.change("split", row, pane: panel.id, extra: ["direction": direction])
+  }
+}
+
+private struct FormulaEditor: View {
+  @Environment(Cloud.self) private var cloud
+  @Environment(Renderer.self) private var renderer
+  @Environment(\.dismiss) private var dismiss
+  let dashboard: DashboardRow
+  let initial: Formula
+  @State private var name = ""
+  @State private var formula = ""
+  @State private var unit = ""
+  @State private var error: String?
+  var body: some View {
+    NavigationStack {
+      Form {
+        TextField("Name", text: $name).disabled(!initial.name.isEmpty)
+        TextField("Formula", text: $formula, axis: .vertical).font(.body.monospaced())
+        TextField("Output unit (optional)", text: $unit)
+        if let error { Text(error).foregroundStyle(.red) }
+      }.autocorrectionDisabled().textInputAutocapitalization(.never)
+        .navigationTitle("Computed entry").navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+          name = initial.name
+          formula = initial.formula
+          unit = initial.unit ?? ""
+        }
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Save") { save() }.disabled(name.isEmpty || formula.isEmpty)
+          }
+        }
+    }
+  }
+  private func save() {
+    Task {
+      var input = ["name": name, "formula": formula]
+      if !unit.isEmpty { input["unit"] = unit }
+      do {
+        _ = try await renderer.view.callAsyncJavaScript(
+          "window.studio.check(input)", arguments: ["input": input], in: nil, contentWorld: .page)
+        input["target"] = name
+        cloud.change("formula", dashboard, value: formula, extra: input)
+        dismiss()
+      } catch {
+        self.error =
+          (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
+      }
+    }
   }
 }

@@ -166,7 +166,7 @@ export function recentRunLogs(run: Run, { reachable, all = false }: { reachable:
 }
 
 /** What the apps call where synced logs are, ex. `Save to this computer` */
-export const thisDevice = STUDIO_IOS ? 'this device' : 'this computer';
+export const thisDevice = 'this computer';
 
 /** Whether the logs opening a run opens are on this computer, so it opens without storage, see the runs table */
 export const isOnThisComputer = (run: Run) =>

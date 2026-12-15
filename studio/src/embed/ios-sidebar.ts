@@ -1,0 +1,65 @@
+import { dashboardName } from '@doglog/dashboards/dashboards/label';
+import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
+import { getComputedEntries } from '@/dashboards/computed';
+import { getDashboardNotes } from '@doglog/dashboards/dashboards/doc';
+import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
+import { widgetBindings } from '@doglog/dashboards/widgets/bindings';
+import { paneRects } from '@/panes/pane-highlights';
+import { folderContents } from '@/dashboards/folders';
+import { canSplitPane, panes } from '@doglog/dashboards/panes/layout';
+import { canAccessScope } from './ios-sharing';
+import { getDashboard, getDoc, getSidebarRows } from '@/dashboards/dashboards';
+export const widgetChoices = Object.values(widgetDefinitions).map((type) => ({
+	id: type.id,
+	name: type.name,
+	entries: bindsEntries(type),
+}));
+
+export function dashboardRows(team?: string) {
+	const { local, shared } = getSidebarRows();
+	const rows = [...shared.filter((row) => canAccessScope(row.scope, team)), ...local];
+	return rows.map((row) => {
+		const common = {
+			id: row.id,
+			parent: row.parentId,
+			depth: row.depth,
+			scope: row.scope,
+		};
+		if (row.kind === 'folder') {
+			const ids = folderContents(row.scope, row.id).dashboards.filter((id) => getDashboard(id));
+			return Object.assign(common, {
+				hasDashboards: ids.length > 0,
+				locked: ids.some((id) => getDashboard(id)?.locked === true),
+				title: row.folder.name,
+				color: row.folder.color,
+				folder: true,
+			});
+		}
+		const dashboard = getDashboard(row.id)!;
+		const loaded = getDoc(row.id);
+		return Object.assign(common, {
+			folder: false,
+			title: dashboardName(dashboard),
+			name: dashboard.name,
+			locked: dashboard.locked === true,
+			undo: loaded.canTravel('undo'),
+			redo: loaded.canTravel('redo'),
+			focus: dashboard.focusedPaneId,
+			rects: paneRects(dashboard.layout),
+			notes: getDashboardNotes(loaded.doc).toString(),
+			computed: [...getComputedEntries(row.id)].map(([name, value]) => ({
+				name,
+				formula: value.formula,
+				unit: value.unit,
+			})),
+			panes: panes(dashboard.layout).map(({ id, widget }) => ({
+				id,
+				type: widget?.type,
+				widget: JSON.stringify(widget),
+				entries: widgetBindings(widget).map((binding) => binding.name),
+				right: canSplitPane(dashboard.layout, id, 'row'),
+				down: canSplitPane(dashboard.layout, id, 'column'),
+			})),
+		});
+	});
+}

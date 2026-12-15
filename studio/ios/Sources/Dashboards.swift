@@ -1,426 +1,425 @@
 import SwiftUI
-import WebKit
 
-/// Only layouts are persisted. Logs keep their own data, and a missing binding can resolve in another log.
-@MainActor @Observable
-final class DashboardLibrary {
-  private static let key = "dashboards"
-  private(set) var saved: [Dashboard] = []
+struct WidgetChoice: Decodable, Identifiable {
+  let id: String
+  let name: String
+  let entries: Bool
+}
 
-  init() {
-    if let data = UserDefaults.standard.data(forKey: Self.key),
-      let dashboards = try? JSONDecoder().decode([Dashboard].self, from: data)
-    {
-      saved = dashboards
-    }
+struct DashboardPane: Decodable, Identifiable, Hashable {
+  let id: String
+  let type: String?
+  var widget: String?
+  let entries: [String]
+  let right: Bool
+  let down: Bool
+  var needsEntries: Bool {
+    entries.isEmpty && ["graph", "swerve", "histogram", "console", "table"].contains(type ?? "")
   }
+  var label: String { type?.capitalized ?? "Empty pane" }
+}
 
-  func save(_ dashboard: Dashboard) {
-    if let index = saved.firstIndex(where: { $0.id == dashboard.id }) {
-      saved[index] = dashboard
-    } else {
-      saved.insert(dashboard, at: 0)
-    }
-    persist()
+struct PaneRect: Decodable {
+  let paneId: String
+  let x, y, width, height: CGFloat
+}
+
+struct Formula: Codable, Hashable, Identifiable {
+  var name: String
+  var formula: String
+  var unit: String?
+  var id: String { name }
+}
+
+// A view of the sidebar, never written back as a replacement for a dashboard document.
+struct DashboardRow: Decodable, Identifiable {
+  let id: String
+  let scope: String?
+  let title: String
+  var name: String? = nil
+  let folder: Bool
+  var parent: String? = nil
+  let depth: Int
+  var color: Int? = nil
+  var locked: Bool? = nil
+  var hasDashboards: Bool? = nil
+  var rects: [PaneRect]? = nil
+  var undo: Bool? = nil
+  var redo: Bool? = nil
+  var notes: String? = nil
+  var computed: [Formula]? = nil
+  var focus: String? = nil
+  var panes: [DashboardPane]? = nil
+  var shared: Bool { scope != nil }
+  static func linkID(_ url: URL) -> String? {
+    guard url.scheme == "https", url.host == "doglog.studio", url.user == nil, url.password == nil, url.port == nil,
+      let match = url.path(percentEncoded: true).wholeMatch(of: /\/shared\/([a-zA-Z0-9]{16})/)
+    else { return nil }
+    return String(match.1)
   }
-
-  func delete(_ dashboard: Dashboard) {
-    saved.removeAll { $0.id == dashboard.id }
-    persist()
-  }
-
-  private func persist() {
-    if let data = try? JSONEncoder().encode(saved) {
-      UserDefaults.standard.set(data, forKey: Self.key)
-    }
+  static func canOpen(_ id: String, in rows: [Self], scope: String?) -> Bool {
+    guard let scope, scope.hasPrefix("cloud:") else { return false }
+    return rows.contains { !$0.folder && $0.id == id && $0.scope == scope }
   }
 }
 
-struct Dashboards: View {
+struct Dashboards<Welcome: View, Actions: View>: View {
   @Environment(Cloud.self) private var cloud
   let renderer: Renderer
-  let library: DashboardLibrary
-  private var preferences = Preferences()
+  @Binding var path: [String]
+  @ViewBuilder let welcome: () -> Welcome
+  @ViewBuilder let sourceActions: () -> Actions
   @State private var search = ""
   @State private var searching = false
-  @State private var editing: Dashboard?
+  @State private var collapsed = Set<String>()
+  @State private var preview: DashboardRow?
+  @State private var folderName = ""
+  @State private var newFolder = false
+  @State private var folderScope: String?
+  private var preferences = Preferences()
+
+  private var rows: [DashboardRow] { cloud.state?.dashboards ?? [] }
+  private func open(_ id: String) {
+    searching = false
+    search = ""
+    path = [id]
+  }
 
   var body: some View {
     Group {
-      if let tree = renderer.tree {
-        browser(tree)
-          .toolbar {
-            Button("New dashboard", systemImage: "plus") { editing = Dashboard() }
-              .disabled(tree.entries.isEmpty || renderer.loading)
-              .allowsHitTesting(!renderer.busy)
-          }
-          .sheet(item: $editing) { dashboard in
-            DashboardEditor(
-              dashboard: dashboard, tree: tree, isNew: !library.saved.contains { $0.id == dashboard.id },
-              save: library.save)
-          }
-          .disabled(renderer.loading)
-          .allowsHitTesting(!renderer.busy)
-          .overlay {
-            if renderer.loading {
-              ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-            }
-          }
+      if renderer.sources.isEmpty && rows.isEmpty && !renderer.busy {
+        welcome()
       } else {
-        ProgressView("Opening log…")
+        browser
       }
     }
-    .onChange(of: renderer.sources.count) { previous, current in
-      if current > previous {
+    .overlay {
+      if renderer.loading {
+        ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+      }
+    }
+    .toolbar {
+      ToolbarItem(placement: .topBarTrailing) {
+        Menu("Add", systemImage: "plus") {
+          Button("New dashboard", systemImage: "rectangle.grid.2x2") { cloud.change("create", open: open) }
+          Button("New folder", systemImage: "folder.badge.plus") {
+            folderScope = nil
+            folderName = ""
+            newFolder = true
+          }
+          if let team = cloud.state?.shareScope {
+            Button("New shared folder", systemImage: "person.2") {
+              folderScope = team
+              folderName = ""
+              newFolder = true
+            }
+          }
+          if cloud.state?.reopen == true {
+            Button("Reopen closed dashboard", systemImage: "arrow.uturn.backward") {
+              cloud.change("reopen", open: open)
+            }
+          }
+        }.disabled(cloud.state == nil)
+      }
+    }
+    .alert(folderScope == nil ? "New folder" : "New shared folder", isPresented: $newFolder) {
+      TextField("Name", text: $folderName)
+      Button("Create") { cloud.change("folder", value: folderName, extra: folderScope.map { ["scope": $0] } ?? [:]) }
+        .disabled(folderName.isEmpty)
+      Button("Cancel", role: .cancel) {}
+    }
+    .navigationDestination(for: String.self) { id in
+      if let dashboard = rows.first(where: { $0.id == id }) ?? (preview?.id == id ? preview : nil) {
+        DashboardViewer(dashboard: dashboard, open: open).id(id)
+      } else {
+        ContentUnavailableView("Dashboard unavailable", systemImage: "rectangle.grid.2x2")
+      }
+    }
+    .onAppear { renderer.updateOptions(preferences.options) }
+    .onChange(of: renderer.sources.count) { before, after in
+      if after > before {
         searching = false
         search = ""
       }
     }
-    .navigationTitle("Dashboards")
-    .navigationBarTitleDisplayMode(.inline)
-    .navigationDestination(for: Dashboard.self) { dashboard in
-      Viewer(renderer: renderer, library: library, dashboard: dashboard)
+    .onChange(of: rows.map(\.id)) { _, ids in
+      if let id = path.last, id != "preview", !ids.contains(id) { path = [] }
     }
-    .environment(renderer)
-    .environment(renderer.values)
-    .onAppear { renderer.updateOptions(preferences.options) }
+    .onChange(of: path) { _, next in if next.isEmpty { preview = nil } }
+    .safeAreaInset(edge: .bottom) { if cloud.failed { Button("Reload dashboards") { cloud.start() } } }
   }
 
-  private func browser(_ tree: EntryTree) -> some View {
-    let entries = tree.entries
-    let filtered = tree.matching(search)
-    let shared = (cloud.state?.dashboards ?? []).filter {
-      search.isEmpty || $0.title.localizedCaseInsensitiveContains(search)
+  private func shown(_ rows: [DashboardRow]) -> [DashboardRow] {
+    if !search.isEmpty { return rows.filter { $0.title.localizedCaseInsensitiveContains(search) } }
+    var hidden = Set<String>()
+    return rows.filter { row in
+      let skip = row.parent.map { hidden.contains($0) } ?? false
+      if skip || collapsed.contains(row.id) { hidden.insert(row.id) }
+      return !skip
     }
-    let saved = library.saved.filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) }
-    let suggested = suggestions(entries).filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) }
+  }
+
+  private var browser: some View {
+    let visible = shown(rows)
     return List {
       if search.isEmpty {
-        SourceList(renderer: renderer)
-        if tree.entries.isEmpty {
-          if let live = renderer.live, !live.hidden && live.status != "disconnected" {
-            ContentUnavailableView {
-              Label("Waiting for data", systemImage: "antenna.radiowaves.left.and.right")
-            } description: {
-              Text("Check the server address and local network access in Settings.")
-            } actions: {
-              Button("Disconnect") { renderer.sourceAction(.disconnect, live) }
-            }
-          } else {
-            ContentUnavailableView(
-              renderer.sources.allSatisfy(\.hidden) ? "All sources hidden" : "No entries", systemImage: "tray")
-          }
-        }
-      }
-      if !shared.isEmpty && !tree.entries.isEmpty {
-        Section("Team dashboards") {
-          ForEach(shared) { item in
-            NavigationLink {
-              TeamViewer(id: item.id, renderer: renderer, library: library)
-            } label: {
-              Label(item.title, systemImage: "icloud")
-            }
-          }
-        }
-      }
-      if !saved.isEmpty && !tree.entries.isEmpty {
-        Section("Saved") {
-          ForEach(saved) { dashboard in
-            let missing = dashboard.panels.reduce(0) { total, panel in
-              total + panel.entries.count { !tree.accepts($0, widget: panel.widget) }
-            }
-            NavigationLink(value: dashboard) {
-              Label {
-                VStack(alignment: .leading) {
-                  Text(dashboard.title)
-                  if missing > 0 {
-                    Text(
-                      missing == 1 ? "1 entry unavailable" : "\(missing) entries unavailable"
-                    ).font(.caption).foregroundStyle(.secondary)
-                  } else {
-                    Text(dashboard.panels.count == 1 ? "1 widget" : "\(dashboard.panels.count) widgets")
-                      .font(.caption).foregroundStyle(.secondary)
-                  }
-                }
-              } icon: {
-                Image(systemName: "rectangle.grid.2x2")
+        if !renderer.sources.isEmpty {
+          SourceList(renderer: renderer)
+          if renderer.tree?.entries.isEmpty == true {
+            if let live = renderer.live, !live.hidden, live.status != "disconnected" {
+              ContentUnavailableView {
+                Label("Waiting for data", systemImage: "antenna.radiowaves.left.and.right")
+              } description: {
+                Text("Check the server address and local network access in Settings.")
+              } actions: {
+                Button("Disconnect") { renderer.sourceAction(.disconnect, live) }
               }
-            }
-            .swipeActions(allowsFullSwipe: false) {
-              Button("Delete", role: .destructive) { library.delete(dashboard) }
-              Button("Edit") { editing = dashboard }.tint(.blue)
+            } else {
+              Text(renderer.sources.allSatisfy(\.hidden) ? "All sources hidden" : "No entries").foregroundStyle(
+                .secondary)
             }
           }
+        } else {
+          Section("Sources") { sourceActions() }
         }
       }
-      if !suggested.isEmpty {
-        Section("Suggested") {
-          ForEach(suggested, id: \.title) { dashboard in
-            NavigationLink(value: dashboard) {
+      section(visible.filter(\.shared), title: "Shared")
+      section(visible.filter { !$0.shared }, title: "Dashboards")
+      if let tree = renderer.tree {
+        EntryRows(
+          tree: tree, sections: tree.matching(search), defaults: tree.defaults, search: search, openDashboard: open
+        ) { entry, title in
+          Button {
+            cloud.change("preview", value: entry.widget, entries: [entry.name]) { widget in
+              let pane = DashboardPane(
+                id: "preview", type: entry.widget, widget: widget, entries: [entry.name], right: false, down: false)
+              preview = DashboardRow(
+                id: "preview", scope: nil, title: entry.title, folder: false, depth: 0, panes: [pane])
+              open("preview")
+            }
+          } label: {
+            HStack {
               Label {
-                Text(dashboard.title)
+                title.foregroundStyle(.primary)
               } icon: {
-                Entry.symbol(for: dashboard.panels[0].widget)
+                entry.symbol.foregroundStyle(.tint)
               }
-            }
-          }
-        }
-      }
-      EntryRows(
-        tree: tree, sections: filtered, defaults: tree.defaults, search: search,
-        dashboards: library.saved, edit: { editing = $0 }
-      ) { entry, title in
-        NavigationLink(value: Dashboard(title: entry.title, panels: [Panel(entries: [entry])])) {
-          HStack {
-            Label {
-              title
-            } icon: {
-              entry.symbol
-            }
-            Spacer(minLength: 4)
-            EntryValue(name: entry.name)
-          }
+              Spacer(minLength: 4)
+              EntryValue(name: entry.name)
+            }.contentShape(Rectangle())
+          }.buttonStyle(.plain)
         }
       }
     }
-    .safeAreaInset(edge: .top, spacing: 0) {
-      EntryCursor(renderer: renderer)
-    }
+    .listStyle(.plain).listSectionSpacing(0).environment(\.defaultMinListHeaderHeight, 28).font(.subheadline)
+    .safeAreaInset(edge: .bottom, spacing: 0) { if !renderer.sources.isEmpty { EntryCursor(renderer: renderer) } }
     .searchable(
       text: $search, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always),
       prompt: "Search dashboards and entries"
     )
     .overlay {
-      if !search.isEmpty && filtered.isEmpty && shared.isEmpty && saved.isEmpty && suggested.isEmpty {
+      if !search.isEmpty && visible.isEmpty && renderer.tree?.matching(search).isEmpty != false {
         ContentUnavailableView.search(text: search)
       }
     }
+    .navigationTitle("DogLog Studio").navigationBarTitleDisplayMode(.inline)
+    .allowsHitTesting(!renderer.busy)
   }
 
-  private func suggestions(_ entries: [Entry]) -> [Dashboard] {
-    var result: [Dashboard] = []
-    func add(_ title: String, _ widget: String, _ names: [String]) {
-      let matching = entries.filter { $0.widget == widget && names.contains($0.name) }
-      if !matching.isEmpty { result.append(Dashboard(title: title, panels: [Panel(entries: matching)])) }
-    }
-    add("Battery voltage", "graph", ["/Robot/SystemStats/BatteryVoltage", "/SystemStats/BatteryVoltage"])
-    add("Elevator current", "graph", ["/Robot/Elevator/Left/StatorCurrent", "/Robot/Elevator/Right/StatorCurrent"])
-    add("Field", "field", ["/Robot/Localization/EstimatedPose"])
-    add("Swerve", "swerve", ["/Robot/Swerve/ModuleStates"])
-    add("Console", "console", ["/console", "/messages"])
-    return result
-  }
-}
-
-private final class WidgetChanges: NSObject, WKScriptMessageHandler {
-  let update: (UUID, RenderedWidget) -> Void
-
-  init(_ update: @escaping (UUID, RenderedWidget) -> Void) {
-    self.update = update
-  }
-
-  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-    guard let data = message.body as? [String: Any], let key = data["id"] as? String,
-      let id = UUID(uuidString: key), let payload = data["widget"] as? [String: Any],
-      let json = try? JSONSerialization.data(withJSONObject: payload),
-      let widget = try? JSONDecoder().decode(RenderedWidget.self, from: json)
-    else { return }
-    update(id, widget)
-  }
-}
-
-// A rightward graph scrub or field pan would otherwise start a full-screen back swipe.
-// Keep the separate screen-edge gesture available.
-@available(iOS 26, *)
-private struct WidgetNavigation: UIViewControllerRepresentable {
-  final class Controller: UIViewController {
-    weak var suspended: UIGestureRecognizer?
-
-    override func viewDidAppear(_ animated: Bool) {
-      super.viewDidAppear(animated)
-      if let gesture = navigationController?.interactiveContentPopGestureRecognizer, gesture.isEnabled {
-        suspended = gesture
-        gesture.isEnabled = false
-      }
-    }
-
-    override func viewWillDisappear(_ animated: Bool) {
-      super.viewWillDisappear(animated)
-      restore()
-    }
-
-    func restore() {
-      suspended?.isEnabled = true
-      suspended = nil
-    }
-  }
-
-  func makeUIViewController(context: Context) -> Controller { Controller() }
-  func updateUIViewController(_ controller: Controller, context: Context) {}
-  static func dismantleUIViewController(_ controller: Controller, coordinator: ()) { controller.restore() }
-}
-
-private struct TeamViewer: View {
-  @Environment(Cloud.self) private var cloud
-  let id: String
-  let renderer: Renderer
-  let library: DashboardLibrary
-
-  var body: some View {
-    if let shared = cloud.state?.dashboards.first(where: { $0.id == id }), !shared.panels.isEmpty {
-      Viewer(renderer: renderer, library: library, dashboard: shared.dashboard, shared: true)
-        .id(shared.panels)
-    } else {
-      ContentUnavailableView("Team dashboard unavailable", systemImage: "icloud.slash")
-    }
-  }
-}
-
-private struct Viewer: View {
-  let renderer: Renderer
-  let library: DashboardLibrary
-  @State var dashboard: Dashboard
-  var shared = false
-  private var preferences = Preferences()
-  @State private var selected: UUID?
-  @State private var loaded = false
-  @State private var editing = false
-  @State private var picking = false
-  @State private var error: String?
-
-  private var saved: Bool { library.saved.contains { $0.id == dashboard.id } }
-  private struct Selection: Equatable {
-    let id: UUID
-    let widget: String
-    let entries: [Entry]
-  }
-  private var panel: Panel { dashboard.panels.first { $0.id == selected } ?? dashboard.panels[0] }
-
-  private func updatePanel(_ entries: [Entry], _ widget: String) {
-    guard let index = dashboard.panels.firstIndex(where: { $0.id == panel.id }) else { return }
-    dashboard.panels[index].setEntries(entries, widget: widget)
-    if saved { library.save(dashboard) }
-  }
-
-  @ViewBuilder private var editEntries: some View {
-    let related = panel.widget == "graph" ? renderer.tree?.graphSuggestions(for: panel.entries) ?? [] : []
-    if related.isEmpty {
-      Button("Edit entries", systemImage: "list.bullet.indent") { picking = true }
-    } else {
-      Menu("Add to graph", systemImage: "plus") {
-        Section("Add to graph") {
-          ForEach(related) { entry in
-            Button(entry.title, systemImage: "plus") { updatePanel(panel.entries + [entry], panel.widget) }
-          }
-        }
-        Button("Edit entries…", systemImage: "list.bullet.indent") { picking = true }
-      }
-    }
-  }
-
-  var body: some View {
-    VStack(spacing: 0) {
-      if dashboard.panels.count > 1 {
-        let picker = Picker("Widget", selection: Binding(get: { panel.id }, set: { selected = $0 })) {
-          ForEach(Array(dashboard.panels.enumerated()), id: \.element.id) { index, item in
-            let first = item.entries[0]
-            let repeated = dashboard.panels.count { $0.widget == item.widget } > 1
-            Text(repeated ? "\(index + 1) · \(first.title)" : item.widget.capitalized).tag(item.id)
-          }
-        }
-        if dashboard.panels.count <= 3 {
-          picker.pickerStyle(.segmented).padding(.horizontal).padding(.bottom, 8)
-        } else {
-          picker.pickerStyle(.menu)
-        }
-      }
-      if let error = error ?? renderer.error {
-        ContentUnavailableView(
-          "Couldn’t show widget", systemImage: "exclamationmark.triangle", description: Text(error))
-      } else if !panel.entries.contains(where: { renderer.tree?.accepts($0, widget: panel.widget) == true }) {
-        ContentUnavailableView(
-          "Entries unavailable", systemImage: "tray",
-          description: Text("Choose another log or edit this dashboard to select different entries."))
-      } else {
-        Canvas(renderer: renderer).opacity(loaded ? 1 : 0)
-          .background {
-            if #available(iOS 26, *), panel.widget == "graph" || panel.widget == "field" {
-              WidgetNavigation()
-            }
-          }
-          .overlay { if !loaded { ProgressView() } }
-      }
-      if loaded { PlaybackControls(renderer: renderer) }
-    }
-    .navigationTitle(dashboard.title)
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbarVisibility(.hidden, for: .tabBar)
-    .toolbar {
-      ToolbarItem(placement: .principal) {
-        ViewerTitle(title: dashboard.title, sources: renderer.sources.filter { !$0.hidden })
-      }
-      if panel.widget == "graph" && loaded {
-        ToolbarItem(placement: .topBarLeading) { GraphWindow(playback: renderer.playback) }
-      }
-      ToolbarItemGroup(placement: .topBarTrailing) {
-        if !shared { editEntries }
-        Button(
-          shared ? "Save a local copy" : saved ? "Edit dashboard" : "Save dashboard",
-          systemImage: saved ? "pencil" : "bookmark"
-        ) {
-          editing = true
-        }
-      }
-    }
-    .sheet(isPresented: $picking) {
-      if let tree = renderer.tree {
-        NavigationStack {
-          EntryPicker(tree: tree, selected: panel.entries, widget: panel.widget, apply: updatePanel)
-            .toolbar {
-              ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { picking = false }
+  @ViewBuilder private func section(_ items: [DashboardRow], title: String) -> some View {
+    if !items.isEmpty {
+      Section(title) {
+        ForEach(items) { row in
+          DashboardMenu(
+            row: row, open: open, collapsed: collapsed.contains(row.id),
+            activate: {
+              if row.folder {
+                if !collapsed.insert(row.id).inserted { collapsed.remove(row.id) }
+              } else {
+                open(row.id)
               }
             }
-        }
-        .environment(renderer)
-        .environment(renderer.values)
-      }
-    }
-    .sheet(isPresented: $editing) {
-      if let tree = renderer.tree {
-        DashboardEditor(dashboard: dashboard, tree: tree, isNew: !saved) { updated in
-          library.save(updated)
-          dashboard = updated
-        }
-        .environment(renderer)
-        .environment(renderer.values)
-      }
-    }
-    .onAppear {
-      let handler = WidgetChanges { id, widget in
-        guard let index = dashboard.panels.firstIndex(where: { $0.id == id }) else { return }
-        dashboard.panels[index].update(from: widget)
-        if saved { library.save(dashboard) }
-      }
-      renderer.view.configuration.userContentController.add(handler, name: "widgetOptions")
-    }
-    .onDisappear {
-      renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "widgetOptions")
-    }
-    .task(id: Selection(id: panel.id, widget: panel.widget, entries: panel.entries)) {
-      error = nil
-      do {
-        var display = panel
-        display.entries.removeAll { renderer.tree?.accepts($0, widget: panel.widget) != true }
-        guard !display.entries.isEmpty else { return }
-        try await renderer.show(display, options: preferences.options)
-        loaded = true
-      } catch {
-        if !Task.isCancelled {
-          self.error =
-            (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
+          ).padding(.leading, search.isEmpty ? CGFloat(min(7, row.depth) * 16) : 0)
         }
       }
     }
+  }
+}
+
+private let folderColors: [Color] = [.blue, .orange, .green, .red, .purple, .brown, .pink, .gray, .yellow, .cyan]
+private func folderColor(_ index: Int?) -> Color {
+  guard let index, folderColors.indices.contains(index) else { return .accentColor }
+  return folderColors[index]
+}
+
+struct DashboardMenu: View {
+  @Environment(Cloud.self) private var cloud
+  let row: DashboardRow
+  let open: (String) -> Void
+  var edit: (() -> Void)? = nil
+  @State private var rename = false
+  @State private var name = ""
+  @State private var confirm = false
+  @State private var sharing = false
+  @State private var team = ""
+  @State private var showCloud = false
+  private var rows: [DashboardRow] { (cloud.state?.dashboards ?? []).filter { $0.scope == row.scope } }
+
+  @Environment(Renderer.self) private var renderer
+  private var missing: Int {
+    guard let tree = renderer.tree else { return 0 }
+    let computed = Set((row.computed ?? []).map(\.name))
+    return Set(
+      (row.panes ?? []).flatMap { panel in
+        panel.entries.filter {
+          !computed.contains($0) && !tree.accepts(Entry(name: $0, widget: panel.type ?? ""), widget: panel.type ?? "")
+        }
+      }
+    ).count
+  }
+  var collapsed = false
+  var activate: (() -> Void)?
+  @ViewBuilder private var actions: some View {
+    if let edit { Button("Edit dashboard", systemImage: "rectangle.split.2x1", action: edit) }
+    if !row.folder || row.hasDashboards == true {
+      Button(
+        row.locked == true ? "Unlock dashboard" : "Lock dashboard",
+        systemImage: row.locked == true ? "lock.open" : "lock"
+      ) {
+        cloud.change("lock", row, value: row.locked == true ? "false" : "true")
+      }
+    }
+    if !row.folder {
+      Button("Duplicate", systemImage: "plus.square.on.square") { cloud.change("duplicate", row, open: open) }
+    }
+    if row.shared {
+      if !row.folder, row.scope?.hasPrefix("cloud:") == true,
+        let url = URL(string: "https://doglog.studio/shared/" + row.id)
+      {
+        ShareLink(item: url) { Label("Share link", systemImage: "square.and.arrow.up") }
+      }
+      Button("Stop sharing", systemImage: "person.crop.circle.badge.minus", role: .destructive) { sharing = true }
+    } else if let id = cloud.state?.shareScope {
+      Button(id.hasPrefix("robot:") ? "Share on robot" : "Share with team", systemImage: "person.2") {
+        team = id
+        sharing = true
+      }
+    } else {
+      Button("Share with team", systemImage: "person.2") { showCloud = true }
+    }
+    if row.folder {
+      Menu("Folder color", systemImage: "paintpalette") {
+        Button("Default") { cloud.change("color", row) }
+        ForEach(folderColors.indices, id: \.self) { index in
+          Button {
+            cloud.change("color", row, extra: ["color": index])
+          } label: {
+            Label("Color \(index+1)", systemImage: "circle.fill").tint(folderColors[index])
+          }
+        }
+      }
+    }
+    if row.folder || row.locked != true {
+      Button("Rename", systemImage: "pencil") {
+        name = row.folder ? row.title : row.name ?? ""
+        rename = true
+      }
+    }
+    Menu("Move", systemImage: "folder") {
+      Button("Top level") { cloud.change("move", row) }
+      ForEach(rows.filter { $0.folder && $0.id != row.id }) { folder in
+        Button(folder.title) { cloud.change("move", row, extra: ["parent": folder.id]) }
+      }
+      let siblings = rows.filter { $0.parent == row.parent }
+      if let index = siblings.firstIndex(where: { $0.id == row.id }) {
+        Divider()
+        if index > 0 {
+          Button("Move up", systemImage: "arrow.up") { move(after: index > 1 ? siblings[index - 2].id : nil) }
+        }
+        if index + 1 < siblings.count {
+          Button("Move down", systemImage: "arrow.down") { move(after: siblings[index + 1].id) }
+        }
+      }
+    }
+    Button(row.folder ? "Close folder" : "Close dashboard", systemImage: "xmark", role: .destructive) {
+      confirm = true
+    }
+
+  }
+  var body: some View {
+    HStack {
+      if let activate {
+        Button {
+          activate()
+        } label: {
+          HStack {
+            Label {
+              VStack(alignment: .leading) {
+                Text(row.title).lineLimit(1)
+                let count = missing
+                if count > 0 {
+                  Text(count == 1 ? "1 missing entry" : "\(count) missing entries").font(.caption).foregroundStyle(
+                    .secondary)
+                }
+              }
+            } icon: {
+              if row.folder {
+                Image(systemName: collapsed ? "folder" : "folder.fill").foregroundStyle(
+                  folderColor(row.color))
+              } else {
+                Image(systemName: row.locked == true ? "lock" : "rectangle.grid.2x2").foregroundStyle(.tint)
+              }
+            }
+            Spacer()
+          }.contentShape(Rectangle())
+        }.buttonStyle(.plain)
+          .contextMenu { actions }
+      }
+      Menu {
+        actions
+      } label: {
+        Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+      }.accessibilityLabel("Actions for \(row.title)")
+    }
+    .sheet(isPresented: $showCloud) {
+      NavigationStack {
+        CloudPage().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showCloud = false } } }
+      }
+    }
+    .alert("Rename", isPresented: $rename) {
+      TextField("Name", text: $name)
+      Button("Save") { cloud.change("rename", row, value: name) }.disabled(row.folder && name.isEmpty)
+      Button("Cancel", role: .cancel) {}
+    }
+    .confirmationDialog("Close \(row.title)?", isPresented: $confirm, titleVisibility: .visible) {
+      Button("Close", role: .destructive) { cloud.change("close", row) }
+    } message: {
+      if row.folder { Text("This closes all dashboards in the folder.") }
+      if row.shared { Text("This removes it for everyone with access.") }
+    }
+    .confirmationDialog(
+      row.shared
+        ? "Stop sharing \(row.title)?"
+        : "Share \(row.title) with \(team.hasPrefix("robot:") ? "everyone on the robot" : cloud.state?.team ?? "your team")?",
+      isPresented: $sharing, titleVisibility: .visible
+    ) {
+      if row.shared {
+        Button("Stop sharing", role: .destructive) { cloud.change("unshare", row, open: open) }
+      } else {
+        Button("Share") { cloud.change("share", row, extra: ["target": team]) }
+      }
+    } message: {
+      Text(
+        row.shared
+          ? "This removes the shared item for everyone and keeps a local copy."
+          : "Everyone with access will see all contents, including notes. Changes sync automatically.")
+    }
+  }
+
+  private func move(after: String?) {
+    var data: [String: Any] = [:]
+    data["parent"] = row.parent
+    data["after"] = after
+    cloud.change("move", row, extra: data)
   }
 }

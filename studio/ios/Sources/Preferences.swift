@@ -18,7 +18,7 @@ struct Preferences: DynamicProperty {
 
   var options: [String: Any] {
     [
-      "theme": theme, "themePreset": "neutral", "visualizationPalette": visualizationPalette,
+      "theme": theme, "visualizationPalette": visualizationPalette,
       "timelineAlerts": timelineAlerts, "timelineShifts": timelineShifts, "timelineCompress": timelineCompress,
     ]
   }

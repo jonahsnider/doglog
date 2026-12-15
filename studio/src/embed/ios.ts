@@ -1,5 +1,5 @@
+import { viewerControls } from './ios-viewer';
 import { acceptsEntry } from '@doglog/dashboards/widgets/widget-definition';
-import type { EmbedWidget } from '@team581/doglog-studio-embed';
 import { maxWidgetEntries } from '@doglog/dashboards/widgets/bindings';
 import { getLiveRecording } from '@/data/recording';
 import { restoreLive } from '@/data/restore-live';
@@ -7,6 +7,7 @@ import { readLiveRecording } from '@/data/export-live';
 import { encodeBase64, installSocket, socketEvents } from './ios-socket';
 import { getRobotHost } from '@/robot-target';
 import { connectToHost, disconnect, startLiveSession } from '@/data/source';
+import { ComputedEntry } from '@/data/computed-entry';
 import { FieldEntry } from '@/data/field-entry';
 import { type Entry, getVisibleEntries, flushData } from '@/data/data-store';
 import { formatRowValue, formatValueForCopy } from '@/data/format-value';
@@ -17,16 +18,13 @@ import { colorPreview, formatStructPreview } from '@/entries/struct-preview';
 import { getCursorTime, seek } from '@/timeline/timeline';
 import { playbackControls } from './ios-playback';
 import { defaultWidgetTypeId, widgetTypes } from '@/widgets/registry';
-import { subscribeDashboards } from '@/dashboards/dashboards';
-import { changedDashboards, embedDashboardSchema } from './dashboards';
 import { embedOptionsSchema, type EmbedOptions } from './options';
-import type * as z from 'zod';
 
 type Commands = {
 	options_update: (options: EmbedOptions) => unknown;
 	source_create: (source: { id: string; name: string; data: ArrayBuffer }) => unknown;
 	source_delete: (source: { id: string }) => unknown;
-	dashboards_set: (input: { dashboards: z.output<typeof embedDashboardSchema>[] }) => unknown;
+	dashboard_show: (input: { id: string }) => unknown;
 };
 
 /** Sources already have their sample timestamps shifted to the shared clock. Use the top source with this path. */
@@ -92,7 +90,7 @@ function entryDetails(path: string) {
 	};
 }
 
-function entryMetadata() {
+function entryMetadata(computed = false) {
 	const entries = new Map<string, Entry>();
 	for (const { map } of getVisibleEntries()) {
 		for (const [name, entry] of map) {
@@ -106,6 +104,7 @@ function entryMetadata() {
 		.filter(
 			(entry) =>
 				entry.kind !== 'unsupported' &&
+				(computed || !(entry instanceof ComputedEntry && entry.defined)) &&
 				(sourceState.liveData?.entries.get(entry.name) === entry ||
 					(entry instanceof FieldEntry ? entry.root : entry).samples.length > 0),
 		)
@@ -160,10 +159,11 @@ export function startRenderer(commands: Commands) {
 
 	installSocket();
 	let exporting: Blob | undefined;
-	let stopWatching: (() => void) | undefined;
+
 	Object.assign(window, {
 		studio: {
 			...playbackControls(),
+			pickerEntries: () => entryMetadata(true),
 			socketEvents,
 			async restore(options: unknown) {
 				updateOptions(options);
@@ -272,18 +272,8 @@ export function startRenderer(commands: Commands) {
 				}
 				return snapshot();
 			},
-			async show(layout: unknown, options: unknown, saveWidget: (widget: EmbedWidget) => void) {
-				stopWatching?.();
-				updateOptions(options);
-				const dashboard = embedDashboardSchema.parse({ id: 'viewer', layout });
-				await commands.dashboards_set({ dashboards: [dashboard] });
-				stopWatching = subscribeDashboards(() => {
-					const current = changedDashboards()?.[0]?.layout;
-					if (current?.kind === 'pane' && current.widget) {
-						saveWidget(current.widget);
-					}
-				});
-			},
+
+			...viewerControls(commands.dashboard_show, updateOptions),
 		},
 	});
 	dispatchEvent(new Event('studio-ready'));

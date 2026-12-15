@@ -10,12 +10,10 @@ edition = "2024"
 rust-version = "1.90"
 
 [workspace]
-members = ["native-ui", "robot-sftp"]
+members = ["robot-sftp"]
 
 [lib]
 name = "doglog_studio_lib"
-# iOS links the static library into its Xcode project
-crate-type = ["staticlib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2.7.4", features = [] }
@@ -69,24 +67,6 @@ tauri-plugin-updater = "2.14"
 tauri-plugin-window-state = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 
-[target.'cfg(target_os = "ios")'.dependencies]
-tauri-plugin-native-ui = { path = "native-ui" }
-# Reqwest finds no root certificates on iOS through the OS's certificate files, so it bundles Mozilla's
-tauri-plugin-http = { version = "2.9", default-features = false, features = [
-	"charset",
-	"http2",
-	"rustls-tls-webpki-roots",
-] }
-objc2-foundation = { version = "0.3", default-features = false, features = [
-	"std",
-	"NSArray",
-	"NSData",
-	"NSError",
-	"NSString",
-	"NSURL",
-] }
-objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIResponder", "UIView", "UIWindow"] }
-
 # Unoptimized, decompressing a large `.wpilogxz` log takes a few times longer
 [profile.dev.package.liblzma-sys]
 opt-level = 3
@@ -103,7 +83,7 @@ strip = true
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
 image = { version = "0.25", default-features = false, features = ["png"] }
 
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+[target.'cfg(target_os = "macos")'.dependencies]
 # Passkeys in the OS's sheet, see `cloud_sign_in_apple.rs`
 dispatch2 = "0.3"
 objc2 = "0.6"
@@ -138,7 +118,6 @@ objc2-authentication-services = { version = "0.3", default-features = false, fea
 	"ASPublicKeyCredential",
 ] }
 
-[target.'cfg(target_os = "macos")'.dependencies]
 anyhow = "1"
 gip-pad = "0.4"
 nusb = "0.2.9"

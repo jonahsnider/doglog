@@ -57,8 +57,6 @@ async function signInInBrowser(start: (key: string) => Promise<URL>): Promise<un
 	// Every window gets the link, only the one that started the sign-in can open it
 	const unlisten = await listen<string>('sign-in-link', ({ payload }) => void enterCode(codeFromLink(payload)));
 	const current = { cancel: () => settle?.(undefined), enterCode };
-	// iOS's sign-in sheet was closed without signing in, see `cloud_sign_in.rs`
-	const unlistenCanceled = await listen('sign-in-canceled', current.cancel);
 	pending = current;
 	browserSignInStore.set(true);
 	try {
@@ -66,7 +64,6 @@ async function signInInBrowser(start: (key: string) => Promise<URL>): Promise<un
 		return await result;
 	} finally {
 		unlisten();
-		unlistenCanceled();
 		if (pending === current) {
 			pending = undefined;
 			browserSignInStore.set(false);

@@ -33,15 +33,7 @@ Keep feature behavior and functionality in `openspec/specs`.
   - Phone top bar has page navigation, similar to a dashboard's pane tabs
     - Bottom bar has only its controls in one row, like a native media player
     - Controls that are rarely used are put behind a menu to free up space for more important ones
-  - The iOS app in `ios/` uses native lists, search, navigation, sheets, and playback controls. Show one widget at a time and keep its renderer inside the canvas. Use swipe actions and context menus for organizing entry paths.
-  - For the web-based iOS layout (see `src/ios/`)
-    - iOS draws the tab bar, menus, share sheet, and main Settings form. Keep settings state and validation in Studio. Open the shared editors from the form as separate pages.
-    - Pages run under the tab bar like other iOS apps; scrolling areas and toasts pad their ends with `--ios-tab-bar-inset` instead, which is only set while it shows
-    - Use standard Astryx controls for anything iOS doesn't draw. Don't restyle them to imitate native controls.
-    - `AppContextMenu` and `AppActionMenu` already show iOS menus there, so keep menus in `MenuEntry` lists rather than building `DropdownMenu`s by hand
-    - Scope iOS-only CSS under `[data-ios-app]` or an element only the iOS app renders, since the website loads the same stylesheets
-    - The iOS app draws text with SF Pro and SF Mono through the theme's font tokens, so set fonts with `--font-family-body`, `--font-family-heading`, or `--font-family-code` rather than naming a font
-    - iOS builds draw every Lucide icon as an SF Symbol, so pick one for each new Lucide icon in `scripts/sf-symbols.ts` or the iOS build stops. Native tab bars use a symbol's `.fill` variant.
+  - The iOS app in `ios/` uses native lists, search, navigation, sheets, and playback controls. Use Studio's light and dark accents on system surfaces. Keep sources, dashboards and entries in one list with the timeline below it. Show one widget at a time and keep its renderer inside the canvas. Center a floating capsule of pane icons below playback with a separate Add pane button. Support header swipes and a temporary corner minimap. Keep pane organization in Edit dashboard and leave resizing to the docked layout. Use the same dashboard actions for a long press and the row menu. Use swipe actions and context menus for organizing entry paths.
 - Text isn't selectable by default, set `userSelect: 'text'` on content people copy, like console messages and table values
 - Use `text-wrap: balance` for short empty-state descriptions instead of hard line breaks. Leave confirmation dialogs on default wrapping.
 - Fade the end of overflowing sidebar labels, entry names, and pane titles, leaving the start readable even when space is tight
