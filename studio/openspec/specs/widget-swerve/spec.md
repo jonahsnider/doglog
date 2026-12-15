@@ -56,6 +56,12 @@ The swerve widget SHALL draw a chassis shaped like its [Robot's](#requirement-sw
 - **AND** no heading entry
 - **THEN** the chassis is taller than it is wide, with the robot's front pointing up
 
+#### Scenario: Stable scale during playback
+
+- **GIVEN** a swerve widget with module velocities and a heading
+- **WHEN** the robot turns and changes speed during playback
+- **THEN** the drawing scale stays fixed and the labels and full-length arrows fit at every heading
+
 #### Scenario: Wrong module count
 
 - **GIVEN** the widget is bound to a `SwerveModuleState[]` entry with 3 elements
@@ -201,6 +207,16 @@ While the log plays, the swerve widget SHALL draw `Rotation2d`, `Pose2d`, and `P
 - **GIVEN** a module turns 180° and reverses its speed between two samples 20 ms apart
 - **WHEN** the log plays between them
 - **THEN** the module's wheel stays at its first angle until the second sample, without spinning through the angles between
+
+### Requirement: Long legends
+
+When the wrapped legend would take more than 30% of the widget height, Swerve SHALL show the entry count and offer the same preview and pin controls as Graph. The collapsed entry count SHALL overlay the top-left corner when there is room beside the centered drawing. The expanded legend MUST scroll over the drawing and keep role pickers and entry controls usable.
+
+#### Scenario: Remove entries from a crowded legend
+
+- **GIVEN** a short Swerve pane with a collapsed legend
+- **WHEN** the user opens the legend and removes enough entries for the remaining rows to fit
+- **THEN** the remaining rows appear inline above the drawing
 
 ### Requirement: Colors and legend
 

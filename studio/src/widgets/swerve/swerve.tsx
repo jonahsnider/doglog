@@ -3,7 +3,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import CompassIcon from 'lucide-react/icons/compass';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import type { Value } from '@/data/samples';
 import { type Entry, useDataVersion } from '@/data/data-store';
 import { entryValueAt } from '@/data/interpolate';
@@ -17,21 +17,37 @@ import { readPose } from '@/widgets/field/data';
 import { fieldXAxisAngle } from '@/widgets/field/options';
 import { historyMax, maxBoundSpeed, type Module, readModules } from '@/widgets/swerve/data';
 import { isSpeeds, swerveRole } from '@doglog/dashboards/widgets/swerve/roles';
-import { chassisHalf, move, type Point, strokeWidth } from '@/widgets/swerve/geometry';
+import {
+	arcRadius,
+	chassisHalf,
+	drawingRadius,
+	wheelCenters,
+	scaledArrowLength,
+	positionLine,
+	move,
+	type Point,
+	strokeWidth,
+} from '@/widgets/swerve/geometry';
 import { Arrow, ChassisSpeeds, Line, ModuleLabel, Wheel } from '@/widgets/swerve/shapes';
 import type { WidgetProps } from '@/widgets/widget-type';
 import type { PaneNode } from '@doglog/dashboards/panes/layout';
 import { Legend, type LegendItem } from '@/widgets/legend/legend';
-import { LegendScrollArea } from '@/widgets/legend/legend-scroll-area';
+import { CollapsibleLegend } from '@/widgets/legend/collapsible-legend';
 import { bindingColor } from '@/widgets/series-color';
 import { WidgetNoData } from '@/widgets/no-data';
 
 const styles = stylex.create({
 	swerve: {
+		position: 'relative',
 		display: 'flex',
 		height: '100%',
 		flexDirection: 'column',
-		paddingBottom: spacingVars['--spacing-2'],
+		containerType: 'size',
+	},
+	// Reclaim the count button's row as soon as the centered drawing leaves space for it on the left.
+	toggle: {
+		zIndex: 1,
+		marginBottom: 'clamp(-1.75rem, 6rem + 50cqh - 50cqw, 0px)',
 	},
 	legend: {
 		padding: spacingVars['--spacing-2'],
@@ -47,23 +63,6 @@ const styles = stylex.create({
 	},
 });
 
-// The chassis's longer side is 1 unit; leave room for arrows when it rotates.
-/** How far modules sit inside the chassis's corners, like a real robot's */
-const moduleInset = 0.14;
-/** Arrow length at zero speed, so stopped modules still show a full-shape arrow past the wheel */
-const baseArrow = 0.2;
-/** Arrow length at the fastest speed in the bound entries' history */
-const fullArrow = 0.55;
-const positionLine = 0.25;
-const viewHalf = 1.1;
-
-/** Front-left, front-right, back-left, back-right, matching WPILib's usual module order */
-const moduleCorners: readonly Point[] = [
-	[1, 1],
-	[1, -1],
-	[-1, 1],
-	[-1, -1],
-];
 const moduleLabels = ['FL', 'FR', 'BL', 'BR'];
 const headingIcon = <Icon icon={CompassIcon} size="sm" color="secondary" xstyle={iconStyles.inline} />;
 
@@ -112,11 +111,6 @@ function ModuleLayer({
 	);
 }
 
-/** Arrow length for a speed, growing linearly from the base length so every speed difference is visible */
-function scaledArrowLength(speed: number, maxSpeed: number): number {
-	return baseArrow + (maxSpeed > 0 ? (Math.abs(speed) / maxSpeed) * (fullArrow - baseArrow) : 0);
-}
-
 /** Robot heading in radians, 0 when there's no heading value */
 function headingRadians(value: Value | undefined, entry: Entry | undefined): number {
 	if (value === undefined || entry === undefined) {
@@ -145,15 +139,13 @@ function drivetrainRotation(
 }
 
 export function Swerve({ bindings, layout, options }: WidgetProps) {
+	const widgetRef = useRef<HTMLDivElement>(null!);
 	const time = useCursorTime();
 	const playing = usePlaying();
 	const mobile = useMobileLayout();
 	const swipe = usePaneSidebarSwipe();
 	const chassis = chassisHalf(useRobotDimensions(options['robot']!));
-	const modulePositions = moduleCorners.map(([x, y]): Point => [
-		x * (chassis[0] - moduleInset),
-		y * (chassis[1] - moduleInset),
-	]);
+	const modulePositions = wheelCenters(chassis);
 
 	// Headings, module states, and speeds move between samples while the log plays, except number headings, since a
 	// heading in degrees could wrap around from 359 to 0
@@ -164,6 +156,13 @@ export function Swerve({ bindings, layout, options }: WidgetProps) {
 	const headingEntry = headingBinding?.entry;
 	const heading = headingRadians(valueOf(headingEntry), headingEntry);
 	const rotation = drivetrainRotation(heading, headingEntry, layout, mobile);
+	const viewHalf = drawingRadius(
+		chassis,
+		modulePositions[0]!,
+		headingBinding !== undefined,
+		bindings.some((binding) => !binding.hidden && swerveRole(binding) === 'states'),
+		bindings.filter((binding) => !binding.hidden && isSpeeds(swerveRole(binding))).length,
+	);
 
 	const maxSpeed = maxBoundSpeed(bindings, useDataVersion());
 	const arrowLength = (speed: number) => scaledArrowLength(speed, maxSpeed);
@@ -212,7 +211,7 @@ export function Swerve({ bindings, layout, options }: WidgetProps) {
 					maxOmega={historyMax(entry, role).omega}
 					arrowLength={arrowLength}
 					// Separate the arcs of multiple chassis speeds entries
-					arcRadius={0.2 + speedsIndex * 0.06}
+					arcRadius={arcRadius(speedsIndex)}
 					color={color}
 				/>,
 			);
@@ -254,10 +253,15 @@ export function Swerve({ bindings, layout, options }: WidgetProps) {
 	}
 
 	return (
-		<div {...stylex.props(styles.swerve)}>
-			<LegendScrollArea contentStyle={styles.legend}>
+		<div ref={widgetRef} {...stylex.props(styles.swerve)}>
+			<CollapsibleLegend
+				widgetRef={widgetRef}
+				count={legend.length}
+				toggleStyle={styles.toggle}
+				contentStyle={styles.legend}
+			>
 				<Legend items={legend} />
-			</LegendScrollArea>
+			</CollapsibleLegend>
 			<svg
 				{...swipe}
 				{...stylex.props(styles.drawing)}

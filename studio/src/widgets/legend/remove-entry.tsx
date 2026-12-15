@@ -6,12 +6,12 @@ import { use } from 'react';
 import { bindingLabel } from '@doglog/dashboards/widgets/bindings';
 import { WidgetBindingsContext } from '@/entries/drag';
 import type { WidgetBinding } from '@/widgets/widget-type';
-import { legendEntryMarker } from '../legend/markers.stylex';
+import { legendEntryMarker } from './markers.stylex';
 
 // Only observe the entry while its button is visible. The initial resize notification runs before paint.
 function positionRemoveButton(button: HTMLButtonElement | null) {
 	const entry = button?.closest('li');
-	const viewport = entry?.closest('[data-scroll-fade]');
+	const viewport = entry?.closest('td, [data-scroll-fade]') ?? entry?.parentElement;
 	if (!button || !entry || !viewport) {
 		return undefined;
 	}
@@ -60,10 +60,9 @@ const styles = stylex.create({
 		padding: 0,
 		flexShrink: 0,
 		color: { default: colorVars['--color-text-secondary'], ':hover': colorVars['--color-text-primary'] },
-		marginInlineStart: -6,
 	},
-	band: { height: 16 },
-	inline: { marginInlineEnd: -6 },
+	band: { height: 16, marginInlineStart: -6 },
+	compact: { marginInlineStart: -6, marginInlineEnd: -6 },
 	// Keep the button out of the flex layout. Slide it past the name when the row has room.
 	overlay: {
 		position: 'relative',
@@ -93,14 +92,20 @@ const styles = stylex.create({
 	},
 });
 
-export function RemoveEntry({ binding, band = false }: { binding: WidgetBinding; band?: boolean }) {
+export function RemoveEntry({
+	binding,
+	layout,
+}: {
+	binding: WidgetBinding;
+	layout: 'band' | 'inline' | 'compact' | 'overlay';
+}) {
 	const widget = use(WidgetBindingsContext);
 	if (!widget || widget.locked || import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1') {
 		return null;
 	}
 	return (
 		<IconButton
-			ref={band || widget.editing ? undefined : positionRemoveButton}
+			ref={layout === 'overlay' && !widget.editing ? positionRemoveButton : undefined}
 			className="capture-hidden"
 			variant="ghost"
 			size="sm"
@@ -108,7 +113,9 @@ export function RemoveEntry({ binding, band = false }: { binding: WidgetBinding;
 			label={`Remove ${bindingLabel(binding)}`}
 			xstyle={[
 				styles.button,
-				band ? styles.band : widget.editing ? styles.inline : styles.overlay,
+				layout === 'band' && styles.band,
+				layout === 'compact' && styles.compact,
+				layout === 'overlay' && (widget.editing ? styles.compact : styles.overlay),
 				!widget.editing && styles.reveal,
 			]}
 			onMouseDown={(event) => event.preventDefault()}

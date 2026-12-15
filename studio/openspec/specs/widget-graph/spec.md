@@ -155,7 +155,7 @@ Hovering a shown entry in the legend with a mouse SHALL fade the other plotted l
 
 ### Requirement: Remove a graph entry
 
-On an editable graph, hovering a legend entry or band label SHALL reveal a remove button without moving other entries or wrapping the legend. The button SHALL appear after the name, covering the end only when it would overlap the next entry or extend past the graph edge. It MUST also appear when it receives keyboard focus. While editing the graph's entries, all remove buttons SHALL stay visible. Locked dashboards MUST omit these buttons.
+Each axis legend SHALL use the shared legend remove buttons. Band labels SHALL offer the same removal behavior, keeping the button within the label.
 
 #### Scenario: Remove a single line
 

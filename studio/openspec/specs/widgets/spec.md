@@ -70,6 +70,16 @@ The pane context menu SHALL put commands for the widget as a whole next to **Cha
 - **WHEN** the user right-clicks it
 - **THEN** **Reset view** is directly below **Change widget**, without a separator between them
 
+### Requirement: Remove a legend entry
+
+Hovering a legend entry or focusing its remove button SHALL reveal the button without moving other entries or wrapping the legend. In a horizontal legend the button SHALL appear after the name, covering the end only when space is limited. Vertical rows and rows with pickers, units or notes MUST reserve space for the button clear of other controls. While editing entries, all remove buttons SHALL stay visible. Locked dashboards MUST omit these buttons.
+
+#### Scenario: Remove a field entry
+
+- **GIVEN** a field showing the same pose as a robot and a ghost
+- **WHEN** the user clicks the remove button on the ghost row
+- **THEN** the robot remains and the ghost disappears
+
 ### Requirement: Edit entries from the context menu
 
 A widget's context menu SHALL offer Edit entries and to remove a bound entry. Right-clicking the part of a widget that shows an entry, such as a table column header, MUST offer to remove that entry directly; elsewhere, bound entries MUST be listed as checkboxes in an "Entries" submenu, with their role when it's shown in the legend. Middle-clicking the part of a widget that shows an entry SHALL remove it, and only that binding of an entry bound more than once.
@@ -442,7 +452,7 @@ A legend row's name SHALL give up its room before the row's notes and robot pick
 
 ### Requirement: Scrollable legends
 
-Graph legends SHALL collapse as described in widget-graph. Histogram and swerve legends SHALL scroll once they reach about a third of the widget height. Wide histogram summaries MUST scroll horizontally.
+Graph and Swerve legends SHALL collapse and preview as described in widget-graph. Histogram summaries SHALL scroll once they reach about a third of the widget height. Wide histogram summaries MUST scroll horizontally.
 
 Overflowing legends MUST support keyboard scrolling and leave swatch buttons fully visible. They SHALL use the same scroll fade as the sidebar (see app-shell), leaving the background and native scrollbar intact.
 

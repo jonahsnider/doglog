@@ -8,16 +8,25 @@ import { LegendMenu } from '@/widgets/legend/legend-menu';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 const styles = stylex.create({
-	label: { display: 'grid', flexShrink: 0, color: colorVars['--color-text-secondary'] },
+	label: {
+		display: 'grid',
+		gridTemplateColumns: 'minmax(0, 1fr)',
+		maxWidth: '50%',
+		flexShrink: 0,
+		color: colorVars['--color-text-secondary'],
+	},
 	// Each role's width, never shown
 	sizer: {
 		visibility: 'hidden',
+		whiteSpace: 'nowrap',
+		overflow: 'hidden',
 		gridArea: '1 / 1',
 		display: 'flex',
 		alignItems: 'center',
 		gap: spacingVars['--spacing-0-5'],
 	},
-	current: { gridArea: '1 / 1', display: 'flex', justifySelf: 'end' },
+	text: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+	current: { maxWidth: '100%', gridArea: '1 / 1', display: 'grid', justifySelf: 'end' },
 });
 
 const chevron = <Icon icon={ChevronDownIcon} size="sm" xstyle={iconStyles.inline} />;
@@ -34,7 +43,11 @@ export function RoleLabel({ binding, onPick }: { binding: WidgetBinding; onPick:
 					</span>
 				))}
 			<span {...stylex.props(styles.current)}>
-				{binding.roles.length > 1 ? <RolePicker binding={binding} onPick={onPick} /> : binding.roleLabel}
+				{binding.roles.length > 1 ? (
+					<RolePicker binding={binding} onPick={onPick} />
+				) : (
+					<span {...stylex.props(styles.text)}>{binding.roleLabel}</span>
+				)}
 			</span>
 		</span>
 	);
@@ -46,7 +59,7 @@ function RolePicker({ binding, onPick }: { binding: WidgetBinding; onPick: (role
 			label={`Draw ${binding.name} as`}
 			trigger={
 				<>
-					{binding.roleLabel}
+					<span {...stylex.props(styles.text)}>{binding.roleLabel}</span>
 					{chevron}
 				</>
 			}

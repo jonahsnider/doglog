@@ -3,7 +3,7 @@ import { colorVars, typographyVars } from '@astryxdesign/core/theme/tokens.style
 import * as stylex from '@stylexjs/stylex';
 import type { Value } from '@/data/samples';
 import { numberField } from '@/data/struct-fields';
-import { headSize, move, type Point, strokeWidth, toSvg } from '@/widgets/swerve/geometry';
+import { headSize, labelOffset, move, type Point, strokeWidth, toSvg } from '@/widgets/swerve/geometry';
 
 const styles = stylex.create({
 	label: {
@@ -84,7 +84,7 @@ export function ModuleLabel({
 	rotation: number;
 }) {
 	// Just outside the chassis corner nearest the module
-	const [labelX, labelY] = toSvg([Math.sign(x) * (halfLength + 0.08), Math.sign(y) * (halfWidth + 0.08)]);
+	const [labelX, labelY] = toSvg([Math.sign(x) * (halfLength + labelOffset), Math.sign(y) * (halfWidth + labelOffset)]);
 	return (
 		<text
 			x={labelX}

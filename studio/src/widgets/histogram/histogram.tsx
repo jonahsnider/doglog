@@ -54,13 +54,13 @@ const styles = stylex.create({
 		textAlign: 'start',
 	},
 	cell: {
-		paddingInlineStart: spacingVars['--spacing-4'],
+		paddingInlineStart: spacingVars['--spacing-3'],
 		textAlign: 'end',
 	},
 	entry: {
 		width: '100%',
 		maxWidth: 0,
-		minWidth: '6rem',
+		minWidth: '8.5rem',
 		paddingBlock: spacingVars['--spacing-0-5'],
 	},
 	metric: {

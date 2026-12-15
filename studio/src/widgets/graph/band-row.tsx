@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { schedulerType } from '@doglog/dashboards/widgets/graph/roles';
 import { subscribeData, type Entry } from '@/data/data-store';
 import { schedulerLanes } from './command-bands';
-import { RemoveEntry } from './remove-entry';
+import { RemoveEntry } from '@/widgets/legend/remove-entry';
 import { colorVars, spacingVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { legendEntryMarker } from '../legend/markers.stylex';
@@ -77,7 +77,7 @@ export function BandRow({
 					<span ref={handleRef} {...handleProps} {...stylex.props(styles.name)}>
 						<EntryName name={binding.name} />
 					</span>
-					<RemoveEntry binding={binding} band />
+					<RemoveEntry binding={binding} layout="band" />
 				</div>
 				{binding.entry?.type === schedulerType && <Mechanisms entry={binding.entry} width={insets.left - 8} />}
 				{!binding.entry && (

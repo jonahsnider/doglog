@@ -8,6 +8,7 @@ import { rowHeight } from '@/widgets/legend/connections';
 import { FollowPicker } from '@/widgets/legend/follow-picker';
 import type { LegendItem } from '@/widgets/legend/legend';
 import { legendEntryMarker } from './markers.stylex';
+import { RemoveEntry } from './remove-entry';
 import { RobotPicker } from '@/widgets/legend/robot-picker';
 import { RoleLabel } from '@/widgets/legend/role-picker';
 import { LegendSwatch } from '@/widgets/legend/swatch';
@@ -29,6 +30,8 @@ const styles = stylex.create({
 		fontFamily: typographyVars['--font-family-code'],
 		cursor: 'grab',
 	}),
+	// Role labels have their own width limit. Let the name yield the remaining space to the controls.
+	withRole: { minWidth: 0 },
 	secondary: { color: colorVars['--color-text-secondary'] },
 	spacer: { flex: 1 },
 	// Room for another row's follow button
@@ -45,6 +48,14 @@ function entryStyles({ nested = false, dimmed, binding }: LegendItem) {
 		nested && styles.nested,
 		dimmed && !binding.hidden && styles.dimmed,
 	);
+}
+
+// Keep pickers clear and use the tighter editing spacing next to units and notes.
+function removeLayout(item: LegendItem, vertical: boolean, showRole: boolean) {
+	if (vertical || showRole) {
+		return 'inline';
+	}
+	return item.note !== undefined || item.error !== undefined ? 'compact' : 'overlay';
 }
 
 export function LegendEntry({
@@ -67,6 +78,7 @@ export function LegendEntry({
 	handle: ReactNode;
 }) {
 	const { binding } = item;
+	const showRole = roles && binding.roleLabel !== undefined && item.robot === undefined;
 	const widget = use(WidgetBindingsContext);
 	const { ref, handleRef, handleProps, registration } = useBindingDrag(binding, {
 		orientation: vertical ? 'vertical' : 'horizontal',
@@ -89,13 +101,11 @@ export function LegendEntry({
 					distinctFrom={distinctFrom}
 					handleRef={handleRef}
 					handleProps={handleProps}
-					xstyle={binding.hidden && styles.secondary}
+					xstyle={[showRole && styles.withRole, binding.hidden && styles.secondary]}
 				/>
 				{vertical && <span {...stylex.props(styles.spacer)} />}
 				{/* Robots pick their role with their robot */}
-				{roles && binding.roleLabel !== undefined && item.robot === undefined && (
-					<RoleLabel binding={binding} onPick={(role) => widget?.setRole(binding.id, role)} />
-				)}
+				{showRole && <RoleLabel binding={binding} onPick={(role) => widget?.setRole(binding.id, role)} />}
 				{item.robot !== undefined && <RobotPicker binding={binding} robot={item.robot} />}
 				{item.follow === undefined ? (
 					followable && <span {...stylex.props(styles.followSpace)} />
@@ -106,6 +116,7 @@ export function LegendEntry({
 				{item.note !== undefined && <MarqueeText xstyle={styles.note}>{item.note}</MarqueeText>}
 				{item.controls}
 				{item.error !== undefined && <span {...stylex.props(styles.error)}>{item.error}</span>}
+				<RemoveEntry binding={binding} layout={removeLayout(item, vertical, showRole)} />
 				{handle}
 			</li>
 			{registration}
