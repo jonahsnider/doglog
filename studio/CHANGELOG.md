@@ -1,5 +1,22 @@
 # Changelog
 
+## [2026.4.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.3.0...studio-v2026.4.0) (2026-12-15)
+
+
+### Features
+
+* **studio:** connect to remote simulators over secure WebSockets ([0b1c176](https://github.com/jonahsnider/doglog/commit/0b1c1764e3c576e2e26e4ac56dbd8289e8f10b1f))
+
+
+### Bug Fixes
+
+* **studio:** recognize logged unit suffixes and distinguish acceleration from velocity ([32a6d20](https://github.com/jonahsnider/doglog/commit/32a6d206cae8ee3748064e3653a8f14f60aaa304))
+
+
+### Performance Improvements
+
+* **studio:** sync team dashboards over one connection ([9ad4bdd](https://github.com/jonahsnider/doglog/commit/9ad4bdddff39ef788fdb2282051c3a42b3a0c95f))
+
 ## [2026.3.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.2.0...studio-v2026.3.0) (2026-12-14)
 
 
