@@ -1,7 +1,7 @@
 import type { Entry, TimeRange } from '@/data/data-store';
 import { formatValue } from '@/data/format-value';
 import type { Value } from '@/data/samples';
-import type { SeriesUnit } from '@/widgets/graph/axis-units';
+import { wrapAngle, type SeriesUnit } from '@/widgets/graph/axis-units';
 
 function withUnit(text: string, unit: SeriesUnit): string {
 	return unit.label === undefined ? text : `${text} ${unit.label}`;
@@ -43,6 +43,7 @@ export function changeAcross(entry: Entry, range: TimeRange, unit: SeriesUnit): 
 	if (typeof start !== 'number' || typeof end !== 'number') {
 		return undefined;
 	}
-	const change = unit.convert(end) - unit.convert(start);
+	const delta = unit.convert(end) - unit.convert(start);
+	const change = unit.turn === undefined ? delta : wrapAngle(delta, unit.turn, true);
 	return withUnit(`${change > 0 ? '+' : ''}${formatValue(Number(change.toPrecision(6)))}`, unit);
 }

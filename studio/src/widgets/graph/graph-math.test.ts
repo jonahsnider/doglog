@@ -167,3 +167,27 @@ test('compressed runs preserve pixel extrema, gaps, and individual markers when 
 		}
 	}
 });
+
+test('a wrap breaks the held step even inside one dense column', () => {
+	const points = samples([
+		[0, 178],
+		[1, 179],
+		[2, -179],
+		[3, -178],
+	]);
+	for (const width of [1, 1000]) {
+		const line = stepLine(points, { start: 0, end: 10 }, width, 10, undefined, [], 360);
+		const gap = line.ys.indexOf(null);
+		expect(line.xs.slice(gap - 1, gap + 2)).toEqual([2, 2, 2]);
+		expect(line.ys.slice(gap - 1, gap + 2)).toEqual([179, null, -179]);
+		expect(line.ys.at(-1)).toBe(-178);
+	}
+});
+
+test('noise at a wrap stays bounded by the pixel count', () => {
+	const points = samples(Array.from({ length: 10000 }, (_, i) => [i, 179 * (-1) ** i]));
+	const line = stepLine(points, { start: 0, end: 10000 }, 10, 10000, undefined, [], 360);
+	expect(line.ys.length).toBeLessThan(250);
+	expect(line.ys).toContain(null);
+	expect(line.ys.at(-1)).toBe(-179);
+});

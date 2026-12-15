@@ -101,6 +101,19 @@ export const swerveDrivebaseId = 'swerve-drivebase';
 
 /** The options of each widget that has them, see `WidgetType.options` */
 export const widgetOptions = {
+	graph: {
+		angleWrap: {
+			kind: 'choice',
+			id: 'angleWrap',
+			label: 'Wrap angles',
+			choices: [
+				{ id: 'off', label: 'Off' },
+				{ id: 'signed', label: '−180° to 180°' },
+				{ id: 'positive', label: '0° to 360°' },
+			],
+			default: 'off',
+		},
+	},
 	field: {
 		view: {
 			kind: 'choice',
@@ -295,10 +308,10 @@ export const widgetInfos = [
 		id: 'graph',
 		name: 'Graph',
 		description:
-			"Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's.",
+			"Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's. The `angleWrap` option folds angular lines into one turn in their display units, centered on zero (`signed`) or starting at zero (`positive`), defaulting to `off`.",
 		accepts: ['number', 'boolean', 'string'],
 		roles: Object.values(widgetRoles.graph),
-		options: [],
+		options: Object.values(widgetOptions.graph),
 	},
 	{
 		id: 'field',

@@ -42,10 +42,11 @@ export function stepLine(
 	view: TimeRange,
 	pixels: number,
 	holdUntil: number,
-	/** Converts values, ex. to another unit, keeping their order */
+	/** Converts values, ex. to another unit, before thinning */
 	convert: (value: number) => number = (value) => value,
 	/** When nothing was received, sorted */
 	gaps: readonly TimeRange[] = [],
+	turn?: number,
 ): StepLine {
 	const { timestamps } = samples;
 	const first = Math.max(0, samples.indexAtOrBefore(view.start));
@@ -75,14 +76,14 @@ export function stepLine(
 	};
 
 	let gapIndex = 0;
-	/** Hold the line's value until `gap` starts and break it there, if the line has started and hasn't reached it yet */
-	const breakAt = (gap: TimeRange): boolean => {
-		if (line.xs.length === 0 || line.xs.at(-1)! > gap.start || line.ys.at(-1) === null) {
+	/** Hold the line's value until `time` and break it there, if the line has started and hasn't reached it yet */
+	const breakAt = (time: number): boolean => {
+		if (line.xs.length === 0 || line.xs.at(-1)! > time || line.ys.at(-1) === null) {
 			return false;
 		}
 		flush();
 		column = Number.NaN;
-		line.xs.push(gap.start, gap.start);
+		line.xs.push(time, time);
 		line.ys.push(line.ys.at(-1)!, null);
 		return true;
 	};
@@ -99,7 +100,7 @@ export function stepLine(
 		}
 		// Undefined values, ex. a computed entry dividing by zero, break the line until the next value
 		if (!Number.isFinite(logged)) {
-			breakAt({ start: timestamps[index]!, end: timestamps[index]! });
+			breakAt(timestamps[index]!);
 			continue;
 		}
 		if (logged < read.min) {
@@ -111,9 +112,22 @@ export function stepLine(
 		const value = convert(logged);
 		const time = timestamps[index]!;
 		while (gapIndex < gaps.length && gaps[gapIndex]!.end <= time) {
-			breakAt(gaps[gapIndex++]!);
+			breakAt(gaps[gapIndex++]!.start);
+		}
+		// Split before thinning so a single column can't join opposite sides of the wrap.
+		if (turn !== undefined && line.ys.length > 0 && Math.abs(value - lastValue) > turn / 2) {
+			// Repeated crossings within a pixel need just one break and the final held value.
+			if (!sparse && line.ys.at(-2) === null && Math.floor(time / columnWidth) === column) {
+				line.ys[line.ys.length - 1] = value;
+				low = value;
+				high = value;
+				lastValue = value;
+				continue;
+			}
+			breakAt(time);
 		}
 		if (sparse) {
+			lastValue = value;
 			if (marked) {
 				line.samples.push(line.xs.length);
 			}
@@ -158,7 +172,7 @@ export function stepLine(
 	// Hold the last value to the end of the source, or the edge of the view, unless a gap starts first
 	const end = Math.min(holdUntil, view.end);
 	const gap = gaps.slice(gapIndex).find((other) => other.start < end);
-	if (gap && breakAt(gap)) {
+	if (gap && breakAt(gap.start)) {
 		return line;
 	}
 	if (line.xs.length > 0 && line.xs.at(-1)! < end) {

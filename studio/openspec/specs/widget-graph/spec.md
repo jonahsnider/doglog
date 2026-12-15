@@ -400,3 +400,24 @@ Each y-axis SHALL show the display unit of its first available entry. Compatible
 - **GIVEN** the user prefers feet and degrees
 - **WHEN** the user plots a pose's x coordinate and heading on separate axes
 - **THEN** the axes show meters and degrees
+
+### Requirement: Angle wrapping
+
+Each graph SHALL save a Wrap angles option, off by default. It MUST fold each recognized angle line on either axis into one turn centered on zero or starting at zero, including the lower bound and excluding the upper bound. The bounds MUST follow the display unit. Wrapping treats each sample independently, without unwrapping or accumulating turns. Other quantities, unknown units, bands and logged samples MUST stay unchanged.
+
+#### Scenario: Compare a multi-turn measurement to a bounded target
+
+- **GIVEN** a measurement of 405 degrees and a target of π/4 radians
+- **WHEN** the user selects −180° to 180° with degrees as the display unit
+- **THEN** both lines and their tooltip values agree at 45 degrees
+
+### Requirement: Wrapped angle display
+
+The plot, hover markers and tooltip SHALL use the wrapped values. Steps greater than half a turn in the displayed values MUST break at the new sample, even when thinned. Range measurements MUST show the shortest signed difference between endpoints. Wrapped lines MUST use one turn as the reference span for the minimum automatic axis range.
+
+#### Scenario: Cross zero in a positive range
+
+- **GIVEN** a graph showing angles from zero up to one rotation
+- **WHEN** adjacent samples advance from 0.99 to 1.01 rotations
+- **THEN** the line resumes at 0.01 without a vertical stroke across the plot
+- **AND** measuring across the samples shows a change of +0.02 rotations

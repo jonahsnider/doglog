@@ -488,6 +488,28 @@
 														"type": "string",
 														"const": "graph"
 													},
+													"options": {
+														"type": "object",
+														"properties": {
+															"angleWrap": {
+																"description": "Wrap angles, `off` by default. `null` goes back to inferring it or the default.",
+																"anyOf": [
+																	{
+																		"type": "string",
+																		"enum": [
+																			"off",
+																			"signed",
+																			"positive"
+																		]
+																	},
+																	{
+																		"type": "null"
+																	}
+																]
+															}
+														},
+														"additionalProperties": false
+													},
 													"bindings": {
 														"description": "Entries to show, in order. Accepted kinds: number, boolean, string. Left out, the widget starts like one the user adds.",
 														"type": "array",
@@ -530,7 +552,7 @@
 													"type"
 												],
 												"additionalProperties": false,
-												"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's."
+												"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's. The `angleWrap` option folds angular lines into one turn in their display units, centered on zero (`signed`) or starting at zero (`positive`), defaulting to `off`."
 											},
 											{
 												"type": "object",
@@ -2120,6 +2142,28 @@
 										"type": "string",
 										"const": "graph"
 									},
+									"options": {
+										"type": "object",
+										"properties": {
+											"angleWrap": {
+												"description": "Wrap angles, `off` by default. `null` goes back to inferring it or the default.",
+												"anyOf": [
+													{
+														"type": "string",
+														"enum": [
+															"off",
+															"signed",
+															"positive"
+														]
+													},
+													{
+														"type": "null"
+													}
+												]
+											}
+										},
+										"additionalProperties": false
+									},
 									"bindings": {
 										"description": "Entries to show, in order. Accepted kinds: number, boolean, string. Left out, the widget starts like one the user adds.",
 										"type": "array",
@@ -2162,7 +2206,7 @@
 									"type"
 								],
 								"additionalProperties": false,
-								"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's."
+								"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's. The `angleWrap` option folds angular lines into one turn in their display units, centered on zero (`signed`) or starting at zero (`positive`), defaulting to `off`."
 							},
 							{
 								"type": "object",
@@ -3067,13 +3111,35 @@
 											"type": {
 												"type": "string",
 												"const": "graph"
+											},
+											"options": {
+												"type": "object",
+												"properties": {
+													"angleWrap": {
+														"description": "Wrap angles, `off` by default. `null` goes back to inferring it or the default.",
+														"anyOf": [
+															{
+																"type": "string",
+																"enum": [
+																	"off",
+																	"signed",
+																	"positive"
+																]
+															},
+															{
+																"type": "null"
+															}
+														]
+													}
+												},
+												"additionalProperties": false
 											}
 										},
 										"required": [
 											"type"
 										],
 										"additionalProperties": false,
-										"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's."
+										"description": "Graph: Plots entries over time. Numbers go on the left or right axis (`left`, `right`), or are shown as colored bands (`bands`); booleans and strings can only be bands. A number goes on the right axis when its unit measures something else than the left axis's. The `angleWrap` option folds angular lines into one turn in their display units, centered on zero (`signed`) or starting at zero (`positive`), defaulting to `off`."
 									},
 									{
 										"type": "object",

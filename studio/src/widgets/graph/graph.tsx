@@ -58,7 +58,7 @@ const styles = stylex.create({
 	},
 });
 
-export function Graph({ bindings }: WidgetProps) {
+export function Graph({ bindings, options }: WidgetProps) {
 	const [assignments] = useState<ColorAssignments>(() => new Map());
 
 	// oxlint-disable-next-line studio/no-manual-memo -- React Compiler skips the component without it
@@ -66,14 +66,14 @@ export function Graph({ bindings }: WidgetProps) {
 		const lines = bindings.filter((binding) => graphSection(binding.role) !== 'bands');
 		return { plotted: lines, bandBindings: bindings.filter((binding) => graphSection(binding.role) === 'bands') };
 	}, [bindings]);
-	const units = seriesUnits(plotted, usePreferredUnits());
+	const units = seriesUnits(plotted, usePreferredUnits(), options['angleWrap']);
 	const series = plotted.flatMap((binding, index): PlotSeries[] => {
 		const line = {
 			binding: binding.id,
 			axis: graphSection(binding.role) === 'right' ? ('y2' as const) : ('y' as const),
 			color: bindingColor(binding, index),
 			hidden: binding.hidden,
-			convert: units.units.get(binding.id)!.convert,
+			...units.units.get(binding.id)!,
 		};
 		return binding.entry
 			? [

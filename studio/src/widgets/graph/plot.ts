@@ -22,6 +22,7 @@ export type PlotSeries = {
 	dash: readonly number[];
 	/** Converts values to the axis's unit */
 	convert: (value: number) => number;
+	turn?: number;
 };
 
 /** Range of a y-axis the user zoomed, the axis fits the data in view otherwise */
@@ -68,6 +69,20 @@ function facetedData(lines: readonly { xs: number[]; ys: (number | null)[] }[]):
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above
 	return [null, ...lines.map((line) => [line.xs, line.ys])] as unknown as uPlot.AlignedData;
 }
+
+const lineWidth = 1.5;
+
+// A wrap has zero duration. Stepped paths shift both gap edges right by half a stroke,
+// so extend the clip back across the vertical stroke, including its antialiased edges.
+const clipWraps: uPlot.Series.GapsRefiner = (_plot, _index, _first, _last, gaps) => {
+	for (const gap of gaps) {
+		if (gap[0] === gap[1]) {
+			gap[0] -= lineWidth * uPlot.pxRatio + 1;
+			gap[1] += 1;
+		}
+	}
+	return gaps;
+};
 
 export function createPlot(
 	target: HTMLElement,
@@ -142,12 +157,13 @@ export function createPlot(
 					show: true,
 					alpha: line.hidden ? 0 : 1,
 					stroke: () => resolveColor(target, line.color),
-					width: 1.5,
+					width: lineWidth,
 					// uPlot scales the width to device pixels, but not the dash pattern
 					...(line.dash.length > 0 && { dash: line.dash.map((length) => length * devicePixelRatio) }),
 					// Positions aren't rounded to whole pixels, so lines glide instead of jumping while slowly zooming
 					pxAlign: 0,
 					paths: uPlot.paths.stepped!({ align: 1 }),
+					...(line.turn !== undefined && { gaps: clipWraps }),
 					points: {
 						show: true,
 						size: 5,
@@ -185,7 +201,7 @@ export function drawPlot(
 	fitted: readonly boolean[],
 ): YTargets {
 	const lines = series.map((line) =>
-		stepLine(line.entry.samples, view, plot.bbox.width / devicePixelRatio, holdUntil, line.convert, gaps),
+		stepLine(line.entry.samples, view, plot.bbox.width / devicePixelRatio, holdUntil, line.convert, gaps, line.turn),
 	);
 	dots.current = lines.map((line) => line.samples);
 	plot.setData(facetedData(lines), false);
@@ -194,12 +210,27 @@ export function drawPlot(
 	const visible: Partial<Record<'y' | 'y2', Range>> = {};
 	const whole: Partial<Record<'y' | 'y2', Range>> = {};
 	for (const [index, line] of series.entries()) {
-		const ys = lines[index]!.ys.filter((y) => y !== null);
-		const extent = wholeExtent(line.entry.samples, lines[index]!.read);
-		if (fitted[index] !== true || ys.length === 0) {
+		if (fitted[index] !== true) {
 			continue;
 		}
-		visible[line.axis] = union(visible[line.axis], [Math.min(...ys), Math.max(...ys)]);
+		let min = Infinity;
+		let max = -Infinity;
+		for (const y of lines[index]!.ys) {
+			if (y !== null) {
+				min = Math.min(min, y);
+				max = Math.max(max, y);
+			}
+		}
+		if (min > max) {
+			continue;
+		}
+		visible[line.axis] = union(visible[line.axis], [min, max]);
+		// Logged extrema don't bound wrapped values. Use one turn for the minimum zoom span.
+		if (line.turn !== undefined) {
+			whole[line.axis] = union(whole[line.axis], [0, line.turn]);
+			continue;
+		}
+		const extent = wholeExtent(line.entry.samples, lines[index]!.read);
 		if (extent) {
 			whole[line.axis] = union(whole[line.axis], [line.convert(extent[0]), line.convert(extent[1])]);
 		}

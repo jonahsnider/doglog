@@ -3,6 +3,7 @@ import type { Entry } from '@/data/data-store';
 import { FieldEntry } from '@/data/field-entry';
 import { createSamples } from '@/data/samples';
 import { defaultUnits } from '@/preferred-units';
+import { changeAcross } from './format';
 import { seriesUnits } from './axis-units';
 
 function line(id: string, unit?: string) {
@@ -83,4 +84,30 @@ test('velocity preferences leave acceleration samples in their own units', () =>
 	expect(units.get('FlywheelRadPerSec')?.convert(2 * Math.PI)).toBeCloseTo(60);
 	expect(units.get('AccelMetersPerSec²')?.convert(3.048)).toBeCloseTo(3.048);
 	expect(units.get('MaxAccelerationRadPerSec2')?.convert(2 * Math.PI)).toBeCloseTo(2 * Math.PI);
+});
+
+test('wrapping compares mixed angles in display units and leaves other lines alone', () => {
+	const lines = [line('Measured', 'rot'), line('Target', 'rad'), line('Speed', 'rad/s'), line('Unknown')];
+	expect(seriesUnits(lines, {}).units.get('Measured')!.convert(2)).toBeCloseTo(720);
+	const { units } = seriesUnits(lines, { angularVelocity: 'logged' }, 'signed');
+	expect(units.get('Measured')!.convert(-1.25)).toBeCloseTo(-90);
+	expect(units.get('Target')!.convert(Math.PI)).toBeCloseTo(-180);
+	expect(units.get('Speed')!.convert(400)).toBe(400);
+	expect(units.get('Unknown')!.convert(400)).toBe(400);
+	const positive = seriesUnits(lines, { angle: 'logged' }, 'positive').units;
+	expect(positive.get('Target')!.convert(-Math.PI / 2)).toBeCloseTo(0.75);
+	expect(positive.get('Measured')!.convert(-2)).toBe(0);
+	const radians = seriesUnits(lines, { angle: 'rad' }, 'signed').units;
+	expect(radians.get('Measured')!.convert(1.75)).toBeCloseTo(-Math.PI / 2);
+});
+
+test('measuring across a wrap uses the shortest signed difference without changing logged values', () => {
+	const measured = line('Heading', 'deg');
+	for (const [time, value] of [179, -179].entries()) {
+		measured.entry.samples.push(time, value);
+	}
+	const range = { start: 0, end: 1 };
+	const unit = (mode: string) => seriesUnits([measured], {}, mode).units.get(measured.id)!;
+	expect(changeAcross(measured.entry, range, unit('signed'))).toBe('+2 deg');
+	expect(changeAcross(measured.entry, range, unit('off'))).toBe('-358 deg');
 });
