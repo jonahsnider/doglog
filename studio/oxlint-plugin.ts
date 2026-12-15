@@ -6,6 +6,49 @@ const memoHooks = new Set(['useMemo', 'useCallback']);
 export default definePlugin({
 	meta: { name: 'studio' },
 	rules: {
+		'prefer-icon-button': defineRule({
+			create: (context) => ({
+				JSXAttribute(node) {
+					const { parent, value } = node;
+					if (
+						node.name.name !== 'isIconOnly' ||
+						parent.type !== 'JSXOpeningElement' ||
+						parent.name.type !== 'JSXIdentifier'
+					) {
+						return;
+					}
+					if (
+						value &&
+						!(
+							value.type === 'JSXExpressionContainer' &&
+							value.expression.type === 'Literal' &&
+							value.expression.value === true
+						)
+					) {
+						return;
+					}
+
+					let scope = context.sourceCode.getScope(node);
+					const name = parent.name.name;
+					while (!scope.set.has(name) && scope.upper) {
+						scope = scope.upper;
+					}
+					const binding = scope.set.get(name)?.defs[0];
+					if (
+						binding?.node.type === 'ImportSpecifier' &&
+						binding.node.imported.type === 'Identifier' &&
+						binding.node.imported.name === 'Button' &&
+						binding.parent?.type === 'ImportDeclaration' &&
+						binding.parent.source.value === '@astryxdesign/core/Button'
+					) {
+						context.report({
+							node,
+							message: 'Use IconButton from @astryxdesign/core/IconButton for dedicated icon-only buttons.',
+						});
+					}
+				},
+			}),
+		}),
 		// React Compiler memoizes most values and functions on its own, so a useMemo() or useCallback() has to say why
 		// it's still needed
 		[noManualMemo]: defineRule({

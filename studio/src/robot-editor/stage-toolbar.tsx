@@ -1,5 +1,5 @@
 // Tools over the Robot editor's 3D view: what dragging does, and previewing the parts' range of motion
-import { Button } from '@astryxdesign/core/Button';
+import { IconButton } from '@astryxdesign/core/IconButton';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
@@ -71,10 +71,9 @@ function PreviewButton({ robot }: { robot: RobotJson }) {
 	useHotkey('Space', () => playingAtom.set(!playing), { requireReset: true, enabled: moves || playing });
 	return moves || playing ? (
 		<Tooltip content={<TooltipLabel label={playing ? 'Stop preview' : 'Preview motion'} shortcut="Space" />}>
-			<Button
+			<IconButton
 				label={playing ? 'Stop preview' : 'Preview motion'}
 				icon={playing ? <PauseIcon /> : <PlayIcon />}
-				isIconOnly
 				size="lg"
 				variant={playing ? 'primary' : undefined}
 				onClick={() => playingAtom.set(!playing)}
@@ -82,10 +81,9 @@ function PreviewButton({ robot }: { robot: RobotJson }) {
 		</Tooltip>
 	) : (
 		// Its own tooltip shows while it's disabled
-		<Button
+		<IconButton
 			label="Preview motion"
 			icon={<PlayIcon />}
-			isIconOnly
 			size="lg"
 			isDisabled
 			tooltip="Set both limits on an axis of a part to preview its motion"

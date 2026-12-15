@@ -309,6 +309,7 @@ export default defineConfig({
 			],
 			'vite-plus/prefer-vite-plus-imports': 'error',
 			'studio/no-manual-memo': 'error',
+			'studio/prefer-icon-button': 'error',
 
 			// Too noisy or opinionated
 			// The automatic JSX runtime doesn't need React in scope
