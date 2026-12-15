@@ -1,3 +1,4 @@
+import { RemoveEntry } from './remove-entry';
 import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { type ReactNode, type RefObject, use, useRef, useState } from 'react';
@@ -79,6 +80,7 @@ export function GraphLegend({
 	const names = plotted.map((binding) => binding.name);
 	const items = plotted.map((binding, index): LegendItem & { right: boolean } => ({
 		binding,
+		controls: <RemoveEntry binding={binding} />,
 		color: bindingColor(binding, index),
 		dimmed: binding.entry === undefined,
 		right: graphSection(binding.role) === 'right',

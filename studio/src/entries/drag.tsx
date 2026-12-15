@@ -105,6 +105,8 @@ export type WidgetBindings = {
 	bindings: readonly WidgetBinding[];
 	/** Whether the widget's dashboard is locked, so its bindings can be hidden but not otherwise changed */
 	locked: boolean;
+	editing: boolean;
+	remove: (bindingId: string) => void;
 	setRole: (bindingId: string, role: string) => void;
 	connect: (sourceId: string, targetId: string) => void;
 	disconnect: (sourceId: string, targetId: string) => void;

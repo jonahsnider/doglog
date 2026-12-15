@@ -124,7 +124,9 @@ export function useGraphPointer(
 	};
 
 	const hoverAt = (event: PointerEvent) => {
-		const time = timeAt(event.clientX);
+		// Keep the band tooltip out of the way while removing entries.
+		const overButton = event.target instanceof Element && event.target.closest('[data-graph-label] button') !== null;
+		const time = overButton ? undefined : timeAt(event.clientX);
 		const snapped = time === undefined ? undefined : snapToCursor(time);
 		setHoverTime(snapped);
 		const areaRect = area.current!.getBoundingClientRect();

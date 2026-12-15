@@ -153,6 +153,21 @@ Hovering a shown entry in the legend with a mouse SHALL fade the other plotted l
 - **WHEN** the pointer leaves the legend
 - **THEN** the `/Drive/Velocity` line fades back in
 
+### Requirement: Remove a graph entry
+
+On an editable graph, hovering a legend entry or band label SHALL reveal a remove button without moving other entries or wrapping the legend. The button SHALL appear after the name, covering the end only when it would overlap the next entry or extend past the graph edge. It MUST also appear when it receives keyboard focus. While editing the graph's entries, all remove buttons SHALL stay visible. Locked dashboards MUST omit these buttons.
+
+#### Scenario: Remove a single line
+
+- **GIVEN** the same entry on both axes
+- **WHEN** the user clicks the remove button on the right axis entry
+- **THEN** only the left axis entry remains
+
+#### Scenario: Remove a band while editing
+
+- **WHEN** the user starts editing the graph's entries and clicks a band's remove button
+- **THEN** the band disappears and editing continues
+
 ### Requirement: Long legends
 
 When the wrapped legend would take more than 30% of the graph's height, it SHALL collapse to a button showing the number of plotted entries. The button MUST open and close a scrollable legend over the plot with the same entry names and controls. When the rows fit again, the graph MUST show the legend inline.

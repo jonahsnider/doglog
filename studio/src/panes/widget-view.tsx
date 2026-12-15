@@ -10,6 +10,7 @@ import { Button } from '@astryxdesign/core/Button';
 import {
 	connectBindings,
 	disconnectBindings,
+	removeBinding,
 	setBindingPick,
 	setBindingRole,
 	toggleBindingHidden,
@@ -17,7 +18,7 @@ import {
 import { DashboardIdContext, DashboardLayoutContext, updateLayout, WidgetBodiesShownContext } from '@/dashboards/panes';
 import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import { type EntryDropData, entryDragType, type WidgetBindings, WidgetBindingsContext } from '@/entries/drag';
-import { startEditing } from '@/entries/editing';
+import { startEditing, useEditingPane } from '@/entries/editing';
 import { DropFeedback } from '@/panes/drop-feedback';
 import { GraphControls } from '@/widgets/graph/graph-controls';
 import { WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
@@ -69,6 +70,8 @@ export function WidgetView({
 		paneId,
 		bindings,
 		locked,
+		editing: useEditingPane(dashboardId, paneId),
+		remove: (id) => updateLayout(dashboardId, (layout) => removeBinding(layout, paneId, id)),
 		setRole: (bindingId, role) =>
 			updateLayout(dashboardId, (layout) => setBindingRole(layout, paneId, bindingId, role)),
 		connect: (sourceId, targetId) =>

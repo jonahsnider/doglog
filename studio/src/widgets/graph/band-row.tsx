@@ -2,8 +2,10 @@ import { useSyncExternalStore } from 'react';
 import { schedulerType } from '@doglog/dashboards/widgets/graph/roles';
 import { subscribeData, type Entry } from '@/data/data-store';
 import { schedulerLanes } from './command-bands';
+import { RemoveEntry } from './remove-entry';
 import { colorVars, spacingVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import { legendEntryMarker } from '../legend/markers.stylex';
 import { useBindingDrag } from '@/entries/drag';
 import { EntryName } from '@/entries/entry-name';
 import { bandHeight, bandTop, labelHeight, laneHeight } from '@/widgets/graph/bands';
@@ -70,11 +72,12 @@ export function BandRow({
 				// Right-clicking the row offers to remove its binding, middle-clicking removes it
 				data-binding-id={binding.id}
 			>
-				<div {...stylex.props(styles.label)} data-graph-label>
+				<div {...stylex.props(legendEntryMarker, styles.label)} data-graph-label>
 					{/* Dragged by the name, dragging the band pans. Numbers can be moved back to an axis from the context menu. */}
 					<span ref={handleRef} {...handleProps} {...stylex.props(styles.name)}>
 						<EntryName name={binding.name} />
 					</span>
+					<RemoveEntry binding={binding} band />
 				</div>
 				{binding.entry?.type === schedulerType && <Mechanisms entry={binding.entry} width={insets.left - 8} />}
 				{!binding.entry && (
