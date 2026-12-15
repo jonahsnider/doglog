@@ -1,8 +1,10 @@
+import { waitForRobotConnection } from '@/data/robot-connection';
 import type { Source } from '@/data/source';
 import { robotCodePort, systemcorePort } from '@/nt/client';
 import { isSimulator, isRemoteSimulator } from '@/simulator/target';
 import { simulatorTarget } from '@/simulator/settings';
-import { simulatorHost } from '@/robot-target';
+import { robotTargetStore } from '@/settings';
+import { getRobotHost, simulatorHost } from '@/robot-target';
 
 const probeTimeout = 1000;
 // Allow time for DNS and the TLS handshake through a forwarding service.
@@ -11,7 +13,31 @@ const remoteProbeTimeout = 5000;
 /** `blocked` when the browser won't let Studio connect, even if the server is up */
 type Reachability = 'reachable' | 'unreachable' | 'blocked';
 
-async function probe(host: string, port: number): Promise<Reachability> {
+// Sharing and the source menus can all be waiting for the same robot when the user clicks Connect.
+const robotProbes = new Map<string, Promise<Reachability>>();
+
+function probe(host: string, port: number): Promise<Reachability> {
+	if (STUDIO_NATIVE || STUDIO_SYSTEMCORE || isSimulator(host)) {
+		return probeSocket(host, port);
+	}
+	const key = `${host}:${port}`;
+	const existing = robotProbes.get(key);
+	if (existing) {
+		return existing;
+	}
+	const pending = waitForRobotConnection()
+		.then<Reachability>(() =>
+			// The user may have changed teams while the toast was open.
+			host === getRobotHost(robotTargetStore.get()) ? probeSocket(host, port) : 'unreachable',
+		)
+		.finally(() => {
+			robotProbes.delete(key);
+		});
+	robotProbes.set(key, pending);
+	return pending;
+}
+
+async function probeSocket(host: string, port: number): Promise<Reachability> {
 	const remote = isRemoteSimulator(host);
 	let socket: WebSocket;
 	try {

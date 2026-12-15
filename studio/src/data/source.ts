@@ -16,6 +16,7 @@ import {
 	type UnreadEnd,
 } from '@/data/log-source';
 import type { RestoredLog } from '@/data/log-worker';
+import { waitForRobotConnection } from '@/data/robot-connection';
 import { deleteLiveRecording, recordLive } from '@/data/recording';
 import {
 	closeLive,
@@ -333,6 +334,12 @@ function setLive(host: string, status: LiveStatus): void {
 export async function connectToHost(host: string, status: LiveStatus): Promise<void> {
 	setLive(host, status);
 	const requestedAt = sourceState.liveGeneration;
+	if (!isSimulator(host)) {
+		await waitForRobotConnection();
+		if (sourceState.liveGeneration !== requestedAt) {
+			return;
+		}
+	}
 	const [{ connectLive }, { openNt, systemcorePort }] = await Promise.all([
 		import('@/data/live-source'),
 		import('@/nt/client'),

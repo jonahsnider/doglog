@@ -3,11 +3,12 @@ import * as stylex from '@stylexjs/stylex';
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Group, Panel } from 'react-resizable-panels';
-import { startConnect } from '@/commands/commands';
+import { getRobotHost } from '@/robot-target';
+import { robotTargetStore } from '@/settings';
 import { DashboardComputedEntries } from '@/computed/computed-section';
 import { DashboardPanes } from '@/dashboards/dashboard-panes';
 import { getDashboard, subscribeDashboards } from '@/dashboards/dashboards';
-import { getSource } from '@/data/source';
+import { connect, getSource } from '@/data/source';
 import { EntryBrowser } from '@/entries/entry-browser';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { tuningDashboardId } from '@/tuning/tunables';
@@ -50,7 +51,7 @@ function Tuning() {
 	useEffect(() => {
 		const shown = getSource();
 		if (shown?.type !== 'live' || shown.status === 'disconnected') {
-			startConnect();
+			void connect(getRobotHost(robotTargetStore.get()));
 		}
 	}, []);
 

@@ -1,0 +1,20 @@
+---
+title: Why Chrome may say “Not secure”
+description: How checking for a robot can trigger a mixed content warning in DogLog Studio, even when you use a local simulator.
+sidebar:
+  label: Chrome’s security warning
+---
+
+[DogLog Studio](https://doglog.studio) loads over HTTPS, but the connection to your robot uses an unencrypted WebSocket (`ws://`). Chrome calls this combination **mixed content**. It can mark the page “Not secure” as soon as Studio tries to reach the robot, even if the robot is offline.
+
+## Why the warning can appear during simulation
+
+If you've set a team number or robot IP address, Studio checks both the robot and the simulator when you choose **Connect**. The robot check alone can trigger the warning. The connection to a local simulator stays on your computer.
+
+## What Connect allows
+
+Studio waits for you to choose **Connect** before it contacts the robot. One click lets Studio check for the robot, sync shared dashboards, and reconnect until you reload the page. Dismissing the prompt leaves those requests paused. You can still review saved logs.
+
+Anyone who can intercept traffic on the robot network could read or change unencrypted data. A certificate error before Studio loads concerns the website itself and is a separate issue.
+
+[How to troubleshoot a blocked connection](/studio/browser-connections)

@@ -1,0 +1,24 @@
+---
+title: Troubleshoot a blocked connection
+description: Connect DogLog Studio to a robot or simulator when Chrome, Safari, or Firefox blocks live data.
+sidebar:
+  label: Blocked connections
+---
+
+If Chrome says “Not secure” while live data still appears, see [why Chrome shows the warning](/studio/connection-warning). If you see a certificate error before Studio loads, stop and leave the page.
+
+## Check the robot or simulator
+
+- **Robot** — Join a robot network you trust. In **Settings → Robot connection**, check your team number or IP address.
+- **Local simulator** — [Start the simulation](/studio/simulator#if-you-start-the-simulator-yourself) on the computer running your browser.
+- **Remote simulator** — [Check the forwarded URLs](/studio/simulator#connect-to-a-remote-simulator). Use `https://` or `wss://`.
+
+## Allow local network access
+
+1. In Studio, open the menu under **Sources** and choose **Connect**. Allow local network access if your browser asks.
+1. If you previously blocked access in Chrome, select the icon next to the address, open **Site settings** for `doglog.studio`, and allow local network access. Reload Studio and choose **Connect** again.
+1. Check for live entries in the entry browser. If you see data but can't drive the simulator, [check the simulator controls connection](/studio/simulator#if-you-start-the-simulator-yourself).
+
+## If your browser still blocks the connection
+
+If Safari, Firefox, or an older version of Chrome blocks the connection without asking for permission, keep your browser's security protections on. Choose **Download** on the [Studio card](/#studio) and [connect from the desktop app](/studio/live#connect-to-networktables).

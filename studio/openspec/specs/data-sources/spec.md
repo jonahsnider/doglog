@@ -1068,6 +1068,18 @@ When the browser blocks every target Connect tries, ex. because the user denied 
 - **WHEN** they choose Connect
 - **THEN** Studio keeps trying the simulator
 
+### Requirement: Browser robot connections
+
+The web app MUST wait for the user to choose Connect before it checks for a robot, syncs dashboards through it, or reconnects to it. The user MAY choose Connect in the usual menu or in one persistent toast that links to an explanation of the browser warning. Dismissing the toast MUST leave requests paused. Approval expires on reload. Native apps, Studio served by a robot, and local simulator connections MUST skip this prompt.
+
+#### Scenario: Open Studio with a saved robot address
+
+- **GIVEN** the browser already allows local network access
+- **WHEN** Studio starts and the user opens the Sources menu several times
+- **THEN** Studio shows one toast and sends no robot requests
+- **WHEN** the user chooses Connect on the toast
+- **THEN** the queued checks and dashboard sharing can contact the robot without further approval until the page reloads
+
 ### Requirement: Connect target preview
 
 The source list's Connect action SHALL show whether it would connect to the robot or the simulator. Studio SHALL check the targets when it starts and when the menu opens, and MUST NOT check them at any other time. Studio MUST NOT check a target when doing so would show a browser permission prompt.

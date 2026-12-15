@@ -27,6 +27,7 @@ import {
 } from '@/commands/shortcuts';
 import { isExportingVideo } from '@/desktop/video-export';
 import { prepareLogWorker } from '@/data/start-log-worker';
+import { allowRobotConnection } from '@/data/robot-connection';
 import { connect } from '@/data/source';
 import { shownTuningDashboard } from '@/tuning/dashboard';
 import { getRobotHost } from '@/robot-target';
@@ -158,5 +159,9 @@ export function openLogUrlPrompt(): void {
 
 /** Connect to the robot target from Settings, or the simulator */
 export function startConnect(): void {
-	void connect(getRobotHost(robotTargetStore.get()));
+	const host = getRobotHost(robotTargetStore.get());
+	if (host !== undefined) {
+		allowRobotConnection();
+	}
+	void connect(host);
 }
