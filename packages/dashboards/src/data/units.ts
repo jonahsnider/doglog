@@ -36,6 +36,17 @@ function nameWords(name: string): string[] {
 	return last.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/gu) ?? [];
 }
 
+/** An array index can hide a unit suffix or look like the exponent in Sec2. */
+function unindexedName(path: string): string {
+	return path.replace(/\[\d+\]$/u, '');
+}
+
+/** Read the suffix before splitting the path since the unit itself can contain a slash. */
+function unitSuffix(name: string): string | undefined {
+	const match = /(?:\(([^()]+)\)|\[([^[\]]+)\])\s*$/u.exec(name);
+	return match?.[1] ?? match?.[2];
+}
+
 /** The unit an entry's values are in when read as an angle, from its type, then its metadata, then its name, defaulting to radians */
 export function inferAngleUnit(entry: Pick<EntryInfo, 'name' | 'kind' | 'metadata'>): AngleUnit {
 	// Rotation2d, and the rotations of poses
@@ -50,7 +61,13 @@ export function inferAngleUnit(entry: Pick<EntryInfo, 'name' | 'kind' | 'metadat
 		return metadataUnit;
 	}
 
-	for (const word of nameWords(entry.name)) {
+	const name = unindexedName(entry.name);
+	const angle = parseAngleUnit(unitSuffix(name) ?? '');
+	if (angle) {
+		return angle;
+	}
+
+	for (const word of nameWords(name)) {
 		// `R` is too short to mean rotations in a name, ex. `/Drive/FR/Speed`
 		const nameUnit = word.length > 1 ? parseAngleUnit(word) : undefined;
 		if (nameUnit) {
@@ -95,30 +112,70 @@ export function parseUnit(text: string): Unit | undefined {
 /** Words too common to be units in a name, ex. the `In` of `/Intake/In` */
 const ambiguousNameWords = new Set(['in', 'min']);
 
+/** Spellings found in logs that aren't part of the formula language. */
+const logAliases = new Map([
+	['mps', 'm/s'],
+	['mps2', 'm/s²'],
+	['mps²', 'm/s²'],
+	['celcius', '°C'],
+	['micros', 'us'],
+]);
+
+function loggedUnit(text: string): Unit | undefined {
+	return parseUnit(logAliases.get(text.trim().toLowerCase()) ?? text);
+}
+
 /** The unit a word of a name is, one letter is too short to be one, ex. `/Drive/FR/Speed` */
 function wordUnit(word: string): Unit | undefined {
 	if (word.length < 2 || ambiguousNameWords.has(word)) {
 		return undefined;
 	}
-	const unit = parseUnit(word);
+	const unit = loggedUnit(word);
 	// Plurals of one letter units are too, ex. `Ns` isn't newtons. Numbers parse as a unit without factors.
-	return unit?.factors.length === 1 && (word.length > 2 || unit.label.toLowerCase() === word) ? unit : undefined;
+	return unit?.factors.length && (word.length > 2 || unit.label.toLowerCase() === word) ? unit : undefined;
 }
 
 /** A unit from the words of a name's last part, ex. `VelocityMetersPerSec` is `m/s` */
-function unitInName(name: string): Unit | undefined {
-	const words = nameWords(name).map((word) => word.toLowerCase());
+function unitInName(path: string): Unit | undefined {
+	const name = unindexedName(path);
+	const suffix = unitSuffix(name);
+	if (suffix) {
+		const unit = loggedUnit(suffix);
+		if (unit?.factors.length) {
+			return unit;
+		}
+	}
+	const words = nameWords(name.replaceAll('²', '2')).map((word) => word.toLowerCase());
 	for (const [index, word] of words.entries()) {
+		if (word === 'mps' && words[index + 1] === '2') {
+			return loggedUnit('mps2');
+		}
 		const unit = wordUnit(word);
 		if (!unit) {
 			continue;
 		}
 		if (words[index + 1] === 'per') {
 			const denominator = words[index + 2];
-			const squared = words[index + 3] === 'squared' || words[index + 3] === 'sq';
+			const squared = ['squared', 'sq', '2'].includes(words[index + 3] ?? '');
 			return denominator === undefined ? undefined : parseUnit(`${word}/${denominator}${squared ? '^2' : ''}`);
 		}
 		return unit;
+	}
+	const last = words.at(-1);
+	const previous = words.at(-2);
+	if (last === 'voltage') {
+		return parseUnit('V');
+	}
+	// "Current" alone can mean the present value of any quantity.
+	const current = last === 'limit' ? words.slice(0, -1) : words;
+	if (
+		current.at(-1) === 'current' &&
+		['battery', 'channel', 'total', 'supply', 'torque', 'max'].includes(current.at(-2) ?? '')
+	) {
+		return parseUnit('A');
+	}
+	if ((previous === 'temp' || previous === 'temperature') && (last === 'c' || last === 'f')) {
+		return parseUnit(last);
 	}
 	return undefined;
 }
@@ -129,5 +186,5 @@ function unitInName(name: string): Unit | undefined {
  */
 export function inferUnit(entry: Pick<EntryInfo, 'name' | 'metadata'>): Unit | undefined {
 	const { unit = field(entry.metadata['properties'], 'unit') } = entry.metadata;
-	return (typeof unit === 'string' ? parseUnit(unit) : undefined) ?? unitInName(entry.name);
+	return (typeof unit === 'string' ? loggedUnit(unit) : undefined) ?? unitInName(entry.name);
 }

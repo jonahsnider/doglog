@@ -48,7 +48,7 @@ Studio SHALL recognize these angle units, ignoring case and allowing plurals:
 - Degrees: `°`, `deg`, `degree`
 - Rotations: `R`, `rot`, `rotation`, `rev`, `revolution`
 
-A metadata unit that isn't recognized MUST be ignored, continuing to the entry's name. Names only match a whole word or camelCase segment of the name's last part, and never match `R`.
+A metadata unit that isn't recognized MUST be ignored, continuing to the entry's name. Names match a whole word or camelCase segment of the last path component, or an explicit unit in parentheses or brackets. A bare `R` in a name MUST NOT imply rotations.
 
 #### Scenario: Unrecognized metadata unit
 
@@ -101,6 +101,13 @@ Studio SHALL recognize the units of the `@team581/log-formula` language, ignorin
 ### Requirement: Unit words in names
 
 Unit words in names SHALL NOT match single letters, plurals of single letters, `in`, or `min`, since they're usually ordinary words.
+
+Studio SHALL recognize explicit unit suffixes such as `Speed (m/s)` and `Height [in]`, even when the unit contains a slash. Metadata takes precedence. Studio SHALL recognize `MPS`, `MPS2`, `Micros`, `TempC`, `TempF`, and the spelling `Celcius`. A final `Voltage` implies volts. Qualified current names such as `BatteryCurrent` and `ChannelCurrent` imply amps.
+
+#### Scenario: Acceleration and array indices
+
+- **GIVEN** entries named `MaxAccelerationRadPerSec2`, `AccelMetersPerSec²`, and `VelocityRadPerSec[2]`
+- **THEN** the accelerations are in rad/s² and m/s², and the indexed velocity is in rad/s
 
 #### Scenario: Words that aren't units
 

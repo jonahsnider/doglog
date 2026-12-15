@@ -73,3 +73,14 @@ test('as logged keeps the first unit for comparable entries', () => {
 	expect(axes.y).toBe('cm');
 	expect(units.get('Second')?.convert(1)).toBeCloseTo(100);
 });
+
+test('velocity preferences leave acceleration samples in their own units', () => {
+	const { units } = seriesUnits(
+		[line('SpeedMPS'), line('AccelMetersPerSec²'), line('FlywheelRadPerSec'), line('MaxAccelerationRadPerSec2')],
+		{ linearVelocity: 'ft/s', angularVelocity: 'rpm' },
+	);
+	expect(units.get('SpeedMPS')?.convert(3.048)).toBeCloseTo(10);
+	expect(units.get('FlywheelRadPerSec')?.convert(2 * Math.PI)).toBeCloseTo(60);
+	expect(units.get('AccelMetersPerSec²')?.convert(3.048)).toBeCloseTo(3.048);
+	expect(units.get('MaxAccelerationRadPerSec2')?.convert(2 * Math.PI)).toBeCloseTo(2 * Math.PI);
+});
