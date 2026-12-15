@@ -34,6 +34,7 @@ static NEXT_DOWNLOAD_ID: AtomicU64 = AtomicU64::new(1);
 pub struct StartedLogUrl {
     pub id: u64,
     pub final_url: String,
+    pub hoot: bool,
     pub content_disposition: Option<String>,
     pub content_length: Option<u64>,
 }
@@ -96,7 +97,7 @@ fn build_frame(tag: u8, downloaded: u64, payload: &[u8]) -> InvokeResponseBody {
 }
 
 /// Validate an HTTP(S) log URL (status, Content-Type, and first 6 magic bytes) and start streaming decompressed
-/// WPILOG chunks over `on_event`. Rejects before touching the window's active log if validation fails.
+/// log chunks over `on_event`. Rejects before touching the window's active log if validation fails.
 #[tauri::command]
 pub async fn start_log_url(
     app: AppHandle,
@@ -161,7 +162,7 @@ pub async fn start_log_url(
     if is_html_content_type(content_type) {
         return Err(LogUrlStartError::new(
             "html",
-            "This URL returned a web page instead of a WPILOG file. It may require signing in or a direct download link.",
+            "This URL returned a web page instead of a log file. It may require signing in or a direct download link.",
         ));
     }
 
@@ -173,10 +174,10 @@ pub async fn start_log_url(
         .map(str::to_owned);
     let content_length = response.content_length();
 
-    // Buffer the first chunk(s) until we have at least 6 bytes to verify the WPILOG or XZ magic header
+    // HOOT needs its 80-byte header and some data. WPILOG and XZ only need 6 bytes.
     let mut initial = Vec::new();
     let mut reached_eof = false;
-    while initial.len() < 6 {
+    while initial.len() <= 80 && !initial.starts_with(WPILOG_MAGIC) && !initial.starts_with(&crate::XZ_MAGIC) {
         match response.chunk().await {
             Ok(Some(chunk)) => initial.extend_from_slice(&chunk),
             Ok(None) => {
@@ -191,8 +192,9 @@ pub async fn start_log_url(
         return Err(LogUrlStartError::new("invalid-log", "It's empty."));
     }
     let is_xz = initial.starts_with(&crate::XZ_MAGIC);
-    if !is_xz && !initial.starts_with(WPILOG_MAGIC) {
-        return Err(LogUrlStartError::new("invalid-log", "It isn't a WPILOG file."));
+    let hoot = !is_xz && !initial.starts_with(WPILOG_MAGIC);
+    if hoot && !(initial.len() > 80 && matches!(&initial[70..72], [19, 1] | [21, 2])) {
+        return Err(LogUrlStartError::new("invalid-log", "It isn't a WPILOG or HOOT file."));
     }
 
     let id = NEXT_DOWNLOAD_ID.fetch_add(1, Ordering::Relaxed);
@@ -223,6 +225,7 @@ pub async fn start_log_url(
     Ok(StartedLogUrl {
         id,
         final_url,
+        hoot,
         content_disposition,
         content_length,
     })

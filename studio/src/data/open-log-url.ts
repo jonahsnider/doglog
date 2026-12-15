@@ -53,8 +53,8 @@ async function openLogUrlWeb(
 }
 
 /**
- * Validate and stream a WPILOG or `.wpilogxz` file from an HTTP(S) URL.
- * Validates headers and the first 6 magic bytes before adding it to the window's sources.
+ * Validate and stream a log from an HTTP(S) URL.
+ * Validates HTTP and file headers before adding it to the window's sources.
  */
 export function openLogUrl(
 	rawUrl: string,

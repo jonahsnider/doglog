@@ -547,14 +547,20 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 	}),
 	source_update: command({
 		description:
-			"Open a WPILOG file by path or HTTP(S) URL, or a Cloud run's logs from the team's storage, adding them to the window's sources and lining them up, or connect to the robot from the `robotTarget` setting (or the simulator when the robot isn't reachable). Returns once the log is loaded or the connection is made, like `source_get`.",
+			"Open a WPILOG or HOOT file by path or HTTP(S) URL, or a Cloud run's logs from the team's storage, adding them to the window's sources and lining them up, or connect to the robot from the `robotTarget` setting (or the simulator when the robot isn't reachable). Returns once the log is loaded or the connection is made, like `source_get`.",
 		input: z.strictObject({
 			path: z
 				.string()
 				.min(1)
 				.optional()
-				.describe('Absolute path of a WPILOG file to open. Left out with `url`, connects to the robot instead.'),
-			url: z.string().min(1).optional().describe('HTTP(S) URL of a WPILOG or .wpilogxz file to download and open.'),
+				.describe(
+					'Absolute path of a WPILOG or HOOT file to open. Left out with `url`, connects to the robot instead.',
+				),
+			url: z
+				.string()
+				.min(1)
+				.optional()
+				.describe('HTTP(S) URL of a .wpilog, .wpilogxz, or .hoot file to download and open.'),
 			runId,
 		}),
 		webInput: z.strictObject({
@@ -563,7 +569,7 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 				.min(1)
 				.optional()
 				.describe(
-					'HTTP(S) URL of a WPILOG or .wpilogxz file to download and open. Left out, connects to the robot instead.',
+					'HTTP(S) URL of a .wpilog, .wpilogxz, or .hoot file to download and open. Left out, connects to the robot instead.',
 				),
 			runId,
 		}),

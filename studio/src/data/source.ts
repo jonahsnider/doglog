@@ -255,8 +255,7 @@ export function openPendingLog(
 }
 
 /**
- * Open a streaming WPILOG source (ex. a remote URL download), adding it to the window's sources once headers and magic
- * bytes have already been validated. Returns a handle to push chunks, finish, or fail the stream.
+ * Add a download after validating its headers. The caller feeds chunks until it finishes or fails.
  */
 export function openLogStream(options: {
 	name: string;

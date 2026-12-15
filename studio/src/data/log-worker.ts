@@ -4,7 +4,7 @@ import type { StructDeclaration } from 'wpilib-struct';
 import { XzReadableStream } from 'xz-decompress';
 import { decompress } from '@/data/decompress';
 import { addEmbeddedLogs } from '@/data/embedded-logs';
-import { fetchLog } from '@/data/fetch-log';
+import { fetchLog, hasHootHeader, hasWpilogMagic, hootHeaderSize } from '@/data/fetch-log';
 import { HootReader } from '@/data/parse-hoot';
 import { LogReader } from '@/data/log-reader';
 import type { OpenLogUrlError } from '@/data/open-log-url';
@@ -327,7 +327,7 @@ class StreamSession {
 	private readonly totalBytes: number | undefined;
 	private readonly priority: LogPriority;
 	private readonly indexer: ReturnType<typeof logIndexer>;
-	private mode: 'detect' | 'raw' | 'xz' = 'detect';
+	private mode: 'detect' | 'raw' | 'xz' | 'hoot' = 'detect';
 	private probe: Uint8Array = new Uint8Array(0);
 	private decompressedBytes = 0;
 	private percent = -1;
@@ -367,7 +367,7 @@ class StreamSession {
 				combined.set(chunk, this.probe.byteLength);
 				this.probe = combined;
 			}
-			if (this.probe.byteLength < 6) {
+			if (this.probe.byteLength <= hootHeaderSize && !hasWpilogMagic(this.probe)) {
 				return;
 			}
 			const initial = this.probe;
@@ -376,7 +376,7 @@ class StreamSession {
 				this.mode = 'xz';
 				this.startXz(initial);
 			} else {
-				this.mode = 'raw';
+				this.mode = !hasWpilogMagic(initial) && hasHootHeader(initial) ? 'hoot' : 'raw';
 				this.raw = new Uint8Array(
 					this.totalBytes !== undefined && this.totalBytes > 0 ? this.totalBytes : unknownLengthCapacity,
 				);
@@ -403,6 +403,9 @@ class StreamSession {
 		}
 		this.raw!.set(chunk, this.decompressedBytes);
 		this.decompressedBytes = end;
+		if (this.mode === 'hoot') {
+			return;
+		}
 		try {
 			this.indexer.scan(this.raw!.subarray(0, end));
 		} catch {
@@ -460,6 +463,11 @@ class StreamSession {
 					throw new Error(`Couldn't decompress it: ${this.xzError}`);
 				}
 				await postLog(readLog(this.xzParser!.finish()), this.decompressedBytes, false, this.priority);
+			} else if (this.mode === 'hoot') {
+				const log = new HootReader(this.raw!.subarray(0, this.decompressedBytes), (progress) => {
+					postMessage({ type: 'progress', progress } satisfies LogWorkerMessage);
+				});
+				await postLog(log, this.decompressedBytes, false, this.priority);
 			} else {
 				await postLog(new LogReader(this.indexer), this.decompressedBytes, false, this.priority);
 			}

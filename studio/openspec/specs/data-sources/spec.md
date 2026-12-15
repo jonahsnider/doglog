@@ -490,13 +490,18 @@ Studio SHALL rename open HOOT logs' devices again, without reopening them, when 
 
 ### Requirement: Open a log from a URL
 
-Users SHALL be able to open a `.wpilog` or `.wpilogxz` file from an `http://` or `https://` URL, including via an in-app "Open from URL..." dialog in the source list's header menu and macOS File menu. Other schemes like `file://` MUST be rejected, including after redirects. Scheme-less URLs SHALL default to `https://` when they do not start with `/` and their host is `localhost` or contains a dot. URL logs MUST stay in memory only and MUST NOT be added to recent logs.
+Users SHALL be able to open a `.wpilog`, `.wpilogxz`, or `.hoot` file from an `http://` or `https://` URL, including via an in-app "Open from URL..." dialog in the source list's header menu and macOS File menu. Other schemes like `file://` MUST be rejected, including after redirects. Scheme-less URLs SHALL default to `https://` when they do not start with `/` and their host is `localhost` or contains a dot. URL logs MUST stay in memory only and MUST NOT be added to recent logs.
 
 #### Scenario: Open a valid log URL from the dialog
 
 - **WHEN** the user opens "Open from URL..." and enters `https://example.com/qual12.wpilog`
 - **THEN** Studio displays `qual12.wpilog` and begins rendering its data after the download completes
 - **AND** `qual12.wpilog` is not added to recent logs
+
+#### Scenario: Download a HOOT file without an extension
+
+- **WHEN** a URL returns a supported C19 or C21 HOOT log without a file extension
+- **THEN** Studio reads its signals like a local HOOT log
 
 #### Scenario: Scheme-less URL
 
@@ -510,7 +515,7 @@ Users SHALL be able to open a `.wpilog` or `.wpilogxz` file from an `http://` or
 
 ### Requirement: Streaming URL log download and progress
 
-Studio SHALL check HTTP status, `Content-Type`, and the first 6 magic bytes (`WPILOG` or XZ) before adding the log to the source list. Studio MUST stream downloads and decompress XZ incrementally. Studio SHALL index raw WPILOGs as they arrive and publish visible dashboard and timeline entries first. The timeline SHALL show determinate progress when `Content-Length` is known, indeterminate progress otherwise, and a Cancel button that aborts the download and removes the log.
+Studio SHALL check HTTP status, `Content-Type`, and the WPILOG, XZ, or HOOT header before adding the log to the source list. Studio MUST stream downloads and decompress XZ incrementally. Studio SHALL index raw WPILOGs as they arrive and publish visible dashboard and timeline entries first. The timeline SHALL show determinate progress when `Content-Length` is known, indeterminate progress otherwise, and a Cancel button that aborts the download and removes the log.
 
 #### Scenario: Busy interface during a download
 
@@ -533,7 +538,7 @@ Studio SHALL check HTTP status, `Content-Type`, and the first 6 magic bytes (`WP
 
 ### Requirement: URL log error handling
 
-HTTP 401 and 403 responses MUST explain that the link requires signing in or permission. `text/html` responses MUST fail fast before reading the body, explaining that the URL returned a web page instead of a WPILOG file, and on desktop MUST offer a toast action to open the URL in the browser. Non-WPILOG responses MUST abort after the first chunk. Mid-download network drops or responses shorter than `Content-Length` MUST fail as download errors instead of showing a partial log.
+HTTP 401 and 403 responses MUST explain that the link requires signing in or permission. `text/html` responses MUST fail fast before reading the body, explaining that the URL returned a web page instead of a log file, and on desktop MUST offer a toast action to open the URL in the browser. Studio MUST abort on an unsupported header. Mid-download network drops or responses shorter than `Content-Length` MUST fail as download errors instead of showing a partial log.
 
 #### Scenario: Login wall returns HTML
 
@@ -541,7 +546,7 @@ HTTP 401 and 403 responses MUST explain that the link requires signing in or per
 - **AND** another log is already open
 - **WHEN** the user opens that URL in the desktop app
 - **THEN** Studio aborts before downloading the page, adds no source, and leaves the already open log as it was
-- **AND** explains that the URL returned a web page instead of a WPILOG file, with an action to open it in the browser
+- **AND** explains that the URL returned a web page instead of a log file, with an action to open it in the browser
 
 #### Scenario: Mid-download network drop
 

@@ -8,6 +8,7 @@ import { openLogStream } from '@/data/source';
 type StartedLogUrl = {
 	id: number;
 	finalUrl: string;
+	hoot: boolean;
 	contentDisposition: string | null;
 	contentLength: number | null;
 };
@@ -123,7 +124,7 @@ export async function openLogUrlDesktop(
 		return { ok: false, error: { kind: 'aborted', message: 'Canceled.', url: normalized.href } };
 	}
 
-	const fileName = guessLogFileName(started.finalUrl, started.contentDisposition);
+	const fileName = guessLogFileName(started.finalUrl, started.contentDisposition, started.hoot);
 	streamRef.current = openLogStream({
 		name: fileName,
 		totalBytes: started.contentLength ?? undefined,

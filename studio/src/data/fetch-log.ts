@@ -18,39 +18,45 @@ export function hasWpilogMagic(header: Uint8Array): boolean {
 	return new TextDecoder().decode(header.subarray(0, 6)) === 'WPILOG' || isXz(header);
 }
 
+// HOOT has no leading signature. C19 and C21 store their version and layout after the bus name and build.
+export const hootHeaderSize = 80;
+export function hasHootHeader(bytes: Uint8Array): boolean {
+	return (
+		bytes.length > hootHeaderSize && ((bytes[70] === 19 && bytes[71] === 1) || (bytes[70] === 21 && bytes[71] === 2))
+	);
+}
+
 /** A log download whose headers and magic bytes were checked */
 export type FetchedLog = {
 	fileName: string;
 	totalBytes: number | undefined;
-	/** The first bytes read, at least 6 unless the download already ended */
+	/** The first bytes read, enough to identify the format unless the download already ended */
 	initial: Uint8Array;
 	/** The rest of the download, unless it already ended */
 	reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
 };
 
-/** Read chunks until at least 6 bytes are buffered or the stream ends */
-async function readInitialMagic(
+/** Read chunks until the format can be identified or the stream ends */
+async function readLogHeader(
 	reader: ReadableStreamDefaultReader<Uint8Array>,
 ): Promise<{ initial: Uint8Array; done: boolean }> {
-	const chunks: Uint8Array[] = [];
-	let length = 0;
-	let done = false;
-	while (length < 6 && !done) {
-		// oxlint-disable-next-line no-await-in-loop -- Each read depends on the length so far
+	let initial: Uint8Array = new Uint8Array(0);
+	while (initial.length <= hootHeaderSize && !hasWpilogMagic(initial)) {
+		// oxlint-disable-next-line no-await-in-loop -- Each read depends on the header so far.
 		const step = await reader.read();
-		done = step.done;
-		if (!step.done && step.value.byteLength > 0) {
-			chunks.push(step.value);
-			length += step.value.byteLength;
+		if (step.done) {
+			return { initial, done: true };
+		}
+		if (initial.length === 0) {
+			initial = step.value;
+		} else {
+			const joined = new Uint8Array(initial.length + step.value.length);
+			joined.set(initial);
+			joined.set(step.value, initial.length);
+			initial = joined;
 		}
 	}
-	const initial = new Uint8Array(length);
-	let offset = 0;
-	for (const chunk of chunks) {
-		initial.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
-	return { initial, done };
+	return { initial, done: false };
 }
 
 function parseContentLength(header: string | null): number | undefined {
@@ -79,7 +85,7 @@ function rejectResponse(response: Response): [OpenLogUrlError['kind'], string] |
 	return undefined;
 }
 
-/** Fetch a WPILOG or `.wpilogxz` file, checking its headers and first 6 bytes */
+/** Fetch a log, checking its HTTP and file headers */
 export async function fetchLog(
 	url: string,
 ): Promise<{ ok: true; log: FetchedLog } | { ok: false; error: OpenLogUrlError }> {
@@ -107,13 +113,14 @@ export async function fetchLog(
 	let initial: Uint8Array;
 	let done: boolean;
 	try {
-		({ initial, done } = await readInitialMagic(reader));
+		({ initial, done } = await readLogHeader(reader));
 	} catch (caught) {
 		return fail('network', `Download failed: ${caught instanceof Error ? caught.message : String(caught)}`);
 	}
-	if (initial.byteLength === 0 || !hasWpilogMagic(initial)) {
+	const hoot = !hasWpilogMagic(initial);
+	if (hoot && !hasHootHeader(initial)) {
 		void reader.cancel();
-		return fail('invalid-log', initial.byteLength === 0 ? "It's empty." : "It isn't a WPILOG file.");
+		return fail('invalid-log', initial.byteLength === 0 ? "It's empty." : "It isn't a WPILOG or HOOT file.");
 	}
 
 	// When the server compressed the HTTP response with gzip/br, Content-Length is compressed bytes while `body` yields
@@ -122,7 +129,7 @@ export async function fetchLog(
 	return {
 		ok: true,
 		log: {
-			fileName: guessLogFileName(response.url || url, response.headers.get('Content-Disposition')),
+			fileName: guessLogFileName(response.url || url, response.headers.get('Content-Disposition'), hoot),
 			totalBytes:
 				encoding !== null && encoding !== '' ? undefined : parseContentLength(response.headers.get('Content-Length')),
 			initial,

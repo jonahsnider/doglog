@@ -3,7 +3,7 @@ const hostWithPort = /^(?:localhost|[^/:?#]+\.[^/:?#]+):\d+(?:[/?#]|$)/iu;
 
 export const authErrorMessage = 'This link requires signing in or permission to access.';
 export const htmlResponseMessage =
-	'This URL returned a web page instead of a WPILOG file. It may require signing in or a direct download link.';
+	'This URL returned a web page instead of a log file. It may require signing in or a direct download link.';
 export const corsErrorMessage =
 	"The browser couldn't fetch this file (the server may block cross-origin requests). Open it in the desktop app or download the file instead.";
 export const mixedContentMessage =
@@ -105,9 +105,9 @@ function pathFileName(url: string): string | undefined {
 	}
 }
 
-/** Derive a display filename from `Content-Disposition`, then the final URL path, then `log.wpilog` */
-export function guessLogFileName(url: string, contentDisposition?: string | null): string {
-	return parseContentDispositionFilename(contentDisposition) ?? pathFileName(url) ?? 'log.wpilog';
+/** Derive a display filename from `Content-Disposition`, then the final URL path, then the default for the format */
+export function guessLogFileName(url: string, contentDisposition?: string | null, hoot = false): string {
+	return parseContentDispositionFilename(contentDisposition) ?? pathFileName(url) ?? (hoot ? 'log.hoot' : 'log.wpilog');
 }
 
 /** Label shown while waiting for response headers before the final filename is known */
