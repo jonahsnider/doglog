@@ -3,7 +3,7 @@ import { and, count, eq, gt, lt, lte, max, min, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from './migrations/migrations.js';
-import { dashboard, frozen, revoked, staged, updates } from './schema';
+import { dashboard, revoked, staged, updates } from './schema';
 
 /** Catching up is sent in pages, so a long backlog isn't read into memory at once */
 export const maxPageBytes = 4 * 1024 * 1024;
@@ -29,37 +29,6 @@ export class DashboardStore {
 		return new DashboardStore(this.storage, id, this.db);
 	}
 
-	freeze() {
-		this.db.insert(frozen).values({ id: 0 }).onConflictDoNothing().run();
-	}
-
-	isFrozen() {
-		return this.db.select().from(frozen).get() !== undefined;
-	}
-
-	/** While a copy is incomplete it has no epoch, so a retry resumes after its last durable page. */
-	copyPage(page: { updates: { seq: number; data: Uint8Array }[]; last: number; epoch: number; snapshot?: Staged }) {
-		if (this.epoch() !== undefined) return;
-		this.db.transaction((tx) => {
-			for (const { seq, data } of page.updates) {
-				tx.insert(updates).values({ dashboardId: this.dashboardId, seq, data }).onConflictDoNothing().run();
-				const stored = tx
-					.select({ seq: updates.seq })
-					.from(updates)
-					.where(and(eq(updates.dashboardId, this.dashboardId), eq(updates.seq, seq), eq(updates.data, data)))
-					.get();
-				if (!stored) throw new Error('Dashboard copy verification failed.');
-			}
-			if ((page.updates.at(-1)?.seq ?? 0) >= page.last) {
-				if (page.snapshot) {
-					const { epoch, baseSeq, stagedAt, data } = page.snapshot;
-					tx.insert(staged).values({ dashboardId: this.dashboardId, epoch, baseSeq, stagedAt, data }).run();
-				}
-				tx.insert(dashboard).values({ dashboardId: this.dashboardId, epoch: page.epoch }).run();
-			}
-		});
-	}
-
 	// A delayed reset must preserve dashboards already uploaded under the new epoch.
 	deleteBefore(before: number) {
 		this.db.transaction((tx) => {
@@ -69,18 +38,8 @@ export class DashboardStore {
 				tx.delete(staged).where(eq(staged.dashboardId, id)).run();
 			}
 			tx.delete(dashboard).where(lt(dashboard.epoch, before)).run();
-			// A partially copied dashboard has no epoch yet.
-			tx.delete(updates)
-				.where(sql`${updates.dashboardId} NOT IN (SELECT dashboard_id FROM dashboard)`)
-				.run();
 			tx.insert(dashboard).values({ dashboardId: '', epoch: before }).onConflictDoNothing().run();
 		});
-	}
-
-	/** Delete everything, ex. when the dashboard is deleted */
-	async clear(): Promise<void> {
-		await this.storage.deleteAll();
-		this.migrate();
 	}
 
 	/** The epoch the updates are encoded for, `undefined` before anything is stored */
@@ -198,25 +157,5 @@ export class DashboardStore {
 	isRevoked(membershipId: string): boolean {
 		const row = this.db.select({ count: count() }).from(revoked).where(eq(revoked.membershipId, membershipId)).get();
 		return (row?.count ?? 0) > 0;
-	}
-
-	/** Add updates with their seqs, skipping ones already stored. Returns false if the dashboard is under another epoch. */
-	import(epoch: number, imported: { seq: number; data: Uint8Array }[]): boolean {
-		const current = this.epoch();
-		if (current !== undefined && current !== epoch) {
-			return false;
-		}
-		const { last } = this.bounds();
-		this.db.transaction((tx) => {
-			tx.insert(dashboard).values({ dashboardId: this.dashboardId, epoch }).onConflictDoNothing().run();
-			for (const update of imported) {
-				if (update.seq > last) {
-					tx.insert(updates)
-						.values({ ...update, dashboardId: this.dashboardId })
-						.run();
-				}
-			}
-		});
-		return true;
 	}
 }

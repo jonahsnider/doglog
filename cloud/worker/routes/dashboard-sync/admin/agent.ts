@@ -2,7 +2,7 @@ import { defineHandler } from 'void';
 import { isDashboardCommand } from '../../../agent/commands';
 import { runDashboardCommand } from '../../../agent/dashboards';
 import { adminApi } from '../../../dashboard-sync/admin-api';
-import DashboardSync, { dashboardObjectName } from '../../../durable-objects/dashboard-sync';
+import DashboardSync from '../../../durable-objects/dashboard-sync';
 
 const refusals = {
 	stale: "The team's end-to-end encryption changed. Try again.",
@@ -17,25 +17,19 @@ export const POST = defineHandler.withValidator({ body: adminApi.agent.body })(a
 	if (!isDashboardCommand(command)) {
 		return { error: `There's no \`${command}\` command.` };
 	}
-	const team = body.migrate === undefined ? undefined : DashboardSync.get(teamId);
-	const source = (id: string) => (body.migrate?.includes(id) ? teamId : undefined);
-	const original = (id: string) => DashboardSync.get(dashboardObjectName(teamId, id));
+	const team = DashboardSync.get(teamId);
 	try {
 		return await runDashboardCommand(
 			{
 				read: async (dashboardId) => {
-					const read = team
-						? await team.agentRead(epoch, issued, source(dashboardId), dashboardId)
-						: await original(dashboardId).agentRead(epoch, issued);
+					const read = await team.agentRead(epoch, issued, dashboardId);
 					if ('refused' in read) {
 						throw new Refused(refusals[read.refused]);
 					}
 					return read.updates;
 				},
 				append: async (dashboardId, update) => {
-					const { refused } = team
-						? await team.agentAppend(epoch, issued, update, source(dashboardId), dashboardId)
-						: await original(dashboardId).agentAppend(epoch, issued, update);
+					const { refused } = await team.agentAppend(epoch, issued, update, dashboardId);
 					if (refused) {
 						throw new Refused(refusals[refused]);
 					}

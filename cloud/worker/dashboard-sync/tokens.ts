@@ -18,13 +18,8 @@ const tokens = {
 		claims: z.object({
 			teamId: z.string(),
 			epoch: z.int(),
-			dashboards: z.array(z.object({ id: z.string(), migrate: z.boolean() })),
+			dashboards: z.array(z.object({ id: z.string().min(1).max(64) })),
 		}),
-	},
-	/** Original single-dashboard tickets remain valid until the source freezes or the ticket expires. */
-	ticket: {
-		ttl: ticketTtl,
-		claims: teamClaims.extend({ dashboardId: z.string() }),
 	},
 	/**
 	 * A dashboard staged a snapshot for the team's next epoch, see `teams.setEncryption`. It expires when the dashboard
@@ -43,7 +38,7 @@ type Claims<K extends Kind> = z.infer<(typeof tokens)[K]['claims']>;
 
 /** A verified token's claims, with when it was issued and expires in milliseconds since the epoch */
 export type Token<K extends Kind> = Claims<K> & { issued: number; expires: number };
-export type Ticket = Token<'team'> & { dashboardId?: string };
+export type Ticket = Token<'team'>;
 
 const key = (secret: string) => new TextEncoder().encode(secret);
 

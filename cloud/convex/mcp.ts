@@ -522,7 +522,7 @@ function dashboardTool(name: DashboardCommandName): ReturnType<typeof tool> {
 					teamId: team.id,
 					epoch: team.epoch,
 					issued: Date.now(),
-					...(await ctx.runQuery(internal.cloudDashboards.teamDashboardIds, { teamId: team.id })),
+					dashboardIds: await ctx.runQuery(internal.cloudDashboards.teamDashboardIds, { teamId: team.id }),
 					command: name,
 					input: args,
 					newDashboardId: createDashboardId(),
@@ -535,7 +535,6 @@ function dashboardTool(name: DashboardCommandName): ReturnType<typeof tool> {
 						teamId: team.id,
 						epoch: team.epoch,
 						dashboardIds: reply.created,
-						teamStorage: true,
 					});
 				}
 				const result = command.output?.parse(reply.result);

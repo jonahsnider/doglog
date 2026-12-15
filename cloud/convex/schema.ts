@@ -57,8 +57,6 @@ export default defineSchema({
 	// A dashboard shared with a team. Its updates are stored by the dashboard sync Worker, see `cloudDashboards.ts`, so
 	// this only changes when it's shared or deleted.
 	cloudDashboards: defineTable({
-		// Older rows have updates in a separate object to copy on first access.
-		teamStorage: v.optional(v.boolean()),
 		teamId: v.id('teams'),
 		dashboardId: v.string(),
 	})

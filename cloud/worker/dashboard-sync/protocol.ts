@@ -5,7 +5,7 @@ import { decode, encode } from '@msgpack/msgpack';
 import { z } from 'zod';
 
 const seq = z.int().nonnegative();
-const dashboardId = z.string().min(1).max(64).optional();
+const dashboardId = z.string().min(1).max(64);
 const bytes = z.instanceof(Uint8Array);
 
 /** What devices send, validated since anyone with a ticket can send anything */
@@ -23,19 +23,18 @@ const clientMessage = z.discriminatedUnion('type', [
 
 export type ClientMessage = z.infer<typeof clientMessage>;
 
-export type ServerMessage = { dashboardId?: string; live?: boolean } & (
+export type ServerMessage =
 	| { type: 'more'; dashboardId: string; start: number }
-	| { type: 'update'; seq: number; data: Uint8Array }
+	| { type: 'update'; dashboardId: string; live?: boolean; seq: number; data: Uint8Array }
 	/** A page of updates through `seq` was sent, the device asks for the next with `hello` */
-	| { type: 'page'; seq: number }
+	| { type: 'page'; dashboardId: string; seq: number }
 	/** Every update through `seq` was sent, later ones arrive as they're added */
-	| { type: 'ready'; seq: number; compact: boolean }
+	| { type: 'ready'; dashboardId: string; seq: number; compact: boolean }
 	/** `compact` asks the device to replace the dashboard's updates with a snapshot */
 	| { type: 'ack'; id: number; seq: number; compact: boolean }
 	/** `receipt` proves the snapshot was staged, see `teams.setEncryption` */
 	| { type: 'staged'; id: number; receipt: string }
-	| { type: 'error'; id: number; code: 'rotating' | 'stale' | 'invalid' | 'forbidden' }
-);
+	| { type: 'error'; id: number; code: 'rotating' | 'stale' | 'invalid' | 'forbidden' };
 
 /** Why the Worker closed a connection */
 export const closeCodes = {

@@ -30,7 +30,7 @@ export interface DashboardSocketHandlers {
 
 export interface DashboardSocket {
 	/** Rejects if the connection closes first */
-	request(message: DistributiveOmit<Extract<ClientMessage, { id: number }>, 'id'>): Promise<Reply>;
+	request(message: DistributiveOmit<Extract<ClientMessage, { id: number }>, 'id' | 'dashboardId'>): Promise<Reply>;
 	/** Replace the ticket now, ex. so the dashboard learns an encryption change was abandoned */
 	refresh(): void;
 	close(): void;
@@ -112,7 +112,7 @@ export function teamSocket(client: ConvexReactClient, membershipId: Id<'membersh
 
 	function receive(message: ServerMessage) {
 		const reply = 'id' in message ? replies.get(message.id) : undefined;
-		const channel = reply?.channel ?? channels.get(message.dashboardId ?? '');
+		const channel = 'id' in message ? reply?.channel : channels.get(message.dashboardId);
 		if (!channel) {
 			return;
 		}

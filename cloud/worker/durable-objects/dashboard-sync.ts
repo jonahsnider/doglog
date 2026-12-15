@@ -26,7 +26,6 @@ const minEncryptedLength = 12 + 16;
 
 export interface Env {
 	DASHBOARD_SYNC_SECRET: string;
-	DASHBOARD_SYNC: DurableObjectNamespace<DashboardSyncObject>;
 }
 
 interface Attachment {
@@ -66,7 +65,6 @@ class DashboardSyncObject extends DurableObject<Env> {
 
 	/** Check a ticket, moving the dashboard to its epoch when it's accepted, see `admission.ts` */
 	private applyAdmission(ticket: Ticket, store: DashboardStore): Admission {
-		if (this.store.isFrozen()) return { refused: closeCodes.deleted };
 		const floor = store === this.store ? undefined : this.store.epoch();
 		if (floor !== undefined && floor > ticket.epoch) return { refused: closeCodes.epoch };
 		const admission = admit(
@@ -81,7 +79,7 @@ class DashboardSyncObject extends DurableObject<Env> {
 		if (admission.refused !== undefined) {
 			return admission;
 		}
-		// The empty ID is the team epoch floor, or the original dashboard on an old object.
+		// The empty ID is the team epoch floor.
 		if (store !== this.store && (floor === undefined || floor < ticket.epoch)) {
 			this.store.setEpoch(ticket.epoch);
 			this.closeOlder(ticket.epoch);
@@ -113,16 +111,14 @@ class DashboardSyncObject extends DurableObject<Env> {
 
 	override async fetch(request: Request): Promise<Response> {
 		const token = new URL(request.url).searchParams.get('ticket') ?? '';
-		const ticket: Ticket | undefined =
-			(await verifyToken(this.env.DASHBOARD_SYNC_SECRET, 'team', token)) ??
-			(await verifyToken(this.env.DASHBOARD_SYNC_SECRET, 'ticket', token));
-		if (!ticket || this.store.isFrozen()) {
+		const ticket = await verifyToken(this.env.DASHBOARD_SYNC_SECRET, 'team', token);
+		if (!ticket) {
 			return new Response('Invalid ticket', { status: 401 });
 		}
 		const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
 		this.ctx.acceptWebSocket(server);
 		server.serializeAttachment({ ticket, ready: false } satisfies Attachment);
-		// A refused ticket is closed when the device says hello, so it sees why. Closing it before the upgrade response is
+		// Refuse the ticket on the first message so the device sees the reason. Closing it before the upgrade response is
 		// sent delays the close by 10 seconds.
 		const alarm = await this.ctx.storage.getAlarm();
 		if (alarm === null || alarm > ticket.expires) {
@@ -146,7 +142,6 @@ class DashboardSyncObject extends DurableObject<Env> {
 		if (message.type === 'subscribe') {
 			const directory = await verifyToken(this.env.DASHBOARD_SYNC_SECRET, 'directory', message.directory);
 			if (
-				ticket.dashboardId !== undefined ||
 				directory?.teamId !== ticket.teamId ||
 				directory.epoch !== ticket.epoch ||
 				directory.dashboards.length !== message.after.length
@@ -159,32 +154,19 @@ class DashboardSyncObject extends DurableObject<Env> {
 			let bytes = 0;
 			const start = message.start ?? 0;
 			for (let index = start; index < directory.dashboards.length; index++) {
-				const { id, migrate } = directory.dashboards[index]!;
+				const { id } = directory.dashboards[index]!;
 				if (bytes >= maxPageBytes || index - start >= 128) {
 					this.send(socket, { type: 'more', dashboardId: id, start: index });
 					return;
 				}
 				const store = this.store.forDashboard(id);
-				if (migrate && store.epoch() === undefined) {
-					try {
-						await this.copy(ticket.teamId, store, ticket.epoch);
-					} catch (error) {
-						socket.close(4010, 'Retry dashboard migration');
-						throw error;
-					}
-				}
 				if (!this.admit(socket, ticket, store)) return;
 				bytes += this.hello(socket, attachment, store, message.after[index]!);
 			}
 			return;
 		}
-		const store =
-			ticket.dashboardId !== undefined
-				? this.store
-				: message.dashboardId
-					? this.store.forDashboard(message.dashboardId)
-					: undefined;
-		if (!store || (store !== this.store && store.epoch() === undefined)) {
+		const store = this.store.forDashboard(message.dashboardId);
+		if (store.epoch() === undefined) {
 			socket.close(closeCodes.invalid, 'Unknown dashboard');
 			return;
 		}
@@ -202,49 +184,10 @@ class DashboardSyncObject extends DurableObject<Env> {
 		}
 	}
 
-	/** The source becomes read-only in the same turn that reads the first page. */
-	freezePage(after: number) {
-		if (!this.store.isFrozen()) {
-			this.store.freeze();
-			for (const { socket } of this.sockets()) socket.close(closeCodes.deleted, 'Dashboard moved');
-		}
-		const updates = this.store.page(after);
-		const { last } = this.store.bounds();
-		return {
-			updates,
-			last,
-			epoch: this.store.epoch(),
-			snapshot: (updates.at(-1)?.seq ?? 0) >= last ? this.store.staged() : undefined,
-		};
-	}
-
-	async backfill(teamId: string, id: string, epoch: number, apply: boolean) {
-		const store = this.store.forDashboard(id);
-		if (apply) await this.copy(teamId, store, epoch);
-		return store.epoch() !== undefined;
-	}
-
-	private async copy(teamId: string, store: DashboardStore, epoch: number) {
-		if (store.epoch() !== undefined) return;
-		const source = this.env.DASHBOARD_SYNC.getByName(dashboardObjectName(teamId, store.dashboardId));
-		while (store.epoch() === undefined) {
-			const page = await source.freezePage(store.bounds().last);
-			if ((this.store.epoch() ?? epoch) > epoch) return;
-			if (page.last > 0 && !page.updates.length) throw new Error('Incomplete dashboard copy.');
-			store.copyPage({ ...page, epoch: page.epoch ?? epoch });
-		}
-	}
-
 	private async refresh(socket: WebSocket, attachment: Attachment, { ticket: token }: Message<'refresh'>) {
-		const ticket: Ticket | undefined =
-			(await verifyToken(this.env.DASHBOARD_SYNC_SECRET, 'team', token)) ??
-			(await verifyToken(this.env.DASHBOARD_SYNC_SECRET, 'ticket', token));
+		const ticket = await verifyToken(this.env.DASHBOARD_SYNC_SECRET, 'team', token);
 		const current = attachment.ticket;
-		if (
-			ticket?.teamId !== current.teamId ||
-			ticket.dashboardId !== current.dashboardId ||
-			ticket.membershipId !== current.membershipId
-		) {
+		if (ticket?.teamId !== current.teamId || ticket.membershipId !== current.membershipId) {
 			socket.close(closeCodes.invalid, 'Invalid ticket');
 		} else if (this.admit(socket, ticket, this.store)) {
 			if (ticket.epoch === current.epoch) {
@@ -257,7 +200,7 @@ class DashboardSyncObject extends DurableObject<Env> {
 	}
 
 	private hello(socket: WebSocket, attachment: Attachment, store: DashboardStore, after: number) {
-		const dashboardId = store.dashboardId || undefined;
+		const { dashboardId } = store;
 		const { first, last } = store.bounds();
 		const page = after < last ? store.page(after) : [];
 		let bytes = 0;
@@ -308,7 +251,8 @@ class DashboardSyncObject extends DurableObject<Env> {
 					type: 'update',
 					seq,
 					data,
-					...(store.dashboardId ? { dashboardId: store.dashboardId, live: true } : {}),
+					dashboardId: store.dashboardId,
+					live: true,
 				});
 			}
 		}
@@ -333,7 +277,7 @@ class DashboardSyncObject extends DurableObject<Env> {
 			const { token } = await signToken(
 				this.env.DASHBOARD_SYNC_SECRET,
 				'receipt',
-				{ teamId: ticket.teamId, dashboardId: ticket.dashboardId ?? store.dashboardId, epoch, baseSeq },
+				{ teamId: ticket.teamId, dashboardId: store.dashboardId, epoch, baseSeq },
 				stagedAt,
 			);
 			this.send(socket, { type: 'staged', id, receipt: token });
@@ -372,19 +316,6 @@ class DashboardSyncObject extends DurableObject<Env> {
 			if (attachment.ticket.epoch < before) socket.close(closeCodes.deleted, 'Team reset');
 		}
 	}
-	/** Delete the dashboard if it's stored under an epoch before `before`, so a copy uploaded since then stays */
-	async deleteDashboard(before: number): Promise<void> {
-		const epoch = this.store.epoch();
-		if (epoch !== undefined && epoch >= before) {
-			return;
-		}
-		for (const { socket } of this.sockets()) {
-			socket.close(closeCodes.deleted, 'Dashboard deleted');
-		}
-		await this.ctx.storage.deleteAlarm();
-		await this.store.clear();
-		this.store.setEpoch(before);
-	}
 
 	/**
 	 * Admit an agent's command, which Convex vouched for at `issued` under the team's `epoch`, like a member's ticket.
@@ -393,7 +324,6 @@ class DashboardSyncObject extends DurableObject<Env> {
 	private admitAgent(epoch: number, issued: number, store: DashboardStore): 'stale' | 'rotating' | undefined {
 		const ticket: Ticket = {
 			teamId: '',
-			dashboardId: '',
 			membershipId: '',
 			epoch,
 			encrypted: false,
@@ -412,11 +342,9 @@ class DashboardSyncObject extends DurableObject<Env> {
 	async agentRead(
 		epoch: number,
 		issued: number,
-		teamId?: string,
-		id?: string,
+		id: string,
 	): Promise<{ updates: Uint8Array[] } | { refused: 'stale' | 'rotating' }> {
-		const store = id ? this.store.forDashboard(id) : this.store;
-		if (teamId && id) await this.copy(teamId, store, epoch);
+		const store = this.store.forDashboard(id);
 		const refused = this.admitAgent(epoch, issued, store);
 		if (refused) {
 			return { refused };
@@ -433,11 +361,9 @@ class DashboardSyncObject extends DurableObject<Env> {
 		epoch: number,
 		issued: number,
 		data: Uint8Array,
-		teamId?: string,
-		id?: string,
+		id: string,
 	): Promise<{ refused?: 'stale' | 'rotating' | 'invalid' }> {
-		const store = id ? this.store.forDashboard(id) : this.store;
-		if (teamId && id) await this.copy(teamId, store, epoch);
+		const store = this.store.forDashboard(id);
 		const refused = this.admitAgent(epoch, issued, store);
 		if (refused) {
 			return { refused };
@@ -448,21 +374,11 @@ class DashboardSyncObject extends DurableObject<Env> {
 		const seq = store.append(data);
 		for (const { socket, attachment } of this.sockets()) {
 			if (attachment.ready) {
-				this.send(socket, { type: 'update', seq, data, ...(id ? { dashboardId: id, live: true } : {}) });
+				this.send(socket, { type: 'update', seq, data, dashboardId: id, live: true });
 			}
 		}
 		return {};
 	}
-
-	/** Copy updates from Convex with their seqs, so devices resume where they were, see `adminApi.import` */
-	importUpdates(epoch: number, updates: { seq: number; data: Uint8Array }[]): boolean {
-		return !this.store.isFrozen() && this.store.import(epoch, updates);
-	}
-}
-
-/** Scoped by team, since dashboard IDs are only unique within one */
-export function dashboardObjectName(teamId: string, dashboardId: string): string {
-	return `${teamId}:${dashboardId}`;
 }
 
 export default defineDurableObject({

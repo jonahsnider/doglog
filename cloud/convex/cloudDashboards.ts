@@ -78,10 +78,7 @@ export const teamDashboardIds = internalQuery({
 	args: { teamId: v.id('teams') },
 	handler: async (ctx, { teamId }) => {
 		const rows = await teamDashboards(ctx.db, teamId);
-		return {
-			dashboardIds: rows.map((row) => row.dashboardId),
-			migrate: rows.filter((row) => row.teamStorage !== true).map((row) => row.dashboardId),
-		};
+		return rows.map((row) => row.dashboardId);
 	},
 });
 
@@ -91,15 +88,14 @@ export const addForAgent = internalMutation({
 		teamId: v.id('teams'),
 		epoch: v.number(),
 		dashboardIds: v.array(v.string()),
-		teamStorage: v.optional(v.boolean()),
 	},
-	handler: async (ctx, { teamId, epoch, dashboardIds, teamStorage }) => {
+	handler: async (ctx, { teamId, epoch, dashboardIds }) => {
 		if ((await ctx.db.get('teams', teamId))?.epoch !== epoch) {
 			throw new ConvexError("The team's end-to-end encryption changed. Try again.");
 		}
 		for (const dashboardId of dashboardIds) {
 			if (!(await getDashboard(ctx.db, teamId, dashboardId))) {
-				await ctx.db.insert('cloudDashboards', { teamId, dashboardId, teamStorage });
+				await ctx.db.insert('cloudDashboards', { teamId, dashboardId });
 			}
 		}
 	},
@@ -124,18 +120,17 @@ export const connect = mutation({
 	args: { membershipId: v.id('memberships'), epoch: v.number(), dashboardIds: v.array(v.string()) },
 	handler: async (ctx, { membershipId, epoch, dashboardIds }) => {
 		const { team, membership } = await checkUpload(ctx, membershipId, epoch);
-		const dashboards: { id: string; migrate: boolean }[] = [];
+		const dashboards: { id: string }[] = [];
 		if (dashboardIds.length > 0) {
 			const rows = await teamDashboards(ctx.db, team._id);
-			const known = new Map(rows.map((row) => [row.dashboardId, row]));
+			const known = new Set(rows.map((row) => row.dashboardId));
 			for (const id of new Set(dashboardIds)) {
 				if (id.length === 0 || id.length > 64) throw new ConvexError('Invalid dashboard.');
-				const row = known.get(id);
-				if (!row) {
-					await ctx.db.insert('cloudDashboards', { teamId: team._id, dashboardId: id, teamStorage: true });
+				if (!known.has(id)) {
+					await ctx.db.insert('cloudDashboards', { teamId: team._id, dashboardId: id });
 					await track(ctx, membership.userId, { event: 'cloud:dashboard_share', team_id: team._id, source: 'studio' });
 				}
-				dashboards.push({ id, migrate: row !== undefined && row.teamStorage !== true });
+				dashboards.push({ id });
 			}
 		}
 		const { url, secret } = syncConfig();
@@ -176,53 +171,41 @@ export async function checkReceipts(ctx: MutationCtx, team: Doc<'teams'>, receip
 type SyncChange = { type: 'revoke'; membershipId: string } | { type: 'delete'; before: number };
 
 /** Tell the team's dashboards about a change, ex. a member leaving. Retried, since this is outside the transaction. */
-export async function notifyDashboards(
-	ctx: MutationCtx,
-	teamId: Id<'teams'>,
-	dashboardIds: string[],
-	change: SyncChange,
-) {
-	await ctx.scheduler.runAfter(0, internal.cloudDashboards.notify, { teamId, dashboardIds, change, attempt: 0 });
+async function notifyDashboards(ctx: MutationCtx, teamId: Id<'teams'>, change: SyncChange) {
+	await ctx.scheduler.runAfter(0, internal.cloudDashboards.notify, { teamId, change, attempt: 0 });
 }
 
 /** Close a former member's connections to the team's dashboards, see the shared-dashboards spec's remove a member */
 export async function revokeDashboardAccess(ctx: MutationCtx, membership: Doc<'memberships'>) {
-	await notifyDashboards(
-		ctx,
-		membership.teamId,
-		(await teamDashboards(ctx.db, membership.teamId))
-			.filter((row) => row.teamStorage !== true)
-			.map((row) => row.dashboardId),
-		{
-			type: 'revoke',
-			membershipId: membership._id,
-		},
-	);
+	await notifyDashboards(ctx, membership.teamId, {
+		type: 'revoke',
+		membershipId: membership._id,
+	});
 }
 
 /** Delete the team's dashboards stored before epoch `before`. A copy uploaded under a later epoch stays. */
 export async function deleteTeamDashboards(ctx: MutationCtx, teamId: Id<'teams'>, before: number) {
 	const rows = await teamDashboards(ctx.db, teamId);
-	const dashboardIds = rows.filter((row) => row.teamStorage !== true).map((row) => row.dashboardId);
+
 	for (const row of rows) await ctx.db.delete('cloudDashboards', row._id);
-	await notifyDashboards(ctx, teamId, dashboardIds, { type: 'delete', before });
+	await notifyDashboards(ctx, teamId, { type: 'delete', before });
 }
 
 export const notify = internalAction({
 	args: {
 		teamId: v.id('teams'),
-		dashboardIds: v.array(v.string()),
+		dashboardIds: v.optional(v.array(v.string())), // Notifications already queued during deployment
 		change: v.union(
 			v.object({ type: v.literal('revoke'), membershipId: v.string() }),
 			v.object({ type: v.literal('delete'), before: v.number() }),
 		),
 		attempt: v.number(),
 	},
-	handler: async (ctx, { teamId, dashboardIds, change, attempt }) => {
+	handler: async (ctx, { teamId, change, attempt }) => {
 		try {
 			await (change.type === 'revoke'
-				? callDashboardSync('revoke', { teamId, dashboardIds, membershipId: change.membershipId })
-				: callDashboardSync('delete', { teamId, dashboardIds, before: change.before }));
+				? callDashboardSync('revoke', { teamId, membershipId: change.membershipId })
+				: callDashboardSync('delete', { teamId, before: change.before }));
 		} catch (error) {
 			// A connection that isn't closed still ends when its ticket expires
 			if (attempt + 1 >= maxNotifyAttempts) {
@@ -230,40 +213,9 @@ export const notify = internalAction({
 			}
 			await ctx.scheduler.runAfter(1000 * 2 ** attempt, internal.cloudDashboards.notify, {
 				teamId,
-				dashboardIds,
 				change,
 				attempt: attempt + 1,
 			});
 		}
-	},
-});
-
-// Include inactive teams. A cursor only advances after every Worker call in this page succeeds.
-export const migrationPage = internalQuery({
-	args: { cursor: v.union(v.null(), v.string()) },
-	handler: async (ctx, { cursor }) => {
-		const batch = await ctx.db.query('cloudDashboards').paginate({ cursor, numItems: 10 });
-		const rows = await Promise.all(
-			batch.page
-				.filter((row) => row.teamStorage !== true)
-				.map(async ({ teamId, dashboardId }) => {
-					const team = await ctx.db.get('teams', teamId);
-					if (!team) throw new Error('Missing team for dashboard migration.');
-					return { teamId, dashboardId, epoch: team.epoch };
-				}),
-		);
-		return { rows, next: batch.isDone ? null : batch.continueCursor };
-	},
-});
-
-export const backfill = internalAction({
-	args: { cursor: v.optional(v.string()), apply: v.optional(v.boolean()) },
-	handler: async (
-		ctx,
-		{ cursor, apply = false },
-	): Promise<{ checked: number; pending: number; next: string | null }> => {
-		const { rows, next } = await ctx.runQuery(internal.cloudDashboards.migrationPage, { cursor: cursor ?? null });
-		const results = await Promise.all(rows.map((row) => callDashboardSync('backfill', { ...row, apply })));
-		return { checked: rows.length, pending: results.filter((result) => !result.complete).length, next };
 	},
 });

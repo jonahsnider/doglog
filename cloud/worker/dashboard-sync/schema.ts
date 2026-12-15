@@ -1,4 +1,4 @@
-// Each team stores independent streams. The original single-dashboard objects use the empty key.
+// Each team stores independent streams.
 import { customType, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 const bytes = customType<{ data: Uint8Array; driverData: ArrayBuffer }>({
@@ -41,6 +41,3 @@ export const staged = sqliteTable('staged', {
 export const revoked = sqliteTable('revoked', {
 	membershipId: text('membership_id').primaryKey(),
 });
-
-// Old objects stop accepting writes before the team copies their first page.
-export const frozen = sqliteTable('frozen', { id: integer().primaryKey() });

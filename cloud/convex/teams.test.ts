@@ -4,7 +4,7 @@ import { convexTest, type TestConvex } from 'convex-test';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
 import { receiptTtl, ticketTtl } from '../worker/dashboard-sync/protocol';
 import { signToken, verifyToken } from '../worker/dashboard-sync/tokens';
-import { api, components, internal } from './_generated/api';
+import { api, components } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import schema from './schema';
 
@@ -319,7 +319,7 @@ async function sendScheduled(t: TestConvex<typeof schema>) {
 	await t.finishAllScheduledFunctions(() => vi.runAllTimers());
 }
 
-test('a team ticket registers new dashboards and the migration audit only visits original objects', async () => {
+test('a team ticket registers dashboards once in request order and renews without a directory', async () => {
 	const t = setup();
 	const admin = await signIn(t);
 	const teamId = await admin.client.mutation(api.teams.create, { name: 'Robodogs' });
@@ -331,26 +331,13 @@ test('a team ticket registers new dashboards and the migration audit only visits
 	await expect(verifyToken(syncSecret, 'directory', directory!)).resolves.toMatchObject({
 		teamId,
 		epoch: 0,
-		dashboards: [
-			{ id: 'current', migrate: false },
-			{ id: 'archive', migrate: true },
-		],
+		dashboards: [{ id: 'current' }, { id: 'archive' }],
 	});
 	expect((await connect([])).directory).toBeUndefined();
-	const requests = stubSync([() => Response.json({ complete: false }), () => Response.json({ complete: true })]);
-	await expect(t.action(internal.cloudDashboards.backfill, {})).resolves.toEqual({
-		checked: 1,
-		pending: 1,
-		next: null,
-	});
-	await expect(t.action(internal.cloudDashboards.backfill, { apply: true })).resolves.toEqual({
-		checked: 1,
-		pending: 0,
-		next: null,
-	});
-	expect(requests).toEqual(
-		[false, true].map((apply) => ({ path: 'backfill', body: { teamId, dashboardId: 'archive', epoch: 0, apply } })),
-	);
+	expect(await admin.client.query(api.cloudDashboards.list, {})).toEqual([
+		{ dashboardId: 'archive' },
+		{ dashboardId: 'current' },
+	]);
 });
 
 test('dashboard tickets are gated on membership and epoch, and a removed member is disconnected', async () => {
@@ -399,7 +386,7 @@ test('dashboard tickets are gated on membership and epoch, and a removed member 
 		// The Worker is told to close the removed member's connections, retrying when it can't be reached
 		await admin.client.mutation(api.teams.removeMember, { membershipId: memberMembership });
 		await sendScheduled(t);
-		const revoke = { path: 'revoke', body: { teamId, dashboardIds: [], membershipId: memberMembership } };
+		const revoke = { path: 'revoke', body: { teamId, membershipId: memberMembership } };
 		expect(requests).toEqual([revoke, revoke]);
 		await expect(connect(member.client, memberMembership)).rejects.toThrow('no longer on the team');
 		// Rejoining doesn't bring back tickets for the old membership
@@ -412,7 +399,7 @@ test('dashboard tickets are gated on membership and epoch, and a removed member 
 		requests.length = 0;
 		await admin.client.mutation(api.teams.remove, { teamId });
 		await sendScheduled(t);
-		expect(requests).toEqual([{ path: 'delete', body: { teamId, dashboardIds: [], before: Number.MAX_SAFE_INTEGER } }]);
+		expect(requests).toEqual([{ path: 'delete', body: { teamId, before: Number.MAX_SAFE_INTEGER } }]);
 		await expect(t.query(api.cloudDashboards.linkPreview, { dashboardId })).resolves.toBeNull();
 		await expect(t.run((ctx) => ctx.db.query('cloudDashboards').collect())).resolves.toEqual([]);
 	} finally {
@@ -506,7 +493,7 @@ test('changing end-to-end encryption needs a recent receipt from every dashboard
 		await expect(member.client.query(api.storage.get)).resolves.toBeNull();
 		await expect(member.client.query(api.teams.getMine)).resolves.toMatchObject({ epoch: 2 });
 		await sendScheduled(t);
-		expect(requests).toEqual([{ path: 'delete', body: { teamId, dashboardIds: [], before: 2 } }]);
+		expect(requests).toEqual([{ path: 'delete', body: { teamId, before: 2 } }]);
 
 		// Turning it off keeps invite links
 		const newToken = await admin.client.mutation(api.invites.issue);
