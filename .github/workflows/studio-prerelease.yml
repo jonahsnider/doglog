@@ -4,6 +4,32 @@ on:
   push:
     branches:
       - main
+    paths:
+      - .github/workflows/studio-prerelease.yml
+      - .github/workflows/studio-desktop.yml
+      - studio/src-tauri/**
+      - studio/src/**
+      - '!studio/src/**/*.test.*'
+      - '!studio/src/**/*.bench.*'
+      - studio/assets/**
+      - studio/public/**
+      - studio/index.html
+      - studio/package.json
+      - studio/tsconfig*.json
+      - studio/vite.config.ts
+      - studio/scripts/compile-macos-assets.sh
+      - studio/scripts/prune-studio-bundles.ts
+      - studio/scripts/sf-symbols.ts
+      - studio/store-listing/manifest-screenshots.json
+      - packages/**
+      - cloud/convex/_generated/**
+      - cloud/convex/compatibility.ts
+      - cloud/worker/dashboard-sync/protocol.ts
+      - rust-toolchain.toml
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - patches/**
   schedule:
     - cron: '23 8 * * *'
   workflow_dispatch:

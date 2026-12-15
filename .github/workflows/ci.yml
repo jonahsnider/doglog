@@ -7,6 +7,59 @@ on:
   pull_request:
 
 jobs:
+  changes:
+    name: Select builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      doglog: ${{ steps.paths.outputs.doglog }}
+      docs: ${{ steps.paths.outputs.docs }}
+      rust: ${{ steps.paths.outputs.rust }}
+      published: ${{ steps.vendordep-cache.outputs.cache-hit }}
+      cache-key: ${{ steps.vendordep-cache.outputs.cache-primary-key }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+          sparse-checkout: /version.txt
+          sparse-checkout-cone-mode: false
+      - name: Check build inputs
+        id: paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # PR checkouts are merge commits with the base as their first parent.
+          # A push can include several commits, so fetch its starting point if needed.
+          if ! git cat-file -e "$BASE^{commit}"; then
+            git fetch --no-tags --depth=1 --filter=blob:none origin "$BASE"
+          fi
+          check() {
+            local job=$1
+            shift
+            if ! git diff --quiet --no-renames "$BASE" HEAD -- .github/workflows/ci.yml "$@"; then
+              echo "$job=true" >> "$GITHUB_OUTPUT"
+            fi
+          }
+          shared=(package.json pnpm-lock.yaml pnpm-workspace.yaml patches)
+          check doglog lib test-project gradle gradlew gradle.properties settings.gradle version.txt vendordep.json \
+            LICENSE packages/log-formula/fixtures
+          check docs "${shared[@]}" web .vale .vale.ini mise.toml CHANGELOG.md version.txt vendordep.json \
+            studio/src/desktop/downloads.ts studio/public/logo.svg studio/public/screenshots cloud/convex/http.ts
+          check rust "${shared[@]}" rust-toolchain.toml studio/src-tauri studio/src/commands/menu-commands.json \
+            studio/package.json studio/vite.config.ts
+
+      # Retry deferred docs deployments on the next push, even if only unrelated files changed.
+      - name: Look up vendordep availability
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: vendordep-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: version.txt
+          key: doglog-maven-central-${{ hashFiles('version.txt') }}
+          lookup-only: true
+
   openspec:
     name: Validate OpenSpec
 
@@ -25,10 +78,14 @@ jobs:
         with:
           cache: true
           save-cache: false
+      - name: Check formatting with Oxfmt
+        run: pnpm format
       - name: Validate Studio specs
         run: pnpm --dir studio openspec:check
 
   doglog:
+    needs: changes
+    if: needs.changes.outputs.doglog == 'true'
     name: DogLog
 
     runs-on: ubuntu-latest
@@ -182,6 +239,8 @@ jobs:
             run: vp test run
 
   docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true' || (github.event_name == 'push' && needs.changes.outputs.published != 'true')
     name: Build docs
 
     runs-on: ubuntu-latest
@@ -203,21 +262,11 @@ jobs:
         with:
           cache: true
           save-cache: false
-      - name: Check formatting with Oxfmt
-        run: pnpm format
       - name: Build docs
         run: pnpm build
         working-directory: web
-      - name: Look up vendordep availability
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        id: vendordep-cache
-        uses: actions/cache/restore@v6.1.0
-        with:
-          path: version.txt
-          key: doglog-maven-central-${{ hashFiles('version.txt') }}
-          lookup-only: true
       - name: Check vendordep is downloadable
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.vendordep-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.published != 'true'
         id: central
         run: |
           version="$(cat version.txt)"
@@ -235,17 +284,19 @@ jobs:
         uses: actions/cache/save@v6.1.0
         with:
           path: version.txt
-          key: ${{ steps.vendordep-cache.outputs.cache-primary-key }}
+          key: ${{ needs.changes.outputs.cache-key }}
       - name: Publish docs to Cloudflare Workers
         if: >-
           github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          (steps.vendordep-cache.outputs.cache-hit == 'true' || steps.central.outputs.published == 'true')
+          (needs.changes.outputs.published == 'true' || steps.central.outputs.published == 'true')
         uses: cloudflare/wrangler-action@v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           command: deploy
           workingDirectory: web
   studio-rust:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     name: Studio Rust
 
     # Check against the same WebKitGTK and system libraries as the Linux AppImage build.
@@ -300,6 +351,8 @@ jobs:
       - name: Test robot SFTP
         run: cargo test -p robot-sftp -- --include-ignored
   studio-rust-windows:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     name: Studio Rust (Windows)
 
     runs-on: windows-latest
