@@ -60,6 +60,7 @@ private struct EntryQuery {
     let children: [Node]
     let count: Int
 
+    var contextOnly = false
     var highlights: Set<Int> = []
 
     fileprivate func filtered(query: EntryQuery, widget: String?, tree: EntryTree, matchedParent: Int? = nil) -> Node? {
@@ -84,6 +85,7 @@ private struct EntryQuery {
       return Node(
         id: id, label: label, entry: matching, children: branches,
         count: branches.reduce(matching == nil ? 0 : 1) { $0 + $1.count },
+        contextOnly: contextOnly,
         highlights: branches.reduce(into: positions ?? []) { $0.formUnion($1.highlights) })
     }
 
@@ -142,12 +144,19 @@ private struct EntryQuery {
     }
   }
 
+  // A dot-prefixed group moves as a unit, including any dot-prefixed children.
+  private func hiddenByDefault(_ path: String) -> Bool {
+    guard let dot = path.range(of: "/.") else { return false }
+    return dot.lowerBound == path.lastIndex(of: "/")
+  }
+
   func placement(_ path: String) -> Placement? {
-    placements[path].flatMap(Placement.init)
+    if let saved = placements[path] { return Placement(rawValue: saved) }
+    return hiddenByDefault(path) ? .hidden : nil
   }
 
   func move(_ path: String, to placement: Placement?) {
-    placements[path] = placement?.rawValue
+    placements[path] = placement?.rawValue ?? (hiddenByDefault(path) ? "main" : nil)
     defaultsStore.set(placements, forKey: Self.storageKey)
     rebuild()
   }
@@ -167,32 +176,51 @@ private struct EntryQuery {
       values[path] = entry
     }
 
-    var result = Sections()
-    func build(_ path: String) -> Node? {
-      let label = path.hasSuffix("/") ? "/" : String(path.split(separator: "/").last ?? "")
-      let branches = (children[path] ?? []).sorted { $0.localizedStandardCompare($1) == .orderedAscending }.compactMap(
-        build)
-      guard !branches.isEmpty || values[path] != nil else { return nil }
-      let destination = placement(path)
-      if destination == nil, values[path] == nil, branches.count == 1, var only = branches.first, !only.children.isEmpty
-      {
-        only.label = label + "/" + only.label
-        return only
+    var pins: [Node] = []
+    func build(_ parent: String, parentHidden: Bool) -> (main: [Node], hidden: [Node]) {
+      var main: [Node] = []
+      var hidden: [Node] = []
+      let paths = (children[parent] ?? []).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+      for path in paths {
+        let label = path.hasSuffix("/") ? "/" : String(path.split(separator: "/").last ?? "")
+        let destination = placement(path)
+        let isHidden = destination == .hidden || (parentHidden && destination != .pinned)
+        let branches = build(path, parentHidden: isHidden)
+
+        func node(_ children: [Node], contextOnly: Bool = false) -> Node {
+          let entry = contextOnly ? nil : values[path]
+          let pinned = !contextOnly && destination == .pinned
+          if destination == nil || contextOnly, entry == nil, children.count == 1, var only = children.first,
+            !only.children.isEmpty
+          {
+            only.label = label + "/" + only.label
+            return only
+          }
+          let count = children.reduce(entry == nil ? 0 : 1) { $0 + $1.count }
+          return Node(
+            id: path, label: pinned ? path : label, entry: entry, children: children, count: count,
+            contextOnly: contextOnly)
+        }
+
+        if !isHidden && !branches.hidden.isEmpty {
+          hidden.append(node(branches.hidden, contextOnly: true))
+        }
+        let own = isHidden ? branches.hidden : branches.main
+        guard !own.isEmpty || values[path] != nil else { continue }
+        if destination == .pinned {
+          pins.append(node(own))
+        } else if isHidden {
+          hidden.append(node(own))
+        } else {
+          main.append(node(own))
+        }
       }
-      let count = branches.reduce(values[path] == nil ? 0 : 1) { $0 + $1.count }
-      let node = Node(
-        id: path, label: destination == nil ? label : path, entry: values[path], children: branches, count: count)
-      switch destination {
-      case .pinned: result.pinned.append(node)
-      case .hidden: result.hidden.append(node)
-      case nil: return node
-      }
-      return nil
+      return (main, hidden)
     }
 
-    result.main = (children[""] ?? []).sorted { $0.localizedStandardCompare($1) == .orderedAscending }.compactMap(build)
-    result.pinned.sort { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
-    result.hidden.sort { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
+    let roots = build("", parentHidden: false)
+    pins.sort { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
+    let result = Sections(pinned: pins, main: roots.main, hidden: roots.hidden)
     sections = result
     let groups = result.main.filter { !$0.children.isEmpty }
     var expanded = Set<String>()
@@ -263,7 +291,7 @@ struct EntryRows<Leaf: View>: View {
     var id: String { (open == nil ? "entry:" : "group:") + node.id }
   }
 
-  private func visible(_ nodes: [EntryTree.Node]) -> [Row] {
+  private func visible(_ nodes: [EntryTree.Node], hidden: Bool) -> [Row] {
     let browsing = EntryQuery(search).words.isEmpty
     var rows: [Row] = []
     func append(_ nodes: [EntryTree.Node], depth: Int) {
@@ -272,10 +300,11 @@ struct EntryRows<Leaf: View>: View {
           rows.append(Row(node: node, depth: depth, open: nil))
           continue
         }
+        let key = hidden ? "hidden:" + node.id : node.id
         let open =
           browsing
-          ? defaults.contains(node.id) != toggled.contains(node.id)
-          : tree.expandsInSearch(node) != searchToggled.contains(node.id)
+          ? (!hidden && defaults.contains(node.id)) != toggled.contains(key)
+          : tree.expandsInSearch(node) != searchToggled.contains(key)
         rows.append(Row(node: node, depth: depth, open: open))
         if open {
           if node.entry != nil { rows.append(Row(node: node, depth: depth + 1, open: nil)) }
@@ -318,17 +347,18 @@ struct EntryRows<Leaf: View>: View {
   }
 
   private func rows(_ nodes: [EntryTree.Node], in section: EntryTree.Placement?) -> some View {
-    ForEach(visible(nodes)) { row in
+    ForEach(visible(nodes, hidden: section == .hidden)) { row in
       let node = row.node
       let indent = CGFloat(min(row.depth, 7) * 16)
       if let open = row.open {
+        let key = section == .hidden ? "hidden:" + node.id : node.id
         let active = selected.contains { $0.name.hasPrefix(node.id + "/") || $0.name == node.id }
-        Button {
+        let group = Button {
           withAnimation(.snappy) {
             if EntryQuery(search).words.isEmpty {
-              if !toggled.insert(node.id).inserted { toggled.remove(node.id) }
-            } else if !searchToggled.insert(node.id).inserted {
-              searchToggled.remove(node.id)
+              if !toggled.insert(key).inserted { toggled.remove(key) }
+            } else if !searchToggled.insert(key).inserted {
+              searchToggled.remove(key)
             }
           }
         } label: {
@@ -349,9 +379,13 @@ struct EntryRows<Leaf: View>: View {
         .buttonStyle(.plain)
         .padding(.leading, indent)
         .accessibilityValue(open ? "Expanded" : "Collapsed")
-        .modifier(EntryActions(tree: tree, path: node.id, section: section))
+        if node.contextOnly {
+          group
+        } else {
+          group.modifier(EntryActions(tree: tree, path: node.id, section: section))
+        }
       } else if let entry = node.entry {
-        let label = row.depth == 0 && section != nil ? node.id : entry.title
+        let label = row.depth == 0 && section == .pinned ? node.id : entry.title
         leaf(entry, node.title(label)).padding(.leading, indent)
           .modifier(
             EntryActions(

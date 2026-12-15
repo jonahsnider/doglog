@@ -162,9 +162,10 @@ test('pinned and hidden entries move out of their groups into their own sections
 });
 
 test('empty groups and an empty Pinned section are left out', () => {
-	expect(sectionPaths({ '/Drive/Module2': 'hidden', '/Drive/Module10': 'hidden' }, [])).toEqual([
+	expect(sectionPaths({ '/Drive/Module2': 'hidden', '/Drive/Module10': 'hidden' }, ['/Drive'])).toEqual([
 		'main /Arm',
 		'main /Time',
+		'hidden /Drive',
 		'hidden /Drive/Module2',
 		'hidden /Drive/Module10',
 	]);
@@ -187,14 +188,14 @@ test('groups keep their entries when pinned or hidden, unless they are moved out
 	]);
 });
 
-test('search shows hidden matches and highlights full paths', () => {
+test('search highlights the hidden match and its parent', () => {
 	const { hidden } = sectionEntryTree(tree, { '/Arm/Velocity': 'hidden' }, false);
 	const view = entryTreeView(hidden, [], 'arm vel', 'hidden');
-	expect(view.rows.map((row) => row.item.value)).toEqual(['/Arm/Velocity']);
-	expect(view.highlights?.get('/Arm/Velocity')).toEqual([1, 4, 5, 8]);
+	expect(view.rows.map((row) => row.item.value)).toEqual(['/Arm', '/Arm/Velocity']);
+	expect(view.highlights?.get('/Arm/Velocity')).toEqual([0, 3]);
 });
 
-test('chains of groups with one group in them are one row, except the tops of pinned and hidden groups', () => {
+test('chains of groups with one group in them are one row, except the tops of pinned groups', () => {
 	const modules = buildEntryTree(entries('/Drive/Modules/0', '/Drive/Modules/1', '/Time'));
 	const rows = (placements: Record<string, 'pinned'>, query = '') => {
 		const view = entryTreeView(

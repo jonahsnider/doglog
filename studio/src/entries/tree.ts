@@ -4,13 +4,13 @@ import type { Entry } from '@/data/data-store';
 import { FieldEntry } from '@/data/field-entry';
 import { compactGroups, mergeSingleFields } from '@/entries/merged-rows';
 import { labelRanges, searchEntries } from '@/entries/search';
-import type { EntryPlacements, EntrySection } from '@/entries/sections';
+import { entryPlacement, type EntryPlacements, type EntrySection } from '@/entries/sections';
 
 /** An entry or group in the entry browser tree, in the tree's item data shape. A node can be both, ex. `/Arm` and `/Arm/Angle` are both entries. */
 export type EntryTreeNode = {
 	/** Unique full path, ex. `/Arm/Angle` */
 	readonly value: string;
-	/** Last path segment, ex. `Angle`, or the full path for the top of a pinned or hidden entry or group */
+	/** Last path segment, ex. `Angle`, or the full path for the top of a pinned entry or group */
 	readonly label: string;
 	entry?: Entry;
 	/**
@@ -18,6 +18,8 @@ export type EntryTreeNode = {
 	 * The row shows its value instead of listing it, and widgets that can't show the struct bind it instead.
 	 */
 	field?: Entry;
+	/** Ancestors organize hidden descendants. The root of a hidden subtree owns the Unhide action. */
+	hiddenRole?: 'ancestor' | 'root';
 	/** Only set on the Pinned section's header */
 	section?: 'pinned';
 	/** Only set on groups, the tree treats any item with children as a branch */
@@ -95,36 +97,52 @@ export function sectionEntryTree(
 	placements: EntryPlacements,
 	showEmptyPinned: boolean,
 ): { items: EntryTreeNode[]; hidden: EntryTreeNode[] } {
-	const sections: Record<'pinned' | 'hidden', EntryTreeNode[]> = { pinned: [], hidden: [] };
-	const place = (nodes: readonly EntryTreeNode[]): EntryTreeNode[] =>
-		nodes.flatMap((node) => {
+	const pins: EntryTreeNode[] = [];
+	function place(
+		nodes: readonly EntryTreeNode[],
+		parentHidden: boolean,
+	): { main: EntryTreeNode[]; hidden: EntryTreeNode[] } {
+		const main: EntryTreeNode[] = [];
+		const hidden: EntryTreeNode[] = [];
+		for (const node of nodes) {
+			const section = entryPlacement(node.value, placements);
+			const isHidden = section === 'hidden' || (parentHidden && section !== 'pinned');
+			const children = node.children && place(node.children, isHidden);
+			if (!isHidden && children && children.hidden.length > 0) {
+				hidden.push({ value: node.value, label: node.label, children: children.hidden, hiddenRole: 'ancestor' });
+			}
+			const branches = isHidden ? children?.hidden : children?.main;
+			if (!node.entry && (!branches || branches.length === 0)) {
+				continue;
+			}
 			const { children: _children, ...leaf } = node;
-			const children = node.children && place(node.children);
-			let placed: EntryTreeNode = leaf;
-			if (children && children.length > 0) {
-				placed = { ...leaf, children };
-			} else if (!leaf.entry) {
-				// Every entry in the group was moved out
-				return [];
+			const placed: EntryTreeNode = leaf;
+			if (section === 'hidden') {
+				placed.hiddenRole = 'root';
 			}
-			const section = placements[node.value];
-			if (section) {
-				sections[section].push({ ...placed, label: node.value });
-				return [];
+			if (branches && branches.length > 0) {
+				placed.children = branches;
 			}
-			return [placed];
-		});
+			if (section === 'pinned') {
+				pins.push({ ...placed, label: node.value });
+			} else if (isHidden) {
+				hidden.push(placed);
+			} else {
+				main.push(placed);
+			}
+		}
+		return { main, hidden };
+	}
 
-	const main = compactGroups(place(tree));
-	const sorted = (nodes: EntryTreeNode[]) =>
-		compactGroups(nodes.toSorted((a, b) => collator.compare(a.value, b.value)));
-	const pinned = sorted(sections.pinned);
+	const sections = place(tree, false);
+	const main = compactGroups(sections.main);
+	const pinned = compactGroups(pins.toSorted((a, b) => collator.compare(a.value, b.value)));
 	return {
 		items:
 			pinned.length > 0 || showEmptyPinned
 				? [{ value: 'pinned', label: 'Pinned', section: 'pinned', children: pinned }, ...main]
 				: main,
-		hidden: sorted(sections.hidden),
+		hidden: compactGroups(sections.hidden),
 	};
 }
 

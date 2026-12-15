@@ -114,21 +114,23 @@ export const EntryRowView = memo(function EntryRowView({
 	const dashboardId = use(DashboardIdContext);
 	const { item: node, level, section } = row;
 	const { entry, field } = node;
-	const header = node.section !== undefined;
+	const contextOnly = node.hiddenRole === 'ancestor';
+	const fixed = node.section !== undefined || contextOnly;
+	const dragId = contextOnly ? `hidden:${node.value}` : node.value;
 	const unsupported = entry?.kind === 'unsupported';
 	// Rows showing a struct's only field are added as the value they show
 	const shown = field ?? entry;
 	const widget = shown && defaultWidget(shown);
 	const add = widget && (() => addDashboardWidget(dashboardId, widget));
 	const { ref: dragRef } = useDraggable<EntryDragData>({
-		id: node.value,
+		id: dragId,
 		type: unsupported ? entryRowDragType : entryDragType,
-		disabled: header,
+		disabled: fixed,
 		sensors: entryRowSensors,
 		data: { name: node.value, field: field?.name, group, section },
 	});
 	const { ref: dropRef } = useDroppable<EntrySectionDropData>({
-		id: node.value,
+		id: dragId,
 		accept: (source) => source.data['section'] !== undefined,
 		// The Active section lists entries again, they can't be moved to it
 		disabled: section === 'active',
@@ -145,7 +147,7 @@ export const EntryRowView = memo(function EntryRowView({
 	};
 	const style = rowStyle(top, level);
 
-	if (header) {
+	if (fixed) {
 		return (
 			// Without the drag ref, headers don't get dnd-kit's drag handle attributes
 			<TreeItem
@@ -155,9 +157,10 @@ export const EntryRowView = memo(function EntryRowView({
 				{...focusOutlineProps.focusVisible(styles.row, dropTarget && styles.dropTarget)}
 				style={style}
 			>
+				<IndentGuides level={level} active={activeGuide} />
 				<TreeItemLabel {...stylex.props(styles.label)}>
 					<RowIndicator expandable={node.children !== undefined} />
-					<SectionHeaderLabel section="pinned" count={node.children?.length ?? 0} />
+					<EntryRowLabel node={node} highlights={highlights} check={check} containsBound={containsBound} />
 				</TreeItemLabel>
 			</TreeItem>
 		);
@@ -245,11 +248,7 @@ export function StickyRow({
 			>
 				<IndentGuides level={level} active={activeGuide} />
 				<RowIndicator sticky />
-				{node.section === undefined ? (
-					<EntryRowLabel node={node} highlights={highlights} check={check} containsBound={containsBound} sticky />
-				) : (
-					<SectionHeaderLabel section="pinned" count={node.children?.length ?? 0} />
-				)}
+				<EntryRowLabel node={node} highlights={highlights} check={check} containsBound={containsBound} sticky />
 			</button>
 		</div>
 	);
@@ -268,6 +267,9 @@ function EntryRowLabel({
 	containsBound: boolean;
 	sticky?: boolean;
 }) {
+	if (node.section === 'pinned') {
+		return <SectionHeaderLabel section="pinned" count={node.children?.length ?? 0} />;
+	}
 	const { entry } = node;
 	return (
 		<>

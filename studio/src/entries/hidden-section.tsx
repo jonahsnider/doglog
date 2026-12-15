@@ -2,7 +2,7 @@ import { useCollapsible } from '@astryxdesign/core/Collapsible';
 import { Icon } from '@astryxdesign/core/Icon';
 import { useDroppable } from '@dnd-kit/react';
 import ChevronRightIcon from 'lucide-react/icons/chevron-right';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Divider } from '@astryxdesign/core/Divider';
 import { colorVars, durationVars, easeVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -11,7 +11,7 @@ import type { EntrySectionDropData } from '@/entries/drag';
 import { EntryRows } from '@/entries/entry-browser-rows';
 import { SectionBody } from '@/entries/section-body';
 import { SectionHeaderLabel } from '@/entries/section-header-label';
-import { toggleSearchGroups, type EntryTreeNode, entryTreeView } from '@/entries/tree';
+import { toggleSearchGroups, type EntryTreeView } from '@/entries/tree';
 
 const styles = stylex.create({
 	section: {
@@ -56,24 +56,38 @@ const styles = stylex.create({
 
 /** Hidden entries and groups, collapsed by default and kept at the bottom of the entry browser */
 export function HiddenSection({
-	nodes,
+	results,
+	onExpandedChange,
 	query,
 	searchToggled,
 	onSearchExpandedChange,
 	dropTarget,
 	edited,
 }: {
-	nodes: EntryTreeNode[];
+	results: EntryTreeView;
+	onExpandedChange: (next: string[]) => void;
 	query: string;
 	searchToggled: ReadonlySet<string>;
 	onSearchExpandedChange: (expanded: string[], next: string[]) => void;
 	dropTarget: boolean;
 	edited: EditedWidget | undefined;
 }) {
-	const { isOpen: open, triggerProps, regionProps } = useCollapsible({ isCollapsible: { defaultIsOpen: false } });
-	const [expanded, setExpanded] = useState<string[]>([]);
-	// oxlint-disable-next-line studio/no-manual-memo -- Without it, React Compiler also reruns this when search groups are toggled
-	const results = useMemo(() => entryTreeView(nodes, expanded, query, 'hidden'), [nodes, expanded, query]);
+	const [expanded, setExpanded] = useState(false);
+	const [collapsedQuery, setCollapsedQuery] = useState<string>();
+	if (collapsedQuery !== undefined && collapsedQuery !== query) {
+		setCollapsedQuery(undefined);
+	}
+	const searching = results.highlights !== undefined && results.items.length > 0;
+	const {
+		isOpen: open,
+		triggerProps,
+		regionProps,
+	} = useCollapsible({
+		isCollapsible: {
+			isOpen: searching ? collapsedQuery !== query : expanded,
+			onOpenChange: searching ? (next) => setCollapsedQuery(next ? undefined : query) : setExpanded,
+		},
+	});
 	const view = toggleSearchGroups(results, searchToggled, 'hidden');
 	const { ref } = useDroppable<EntrySectionDropData>({
 		id: 'hidden',
@@ -100,7 +114,7 @@ export function HiddenSection({
 						if (view.highlights) {
 							onSearchExpandedChange(view.expanded, next);
 						} else {
-							setExpanded(next);
+							onExpandedChange(next);
 						}
 					}}
 				/>

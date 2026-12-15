@@ -30,8 +30,7 @@ export function mergeSingleFields(nodes: EntryTreeNode[]): EntryTreeNode[] {
 
 /**
  * Show a chain of groups that each only have one group in them as one row, labeled with their segments, ex. `Drive/Modules`
- * when `/Drive` only has `/Drive/Modules`. The row is the last group. The tops of pinned and hidden entries and groups,
- * labeled with their full paths, are kept since their sections are keyed by their paths.
+ * when `/Drive` only has `/Drive/Modules`. The row is the last group. Keep the rows that own Unpin and Unhide actions.
  */
 export function compactGroups(nodes: readonly EntryTreeNode[]): EntryTreeNode[] {
 	return nodes.map((node) => {
@@ -40,7 +39,14 @@ export function compactGroups(nodes: readonly EntryTreeNode[]): EntryTreeNode[] 
 		}
 		const children = compactGroups(node.children);
 		const [child] = children;
-		if (children.length === 1 && child!.children && !node.entry && !node.section && node.label !== node.value) {
+		if (
+			children.length === 1 &&
+			child!.children &&
+			!node.entry &&
+			!node.section &&
+			node.label !== node.value &&
+			node.hiddenRole !== 'root'
+		) {
 			return { ...child!, label: `${node.label}/${child!.label}` };
 		}
 		return { ...node, children };

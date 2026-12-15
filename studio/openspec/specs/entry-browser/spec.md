@@ -631,9 +631,20 @@ Editing a widget's entries SHALL stop when the user presses Esc, presses the hea
 - **WHEN** the user clicks a notepad
 - **THEN** editing stops
 
+### Requirement: Hidden metadata
+
+Entries and groups whose names start with a dot SHALL start in Hidden. A dot-prefixed group moves with its contents. Users MUST be able to unhide or pin them across launches. Search SHALL expand Hidden when it contains matches.
+
+#### Scenario: Find hidden metadata
+
+- **GIVEN** a log with `/Alerts/errors`, `/Alerts/.type` and `/.metadata/version`
+- **THEN** only `errors` appears under `Alerts` and Hidden lists `.type` under its own `Alerts` group alongside the `.metadata` group
+- **WHEN** the user searches for `.type`
+- **THEN** Hidden opens and expands `Alerts` to show `.type`
+
 ### Requirement: Pinned and hidden entries
 
-Users SHALL be able to pin and hide entries and groups. Pinned ones MUST be moved to a Pinned section at the top of the tree, and hidden ones to a collapsed Hidden section kept at the bottom of the entry browser, each labeled with its full path and set apart by a divider. Entries in a pinned or hidden group MUST move with it unless placed themselves. They MUST persist across sources and launches, MUST NOT be part of dashboards, and MUST be included in search.
+Pinned entries and groups SHALL appear at the top with full path labels. Hidden entries and groups MUST retain their hierarchy in a collapsed Hidden section at the bottom. Dividers MUST separate these sections. Children move with their group unless placed separately. Placements MUST persist across sources and launches, independent of dashboards. Search MUST include both sections.
 
 #### Scenario: Pin an entry
 

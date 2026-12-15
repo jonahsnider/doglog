@@ -18,6 +18,25 @@ final class EntryTreeTests {
       fieldRoots: fieldRoots, limit: 30, defaultsStore: UserDefaults(suiteName: suite)!)
   }
 
+  @Test func dotPrefixedEntriesAndGroupsStartHidden() {
+    let names = ["/.metadata/.version", "/Alerts/.type", "/Alerts/errors"]
+    let entries = names.map { Entry(name: $0, widget: "graph") }
+    let browser = tree(entries)
+    let sections = browser.matching("")
+    #expect(sections.main.map(\.id) == ["/Alerts"])
+    #expect(sections.main.first?.children.map(\.label) == ["errors"])
+    #expect(sections.hidden.map(\.id) == ["/.metadata", "/Alerts"])
+    #expect(sections.hidden.first?.children.map(\.label) == [".version"])
+    #expect(browser.matching(".type").hidden.first?.children.map(\.id) == ["/Alerts/.type"])
+
+    browser.move("/Alerts/.type", to: nil)
+    browser.move("/.metadata", to: .pinned)
+    let restored = tree(entries).matching("")
+    #expect(restored.hidden.isEmpty)
+    #expect(restored.main.first?.children.contains { $0.label == ".type" } == true)
+    #expect(restored.pinned.map(\.id) == ["/.metadata"])
+  }
+
   @Test func childPlacementOverridesParentAcrossLogs() {
     let angle = Entry(name: "/Robot/Arm/Angle", widget: "graph")
     let speed = Entry(name: "/Robot/Arm/Speed", widget: "graph")
@@ -59,7 +78,7 @@ final class EntryTreeTests {
     #expect(all.pinned.first?.entry == pose)
     #expect(all.pinned.first?.count == 2)
     #expect(all.pinned.first?.children.compactMap(\.entry) == [y])
-    #expect(all.hidden.compactMap(\.entry) == [x])
+    #expect(all.hidden.first?.children.compactMap(\.entry) == [x])
 
     let graph = source.matching("", widget: "graph")
     #expect(graph.pinned.first?.entry == nil)
@@ -68,7 +87,7 @@ final class EntryTreeTests {
 
     source.move(pose.name, to: nil)
     #expect(source.matching("").main.first?.entry == pose)
-    #expect(source.matching("").hidden.compactMap(\.entry) == [x])
+    #expect(source.matching("").hidden.first?.children.compactMap(\.entry) == [x])
   }
 
   @Test func searchKeepsPlacementsAndPrunesIncompatibleEntries() {

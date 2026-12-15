@@ -117,6 +117,7 @@ export function EntryTree({ edited }: { edited: EditedWidget | undefined }) {
 	// Keep typing responsive while searching thousands of entries
 	const deferredQuery = useDeferredValue(query);
 	const [searchToggled, changeSearchExpansion] = useSearchExpansion(deferredQuery);
+	const [hiddenSearchToggled, changeHiddenSearchExpansion] = useSearchExpansion(deferredQuery);
 	// Groups expanded or collapsed by the user, top-level groups start expanded
 	const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
 	// The entries the edited widget showed when editing it started, see `ActiveSection`
@@ -162,10 +163,16 @@ export function EntryTree({ edited }: { edited: EditedWidget | undefined }) {
 		() => entryTreeView(sectioned.items, expandedGroups(sectioned.items, toggled), deferredQuery),
 		[sectioned, toggled, deferredQuery],
 	);
+	const [hiddenExpanded, setHiddenExpanded] = useState<string[]>([]);
+	// oxlint-disable-next-line studio/no-manual-memo -- Keep hidden search results while toggling matching groups
+	const hidden = useMemo(
+		() => entryTreeView(sectioned.hidden, hiddenExpanded, deferredQuery, 'hidden'),
+		[sectioned.hidden, hiddenExpanded, deferredQuery],
+	);
 	const view = toggleSearchGroups(results, searchToggled);
 	const dropTarget = dropSection === draggedFrom ? undefined : dropSection;
 
-	const message = emptyMessage(source !== undefined, allEntries, entries, editedType, results);
+	const message = emptyMessage(source !== undefined, allEntries, entries, editedType, results, hidden);
 
 	return (
 		<PartialEntriesContext value={partial}>
@@ -230,10 +237,11 @@ export function EntryTree({ edited }: { edited: EditedWidget | undefined }) {
 			<ComputedSection />
 			{(sectioned.hidden.length > 0 || dragging) && (
 				<HiddenSection
-					nodes={sectioned.hidden}
+					results={hidden}
+					onExpandedChange={setHiddenExpanded}
 					query={deferredQuery}
-					searchToggled={searchToggled}
-					onSearchExpandedChange={changeSearchExpansion}
+					searchToggled={hiddenSearchToggled}
+					onSearchExpandedChange={changeHiddenSearchExpansion}
 					dropTarget={dropTarget === 'hidden'}
 					edited={edited}
 				/>
@@ -251,6 +259,7 @@ function emptyMessage(
 	entries: readonly Entry[],
 	editedType: WidgetType | undefined,
 	view: EntryTreeView,
+	hidden: EntryTreeView,
 ): string | undefined {
 	if (!hasSource) {
 		return 'No data source.';
@@ -261,7 +270,7 @@ function emptyMessage(
 	if (entries.length === 0) {
 		return `No entries the ${editedType!.name.toLowerCase()} can show.`;
 	}
-	if (view.rows.length === 0 && view.highlights !== undefined) {
+	if (view.rows.length === 0 && hidden.rows.length === 0 && view.highlights !== undefined) {
 		return 'No matching entries.';
 	}
 	return undefined;
