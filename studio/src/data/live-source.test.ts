@@ -15,6 +15,7 @@ import { settingsStore, updateSettings } from '@/settings';
 import { getTimeline, seek } from '@/timeline/timeline';
 import { createWidget, setBoundEntries } from '@doglog/dashboards/widgets/bindings';
 import { getViewRange, resetView, zoomTime } from '@/widgets/graph/view';
+import { applyTunables, findTunables } from '@/tuning/tunables';
 import { getWidgetType } from '@/widgets/registry';
 
 test.for([
@@ -104,6 +105,27 @@ function fakeNt() {
 	};
 	return { nt, subscriptions, state };
 }
+
+test('tuning writes to the live topic and ignores its logged copy', async ({ onTestFinished }) => {
+	const data = new DataSet(() => {});
+	const { nt, subscriptions } = fakeNt();
+	const writes = new Map<string, unknown>();
+	nt.setValue = (name, value) => {
+		writes.set(name, value);
+	};
+	onTestFinished(connectLive(nt, data, new Recorder(new DataLogWriter(), 'localhost'), () => {}));
+	await Promise.resolve();
+
+	const { listener } = subscriptions.get('/')!;
+	for (const name of ['/Tuning/Drive/kP', '/AdvantageKit/DashboardInputs/Tuning/Drive/kP']) {
+		listener.announce?.({ name, type: 'double', properties: {} });
+		listener.value?.(name, 'double', 0.2, 1);
+	}
+	const tunables = findTunables([...data.entries.values()]);
+	expect(tunables).toMatchObject([{ table: 'Drive', label: 'kP' }]);
+	await applyTunables(tunables, { '/Tuning/Drive/kP': 0.5 });
+	expect(writes).toEqual(new Map([['/Tuning/Drive/kP', 0.5]]));
+});
 
 test('a live session prioritizes the topics behind dashboard fields but still records background data', async ({
 	onTestFinished,

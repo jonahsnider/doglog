@@ -17,11 +17,8 @@ export type KnownGroup = {
 	readonly icon: ComponentType<SVGProps<SVGSVGElement>>;
 };
 
-/**
- * Where DogLog's tunable values are: NetworkTables' `/Tunables` table, streamed or logged under `/NT:`, and from DogLog
- * releases before 2027, NetworkTables' `/Tunable` table and `/Robot/Tunable` in the robot's log
- */
-const tunablePaths = new Set(['/Tunables', '/Tunable', '/Robot/Tunable']);
+/** NetworkTables tunable groups and the group in robot logs from before 2027 */
+const tunablePaths = new Set(['/Tunables', '/Tunable', '/Tuning', '/Robot/Tunable']);
 
 /** Where Team 581's Spot vision system publishes, and where its topics are logged from NetworkTables */
 const spotPaths = new Set(['/Spot']);

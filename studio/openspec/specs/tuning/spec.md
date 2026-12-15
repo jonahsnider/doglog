@@ -81,7 +81,14 @@ The Tuning widget SHALL only show tunable values while the live session is shown
 
 ### Requirement: Tunable values
 
-The Tuning widget SHALL show the tunable values bound to it, picked by editing its entries in the entry browser like any widget's. It MUST only accept the values the robot publishes under NetworkTables' `/Tunables` table (including DogLog's), or `/Tunable` for DogLog releases before 2027, that are numbers, booleans, or strings, or arrays of them. Robust tunables, which take changes on a separate topic, aren't supported.
+The Tuning widget SHALL show the tunable values bound to it, picked by editing its entries in the entry browser like any widget's. It MUST only accept numbers, booleans, strings, and arrays of those types that the robot publishes under `/Tunables`, `/Tuning`, or `/Tunable` in NetworkTables. Robust tunables, which take changes on a separate topic, aren't supported.
+
+#### Scenario: Live tuning topic and its logged copy
+
+- **GIVEN** the robot publishes `/Tuning/Drive/kP` and `/AdvantageKit/DashboardInputs/Tuning/Drive/kP`
+- **WHEN** the user edits the Tuning widget's entries
+- **THEN** only `/Tuning/Drive/kP` is available to tune
+- **AND** applying a change to kP in the Drive section writes to `/Tuning/Drive/kP`
 
 #### Scenario: DogLog before 2027
 
@@ -90,7 +97,7 @@ The Tuning widget SHALL show the tunable values bound to it, picked by editing i
 
 ### Requirement: Sections
 
-Values MUST be grouped in sections by table, with a heading for each table's path that's at least as prominent as the values' names, and values at the top level of `/Tunables` MUST come first, without a heading.
+Values MUST be grouped in sections by table, with a heading for each table's path that's at least as prominent as the values' names, and values at the top level of each tunable table MUST come first, without a heading.
 
 #### Scenario: Bind a whole table
 

@@ -7,8 +7,8 @@ import { inferUnit } from '@doglog/dashboards/data/units';
 import { evaluateExpression, roundNumber, typedFraction } from '@/tuning/expression';
 import type { RoleOption } from '@doglog/dashboards/widgets/widget-definition';
 
-/** Where WPILib publishes tunables in NetworkTables, including DogLog's, and where DogLog did before 2027 */
-export const tunablesPrefixes = ['/Tunables/', '/Tunable/'];
+/** NetworkTables topics the robot reads directly, excluding logged copies under DashboardInputs */
+export const tunablesPrefixes = ['/Tunables/', '/Tunable/', '/Tuning/'];
 
 /** The Tuning page's panes, saved like a dashboard that isn't in the sidebar */
 export const tuningDashboardId = 'tuning-panes';
@@ -23,7 +23,7 @@ export type Tunable = {
 	entry: Entry;
 	/** Its name in its table, ex. `kP` for `/Tunables/Elevator/kP` */
 	label: string;
-	/** Its table's path under `/Tunables` (or `/Tunable`), ex. `Elevator`, empty for tunables at the top level */
+	/** Its table's path under the tunable prefix, ex. `Elevator`, empty for tunables at the top level */
 	table: string;
 	type: NtPublishType;
 	/** The type of the value, or of each element of an array */

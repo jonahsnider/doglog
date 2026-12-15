@@ -501,7 +501,7 @@ The entry browser SHALL mark groups that a known device or library logs (control
 
 #### Scenario: Tunable values
 
-- **GIVEN** the source has DogLog's tunable values in `/Tunables` or `/NT:/Tunables`, or from DogLog releases before 2027, in `/Tunable`, `/NT:/Tunable`, or `/Robot/Tunable`
+- **GIVEN** the source has tunable values in `/Tunables`, `/NT:/Tunables`, `/Tuning`, `/NT:/Tuning`, or from DogLog releases before 2027 in `/Tunable`, `/NT:/Tunable`, or `/Robot/Tunable`
 - **THEN** the group's row shows a sliders icon
 
 ### Requirement: Renamed devices

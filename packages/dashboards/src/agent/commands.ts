@@ -216,7 +216,7 @@ const localCloudCommands = {
 
 	tunable_list: command({
 		description:
-			"List the values the robot lets you tune, published under `/Tunables` or `/Tunable`: each one's name, type, current value, the value in the robot's code, and whether the robot accepts changes. Unlike other commands, it returns values. Needs a live connection, see `source_update`.",
+			"List the values the robot lets you tune, published under `/Tunables`, `/Tunable`, or `/Tuning`: each one's name, type, current value, the value in the robot's code, and whether the robot accepts changes. Unlike other commands, it returns values. Needs a live connection, see `source_update`.",
 		input: empty,
 		output: z.object({
 			tunables: z.array(
