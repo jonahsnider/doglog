@@ -81,7 +81,7 @@ export async function launchSimulator({ project, module, changes }: SimulationRe
 		title: 'Starting simulator…',
 		description: module ?? project.name,
 	});
-	await connect(undefined);
+	await connect(undefined, simulatorHost);
 	checkConnection();
 }
 

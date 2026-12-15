@@ -45,3 +45,19 @@ test('topics with custom type strings are announced with the rest of their frame
 		server.close();
 	}
 });
+
+test('a forwarded NT4 connection uses the proxy path and port before the client name', async () => {
+	const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+	await once(server, 'listening');
+	const { port } = z.object({ port: z.number() }).parse(server.address());
+	const path = new Promise<string | undefined>((resolve) => {
+		server.once('connection', (_, request) => resolve(request.url));
+	});
+	const client = openLocalNt(`ws://127.0.0.1:${port}/sandbox`);
+	try {
+		expect(await path).toMatch(/^\/sandbox\/nt\/[^/]+$/u);
+	} finally {
+		client.close();
+		server.close();
+	}
+});

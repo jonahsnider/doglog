@@ -1,16 +1,22 @@
 import type { Source } from '@/data/source';
 import { robotCodePort, systemcorePort } from '@/nt/client';
+import { isSimulator, isRemoteSimulator } from '@/simulator/target';
+import { simulatorTarget } from '@/simulator/settings';
 import { simulatorHost } from '@/robot-target';
 
 const probeTimeout = 1000;
+// Allow time for DNS and the TLS handshake through a forwarding service.
+const remoteProbeTimeout = 5000;
 
 /** `blocked` when the browser won't let Studio connect, even if the server is up */
 type Reachability = 'reachable' | 'unreachable' | 'blocked';
 
 async function probe(host: string, port: number): Promise<Reachability> {
+	const remote = isRemoteSimulator(host);
 	let socket: WebSocket;
 	try {
-		socket = new WebSocket(`ws://${host}:${port}/nt/doglog-studio`, [
+		const base = remote ? host : `ws://${host}:${port}`;
+		socket = new WebSocket(`${base}/nt/doglog-studio`, [
 			'v4.1.networktables.first.wpi.edu',
 			'networktables.first.wpi.edu',
 		]);
@@ -22,7 +28,7 @@ async function probe(host: string, port: number): Promise<Reachability> {
 
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const reachable = await new Promise<boolean>((resolve) => {
-		timer = setTimeout(() => resolve(false), probeTimeout);
+		timer = setTimeout(() => resolve(false), remote ? remoteProbeTimeout : probeTimeout);
 		socket.addEventListener('open', () => resolve(true));
 		// Also fires when the connection fails
 		socket.addEventListener('close', () => resolve(false));
@@ -42,6 +48,9 @@ export async function isReachable(host: string, port = robotCodePort): Promise<b
  * is up while robot code isn't running. Hosts the user denied local network access to aren't tried.
  */
 async function reachability(host: string): Promise<Reachability> {
+	if (isRemoteSimulator(host)) {
+		return probe(host, robotCodePort);
+	}
 	const permission = host === simulatorHost ? 'loopback-network' : 'local-network';
 	if ((await networkPermission(permission)) === 'denied') {
 		return 'blocked';
@@ -123,29 +132,41 @@ export type ConnectTarget = 'robot' | 'simulator';
  * Check what Connect would connect to, without starting a connection.
  * Hosts that would show a permission prompt aren't checked, so this returns `undefined` until the user grants it by connecting.
  */
-export async function findConnectTarget(robotHost: string | undefined): Promise<ConnectTarget | undefined> {
+export async function findConnectTarget(
+	robotHost: string | undefined,
+	simulator = simulatorTarget(),
+): Promise<ConnectTarget | undefined> {
 	if (STUDIO_SYSTEMCORE) {
 		return 'robot';
 	}
-	const [robot, simulator] = await Promise.all([
+	const [robot, simulation] = await Promise.all([
 		robotHost !== undefined &&
 			canConnectWithoutPrompt('local-network').then((allowed) => allowed && canConnect(robotHost)),
-		canConnectWithoutPrompt('loopback-network').then((allowed) => allowed && isReachable(simulatorHost)),
+		simulator !== undefined &&
+			(isRemoteSimulator(simulator)
+				? isReachable(simulator)
+				: canConnectWithoutPrompt('loopback-network').then((allowed) => allowed && isReachable(simulator))),
 	]);
 	if (robot) {
 		return 'robot';
 	}
-	return simulator ? 'simulator' : undefined;
+	return simulation ? 'simulator' : undefined;
 }
 
 /**
  * Whether Connect would only reconnect to the server `source` is connected to, reconnecting to, or disconnected from.
  * `target` is what Connect would connect to, `undefined` when nothing is reachable.
  */
-export function isSourceTarget(source: Source | undefined, target: ConnectTarget | undefined): boolean {
+export function isSourceTarget(
+	source: Source | undefined,
+	target: ConnectTarget | undefined,
+	simulator = simulatorTarget(),
+): boolean {
 	if (source?.type !== 'live' || source.status === 'connecting') {
 		return false;
 	}
-	const sourceTarget: ConnectTarget = !STUDIO_SYSTEMCORE && source.host === simulatorHost ? 'simulator' : 'robot';
-	return target === undefined || target === sourceTarget;
+	if (isSimulator(source.host)) {
+		return target !== 'robot' && source.host === simulator;
+	}
+	return target !== 'simulator';
 }

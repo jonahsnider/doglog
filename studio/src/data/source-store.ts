@@ -8,6 +8,7 @@ import { findEntry } from '@/data/samples';
 import type { LiveStatus } from '@/data/live-source';
 import type { UnreadEnd } from '@/data/log-source';
 import { deleteLiveRecording } from '@/data/recording';
+import { isRemoteSimulator } from '@/simulator/target';
 import { simulatorHost } from '@/robot-target';
 import { setTimeBase } from '@/timeline/timeline';
 import { keepViewWidth, showWholeSource } from '@/widgets/graph/view';
@@ -111,6 +112,9 @@ export function sourceName(source: Source): string {
 	}
 	if (STUDIO_SYSTEMCORE) {
 		return 'Systemcore';
+	}
+	if (isRemoteSimulator(source.host)) {
+		return `Simulator at ${source.host}`;
 	}
 	return source.host === simulatorHost ? 'Simulator' : `Robot at ${source.host}`;
 }

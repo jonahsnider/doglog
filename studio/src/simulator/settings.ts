@@ -4,6 +4,8 @@ import * as z from 'zod';
 import type { MenuEntry } from '@/components/app-context-menu';
 import { createPersistedAtom } from '@/lib/persisted-store';
 import { type KeyBindings, defaultBindings, keyControls } from '@/simulator/inputs';
+import { simulatorHost } from '@/robot-target';
+import { websocketBase } from '@/simulator/target';
 import { currentSeason } from '@/widgets/field/seasons';
 import type { MatchTimings } from '@/widgets/field/seasons/season';
 
@@ -26,6 +28,8 @@ export const defaultKeyboard: AssignedController = { type: 'keyboard', port: 0, 
 const timingSchema = z.number().min(0).max(600).nullable().catch(null);
 
 const simulatorSettingsSchema = z.object({
+	ntUrl: z.string().catch(''),
+	halSimUrl: z.string().catch(''),
 	controllers: z.array(controllerSchema).catch([defaultKeyboard]),
 	station: z.enum(stations).catch('red1'),
 	gameData: z.string().catch(''),
@@ -49,6 +53,11 @@ export const simulatorSettingsStore = createPersistedAtom(
 	simulatorSettingsSchema,
 	simulatorSettingsSchema.parse({}),
 );
+
+export function simulatorTarget(): string | undefined {
+	const { ntUrl } = simulatorSettingsStore.get();
+	return ntUrl.trim() === '' ? simulatorHost : websocketBase(ntUrl);
+}
 
 export function useSimulatorSettings(): SimulatorSettings {
 	return useSelector(simulatorSettingsStore);

@@ -203,7 +203,7 @@ patchedDependencies:
   '@astryxdesign/core@0.7.24': b36b1f35bf83156493142ab6b438d56f791d34b2eb59202d677195300011ce8b
   '@convex-dev/auth@2.1.0': df8ebdd7112e66d3d21fdd9fdb0742e3fce502dd098904fa441ff2548c67239a
   '@convex-dev/mcp@0.1.0-alpha.7': b5f10422dbe40f899fd6a502c02f512cca257cad685d48254376fb401284baad
-  '@ntcore-ts/client@2.0.0': b4b041ac763b9a71d9e531e3e830be404ff26b31993ae630849fd68770331107
+  '@ntcore-ts/client@2.0.0': 011ec8464cf4db18e73f23bf2e76508b25739538876f44df83563c62a3a75b91
   '@tanstack/react-router@1.171.0': 85177afc4984d1f99cc1897acba42e1d775be7eca1c8ff3b353a7dc53a34e670
   '@tanstack/store': 64cb2afef9922ab9d26a86b6f2d286c58682094f87d219b442a01fe7f92dc1b7
   js-aruco2@2.0.0: 0d3780b292d104d27be84cdd204d07eaa7b88244665cd591e94b049632bb45bc
@@ -506,7 +506,7 @@ importers:
         version: 1.2.5
       '@ntcore-ts/client':
         specifier: 2.0.0
-        version: 2.0.0(patch_hash=b4b041ac763b9a71d9e531e3e830be404ff26b31993ae630849fd68770331107)
+        version: 2.0.0(patch_hash=011ec8464cf4db18e73f23bf2e76508b25739538876f44df83563c62a3a75b91)
       '@react-three/drei':
         specifier: 10.7.9
         version: 10.7.9(@react-three/fiber@9.8.2(@types/react@19.3.3)(@types/three@0.187.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c)))(@types/react@19.3.3)(@types/three@0.187.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0(patch_hash=bd7801fbe3b6bea445692166b2a7b8424f4bbe126fc40b44fd5b522839be9e4c))
@@ -15967,7 +15967,7 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.3
 
-  '@ntcore-ts/client@2.0.0(patch_hash=b4b041ac763b9a71d9e531e3e830be404ff26b31993ae630849fd68770331107)':
+  '@ntcore-ts/client@2.0.0(patch_hash=011ec8464cf4db18e73f23bf2e76508b25739538876f44df83563c62a3a75b91)':
     dependencies:
       '@msgpack/msgpack': 3.1.3
       protobufjs: 8.8.1

@@ -26,7 +26,8 @@ import {
 	visibleSources,
 } from '@/data/source';
 import { sourceData } from '@/data/source-store';
-import { getRobotHost, simulatorHost } from '@/robot-target';
+import { getRobotHost } from '@/robot-target';
+import { simulatorTarget } from '@/simulator/settings';
 import { robotTargetStore, settingsStore, updateSettings } from '@/settings';
 import { defaultThemePreset } from '@doglog/dashboards/theme/choices';
 import { getTimeline, seek } from '@/timeline/timeline';
@@ -197,7 +198,11 @@ export const handlers: Handlers = {
 
 		if (!STUDIO_DESKTOP || path === undefined) {
 			const robotHost = getRobotHost(robotTargetStore.get());
-			const hosts = robotHost === undefined ? [simulatorHost] : [robotHost, simulatorHost];
+			const simulator = simulatorTarget();
+			if (simulator === undefined && robotHost === undefined) {
+				throw new AgentError('Check the NetworkTables URL in Simulator settings.');
+			}
+			const hosts = [robotHost, simulator].filter((host) => host !== undefined);
 			// Connecting retries until a server answers, agents are told right away instead
 			if (!(await Promise.all(hosts.map((host) => canConnect(host)))).includes(true)) {
 				throw new AgentError(`Couldn't reach ${hosts.join(' or ')}. Check that the robot or simulator is running.`);

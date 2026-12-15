@@ -2,13 +2,19 @@
 
 ## Purpose
 
-Define the simulator controls, which let users drive a WPILib robot simulation on their computer from Studio the way the Driver Station drives a robot: enabling and disabling it, picking its mode, setting the alliance station and game data, running practice matches, and sending controller input from gamepads and the keyboard. Studio controls the simulation through WPILib's simulation WebSocket server, which accepts one client at a time, separately from the live session's NetworkTables data, so users can hand the simulation to another tool, ex. an agent, while still watching it in Studio.
+Define the simulator controls, which let users drive a WPILib robot simulation locally or remotely from Studio the way the Driver Station drives a robot: enabling and disabling it, picking its mode, setting the alliance station and game data, running practice matches, and sending controller input from gamepads and the keyboard. Studio controls the simulation through WPILib's simulation WebSocket server, which accepts one client at a time, separately from the live session's NetworkTables data, so users can hand the simulation to another tool, ex. an agent, while still watching it in Studio.
 
 ## Requirements
 
 ### Requirement: Simulator only
 
-Studio SHALL offer simulator controls only while the live session is connected to the simulator on this computer (see the data-sources spec's connect target selection). Studio MUST NOT offer controls for a robot, whatever its connection target.
+Studio SHALL offer simulator controls only while the live session is connected to the local simulator or the configured remote simulator with a controls URL (see the data-sources spec's connect target selection). Studio MUST NOT offer controls for a robot, whatever its connection target.
+
+#### Scenario: Watch a remote simulator
+
+- **GIVEN** the user configured only a remote NetworkTables URL
+- **WHEN** the live session connects to that simulator
+- **THEN** Studio receives live data without opening a controls socket or showing a controls card
 
 #### Scenario: Connected to a robot
 
@@ -64,7 +70,7 @@ The phone layout MUST NOT show the simulator controls, since a simulator only ru
 
 ### Requirement: Control connection
 
-Studio SHALL connect the controls to the simulator's WebSocket server at `localhost:3300` whenever the live session connects to the simulator. The card's "…" menu MUST offer Disconnect controls while the controls are connected, and Connect controls while they aren't. The live session MUST keep receiving data whether or not the controls are connected.
+Studio SHALL use `localhost:3300` for local controls. Remote controls MUST use the URL paired with the connected NetworkTables server, appending `/wpilibws` once. Missing, invalid or mismatched remote settings MUST leave controls off. The card's "…" menu MUST offer Disconnect controls while the controls are connected, and Connect controls while they aren't. The live session MUST keep receiving data whether or not the controls are connected.
 
 #### Scenario: Hand the simulator to an agent
 

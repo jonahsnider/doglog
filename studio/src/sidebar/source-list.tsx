@@ -26,7 +26,8 @@ import {
 } from '@/data/source';
 import { lineUpWithLatestEnable } from '@/data/source-line-up';
 import { useMoreRunLogs } from '@/storage/open-run';
-import { getRobotHost, simulatorHost } from '@/robot-target';
+import { getRobotHost } from '@/robot-target';
+import { isSimulator } from '@/simulator/target';
 import { robotTargetStore } from '@/settings';
 import { setSourceListElement } from '@/desktop/source-windows';
 import { useMoveToEntry } from '@/sidebar/move-source';
@@ -79,7 +80,7 @@ function liveTarget(live: LiveSource): ConnectTarget | undefined {
 	if (live.status === 'connecting' && live.host.includes(' or ')) {
 		return undefined;
 	}
-	return !STUDIO_SYSTEMCORE && live.host === simulatorHost ? 'simulator' : 'robot';
+	return isSimulator(live.host) ? 'simulator' : 'robot';
 }
 
 const connectLabels: Record<ConnectTarget, string> = {

@@ -1,10 +1,9 @@
-// Controls a robot simulation on this computer through WPILib's simulation WebSocket server, which takes one client at a
-// time, like the Driver Station does a robot, see the simulator-controls spec
+// Controls a simulation through WPILib's single-client WebSocket server, see the simulator-controls spec
 import { watchUsbGamepads } from '@/simulator/usb-gamepads';
 import { createAtom } from '@tanstack/store';
 import * as z from 'zod';
 import { sourcesStore } from '@/data/source-store';
-import { simulatorHost } from '@/robot-target';
+import { controlsUrl } from '@/simulator/target';
 import {
 	driverStationData,
 	type ControlStatus,
@@ -29,15 +28,12 @@ import {
 } from '@/simulator/settings';
 import type { ControllerState } from '@/widgets/controller/data';
 
-const serverUrl = `ws://${simulatorHost}:3300/wpilibws`;
+let serverUrl: string | undefined;
 /** Like the Driver Station, which sends the robot its state every 20 ms */
 const period = 20;
 /** The version shown until the simulator reports its state, change it when WPILib 2027 is the current season */
 const fallbackVersion: SimulatorVersion = 2026;
-/**
- * How long after the simulator's first message Studio reads its state before sending its own, so a robot left enabled
- * stays enabled. The server sends each field of its state in its own message right after connecting.
- */
+/** Wait for the initial state messages before sending inputs so a robot left enabled stays enabled. */
 const settleTime = 200;
 
 const driverStationMessage = z.object({ type: z.literal('DriverStation'), data: z.record(z.string(), z.unknown()) });
@@ -176,6 +172,9 @@ function close(next: ControlStatus): void {
 
 /** Connect the controls to the simulator, replacing a connection that's open */
 export function connectControls(): void {
+	if (serverUrl === undefined) {
+		return;
+	}
 	if (socket !== undefined) {
 		release();
 		close(status);
@@ -272,21 +271,24 @@ export function setOpMode(mode: Exclude<Mode, 'practice'>, name: string): void {
 	setMode(requested.mode);
 }
 
-/** Connect the controls whenever the live session connects to the simulator, and release the robot before leaving it */
 export function startSimulatorControls(): void {
-	let wasConnected = false;
 	const follow = () => {
 		const { live } = sourcesStore.get();
-		const connected = live?.host === simulatorHost && live.status === 'connected';
-		if (connected && !wasConnected) {
-			connectControls();
-		} else if (!connected && wasConnected) {
+		const { ntUrl, halSimUrl } = simulatorSettingsStore.get();
+		const next = live?.status === 'connected' ? controlsUrl(live.host, ntUrl, halSimUrl) : undefined;
+		if (next === serverUrl) {
+			return;
+		}
+		serverUrl = next;
+		if (serverUrl === undefined) {
 			release();
 			close('off');
+		} else {
+			connectControls();
 		}
-		wasConnected = connected;
 	};
 	sourcesStore.subscribe(follow);
+	simulatorSettingsStore.subscribe(follow);
 	follow();
 	addEventListener('pagehide', release);
 	addEventListener('blur', releaseKeys);

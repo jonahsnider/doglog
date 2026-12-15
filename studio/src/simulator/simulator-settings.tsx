@@ -1,4 +1,6 @@
-// Settings' Simulator section: practice timings, assigned controllers, and key bindings, see the simulator-controls spec
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { switchSimulator } from '@/data/source';
+import { websocketBase } from '@/simulator/target';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Button } from '@astryxdesign/core/Button';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
@@ -174,6 +176,81 @@ function ControllerRow({
 	);
 }
 
+function SimulatorUrl({
+	field,
+	label,
+	description,
+	placeholder,
+}: {
+	field: 'ntUrl' | 'halSimUrl';
+	label: string;
+	description: string;
+	placeholder: string;
+}) {
+	const saved = useSimulatorSettings()[field];
+	const [draft, setDraft] = useState<string>();
+	const value = draft ?? saved;
+	const invalid = value.trim() !== '' && websocketBase(value) === undefined;
+	function apply() {
+		if (invalid || draft === undefined) {
+			return;
+		}
+		setDraft(undefined);
+		const url = draft.trim();
+		if (field === 'ntUrl' && websocketBase(url) !== websocketBase(saved)) {
+			updateSimulatorSettings({ ntUrl: url, halSimUrl: '' });
+			void switchSimulator();
+		} else {
+			updateSimulatorSettings({ [field]: url });
+		}
+	}
+	return (
+		<TextInput
+			label={label}
+			description={description}
+			placeholder={placeholder}
+			value={value}
+			onChange={setDraft}
+			onBlur={apply}
+			onEnter={apply}
+			hasClear
+			autoComplete="off"
+			hasSpellCheck={false}
+			status={
+				invalid
+					? {
+							type: 'error',
+							message: 'Enter a WebSocket or HTTP URL without credentials, query parameters, or a fragment.',
+						}
+					: undefined
+			}
+		/>
+	);
+}
+
+function SimulatorConnection() {
+	const { ntUrl } = useSimulatorSettings();
+	return (
+		<>
+			<SimulatorUrl
+				field="ntUrl"
+				label="Remote NetworkTables URL"
+				description="Paste the forwarded URL for port 5810. Leave blank to use the local simulator."
+				placeholder="wss://sim.example.com:8443"
+			/>
+			{ntUrl !== '' && (
+				<SimulatorUrl
+					key={websocketBase(ntUrl)}
+					field="halSimUrl"
+					label="Remote simulator controls URL"
+					description="Paste the forwarded URL for port 3300. Leave blank to watch without controls."
+					placeholder="wss://sim.example.com:8444"
+				/>
+			)}
+		</>
+	);
+}
+
 export function SimulatorSettingsFields() {
 	const settings = useSimulatorSettings();
 	const connected = useSyncExternalStore(subscribeGamepads, connectedGamepads);
@@ -185,6 +262,7 @@ export function SimulatorSettingsFields() {
 
 	return (
 		<>
+			{!STUDIO_IOS && <SimulatorConnection />}
 			<PracticeTimings settings={settings} />
 			<SettingsGroup title="Controllers">
 				{controllers.map((controller) => (

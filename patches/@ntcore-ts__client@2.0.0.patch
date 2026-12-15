@@ -1,5 +1,5 @@
 diff --git a/dist/index.esm.js b/dist/index.esm.js
-index de80b9329092fff05a2b2ed576c7f5496e4c025f..e7d1b10dfb6f979347eb286ccd7de7a8e04f7129 100644
+index de80b9329092fff05a2b2ed576c7f5496e4c025f..42c3893b80faaa0219d35bd87fc64d9ac933cf11 100644
 --- a/dist/index.esm.js
 +++ b/dist/index.esm.js
 @@ -740,7 +740,15 @@ class NetworkTablesTopic extends NetworkTablesBaseTopic {
@@ -28,7 +28,17 @@ index de80b9329092fff05a2b2ed576c7f5496e4c025f..e7d1b10dfb6f979347eb286ccd7de7a8
  ]);
  /** Schema for topic properties in the NT protocol. */
  const topicPropertiesSchema = z
-@@ -3063,12 +3073,14 @@ class Messenger {
+@@ -2280,7 +2290,8 @@ class Util {
+      * @returns The server URL with a unique client ID.
+      */
+     static createServerUrl(uri, port) {
+-        return `ws://${uri}:${port}/nt/ntcore-ts-${Math.floor(Math.random() * 1000)}`;
++        const base = /^wss?:\/\//.test(uri) ? uri : `ws://${uri}:${port}`;
++        return `${base}/nt/ntcore-ts-${Math.floor(Math.random() * 1000)}`;
+     }
+     /**
+      * Get the hostname of a robot for a team number.
+@@ -3063,12 +3074,14 @@ class Messenger {
                  timeout: 3000,
                  force,
              });
@@ -44,7 +54,7 @@ index de80b9329092fff05a2b2ed576c7f5496e4c025f..e7d1b10dfb6f979347eb286ccd7de7a8
                  if (timeoutId) {
                      clearTimeout(timeoutId);
                      messengerLogger.trace('Main timeout cleared', { topicName: params.name });
-@@ -3095,8 +3107,13 @@ class Messenger {
+@@ -3095,8 +3108,13 @@ class Messenger {
                  messengerLogger.trace('Promise rejector called', { topicName: params.name, error: error.message });
                  resolved = true;
                  cleanup();
@@ -58,7 +68,7 @@ index de80b9329092fff05a2b2ed576c7f5496e4c025f..e7d1b10dfb6f979347eb286ccd7de7a8
              const wsHandler = (event) => {
                  const messages = this.parseAndFilterMessage(event, 'announce');
                  messengerLogger.debug('Messages filtered for announce', { count: messages.length });
-@@ -3135,7 +3152,11 @@ class Messenger {
+@@ -3135,7 +3153,11 @@ class Messenger {
                  }
              };
              messengerLogger.trace('Event listener attached', { topicName: params.name });

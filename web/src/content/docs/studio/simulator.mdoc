@@ -5,7 +5,7 @@ sidebar:
   label: Simulator controls
 ---
 
-Run Studio and your WPILib robot project on the same computer. You can drive the simulated robot while you watch live data on your dashboard.
+Run your WPILib robot project on your computer or in a [remote development environment](#connect-to-a-remote-simulator). You can drive the simulated robot while you watch live data on your dashboard.
 
 ## Start the simulator
 
@@ -39,6 +39,20 @@ Using a browser or your own editor? [Start the simulator yourself](#if-you-start
 {% /steps %}
 
 If live data appears but you can't enable the robot, check that WPILib's WebSocket server is running on `localhost:3300`. If another app or Studio window has control, disconnect it first. Then choose **… → Connect controls** on the controls card.
+
+## Connect to a remote simulator
+
+In a cloud sandbox or dev container, use the Gradle settings above and run `./gradlew simulateJava` in the container. Forward the ports through a private proxy that supports WebSockets and forwards the `Sec-WebSocket-Protocol` header for NetworkTables. Anyone with access to the controls port can drive the simulation.
+
+{% steps %}
+1. In **Settings → Simulator**, paste the forwarded link for port **5810** into **Remote NetworkTables URL**, for example `https://sim.example.com:8443`. Studio converts HTTPS links to secure WebSockets (`wss://`) and adds the NetworkTables client path.
+1. To drive the robot, paste the link for port **3300** into **Remote simulator controls URL**. Studio adds `/wpilibws` if needed. Leave this field blank to watch while another client drives.
+1. Under **Sources**, choose **Connect**. Studio prefers a reachable robot over the simulator.
+{% /steps %}
+
+If your proxy routes both ports through one domain, you can use the same URL for both fields or include a different path prefix for each. Use links without credentials, query parameters or fragments. You can include a port in either URL, for example `wss://sim.example.com:8444`.
+
+Press **Enter** or leave a field to apply a change. Changing the controls URL keeps your live data. Changing the NetworkTables address clears the controls URL and starts a new live session once Studio reaches the new simulator. Clear **Remote NetworkTables URL** to return to local simulation.
 
 ## Drive in Teleop
 

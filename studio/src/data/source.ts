@@ -1,6 +1,6 @@
 // oxlint-disable max-lines -- Opening logs and connecting the live session share the source state they set up
 import { toastManager } from '@/components/toast';
-import { findConnectTarget, findReachable, isSourceTarget } from '@/data/connect-target';
+import { canConnect, findConnectTarget, findReachable, isSourceTarget } from '@/data/connect-target';
 import type { DataSet } from '@/data/data-set';
 import { createDataSet, flushData } from '@/data/data-store';
 import { loadDevLog, saveDevLog } from '@/data/dev-log';
@@ -48,7 +48,10 @@ import {
 } from '@/data/source-store';
 import { lineUpLog, setLiveLineUp, watchLiveLineUp } from '@/data/source-line-up';
 import { createId } from '@doglog/dashboards/lib/random-id';
-import { simulatorHost } from '@/robot-target';
+import { isSimulator, isRemoteSimulator } from '@/simulator/target';
+import { getRobotHost } from '@/robot-target';
+import { robotTargetStore } from '@/settings';
+import { simulatorTarget } from '@/simulator/settings';
 import { formatRoughDuration, formatTime, goLive } from '@/timeline/timeline';
 
 export {
@@ -321,12 +324,12 @@ export async function reopenDevLog(): Promise<void> {
 	}
 }
 
-/** Connect the live session to the NT4 server at `host`, adding to its data */
 /** Update the live session's host and status, keeping whether it's hidden */
 function setLive(host: string, status: LiveStatus): void {
 	updateSources({ live: { ...sourcesStore.get().live, type: 'live', host, status } });
 }
 
+/** Connect the live session to the NT4 server at `host`, adding to its data */
 export async function connectToHost(host: string, status: LiveStatus): Promise<void> {
 	setLive(host, status);
 	const requestedAt = sourceState.liveGeneration;
@@ -337,7 +340,7 @@ export async function connectToHost(host: string, status: LiveStatus): Promise<v
 	// A robot may be a Systemcore, whose own server has its diagnostics, and is up while robot code isn't running
 	const [nt, systemcoreNt] = await Promise.all([
 		openNt(host),
-		!STUDIO_SYSTEMCORE && host === simulatorHost ? undefined : openNt(host, systemcorePort),
+		isSimulator(host) ? undefined : openNt(host, systemcorePort),
 	]);
 	const data = sourceState.liveData;
 	if (sourceState.liveGeneration !== requestedAt || data === undefined) {
@@ -410,15 +413,19 @@ export function startLiveSession(host: string): void {
  * Keeps trying both until one is reachable, only tries the simulator without a robot host.
  * A live session is kept, and reconnected if it was disconnected, unless this would connect to another target that's reachable.
  */
-export async function connect(robotHost: string | undefined): Promise<void> {
+export async function connect(robotHost: string | undefined, simulator = simulatorTarget()): Promise<void> {
+	if (!STUDIO_SYSTEMCORE && simulator === undefined && robotHost === undefined) {
+		toastManager.add({ type: 'error', title: 'Check the NetworkTables URL in Simulator settings' });
+		return;
+	}
 	const { live } = sourcesStore.get();
 	if (live !== undefined && live.status !== 'connecting') {
-		const target = await findConnectTarget(robotHost);
+		const target = await findConnectTarget(robotHost, simulator);
 		// Also skipped when the session changed while checking, ex. it reconnected
 		if (sourcesStore.get().live !== live) {
 			return;
 		}
-		if (isSourceTarget(live, target)) {
+		if (isSourceTarget(live, target, simulator)) {
 			if (live.status === 'disconnected') {
 				sourceState.liveGeneration++;
 				void connectToHost(live.host, 'reconnecting');
@@ -427,11 +434,7 @@ export async function connect(robotHost: string | undefined): Promise<void> {
 		}
 	}
 
-	const hosts = STUDIO_SYSTEMCORE
-		? [location.hostname]
-		: robotHost === undefined
-			? [simulatorHost]
-			: [robotHost, simulatorHost];
+	const hosts = STUDIO_SYSTEMCORE ? [location.hostname] : [robotHost, simulator].filter((host) => host !== undefined);
 	startLiveSession(hosts.join(' or '));
 	// Stopped when the live session is replaced or closed
 	sourceState.stopLive = findReachable(
@@ -443,10 +446,48 @@ export async function connect(robotHost: string | undefined): Promise<void> {
 			toastManager.add({
 				type: 'error',
 				title: robotHost === undefined ? 'Can’t connect to the simulator' : 'Can’t connect to the robot or simulator',
-				description: 'Allow local network access in your browser’s site settings, or open Studio on desktop.',
+				description:
+					simulator !== undefined && isRemoteSimulator(simulator)
+						? 'Check the simulator URL in Settings. Use wss:// for secure connections.'
+						: 'Allow local network access in your browser’s site settings, or open Studio on desktop.',
 			});
 		},
 	);
+}
+
+/** Apply a simulator address edit in this window without discarding a live recording for an unreachable server. */
+export async function switchSimulator(): Promise<void> {
+	const { live } = sourcesStore.get();
+	const host = simulatorTarget();
+	if (!live || live.status === 'disconnected' || host === undefined || live.host === host) {
+		return;
+	}
+	if (live.status === 'connecting' && live.host.includes(' or ')) {
+		await connect(getRobotHost(robotTargetStore.get()), host);
+		return;
+	}
+	if (!isSimulator(live.host)) {
+		return;
+	}
+	if (live.status === 'connecting') {
+		await connect(undefined, host);
+		return;
+	}
+	const generation = sourceState.liveGeneration;
+	const reachable = await canConnect(host);
+	if (generation !== sourceState.liveGeneration || simulatorTarget() !== host) {
+		return;
+	}
+	if (!reachable) {
+		toastManager.add({
+			type: 'error',
+			title: 'Can’t reach the new simulator',
+			description: 'Kept the current live session. Choose Connect to try again.',
+		});
+		return;
+	}
+	startLiveSession(host);
+	await connectToHost(host, 'connecting');
 }
 
 /** Add a live session restored from its recording, see `@/data/restore-live`. `false` if one was started first. */

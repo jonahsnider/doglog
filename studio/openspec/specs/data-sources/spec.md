@@ -124,7 +124,7 @@ The source list at the top of the sidebar SHALL show one row per source, with th
 
 ### Requirement: Simulator controls in the source list
 
-While the live session is connected to the simulator, the source list SHALL show the simulator controls card below the live session's row, and the rail's live session icon MUST open it, as the simulator-controls spec's [controls card](../simulator-controls/spec.md#requirement-controls-card) and [controls in the sidebar rail](../simulator-controls/spec.md#requirement-controls-in-the-sidebar-rail) say.
+While the live session is connected to a simulator with controls configured, the source list SHALL show the simulator controls card below the live session's row, and the rail's live session icon MUST open it, as the simulator-controls spec's [controls card](../simulator-controls/spec.md#requirement-controls-card) and [controls in the sidebar rail](../simulator-controls/spec.md#requirement-controls-in-the-sidebar-rail) say.
 
 #### Scenario: Connect to the simulator
 
@@ -540,11 +540,19 @@ Users SHALL be able to connect to a robot or simulator over NT4 with a single Co
 - **WHEN** the user chooses Connect
 - **THEN** Studio connects to the robot address for team 581
 
+#### Scenario: Connect through a remote simulator proxy
+
+- **GIVEN** the simulator's NetworkTables URL is `https://sim.example.com/project/` and the robot is unreachable
+- **WHEN** the user chooses Connect
+- **THEN** Studio probes and connects over `wss://sim.example.com/project/nt/<client>`
+- **AND** Studio skips the local simulator and Systemcore diagnostics
+- **AND** connecting to a different simulator starts a separate live history
+
 #### Scenario: Connect to a simulator
 
 - **GIVEN** the robot is not reachable and a simulator is running
 - **WHEN** the user chooses Connect
-- **THEN** Studio connects to an NT4 server on localhost
+- **THEN** Studio connects to an NT4 server on localhost by default
 
 ### Requirement: Systemcore diagnostics
 

@@ -85,6 +85,24 @@ The Robot section SHALL offer a "Reduce live bandwidth" switch, off by default. 
 
 ### Requirement: Simulator settings
 
+On web and desktop, the Simulator section SHALL remember a remote NetworkTables base URL and an optional controls URL on this device. Studio SHALL accept HTTP(S) and WS(S) links with optional ports and proxy paths, use the corresponding WebSocket protocol and reject credentials, query strings and fragments. Leaving NetworkTables blank selects the local simulator. Starting a local project on desktop MUST always connect locally.
+
+#### Scenario: Change remote simulators
+
+- **GIVEN** a live simulator session
+- **WHEN** the user changes the NetworkTables address and presses Enter or leaves the field
+- **THEN** Studio clears the previous simulator's controls URL and checks the new address
+- **AND** Studio switches when reachable, keeping the current session if the check fails
+
+#### Scenario: Change the controls port
+
+- **GIVEN** Studio is receiving remote simulator data
+- **WHEN** the user changes the controls URL to `wss://sim.example.com:8444` and leaves the field
+- **THEN** Studio connects controls on port 8444 without restarting NetworkTables
+- **AND** clearing the field releases controls while telemetry continues
+
+### Requirement: Simulator controls settings
+
 The Simulator section SHALL hold the simulator's controllers, their key bindings, and the practice match timings, as the simulator-controls spec's [controllers in Settings](../simulator-controls/spec.md#requirement-controllers-in-settings), [key bindings in Settings](../simulator-controls/spec.md#requirement-key-bindings-in-settings), and [practice timings](../simulator-controls/spec.md#requirement-practice-timings) say. The simulator controls card's … menu MUST open this section.
 
 #### Scenario: Open from the card
