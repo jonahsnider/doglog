@@ -42,6 +42,13 @@ jobs:
     steps:
       - name: Checkout Git repository
         uses: actions/checkout@v7.0.1
+      - name: Boot an iPhone simulator
+        id: simulator
+        background: true
+        run: |
+          device=$(xcrun simctl list devices available --json | jq -er '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl bootstatus "$device" -b
+          echo "device=$device" >> "$GITHUB_OUTPUT"
       - name: Check Swift formatting and lint
         run: swift format lint --strict --recursive --parallel native-ui/ios ../ios/Sources ../ios/Tests
       - name: Setup pnpm
@@ -54,11 +61,10 @@ jobs:
         run: |
           command -v xcodegen || brew install xcodegen
           pnpm ios:generate
+      - wait: simulator
       - name: Build and test Studio on an iPhone simulator
         working-directory: studio
-        run: |
-          device=$(xcrun simctl list devices available --json | jq -er '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
-          pnpm ios:test -destination "platform=iOS Simulator,id=$device"
+        run: pnpm ios:test -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.device }}"
       - name: Setup Rust
         uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
         with:
