@@ -47,6 +47,9 @@ Ideally, most changes can be validated through the web app.
    - Safari WebDriver MCP is available for WebKit specific testing
    - `playwright-cli -s=yourfeature` is also an option
 
+Codex's built-in browser screenshots are low-res JPEG images, which is fine for development.
+If requested to screenshot a feature for the user to share, render a full resolution PNG instead.
+
 ### Testing desktop app
 
 Testing the desktop app is necessary for some features, but should only be used when you can't run the regular dev server.
