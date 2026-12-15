@@ -11,8 +11,9 @@ import {
 } from '@astryxdesign/core/theme/tokens.stylex';
 import { useDroppable } from '@dnd-kit/react';
 import * as stylex from '@stylexjs/stylex';
-import { useHotkeys } from '@tanstack/react-hotkeys';
+import { getHotkeyManager, useHotkeys } from '@tanstack/react-hotkeys';
 import LockIcon from 'lucide-react/icons/lock';
+import { useEffect } from 'react';
 import { InlineShortcut } from '@/components/shortcut';
 import { type EntryDropData, entryDragType } from '@/entries/drag';
 import { lockDashboards } from '@/dashboards/dashboards';
@@ -125,9 +126,11 @@ export function AddWidgetPrompt({
 		accept: (draggable) => draggable.type === entryDragType,
 		data: { paneId },
 	});
+	// Give the picker priority over timeline shortcuts like L to skip forward.
+	useEffect(() => (focused ? getHotkeyManager().activateScope('widget-picker') : undefined), [focused]);
 	useHotkeys(
 		widgetTypes.flatMap((type) => (type.hotkey ? [{ hotkey: type.hotkey, callback: () => onAdd(type) }] : [])),
-		{ enabled: focused },
+		{ enabled: focused, scope: 'widget-picker' },
 	);
 
 	return (

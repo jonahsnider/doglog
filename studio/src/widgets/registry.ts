@@ -63,8 +63,15 @@ export const tuningWidgetType: WidgetType = {
 };
 
 /**
- * Every widget type, in the order they're listed in the widget picker.
- * Most used first, in related pairs since the empty pane's picker is two columns (ex. Robot next to Swerve).
+ * The widget picker fills each row from left to right. Keep these pairs together:
+ * - Graph and Field come first because they're the most used.
+ * - Robot and Swerve show how mechanisms move.
+ * - Histogram and Table help compare many samples, grouped by value or listed by time.
+ * - Value and Console let you read individual values and messages directly.
+ * - Camera and Video show live and recorded footage.
+ * - Controller and LEDs show device inputs and outputs.
+ *
+ * Always put Notepad last.
  */
 const allWidgetTypes: readonly WidgetType[] = [
 	{ ...definition('graph'), hotkey: 'G', component: Graph },
@@ -87,20 +94,21 @@ const allWidgetTypes: readonly WidgetType[] = [
 	{ ...definition('table'), hotkey: 'T', component: TableWidget },
 	{ ...definition('value'), component: ValueWidget },
 	{ ...definition('console'), hotkey: 'C', component: Console },
-	{ ...definition(controllerTypeId), rendersEmpty: true, options: controllerOptions, component: Controller },
-	{ ...definition('video'), hotkey: 'V', rendersEmpty: true, options: videoOptions, component: Video },
 	{ ...definition('camera'), rendersEmpty: true, options: cameraOptions, component: Camera },
+	{ ...definition('video'), hotkey: 'V', rendersEmpty: true, options: videoOptions, component: Video },
+	{ ...definition(controllerTypeId), rendersEmpty: true, options: controllerOptions, component: Controller },
+	{
+		...definition('leds'),
+		hotkey: 'L',
+		options: withDeviceOptions(widgetDefinitions.leds, { columns: { control: LedColumns }, start: { dropdown: true } }),
+		component: Leds,
+	},
 	{
 		...definition('notepad'),
 		hotkey: 'N',
 		rendersEmpty: true,
 		preload: loadNotepad,
 		component: lazy(loadNotepad),
-	},
-	{
-		...definition('leds'),
-		options: withDeviceOptions(widgetDefinitions.leds, { columns: { control: LedColumns }, start: { dropdown: true } }),
-		component: Leds,
 	},
 ];
 
