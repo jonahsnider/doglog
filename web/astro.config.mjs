@@ -69,7 +69,6 @@ export default defineConfig({
 					label: 'DogLog Studio',
 					items: [
 						'studio/getting-started',
-						'studio/comparison',
 						{
 							label: 'Dashboards',
 							items: ['studio/computed-entries', 'studio/sharing'],

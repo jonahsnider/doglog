@@ -1,0 +1,455 @@
+---
+import dashboard from '../../../studio/public/screenshots/tablet-1-overview.webp';
+import Downloads from './Downloads.astro';
+---
+
+<div class="not-content home">
+	<div id="studio" class="actions">
+		<a class="primary" href="https://doglog.studio">
+			Open Studio <span aria-hidden="true">↗</span>
+		</a>
+		<Downloads>
+			Download{' '}
+			<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+				<path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" />
+			</svg>
+		</Downloads>
+	</div>
+	<a class="jump" href="#java">
+		<img src="/logo.svg" width="20" height="20" alt="" />
+		DogLog for Java <span aria-hidden="true">↓</span>
+	</a>
+	<div class="preview">
+		<svg class="response" viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">
+			<g id="step-response">
+				<path
+					vector-effect="non-scaling-stroke"
+					stroke="#f08753"
+					stroke-dasharray="6 4"
+					d="M0 276H28V162H1052V254H1200"
+				/>
+				<path
+					vector-effect="non-scaling-stroke"
+					stroke="#538ef4"
+					d="M0 276H28
+					C40 276 44 106 60 106 S80 190 92 190 S112 148 124 148 S144 169 156 169
+					S176 159 188 159 S208 164 220 164 S240 162 252 162 H1052
+					C1064 162 1068 300 1084 300 S1104 231 1116 231 S1136 265 1148 265 S1168 248 1180 248 S1196 256 1200 256"
+				/>
+			</g>
+		</svg>
+		<svg class="compact-response" viewBox="0 70 260 240" preserveAspectRatio="none" aria-hidden="true">
+			<use href="#step-response" />
+		</svg>
+		<img
+			src={dashboard.src}
+			width={dashboard.width}
+			height={dashboard.height}
+			fetchpriority="high"
+			alt="Studio dashboard showing the robot on the field, shooter speed and a 3D robot model at the same instant."
+		/>
+	</div>
+	<div class="features">
+		<section>
+			<svg viewBox="0 0 260 115" aria-hidden="true">
+				<g stroke="currentColor" opacity=".25">
+					<path d="M32 15H228V100H32Z M130 15V100 M32 36H55V79H32 M228 36H205V79H228 M117 57h26" />
+				</g>
+				{['M57 73C113 15 144 102 200 38', 'M57 73C102 -3 158 92 193 28', 'M57 73C92 41 144 106 210 55'].map((d, i) => (
+					<path d={d} stroke={['#f08753', '#538ef4', '#bc78df'][i]} stroke-width="2.5" stroke-linecap="round" />
+				))}
+				<rect
+					x="50"
+					y="66"
+					width="14"
+					height="14"
+					rx="2"
+					transform="rotate(-40 57 73)"
+					fill="var(--sl-color-bg)"
+					stroke="currentColor"
+					stroke-width="2"
+				/>
+			</svg>
+			<h2>Compare autos</h2>
+			<p>Replay several matches on the same field to spot where your auto starts to drift.</p>
+			<a class="learn" href="/studio/getting-started#compare-autos" aria-label="Learn more about comparing autos">
+				Learn more
+			</a>
+		</section>
+		<section>
+			<svg viewBox="0 0 260 115" aria-hidden="true" class="formula">
+				<path
+					d="M55 32H67Q77 32 77 42V47Q77 57.5 88 57.5H96 M55 83H67Q77 83 77 73V68Q77 57.5 88 57.5 M164 57.5H207"
+					stroke="currentColor"
+					opacity=".55"
+				/>
+				<g fill="var(--sl-color-bg)" stroke="currentColor" stroke-opacity=".4">
+					<rect x="96" y="36" width="68" height="43" rx="7" />
+				</g>
+				<g fill="currentColor" text-anchor="middle">
+					<text x="130" y="63">
+						hypot
+					</text>
+					<text x="28" y="23">
+						vx
+					</text>
+					<text x="28" y="74">
+						vy
+					</text>
+					<text x="230" y="48">
+						speed
+					</text>
+					<text x="28" y="42" fill="#538ef4">
+						3 m/s
+					</text>
+					<text x="28" y="93" fill="#f08753">
+						4 m/s
+					</text>
+					<text x="230" y="67" fill="#bc78df">
+						5 m/s
+					</text>
+				</g>
+				<circle cx="55" cy="32" r="3" fill="#538ef4" />
+				<circle cx="55" cy="83" r="3" fill="#f08753" />
+				<circle cx="201" cy="57.5" r="3" fill="#bc78df" />
+			</svg>
+			<h2>Computed entries</h2>
+			<p>Turn logged values into new signals. Studio evaluates your formulas off the robot.</p>
+			<a class="learn" href="/studio/computed-entries" aria-label="Learn more about computed entries">
+				Learn more
+			</a>
+		</section>
+		<section>
+			<svg viewBox="0 0 260 115" aria-hidden="true">
+				<g stroke="currentColor" opacity=".45">
+					<rect x="65" y="15" width="130" height="85" rx="6" />
+					<path d="M65 30H195 M65 68H195 M143 68V100 M74 23H89" />
+				</g>
+				<path d="M76 56H94L99 42H124L131 56H148L155 42H181" stroke="#f08753" stroke-width="2" />
+				<path d="M92 50L101 80L107 68L121 64Z" fill="#538ef4" stroke="var(--sl-color-bg)" stroke-width="2" />
+				<path d="M164 68L173 98L179 86L193 82Z" fill="#bc78df" stroke="var(--sl-color-bg)" stroke-width="2" />
+			</svg>
+			<h2>Share a dashboard</h2>
+			<p>Edit together while each teammate reviews a different match.</p>
+			<a class="learn" href="/studio/sharing" aria-label="Learn more about sharing dashboards">
+				Learn more
+			</a>
+		</section>
+	</div>
+	<section id="java" class="library">
+		<div>
+			<h2>
+				<img src="/logo.svg" alt="" width="56" height="56" />
+				DogLog for Java
+			</h2>
+			<p>Add the vendordep and start logging in your existing robot code. No logger setup required.</p>
+			<div class="actions">
+				<a class="primary" href="/getting-started/installation">
+					Install DogLog <span aria-hidden="true">→</span>
+				</a>
+				<a href="https://javadoc.doglog.dev">
+					Javadoc <span aria-hidden="true">↗</span>
+				</a>
+			</div>
+		</div>
+		<slot />
+		<div class="methods">
+			<section>
+				<a href="/getting-started/usage#logging-with-units">
+					<code>log()</code>
+				</a>
+				<p>Record values with units</p>
+			</section>
+			<section>
+				<a href="/reference/tunable-values">
+					<code>tunable()</code>
+				</a>
+				<p>Tune without redeploying</p>
+			</section>
+			<section>
+				<a href="/reference/faults">
+					<code>logFault()</code>
+				</a>
+				<p>Report faults and alerts</p>
+			</section>
+		</div>
+	</section>
+</div>
+
+<style>
+	:global(.sl-container:has(.home)) {
+		max-width: none;
+	}
+	:global(.hero) {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		padding: clamp(1rem, 4vw, 3.5rem) 0 0;
+	}
+	:global(.hero > img) {
+		order: 0;
+		width: 3.5rem;
+	}
+	:global(.hero .copy) {
+		text-align: center;
+		align-items: center;
+	}
+	:global(.hero h1) {
+		font-size: clamp(2.65rem, 1.5rem + 5vw, 5.25rem);
+		letter-spacing: -0.055em;
+		line-height: 1.1;
+		font-weight: 750;
+	}
+	:global(.hero .tagline) {
+		max-width: 48ch;
+		text-wrap: balance;
+		line-height: 1.5;
+	}
+	.home {
+		--line: var(--sl-color-gray-5);
+		--gap: clamp(1.5rem, 3vw, 2.5rem);
+		isolation: isolate;
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+	}
+	.actions a,
+	.actions :global(button) {
+		font-size: 1rem;
+		min-height: 2.875rem;
+		line-height: 1.25;
+		padding: 0.7rem 1.25rem;
+		font-weight: 550;
+		border-radius: 2rem;
+	}
+	.actions .primary {
+		background: var(--sl-color-white);
+		color: var(--sl-color-black);
+	}
+	.actions :global(button) {
+		border: 1px solid var(--line);
+	}
+	.actions .primary:hover {
+		background: var(--sl-color-text-accent);
+		color: var(--sl-color-black);
+		text-decoration: none;
+	}
+	#studio,
+	#java {
+		scroll-margin-top: calc(var(--sl-nav-height) + 1rem);
+	}
+	.preview {
+		position: relative;
+		margin-inline: calc(-1 * var(--sl-content-pad-x));
+		padding-block: var(--gap);
+		background: radial-gradient(ellipse at center, #f34d2633, transparent 72%);
+	}
+	.preview::before {
+		content: '';
+		position: absolute;
+		inset: -15rem 0;
+		pointer-events: none;
+		z-index: -1;
+		background-image:
+			linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+		background-size: 36px 36px;
+		background-position: center;
+		mask-image: linear-gradient(transparent, #0008 30%, #0008 70%, transparent);
+	}
+	.preview svg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		stroke-width: 1.75;
+		stroke-linejoin: round;
+		fill: none;
+		opacity: 0.85;
+		z-index: -1;
+		mask-image: linear-gradient(90deg, transparent, black 4% 96%, transparent);
+	}
+	.compact-response {
+		display: none;
+	}
+	.preview img {
+		width: min(74%, 56rem);
+		height: auto;
+		margin: auto;
+		display: block;
+		border: 1px solid #fff3;
+		border-radius: 0.75rem;
+		box-shadow:
+			0 0 0 6px #8882,
+			0 12px 32px #0003;
+	}
+	.features,
+	.library {
+		max-width: 80rem;
+		margin-inline: auto;
+		border: 1px solid var(--line);
+	}
+	.features {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.features section,
+	.methods section {
+		display: flex;
+		flex-direction: column;
+		padding: clamp(1.25rem, 3vw, 2.25rem);
+	}
+	section + section {
+		border-inline-start: 1px solid var(--line);
+	}
+	section > svg {
+		width: 100%;
+		max-width: 18rem;
+		display: block;
+		margin: 0 auto 1.5rem;
+		fill: none;
+	}
+	h2 {
+		color: var(--sl-color-white);
+		font-size: 1.25rem;
+		letter-spacing: -0.03em;
+		line-height: 1.3;
+	}
+	p {
+		margin-top: 0.65rem;
+		line-height: 1.6;
+		text-wrap: pretty;
+	}
+	a {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		text-decoration: none;
+		color: inherit;
+	}
+	a:hover {
+		color: var(--sl-color-text-accent);
+		text-decoration: underline;
+	}
+	.jump {
+		display: flex;
+		width: fit-content;
+		margin: var(--gap) auto 0;
+		font-size: 0.95rem;
+	}
+	.formula {
+		font: 14px var(--sl-font-mono);
+	}
+	.methods {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-column: 1/-1;
+		border-top: 1px solid var(--line);
+	}
+	.methods section {
+		padding-block: 1.5rem;
+		font-size: 0.95rem;
+	}
+	.methods p {
+		margin-top: 0.35rem;
+	}
+	.features p {
+		margin-bottom: 0.75rem;
+	}
+	.learn {
+		align-self: flex-end;
+		margin-top: auto;
+		font-size: 0.875rem;
+	}
+	.methods a {
+		align-self: flex-start;
+	}
+	.learn,
+	.methods a {
+		min-height: 2rem;
+		text-decoration: underline;
+		text-decoration-color: var(--sl-color-gray-4);
+		text-underline-offset: 0.25em;
+	}
+	.learn:is(:hover, :focus-visible),
+	.methods a:is(:hover, :focus-visible) {
+		color: var(--sl-color-text-accent);
+		text-decoration-color: currentColor;
+	}
+	.methods code {
+		color: var(--sl-color-text-accent);
+		font-size: 1rem;
+	}
+	.library {
+		display: grid;
+		margin-top: clamp(2.5rem, 6vw, 5rem);
+		padding: 0;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		background: radial-gradient(ellipse at 85% 30%, #f087531c, transparent 60%);
+		align-items: center;
+		gap: 0;
+	}
+	.library > div:first-child {
+		padding: clamp(1.25rem, 3vw, 2.25rem);
+	}
+	.library :global(.expressive-code) {
+		padding: clamp(1.25rem, 3vw, 2.25rem);
+		padding-inline-start: 0;
+	}
+	.library h2 {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		font-size: clamp(1.8rem, 1rem + 2vw, 2.75rem);
+		letter-spacing: -0.045em;
+	}
+	.library .actions {
+		justify-content: start;
+		margin-top: 1.5rem;
+	}
+	.library :global(.expressive-code) {
+		margin: 0;
+	}
+	@media (max-width: 50rem) {
+		.features,
+		.methods,
+		.library {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.library :global(.expressive-code) {
+			padding: 0 1.25rem 1.25rem;
+		}
+		.methods section {
+			padding-block: 1.25rem;
+		}
+		section + section {
+			border-inline-start: 0;
+			border-top: 1px solid var(--line);
+		}
+		.preview {
+			margin-inline: 0;
+			padding-bottom: 5rem;
+		}
+		.response {
+			display: none;
+		}
+		.preview .compact-response {
+			display: block;
+			top: auto;
+			bottom: 1rem;
+			height: 3rem;
+			stroke-width: 1.5;
+		}
+		.preview img {
+			width: 94%;
+		}
+		.actions a,
+		.actions :global(button) {
+			font-size: 0.9rem;
+			padding-inline: 1rem;
+		}
+	}
+</style>

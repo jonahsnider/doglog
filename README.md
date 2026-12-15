@@ -33,4 +33,3 @@ Studio opens WPILOG files from any WPILib project. Graph `Shooter/Target` and `S
 - [Review a sample match](https://doglog.dev/studio/getting-started) without a robot or an account.
 - [Connect live and tune a mechanism](https://doglog.dev/studio/live).
 - [Share a dashboard](https://doglog.dev/studio/sharing) while each teammate reviews a different run.
-- [Compare Studio with AdvantageScope, AdvantageScope Lite, and AdvantageTune](https://doglog.dev/studio/comparison).

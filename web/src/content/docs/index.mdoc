@@ -1,35 +1,22 @@
 ---
-title: Home
-description: Log data from your Java robot code with DogLog. Replay matches and analyze logs in DogLog Studio.
+title: DogLog Studio and the DogLog Java library
+description: Compare FRC matches side by side, graph new values from existing logs and share dashboards with your team. Log robot data in Java with DogLog.
 template: splash
 hero:
-  title: DogLog
-  tagline: Simple, powerful logging for FRC
+  title: DogLog Studio
+  tagline: Replay FRC matches and tune your robot live. Debug robot logs right from this browser.
   image:
-    file: ../../../public/logo.svg
+    file: ../../../../studio/public/logo.svg
 ---
 
-{% cardgrid %}
-{% product title="DogLog" subtitle="For robot code" %}
-Add the vendordep and start logging with 0 lines of config or setup boilerplate needed. Built on top of WPILib Telemetry and NetworkTables APIs.
-
-{% linkbutton href="/getting-started/installation" icon="right-arrow" %}Install DogLog{% /linkbutton %}
-{% linkbutton href="https://javadoc.doglog.dev" icon="external" variant="minimal" %}Javadoc{% /linkbutton %}
-
+{% home %}
 ```java {% meta="wrap" title="Shooter.java" %}
 import dev.doglog.DogLog;
 
 @Override
 public void periodic() {
-  DogLog.log("Shooter/Target", targetRpm);
-  DogLog.log("Shooter/Speed", getRpm());
+  DogLog.log("Shooter/Target", targetRpm, "rpm");
+  DogLog.log("Shooter/Speed", getRpm(), "rpm");
 }
 ```
-{% /product %}
-
-{% product title="DogLog Studio" subtitle="For log analysis" %}
-Review match logs, debug practice sessions, and tune mechanisms collaboratively through DogLog Studio.
-
-{% linkbutton href="https://doglog.studio" icon="external" %}Open Studio{% /linkbutton %} {% downloads %}Download{% icon name="down-caret" size="1.5rem" /%}{% /downloads %}
-{% /product %}
-{% /cardgrid %}
+{% /home %}
