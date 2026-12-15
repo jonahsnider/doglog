@@ -321,9 +321,6 @@ importers:
       loro-crdt:
         specifier: 1.21.0
         version: 1.21.0
-      uint8array-extras:
-        specifier: 1.6.0
-        version: 1.6.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
