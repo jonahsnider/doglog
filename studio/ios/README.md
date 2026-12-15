@@ -17,7 +17,7 @@ For a simulator build without opening Xcode, use `pnpm ios:build`. After generat
 
 ## Internal TestFlight builds
 
-The Studio iOS workflow queues every push to `main`. After the simulator tests and Clippy pass, it archives the SwiftUI app for `studio.doglog` and uploads it for internal testing only. It uses the existing `0.1.1` marketing version and the workflow run number as the build number. Pull requests only run checks.
+The Studio iOS workflow queues every push to `main`. After the simulator tests and Clippy pass, it creates an unsigned archive for `studio.doglog`. Xcode signs the app during export and uploads it for internal testing only. This avoids creating a development certificate on each fresh runner. The workflow uses `0.1.1` as the marketing version and the workflow run number as the build number. Pull requests only run checks.
 
 Set these repository secrets for an App Store Connect team key with access to automatic signing and uploads for team `W8SSFFCVLR`. The workflow fails on pushes to `main` if any are missing.
 

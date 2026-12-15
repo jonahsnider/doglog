@@ -85,9 +85,10 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$APPLE_API_KEY_P8" > "$key"
           unset APPLE_API_KEY_P8
-          signing=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$APPLE_API_KEY" -authenticationKeyIssuerID "$APPLE_API_ISSUER")
+          # Sign only at export. Automatic signing during archive creates a development certificate on each fresh runner.
           xcodebuild archive -project ios/Studio.xcodeproj -scheme Studio -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$dir/Studio.xcarchive" \
-            MARKETING_VERSION=0.1.1 CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${signing[@]}"
+            MARKETING_VERSION=0.1.1 CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO
           xcodebuild -exportArchive -archivePath "$dir/Studio.xcarchive" -exportPath "$dir/export" \
-            -exportOptionsPlist ios/ExportOptions.plist "${signing[@]}"
+            -exportOptionsPlist ios/ExportOptions.plist -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" -authenticationKeyID "$APPLE_API_KEY" -authenticationKeyIssuerID "$APPLE_API_ISSUER"
