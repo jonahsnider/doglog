@@ -1,26 +1,80 @@
-// A dashboard's updates, epoch, staged snapshot, and revoked memberships, in its Durable Object's SQLite database
-import { and, count, eq, gt, lte, max, min, sql } from 'drizzle-orm';
+// Dashboard data is scoped by ID. Revoked memberships apply to the entire object.
+import { and, count, eq, gt, lt, lte, max, min, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from './migrations/migrations.js';
-import { dashboard, revoked, staged, updates } from './schema';
+import { dashboard, frozen, revoked, staged, updates } from './schema';
 
 /** Catching up is sent in pages, so a long backlog isn't read into memory at once */
-const maxPageBytes = 4 * 1024 * 1024;
+export const maxPageBytes = 4 * 1024 * 1024;
 
 export type Staged = typeof staged.$inferSelect;
 
 export class DashboardStore {
 	private readonly storage: DurableObjectStorage;
 	private readonly db;
+	readonly dashboardId: string;
 
-	constructor(storage: DurableObjectStorage) {
+	constructor(storage: DurableObjectStorage, dashboardId = '', db = drizzle(storage)) {
+		this.dashboardId = dashboardId;
 		this.storage = storage;
-		this.db = drizzle(storage);
+		this.db = db;
 	}
 
 	migrate(): void {
 		migrate(this.db, migrations);
+	}
+
+	forDashboard(id: string) {
+		return new DashboardStore(this.storage, id, this.db);
+	}
+
+	freeze() {
+		this.db.insert(frozen).values({ id: 0 }).onConflictDoNothing().run();
+	}
+
+	isFrozen() {
+		return this.db.select().from(frozen).get() !== undefined;
+	}
+
+	/** While a copy is incomplete it has no epoch, so a retry resumes after its last durable page. */
+	copyPage(page: { updates: { seq: number; data: Uint8Array }[]; last: number; epoch: number; snapshot?: Staged }) {
+		if (this.epoch() !== undefined) return;
+		this.db.transaction((tx) => {
+			for (const { seq, data } of page.updates) {
+				tx.insert(updates).values({ dashboardId: this.dashboardId, seq, data }).onConflictDoNothing().run();
+				const stored = tx
+					.select({ seq: updates.seq })
+					.from(updates)
+					.where(and(eq(updates.dashboardId, this.dashboardId), eq(updates.seq, seq), eq(updates.data, data)))
+					.get();
+				if (!stored) throw new Error('Dashboard copy verification failed.');
+			}
+			if ((page.updates.at(-1)?.seq ?? 0) >= page.last) {
+				if (page.snapshot) {
+					const { epoch, baseSeq, stagedAt, data } = page.snapshot;
+					tx.insert(staged).values({ dashboardId: this.dashboardId, epoch, baseSeq, stagedAt, data }).run();
+				}
+				tx.insert(dashboard).values({ dashboardId: this.dashboardId, epoch: page.epoch }).run();
+			}
+		});
+	}
+
+	// A delayed reset must preserve dashboards already uploaded under the new epoch.
+	deleteBefore(before: number) {
+		this.db.transaction((tx) => {
+			const old = tx.select({ id: dashboard.dashboardId }).from(dashboard).where(lt(dashboard.epoch, before)).all();
+			for (const { id } of old) {
+				tx.delete(updates).where(eq(updates.dashboardId, id)).run();
+				tx.delete(staged).where(eq(staged.dashboardId, id)).run();
+			}
+			tx.delete(dashboard).where(lt(dashboard.epoch, before)).run();
+			// A partially copied dashboard has no epoch yet.
+			tx.delete(updates)
+				.where(sql`${updates.dashboardId} NOT IN (SELECT dashboard_id FROM dashboard)`)
+				.run();
+			tx.insert(dashboard).values({ dashboardId: '', epoch: before }).onConflictDoNothing().run();
+		});
 	}
 
 	/** Delete everything, ex. when the dashboard is deleted */
@@ -31,19 +85,28 @@ export class DashboardStore {
 
 	/** The epoch the updates are encoded for, `undefined` before anything is stored */
 	epoch(): number | undefined {
-		return this.db.select({ epoch: dashboard.epoch }).from(dashboard).get()?.epoch;
+		return this.db
+			.select({ epoch: dashboard.epoch })
+			.from(dashboard)
+			.where(eq(dashboard.dashboardId, this.dashboardId))
+			.get()?.epoch;
 	}
 
 	setEpoch(epoch: number): void {
 		this.db
 			.insert(dashboard)
-			.values({ id: 0, epoch })
-			.onConflictDoUpdate({ target: dashboard.id, set: { epoch } })
+			.values({ dashboardId: this.dashboardId, epoch })
+			.onConflictDoUpdate({ target: dashboard.dashboardId, set: { epoch } })
 			.run();
 	}
 
+	stagedAt() {
+		return this.db.select({ time: staged.stagedAt }).from(staged).where(eq(staged.dashboardId, this.dashboardId)).get()
+			?.time;
+	}
+
 	staged(): Staged | undefined {
-		return this.db.select().from(staged).get();
+		return this.db.select().from(staged).where(eq(staged.dashboardId, this.dashboardId)).get();
 	}
 
 	/** The first and last update's seqs, 0 without updates */
@@ -51,6 +114,7 @@ export class DashboardStore {
 		const row = this.db
 			.select({ first: min(updates.seq), last: max(updates.seq) })
 			.from(updates)
+			.where(eq(updates.dashboardId, this.dashboardId))
 			.get();
 		return { first: row?.first ?? 0, last: row?.last ?? 0 };
 	}
@@ -63,7 +127,7 @@ export class DashboardStore {
 		const sizes = this.db
 			.select({ seq: updates.seq, size: sql<number>`length(${updates.data})` })
 			.from(updates)
-			.where(gt(updates.seq, after))
+			.where(and(eq(updates.dashboardId, this.dashboardId), gt(updates.seq, after)))
 			.orderBy(updates.seq)
 			.all();
 		let through = after;
@@ -78,7 +142,7 @@ export class DashboardStore {
 		return this.db
 			.select()
 			.from(updates)
-			.where(and(gt(updates.seq, after), lte(updates.seq, through)))
+			.where(and(eq(updates.dashboardId, this.dashboardId), gt(updates.seq, after), lte(updates.seq, through)))
 			.orderBy(updates.seq)
 			.all();
 	}
@@ -88,23 +152,25 @@ export class DashboardStore {
 		const seq = this.bounds().last + 1;
 		this.db.transaction((tx) => {
 			if (replacesThrough !== undefined) {
-				tx.delete(updates).where(lte(updates.seq, replacesThrough)).run();
+				tx.delete(updates)
+					.where(and(eq(updates.dashboardId, this.dashboardId), lte(updates.seq, replacesThrough)))
+					.run();
 			}
-			tx.insert(updates).values({ seq, data }).run();
+			tx.insert(updates).values({ dashboardId: this.dashboardId, seq, data }).run();
 		});
 		return seq;
 	}
 
-	stage(snapshot: Omit<Staged, 'id'>): void {
+	stage(snapshot: Omit<Staged, 'id' | 'dashboardId'>): void {
 		this.db
 			.insert(staged)
-			.values({ id: 0, ...snapshot })
-			.onConflictDoUpdate({ target: staged.id, set: snapshot })
+			.values({ ...snapshot, dashboardId: this.dashboardId })
+			.onConflictDoUpdate({ target: staged.dashboardId, set: snapshot })
 			.run();
 	}
 
 	dropStaged(): void {
-		this.db.delete(staged).run();
+		this.db.delete(staged).where(eq(staged.dashboardId, this.dashboardId)).run();
 	}
 
 	/**
@@ -114,14 +180,14 @@ export class DashboardStore {
 	advance(epoch: number): void {
 		const snapshot = this.staged();
 		this.db.transaction((tx) => {
-			tx.delete(updates).run();
+			tx.delete(updates).where(eq(updates.dashboardId, this.dashboardId)).run();
 			if (snapshot?.epoch === epoch) {
 				tx.insert(updates)
-					.values({ seq: snapshot.baseSeq + 1, data: snapshot.data })
+					.values({ dashboardId: this.dashboardId, seq: snapshot.baseSeq + 1, data: snapshot.data })
 					.run();
 			}
-			tx.delete(staged).run();
-			tx.update(dashboard).set({ epoch }).run();
+			tx.delete(staged).where(eq(staged.dashboardId, this.dashboardId)).run();
+			tx.update(dashboard).set({ epoch }).where(eq(dashboard.dashboardId, this.dashboardId)).run();
 		});
 	}
 
@@ -142,10 +208,12 @@ export class DashboardStore {
 		}
 		const { last } = this.bounds();
 		this.db.transaction((tx) => {
-			tx.insert(dashboard).values({ id: 0, epoch }).onConflictDoNothing().run();
+			tx.insert(dashboard).values({ dashboardId: this.dashboardId, epoch }).onConflictDoNothing().run();
 			for (const update of imported) {
 				if (update.seq > last) {
-					tx.insert(updates).values(update).run();
+					tx.insert(updates)
+						.values({ ...update, dashboardId: this.dashboardId })
+						.run();
 				}
 			}
 		});

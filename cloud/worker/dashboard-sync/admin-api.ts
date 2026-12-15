@@ -4,10 +4,14 @@
 import { base64ToUint8Array } from 'uint8array-extras';
 import { z } from 'zod';
 
-const dashboards = { teamId: z.string(), dashboardIds: z.array(z.string()).min(1) };
+const dashboards = { teamId: z.string(), dashboardIds: z.array(z.string()) };
 const done = z.object({ ok: z.literal(true) });
 
 export const adminApi = {
+	backfill: {
+		body: z.object({ teamId: z.string(), dashboardId: z.string(), epoch: z.int(), apply: z.boolean() }),
+		response: z.object({ complete: z.boolean() }),
+	},
 	/** A member left or was removed: refuse their tickets and close their connections */
 	revoke: {
 		body: z.object({ ...dashboards, membershipId: z.string() }),
@@ -27,6 +31,8 @@ export const adminApi = {
 			teamId: z.string(),
 			epoch: z.int(),
 			issued: z.number(),
+			// Absent until Convex switches to team storage.
+			migrate: z.array(z.string()).optional(),
 			dashboardIds: z.array(z.string()),
 			command: z.string(),
 			input: z.unknown(),

@@ -368,6 +368,17 @@ Whether a dashboard is locked SHALL sync like its name, so locking a shared dash
 - **WHEN** another member locks the dashboard, then the first member reconnects
 - **THEN** both see the split, and the dashboard stays locked
 
+### Requirement: Team dashboard sync
+
+A syncing device SHALL use one connection for the team's dashboard edits, folders and ordering. Each dashboard MUST resume independently from the last update saved on the device. Upgrading MUST preserve existing dashboards, pending edits and encrypted data without requiring another team member to be online.
+
+#### Scenario: Reconnect with a season archive
+
+- **GIVEN** a member has synced the team's dashboards and folders
+- **WHEN** the member reopens Studio after one dashboard changed
+- **THEN** Studio receives the missed edits without downloading the unchanged dashboards again
+- **AND** the member can edit the open dashboard while other dashboards catch up
+
 ### Requirement: Offline Cloud editing
 
 A signed-in member who can open the team's dashboards on the device SHALL be able to open and edit previously synced Cloud dashboards while offline. On reconnect, pending edits MUST merge with missed edits if the account still has the membership under which it made the edits. Publishing a new Cloud dashboard, changing membership or invites, and changing robot links MUST require a live Cloud connection and MUST NOT be queued while offline.

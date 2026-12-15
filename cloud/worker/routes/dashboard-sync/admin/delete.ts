@@ -6,6 +6,8 @@ export const POST = defineHandler.withValidator({ body: adminApi.delete.body })(
 	_c,
 	{ body: { teamId, dashboardIds, before } },
 ) => {
+	await DashboardSync.get(teamId).deleteTeam(before);
+	// During rollout, preexisting dashboard objects can still have legacy clients.
 	await Promise.all(
 		dashboardIds.map((id) => DashboardSync.get(dashboardObjectName(teamId, id)).deleteDashboard(before)),
 	);

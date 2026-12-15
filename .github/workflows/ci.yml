@@ -331,6 +331,8 @@ jobs:
           VITE_CONVEX_URL: https://convex.doglog.studio
   studio:
     name: Studio
+    # The Worker must accept team tickets before Convex starts issuing them.
+    needs: cloud
 
     runs-on: ubuntu-latest
 

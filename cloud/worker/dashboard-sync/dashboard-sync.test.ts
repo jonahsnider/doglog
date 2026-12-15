@@ -1,5 +1,9 @@
 // Tests the dashboard sync object with SQLite from Node and fake WebSockets in place of the Workers runtime
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { drizzle } from 'drizzle-orm/durable-sqlite';
+import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
+import migrations from './migrations/migrations.js';
+import { DashboardStore } from './store';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 import {
 	type ClientMessage,
@@ -179,14 +183,31 @@ function signTicket(ticket: Partial<Ticket>, issued = Date.now()) {
 	);
 }
 
-async function setup() {
+async function setup(source?: unknown) {
 	state = fakeState();
 	const { default: DashboardSync } = await import('../durable-objects/dashboard-sync');
 	const DashboardSyncObject = (DashboardSync as unknown as { class: new (ctx: unknown, env: unknown) => never }).class;
-	const object = new DashboardSyncObject(state.ctx, { DASHBOARD_SYNC_SECRET: secret }) as {
+	const object = new DashboardSyncObject(state.ctx, {
+		DASHBOARD_SYNC_SECRET: secret,
+		DASHBOARD_SYNC: { getByName: () => source },
+	}) as {
 		fetch(request: Request): Promise<Response>;
 		webSocketMessage(socket: FakeSocket, message: ArrayBuffer): Promise<void>;
 		alarm(): Promise<void>;
+		freezePage(after: number): {
+			updates: { seq: number; data: Uint8Array }[];
+			last: number;
+			epoch: number | undefined;
+		};
+		backfill(teamId: string, id: string, epoch: number, apply: boolean): Promise<boolean>;
+		deleteTeam(before: number): void;
+		agentAppend(
+			epoch: number,
+			issued: number,
+			data: Uint8Array,
+			teamId: string | undefined,
+			id: string,
+		): Promise<{ refused?: string }>;
 		revoke(membershipId: string): void;
 		deleteDashboard(before: number): Promise<void>;
 		importUpdates(epoch: number, updates: { seq: number; data: Uint8Array }[]): boolean;
@@ -214,7 +235,18 @@ async function setup() {
 		return socket;
 	}
 
-	return { object, connect, send, join };
+	async function team(epoch = 1) {
+		const { token } = await signToken(secret, 'team', {
+			teamId: 'team',
+			membershipId: 'alice',
+			admin: true,
+			encrypted: false,
+			epoch,
+		});
+		await object.fetch(new Request('https://sync.test/dashboard-sync/team?ticket=' + token));
+		return created.at(-1)!;
+	}
+	return { object, connect, send, join, team };
 }
 
 test('a device catches up from its cursor, then gets other devices’ updates as they’re added', async () => {
@@ -433,4 +465,97 @@ test('imported updates keep their seqs, and importing again skips them', async (
 		{ type: 'update', seq: 8, bytes: [8] },
 		{ type: 'ready', seq: 8, compact: false, bytes: [] },
 	]);
+});
+
+async function subscribe(ids: string[], after: number[], epoch = 1, migrate = false): Promise<ClientMessage> {
+	const { token } = await signToken(secret, 'directory', {
+		teamId: 'team',
+		epoch,
+		dashboards: ids.map((id) => ({ id, migrate })),
+	});
+	return { type: 'subscribe', directory: token, after };
+}
+
+test('one team socket keeps dashboard cursors, snapshots and live edits separate', async () => {
+	const { object, team, send } = await setup();
+	const alice = await team();
+	const bob = await team();
+	await send(alice, await subscribe(['a', 'b'], [0, 0]));
+	for (const dashboardId of ['a', 'b']) {
+		await expect(send(alice, { type: 'push', dashboardId, id: 1 }, [1])).resolves.toMatchObject([{ seq: 1 }]);
+	}
+	await send(alice, { type: 'push', dashboardId: 'a', id: 2, replacesThrough: 1 }, [2]);
+	await expect(send(bob, await subscribe(['a', 'b'], [1, 0]))).resolves.toMatchObject([
+		{ type: 'update', dashboardId: 'a', seq: 2, bytes: [2] },
+		{ type: 'ready', dashboardId: 'a', seq: 2 },
+		{ type: 'update', dashboardId: 'b', seq: 1, bytes: [1] },
+		{ type: 'ready', dashboardId: 'b', seq: 1 },
+	]);
+	await send(alice, { type: 'push', dashboardId: 'b', id: 3 }, [3]);
+	expect(bob.take()).toMatchObject([{ dashboardId: 'b', seq: 2, bytes: [3], live: true }]);
+	await object.agentAppend(1, Date.now(), Uint8Array.of(4), undefined, 'a');
+	expect(bob.take()).toMatchObject([{ dashboardId: 'a', seq: 3, bytes: [4], live: true }]);
+	object.revoke('alice');
+	expect([alice.closed, bob.closed]).toEqual([closeCodes.revoked, closeCodes.revoked]);
+});
+
+test('cutover freezes the source, preserves its staged encrypted snapshot and never replays over new writes', async () => {
+	const old = await setup();
+	const admin = await old.join({ admin: true });
+	await old.send(admin, { type: 'push', id: 1 }, [1]);
+	const snapshot = Array.from({ length: 40 }, (_, i) => i);
+	await old.send(admin, { type: 'stage', id: 2, baseSeq: 1 }, snapshot);
+	const { object, team, send } = await setup(old.object);
+	const socket = await team(2);
+	await expect(send(socket, await subscribe(['a'], [1], 2, true))).resolves.toMatchObject([
+		{ type: 'update', seq: 2, bytes: snapshot },
+		{ type: 'ready', seq: 2 },
+	]);
+	expect(admin.closed).toBe(closeCodes.deleted);
+	expect(old.object.importUpdates(1, [{ seq: 3, data: Uint8Array.of(99) }])).toBe(false);
+	await send(socket, { type: 'push', id: 3, dashboardId: 'a' }, [4]);
+	await expect(object.backfill('team', 'a', 2, true)).resolves.toBe(true);
+	object.deleteTeam(2);
+	await expect(send(await team(2), await subscribe(['a'], [2], 2, true))).resolves.toMatchObject([
+		{ type: 'update', seq: 3, bytes: [4] },
+		{ type: 'ready', seq: 3 },
+	]);
+	object.deleteTeam(3);
+	expect(socket.closed).toBe(closeCodes.deleted);
+	const stale = await team(2);
+	await send(stale, await subscribe(['a'], [0], 2, true));
+	expect(stale.closed).toBe(closeCodes.epoch);
+});
+
+test('backfill resumes after the last verified page and audits without calling the old object', async () => {
+	const freezePage = vi
+		.fn()
+		.mockResolvedValueOnce({ updates: [{ seq: 5, data: Uint8Array.of(5) }], last: 8, epoch: 1 })
+		.mockRejectedValueOnce(new Error('Interrupted'))
+		.mockResolvedValueOnce({ updates: [{ seq: 8, data: Uint8Array.of(8) }], last: 8, epoch: 1 });
+	const { object, team, send } = await setup({ freezePage });
+	await expect(object.backfill('team', 'a', 1, true)).rejects.toThrow('Interrupted');
+	expect(await object.backfill('team', 'a', 1, false)).toBe(false);
+	expect(await object.backfill('team', 'a', 1, true)).toBe(true);
+	expect(freezePage.mock.calls).toEqual([[0], [5], [5]]);
+	await expect(send(await team(), await subscribe(['a'], [5], 1, true))).resolves.toMatchObject([
+		{ seq: 8, bytes: [8] },
+		{ type: 'ready', seq: 8 },
+	]);
+});
+
+test('the schema upgrade keeps original sequence numbers, staged snapshots and revocations', () => {
+	const storage = fakeState().ctx.storage as unknown as DurableObjectStorage;
+	const init = '20261205084938_init';
+	migrate(drizzle(storage), { migrations: { [init]: migrations.migrations[init]! } });
+	storage.sql.exec('INSERT INTO dashboard(id,epoch) VALUES(0,3)');
+	storage.sql.exec("INSERT INTO updates(seq,data) VALUES(42,x'0102')");
+	storage.sql.exec("INSERT INTO staged(id,epoch,base_seq,staged_at,data) VALUES(0,4,42,100,x'0304')");
+	storage.sql.exec("INSERT INTO revoked(membership_id) VALUES('bob')");
+	const original = new DashboardStore(storage);
+	original.migrate();
+	expect(original.epoch()).toBe(3);
+	expect(original.page(41)).toMatchObject([{ seq: 42, data: Uint8Array.of(1, 2) }]);
+	expect(original.staged()).toMatchObject({ epoch: 4, baseSeq: 42, stagedAt: 100, data: Uint8Array.of(3, 4) });
+	expect(original.isRevoked('bob')).toBe(true);
 });

@@ -5,23 +5,26 @@ import { decode, encode } from '@msgpack/msgpack';
 import { z } from 'zod';
 
 const seq = z.int().nonnegative();
+const dashboardId = z.string().min(1).max(64).optional();
 const bytes = z.instanceof(Uint8Array);
 
 /** What devices send, validated since anyone with a ticket can send anything */
 const clientMessage = z.discriminatedUnion('type', [
+	z.object({ type: z.literal('subscribe'), directory: z.string(), after: z.array(seq), start: seq.optional() }),
 	/** Send every update after `after`, then live updates */
-	z.object({ type: z.literal('hello'), after: seq }),
+	z.object({ type: z.literal('hello'), dashboardId, after: seq }),
 	/** Append an update. A snapshot sets `replacesThrough` to the last update it includes, which it replaces. */
-	z.object({ type: z.literal('push'), id: z.int(), data: bytes, replacesThrough: seq.optional() }),
+	z.object({ type: z.literal('push'), dashboardId, id: z.int(), data: bytes, replacesThrough: seq.optional() }),
 	/** Admins only: stage a snapshot of every update through `baseSeq`, encoded for the team's next epoch */
-	z.object({ type: z.literal('stage'), id: z.int(), data: bytes, baseSeq: seq }),
+	z.object({ type: z.literal('stage'), dashboardId, id: z.int(), data: bytes, baseSeq: seq }),
 	/** Replace the connection's ticket before it expires */
 	z.object({ type: z.literal('refresh'), ticket: z.string() }),
 ]);
 
 export type ClientMessage = z.infer<typeof clientMessage>;
 
-export type ServerMessage =
+export type ServerMessage = { dashboardId?: string; live?: boolean } & (
+	| { type: 'more'; dashboardId: string; start: number }
 	| { type: 'update'; seq: number; data: Uint8Array }
 	/** A page of updates through `seq` was sent, the device asks for the next with `hello` */
 	| { type: 'page'; seq: number }
@@ -31,7 +34,8 @@ export type ServerMessage =
 	| { type: 'ack'; id: number; seq: number; compact: boolean }
 	/** `receipt` proves the snapshot was staged, see `teams.setEncryption` */
 	| { type: 'staged'; id: number; receipt: string }
-	| { type: 'error'; id: number; code: 'rotating' | 'stale' | 'invalid' | 'forbidden' };
+	| { type: 'error'; id: number; code: 'rotating' | 'stale' | 'invalid' | 'forbidden' }
+);
 
 /** Why the Worker closed a connection */
 export const closeCodes = {

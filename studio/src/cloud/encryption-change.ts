@@ -5,7 +5,7 @@ import { decodeConnection, encodeConnection } from '@/storage/connection';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
 import { projectPurpose } from './cloud-robot-sync';
-import { joinEncoded, openDashboardSocket, splitEncoded } from './dashboard-socket';
+import { joinEncoded, teamSocket, splitEncoded } from './dashboard-socket';
 import { createTeamSecret, plainCodec, secretCheck, secretCodec, type TeamCodec, teamSecretStore } from './team-secret';
 
 interface Team {
@@ -21,8 +21,7 @@ const changedError = 'Your team’s dashboards changed. Try again.';
  * receipt `teams.setEncryption` needs. Uploads to it pause until the change finishes or its receipt expires.
  */
 async function stageDashboard(
-	client: ConvexReactClient,
-	team: Team,
+	openDashboard: ReturnType<typeof teamSocket>,
 	current: TeamCodec,
 	next: TeamCodec,
 	dashboardId: string,
@@ -35,7 +34,7 @@ async function stageDashboard(
 		caughtUp = resolve;
 		failed = reject;
 	});
-	const socket = await openDashboardSocket(client, team.membershipId, team.epoch, dashboardId, {
+	const socket = openDashboard(dashboardId, {
 		after: () => 0,
 		async update(updateSeq, data) {
 			// An update this device can't read closes the connection, so it isn't left out
@@ -73,8 +72,9 @@ async function changeTo(client: ConvexReactClient, team: Team, current: TeamCode
 	const next = secret === null ? plainCodec(epoch) : await secretCodec(team.id, secret, epoch);
 	const listed = (await client.query(api.cloudDashboards.list, {})) ?? [];
 	// Cloud refuses the change if a dashboard changed since
+	const openDashboard = teamSocket(client, team.membershipId, team.epoch);
 	const receipts = await Promise.all(
-		listed.map(({ dashboardId }) => stageDashboard(client, team, current, next, dashboardId)),
+		listed.map(({ dashboardId }) => stageDashboard(openDashboard, current, next, dashboardId)),
 	);
 	const listedProjects = (await client.query(api.robotProjects.list, {})) ?? [];
 	const robotProjects = await Promise.all(

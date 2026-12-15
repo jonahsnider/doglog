@@ -3,18 +3,28 @@ import { jwtVerify, SignJWT } from 'jose';
 import { z } from 'zod';
 import { receiptTtl, ticketTtl } from './protocol';
 
+const teamClaims = z.object({
+	teamId: z.string(),
+	membershipId: z.string(),
+	epoch: z.int(),
+	encrypted: z.boolean(),
+	admin: z.boolean(),
+});
 const tokens = {
-	/** Convex lets a member open a dashboard, see `cloudDashboards.connect` */
-	ticket: {
+	team: { ttl: ticketTtl, claims: teamClaims },
+	// A batch of registered dashboards, separate so the WebSocket URL stays small.
+	directory: {
 		ttl: ticketTtl,
 		claims: z.object({
 			teamId: z.string(),
-			dashboardId: z.string(),
-			membershipId: z.string(),
 			epoch: z.int(),
-			encrypted: z.boolean(),
-			admin: z.boolean(),
+			dashboards: z.array(z.object({ id: z.string(), migrate: z.boolean() })),
 		}),
+	},
+	/** Original single-dashboard tickets remain valid until the source freezes or the ticket expires. */
+	ticket: {
+		ttl: ticketTtl,
+		claims: teamClaims.extend({ dashboardId: z.string() }),
 	},
 	/**
 	 * A dashboard staged a snapshot for the team's next epoch, see `teams.setEncryption`. It expires when the dashboard
@@ -33,7 +43,7 @@ type Claims<K extends Kind> = z.infer<(typeof tokens)[K]['claims']>;
 
 /** A verified token's claims, with when it was issued and expires in milliseconds since the epoch */
 export type Token<K extends Kind> = Claims<K> & { issued: number; expires: number };
-export type Ticket = Token<'ticket'>;
+export type Ticket = Token<'team'> & { dashboardId?: string };
 
 const key = (secret: string) => new TextEncoder().encode(secret);
 

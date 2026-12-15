@@ -1,4 +1,4 @@
-// A connection to the object that stores one team dashboard, see `cloud/worker/durable-objects/dashboard-sync.ts`.
+// A connection to the object that stores a team's dashboards, see `cloud/worker/durable-objects/dashboard-sync.ts`.
 // Convex vouches for it with a ticket, which is replaced before it expires.
 import type { ConvexReactClient } from 'convex/react';
 import { concatUint8Arrays } from 'uint8array-extras';
@@ -47,96 +47,197 @@ export function splitEncoded(codec: TeamCodec, bytes: Uint8Array): { iv: ArrayBu
 		: { iv: null, data: bytes.slice().buffer };
 }
 
-/**
- * Connect to a team dashboard, sharing it if it's new. Frames are handled one at a time in order, so a reply to a
- * request is only handled after every update sent before it.
- */
-export async function openDashboardSocket(
-	client: ConvexReactClient,
-	membershipId: Id<'memberships'>,
-	epoch: number,
-	dashboardId: string,
-	handlers: DashboardSocketHandlers,
-): Promise<DashboardSocket> {
-	const connect = () => client.mutation(api.cloudDashboards.connect, { membershipId, epoch, dashboardId });
-	const { url, ticket } = await connect();
-	const socket = new WebSocket(`${url}?${new URLSearchParams({ ticket })}`);
-	socket.binaryType = 'arraybuffer';
-	const replies = new Map<number, { resolve: (reply: Reply) => void; reject: (error: Error) => void }>();
-	let nextId = 1;
-	let queue = Promise.resolve();
-	let closed = false;
+interface Channel {
+	handlers: DashboardSocketHandlers;
+	ready: boolean;
+	queue: Promise<void>;
+	resume?: (start: number) => void;
+}
+interface Pending {
+	channel: Channel;
+	resolve(reply: Reply): void;
+	reject(error: Error): void;
+}
 
-	const send = (message: ClientMessage) => socket.send(encodeMessage(message));
-	async function refreshTicket() {
-		try {
-			const next = await connect();
-			if (socket.readyState === WebSocket.OPEN) {
-				send({ type: 'refresh', ticket: next.ticket });
-			}
-		} catch {
-			// The connection closes once the ticket expires
+/** One socket and renewal per team. Each dashboard processes its own updates and replies in order. */
+export function teamSocket(client: ConvexReactClient, membershipId: Id<'memberships'>, epoch: number) {
+	const connect = (dashboardIds: string[]) =>
+		client.mutation(api.cloudDashboards.connect, { membershipId, epoch, dashboardIds });
+	let channels = new Map<string, Channel>();
+	let socket: WebSocket | undefined;
+	let timer: ReturnType<typeof setInterval> | undefined;
+	let nextId = 0;
+	const replies = new Map<number, Pending>();
+	let pending: string[] = [];
+	let refreshing = false;
+	function send(message: ClientMessage) {
+		if (socket?.readyState !== WebSocket.OPEN) {
+			throw new Error('Disconnected from Cloud.');
 		}
+		socket.send(encodeMessage(message));
 	}
-	// Replaced before it expires, a removed member's isn't, see `cloudDashboards.connect`
-	const refresh = setInterval(() => void refreshTicket(), ticketTtl / 2);
-
-	function notifyClose(code: number) {
-		if (!closed) {
-			closed = true;
-			handlers.close(code);
-		}
-	}
-
-	async function handle(message: ServerMessage) {
-		switch (message.type) {
-			case 'update':
-				await handlers.update(message.seq, message.data);
-				return;
-			case 'page':
-				send({ type: 'hello', after: message.seq });
-				return;
-			case 'ready':
-				await handlers.ready(message.seq, message.compact);
-				return;
-			default:
-				replies.get(message.id)?.resolve(message);
-				replies.delete(message.id);
-		}
-	}
-
-	socket.addEventListener('open', () => send({ type: 'hello', after: handlers.after() }));
-	socket.addEventListener('message', ({ data }: MessageEvent<ArrayBuffer>) => {
-		const message = decodeServerMessage(data);
-		queue = queue.then(() => handle(message)).catch(() => socket.close());
-	});
-	socket.addEventListener('close', ({ code }) => {
-		clearInterval(refresh);
-		for (const { reject } of replies.values()) {
-			reject(new Error('Disconnected from Cloud.'));
+	function disconnect(code: number) {
+		const previous = channels;
+		channels = new Map();
+		pending = [];
+		clearInterval(timer);
+		socket?.close();
+		socket = undefined;
+		for (const reply of replies.values()) {
+			reply.reject(new Error('Disconnected from Cloud.'));
 		}
 		replies.clear();
-		// After the frames before it
-		queue = queue.then(() => notifyClose(code));
-	});
+		for (const channel of previous.values()) {
+			void channel.queue.then(() => channel.handlers.close(code));
+		}
+	}
 
-	return {
-		request(message) {
-			const id = nextId++;
-			return new Promise<Reply>((resolve, reject) => {
-				if (socket.readyState !== WebSocket.OPEN) {
-					reject(new Error('Disconnected from Cloud.'));
+	async function renew() {
+		if (refreshing || !socket) {
+			return;
+		}
+		refreshing = true;
+		const current = socket;
+		try {
+			const { ticket } = await connect([]);
+			if (socket === current) {
+				send({ type: 'refresh', ticket });
+			}
+		} catch {
+			// The Worker closes the connection when its ticket expires.
+		} finally {
+			refreshing = false;
+		}
+	}
+
+	function receive(message: ServerMessage) {
+		const reply = 'id' in message ? replies.get(message.id) : undefined;
+		const channel = reply?.channel ?? channels.get(message.dashboardId ?? '');
+		if (!channel) {
+			return;
+		}
+		const current = channels;
+		channel.queue = channel.queue
+			.then(async () => {
+				if (current !== channels) {
 					return;
 				}
-				replies.set(id, { resolve, reject });
-				send({ ...message, id });
+				switch (message.type) {
+					case 'more':
+						return channel.resume?.(message.start);
+					case 'update':
+						// Broadcasts before the last page are included in the catch-up stream.
+						if (message.live !== true || channel.ready) {
+							await channel.handlers.update(message.seq, message.data);
+						}
+						return;
+					case 'page':
+						send({ type: 'hello', dashboardId: message.dashboardId, after: message.seq });
+						return;
+					case 'ready':
+						channel.ready = true;
+						channel.resume = undefined;
+						await channel.handlers.ready(message.seq, message.compact);
+						return;
+					default:
+						replies.delete(message.id);
+						return reply?.resolve(message);
+				}
+			})
+			.catch(() => {
+				if (current === channels) {
+					disconnect(0);
+				}
 			});
-		},
-		refresh: () => void refreshTicket(),
-		close() {
-			clearInterval(refresh);
-			closed = true;
-			socket.close();
-		},
+	}
+
+	async function subscribe() {
+		const current = channels;
+		const ids = pending;
+		pending = [];
+		if (ids.length === 0) {
+			return;
+		}
+		try {
+			const { url, ticket, directory } = await connect(ids);
+			if (current !== channels) {
+				return;
+			}
+			if (directory === undefined) {
+				throw new Error('Missing dashboard directory.');
+			}
+			if (!socket) {
+				const ws = new WebSocket(`${url}?${new URLSearchParams({ ticket })}`);
+				socket = ws;
+				ws.binaryType = 'arraybuffer';
+				ws.addEventListener('message', ({ data }: MessageEvent<ArrayBuffer>) => {
+					if (socket === ws) {
+						receive(decodeServerMessage(data));
+					}
+				});
+				ws.addEventListener('close', ({ code }) => {
+					if (socket === ws) {
+						disconnect(code);
+					}
+				});
+				timer = setInterval(() => void renew(), ticketTtl / 2);
+			}
+			const subscribeBatch = (start = 0) => {
+				if (current === channels) {
+					send({
+						type: 'subscribe',
+						directory,
+						start,
+						after: ids.map((id) => channels.get(id)?.handlers.after() ?? 0),
+					});
+				}
+			};
+			for (const id of ids) {
+				const channel = channels.get(id);
+				if (channel) {
+					channel.resume = subscribeBatch;
+				}
+			}
+			if (socket.readyState === WebSocket.CONNECTING) {
+				socket.addEventListener('open', () => subscribeBatch(), { once: true });
+			} else {
+				subscribeBatch();
+			}
+		} catch {
+			if (current === channels) {
+				disconnect(0);
+			}
+		}
+	}
+
+	return (dashboardId: string, handlers: DashboardSocketHandlers): DashboardSocket => {
+		const channel: Channel = { handlers, ready: false, queue: Promise.resolve() };
+		channels.set(dashboardId, channel);
+		if (pending.length === 0) {
+			queueMicrotask(() => void subscribe());
+		}
+		pending.push(dashboardId);
+		return {
+			request(message) {
+				return new Promise<Reply>((resolve, reject) => {
+					if (channels.get(dashboardId) !== channel) {
+						throw new Error('Disconnected from Cloud.');
+					}
+					const id = nextId++;
+					send({ ...message, id, dashboardId });
+					replies.set(id, { channel, resolve, reject });
+				});
+			},
+			refresh: () => void renew(),
+			close() {
+				if (channels.get(dashboardId) !== channel) {
+					return;
+				}
+				channels.delete(dashboardId);
+				if (channels.size === 0) {
+					disconnect(0);
+				}
+			},
+		};
 	};
 }

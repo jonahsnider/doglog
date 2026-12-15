@@ -1,5 +1,5 @@
 // oxlint-disable max-lines -- Each dashboard's connection, downloads, and uploads share the same state per dashboard
-// Syncs a team's Cloud dashboards. Each one's updates are kept in order by its own object in Cloud's dashboard sync
+// Syncs a team's Cloud dashboards. Each one's updates are kept in order by the team object in Cloud's dashboard sync
 // Worker, encrypted with the team secret when the team uses end-to-end encryption, and a snapshot periodically replaces
 // the updates before it, see `cloud/worker/durable-objects/dashboard-sync.ts`. Convex lists the team's dashboards and vouches
 // for each connection, see `cloud/convex/cloudDashboards.ts`. The team's order and folders sync the same way, as a
@@ -7,11 +7,12 @@
 import type { ConvexReactClient } from 'convex/react';
 import { LoroDoc } from 'loro-crdt';
 import { getDoc, getSharing, idsStore, subscribeDashboards } from '@/dashboards/dashboards';
+import { getLocalPresence } from '@/sharing/presence';
 import { readSharing } from '@doglog/dashboards/dashboards/doc';
 import { saveDashboardDoc } from '@/dashboards/saved-doc';
 import { getTreeDoc, resetTree, saveTree, treeSyncId } from '@/dashboards/folders';
 import { api } from '../../../cloud/convex/_generated/api.js';
-import { closeCodes, type DashboardSocket, joinEncoded, openDashboardSocket, splitEncoded } from './dashboard-socket';
+import { closeCodes, type DashboardSocket, joinEncoded, teamSocket, splitEncoded } from './dashboard-socket';
 import { type CloudSession, cloudScope } from './session';
 import {
 	decodeVersion,
@@ -51,7 +52,8 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 	let stopped = false;
 	const queues = new Map<string, Promise<void>>();
 	const connections = new Map<string, Connection>();
-	const retries = new Map<string, ReturnType<typeof setTimeout>>();
+	const openDashboard = teamSocket(client, session.membershipId, epoch);
+	let retry: ReturnType<typeof setTimeout> | undefined;
 	/** Dashboards being downloaded for the first time, saved once caught up so they don't show half loaded */
 	const incoming = new Map<string, { doc: LoroDoc; pulledSeq: number }>();
 	/** Dashboards that turned out not to be this team's */
@@ -85,52 +87,41 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 
 	/** This device's dashboards with the team, and its order and folders */
 	function localIds(): string[] {
-		return [treeId, ...idsStore.get()].filter((id) => isLocal(id));
+		const active = getLocalPresence()?.dashboardId;
+		const ids = idsStore.get().filter((id) => getSharing(id).scope === scope);
+		if (active !== undefined && ids.includes(active)) {
+			return [treeId, active, ...ids.filter((id) => id !== active)];
+		}
+		return [treeId, ...ids];
 	}
 
 	function open(id: string): void {
 		if (stopped || connections.has(id) || ignored.has(id) || (idsStore.get().includes(id) && !isLocal(id))) {
 			return;
 		}
-		clearTimeout(retries.get(id));
-		retries.delete(id);
+
 		if (!isLocal(id) && !incoming.has(id)) {
 			incoming.set(id, { doc: new LoroDoc(), pulledSeq: 0 });
 		}
 		const connection: Connection = { ready: false, compact: false, unsaved: [] };
 		connections.set(id, connection);
-		void connect(id, connection);
-	}
-
-	async function connect(id: string, connection: Connection): Promise<void> {
-		let socket: DashboardSocket;
-		try {
-			socket = await openDashboardSocket(client, session.membershipId, epoch, id, {
-				after: () => incoming.get(id)?.pulledSeq ?? getSyncState(id)?.pulledSeq ?? 0,
-				update: (seq, data) => receive(id, connection, seq, data),
-				ready: (_seq, compact) => {
-					connection.ready = true;
-					connection.compact = compact;
-					const pending = incoming.get(id);
-					if (pending) {
-						maybeFinishIncoming(id, pending);
-					} else {
-						save(id, connection);
-					}
-					maybeCompact(id);
-					schedulePush(0);
-				},
-				close: (code) => closed(id, connection, code),
-			});
-		} catch {
-			closed(id, connection, 0);
-			return;
-		}
-		if (connections.get(id) === connection) {
-			connection.socket = socket;
-		} else {
-			socket.close();
-		}
+		connection.socket = openDashboard(id, {
+			after: () => incoming.get(id)?.pulledSeq ?? getSyncState(id)?.pulledSeq ?? 0,
+			update: (seq, data) => receive(id, connection, seq, data),
+			ready: (_seq, compact) => {
+				connection.ready = true;
+				connection.compact = compact;
+				const pending = incoming.get(id);
+				if (pending) {
+					maybeFinishIncoming(id, pending);
+				} else {
+					save(id, connection);
+				}
+				maybeCompact(id);
+				schedulePush(0);
+			},
+			close: (code) => closed(id, connection, code),
+		});
 	}
 
 	function closed(id: string, connection: Connection, code: number): void {
@@ -145,15 +136,14 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 		if (stopped || final.includes(code)) {
 			return;
 		}
-		retries.set(
-			id,
-			setTimeout(() => {
-				retries.delete(id);
-				if (listed.has(id) || isLocal(id)) {
-					open(id);
-				}
-			}, retryDelay),
-		);
+		retry ??= setTimeout(reconnect, retryDelay);
+	}
+
+	function reconnect() {
+		clearTimeout(retry);
+		retry = undefined;
+		handleList([...listed]);
+		schedulePush(0);
 	}
 
 	async function receive(id: string, connection: Connection, seq: number, data: Uint8Array) {
@@ -309,16 +299,17 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 
 	function handleList(ids: string[]): void {
 		listed = new Set(ids);
+		const local = localIds();
 		// Replacing a team secret nobody had deleted the team's Cloud dashboards, so copies from before it upload again,
 		// see the team-secret spec's nobody has the team secret
-		for (const id of localIds()) {
+		for (const id of local) {
 			const state = getSyncState(id);
 			if (state && state.epoch !== epoch && state.pulledSeq > 0 && !listed.has(id)) {
 				setSyncState(id, { ...state, epoch, pulledSeq: 0, pushed: undefined });
 				schedulePush(0);
 			}
 		}
-		for (const id of ids) {
+		for (const id of [...local, ...ids]) {
 			open(id);
 		}
 	}
@@ -356,11 +347,7 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 	const unsubscribeConnection = client.subscribeToConnectionState(({ isWebSocketConnected }) => {
 		if (isWebSocketConnected && !wasConnected) {
 			// Back online, so dashboards waiting to reconnect don't wait for their retry
-			for (const id of retries.keys()) {
-				open(id);
-			}
-			schedulePush(0);
-			handleList([...listed]);
+			reconnect();
 		}
 		wasConnected = isWebSocketConnected;
 	});
@@ -372,9 +359,7 @@ export function startCloudSync(client: ConvexReactClient, session: CloudSession,
 		unsubscribeList();
 		unsubscribeDashboards();
 		unsubscribeConnection();
-		for (const retry of retries.values()) {
-			clearTimeout(retry);
-		}
+		clearTimeout(retry);
 		for (const { socket } of connections.values()) {
 			socket?.close();
 		}

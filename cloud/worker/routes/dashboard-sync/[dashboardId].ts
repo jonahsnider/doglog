@@ -1,4 +1,4 @@
-// A device's connection to one team dashboard, with a ticket from `cloudDashboards.connect` in Convex
+// Keep single-dashboard clients connected until their tickets expire or their dashboard moves.
 import { defineHandler } from 'void';
 import { env } from 'void/env';
 import { verifyToken } from '../../dashboard-sync/tokens';

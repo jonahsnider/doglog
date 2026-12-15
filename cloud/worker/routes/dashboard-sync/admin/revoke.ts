@@ -6,6 +6,8 @@ export const POST = defineHandler.withValidator({ body: adminApi.revoke.body })(
 	_c,
 	{ body: { teamId, dashboardIds, membershipId } },
 ) => {
+	await DashboardSync.get(teamId).revoke(membershipId);
+	// During rollout, preexisting dashboard objects can still have legacy clients.
 	await Promise.all(dashboardIds.map((id) => DashboardSync.get(dashboardObjectName(teamId, id)).revoke(membershipId)));
 	return { ok: true } as const;
 });

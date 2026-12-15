@@ -76,6 +76,7 @@ function CloudBackground() {
 
 function SignedIn() {
 	const account = useQuery(api.users.getCurrent);
+	const minimum = useQuery(api.compatibility.get);
 	const team = useQuery(api.teams.getMine);
 	const userId = account?.id;
 	const teamId = userId === undefined ? undefined : team?.id;
@@ -127,7 +128,7 @@ function SignedIn() {
 		}
 	}, [account, team]);
 	return team && account && signedInSession?.userId === account.id && signedInSession.teamId === team.id ? (
-		<TeamAccess team={team} session={signedInSession} />
+		<TeamAccess minimum={minimum} team={team} session={signedInSession} />
 	) : null;
 }
 
@@ -149,7 +150,7 @@ async function teamCodec(
 	return secretCodec(teamId, secret, epoch);
 }
 
-function TeamAccess({ team, session }: { team: Team; session: CloudSession }) {
+function TeamAccess({ team, session, minimum }: { team: Team; session: CloudSession; minimum: number | undefined }) {
 	const client = useConvex();
 	useEffect(() => watchRobotLink(client, session), [client, session]);
 
@@ -190,7 +191,6 @@ function TeamAccess({ team, session }: { team: Team; session: CloudSession }) {
 	}, [codec]);
 	useEffect(() => () => teamCodecStore.set(undefined), []);
 
-	const minimum = useQuery(api.compatibility.get);
 	const outdated = minimum !== undefined && minimum > cloudCompatibility;
 	useEffect(() => {
 		cloudOutdatedStore.set(outdated);

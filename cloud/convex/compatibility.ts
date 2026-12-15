@@ -6,7 +6,7 @@ import { query } from './_generated/server';
  * changes incompatibly, or the dashboard sync protocol does. Studio built with a lower value stops syncing and asks to
  * be updated, so its edits wait like offline edits instead of reaching the team, see `cloud-background.tsx` in Studio.
  */
-export const cloudCompatibility = 1;
+export const cloudCompatibility = 2;
 
 /** The lowest `cloudCompatibility` a Studio build can have and still sync */
 export const get = query({ args: {}, handler: () => cloudCompatibility });
