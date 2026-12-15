@@ -268,8 +268,7 @@ export function SourceLabels({
 }
 
 /**
- * Text that morphs as it changes, or while it doesn't fit, is cut off with an ellipsis instead, since morphing text is
- * drawn a character at a time, which CSS can't add an ellipsis to
+ * Use plain text when the label overflows so CSS can draw an ellipsis across the whole label.
  */
 function FittedText({ text, xstyle }: { text: string; xstyle: stylex.StyleXStyles }) {
 	const ref = useRef<HTMLSpanElement>(null!);

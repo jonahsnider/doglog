@@ -78,7 +78,9 @@ export function SaveButton({ unsaved }: { unsaved: boolean }) {
 					isLoading={saving}
 					onClick={() => void save(false)}
 				>
-					<TextMorph as="span">{unsaved ? 'Save' : 'Saved'}</TextMorph>
+					<TextMorph as="span" byLetter>
+						{unsaved ? 'Save' : 'Saved'}
+					</TextMorph>
 				</Button>
 			</Tooltip>
 			<AlertDialog

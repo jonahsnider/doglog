@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import CloudOffIcon from 'lucide-react/icons/cloud-off';
 import CloudCheckIcon from 'lucide-react/icons/cloud-check';
 import { cloudAccountStore } from '@/cloud/session';
+import { TextMorph } from '@/components/text-morph';
 import { useOnline } from '@/lib/use-online';
 import InfoIcon from 'lucide-react/icons/info';
 import { aboutDialogOpen } from '@/components/about-dialog-handle';
@@ -124,21 +125,25 @@ function LinkedCloudButton({ active }: { active: boolean }) {
 }
 
 function CloudLink({ active, status, showStatus = false }: { active: boolean; status?: string; showStatus?: boolean }) {
-	const Icon = showStatus ? (status === 'Connected' ? CloudCheckIcon : CloudOffIcon) : CloudIcon;
+	const connected = status === 'Connected';
 	const label = showStatus ? `Cloud, ${status}` : 'Cloud';
 	return (
-		<SidebarMenuButton
-			isActive={active}
-			href="/cloud"
-			tooltip={label}
-			aria-label={label}
-			data-cloud-status={showStatus ? status : undefined}
-		>
-			<Icon />
+		<SidebarMenuButton isActive={active} href="/cloud" tooltip={label} aria-label={label}>
+			<span data-cloud-icon="" aria-hidden="true">
+				<CloudIcon data-visible={!showStatus} />
+				{status !== undefined && (
+					<>
+						<CloudOffIcon data-visible={showStatus && !connected} color="var(--color-icon-warning)" />
+						<CloudCheckIcon data-visible={showStatus && connected} color="var(--color-icon-success)" />
+					</>
+				)}
+			</span>
 			<span>Cloud</span>
 			{status !== undefined && (
-				<span key={status} role="status" aria-hidden={!showStatus} data-cloud-label="">
-					{status}
+				<span role="status" aria-hidden={!showStatus} data-cloud-label={connected ? 'connected' : 'offline'}>
+					<TextMorph as="span" key={showStatus ? 'shown' : 'hidden'}>
+						{showStatus ? status : 'Connected'}
+					</TextMorph>
 				</span>
 			)}
 		</SidebarMenuButton>

@@ -8,6 +8,7 @@ import KeyboardIcon from 'lucide-react/icons/keyboard';
 import SearchIcon from 'lucide-react/icons/search';
 import SettingsIcon from 'lucide-react/icons/settings';
 import { fade, groups } from 'torph';
+import { words } from 'torph/plugins/words';
 import { WhatsNewCard } from '@/changelog/whats-new-card';
 import { shortcuts } from '@/commands/commands';
 import { commandPaletteOpen } from '@/commands/command-palette-handle';
@@ -118,7 +119,7 @@ function SidebarUpdate({ state }: { state: UpdateState }) {
 					onClick={() => void advanceUpdate(state.update)}
 				>
 					{busy ? <Spinner size="sm" aria-hidden /> : <CircleArrowUpIcon color="var(--color-icon-accent)" />}
-					<TextMorph plugins={[groups(), fade()]}>{label}</TextMorph>
+					<TextMorph plugins={[words(), groups(), fade()]}>{label}</TextMorph>
 				</SidebarMenuButton>
 			</Tooltip>
 			{progress !== undefined && (

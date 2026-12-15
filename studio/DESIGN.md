@@ -80,7 +80,7 @@ Keep feature behavior and functionality in `openspec/specs`.
   - 3D scenes also fade in this way once they're first drawn, since loading their models can take a moment longer
 - Use `TextMorph` from `@/components/text-morph` for changing counts and short state labels
   - Avoid for values that change quickly or should immediately reflect current state (ex. tooltips on a graph, progress bar percentages)
-  - Pass `plugins` to leave out parts of torph's default look that don't fit the text
-    - Morph longer status messages by word with `[words(), groups(), fade()]`, so matching letters cannot split a word across lines
-    - Leave out `numbers()` with `[groups(), fade()]` where digits aren't a value, like addresses, so they don't roll by place value
+  - Words change as a unit by default, and numbers roll by place value
+  - Use `byLetter` for closely related labels like Save/Saved or Enable/Disable
+  - Pass `plugins={[words(), groups(), fade()]}` for addresses and versions so their digits stay together
   - Keep log source labels as plain text with CSS ellipses so completing an import doesn't force layout for text animation

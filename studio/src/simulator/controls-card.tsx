@@ -23,8 +23,6 @@ import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Layout, LayoutContent, LayoutFooter, HStack } from '@astryxdesign/core/Layout';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useRef, useState } from 'react';
-import { fade, groups } from 'torph';
-import { words } from 'torph/plugins/words';
 import { AppActionMenu, type MenuEntry } from '@/components/app-context-menu';
 import { connectControls, disconnectControls, setEnabled, simulatorStore } from '@/simulator/connection';
 import { keyboardDriving } from '@/simulator/controllers';
@@ -127,7 +125,7 @@ function StatusLine({ view }: { view: SimulatorView }) {
 		<>
 			<StatusDot variant={dot} label={label} />
 			<span {...stylex.props(styles.state)}>
-				<TextMorph as="span" plugins={connected ? undefined : [words(), groups(), fade()]}>
+				<TextMorph as="span" byLetter={connected}>
 					{label}
 				</TextMorph>
 				{connected && <span {...stylex.props(styles.secondary)}>{detail}</span>}
@@ -284,7 +282,9 @@ export function SimulatorControlsCard() {
 								setEnabled(!view.enabled);
 							}}
 						>
-							<TextMorph as="span">{action}</TextMorph>
+							<TextMorph as="span" byLetter={view.mode !== 'practice'}>
+								{action}
+							</TextMorph>
 						</Button>
 					</div>
 				)}
