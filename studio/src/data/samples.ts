@@ -50,7 +50,7 @@ export const readableEmbeddedLogFormats: ReadonlySet<string> = new Set(['wpilog'
 
 /** Whether an entry holds schemas used to decode other entries (ex. `/.schema/struct:Pose2d`), these are hidden from users */
 export function isSchemaEntry(name: string): boolean {
-	return name.startsWith('/.schema/');
+	return withoutNtPrefix(name).startsWith('/.schema/');
 }
 
 /** Where live sessions put the topics of Systemcore's own NT4 server, ex. `/Systemcore/sys/cpu` for its `/sys/cpu` */

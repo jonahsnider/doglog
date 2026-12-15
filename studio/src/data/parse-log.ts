@@ -1,4 +1,5 @@
 // oxlint-disable max-lines -- Each record is read into the entries, schemas, and recording it belongs to in one pass
+import { withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import {
 	type ControlRecordPayload,
@@ -281,8 +282,9 @@ export class LogAccumulator {
 			return { kind: 'recording', name };
 		}
 		if (type === 'structschema') {
-			return name.startsWith(structSchemaPrefix)
-				? { kind: 'schema', name: name.slice(structSchemaPrefix.length) }
+			const topic = withoutNtPrefix(name);
+			return topic.startsWith(structSchemaPrefix)
+				? { kind: 'schema', name: topic.slice(structSchemaPrefix.length) }
 				: null;
 		}
 		const entry = this.entries.get(name);

@@ -88,6 +88,20 @@ test('values set before the log started are values at its start, and the log sti
 	);
 });
 
+test('recorded NetworkTables schemas provide struct fields without appearing as entries', () => {
+	const tail = [
+		record(0, 0n, startPayload(200, 'NT:/.schema/struct:Pair', 'structschema')),
+		record(200, 0n, new TextEncoder().encode('double a;double b')),
+		record(0, 0n, startPayload(201, 'NT:/Pair', 'struct:Pair')),
+		record(201, 500n, double(2, 7)),
+	];
+	const { entries, structSchemas } = parse(withTail(new Uint8Array(tail.flatMap((bytes) => Array.from(bytes)))));
+
+	expect(entries.has('/NT:/.schema/struct:Pair')).toBe(false);
+	expect(structSchemas.get('Pair')).toEqual(parseStructSpecification('double a;double b'));
+	expect(entries.get('/NT:/Pair')?.samples.valueAt(500)).toEqual({ a: 2, b: 7 });
+});
+
 test("a value that doesn't match its struct schema is skipped, and later records are still loaded", () => {
 	const tail = [
 		record(0, 0n, startPayload(200, '/.schema/struct:Pair', 'structschema')),
