@@ -11,6 +11,8 @@ import { TextMorph } from '@/components/text-morph';
 const styles = stylex.create({
 	button: { outlineOffset: { default: null, ':focus-visible': -2 } },
 	chevron: {
+		// Keep the chevron on its own layer so WebKit doesn't blank the button during its press animation.
+		willChange: 'transform',
 		transitionProperty: 'transform',
 		transitionDuration: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
 		transitionTimingFunction: easeVars['--ease-standard'],
