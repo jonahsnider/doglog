@@ -7,6 +7,7 @@ import { widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { orientedField, wpilibCoordinates, xAxisAngle } from '@/widgets/field/geometry';
 import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
 import { withDeviceOptions } from '@/widgets/device-options';
+import { FieldOfView } from '@/widgets/field/field-of-view';
 import { fieldSeason } from '@/widgets/field/seasons';
 import { optionValues } from '@doglog/dashboards/widgets/options';
 import type { WidgetTypeId } from '@doglog/dashboards/widgets/widget-info';
@@ -41,7 +42,7 @@ export const fieldOptions = withDeviceOptions(widgetDefinitions.field, {
 	},
 	coordinates: { infer: () => wpilibCoordinates(wpilibVersion()) },
 	orientation: { dropdown: true },
-	fov: { dropdown: true },
+	fov: { control: FieldOfView },
 	// Picked per robot in the legend, this is what they start as, so it has no control
 	robot: { initial: getLastRobot },
 });

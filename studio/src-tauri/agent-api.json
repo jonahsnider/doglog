@@ -659,17 +659,11 @@
 																]
 															},
 															"fov": {
-																"description": "Field of view, `45` by default. `null` goes back to inferring it or the default.",
+																"description": "Field of view: The 3D camera's vertical field of view in whole degrees from 30 to 90. `null` unsets it.",
 																"anyOf": [
 																	{
 																		"type": "string",
-																		"enum": [
-																			"30",
-																			"45",
-																			"60",
-																			"75",
-																			"90"
-																		]
+																		"pattern": "^(?:[3-8][0-9]|90)$"
 																	},
 																	{
 																		"type": "null"
@@ -2427,17 +2421,11 @@
 												]
 											},
 											"fov": {
-												"description": "Field of view, `45` by default. `null` goes back to inferring it or the default.",
+												"description": "Field of view: The 3D camera's vertical field of view in whole degrees from 30 to 90. `null` unsets it.",
 												"anyOf": [
 													{
 														"type": "string",
-														"enum": [
-															"30",
-															"45",
-															"60",
-															"75",
-															"90"
-														]
+														"pattern": "^(?:[3-8][0-9]|90)$"
 													},
 													{
 														"type": "null"
@@ -3474,17 +3462,11 @@
 														]
 													},
 													"fov": {
-														"description": "Field of view, `45` by default. `null` goes back to inferring it or the default.",
+														"description": "Field of view: The 3D camera's vertical field of view in whole degrees from 30 to 90. `null` unsets it.",
 														"anyOf": [
 															{
 																"type": "string",
-																"enum": [
-																	"30",
-																	"45",
-																	"60",
-																	"75",
-																	"90"
-																]
+																"pattern": "^(?:[3-8][0-9]|90)$"
 															},
 															{
 																"type": "null"

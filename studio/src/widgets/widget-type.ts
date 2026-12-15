@@ -26,6 +26,7 @@ export type WidgetOption = WidgetOptionDefinition<Entry> & {
 };
 
 export type OptionControlProps = {
+	readonly disabled: boolean;
 	readonly paneId: string;
 	/** The value of each of the widget's options by option ID */
 	readonly values: OptionValues;

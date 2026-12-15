@@ -91,8 +91,8 @@ type TextOptionInfo = {
 	readonly description: string;
 	/** Text that isn't matched is ignored, as if the option wasn't set */
 	readonly pattern: RegExp;
-	/** The value when it isn't set, always empty */
-	readonly default: '';
+	/** The value when it isn't set */
+	readonly default: string;
 };
 
 /** The Driver Station's joystick ports */
@@ -219,10 +219,11 @@ export const widgetOptions = {
 			default: 'solid',
 		},
 		fov: {
-			kind: 'choice',
+			kind: 'text',
 			id: 'fov',
 			label: 'Field of view',
-			choices: ['30', '45', '60', '75', '90'].map((id) => ({ id, label: `${id}°` })),
+			description: "The 3D camera's vertical field of view in whole degrees from 30 to 90.",
+			pattern: /^(?:[3-8][0-9]|90)$/u,
 			default: '45',
 		},
 		robot: {

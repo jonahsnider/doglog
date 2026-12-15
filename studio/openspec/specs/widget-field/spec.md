@@ -903,12 +903,17 @@ In 3D, each robot's and ghost's legend row SHALL have a camera button after its 
 
 ### Requirement: Field of view
 
-The field widget SHALL have a Field of view option for the 3D camera's vertical field of view: 30°, 45°, 60°, 75°, or 90°, 45° by default. Changing it MUST keep the camera where it is, and the default view MUST frame the field at any field of view. A camera matched from a video frame MUST use the video's field of view instead.
+The field widget SHALL have a Field of view slider and numeric input for the 3D camera's vertical field of view from 30° to 90° in 1° steps, defaulting to 45°. Changing it MUST keep the camera where it is, and the default view MUST frame the field at any field of view. A camera matched from a video frame MUST use the video's field of view instead.
+
+#### Scenario: Enter an exact field of view
+
+- **WHEN** the user types 52 in the Field of view input and presses Enter
+- **THEN** the slider and 3D camera both use 52°
 
 #### Scenario: Narrow field of view
 
 - **GIVEN** a field widget in 3D following `/Drive/Pose` from Blue 2
-- **WHEN** the user picks a 30° field of view
+- **WHEN** the user moves the slider from 45° to 37°
 - **THEN** the robot looks larger, seen from the same place
 
 ### Requirement: Live feeds on the 3D field

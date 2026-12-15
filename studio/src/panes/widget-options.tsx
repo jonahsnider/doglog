@@ -78,6 +78,7 @@ export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange, 
 								option.control && (
 									<fieldset key={option.id} disabled={disabled} {...stylex.props(styles.fieldset)}>
 										<option.control
+											disabled={disabled}
 											paneId={paneId}
 											values={values}
 											setOption={onOptionChange}
