@@ -319,8 +319,8 @@ importers:
         specifier: 6.3.1
         version: 6.3.1
       loro-crdt:
-        specifier: 1.20.0
-        version: 1.20.0
+        specifier: 1.21.0
+        version: 1.21.0
       uint8array-extras:
         specifier: 1.6.0
         version: 1.6.0
@@ -365,8 +365,8 @@ importers:
         specifier: 5.4.4
         version: 5.4.4
       loro-crdt:
-        specifier: 1.20.0
-        version: 1.20.0
+        specifier: 1.21.0
+        version: 1.21.0
       nanoid:
         specifier: 6.0.2
         version: 6.0.2
@@ -616,8 +616,8 @@ importers:
         specifier: 3.3.1
         version: 3.3.1
       loro-crdt:
-        specifier: 1.20.0
-        version: 1.20.0
+        specifier: 1.21.0
+        version: 1.21.0
       lucide-react:
         specifier: 1.91.0
         version: 1.91.0(@types/react@19.3.3)(react@19.3.1)
@@ -9796,8 +9796,8 @@ packages:
   longest-streak@3.1.0:
     resolution: {integrity: sha512-9Ri+o0JYgehTaVBBDoMqIl8GXtbWg711O3srftcHhZ0dqnETqLaoIK0x17fUw9rFSlK/0NlsKe0Ahhyl5pXE2g==}
 
-  loro-crdt@1.20.0:
-    resolution: {integrity: sha512-YRCl8AkzJlmntAoJLLbVHjAZK48YN13RwI81Fbq0ceMWuxmbg0nRxvOsafbzPjdy1T0j9d+BVcjguTkj1XYzHw==}
+  loro-crdt@1.21.0:
+    resolution: {integrity: sha512-ekS8K/WSrIne1ZUeMh5JS7zfnxYwpLW9NAbl2qWlsKMaSEsyt8cl3+8VM+2m7kAJGrHYewlr8V6os/drj9QXIg==}
 
   lower-case@2.0.2:
     resolution: {integrity: sha512-7fm3l3NAF9WfN6W3JOmf5drwpVqX78JtoGJ3A6W0a6ZnldM41w2fV5D490psKFTpMds8TJse/eHLFFsNHHjHgg==}
@@ -21347,7 +21347,7 @@ snapshots:
 
   longest-streak@3.1.0: {}
 
-  loro-crdt@1.20.0: {}
+  loro-crdt@1.21.0: {}
 
   lower-case@2.0.2:
     dependencies:
