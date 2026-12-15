@@ -63,10 +63,11 @@
 				scroll-fade-top 1ms ease-in-out both,
 				scroll-fade-bottom 1ms ease-in-out both;
 			animation-timeline: scroll(nearest block);
+			/* Short lists need both fades at full strength by the midpoint. */
 			animation-range:
 				normal,
-				0 96px,
-				calc(100% - 96px) 100%;
+				0 min(50%, 96px),
+				max(50%, 100% - 96px) 100%;
 		}
 	}
 }

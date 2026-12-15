@@ -21,7 +21,13 @@ The app SHALL show a vertical sidebar on the left containing, from top to bottom
 
 ### Requirement: Sidebar scroll fades
 
-The sidebar between the source list and footer, capped settings lists and widget legends SHALL fade rows at edges with more rows beyond them. The fade MUST grow over the first 96 pixels of scrolling away from an edge to 12% of the scroll area height, capped at 40 pixels. Forced colors and browsers without scroll-driven animations MUST show the rows without a fade.
+The sidebar between the source list and footer, capped settings lists and widget legends SHALL fade rows at edges with more rows beyond them. The fade MUST reach 12% of the scroll area height, capped at 40 pixels, after scrolling 96 pixels from an edge or halfway through the scroll range, whichever comes first. Forced colors and browsers without scroll-driven animations MUST show the rows without a fade.
+
+#### Scenario: Scroll a short legend
+
+- **GIVEN** a legend with 36 pixels of vertical overflow
+- **WHEN** the user scrolls 18 pixels from the top
+- **THEN** both edges show the full fade
 
 #### Scenario: Scroll to the last dashboard
 
