@@ -8,7 +8,7 @@ Define Cloud's HTTP API, which a team's own tools, such as one that records and 
 
 ### Requirement: Team API key
 
-Each Cloud team with storage SHALL have one API key, and MUST NOT have others. An admin's Studio MUST write it in plain text to `.doglog/api-key` in the storage's root folder when storage is connected, so any tool that can reach the storage can use the API without setup. Anyone who can read the key could already change every file in storage, so it isn't kept secret from them. Studio MUST NOT show the `.doglog` folder in Files or the timeline, or treat it as part of a run.
+Each team SHALL have at most one active API key. Studio MUST write it in plain text to `.doglog/api-key` under the storage root. Anyone who can read the file can use the key. For read-only storage, Studio MUST skip key creation and show that the API is off. Studio MUST hide `.doglog` from Files and the timeline and exclude it from runs.
 
 #### Scenario: A tool finds the key
 
@@ -27,7 +27,7 @@ The API key SHALL read and change the team's runs and files in Cloud, the same a
 
 ### Requirement: Replace the API key
 
-Removing a member and replacing the storage's credentials SHALL make a new API key. The old key MUST keep working until the new one is written to storage, then stop. When the Studio that made the change can't reach the storage, ex. the web app with SFTP storage, the next member's Studio that can reach it MUST write the new key. A tool that reads the key from storage each time it runs keeps working.
+Removing a member or replacing storage credentials MUST immediately revoke active and pending API keys. The API stays unavailable until Studio writes and confirms a new key. When the Studio that made the change can't reach the storage, ex. the web app with SFTP storage, the next member's Studio that can reach it MUST write the new key.
 
 #### Scenario: Remove a member
 
@@ -39,7 +39,7 @@ Removing a member and replacing the storage's credentials SHALL make a new API k
 
 - **GIVEN** the team's storage is an SFTP server
 - **WHEN** an admin removes a member in the web app
-- **THEN** the old key keeps working until a member opens the desktop app's Logs page, whose Studio writes the new key
+- **THEN** the old key stops working immediately, and a member's desktop app writes the new key when it connects
 
 ### Requirement: Runs and files
 

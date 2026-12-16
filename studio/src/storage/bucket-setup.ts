@@ -59,7 +59,7 @@ export function bucketSetup(
 				{
 					title: 'Create a key',
 					description:
-						'In R2’s Manage API tokens, create an API token with Object Read & Write access to only this bucket. Enter its keys below, and the account ID from that page above.',
+						'In R2’s Manage API tokens, create a token for this bucket only. Choose Object Read Only to view logs or Object Read & Write to upload and manage them. Enter the account ID above and the keys below.',
 				},
 			];
 		case 'gcs':
@@ -97,7 +97,7 @@ export function bucketSetup(
 			{
 				title: 'Create a key',
 				description:
-					'Create an IAM user that can list, read, write, and delete objects in only this bucket, then an access key in its Security credentials. Enter it below.',
+					'Give an IAM user permission to list and read objects in this bucket only. Add write and delete permissions to upload and manage files. Create an access key under Security credentials.',
 			},
 		];
 	}
@@ -121,7 +121,7 @@ export function bucketSetup(
 		{
 			title: 'Create a key',
 			description:
-				'Create another application key with read and write access to only this bucket. Enter it below, and delete the first key.',
+				'Create a second application key for this bucket only. Choose read-only access to view logs or read and write access to upload and manage them. Enter the second key below, then delete the first.',
 		},
 	];
 }

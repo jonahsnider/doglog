@@ -22,7 +22,7 @@ export default defineSchema({
 		.index('by_user', ['userId'])
 		.index('by_finishing', ['finishing']),
 	// defaults are settings every member's Studio uses until they set their own.
-	// apiKeyNeeded is set when the team's API key must be replaced, until a member's Studio writes a new one to storage.
+	// While rotation is pending, even a confirmed key is invalid.
 	// secretCheck is set while the team uses end-to-end encryption, see the team-secret spec. It's derived from the team
 	// secret, so Studio can tell whether its copy is current, but can't be used to decrypt anything. epoch goes up each
 	// time end-to-end encryption is turned on or off or the secret is replaced, and Cloud refuses edits made before.

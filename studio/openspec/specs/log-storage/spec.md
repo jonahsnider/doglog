@@ -80,19 +80,29 @@ S3-compatible storage at an HTTPS address SHALL work in the web, desktop, and iO
 - **WHEN** they open one
 - **THEN** Studio says the team's storage needs the desktop app and offers to download it
 
+### Requirement: Read-only storage
+
+Admins SHALL be able to choose read-only access before connecting or replacing credentials. Studio MUST explain who can read the credentials, what Cloud stores, and how to limit access. In read-only mode, Studio MUST only list files during setup, leave bucket settings unchanged, and let members browse and download files without upload or file management controls. The team keeps this mode until an admin changes it.
+
+#### Scenario: Browse an archive
+
+- **WHEN** an admin selects read-only access
+- **THEN** Studio lists files without writing or deleting a test file
+- **AND** the team sees read-only access in storage settings
+
 ### Requirement: Check a connection
 
-Saving a connection SHALL check that Studio can list, write, read, and delete a test file in the root folder, showing each step as it runs, and MUST name the step that failed and what usually causes it.
+Unless the admin chooses read-only access, Studio SHALL show each check as it lists files, writes a test file in the root folder, reads it, and deletes it. A denied write MUST offer read-only access. A denied delete MUST allow uploads but prevent moves, renames, and deletes. For other failures, Studio MUST name the step and likely cause and let admins retry, edit, or save anyway. Network errors alone MUST NOT restrict access.
 
-#### Scenario: Key can't write
+#### Scenario: Detect a read-only key
 
-- **GIVEN** an admin enters a read-only access key
-- **WHEN** they save the connection
-- **THEN** Studio says it could list and read the bucket but not write to it, and doesn't save the connection
+- **GIVEN** storage allows listing but denies a test write
+- **WHEN** the admin chooses to connect
+- **THEN** Studio saves a read-only connection for the team
 
 ### Requirement: Set up CORS for web access
 
-When saving an S3-compatible connection, the desktop app SHALL set the bucket's CORS rules so the web app can reach it. If the CORS update fails, the desktop app MUST still save the connection and explain that the web app may not reach the storage and how to add the rule. If the web app's connection check fails because of CORS, it MUST explain how to add the rule and show config only in a format the provider accepts.
+After a successful test write, the desktop app SHALL set the bucket's CORS rules so the web app can reach it. If the CORS update fails, the desktop app MUST still save the connection and explain that the web app may not reach the storage and how to add the rule. If the web app's connection check fails because of CORS, it MUST explain how to add the rule and show config only in a format the provider accepts.
 
 #### Scenario: Set up from the web app
 
@@ -110,13 +120,13 @@ When saving an S3-compatible connection, the desktop app SHALL set the bucket's 
 
 - **GIVEN** an admin sets up a Google Cloud Storage bucket in the desktop app with a key that can read and write files but not change the bucket's settings
 - **WHEN** the check passes but setting the CORS rules is denied
-- **THEN** Studio says the connection was partially saved, that the storage won't work outside the desktop app until its CORS rules are updated, and shows one command that updates them
+- **THEN** Studio confirms the save, warns that browser access may need setup, and shows one command to update the CORS rules
 
 #### Scenario: No rule to paste
 
 - **GIVEN** an admin sets up storage whose console can't take the rule Studio would show, ex. Backblaze B2 or another S3-compatible server
 - **WHEN** the check can't reach the bucket because of CORS
-- **THEN** Studio says what the rule must allow and that checking once from the desktop app adds it, without showing config to paste
+- **THEN** Studio explains what the rule must allow without showing config to paste
 
 ### Requirement: Credentials on every member's device
 
@@ -137,7 +147,7 @@ Cloud SHALL keep the connection's credentials, encrypted with the team secret wh
 
 ### Requirement: Removed members keep credentials
 
-Removing a member SHALL NOT revoke their access to the team's storage, since their Studio, or a copy of it, may still have the credentials. The Cloud page MUST say so when an admin removes a member while storage is connected, and MUST offer Replace credentials, which saves new credentials for the same storage after checking them. Removing a member and replacing credentials also replace the team's API key (see the cloud-api spec).
+Removing a member SHALL NOT revoke their access to the team's storage, since their Studio, or a copy of it, may still have the credentials. The Cloud page MUST say so when an admin removes a member while storage is connected, and MUST offer Replace credentials, which saves new credentials for the same storage after checking them. Removing a member and replacing credentials also revoke the team's API key (see the cloud-api spec).
 
 #### Scenario: Remove a member
 

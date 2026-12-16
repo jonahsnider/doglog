@@ -142,7 +142,7 @@ Sync SHALL copy one log at a time, newest first, including every file of a log W
 
 ### Requirement: Logs page header
 
-The Logs page SHALL lead with two rows above the runs table (see the log-storage spec): the robot's row for copying from the robot, and while the team has storage, the upload row for uploading to it. Each row MUST show what it's doing, its progress, and a Pause or Resume button, without text that repeats what its icon and title say. Download settings MUST be in a panel opened from the Logs page.
+Above the runs table, the Logs page SHALL show a row for robot downloads and, for teams with storage, a row for uploads. Each row MUST show progress and a Pause or Resume button without repeating its icon or title. For read-only storage, the upload row MUST explain the restriction instead of offering controls. Download settings MUST open in a panel on the Logs page.
 
 #### Scenario: Offline at an event
 
@@ -282,6 +282,11 @@ While the team has storage, sync SHALL upload each log once it's finished, meani
 ### Requirement: Pause uploads
 
 The user SHALL be able to pause and resume uploads from the upload row, and pausing MUST stop an upload in progress right away. Pausing uploads MUST NOT pause copying from the robot, and pausing copying from the robot MUST NOT pause uploads.
+
+#### Scenario: Storage denies an upload
+
+- **WHEN** storage denies write access during an upload
+- **THEN** Studio keeps the queue and waits for a manual retry or a connection change while robot downloads continue
 
 #### Scenario: Pause uploads on a hotspot
 

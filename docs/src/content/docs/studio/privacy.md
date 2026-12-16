@@ -17,8 +17,8 @@ Studio doesn't show ads or sell your data.
 Studio keeps these on your device and doesn't send them to us:
 
 - Logs you open, live robot data, and recordings of it
-- Dashboards, settings, recent logs, and the name you set in Settings
-- Your Cloud encryption keys and your team's log storage credentials
+- Local dashboards, settings, recent logs, and the name you set in Settings
+- Your Cloud encryption keys
 
 Studio downloads a log you open from a URL directly from that URL's server.
 It connects to your robot directly over your local network.
@@ -47,9 +47,11 @@ A team stores:
 
 - Its name and settings, such as its team number
 - Its members, their roles, and its invite links
-- Its shared dashboards, encrypted on your device. Cloud sees only which team each dashboard belongs to and when it changes.
-- Its log storage connection, encrypted the same way. Studio uploads logs directly to your team's storage, not to Cloud.
+- Its shared dashboards and storage credentials. Cloud can read both by default. If your team turns on end-to-end encryption, Studio encrypts both on your device before sending them to Cloud.
+- Run details and file paths. Cloud can read these even with end-to-end encryption on. Studio reads logs and videos directly from your team's storage.
 - Who is viewing each dashboard, so teammates see each other's avatars. Cloud keeps the last time you left each dashboard, not a history of your views.
+
+Read-only access lets your team browse and download files without changing them in storage. Anyone with the key can read the files it covers. Use a read-only key limited to the files you want to share.
 
 A link to a team's shared dashboard previews the team's name, and nothing else about the dashboard or who shared it.
 
@@ -122,7 +124,7 @@ We don't share data with anyone else unless the law requires it.
 ## Security
 
 - Every connection to our servers uses HTTPS.
-- Studio encrypts shared dashboards and storage credentials end to end, with keys only your team's devices have.
+- If your team enables end-to-end encryption, only your team's devices have the keys to decrypt shared dashboards and storage credentials.
 - Cloud signs you in with a passkey, Apple, or Google, so it has no passwords to leak.
 
 ## Retention and deletion

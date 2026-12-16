@@ -27,7 +27,7 @@ import { fetchRunsAt } from '@/storage/cloud-runs-fetch';
 import { isStudioFile } from '@/storage/format';
 import { refreshListing } from '@/storage/listing';
 import { moveChanges } from '@/storage/reconcile';
-import { teamStorageStore } from '@/storage/team-storage';
+import { teamStorageStore, useTeamStorage } from '@/storage/team-storage';
 import { addUploads } from '@/storage/uploads';
 import { formatSize } from '@/sync/format';
 
@@ -272,14 +272,24 @@ function Crumb({
 	);
 }
 
-function EntryRow({ entry, menu, onOpen }: { entry: Entry; menu: MenuEntry[]; onOpen: (path: string) => void }) {
+function EntryRow({
+	entry,
+	menu,
+	onOpen,
+	canMove,
+}: {
+	canMove: boolean;
+	entry: Entry;
+	menu: MenuEntry[];
+	onOpen: (path: string) => void;
+}) {
 	const target = useMoveTarget(entry.path);
 	const EntryIcon = entry.folder ? FolderIcon : FileIcon;
 	return (
 		// Dragging is a shortcut, Move… in the row's menu moves it from the keyboard
 		// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- See above
 		<li
-			draggable
+			draggable={canMove}
 			// Tells the list's context menu which entry was right-clicked
 			data-path={entry.path}
 			onDragStart={(event) => {
@@ -320,6 +330,8 @@ export function FilesView({
 	files: readonly StorageFile[];
 	initialFolder?: string | undefined;
 }) {
+	const restriction = useTeamStorage()?.connection.restriction;
+	const readOnly = restriction === 'read-only';
 	const [folder, setFolder] = useState(initialFolder);
 	const [created, setCreated] = useState<string[]>([]);
 	const [dialog, setDialog] = useState<{ type: 'new-folder' } | { type: 'rename' | 'move' | 'delete'; entry: Entry }>();
@@ -333,9 +345,9 @@ export function FilesView({
 	const menuFor = (entry: Entry): MenuEntry[] => [
 		{ label: 'Copy link', onSelect: () => void copyLogLink(entry.path) },
 		'separator',
-		{ label: 'Rename…', onSelect: () => setDialog({ type: 'rename', entry }) },
-		{ label: 'Move…', onSelect: () => setDialog({ type: 'move', entry }) },
-		{ label: 'Delete…', onSelect: () => setDialog({ type: 'delete', entry }) },
+		{ label: 'Rename…', disabled: restriction !== undefined, onSelect: () => setDialog({ type: 'rename', entry }) },
+		{ label: 'Move…', disabled: restriction !== undefined, onSelect: () => setDialog({ type: 'move', entry }) },
+		{ label: 'Delete…', disabled: restriction !== undefined, onSelect: () => setDialog({ type: 'delete', entry }) },
 	];
 	// A row's actions, or the folder's own when right-clicking around the rows
 	const contextMenu = (target: Element): MenuEntry[] => {
@@ -347,8 +359,8 @@ export function FilesView({
 					...(folder === ''
 						? []
 						: [{ label: 'Copy link', onSelect: () => void copyLogLink(folder) }, 'separator' as const]),
-					{ label: 'New folder…', onSelect: () => setDialog({ type: 'new-folder' }) },
-					{ label: 'Upload…', onSelect: () => void upload() },
+					{ label: 'New folder…', disabled: readOnly, onSelect: () => setDialog({ type: 'new-folder' }) },
+					{ label: 'Upload…', disabled: readOnly, onSelect: () => void upload() },
 				];
 	};
 
@@ -364,15 +376,17 @@ export function FilesView({
 								return <Crumb key={path} label={part} path={path} isCurrent={path === folder} onOpen={setFolder} />;
 							})}
 						</Breadcrumbs>
-						<HStack gap={2} hAlign="end" wrap="wrap">
-							<Button
-								label="New folder"
-								size="sm"
-								icon={<FolderPlusIcon />}
-								onClick={() => setDialog({ type: 'new-folder' })}
-							/>
-							<Button label="Upload" size="sm" icon={<UploadIcon />} onClick={() => void upload()} />
-						</HStack>
+						{!readOnly && (
+							<HStack gap={2} hAlign="end" wrap="wrap">
+								<Button
+									label="New folder"
+									size="sm"
+									icon={<FolderPlusIcon />}
+									onClick={() => setDialog({ type: 'new-folder' })}
+								/>
+								<Button label="Upload" size="sm" icon={<UploadIcon />} onClick={() => void upload()} />
+							</HStack>
+						)}
 					</HStack>
 
 					{entries.length === 0 ? (
@@ -380,7 +394,13 @@ export function FilesView({
 					) : (
 						<ul {...stylex.props(styles.list)}>
 							{entries.map((entry) => (
-								<EntryRow key={entry.path} entry={entry} menu={menuFor(entry)} onOpen={setFolder} />
+								<EntryRow
+									key={entry.path}
+									entry={entry}
+									canMove={!restriction}
+									menu={menuFor(entry)}
+									onOpen={setFolder}
+								/>
 							))}
 						</ul>
 					)}

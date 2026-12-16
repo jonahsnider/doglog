@@ -11,7 +11,7 @@ See the [API reference](/studio/http-api/reference) or download the [OpenAPI 3.1
 
 ## Authentication
 
-When a team admin connects storage, Studio writes the team's key to `.doglog/api-key` at the root of that storage. Read the file directly from storage each time your tool runs. Studio hides the folder and replaces the key when an admin removes a member or changes storage credentials.
+When a team admin connects writable storage, Studio writes the team's key to `.doglog/api-key` at the root of that storage. Read the file directly from storage each time your tool runs. Cloud revokes the key as soon as an admin removes a member or changes storage credentials. The API is available again once Studio writes a new key. Read-only connections leave the Cloud API off.
 
 Send the key in the `Authorization: Bearer <key>` header. Anyone with the key can read and change the team's run and file records. The key grants no access to dashboards, members, invites, or team settings.
 

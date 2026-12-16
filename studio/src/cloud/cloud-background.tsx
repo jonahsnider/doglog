@@ -260,7 +260,7 @@ function CloudSync({ session, codec }: { session: CloudSession; codec: TeamCodec
 	return (
 		<>
 			<TeamStorageSync teamId={session.teamId} codec={codec} />
-			{storage?.teamId === session.teamId && <CloudRunsSync teamId={session.teamId} />}
+			{storage?.teamId === session.teamId && <CloudRunsSync teamId={session.teamId} codec={codec} />}
 		</>
 	);
 }

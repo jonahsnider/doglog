@@ -12,7 +12,7 @@ import {
 	query,
 	type QueryCtx,
 } from './_generated/server';
-import { deleteApiKeys, replaceApiKey } from './apiKeys';
+import { deleteApiKeys } from './apiKeys';
 import { getMembership } from './teams';
 
 // A connection is a few hundred bytes of JSON, a private key for SFTP a few KB
@@ -115,7 +115,7 @@ async function saveConnection(
 	if (existing) {
 		await ctx.db.replace('storageConnections', existing._id, { teamId: team._id, ...stored });
 		// Whoever could read the old credentials could read the API key in storage
-		await replaceApiKey(ctx, team._id);
+		await deleteApiKeys(ctx, team._id);
 	} else {
 		await ctx.db.insert('storageConnections', { teamId: team._id, ...stored });
 		await track(ctx, caller.membership.userId, {

@@ -200,12 +200,27 @@ test('the API key works once it is in storage, until removing a member replaces 
 
 	await admin.client.mutation(api.teams.removeMember, { membershipId: memberId });
 	await expect(admin.client.query(api.apiKeys.needed)).resolves.toBe(true);
-	// The old key works until the new one is in storage
+	// Read-only storage may never accept a replacement.
 	const second = await admin.client.mutation(api.apiKeys.propose, { hash: await sha256('second') });
-	expect((await request('first')).status).toBe(200);
+	expect((await request('first')).status).toBe(401);
 	await admin.client.mutation(api.apiKeys.confirm, { id: second });
 	expect((await request('first')).status).toBe(401);
 	expect((await request('second')).status).toBe(200);
+});
+
+test('replacing credentials revokes active and pending keys even without a writable bucket', async () => {
+	const { t, admin } = await setupTeam();
+	const key = await admin.client.mutation(api.apiKeys.propose, { hash: await sha256('old') });
+	await admin.client.mutation(api.apiKeys.confirm, { id: key });
+	const pending = await admin.client.mutation(api.apiKeys.propose, { hash: await sha256('pending') });
+	await admin.client.mutation(api.storage.save, {
+		epoch: 0,
+		stored: { connection: JSON.stringify({ restriction: 'read-only' }) },
+	});
+	const response = await t.fetch('/v1/runs', { headers: { Authorization: 'Bearer old' } });
+	expect(response.status).toBe(401);
+	await expect(admin.client.mutation(api.apiKeys.confirm, { id: pending })).rejects.toThrow('changed');
+	await expect(admin.client.query(api.apiKeys.needed)).resolves.toBe(true);
 });
 
 test('the API lists files a page at a time, with the runs they are in', async () => {

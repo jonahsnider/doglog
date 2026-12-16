@@ -1,6 +1,6 @@
 // Checks a storage connection before it's saved, see the log-storage spec's check a connection
 import { gcloudCorsCommand } from '@/storage/bucket-setup';
-import { S3Storage, StorageError, corsRuleJson, createStorage } from '@/storage/client';
+import { S3Storage, StorageError, corsRuleJson, createStorage, permissionDenied } from '@/storage/client';
 import type { S3Connection, S3Provider, StorageConnection } from '@/storage/connection';
 
 export type CheckStep = 'list' | 'write' | 'read' | 'delete';
@@ -25,7 +25,17 @@ export type CheckResult =
 			/** The desktop app couldn't set the bucket's CORS rules, so the web app may not reach it */
 			cors?: CheckProblem;
 	  }
-	| ({ ok: false; step: CheckStep } & CheckProblem);
+	| ({
+			ok: false;
+			restriction?: StorageConnection['restriction'];
+			step: CheckStep;
+			cors?: CheckProblem;
+	  } & CheckProblem);
+
+const restrictionFor: Partial<Record<CheckStep, StorageConnection['restriction']>> = {
+	write: 'read-only',
+	delete: 'no-delete',
+};
 
 const ruleNeeds =
 	'Add a CORS rule that allows GET, PUT, POST, DELETE, and HEAD from any origin with any header, and exposes the ETag header';
@@ -55,11 +65,11 @@ function corsRule(connection: S3Connection): { where: string; fix: Snippet[] } |
 
 /** How to add the CORS rule when the web app's check was blocked */
 function corsFix(connection: S3Connection): { hint: string; fix: Snippet[] } {
-	const blocked = 'The bucket doesn’t let Studio’s website reach it.';
+	const blocked = 'Studio couldn’t reach the bucket. Check its CORS rules.';
 	const rule = corsRule(connection);
 	if (rule === undefined) {
 		return {
-			hint: `${blocked} ${ruleNeeds}. Check the connection once in the desktop app, which adds the rule for you, then check again here.`,
+			hint: `${blocked} ${ruleNeeds}. Then check the connection again.`,
 			fix: [],
 		};
 	}
@@ -72,12 +82,12 @@ const shortNames: Record<S3Provider, string> = {
 	aws: 'S3',
 	b2: 'B2',
 	gcs: 'GCS',
-	other: 'This storage',
+	other: 'this bucket',
 };
 
 /** How to add the CORS rule when the desktop app couldn't, which only the web app needs */
 function corsWarning(connection: S3Connection, message: string): CheckProblem {
-	const cause = `CORS rules could not be automatically configured, probably from missing permissions. ${shortNames[connection.provider]} won’t work outside the desktop app until updated.`;
+	const cause = `Studio couldn’t update the CORS rules for ${shortNames[connection.provider]}.`;
 	const rule = corsRule(connection);
 	return { message, hint: `${cause} ${rule?.where ?? ruleNeeds}.`, fix: rule?.fix ?? [] };
 }
@@ -89,35 +99,39 @@ function hintFor(step: CheckStep, connection: StorageConnection): string {
 				? 'Check the host, port, and login, and that the root folder exists.'
 				: 'Check the endpoint, bucket name, and access key.';
 		case 'write':
-			return 'Studio could list the storage but not write to it. The key or login may be read-only.';
+			return 'Studio listed the files but couldn’t write a test file. Connect read-only to browse and download logs and videos.';
 		case 'read':
-			return 'Studio could write to the storage but not read from it. The key or login may not have read access.';
+			return 'Check that your team can read files in this folder.';
 		default:
-			return 'Studio could read and write but not delete. Members need delete access to move and delete files.';
+			return 'Your team can upload files. Studio will disable moves, renames, and deletes.';
 	}
 }
 
-/** List, write, read, and delete a test file in the root folder, and name the step that failed */
+/** Read-only connections stop after listing so setup leaves the files and bucket settings alone. */
 export async function checkConnection(
 	connection: StorageConnection,
 	onStep?: (step: CheckStep) => void,
 ): Promise<CheckResult> {
 	const storage = createStorage(connection);
 	let cors: CheckProblem | undefined;
-	// The desktop app isn't limited by CORS, so it sets the rule the web app needs
-	if (STUDIO_NATIVE && storage instanceof S3Storage) {
-		try {
-			await storage.allowBrowsers();
-		} catch (error) {
-			cors = corsWarning(storage.connection, error instanceof Error ? error.message : String(error));
-		}
-	}
-
 	const path = `.doglog-check-${crypto.randomUUID()}`;
 	const bytes = new TextEncoder().encode('DogLog Studio connection check');
 	const steps: [CheckStep, () => Promise<unknown>][] = [
 		['list', () => storage.list()],
-		['write', () => storage.write(path, bytes, 'text/plain')],
+		[
+			'write',
+			async () => {
+				await storage.write(path, bytes, 'text/plain');
+				// The desktop app isn't limited by CORS, so it sets the rule the web app needs
+				if (STUDIO_NATIVE && storage instanceof S3Storage) {
+					try {
+						await storage.allowBrowsers();
+					} catch (error) {
+						cors = corsWarning(storage.connection, error instanceof Error ? error.message : String(error));
+					}
+				}
+			},
+		],
 		[
 			'read',
 			async () => {
@@ -134,13 +148,17 @@ export async function checkConnection(
 		try {
 			// react-doctor-disable-next-line react-doctor/async-await-in-loop -- Each step needs the one before it
 			await run(); // oxlint-disable-line no-await-in-loop
+			if (step === 'list' && connection.restriction === 'read-only') {
+				return { ok: true };
+			}
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			// Browsers don't say a request failed from CORS, only that it failed without a response
 			if (!STUDIO_NATIVE && connection.kind === 's3' && error instanceof StorageError && error.status === undefined) {
-				return { ok: false, step, message, ...corsFix(connection) };
+				return { ok: false, step, cors, message, ...corsFix(connection) };
 			}
-			return { ok: false, step, message, hint: hintFor(step, connection), fix: [] };
+			const restriction = permissionDenied(error) ? restrictionFor[step] : undefined;
+			return { ok: false, restriction, step, cors, message, hint: hintFor(step, connection), fix: [] };
 		}
 	}
 	return { ok: true, cors };

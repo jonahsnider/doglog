@@ -219,12 +219,21 @@ const sftpFields = {
 	username: z.string(),
 };
 
+const restriction = z.enum(['read-only', 'no-delete']).optional();
+
 /** A storage connection with its secrets, see `studio/src/storage/connection.ts` */
 export const storageConnection = z.discriminatedUnion('kind', [
-	z.object({ kind: z.literal('s3'), ...s3Fields, secretAccessKey: z.string(), root: z.string().catch('') }),
+	z.object({
+		kind: z.literal('s3'),
+		...s3Fields,
+		restriction,
+		secretAccessKey: z.string(),
+		root: z.string().catch(''),
+	}),
 	z.object({
 		kind: z.literal('sftp'),
 		...sftpFields,
+		restriction,
 		password: z.string().optional(),
 		privateKey: z.string().optional(),
 		root: z.string().catch(''),
@@ -260,6 +269,11 @@ export function mergeConnection(
 		return { error: `${kind === 's3' ? 'S3' : 'SFTP'} connections don't take ${others.join(', ')}.` };
 	}
 	const merged: Record<string, unknown> = { ...(current?.kind === kind ? current : { kind }) };
+	// Preserve the team's access mode when an agent edits the connection.
+	delete merged['restriction'];
+	if (current?.restriction === 'read-only') {
+		merged['restriction'] = 'read-only';
+	}
 	for (const [key, value] of Object.entries(fields)) {
 		if (value !== undefined) {
 			merged[key] = value;

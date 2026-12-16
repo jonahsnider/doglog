@@ -11,7 +11,7 @@ import * as z from 'zod';
 import { toastManager } from '@/components/toast';
 import { createPersistedAtom } from '@/lib/persisted-store';
 import type { ChosenFile } from '@/storage/choose-files';
-import { type UploadSource, createStorage } from '@/storage/client';
+import { type UploadSource, createStorage, permissionDenied } from '@/storage/client';
 import { joinPath } from '@/storage/connection';
 import { type Listing, canReach, listingQuery, queryClient, refreshListing, storedLogs } from '@/storage/listing';
 import { isAddable, isLogFileName, isVideoFile, unsortedFolder } from '@/storage/format';
@@ -30,6 +30,8 @@ export type UploadStatus =
 	| { type: 'no-storage' }
 	/** The web app can't reach the team's storage */
 	| { type: 'desktop-only' }
+	| { type: 'read-only' }
+	| { type: 'denied' }
 	| { type: 'paused'; waiting: number }
 	/** Storage can't be reached, ex. without internet at an event */
 	| { type: 'offline'; waiting: number; error: string }
@@ -136,6 +138,22 @@ const retryDelay = 30_000;
 const checkDelay = 60_000;
 let wake: () => void = () => {};
 let controller = new AbortController();
+let uploadDenied = false;
+let channel: BroadcastChannel | undefined;
+
+function retryDeniedUpload() {
+	uploadDenied = false;
+	wake();
+}
+
+// oxlint-disable-next-line unicorn/require-post-message-target-origin -- Broadcast channels have no origin argument
+const post = (message: Message) => channel?.postMessage(message);
+
+export function retryUploads() {
+	// The desktop window showing the button may not own the upload queue.
+	post({ type: 'retry' });
+	retryDeniedUpload();
+}
 
 async function sleep(ms: number): Promise<void> {
 	await new Promise<void>((resolve) => {
@@ -264,6 +282,14 @@ async function uploadOnce(): Promise<number> {
 		return Number.POSITIVE_INFINITY;
 	}
 
+	if (uploadDenied) {
+		return Number.POSITIVE_INFINITY;
+	}
+	if (team.connection.restriction === 'read-only') {
+		statusStore.set({ type: 'read-only' });
+		return Number.POSITIVE_INFINITY;
+	}
+
 	let listing: Listing;
 	try {
 		listing = await queryClient.query({ ...listingQuery(team.connection), staleTime: 5000 });
@@ -303,6 +329,9 @@ async function uploadOnce(): Promise<number> {
 		known,
 		uploads.filter((upload) => upload.log && !inCloud.has(upload.path)).map((upload) => upload.path),
 	);
+	if (teamStorageStore.get() !== team) {
+		return 0;
+	}
 	controller = new AbortController();
 	const { signal } = controller;
 	for (const [index, upload] of uploads.entries()) {
@@ -334,8 +363,12 @@ async function uploadOnce(): Promise<number> {
 			if (signal.aborted) {
 				return 0;
 			}
+			if (permissionDenied(error)) {
+				uploadDenied = true;
+				statusStore.set({ type: 'denied' });
+				return Number.POSITIVE_INFINITY;
+			}
 			statusStore.set({ type: 'error', message: errorMessage(error), waiting: waiting + 1 });
-			refreshListing();
 			return retryDelay;
 		} finally {
 			refreshListing();
@@ -351,7 +384,7 @@ async function uploadLoop(): Promise<never> {
 	}
 }
 
-type Message = { type: 'hello' } | { type: 'state'; status: UploadStatus };
+type Message = { type: 'retry' } | { type: 'hello' } | { type: 'state'; status: UploadStatus };
 
 /** Upload to the team's storage for as long as Studio is open */
 export async function runUploads(): Promise<void> {
@@ -359,12 +392,17 @@ export async function runUploads(): Promise<void> {
 	syncSettingsStore.subscribe((settings) => {
 		if (settings.uploadsEnabled !== enabled) {
 			enabled = settings.uploadsEnabled;
+			uploadDenied = false;
 			// Pausing stops the upload in progress right away
 			controller.abort();
 			wake();
 		}
 	});
-	teamStorageStore.subscribe(() => wake());
+	teamStorageStore.subscribe(() => {
+		uploadDenied = false;
+		controller.abort();
+		wake();
+	});
 	addedUploadsStore.subscribe(() => wake());
 	webUploadsStore.subscribe(() => wake());
 	folderStore.subscribe(() => wake());
@@ -375,12 +413,12 @@ export async function runUploads(): Promise<void> {
 	}
 
 	// One window uploads, the others show what it's doing
-	const channel = new BroadcastChannel('doglog-studio:uploads');
-	// oxlint-disable-next-line unicorn/require-post-message-target-origin -- Broadcast channels have no origin argument
-	const post = (message: Message) => channel.postMessage(message);
+	channel = new BroadcastChannel('doglog-studio:uploads');
 	let uploading = false;
 	channel.addEventListener('message', ({ data }: MessageEvent<Message>) => {
-		if (data.type === 'state' && !uploading) {
+		if (data.type === 'retry' && uploading) {
+			retryDeniedUpload();
+		} else if (data.type === 'state' && !uploading) {
 			statusStore.set(data.status);
 		} else if (data.type === 'hello' && uploading) {
 			post({ type: 'state', status: statusStore.get() });

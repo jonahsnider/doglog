@@ -9,7 +9,9 @@ import { ConvexError } from 'convex/values';
 import { useEffect, useState } from 'react';
 import { uint8ArrayToBase64 } from 'uint8array-extras';
 import { toastManager } from '@/components/toast';
-import { createStorage } from '@/storage/client';
+import { decodeConnection } from '@/storage/connection';
+import type { TeamCodec } from '@/cloud/team-secret';
+import { createStorage, permissionDenied } from '@/storage/client';
 import {
 	type CloudRuns,
 	cachedCloudRuns,
@@ -28,7 +30,6 @@ import { fetchRuns } from '@/storage/cloud-runs-fetch';
 import { apiKeyPath } from '@/storage/format';
 import { canReach, useListing } from '@/storage/listing';
 import { reconcile } from '@/storage/reconcile';
-import { useTeamStorage } from '@/storage/team-storage';
 import { api } from '../../../cloud/convex/_generated/api.js';
 
 /** Matches `maxChanges` in `cloud/convex/runs.ts` */
@@ -270,12 +271,30 @@ async function sha256(text: string): Promise<string> {
 	return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export function CloudRunsSync({ teamId }: { teamId: string }) {
+// Another device may have claimed the key. Retry after the pending proposal expires.
+function retryKeyWrite(write: (signal: AbortSignal) => Promise<void>) {
+	const controller = new AbortController();
+	let retry: ReturnType<typeof setTimeout>;
+	const attempt = () => {
+		write(controller.signal).catch(() => {
+			if (!controller.signal.aborted) {
+				retry = setTimeout(attempt, 125_000);
+			}
+		});
+	};
+	attempt();
+	return () => {
+		controller.abort();
+		clearTimeout(retry);
+	};
+}
+
+export function CloudRunsSync({ teamId, codec }: { teamId: string; codec: TeamCodec }) {
 	const convex = useConvex();
 	const [caughtUp, setCaughtUp] = useState(false);
 	const apply = useMutation(api.runs.apply);
 	const pending = useSelector(pendingChangesStore);
-	const storage = useTeamStorage();
+	const stored = useQuery(api.storage.get);
 	const listing = useListing();
 	const cloud = useCloudRuns();
 	const apiKeyNeeded = useQuery(api.apiKeys.needed);
@@ -362,20 +381,37 @@ export function CloudRunsSync({ teamId }: { teamId: string }) {
 	}, [caughtUp, cloud, files, waiting]);
 
 	// Write a new API key to the storage when Cloud needs one, see the cloud-api spec's replace the API key
-	const connection = storage && canReach(storage.connection) ? storage.connection : undefined;
 	useEffect(() => {
-		if (apiKeyNeeded !== true || !connection) {
-			return;
+		if (apiKeyNeeded !== true || !stored) {
+			return undefined;
 		}
-		const write = async () => {
+		return retryKeyWrite(async (signal) => {
+			// The cached connection can still point to the old bucket during rotation.
+			const connection = await decodeConnection(codec, stored);
+			if (signal.aborted || !canReach(connection) || connection.restriction === 'read-only') {
+				return;
+			}
 			const key = `dl_${uint8ArrayToBase64(crypto.getRandomValues(new Uint8Array(32)), { urlSafe: true })}`;
 			const id = await propose({ hash: await sha256(key) });
-			await createStorage(connection).write(apiKeyPath, new TextEncoder().encode(`${key}\n`), 'text/plain');
+			if (signal.aborted) {
+				return;
+			}
+			try {
+				await createStorage(connection).write(apiKeyPath, new TextEncoder().encode(`${key}\n`), 'text/plain');
+			} catch (error) {
+				if (!signal.aborted && permissionDenied(error)) {
+					toastManager.add({
+						type: 'error',
+						title: 'Couldn’t save the Cloud API key',
+						description: 'Allow Studio to write .doglog/api-key, then reopen Studio.',
+					});
+					return;
+				}
+				throw error;
+			}
 			await confirm({ id });
-		};
-		// Another device may be writing it, or the storage can't be reached, tried again when either changes
-		write().catch(() => {});
-	}, [apiKeyNeeded, confirm, connection, propose]);
+		});
+	}, [apiKeyNeeded, codec, confirm, stored, propose]);
 
 	return null;
 }

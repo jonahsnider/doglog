@@ -70,6 +70,24 @@ export class StorageError extends Error {
 	}
 }
 
+export function permissionDenied(error: unknown): boolean {
+	return (
+		error instanceof StorageError &&
+		(error.status === 403 ||
+			error.code === 'AccessDenied' ||
+			/permission denied|read-only file system/iu.test(error.message))
+	);
+}
+
+function requireAccess(connection: StorageConnection, action: 'write' | 'delete') {
+	if (connection.restriction === 'read-only') {
+		throw new StorageError('Your team’s storage is read-only.', 403);
+	}
+	if (action === 'delete' && connection.restriction === 'no-delete') {
+		throw new StorageError('This connection supports uploads but not moves, renames, or deletes.', 403);
+	}
+}
+
 function encodeKey(key: string): string {
 	return key
 		.split('/')
@@ -184,11 +202,13 @@ export class S3Storage implements StorageClient {
 	}
 
 	async write(path: string, bytes: Uint8Array<ArrayBuffer>, contentType?: string): Promise<void> {
+		requireAccess(this.connection, 'write');
 		const { client, sdk } = await this.#connect();
 		await client.send(new sdk.PutObjectCommand({ ...this.#object(path), Body: bytes, ContentType: contentType }));
 	}
 
 	async remove(path: string): Promise<void> {
+		requireAccess(this.connection, 'delete');
 		const inside = await this.list(path);
 		await Promise.all([path, ...inside.map((file) => file.path)].map((file) => this.#delete(file)));
 	}
@@ -216,6 +236,7 @@ export class S3Storage implements StorageClient {
 	}
 
 	async rename(from: string, to: string): Promise<void> {
+		requireAccess(this.connection, 'delete');
 		const inside = await this.list(from);
 		if (inside.length === 0) {
 			await this.#copy(from, to);
@@ -233,6 +254,7 @@ export class S3Storage implements StorageClient {
 		onProgress: (uploaded: number) => void,
 		signal: AbortSignal,
 	): Promise<boolean> {
+		requireAccess(this.connection, 'write');
 		if (signal.aborted) {
 			return false;
 		}
@@ -407,6 +429,7 @@ export class SftpStorage implements StorageClient {
 	}
 
 	async write(path: string, bytes: Uint8Array<ArrayBuffer>): Promise<void> {
+		requireAccess(this.connection, 'write');
 		try {
 			await invoke('sftp_write', bytes, {
 				headers: {
@@ -419,12 +442,14 @@ export class SftpStorage implements StorageClient {
 		}
 	}
 
-	remove(path: string): Promise<void> {
-		return this.#call('sftp_remove', { path });
+	async remove(path: string): Promise<void> {
+		requireAccess(this.connection, 'delete');
+		await this.#call('sftp_remove', { path });
 	}
 
-	rename(from: string, to: string): Promise<void> {
-		return this.#call('sftp_rename', { from, to });
+	async rename(from: string, to: string): Promise<void> {
+		requireAccess(this.connection, 'delete');
+		await this.#call('sftp_rename', { from, to });
 	}
 
 	/** Only uploads files with a path, since SFTP only works in the desktop app. Continues from `<path>.doglog-upload`. */
@@ -434,6 +459,7 @@ export class SftpStorage implements StorageClient {
 		onProgress: (uploaded: number) => void,
 		signal: AbortSignal,
 	): Promise<boolean> {
+		requireAccess(this.connection, 'write');
 		if (signal.aborted) {
 			return false;
 		}

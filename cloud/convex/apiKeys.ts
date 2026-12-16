@@ -1,6 +1,6 @@
 // The team's API key, which members' Studios write to `.doglog/api-key` in the team's storage, see the cloud-api spec.
-// Studio makes the key and Cloud only keeps its hash. A new key works once Studio confirms it's in storage, which
-// replaces the old one, so tools that read the key from storage keep working.
+// Studio makes the key and Cloud only keeps its hash. A new key works once Studio confirms it's in storage, so
+// a key that never reached the bucket can't authenticate.
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 import type { Id } from './_generated/dataModel';
@@ -97,16 +97,16 @@ export const teamForHash = internalQuery({
 			.query('apiKeys')
 			.withIndex('by_hash', (q) => q.eq('hash', hash))
 			.first();
-		return key && key.pending === undefined ? key.teamId : null;
+		if (!key || key.pending !== undefined) {
+			return null;
+		}
+		// A team awaiting rotation may still have a confirmed key in storage.
+		const team = await ctx.db.get('teams', key.teamId);
+		return team && !team.apiKeyNeeded ? key.teamId : null;
 	},
 });
 
-/** The team's API key must be replaced, ex. after removing a member who could read it from storage */
-export async function replaceApiKey(ctx: MutationCtx, teamId: Id<'teams'>) {
-	await ctx.db.patch('teams', teamId, { apiKeyNeeded: true });
-}
-
-/** Delete the team's API keys, ex. when its storage is disconnected */
+/** Revoke active and pending keys even when Studio can't write a replacement. */
 export async function deleteApiKeys(ctx: MutationCtx, teamId: Id<'teams'>) {
 	for (const key of await teamKeys(ctx, teamId)) {
 		await ctx.db.delete('apiKeys', key._id);

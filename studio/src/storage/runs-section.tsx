@@ -22,9 +22,10 @@ import { isAddable } from '@/storage/format';
 import { ConfirmCloudDialog } from '@/cloud/confirm-cloud-action';
 import { type Change, queueChanges, useCloudRuns } from '@/storage/cloud-runs';
 import { loadOlderRuns, olderRunsStore, searchRuns } from '@/storage/cloud-runs-fetch';
-import { useCanReachStorage, useListing } from '@/storage/listing';
+import { canReach, useCanReachStorage, useListing } from '@/storage/listing';
 import { cloudRuns, mergeRuns, missingFiles } from '@/storage/runs';
 import { RunsTable } from '@/storage/runs-table';
+import { useTeamStorage } from '@/storage/team-storage';
 import { uploadLogs, useUploadStatus } from '@/storage/uploads';
 import type { Run, RunLog } from '@/sync/runs';
 
@@ -77,8 +78,16 @@ function OlderRuns() {
 	);
 }
 
+function useCanUpload() {
+	const team = useTeamStorage();
+	return team !== null && canReach(team.connection) && team.connection.restriction !== 'read-only';
+}
+
 /** Chooses logs and videos to upload to the team's runs, for the Logs page header */
 export function UploadButton({ onAdd }: { onAdd: (add: AddFiles) => void }) {
+	if (!useCanUpload()) {
+		return null;
+	}
 	const chooseAndAdd = async () => {
 		const videos = uploadLogs(await chooseFiles());
 		if (videos.length > 0) {
@@ -114,6 +123,7 @@ export function RunsSection({
 	onOpen: (run: Run, logs?: readonly RunLog[]) => Promise<void>;
 }) {
 	const reachable = useCanReachStorage();
+	const canDrop = useCanUpload() && view === 'runs';
 	useHotkey(shortcuts.showRuns, () => onView('runs'), { enabled: reachable });
 	useHotkey(shortcuts.showFiles, () => onView('files'), { enabled: reachable });
 	const listing = useListing();
@@ -126,7 +136,7 @@ export function RunsSection({
 	const removingFiles = removing.reduce((sum, run) => sum + missingFiles(run).length, 0);
 	const runs = cloud ? mergeRuns(localRuns, cloudRuns(cloud, listing.data)) : localRuns;
 	const { ref: dropRef, over: dropOver } = useFileDropTarget(
-		(name) => reachable && view === 'runs' && isAddable(name),
+		(name) => canDrop && isAddable(name),
 		(paths) => {
 			if (!STUDIO_NATIVE) {
 				return;
@@ -152,35 +162,34 @@ export function RunsSection({
 			void onOpen(run, logs).finally(() => setOpening(undefined));
 		}
 	};
-	const dropProps = reachable &&
-		view === 'runs' && {
-			onDragOver: (event: DragEvent<HTMLDivElement>) => {
-				if (event.dataTransfer.types.includes('Files')) {
-					event.preventDefault();
-					event.dataTransfer.dropEffect = 'copy';
-					setWebDragging(true);
-				}
-			},
-			onDragLeave: (event: DragEvent<HTMLDivElement>) => {
-				if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
-					setWebDragging(false);
-				}
-			},
-			onDrop: (event: DragEvent<HTMLDivElement>) => {
+	const dropProps = canDrop && {
+		onDragOver: (event: DragEvent<HTMLDivElement>) => {
+			if (event.dataTransfer.types.includes('Files')) {
+				event.preventDefault();
+				event.dataTransfer.dropEffect = 'copy';
+				setWebDragging(true);
+			}
+		},
+		onDragLeave: (event: DragEvent<HTMLDivElement>) => {
+			if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
 				setWebDragging(false);
-				const files = [...event.dataTransfer.files].filter((file) => isAddable(file.name));
-				if (files.length > 0) {
-					// Taken here instead of opening the logs in the window
-					event.preventDefault();
-					const videos = uploadLogs(
-						files.map((file) => ({ name: file.name, size: file.size, modified: file.lastModified, file })),
-					);
-					if (videos.length > 0) {
-						onAdd({ type: 'files', files: videos });
-					}
+			}
+		},
+		onDrop: (event: DragEvent<HTMLDivElement>) => {
+			setWebDragging(false);
+			const files = [...event.dataTransfer.files].filter((file) => isAddable(file.name));
+			if (files.length > 0) {
+				// Taken here instead of opening the logs in the window
+				event.preventDefault();
+				const videos = uploadLogs(
+					files.map((file) => ({ name: file.name, size: file.size, modified: file.lastModified, file })),
+				);
+				if (videos.length > 0) {
+					onAdd({ type: 'files', files: videos });
 				}
-			},
-		};
+			}
+		},
+	};
 
 	const viewControl = (
 		<SegmentedControl label="View" value={view} onChange={(value) => onView(value === 'files' ? 'files' : 'runs')}>

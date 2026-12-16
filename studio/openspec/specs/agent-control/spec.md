@@ -84,7 +84,7 @@ Studio SHALL offer the hosted MCP server's account, team, member, invite, storag
 
 ### Requirement: Storage with Cloud commands
 
-`storage_get` SHALL read an encrypted team's connection on a device with the team secret, never returning its secrets. `storage_update` MUST check the connection like the storage settings do before saving it, and encrypt it when the team uses end-to-end encryption. On desktop, `file_get` MUST download the file from the team's storage and save it, with any kind of storage.
+`storage_get` SHALL read an encrypted team's connection on a device with the team secret, never returning its secrets. `storage_update` MUST preserve read-only access and run the same checks as storage settings. If a check fails, Studio MUST still save the connection and return a warning. Studio MUST encrypt the connection when the team uses end-to-end encryption. On desktop, `file_get` MUST download the file from the team's storage and save it, with any kind of storage.
 
 #### Scenario: Keys that can't write
 

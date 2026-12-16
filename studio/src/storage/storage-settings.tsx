@@ -4,6 +4,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { ClickableCard } from '@astryxdesign/core/ClickableCard';
 import { Code } from '@astryxdesign/core/Code';
 import { CodeBlock } from '@astryxdesign/core/CodeBlock';
@@ -56,7 +57,8 @@ import { api } from '../../../cloud/convex/_generated/api.js';
 type Kind = S3Provider | 'sftp';
 const kinds: readonly Kind[] = [...s3Providers, 'sftp'];
 
-const sectionDescription = 'Use a shared storage bucket or server to collaborate on logs and match videos together';
+const sectionDescription =
+	'Choose where your team stores logs and match videos. You can connect with read-only access.';
 
 const kindLabel = (kind: Kind) => (kind === 'sftp' ? 'SFTP' : s3Presets[kind].label);
 
@@ -83,7 +85,7 @@ const s3Keys: Record<
 		secret: 'Secret access key',
 		idExample: 'e2a6e9f8c4b1d7a3f0e5c9b8a7d6f4e3',
 		secretExample: '9b0c4d2e7f1a8b3c6d5e4f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c',
-		where: 'Create an API token with Object Read & Write access in R2’s Manage API tokens',
+		where: 'Create an API token in R2’s Manage API tokens',
 	},
 	b2: {
 		id: 'Key ID',
@@ -112,10 +114,10 @@ const s3Keys: Record<
 const listFormat = new Intl.ListFormat('en', { type: 'conjunction' });
 
 const stepNames: Record<CheckStep, string> = {
-	list: 'list',
-	write: 'write to',
-	read: 'read from',
-	delete: 'delete from',
+	list: 'list files',
+	write: 'write a test file',
+	read: 'read the test file',
+	delete: 'delete the test file',
 };
 
 /** The check's steps as the dialog shows them, then saving */
@@ -126,9 +128,10 @@ const progressSteps: readonly { step: CheckStep | 'save'; label: string }[] = [
 	{ step: 'delete', label: 'Delete it' },
 	{ step: 'save', label: 'Save for the team' },
 ];
-const progressIndex = (step: CheckStep | 'save') => progressSteps.findIndex((progress) => progress.step === step);
+const readOnlySteps = progressSteps.filter(({ step }) => step === 'list' || step === 'save');
 
 interface Draft {
+	readOnly: boolean;
 	kind: Kind;
 	/** R2's account ID, B2's or Amazon's region, or another provider's endpoint */
 	preset: string;
@@ -145,6 +148,7 @@ interface Draft {
 
 function draftFrom(connection: StorageConnection | undefined): Draft {
 	const blank: Draft = {
+		readOnly: connection?.restriction === 'read-only',
 		kind: 'r2',
 		preset: '',
 		bucket: '',
@@ -174,10 +178,12 @@ function draftFrom(connection: StorageConnection | undefined): Draft {
 }
 
 function connectionFrom(draft: Draft): StorageConnection {
+	const restriction = draft.readOnly ? 'read-only' : undefined;
 	const root = draft.root.trim().replaceAll(/^\/+|\/+$/gu, '');
 	if (draft.kind === 'sftp') {
 		return {
 			kind: 'sftp',
+			restriction,
 			host: draft.host.trim(),
 			port: draft.port,
 			username: draft.username.trim(),
@@ -188,6 +194,7 @@ function connectionFrom(draft: Draft): StorageConnection {
 	}
 	return {
 		kind: 's3',
+		restriction,
 		provider: draft.kind,
 		...presetEndpoint(draft.kind, draft.preset),
 		bucket: draft.bucket.trim(),
@@ -197,7 +204,6 @@ function connectionFrom(draft: Draft): StorageConnection {
 	};
 }
 
-/** Whether a field the kind of storage needs is blank */
 /** The fields the kind of storage needs that are blank, by their labels */
 function missingFields(draft: Draft): string[] {
 	let fields: (readonly [label: string, value: string])[];
@@ -249,7 +255,7 @@ function CheckButton({ draft, isUnlocked }: { draft: Draft; isUnlocked: boolean 
 	return (
 		<Button
 			type="submit"
-			label="Check connection"
+			label="Check and save"
 			variant="primary"
 			// The secret's banner explains itself, so the tooltip only names the blank fields
 			tooltip={missing.length > 0 ? `Fill in the ${listFormat.format(missing)}` : undefined}
@@ -445,26 +451,18 @@ async function encodeForSave(
 /** How the check is going, see the log-storage spec's check a connection */
 type Run =
 	| { state: 'running'; step: CheckStep | 'save' }
-	| { state: 'failed'; result: Exclude<CheckResult, { ok: true }> }
+	| { state: 'failed'; saving?: boolean; error?: string; result: Exclude<CheckResult, { ok: true }> }
 	| { state: 'save-failed'; error: string }
-	| { state: 'done'; cors?: CheckProblem };
+	| { state: 'done'; result: CheckResult };
 
-function runIndex(run: Run): number {
-	switch (run.state) {
-		case 'running':
-			return progressIndex(run.step);
-		case 'failed':
-			return progressIndex(run.result.step);
-		case 'save-failed':
-			return progressIndex('save');
-		default:
-			return progressSteps.length;
-	}
+function isRunning(run: Run) {
+	return run.state === 'running' || (run.state === 'failed' && run.saving === true);
 }
 
-/** Each step of the check, with a spinner on the one running and an error on the one that failed */
-function CheckProgress({ run }: { run: Run }) {
-	const active = runIndex(run);
+function CheckProgress({ run, readOnly }: { run: Run; readOnly: boolean }) {
+	const steps = readOnly ? readOnlySteps : progressSteps;
+	const current = run.state === 'running' ? run.step : run.state === 'failed' ? run.result.step : 'save';
+	const active = run.state === 'done' ? steps.length : steps.findIndex(({ step }) => step === current);
 	const failed = run.state === 'failed' || run.state === 'save-failed';
 	const indicator = (index: number) => {
 		if (index !== active) {
@@ -475,7 +473,7 @@ function CheckProgress({ run }: { run: Run }) {
 	};
 	return (
 		<Stepper activeStep={active} orientation="vertical" density="compact" label="Connection check">
-			{progressSteps.map(({ step, label }, index) => (
+			{steps.map(({ step, label }, index) => (
 				<Step
 					key={step}
 					step={index}
@@ -488,29 +486,48 @@ function CheckProgress({ run }: { run: Run }) {
 	);
 }
 
-/** The check's progress, then why it failed or that the storage is ready */
-function CheckOutcome({ run }: { run: Run }) {
+const accessLabels = {
+	'read-only': 'Read-only',
+	'no-delete': 'Read and upload',
+};
+
+function SavedConnection({ result, readOnly }: { result: CheckResult; readOnly: boolean }) {
+	const unverified = !result.ok && !result.restriction;
+	const title = unverified
+		? `Connection saved. Studio couldn’t ${stepNames[result.step]}.`
+		: readOnly || (!result.ok && result.restriction === 'read-only')
+			? 'Read-only storage connected'
+			: 'Storage connected';
+	return (
+		<Banner
+			status={unverified || result.cors ? 'warning' : 'success'}
+			title={title}
+			description={result.cors && <CheckProblemDetails problem={result.cors} />}
+		/>
+	);
+}
+
+function CheckOutcome({ run, readOnly }: { run: Run; readOnly: boolean }) {
 	return (
 		<VStack gap={4}>
-			<CheckProgress run={run} />
-			{run.state === 'failed' && (
-				<Banner
-					status="error"
-					role="alert"
-					title={`Couldn’t ${stepNames[run.result.step]} the storage`}
-					description={<CheckProblemDetails problem={run.result} />}
-				/>
+			{(run.state !== 'done' || run.result.ok) && !(run.state === 'failed' && run.result.restriction) && (
+				<CheckProgress run={run} readOnly={readOnly} />
 			)}
-			{run.state === 'save-failed' && (
+			{run.state === 'failed' &&
+				(run.result.restriction ? (
+					<Banner status="info" title={accessLabels[run.result.restriction]} description={run.result.hint} />
+				) : (
+					<Banner
+						status="warning"
+						role="alert"
+						title={`Couldn’t ${stepNames[run.result.step]}`}
+						description={<CheckProblemDetails problem={run.result} />}
+					/>
+				))}
+			{'error' in run && (
 				<Banner status="error" role="alert" title="Couldn’t save the connection" description={run.error} />
 			)}
-			{run.state === 'done' && (
-				<Banner
-					status={run.cors === undefined ? 'success' : 'warning'}
-					title={run.cors === undefined ? 'Every member can use the team’s storage now' : 'Partially saved'}
-					description={run.cors && <CheckProblemDetails problem={run.cors} />}
-				/>
-			)}
+			{run.state === 'done' && <SavedConnection result={run.result} readOnly={readOnly} />}
 		</VStack>
 	);
 }
@@ -537,6 +554,7 @@ function ProviderPicker({ onPick }: { onPick: (kind: Kind) => void }) {
 }
 
 function ConnectionFields({ draft, update, showSetup }: FieldsProps & { showSetup: boolean }) {
+	const codec = useSelector(teamCodecStore);
 	// The web app can't open SSH connections, so SFTP is listed but explained instead of set up
 	if (draft.kind === 'sftp' && !STUDIO_NATIVE) {
 		return (
@@ -552,6 +570,20 @@ function ConnectionFields({ draft, update, showSetup }: FieldsProps & { showSetu
 	const webCantReach = !STUDIO_NATIVE && draft.preset.trim() !== '' && !reachableFromWeb(connection);
 	return (
 		<FormLayout>
+			<CheckboxInput
+				label="Use read-only access"
+				value={draft.readOnly}
+				onChange={(readOnly) => update({ readOnly })}
+				description="Studio only lists and reads files. For the same protection outside Studio, use read-only credentials."
+			/>
+			{typeof codec === 'object' && (
+				<Text type="supporting" color="secondary">
+					{codec.encrypted
+						? 'End-to-end encryption keeps your credentials private from DogLog Cloud.'
+						: 'DogLog Cloud can read these credentials. To keep them private, enable end-to-end encryption before connecting.'}{' '}
+					Cloud stores run details and file paths. Use credentials limited to the files you want to share.
+				</Text>
+			)}
 			{draft.kind === 'sftp' ? (
 				<SftpFields draft={draft} update={update} />
 			) : (
@@ -580,12 +612,44 @@ function ConnectionFields({ draft, update, showSetup }: FieldsProps & { showSetu
 
 const pages = ['Provider', 'Details', 'Check'] as const;
 
-/** Choose a kind of storage, fill in its details, then check and save it, see the log-storage spec's kinds of storage */
 /**
  * A setup closed before it finished, so reopening it continues there. Kept in memory and never on disk, since it can
  * hold a secret key or password, so it's gone once Studio reloads.
  */
 const pausedSetup = createAtom<{ key: string; draft: Draft; page: number } | undefined>(undefined);
+
+function CheckActions({
+	run,
+	isUnlocked,
+	checkAndSave,
+}: {
+	run: Run;
+	isUnlocked: boolean;
+	checkAndSave: (override?: CheckResult) => Promise<void>;
+}) {
+	const limited = run.state === 'failed' && run.result.restriction !== undefined;
+	const running = isRunning(run);
+	return (
+		<>
+			<Button
+				label="Check again"
+				variant={limited ? 'ghost' : 'primary'}
+				isDisabled={running}
+				isLoading={run.state === 'running'}
+				onClick={() => void checkAndSave()}
+			/>
+			{run.state === 'failed' && (
+				<Button
+					label={run.result.restriction === 'read-only' ? 'Connect read-only' : limited ? 'Connect' : 'Save anyway'}
+					variant={limited ? 'primary' : 'secondary'}
+					isDisabled={!isUnlocked}
+					isLoading={run.saving}
+					onClick={() => void checkAndSave(run.result)}
+				/>
+			)}
+		</>
+	);
+}
 
 function ConnectionDialog({
 	teamId,
@@ -611,7 +675,7 @@ function ConnectionDialog({
 	const [run, setRun] = useState<Run>({ state: 'running', step: 'list' });
 	const update = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }));
 	const unlocked = typeof codec === 'object' ? codec : undefined;
-	const running = page === 2 && run.state === 'running';
+	const running = page === 2 && isRunning(run);
 	const webSftp = draft.kind === 'sftp' && !STUDIO_NATIVE;
 	const close = () => {
 		// Closing mid-check could save the connection after the dialog is gone
@@ -628,27 +692,37 @@ function ConnectionDialog({
 		onClose();
 	};
 
-	async function check() {
+	async function checkAndSave(override?: CheckResult) {
 		if (!unlocked) {
 			return;
 		}
 		const connection = connectionFrom(draft);
 		setPage(2);
-		setRun({ state: 'running', step: 'list' });
-		const checked = await checkConnection(connection, (step) => setRun({ state: 'running', step }));
-		if (!checked.ok) {
-			setRun({ state: 'failed', result: checked });
-			return;
+		let result = override;
+		if (!result) {
+			setRun({ state: 'running', step: 'list' });
+			result = await checkConnection(connection, (step) => setRun({ state: 'running', step }));
+			if (!result.ok) {
+				setRun({ state: 'failed', result });
+				return;
+			}
 		}
-		setRun({ state: 'running', step: 'save' });
+		if (!result.ok && result.restriction) {
+			connection.restriction = result.restriction;
+		}
+		setRun(result.ok ? { state: 'running', step: 'save' } : { state: 'failed', result, saving: true });
 		const error = await encodeForSave(unlocked, connection, save);
-		setRun(error === undefined ? { state: 'done', cors: checked.cors } : { state: 'save-failed', error });
+		if (error === undefined) {
+			setRun({ state: 'done', result });
+		} else {
+			setRun(result.ok ? { state: 'save-failed', error } : { state: 'failed', result, error });
+		}
 	}
 
 	function submit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (page === 1 && !webSftp && missingFields(draft).length === 0 && unlocked) {
-			void check();
+			void checkAndSave();
 		}
 	}
 
@@ -678,14 +752,14 @@ function ConnectionDialog({
 			</>
 		);
 	} else {
-		content = <CheckOutcome run={run} />;
+		content = <CheckOutcome run={run} readOnly={draft.readOnly} />;
 		actions =
 			run.state === 'done' ? (
 				<Button label="Done" variant="primary" onClick={finish} />
 			) : (
 				<>
 					<Button label="Back" variant="ghost" isDisabled={running} onClick={() => setPage(1)} />
-					<Button label="Check again" variant="primary" isLoading={running} onClick={() => void check()} />
+					<CheckActions run={run} isUnlocked={unlocked !== undefined} checkAndSave={checkAndSave} />
 				</>
 			);
 	}
@@ -815,7 +889,10 @@ function ConnectedStorage({ isAdmin, onReplace }: { isAdmin: boolean; onReplace:
 	const [disconnecting, setDisconnecting] = useState(false);
 	const connection = team?.connection;
 	return (
-		<UtilityPageSection title="Storage" description={sectionDescription}>
+		<UtilityPageSection
+			title="Storage"
+			description="Your team can browse and download logs and match videos from this storage."
+		>
 			<VStack gap={3}>
 				<Card variant="muted" width="100%" padding={4}>
 					<VStack gap={3}>
@@ -825,6 +902,12 @@ function ConnectedStorage({ isAdmin, onReplace }: { isAdmin: boolean; onReplace:
 						</HStack>
 						{connection ? (
 							<MetadataList>
+								{connection.restriction && (
+									<MetadataListItem label="Access">{accessLabels[connection.restriction]}</MetadataListItem>
+								)}
+								{connection.restriction === 'read-only' && (
+									<MetadataListItem label="Cloud API">Off in read-only mode</MetadataListItem>
+								)}
 								{savedFields(connection).map(([label, value, isCode]) => (
 									<MetadataListItem key={label} label={label}>
 										<span {...stylex.props(styles.selectable)}>{isCode === true ? <Code>{value}</Code> : value}</span>

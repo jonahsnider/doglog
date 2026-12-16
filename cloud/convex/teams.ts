@@ -2,7 +2,7 @@ import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 import { type Source, track } from './analytics';
 import { deleteTeamConnections, disconnectTeamConnections } from './agents';
-import { replaceApiKey } from './apiKeys';
+import { deleteApiKeys } from './apiKeys';
 import { checkReceipts, deleteTeamDashboards, revokeDashboardAccess } from './cloudDashboards';
 import type { Doc, Id } from './_generated/dataModel';
 import {
@@ -43,7 +43,7 @@ async function hasOtherAdmin(db: DatabaseReader, membership: Doc<'memberships'>)
 }
 
 // Removes the account's membership, closes its connections to the team's dashboards, with `teamAgentsToo` disconnects
-// the team's agents it connected, and replaces the API key they could read from the team's storage. A former member is
+// the team's agents it connected, and revokes the API key they could read from the team's storage. A former member is
 // treated like one who never joined, so their own agents can't reach the team anymore either. The team secret stays,
 // see the team-secret spec's removing a member.
 async function endMembership(ctx: MutationCtx, membership: Doc<'memberships'>, teamAgentsToo = false) {
@@ -52,7 +52,7 @@ async function endMembership(ctx: MutationCtx, membership: Doc<'memberships'>, t
 	if (teamAgentsToo) {
 		await disconnectTeamConnections(ctx, membership);
 	}
-	await replaceApiKey(ctx, membership.teamId);
+	await deleteApiKeys(ctx, membership.teamId);
 }
 
 async function revokeInvites(ctx: MutationCtx, teamId: Id<'teams'>) {

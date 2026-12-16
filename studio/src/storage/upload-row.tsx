@@ -1,7 +1,9 @@
+import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import CloudCheckIcon from 'lucide-react/icons/cloud-check';
 import CloudOffIcon from 'lucide-react/icons/cloud-off';
 import CloudUploadIcon from 'lucide-react/icons/cloud-upload';
+import LockIcon from 'lucide-react/icons/lock';
 import PauseIcon from 'lucide-react/icons/pause';
 import PlayIcon from 'lucide-react/icons/play';
 import TriangleAlertIcon from 'lucide-react/icons/triangle-exclamation-point';
@@ -11,7 +13,7 @@ import { TextMorph } from '@/components/text-morph';
 import { DownloadButton } from '@/desktop/download-button';
 import { isMobileDevice } from '@/lib/mobile-layout';
 import { useTeamStorage } from '@/storage/team-storage';
-import { type UploadStatus, useUploadStatus } from '@/storage/uploads';
+import { type UploadStatus, retryUploads, useUploadStatus } from '@/storage/uploads';
 import { formatSize, logLabel } from '@/sync/format';
 import { SyncRow } from '@/sync/sync-row';
 import { updateSyncSettings, useSyncSettings } from '@/sync/sync-settings';
@@ -64,6 +66,19 @@ export function UploadRow() {
 	const { uploadsEnabled } = useSyncSettings();
 	if (!storage || status.type === 'no-storage') {
 		return null;
+	}
+	if (status.type === 'denied') {
+		return (
+			<SyncRow
+				icon={TriangleAlertIcon}
+				title="Upload denied"
+				detail="Check write access to this folder."
+				actions={<Button label="Retry" size="sm" onClick={retryUploads} />}
+			/>
+		);
+	}
+	if (status.type === 'read-only') {
+		return <SyncRow icon={LockIcon} title="Storage is read-only" />;
 	}
 	const { icon: Icon, title, detail } = viewFor(status);
 

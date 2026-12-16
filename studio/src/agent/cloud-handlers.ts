@@ -197,10 +197,13 @@ export const cloudHandlers: Omit<CloudHandlers, `robot_${string}`> = {
 		}
 		const { checkConnection } = await import('@/storage/check');
 		const checked = await checkConnection(connection);
+		const warnings = [];
 		if (!checked.ok) {
-			throw new AgentError(
-				`Studio couldn't ${checkSteps[checked.step]}, so it didn't save the connection: ${checked.message} ${checked.hint}`,
-			);
+			connection.restriction ??= checked.restriction;
+			warnings.push(`Studio couldn't ${checkSteps[checked.step]}: ${checked.message} ${checked.hint}`);
+		}
+		if (checked.cors) {
+			warnings.push(`${checked.cors.message} ${checked.cors.hint}`);
 		}
 		try {
 			await client.mutation(api.storage.save, {
@@ -212,7 +215,7 @@ export const cloudHandlers: Omit<CloudHandlers, `robot_${string}`> = {
 		}
 		return {
 			connection: publicConnection(connection),
-			...(checked.cors && { warning: `${checked.cors.message} ${checked.cors.hint}` }),
+			...(warnings.length > 0 && { warning: warnings.join(' ') }),
 		};
 	},
 	storage_delete: viaCloud('storage_delete'),
