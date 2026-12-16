@@ -19,7 +19,7 @@
 		"@posthog/convex": "3.0.0",
 		"aws4fetch": "1.0.20",
 		"convex": "1.51.2",
-		"convex-helpers": "0.1.139",
+		"convex-helpers": "0.1.140",
 		"fetch-extras": "3.2.1",
 		"hono": "5.0.0",
 		"jsonc-parser": "3.3.1",
