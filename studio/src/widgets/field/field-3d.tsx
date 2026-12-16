@@ -6,6 +6,7 @@ import { IconButton } from '@astryxdesign/core/IconButton';
 import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useDataVersion } from '@/data/data-store';
+import { FittedEntryName } from '@/entries/fitted-entry-name';
 import { useWidgetMenu } from '@/panes/widget-menu';
 import { FieldDrawings, type FieldDrawingProps } from '@/three/field-drawings';
 import { FloorPointer, type FloorProjection, FloorSketch, SeasonField } from '@/three/field-scene';
@@ -66,7 +67,9 @@ const styles = stylex.create({
 		fontSize: typeScaleVars['--text-supporting-size'],
 		lineHeight: '1rem',
 	},
-	followLabel: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+	followLabel: { display: 'flex', gap: '0.25em', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden' },
+	followName: { minWidth: '40%', flexShrink: 100 },
+	followDetails: { overflow: 'hidden', textOverflow: 'ellipsis' },
 });
 
 /** Where the default view looks from for each orientation, the 2D view's bottom edge, in radians from +X */
@@ -150,7 +153,7 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 		controls: followControls,
 		legend: followedInLegend,
 		following,
-		label: followLabel,
+		followed,
 		stopFollowing,
 		followMenuItems,
 	} = useRobotFollow(scene, bindings, valueOf, coordinates, season, cameraMatched, time);
@@ -239,7 +242,7 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 					{/* Beside the follow chip while following */}
 					<OverlayLegend
 						items={legend}
-						endInset={followLabel === undefined ? undefined : `calc(50% + ${spacingVars['--spacing-1-5']})`}
+						endInset={followed === undefined ? undefined : `calc(50% + ${spacingVars['--spacing-1-5']})`}
 					/>
 				</FollowContext>
 				<SceneControls view="3d" visible={controls.visible} disabled={!showControls} />
@@ -270,9 +273,15 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 				</Readout>
 			</div>
 			{model.failed && <UnavailableNote year={season.year} />}
-			{followLabel !== undefined && (
+			{followed !== undefined && (
 				<div className={`${followBadge.className} capture-invisible`}>
-					<span {...stylex.props(styles.followLabel)}>{followLabel}</span>
+					<span {...stylex.props(styles.followLabel)}>
+						Following
+						<span {...stylex.props(styles.followName)}>
+							<FittedEntryName name={followed.name} distinctFrom={followed.names} />
+						</span>
+						<span {...stylex.props(styles.followDetails)}>{followed.details}</span>
+					</span>
 					<IconButton label="Stop following" icon={<XIcon />} variant="ghost" size="sm" onClick={stopFollowing} />
 				</div>
 			)}

@@ -1,4 +1,5 @@
 // oxlint-disable max-lines -- A pane's surface, header, and menu share its state and actions
+import { EntryName } from '@/entries/entry-name';
 import { Card } from '@astryxdesign/core/Card';
 import { Text } from '@astryxdesign/core/Text';
 import {
@@ -236,12 +237,21 @@ export function PaneView({
 						disabled: listed.length === 0,
 						items: listed.map((binding, index): MenuCheckbox => ({
 							label: listedLabels[index]!,
+							displayLabel: <EntryName name={listedLabels[index]!} />,
 							checked: boundIds.has(binding.id),
 							onCheckedChange: (checked) =>
 								checked ? update((layout) => restoreBinding(layout, pane.id, binding, listed)) : remove(binding.id),
 						})),
 					}
-				: { label: `Remove ${bindingLabel(targetBinding)}`, onSelect: () => remove(targetBinding.id) },
+				: {
+						label: `Remove ${bindingLabel(targetBinding)}`,
+						displayLabel: (
+							<>
+								Remove <EntryName name={bindingLabel(targetBinding)} />
+							</>
+						),
+						onSelect: () => remove(targetBinding.id),
+					},
 			...(targetBinding ? bindingMenuItems(dashboardId, pane, bindings, targetBinding, target) : []),
 			...contextual,
 			...capture,

@@ -1,3 +1,4 @@
+import { EntryName } from '@/entries/entry-name';
 import { radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import type { MenuEntry } from '@/components/app-context-menu';
@@ -132,6 +133,7 @@ export function bindingMenuItems(
 				? [
 						{
 							label: bindingLabel(other),
+							displayLabel: <EntryName name={bindingLabel(other)} />,
 							onSelect: () =>
 								updateLayout(dashboardId, (layout) =>
 									connectBindings(layout, paneId, connection.source.id, connection.target.id),
@@ -149,6 +151,11 @@ export function bindingMenuItems(
 			.filter((from) => from.id === id || to.id === id)
 			.map((from) => ({
 				label: `${bindingLabel(from)} → ${bindingLabel(to)}`,
+				displayLabel: (
+					<>
+						<EntryName name={bindingLabel(from)} /> → <EntryName name={bindingLabel(to)} />
+					</>
+				),
 				onSelect: () => updateLayout(dashboardId, (layout) => disconnectBindings(layout, paneId, from.id, to.id)),
 			})),
 	);

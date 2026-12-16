@@ -1,3 +1,4 @@
+import { EntryName } from '@/entries/entry-name';
 import { getFieldEntryParts } from '@/widgets/source-entries';
 import {
 	colorVars,
@@ -119,7 +120,11 @@ export function DropFeedback({
 	const { accepted, message } = type
 		? entryDropFeedback(type, dragged, bindings, parts)
 		: emptyPaneDropFeedback(dragged);
-	return <div {...stylex.props(styles.feedback, accepted ? styles.accepted : styles.rejected)}>{message}</div>;
+	return (
+		<div {...stylex.props(styles.feedback, accepted ? styles.accepted : styles.rejected)}>
+			<span>{message}</span>
+		</div>
+	);
 }
 
 function entryDropFeedback(
@@ -153,11 +158,17 @@ function entryDropFeedback(
 	}
 	return {
 		accepted,
-		message: accepted
-			? `Drop to show ${name}`
-			: entry
-				? `${type.name} doesn't accept ${formatEntryType(entry.type)} entries`
-				: `${type.name} doesn't accept ${name}`,
+		message: accepted ? (
+			<>
+				Drop to show <EntryName name={name} />
+			</>
+		) : entry ? (
+			`${type.name} doesn't accept ${formatEntryType(entry.type)} entries`
+		) : (
+			<>
+				{type.name} doesn&apos;t accept <EntryName name={name} />
+			</>
+		),
 	};
 }
 
@@ -167,11 +178,24 @@ function emptyPaneDropFeedback(dragged: EntryDragData) {
 	if (!type) {
 		return {
 			accepted: false,
-			message: dragged.group ? 'No widget can show the entries in this group' : `No widget can show ${dragged.name}`,
+			message: dragged.group ? (
+				'No widget can show the entries in this group'
+			) : (
+				<>
+					No widget can show <EntryName name={dragged.name} />
+				</>
+			),
 		};
 	}
 	if (!dragged.group) {
-		return { accepted: true, message: `Drop to show ${dragged.field ?? dragged.name} in ${type.name}` };
+		return {
+			accepted: true,
+			message: (
+				<>
+					Drop to show <EntryName name={dragged.field ?? dragged.name} /> in {type.name}
+				</>
+			),
+		};
 	}
 	const count = droppedGroupNames(type, dragged.group).length;
 	if (count > entryLimit(type.id)) {

@@ -24,6 +24,7 @@ import { useMobileLayout } from '@/lib/mobile-layout';
 
 export type MenuAction = {
 	label: string;
+	displayLabel?: ReactNode;
 	/** Identifies the item when labels can repeat, ex. folders with the same name */
 	id?: string;
 	shortcut?: HotkeyChord;
@@ -39,6 +40,7 @@ export type MenuAction = {
 /** Toggling it keeps the menu open, unless it's one of several choices that `closeOnClick` */
 export type MenuCheckbox = {
 	label: string;
+	displayLabel?: ReactNode;
 	checked: boolean;
 	closeOnClick?: boolean;
 	onCheckedChange: (checked: boolean) => void;
@@ -151,7 +153,7 @@ function MenuItems({ items, elements }: { items: readonly MenuEntry[]; elements:
 			return (
 				<DropdownMenuCheckboxItem
 					key={item.label}
-					label={item.label}
+					label={item.displayLabel ?? item.label}
 					value={item.checked}
 					hasCloseOnSelect={item.closeOnClick ?? false}
 					onChange={item.onCheckedChange}
@@ -175,7 +177,7 @@ function MenuItems({ items, elements }: { items: readonly MenuEntry[]; elements:
 								}
 							}
 				}
-				label={item.label}
+				label={item.displayLabel ?? item.label}
 				aria-keyshortcuts={item.accessKey}
 				description={item.description}
 				isDisabled={item.disabled ?? false}

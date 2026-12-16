@@ -4,7 +4,6 @@ import { Vector3 } from 'three';
 import type { MenuEntry } from '@/components/app-context-menu';
 import { getEntry } from '@/data/data-store';
 import type { Value } from '@/data/samples';
-import { bindingLabel } from '@doglog/dashboards/widgets/bindings';
 import { driverEye, robotPosition } from '@/three/field-poses';
 import { getCursorTime } from '@/timeline/timeline';
 import type { Scene3dHandle } from '@/three/scene';
@@ -111,8 +110,16 @@ export function useRobotFollow(
 		/** What the legend shows the camera follows, see `fieldLegendItems()` */
 		legend: { id: followed.id, key: from ? driverStationKey(from) : 'robot' },
 		following: from ? ('driver-station' as const) : ('robot' as const),
-		/** Names what the camera follows, for the widget to show */
-		label: `Following ${bindingLabel(followed)}${from ? ` from ${driverStationLabel(from)}` : ''}`,
+		followed: {
+			name: followed.name,
+			names: bindings.flatMap((binding) => (isRobotBinding(binding) ? [binding.name] : [])),
+			details: [
+				followed.roleLabel === undefined ? undefined : `(${followed.roleLabel})`,
+				from && `from ${driverStationLabel(from)}`,
+			]
+				.filter(Boolean)
+				.join(' '),
+		},
 		stopFollowing,
 		followMenuItems,
 	};
