@@ -27,7 +27,9 @@ export function recentLogLabels(paths: readonly string[]): string[] {
 export function addRecentLog(path: string): void {
 	recentLogsStore.set((paths) => [path, ...paths.filter((other) => other !== path)].slice(0, maxRecentLogs));
 	// Also lists it in the Dock icon's menu on macOS and the jump list on Windows
-	void invoke('note_recent_log', { path });
+	if (STUDIO_DESKTOP) {
+		void invoke('note_recent_log', { path });
+	}
 }
 
 export function removeRecentLog(path: string): void {
