@@ -1,11 +1,14 @@
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
-import { colorVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { type ReactNode, useRef } from 'react';
 
 import { legendButton } from './legend-button.stylex';
 
 const styles = stylex.create({
+	// Keep the gap inside the shrinking label so an icon-only trigger stays centered.
+	button: { gap: 0 },
+	text: { marginInlineEnd: spacingVars['--spacing-0-5'] },
 	active: {
 		color: colorVars['--color-text-primary'],
 	},
@@ -21,6 +24,7 @@ const styles = stylex.create({
 export function LegendMenu({
 	label,
 	trigger,
+	hasChevron = true,
 	isActive = false,
 	isDisabled = false,
 	isShrinkable = false,
@@ -30,10 +34,11 @@ export function LegendMenu({
 	/** The trigger's accessible name */
 	label: string;
 	trigger: ReactNode;
+	hasChevron?: boolean;
 	/** Shows the trigger in the primary text color, ex. while following */
 	isActive?: boolean;
 	isDisabled?: boolean;
-	/** Lets the trigger shrink in a narrow legend, its `trigger` truncates its own text */
+	/** Lets the trigger shrink in a narrow legend */
 	isShrinkable?: boolean;
 	onOpenChange?: (open: boolean) => void;
 	children: ReactNode;
@@ -54,15 +59,15 @@ export function LegendMenu({
 					});
 				}
 			}}
-			hasChevron={false}
+			hasChevron={hasChevron}
 			button={{
 				ref: button,
 				label,
 				variant: 'ghost',
 				size: 'sm',
 				isDisabled,
-				xstyle: [legendButton.inline, isActive && styles.active, isShrinkable && styles.shrinkable],
-				children: <span {...stylex.props(legendButton.content)}>{trigger}</span>,
+				xstyle: [legendButton.inline, styles.button, isActive && styles.active, isShrinkable && styles.shrinkable],
+				children: hasChevron ? <span {...stylex.props(styles.text)}>{trigger}</span> : trigger,
 			}}
 		>
 			{children}

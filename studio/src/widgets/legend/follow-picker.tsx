@@ -38,6 +38,7 @@ export function FollowPicker({ binding, follow }: { binding: WidgetBinding; foll
 	return (
 		<Tooltip content={following ? 'Following with the camera' : 'Follow with the camera'}>
 			<LegendMenu
+				hasChevron={false}
 				label={`Follow ${binding.name}`}
 				isActive={following}
 				isDisabled={binding.hidden}

@@ -1,6 +1,4 @@
 // The simulator controls card's controls, below its main action, see `SimulatorControlsCard`
-import { iconStyles } from '../components/icon.stylex';
-import { Icon } from '@astryxdesign/core/Icon';
 import { Button } from '@astryxdesign/core/Button';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { Selector } from '@astryxdesign/core/Selector';
@@ -11,7 +9,6 @@ import { AnimatePresence, domAnimation, LazyMotion } from 'motion/react';
 import { SectionRow } from '@/entries/section-body';
 import { modeFields, selectModeField } from '@/simulator/mode-fields';
 import { stringChoosers } from '@/data/string-choosers';
-import ChevronDownIcon from 'lucide-react/icons/chevron-down';
 import KeyboardIcon from 'lucide-react/icons/keyboard';
 import { Switch } from '@astryxdesign/core/Switch';
 import { keyboardDriving, setKeyboardDriving } from '@/simulator/controllers';
@@ -80,20 +77,15 @@ function ControllerChip({
 	return (
 		<DropdownMenu
 			menuWidth={200}
-			renderTrigger={(trigger) => (
-				<Button
-					{...trigger}
-					size="sm"
-					variant="secondary"
-					endContent={<Icon icon={ChevronDownIcon} size="sm" xstyle={iconStyles.inline} />}
-					label={
-						controller.type === 'keyboard'
-							? `Port ${controller.port}`
-							: `${controller.port} ${pluggedIn ? name : `${name} (Disconnected)`}`
-					}
-					tooltip={pluggedIn ? `${name} on port ${controller.port}` : `${name} isn't plugged in`}
-				/>
-			)}
+			button={{
+				size: 'sm',
+				variant: 'secondary',
+				label:
+					controller.type === 'keyboard'
+						? `Port ${controller.port}`
+						: `${controller.port} ${pluggedIn ? name : `${name} (Disconnected)`}`,
+				tooltip: pluggedIn ? `${name} on port ${controller.port}` : `${name} isn't plugged in`,
+			}}
 		>
 			<MenuEntries items={controllerMenu(controller, controllers)} />
 		</DropdownMenu>
