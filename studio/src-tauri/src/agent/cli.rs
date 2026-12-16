@@ -4,6 +4,7 @@ use super::{API, block_on, bridge};
 use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgAction, ArgMatches, value_parser};
 use serde_json::{Map, Value};
+use std::io::{self, Write};
 use std::process::ExitCode;
 
 /// A subcommand for each resource, with one for each of its actions
@@ -55,24 +56,37 @@ pub fn run(resource: &str, matches: &ArgMatches) -> ExitCode {
         })
     });
     match result {
-        Ok(reply) => {
-            if matches.get_flag("json-output") {
-                if let Some(result) = reply.result {
-                    println!("{}", serde_json::to_string_pretty(&result).expect("results serialize"));
-                }
-            } else {
-                println!("{}", reply.summary);
-                if let Some(result) = reply.result {
-                    println!("{}", text(&result).join("\n"));
-                }
+        Ok(reply) => match write_reply(io::stdout().lock(), reply, matches.get_flag("json-output")) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) if error.kind() == io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+            Err(error) => {
+                let _ = writeln!(io::stderr(), "{error}");
+                ExitCode::FAILURE
             }
-            ExitCode::SUCCESS
-        }
+        },
         Err(message) => {
-            eprintln!("{message}");
+            let _ = writeln!(io::stderr(), "{message}");
             ExitCode::FAILURE
         }
     }
+}
+
+fn write_reply(mut output: impl Write, reply: super::Reply, json: bool) -> io::Result<()> {
+    if !json {
+        writeln!(output, "{}", reply.summary)?;
+    }
+    if let Some(result) = reply.result {
+        if json {
+            writeln!(
+                output,
+                "{}",
+                serde_json::to_string_pretty(&result).expect("results serialize")
+            )?;
+        } else {
+            writeln!(output, "{}", text(&result).join("\n"))?;
+        }
+    }
+    Ok(())
 }
 
 fn properties(command: &super::Command) -> impl Iterator<Item = (&String, &Value)> {
