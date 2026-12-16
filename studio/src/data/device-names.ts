@@ -180,7 +180,8 @@ function start(): void {
 		}
 	});
 	void loadRobotDevices();
-	void import('@/three/robot-projects').then(({ watchRobotProjects }) => watchRobotProjects());
+	// A failed preload resolves without a module while web-entry reloads the page.
+	void import('@/three/robot-projects').then((projects) => projects?.watchRobotProjects());
 }
 
 /** Rename the devices in a log's HOOT files that just loaded, see `renameDevices()` */
