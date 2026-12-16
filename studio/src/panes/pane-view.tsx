@@ -39,6 +39,7 @@ import { canCapture, copyImage } from '@/desktop/capture';
 import { useVideoExport } from '@/desktop/video-export';
 import { dragRegion } from '@/desktop/title-bar';
 import { focusEditingPane, startEditing, useEditingPane } from '@/entries/editing';
+import { canEditDashboards } from '@/embed/options';
 import { getEntry } from '@/data/data-store';
 import {
 	bindingLabel,
@@ -200,16 +201,17 @@ export function PaneView({
 		const capture: MenuEntry[] = captureTarget
 			? [{ label: 'Copy image', onSelect: () => void copyImage(captureTarget) }]
 			: [];
-		// Leaves out the commands that would edit the dashboard, see the dashboards spec
 		if (locked) {
-			return [
+			const items: MenuEntry[] = [
 				...layoutMenuItems(allowed, split, { zoomed, canZoom: dashboardLayout.kind === 'split', onZoom: zoom }),
 				...actions,
 				...contextual,
 				...capture,
-				'separator',
-				{ label: 'Unlock dashboard', onSelect: () => lockDashboards([dashboardId], false) },
 			];
+			if (canEditDashboards()) {
+				items.push('separator', { label: 'Unlock dashboard', onSelect: () => lockDashboards([dashboardId], false) });
+			}
+			return items;
 		}
 		return [
 			...layoutMenuItems(allowed, split, { zoomed, canZoom: dashboardLayout.kind === 'split', onZoom: zoom }),

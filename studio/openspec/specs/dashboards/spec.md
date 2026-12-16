@@ -1090,7 +1090,7 @@ A pane's header buttons, like Edit entries, split, and close, SHALL only be show
 
 ### Requirement: Pane context menu
 
-Right-clicking or long-pressing a pane SHALL open a context menu with Split right, Split down, Zoom pane (Restore pane while zoomed), Change widget (Add widget in an empty pane), Edit entries, and Close, plus actions supplied by its widget. On a locked dashboard, it MUST offer Unlock dashboard in place of the commands that edit it (see Editing controls on locked dashboards). The phone layout MUST leave out Zoom pane. The pane header MUST NOT have a button that opens this menu.
+Right-clicking or long-pressing a pane SHALL open a context menu with Split right, Split down, Zoom pane (Restore pane while zoomed), Change widget (Add widget in an empty pane), Edit entries, and Close, plus actions supplied by its widget. On a locked dashboard, it MUST omit editing commands and offer Unlock dashboard only where editing is allowed. The phone layout MUST leave out Zoom pane. The pane header MUST NOT have a button that opens this menu.
 
 #### Scenario: Split from the context menu
 
