@@ -232,7 +232,7 @@ export function ComputedEditor({ dashboardId, edit }: { dashboardId: string; edi
 										onCancel={closeComputedEditor}
 										autoFocus
 										viewRef={view}
-										context={{ entries: () => entries, time: getCursorTime }}
+										context={{ data: () => data, entries: () => entries, time: getCursorTime }}
 										hinted={{
 											data,
 											entries,

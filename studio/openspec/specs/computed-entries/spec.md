@@ -323,6 +323,21 @@ The formula field SHALL highlight the formula and complete entry names and funct
 - **WHEN** the user types `Arm.Position + Gyro.Yaw` and the units don't combine
 - **THEN** the formula is underlined with why, and Save is disabled
 
+### Requirement: Contextual formula suggestions
+
+The field SHALL complete units by symbol or name inside unit brackets, ranking compatible output units first. Hovering a written or inferred unit MUST show its normalized symbol, expanded name, measure and conversion to base units when different. Earlier definitions MUST be suggested with their unit or type and show their expression and available cursor value on hover. Inside a function call the field SHALL highlight the current parameter in its signature.
+
+#### Scenario: Choosing an output unit
+
+- **GIVEN** `Drive.Speed = derivative(Drive.Position)` where position is in meters
+- **WHEN** the user opens unit brackets after `Drive.Speed`
+- **THEN** speed units come first and hovering `ft/s` shows that one foot per second is 0.3048 meters per second
+
+#### Scenario: Nested calls
+
+- **WHEN** the cursor is just before `1` in `clamp(max(x, y), 0, 1)`
+- **THEN** the signature highlights `high` in `clamp`
+
 ### Requirement: Formula preview
 
 The editor SHALL show hints in the formula: at the end of each definition's line and of the result's line, its value at the cursor with its unit, the result's set apart; and after each entry without a written unit, the unit it has. It SHALL also graph the result with the entries the formula uses beside the formula. The graph MUST update as the user types, and show the entries the formula uses while it has a problem.

@@ -108,7 +108,7 @@ const theme = EditorView.theme({
 		pointerEvents: 'none',
 	},
 	// Written like a unit in the formula, ex. `[m/s]`
-	'.cm-formula-hint-unit': { marginInlineStart: '0.5ch', opacity: 0.7 },
+	'.cm-formula-hint-unit': { marginInlineStart: '0.5ch', opacity: 0.7, pointerEvents: 'auto' },
 	'.cm-formula-hint-step, .cm-formula-hint-result': {
 		marginInlineStart: '2ch',
 		paddingInline: 'var(--spacing-1-5)',
@@ -148,6 +148,19 @@ const theme = EditorView.theme({
 	'.cm-formula-target-unit': { color: 'var(--color-text-secondary)' },
 	'.cm-formula-function': { color: 'var(--color-text-warning)' },
 	'.cm-formula-parameter': { color: 'var(--color-text-primary)', fontWeight: 'normal' },
+	'&:not(.cm-focused) .cm-formula-signature': { display: 'none' },
+	'.cm-formula-active': {
+		paddingInline: 'var(--spacing-1)',
+		backgroundColor: 'var(--color-accent)',
+		color: 'var(--color-on-accent)',
+		borderRadius: 'var(--radius-element)',
+	},
+	'.cm-formula-signature': {
+		pointerEvents: 'none',
+		padding: 'var(--spacing-1-5)',
+		maxWidth: 'min(30rem, 85vw)',
+		fontSize: 'var(--text-supporting-size)',
+	},
 	'.cm-formula-type': { color: 'var(--color-text-info)', fontWeight: 'normal' },
 	'.cm-formula-details-title > span:not([class])': { color: 'var(--color-text-secondary)', fontWeight: 'normal' },
 	'.cm-formula-details dl': {
@@ -204,12 +217,13 @@ export function FormulaInput({
 	const change = useEffectEvent(onChange);
 	const save = useEffectEvent(onSave);
 	const cancel = useEffectEvent(onCancel);
+	const data = useEffectEvent(() => context.data());
 	const entries = useEffectEvent(() => context.entries());
 	const time = useEffectEvent(() => context.time());
 
 	// Made once, `value` is only its starting text
 	const create = useEffectEvent((parent: HTMLElement) => {
-		const latest: FormulaContext = { entries, time };
+		const latest: FormulaContext = { data, entries, time };
 		const view = new EditorView({
 			parent,
 			state: EditorState.create({
