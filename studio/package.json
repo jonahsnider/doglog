@@ -123,7 +123,7 @@
 		"usehooks-ts": "3.1.1",
 		"wpilib-protobuf": "1.0.1",
 		"wpilib-struct": "1.1.1",
-		"wpilog-parser": "4.7.0",
+		"wpilog-parser": "4.8.0",
 		"xz-decompress": "0.2.3",
 		"zod": "4.6.7"
 	},
