@@ -65,7 +65,7 @@ export function transformOf(matrix: Matrix4): Transform {
  * their centers, so mechanisms that stick out past the frame don't move it
  */
 export function drivebaseCenter(boxes: readonly Box3[]): { x: number; y: number; floor: number } | undefined {
-	const floor = Math.min(...boxes.map(({ min }) => min.z));
+	const floor = boxes.reduce((lowest, box) => Math.min(lowest, box.min.z), Infinity);
 	const centers = boxes.filter(({ min }) => min.z <= floor + floorTolerance).map((box) => box.getCenter(new Vector3()));
 	if (centers.length === 0) {
 		return undefined;

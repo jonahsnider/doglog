@@ -37,3 +37,10 @@ test('centers on the wheels, not an intake that sticks out past the frame', () =
 	const intake = box([0.3, -0.3, 0.05], [0.7, 0.3, 0.3]);
 	expect(drivebaseCenter([...wheels, intake])).toEqual({ x: 0, y: 0, floor: 0 });
 });
+
+test('finds the floor of a model with more meshes than a function call can accept', () => {
+	const raised = box([0, 0, 1], [1, 1, 2]);
+	const boxes = Array.from({ length: 200_000 }, () => raised);
+	boxes.push(box([1, 2, 0], [3, 4, 1]));
+	expect(drivebaseCenter(boxes)).toEqual({ x: 2, y: 3, floor: 0 });
+});
