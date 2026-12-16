@@ -124,7 +124,7 @@ jobs:
           # Installed separately so the timeout can't interrupt dpkg partway through
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
       - name: Setup Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@v2.0.2
         with:
           toolchain: stable
           target: ${{ matrix.target }}
