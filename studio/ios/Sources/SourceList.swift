@@ -61,7 +61,7 @@ struct SourceList: View {
         .contextMenu { actions(source, solo: solo) }
         .swipeActions {
           if source.file != nil {
-            Button("Close", systemImage: "xmark") { renderer.sourceAction(.close, source) }.tint(.gray)
+            Button("Close log", systemImage: "xmark") { renderer.sourceAction(.close, source) }.tint(.gray)
           }
         }
       }
@@ -121,7 +121,7 @@ struct SourceList: View {
         Divider()
       }
       if source.status == "disconnected" {
-        Button("Reconnect", systemImage: "arrow.clockwise") { renderer.sourceAction(.reconnect, source) }
+        Button("Reconnect to robot", systemImage: "arrow.clockwise") { renderer.sourceAction(.reconnect, source) }
       } else {
         Button(source.status == "connecting" ? "Cancel connection" : "Disconnect", systemImage: "stop.circle") {
           renderer.sourceAction(.disconnect, source)

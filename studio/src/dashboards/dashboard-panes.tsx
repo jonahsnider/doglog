@@ -14,7 +14,8 @@ import { useMobileLayout } from '@/lib/mobile-layout';
 import { PaneNodeView } from '@/panes/docked-panes';
 import { panes } from '@doglog/dashboards/panes/layout';
 import { usePaneHosts } from '@/panes/pane-hosts';
-import { PanePortal } from '@/panes/pane-slot';
+import { paneRects } from '@/panes/pane-highlights';
+import { PanePortal, PaneSlot } from '@/panes/pane-slot';
 import { minPaneSizeIn } from '@/panes/pane-size';
 import { createSwipes, PaneSwipeContext } from '@/panes/pane-swipe';
 import { PhonePanes } from '@/panes/phone-panes';
@@ -24,6 +25,15 @@ import { useZoomAnimation } from '@/panes/zoom-animation';
 const instantWidgets = 4;
 
 const styles = stylex.create({
+	native: { position: 'relative', height: '100%' },
+	panel: (x: number, y: number, width: number, height: number) => ({
+		position: 'absolute',
+		left: `${x * 100}%`,
+		top: `${y * 100}%`,
+		width: `${width * 100}%`,
+		height: `${height * 100}%`,
+		padding: 3,
+	}),
 	panes: { height: '100%' },
 });
 
@@ -31,7 +41,10 @@ const styles = stylex.create({
 export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashboard; parked?: boolean }) {
 	const { layout } = dashboard;
 	const focusedPaneId = getFocusedPane(dashboard).id;
-	const mobile = useMobileLayout();
+	const phone = useMobileLayout();
+	// SwiftUI places its native editors over the same rectangles, even with a sidebar narrowing the web view.
+	const nativeSplit = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1' && layout.kind === 'split';
+	const mobile = phone && !nativeSplit;
 	// The phone layout shows one pane at a time, so it ignores the zoom while keeping it for the docked layout
 	const zoomedPaneId = mobile ? undefined : getZoomedPane(dashboard)?.id;
 	const container = useRef<HTMLDivElement>(null);
@@ -89,7 +102,15 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 			<DashboardLayoutContext value={layout}>
 				<DashboardLockedContext value={dashboard.locked === true}>
 					<WidgetBodiesShownContext value={bodiesShown}>
-						{mobile ? (
+						{nativeSplit ? (
+							<div {...stylex.props(styles.native)}>
+								{paneRects(layout).map(({ paneId, x, y, width, height }) => (
+									<div key={paneId} {...stylex.props(styles.panel(x, y, width, height))}>
+										<PaneSlot hosts={hosts} paneId={paneId} />
+									</div>
+								))}
+							</div>
+						) : mobile ? (
 							<PhonePanes
 								dashboardId={dashboard.id}
 								layout={layout}
@@ -111,23 +132,25 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 							/>
 						)}
 						<PaneSwipeContext value={mobile ? swipes.emit : undefined}>
-							{shown.map((pane) => (
-								<PanePortal key={pane.id} hosts={hosts} paneId={pane.id}>
-									{/* Panes hidden by the zoomed pane stop following the cursor and playing videos until they're shown */}
-									<Activity mode={hiddenBy !== undefined && pane.id !== hiddenBy ? 'hidden' : 'visible'}>
-										<PaneView
-											dashboardId={dashboard.id}
-											dashboardLayout={layout}
-											focusedPaneId={focusedPaneId}
-											zoomedPaneId={zoomedPaneId}
-											zoomFillingPaneId={zoom?.paneId}
-											pane={pane}
-											// Closing the only pane does nothing unless there's a widget to remove
-											closable={layout.kind === 'split' || pane.widget !== undefined}
-										/>
-									</Activity>
-								</PanePortal>
-							))}
+							{shown
+								.filter((pane) => !nativeSplit || (pane.widget !== undefined && pane.widget.type !== 'notepad'))
+								.map((pane) => (
+									<PanePortal key={pane.id} hosts={hosts} paneId={pane.id}>
+										{/* Panes hidden by the zoomed pane stop following the cursor and playing videos until they're shown */}
+										<Activity mode={hiddenBy !== undefined && pane.id !== hiddenBy ? 'hidden' : 'visible'}>
+											<PaneView
+												dashboardId={dashboard.id}
+												dashboardLayout={layout}
+												focusedPaneId={focusedPaneId}
+												zoomedPaneId={zoomedPaneId}
+												zoomFillingPaneId={zoom?.paneId}
+												pane={pane}
+												// Closing the only pane does nothing unless there's a widget to remove
+												closable={layout.kind === 'split' || pane.widget !== undefined}
+											/>
+										</Activity>
+									</PanePortal>
+								))}
 						</PaneSwipeContext>
 					</WidgetBodiesShownContext>
 				</DashboardLockedContext>

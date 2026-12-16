@@ -45,6 +45,7 @@ export function dashboardRows(team?: string) {
 			undo: loaded.canTravel('undo'),
 			redo: loaded.canTravel('redo'),
 			focus: dashboard.focusedPaneId,
+			layout: dashboard.layout.kind === 'split' ? JSON.stringify(dashboard.layout) : undefined,
 			rects: paneRects(dashboard.layout),
 			notes: getDashboardNotes(loaded.doc).toString(),
 			computed: [...getComputedEntries(row.id)].map(([name, value]) => ({

@@ -7,7 +7,7 @@ import { cloudRunsStore } from '@/storage/cloud-runs';
 
 vi.stubEnv('VITE_CONVEX_URL', 'https://example.invalid');
 vi.stubGlobal('location', new URL('studio://localhost/embed/index.html?cloud'));
-const { startCloudBridge, runDays } = await import('./ios-cloud');
+const { startCloudBridge, runDays, linkedLogs } = await import('./ios-cloud');
 
 test('cached logs stay private until a signed-in account has a verified team', async ({ onTestFinished }) => {
 	onTestFinished(() => {
@@ -81,4 +81,22 @@ test('team logs group companion files by run and keep undated runs separate', ()
 		{ duration: 65 },
 	]);
 	expect(days.find((item) => item.date === 'No date')).toMatchObject({ date: 'No date', runs: [{ time: null }] });
+});
+
+test('run links open robot logs, file links open only their target and folders respect path boundaries', () => {
+	const runId = id<'runs'>('12345678901234567890');
+	const data = {
+		teamId: 'team',
+		runs: [{ id: runId }],
+		files: [
+			{ id: id<'runFiles'>('a'), runId, kind: 'log', path: 'Q1/robot.wpilog' },
+			{ id: id<'runFiles'>('b'), runId, kind: 'log', path: 'Q1/motor 1.hoot' },
+			{ id: id<'runFiles'>('c'), runId, kind: 'log', path: 'Q1/missing.wpilog', missing: true },
+			{ id: id<'runFiles'>('d'), runId: id<'runs'>('other'), kind: 'log', path: 'Q10/robot.wpilog' },
+		],
+	} satisfies Parameters<typeof linkedLogs>[0];
+	expect(linkedLogs(data, `/runs/${runId}/CAPH-Q1`)).toEqual({ ids: ['a'] });
+	expect(linkedLogs(data, '/logs/Q1/motor%201.hoot')).toEqual({ ids: ['b'] });
+	expect(linkedLogs(data, '/logs/Q1')).toEqual({ ids: ['a', 'b'], folder: 'Q1' });
+	expect(linkedLogs(data, '/logs/Q1/missing.wpilog')).toEqual({ ids: [] });
 });

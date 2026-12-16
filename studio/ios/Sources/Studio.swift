@@ -25,21 +25,22 @@ private struct StudioWindow: View {
   private var preferences = Preferences()
   @State private var connecting = false
   @State private var importing = false
-  @State private var sharedLink: String?
+  @State private var link: StudioLink?
+  @State private var folder: Cloud.LinkedLogs?
+  @State private var enteringURL = false
+  @State private var logURL = ""
   @State private var pending: [URL] = []
   @State private var error: String?
 
   var body: some View {
     TabView(selection: $page) {
       Tab("Dashboards", systemImage: "rectangle.grid.2x2", value: .dashboards) {
-        NavigationStack(path: $dashboardPath) {
-          Dashboards(renderer: renderer, path: $dashboardPath) {
-            welcome
-          } sourceActions: {
-            Button("Open log", systemImage: "folder") { importing = true }
-            Button("Connect to robot", systemImage: "antenna.radiowaves.left.and.right") { connecting = true }
-            Button("Try sample log", systemImage: "flag.checkered") { show(demo) }
-          }
+        Dashboards(renderer: renderer, path: $dashboardPath) {
+          welcome
+        } sourceActions: {
+          Button("Open log", systemImage: "folder") { importing = true }
+          Button("Connect to robot", systemImage: "antenna.radiowaves.left.and.right") { connecting = true }
+          Button("Try sample log", systemImage: "flag.checkered") { show(demo) }
         }
       }
       Tab("Logs", systemImage: "folder", value: .logs) { logs }
@@ -47,7 +48,9 @@ private struct StudioWindow: View {
         NavigationStack { PreferencesView() }
       }
     }
+    .modifier(DownloadMonitor(renderer: renderer, cloud: cloud))
     .environment(cloud)
+    .modifier(UploadQueue(cloud: cloud, downloads: renderer.downloads))
     .environment(renderer)
     .environment(renderer.values)
     .onChange(of: cloud.dashboardError) { _, message in
@@ -75,27 +78,38 @@ private struct StudioWindow: View {
     }
     .onOpenURL(perform: open)
     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-      guard let url = activity.webpageURL, url.scheme == "https", url.host == "doglog.studio" else { return }
-      if let id = DashboardRow.linkID(url) {
-        sharedLink = id
-        page = .dashboards
-      } else {
-        // Other site links still belong in the browser.
-        UIApplication.shared.open(url)
+      if let url = activity.webpageURL { open(url) }
+    }
+    .task(id: link) {
+      guard let link else { return }
+      defer { if !Task.isCancelled { self.link = nil } }
+      do { try await follow(link) } catch {
+        guard !Task.isCancelled else { return }
+        switch link {
+        case .team: self.error = "Log unavailable. Check your team account and storage in Settings."
+        case .dashboard: self.error = "Dashboard unavailable. Check your team account in Settings."
+        case .remote:
+          self.error = "Couldn’t download the log. Check the link points directly to a WPILOG, WPILOGXZ, or HOOT file."
+        case .unsupported: self.error = "This link is invalid or unsupported."
+        }
       }
     }
-    .task(id: sharedLink) {
-      guard let id = sharedLink else { return }
-      defer { if !Task.isCancelled { sharedLink = nil } }
-      for _ in 0..<150 {
-        guard !Task.isCancelled else { return }
-        if let state = cloud.state, DashboardRow.canOpen(id, in: state.dashboards, scope: state.shareScope) {
-          dashboardPath = [id]
-          return
+    .sheet(item: $folder) { selection in
+      NavigationStack {
+        List(selection.logs(in: cloud.state)) { log in
+          Button(log.name) {
+            folder = nil
+            Task {
+              do {
+                show(try await cloud.download(log))
+                refresh()
+              } catch { self.error = "Couldn’t download the log." }
+            }
+          }
         }
-        try? await Task.sleep(for: .milliseconds(100))
+        .navigationTitle(selection.folder?.split(separator: "/").last.map(String.init) ?? "Team logs")
+        .toolbar { Button("Done") { folder = nil } }
       }
-      if !Task.isCancelled { error = "Dashboard unavailable. Check your team account in Settings." }
     }
     .onChange(of: renderer.recordingError) { _, message in
       if let message { error = "Live recording stopped. \(message)" }
@@ -126,7 +140,9 @@ private struct StudioWindow: View {
             .clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityHidden(true)
         }
         Text("DogLog Studio").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-          .padding(.bottom, 16)
+        Text("Review a match log or connect to a robot for live data.")
+          .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+          .padding(.bottom, 8)
         Button {
           importing = true
         } label: {
@@ -166,19 +182,35 @@ private struct StudioWindow: View {
               }
             }
           } else {
-            Button("Connect…", systemImage: "antenna.radiowaves.left.and.right") { connecting = true }
+            Button("Connect to robot…", systemImage: "antenna.radiowaves.left.and.right") { connecting = true }
           }
-          if !pending.isEmpty {
+          if !pending.isEmpty || link != nil {
             HStack {
               ProgressView()
-              Text("Importing log…")
+              Text(link == nil ? "Importing log…" : "Opening link…")
             }
           } else {
             Button("Open log…", systemImage: "folder.badge.plus") { importing = true }
+            Button("Open from URL…", systemImage: "link") {
+              logURL = ""
+              enteringURL = true
+            }
+            .alert("Open log from URL", isPresented: $enteringURL) {
+              TextField("Log URL", text: $logURL)
+                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+              Button("Cancel", role: .cancel) {}
+              Button("Open") {
+                if let url = StudioLink.logURL(logURL) { link = .remote(url) }
+              }.disabled(StudioLink.logURL(logURL) == nil)
+            } message: {
+              Text("Enter the URL of a .wpilog, .wpilogxz, or .hoot file.")
+            }
           }
         } footer: {
           if files.isEmpty { Text("Choose a WPILOG, WPILOGXZ, or HOOT file to keep a copy on this device.") }
         }
+        DownloadSection(downloads: renderer.downloads, open: show)
+        TeamUploads()
         if cloud.state?.team != nil {
           Section {
             NavigationLink {
@@ -259,7 +291,56 @@ private struct StudioWindow: View {
     page = .dashboards
   }
 
+  private func follow(_ link: StudioLink) async throws {
+    switch link {
+    case .unsupported: throw URLError(.unsupportedURL)
+    case .remote(let url):
+      let file = try await LogFile.download(url)
+      try Task.checkCancellation()
+      refresh()
+      show(file)
+    case .dashboard(let id):
+      for _ in 0..<150 {
+        if let state = cloud.state, DashboardRow.canOpen(id, in: state.dashboards, scope: state.shareScope) {
+          dashboardPath = [id]
+          page = .dashboards
+          return
+        }
+        try await Task.sleep(for: .milliseconds(100))
+      }
+      throw URLError(.timedOut)
+    case .team(let path):
+      for _ in 0..<150 where cloud.state?.storageReady != true {
+        try await Task.sleep(for: .milliseconds(100))
+      }
+      let target = try await cloud.linked(path)
+      try Task.checkCancellation()
+      let logs = target.logs(in: cloud.state)
+      guard !logs.isEmpty else { throw URLError(.resourceUnavailable) }
+      if target.folder != nil {
+        folder = target
+        return
+      }
+      for log in logs {
+        let file = try await cloud.download(log)
+        try Task.checkCancellation()
+        refresh()
+        show(file)
+      }
+    }
+  }
+
   private func open(_ source: URL) {
+    if !source.isFileURL {
+      if let target = StudioLink(source) {
+        folder = nil
+        page = .logs
+        link = target
+      } else if source.scheme == "https", source.host == "doglog.studio" {
+        UIApplication.shared.open(source)
+      }
+      return
+    }
     guard LogFile.supports(source) else {
       error = "Choose a WPILOG, WPILOGXZ, or HOOT file."
       return
@@ -365,33 +446,26 @@ private struct ConnectSheet: View {
   let teamNumber: Int?
   let connect: (String) -> Void
 
-  private var address: String? {
-    let text = target.trimmingCharacters(in: .whitespacesAndNewlines)
-    if text.wholeMatch(of: /[0-9]{1,5}/) != nil, let number = Int(text), number > 0 {
-      guard number / 100 <= 255 else { return nil }
-      return "10.\(number / 100).\(number % 100).2"
-    }
-    return IPv4Address(text) == nil ? nil : text
-  }
+  private var address: String? { RobotDownloads.address(target) }
 
   var body: some View {
     NavigationStack {
       Form {
         Section {
-          TextField("Team number or IP address", text: $target)
+          TextField("Robot connection", text: $target, prompt: Text("581 or 10.5.81.2"))
             .keyboardType(.decimalPad)
             .focused($focused)
         } footer: {
           if let address {
-            Text("Connect to \(address) on this network.")
+            Text("Connect uses \(address)")
           } else if !target.isEmpty {
-            Text("Enter a team number or IPv4 address.")
+            Text("Enter a team number or an IP address")
           } else {
-            Text("Join the same network as the robot.")
+            Text("Team number or IP address of the robot")
           }
         }
       }
-      .navigationTitle("NetworkTables")
+      .navigationTitle("Connect to robot")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

@@ -1,6 +1,9 @@
 // oxlint-disable max-lines, max-classes-per-file -- S3 and SFTP implement the same storage interface side by side
 // Reads and writes the team's storage, see the log-storage spec. Paths are relative to the connection's root folder and
 // separated by `/`.
+import { storageFetch, storageRequest } from '@/embed/ios-storage';
+import { decode } from '@/embed/ios-socket';
+import { iosCloud } from '@/embed/mode';
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { createStore, del, get, set } from 'idb-keyval';
 import { type S3Connection, type SftpConnection, type StorageConnection, joinPath } from '@/storage/connection';
@@ -36,7 +39,7 @@ export interface StorageClient {
 	) => Promise<boolean>;
 }
 
-/** A file to upload, from the desktop app's file system or one the user chose in the web app */
+/** A file to upload, from a native file system or a browser file picker */
 export interface UploadSource {
 	/** Identifies the upload so it can continue, ex. the local path and size */
 	id: string;
@@ -48,6 +51,13 @@ export interface UploadSource {
 async function readSource(source: UploadSource, start: number, end: number): Promise<Uint8Array<ArrayBuffer>> {
 	if (source.file) {
 		return new Uint8Array(await source.file.slice(start, end).arrayBuffer());
+	}
+	if (iosCloud) {
+		return new Uint8Array(
+			decode(
+				await storageRequest<string>('range', { localPath: source.localPath, offset: start, length: end - start }),
+			),
+		);
 	}
 	if (!STUDIO_NATIVE) {
 		throw new StorageError('Choose the file again to upload it.');
@@ -107,11 +117,14 @@ async function connectS3(connection: S3Connection, endpoint: string) {
 		requestChecksumCalculation: 'WHEN_REQUIRED',
 		responseChecksumValidation: 'WHEN_REQUIRED',
 		requestHandler: new sdk.FetchHttpHandler(
-			STUDIO_NATIVE
+			STUDIO_NATIVE || iosCloud
 				? {
 						// Use the native HTTP client for local addresses and buckets without CORS rules.
 						customFetch: async (input, init) => {
 							const request = new Request(input, init);
+							if (!STUDIO_NATIVE) {
+								return storageFetch(request);
+							}
 							const { fetch } = await import('@tauri-apps/plugin-http');
 							return fetch(request, { signal: request.signal });
 						},
@@ -398,9 +411,9 @@ export const gcsCorsRuleJson = JSON.stringify([
 	},
 ]);
 
-/** The fields the desktop app's SFTP commands take, see `storage_sftp.rs` */
+/** Connection fields shared by the desktop and iOS SFTP commands */
 export function sftpArgs(connection: SftpConnection) {
-	const { host, port, username, password, privateKey, root } = connection;
+	const { host, port, username, password = null, privateKey = null, root } = connection;
 	return { host, port, username, password, privateKey, root };
 }
 
@@ -413,6 +426,9 @@ export class SftpStorage implements StorageClient {
 
 	async #call<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
 		try {
+			if (!STUDIO_NATIVE) {
+				return await storageRequest<T>(command.slice(5), { connection: sftpArgs(this.connection), ...args });
+			}
 			return await invoke<T>(command, { connection: sftpArgs(this.connection), ...args });
 		} catch (error) {
 			throw new StorageError(String(error));
@@ -425,12 +441,19 @@ export class SftpStorage implements StorageClient {
 	}
 
 	read(path: string): Promise<ArrayBuffer> {
+		if (!STUDIO_NATIVE) {
+			return this.#call<string>('sftp_download', { path }).then(decode);
+		}
 		return this.#call<ArrayBuffer>('sftp_read', { path });
 	}
 
 	async write(path: string, bytes: Uint8Array<ArrayBuffer>): Promise<void> {
 		requireAccess(this.connection, 'write');
 		try {
+			if (!STUDIO_NATIVE) {
+				await this.#call('sftp_write', { path, bytes: Array.from(bytes) });
+				return;
+			}
 			await invoke('sftp_write', bytes, {
 				headers: {
 					'doglog-connection': encodeURIComponent(JSON.stringify(sftpArgs(this.connection))),
@@ -452,7 +475,7 @@ export class SftpStorage implements StorageClient {
 		await this.#call('sftp_rename', { from, to });
 	}
 
-	/** Only uploads files with a path, since SFTP only works in the desktop app. Continues from `<path>.doglog-upload`. */
+	/** Uploads files from the sync folder. Continues from `<path>.doglog-upload`. */
 	async upload(
 		path: string,
 		source: UploadSource,
@@ -462,6 +485,15 @@ export class SftpStorage implements StorageClient {
 		requireAccess(this.connection, 'write');
 		if (signal.aborted) {
 			return false;
+		}
+		if (!STUDIO_NATIVE) {
+			await storageRequest(
+				'upload',
+				{ connection: sftpArgs(this.connection), localPath: source.localPath, path },
+				signal,
+			);
+			onProgress(source.size);
+			return !signal.aborted;
 		}
 		const uploadId = crypto.randomUUID();
 		const cancel = () => void invoke('sftp_cancel_upload', { uploadId });
@@ -485,7 +517,7 @@ export function createStorage(connection: StorageConnection): S3Storage | SftpSt
 	if (connection.kind === 's3') {
 		return new S3Storage(connection);
 	}
-	if (STUDIO_NATIVE) {
+	if (STUDIO_NATIVE || iosCloud) {
 		return new SftpStorage(connection);
 	}
 	throw new StorageError('SFTP needs the desktop app.');

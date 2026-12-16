@@ -2,7 +2,8 @@
 // oxlint-disable no-await-in-loop -- Uploads go one at a time, so each gets the whole connection
 // Uploads logs from the sync folder and files members add to the team's storage, see the log-sync spec's upload synced
 // logs and the log-storage spec's upload logs and videos. In the desktop app one window uploads and the others show what
-// it's doing, like sync. The web app uploads the files chosen in each tab while it stays open.
+// it's doing, like sync. On iOS the Cloud page owns the queue. Each browser tab uploads its own files.
+import { iosCloud } from '@/embed/mode';
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import { invoke } from '@tauri-apps/api/core';
@@ -88,7 +89,7 @@ const addedUploadsStore = createPersistedAtom(
 /** Files chosen in the web app, uploaded while the page stays open */
 const webUploadsStore = createAtom<{ file: File; path: string; video?: VideoInfo }[]>([]);
 
-const statusStore = createAtom<UploadStatus>({ type: 'no-storage' });
+export const statusStore = createAtom<UploadStatus>({ type: 'no-storage' });
 
 export function useUploadStatus(): UploadStatus {
 	return useSelector(statusStore);
@@ -196,7 +197,7 @@ function syncedLogUploads(folder: SyncFolder | undefined, planned: PlannedLogs, 
 	});
 	return Promise.all(
 		logs.map(async (log) => {
-			const localPath = await join(folder.path, log.dir, log.name);
+			const localPath = STUDIO_NATIVE ? await join(folder.path, log.dir, log.name) : joinPath(log.dir, log.name);
 			return {
 				id: `${localPath}:${log.size}`,
 				name: log.name,
@@ -273,7 +274,7 @@ async function addLog(upload: Upload, run: RunRef | undefined): Promise<void> {
 /** Upload what's waiting once, returns how long to wait before checking again */
 async function uploadOnce(): Promise<number> {
 	const team = teamStorageStore.get();
-	if (!team) {
+	if (!team || (iosCloud && !folderStore.get())) {
 		statusStore.set({ type: 'no-storage' });
 		return Number.POSITIVE_INFINITY;
 	}
@@ -298,7 +299,7 @@ async function uploadOnce(): Promise<number> {
 	}
 	const uploads = [
 		...addedUploads(),
-		...(STUDIO_NATIVE ? await syncedLogUploads(folderStore.get(), plannedStore.get(), listing) : []),
+		...(STUDIO_NATIVE || iosCloud ? await syncedLogUploads(folderStore.get(), plannedStore.get(), listing) : []),
 	];
 	if (!syncSettingsStore.get().uploadsEnabled) {
 		statusStore.set({ type: 'paused', waiting: uploads.length });
@@ -329,7 +330,7 @@ async function uploadOnce(): Promise<number> {
 		known,
 		uploads.filter((upload) => upload.log && !inCloud.has(upload.path)).map((upload) => upload.path),
 	);
-	if (teamStorageStore.get() !== team) {
+	if (teamStorageStore.get() !== team || (iosCloud && !folderStore.get())) {
 		return 0;
 	}
 	controller = new AbortController();
@@ -405,7 +406,12 @@ export async function runUploads(): Promise<void> {
 	});
 	addedUploadsStore.subscribe(() => wake());
 	webUploadsStore.subscribe(() => wake());
-	folderStore.subscribe(() => wake());
+	folderStore.subscribe((folder) => {
+		if (iosCloud && !folder) {
+			controller.abort();
+		}
+		wake();
+	});
 
 	if (!STUDIO_NATIVE) {
 		await uploadLoop();

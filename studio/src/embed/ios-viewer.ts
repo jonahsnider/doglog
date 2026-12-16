@@ -1,6 +1,6 @@
 import { hashKey } from '@tanstack/react-query';
 import { getDashboard, getDoc, docs, idsStore, subscribeDashboards } from '@/dashboards/dashboards';
-import { type Widget, createPane } from '@doglog/dashboards/panes/layout';
+import { type PaneNode, panes } from '@doglog/dashboards/panes/layout';
 import { type ComputedDefinition, writeComputed } from '@doglog/dashboards/dashboards/computed-doc';
 import { checkComputed } from '@/computed/check';
 import { getVisibleEntries, type Entry } from '@/data/data-store';
@@ -17,34 +17,35 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 			}
 		},
 		async show(
-			key: string,
-			widget: Widget,
+			layout: PaneNode,
 			locked: boolean,
 			computed: (ComputedDefinition & { name: string })[],
 			options: unknown,
-			saveWidget: (before: string, after: string) => void,
+			saveWidget: (key: string, before: string, after: string) => void,
 		) {
 			stopWatching?.();
 			updateOptions(options);
 			const id = 'viewer';
 			docs.delete(id);
-			const { doc } = getDoc(id, { layout: { ...createPane(), id: key, widget }, locked });
+			const { doc } = getDoc(id, { layout, locked });
 			for (const { name, ...definition } of computed) {
 				writeComputed(doc, name, definition);
 			}
 			doc.commit();
 			idsStore.set([id]);
 			await show({ id });
-			let before = widget;
+			const previous = new Map(panes(layout).map((pane) => [pane.id, pane.widget]));
 			stopWatching = subscribeDashboards(() => {
-				const layout = getDashboard(id)?.layout;
-				if (layout?.kind !== 'pane' || !layout.widget || layout.id !== key) {
+				const current = getDashboard(id);
+				if (!current) {
 					return;
 				}
-				const after = layout.widget;
-				if (hashKey([after]) !== hashKey([before])) {
-					saveWidget(JSON.stringify(before), JSON.stringify(after));
-					before = after;
+				for (const { id: key, widget: after } of panes(current.layout)) {
+					const before = previous.get(key);
+					if (before && after && before !== after && hashKey([after]) !== hashKey([before])) {
+						previous.set(key, after);
+						saveWidget(key, JSON.stringify(before), JSON.stringify(after));
+					}
 				}
 			});
 		},

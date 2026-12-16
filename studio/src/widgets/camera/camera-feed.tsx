@@ -77,10 +77,11 @@ function CameraFeedStatus({
 			</WidgetEmpty>
 		);
 	}
-	const description = STUDIO_NATIVE
-		? 'Check that the camera is connected. Studio will keep trying.'
-		: status === 'denied'
-			? 'Allow local network access in your browser’s site settings, or open Studio on desktop.'
-			: 'Check the camera connection and local network permission, or open Studio on desktop.';
+	const description =
+		STUDIO_NATIVE || import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1'
+			? 'Check that the camera is connected. Studio will keep trying.'
+			: status === 'denied'
+				? 'Allow local network access in your browser’s site settings, or open Studio on desktop.'
+				: 'Check the camera connection and local network permission, or open Studio on desktop.';
 	return <WidgetEmpty icon={<CameraIcon aria-hidden />} title="Camera feed unavailable" description={description} />;
 }

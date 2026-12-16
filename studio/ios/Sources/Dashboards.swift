@@ -43,6 +43,7 @@ struct DashboardRow: Decodable, Identifiable {
   var color: Int? = nil
   var locked: Bool? = nil
   var hasDashboards: Bool? = nil
+  var layout: String? = nil
   var rects: [PaneRect]? = nil
   var undo: Bool? = nil
   var redo: Bool? = nil
@@ -85,9 +86,47 @@ struct Dashboards<Welcome: View, Actions: View>: View {
     path = [id]
   }
 
+  @State private var wide = false
   var body: some View {
     Group {
-      if renderer.sources.isEmpty && rows.isEmpty && !renderer.busy {
+      if wide {
+        NavigationSplitView {
+          sidebar.navigationSplitViewColumnWidth(min: 270, ideal: 310, max: 380)
+        } detail: {
+          if let id = path.last {
+            viewer(id)
+          } else if renderer.sources.isEmpty {
+            welcome()
+          } else {
+            ContentUnavailableView("Select a dashboard or entry", systemImage: "rectangle.grid.2x2")
+          }
+        }.navigationSplitViewStyle(.balanced)
+      } else {
+        NavigationStack(path: $path) {
+          sidebar.navigationDestination(for: String.self) { id in viewer(id) }
+        }
+      }
+    }
+    // Match mobileLayoutQuery in the renderer, using the whole window before allocating sidebar space.
+    .onGeometryChange(for: Bool.self) { geometry in
+      geometry.size.width >= 800 && geometry.size.height >= 480
+    } action: {
+      wide = $0
+    }
+  }
+
+  @ViewBuilder private func viewer(_ id: String) -> some View {
+    if let dashboard = rows.first(where: { $0.id == id }) ?? (preview?.id == id ? preview : nil) {
+      DashboardViewer(dashboard: dashboard, open: open, wide: wide)
+        .id(id == "preview" ? dashboard.panes?.first?.widget ?? id : id)
+    } else {
+      ContentUnavailableView("Dashboard unavailable", systemImage: "rectangle.grid.2x2")
+    }
+  }
+
+  private var sidebar: some View {
+    Group {
+      if !wide && renderer.sources.isEmpty && rows.isEmpty && !renderer.busy {
         welcome()
       } else {
         browser
@@ -102,13 +141,13 @@ struct Dashboards<Welcome: View, Actions: View>: View {
       ToolbarItem(placement: .topBarTrailing) {
         Menu("Add", systemImage: "plus") {
           Button("New dashboard", systemImage: "rectangle.grid.2x2") { cloud.change("create", open: open) }
-          Button("New folder", systemImage: "folder.badge.plus") {
+          Button("New folder…", systemImage: "folder.badge.plus") {
             folderScope = nil
             folderName = ""
             newFolder = true
           }
           if let team = cloud.state?.shareScope {
-            Button("New shared folder", systemImage: "person.2") {
+            Button("New shared folder…", systemImage: "person.2") {
               folderScope = team
               folderName = ""
               newFolder = true
@@ -123,17 +162,10 @@ struct Dashboards<Welcome: View, Actions: View>: View {
       }
     }
     .alert(folderScope == nil ? "New folder" : "New shared folder", isPresented: $newFolder) {
-      TextField("Name", text: $folderName)
+      TextField("Folder name", text: $folderName)
       Button("Create") { cloud.change("folder", value: folderName, extra: folderScope.map { ["scope": $0] } ?? [:]) }
         .disabled(folderName.isEmpty)
       Button("Cancel", role: .cancel) {}
-    }
-    .navigationDestination(for: String.self) { id in
-      if let dashboard = rows.first(where: { $0.id == id }) ?? (preview?.id == id ? preview : nil) {
-        DashboardViewer(dashboard: dashboard, open: open).id(id)
-      } else {
-        ContentUnavailableView("Dashboard unavailable", systemImage: "rectangle.grid.2x2")
-      }
     }
     .onAppear { renderer.updateOptions(preferences.options) }
     .onChange(of: renderer.sources.count) { before, after in
@@ -175,7 +207,7 @@ struct Dashboards<Welcome: View, Actions: View>: View {
                 Button("Disconnect") { renderer.sourceAction(.disconnect, live) }
               }
             } else {
-              Text(renderer.sources.allSatisfy(\.hidden) ? "All sources hidden" : "No entries").foregroundStyle(
+              Text(renderer.sources.allSatisfy(\.hidden) ? "All sources hidden" : "No entries yet.").foregroundStyle(
                 .secondary)
             }
           }
@@ -212,10 +244,12 @@ struct Dashboards<Welcome: View, Actions: View>: View {
       }
     }
     .listStyle(.plain).listSectionSpacing(0).environment(\.defaultMinListHeaderHeight, 28).font(.subheadline)
-    .safeAreaInset(edge: .bottom, spacing: 0) { if !renderer.sources.isEmpty { EntryCursor(renderer: renderer) } }
+    .safeAreaInset(edge: .bottom, spacing: 0) {
+      if !renderer.sources.isEmpty && (!wide || path.isEmpty) { EntryCursor(renderer: renderer) }
+    }
     .searchable(
       text: $search, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always),
-      prompt: "Search dashboards and entries"
+      prompt: wide ? "Search" : "Search dashboards and entries"
     )
     .overlay {
       if !search.isEmpty && visible.isEmpty && renderer.tree?.matching(search).isEmpty != false {
@@ -240,6 +274,7 @@ struct Dashboards<Welcome: View, Actions: View>: View {
               }
             }
           ).padding(.leading, search.isEmpty ? CGFloat(min(7, row.depth) * 16) : 0)
+            .listRowBackground(wide && path.last == row.id ? Color.accentColor.opacity(0.12) : Color.clear)
         }
       }
     }
@@ -283,7 +318,9 @@ struct DashboardMenu: View {
     if let edit { Button("Edit dashboard", systemImage: "rectangle.split.2x1", action: edit) }
     if !row.folder || row.hasDashboards == true {
       Button(
-        row.locked == true ? "Unlock dashboard" : "Lock dashboard",
+        row.folder
+          ? (row.locked == true ? "Unlock dashboards" : "Lock dashboards")
+          : (row.locked == true ? "Unlock dashboard" : "Lock dashboard"),
         systemImage: row.locked == true ? "lock.open" : "lock"
       ) {
         cloud.change("lock", row, value: row.locked == true ? "false" : "true")
@@ -308,7 +345,7 @@ struct DashboardMenu: View {
       Button("Share with team", systemImage: "person.2") { showCloud = true }
     }
     if row.folder {
-      Menu("Folder color", systemImage: "paintpalette") {
+      Menu("Color", systemImage: "paintpalette") {
         Button("Default") { cloud.change("color", row) }
         ForEach(folderColors.indices, id: \.self) { index in
           Button {
@@ -320,13 +357,13 @@ struct DashboardMenu: View {
       }
     }
     if row.folder || row.locked != true {
-      Button("Rename", systemImage: "pencil") {
+      Button("Rename…", systemImage: "pencil") {
         name = row.folder ? row.title : row.name ?? ""
         rename = true
       }
     }
-    Menu("Move", systemImage: "folder") {
-      Button("Top level") { cloud.change("move", row) }
+    Menu("Move to", systemImage: "folder") {
+      Button(row.shared ? "Shared" : "Dashboards") { cloud.change("move", row) }
       ForEach(rows.filter { $0.folder && $0.id != row.id }) { folder in
         Button(folder.title) { cloud.change("move", row, extra: ["parent": folder.id]) }
       }
@@ -341,7 +378,7 @@ struct DashboardMenu: View {
         }
       }
     }
-    Button(row.folder ? "Close folder" : "Close dashboard", systemImage: "xmark", role: .destructive) {
+    Button(row.folder ? "Close folder" : "Close", systemImage: "xmark", role: .destructive) {
       confirm = true
     }
 
@@ -387,7 +424,7 @@ struct DashboardMenu: View {
       }
     }
     .alert("Rename", isPresented: $rename) {
-      TextField("Name", text: $name)
+      TextField(row.folder ? "Folder name" : "Dashboard name", text: $name)
       Button("Save") { cloud.change("rename", row, value: name) }.disabled(row.folder && name.isEmpty)
       Button("Cancel", role: .cancel) {}
     }

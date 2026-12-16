@@ -1,15 +1,22 @@
 import { dashboardRows, widgetChoices } from './ios-sidebar';
 import { importNativeDashboards } from './ios-import';
-import { runMatchLabel } from '@/sync/format';
+import { logLabel, runMatchLabel } from '@/sync/format';
 import { cloudClient } from '@/cloud/deployment';
 import { cloudAccountStore, cloudReadyStore, cloudSessionStore } from '@/cloud/session';
 import { teamCodecStore } from '@/cloud/team-secret';
 import { closedStore, subscribeDashboards } from '@/dashboards/dashboards';
 import { createStorage } from '@/storage/client';
 import { groupBy } from '@/lib/group-by';
-import { loadOlderRuns, olderRunsStore, searchRuns } from '@/storage/cloud-runs-fetch';
+import { logLinkTarget, runLinkTarget } from '@/link-previews/log-link-preview';
+import { defaultRunLogs } from '@/sync/runs';
+import { fetchRuns, fetchRunsAt, loadOlderRuns, olderRunsStore, searchRuns } from '@/storage/cloud-runs-fetch';
 import { cloudRunsStore, type CloudRuns } from '@/storage/cloud-runs';
-import { reachableFromWeb } from '@/storage/connection';
+import { cachedListing, storedLogs } from '@/storage/listing';
+import { runUploads, statusStore, retryUploads } from '@/storage/uploads';
+import { folderStore, plannedStore } from '@/sync/sync';
+import { updateSyncSettings } from '@/sync/sync-settings';
+import type { PlannedLog, LocalLog } from '@/sync/plan';
+import { iosCloud } from './mode';
 import { isLogFileName } from '@/storage/format';
 import { cloudRuns, openableLogs } from '@/storage/runs';
 import { teamStorageStore } from '@/storage/team-storage';
@@ -49,6 +56,33 @@ export function runDays(data: CloudRuns) {
 	return [...groupBy(runs, (run) => run.day)].map(([date, items]) => ({ date, runs: items }));
 }
 
+export function linkedLogs(data: CloudRuns, pathname: string) {
+	const run = runLinkTarget(pathname);
+	if (run) {
+		const found = cloudRuns(data, undefined).find((item) => item.id === run.id);
+		return {
+			ids: found
+				? defaultRunLogs(found).flatMap((log) => (log.fileId && log.missing !== true ? [log.fileId] : []))
+				: [],
+		};
+	}
+	const path = logLinkTarget(pathname);
+	if (path === undefined) {
+		return { ids: [] };
+	}
+	const exact = data.files.find((file) => file.path === path);
+	if (exact?.kind === 'log') {
+		return { ids: exact.missing ? [] : [exact.id] };
+	}
+	const folder = exact ? path.split('/').slice(0, -1).join('/') : path;
+	const ids = data.files.flatMap((file) =>
+		file.kind === 'log' && !file.missing && file.path !== undefined && (!folder || file.path.startsWith(`${folder}/`))
+			? [file.id]
+			: [],
+	);
+	return { ids, folder };
+}
+
 /** Only the native Cloud window runs this. Storage credentials, session tokens and team secrets stay in that window. */
 export function startCloudBridge() {
 	const mine = cloudClient.watchQuery(api.teams.getMine, {});
@@ -75,7 +109,7 @@ export function startCloudBridge() {
 		const ready =
 			current !== undefined && typeof codec === 'object' && codec.epoch === current.epoch && cloudReadyStore.get();
 		const stored = teamStorageStore.get();
-		const storage = ready && stored?.teamId === current.id && reachableFromWeb(stored.connection) ? stored : undefined;
+		const storage = ready && stored?.teamId === current.id ? stored : undefined;
 		return { current, ready, storage };
 	}
 
@@ -84,8 +118,12 @@ export function startCloudBridge() {
 		const { current, ready, storage } = access();
 		if (!storage) {
 			transfer = undefined;
+			if (folderStore.get()) {
+				folderStore.set(undefined);
+			}
 		}
 		const runs = cloudRunsStore.get();
+		const upload = statusStore.get();
 		const available = runs !== undefined && runs.teamId === storage?.teamId;
 		const state = {
 			signedIn: account !== null,
@@ -97,6 +135,11 @@ export function startCloudBridge() {
 			dashboards: dashboardRows(ready ? current?.id : undefined),
 			widgets: widgetChoices,
 			reopen: closedStore.get().length > 0,
+			storageReady: available,
+			...(storage && {
+				upload: upload.type === 'uploading' ? { ...upload, name: logLabel(upload.name) } : upload,
+				stored: Object.fromEntries([...storedLogs(cachedListing())].map(([name, file]) => [name, file.size])),
+			}),
 			days: available ? runDays(runs) : [],
 			hasOlder: available && !olderRunsStore.get().done,
 		};
@@ -118,11 +161,43 @@ export function startCloudBridge() {
 	Object.assign(window, {
 		studioCloud: {
 			robot: followLiveRobot(),
+			syncLogs(logs: (PlannedLog & LocalLog)[], active: boolean) {
+				plannedStore.set({ logs, at: Date.now() });
+				folderStore.set(
+					active && access().storage ? { path: '', logs: logs.filter((log) => log.state === 'synced') } : undefined,
+				);
+			},
+			setUploads(enabled: boolean) {
+				updateSyncSettings({ uploadsEnabled: enabled });
+				if (enabled) {
+					retryUploads();
+				}
+			},
 			socketEvents,
 			importNativeDashboards,
 			change(input: Parameters<typeof changeDashboard>[0]) {
 				const { current, ready } = access();
 				return changeDashboard(input, ready ? current?.id : undefined);
+			},
+			async linked(pathname: string) {
+				const store = access().storage;
+				if (!store) {
+					throw new Error('Team storage is unavailable.');
+				}
+				const run = runLinkTarget(pathname);
+				const path = logLinkTarget(pathname);
+				if (run) {
+					await fetchRuns([run.id]);
+				} else if (path === undefined) {
+					throw new Error('Invalid team link.');
+				} else {
+					await fetchRunsAt(path);
+				}
+				const runs = cloudRunsStore.get();
+				if (access().storage !== store || runs?.teamId !== store.teamId) {
+					throw new Error('Cloud access changed.');
+				}
+				return linkedLogs(runs, pathname);
 			},
 			async older(search: string) {
 				if (!access().storage) {
@@ -171,6 +246,10 @@ export function startCloudBridge() {
 		},
 	});
 
+	if (iosCloud) {
+		statusStore.subscribe(publish);
+		void runUploads();
+	}
 	cloudSessionStore.subscribe(membershipChanged);
 	cloudAccountStore.subscribe(publish);
 	cloudReadyStore.subscribe(publish);

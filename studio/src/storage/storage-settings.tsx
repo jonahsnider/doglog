@@ -1,5 +1,6 @@
 // oxlint-disable max-lines -- The connection form's fields for each kind of storage are kept together
 // The team's storage connection on the Cloud page, see the log-storage spec's team storage connection
+import { iosCloud } from '@/embed/mode';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
@@ -556,7 +557,7 @@ function ProviderPicker({ onPick }: { onPick: (kind: Kind) => void }) {
 function ConnectionFields({ draft, update, showSetup }: FieldsProps & { showSetup: boolean }) {
 	const codec = useSelector(teamCodecStore);
 	// The web app can't open SSH connections, so SFTP is listed but explained instead of set up
-	if (draft.kind === 'sftp' && !STUDIO_NATIVE) {
+	if (draft.kind === 'sftp' && !STUDIO_NATIVE && !iosCloud) {
 		return (
 			<EmptyState
 				icon={<ProviderIcon kind="sftp" size="lg" />}
@@ -567,7 +568,7 @@ function ConnectionFields({ draft, update, showSetup }: FieldsProps & { showSetu
 		);
 	}
 	const connection = connectionFrom(draft);
-	const webCantReach = !STUDIO_NATIVE && draft.preset.trim() !== '' && !reachableFromWeb(connection);
+	const webCantReach = !STUDIO_NATIVE && !iosCloud && draft.preset.trim() !== '' && !reachableFromWeb(connection);
 	return (
 		<FormLayout>
 			<CheckboxInput
@@ -676,7 +677,7 @@ function ConnectionDialog({
 	const update = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }));
 	const unlocked = typeof codec === 'object' ? codec : undefined;
 	const running = page === 2 && isRunning(run);
-	const webSftp = draft.kind === 'sftp' && !STUDIO_NATIVE;
+	const webSftp = draft.kind === 'sftp' && !STUDIO_NATIVE && !iosCloud;
 	const close = () => {
 		// Closing mid-check could save the connection after the dialog is gone
 		if (running) {

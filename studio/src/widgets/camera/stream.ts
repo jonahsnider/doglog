@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { decode } from '@/embed/ios-socket';
 import { MjpegParser } from '@/widgets/camera/mjpeg';
 
 type AddressSpace = 'local' | 'loopback';
@@ -37,7 +38,7 @@ function addressSpace(hostname: string): AddressSpace | undefined {
 
 /** Query Local Network Access without opening a connection or prompting. Unknown hostnames are not resolved here. */
 export async function cameraPermission(url: string): Promise<PermissionState | undefined> {
-	if (STUDIO_NATIVE || !globalThis.isSecureContext) {
+	if (STUDIO_NATIVE || import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1' || !globalThis.isSecureContext) {
 		return undefined;
 	}
 	const parsed = cameraUrl(url);
@@ -108,6 +109,33 @@ async function streamBrowser(url: URL, signal: AbortSignal, onFrame: FrameConsum
 	}
 }
 
+declare const webkit: { messageHandlers: { camera: { postMessage(input: object): Promise<string> } } };
+
+async function streamIOS(url: URL, signal: AbortSignal, onFrame: FrameConsumer) {
+	const id = crypto.randomUUID();
+	// oxlint-disable-next-line unicorn/require-post-message-target-origin -- Native camera handler.
+	const send = (input: object) => webkit.messageHandlers.camera.postMessage({ id, ...input });
+	const close = () => void send({ action: 'close' });
+	signal.addEventListener('abort', close, { once: true });
+	try {
+		let frame = send({ url: url.href });
+		while (!signal.aborted) {
+			// oxlint-disable-next-line no-await-in-loop -- Only one frame request can be outstanding.
+			const bytes = decode(await frame);
+			signal.throwIfAborted();
+			onFrame(new Blob([bytes], { type: 'image/jpeg' }));
+			if (!signal.aborted) {
+				frame = send({ action: 'read' });
+			}
+		}
+	} finally {
+		signal.removeEventListener('abort', close);
+		if (!signal.aborted) {
+			close();
+		}
+	}
+}
+
 async function streamDesktop(url: URL, signal: AbortSignal, onFrame: FrameConsumer): Promise<void> {
 	const start = invoke<number>('start_camera_stream', { url: url.href });
 	let rejectAbort!: (error: Error) => void;
@@ -152,6 +180,10 @@ export async function streamCamera(url: string, signal: AbortSignal, onFrame: Fr
 		throw new Error('Camera URLs must use HTTP or HTTPS without credentials.');
 	}
 	try {
+		if (import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1') {
+			await streamIOS(parsed, signal, onFrame);
+			return;
+		}
 		await (STUDIO_NATIVE ? streamDesktop(parsed, signal, onFrame) : streamBrowser(parsed, signal, onFrame));
 	} catch (error) {
 		signal.throwIfAborted();

@@ -198,7 +198,7 @@ struct DashboardEditor: View {
             Spacer()
             if panel.id == active?.id { Image(systemName: "checkmark").foregroundStyle(.tint) }
             Menu("Pane actions", systemImage: "ellipsis") {
-              Menu("Change widget", systemImage: "rectangle.grid.2x2") {
+              Menu(panel.type == nil ? "Add widget" : "Change widget", systemImage: "rectangle.grid.2x2") {
                 ForEach(cloud.state?.widgets ?? []) { choice in
                   Button(choice.name) {
                     let kept =
@@ -253,14 +253,14 @@ struct DashboardEditor: View {
           }
         }
       }
-      Section("Computed entries") {
+      Section("Computed") {
         ForEach(row.computed ?? []) { entry in
           Button(entry.name) { formula = entry }
             .swipeActions {
               Button("Delete", role: .destructive) { cloud.change("formula", row, extra: ["target": entry.name]) }
             }
         }
-        Button("New computed entry", systemImage: "plus") { formula = Formula(name: "", formula: "") }
+        Button("New computed entry…", systemImage: "plus") { formula = Formula(name: "", formula: "") }
       }.disabled(row.locked == true)
     }
     .environment(\.editMode, .constant(panels.count > 1 && row.locked != true ? .active : .inactive))
@@ -288,7 +288,8 @@ private struct FormulaEditor: View {
         TextField("Output unit (optional)", text: $unit)
         if let error { Text(error).foregroundStyle(.red) }
       }.autocorrectionDisabled().textInputAutocapitalization(.never)
-        .navigationTitle("Computed entry").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(initial.name.isEmpty ? "New computed entry" : "Edit \(initial.name)")
+        .navigationBarTitleDisplayMode(.inline)
         .onAppear {
           name = initial.name
           formula = initial.formula

@@ -1,0 +1,16 @@
+[package]
+name = "studio-ios"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+robot-sftp = { path = "../../src-tauri/robot-sftp" }
+russh = { version = "0.66", default-features = false, features = ["ring", "rsa"] }
+russh-sftp = "4"
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

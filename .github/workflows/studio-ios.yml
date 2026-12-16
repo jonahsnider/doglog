@@ -1,6 +1,12 @@
 name: Studio iOS
 
 on:
+  workflow_dispatch:
+    inputs:
+      release_candidate:
+        description: Upload a build eligible for external TestFlight and App Store review
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -9,6 +15,8 @@ on:
       - .github/workflows/studio-ios.yml
       - .swift-format
       - studio/ios/**
+      - studio/src-tauri/robot-sftp/**
+      - studio/src-tauri/src/storage_sftp/**
       - studio/src/**
       - '!studio/src/**/*.test.*'
       - '!studio/src/**/*.bench.*'
@@ -34,6 +42,8 @@ on:
       - .github/workflows/studio-ios.yml
       - .swift-format
       - studio/ios/**
+      - studio/src-tauri/robot-sftp/**
+      - studio/src-tauri/src/storage_sftp/**
       - studio/src/embed/**
       - studio/package.json
       - studio/vite.config.ts
@@ -76,6 +86,8 @@ jobs:
         with:
           cache: true
           save-cache: false
+      - name: Install Rust targets
+        run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
       - name: Generate the Studio project and bundle the renderer
         working-directory: studio
         run: |
@@ -85,10 +97,11 @@ jobs:
       - name: Build and test Studio on an iPhone simulator
         working-directory: studio
         run: pnpm ios:test -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.device }}"
-      - name: Upload Studio to internal TestFlight
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Upload Studio to App Store Connect
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release_candidate)
         working-directory: studio
         env:
+          RELEASE_CANDIDATE: ${{ inputs.release_candidate }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
@@ -104,6 +117,10 @@ jobs:
           xcodebuild archive -project ios/Studio.xcodeproj -scheme Studio -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$dir/Studio.xcarchive" \
             MARKETING_VERSION=0.1.1 CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO
+          cp ios/ExportOptions.plist "$dir/ExportOptions.plist"
+          if [ "$RELEASE_CANDIDATE" = true ]; then
+            plutil -replace testFlightInternalTestingOnly -bool false "$dir/ExportOptions.plist"
+          fi
           xcodebuild -exportArchive -archivePath "$dir/Studio.xcarchive" -exportPath "$dir/export" \
-            -exportOptionsPlist ios/ExportOptions.plist -allowProvisioningUpdates \
+            -exportOptionsPlist "$dir/ExportOptions.plist" -allowProvisioningUpdates \
             -authenticationKeyPath "$key" -authenticationKeyID "$APPLE_API_KEY" -authenticationKeyIssuerID "$APPLE_API_ISSUER"

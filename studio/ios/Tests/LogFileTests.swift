@@ -43,3 +43,30 @@ final class LogFileTests {
     #expect(!LogFile.supports(URL(string: "https://example.org/match.wpilog")!))
   }
 }
+
+@Test func linksKeepEncodedPathsAndURLQueries() throws {
+  let path = "/logs/CAPH/Q12/Robot%20%231.wpilog"
+  for prefix in ["https://doglog.studio/", "doglog://"] {
+    let file = try #require(URL(string: prefix + path.dropFirst()))
+    #expect(StudioLink(file) == .team(path))
+    let shared = try #require(URL(string: prefix + "shared/1234567890abcdef"))
+    #expect(StudioLink(shared) == .dashboard("1234567890abcdef"))
+    let open = try #require(URL(string: prefix + "open?url=https%3A%2F%2Fexample.org%2Fdownload%3Fa%3D1%26b%3D2"))
+    let target = try #require(URL(string: "https://example.org/download?a=1&b=2"))
+    #expect(StudioLink(open) == .remote(target))
+  }
+}
+
+@Test func linksRejectUnrelatedPagesAndLocalFiles() throws {
+  for raw in ["https://doglog.studio/settings", "https://doglog.studio@other.example/logs/example", "doglog://sign-in"]
+  {
+    let url = try #require(URL(string: raw))
+    #expect(StudioLink(url) == nil)
+  }
+  for raw in ["doglog://open?url=file:///private/log.wpilog", "https://doglog.studio/import/old", "doglog://open"] {
+    let url = try #require(URL(string: raw))
+    #expect(StudioLink(url) == .unsupported)
+  }
+  #expect(StudioLink.logURL("localhost:581/log.wpilog")?.scheme == "https")
+  #expect(StudioLink.logURL("http://10.5.81.2/log.wpilog")?.scheme == "http")
+}

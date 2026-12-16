@@ -48,12 +48,15 @@ struct DashboardViewer: View {
   @Environment(Renderer.self) private var renderer
   let dashboard: DashboardRow
   let open: (String) -> Void
+  let wide: Bool
+  private var layout: String? { wide ? dashboard.layout : nil }
   private var preferences = Preferences()
   private struct PickerRequest: Identifiable {
     let panel: DashboardPane
     let tree: EntryTree?
     var id: String { panel.id }
   }
+  @State private var owner = UUID()
   @State private var picking: PickerRequest?
   @State private var editing = false
   @State private var loaded = false
@@ -94,7 +97,10 @@ struct DashboardViewer: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      if let panel = pane {
+      if layout != nil {
+        split
+        if loaded && !renderer.sources.isEmpty { PlaybackControls(renderer: renderer) }
+      } else if let panel = pane {
         PaneSwitcher(
           panels: panels, rects: dashboard.rects ?? [], active: panel.id, focus: focus,
           add: locked || isPreview || (!panel.right && !panel.down)
@@ -118,13 +124,22 @@ struct DashboardViewer: View {
     }
     .navigationTitle(dashboard.title)
     .navigationBarTitleDisplayMode(.inline)
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
     .toolbar {
       ToolbarItem(placement: .principal) {
         ViewerTitle(title: dashboard.title, sources: renderer.sources.filter { !$0.hidden })
       }
       ToolbarItemGroup(placement: .topBarTrailing) {
-        if let panel = pane, !locked, choices.contains(where: { $0.id == panel.type && $0.entries }) {
+        if layout != nil && !locked {
+          let editable = panels.filter { panel in choices.contains { $0.id == panel.type && $0.entries } }
+          if !editable.isEmpty {
+            Menu("Edit entries", systemImage: "list.bullet.indent") {
+              ForEach(editable) { panel in
+                Button("\((panels.firstIndex(of: panel) ?? 0) + 1). \(panel.label)") { pick(panel) }
+              }
+            }
+          }
+        } else if let panel = pane, !locked, choices.contains(where: { $0.id == panel.type && $0.entries }) {
           Button("Edit entries", systemImage: "list.bullet.indent") { pick(panel) }
         }
         if isPreview {
@@ -146,7 +161,7 @@ struct DashboardViewer: View {
           .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { picking = nil } } }
         } else {
           ContentUnavailableView(
-            "No entries", systemImage: "tray", description: Text("Open a log or connect from Logs.")
+            "No data source", systemImage: "tray", description: Text("Open a log or connect")
           )
           .toolbar { Button("Done") { picking = nil } }
         }
@@ -164,22 +179,32 @@ struct DashboardViewer: View {
           cloud.change("options", dashboard, pane: key, value: value, extra: ["previous": previous])
         }
       }
-      renderer.view.configuration.userContentController.add(handler, name: "widgetOptions")
+      // A sidebar selection mounts the next viewer before the previous one disappears.
+      let controller = renderer.view.configuration.userContentController
+      renderer.widgetOwner = owner
+      controller.removeScriptMessageHandler(forName: "widgetOptions")
+      controller.add(handler, name: "widgetOptions")
     }
     .onDisappear {
+      guard renderer.widgetOwner == owner else { return }
+      renderer.widgetOwner = nil
       renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "widgetOptions")
     }
-    .task(id: Display(pane: pane, locked: locked, computed: dashboard.computed, ready: renderer.ready)) {
+    .task(
+      id: Display(
+        pane: layout == nil ? pane : nil, layout: layout, locked: locked, computed: dashboard.computed,
+        ready: renderer.ready)
+    ) {
       guard renderer.ready, let panel = pane else { return }
-      if let lastEdit, panel.widget == lastEdit {
+      if let lastEdit, layout == nil && panel.widget == lastEdit {
         self.lastEdit = nil
         return
       }
       loaded = false
       error = nil
-      guard panel.type != nil, panel.type != "notepad" else { return }
+      guard layout != nil || (panel.type != nil && panel.type != "notepad") else { return }
       do {
-        try await renderer.show(panel, in: dashboard, options: preferences.options)
+        try await renderer.show(panel, in: dashboard, layout: layout, options: preferences.options)
         if !Task.isCancelled { loaded = true }
       } catch {
         if !Task.isCancelled {
@@ -191,9 +216,32 @@ struct DashboardViewer: View {
   }
   private struct Display: Equatable {
     let pane: DashboardPane?
+    let layout: String?
     let locked: Bool
     let computed: [Formula]?
     let ready: Bool
+  }
+
+  private var split: some View {
+    GeometryReader { geometry in
+      let size = geometry.size
+      ZStack(alignment: .topLeading) {
+        canvas
+        ForEach(dashboard.rects ?? [], id: \.paneId) { rect in
+          if let panel = panels.first(where: { $0.id == rect.paneId }),
+            panel.type == nil || panel.type == "notepad" || panel.needsEntries
+          {
+            content(panel)
+              .frame(maxWidth: .infinity, maxHeight: .infinity)
+              .background(.background, in: RoundedRectangle(cornerRadius: 12))
+              .padding(3)
+              .frame(width: size.width * rect.width, height: size.height * rect.height)
+              .clipped()
+              .offset(x: size.width * rect.x, y: size.height * rect.y)
+          }
+        }
+      }
+    }
   }
 
   @ViewBuilder private func content(_ panel: DashboardPane) -> some View {
@@ -223,14 +271,23 @@ struct DashboardViewer: View {
       ContentUnavailableView {
         Label(panel.label, systemImage: "list.bullet.indent")
       } description: {
-        Text(renderer.sources.isEmpty ? "Open a log or connect from Logs." : "No entries")
+        Text(
+          locked
+            ? "Unlock the dashboard to add entries." : renderer.sources.isEmpty ? "Open a log or connect" : "No entries"
+        )
       } actions: {
         if !locked && !renderer.sources.isEmpty {
           Button("Add entries") { pick(panel) }.buttonStyle(.borderedProminent)
         }
       }
-    } else if let error {
-      ContentUnavailableView("Couldn’t show widget", systemImage: "exclamationmark.triangle", description: Text(error))
+    } else {
+      canvas
+    }
+  }
+  @ViewBuilder private var canvas: some View {
+    if let error {
+      ContentUnavailableView(
+        "Couldn’t display this widget", systemImage: "exclamationmark.triangle", description: Text(error))
     } else {
       Canvas(renderer: renderer).opacity(loaded ? 1 : 0)
         .overlay { if !loaded { ProgressView() } }

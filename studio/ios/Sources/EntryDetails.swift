@@ -57,7 +57,7 @@ struct EntryDetails: View {
           ContentUnavailableView("Entry unavailable", systemImage: "exclamationmark.triangle")
         }
       }
-      .navigationTitle("Entry Details")
+      .navigationTitle("Entry details")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {

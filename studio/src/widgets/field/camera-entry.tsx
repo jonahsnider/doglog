@@ -92,11 +92,14 @@ export function FieldCameraEntry({
 								<Button label="Allow access" size="sm" onClick={requestAccess} />
 							</>
 						)}
-						{note === undefined && !STUDIO_NATIVE && (status === 'denied' || status === 'unavailable') && (
-							<Text type="supporting" color="secondary">
-								Check the camera connection and local network permission, or open Studio on desktop.
-							</Text>
-						)}
+						{note === undefined &&
+							!STUDIO_NATIVE &&
+							import.meta.env.VITE_DOGLOG_IOS_RENDERER !== '1' &&
+							(status === 'denied' || status === 'unavailable') && (
+								<Text type="supporting" color="secondary">
+									Check the camera connection and local network permission, or open Studio on desktop.
+								</Text>
+							)}
 						{settings?.name !== undefined && (
 							<Button
 								label="Clear feed"

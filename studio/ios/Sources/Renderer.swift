@@ -79,7 +79,9 @@ final class Renderer: NSObject, WKNavigationDelegate {
   private(set) var recordingError: String?
   private(set) var sources: [LogSource] = []
   var live: LogSource? { sources.first { $0.id == "live" } }
+  @ObservationIgnored var widgetOwner: UUID?
   let transport = NTTransport()
+  let downloads = RobotDownloads()
   private var pendingTarget: String?
   private var restoring = false
   private static let sessionKey = "hasLiveSession"
@@ -97,8 +99,10 @@ final class Renderer: NSObject, WKNavigationDelegate {
 
   @ObservationIgnored lazy var view: WKWebView = {
     let config = WKWebViewConfiguration()
+    config.userContentController.addScriptMessageHandler(CameraStream(), contentWorld: .page, name: "camera")
     config.setURLSchemeHandler(resources, forURLScheme: "studio")
     config.userContentController.add(transport, name: "ntSocket")
+    config.userContentController.add(downloads, name: "robotEnabled")
     let view = WKWebView(frame: .zero, configuration: config)
     transport.view = view
     view.scrollView.contentInsetAdjustmentBehavior = .never
@@ -306,16 +310,18 @@ final class Renderer: NSObject, WKNavigationDelegate {
       entries, searchTypes: searchTypes, compatible: compatible, fieldRoots: fieldRoots, limit: limit)
   }
 
-  func show(_ panel: DashboardPane, in dashboard: DashboardRow, options: [String: Any]) async throws {
-    guard let widget = panel.widget else { return }
+  func show(_ panel: DashboardPane, in dashboard: DashboardRow, layout: String?, options: [String: Any]) async throws {
+    guard panel.widget != nil || layout != nil else { return }
     let formulas = try JSONSerialization.jsonObject(with: JSONEncoder().encode(dashboard.computed ?? []))
     _ = try await view.callAsyncJavaScript(
       """
-      await window.studio.show(key,JSON.parse(widget),locked,computed,options,(previous,value) =>
+      const tree = layout ? JSON.parse(layout) : {kind:"pane", id:key, widget:JSON.parse(widget)}
+      await window.studio.show(tree,locked,computed,options,(key,previous,value) =>
         window.webkit.messageHandlers.widgetOptions?.postMessage({key,previous,value}))
       """,
       arguments: [
-        "key": panel.id, "widget": widget, "locked": dashboard.locked == true, "computed": formulas, "options": options,
+        "key": panel.id, "widget": panel.widget ?? "", "layout": layout ?? "", "locked": dashboard.locked == true,
+        "computed": formulas, "options": options,
       ], in: nil, contentWorld: .page)
   }
 

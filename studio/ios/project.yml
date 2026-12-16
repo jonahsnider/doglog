@@ -13,6 +13,12 @@ targets:
       - path: Renderer
         type: folder
         buildPhase: resources
+    preBuildScripts:
+      - name: Build native transfers
+        script: sh "$SRCROOT/native/build.sh"
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(BUILT_PRODUCTS_DIR)/libstudio_ios.a
     scheme:
       testTargets:
         - StudioTests
@@ -26,6 +32,9 @@ targets:
           PRODUCT_BUNDLE_IDENTIFIER: studio.doglog
           INFOPLIST_KEY_CFBundleDisplayName: DogLog Studio
       base:
+        SWIFT_OBJC_BRIDGING_HEADER: native/Studio.h
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        OTHER_LDFLAGS: $(inherited) -lstudio_ios
         DEVELOPMENT_TEAM: W8SSFFCVLR
         MARKETING_VERSION: 0.0.0
         CURRENT_PROJECT_VERSION: 1

@@ -24,7 +24,7 @@ export function encodeBase64(bytes: Uint8Array): string {
 	return btoa(text);
 }
 
-function decode(data: string): ArrayBuffer {
+export function decode(data: string): ArrayBuffer {
 	const text = atob(data);
 	const bytes = new Uint8Array(text.length);
 	for (let i = 0; i < text.length; i++) {

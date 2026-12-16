@@ -1,5 +1,6 @@
 // Lists the team's storage, to find changes made outside Studio and to tell which logs are uploaded, see the log-storage
 // spec's find changes in storage. Each device keeps its last listing to use without reaching the storage.
+import { iosCloud } from '@/embed/mode';
 import { QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
 import { get, set } from 'idb-keyval';
 import { type StorageFile, createStorage } from '@/storage/client';
@@ -62,7 +63,7 @@ export function refreshListing(): void {
 }
 
 /** Whether this app can reach the team's storage, see the log-storage spec's storage the web app can't reach */
-export const canReach = (connection: StorageConnection) => STUDIO_NATIVE || reachableFromWeb(connection);
+export const canReach = (connection: StorageConnection) => STUDIO_NATIVE || iosCloud || reachableFromWeb(connection);
 
 /** Whether this app can reach the team's storage, to list its runs and upload to it */
 export function useCanReachStorage(): boolean {

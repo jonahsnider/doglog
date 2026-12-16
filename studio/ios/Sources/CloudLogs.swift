@@ -53,24 +53,25 @@ struct CloudLogs: View {
       }
       if days.isEmpty && !loadingOlder {
         if !query.isEmpty {
-          ContentUnavailableView.search(text: query)
+          ContentUnavailableView("No runs match the search", systemImage: "magnifyingglass")
         } else {
           ContentUnavailableView(
-            "No team logs available", systemImage: "icloud",
+            "No runs yet", systemImage: "icloud",
             description: Text("Check your connection and team storage in Settings → DogLog Cloud."))
         }
       }
       if loadingOlder {
         ProgressView().frame(maxWidth: .infinity)
       } else if cloud.state?.hasOlder == true && (query.isEmpty || olderFailed) {
-        Button(olderFailed ? "Retry loading older runs" : "Load older runs") {
+        Button(olderFailed ? "Try again" : "Load older runs") {
           Task { await older(query) }
         }
       }
     }
     .navigationTitle("Team logs")
     .searchable(
-      text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Match, event, date, or file"
+      text: $search, placement: .navigationBarDrawer(displayMode: .always),
+      prompt: "Search by match, event, date, or file"
     )
     .task(id: query) {
       olderFailed = false

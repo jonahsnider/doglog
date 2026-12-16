@@ -61,11 +61,14 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let dashboards: [DashboardRow]
     let widgets: [WidgetChoice]
     let reopen: Bool
+    let storageReady: Bool
+    let upload: UploadState?
+    let stored: [String: UInt64]?
     let days: [Day]
     let hasOlder: Bool
   }
 
-  private static let url = URL(string: "studio://localhost/embed/index.html?cloud")!
+  static let url = URL(string: "studio://localhost/embed/index.html?cloud")!
   var dashboardError: String?
   private(set) var state: Snapshot?
   private(set) var failed = false
@@ -95,6 +98,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
     messages.cloud = self
     config.userContentController.add(messages, name: "cloudState")
     config.userContentController.addScriptMessageHandler(CloudSignIn(), contentWorld: .page, name: "cloudSignIn")
+    config.userContentController.addScriptMessageHandler(TeamStorage(), contentWorld: .page, name: "storage")
     config.preferences.inactiveSchedulingPolicy = .throttle
     let view = WKWebView(frame: .zero, configuration: config)
     config.userContentController.add(transport, name: "ntSocket")
@@ -176,6 +180,25 @@ final class Cloud: NSObject, WKNavigationDelegate {
   func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { fail() }
   func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
     fail()
+  }
+
+  struct LinkedLogs: Decodable, Identifiable {
+    let ids: [String]
+    let folder: String?
+    var id: String { folder ?? "" }
+
+    func logs(in state: Snapshot?) -> [Log] {
+      let available = (state?.days ?? []).flatMap(\.runs).flatMap(\.logs)
+      let byID = Dictionary(available.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+      return ids.compactMap { byID[$0] }
+    }
+  }
+
+  func linked(_ path: String) async throws -> LinkedLogs {
+    let result = try await view.callAsyncJavaScript(
+      "return await window.studioCloud.linked(path)", arguments: ["path": path], in: nil, contentWorld: .page)
+    guard let result else { throw URLError(.resourceUnavailable) }
+    return try JSONDecoder().decode(LinkedLogs.self, from: JSONSerialization.data(withJSONObject: result))
   }
 
   func loadOlder(search: String) async throws {

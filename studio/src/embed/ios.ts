@@ -1,3 +1,4 @@
+import { robotDownloads } from './ios-downloads';
 import { viewerControls } from './ios-viewer';
 import { acceptsEntry } from '@doglog/dashboards/widgets/widget-definition';
 import { maxWidgetEntries } from '@doglog/dashboards/widgets/bindings';
@@ -165,6 +166,7 @@ export function startRenderer(commands: Commands) {
 			...playbackControls(),
 			pickerEntries: () => entryMetadata(true),
 			socketEvents,
+			robotDownloads,
 			async restore(options: unknown) {
 				updateOptions(options);
 				await restoreLive();
