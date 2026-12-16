@@ -1,6 +1,7 @@
 // oxlint-disable max-lines -- The scene's canvas, camera, and input handling share its state
 // A 3D scene in WPILib's robot coordinates (meters, +X forward, +Y left, +Z up), with an orbiting orthographic camera.
 import { colorVars, durationVars, radiusVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { SceneBoundary } from '@/three/scene-boundary';
 import { PerspectiveCamera } from '@react-three/drei';
 import { Canvas, type RootState, useFrame } from '@react-three/fiber';
 import { type KeyboardEvent, type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
@@ -77,20 +78,7 @@ if (typeof window !== 'undefined') {
 /** Moves the camera of a `Scene3d` from outside it, ex. a reset button in the widget's toolbar */
 export type Scene3dHandle = Pick<Rig, 'reset'> & Required<Pick<Rig, 'follow'>>;
 
-export function Scene3d({
-	ref,
-	label,
-	field,
-	following,
-	onStopFollowing,
-	viewKey,
-	cameraMatch,
-	onExitCameraMatch,
-	lookDown,
-	endInset,
-	boxSelecting = false,
-	children,
-}: {
+type SceneProps = {
 	ref?: Ref<Scene3dHandle>;
 	label: string;
 	/** Shows a field with a perspective camera instead of a robot, without the robot's floor grid and view cube */
@@ -110,7 +98,30 @@ export function Scene3d({
 	/** The left button draws a box to select instead of orbiting, with a crosshair cursor */
 	boxSelecting?: boolean;
 	children: ReactNode;
-}) {
+};
+
+export function Scene3d(props: SceneProps) {
+	return (
+		<SceneBoundary key={props.viewKey}>
+			<SceneCanvas {...props} />
+		</SceneBoundary>
+	);
+}
+
+function SceneCanvas({
+	ref,
+	label,
+	field,
+	following,
+	onStopFollowing,
+	viewKey,
+	cameraMatch,
+	onExitCameraMatch,
+	lookDown,
+	endInset,
+	boxSelecting = false,
+	children,
+}: SceneProps) {
 	const rig = useRef<Rig>(null);
 	useImperativeHandle(ref, () => ({
 		reset: () => (cameraMatch ? onExitCameraMatch?.() : rig.current?.reset()),

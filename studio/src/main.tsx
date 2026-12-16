@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/react';
 import { RouterProvider, createMemoryHistory, createRouter } from '@tanstack/react-router';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { SceneBoundary } from '@/three/scene-boundary';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
@@ -223,9 +224,16 @@ if (reopensLastPage) {
 const framed = !STUDIO_NATIVE && !embedded && window.top !== window && !isSameOriginFrame();
 
 if (!framed) {
+	const reportError = Sentry.reactErrorHandler();
 	createRoot(document.querySelector('#root')!, {
 		// Uncaught errors already reach Sentry's global handler, but errors caught by an error boundary (ex. the router's) don't
-		onCaughtError: import.meta.env.PROD ? Sentry.reactErrorHandler() : undefined,
+		onCaughtError: import.meta.env.PROD
+			? (error, info) => {
+					if (!(info.errorBoundary instanceof SceneBoundary)) {
+						reportError(error, info);
+					}
+				}
+			: undefined,
 	}).render(
 		<StrictMode>
 			<StudioTheme>
