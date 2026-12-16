@@ -1,6 +1,6 @@
 // Draws the plot, bands, and lines over them outside React, so zooming, scrubbing, and streaming don't re-render
 import type { Run } from './scheduler';
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useLayoutEffect, useRef } from 'react';
 import type uPlot from 'uplot';
 import { type Entry, getGaps, getTimeRange, subscribeData } from '@/data/data-store';
 import type { Size } from '@/hooks/use-size';
@@ -86,7 +86,7 @@ export function useGraphDrawing(
 	const animations = useRef({ y: createRangeAnimation(), y2: createRangeAnimation() });
 	const fades = useRef(new Map<string, Fade>());
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const current = state.current;
 		const area = elements.area.current!;
 		const plotTarget = elements.plot.current;
