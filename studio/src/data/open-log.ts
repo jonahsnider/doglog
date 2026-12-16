@@ -81,26 +81,26 @@ async function openLogHandle(handle: FileSystemFileHandle): Promise<void> {
 
 /** Reopen one of the web app's recent logs. Call this during a click, since the browser may ask to read the file again. */
 export async function openRecentLogHandle(handle: FileSystemFileHandle): Promise<void> {
-	let granted: boolean;
+	let permission: PermissionState;
 	try {
-		// Once the user declines, the browser denies it without asking again, so point them to the picker
-		if ((await handle.queryPermission({ mode: 'read' })) === 'denied') {
-			toastManager.add({
-				type: 'error',
-				title: `Couldn't open ${handle.name}`,
-				description: "Studio isn't allowed to read it. Choose it again to allow access.",
-				actionProps: { children: 'Choose file', onClick: chooseLog },
-			});
-			return;
+		permission = await handle.queryPermission({ mode: 'read' });
+		if (permission === 'prompt') {
+			permission = await handle.requestPermission({ mode: 'read' });
 		}
-		granted = (await handle.requestPermission({ mode: 'read' })) === 'granted';
 	} catch (error) {
 		toastManager.add({ type: 'error', title: `Couldn't open ${handle.name}`, description: String(error) });
 		return;
 	}
-	if (granted) {
+	if (permission === 'granted') {
 		await openLogHandle(handle);
+		return;
 	}
+	toastManager.add({
+		type: 'error',
+		title: "Can't read log",
+		description: 'Choose the file again to grant access.',
+		actionProps: { children: 'Choose file', onClick: chooseLog },
+	});
 }
 
 /** Let the user pick a local log file to open */

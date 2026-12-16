@@ -305,7 +305,7 @@ The desktop app SHALL add the logs it opens to the OS's recent documents, which 
 
 ### Requirement: Open recent logs in the web app
 
-The web app SHALL keep the same recent logs list in browsers that support the File System Access API, ex. Chrome and Edge, with logs opened with the file picker, by dropping them on the window, or from the OS. Reopening a recent log MUST ask for permission to read it when the browser needs it, and declining MUST keep it in the list. Choosing it again after declining MUST offer the file picker. Other browsers don't keep access to opened files, so the web app doesn't list recent logs in them.
+In browsers that support the File System Access API, the web app SHALL list recent logs opened through the file picker, drag and drop, or the OS. Other browsers MUST omit the list. When reopening a log, Studio MUST ask for read access if needed. If the browser doesn't grant access, Studio MUST keep the log in the list and offer the file picker immediately.
 
 #### Scenario: Reopen a recent log in the web app
 
@@ -320,6 +320,7 @@ The web app SHALL keep the same recent logs list in browsers that support the Fi
 - **WHEN** the user chooses it and doesn't allow Studio to view the file
 - **THEN** no source is added
 - **AND** `match.wpilog` stays in the recent logs
+- **AND** Studio offers a Choose file button to open it manually
 
 #### Scenario: Choose a declined recent log again
 
