@@ -7,6 +7,8 @@ export const protocolVersion = 1;
 export const messageTag = 'doglog-studio-embed';
 
 export type EmbedOptions = {
+	/** Show a single pane without dashboard spacing, a card frame or a pane header. Off by default. */
+	frameless?: boolean;
 	/** Whether Studio shows its timeline bar, `visible` by default */
 	timelineBar?: 'visible' | 'hidden';
 	/**

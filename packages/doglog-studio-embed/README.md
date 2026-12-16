@@ -139,6 +139,7 @@ Takes `url`, `options`, `dashboards`, `shownDashboard`, `sources`, and `playback
 
 | Option                 | Values                                                                                            | Default      |
 | ---------------------- | ------------------------------------------------------------------------------------------------- | ------------ |
+| `frameless`            | A single pane fills the dashboard without a header, border, shadow or outer spacing               | `false`      |
 | `timelineBar`          | `visible`, `hidden`                                                                               | `visible`    |
 | `cursorControl`        | `shared`: users move the cursor too. `host`: only your app does.                                  | `shared`     |
 | `dashboards`           | `single`: one dashboard. `predefined`: users switch between yours. `editable`: users change them. | `predefined` |

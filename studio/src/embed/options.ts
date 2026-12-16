@@ -6,6 +6,7 @@ import { themePresets, themes, visualizationPalettes } from '@doglog/dashboards/
 import { embedded } from '@/embed/mode';
 
 export const embedOptionsSchema = z.strictObject({
+	frameless: z.boolean().default(false),
 	timelineBar: z.enum(['visible', 'hidden']).default('visible'),
 	cursorControl: z.enum(['shared', 'host']).default('shared'),
 	dashboards: z.enum(['single', 'predefined', 'editable']).default('predefined'),
@@ -36,10 +37,11 @@ export function canEditDashboards(): boolean {
 	return !embedded || embedOptionsStore.get().dashboards === 'editable';
 }
 
-/** Which of Studio's parts an embed shows, every one outside an embed */
-export function useEmbedParts(): { sidebar: boolean; timelineBar: boolean; entryBrowser: boolean } {
+/** The host controls the dashboard frame and surrounding UI only in embeds. */
+export function useEmbedParts(): { frameless: boolean; sidebar: boolean; timelineBar: boolean; entryBrowser: boolean } {
 	const options = useSelector(embedOptionsStore);
 	return {
+		frameless: embedded && options.frameless,
 		sidebar: !embedded || (options.dashboardSwitcher && options.dashboards !== 'single'),
 		timelineBar: !embedded || options.timelineBar === 'visible',
 		entryBrowser: !embedded || options.entryBrowser,

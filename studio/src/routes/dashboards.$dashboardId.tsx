@@ -47,13 +47,11 @@ const styles = stylex.create({
 		paddingInlineStart: spacingVars['--spacing-1-5'],
 		paddingTop: spacingVars['--spacing-1-5'],
 	},
-	// Panes fill the screen below the top bar instead of floating on the frame
-	mobileCapture: {
+	edgeCapture: {
 		paddingInlineStart: 0,
 		paddingTop: 0,
 	},
-	// The pane bar spaces itself from the timeline bar, or sits in it
-	mobilePanes: {
+	edgePanes: {
 		marginBottom: 0,
 	},
 	panes: {
@@ -176,7 +174,8 @@ function DashboardEntryBrowser({ dashboard }: { dashboard: Dashboard }) {
 
 function PanesColumn({ dashboard, dashboards }: { dashboard: Dashboard; dashboards: readonly Dashboard[] }) {
 	const exporting = useVideoExport()?.dashboardId === dashboard.id;
-	const mobile = useMobileLayout();
+	const frameless = useEmbedParts().frameless && dashboard.layout.kind === 'pane';
+	const edgeToEdge = useMobileLayout() || frameless;
 	const [recent, setRecent] = useState({ active: dashboard.id, parked: undefined as string | undefined });
 	if (recent.active !== dashboard.id) {
 		const previous = dashboards.find(({ id }) => id === recent.active);
@@ -218,10 +217,11 @@ function PanesColumn({ dashboard, dashboards }: { dashboard: Dashboard; dashboar
 			{/* Shown with capture styling in video export mode, so the preview looks like the video */}
 			<div
 				data-capture-dashboard={dashboard.id}
+				data-frameless={frameless || undefined}
 				data-capturing={exporting ? '' : undefined}
-				{...stylex.props(styles.capture, mobile && styles.mobileCapture)}
+				{...stylex.props(styles.capture, edgeToEdge && styles.edgeCapture)}
 			>
-				<section aria-label="Panes" {...stylex.props(styles.panes, mobile && styles.mobilePanes)}>
+				<section aria-label="Panes" {...stylex.props(styles.panes, edgeToEdge && styles.edgePanes)}>
 					{[dashboard, parked, prerendered]
 						.filter((item) => item !== undefined)
 						.map((item) => (

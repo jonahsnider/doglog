@@ -2,3 +2,13 @@
 [data-capture-dashboard]:where([data-capturing], [data-capturing] *) {
 	background-color: var(--color-background-body);
 }
+
+[data-capture-dashboard][data-frameless] [data-pane-id] {
+	--pane-border-width: 0px;
+	--pane-radius: 0px;
+	box-shadow: none;
+}
+
+[data-capture-dashboard][data-frameless] [data-pane-header] {
+	display: none;
+}

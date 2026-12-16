@@ -82,6 +82,20 @@ When the embed's page reloads, such as after a crash, the host package SHALL con
 
 The host SHALL pass the embed's options when it connects, and MUST be able to change any of them later without reloading. Options the host leaves out MUST use their defaults.
 
+#### Scenario: Embed a widget without a frame
+
+- **GIVEN** a dashboard with a single pane
+- **WHEN** the host enables `frameless`
+- **THEN** the widget fills the dashboard area without outer spacing, pane header, border, rounded corners or shadow
+- **AND** the timeline, sidebar and entry browser still follow their own options
+
+#### Scenario: Keep controls for split panes
+
+- **GIVEN** an embed with `frameless` enabled
+- **WHEN** the host switches to a split layout
+- **THEN** the panes show their usual headers, controls and spacing
+- **AND** disabling or omitting `frameless` restores the usual frame for single panes too
+
 #### Scenario: Hide the timeline bar later
 
 - **GIVEN** an embed showing the timeline bar
