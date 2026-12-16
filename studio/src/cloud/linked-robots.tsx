@@ -28,7 +28,10 @@ export function LinkedRobots() {
 	const [action, setAction] = useState<Action>();
 	return (
 		<>
-			<UtilityPageSection title="Linked robots">
+			<UtilityPageSection
+				title="Linked robots"
+				description="Link a robot to sync dashboard changes between its local network and Cloud. Anyone on that network can edit all your team’s Cloud dashboards without signing in."
+			>
 				<SettingsGroup maxHeight="26.5rem">
 					{robots?.map((robot) => (
 						<ListItem
