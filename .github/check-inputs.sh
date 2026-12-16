@@ -20,7 +20,7 @@ check() {
 shared=(package.json pnpm-lock.yaml pnpm-workspace.yaml patches vite.config.ts)
 check doglog lib test-project gradle gradlew gradle.properties settings.gradle version.txt vendordep.json \
   LICENSE packages/log-formula/fixtures
-check docs "${shared[@]}" web .vale .vale.ini mise.toml CHANGELOG.md version.txt vendordep.json \
+check docs "${shared[@]}" docs .vale .vale.ini mise.toml CHANGELOG.md version.txt vendordep.json \
   studio/src/desktop/downloads.ts studio/public/logo.svg studio/public/screenshots cloud/convex/http.ts
 check rust "${shared[@]}" rust-toolchain.toml studio/src-tauri studio/src/commands/menu-commands.json \
   studio/package.json studio/vite.config.ts

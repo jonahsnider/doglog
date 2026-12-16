@@ -581,7 +581,7 @@ export const mcp: McpServer = new McpServer(components.mcp, {
 	},
 	// Clients cache these, so deprecate a tool, input, or output field for at least 7 days before removing it or
 	// changing it incompatibly, see the spec's deprecate before removing. That includes the commands shared with
-	// Studio's. When adding, renaming, or removing a tool, update `web/src/content/docs/reference/ai-agent-commands.md`.
+	// Studio's. When adding, renaming, or removing a tool, update `docs/src/content/docs/reference/ai-agent-commands.md`.
 	tools: {
 		...Object.fromEntries(Object.keys(cloudCommands).map((name) => [name, cloudTool(name as CloudCommandName)])),
 		...Object.fromEntries(

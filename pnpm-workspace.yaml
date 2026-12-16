@@ -7,10 +7,10 @@ packages:
   - 'benchmarks'
   - 'cloud'
   - 'cloud/worker'
+  - 'docs'
   - 'lib'
   - 'packages/*'
   - 'studio'
-  - 'web'
 catalog:
   three-mesh-bvh: 0.10.1
   vite: npm:@voidzero-dev/vite-plus-core@8.4.0

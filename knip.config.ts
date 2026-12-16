@@ -2,9 +2,9 @@ import type { KnipConfig } from 'knip';
 
 const config: KnipConfig = {
 	// Only DogLog Studio is set up for Knip so far
-	ignoreWorkspaces: ['lib', 'web'],
+	ignoreWorkspaces: ['lib', 'docs'],
 	ignoreBinaries: [
-		// `pnpm build` in CI workflows runs in the web workspace
+		// `pnpm build` in CI workflows runs in the docs workspace
 		'build',
 		// Run from the studio workspace with `pnpm --dir studio exec`
 		'wrangler',

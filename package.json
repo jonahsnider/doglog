@@ -6,10 +6,10 @@
 		"benchmarks",
 		"cloud",
 		"cloud/worker",
+		"docs",
 		"lib",
 		"packages/*",
-		"studio",
-		"web"
+		"studio"
 	],
 	"type": "module",
 	"scripts": {

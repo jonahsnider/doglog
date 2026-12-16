@@ -48,8 +48,8 @@ local checks = new Mapping<String, Step> {
     check = "pnpm knip"
   }
   ["vale"] {
-    glob = List("web/src/content/docs/**/*.{md,mdoc}", ".vale.ini", ".vale/**/*")
-    check = "vale --no-global --output=line web/src/content/docs"
+    glob = List("docs/src/content/docs/**/*.{md,mdoc}", ".vale.ini", ".vale/**/*")
+    check = "vale --no-global --output=line docs/src/content/docs"
   }
   ["format"] {
     glob = "**/*"

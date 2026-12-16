@@ -105,7 +105,7 @@ jobs:
           save-cache: false
       - name: Build docs
         run: pnpm build
-        working-directory: web
+        working-directory: docs
       - name: Look up vendordep availability
         id: vendordep-cache
         uses: actions/cache/restore@v6.1.0
@@ -139,7 +139,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           command: deploy
-          workingDirectory: web
+          workingDirectory: docs
 
   log-formula:
     name: Publish log-formula

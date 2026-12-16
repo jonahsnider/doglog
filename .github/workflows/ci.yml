@@ -214,7 +214,7 @@ jobs:
           install_args: vale
           cache: false
       - name: Check docs spelling and repeated words
-        run: vale --no-global --output=line web/src/content/docs
+        run: vale --no-global --output=line docs/src/content/docs
       - name: Setup pnpm
         uses: pnpm/setup@v3.2.0
         with:
@@ -222,7 +222,7 @@ jobs:
           save-cache: false
       - name: Build docs
         run: pnpm build
-        working-directory: web
+        working-directory: docs
       - name: Check vendordep is downloadable
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.published != 'true'
         id: central
@@ -251,7 +251,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           command: deploy
-          workingDirectory: web
+          workingDirectory: docs
   studio-rust:
     needs: changes
     if: needs.changes.outputs.rust == 'true'

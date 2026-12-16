@@ -1,9 +1,9 @@
 [
 	{
 		"id": "doglog",
-		"path": "web/src/content",
+		"path": "docs/src/content",
 		"schema": {
-			"path": "web/markdoc.config.mjs",
+			"path": "docs/markdoc.config.mjs",
 			"type": "esm",
 			"property": "default",
 			"watch": true

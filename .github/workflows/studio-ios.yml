@@ -27,7 +27,7 @@ on:
       - patches/**
       - studio/package.json
       - studio/vite.config.ts
-      - web/public/demo/FRC_20251109_211045__E2.wpilogxz
+      - docs/public/demo/FRC_20251109_211045__E2.wpilogxz
   pull_request:
     # Keep simulator checks on PRs focused on the native app and its renderer entry points.
     paths:
@@ -37,7 +37,7 @@ on:
       - studio/src/embed/**
       - studio/package.json
       - studio/vite.config.ts
-      - web/public/demo/FRC_20251109_211045__E2.wpilogxz
+      - docs/public/demo/FRC_20251109_211045__E2.wpilogxz
 
 concurrency:
   group: studio-ios-${{ github.ref }}

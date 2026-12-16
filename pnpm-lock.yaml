@@ -347,6 +347,67 @@ importers:
         specifier: 1.15.0
         version: 1.15.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.0)(arktype@2.2.10)(kysely@0.29.9)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(valibot@1.5.0(typescript@7.1.0-dev.20261202.1))(vitest@5.1.2)(workerd@1.20261208.1)(zod@4.6.7)
 
+  docs:
+    dependencies:
+      '@astrojs/markdoc':
+        specifier: 2.1.7
+        version: 2.1.7(@types/react@19.3.4)(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(react@19.3.1)
+      '@astrojs/starlight':
+        specifier: 0.43.3
+        version: 0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1)
+      '@astrojs/starlight-markdoc':
+        specifier: 0.7.0
+        version: 0.7.0(@astrojs/markdoc@2.1.7(@types/react@19.3.4)(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(react@19.3.1))(@astrojs/starlight@0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1))
+      '@astrojs/ts-content-mapper':
+        specifier: 0.2.1
+        version: 0.2.1
+      '@team581/starlight-theme':
+        specifier: ^1.2.0
+        version: 1.2.0(@astrojs/starlight@0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1))(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))
+      astro:
+        specifier: 7.5.1
+        version: 7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1)
+      interestfor:
+        specifier: 1.0.14
+        version: 1.0.14
+      sharp:
+        specifier: ^0.35.0
+        version: 0.35.6(@types/node@24.13.3)
+      starlight-changelogs:
+        specifier: ^0.7.0
+        version: 0.7.1(@astrojs/starlight@0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1))(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)
+      starlight-openapi:
+        specifier: 0.27.2
+        version: 0.27.2(@astrojs/markdown-satteri@0.5.0)(@astrojs/starlight@0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1))(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))
+      typescript:
+        specifier: 7.1.0-dev.20261202.1
+        version: 7.1.0-dev.20261202.1
+    devDependencies:
+      '@unplugin-pwa/core':
+        specifier: ^0.0.13
+        version: 0.0.13(@types/node@24.13.3)(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(magicast@0.5.5)(rolldown@1.5.0)(typescript@7.1.0-dev.20261202.1)(vite@8.4.2)
+      '@vite-pwa/assets-generator':
+        specifier: ^2.0.0
+        version: 2.0.0(@types/node@24.13.3)
+      '@vite-pwa/astro':
+        specifier: ^2.0.0
+        version: 2.0.5(@types/node@24.13.3)(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(magicast@0.5.5)(rolldown@1.5.0)(typescript@7.1.0-dev.20261202.1)(vite@8.4.2)
+      '@vite-pwa/workbox-swkit':
+        specifier: ^8.0.13
+        version: 8.0.15
+      '@vite-pwa/workbox-window':
+        specifier: ^8.0.13
+        version: 8.0.15
+      magicast:
+        specifier: ^0.5.5
+        version: 0.5.5
+      rolldown:
+        specifier: ^1.2.14
+        version: 1.5.0
+      wrangler:
+        specifier: ^4.45.0
+        version: 4.173.1(@types/node@24.13.3)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.2)(vitest@5.1.2)
+
   lib:
     devDependencies:
       wrangler:
@@ -826,67 +887,6 @@ importers:
       ws:
         specifier: 8.23.2
         version: 8.23.2
-
-  web:
-    dependencies:
-      '@astrojs/markdoc':
-        specifier: 2.1.7
-        version: 2.1.7(@types/react@19.3.4)(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(react@19.3.1)
-      '@astrojs/starlight':
-        specifier: 0.43.3
-        version: 0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1)
-      '@astrojs/starlight-markdoc':
-        specifier: 0.7.0
-        version: 0.7.0(@astrojs/markdoc@2.1.7(@types/react@19.3.4)(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(react@19.3.1))(@astrojs/starlight@0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1))
-      '@astrojs/ts-content-mapper':
-        specifier: 0.2.1
-        version: 0.2.1
-      '@team581/starlight-theme':
-        specifier: ^1.2.0
-        version: 1.2.0(@astrojs/starlight@0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1))(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))
-      astro:
-        specifier: 7.5.1
-        version: 7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1)
-      interestfor:
-        specifier: 1.0.14
-        version: 1.0.14
-      sharp:
-        specifier: ^0.35.0
-        version: 0.35.6(@types/node@24.13.3)
-      starlight-changelogs:
-        specifier: ^0.7.0
-        version: 0.7.1(@astrojs/starlight@0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1))(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)
-      starlight-openapi:
-        specifier: 0.27.2
-        version: 0.27.2(@astrojs/markdown-satteri@0.5.0)(@astrojs/starlight@0.43.3(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.0-dev.20261202.1))(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))
-      typescript:
-        specifier: 7.1.0-dev.20261202.1
-        version: 7.1.0-dev.20261202.1
-    devDependencies:
-      '@unplugin-pwa/core':
-        specifier: ^0.0.13
-        version: 0.0.13(@types/node@24.13.3)(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(magicast@0.5.5)(rolldown@1.5.0)(typescript@7.1.0-dev.20261202.1)(vite@8.4.2)
-      '@vite-pwa/assets-generator':
-        specifier: ^2.0.0
-        version: 2.0.0(@types/node@24.13.3)
-      '@vite-pwa/astro':
-        specifier: ^2.0.0
-        version: 2.0.5(@types/node@24.13.3)(@vite-pwa/assets-generator@2.0.0(@types/node@24.13.3))(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(astro@7.5.1(@types/node@24.13.3)(@typescript-eslint/types@8.72.2)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(vite@8.4.2)(yaml@2.9.1))(magicast@0.5.5)(rolldown@1.5.0)(typescript@7.1.0-dev.20261202.1)(vite@8.4.2)
-      '@vite-pwa/workbox-swkit':
-        specifier: ^8.0.13
-        version: 8.0.15
-      '@vite-pwa/workbox-window':
-        specifier: ^8.0.13
-        version: 8.0.15
-      magicast:
-        specifier: ^0.5.5
-        version: 0.5.5
-      rolldown:
-        specifier: ^1.2.14
-        version: 1.5.0
-      wrangler:
-        specifier: ^4.45.0
-        version: 4.173.1(@types/node@24.13.3)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.2)(vitest@5.1.2)
 
 packages:
 

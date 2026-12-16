@@ -315,7 +315,7 @@ function storageSummary({ connection, encrypted }: z.output<typeof storageOutput
 
 /**
  * The commands, named `<resource>_<action>`. When adding, renaming, or removing one, update
- * `web/src/content/docs/reference/ai-agent-commands.md`.
+ * `docs/src/content/docs/reference/ai-agent-commands.md`.
  */
 export const cloudCommands = {
 	account_get: cloudCommand({

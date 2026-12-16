@@ -249,7 +249,7 @@ const localCloudCommands = {
 
 /**
  * Every agent command by name, `<resource>_<action>`. When adding, renaming, or removing one, update
- * `web/src/content/docs/reference/ai-agent-commands.md`.
+ * `docs/src/content/docs/reference/ai-agent-commands.md`.
  */
 export const commands = {
 	window_list: command({
