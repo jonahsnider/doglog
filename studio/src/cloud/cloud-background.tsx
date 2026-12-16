@@ -1,6 +1,7 @@
 import { watchRobotLink } from './robot-links';
 import { ConvexAuthProvider } from '@convex-dev/auth/react';
 import * as Sentry from '@sentry/react';
+import { useMatches } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import { invoke } from '@tauri-apps/api/core';
 import { useConvex, useConvexAuth, useQuery } from 'convex/react';
@@ -39,9 +40,6 @@ import { checkOrInstallUpdate } from '@/updater';
 
 const outdatedToastId = 'cloud-outdated';
 
-// The desktop sign-in page sends the OAuth code to the app, so the website mustn't redeem it itself.
-const ambientSignIns = location.pathname === '/desktop-sign-in' ? [] : undefined;
-
 function setNativeCrashIdentity(userId: Id<'users'> | null, teamId: Id<'teams'> | null) {
 	if (STUDIO_NATIVE) {
 		void invoke('set_crash_report_identity', { userId, teamId }).catch(() => {});
@@ -50,8 +48,16 @@ function setNativeCrashIdentity(userId: Id<'users'> | null, teamId: Id<'teams'> 
 
 /** Signs in to Cloud for the whole app, and keeps the team's dashboards and storage available while signed in */
 export function CloudProvider({ children }: { children: ReactNode }) {
+	// Only the desktop app should redeem its code. The provider reads ambientSignIns once, so remount
+	// it when leaving the handoff page to enable OAuth in the rest of the website.
+	const handoff = useMatches({ select: (matches) => matches.at(-1)?.routeId === '/desktop-sign-in' });
 	return (
-		<ConvexAuthProvider client={cloudClient} api={api.auth} ambientSignIns={ambientSignIns}>
+		<ConvexAuthProvider
+			key={handoff ? 'handoff' : 'app'}
+			client={cloudClient}
+			api={api.auth}
+			ambientSignIns={handoff ? [] : undefined}
+		>
 			<CloudBackground />
 			{children}
 		</ConvexAuthProvider>
