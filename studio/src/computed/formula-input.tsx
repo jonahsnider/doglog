@@ -162,7 +162,7 @@ const theme = EditorView.theme({
 	'.cm-formula-details dt': { color: 'var(--color-text-secondary)' },
 	'.cm-formula-details dd': { margin: 0, fontFamily: 'var(--font-family-code)', overflowWrap: 'anywhere' },
 	'.cm-formula-details p': { margin: 0, color: 'var(--color-text-secondary)' },
-	'.cm-completionInfo': { padding: 0 },
+	'.cm-tooltip.cm-completionInfo': { padding: 0 },
 	'.cm-tooltip-autocomplete > ul > li[aria-selected]': {
 		backgroundColor: 'var(--color-accent)',
 		color: 'var(--color-on-accent)',
