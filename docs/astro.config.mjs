@@ -88,6 +88,7 @@ export default defineConfig({
 							collapsed: true,
 							items: ['studio/privacy', 'studio/delete-cloud-account'],
 						},
+						{ label: 'Changelog', link: '/studio/changelog' },
 					],
 				},
 				{
