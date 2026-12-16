@@ -28,6 +28,12 @@ test.each([
 	['/Drive/Speeds', 'struct:ChassisSpeeds', 'table'],
 	['/Drive/MeasuredStates', 'struct:SwerveModuleState[]', 'swerve'],
 	['/Drive/MeasuredStates', 'struct:SwerveModuleVelocity[]', 'swerve'],
+	['/Drive/ModulePositions', 'struct:SwerveModulePosition[]', 'swerve'],
+	['/Robot/Strip', 'struct:Color[]', 'leds'],
+	['/Robot/Strip', 'struct:Color8Bit[]', 'leds'],
+	['/Robot/Color', 'struct:Color', 'leds'],
+	['/Robot/Color', 'struct:Color8Bit', 'leds'],
+	['/Robot/Strip', 'string[]', 'table'],
 	['/Arm/Setpoints', 'double[]', 'table'],
 	['/Arm/Mechanism', 'Mechanism2d', 'robot'],
 ])('%s (%s) defaults to the %s', (name, type, widgetType) => {

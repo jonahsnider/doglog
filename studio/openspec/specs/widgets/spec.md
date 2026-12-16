@@ -476,7 +476,7 @@ Widgets and the entry browser SHALL show the slashes in full entry names dimmed,
 
 ### Requirement: Default widget for an entry
 
-When added without a widget, entries SHALL use these defaults. Driver Station controller entries use the controller widget, `/console` and `/messages` use the console, Driver Station display strings use Value, other numeric, string, and boolean entries use the graph, `SwerveModuleState[]` and `SwerveModuleVelocity[]` entries use the swerve widget, `Mechanism2d` entries use the robot widget, entries the field widget accepts use the field widget, and all other entries use the table.
+Entries added without a widget SHALL use these defaults. Driver Station controllers use Controller, `/console` and `/messages` use Console, Driver Station display strings use Value, and other numbers, strings and booleans use Graph. `SwerveModuleState[]`, `SwerveModuleVelocity[]` and `SwerveModulePosition[]` use Swerve, `Color` and `Color8Bit` scalars and arrays use LEDs, and `Mechanism2d` uses Robot. Remaining entries use Field if it accepts them, otherwise Table.
 
 #### Scenario: Numeric entry
 

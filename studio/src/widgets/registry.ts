@@ -19,6 +19,7 @@ import { fieldRoles } from '@doglog/dashboards/widgets/field/roles';
 import { Graph } from '@/widgets/graph/graph';
 import { Histogram } from '@/widgets/histogram/histogram';
 import { widgetIcons } from '@/widgets/icons';
+import { colorChannelMax } from '@doglog/dashboards/widgets/leds';
 import { Leds, LedColumns } from '@/widgets/leds/leds';
 import { robotOptionParts } from '@/widgets/robot/robot-option';
 import { Swerve } from '@/widgets/swerve/swerve';
@@ -127,11 +128,16 @@ export function defaultWidgetTypeId(entry: Entry): string {
 		return 'console';
 	}
 
+	if (colorChannelMax(entry.type) !== undefined) {
+		return 'leds';
+	}
+
 	if (graphRoles(entry).length > 0) {
 		return 'graph';
 	}
 
-	if (swerveRoles(entry)[0]?.id === 'states') {
+	const swerveRole = swerveRoles(entry)[0]?.id;
+	if (swerveRole === 'states' || swerveRole === 'positions') {
 		return 'swerve';
 	}
 
