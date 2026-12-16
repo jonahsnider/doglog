@@ -1,0 +1,126 @@
+---
+import { calculateNormalizedDimensions, measureImage } from '@sanity-labs/logo-soup/node';
+
+// Logos from https://logos.frc.sh, ordered by 2026 Match13 world rank.
+const teams = await Promise.all(
+	[
+		{ number: 4414, name: 'HighTide', logo: '4414-light.webp' },
+		{ number: 9496, name: 'LYNK', logo: '9496-dark.webp' },
+		{ number: 498, name: 'The Cobra Commanders', logo: '498-dark.webp' },
+		{ number: 581, name: 'Blazing Bulldogs', logo: '581.svg' },
+		{ number: 4522, name: 'Team SCREAM', logo: '4522-light.webp' },
+		{ number: 973, name: 'Greybots', logo: '973.webp' },
+		{ number: 9483, name: 'Overcharge', logo: '9483-dark.png' },
+		{ number: 7457, name: 'suPURDUEper Robotics', logo: '7457.webp' },
+		{ number: 4089, name: 'Stealth Robotics', logo: '4089-dark.webp' },
+	].map(async (team) => {
+		const measurement = await measureImage(`public/teams/${team.logo}`);
+		return { ...team, ...calculateNormalizedDimensions(measurement, 60) };
+	}),
+);
+---
+
+<div class="teams">
+	<p>Teams using DogLog</p>
+	<div class="reel">
+		{[false, true].map((copy) => (
+			<ul aria-hidden={copy}>
+				{teams.map((team) => (
+					<li>
+						<img
+							data-team={team.number}
+							src={`/teams/${team.logo}`}
+							alt={team.name}
+							width={team.width}
+							height={team.height}
+							style={{ height: `${team.height}px` }}
+						/>
+						Team {team.number}
+					</li>
+				))}
+			</ul>
+		))}
+	</div>
+</div>
+
+<style>
+	.teams {
+		margin: 0 auto clamp(2rem, 4vw, 3.5rem);
+		text-align: center;
+		max-width: 56rem;
+	}
+	p {
+		color: var(--sl-color-white);
+		font-weight: 600;
+		margin-bottom: 1.25rem;
+	}
+	.reel {
+		display: flex;
+		overflow: hidden;
+	}
+	ul {
+		display: flex;
+		justify-content: center;
+		flex-wrap: wrap;
+		gap: 1.5rem;
+		flex: none;
+		width: 100%;
+		padding: 0;
+		list-style: none;
+	}
+	ul[aria-hidden='true'] {
+		display: none;
+	}
+	li {
+		display: grid;
+		width: 8rem;
+		place-items: center;
+		grid-template-rows: 3.75rem auto;
+		gap: 0.625rem;
+		font-size: 0.8125rem;
+		font-weight: 500;
+	}
+	img {
+		object-fit: cover;
+	}
+	:global([data-theme='dark']) img[data-team='4414'] {
+		filter: invert(1) hue-rotate(180deg);
+	}
+	:global([data-theme='light']) img[data-team='9496'] {
+		content: url('/teams/9496-light.webp');
+	}
+	:global([data-theme='light']) img:is([data-team='9483'], [data-team='4089']) {
+		filter: invert(1);
+	}
+	:global([data-theme='light']) img[data-team='498'] {
+		filter: brightness(0.65);
+	}
+
+	img[data-team='4522'] {
+		border-radius: 0.5rem;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.reel {
+			mask-image: linear-gradient(to right, transparent, black 7%, black 93%, transparent);
+		}
+		ul,
+		ul[aria-hidden='true'] {
+			display: flex;
+			flex-wrap: nowrap;
+			width: max-content;
+			gap: 3rem;
+			padding-inline: 1.5rem;
+			animation: roll 60s linear infinite;
+		}
+		@media (hover: hover) {
+			.reel:hover ul {
+				animation-play-state: paused;
+			}
+		}
+	}
+	@keyframes roll {
+		to {
+			transform: translateX(-100%);
+		}
+	}
+</style>
