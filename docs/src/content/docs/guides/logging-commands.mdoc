@@ -1,0 +1,38 @@
+---
+title: Logging commands
+description: Log Commands v3 scheduler snapshots and lifecycle events to see when commands ran and why they stopped in DogLog Studio.
+---
+
+## Log scheduler snapshots
+
+In a Java project using Commands v3, import `dev.doglog.DogLog` in `Robot.java`.
+In `robotPeriodic()`, wrap your existing `scheduler.run()` call in a `try` block.
+Replace `scheduler` with your scheduler instance.
+Logging in `finally` captures a snapshot even if a command throws.
+
+```java
+try {
+  scheduler.run();
+} finally {
+  DogLog.log("Scheduler", scheduler);
+}
+```
+
+## Record why commands stopped
+
+To also record command starts, completions, cancellations, interruptions, and errors, import `dev.doglog.DogLogCommands`.
+Register the same scheduler once in the robot constructor, before scheduling any commands.
+Use the same key as in `DogLog.log()`.
+
+```java
+DogLogCommands.track("Scheduler", scheduler);
+```
+
+## View commands in DogLog Studio
+
+Open the log in DogLog Studio and drag `Scheduler` onto a graph.
+Each band shows when a command ran.
+If you registered the scheduler with `DogLogCommands.track()`, hover over a band to see how the command stopped.
+Look for **Completed**, **Canceled**, **Ended with error**, or **Interrupted by** followed by the other command's name.
+
+If the tooltip shows no outcome for a command that stopped, check that the log contains `Scheduler/Events` and that both calls use the same key.

@@ -51,7 +51,7 @@ export default defineConfig({
 							items: [
 								'guides/updating',
 								'guides/formatting-a-usb-drive',
-								'guides/command-outcomes',
+								'guides/logging-commands',
 								'guides/extending-the-logger',
 							],
 						},
@@ -138,6 +138,7 @@ export default defineConfig({
 		}),
 	],
 	redirects: {
+		'/guides/command-outcomes': '/guides/logging-commands',
 		'/guides/faults': '/reference/faults',
 		'/guides/tunable-values': '/reference/tunable-values',
 	},
