@@ -21,13 +21,21 @@ const styles = stylex.create({
 });
 
 /** Truncates `children` to one line, and scrolls back and forth to show the rest while hovered */
-export function MarqueeText({ xstyle, children }: { xstyle?: stylex.StyleXStyles; children: ReactNode }) {
+export function MarqueeText({
+	fade = false,
+	xstyle,
+	children,
+}: {
+	fade?: boolean;
+	xstyle?: stylex.StyleXStyles;
+	children: ReactNode;
+}) {
 	const ref = useRef<HTMLSpanElement>(null);
 	const [hovered, setHovered] = useState(false);
 
 	useEffect(() => {
 		const element = ref.current;
-		if (!hovered || !element || reducesMotion()) {
+		if (!hovered || !element) {
 			return undefined;
 		}
 
@@ -75,11 +83,13 @@ export function MarqueeText({ xstyle, children }: { xstyle?: stylex.StyleXStyles
 		};
 	}, [hovered]);
 
+	const props = stylex.props(styles.text, hovered && styles.scrolling, xstyle);
 	return (
 		<span
 			ref={ref}
-			{...stylex.props(styles.text, hovered && styles.scrolling, xstyle)}
-			onPointerEnter={() => setHovered(true)}
+			{...props}
+			className={fade && !hovered ? `${props.className} overflow-fade` : props.className}
+			onPointerEnter={() => setHovered(!reducesMotion())}
 			onPointerLeave={() => setHovered(false)}
 		>
 			{children}

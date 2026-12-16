@@ -12,6 +12,7 @@ import { TreeItemIndicator } from '@ui-sdk/react/tree';
 import ChevronRightIcon from 'lucide-react/icons/chevron-right';
 import { use } from 'react';
 import { HighlightedText } from '@/components/highlighted-text';
+import { MarqueeText } from '@/components/marquee-text';
 import { EntryName } from '@/entries/entry-name';
 import { PartialEntriesContext } from '@/entries/entry-sources';
 import { entryBrowserMarker } from './markers.stylex';
@@ -67,7 +68,6 @@ const styles = stylex.create({
 		flex: 1,
 		minWidth: 0,
 		'--overflow-fade-width': `min(${spacingVars['--spacing-8']}, 50%)`,
-		whiteSpace: 'nowrap',
 	},
 	unsupported: {
 		color: colorVars['--color-text-secondary'],
@@ -128,18 +128,15 @@ export function RowLabel({
 	unsupported: boolean;
 	bound: boolean;
 }) {
-	const nameStyle = stylex.props(styles.name, unsupported && styles.unsupported, bound && styles.bound);
 	return (
-		<Tooltip content={node.value} hasHoverIndication={false}>
-			<span {...nameStyle} className={`${nameStyle.className} overflow-fade`}>
-				{/* The tops of pinned and hidden entries and groups are labeled with their full paths */}
-				{node.label === node.value ? (
-					<EntryName name={node.value} ranges={highlights} />
-				) : (
-					<HighlightedText text={node.label} ranges={highlights} />
-				)}
-			</span>
-		</Tooltip>
+		<MarqueeText fade xstyle={[styles.name, unsupported && styles.unsupported, bound && styles.bound]}>
+			{/* The tops of pinned and hidden entries and groups are labeled with their full paths */}
+			{node.label === node.value ? (
+				<EntryName name={node.value} ranges={highlights} />
+			) : (
+				<HighlightedText text={node.label} ranges={highlights} />
+			)}
+		</MarqueeText>
 	);
 }
 
