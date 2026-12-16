@@ -41,7 +41,6 @@ const styles = stylex.create({
 		lineHeight: '1rem',
 		color: colorVars['--color-text-secondary'],
 	},
-	dayName: { margin: 0, fontWeight: 'inherit' },
 	list: { margin: 0, padding: 0, listStyle: 'none' },
 	squares: {
 		display: 'grid',
@@ -161,7 +160,9 @@ export function SyncBoard({ logs, onOpen }: { logs: BoardLog[]; onOpen: (name: s
 			<div {...stylex.props(styles.days)}>
 				{byDay(logs).map(({ day, logs: dayLogs }) => (
 					<section key={day.toDateString()} {...stylex.props(styles.day)}>
-						<h3 {...stylex.props(styles.small, styles.dayName)}>{dayFormat.format(day)}</h3>
+						<Text as="h3" type="supporting" color="secondary">
+							{dayFormat.format(day)}
+						</Text>
 						<ul {...stylex.props(styles.list, styles.squares)}>
 							{dayLogs.map((log) => (
 								<li key={log.name}>

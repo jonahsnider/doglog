@@ -1,18 +1,14 @@
 import { useCollapsible } from '@astryxdesign/core/Collapsible';
-import { Icon } from '@astryxdesign/core/Icon';
 import { Divider } from '@astryxdesign/core/Divider';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import {
 	colorVars,
-	durationVars,
-	easeVars,
 	radiusVars,
 	spacingVars,
 	typeScaleVars,
 	typographyVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import ChevronRightIcon from 'lucide-react/icons/chevron-right';
 import PlusIcon from 'lucide-react/icons/plus';
 import { useDraggable } from '@dnd-kit/react';
 import { useSelector } from '@tanstack/react-store';
@@ -37,7 +33,7 @@ import { defaultWidget } from '@/widgets/registry';
 import { computedRowMarker } from './markers.stylex';
 import { type EntryDragData, entryDragType, entryRowSensors } from '@/entries/drag';
 import { SectionBody } from '@/entries/section-body';
-import { SectionHeaderLabel } from '@/entries/section-header-label';
+import { SectionTrigger } from '@/entries/section-header-label';
 
 function ComputedEditor(props: ComponentProps<Editor['ComputedEditor']>) {
 	const editor = use(loadEditor());
@@ -57,31 +53,6 @@ const styles = stylex.create({
 		flexShrink: 0,
 		alignItems: 'center',
 		marginInline: spacingVars['--spacing-2'],
-	},
-	toggle: {
-		display: 'flex',
-		flex: 1,
-		minWidth: 0,
-		alignItems: 'center',
-		gap: spacingVars['--spacing-1-5'],
-		height: 28,
-		paddingInline: '0.625rem',
-		borderRadius: radiusVars['--radius-element'],
-		outline: 'none',
-		cursor: 'pointer',
-		// Like other sidebar section headers, only keyboard focus fills it
-		backgroundColor: {
-			default: null,
-			':focus-visible': colorVars['--color-overlay-hover'],
-		},
-	},
-	chevron: {
-		transitionProperty: 'transform',
-		transitionDuration: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
-		transitionTimingFunction: easeVars['--ease-standard'],
-	},
-	open: {
-		transform: 'rotate(90deg)',
 	},
 	list: {
 		overflowY: 'auto',
@@ -220,10 +191,7 @@ export function ComputedSection() {
 		<section aria-label="Computed entries" {...stylex.props(styles.section)}>
 			<Divider />
 			<div {...stylex.props(styles.header)} onPointerEnter={preloadEditor} onFocus={preloadEditor}>
-				<button type="button" {...triggerProps} {...stylex.props(styles.toggle)}>
-					<Icon icon={ChevronRightIcon} size="sm" color="secondary" xstyle={[styles.chevron, open && styles.open]} />
-					<SectionHeaderLabel section="computed" count={computed.size} />
-				</button>
+				<SectionTrigger section="computed" count={computed.size} triggerProps={triggerProps} />
 				<IconButton
 					label="New computed entry"
 					icon={<PlusIcon />}

@@ -12,7 +12,7 @@ import { getTimeRange, subscribeData } from '@/data/data-store';
 import { highlightedSourceStore } from '@/data/source-store';
 import { duration, reducesMotion } from '@/lib/motion';
 import { useSourceSortable } from '@/sidebar/move-source';
-import { RailDot } from '@/sidebar/rail-dot';
+import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { useSidebar } from '@/sidebar/sidebar-context';
 import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
 import { SourceIcon } from '@/sidebar/source-icon';
@@ -21,6 +21,7 @@ import { matchIcons } from '@/sync/match-icons';
 import { LineSample } from '@/widgets/line-sample';
 
 const styles = stylex.create({
+	railDot: { position: 'absolute', insetBlockStart: -4, insetInlineEnd: -4 },
 	// The sidebar's rows are already secondary
 	hidden: {
 		color: colorVars['--color-text-disabled'],
@@ -194,7 +195,7 @@ export function SourceRow({
 						{/* The checkbox takes the icon's place while the row is hovered, see `sidebar-ui.css` */}
 						<span data-source-icon="" {...stylex.props(styles.icon)}>
 							<SourceIcon source={display} />
-							{collapsed && railDot && <RailDot />}
+							{collapsed && railDot && <StatusDot variant="success" label="Robot enabled" xstyle={styles.railDot} />}
 							{!collapsed && (
 								<CheckboxIndicator
 									data-source-check=""

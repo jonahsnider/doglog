@@ -1,15 +1,13 @@
+import { Text } from '@astryxdesign/core/Text';
 import { Drawer, DrawerHeader } from '@astryxdesign/core/Drawer';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Layout } from '@astryxdesign/core/Layout';
 import {
-	colorVars,
 	durationVars,
 	easeVars,
-	fontWeightVars,
 	radiusVars,
 	sizeVars,
 	spacingVars,
-	typeScaleVars,
 	typographyVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
@@ -110,19 +108,8 @@ const styles = stylex.create({
 	},
 	title: {
 		flex: 1,
+		// Match the pane titles beside the entry browser. Text labels use the body font by default.
 		fontFamily: typographyVars['--font-family-heading'],
-		fontSize: typeScaleVars['--text-label-size'],
-		lineHeight: typeScaleVars['--text-label-leading'],
-		fontWeight: fontWeightVars['--font-weight-medium'],
-	},
-	editingTitle: {
-		minWidth: 0,
-		overflow: 'hidden',
-		textOverflow: 'ellipsis',
-		whiteSpace: 'nowrap',
-	},
-	entriesTitle: {
-		color: colorVars['--color-text-secondary'],
 	},
 });
 
@@ -239,14 +226,18 @@ function EntryBrowserHeader({ edited }: { edited: EditedWidget | undefined }) {
 		<div {...dragRegion} {...stylex.props(styles.header)}>
 			{edited ? (
 				<>
-					<h2 {...stylex.props(styles.title, styles.editingTitle)}>Editing {edited.type.name}</h2>
+					<Text as="h2" type="label" weight="medium" xstyle={styles.title} maxLines={1}>
+						Editing {edited.type.name}
+					</Text>
 					<Tooltip content={<TooltipLabel label="Stop editing" shortcut="Escape" />}>
 						<IconButton label="Stop editing" icon={<XIcon />} variant="ghost" size="sm" onClick={stopEditing} />
 					</Tooltip>
 				</>
 			) : (
 				<>
-					<h2 {...stylex.props(styles.title, styles.entriesTitle)}>Entries</h2>
+					<Text as="h2" type="label" weight="medium" xstyle={styles.title} color="secondary">
+						Entries
+					</Text>
 					<ToggleButton open />
 				</>
 			)}

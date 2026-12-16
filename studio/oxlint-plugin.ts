@@ -6,6 +6,56 @@ const memoHooks = new Set(['useMemo', 'useCallback']);
 export default definePlugin({
 	meta: { name: 'studio' },
 	rules: {
+		'prefer-heading': defineRule({
+			create: (context) => ({
+				'JSXOpeningElement[name.name=/^h[1-6]$/]'(node) {
+					context.report({ node, message: 'Use Heading or Text with a heading tag for compact labels.' });
+				},
+			}),
+		}),
+		'prefer-table': defineRule({
+			create: (context) => ({
+				'JSXOpeningElement[name.name="table"]'(node) {
+					context.report({ node, message: 'Use Table for tabular data.' });
+				},
+			}),
+		}),
+		'prefer-alert': defineRule({
+			create: (context) => ({
+				'JSXOpeningElement[name.name=/^(div|span|p)$/] > JSXAttribute[name.name="role"][value.value="alert"]'(node) {
+					context.report({ node, message: 'Use Banner for alerts or the field status for validation errors.' });
+				},
+			}),
+		}),
+		'prefer-card': defineRule({
+			create: (context) => ({
+				'CallExpression[callee.object.name="stylex"][callee.property.name="create"] > ObjectExpression > Property > ObjectExpression'(
+					node,
+				) {
+					if (node.type !== 'ObjectExpression') {
+						return;
+					}
+					const tokens = new Map<string, string>();
+					for (const prop of node.properties) {
+						if (
+							prop.type === 'Property' &&
+							prop.key.type === 'Identifier' &&
+							prop.value.type === 'MemberExpression' &&
+							prop.value.property.type === 'Literal'
+						) {
+							tokens.set(prop.key.name, String(prop.value.property.value));
+						}
+					}
+					if (
+						tokens.get('borderRadius') === '--radius-container' &&
+						['--color-background-card', '--color-background-surface'].includes(tokens.get('backgroundColor') ?? '') &&
+						tokens.get('boxShadow') === '--shadow-low'
+					) {
+						context.report({ node, message: 'Use Card with low elevation for a raised surface.' });
+					}
+				},
+			}),
+		}),
 		'prefer-clickable-card': defineRule({
 			create: (context) => ({
 				'JSXOpeningElement[name.name="Card"] > JSXAttribute[name.name="onClick"]'(node) {

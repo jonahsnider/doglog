@@ -1,6 +1,11 @@
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { Banner } from '@astryxdesign/core/Banner';
+import { ScrollableArea } from '@astryxdesign/core/ScrollableArea';
+import { Table } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { HStack, Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
+import { HStack, VStack, Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { FileInput } from '@astryxdesign/core/FileInput';
 import { Selector } from '@astryxdesign/core/Selector';
@@ -64,7 +69,7 @@ export function DeviceImport({
 				header={<DialogHeader title="Import devices" onOpenChange={(open) => !open && close()} />}
 				content={
 					<LayoutContent>
-						<div className="device-import">
+						<VStack gap={3} className="device-import">
 							<FileInput
 								label="CSV file"
 								accept=".csv,text/csv"
@@ -86,24 +91,24 @@ export function DeviceImport({
 								rows={4}
 								placeholder={'Name,ID,CAN bus,Device type\nDrive/FrontLeft,1,rio,TalonFX'}
 								value={text}
+								status={error ? { type: 'error', message: error } : undefined}
 								onChange={(value) => {
 									setFile(null);
 									read(value);
 								}}
 							/>
-							{error && <span role="alert">{error}</span>}
 							{records.length > 0 && (
 								<>
-									<div className="device-actions">
+									<HStack gap={2} vAlign="end" wrap="wrap">
 										<CheckboxInput
 											label="First row contains headers"
 											value={header}
 											onChange={(checked) => setSheet({ ...sheet, header: checked })}
 										/>
 										{mapping[2] === -1 && (
-											<label>
-												Use CAN bus{' '}
-												<input list="import-buses" value={bus} onChange={(event) => setBus(event.target.value)} />
+											<>
+												{/* TextInput forwards native list to the input, keeping suggestions and free-form bus names. */}
+												<TextInput label="Use CAN bus" {...{ list: 'import-buses' }} value={bus} onChange={setBus} />
 												<datalist id="import-buses">
 													{buses.map((value) => (
 														<option key={value} value={value}>
@@ -111,9 +116,9 @@ export function DeviceImport({
 														</option>
 													))}
 												</datalist>
-											</label>
+											</>
 										)}
-									</div>
+									</HStack>
 									<div className="device-mapping">
 										{fields.map((field, i) => (
 											<Selector
@@ -129,38 +134,45 @@ export function DeviceImport({
 										))}
 									</div>
 									{mapped ? (
-										<div className="device-preview">
-											<table aria-label="Device changes">
-												<thead>
-													<tr>
-														<th>Change</th>
-														{fields.map((field) => (
-															<th key={field}>{labels[field]}</th>
-														))}
-													</tr>
-												</thead>
-												<tbody>
-													{preview.map(({ row, previous, error: issue, number }) => (
-														<tr key={number}>
-															<td>{issue ? <span role="alert">{issue}</span> : previous ? 'Update' : 'Add'}</td>
-															<td>
-																{previous && previous.name !== row.name && `${previous.name} → `}
-																{row.name}
-															</td>
-															<td>{row.id}</td>
-															<td>{row.bus}</td>
-															<td>{row.type}</td>
-														</tr>
-													))}
-												</tbody>
-											</table>
-										</div>
+										<ScrollableArea label="Device changes" className="device-preview">
+											<Table
+												aria-label="Device changes"
+												density="compact"
+												data={preview}
+												idKey="number"
+												columns={[
+													{
+														key: 'change',
+														header: 'Change',
+														renderCell: ({ error: issue, previous }) =>
+															issue ? (
+																<Text type="supporting" role="alert" className="device-error">
+																	{issue}
+																</Text>
+															) : previous ? (
+																'Update'
+															) : (
+																'Add'
+															),
+													},
+													{
+														key: 'name',
+														header: labels.name,
+														renderCell: ({ row, previous }) =>
+															previous && previous.name !== row.name ? `${previous.name} → ${row.name}` : row.name,
+													},
+													{ key: 'id', header: labels.id, renderCell: ({ row }) => row.id },
+													{ key: 'bus', header: labels.bus, renderCell: ({ row }) => row.bus },
+													{ key: 'type', header: labels.type, renderCell: ({ row }) => row.type },
+												]}
+											/>
+										</ScrollableArea>
 									) : (
-										<span role="alert">Map Name and ID, using each column only once.</span>
+										<Banner role="alert" status="error" title="Map Name and ID, using each column only once." />
 									)}
 								</>
 							)}
-						</div>
+						</VStack>
 					</LayoutContent>
 				}
 				footer={

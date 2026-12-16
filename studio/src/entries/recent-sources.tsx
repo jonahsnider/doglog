@@ -1,3 +1,4 @@
+import { Text } from '@astryxdesign/core/Text';
 import { runMatchLabel } from '@/sync/format';
 import { Link } from '@astryxdesign/core/Link';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
@@ -37,7 +38,6 @@ const styles = stylex.create({
 		minHeight: '1.75rem',
 		fontSize: typeScaleVars['--text-supporting-size'],
 	},
-	title: { fontSize: typeScaleVars['--text-label-size'], fontWeight: 500, color: colorVars['--color-text-secondary'] },
 	placeholder: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-1'], flex: 1 },
 	row: { width: '100%', color: colorVars['--color-text-primary'], paddingInline: spacingVars['--spacing-2'] },
 	unavailable: { color: colorVars['--color-text-secondary'] },
@@ -61,7 +61,9 @@ function Section({
 	return (
 		<section aria-label={title} aria-busy={loading} {...stylex.props(styles.section)}>
 			<div {...stylex.props(styles.heading)}>
-				<h3 {...stylex.props(styles.title)}>{title}</h3>
+				<Text as="h3" type="label" weight="medium" color="secondary">
+					{title}
+				</Text>
 				{more && (
 					<Link type="inherit" onClick={() => openLogs(router)}>
 						See all

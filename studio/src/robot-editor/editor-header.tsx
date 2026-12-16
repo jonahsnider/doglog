@@ -1,10 +1,11 @@
+import { HStack } from '@astryxdesign/core/Layout';
+import { Text } from '@astryxdesign/core/Text';
 import { Icon } from '@astryxdesign/core/Icon';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 // The Robot editor page's header: its title, which robot is edited, and undoing and saving
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
-import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import CloudIcon from 'lucide-react/icons/cloud';
 import Redo2Icon from 'lucide-react/icons/redo-2';
@@ -17,17 +18,8 @@ import { RobotMenu } from '@/robot-editor/robot-menu';
 import { SaveButton } from '@/robot-editor/save-controls';
 
 const styles = stylex.create({
-	header: {
-		display: 'flex',
-		flexShrink: 0,
-		alignItems: 'center',
-		gap: spacingVars['--spacing-2'],
-		paddingInline: spacingVars['--spacing-3'],
-		paddingBlock: spacingVars['--spacing-2'],
-	},
-	title: { margin: 0, fontSize: typeScaleVars['--text-label-size'], fontWeight: 600 },
-	status: { color: colorVars['--color-text-secondary'], fontSize: typeScaleVars['--text-supporting-size'] },
-	end: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1'], marginInlineStart: 'auto' },
+	header: { flexShrink: 0 },
+	end: { marginInlineStart: 'auto' },
 });
 
 export function EditorHeader({
@@ -50,8 +42,18 @@ export function EditorHeader({
 }) {
 	return (
 		// Leaves room for the macOS title bar, see `app-sidebar.css`
-		<div {...dragRegion} data-title-bar-inset {...stylex.props(styles.header)}>
-			<h1 {...stylex.props(styles.title)}>Robot editor</h1>
+		<HStack
+			{...dragRegion}
+			data-title-bar-inset
+			xstyle={styles.header}
+			paddingInline={3}
+			paddingBlock={2}
+			vAlign="center"
+			gap={2}
+		>
+			<Text as="h1" type="label" weight="semibold">
+				Robot editor
+			</Text>
 			<Selector
 				label="Robot"
 				isLabelHidden
@@ -79,8 +81,12 @@ export function EditorHeader({
 				<SegmentedControlItem value="model" label="Model" />
 				<SegmentedControlItem value="devices" label="Devices" />
 			</SegmentedControl>
-			{!devices && preparing && <span {...stylex.props(styles.status)}>Preparing to highlight nodes…</span>}
-			<div {...stylex.props(styles.end)}>
+			{!devices && preparing && (
+				<Text type="supporting" color="secondary">
+					Preparing to highlight nodes…
+				</Text>
+			)}
+			<HStack gap={1} vAlign="center" xstyle={styles.end}>
 				<Tooltip content={<TooltipLabel label="Undo" shortcut={shortcuts.undo} />}>
 					<IconButton
 						label="Undo"
@@ -102,7 +108,7 @@ export function EditorHeader({
 					/>
 				</Tooltip>
 				<SaveButton unsaved={hasUnsavedChanges(session)} />
-			</div>
-		</div>
+			</HStack>
+		</HStack>
 	);
 }

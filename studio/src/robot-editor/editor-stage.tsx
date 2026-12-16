@@ -1,6 +1,7 @@
+import { Card } from '@astryxdesign/core/Card';
 // The Robot editor's 3D view of the robot, with the model drawn as it loads, or why it can't be shown
 import { Spinner } from '@astryxdesign/core/Spinner';
-import { colorVars, radiusVars, shadowVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useSelector } from '@tanstack/react-store';
 import { useRef } from 'react';
@@ -34,14 +35,6 @@ const styles = stylex.create({
 		alignItems: 'center',
 		justifyContent: 'center',
 		pointerEvents: 'none',
-	},
-	// Stands out from the model drawn under it
-	spinner: {
-		display: 'flex',
-		padding: spacingVars['--spacing-3'],
-		borderRadius: radiusVars['--radius-container'],
-		backgroundColor: colorVars['--color-background-card'],
-		boxShadow: shadowVars['--shadow-low'],
 	},
 });
 
@@ -109,9 +102,9 @@ export function Stage({
 				<StageToolbar robot={robot} claims={claims} />
 			) : (
 				<div {...stylex.props(styles.loading)}>
-					<div {...stylex.props(styles.spinner)}>
+					<Card padding={3} elevation="low">
 						<Spinner size="lg" aria-label="Loading the model" />
-					</div>
+					</Card>
 				</div>
 			)}
 		</>

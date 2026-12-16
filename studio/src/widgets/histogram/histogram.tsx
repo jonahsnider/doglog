@@ -214,6 +214,7 @@ export function Histogram({ bindings }: WidgetProps) {
 		<div {...stylex.props(styles.histogram)}>
 			{bindings.length > 0 && (
 				<LegendScrollArea axis="both" contentStyle={styles.summary} {...highlight}>
+					{/* oxlint-disable-next-line studio/prefer-table -- Legend rows span the metric columns when a series is loading or empty. */}
 					<table {...stylex.props(styles.table)} aria-label="Summary">
 						<thead>
 							<tr {...stylex.props(styles.headings)}>

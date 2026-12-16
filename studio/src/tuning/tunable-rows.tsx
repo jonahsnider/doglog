@@ -1,12 +1,7 @@
+import { Text } from '@astryxdesign/core/Text';
 import { Switch } from '@astryxdesign/core/Switch';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import {
-	colorVars,
-	fontWeightVars,
-	spacingVars,
-	textSizeVars,
-	typographyVars,
-} from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, fontWeightVars, spacingVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { TextMorph } from '@/components/text-morph';
@@ -67,8 +62,6 @@ const styles = stylex.create({
 		paddingBottom: spacingVars['--spacing-1'],
 		backgroundColor: colorVars['--color-background-surface'],
 		fontFamily: typographyVars['--font-family-heading'],
-		fontSize: textSizeVars['--font-size-base'],
-		fontWeight: fontWeightVars['--font-weight-semibold'],
 	},
 	path: { flex: 1, minWidth: 0 },
 	parents: {
@@ -242,12 +235,12 @@ export function ScalarRow({ tunable, editing }: { tunable: Tunable; editing: Edi
 export function SectionHeading({ table, title, children }: { table: string; title?: string; children?: ReactNode }) {
 	const segments = table.split('/');
 	return (
-		<h3 title={title} {...stylex.props(styles.heading)}>
-			<span {...stylex.props(styles.path, tunableStyles.truncate)}>
+		<Text as="h3" weight="semibold" xstyle={styles.heading}>
+			<span title={title} {...stylex.props(styles.path, tunableStyles.truncate)}>
 				{segments.length > 1 && <span {...stylex.props(styles.parents)}>{segments.slice(0, -1).join(' / ')} / </span>}
 				{segments.at(-1)}
 			</span>
 			{children}
-		</h3>
+		</Text>
 	);
 }

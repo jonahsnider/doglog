@@ -1,5 +1,8 @@
+import { Card } from '@astryxdesign/core/Card';
+import { VStack } from '@astryxdesign/core/Layout';
+import { Text } from '@astryxdesign/core/Text';
 import { IconButton } from '@astryxdesign/core/IconButton';
-import { colorVars, radiusVars, shadowVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import SparklesIcon from 'lucide-react/icons/sparkles';
 import XIcon from 'lucide-react/icons/x';
@@ -11,33 +14,7 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sideb
 const styles = stylex.create({
 	card: {
 		position: 'relative',
-		display: 'flex',
-		flexDirection: 'column',
-		gap: spacingVars['--spacing-1'],
 		marginBottom: spacingVars['--spacing-1'],
-		padding: spacingVars['--spacing-3'],
-		borderWidth: 1,
-		borderStyle: 'solid',
-		borderColor: colorVars['--color-border'],
-		borderRadius: radiusVars['--radius-container'],
-		backgroundColor: colorVars['--color-background-surface'],
-		boxShadow: shadowVars['--shadow-low'],
-		fontSize: typeScaleVars['--text-label-size'],
-	},
-	eyebrow: {
-		color: colorVars['--color-text-accent'],
-		fontSize: typeScaleVars['--text-supporting-size'],
-		fontWeight: 500,
-	},
-	title: {
-		margin: 0,
-		fontSize: typeScaleVars['--text-label-size'],
-		fontWeight: 500,
-	},
-	description: {
-		margin: 0,
-		color: colorVars['--color-text-secondary'],
-		fontSize: typeScaleVars['--text-supporting-size'],
 	},
 	dismiss: {
 		position: 'absolute',
@@ -77,17 +54,27 @@ export function WhatsNewCard({ onShow }: { onShow: () => void }) {
 							data-whats-new-card=""
 							{...stylex.props(styles.card)}
 						>
-							<span {...stylex.props(styles.eyebrow)}>What’s new</span>
-							<h2 {...stylex.props(styles.title)}>{update.title}</h2>
-							<p {...stylex.props(styles.description)}>{update.description}</p>
-							<IconButton
-								label="Dismiss"
-								icon={<XIcon />}
-								variant="ghost"
-								size="sm"
-								xstyle={styles.dismiss}
-								onClick={dismissUpdate}
-							/>
+							<Card padding={3} elevation="low">
+								<VStack gap={1}>
+									<Text type="supporting" color="accent" weight="medium">
+										What’s new
+									</Text>
+									<Text as="h2" type="label" weight="medium">
+										{update.title}
+									</Text>
+									<Text as="p" type="supporting" color="secondary">
+										{update.description}
+									</Text>
+								</VStack>
+								<IconButton
+									label="Dismiss"
+									icon={<XIcon />}
+									variant="ghost"
+									size="sm"
+									xstyle={styles.dismiss}
+									onClick={dismissUpdate}
+								/>
+							</Card>
 						</m.section>
 					)}
 				</AnimatePresence>

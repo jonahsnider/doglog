@@ -1,14 +1,16 @@
+import { Banner } from '@astryxdesign/core/Banner';
+import { Card } from '@astryxdesign/core/Card';
 import { Devices } from './devices-view';
 import { Button } from '@astryxdesign/core/Button';
 import { Spinner } from '@astryxdesign/core/Spinner';
-import { colorVars, radiusVars, shadowVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useNavigate } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import FileExclamationPointIcon from 'lucide-react/icons/file-exclamation-point';
 import { useEffect, useState } from 'react';
 import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state';
-import { claimsOf, type EditorModel } from '@/robot-editor/editor-model';
+import { claimsOf } from '@/robot-editor/editor-model';
 import { useEditorModel, useMergedMeshes, useModelFiles } from '@/robot-editor/editor-meshes';
 import { Stage } from '@/robot-editor/editor-stage';
 import {
@@ -72,31 +74,13 @@ const styles = stylex.create({
 		flexDirection: 'column',
 		pointerEvents: 'none',
 	},
-	start: { left: gap, width: treeWidth },
+	start: { left: gap, width: treeWidth, gap },
 	end: { right: gap, width: inspectorWidth },
-	banner: {
-		position: 'absolute',
-		left: treeWidth + 2 * gap,
-		right: inspectorWidth + 2 * gap,
-		top: gap,
-		paddingBlock: spacingVars['--spacing-1-5'],
-		paddingInline: spacingVars['--spacing-2'],
-		borderRadius: radiusVars['--radius-element'],
-		backgroundColor: colorVars['--color-background-muted'],
-		fontSize: typeScaleVars['--text-supporting-size'],
-		pointerEvents: 'none',
-	},
 	panel: {
 		display: 'flex',
 		flexDirection: 'column',
 		minHeight: 0,
 		paddingTop: spacingVars['--spacing-2'],
-		borderWidth: 1,
-		borderStyle: 'solid',
-		borderColor: colorVars['--color-border'],
-		borderRadius: radiusVars['--radius-container'],
-		backgroundColor: colorVars['--color-background-card'],
-		boxShadow: shadowVars['--shadow-low'],
 		pointerEvents: 'auto',
 		overflow: 'hidden',
 	},
@@ -143,18 +127,6 @@ function useEditorSession(project: RobotProject): { error: OpenError | undefined
 		await openOrFail(project, setError);
 	};
 	return { error, retry: () => void retry() };
-}
-
-/** Says why a model's nodes can't be picked when they were merged, see "Flattened models" in the spec */
-function FlattenedBanner({ model }: { model: EditorModel | undefined }) {
-	return (
-		model?.flattened === true && (
-			<div {...stylex.props(styles.banner)}>
-				This model has no nodes to pick parts from, its meshes were merged into one or two. Export it from CAD again, or
-				compress it without flattening its nodes, ex. keeping its scene graph.
-			</div>
-		)
-	);
 }
 
 function useRobotScene(project: RobotProject, session: EditorSession | undefined, showingDevices: boolean) {
@@ -270,16 +242,22 @@ export function RobotEditor({
 							mount={mount}
 							endInset={inspectorWidth + gap}
 						/>
-						<FlattenedBanner model={model} />
 						{model && claims && (
 							<div {...stylex.props(styles.float, styles.start)}>
-								<div {...stylex.props(styles.panel)}>
+								<Card padding={0} elevation="low" xstyle={styles.panel}>
 									<NodeTree model={model} claims={claims} robot={robot.json} mount={mount} />
-								</div>
+								</Card>
+								{model.flattened && (
+									<Banner
+										status="warning"
+										title="You can’t pick parts from this model"
+										description="Its meshes were merged into one or two. Export it from CAD again or compress it without flattening the scene graph."
+									/>
+								)}
 							</div>
 						)}
 						<div {...stylex.props(styles.float, styles.end)}>
-							<div {...stylex.props(styles.panel)}>
+							<Card padding={0} elevation="low" xstyle={styles.panel}>
 								<Inspector
 									model={model}
 									claims={claims}
@@ -289,7 +267,7 @@ export function RobotEditor({
 									isNew={!session.saved.some(({ key }) => key === robot.key)}
 									models={models}
 								/>
-							</div>
+							</Card>
 						</div>
 					</div>
 				)}

@@ -1,8 +1,11 @@
+import { Divider } from '@astryxdesign/core/Divider';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Text } from '@astryxdesign/core/Text';
 // Fields the Robot editor's inspector edits a robot's config with, each change committed once, so it's one step to undo
 import { Button } from '@astryxdesign/core/Button';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import CheckIcon from 'lucide-react/icons/check';
 import { type ReactNode, useState } from 'react';
@@ -11,36 +14,8 @@ import { round } from '@/robot-editor/part-edits';
 import type { Transform } from '@/three/poses';
 
 const styles = stylex.create({
-	section: {
-		display: 'flex',
-		flexDirection: 'column',
-		gap: spacingVars['--spacing-2'],
-		paddingInline: spacingVars['--spacing-3'],
-		paddingBlock: spacingVars['--spacing-3'],
-		borderBottomWidth: 1,
-		borderBottomStyle: 'solid',
-		borderBottomColor: colorVars['--color-border'],
-	},
 	// The menu button's height is kept out of the section's spacing
-	header: {
-		display: 'flex',
-		alignItems: 'center',
-		justifyContent: 'space-between',
-		gap: spacingVars['--spacing-2'],
-		height: typeScaleVars['--text-label-leading'],
-	},
-	heading: {
-		margin: 0,
-		fontSize: typeScaleVars['--text-label-size'],
-		lineHeight: typeScaleVars['--text-label-leading'],
-		fontWeight: 600,
-	},
-	note: {
-		margin: 0,
-		color: colorVars['--color-text-secondary'],
-		fontSize: typeScaleVars['--text-supporting-size'],
-		lineHeight: '1rem',
-	},
+	header: { height: typeScaleVars['--text-label-leading'] },
 	grid: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: spacingVars['--spacing-1-5'] },
 	pair: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: spacingVars['--spacing-1-5'] },
 	// Each as wide as its content, sharing what's left
@@ -58,22 +33,27 @@ export function InspectorSection({
 	children: ReactNode;
 }) {
 	return (
-		<section {...stylex.props(styles.section)}>
-			{actions === undefined ? (
-				<h3 {...stylex.props(styles.heading)}>{title}</h3>
-			) : (
-				<div {...stylex.props(styles.header)}>
-					<h3 {...stylex.props(styles.heading)}>{title}</h3>
+		<section>
+			<VStack gap={2} padding={3}>
+				<HStack vAlign="center" hAlign="between" gap={2} xstyle={styles.header}>
+					<Text as="h3" type="label" weight="semibold">
+						{title}
+					</Text>
 					{actions}
-				</div>
-			)}
-			{children}
+				</HStack>
+				{children}
+			</VStack>
+			<Divider />
 		</section>
 	);
 }
 
 export function InspectorNote({ children }: { children: ReactNode }) {
-	return <p {...stylex.props(styles.note)}>{children}</p>;
+	return (
+		<Text as="p" type="supporting" color="secondary">
+			{children}
+		</Text>
+	);
 }
 
 /** Two fields side by side, half as wide each, or with `fitted`, as wide as their content, ex. buttons that show a check */

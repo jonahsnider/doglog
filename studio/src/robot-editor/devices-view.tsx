@@ -1,3 +1,8 @@
+import { Card } from '@astryxdesign/core/Card';
+import { Divider } from '@astryxdesign/core/Divider';
+import { HStack } from '@astryxdesign/core/Layout';
+import { ScrollableArea } from '@astryxdesign/core/ScrollableArea';
+import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import {
@@ -223,8 +228,8 @@ export function Devices({
 			) : null,
 	});
 	return (
-		<div className="device-workspace" ref={container}>
-			<div className="device-toolbar">
+		<Card padding={0} className="device-workspace" ref={container}>
+			<HStack gap={2} padding={3} vAlign="center">
 				<TextInput
 					label="Search devices"
 					isLabelHidden
@@ -236,9 +241,14 @@ export function Devices({
 						setQuery(text);
 					}}
 				/>
-				<span className="device-count">
-					{rows.filter((row) => row.name).length} named<span>{detected.length} detected</span>
-				</span>
+				<HStack gap={2} className="device-count">
+					<Text type="supporting" color="secondary">
+						{rows.filter((row) => row.name).length} named
+					</Text>
+					<Text type="supporting" color="secondary">
+						{detected.length} detected
+					</Text>
+				</HStack>
 				<Button
 					size="sm"
 					label="Copy as CSV"
@@ -254,7 +264,7 @@ export function Devices({
 					}
 				/>
 				<Button size="sm" variant="primary" label="Import…" onClick={() => setImporting(true)} />
-			</div>
+			</HStack>
 			<datalist id="device-buses">
 				{buses.map((bus) => (
 					<option key={bus} value={bus}>
@@ -269,14 +279,17 @@ export function Devices({
 					</option>
 				))}
 			</datalist>
-			<div className="device-scroll">
+			<ScrollableArea label="Devices" className="device-scroll">
 				<Table data={visible} idKey="key" columns={columns} density="compact" hasHover plugins={{ sort: sortable }} />
-			</div>
-			<div className="device-footer">
-				Use / to group devices, e.g. Drive/FrontLeft.
-				{changed && <span> Saving can change entry paths. Dashboard references won’t update.</span>}
-			</div>
+			</ScrollableArea>
+			<Divider />
+			<HStack gap={2} padding={3} wrap="wrap">
+				<Text type="supporting" color="secondary">
+					Use / to group devices, e.g. Drive/FrontLeft.
+				</Text>
+				{changed && <Text type="supporting">Saving can change entry paths. Dashboard references won’t update.</Text>}
+			</HStack>
 			{importing && <DeviceImport rows={rows} detected={detected} buses={buses} close={() => setImporting(false)} />}
-		</div>
+		</Card>
 	);
 }

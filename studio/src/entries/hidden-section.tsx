@@ -1,16 +1,14 @@
 import { useCollapsible } from '@astryxdesign/core/Collapsible';
-import { Icon } from '@astryxdesign/core/Icon';
 import { useDroppable } from '@dnd-kit/react';
-import ChevronRightIcon from 'lucide-react/icons/chevron-right';
 import { useState } from 'react';
 import { Divider } from '@astryxdesign/core/Divider';
-import { colorVars, durationVars, easeVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import type { EditedWidget } from '@/entries/edited-widget';
 import type { EntrySectionDropData } from '@/entries/drag';
 import { EntryRows } from '@/entries/entry-browser-rows';
 import { SectionBody } from '@/entries/section-body';
-import { SectionHeaderLabel } from '@/entries/section-header-label';
+import { SectionTrigger } from '@/entries/section-header-label';
 import { toggleSearchGroups, type EntryTreeView } from '@/entries/tree';
 
 const styles = stylex.create({
@@ -23,31 +21,6 @@ const styles = stylex.create({
 	},
 	dropTarget: {
 		backgroundColor: `color-mix(in srgb, ${colorVars['--color-accent']} 8%, transparent)`,
-	},
-	toggle: {
-		display: 'flex',
-		flexShrink: 0,
-		alignItems: 'center',
-		gap: spacingVars['--spacing-1-5'],
-		height: 28,
-		marginInline: spacingVars['--spacing-1'],
-		paddingInline: spacingVars['--spacing-1'],
-		borderRadius: radiusVars['--radius-element'],
-		outline: 'none',
-		cursor: 'pointer',
-		// Like other sidebar section headers, only keyboard focus fills it
-		backgroundColor: {
-			default: null,
-			':focus-visible': colorVars['--color-overlay-hover'],
-		},
-	},
-	chevron: {
-		transitionProperty: 'transform',
-		transitionDuration: durationVars['--duration-fast'],
-		transitionTimingFunction: easeVars['--ease-standard'],
-	},
-	open: {
-		transform: 'rotate(90deg)',
 	},
 	rows: {
 		minHeight: 0,
@@ -98,10 +71,7 @@ export function HiddenSection({
 	return (
 		<section ref={ref} aria-label="Hidden entries" {...stylex.props(styles.section, dropTarget && styles.dropTarget)}>
 			<Divider />
-			<button type="button" {...triggerProps} {...stylex.props(styles.toggle)}>
-				<Icon icon={ChevronRightIcon} size="sm" color="secondary" xstyle={[styles.chevron, open && styles.open]} />
-				<SectionHeaderLabel section="hidden" count={view.items.length} />
-			</button>
+			<SectionTrigger section="hidden" count={view.items.length} triggerProps={triggerProps} />
 			<SectionBody open={open} {...regionProps}>
 				<EntryRows
 					view={view}
