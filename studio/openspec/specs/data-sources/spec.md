@@ -1117,7 +1117,7 @@ When the browser blocks every target Connect tries, ex. because the user denied 
 
 ### Requirement: Browser robot connections
 
-The web app MUST wait for the user to choose Connect before it checks for a robot, syncs dashboards through it, or reconnects to it. The user MAY choose Connect in the usual menu or in one persistent toast that links to an explanation of the browser warning. Dismissing the toast MUST leave requests paused. Approval expires on reload. Native apps, Studio served by a robot, and local simulator connections MUST skip this prompt.
+By default, the web app MUST wait for the user to choose Connect before it checks for a robot, syncs dashboards through it, or reconnects to it. The user MAY choose Connect in the usual menu or in one persistent toast that links to an explanation of the browser warning. Dismissing the toast MUST leave requests paused. Connect grants approval until reload. Native apps, Studio served by a robot, and local simulator connections MUST skip this prompt.
 
 #### Scenario: Open Studio with a saved robot address
 
@@ -1126,6 +1126,14 @@ The web app MUST wait for the user to choose Connect before it checks for a robo
 - **THEN** Studio shows one toast and sends no robot requests
 - **WHEN** the user chooses Connect on the toast
 - **THEN** the queued checks and dashboard sharing can contact the robot without further approval until the page reloads
+
+#### Scenario: Always allow robot connections in this browser
+
+- **WHEN** the user chooses Always connect from the menu beside Connect or enables Always allow robot connections in Settings under Robot
+- **THEN** Studio dismisses any pending prompt and releases queued requests
+- **AND** Studio skips the prompt on subsequent loads in this browser only
+- **WHEN** the user disables the setting and reloads
+- **THEN** Studio waits for Connect again
 
 ### Requirement: Connect target preview
 

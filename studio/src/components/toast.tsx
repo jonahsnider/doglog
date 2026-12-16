@@ -10,6 +10,7 @@ export interface ToastOptions {
 	type?: ToastType;
 	title: ReactNode;
 	description?: ReactNode;
+	action?: ReactNode;
 	/** A button at the end of the toast, with its shortcut in a tooltip */
 	actionProps?: { children: string; onClick: () => void; shortcut?: Hotkey };
 	/** How much is done out of `max`, shown as a progress bar under the description */

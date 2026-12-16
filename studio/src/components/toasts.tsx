@@ -117,6 +117,7 @@ export function ToastCard({
 	type,
 	title,
 	description,
+	action,
 	actionProps,
 	progress,
 }: ToastOptions & { id: string; type: ToastType }) {
@@ -130,6 +131,7 @@ export function ToastCard({
 			<span {...stylex.props(styles.title)}>{title}</span>
 			<div {...stylex.props(styles.line, styles.end)}>
 				{copyText !== undefined && <CopyError text={copyText} />}
+				{action}
 				{actionProps && (
 					<Tooltip
 						content={<TooltipLabel label={actionProps.children} shortcut={actionProps.shortcut} />}

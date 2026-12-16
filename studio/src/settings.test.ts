@@ -9,6 +9,7 @@ vi.stubGlobal('localStorage', {
 });
 // Warm the module outside hook and test timeouts, after stubbing the storage it reads on import
 await import('./settings.ts');
+await import('./data/robot-connection.tsx');
 
 beforeEach(() => {
 	vi.resetModules();
@@ -32,6 +33,7 @@ test('new settings keep the DogLog default', async () => {
 		reduceTransparency: false,
 		name: '',
 		robotTarget: '',
+		alwaysAllowRobotConnections: false,
 		reduceLiveBandwidth: false,
 		mediaControls: false,
 		releaseChannel: null,
@@ -64,6 +66,7 @@ test('custom colors survive preset changes and a reload', async () => {
 		reduceTransparency: false,
 		name: '',
 		robotTarget: '',
+		alwaysAllowRobotConnections: false,
 		reduceLiveBandwidth: false,
 		mediaControls: false,
 		releaseChannel: null,
@@ -81,4 +84,16 @@ test('the selected release channel survives a reload', async () => {
 	vi.resetModules();
 	const { settingsStore } = await import('./settings.ts');
 	expect(settingsStore.get().releaseChannel).toBe('nightly');
+});
+
+test('always allowing robot connections skips approval after reload', async () => {
+	const { updateSettings } = await import('./settings.ts');
+	updateSettings({ alwaysAllowRobotConnections: true });
+	vi.resetModules();
+	const { waitForRobotConnection } = await import('./data/robot-connection.tsx');
+	await waitForRobotConnection();
+	const reloaded = await import('./settings.ts');
+	reloaded.updateSettings({ alwaysAllowRobotConnections: false });
+	vi.resetModules();
+	expect((await import('./settings.ts')).settingsStore.get().alwaysAllowRobotConnections).toBe(false);
 });

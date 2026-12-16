@@ -53,6 +53,7 @@ const settingsSchema = z.object({
 	name: z.string().catch(''),
 	/** Team number or IP address, blank to use the Cloud team's default. Connecting uses `robotTargetStore`. */
 	robotTarget: z.string().catch(''),
+	alwaysAllowRobotConnections: z.boolean().catch(false),
 	/** Coalesce updates from live topics that aren't used on a dashboard */
 	reduceLiveBandwidth: z.boolean().catch(false),
 	/** Whether media keys and the OS's media controls control log playback */

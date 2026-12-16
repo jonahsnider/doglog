@@ -75,8 +75,16 @@ function RobotConnection() {
 }
 
 function Settings() {
-	const { name, reduceLiveBandwidth, mediaControls, naturalScrolling, reduceMotion, reduceTransparency, highContrast } =
-		useSettings();
+	const {
+		name,
+		alwaysAllowRobotConnections,
+		reduceLiveBandwidth,
+		mediaControls,
+		naturalScrolling,
+		reduceMotion,
+		reduceTransparency,
+		highContrast,
+	} = useSettings();
 	const hasCloudAccount = useSelector(cloudAccountStore, (account) => account !== null);
 	const anonymousName = useAnonymousName();
 	// Folders dropped anywhere on Settings are added as robot projects, instead of opening logs in them
@@ -90,6 +98,14 @@ function Settings() {
 				<VStack gap={8}>
 					<UtilityPageSection title="Robot">
 						{!STUDIO_SYSTEMCORE && <RobotConnection />}
+						{!STUDIO_NATIVE && !STUDIO_SYSTEMCORE && (
+							<Switch
+								label="Always allow robot connections"
+								description="Skip Studio’s prompt in this browser. Robot data is unencrypted, so your browser may still show a warning."
+								value={alwaysAllowRobotConnections}
+								onChange={(checked) => updateSettings({ alwaysAllowRobotConnections: checked })}
+							/>
+						)}
 						<Switch
 							label="Reduce live bandwidth"
 							description="Decrease how often fields update when they aren't on the current dashboard. Reduces bandwidth usage, useful when several devices are connected to the robot."
