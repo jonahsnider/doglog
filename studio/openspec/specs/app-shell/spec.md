@@ -123,7 +123,14 @@ The expanded or peeking sidebar footer SHALL offer Add to home screen only in a 
 
 ### Requirement: Footer actions on hover
 
-On devices with hover, Command palette, Keyboard shortcuts, Download app, Add to home screen, and Settings SHALL stay hidden until the sidebar is hovered, has keyboard focus, has one of its menus or dialogs open, or shows the What's new card. The actions MUST keep their space while hidden so the sidebar's other items don't move. An install action for a ready update MUST stay visible, and Settings MUST stay visible and highlighted while the settings page is open.
+On devices with hover, Command palette, Keyboard shortcuts, Download app, Add to home screen, and Settings SHALL stay hidden until the sidebar is hovered, has keyboard focus, has one of its menus or dialogs open, or shows the What's new card. The actions MUST keep their space while hidden so the dashboard list stays still. An install action for a ready update MUST stay visible, and Settings MUST stay visible and highlighted while the settings page is open.
+
+#### Scenario: Reveal Settings below an update
+
+- **GIVEN** the expanded sidebar shows an update and Settings is hidden
+- **WHEN** the pointer moves over the sidebar
+- **THEN** the update slides up from the bottom row to reveal Settings
+- **AND** it slides back down when Settings hides
 
 #### Scenario: Reveal the footer actions
 

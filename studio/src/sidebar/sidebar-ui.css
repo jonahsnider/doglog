@@ -516,27 +516,36 @@
 [data-expanded-row] {
 	transition: opacity calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard);
 
-	/*
-	 * Hidden until the sidebar is hovered or in use, or shows the What's new card that they stay with. The open settings
-	 * page's row stays visible. `data-pointer-over` stands in for `:hover` after the sidebar stops being inert, see
-	 * `SidebarSlot`.
-	 */
-	@media (hover: hover) {
-		[data-sidebar='sidebar']:not(
-				:hover,
-				[data-pointer-over] *,
-				:has(:focus-visible),
-				:has([aria-expanded='true']:not([data-folder-toggle])),
-				:has([data-whats-new-card])
-			)
-			&:not(:has([data-active])) {
-			opacity: 0;
-		}
-	}
-
 	/* Fade without removing their space until the sidebar switches to the rail layout */
 	:is([data-animation='collapse'], [data-animation='unpeek']) & {
 		opacity: 0 !important;
+	}
+}
+
+[data-footer-actions] > :has([data-update-ready]) {
+	transition: translate calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move);
+}
+
+/*
+ * Keep footer actions visible while the sidebar is in use or shows the What's new card.
+ * `data-pointer-over` stands in for `:hover` after the sidebar stops being inert, see `SidebarSlot`.
+ */
+@media (hover: hover) {
+	[data-sidebar='sidebar']:not(
+		:hover,
+		[data-pointer-over] *,
+		:has(:focus-visible),
+		:has([aria-expanded='true']:not([data-folder-toggle])),
+		:has([data-whats-new-card])
+	) {
+		[data-expanded-row]:not(:has([data-active])) {
+			opacity: 0;
+		}
+
+		/* Move the update into Settings' spot without shifting the dashboard list. */
+		&:not([data-icon-only]) [data-footer-actions]:not(:has([data-active])) > :has([data-update-ready]) {
+			translate: 0 calc(100% + var(--spacing-1));
+		}
 	}
 }
 
