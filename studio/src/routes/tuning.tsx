@@ -46,9 +46,11 @@ function Tuning() {
 	// Tuning only works live, so opening the page connects unless the live session is already shown
 	useEffect(() => {
 		const shown = getSource();
+		const attempt = new AbortController();
 		if (shown?.type !== 'live' || shown.status === 'disconnected') {
-			void connect(getRobotHost(robotTargetStore.get()));
+			void connect(getRobotHost(robotTargetStore.get()), undefined, attempt.signal);
 		}
+		return () => attempt.abort();
 	}, []);
 
 	return (

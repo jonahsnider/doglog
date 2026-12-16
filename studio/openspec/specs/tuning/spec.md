@@ -61,6 +61,13 @@ Opening the Tuning page MUST connect like Connect does, unless the live session 
 - **THEN** Studio connects to the robot and shows the live session
 - **AND** the Tuning widget says it's connecting until it's connected
 
+#### Scenario: Leave Tuning before connecting
+
+- **GIVEN** opening Tuning started a new live session
+- **WHEN** the user leaves Tuning before that session has ever connected
+- **THEN** Studio MUST stop trying to connect and clear that session
+- **AND** leaving Tuning MUST preserve sessions started elsewhere or that have connected at least once
+
 ### Requirement: Live only
 
 The Tuning widget SHALL only show tunable values while the live session is shown, once it has connected. While it's reconnecting or disconnected, the widget MUST keep showing the values the robot last sent, with staged values and what's typed kept and still editable, and MUST NOT apply until it's connected again, saying it's reconnecting or disconnected.

@@ -445,16 +445,23 @@ export function startLiveSession(host: string): void {
  * Keeps trying both until one is reachable, only tries the simulator without a robot host.
  * A live session is kept, and reconnected if it was disconnected, unless this would connect to another target that's reachable.
  */
-export async function connect(robotHost: string | undefined, simulator = simulatorTarget()): Promise<void> {
+export async function connect(
+	robotHost: string | undefined,
+	simulator = simulatorTarget(),
+	cancelBeforeConnected?: AbortSignal,
+): Promise<void> {
 	if (!STUDIO_SYSTEMCORE && simulator === undefined && robotHost === undefined) {
 		toastManager.add({ type: 'error', title: 'Check the NetworkTables URL in Simulator settings' });
+		return;
+	}
+	if (cancelBeforeConnected?.aborted ?? false) {
 		return;
 	}
 	const { live } = sourcesStore.get();
 	if (live !== undefined && live.status !== 'connecting') {
 		const target = await findConnectTarget(robotHost, simulator);
 		// Also skipped when the session changed while checking, ex. it reconnected
-		if (sourcesStore.get().live !== live) {
+		if ((cancelBeforeConnected?.aborted ?? false) || sourcesStore.get().live !== live) {
 			return;
 		}
 		if (isSourceTarget(live, target, simulator)) {
@@ -468,6 +475,12 @@ export async function connect(robotHost: string | undefined, simulator = simulat
 
 	const hosts = STUDIO_SYSTEMCORE ? [location.hostname] : [robotHost, simulator].filter((host) => host !== undefined);
 	startLiveSession(hosts.join(' or '));
+	const generation = sourceState.liveGeneration;
+	cancelBeforeConnected?.addEventListener('abort', () => {
+		if (sourceState.liveGeneration === generation && sourceState.liveData?.start === undefined) {
+			closeLive();
+		}
+	});
 	// Stopped when the live session is replaced or closed
 	sourceState.stopLive = findReachable(
 		hosts,
