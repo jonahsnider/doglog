@@ -34,17 +34,24 @@ function palette(background: boolean) {
 const foregrounds = palette(false);
 const backgrounds = palette(true);
 
-// oxlint-disable-next-line no-control-regex -- ANSI SGR starts with ESC
-const sgr = /\u001B(?:\[[\d;]*m)?/gu;
+// oxlint-disable-next-line no-control-regex -- ANSI control sequences start with ESC
+const escapeSequence = /\u001B(?:\[[\d;]*[mHJK])?/gu;
+
+// Trimming control characters upstream can remove the first ESC. Require a reset
+// as the next escape so a timestamp like "[1m 20s]" before colored text stays literal.
+export function restoreLeadingEscape(line: string) {
+	// oxlint-disable-next-line no-control-regex -- Match the first intact ESC.
+	return /^\[[\d;]+m[^\u001B]*\u001B\[(?:0|22|23|24|27|29|39|49)?m/u.test(line) ? `\u001B${line}` : line;
+}
 
 export function stripAnsi(line: string) {
-	return line.includes('\u001B') ? line.replaceAll(sgr, '') : line;
+	return line.includes('\u001B') ? line.replaceAll(escapeSequence, '') : line;
 }
 
 export function ansiRuns(message: string) {
 	// The parser ignores empty resets and can swallow text up to the next "m" after a non-SGR escape.
-	const normalized = message.replaceAll(sgr, (sequence) => {
-		if (sequence === '\u001B') {
+	const normalized = message.replaceAll(escapeSequence, (sequence) => {
+		if (!sequence.endsWith('m')) {
 			return '';
 		}
 		return sequence === '\u001B[m' ? '\u001B[0m' : sequence;

@@ -126,6 +126,15 @@ The console SHALL render ANSI foreground and background colors, bold, dim, itali
 - **GIVEN** a message ends in green text without a reset
 - **THEN** the following message starts in its default color
 
+### Requirement: Console control sequences
+
+The console SHALL apply combined color and style parameters in order. If a line starts with an SGR sequence missing its escape byte and the next escape sequence resets formatting, the console SHALL restore the missing byte. Cursor positioning (H) and erase commands (J, K) SHALL be hidden while preserving message history.
+
+#### Scenario: Screen refresh
+
+- **GIVEN** a timeout message followed by a screen clear, cursor home and "Ready"
+- **THEN** both messages remain searchable without the control codes
+
 ### Requirement: Message levels
 
 The console SHALL mark messages starting with `Error at ` or `Exception in thread ` as errors, messages starting with `Warning at ` or `CommandScheduler loop overrun` as warnings, and all other messages as info. These are the prefixes WPILib prints for `DriverStation.reportError()`, `DriverStation.reportWarning()`, uncaught exceptions, and command scheduler overruns. Errors and warnings SHALL be tinted with distinct colors.

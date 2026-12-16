@@ -23,8 +23,15 @@ test('extended colors consume their parameters without applying them as styles',
 	expect(runs[1]?.style).toEqual({ color: '#ff0000' });
 });
 
-test('an unrelated escape does not consume message text or hide later formatting', () => {
+test('an erase command does not consume message text or hide later formatting', () => {
 	const runs = ansiRuns('\u001B[2KMotor timeout \u001B[1mCAN');
-	expect(runs.map((run) => run.text).join('')).toBe('[2KMotor timeout CAN');
+	expect(runs.map((run) => run.text).join('')).toBe('Motor timeout CAN');
 	expect(runs[1]?.style.fontWeight).toBe('bold');
+});
+
+test('named and extended colors can share a sequence', () => {
+	const [badge, bright] = ansiRuns('\u001B[37;48;2;0;102;179m AUTO \u001B[92;104mReady');
+	expect(badge?.style).toEqual(ansiRuns('\u001B[37m\u001B[48;2;0;102;179m AUTO ')[0]?.style);
+	expect(badge?.style.backgroundColor).toBe('#0066b3');
+	expect(bright?.style).toEqual(ansiRuns('\u001B[92m\u001B[104mReady')[0]?.style);
 });

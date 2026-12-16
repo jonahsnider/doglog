@@ -10,6 +10,7 @@ import {
 	searchPattern,
 	stepTime,
 } from '@/widgets/console/messages';
+import { ansiRuns } from './ansi';
 
 function samplesOf(...items: [number, string][]): Samples {
 	const samples = createSamples('string');
@@ -145,4 +146,30 @@ test('countAtOrBefore includes messages at the time', () => {
 	expect(countAtOrBefore(merged, 5)).toBe(0);
 	expect(countAtOrBefore(merged, 20)).toBe(3);
 	expect(countAtOrBefore(merged, 100)).toBe(4);
+});
+
+test('recovers a trimmed leading escape only with evidence of ANSI formatting', () => {
+	const merged = mergeMessages([
+		samplesOf([1, '[38;2;255;184;28;1mWarning\u001B[0m at Drive.java\n[32mLOCKED\u001B[0m\n[32m distance']),
+	]);
+	expect(merged.texts).toEqual(['Warning at Drive.java', 'LOCKED', '[32m distance']);
+	expect(merged.levels[0]).toBe('warning');
+	expect(ansiRuns(merged.ansi.get(0)!)).toEqual([
+		{ text: 'Warning', offset: 0, style: { color: '#ffb81c', fontWeight: 'bold' } },
+		{ text: ' at Drive.java', offset: 7, style: {} },
+	]);
+	expect(ansiRuns(merged.ansi.get(1)!)[0]?.style.color).toBe('var(--color-text-green)');
+});
+
+test('cursor and erase commands leave searchable history and no empty rows', () => {
+	const merged = mergeMessages([
+		samplesOf([1, 'Motor timeout\n\u001B[2J\u001B[H'], [2, '\u001B[HReady\u001B[K\u001B[J']),
+	]);
+	expect(merged.texts).toEqual(['Motor timeout', 'Ready']);
+	expect(filterMessages(merged, /timeout/u, 'info').texts).toEqual(['Motor timeout']);
+});
+
+test('a timestamp before colored text starts its own message', () => {
+	const merged = mergeMessages([samplesOf([1, 'Ready\n[1m 20s] \u001B[31mError\u001B[0m'])]);
+	expect(merged.texts).toEqual(['Ready', '[1m 20s] Error']);
 });

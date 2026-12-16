@@ -1,7 +1,7 @@
 import { formatValue } from '@/data/format-value';
 import type { Samples } from '@/data/samples';
 
-import { stripAnsi } from './ansi';
+import { restoreLeadingEscape, stripAnsi } from './ansi';
 
 export const messageLevels = ['info', 'warning', 'error'] as const;
 export type MessageLevel = (typeof messageLevels)[number];
@@ -51,7 +51,8 @@ export function mergeMessages(sources: readonly Samples[]): ConsoleMessages {
 			}
 		}
 
-		for (const raw of formatValue(sources[best]!.value(next[best]!)).split('\n')) {
+		for (const output of formatValue(sources[best]!.value(next[best]!)).split('\n')) {
+			const raw = restoreLeadingEscape(output);
 			const line = stripAnsi(raw);
 			if (line.trim() === '') {
 				continue;
