@@ -16,6 +16,6 @@ This exercises the app and real NT4 traffic. It does not emulate the Systemcore 
 
 Run `pnpm --dir studio systemcore:package` on Linux ARM64. To cross-build, set `SYSTEMCORE_NODE` to an absolute path to the same version of Node for Linux ARM64. The build embeds the service in that executable. Run the simulation build again before starting a native simulation on a different host architecture.
 
-The output is `studio/build/doglog-studio-<version>.ipk`. Install or update through the Systemcore package manager and launch DogLog Studio on port 5819. Any client on the robot network can edit shared dashboards and manage logs. Use a trusted network. Uninstall removes the service database. It leaves robot logs and browser data in place.
+The output is `studio/build/doglog-studio-<version>.ipk`. Install or update through the Systemcore package manager and launch DogLog Studio on port 5819. Teammates on the robot network can edit shared dashboards and manage logs without signing in. Uninstall removes the service database. It leaves robot logs and browser data in place.
 
 Before releasing, verify package lifecycle, both storage volumes, telemetry during restarts and resource usage on the target OS as described in the [spec](../openspec/specs/systemcore/spec.md).
