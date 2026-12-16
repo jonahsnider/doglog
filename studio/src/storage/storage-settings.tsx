@@ -9,6 +9,7 @@ import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { ClickableCard } from '@astryxdesign/core/ClickableCard';
 import { Code } from '@astryxdesign/core/Code';
 import { CodeBlock } from '@astryxdesign/core/CodeBlock';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Divider } from '@astryxdesign/core/Divider';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
@@ -332,13 +333,16 @@ function BucketSetup({
 	const steps = bucketSetup(provider, bucket, preset);
 	const fields = provider === 'b2' || provider === 'aws' ? ' and region' : '';
 	return (
-		<details>
-			<summary {...stylex.props(styles.setupSummary)}>
+		<Collapsible
+			defaultIsOpen={false}
+			chevronPosition="start"
+			trigger={
 				<Text as="span" type="label">
 					Create a new bucket
 				</Text>
-			</summary>
-			<VStack gap={2} paddingBlock={2}>
+			}
+		>
+			<VStack gap={2}>
 				{steps === undefined ? (
 					<Text color="secondary">Enter an unused bucket name{fields} above to get the setup steps.</Text>
 				) : (
@@ -360,7 +364,7 @@ function BucketSetup({
 					</>
 				)}
 			</VStack>
-		</details>
+		</Collapsible>
 	);
 }
 
@@ -815,7 +819,6 @@ function ConnectionDialog({
 }
 
 const styles = stylex.create({
-	setupSummary: { cursor: 'pointer', width: 'fit-content' },
 	setupSteps: {
 		display: 'grid',
 		gap: spacingVars['--spacing-3'],

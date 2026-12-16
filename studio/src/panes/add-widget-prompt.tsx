@@ -1,14 +1,7 @@
 import { Button } from '@astryxdesign/core/Button';
+import { ClickableCard } from '@astryxdesign/core/ClickableCard';
 import { Heading } from '@astryxdesign/core/Text';
-import {
-	colorVars,
-	durationVars,
-	easeVars,
-	focusVars,
-	radiusVars,
-	spacingVars,
-	textSizeVars,
-} from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, radiusVars, spacingVars, textSizeVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { useDroppable } from '@dnd-kit/react';
 import * as stylex from '@stylexjs/stylex';
 import { getHotkeyManager, useHotkeys } from '@tanstack/react-hotkeys';
@@ -56,31 +49,13 @@ const styles = stylex.create({
 		display: 'flex',
 		alignItems: 'center',
 		gap: { default: spacingVars['--spacing-3'], [compact]: spacingVars['--spacing-2'] },
-		paddingBlock: spacingVars['--spacing-2'],
 		paddingInlineEnd: spacingVars['--spacing-3'],
 		paddingInlineStart: { default: spacingVars['--spacing-2'], [compact]: spacingVars['--spacing-3'] },
-		cursor: 'pointer',
 		color: {
 			default: colorVars['--color-text-secondary'],
 			':hover': { default: null, '@media (hover: hover)': colorVars['--color-text-primary'] },
 		},
 		fontSize: textSizeVars['--font-size-base'],
-		textAlign: 'start',
-		backgroundColor: colorVars['--color-background-card'],
-		borderWidth: 1,
-		borderStyle: 'solid',
-		borderColor: {
-			default: colorVars['--color-border'],
-			':hover': { default: null, '@media (hover: hover)': colorVars['--color-border-emphasized'] },
-		},
-		borderRadius: radiusVars['--radius-container'],
-		outlineWidth: { default: 0, ':focus-visible': focusVars['--focus-outline-width'] },
-		outlineStyle: focusVars['--focus-outline-style'],
-		outlineColor: focusVars['--focus-outline-color'],
-		outlineOffset: focusVars['--focus-outline-offset'],
-		transitionProperty: 'border-color, color',
-		transitionDuration: durationVars['--duration-fast'],
-		transitionTimingFunction: easeVars['--ease-standard'],
 	},
 	preview: {
 		display: { default: 'flex', [compact]: 'contents' },
@@ -135,27 +110,20 @@ export function AddWidgetPrompt({
 
 	return (
 		<div ref={ref} {...stylex.props(styles.view)}>
-			<div
-				{...swipe}
-				{...stylex.props(styles.prompt)}
-				onDoubleClick={(event) => {
-					// Double-clicking a widget tile shouldn't also add the default widget
-					if (!(event.target instanceof Element && event.target.closest('button'))) {
-						onAdd(getWidgetType('graph')!);
-					}
-				}}
-			>
+			<div {...swipe} {...stylex.props(styles.prompt)} onDoubleClick={() => onAdd(getWidgetType('graph')!)}>
 				<div {...stylex.props(styles.title)}>
 					<Heading level={2}>Add widget</Heading>
 				</div>
 				<div {...stylex.props(styles.grid)}>
 					{widgetTypes.map((type) => (
-						<button
+						<ClickableCard
 							key={type.id}
-							type="button"
-							aria-label={type.name}
-							{...stylex.props(styles.tile)}
+							padding={2}
+							label={type.name}
+							xstyle={styles.tile}
 							onClick={() => onAdd(type)}
+							// Only double-clicks outside the tiles add the default graph.
+							onDoubleClick={(event) => event.stopPropagation()}
 						>
 							<span {...stylex.props(styles.preview)}>
 								<type.icon {...stylex.props(styles.icon)} />
@@ -164,7 +132,7 @@ export function AddWidgetPrompt({
 								<span>{type.name}</span>
 								{type.hotkey && <InlineShortcut hotkey={type.hotkey} />}
 							</span>
-						</button>
+						</ClickableCard>
 					))}
 				</div>
 			</div>

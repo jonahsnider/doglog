@@ -72,6 +72,7 @@ export function CrashScreen({ error }: { error: unknown }) {
 							/>
 						)}
 					</HStack>
+					{/* oxlint-disable-next-line studio/prefer-collapsible -- Keep the trace accessible even if JavaScript stops responding. */}
 					<details {...stylex.props(styles.details)}>
 						<summary {...stylex.props(styles.summary)}>Error details</summary>
 						<pre {...stylex.props(styles.trace)}>{details}</pre>

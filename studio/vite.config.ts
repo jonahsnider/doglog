@@ -309,6 +309,8 @@ export default defineConfig({
 			],
 			'vite-plus/prefer-vite-plus-imports': 'error',
 			'studio/no-manual-memo': 'error',
+			'studio/prefer-clickable-card': 'error',
+			'studio/prefer-collapsible': 'error',
 			'studio/prefer-form-controls': 'error',
 			'studio/prefer-dropdown-button': 'error',
 			'studio/prefer-icon-button': 'error',

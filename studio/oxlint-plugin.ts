@@ -6,6 +6,20 @@ const memoHooks = new Set(['useMemo', 'useCallback']);
 export default definePlugin({
 	meta: { name: 'studio' },
 	rules: {
+		'prefer-clickable-card': defineRule({
+			create: (context) => ({
+				'JSXOpeningElement[name.name="Card"] > JSXAttribute[name.name="onClick"]'(node) {
+					context.report({ node, message: 'Use ClickableCard so keyboard users can activate the card.' });
+				},
+			}),
+		}),
+		'prefer-collapsible': defineRule({
+			create: (context) => ({
+				'JSXOpeningElement[name.name="details"]'(node) {
+					context.report({ node, message: 'Use Collapsible for expandable sections.' });
+				},
+			}),
+		}),
 		'prefer-form-controls': defineRule({
 			create: (context) => ({
 				'JSXOpeningElement[name.name="textarea"]'(node) {
