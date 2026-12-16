@@ -129,14 +129,12 @@ function AddController({
 	return (
 		<DropdownMenu
 			menuWidth={240}
-			renderTrigger={(trigger) => (
-				<Button
-					{...trigger}
-					label="Add controller"
-					isDisabled={port === undefined}
-					tooltip={port === undefined ? 'Every port has a controller' : undefined}
-				/>
-			)}
+			hasChevron={false}
+			button={{
+				label: 'Add controller',
+				isDisabled: port === undefined,
+				tooltip: port === undefined ? 'Every port has a controller' : undefined,
+			}}
 		>
 			<MenuEntries items={items} />
 		</DropdownMenu>

@@ -1,7 +1,11 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { HStack, Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
-import { useState, useRef } from 'react';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { FileInput } from '@astryxdesign/core/FileInput';
+import { Selector } from '@astryxdesign/core/Selector';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { useState } from 'react';
 import type { Hardware } from '@/data/device-names';
 import { editDevices } from './editor-state';
 import { fields, labels, type DeviceRow } from './devices';
@@ -18,7 +22,7 @@ export function DeviceImport({
 	buses: string[];
 	close: () => void;
 }) {
-	const file = useRef<HTMLInputElement>(null);
+	const [file, setFile] = useState<File | null>(null);
 	const [text, setText] = useState('');
 	const [error, setError] = useState('');
 	const [sheet, setSheet] = useState(() => readSheet(''));
@@ -46,51 +50,56 @@ export function DeviceImport({
 	const data = header ? records.slice(1) : records;
 	const columns = mapping.filter((index) => index >= 0);
 	const mapped = mapping[0] !== -1 && mapping[1] !== -1 && new Set(columns).size === columns.length;
+	const options = [
+		{ value: '-1', label: 'No column' },
+		...sheet.columns.map(({ name, index }) => ({
+			value: String(index),
+			label: header && name ? name : `Column ${index + 1}`,
+		})),
+	];
 	const { preview, rows: merged, valid } = mergeSheet(rows, detected, data, mapping, bus);
 	return (
-		<Dialog isOpen onOpenChange={(open) => !open && close()} purpose="form" width={740}>
+		<Dialog isOpen onOpenChange={(open) => !open && close()} purpose="form" width={740} maxHeight="calc(100dvh - 48px)">
 			<Layout
-				height="auto"
 				header={<DialogHeader title="Import devices" onOpenChange={(open) => !open && close()} />}
 				content={
 					<LayoutContent>
 						<div className="device-import">
-							<div className="device-actions">
-								<input
-									ref={file}
-									type="file"
-									hidden
-									accept=".csv,text/csv"
-									onChange={(event) => {
-										const chosen = event.target.files?.[0];
-										if (chosen) {
-											void loadFile(chosen);
-										}
-										event.target.value = '';
-									}}
-								/>
-								<Button label="Choose CSV file…" size="sm" onClick={() => file.current?.click()} />
-								or paste rows from a spreadsheet
-							</div>
-							<textarea
-								aria-label="Spreadsheet data"
+							<FileInput
+								label="CSV file"
+								accept=".csv,text/csv"
+								value={file}
+								onChange={(chosen) => {
+									if (Array.isArray(chosen)) {
+										return;
+									}
+									setFile(chosen);
+									if (chosen) {
+										void loadFile(chosen);
+									} else {
+										read('');
+									}
+								}}
+							/>
+							<TextArea
+								label="Paste or edit spreadsheet data"
 								rows={4}
 								placeholder={'Name,ID,CAN bus,Device type\nDrive/FrontLeft,1,rio,TalonFX'}
 								value={text}
-								onChange={(event) => read(event.target.value)}
+								onChange={(value) => {
+									setFile(null);
+									read(value);
+								}}
 							/>
 							{error && <span role="alert">{error}</span>}
 							{records.length > 0 && (
 								<>
 									<div className="device-actions">
-										<label>
-											<input
-												type="checkbox"
-												checked={header}
-												onChange={() => setSheet({ ...sheet, header: !header })}
-											/>{' '}
-											First row contains headers
-										</label>
+										<CheckboxInput
+											label="First row contains headers"
+											value={header}
+											onChange={(checked) => setSheet({ ...sheet, header: checked })}
+										/>
 										{mapping[2] === -1 && (
 											<label>
 												Use CAN bus{' '}
@@ -107,25 +116,16 @@ export function DeviceImport({
 									</div>
 									<div className="device-mapping">
 										{fields.map((field, i) => (
-											<label key={field}>
-												{labels[field]}
-												<select
-													value={mapping[i]}
-													onChange={(event) =>
-														setSheet({
-															...sheet,
-															mapping: mapping.map((v, index) => (index === i ? Number(event.target.value) : v)),
-														})
-													}
-												>
-													<option value={-1}>No column</option>
-													{sheet.columns.map(({ name, index }) => (
-														<option key={index} value={index}>
-															{header ? name : `Column ${index + 1}`}
-														</option>
-													))}
-												</select>
-											</label>
+											<Selector
+												key={field}
+												label={labels[field]}
+												width="100%"
+												options={options}
+												value={String(mapping[i])}
+												onChange={(value) =>
+													setSheet({ ...sheet, mapping: mapping.map((v, index) => (index === i ? Number(value) : v)) })
+												}
+											/>
 										))}
 									</div>
 									{mapped ? (

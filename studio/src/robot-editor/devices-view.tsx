@@ -151,6 +151,7 @@ export function Devices({
 			return (
 				<div className="device-cell">
 					{detectedType ? (
+						// oxlint-disable-next-line studio/prefer-form-controls -- The table navigates between native input and select elements with the arrow keys.
 						<select
 							aria-label="Device type"
 							className={row.type ? '' : 'inferred'}

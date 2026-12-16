@@ -1,5 +1,4 @@
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
-import { IconButton } from '@astryxdesign/core/IconButton';
 import { spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import PlusIcon from 'lucide-react/icons/plus';
@@ -188,17 +187,15 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 					<DropdownMenu
 						alignment="end"
 						onOpenChange={checkOnOpen}
-						renderTrigger={(trigger) => (
-							<IconButton
-								{...trigger}
-								label="Add a source"
-								tooltip="Add a source"
-								icon={<PlusIcon />}
-								variant="ghost"
-								size="sm"
-								xstyle={styles.sectionAction}
-							/>
-						)}
+						button={{
+							label: 'Add a source',
+							tooltip: 'Add a source',
+							icon: <PlusIcon />,
+							isIconOnly: true,
+							variant: 'ghost',
+							size: 'sm',
+							xstyle: styles.sectionAction,
+						}}
 					>
 						<MenuEntries items={addItems} />
 					</DropdownMenu>

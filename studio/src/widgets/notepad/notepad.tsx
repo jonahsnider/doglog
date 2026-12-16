@@ -108,6 +108,7 @@ export function Notepad() {
 				{/* A trailing newline needs a line after it to take up space */}
 				{'\n'}
 			</div>
+			{/* oxlint-disable-next-line studio/prefer-form-controls -- The transparent editor must align with the highlighted text underneath. */}
 			<textarea
 				aria-label="Notes"
 				placeholder="Write something..."

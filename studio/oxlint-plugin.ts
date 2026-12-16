@@ -6,6 +6,34 @@ const memoHooks = new Set(['useMemo', 'useCallback']);
 export default definePlugin({
 	meta: { name: 'studio' },
 	rules: {
+		'prefer-form-controls': defineRule({
+			create: (context) => ({
+				'JSXOpeningElement[name.name="textarea"]'(node) {
+					context.report({ node, message: 'Use TextArea for multiline form fields.' });
+				},
+				'JSXOpeningElement[name.name="select"]'(node) {
+					context.report({ node, message: 'Use Selector for a list of choices.' });
+				},
+				'JSXOpeningElement[name.name="input"] > JSXAttribute[name.name="type"][value.value="checkbox"]'(node) {
+					context.report({ node, message: 'Use CheckboxInput for a checkbox.' });
+				},
+				'JSXOpeningElement[name.name="input"] > JSXAttribute[name.name="type"][value.value="file"]'(node) {
+					context.report({ node, message: 'Use FileInput to choose a file.' });
+				},
+			}),
+		}),
+		'prefer-dropdown-button': defineRule({
+			create: (context) => ({
+				'JSXOpeningElement[name.name="DropdownMenu"] > JSXAttribute[name.name="renderTrigger"][value.expression.body.openingElement.name.name=/^(Button|IconButton)$/]'(
+					node,
+				) {
+					context.report({
+						node,
+						message: "Use DropdownMenu's button prop for a standard trigger. Set isIconOnly for an icon button.",
+					});
+				},
+			}),
+		}),
 		'prefer-icon-button': defineRule({
 			create: (context) => ({
 				JSXAttribute(node) {

@@ -1,7 +1,8 @@
 // The Robot editor's inspector: the robot's settings, or the selected part's, or what to do with the selected nodes
 import { Link } from '@astryxdesign/core/Link';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { colorVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useSelector } from '@tanstack/react-store';
 import type { Matrix4 } from 'three';
@@ -20,32 +21,8 @@ import { NodesInspector, PartInspector } from '@/robot-editor/part-inspector';
 import { defaultRobotDimensions, namedParts, type RobotJson } from '@doglog/dashboards/three/project-schema';
 
 const styles = stylex.create({
-	inspector: { minHeight: 0, overflowY: 'auto' },
-	parts: { display: 'flex', flexDirection: 'column', margin: 0, padding: 0, listStyle: 'none' },
-	part: {
-		display: 'flex',
-		width: '100%',
-		alignItems: 'center',
-		justifyContent: 'space-between',
-		gap: spacingVars['--spacing-2'],
-		paddingBlock: spacingVars['--spacing-1'],
-		paddingInline: spacingVars['--spacing-1-5'],
-		borderWidth: 0,
-		borderRadius: radiusVars['--radius-element'],
-		backgroundColor: { default: 'transparent', ':hover': colorVars['--color-overlay-hover'] },
-		color: 'inherit',
-		fontFamily: 'inherit',
-		fontSize: typeScaleVars['--text-label-size'],
-		textAlign: 'start',
-	},
-	entry: {
-		overflow: 'hidden',
-		color: colorVars['--color-text-secondary'],
-		fontSize: typeScaleVars['--text-supporting-size'],
-		textOverflow: 'ellipsis',
-		whiteSpace: 'nowrap',
-	},
 	missing: { color: colorVars['--color-text-error'] },
+	inspector: { minHeight: 0, overflowY: 'auto' },
 });
 
 /** Says which node the robot's dimensions are the size of */
@@ -85,6 +62,7 @@ function RobotInspector({
 	/** The project's models, `undefined` while they're listed */
 	models: readonly string[] | undefined;
 }) {
+	const parts = namedParts(robot.parts);
 	const dimensions =
 		typeof robot.dimensions === 'number'
 			? { length: robot.dimensions, width: robot.dimensions }
@@ -126,25 +104,25 @@ function RobotInspector({
 				{model && <MeasuredFrom model={model} robot={robot} mount={mount} />}
 			</InspectorSection>
 			<InspectorSection title="Parts">
-				{namedParts(robot.parts).length === 0 ? (
+				{parts.length === 0 ? (
 					<InspectorNote>Select a mechanism on the robot to create a moving part.</InspectorNote>
 				) : (
-					<ul {...stylex.props(styles.parts)}>
-						{namedParts(robot.parts).map((part, index) => (
-							<li key={part.name}>
-								<button
-									type="button"
-									{...stylex.props(styles.part)}
-									onClick={() => selectionAtom.set({ nodes: claims?.claimed[index] ?? [], part: part.name })}
-								>
-									{part.name}
-									<span {...stylex.props(styles.entry, (claims?.missing[index]?.length ?? 0) > 0 && styles.missing)}>
-										{(claims?.missing[index]?.length ?? 0) > 0 ? 'Missing nodes' : (part.entry ?? 'No entry')}
-									</span>
-								</button>
-							</li>
+					<List density="compact" edge="flush">
+						{parts.map((part, index) => (
+							<ListItem
+								key={part.name}
+								label={part.name}
+								description={
+									(claims?.missing[index]?.length ?? 0) > 0 ? (
+										<span {...stylex.props(styles.missing)}>Missing nodes</span>
+									) : (
+										(part.entry ?? 'No entry')
+									)
+								}
+								onClick={() => selectionAtom.set({ nodes: claims?.claimed[index] ?? [], part: part.name })}
+							/>
 						))}
-					</ul>
+					</List>
 				)}
 			</InspectorSection>
 		</>

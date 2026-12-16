@@ -44,7 +44,7 @@
 	padding-block: 3px;
 }
 .device-cell :is(input, select),
-.device-import :is(select, input, textarea) {
+.device-actions input[list] {
 	width: 100%;
 	min-width: 0;
 	font: inherit;
@@ -63,11 +63,11 @@
 	color: var(--color-text-secondary);
 }
 .device-cell input:not(:read-only):hover,
-.device-import :is(select, input, textarea) {
+.device-actions input[list] {
 	border-color: var(--color-border);
 }
 .device-cell :is(input, select):focus,
-.device-import :is(select, input, textarea):focus {
+.device-actions input[list]:focus {
 	outline: 2px solid var(--color-accent);
 	outline-offset: -2px;
 	background: var(--color-background-surface);
@@ -83,6 +83,7 @@
 }
 .device-import {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--spacing-3);
 	font-size: var(--text-label-size);
 	min-width: 0;
@@ -93,15 +94,12 @@
 }
 .device-mapping {
 	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
 	gap: var(--spacing-2);
 }
 .device-actions {
 	padding: 0;
 	flex-wrap: wrap;
-}
-.device-actions input[type='checkbox'] {
-	width: auto;
 }
 .device-preview {
 	max-height: 28vh;
@@ -109,8 +107,12 @@
 }
 .device-preview table {
 	width: 100%;
+	font-size: var(--text-label-size);
 	text-align: left;
 	border-collapse: collapse;
+}
+.device-preview td {
+	overflow-wrap: anywhere;
 }
 .device-preview :is(th, td) {
 	padding: 6px;
