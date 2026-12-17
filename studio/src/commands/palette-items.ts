@@ -12,7 +12,8 @@ import type { RegisteredRouter } from '@tanstack/react-router';
 import PaletteIcon from 'lucide-react/icons/palette';
 import SunMoonIcon from 'lucide-react/icons/sun-moon';
 import { settingsStore, updateSettings } from '@/settings';
-import { simulatorProjectItems, simulatorProjects } from '@/simulator/start-simulator';
+import RotateCwIcon from 'lucide-react/icons/rotate-cw';
+import { runningSimulatorStore, simulatorProjectItems, simulatorProjects } from '@/simulator/start-simulator';
 import {
 	defaultThemePreset,
 	themeLabels,
@@ -64,9 +65,22 @@ export function commandItems(router: RegisteredRouter): PaletteItem[] {
 				keywords: command.keywords,
 				shortcut: command.shortcut,
 			};
-			// Chosen here, it asks which project to simulate when there are several
-			if (id === 'startSimulator' && simulatorProjects().length > 1) {
-				item.items = simulatorProjectItems;
+			if (id === 'startSimulator') {
+				const project = runningSimulatorStore.get();
+				const running = project !== undefined;
+				item.label = running ? 'Restart simulator' : 'Start simulator';
+				if (running) {
+					item.id = `simulator:restart:${project}`;
+					item.icon = RotateCwIcon;
+				} else if (simulatorProjects().length > 1) {
+					item.items = simulatorProjectItems;
+					return item;
+				}
+				item.run = () => {
+					if (runningSimulatorStore.get() === project) {
+						runCommand(router, command);
+					}
+				};
 			} else {
 				item.run = () => runCommand(router, command);
 			}

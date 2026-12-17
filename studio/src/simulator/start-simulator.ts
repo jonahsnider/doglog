@@ -3,6 +3,7 @@
 import { createAtom } from '@tanstack/store';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import PlayIcon from 'lucide-react/icons/play';
 import { openCommandPaletteAt } from '@/commands/command-palette-handle';
 import type { PaletteItem } from '@/commands/palette-items';
@@ -86,7 +87,7 @@ export async function launchSimulator({ project, module, changes }: SimulationRe
 }
 
 /** Starts the project's simulation, asking first when its `build.gradle` needs changes */
-export async function startSimulator(project: SimulatorProject): Promise<void> {
+export async function startSimulator(project: SimulatorProject, restartModule?: string | null): Promise<void> {
 	if (!STUDIO_DESKTOP) {
 		return;
 	}
@@ -104,6 +105,15 @@ export async function startSimulator(project: SimulatorProject): Promise<void> {
 		} else {
 			void launchSimulator(request);
 		}
+	}
+	if (restartModule !== undefined) {
+		const target = targets.find((candidate) => candidate.module === restartModule);
+		if (target === undefined) {
+			showError('The Gradle project changed. Start the simulator again.');
+		} else {
+			selectTarget(target);
+		}
+		return;
 	}
 	if (targets.length === 1) {
 		selectTarget(targets[0]!);
@@ -137,11 +147,12 @@ export function simulatorProjectItems(): PaletteItem[] {
 		}));
 }
 
-/**
- * Start simulator: runs the default project, or asks which one in the command palette. Without any, it adds one first,
- * offering a starter config for robot code without one, see the widget-robot spec's starter robot config.
- */
+/** F5 restarts the running project even if another window started it or the default project changed. */
 export function runStartSimulator(): void {
+	if (runningSimulatorStore.get() !== undefined) {
+		restartSimulator();
+		return;
+	}
 	const project = defaultSimulatorProject();
 	if (simulatorProjects().length === 0) {
 		void addRobotProject((path) => {
@@ -158,11 +169,24 @@ export function runStartSimulator(): void {
 
 export function stopSimulator(): void {
 	if (STUDIO_DESKTOP) {
-		void invoke('stop_simulator');
+		void invoke('stop_simulator', { restart: false });
 	}
 }
 
-type Exited = { path: string; stopped: boolean; success: boolean; output: string[] };
+export function restartSimulator(): void {
+	if (STUDIO_DESKTOP) {
+		void invoke('stop_simulator', { restart: true });
+	}
+}
+
+type Exited = {
+	path: string;
+	module: string | null;
+	restartWindow: string | null;
+	stopped: boolean;
+	success: boolean;
+	output: string[];
+};
 
 /** Follows the simulation Studio runs, which any window can start or stop */
 export async function watchSimulator(): Promise<void> {
@@ -177,7 +201,10 @@ export async function watchSimulator(): Promise<void> {
 		runningSimulatorStore.set(undefined);
 		const show = startedHere && !payload.stopped;
 		startedHere = false;
-		if (show) {
+		if (payload.restartWindow === getCurrentWindow().label) {
+			const { path, module } = payload;
+			void startSimulator({ path, name: folderName({ path }) }, module);
+		} else if (show) {
 			toastManager.add({
 				...(payload.success ? {} : { type: 'error' as const }),
 				title: 'The simulator stopped',

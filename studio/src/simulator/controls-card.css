@@ -1,0 +1,23 @@
+[data-simulator-action] {
+	display: flex;
+	justify-content: center;
+	flex-shrink: 0;
+	width: var(--size-element-sm);
+	transition-property: width, margin-inline-end, opacity;
+	transition-duration: calc(var(--duration-medium-min) * var(--motion-scale));
+	transition-timing-function: var(--ease-move);
+}
+
+[data-simulator-action][inert] {
+	width: 0;
+	margin-inline-end: calc(-1 * var(--spacing-1-5));
+	opacity: 0;
+}
+
+@starting-style {
+	[data-simulator-action='restart'] {
+		width: 0;
+		margin-inline-end: calc(-1 * var(--spacing-1-5));
+		opacity: 0;
+	}
+}

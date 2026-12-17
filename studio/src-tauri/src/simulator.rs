@@ -25,6 +25,7 @@ struct Running {
     path: String,
     /// Whether it was stopped from Studio, which isn't reported as an error
     stopped: bool,
+    restart_window: Option<String>,
 }
 
 /// The simulation Studio started, at most one for every window
@@ -36,6 +37,8 @@ pub struct Simulator(Mutex<Option<Running>>);
 struct Exited {
     path: String,
     stopped: bool,
+    restart_window: Option<String>,
+    module: Option<String>,
     success: bool,
     output: Vec<String>,
 }
@@ -312,25 +315,22 @@ pub fn start_simulator<R: Runtime>(
         pid: child.id(),
         path: path.clone(),
         stopped: false,
+        restart_window: None,
     });
     drop(running);
     let _ = app.emit("simulator-started", &path);
 
     thread::spawn(move || {
         let success = child.wait().is_ok_and(|status| status.success());
-        let stopped = app
-            .state::<Simulator>()
-            .0
-            .lock()
-            .unwrap()
-            .take()
-            .is_some_and(|running| running.stopped);
+        let running = app.state::<Simulator>().0.lock().unwrap().take().unwrap();
         let output = output.lock().unwrap().report();
         let _ = app.emit(
             "simulator-exited",
             Exited {
                 path,
-                stopped,
+                stopped: running.stopped,
+                restart_window: running.restart_window,
+                module,
                 success,
                 output,
             },
@@ -362,10 +362,15 @@ fn terminate(pid: u32) {
 }
 
 #[tauri::command]
-pub fn stop_simulator(state: State<Simulator>) {
+pub fn stop_simulator<R: Runtime>(window: tauri::Window<R>, state: State<Simulator>, restart: bool) {
     if let Some(running) = state.0.lock().unwrap().as_mut() {
-        running.stopped = true;
-        terminate(running.pid);
+        if !running.stopped {
+            running.restart_window = restart.then(|| window.label().to_owned());
+            running.stopped = true;
+            terminate(running.pid);
+        } else if !restart {
+            running.restart_window = None;
+        }
     }
 }
 

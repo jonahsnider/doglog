@@ -104,7 +104,7 @@ import { canEditDashboards } from '@/embed/options';
 import { requestSidebarToggle } from '@/sidebar/sidebar';
 import { newFolderWithSelected, selectedOrOpenIds } from '@/sidebar/selection';
 import { setEnabled, simulatorStore } from '@/simulator/connection';
-import { runningSimulatorStore, runStartSimulator } from '@/simulator/start-simulator';
+import { runStartSimulator } from '@/simulator/start-simulator';
 import { shownTuningDashboard } from '@/tuning/dashboard';
 import { checkOrInstallUpdate } from '@/updater';
 import { mobileLayoutQuery } from '@/lib/mobile-layout';
@@ -523,7 +523,6 @@ export const commands = {
 		keywords: ['simulation', 'robot code', 'gradle'],
 		shortcut: shortcuts.startSimulator,
 		available: desktop,
-		canRun: () => runningSimulatorStore.get() === undefined,
 		run: runStartSimulator,
 	},
 	enableRobot: {

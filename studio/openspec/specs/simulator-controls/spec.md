@@ -483,7 +483,7 @@ For a Gradle root that declares GradleRIO without applying it, Studio SHALL look
 
 ### Requirement: Which project F5 runs
 
-F5 SHALL run the project last started, or the only project, and otherwise ask which one in the command palette, which lists the project last started first. Without any project, F5 MUST ask for the robot code's folder, add it (see the widget-robot spec's [starter robot config](../widget-robot/spec.md#requirement-starter-robot-config)), then start its simulation.
+When Studio is not running a simulation, F5 SHALL run the project last started, or the only project, and otherwise ask which one in the command palette, which lists the project last started first. Without any project, F5 MUST ask for the robot code's folder, add it (see the widget-robot spec's [starter robot config](../widget-robot/spec.md#requirement-starter-robot-config)), then start its simulation.
 
 #### Scenario: First start at kickoff
 
@@ -506,6 +506,16 @@ Before Start simulator runs a project whose `build.gradle` doesn't turn on WPILi
 - **GIVEN** a robot project with WPILib's template `build.gradle`, which turns on the simulation GUI
 - **WHEN** the user chooses Start simulator and agrees to change `build.gradle`
 - **THEN** `build.gradle` turns on the WebSocket server and turns off the GUI, and the project's simulation starts
+
+### Requirement: Restart the simulator
+
+While Studio runs a simulation, the controls card SHALL show a Restart simulator button and the command palette SHALL offer Restart simulator. The button, command and F5 MUST wait for the simulation to stop, then start the same project and module and reconnect.
+
+#### Scenario: Restart a project with several robots
+
+- **GIVEN** Studio is running one of two robots in a project
+- **WHEN** the user presses F5
+- **THEN** Studio stops and restarts that robot without asking which one to run
 
 ### Requirement: Stop the simulator
 
