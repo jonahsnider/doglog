@@ -189,7 +189,7 @@ jobs:
           echo "$APPLE_PROVISIONING_PROFILE" | base64 --decode > studio/src-tauri/embedded.provisionprofile
       - name: Build signed desktop bundles
         id: build
-        uses: tauri-apps/tauri-action@v1.0.0
+        uses: tauri-apps/tauri-action@v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
