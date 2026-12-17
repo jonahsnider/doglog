@@ -3,6 +3,18 @@ import { parseStructSpecification } from 'wpilib-struct';
 import { DataSet } from '@/data/data-set';
 import { colorPreview, formatStructPreview } from './struct-preview';
 
+test.each(['ChassisSpeeds', 'ChassisVelocities'])('shows %s with angular velocity in degrees per second', (type) => {
+	const data = new DataSet(() => {});
+	const speeds = data.addEntry('/Drive/Speeds', `struct:${type}`);
+	data.addStructSchema(type, parseStructSpecification('double vx; double vy; double omega;'));
+	data.addSample(speeds, 10, { vx: 1.234, vy: 0, omega: -Math.PI / 2 });
+	expect(formatStructPreview(speeds, 10, data.structSchemas)).toEqual([
+		{ label: 'vx', value: '1.23' },
+		{ label: 'vy', value: '0' },
+		{ label: 'ω', value: '-90°/s' },
+	]);
+});
+
 function poseData(rotationSchema?: string) {
 	const data = new DataSet(() => {});
 	const pose = data.addEntry('/Drive/Pose', 'struct:Pose2d');
@@ -48,13 +60,39 @@ test('requires the declared field order, even when the decoded values have the e
 	expect(formatStructPreview(pose, 10, data.structSchemas)).toBeUndefined();
 });
 
-function pose3dData() {
+test.each([
+	['Twist2d', 'double dx;double dy;double dtheta', { dx: 1, dy: 2, dtheta: -Math.PI / 4 }, 'Δx=1 Δy=2 Δθ=-45°'],
+	[
+		'ChassisAccelerations',
+		'double ax;double ay;double alpha',
+		{ ax: 1, ay: 2, alpha: Math.PI / 2 },
+		'ax=1 ay=2 α=90°/s²',
+	],
+	[
+		'SwerveModuleVelocity',
+		'double velocity;Rotation2d angle',
+		{ velocity: 2.4, angle: { value: Math.PI / 4 } },
+		'v=2.4 θ=45°',
+	],
+	['DifferentialDriveWheelSpeeds', 'double left;double right', { left: 2.1, right: 2.4 }, 'L=2.1 R=2.4'],
+	['DifferentialDriveWheelVelocities', 'double left;double right', { left: -1, right: 3 }, 'L=-1 R=3'],
+] as const)('shows a compact %s preview', (type, schema, sample, expected) => {
 	const data = new DataSet(() => {});
-	data.addStructSchema('Pose3d', parseStructSpecification('Translation3d translation; Rotation3d rotation'));
+	data.addStructSchema('Rotation2d', parseStructSpecification('double value'));
+	data.addStructSchema(type, parseStructSpecification(schema));
+	const entry = data.addEntry('/Drive/Value', `struct:${type}`);
+	data.addSample(entry, 10, sample);
+	const preview = formatStructPreview(entry, 10, data.structSchemas);
+	expect(preview?.map(({ label, value }) => `${label}=${value}`).join(' ')).toBe(expected);
+});
+
+function pose3dData(type = 'Pose3d') {
+	const data = new DataSet(() => {});
+	data.addStructSchema(type, parseStructSpecification('Translation3d translation; Rotation3d rotation'));
 	data.addStructSchema('Translation3d', parseStructSpecification('double x; double y; double z'));
 	data.addStructSchema('Rotation3d', parseStructSpecification('Quaternion q'));
 	data.addStructSchema('Quaternion', parseStructSpecification('double w; double x; double y; double z'));
-	const pose = data.addEntry('/Drive/Pose', 'struct:Pose3d');
+	const pose = data.addEntry('/Drive/Pose', `struct:${type}`);
 	const heading = data.addEntry('/Drive/Heading', 'struct:Rotation3d');
 	// 30° roll, 20° pitch, -60° yaw. Taking just the quaternion's z term gives the wrong heading.
 	const rotation = { q: { w: 0.80133601, x: 0.30460425, y: 0.01781603, z: -0.5145478 } };
@@ -63,8 +101,8 @@ function pose3dData() {
 	return { data, pose, heading };
 }
 
-test('shows only X, Y, and yaw for a 3D pose and only yaw for a 3D rotation', () => {
-	const { data, pose, heading } = pose3dData();
+test.each(['Pose3d', 'Transform3d'])('shows only X, Y, and yaw for %s and only yaw for a 3D rotation', (type) => {
+	const { data, pose, heading } = pose3dData(type);
 	expect(formatStructPreview(pose, 10, data.structSchemas)).toEqual([
 		{ label: 'x', value: '12.34' },
 		{ label: 'y', value: '0' },

@@ -188,7 +188,25 @@ The entry browser SHALL show a small swatch after a six-digit RGB hex color pref
 
 ### Requirement: Compact struct previews
 
-Known geometry and swerve structs SHALL show space-separated values with muted labels, up to two decimal places, and angles in degrees. `Pose3d` MUST show only X, Y, and yaw; `Rotation3d` MUST show only yaw. Compact previews MUST require matching schemas for the entire struct, including nested and omitted fields. Other structs MUST keep their existing previews unless they have a color preview. Field rows and bindings MUST stay unchanged.
+Known geometry and drivetrain structs SHALL show space-separated values with muted labels, up to two decimal places, and angles in degrees. `Pose3d` and `Transform3d` MUST show only X, Y, and yaw. `Rotation3d` MUST show only yaw. Compact previews MUST require matching schemas for the entire struct, including nested and omitted fields. Other structs MUST keep their existing previews unless they have a color preview. Field rows and bindings MUST stay unchanged.
+
+#### Scenario: Geometry and drivetrain values
+
+- **GIVEN** the following entries have their expected schemas
+- **THEN** their rows use these labels and units for the example values
+
+| Struct                                                               | Example preview      |
+| -------------------------------------------------------------------- | -------------------- |
+| `Twist2d`                                                            | `Δx=1 Δy=2 Δθ=-45°`  |
+| `ChassisAccelerations`                                               | `ax=1 ay=2 α=90°/s²` |
+| `SwerveModuleVelocity`                                               | `v=2.4 θ=45°`        |
+| `DifferentialDriveWheelSpeeds` or `DifferentialDriveWheelVelocities` | `L=2.1 R=2.4`        |
+
+#### Scenario: Chassis velocity
+
+- **GIVEN** `/Drive/Speeds` has the expected `ChassisSpeeds` or `ChassisVelocities` schema
+- **AND** its velocities at the cursor are 1.23 m/s along X, 0 m/s along Y, and -π/2 rad/s
+- **THEN** its row shows `vx=1.23 vy=0 ω=-90°/s`
 
 #### Scenario: Compact pose
 

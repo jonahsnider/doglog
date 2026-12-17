@@ -4,6 +4,8 @@ import { parseStructSpecification, type StructDeclaration } from 'wpilib-struct'
 import type { Entry } from '@/data/data-store';
 import { quaternionYaw, structField } from '@/data/struct-fields';
 
+const chassisSchema = 'double vx;double vy;double omega';
+const wheelSchema = 'double left;double right';
 const layouts = new Map(
 	Object.entries({
 		Rotation2d: 'double value',
@@ -14,6 +16,14 @@ const layouts = new Map(
 		Pose2d: 'Translation2d translation;Rotation2d rotation',
 		Pose3d: 'Translation3d translation;Rotation3d rotation',
 		Transform2d: 'Translation2d translation;Rotation2d rotation',
+		Transform3d: 'Translation3d translation;Rotation3d rotation',
+		Twist2d: 'double dx;double dy;double dtheta',
+		ChassisSpeeds: chassisSchema,
+		ChassisVelocities: chassisSchema,
+		ChassisAccelerations: 'double ax;double ay;double alpha',
+		DifferentialDriveWheelSpeeds: wheelSchema,
+		DifferentialDriveWheelVelocities: wheelSchema,
+		SwerveModuleVelocity: 'double velocity;Rotation2d angle',
 		SwerveModuleState: 'double speed;Rotation2d angle',
 		SwerveModulePosition: 'double distance;Rotation2d angle',
 	}).map(([name, schema]) => [name, parseStructSpecification(schema)]),
@@ -50,6 +60,23 @@ export function colorPreview(type: string, value: unknown, schemas: ReadonlyMap<
 }
 
 const headingLabel = 'θ';
+const labels = new Map([
+	['velocity', 'v'],
+	['left', 'L'],
+	['right', 'R'],
+	['dx', 'Δx'],
+	['dy', 'Δy'],
+	['dtheta', 'Δθ'],
+	['omega', 'ω'],
+	['alpha', 'α'],
+]);
+const angularUnits = new Map([
+	[headingLabel, '°'],
+	['dtheta', '°'],
+	['omega', '°/s'],
+	['alpha', '°/s²'],
+]);
+
 type Component = { label: string; value: number };
 type PreviewPart = { label: string; value: string };
 
@@ -64,9 +91,9 @@ export function formatStructPreview(
 		return undefined;
 	}
 	return readComponents(name, entry.samples.valueAt(time), schemas)?.map(({ label, value }) => {
-		const degrees = label === headingLabel;
-		const number = degrees ? (value * 180) / Math.PI : value;
-		return { label, value: `${Number(number.toFixed(2))}${degrees ? '°' : ''}` };
+		const unit = angularUnits.get(label);
+		const number = unit === undefined ? value : (value * 180) / Math.PI;
+		return { label: labels.get(label) ?? label, value: `${Number(number.toFixed(2))}${unit ?? ''}` };
 	});
 }
 
@@ -104,5 +131,5 @@ function readComponents(
 	if (name === 'Rotation3d') {
 		return [{ label: headingLabel, value: quaternionYaw(structField(value, 'q')) }];
 	}
-	return name === 'Pose3d' ? parts.filter(({ label }) => label !== 'z') : parts;
+	return name === 'Pose3d' || name === 'Transform3d' ? parts.filter(({ label }) => label !== 'z') : parts;
 }
