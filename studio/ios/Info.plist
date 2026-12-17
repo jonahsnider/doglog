@@ -70,6 +70,22 @@
 			<key>LSHandlerRank</key>
 			<string>Default</string>
 		</dict>
+		<dict>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>revlog</string>
+			</array>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>studio.doglog.revlog</string>
+			</array>
+			<key>CFBundleTypeName</key>
+			<string>REVLOG</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Default</string>
+		</dict>
 	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>
@@ -141,6 +157,28 @@
 			<dict>
 				<key>UTTypeIconBadgeName</key>
 				<string>CTRE</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>studio.doglog.revlog</string>
+			<key>UTTypeDescription</key>
+			<string>REV status log</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<string>revlog</string>
+				<key>public.mime-type</key>
+				<string>application/x-revlog</string>
+			</dict>
+			<key>UTTypeIcons</key>
+			<dict>
+				<key>UTTypeIconBadgeName</key>
+				<string>REV</string>
 			</dict>
 		</dict>
 	</array>

@@ -26,7 +26,7 @@ function runLinkLabel(run: Run): string {
 }
 
 /**
- * A run's actions, for its menu and context menu. Runs with HOOT logs offer to open them too, or any one log. Only runs
+ * A run's actions, for its menu and context menu. Runs with vendor logs offer to open them too, or any one log. Only runs
  * in Cloud have a link teammates can open, a run whose logs are only on this computer doesn't. Runs with logs only in
  * storage offer to save them, and runs with missing files offer to remove them from Cloud.
  */

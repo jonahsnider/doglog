@@ -69,3 +69,13 @@ test('opens a run with its robot logs, or its HOOT logs when no robot log is lef
 		'CAPH_Q18_rio_2027-03-13_23-12-09.hoot',
 	]);
 });
+
+test('groups REV logs by match or nearby start time and opens the robot log first', () => {
+	const practice = 'REV_20270312_180002.revlog';
+	const robot = 'WPILIB_20270312_180000.wpilog';
+	const match = 'REV_20270313_231204_CAPH_Q18.revlog';
+	const folders = runFolders([practice, robot, match]);
+	expect(folders.get(match)).toBe('2027/CAPH/Q18');
+	expect(folders.get(practice)).toBe(folders.get(robot));
+	expect(defaultRunLogs(groupRuns([log(practice), log(robot)])[0]!).map((file) => file.name)).toEqual([robot]);
+});

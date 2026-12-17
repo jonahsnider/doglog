@@ -1,4 +1,4 @@
-import { packNumbers } from '@/data/parse-hoot';
+import { packNumbers } from '@/data/vendor-log-reader';
 import { expect, test } from 'vite-plus/test';
 import { createSamples, type Samples } from '@/data/samples';
 import { stepLine } from '@/widgets/graph/decimate';

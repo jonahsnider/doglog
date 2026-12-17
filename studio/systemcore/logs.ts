@@ -8,7 +8,7 @@ import type { RobotFile } from '@/systemcore/api';
 
 export type Roots = ReadonlyMap<string, string>;
 function valid(name: string) {
-	return !name.startsWith('.') && !/[/\\\p{Cc}]/u.test(name) && /\.(wpilog(xz)?|hoot)$/iu.test(name);
+	return !name.startsWith('.') && !/[/\\\p{Cc}]/u.test(name) && /\.(wpilog(xz)?|hoot|revlog)$/iu.test(name);
 }
 function describe(volume: string, dir: string, name: string): RobotFile | undefined {
 	if (!valid(name)) {

@@ -1,5 +1,6 @@
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { type HootColumn, indexHoot } from 'hoot-parser';
+import { indexRevlog, type RevlogColumn } from 'revlog-parser';
 import type { OnRecord, ParsedLog } from '@/data/parse-log';
 import {
 	createSamples,
@@ -10,6 +11,8 @@ import {
 	NumberSamples,
 	type Samples,
 } from '@/data/samples';
+
+type VendorColumn = HootColumn | RevlogColumn;
 
 /** Store only changes if that saves at least half the space. Every timestamp remains addressable. */
 export function packNumbers(timestamps: Float64Array<ArrayBuffer>, numbers: Float64Array<ArrayBuffer>): NumberSamples {
@@ -39,7 +42,7 @@ export function packNumbers(timestamps: Float64Array<ArrayBuffer>, numbers: Floa
 	return new NumberSamples(timestamps, values, length, changes);
 }
 
-function readColumn(column: HootColumn): Samples {
+function readColumn(column: VendorColumn): Samples {
 	const { timestamps } = column;
 	const data = column.read();
 	if ('numbers' in data) {
@@ -56,7 +59,7 @@ function readColumn(column: HootColumn): Samples {
 }
 
 /** A signal can be present in both short and long frames. Merge in file order so ties and type changes match the log. */
-function mergeColumns(columns: HootColumn[]) {
+function mergeColumns(columns: VendorColumn[]) {
 	const sources = columns.map((column) => ({ column, values: column.read(), index: 0 }));
 	let type = '';
 	let unit: string | undefined;
@@ -92,18 +95,26 @@ function mergeColumns(columns: HootColumn[]) {
 }
 
 /** Index frames once so dashboard entries can be sent before decoding unrelated fields. */
-export class HootReader {
+export class VendorLogReader {
 	readonly entries: ParsedLog['entries'] = new Map();
-	readonly structSchemas: ParsedLog['structSchemas'];
-	private readonly pending = new Map<string, HootColumn[]>();
+	readonly structSchemas: ParsedLog['structSchemas'] = new Map();
+	private readonly pending = new Map<string, VendorColumn[]>();
 	private readonly unordered = new Set<Float64Array>();
 	private readonly unreadBytes: number;
 	private start = Infinity;
 	private end = -Infinity;
 
-	constructor(bytes: Uint8Array, onProgress: (progress: number) => void, onRecord?: OnRecord) {
-		const index = indexHoot(bytes, (end) => onProgress(end / bytes.length));
-		this.structSchemas = index.schemas;
+	constructor(
+		format: 'hoot' | 'revlog',
+		bytes: Uint8Array,
+		onProgress: (progress: number) => void,
+		onRecord?: OnRecord,
+	) {
+		const indexLog = format === 'hoot' ? indexHoot : indexRevlog;
+		const index = indexLog(bytes, (end) => onProgress(end / bytes.length));
+		if ('schemas' in index) {
+			this.structSchemas = index.schemas;
+		}
 		this.unreadBytes = bytes.length - index.bytesRead;
 		const seen = new Set<Float64Array>();
 		for (const column of index.columns) {
@@ -122,8 +133,13 @@ export class HootReader {
 				continue;
 			}
 			seen.add(timestamps);
+			const firmware = format === 'revlog' && name.endsWith('/FIRMWARE');
 			for (let i = 0; i < timestamps.length; i++) {
 				const time = timestamps[i]!;
+				// Untimed firmware tables use zero. Including them would extend playback back to boot.
+				if (firmware && time === 0) {
+					continue;
+				}
 				this.start = Math.min(this.start, time);
 				this.end = Math.max(this.end, time);
 				if (i > 0 && time < timestamps[i - 1]!) {
@@ -133,7 +149,7 @@ export class HootReader {
 			}
 		}
 		if (this.start === Infinity) {
-			throw new Error('No supported signals could be read from this HOOT log.');
+			throw new Error(`No supported signals could be read from this ${format === 'hoot' ? 'HOOT' : 'REV'} log.`);
 		}
 	}
 
@@ -172,8 +188,4 @@ export class HootReader {
 			embeddedLogs: [],
 		};
 	}
-}
-
-export function parseHoot(bytes: Uint8Array, onProgress: (progress: number) => void, onRecord?: OnRecord): ParsedLog {
-	return new HootReader(bytes, onProgress, onRecord).finish();
 }

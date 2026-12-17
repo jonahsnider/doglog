@@ -167,3 +167,9 @@ describe('storage limit', () => {
 		expect(plan.deletions).toEqual([]);
 	});
 });
+
+test('syncs dated REV logs and skips temporary names', () => {
+	const rev = 'REV_20260319_143000_CAPH_Q12.revlog';
+	const plan = planSync([remote(rev, 100), remote('REV_TBD_123.revlog', 100)], [], noFilter, now);
+	expect(plan.downloads.map(({ log }) => log.name)).toEqual([rev]);
+});

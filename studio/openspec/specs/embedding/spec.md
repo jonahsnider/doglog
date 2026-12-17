@@ -178,7 +178,7 @@ While the embed has focus, it SHALL send the host every key it doesn't handle. W
 
 ### Requirement: Host sources
 
-The host SHALL add, change, and remove the embed's sources, each with an ID the host chooses. A source MUST be given as a WPILOG, `.wpilogxz`, or HOOT file's bytes or a URL to download it from. Sources MUST be ordered as the host lists them, with the first one as the time base. The user MUST NOT be able to open, close, hide, or reorder sources inside an embed, or connect to a robot.
+The host SHALL add, change, and remove the embed's sources, each with an ID the host chooses. A source MUST be given as a WPILOG, `.wpilogxz`, HOOT, or REVLOG file's bytes or a URL to download it from. Sources MUST be ordered as the host lists them, with the first one as the time base. The user MUST NOT be able to open, close, hide, or reorder sources inside an embed, or connect to a robot.
 
 #### Scenario: Pass a log's bytes
 
@@ -280,7 +280,7 @@ The host SHALL be able to show Studio's sidebar with only its dashboards, as a d
 
 ### Requirement: Host robots
 
-The host SHALL be able to give the embed robot projects by name, each as its configuration and the 3D models it uses, as bytes or URLs. Robot widgets, field widgets, swerve widgets, and HOOT device names MUST use them like robot projects in Studio. Users MUST NOT be able to add or edit robot projects inside an embed.
+The host SHALL be able to give the embed robot projects by name, each as its configuration and the 3D models it uses, as bytes or URLs. Robot widgets, field widgets, swerve widgets, and HOOT and REV device names MUST use them like robot projects in Studio. Users MUST NOT be able to add or edit robot projects inside an embed.
 
 #### Scenario: Show the team's robot
 

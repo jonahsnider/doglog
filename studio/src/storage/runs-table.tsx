@@ -293,7 +293,7 @@ function RunName({
 	return (
 		<span {...stylex.props(styles.title)}>
 			{matchIcon && <Icon icon={matchIcon.icon} label={matchIcon.label} size="sm" />}
-			{/* Option-click or Alt-click opens its HOOT logs too */}
+			{/* Option-click or Alt-click opens its vendor logs too */}
 			<Link
 				ref={link}
 				isDisabled={robot?.paused}

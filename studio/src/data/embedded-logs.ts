@@ -1,6 +1,6 @@
 import { decompress } from '@/data/decompress';
 import { controlBits, controlDataName, controlWordEntries, driverStationEntries } from '@/data/driver-station';
-import { parseHoot } from '@/data/parse-hoot';
+import { VendorLogReader } from '@/data/vendor-log-reader';
 import { parseLog } from '@/data/log-reader';
 import type { EmbeddedLog, ParsedLog } from '@/data/parse-log';
 import { findEntry, readableEmbeddedLogFormats, type Value } from '@/data/samples';
@@ -47,10 +47,12 @@ export async function addEmbeddedLogs(log: ParsedLog): Promise<void> {
  * the robot was enabled and disabled. Throws if it can't be read.
  */
 function addEmbeddedLog(log: ParsedLog, embedded: EmbeddedLog, bytes: Uint8Array, robot: Edge[]): void {
-	const parse = embedded.format === 'hoot' ? parseHoot : parseLog;
 	// The byte ranges of a decompressed log don't match the captures of the compressed one
 	const bound = bytes === embedded.bytes ? new CaptureBound(embedded.captures) : undefined;
-	const child = parse(bytes, () => {}, bound?.add);
+	const child =
+		embedded.format === 'hoot' || embedded.format === 'revlog'
+			? new VendorLogReader(embedded.format, bytes, () => {}, bound?.add).finish()
+			: parseLog(bytes, () => {}, bound?.add);
 	if (child.start === undefined || child.end === undefined) {
 		return;
 	}

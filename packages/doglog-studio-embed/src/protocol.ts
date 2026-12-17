@@ -60,7 +60,7 @@ export type EmbedSource = {
 	id: string;
 	/** The file's name with its extension, ex. `qual12.wpilog`, needed with `data` */
 	name?: string;
-	/** HTTP(S) URL of a WPILOG, `.wpilogxz`, or HOOT file */
+	/** HTTP(S) URL of a WPILOG, `.wpilogxz`, HOOT, or REVLOG file */
 	url?: string;
 	/** The file's contents, instead of `url` */
 	data?: Blob | ArrayBuffer;

@@ -12,4 +12,8 @@
 		<comment>HOOT robot log</comment>
 		<glob pattern="*.hoot"/>
 	</mime-type>
+	<mime-type type="application/x-revlog">
+		<comment>REVLOG robot log</comment>
+		<glob pattern="*.revlog"/>
+	</mime-type>
 </mime-info>

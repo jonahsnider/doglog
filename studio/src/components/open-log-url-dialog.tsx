@@ -75,8 +75,8 @@ export function OpenLogUrlDialog() {
 							title="Open log from URL"
 							subtitle={
 								<>
-									Enter the URL of a <Code size="inherit">.wpilog</Code>, <Code size="inherit">.wpilogxz</Code>, or{' '}
-									<Code size="inherit">.hoot</Code> file.
+									Link to a <Code size="inherit">.wpilog</Code>, <Code size="inherit">.wpilogxz</Code>,{' '}
+									<Code size="inherit">.hoot</Code>, or <Code size="inherit">.revlog</Code> file.
 								</>
 							}
 							onOpenChange={setOpen}

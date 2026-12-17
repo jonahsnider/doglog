@@ -158,7 +158,10 @@ function openLogNamed(name: string): LogSource | undefined {
 }
 
 /** The format of a log's contents, or why it can't be opened */
-async function checkLog(name: string, contents: File | ArrayBuffer): Promise<'wpilog' | 'hoot' | { error: string }> {
+async function checkLog(
+	name: string,
+	contents: File | ArrayBuffer,
+): Promise<'wpilog' | 'hoot' | 'revlog' | { error: string }> {
 	const size = contents instanceof File ? contents.size : contents.byteLength;
 	if (size === 0) {
 		// Ex. a log the robot lost power right after creating
@@ -167,9 +170,8 @@ async function checkLog(name: string, contents: File | ArrayBuffer): Promise<'wp
 	if (await isWpilog(contents)) {
 		return 'wpilog';
 	}
-	return logFileExtension.exec(name)?.[1]?.toLowerCase() === 'hoot'
-		? 'hoot'
-		: { error: "It isn't a WPILOG or HOOT file." };
+	const extension = logFileExtension.exec(name)?.[1]?.toLowerCase();
+	return extension === 'hoot' || extension === 'revlog' ? extension : { error: "It isn't a WPILOG, HOOT, or REV log." };
 }
 
 /** Keep a copy for dev reloads before the worker takes ownership of the buffer */

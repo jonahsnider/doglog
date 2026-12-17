@@ -27,7 +27,7 @@ import {
 	showDroppedConfigError,
 } from '@/three/robot-projects';
 
-const logExtensions = ['.wpilog', '.wpilogxz', '.hoot'] as const;
+const logExtensions = ['.wpilog', '.wpilogxz', '.hoot', '.revlog'] as const;
 
 async function chooseLogWithDialog(): Promise<void> {
 	const paths = await openDialog({
@@ -189,7 +189,7 @@ export async function openLogPaths(paths: readonly string[]): Promise<void> {
 	await Promise.all(paths.map((path) => openLogPath(path)));
 }
 
-/** Open WPILOG files the OS asks the desktop app to open, ex. when one is double-clicked */
+/** Open log files the OS asks the desktop app to open, ex. when one is double-clicked */
 export async function handleOpenedLogFiles(): Promise<void> {
 	await listen('log-opened', () => void openTakenLog());
 	// Logs opened before the listener was added, ex. the one that launched the app

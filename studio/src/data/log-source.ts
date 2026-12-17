@@ -10,7 +10,7 @@ import { fromTransfer } from '@/data/samples';
 
 export type LogInput = File | { name: string; contents: ArrayBuffer };
 
-export const logFileExtension = /\.(wpilog(?:xz)?|hoot)$/iu;
+export const logFileExtension = /\.(wpilog(?:xz)?|hoot|revlog)$/iu;
 
 /** Whether a file is a WPILOG file, or an XZ-compressed one (`.wpilogxz`) */
 export async function isWpilog(contents: File | ArrayBuffer): Promise<boolean> {
@@ -172,7 +172,7 @@ export function loadLog(
 	contents: File | ArrayBuffer,
 	data: DataSet,
 	callbacks: LoadLogCallbacks,
-	{ live = false, format = 'wpilog' }: { live?: boolean; format?: 'wpilog' | 'hoot' } = {},
+	{ live = false, format = 'wpilog' }: { live?: boolean; format?: 'wpilog' | 'hoot' | 'revlog' } = {},
 ): () => void {
 	const { worker, stop } = attachLogWorker(data, callbacks);
 	worker.postMessage(

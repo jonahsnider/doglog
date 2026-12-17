@@ -45,7 +45,7 @@ export const robotBackend: SyncBackend = {
 			const nested = await Promise.all(
 				entries.map(async ({ name, isFile, isDirectory }): Promise<LocalLog[]> => {
 					const path = dir === '' ? name : `${dir}/${name}`;
-					if (isFile && /\.(?:wpilog|wpilogxz|hoot)$/u.test(name)) {
+					if (isFile && /\.(?:wpilog|wpilogxz|hoot|revlog)$/u.test(name)) {
 						return [{ name, size: (await stat(await join(folder, path))).size, dir }];
 					}
 					// Runs are at most 3 folders deep, ex. `2027/CAPH/Q12`

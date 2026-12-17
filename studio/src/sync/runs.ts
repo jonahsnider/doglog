@@ -1,13 +1,13 @@
-import { type LogName, type MatchType, compareLogNames, parseLogName } from '@/sync/log-names';
+import { type LogName, type MatchType, compareLogNames, isVendorLog, parseLogName } from '@/sync/log-names';
 import type { BoardLog } from '@/sync/sync-board';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
 
-/** How far apart a HOOT log and a robot log from outside a match can start and still be from the same run */
-const hootWindowMs = 2 * 60 * 1000;
+/** How far apart a vendor log and a robot log from outside a match can start and still be from the same run */
+const vendorWindowMs = 2 * 60 * 1000;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** A run's folder for a log that isn't a HOOT log, ex. `2027/CAPH/Q12` or `2027/2027-03-13/14-02-04` */
+/** A run's folder for a log that isn't a vendor log, ex. `2027/CAPH/Q12` or `2027/2027-03-13/14-02-04` */
 function ownFolder({ date, match }: LogName): string {
 	// Folders use the computer's time zone, so an evening practice is on the day it happened
 	const season = date.getFullYear();
@@ -23,38 +23,41 @@ function ownFolder({ date, match }: LogName): string {
 
 /**
  * The folder of the run each log belongs to, relative to the sync folder or the storage's root folder, by log name.
- * Logs from a match are grouped by the match, a WPILib log split into several files stays together, and a HOOT log
+ * Logs from a match are grouped by the match, a WPILib log split into several files stays together, and a vendor log
  * from outside a match joins the robot log that started closest to it, within a couple of minutes.
  * Names that aren't logs are left out.
  */
 export function runFolders(names: Iterable<string>): Map<string, string> {
 	const folders = new Map<string, string>();
-	const hoots: [string, LogName][] = [];
+	const vendorLogs: [string, LogName][] = [];
 	const robotLogs: LogName[] = [];
 	for (const name of names) {
 		const parsed = parseLogName(name);
 		if (!parsed) {
 			continue;
 		}
-		if (parsed.canBus && !parsed.match) {
-			hoots.push([name, parsed]);
+		if (isVendorLog(name) && !parsed.match) {
+			vendorLogs.push([name, parsed]);
 		} else {
 			folders.set(name, ownFolder(parsed));
-			if (!parsed.canBus && !parsed.match) {
+			if (!isVendorLog(name) && !parsed.match) {
 				robotLogs.push(parsed);
 			}
 		}
 	}
 
-	for (const [name, hoot] of hoots) {
+	for (const [name, vendor] of vendorLogs) {
 		let closest: LogName | undefined;
 		for (const log of robotLogs) {
-			const distance = Math.abs(log.date.getTime() - hoot.date.getTime());
-			if (distance <= hootWindowMs && (!closest || distance < Math.abs(closest.date.getTime() - hoot.date.getTime()))) {
+			const distance = Math.abs(log.date.getTime() - vendor.date.getTime());
+			if (
+				distance <= vendorWindowMs &&
+				(!closest || distance < Math.abs(closest.date.getTime() - vendor.date.getTime()))
+			) {
 				closest = log;
 			}
 		}
-		folders.set(name, ownFolder(closest ?? hoot));
+		folders.set(name, ownFolder(closest ?? vendor));
 	}
 	return folders;
 }
@@ -106,25 +109,23 @@ export interface Run {
 	kind: MatchType | 'other';
 	/** The event, from the match or a log from the field outside a match */
 	event: string | undefined;
-	/** Robot logs first, then HOOT logs, each in name order */
+	/** Robot logs first, then vendor logs, each in name order */
 	logs: RunLog[];
 	videos: RunVideo[];
 	/** Seconds, when Cloud has the run's details */
 	duration?: number;
 }
 
-const isHoot = (name: string) => name.endsWith('.hoot');
-
-/** Order a run's logs, robot logs first, then HOOT logs, each in name order */
+/** Order a run's logs, robot logs first, then vendor logs, each in name order */
 export const compareRunLogs = (a: { name: string }, b: { name: string }) =>
-	Number(isHoot(a.name)) - Number(isHoot(b.name)) || compareLogNames(a.name, b.name);
+	Number(isVendorLog(a.name)) - Number(isVendorLog(b.name)) || compareLogNames(a.name, b.name);
 
 /**
  * The logs opening a run opens, see the log-storage spec's open a run: its robot logs, or every log when none of its
  * robot logs are in storage or on this computer
  */
 export function defaultRunLogs(run: Run): RunLog[] {
-	const robotLogs = run.logs.filter((log) => !isHoot(log.name));
+	const robotLogs = run.logs.filter((log) => !isVendorLog(log.name));
 	return robotLogs.some((log) => log.missing !== true) ? robotLogs : run.logs;
 }
 
@@ -184,9 +185,7 @@ export function runSquares(logs: readonly BoardLog[]): { squares: BoardLog[]; me
 
 	const members = new Map<string, string[]>();
 	const squares = [...byRun.values()].map((runLogs): BoardLog => {
-		const sorted = runLogs.toSorted(
-			(a, b) => Number(a.name.endsWith('.hoot')) - Number(b.name.endsWith('.hoot')) || compareLogNames(a.name, b.name),
-		);
+		const sorted = runLogs.toSorted(compareRunLogs);
 		const has = (state: BoardLog['state']) => runLogs.some((log) => log.state === state);
 		let state: BoardLog['state'] = 'synced';
 		if (has('copying')) {

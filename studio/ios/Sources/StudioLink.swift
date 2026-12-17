@@ -65,6 +65,8 @@ extension LogFile {
       ext = "wpilog"
     } else if header.starts(with: [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0]) {
       ext = "wpilogxz"
+    } else if isRevlog(header) {
+      ext = "revlog"
     } else if header.count > 80 && (header[70...71].elementsEqual([19, 1]) || header[70...71].elementsEqual([21, 2])) {
       ext = "hoot"
     } else {
@@ -78,5 +80,20 @@ extension LogFile {
     let file = folder.appending(component: (stem.hasPrefix(".") || stem.isEmpty ? "log" : stem) + "." + ext)
     try FileManager.default.moveItem(at: temporary, to: file)
     return try importCopy(of: file)
+  }
+}
+
+private func isRevlog(_ bytes: Data) -> Bool {
+  guard let flags = bytes.first, flags <= 15 else { return false }
+  let size = 2 + Int(flags & 3)
+  let payload = size + 1 + Int(flags >> 2)
+  guard bytes.count >= payload else { return false }
+  func read(_ field: Data) -> Int { field.reversed().reduce(0) { $0 * 256 + Int($1) } }
+  let length = read(bytes[size..<payload])
+  switch read(bytes[1..<size]) {
+  case 1: return length % 10 == 0 && bytes.count >= payload + min(length, 10)
+  case 2: return length % 16 == 0 && bytes.count >= payload + min(length, 10)
+  case 3: return length >= 8 && bytes[payload...].starts(with: "REVLOG".utf8)
+  default: return false
   }
 }

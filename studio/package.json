@@ -111,6 +111,7 @@
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
 		"react-resizable-panels": "4.27.3",
+		"revlog-parser": "1.0.0",
 		"shiki": "4.6.1",
 		"sonner": "2.0.8",
 		"takumi-js": "2.23.2",

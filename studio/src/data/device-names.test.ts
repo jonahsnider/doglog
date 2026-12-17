@@ -118,3 +118,12 @@ test('bare IDs count once only when unambiguous within the same embedded recordi
 		'/B/Phoenix6/rio/Arm/Speed',
 	]);
 });
+
+test('names embedded REV devices on the recorded bus and version 1 devices on rio', () => {
+	const data = log('/REVLOG/REV/CAN_S0/Spark-3/CURRENT', '/REV/Spark-3/CURRENT');
+	renameDevices(data, [{ robot: 'Comp', devices: { CAN_S0: { 'Spark-3': 'Intake' }, rio: { 'Spark-3': 'Arm' } } }]);
+	expect(entries(data)).toEqual([
+		['/REV/Arm/CURRENT', 1],
+		['/REVLOG/REV/CAN_S0/Intake/CURRENT', 0],
+	]);
+});

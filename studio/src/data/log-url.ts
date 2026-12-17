@@ -106,8 +106,8 @@ function pathFileName(url: string): string | undefined {
 }
 
 /** Derive a display filename from `Content-Disposition`, then the final URL path, then the default for the format */
-export function guessLogFileName(url: string, contentDisposition?: string | null, hoot = false): string {
-	return parseContentDispositionFilename(contentDisposition) ?? pathFileName(url) ?? (hoot ? 'log.hoot' : 'log.wpilog');
+export function guessLogFileName(url: string, contentDisposition?: string | null, format = 'wpilog'): string {
+	return parseContentDispositionFilename(contentDisposition) ?? pathFileName(url) ?? `log.${format}`;
 }
 
 /** Label shown while waiting for response headers before the final filename is known */

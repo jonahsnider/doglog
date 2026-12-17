@@ -168,7 +168,7 @@ Every member SHALL be able to upload, rename, move, and delete anything in the t
 
 ### Requirement: Runs
 
-A run SHALL be one robot log, with its parts if WPILib split it into several files, every HOOT log whose recording overlaps it, and every video linked to it. A log that covers many enables, such as a practice session, MUST stay one run. A video that isn't linked to a log yet MUST be a run of its own. Runs MUST NOT contain other runs.
+A run SHALL be one robot log, with its parts if WPILib split it into several files, every HOOT or REV log whose recording overlaps it, and every video linked to it. A log that covers many enables, such as a practice session, MUST stay one run. A video that isn't linked to a log yet MUST be a run of its own. Runs MUST NOT contain other runs.
 
 #### Scenario: Qualification match
 
@@ -442,7 +442,7 @@ The runs table SHALL have a search field matching event, match, date, and file n
 
 ### Requirement: Open a run
 
-Opening a run SHALL add its robot logs to the window as sources, like opening them one by one (see the data-sources spec), and MUST NOT open or download its HOOT logs, which are rarely needed. A run without a robot log in storage or on this computer MUST open its HOOT logs instead. Logs on this computer MUST open from the sync folder, and logs opened from storage MUST NOT be added to recent logs.
+Opening a run SHALL add its robot logs to the window as sources, like opening them one by one (see the data-sources spec), and MUST NOT open or download its HOOT or REV logs, which are rarely needed. A run without a robot log in storage or on this computer MUST open its HOOT and REV logs instead. Logs on this computer MUST open from the sync folder, and logs opened from storage MUST NOT be added to recent logs.
 
 #### Scenario: Open a run with HOOT logs
 

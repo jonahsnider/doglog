@@ -718,6 +718,9 @@ importers:
       react-resizable-panels:
         specifier: 4.27.3
         version: 4.27.3(patch_hash=8431b65afea5e22fb7059c80c4030579f9c136e50fb71ef08c90992b0eb247de)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      revlog-parser:
+        specifier: 1.0.0
+        version: 1.0.0
       shiki:
         specifier: 4.6.1
         version: 4.6.1
@@ -10992,6 +10995,9 @@ packages:
   reusify@1.1.0:
     resolution: {integrity: sha512-g6QUff04oZpHs0eG5p83rFLhHeV00ug/Yf9nZM6fLeUrPguBTkTQOdpAWWspMh55TZfVQDPaN3NQJfbVRAxdIw==}
     engines: {iojs: '>=1.0.0', node: '>=0.10.0'}
+
+  revlog-parser@1.0.0:
+    resolution: {integrity: sha512-D1cIqW2tse+x1fxiJx65oEQon1knTDA3t8dUKVuNSWTMamJZh7+0B2KGQKqgyGopETN7XcGNUC+vKzu6rlgW2w==}
 
   rgbcolor@1.0.1:
     resolution: {integrity: sha512-9aZLIrhRaD97sgVhtJOW6ckOEh6/GnvQtdVNfdZ6s67+3/XwLS9lBcQYzEEhYVeUowN7pRzMLsyGhK2i/xvWbw==}
@@ -22835,6 +22841,8 @@ snapshots:
   retry@0.12.0: {}
 
   reusify@1.1.0: {}
+
+  revlog-parser@1.0.0: {}
 
   rgbcolor@1.0.1: {}
 

@@ -1,6 +1,6 @@
 import { getLogEntry, type LiveSource, type Source } from '@/data/source';
 import { dateTimeFormat, matchLabel } from '@/sync/format';
-import { parseLogName, readLogMatch } from '@/sync/log-names';
+import { isVendorLog, parseLogName, readLogMatch } from '@/sync/log-names';
 
 const statusLabels: Record<Source['status'], string> = {
 	loading: 'Loading…',
@@ -41,11 +41,11 @@ export function sourceLabels(source: Source | undefined) {
 	const date = dateTimeFormat.format(parsed.date);
 	const label = matchLabel(match?.label, parsed.date.getTime()) ?? parsed.event;
 	let detail = label === undefined ? statusLabels.loaded : date;
-	if (parsed.canBus !== undefined) {
+	if (isVendorLog(source.fileName)) {
 		// Ex. `roboRIO HOOT`, or `CANivore HOOT  Nov 8, 2026, 1:20 AM` for a match
 		// The bus goes first since it's what tells a match's logs apart, and the date may not fit
-		const hoot = `${parsed.canBus} HOOT`;
-		detail = label === undefined ? hoot : `${hoot}\u2003${date}`;
+		const vendor = parsed.canBus === undefined ? 'REV log' : `${parsed.canBus} HOOT`;
+		detail = label === undefined ? vendor : `${vendor}\u2003${date}`;
 	}
 	if (parsed.part !== undefined) {
 		// Ex. `Part 2  Mar 15, 2027, 2:30 PM` for the second file of a split match log
@@ -64,7 +64,7 @@ export function shortSourceLabel(source: Source): string {
 		// The match without its event, ex. `Q12` for `CAPH Q12`
 		return name.split(' ').at(-1)!;
 	}
-	return name.replace(/\.(?:wpilog|wpilogxz|hoot)$/iu, '');
+	return name.replace(/\.(?:wpilog|wpilogxz|hoot|revlog)$/iu, '');
 }
 
 /** The live session's color for its state, for its icon and the dot on the log's */

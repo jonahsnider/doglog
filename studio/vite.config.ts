@@ -650,7 +650,9 @@ export default defineConfig({
 					)
 					.parse(manifestScreenshots),
 				// Lets the installed web app open logs from the OS, in Chromium browsers
-				file_handlers: [{ action: '/', accept: { 'application/octet-stream': ['.wpilog', '.wpilogxz', '.hoot'] } }],
+				file_handlers: [
+					{ action: '/', accept: { 'application/octet-stream': ['.wpilog', '.wpilogxz', '.hoot', '.revlog'] } },
+				],
 			},
 			// Generates the regular PNGs, favicon.ico, and apple-touch-icon from public/logo.svg
 			pwaAssets: {
@@ -717,6 +719,7 @@ export default defineConfig({
 		// The dependency scan doesn't crawl workers. Pre-bundle their dependencies to avoid a reload when first used.
 		include: [
 			'hoot-parser',
+			'revlog-parser',
 			'wpilog-parser',
 			'xz-decompress',
 			'js-aruco2',

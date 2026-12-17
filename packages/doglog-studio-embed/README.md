@@ -176,7 +176,7 @@ Takes `url`, `options`, `dashboards`, `shownDashboard`, `sources`, and `playback
 | Field    | Value                                                                                           |
 | -------- | ----------------------------------------------------------------------------------------------- |
 | `id`     | Your ID for the source                                                                          |
-| `url`    | HTTP(S) URL of a `.wpilog`, `.wpilogxz`, or `.hoot` file                                        |
+| `url`    | HTTP(S) URL of a `.wpilog`, `.wpilogxz`, `.hoot`, or `.revlog` file                             |
 | `data`   | The file as a `Blob` or `ArrayBuffer`, instead of `url`, ex. for logs behind your app's sign-in |
 | `name`   | The file's name with its extension. Required with `data`.                                       |
 | `offset` | Seconds after the time base that this source starts                                             |

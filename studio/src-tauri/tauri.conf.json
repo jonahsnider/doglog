@@ -93,6 +93,18 @@
 				"contentTypes": [
 					"studio.doglog.hoot"
 				]
+			},
+			{
+				"ext": [
+					"revlog"
+				],
+				"name": "REVLOG",
+				"description": "REV status log",
+				"role": "Viewer",
+				"mimeType": "application/x-revlog",
+				"contentTypes": [
+					"studio.doglog.revlog"
+				]
 			}
 		],
 		"android": {

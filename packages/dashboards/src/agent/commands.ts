@@ -560,7 +560,7 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 				.string()
 				.min(1)
 				.optional()
-				.describe('HTTP(S) URL of a .wpilog, .wpilogxz, or .hoot file to download and open.'),
+				.describe('HTTP(S) URL of a .wpilog, .wpilogxz, .hoot, or .revlog file to download and open.'),
 			runId,
 		}),
 		webInput: z.strictObject({
@@ -569,7 +569,7 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 				.min(1)
 				.optional()
 				.describe(
-					'HTTP(S) URL of a .wpilog, .wpilogxz, or .hoot file to download and open. Left out, connects to the robot instead.',
+					'HTTP(S) URL of a .wpilog, .wpilogxz, .hoot, or .revlog file to download and open. Left out, connects to the robot instead.',
 				),
 			runId,
 		}),

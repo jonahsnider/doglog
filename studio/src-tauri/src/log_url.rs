@@ -18,6 +18,23 @@ const FRAME_END: u8 = 1;
 const FRAME_ERROR: u8 = 2;
 const WPILOG_MAGIC: &[u8; 6] = b"WPILOG";
 
+fn is_revlog(bytes: &[u8]) -> bool {
+    let Some(&flags) = bytes.first() else { return false };
+    let size = 2 + usize::from(flags & 3);
+    let payload = size + 1 + usize::from(flags >> 2);
+    if flags > 15 || bytes.len() < payload {
+        return false;
+    }
+    let read = |field: &[u8]| field.iter().rev().fold(0usize, |n, &b| n * 256 + usize::from(b));
+    let length = read(&bytes[size..payload]);
+    match read(&bytes[1..size]) {
+        1 => length.is_multiple_of(10) && bytes.len() >= payload + length.min(10),
+        2 => length.is_multiple_of(16) && bytes.len() >= payload + length.min(10),
+        3 => length >= 8 && bytes[payload..].starts_with(b"REVLOG"),
+        _ => false,
+    }
+}
+
 struct ActiveDownload {
     window_label: String,
     cancel: watch::Sender<bool>,
@@ -34,7 +51,7 @@ static NEXT_DOWNLOAD_ID: AtomicU64 = AtomicU64::new(1);
 pub struct StartedLogUrl {
     pub id: u64,
     pub final_url: String,
-    pub hoot: bool,
+    pub format: &'static str,
     pub content_disposition: Option<String>,
     pub content_length: Option<u64>,
 }
@@ -192,10 +209,18 @@ pub async fn start_log_url(
         return Err(LogUrlStartError::new("invalid-log", "It's empty."));
     }
     let is_xz = initial.starts_with(&crate::XZ_MAGIC);
-    let hoot = !is_xz && !initial.starts_with(WPILOG_MAGIC);
-    if hoot && !(initial.len() > 80 && matches!(&initial[70..72], [19, 1] | [21, 2])) {
-        return Err(LogUrlStartError::new("invalid-log", "It isn't a WPILOG or HOOT file."));
-    }
+    let format = if is_xz || initial.starts_with(WPILOG_MAGIC) {
+        "wpilog"
+    } else if is_revlog(&initial) {
+        "revlog"
+    } else if initial.len() > 80 && matches!(&initial[70..72], [19, 1] | [21, 2]) {
+        "hoot"
+    } else {
+        return Err(LogUrlStartError::new(
+            "invalid-log",
+            "It isn't a WPILOG, HOOT, or REV log.",
+        ));
+    };
 
     let id = NEXT_DOWNLOAD_ID.fetch_add(1, Ordering::Relaxed);
     let (cancel_tx, cancel_rx) = watch::channel(false);
@@ -225,7 +250,7 @@ pub async fn start_log_url(
     Ok(StartedLogUrl {
         id,
         final_url,
-        hoot,
+        format,
         content_disposition,
         content_length,
     })

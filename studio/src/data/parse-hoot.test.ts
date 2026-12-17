@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vite-plus/test';
 import { DataSet } from '@/data/data-set';
-import { HootReader, packNumbers } from '@/data/parse-hoot';
+import { VendorLogReader, packNumbers } from '@/data/vendor-log-reader';
 import { fromTransfer, transferables } from '@/data/samples';
 
 // Simulator capture from hoot-parser, with both device and custom signals.
 test('dashboard entries are readable before the remaining HOOT signals arrive', () => {
 	const bytes = readFileSync(new URL('./fixtures/hoot-c21.hoot', import.meta.url));
-	const reader = new HootReader(bytes, () => {});
+	const reader = new VendorLogReader('hoot', bytes, () => {});
 	const position = '/Phoenix6/sim/TalonFX-9/Position';
 	const mode = '/Phoenix6/sim/TalonFX-9/ControlMode';
 	expect(reader.read((name) => name === position)).toEqual([position]);

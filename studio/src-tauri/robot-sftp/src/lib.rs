@@ -105,7 +105,7 @@ impl Robot {
         self.ssh.is_closed()
     }
 
-    /// List the `.wpilog`, `.wpilogxz`, and `.hoot` files in each of `dirs`, and the `.hoot` files in their direct
+    /// List the `.wpilog`, `.wpilogxz`, `.hoot`, and `.revlog` files in each of `dirs`, and the `.hoot` files in their direct
     /// subfolders, since Phoenix 6 puts each run's HOOT files in a folder named after when the run started.
     /// Missing directories are skipped, and directories that are links to an earlier one are only listed once.
     pub async fn list_logs(&self, dirs: &[&str]) -> Result<Vec<RemoteLog>> {
@@ -145,7 +145,10 @@ impl Robot {
                         }
                     }
                 } else if entry.file_type().is_file()
-                    && (name.ends_with(".wpilog") || name.ends_with(".wpilogxz") || name.ends_with(".hoot"))
+                    && (name.ends_with(".wpilog")
+                        || name.ends_with(".wpilogxz")
+                        || name.ends_with(".revlog")
+                        || name.ends_with(".hoot"))
                 {
                     logs.push(RemoteLog {
                         path,

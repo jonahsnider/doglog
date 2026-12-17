@@ -4,8 +4,8 @@ import type { StructDeclaration } from 'wpilib-struct';
 import { XzReadableStream } from 'xz-decompress';
 import { decompress } from '@/data/decompress';
 import { addEmbeddedLogs } from '@/data/embedded-logs';
-import { fetchLog, hasHootHeader, hasWpilogMagic, hootHeaderSize } from '@/data/fetch-log';
-import { HootReader } from '@/data/parse-hoot';
+import { fetchLog, hasRevlogHeader, hasHootHeader, hasWpilogMagic, hootHeaderSize } from '@/data/fetch-log';
+import { VendorLogReader } from '@/data/vendor-log-reader';
 import { LogReader } from '@/data/log-reader';
 import type { OpenLogUrlError } from '@/data/open-log-url';
 import { logIndexer, type ParsedLog } from '@/data/parse-log';
@@ -32,7 +32,13 @@ export type LogPriority = {
 
 /** Messages sent to the worker: a complete buffer/File, a URL to download, or a download streamed in from elsewhere */
 export type LogWorkerRequest =
-	| { kind: 'buffer'; contents: File | ArrayBuffer; live: boolean; format: 'wpilog' | 'hoot'; priority: LogPriority }
+	| {
+			kind: 'buffer';
+			contents: File | ArrayBuffer;
+			live: boolean;
+			format: 'wpilog' | 'hoot' | 'revlog';
+			priority: LogPriority;
+	  }
 	| { kind: 'fetch'; url: string; priority: LogPriority }
 	/** The main thread added the log, so the download can continue without slowing that down */
 	| { kind: 'fetch-attached' }
@@ -327,7 +333,7 @@ class StreamSession {
 	private readonly totalBytes: number | undefined;
 	private readonly priority: LogPriority;
 	private readonly indexer: ReturnType<typeof logIndexer>;
-	private mode: 'detect' | 'raw' | 'xz' | 'hoot' = 'detect';
+	private mode: 'detect' | 'raw' | 'xz' | 'hoot' | 'revlog' = 'detect';
 	private probe: Uint8Array = new Uint8Array(0);
 	private decompressedBytes = 0;
 	private percent = -1;
@@ -367,7 +373,7 @@ class StreamSession {
 				combined.set(chunk, this.probe.byteLength);
 				this.probe = combined;
 			}
-			if (this.probe.byteLength <= hootHeaderSize && !hasWpilogMagic(this.probe)) {
+			if (this.probe.byteLength <= hootHeaderSize && !hasWpilogMagic(this.probe) && !hasRevlogHeader(this.probe)) {
 				return;
 			}
 			const initial = this.probe;
@@ -376,7 +382,11 @@ class StreamSession {
 				this.mode = 'xz';
 				this.startXz(initial);
 			} else {
-				this.mode = !hasWpilogMagic(initial) && hasHootHeader(initial) ? 'hoot' : 'raw';
+				this.mode = hasRevlogHeader(initial)
+					? 'revlog'
+					: !hasWpilogMagic(initial) && hasHootHeader(initial)
+						? 'hoot'
+						: 'raw';
 				this.raw = new Uint8Array(
 					this.totalBytes !== undefined && this.totalBytes > 0 ? this.totalBytes : unknownLengthCapacity,
 				);
@@ -403,7 +413,7 @@ class StreamSession {
 		}
 		this.raw!.set(chunk, this.decompressedBytes);
 		this.decompressedBytes = end;
-		if (this.mode === 'hoot') {
+		if (this.mode === 'hoot' || this.mode === 'revlog') {
 			return;
 		}
 		try {
@@ -463,8 +473,8 @@ class StreamSession {
 					throw new Error(`Couldn't decompress it: ${this.xzError}`);
 				}
 				await postLog(readLog(this.xzParser!.finish()), this.decompressedBytes, false, this.priority);
-			} else if (this.mode === 'hoot') {
-				const log = new HootReader(this.raw!.subarray(0, this.decompressedBytes), (progress) => {
+			} else if (this.mode === 'hoot' || this.mode === 'revlog') {
+				const log = new VendorLogReader(this.mode, this.raw!.subarray(0, this.decompressedBytes), (progress) => {
 					postMessage({ type: 'progress', progress } satisfies LogWorkerMessage);
 				});
 				await postLog(log, this.decompressedBytes, false, this.priority);
@@ -544,8 +554,8 @@ async function handleRequest(request: LogWorkerRequest): Promise<void> {
 					postMessage({ type: 'progress', progress } satisfies LogWorkerMessage);
 				};
 				let log: ReadingLog;
-				if (request.format === 'hoot') {
-					log = new HootReader(bytes, onProgress);
+				if (request.format !== 'wpilog') {
+					log = new VendorLogReader(request.format, bytes, onProgress);
 				} else if (request.live) {
 					log = new LogReader(bytes, onProgress);
 				} else {

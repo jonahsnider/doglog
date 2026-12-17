@@ -4,10 +4,10 @@ import { createPersistedAtom } from '@/lib/persisted-store';
 
 /** The newest product update, shown in the sidebar. Increment `id` when changing it so it's shown again. */
 const update = {
-	id: 15,
-	title: 'Logs open faster',
+	id: 16,
+	title: '.revlog support',
 	description:
-		'On the web, WPILOG graphs can appear in half the time. HOOT parsing is 8x faster. Live tables are faster too, and Studio now runs on Systemcore.',
+		'Studio can now view .revlog files directly. Remote log storage can be setup read-only, simulation can be restarted with F5, and formula editor autocomplete is even better.',
 };
 
 /** ID of the update the user dismissed. New users start caught up, so they only see updates made after they started. */

@@ -97,7 +97,7 @@ Regular desktop Studio SHALL automatically check for a compatible service on the
 
 ### Requirement: Browse robot storage
 
-Studio SHALL use the shared runs table, search, selection and shortcuts to browse internal and USB logs directly, without syncing or fetching contents in advance. It SHALL show free space per volume, size and storage, recognize .wpilog, .wpilogxz and .hoot regardless of name, and open or download individual files on demand.
+Studio SHALL use the shared runs table, search, selection and shortcuts to browse internal and USB logs directly, without syncing or fetching contents in advance. It SHALL show free space per volume, size and storage, recognize .wpilog, .wpilogxz, .hoot, and .revlog regardless of name, and open or download individual files on demand.
 
 #### Scenario: Browse several seasons of runs
 

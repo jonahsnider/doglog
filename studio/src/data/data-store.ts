@@ -20,7 +20,7 @@ export type Entry = {
 	metadata: Readonly<Record<string, unknown>>;
 	/** For a log's entry with a log embedded in it, the embedded log's file, see `embeddedLogFormat` */
 	embeddedLog?: Uint8Array<ArrayBuffer>;
-	/** For a HOOT device's entry renamed by a robot project, see `nameDevices()` */
+	/** For a device entry renamed by a robot project, see `nameDevices()` */
 	device?: {
 		/** The entry's name in the log, ex. `/Phoenix6/rio/TalonFX-11/Velocity` */
 		readonly original: string;

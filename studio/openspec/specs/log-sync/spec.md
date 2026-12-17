@@ -99,7 +99,7 @@ Sync SHALL use the robot connection setting shared with Connect, and log in to a
 
 ### Requirement: Which logs sync
 
-Sync SHALL only copy logs with WPILib's, AdvantageKit's, or Phoenix 6's file names, including `.wpilogxz` and HOOT logs, and MUST skip logs that haven't been named with a date yet, since they're renamed once the Driver Station connects. The Logs page MUST let the user limit sync to logs from the last number of days, which defaults to 14, and to logs from matches run by the field (practice, qualification, and elimination matches). Changing these MUST NOT delete logs that were already synced.
+Sync SHALL copy only dated logs named by WPILib, AdvantageKit, Phoenix 6, or REVLib, including `.wpilogxz`, `.hoot`, and `.revlog` files. It MUST skip temporary names until the Driver Station connects and the logs get a date. The Logs page MUST let the user limit sync to logs from the last number of days, which defaults to 14, and to logs from matches run by the field (practice, qualification, and elimination matches). Changing these MUST NOT delete logs that were already synced.
 
 #### Scenario: Old logs on a USB drive
 
@@ -152,7 +152,7 @@ Above the runs table, the Logs page SHALL show a row for robot downloads and, fo
 
 ### Requirement: Squares for logs on the robot
 
-The robot's row SHALL show every run with logs from the last number of days in the filter as one square, grouped by the day the run started, including the parts of a split log and its HOOT logs. Each square MUST show whether its run is synced, being copied, waiting on the robot, or doesn't fit under the storage limit, and selecting a synced run's square MUST open its logs.
+The robot's row SHALL show every run with logs from the last number of days in the filter as one square, grouped by the day the run started, including the parts of a split log and its HOOT and REV logs. Each square MUST show whether its run is synced, being copied, waiting on the robot, or doesn't fit under the storage limit, and selecting a synced run's square MUST open its logs.
 
 #### Scenario: Day of matches
 

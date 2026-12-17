@@ -26,6 +26,32 @@ export function hasHootHeader(bytes: Uint8Array): boolean {
 	);
 }
 
+// Version 1 starts with a firmware table or periodic frames. Version 2 starts with a signature.
+export function hasRevlogHeader(bytes: Uint8Array): boolean {
+	if (bytes.length < 3 || bytes[0]! > 15) {
+		return false;
+	}
+	const idSize = (bytes[0]! & 3) + 1;
+	const sizeSize = (bytes[0]! >>> 2) + 1;
+	const offset = 1 + idSize + sizeSize;
+	if (bytes.length < offset) {
+		return false;
+	}
+	function read(at: number, count: number) {
+		let value = 0;
+		for (let i = count - 1; i >= 0; i--) {
+			value = value * 256 + bytes[at + i]!;
+		}
+		return value;
+	}
+	const id = read(1, idSize);
+	const size = read(1 + idSize, sizeSize);
+	if (id === 3) {
+		return size >= 8 && new TextDecoder().decode(bytes.subarray(offset, offset + 6)) === 'REVLOG';
+	}
+	return (id === 1 || id === 2) && size % (id === 1 ? 10 : 16) === 0 && bytes.length >= offset + Math.min(size, 10);
+}
+
 /** A log download whose headers and magic bytes were checked */
 export type FetchedLog = {
 	fileName: string;
@@ -117,10 +143,11 @@ export async function fetchLog(
 	} catch (caught) {
 		return fail('network', `Download failed: ${caught instanceof Error ? caught.message : String(caught)}`);
 	}
-	const hoot = !hasWpilogMagic(initial);
+	const revlog = hasRevlogHeader(initial);
+	const hoot = !revlog && !hasWpilogMagic(initial);
 	if (hoot && !hasHootHeader(initial)) {
 		void reader.cancel();
-		return fail('invalid-log', initial.byteLength === 0 ? "It's empty." : "It isn't a WPILOG or HOOT file.");
+		return fail('invalid-log', initial.byteLength === 0 ? "It's empty." : "It isn't a WPILOG, HOOT, or REV log.");
 	}
 
 	// When the server compressed the HTTP response with gzip/br, Content-Length is compressed bytes while `body` yields
@@ -129,7 +156,11 @@ export async function fetchLog(
 	return {
 		ok: true,
 		log: {
-			fileName: guessLogFileName(response.url || url, response.headers.get('Content-Disposition'), hoot),
+			fileName: guessLogFileName(
+				response.url || url,
+				response.headers.get('Content-Disposition'),
+				revlog ? 'revlog' : hoot ? 'hoot' : 'wpilog',
+			),
 			totalBytes:
 				encoding !== null && encoding !== '' ? undefined : parseContentLength(response.headers.get('Content-Length')),
 			initial,

@@ -37,6 +37,7 @@ final class LogFileTests {
   }
 
   @Test func onlyLocalLogFilesCanBeOpened() {
+    #expect(LogFile.supports(folder.appending(component: "match.REVLOG")))
     #expect(LogFile.supports(folder.appending(component: "match.WPILOGXZ")))
     #expect(!LogFile.supports(folder.appending(component: "match.wpilog", directoryHint: .isDirectory)))
     #expect(!LogFile.supports(folder.appending(component: "match.csv")))

@@ -148,7 +148,18 @@ function systemcoreModes(find: (name: string) => Entry | undefined): ModeReader 
 	};
 }
 
-function hootModes(find: (name: string) => Entry | undefined): ModeReader | undefined {
+function vendorModes(find: (name: string) => Entry | undefined): ModeReader | undefined {
+	const revEnabled = find('/DS:controlWord/enabled');
+	const revMode = find('/DS:controlWord/robotMode');
+	if (revEnabled?.kind === 'boolean' && revMode?.kind === 'string') {
+		return {
+			entries: [revEnabled, revMode],
+			modeAt: (time) => {
+				const mode = revMode.samples.valueAt(time);
+				return modeOf(revEnabled.samples.valueAt(time), mode === 'autonomous', mode === 'utility', false);
+			},
+		};
+	}
 	const mode = find('/RobotMode');
 	const enabled = find('/RobotEnable');
 	const entries = [
@@ -178,7 +189,7 @@ function hootModes(find: (name: string) => Entry | undefined): ModeReader | unde
 }
 
 /**
- * The robot's mode over time, from Driver Station data or HOOT signals.
+ * The robot's mode over time, from Driver Station data or vendor signals.
  * Robot code's is used, except while it wasn't connected (`disconnected`), when Systemcore's own is if the source has it.
  */
 export function readModePeriods(
@@ -189,7 +200,7 @@ export function readModePeriods(
 	const robotCode = robotCodeModes(find);
 	const systemcore = systemcoreModes(find);
 	if (robotCode === undefined || systemcore === undefined) {
-		const reader = robotCode ?? systemcore ?? hootModes(find);
+		const reader = robotCode ?? systemcore ?? vendorModes(find);
 		return reader === undefined ? [] : toPeriods(reader, range);
 	}
 	const isDisconnected = (time: number) => disconnected.some((gap) => gap.start <= time && time < gap.end);

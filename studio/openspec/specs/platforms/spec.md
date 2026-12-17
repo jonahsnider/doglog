@@ -155,7 +155,7 @@ The iOS app MUST NOT offer what only makes sense on a computer: multiple windows
 
 ### Requirement: Open logs in the iOS app
 
-The iOS app SHALL offer to open `.wpilog`, `.wpilogxz`, and `.hoot` logs from Files and other apps' share sheets. Opening one MUST add it as another source, like opening a log from the source list.
+The iOS app SHALL offer to open `.wpilog`, `.wpilogxz`, `.hoot`, and `.revlog` logs from Files and other apps' share sheets. Opening one MUST add it as another source, like opening a log from the source list.
 
 #### Scenario: Open a log from Files
 
@@ -210,13 +210,13 @@ Studio SHALL be available as a desktop app for Windows, macOS, and Linux with ev
 
 ### Requirement: Open logs from the OS
 
-The desktop app SHALL register itself as an app for `.wpilog`, `.wpilogxz`, and `.hoot` files, so opening one from the OS opens it in Studio. The installed web app SHALL do the same in browsers that support file handling, ex. Chrome and Edge. The Android app SHALL offer to open logs from other apps, which Android matches by MIME type, so it MUST accept `application/octet-stream`.
+The desktop app SHALL register itself as an app for `.wpilog`, `.wpilogxz`, `.hoot`, and `.revlog` files, so opening one from the OS opens it in Studio. The installed web app SHALL do the same in browsers that support file handling, ex. Chrome and Edge. The Android app SHALL offer to open logs from other apps, which Android matches by MIME type, so it MUST accept `application/octet-stream`.
 
 #### Scenario: Log icons in Finder
 
 - **GIVEN** Studio is installed on macOS
 - **WHEN** Finder displays a log using Studio's file association instead of a thumbnail or another app's icon
-- **THEN** macOS draws the document icon with a WPILib badge for `.wpilog` and `.wpilogxz`, or a CTRE badge for `.hoot`
+- **THEN** macOS draws the document icon with a WPILib badge for `.wpilog` and `.wpilogxz`, a CTRE badge for `.hoot`, or a REV badge for `.revlog`
 
 #### Scenario: Double-click a log
 

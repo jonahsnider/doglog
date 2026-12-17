@@ -6001,7 +6001,7 @@
 						"minLength": 1
 					},
 					"url": {
-						"description": "HTTP(S) URL of a .wpilog, .wpilogxz, or .hoot file to download and open.",
+						"description": "HTTP(S) URL of a .wpilog, .wpilogxz, .hoot, or .revlog file to download and open.",
 						"type": "string",
 						"minLength": 1
 					},

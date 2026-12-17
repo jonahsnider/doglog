@@ -345,7 +345,7 @@ A log's menu SHALL have a field for how far it's shifted from where it would be 
 
 ### Requirement: Open a log file
 
-Users SHALL be able to open WPILOG files with a file picker or by dropping them anywhere on the app window. Picking or dropping several MUST add each, in the order given. Studio MUST also open XZ-compressed WPILOG files (`.wpilogxz`), and MUST show what it could decompress from one that was cut off, ex. by the robot losing power. Studio MUST open local HOOT files in format C19 or C21 using the same picker and drop paths.
+Users SHALL be able to open WPILOG files with a file picker or by dropping them anywhere on the app window. Picking or dropping several MUST add each, in the order given. Studio MUST also open XZ-compressed WPILOG files (`.wpilogxz`), and MUST show what it could decompress from one that was cut off, ex. by the robot losing power. Studio MUST open local HOOT files in format C19 or C21 and REV status logs (`.revlog`) in versions 1 and 2 using the same picker and drop paths.
 
 #### Scenario: Open with the file picker
 
@@ -490,7 +490,7 @@ Studio SHALL rename open HOOT logs' devices again, without reopening them, when 
 
 ### Requirement: Open a log from a URL
 
-Users SHALL be able to open a `.wpilog`, `.wpilogxz`, or `.hoot` file from an `http://` or `https://` URL, including via an in-app "Open from URL..." dialog in the source list's header menu and macOS File menu. Other schemes like `file://` MUST be rejected, including after redirects. Scheme-less URLs SHALL default to `https://` when they do not start with `/` and their host is `localhost` or contains a dot. URL logs MUST stay in memory only and MUST NOT be added to recent logs.
+Users SHALL be able to open a `.wpilog`, `.wpilogxz`, `.hoot`, or `.revlog` file from an `http://` or `https://` URL, including via an in-app "Open from URL..." dialog in the source list's header menu and macOS File menu. Other schemes like `file://` MUST be rejected, including after redirects. Scheme-less URLs SHALL default to `https://` when they do not start with `/` and their host is `localhost` or contains a dot. URL logs MUST stay in memory only and MUST NOT be added to recent logs.
 
 #### Scenario: Open a valid log URL from the dialog
 
@@ -515,7 +515,7 @@ Users SHALL be able to open a `.wpilog`, `.wpilogxz`, or `.hoot` file from an `h
 
 ### Requirement: Streaming URL log download and progress
 
-Studio SHALL check HTTP status, `Content-Type`, and the WPILOG, XZ, or HOOT header before adding the log to the source list. Studio MUST stream downloads and decompress XZ incrementally. Studio SHALL index raw WPILOGs as they arrive and publish visible dashboard and timeline entries first. The timeline SHALL show determinate progress when `Content-Length` is known, indeterminate progress otherwise, and a Cancel button that aborts the download and removes the log.
+Studio SHALL check HTTP status, `Content-Type`, and the WPILOG, XZ, HOOT, or REVLOG header before adding the log to the source list. Studio MUST stream downloads and decompress XZ incrementally. Studio SHALL index raw WPILOGs as they arrive and publish visible dashboard and timeline entries first. The timeline SHALL show determinate progress when `Content-Length` is known, indeterminate progress otherwise, and a Cancel button that aborts the download and removes the log.
 
 #### Scenario: Busy interface during a download
 
@@ -920,7 +920,7 @@ Studio SHALL decode numeric, boolean, string, array, WPILib struct, and protobuf
 
 ### Requirement: Embedded logs
 
-Studio SHALL read logs embedded in a log's entries, which let one WPILOG file hold a robot's other logs, ex. vendor or coprocessor logs. An embedded log is a raw entry with a `log:<format>` type, ex. `log:hoot`, whose records joined in time order are the bytes of the embedded log's file. Studio MUST list the entries of embedded WPILOG, WPILOGXZ, and HOOT files under the entry they're embedded in, and MUST list embedded logs of other formats marked as unreadable.
+Studio SHALL read logs embedded in a log's entries, which let one WPILOG file hold a robot's other logs, ex. vendor or coprocessor logs. An embedded log is a raw entry with a `log:<format>` type, ex. `log:hoot`, whose records joined in time order are the bytes of the embedded log's file. Studio MUST list the entries of embedded WPILOG, WPILOGXZ, HOOT, and REVLOG files under the entry they're embedded in, and MUST list embedded logs of other formats marked as unreadable.
 
 #### Scenario: Embedded WPILOG file
 
@@ -934,10 +934,16 @@ Studio SHALL read logs embedded in a log's entries, which let one WPILOG file ho
 - **THEN** the entry browser lists its signals under `/Hoot`, ex. `/Hoot/Phoenix6/rio/TalonFX-5/Velocity`
 - **AND** `/Hoot/RobotEnable` changes when the robot's `/DS:controlWord` says it was enabled and disabled
 
-#### Scenario: Unreadable embedded log
+#### Scenario: Embedded REV status log
 
-- **GIVEN** a log with a REV status log embedded in `/REVLOG`
-- **THEN** `/REVLOG` is listed with a `.revlog log` type and marked as unreadable, and can't be bound to widgets
+- **GIVEN** a robot log with a `log:revlog` entry named `/REVLOG`
+- **THEN** Studio lists its signals under `/REVLOG/REV` and aligns their timestamps with the robot log
+
+#### Scenario: Open a REV status log
+
+- **WHEN** the user opens a version 2 `.revlog` file
+- **THEN** Studio groups signals by bus and device, such as `/REV/CAN_S0/Spark-3/APPLIED_OUTPUT`
+- **AND** version 1 logs omit the bus because they don't record it
 
 ### Requirement: Embedded log times
 

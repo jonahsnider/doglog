@@ -1,4 +1,4 @@
-// Renames the devices in HOOT logs, which only name them by model and ID, with the names robot projects give them
+// Renames the devices in vendor logs, which only name them by model and ID, with the names robot projects give them
 import { createAtom } from '@tanstack/store';
 import type { DataSet } from '@/data/data-set';
 import type { Entry } from '@/data/data-store';
@@ -7,10 +7,10 @@ import { sourceState } from '@/data/source-store';
 import { loadRobotDevices, type RobotDevices, robotDevicesStore } from '@/three/robot-devices';
 
 /**
- * A device's entry in a HOOT log: the entry the HOOT file is embedded in (empty for a HOOT file), the CAN bus, the
+ * A device's entry in a vendor log: the path through the vendor name, the CAN bus, the
  * device's model and ID, and the signal, ex. `/Phoenix6/rio/TalonFX-11/Velocity`
  */
-const devicePattern = /^(.*?)\/Phoenix6\/([^/]+)\/([A-Za-z0-9]+-\d+)(\/.+)$/u;
+const devicePattern = /^(.*?\/(?:Phoenix6|REV))\/(?:([^/]+)\/)?([A-Za-z0-9]+-\d+)(\/.+)$/u;
 
 /** A renamed device's group in the entry browser, see `renamedDevicesStore` */
 export type RenamedDevice = { readonly id: string; readonly robot: string };
@@ -74,8 +74,8 @@ function recordings(data: DataSet) {
 	for (const entry of data.entries.values()) {
 		const original = entry.device?.original ?? entry.name;
 		const match = entry instanceof FieldEntry ? null : devicePattern.exec(original);
-		if (match) {
-			const [, log = '', bus = '', id = '', signal = ''] = match;
+		if (match && (match[2] !== undefined || match[1]!.endsWith('/REV'))) {
+			const [, log = '', bus = 'rio', id = '', signal = ''] = match;
 			let devices = logs.get(log);
 			if (!devices) {
 				devices = [];
@@ -119,20 +119,21 @@ export function deviceTarget(path: string) {
 }
 
 /**
- * Rename the devices in each HOOT log in `data`, including HOOT files embedded in it, with the names of the closest
+ * Rename the devices in each vendor log in `data`, including files embedded in it, with the names of the closest
  * robot, see `matchRecording()`. Devices the robot doesn't name get their names from the log back.
  */
 export function renameDevices(data: DataSet, robots: readonly RobotDevices[]): void {
 	const groups = new Map<string, DeviceTarget>();
 	deviceGroups.set(data, groups);
 	const names = new Map<Entry, string>();
-	for (const [log, devices] of recordings(data)) {
+	for (const devices of recordings(data).values()) {
 		const { matches, counts, devices: hardwareByKey } = matchRecording(devices, robots);
 		const robot = matches.at(-1);
 		for (const { entry, original, bus, id, signal } of devices) {
 			const name = robot && nameOf(robot, bus, id, counts.get(`${bus}/${hardware(bus, id).id}`) === 1);
 			entry.device = name === undefined ? undefined : { original, id, robot: robot!.robot };
-			const renamed = name === undefined ? original : `${log}/Phoenix6/${bus}/${name}${signal}`;
+			const renamed =
+				name === undefined ? original : `${original.slice(0, -signal.length - id.length)}${name}${signal}`;
 			const group = renamed.slice(0, -signal.length);
 			if (!groups.has(group)) {
 				groups.set(group, {
@@ -184,7 +185,7 @@ function start(): void {
 	void import('@/three/robot-projects').then((projects) => projects?.watchRobotProjects());
 }
 
-/** Rename the devices in a log's HOOT files that just loaded, see `renameDevices()` */
+/** Apply project names to newly loaded devices, see `renameDevices()` */
 export function nameDevices(data: DataSet): void {
 	start();
 	renameDevices(data, robotDevicesStore.get() ?? []);

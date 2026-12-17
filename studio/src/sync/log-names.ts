@@ -30,6 +30,10 @@ const wpilibPattern =
 // AdvantageKit's WPILOGWriter, ex. `akit_26-03-15_14-30-00_caph_q12.wpilog`, or `.wpilogxz` when compressed
 const advantageKitPattern = /^akit_(\d{2})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})(_.+)?\.wpilog(?:xz)?$/u;
 const advantageKitMatchPattern = /_[pqe]\d+$/u;
+// REVLib StatusLogger, ex. REV_20270313_231204_CAPH_Q18.revlog
+const revPattern = /^REV_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(_.*_[PQE]\d+)?\.revlog$/u;
+export const isVendorLog = (name: string) => /\.(?:hoot|revlog)$/iu.test(name);
+
 // Phoenix 6's signal logger, the CANivore's serial number or `rio` followed by when it started, ex. `rio_2026-11-06_18-39-11.hoot`
 // Match logs start with the event and match, ex. `mttd_Q51_rio_2026-11-08_01-20-41.hoot`
 const hootPattern = /^(?:((?:[^_]*_)?[PQE]\d+)_)?([^_]+)_(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})\.hoot$/u;
@@ -50,7 +54,7 @@ export function parseLogName(name: string): LogName | undefined {
 	const hoot = wpilib || advantageKit ? undefined : hootPattern.exec(name);
 	// The date's parts, then what follows it, ex. `_CAPH_Q12`
 	const groups =
-		(wpilib ?? advantageKit)?.slice(1) ??
+		(wpilib ?? advantageKit ?? revPattern.exec(name))?.slice(1) ??
 		(hoot && [...hoot.slice(3), hoot[1] === undefined ? undefined : `_${hoot[1]}`]);
 	if (!groups) {
 		return undefined;
@@ -88,7 +92,7 @@ export const compareLogNames = (a: string, b: string): number =>
 
 // Where logs keep the Driver Station's match info: NetworkTables' FMSInfo when NT is logged, or AdvantageKit's inputs,
 // then Systemcore's own when robot code had none, ex. in a live session's recording
-const matchInfoPrefixes = ['/FMSInfo/', '/DriverStation/', '/Systemcore/Netcomm/Control/MatchInfo/'];
+const matchInfoPrefixes = ['/FMSInfo/', '/DriverStation/', '/Systemcore/Netcomm/Control/MatchInfo/', '/DS:matchInfo/'];
 // The Driver Station's match type numbers, 0 is outside of matches
 const matchTypeNumbers: Record<number, { type: MatchType; letter: string }> = {
 	1: { type: 'practice', letter: 'P' },
@@ -102,7 +106,10 @@ type MatchInfoEntry = { readonly samples: { valueAt(time: number): unknown } };
 
 export function readLogMatch(getEntry: (name: string) => MatchInfoEntry | undefined): Match | undefined {
 	for (const prefix of matchInfoPrefixes) {
-		const latest = (name: string) => getEntry(prefix + name)?.samples.valueAt(Infinity);
+		const latest = (name: string) => {
+			const field = prefix === '/DS:matchInfo/' ? name[0]!.toLowerCase() + name.slice(1) : name;
+			return getEntry(prefix + field)?.samples.valueAt(Infinity);
+		};
 		const matchType = matchTypeNumbers[Number(latest('MatchType'))];
 		const number = latest('MatchNumber');
 		if (matchType === undefined || typeof number !== 'number' || number < 0) {

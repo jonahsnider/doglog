@@ -89,7 +89,8 @@ private struct StudioWindow: View {
         case .team: self.error = "Log unavailable. Check your team account and storage in Settings."
         case .dashboard: self.error = "Dashboard unavailable. Check your team account in Settings."
         case .remote:
-          self.error = "Couldn’t download the log. Check the link points directly to a WPILOG, WPILOGXZ, or HOOT file."
+          self.error =
+            "Couldn’t download the log. Check the link points directly to a WPILOG, WPILOGXZ, HOOT, or REVLOG file."
         case .unsupported: self.error = "This link is invalid or unsupported."
         }
       }
@@ -203,11 +204,11 @@ private struct StudioWindow: View {
                 if let url = StudioLink.logURL(logURL) { link = .remote(url) }
               }.disabled(StudioLink.logURL(logURL) == nil)
             } message: {
-              Text("Enter the URL of a .wpilog, .wpilogxz, or .hoot file.")
+              Text("Enter the URL of a .wpilog, .wpilogxz, .hoot, or .revlog file.")
             }
           }
         } footer: {
-          if files.isEmpty { Text("Choose a WPILOG, WPILOGXZ, or HOOT file to keep a copy on this device.") }
+          if files.isEmpty { Text("Choose a WPILOG, WPILOGXZ, HOOT, or REVLOG file to keep a copy on this device.") }
         }
         DownloadSection(downloads: renderer.downloads, open: show)
         TeamUploads()
@@ -342,7 +343,7 @@ private struct StudioWindow: View {
       return
     }
     guard LogFile.supports(source) else {
-      error = "Choose a WPILOG, WPILOGXZ, or HOOT file."
+      error = "Choose a WPILOG, WPILOGXZ, HOOT, or REVLOG file."
       return
     }
     importing = false
@@ -378,7 +379,7 @@ private struct StudioWindow: View {
 }
 
 enum LogFile {
-  static let extensions = ["wpilog", "wpilogxz", "hoot"]
+  static let extensions = ["wpilog", "wpilogxz", "hoot", "revlog"]
   static let types = extensions.compactMap { UTType(filenameExtension: $0) }
 
   static func supports(_ url: URL) -> Bool {

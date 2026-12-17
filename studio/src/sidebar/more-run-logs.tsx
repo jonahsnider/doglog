@@ -18,7 +18,7 @@ const styles = stylex.create({
 });
 
 /**
- * A run's logs that aren't open, below its last open log, so its HOOT logs are a click away, see the data-sources
+ * A run's logs that aren't open, below its last open log, so its vendor logs are a click away, see the data-sources
  * spec's other logs from a run
  */
 export function MoreRunLogs({ run, logs }: { run: Run; logs: readonly RunLog[] }) {

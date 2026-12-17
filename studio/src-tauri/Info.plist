@@ -75,6 +75,28 @@
 				<string>CTRE</string>
 			</dict>
 		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>studio.doglog.revlog</string>
+			<key>UTTypeDescription</key>
+			<string>REV status log</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<string>revlog</string>
+				<key>public.mime-type</key>
+				<string>application/x-revlog</string>
+			</dict>
+			<key>UTTypeIcons</key>
+			<dict>
+				<key>UTTypeIconBadgeName</key>
+				<string>REV</string>
+			</dict>
+		</dict>
 	</array>
 </dict>
 </plist>

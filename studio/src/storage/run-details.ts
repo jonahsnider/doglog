@@ -8,7 +8,7 @@ import { type Change, queueChanges } from '@/storage/cloud-runs';
 import { isoWithOffset } from '@/storage/format';
 import type { LogSummary } from '@/storage/summary-worker';
 import { teamStorageStore } from '@/storage/team-storage';
-import { parseLogName } from '@/sync/log-names';
+import { isVendorLog, parseLogName } from '@/sync/log-names';
 import type { Run, RunLog } from '@/sync/runs';
 
 /** Work out a log's duration and whether it has auto and teleop, off the main thread */
@@ -33,7 +33,7 @@ function teamNumber(): number | undefined {
 }
 
 /**
- * What a robot log says about its run: what its name says and, with a summary, what's in it. `undefined` for HOOT logs
+ * What a robot log says about its run: what its name says and, with a summary, what's in it. `undefined` for vendor logs
  * and the later parts of a split log, which don't describe the whole run.
  */
 export function logDetails(
@@ -41,7 +41,7 @@ export function logDetails(
 	summary: LogSummary | undefined,
 ): Extract<Change, { type: 'details' }>['details'] | undefined {
 	const parsed = parseLogName(name);
-	if (!parsed || parsed.canBus !== undefined || parsed.part !== undefined) {
+	if (!parsed || isVendorLog(name) || parsed.part !== undefined) {
 		return undefined;
 	}
 	const matchParts = parsed.match?.label.split(' ');
