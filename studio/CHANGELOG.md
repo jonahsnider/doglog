@@ -1,5 +1,42 @@
 # Changelog
 
+## [2026.6.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.5.0...studio-v2026.6.0) (2026-12-17)
+
+
+### Features
+
+* **studio:** add iOS log sync, camera feeds, deep links and iPad dashboards ([3e67e9c](https://github.com/jonahsnider/doglog/commit/3e67e9c3d858f7770408f0376c6644086ce4c037))
+* **studio:** default colors to LEDs and module positions to Swerve ([209a187](https://github.com/jonahsnider/doglog/commit/209a18780125174329a15194a3bdbae7956219d2))
+* **studio:** explain dashboard syncing for linked robots ([add0b6b](https://github.com/jonahsnider/doglog/commit/add0b6b9f3db3eb4399ee6a1f481baecc27ffd33))
+* **studio:** open and sync REV logs ([67cb0c2](https://github.com/jonahsnider/doglog/commit/67cb0c25062e75c975ab2d7081bfe43fdca8ccbc))
+* **studio:** remember robot connection approval in this browser ([e6d8e68](https://github.com/jonahsnider/doglog/commit/e6d8e68587d5e691206b2832e5b81d402260626b))
+* **studio:** restart the simulator from the controls card or with F5 ([bb6dead](https://github.com/jonahsnider/doglog/commit/bb6dead8354b7c1cffb6fdabc72d4606b5f3e8b8))
+* **studio:** suggest units and variables and show formula signatures ([a4283bf](https://github.com/jonahsnider/doglog/commit/a4283bfe4a9e44bb8179724d4b014c6ef1da0a39))
+* **studio:** support frameless single-pane embeds ([bbaf603](https://github.com/jonahsnider/doglog/commit/bbaf6039c6c2e7fbd0061bc177a9dbfc282872d1))
+* **studio:** support read-only team storage ([6e60998](https://github.com/jonahsnider/doglog/commit/6e60998134bfe270c62e24e4336214c4558cab20))
+
+
+### Bug Fixes
+
+* **studio:** abbreviate entry names in field follow, drop feedback, and pane menus ([37bc760](https://github.com/jonahsnider/doglog/commit/37bc76007f0a4dc70fc7c33ea98c3980e40f3c50))
+* **studio:** center dropdown chevrons in narrow legends ([44fb7d8](https://github.com/jonahsnider/doglog/commit/44fb7d84ac0b55b061f98d51e97e8175678e649c))
+* **studio:** center large robot models without overflowing the call stack ([456b023](https://github.com/jonahsnider/doglog/commit/456b023c79877a8831d600c6ea9171ab4e144862))
+* **studio:** clean up graph observers before React clears the plot ([827b11b](https://github.com/jonahsnider/doglog/commit/827b11bcf3c7a5739a1c4a2d04585f4e4d960359))
+* **studio:** clear pending connections when leaving Tuning ([eb5a56e](https://github.com/jonahsnider/doglog/commit/eb5a56ebe66e155ca693ec37a55d6d34e0cfdb5c))
+* **studio:** exit cleanly when a CLI output pipe closes ([a3aab04](https://github.com/jonahsnider/doglog/commit/a3aab047acafb0767c3e932879139adc54191963))
+* **studio:** hide Unlock dashboard in read-only embeds ([36d761d](https://github.com/jonahsnider/doglog/commit/36d761d3e5f908bceaa7cd9907a2915ffdfb35b8))
+* **studio:** let users retry 3D views when WebGL is unavailable ([61503cc](https://github.com/jonahsnider/doglog/commit/61503ccc8393b3b64ac39d2f7fd198eb5e1b435e))
+* **studio:** offer the file picker when recent log access fails ([2437b91](https://github.com/jonahsnider/doglog/commit/2437b9151dbdcb6ddd0bd441a0b083098ec55d81))
+* **studio:** only register recent logs with the OS on desktop ([c760cf3](https://github.com/jonahsnider/doglog/commit/c760cf3bf5bb05285c31c9f827db58d652db0708))
+* **studio:** recover trimmed ANSI colors and hide console cursor and erase commands ([b90376d](https://github.com/jonahsnider/doglog/commit/b90376d17c307aa151007270a3553f5b73e2c71b)), refs [#818](https://github.com/jonahsnider/doglog/issues/818)
+* **studio:** remove duplicate padding from formula autocomplete tooltips ([d749be7](https://github.com/jonahsnider/doglog/commit/d749be75ebc82860ce1e3d5fe7c3af996c5d46e4))
+* **studio:** restore browser OAuth after desktop sign-in ([d6a7dbf](https://github.com/jonahsnider/doglog/commit/d6a7dbf8bab6ecde66b532fabddc6805a8fb7b8c))
+* **studio:** scroll clipped entry names without covering nearby rows ([b1ab64f](https://github.com/jonahsnider/doglog/commit/b1ab64f0e590bca0072eb8a3fd544290a66c3240)), refs [#815](https://github.com/jonahsnider/doglog/issues/815)
+* **studio:** skip device name setup when the project module fails to preload ([d4368b2](https://github.com/jonahsnider/doglog/commit/d4368b296e30651d1876a1083cc6510d9ea6f958))
+* **studio:** slide the update row down when sidebar actions hide ([ae67102](https://github.com/jonahsnider/doglog/commit/ae6710233f1b3d5158d9dff99b9003955e70224e))
+* **studio:** update hoot-parser to 3.0.1 ([#836](https://github.com/jonahsnider/doglog/issues/836)) ([61fefeb](https://github.com/jonahsnider/doglog/commit/61fefebb21afd79e560f059421b6cbde91027e36))
+* **studio:** use Astryx components consistently and lint custom equivalents ([b57a3cb](https://github.com/jonahsnider/doglog/commit/b57a3cb64741f349d10f8ea96042c40b18e82316))
+
 ## [2026.5.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.4.0...studio-v2026.5.0) (2026-12-16)
 
 
