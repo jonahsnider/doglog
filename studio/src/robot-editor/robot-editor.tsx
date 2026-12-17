@@ -259,6 +259,7 @@ export function RobotEditor({
 						<div {...stylex.props(styles.float, styles.end)}>
 							<Card padding={0} elevation="low" xstyle={styles.panel}>
 								<Inspector
+									key={robot.key}
 									model={model}
 									claims={claims}
 									robot={robot.json}

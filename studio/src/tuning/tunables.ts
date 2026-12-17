@@ -4,7 +4,7 @@ import { FieldEntry } from '@/data/field-entry';
 import { setLiveValue } from '@/data/live-connection';
 import type { NtPublishType, NtValue } from '@/nt/client';
 import { inferUnit } from '@doglog/dashboards/data/units';
-import { evaluateExpression, roundNumber, typedFraction } from '@/tuning/expression';
+import { evaluateExpression, formatRatio, roundNumber, typedFraction } from '@/tuning/expression';
 import type { RoleOption } from '@doglog/dashboards/widgets/widget-definition';
 
 /** NetworkTables topics the robot reads directly, excluding logged copies under DashboardInputs */
@@ -155,7 +155,7 @@ export function isExpression(tunable: Tunable, text: string, parsed: TunableScal
 	return tunable.scalarType !== 'string' && parsed !== undefined && Number(text) !== parsed;
 }
 
-/** Format a value to be typed, or `rounded` to be read at a glance, see `roundNumber()` */
+/** Fields keep exact fractions. Notes show rounded decimals alongside them. */
 export function formatTunableValue(value: TunableValue | undefined, { rounded = false } = {}): string {
 	if (value === undefined) {
 		return '';
@@ -163,7 +163,10 @@ export function formatTunableValue(value: TunableValue | undefined, { rounded = 
 	if (typeof value === 'object') {
 		return value.map((element) => formatTunableValue(element, { rounded })).join(', ');
 	}
-	return rounded && typeof value === 'number' ? roundNumber(value) : String(value);
+	if (typeof value === 'number') {
+		return rounded ? roundNumber(value) : formatRatio(value);
+	}
+	return String(value);
 }
 
 /** What's typed in a value's field, or in each of an array's, staged as soon as it's valid */

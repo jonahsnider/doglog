@@ -216,14 +216,21 @@ Numbers MAY be typed as arithmetic with `+ - * /` and parentheses, computed exac
 
 ### Requirement: Rounding
 
-Numbers MUST be rounded to 2 decimal places, or 2 significant digits for smaller numbers, ex. `0.00012`, except in the focused field, which shows the whole number.
+Scalar and array fields SHALL show a robot value as a fraction when the fraction is shorter than the decimal, has a denominator of at most 1000, and evaluates to the same number. Other numbers MUST be rounded to 2 decimal places, or 2 significant digits for smaller numbers, ex. `0.00012`, except in the focused field, which shows the whole number.
+
+#### Scenario: Recover a fraction from the robot
+
+- **GIVEN** the robot's kV is 0.6666666666666666
+- **WHEN** the user opens Tuning
+- **THEN** the field shows `2/3` with `= 0.67` beside it
+- **AND** the field keeps showing `2/3` when focused
 
 #### Scenario: Rounded until focused
 
-- **GIVEN** the robot's kV is 0.6666666666666666
-- **THEN** the field shows `0.67`
+- **GIVEN** the robot's kV is 0.123456
+- **THEN** the field shows `0.12`
 - **WHEN** the user focuses it
-- **THEN** it shows `0.6666666666666666`
+- **THEN** it shows `0.123456`
 
 ### Requirement: Write only when asked
 

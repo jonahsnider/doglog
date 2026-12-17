@@ -1,5 +1,5 @@
 // The Robot editor's inspector section for a part's limits, which clamp its logged value and are swept in the preview
-import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { ExpressionInput } from '@/robot-editor/expression-input';
 import { Selector } from '@astryxdesign/core/Selector';
 import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -93,11 +93,11 @@ export function LimitsSection({
 							<span key={`${axis}-label`} {...stylex.props(styles.axis)}>
 								{label}
 							</span>,
-							<NumberInput
+							<ExpressionInput
 								key={`${axis}-min`}
 								label={`${label} min`}
 								isLabelHidden
-								size="sm"
+								unit={unit.label}
 								step={step}
 								hasClear
 								placeholder="None"
@@ -106,11 +106,11 @@ export function LimitsSection({
 								max={upper === undefined ? undefined : upper - step}
 								onChange={(value) => set('min', axis, value)}
 							/>,
-							<NumberInput
+							<ExpressionInput
 								key={`${axis}-max`}
 								label={`${label} max`}
 								isLabelHidden
-								size="sm"
+								unit={unit.label}
 								step={step}
 								hasClear
 								placeholder="None"

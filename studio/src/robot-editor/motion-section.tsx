@@ -1,5 +1,5 @@
 // The Robot editor's inspector section for how a part's entry moves it, see "Part motion" in the spec
-import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { ExpressionInput } from '@/robot-editor/expression-input';
 import { Selector } from '@astryxdesign/core/Selector';
 import { type Entry, useEntry } from '@/data/data-store';
 import { inferAngleUnit, inferUnit, isLength } from '@doglog/dashboards/data/units';
@@ -15,6 +15,7 @@ import {
 	type TransformAxis,
 } from '@doglog/dashboards/three/project-schema';
 import { axisUnit } from '@/three/robot-config';
+import { formatRatio } from '@/tuning/expression';
 
 const poseNote = "Its linked entry is a Pose3d placing its pivot, for a mechanism that doesn't move on one axis.";
 
@@ -57,57 +58,57 @@ function AxisFields({ part, axis, onChange }: { part: PartJson; axis: TransformA
 	const entry = useEntry(part.entry ?? '');
 	const current = axisUnit({ axis, unit: part.unit }, entry);
 	return (
-		<FieldPair>
-			<NumberInput
-				label={`Value in CAD (${current.label})`}
-				size="sm"
-				step={axisStep(current)}
-				value={part.rest ?? 0}
-				// Left out of the config when it's 0
-				onChange={(value) =>
-					onChange((json) => ({ ...json, rest: value === null || value === 0 ? undefined : round(value) }))
-				}
-			/>
-			<Selector
-				label="Unit"
-				size="sm"
-				value={part.unit ?? 'entry'}
-				options={[
-					{ value: 'entry', label: `From entry, ${entryUnit(axis, entry)}` },
-					...(isAngleAxis(axis) ? angleUnits : lengthUnits).map((unit) => ({
-						value: unit,
-						label: unit.charAt(0).toUpperCase() + unit.slice(1),
-					})),
-				]}
-				onChange={(value) => {
-					const unit = [...angleUnits, ...lengthUnits].find((option): option is PartUnit => option === value);
-					// Its value in CAD and limits stay where they are, in the new unit
-					const factor = current.scale / axisUnit({ axis, unit }, entry).scale;
-					const convert = (number: PartJson['min']) => (typeof number === 'number' ? round(number * factor) : number);
-					onChange((json) => ({
-						...json,
-						unit,
-						rest: json.rest === undefined ? undefined : round(json.rest * factor),
-						min: convert(json.min),
-						max: convert(json.max),
-					}));
-				}}
-			/>
-			<NumberInput
+		<>
+			<FieldPair>
+				<ExpressionInput
+					label={`Value in CAD (${current.label})`}
+					unit={current.label}
+					step={axisStep(current)}
+					value={part.rest ?? 0}
+					// Left out of the config when it's 0
+					onChange={(value) => onChange((json) => ({ ...json, rest: value === 0 ? undefined : round(value) }))}
+				/>
+				<Selector
+					label="Unit"
+					size="sm"
+					value={part.unit ?? 'entry'}
+					options={[
+						{ value: 'entry', label: `From entry, ${entryUnit(axis, entry)}` },
+						...(isAngleAxis(axis) ? angleUnits : lengthUnits).map((unit) => ({
+							value: unit,
+							label: unit.charAt(0).toUpperCase() + unit.slice(1),
+						})),
+					]}
+					onChange={(value) => {
+						const unit = [...angleUnits, ...lengthUnits].find((option): option is PartUnit => option === value);
+						// Its value in CAD and limits stay where they are, in the new unit
+						const factor = current.scale / axisUnit({ axis, unit }, entry).scale;
+						const convert = (number: PartJson['min']) => (typeof number === 'number' ? round(number * factor) : number);
+						onChange((json) => ({
+							...json,
+							unit,
+							rest: json.rest === undefined ? undefined : round(json.rest * factor),
+							min: convert(json.min),
+							max: convert(json.max),
+						}));
+					}}
+				/>
+			</FieldPair>
+			<ExpressionInput
 				label="Ratio"
+				formatValue={formatRatio}
 				labelTooltip="How far the part moves per unit of its entry, ex. 0.5 for each stage of a cascade elevator whose entry is the carriage's height"
-				size="sm"
 				step={0.1}
 				value={part.ratio ?? 1}
 				// Left out of the config at 1, and never 0, which wouldn't move the part
 				onChange={(value) =>
 					onChange((json) => ({
 						...json,
-						ratio: value === null || value === 0 || value === 1 ? undefined : round(value),
+						ratio: value === 0 || value === 1 ? undefined : value,
 					}))
 				}
 			/>
-		</FieldPair>
+		</>
 	);
 }
 

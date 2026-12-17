@@ -1,6 +1,6 @@
 // The Robot editor's inspector: the robot's settings, or the selected part's, or what to do with the selected nodes
 import { Link } from '@astryxdesign/core/Link';
-import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { ExpressionInput } from '@/robot-editor/expression-input';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -16,6 +16,7 @@ import {
 	InspectorSection,
 } from '@/robot-editor/inspector-fields';
 import { MountSection } from '@/robot-editor/mount-section';
+import { round } from '@/robot-editor/part-edits';
 import { centerModelOn, isCenteredOn, isSizeOf, measuredFrom, setDimensionsFrom } from '@/robot-editor/robot-measures';
 import { NodesInspector, PartInspector } from '@/robot-editor/part-inspector';
 import { defaultRobotDimensions, namedParts, type RobotJson } from '@doglog/dashboards/three/project-schema';
@@ -84,21 +85,21 @@ function RobotInspector({
 			<MountSection model={model} robot={robot} isNew={isNew} models={models} />
 			<InspectorSection title="Dimensions">
 				<FieldPair>
-					<NumberInput
+					<ExpressionInput
 						label="Length (m)"
-						size="sm"
+						unit="m"
 						step={0.01}
 						min={0.01}
 						value={dimensions.length}
-						onChange={(length) => setDimensions({ length })}
+						onChange={(length) => setDimensions({ length: round(length) })}
 					/>
-					<NumberInput
+					<ExpressionInput
 						label="Width (m)"
-						size="sm"
+						unit="m"
 						step={0.01}
 						min={0.01}
 						value={dimensions.width}
-						onChange={(width) => setDimensions({ width })}
+						onChange={(width) => setDimensions({ width: round(width) })}
 					/>
 				</FieldPair>
 				{model && <MeasuredFrom model={model} robot={robot} mount={mount} />}
@@ -154,6 +155,7 @@ export function Inspector({
 	if (part !== undefined) {
 		contents = (
 			<PartInspector
+				key={part}
 				model={model}
 				claims={claims}
 				robot={robot}

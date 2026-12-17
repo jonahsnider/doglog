@@ -6,8 +6,12 @@ const tokenPattern =
 	/\s*(?:(\d+\.?\d*(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?)(?:\s*([a-zµ°][a-zµ°²]*(?:\^2)?(?:\/[a-zµ°][a-zµ°²]*(?:\^2)?)*))?|([-+*/()]))/iuy;
 
 /** A number's exact value, ex. `0.1` is 1/10 instead of the double nearest to it */
-function exactNumber(text: string): Fraction {
+function exactNumber(text: string): Fraction | undefined {
 	const [mantissa = '', exponent = '0'] = text.toLowerCase().split('e');
+	// Bound the power before allocating a bigint. The smallest positive double is about 5e-324.
+	if (!Number.isFinite(Number(text)) || Math.abs(Number(exponent)) > 324) {
+		return undefined;
+	}
 	// Fractions don't parse exponents or a trailing point, ex. `1.e3`
 	return new Fraction(mantissa.endsWith('.') ? mantissa.slice(0, -1) : mantissa).mul(
 		new Fraction(10).pow(Number(exponent)),
@@ -108,6 +112,23 @@ const fractionPattern = /^-?\d+\/\d+$/u;
 export function typedFraction(text: string): string | undefined {
 	const compact = text.replaceAll(/\s/gu, '');
 	return fractionPattern.test(compact) ? compact : undefined;
+}
+
+/** Show a shorter fraction only when it gives back the exact same number. */
+export function formatRatio(value: number): string {
+	const decimal = String(value);
+	if (Number.isInteger(value) || decimal.length <= 3) {
+		return decimal;
+	}
+	// Try small denominators first so the first match is already reduced.
+	for (let denominator = 2; denominator <= 1000; denominator++) {
+		const numerator = Math.round(value * denominator);
+		if (Number.isSafeInteger(numerator) && numerator / denominator === value) {
+			const fraction = `${numerator}/${denominator}`;
+			return fraction.length < decimal.length ? fraction : decimal;
+		}
+	}
+	return decimal;
 }
 
 /** A number rounded to read at a glance: to 2 decimal places, or 2 significant digits when it's smaller, ex. `0.67` for 2/3, `0.00012` for 0.000123 */

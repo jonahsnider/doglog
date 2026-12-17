@@ -16,6 +16,21 @@ Every value the Robot editor guesses SHALL be changeable in the editor: the up a
 - **WHEN** the user moves the mount with the gizmo and saves
 - **THEN** the robot keeps the user's mount the next time the editor opens it
 
+### Requirement: Arithmetic in the inspector
+
+Every numeric field in the inspector SHALL evaluate `+`, `-`, `*`, `/`, and parentheses on Enter or when it loses focus. A field with a unit SHALL convert compatible units to its displayed unit. The editor MUST store only the result, respect the field's bounds, and keep the previous value if the expression is invalid. Escape SHALL discard the edit.
+
+#### Scenario: Set a motion ratio
+
+- **WHEN** the user enters `1/3` in Ratio and presses Enter
+- **THEN** Ratio keeps showing `1/3` and the editor stores the nearest representable number to one third
+- **AND** Ratio shows `1/3` again when the user reopens the saved robot
+
+#### Scenario: Enter a length in inches
+
+- **WHEN** the user enters `12 in + 6 in` in Length (m) and leaves the field
+- **THEN** the length is 0.4572 m
+
 ### Requirement: Open the editor
 
 The Robot editor SHALL be a page of its own, like Tuning, that MUST NOT be listed with the dashboards or in the sidebar's pages. It SHALL be opened from a robot project's menu in Settings ("Edit robots"), from the robot widget's Robot option menu ("Edit robot…", for the picked robot), from the command palette, and when [setting up a robot from CAD](../widget-robot/spec.md#requirement-set-up-a-robot-from-cad). Robots that aren't in a project MUST NOT be offered for editing.

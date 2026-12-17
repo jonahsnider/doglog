@@ -88,5 +88,5 @@ export function parentChoices(robot: RobotJson, name: string): string[] {
 
 /** Rounds away float noise, ex. from bounds, to a tenth of a millimeter or degree */
 export function round(value: number): number {
-	return Math.round(value * 10_000) / 10_000;
+	return Number.isInteger(value) ? value : Math.round(value * 10_000) / 10_000;
 }

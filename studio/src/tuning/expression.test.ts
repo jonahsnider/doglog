@@ -1,6 +1,19 @@
 import { expect, test } from 'vite-plus/test';
 import { parseUnit } from '@doglog/dashboards/data/units';
-import { evaluateExpression, roundNumber } from '@/tuning/expression';
+import { evaluateExpression, formatRatio, roundNumber } from '@/tuning/expression';
+
+test.each([
+	[1 / 3, '1/3'],
+	[-4 / 6, '-2/3'],
+	[15 / 7, '15/7'],
+	[0.5, '0.5'],
+	[0.3333, '0.3333'],
+	[0.33333333333, '0.33333333333'],
+	[Math.PI, String(Math.PI)],
+])('saved ratio %d displays as %s without changing its value', (value, text) => {
+	expect(formatRatio(value)).toBe(text);
+	expect(evaluateExpression(text)).toBe(value);
+});
 
 test.each([
 	['12', 12],
@@ -27,12 +40,22 @@ test.each([
 	expect(evaluateExpression(text)).toBe(value);
 });
 
-test.each(['', 'abc', '1 2', '2 +', '(1 + 2', '1 + 2)', '1 / 0', '1e', '2 ** 3', 'Infinity'])(
-	'%j is invalid',
-	(text) => {
-		expect(evaluateExpression(text)).toBeUndefined();
-	},
-);
+test.each([
+	'',
+	'abc',
+	'1 2',
+	'2 +',
+	'(1 + 2',
+	'1 + 2)',
+	'1 / 0',
+	'1e',
+	'1e9999999999',
+	'1e-9999999999',
+	'2 ** 3',
+	'Infinity',
+])('%j is invalid', (text) => {
+	expect(evaluateExpression(text)).toBeUndefined();
+});
 
 test.each([
 	[2 / 3, '0.67'],
@@ -60,6 +83,7 @@ test.each([
 });
 
 test.each([
+	['1e308 m', 'mm'],
 	['5 ft', 'V'],
 	// A tunable without a known unit
 	['5 ft', 'unknown'],

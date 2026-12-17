@@ -1,9 +1,10 @@
+import { isAngleAxis } from '@doglog/dashboards/three/project-schema';
 import { Divider } from '@astryxdesign/core/Divider';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 // Fields the Robot editor's inspector edits a robot's config with, each change committed once, so it's one step to undo
 import { Button } from '@astryxdesign/core/Button';
-import { NumberInput } from '@astryxdesign/core/NumberInput';
+import { ExpressionInput } from '@/robot-editor/expression-input';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -126,10 +127,10 @@ export function TransformFields({
 	return (
 		<div {...stylex.props(styles.grid)}>
 			{axes.map(({ key, label, step }) => (
-				<NumberInput
+				<ExpressionInput
 					key={key}
 					label={label}
-					size="sm"
+					unit={isAngleAxis(key) ? 'deg' : 'm'}
 					step={step}
 					value={value?.[key] ?? 0}
 					// Left out of the config when it's 0
