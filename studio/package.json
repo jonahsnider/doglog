@@ -40,7 +40,7 @@
 		"test": "vp test run"
 	},
 	"dependencies": {
-		"@astryxdesign/core": "0.7.24",
+		"@astryxdesign/core": "0.7.27",
 		"@aws-sdk/client-s3": "3.1191.0",
 		"@aws-sdk/s3-request-presigner": "3.1191.0",
 		"@codemirror/autocomplete": "6.20.4",
