@@ -71,7 +71,7 @@
 		"@smithy/core": "3.43.2",
 		"@smithy/fetch-http-handler": "5.8.1",
 		"@stylexjs/stylex": "0.19.2",
-		"@tanstack/react-hotkeys": "0.38.0",
+		"@tanstack/react-hotkeys": "1.0.1",
 		"@tanstack/react-query": "5.108.8",
 		"@tanstack/react-router": "1.171.0",
 		"@tanstack/react-store": "0.11.4",
