@@ -602,8 +602,8 @@ importers:
         specifier: 0.38.0
         version: 0.38.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-query':
-        specifier: 5.108.7
-        version: 5.108.7(@types/react@19.3.4)(react@19.3.1)
+        specifier: 5.108.8
+        version: 5.108.8(@types/react@19.3.4)(react@19.3.1)
       '@tanstack/react-router':
         specifier: 1.171.0
         version: 1.171.0(patch_hash=85177afc4984d1f99cc1897acba42e1d775be7eca1c8ff3b353a7dc53a34e670)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -6346,8 +6346,8 @@ packages:
     resolution: {integrity: sha512-2FUWZHFOz9GC3WjM49jajQwbAVHZU+/lJiDxlebw3IOgO0sXu3AJucy6hsLdVHA6yj+m8fJD09E6VTppwc53jg==}
     engines: {node: '>=20'}
 
-  '@tanstack/query-core@5.108.7':
-    resolution: {integrity: sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA==}
+  '@tanstack/query-core@5.108.8':
+    resolution: {integrity: sha512-oApytzRNEEVTo+dA+a0vWyhFyQ5ohCo/4en6mSbm6pAdfB1jt2UAlIndfQXdaIyiup9RC8c5kd7UoRzQqQWUkQ==}
 
   '@tanstack/react-hotkeys@0.38.0':
     resolution: {integrity: sha512-Rx9v6jFv3osmdrOp3owiSyfk2MlHRHdQwNNW2EnyTpShlDuup6lwqkht4MjuTRLLcx0/VkGAHGQioqvUXLN3bg==}
@@ -6356,8 +6356,8 @@ packages:
       react: '>=18.0.0'
       react-dom: '>=18.0.0'
 
-  '@tanstack/react-query@5.108.7':
-    resolution: {integrity: sha512-vM3UWn7Q+0GYWrYl3ijwJMr6M77tbZfxNZjnsgT2yYAbr3D5jL7JqfLS/yWCICeAc3TWLCIvshTxH0i3+vqL5A==}
+  '@tanstack/react-query@5.108.8':
+    resolution: {integrity: sha512-SR6awJE2mGumbo3n2qRa77YNYkMAczyeuDPuHPhnXGZNb5V48zEz2w2i9Lk9vXFwqNU6IAuOnkSGC8ytft5erg==}
     peerDependencies:
       '@types/react': ^18 || ^19
       react: ^18 || ^19
@@ -17616,7 +17616,7 @@ snapshots:
 
   '@tanstack/hotkeys@0.50.0': {}
 
-  '@tanstack/query-core@5.108.7': {}
+  '@tanstack/query-core@5.108.8': {}
 
   '@tanstack/react-hotkeys@0.38.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
@@ -17624,9 +17624,9 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@tanstack/react-query@5.108.7(@types/react@19.3.4)(react@19.3.1)':
+  '@tanstack/react-query@5.108.8(@types/react@19.3.4)(react@19.3.1)':
     dependencies:
-      '@tanstack/query-core': 5.108.7
+      '@tanstack/query-core': 5.108.8
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.4
