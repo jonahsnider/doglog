@@ -746,7 +746,7 @@ function ConnectionDialog({
 	} else if (page === 1) {
 		content = (
 			<VStack gap={4}>
-				{!webSftp && codec === 'needs-secret' && <NeedsSecret />}
+				{!webSftp && codec === 'needs-secret' && <NeedsSecret isAdmin />}
 				<ConnectionFields draft={draft} update={update} showSetup={initial === undefined} />
 			</VStack>
 		);
@@ -919,7 +919,9 @@ function ConnectedStorage({ isAdmin, onReplace }: { isAdmin: boolean; onReplace:
 								))}
 							</MetadataList>
 						) : codec === 'needs-secret' ? (
-							<Text color="secondary">Add this device to your team, as described under Team, to see the storage.</Text>
+							<Text color="secondary">
+								Follow the steps under Team to get the encryption key and view this connection.
+							</Text>
 						) : (
 							<Text color="secondary">Loading the connection on this device…</Text>
 						)}
@@ -951,6 +953,7 @@ function ConnectedStorage({ isAdmin, onReplace }: { isAdmin: boolean; onReplace:
 export function TeamStorageSettings({ team }: { team: FunctionReturnType<typeof api.teams.getMine> }) {
 	const stored = useQuery(api.storage.get);
 	const local = useTeamStorage();
+	const codec = useSelector(teamCodecStore);
 	const dialog = useSelector(storageDialogStore);
 	if (!team || stored === undefined) {
 		return null;
@@ -960,10 +963,15 @@ export function TeamStorageSettings({ team }: { team: FunctionReturnType<typeof 
 		<>
 			{stored === null ? (
 				<UtilityPageSection title="Storage" description={sectionDescription}>
-					{isAdmin ? (
+					{isAdmin && codec === 'needs-secret' ? (
+						<Text color="secondary">
+							Follow the steps under Team to get the encryption key before configuring remote storage.
+						</Text>
+					) : isAdmin ? (
 						<HStack>
 							<Button
 								label="Configure remote storage"
+								isDisabled={codec === undefined}
 								variant="primary"
 								onClick={() => storageDialogStore.set('set-up')}
 							/>

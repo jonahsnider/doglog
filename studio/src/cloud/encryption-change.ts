@@ -6,7 +6,7 @@ import { api } from '../../../cloud/convex/_generated/api.js';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
 import { projectPurpose } from './cloud-robot-sync';
 import { joinEncoded, teamSocket, splitEncoded } from './dashboard-socket';
-import { createTeamSecret, plainCodec, secretCheck, secretCodec, type TeamCodec, teamSecretStore } from './team-secret';
+import { createTeamSecret, plainCodec, secretCheck, secretCodec, type TeamCodec, saveTeamSecret } from './team-secret';
 
 interface Team {
 	id: string;
@@ -97,7 +97,7 @@ async function changeTo(client: ConvexReactClient, team: Team, current: TeamCode
 		robotProjects,
 		storage,
 	});
-	teamSecretStore.set(secret === null ? null : { teamId: team.id, secret });
+	await saveTeamSecret(team.id, epoch, secret);
 }
 
 /** Turn on end-to-end encryption, or replace the secret from a device that has it */
@@ -113,5 +113,5 @@ export function turnOffEncryption(client: ConvexReactClient, team: Team, current
 export async function resetTeamSecret(client: ConvexReactClient, team: Team): Promise<void> {
 	const secret = createTeamSecret();
 	await client.mutation(api.teams.resetSecret, { epoch: team.epoch, secretCheck: await secretCheck(team.id, secret) });
-	teamSecretStore.set({ teamId: team.id, secret });
+	await saveTeamSecret(team.id, team.epoch + 1, secret);
 }

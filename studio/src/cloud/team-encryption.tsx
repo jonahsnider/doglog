@@ -1,5 +1,4 @@
 // The Team section's end-to-end encryption controls, see the team-secret spec
-import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { Icon } from '@astryxdesign/core/Icon';
@@ -188,13 +187,7 @@ function ChangeDialog({ team, onClose }: { team: Team; onClose: () => void }) {
 				content={
 					<LayoutContent>
 						<VStack gap={4}>
-							{!turningOn && !current && (
-								<Banner
-									status="warning"
-									title="Add this device before turning off encryption"
-									description="Open an Add a device link or your team’s invite link here, or reset end-to-end encryption first."
-								/>
-							)}
+							{!turningOn && codec === 'needs-secret' && <NeedsSecret isAdmin />}
 							<Table data={rows} idKey="id" columns={columns} density="compact" />
 							<Legend />
 						</VStack>
@@ -219,14 +212,23 @@ function ChangeDialog({ team, onClose }: { team: Team; onClose: () => void }) {
 	);
 }
 
+function resetAction(codec: ReturnType<typeof teamCodecStore.get>) {
+	if (codec === 'needs-secret') {
+		return 'reset';
+	}
+	return codec?.encrypted === true ? 'replace' : undefined;
+}
+
 /** The end-to-end encryption settings and Add a device */
 export function TeamEncryption({ team }: { team: Team }) {
 	const client = useConvex();
 	const codec = useSelector(teamCodecStore);
-	const [dialog, setDialog] = useState<'change' | 'replace'>();
+	const [dialog, setDialog] = useState<'change' | 'replace' | 'reset'>();
 	const isAdmin = team.role === 'admin';
 	const on = team.secretCheck !== null;
 	const hasSecret = typeof codec === 'object' && codec.encrypted;
+	const canReset = on && isAdmin;
+	const resetMode = resetAction(codec);
 	const description = on
 		? 'DogLog Cloud can only read your team’s runs, not its dashboards, storage credentials, logs, or videos.'
 		: 'DogLog Cloud can read your team’s dashboards, storage credentials, and runs, but not its logs or videos.';
@@ -240,33 +242,40 @@ export function TeamEncryption({ team }: { team: Team }) {
 				isDisabled={!isAdmin || codec === undefined}
 				onChange={() => setDialog('change')}
 			/>
-			{codec === 'needs-secret' && <NeedsSecret />}
-			{(hasSecret || (on && isAdmin)) && (
+			{codec === 'needs-secret' && <NeedsSecret isAdmin={isAdmin} />}
+			{(hasSecret || canReset) && (
 				<HStack gap={2} wrap="wrap">
 					{hasSecret && <AddDevice />}
-					{on && isAdmin && (
-						<Button label="Reset end-to-end encryption" variant="ghost" onClick={() => setDialog('replace')} />
+					{canReset && (
+						<Button
+							label="Reset end-to-end encryption"
+							variant="ghost"
+							isDisabled={!resetMode}
+							onClick={() => setDialog(resetMode)}
+						/>
 					)}
 				</HStack>
 			)}
 			{dialog === 'change' && <ChangeDialog team={team} onClose={() => setDialog(undefined)} />}
 			<ConfirmCloudDialog
-				open={dialog === 'replace'}
-				onOpenChange={(open) => setDialog(open ? 'replace' : undefined)}
+				open={canReset && resetMode !== undefined && dialog === resetMode}
+				onOpenChange={(open) => setDialog(open ? resetMode : undefined)}
 				label="Reset end-to-end encryption"
 				destructive={!hasSecret}
 				title="Reset end-to-end encryption?"
 				description={
 					hasSecret
 						? 'Encryption stays on. Existing invite and Add a device links stop working. Add your other devices again.'
-						: 'This deletes your team’s Cloud dashboards, Cloud robot projects, and storage connection, but not your runs or models in storage. DogLog support can’t recover what’s deleted. Devices with dashboard copies upload them again after you add them back.'
+						: 'Encryption stays on. This deletes your team’s Cloud dashboards, Cloud robot projects, and storage connection, but not your runs or models in storage. DogLog support can’t recover what’s deleted. Devices with dashboard copies upload them again after you add them back.'
 				}
 				failureMessage="Couldn’t reset end-to-end encryption. Try again."
-				onConfirm={() =>
-					typeof codec === 'object' && codec.encrypted
-						? encryptWithNewSecret(client, team, codec)
-						: resetTeamSecret(client, team)
-				}
+				onConfirm={async () => {
+					if (codec === 'needs-secret' && dialog === 'reset') {
+						await resetTeamSecret(client, team);
+					} else if (hasSecret && dialog === 'replace') {
+						await encryptWithNewSecret(client, team, codec);
+					}
+				}}
 			/>
 		</VStack>
 	);

@@ -6,7 +6,7 @@ import { embedded } from '@/embed/mode';
 
 const keyPrefix = 'doglog-studio:';
 
-function readStorage(key: string): unknown {
+export function readStorage(key: string): unknown {
 	// Embeds get their state from the host page, see the embedding spec
 	if (embedded) {
 		return undefined;
@@ -41,13 +41,15 @@ export function createPersistedAtom<T>(
 	key: string,
 	schema: z.ZodType<T>,
 	fallback: T,
-	{ perWindow = false }: { perWindow?: boolean } = {},
+	{ perWindow = false, saveInitial = true }: { perWindow?: boolean; saveInitial?: boolean } = {},
 ): Atom<T> {
 	const stored = schema.safeParse(readStorage(key));
 	const atom = createAtom(stored.success ? stored.data : fallback);
 
 	// Save right away so generated defaults, ex. new IDs, stay the same after a reload
-	writeStorage(key, atom.get());
+	if (saveInitial) {
+		writeStorage(key, atom.get());
+	}
 	let followingStorage = false;
 	atom.subscribe((value) => {
 		// Values from other windows are already saved, saving them again could overwrite a newer value

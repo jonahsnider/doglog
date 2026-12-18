@@ -6,7 +6,7 @@ import { useSelector } from '@tanstack/react-store';
 import { invoke } from '@tauri-apps/api/core';
 import { useConvex, useConvexAuth, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { base64ToUint8Array, uint8ArrayToBase64 } from 'uint8array-extras';
+import { uint8ArrayToBase64 } from 'uint8array-extras';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
@@ -24,9 +24,9 @@ import {
 	teamDefaultsStore,
 } from './session';
 import {
-	isCurrentSecret,
-	plainCodec,
-	secretCodec,
+	clearTeamSecret,
+	discardTeamSecret,
+	resolveTeamAccess,
 	type TeamCodec,
 	teamCodecStore,
 	teamSecretStore,
@@ -72,7 +72,7 @@ function CloudBackground() {
 			cloudAccountStore.set(null);
 			cloudSessionStore.set(null);
 			teamDefaultsStore.set(null);
-			teamSecretStore.set(null);
+			void clearTeamSecret();
 			clearTeamStorage();
 			clearCloudProjects();
 		}
@@ -109,7 +109,7 @@ function SignedIn() {
 		if (account === null || team === null) {
 			cloudSessionStore.set(null);
 			teamDefaultsStore.set(null);
-			teamSecretStore.set(null);
+			void clearTeamSecret();
 			clearTeamStorage();
 			clearCloudProjects();
 		} else if (account && team) {
@@ -140,58 +140,42 @@ function SignedIn() {
 
 type Team = NonNullable<FunctionReturnType<typeof api.teams.getMine>>;
 
-/** How this device reads and sends the team's dashboards and storage, see the team-secret spec */
-async function teamCodec(
-	teamId: string,
-	epoch: number,
-	check: string | null,
-	secret: string | undefined,
-): Promise<TeamCodec | 'needs-secret'> {
-	if (check === null) {
-		return plainCodec(epoch);
-	}
-	if (secret === undefined || !(await isCurrentSecret(teamId, secret, base64ToUint8Array(check).buffer))) {
-		return 'needs-secret';
-	}
-	return secretCodec(teamId, secret, epoch);
-}
-
 function TeamAccess({ team, session, minimum }: { team: Team; session: CloudSession; minimum: number | undefined }) {
 	const client = useConvex();
 	useEffect(() => watchRobotLink(client, session), [client, session]);
 
 	const stored = useSelector(teamSecretStore);
-	const secret = stored?.teamId === team.id ? stored.secret : undefined;
 	const { id: teamId, epoch } = team;
 	// Compared as text, since the team's query gives a new buffer on every change
 	const check = team.secretCheck && uint8ArrayToBase64(team.secretCheck);
-	const key = JSON.stringify([teamId, epoch, check, secret]);
+	const key = JSON.stringify([teamId, epoch, check, stored]);
 	const [result, setResult] = useState<{ key: string; codec: TeamCodec | 'needs-secret' }>();
 	const codec = result?.key === key ? result.codec : undefined;
-	const hasOtherSecret = stored !== null && secret === undefined;
 
 	useEffect(() => {
 		let active = true;
 		const resolve = async () => {
-			const resolved = await teamCodec(teamId, epoch, check, secret);
+			const access = await resolveTeamAccess(teamId, epoch, check, stored);
 			if (!active) {
 				return;
 			}
-			// A secret for another team, or one the team stopped using or replaced, is deleted
-			if (hasOtherSecret || (secret !== undefined && (resolved === 'needs-secret' || !resolved.encrypted))) {
-				teamSecretStore.set(null);
+			if (!access || teamSecretStore.get() !== stored) {
+				return;
+			}
+			if (access.discardSecret) {
+				return discardTeamSecret(stored);
 			}
 			// Without the secret, the device doesn't show the storage, see the team-secret spec
-			if (resolved === 'needs-secret') {
+			if (access.codec === 'needs-secret') {
 				clearTeamStorage();
 			}
-			setResult({ key: JSON.stringify([teamId, epoch, check, secret]), codec: resolved });
+			setResult({ key, codec: access.codec });
 		};
 		void resolve();
 		return () => {
 			active = false;
 		};
-	}, [check, epoch, hasOtherSecret, secret, teamId]);
+	}, [check, epoch, key, stored, teamId]);
 	useEffect(() => {
 		teamCodecStore.set(codec);
 	}, [codec]);

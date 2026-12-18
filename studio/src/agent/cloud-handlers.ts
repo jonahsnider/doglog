@@ -10,7 +10,7 @@ import {
 } from '@doglog/dashboards/agent/cloud-commands';
 import type { Handlers } from '@doglog/dashboards/agent/commands';
 import { getRouter } from '@/agent/dashboard-handlers';
-import { isCurrentSecret, linkSecret, teamCodecStore, teamSecretStore } from '@/cloud/team-secret';
+import { isCurrentSecret, linkSecret, teamCodecStore, saveTeamSecret } from '@/cloud/team-secret';
 import { saveAgentFile } from '@/data/export-live';
 import { getSources } from '@/data/source';
 import type { CheckStep } from '@/storage/check';
@@ -156,7 +156,7 @@ export const cloudHandlers: Omit<CloudHandlers, `robot_${string}`> = {
 			joined.secretCheck !== null &&
 			(await isCurrentSecret(joined.id, secret, joined.secretCheck))
 		) {
-			teamSecretStore.set({ teamId: joined.id, secret });
+			await saveTeamSecret(joined.id, joined.epoch, secret);
 		}
 		return team;
 	},

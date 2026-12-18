@@ -14,17 +14,37 @@ import { CopyField } from '@/components/copy-field';
 import type { api } from '../../../cloud/convex/_generated/api.js';
 import { iosCloud } from '@/embed/mode';
 import { linkOrigin } from './deployment';
-import { isCurrentSecret, linkSecret, secretLink, teamSecretStore } from './team-secret';
+import { isCurrentSecret, linkSecret, secretLink, teamSecretStore, saveTeamSecret } from './team-secret';
 
 type Team = FunctionReturnType<typeof api.teams.getMine>;
 
 /** Shown where the team's dashboards or storage would be, on a device without the team secret */
-export function NeedsSecret() {
+export function NeedsSecret({ isAdmin = false }: { isAdmin?: boolean }) {
 	return (
 		<Banner
 			status="warning"
-			title="Add this device to your team"
-			description={`Your team uses end-to-end encryption. On a device that has your team’s dashboards, open Cloud and choose Add a device, or open your team’s invite link${STUDIO_NATIVE || iosCloud ? ', then paste the link on this device’s Cloud page' : ''}.`}
+			title="This device is missing your team’s encryption key"
+			description={
+				<VStack gap={2}>
+					{isAdmin && <span>You need the key to turn off encryption or configure remote storage.</span>}
+					<span>
+						In an app or browser that has the key, open Cloud and choose Add a device. Copy the link or ask a teammate
+						to send you one. Your team’s current invite link also works.
+					</span>
+					<span>
+						{STUDIO_NATIVE || iosCloud
+							? 'On this device, open Cloud. Under Team, enter the link in Paste link and choose Open.'
+							: 'Open the link in this browser while signed in.'}
+					</span>
+					{isAdmin && (
+						<span>
+							If no one has the key or a working link, choose Reset end-to-end encryption under Team on the Cloud page.
+							This deletes your team’s Cloud dashboards, Cloud robot projects, and storage connection. You can then turn
+							off encryption or connect storage.
+						</span>
+					)}
+				</VStack>
+			}
 		/>
 	);
 }
@@ -142,7 +162,10 @@ export function SecretFromLink({ team, invite }: { team: Team; invite: string | 
 				return;
 			}
 			if (current) {
-				teamSecretStore.set({ teamId: team.id, secret });
+				await saveTeamSecret(team.id, team.epoch, secret);
+				if (!active) {
+					return;
+				}
 				setProblem(undefined);
 			} else if (team === null) {
 				setProblem('This link only works for members of the team it’s from.');
