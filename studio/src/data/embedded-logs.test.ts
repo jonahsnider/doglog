@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vite-plus/test';
 import { DataLogWriter, readRecords } from 'wpilog-parser';
 import { addEmbeddedLogs } from '@/data/embedded-logs';
@@ -70,6 +71,17 @@ function errors(log: ParsedLog, expected: readonly number[]): number[] {
 	const { samples } = log.entries.get('/WPILOG/Arm/Angle')!;
 	return [...samples.timestamps.subarray(0, samples.length)].map((time, index) => time - expected[index]!);
 }
+
+test('embedded HOOT files remain available for export without adding signals', async () => {
+	const writer = new DataLogWriter();
+	const entry = writer.start('/Hoot', 'log:hoot', '', 0);
+	const bytes = new Uint8Array(readFileSync(new URL('./fixtures/hoot-c21.hoot', import.meta.url)));
+	writer.append(entry, bytes, second);
+	const log = parse(await bytesOf(writer));
+	await addEmbeddedLogs(log);
+	expect(log.embeddedLogs[0]?.bytes).toEqual(bytes);
+	expect([...log.entries.keys()]).toEqual(['/Hoot']);
+});
 
 test('an embedded log is its captures joined in time order', async () => {
 	const child = await childLog([500 * second, 501 * second]);

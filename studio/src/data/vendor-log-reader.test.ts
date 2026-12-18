@@ -1,25 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from 'vite-plus/test';
 import { DataSet } from '@/data/data-set';
-import { VendorLogReader, packNumbers } from '@/data/vendor-log-reader';
+import { packNumbers } from '@/data/vendor-log-reader';
 import { fromTransfer, transferables } from '@/data/samples';
-
-// Simulator capture from hoot-parser, with both device and custom signals.
-test('dashboard entries are readable before the remaining HOOT signals arrive', () => {
-	const bytes = readFileSync(new URL('./fixtures/hoot-c21.hoot', import.meta.url));
-	const reader = new VendorLogReader('hoot', bytes, () => {});
-	const position = '/Phoenix6/sim/TalonFX-9/Position';
-	const mode = '/Phoenix6/sim/TalonFX-9/ControlMode';
-	expect(reader.read((name) => name === position)).toEqual([position]);
-	const samples = reader.entries.get(position)!.samples;
-	expect(samples.valueAt(820838)).toBe(0.85400390625);
-	expect(samples.valueAt(820839)).toBe(-2.68701171875);
-	expect(reader.entries.has(mode)).toBe(false);
-	const log = reader.finish();
-	expect(log.entries.get(mode)!.samples.timestamps).toBe(samples.timestamps);
-	expect(log.entries.get('/names')!.samples.value(0)).toEqual(['a', 'beta', 'µ', '']);
-	expect(log.unreadBytes).toBe(0);
-});
 
 test('shared frame times survive transfer and shift once for all fields', () => {
 	const timestamps = Float64Array.from([10, 20, 20, 30, 40, 50]);

@@ -27,7 +27,7 @@ pub fn parse_args(version: String) -> ControlFlow<ExitCode, Option<OpenedLogTarg
         .args_conflicts_with_subcommands(true)
         .arg(
             Arg::new("log")
-                .help("Path or HTTP(S) URL of a .wpilog, .wpilogxz, .hoot, or .revlog file to open in a new window")
+                .help("Path or HTTP(S) URL of a .wpilog, .wpilogxz, or .revlog file to open in a new window")
                 .value_parser(log_target),
         )
         .subcommand(

@@ -718,7 +718,6 @@ export default defineConfig({
 	optimizeDeps: {
 		// The dependency scan doesn't crawl workers. Pre-bundle their dependencies to avoid a reload when first used.
 		include: [
-			'hoot-parser',
 			'revlog-parser',
 			'wpilog-parser',
 			'xz-decompress',

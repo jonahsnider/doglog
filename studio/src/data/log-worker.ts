@@ -4,7 +4,7 @@ import type { StructDeclaration } from 'wpilib-struct';
 import { XzReadableStream } from 'xz-decompress';
 import { decompress } from '@/data/decompress';
 import { addEmbeddedLogs } from '@/data/embedded-logs';
-import { fetchLog, hasRevlogHeader, hasHootHeader, hasWpilogMagic, hootHeaderSize } from '@/data/fetch-log';
+import { fetchLog, hasRevlogHeader, hasWpilogMagic, hootHeaderSize } from '@/data/fetch-log';
 import { VendorLogReader } from '@/data/vendor-log-reader';
 import { LogReader } from '@/data/log-reader';
 import type { OpenLogUrlError } from '@/data/open-log-url';
@@ -36,7 +36,7 @@ export type LogWorkerRequest =
 			kind: 'buffer';
 			contents: File | ArrayBuffer;
 			live: boolean;
-			format: 'wpilog' | 'hoot' | 'revlog';
+			format: 'wpilog' | 'revlog';
 			priority: LogPriority;
 	  }
 	| { kind: 'fetch'; url: string; priority: LogPriority }
@@ -333,7 +333,7 @@ class StreamSession {
 	private readonly totalBytes: number | undefined;
 	private readonly priority: LogPriority;
 	private readonly indexer: ReturnType<typeof logIndexer>;
-	private mode: 'detect' | 'raw' | 'xz' | 'hoot' | 'revlog' = 'detect';
+	private mode: 'detect' | 'raw' | 'xz' | 'revlog' = 'detect';
 	private probe: Uint8Array = new Uint8Array(0);
 	private decompressedBytes = 0;
 	private percent = -1;
@@ -382,11 +382,7 @@ class StreamSession {
 				this.mode = 'xz';
 				this.startXz(initial);
 			} else {
-				this.mode = hasRevlogHeader(initial)
-					? 'revlog'
-					: !hasWpilogMagic(initial) && hasHootHeader(initial)
-						? 'hoot'
-						: 'raw';
+				this.mode = hasRevlogHeader(initial) ? 'revlog' : 'raw';
 				this.raw = new Uint8Array(
 					this.totalBytes !== undefined && this.totalBytes > 0 ? this.totalBytes : unknownLengthCapacity,
 				);
@@ -413,7 +409,7 @@ class StreamSession {
 		}
 		this.raw!.set(chunk, this.decompressedBytes);
 		this.decompressedBytes = end;
-		if (this.mode === 'hoot' || this.mode === 'revlog') {
+		if (this.mode === 'revlog') {
 			return;
 		}
 		try {
@@ -473,8 +469,8 @@ class StreamSession {
 					throw new Error(`Couldn't decompress it: ${this.xzError}`);
 				}
 				await postLog(readLog(this.xzParser!.finish()), this.decompressedBytes, false, this.priority);
-			} else if (this.mode === 'hoot' || this.mode === 'revlog') {
-				const log = new VendorLogReader(this.mode, this.raw!.subarray(0, this.decompressedBytes), (progress) => {
+			} else if (this.mode === 'revlog') {
+				const log = new VendorLogReader(this.raw!.subarray(0, this.decompressedBytes), (progress) => {
 					postMessage({ type: 'progress', progress } satisfies LogWorkerMessage);
 				});
 				await postLog(log, this.decompressedBytes, false, this.priority);
@@ -555,7 +551,7 @@ async function handleRequest(request: LogWorkerRequest): Promise<void> {
 				};
 				let log: ReadingLog;
 				if (request.format !== 'wpilog') {
-					log = new VendorLogReader(request.format, bytes, onProgress);
+					log = new VendorLogReader(bytes, onProgress);
 				} else if (request.live) {
 					log = new LogReader(bytes, onProgress);
 				} else {

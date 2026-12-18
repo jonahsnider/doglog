@@ -50,8 +50,8 @@ function addEmbeddedLog(log: ParsedLog, embedded: EmbeddedLog, bytes: Uint8Array
 	// The byte ranges of a decompressed log don't match the captures of the compressed one
 	const bound = bytes === embedded.bytes ? new CaptureBound(embedded.captures) : undefined;
 	const child =
-		embedded.format === 'hoot' || embedded.format === 'revlog'
-			? new VendorLogReader(embedded.format, bytes, () => {}, bound?.add).finish()
+		embedded.format === 'revlog'
+			? new VendorLogReader(bytes, () => {}, bound?.add).finish()
 			: parseLog(bytes, () => {}, bound?.add);
 	if (child.start === undefined || child.end === undefined) {
 		return;

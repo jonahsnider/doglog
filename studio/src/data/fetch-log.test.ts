@@ -35,13 +35,13 @@ async function download(bytes: Uint8Array, path: string) {
 	}
 }
 
-test('keeps all HOOT bytes when a download URL has no extension', async () => {
-	expect(await download(capture, 'download?sig=123')).toEqual(capture);
+test('blocks HOOT downloads even when a URL has no extension', async () => {
+	expect(await download(capture, 'download?sig=123')).toBe('hoot');
 });
 
-test('a .hoot extension does not bypass validation of the header and payload', async () => {
+test('blocks unknown HOOT versions by name without misidentifying other downloads', async () => {
 	const unsupported = Uint8Array.from(capture);
 	unsupported[71] = 1;
-	expect(await download(unsupported, 'log.hoot')).toBe('invalid-log');
-	expect(await download(capture.subarray(0, 80), 'log.hoot')).toBe('invalid-log');
+	expect(await download(unsupported, 'log.HOOT')).toBe('hoot');
+	expect(await download(capture.subarray(0, 80), 'download')).toBe('invalid-log');
 });

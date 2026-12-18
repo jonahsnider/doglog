@@ -46,7 +46,7 @@ export function embeddedLogFormat(type: string): string | undefined {
 }
 
 /** Formats of embedded logs that Studio reads, their entries are listed under the embedded log's entry */
-export const readableEmbeddedLogFormats: ReadonlySet<string> = new Set(['wpilog', 'wpilogxz', 'hoot', 'revlog']);
+export const readableEmbeddedLogFormats: ReadonlySet<string> = new Set(['wpilog', 'wpilogxz', 'revlog']);
 
 /** Whether an entry holds schemas used to decode other entries (ex. `/.schema/struct:Pose2d`), these are hidden from users */
 export function isSchemaEntry(name: string): boolean {

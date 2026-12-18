@@ -57,7 +57,10 @@ pub struct StartedLogUrl {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LogUrlStartError {
+    pub final_url: Option<String>,
+    pub content_disposition: Option<String>,
     pub kind: &'static str,
     pub message: String,
 }
@@ -65,6 +68,8 @@ pub struct LogUrlStartError {
 impl LogUrlStartError {
     fn new(kind: &'static str, message: impl Into<String>) -> Self {
         Self {
+            final_url: None,
+            content_disposition: None,
             kind,
             message: message.into(),
         }
@@ -205,9 +210,6 @@ pub async fn start_log_url(
         }
     }
 
-    if initial.is_empty() {
-        return Err(LogUrlStartError::new("invalid-log", "It's empty."));
-    }
     let is_xz = initial.starts_with(&crate::XZ_MAGIC);
     let format = if is_xz || initial.starts_with(WPILOG_MAGIC) {
         "wpilog"
@@ -216,10 +218,16 @@ pub async fn start_log_url(
     } else if initial.len() > 80 && matches!(&initial[70..72], [19, 1] | [21, 2]) {
         "hoot"
     } else {
-        return Err(LogUrlStartError::new(
-            "invalid-log",
-            "It isn't a WPILOG, HOOT, or REV log.",
-        ));
+        let message = if initial.is_empty() {
+            "It's empty."
+        } else {
+            "It isn't a WPILOG or REV log."
+        };
+        return Err(LogUrlStartError {
+            final_url: Some(final_url),
+            content_disposition,
+            ..LogUrlStartError::new("invalid-log", message)
+        });
     };
 
     let id = NEXT_DOWNLOAD_ID.fetch_add(1, Ordering::Relaxed);

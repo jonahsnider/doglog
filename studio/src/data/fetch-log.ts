@@ -1,4 +1,5 @@
 // Fetches a log from a URL in the log worker, so the download doesn't wait on the main thread
+import { hootNotice, isHootFile } from '@/data/hoot';
 import {
 	authErrorMessage,
 	corsErrorMessage,
@@ -20,7 +21,7 @@ export function hasWpilogMagic(header: Uint8Array): boolean {
 
 // HOOT has no leading signature. C19 and C21 store their version and layout after the bus name and build.
 export const hootHeaderSize = 80;
-export function hasHootHeader(bytes: Uint8Array): boolean {
+function hasHootHeader(bytes: Uint8Array): boolean {
 	return (
 		bytes.length > hootHeaderSize && ((bytes[70] === 19 && bytes[71] === 1) || (bytes[70] === 21 && bytes[71] === 2))
 	);
@@ -144,10 +145,19 @@ export async function fetchLog(
 		return fail('network', `Download failed: ${caught instanceof Error ? caught.message : String(caught)}`);
 	}
 	const revlog = hasRevlogHeader(initial);
-	const hoot = !revlog && !hasWpilogMagic(initial);
-	if (hoot && !hasHootHeader(initial)) {
+	const fileName = guessLogFileName(
+		response.url || url,
+		response.headers.get('Content-Disposition'),
+		revlog ? 'revlog' : 'wpilog',
+	);
+	const unknownFormat = !revlog && !hasWpilogMagic(initial);
+	if (isHootFile(fileName) || (unknownFormat && hasHootHeader(initial))) {
 		void reader.cancel();
-		return fail('invalid-log', initial.byteLength === 0 ? "It's empty." : "It isn't a WPILOG, HOOT, or REV log.");
+		return fail('hoot', hootNotice.description);
+	}
+	if (unknownFormat) {
+		void reader.cancel();
+		return fail('invalid-log', initial.byteLength === 0 ? "It's empty." : "It isn't a WPILOG or REV log.");
 	}
 
 	// When the server compressed the HTTP response with gzip/br, Content-Length is compressed bytes while `body` yields
@@ -156,11 +166,7 @@ export async function fetchLog(
 	return {
 		ok: true,
 		log: {
-			fileName: guessLogFileName(
-				response.url || url,
-				response.headers.get('Content-Disposition'),
-				revlog ? 'revlog' : hoot ? 'hoot' : 'wpilog',
-			),
+			fileName,
 			totalBytes:
 				encoding !== null && encoding !== '' ? undefined : parseContentLength(response.headers.get('Content-Length')),
 			initial,

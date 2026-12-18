@@ -1,3 +1,5 @@
+import { showHootNotice } from '@/components/hoot-notice-handle';
+import { hootNotice, isHootFile } from '@/data/hoot';
 import { fetchLogInWorker } from '@/data/log-source';
 import { initialLogLabel, isMixedContentUrl, mixedContentMessage, normalizeLogUrl } from '@/data/log-url';
 import { openLogUrlDesktop, showUrlErrorToast } from '@/data/open-log-url-desktop';
@@ -10,6 +12,7 @@ export type OpenLogUrlErrorKind =
 	| 'auth'
 	| 'html'
 	| 'http'
+	| 'hoot'
 	| 'invalid-log'
 	| 'network'
 	| 'aborted';
@@ -46,6 +49,10 @@ async function openLogUrlWeb(
 
 	const fetched = await fetchLogInWorker(normalized.href, options.signal);
 	if (!fetched.ok) {
+		if (fetched.error.kind === 'hoot') {
+			showHootNotice(options.onError);
+			return fetched;
+		}
 		return fetched.error.kind === 'aborted' ? fetched : failBeforeStream(fetched.error);
 	}
 	const { fileName } = fetched.log;
@@ -72,6 +79,13 @@ export function openLogUrl(
 		}
 		options?.onError?.(error.message);
 		return Promise.resolve({ ok: false, error });
+	}
+	if (isHootFile(initialLogLabel(normalized.href))) {
+		showHootNotice(options?.onError);
+		return Promise.resolve({
+			ok: false,
+			error: { kind: 'hoot', message: hootNotice.description, url: normalized.href },
+		});
 	}
 	return STUDIO_NATIVE
 		? openLogUrlDesktop(normalized, { signal: options?.signal, showToast, onError: options?.onError })

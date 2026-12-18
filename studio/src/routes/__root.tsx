@@ -16,6 +16,7 @@ import { KeyboardShortcutsDialog } from '@/commands/keyboard-shortcuts-dialog';
 import { AboutDialog } from '@/components/about-dialog';
 import { CrashScreen } from '@/components/crash-screen';
 import { DragProvider } from '@/components/drag-provider';
+import { HootNotice } from '@/components/hoot-notice';
 import { OpenLogUrlDialog } from '@/components/open-log-url-dialog';
 import { CloseDashboardsDialog } from '@/dashboards/close-dashboards-dialog';
 import { GradleChangesDialog } from '@/simulator/gradle-changes-dialog';
@@ -281,6 +282,7 @@ function RootLayout() {
 						</div>
 					</DragProvider>
 					<AppDialogs />
+					<HootNotice />
 				</Cloud>
 			</QueryClientProvider>
 		</LinkProvider>

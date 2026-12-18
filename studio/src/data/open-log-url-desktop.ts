@@ -1,3 +1,5 @@
+import { showHootNotice } from '@/components/hoot-notice-handle';
+import { hootNotice, isHootFile } from '@/data/hoot';
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { toastManager } from '@/components/toast';
@@ -14,6 +16,8 @@ type StartedLogUrl = {
 };
 
 type RustStartError = {
+	finalUrl?: string | null;
+	contentDisposition?: string | null;
 	kind?: string;
 	message?: string;
 };
@@ -39,7 +43,10 @@ function isErrorKind(value: string | undefined): value is OpenLogUrlErrorKind {
 
 function parseDesktopStartError(error: unknown, url: string): OpenLogUrlError {
 	if (typeof error === 'object' && error !== null) {
-		const { kind, message } = error as RustStartError;
+		const { kind, message, finalUrl, contentDisposition } = error as RustStartError;
+		if (typeof finalUrl === 'string' && isHootFile(guessLogFileName(finalUrl, contentDisposition))) {
+			return { kind: 'hoot', message: hootNotice.description, url };
+		}
 		if (isErrorKind(kind) && typeof message === 'string') {
 			return { kind, message, url };
 		}
@@ -112,6 +119,10 @@ export async function openLogUrlDesktop(
 			return { ok: false, error: { kind: 'aborted', message: 'Canceled.', url: normalized.href } };
 		}
 		const error = parseDesktopStartError(caught, normalized.href);
+		if (error.kind === 'hoot') {
+			showHootNotice(options.onError);
+			return { ok: false, error };
+		}
 		if (options.showToast) {
 			showUrlErrorToast(`Couldn't open ${label}`, error);
 		}
@@ -125,6 +136,11 @@ export async function openLogUrlDesktop(
 	}
 
 	const fileName = guessLogFileName(started.finalUrl, started.contentDisposition, started.format);
+	if (started.format === 'hoot' || isHootFile(fileName)) {
+		void invoke('cancel_log_url', { id: started.id });
+		showHootNotice(options.onError);
+		return { ok: false, error: { kind: 'hoot', message: hootNotice.description, url: normalized.href } };
+	}
 	streamRef.current = openLogStream({
 		name: fileName,
 		totalBytes: started.contentLength ?? undefined,

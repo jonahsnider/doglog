@@ -40,7 +40,7 @@ export function OpenLogUrlDialog() {
 				if (abortRef.current !== controller) {
 					return undefined;
 				}
-				if (result.ok) {
+				if (result.ok || result.error.kind === 'hoot') {
 					setValue('');
 					setError(undefined);
 					openLogUrlDialogOpen.set(false);
@@ -75,8 +75,8 @@ export function OpenLogUrlDialog() {
 							title="Open log from URL"
 							subtitle={
 								<>
-									Link to a <Code size="inherit">.wpilog</Code>, <Code size="inherit">.wpilogxz</Code>,{' '}
-									<Code size="inherit">.hoot</Code>, or <Code size="inherit">.revlog</Code> file.
+									Link to a <Code size="inherit">.wpilog</Code>, <Code size="inherit">.wpilogxz</Code>, or{' '}
+									<Code size="inherit">.revlog</Code> file.
 								</>
 							}
 							onOpenChange={setOpen}

@@ -172,7 +172,7 @@ export function loadLog(
 	contents: File | ArrayBuffer,
 	data: DataSet,
 	callbacks: LoadLogCallbacks,
-	{ live = false, format = 'wpilog' }: { live?: boolean; format?: 'wpilog' | 'hoot' | 'revlog' } = {},
+	{ live = false, format = 'wpilog' }: { live?: boolean; format?: 'wpilog' | 'revlog' } = {},
 ): () => void {
 	const { worker, stop } = attachLogWorker(data, callbacks);
 	worker.postMessage(

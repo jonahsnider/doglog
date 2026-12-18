@@ -670,9 +670,6 @@ importers:
       fuzzysort:
         specifier: 4.0.2
         version: 4.0.2
-      hoot-parser:
-        specifier: 3.0.1
-        version: 3.0.1
       idb-keyval:
         specifier: 6.3.0
         version: 6.3.0
@@ -9255,9 +9252,6 @@ packages:
 
   hookified@2.2.0:
     resolution: {integrity: sha512-p/LgFzRN5FeoD3DLS6bkUapeye6E4SI6yJs6KetENd18S+FBthqYq2amJUWpt5z0EQwwHemidjY5OqJGEKm5uA==}
-
-  hoot-parser@3.0.1:
-    resolution: {integrity: sha512-epehsdhfxVO47dtizVwtLv730TutXp2t5jovrK6adVp1MxJv9e4EffTjqzU0OkioQwTV7K2glI+9kAY6xTKxDA==}
 
   html-escaper@3.0.3:
     resolution: {integrity: sha512-RuMffC89BOWQoY0WKGpIhn5gX3iI54O6nRA0yC124NYVtzjmFWBIiFd8M0x+ZdX0P9R4lADg1mgP8C7PxGOWuQ==}
@@ -20867,10 +20861,6 @@ snapshots:
   hookified@1.15.1: {}
 
   hookified@2.2.0: {}
-
-  hoot-parser@3.0.1:
-    dependencies:
-      wpilib-struct: 1.1.1
 
   html-escaper@3.0.3: {}
 

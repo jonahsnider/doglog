@@ -153,7 +153,7 @@ async function openTakenLog(): Promise<void> {
 /**
  * Open a log from the desktop app's file system, and add it to the recent logs. It's added to the sources before it's
  * read, so it shows at once. Returns whether it was added, or was already open. `onError` gets why it couldn't be
- * opened, which is also shown in a toast.
+ * opened.
  */
 export async function openLogPath(
 	path: string,
@@ -165,6 +165,9 @@ export async function openLogPath(
 	}
 	// Added before anything is awaited, so logs opened one after another keep their order
 	const pending = openPendingLog(path.split(/[/\\]/u).at(-1)!, onError, run);
+	if (pending === null) {
+		return false;
+	}
 	if (pending === undefined) {
 		return true;
 	}

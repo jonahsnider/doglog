@@ -1,18 +1,14 @@
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
-import { type HootColumn, indexHoot } from 'hoot-parser';
 import { indexRevlog, type RevlogColumn } from 'revlog-parser';
 import type { OnRecord, ParsedLog } from '@/data/parse-log';
 import {
 	createSamples,
-	fromTransfer,
 	isSchemaEntry,
 	isStudioEntry,
 	normalizeEntryName,
 	NumberSamples,
 	type Samples,
 } from '@/data/samples';
-
-type VendorColumn = HootColumn | RevlogColumn;
 
 /** Store only changes if that saves at least half the space. Every timestamp remains addressable. */
 export function packNumbers(timestamps: Float64Array<ArrayBuffer>, numbers: Float64Array<ArrayBuffer>): NumberSamples {
@@ -42,14 +38,11 @@ export function packNumbers(timestamps: Float64Array<ArrayBuffer>, numbers: Floa
 	return new NumberSamples(timestamps, values, length, changes);
 }
 
-function readColumn(column: VendorColumn): Samples {
+function readColumn(column: RevlogColumn): Samples {
 	const { timestamps } = column;
 	const data = column.read();
 	if ('numbers' in data) {
 		return packNumbers(timestamps, data.numbers);
-	}
-	if ('codes' in data) {
-		return fromTransfer({ timestamps, length: timestamps.length, ...data });
 	}
 	const samples = createSamples(getEntryKind(column.type));
 	for (let i = 0; i < timestamps.length; i++) {
@@ -59,7 +52,7 @@ function readColumn(column: VendorColumn): Samples {
 }
 
 /** A signal can be present in both short and long frames. Merge in file order so ties and type changes match the log. */
-function mergeColumns(columns: VendorColumn[]) {
+function mergeColumns(columns: RevlogColumn[]) {
 	const sources = columns.map((column) => ({ column, values: column.read(), index: 0 }));
 	let type = '';
 	let unit: string | undefined;
@@ -84,12 +77,7 @@ function mergeColumns(columns: VendorColumn[]) {
 			samples = createSamples(getEntryKind(type));
 		}
 		const i = next.index++;
-		const value =
-			'numbers' in values
-				? values.numbers[i]
-				: 'codes' in values
-					? values.dictionary[values.codes[i]!]
-					: values.values[i];
+		const value = 'numbers' in values ? values.numbers[i] : values.values[i];
 		samples.push(column.timestamps[i]!, value!);
 	}
 }
@@ -98,23 +86,14 @@ function mergeColumns(columns: VendorColumn[]) {
 export class VendorLogReader {
 	readonly entries: ParsedLog['entries'] = new Map();
 	readonly structSchemas: ParsedLog['structSchemas'] = new Map();
-	private readonly pending = new Map<string, VendorColumn[]>();
+	private readonly pending = new Map<string, RevlogColumn[]>();
 	private readonly unordered = new Set<Float64Array>();
 	private readonly unreadBytes: number;
 	private start = Infinity;
 	private end = -Infinity;
 
-	constructor(
-		format: 'hoot' | 'revlog',
-		bytes: Uint8Array,
-		onProgress: (progress: number) => void,
-		onRecord?: OnRecord,
-	) {
-		const indexLog = format === 'hoot' ? indexHoot : indexRevlog;
-		const index = indexLog(bytes, (end) => onProgress(end / bytes.length));
-		if ('schemas' in index) {
-			this.structSchemas = index.schemas;
-		}
+	constructor(bytes: Uint8Array, onProgress: (progress: number) => void, onRecord?: OnRecord) {
+		const index = indexRevlog(bytes, (end) => onProgress(end / bytes.length));
 		this.unreadBytes = bytes.length - index.bytesRead;
 		const seen = new Set<Float64Array>();
 		for (const column of index.columns) {
@@ -133,7 +112,7 @@ export class VendorLogReader {
 				continue;
 			}
 			seen.add(timestamps);
-			const firmware = format === 'revlog' && name.endsWith('/FIRMWARE');
+			const firmware = name.endsWith('/FIRMWARE');
 			for (let i = 0; i < timestamps.length; i++) {
 				const time = timestamps[i]!;
 				// Untimed firmware tables use zero. Including them would extend playback back to boot.
@@ -149,7 +128,7 @@ export class VendorLogReader {
 			}
 		}
 		if (this.start === Infinity) {
-			throw new Error(`No supported signals could be read from this ${format === 'hoot' ? 'HOOT' : 'REV'} log.`);
+			throw new Error('No supported signals could be read from this REV log.');
 		}
 	}
 

@@ -8,7 +8,7 @@ const status = [3, 0xb8, 5, 2, 0x10, 0x27, 0xc8, 0, 0x96, 0x11, 0x2c, 1];
 const v1 = Uint8Array.of(0, 2, 16, 0xe8, 3, 0, 0, ...status);
 const header = [0, 3, 8, ...new TextEncoder().encode('REVLOG'), 2, 0];
 const timestamp = [0x40, 0x42, 15, 0, 0, 0, 0, 0];
-const parse = (bytes: Uint8Array) => new VendorLogReader('revlog', bytes, () => {}).finish();
+const parse = (bytes: Uint8Array) => new VendorLogReader(bytes, () => {}).finish();
 
 test('version 1 frames use milliseconds and keep complete records before a cut', () => {
 	expect(hasRevlogHeader(v1)).toBe(true);
@@ -56,7 +56,6 @@ test('dates firmware from the extended header and reads the match from Driver St
 	const match = [0, 8, 17, ...timestamp, 2, 18, 0, 0, 4, ...new TextEncoder().encode('CAPH')];
 	const captureTimes: number[] = [];
 	const firmwareOnly = new VendorLogReader(
-		'revlog',
 		Uint8Array.of(...extended, ...firmware),
 		() => {},
 		(_, time) => {
@@ -72,7 +71,7 @@ test('dates firmware from the extended header and reads the match from Driver St
 
 test('reads dashboard signals first and keeps untimed firmware out of the playback range', () => {
 	const firmware = [0, 1, 10, 3, 0x26, 5, 2, 26, 1, 0, 4, 0, 0];
-	const reader = new VendorLogReader('revlog', Uint8Array.of(...firmware, ...v1), () => {});
+	const reader = new VendorLogReader(Uint8Array.of(...firmware, ...v1), () => {});
 	const voltage = '/REV/Spark-3/VOLTAGE';
 	expect(reader.read((name) => name === voltage)).toEqual([voltage]);
 	expect(reader.entries.size).toBe(1);

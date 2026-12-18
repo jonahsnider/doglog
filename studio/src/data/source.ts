@@ -1,4 +1,6 @@
 // oxlint-disable max-lines -- Opening logs and connecting the live session share the source state they set up
+import { showHootNotice } from '@/components/hoot-notice-handle';
+import { isHootFile } from '@/data/hoot';
 import { toastManager } from '@/components/toast';
 import { canConnect, findConnectTarget, findReachable, isSourceTarget } from '@/data/connect-target';
 import type { DataSet } from '@/data/data-set';
@@ -158,10 +160,7 @@ function openLogNamed(name: string): LogSource | undefined {
 }
 
 /** The format of a log's contents, or why it can't be opened */
-async function checkLog(
-	name: string,
-	contents: File | ArrayBuffer,
-): Promise<'wpilog' | 'hoot' | 'revlog' | { error: string }> {
+async function checkLog(name: string, contents: File | ArrayBuffer): Promise<'wpilog' | 'revlog' | { error: string }> {
 	const size = contents instanceof File ? contents.size : contents.byteLength;
 	if (size === 0) {
 		// Ex. a log the robot lost power right after creating
@@ -171,7 +170,7 @@ async function checkLog(
 		return 'wpilog';
 	}
 	const extension = logFileExtension.exec(name)?.[1]?.toLowerCase();
-	return extension === 'hoot' || extension === 'revlog' ? extension : { error: "It isn't a WPILOG, HOOT, or REV log." };
+	return extension === 'revlog' ? extension : { error: "It isn't a WPILOG or REV log." };
 }
 
 /** Keep a copy for dev reloads before the worker takes ownership of the buffer */
@@ -180,10 +179,14 @@ const devCopy = (name: string, contents: File | ArrayBuffer) =>
 
 /**
  * Open a local log and add it to the window's sources. Returns whether the file started loading and transferred its
- * buffer, if any, or was already open. `onError` gets why it couldn't be opened, which is also shown in a toast.
+ * buffer, if any, or was already open. `onError` gets why it couldn't be opened.
  */
 export async function openLog(input: LogInput, onError?: (message: string) => void): Promise<boolean> {
 	const { name } = input;
+	if (isHootFile(name)) {
+		showHootNotice(onError);
+		return false;
+	}
 	const open = openLogNamed(name);
 	if (open !== undefined) {
 		highlightSource(open.id);
@@ -214,16 +217,19 @@ export async function openLog(input: LogInput, onError?: (message: string) => vo
 }
 
 /**
- * Add a log to the window's sources right away, loading, while its contents are read or downloaded, so opening it shows
- * at once. Returns `undefined` when a log with its name is already open, which is pointed out instead. Otherwise `load`
- * starts reading the contents once they're ready, and returns whether they're a log, and `fail` closes the log, showing
- * why in a toast. Both do nothing once the user closed it.
+ * Show a log in the sources while its contents load. Returns `null` for blocked files and `undefined` when a log
+ * with the same name is already open. Otherwise, `load` checks the contents and starts parsing, and `fail` closes
+ * the log and shows the error. Both do nothing once the user closes the log.
  */
 export function openPendingLog(
 	name: string,
 	onError?: (message: string) => void,
 	run?: LogSource['run'],
-): { load: (contents: ArrayBuffer) => Promise<boolean>; fail: (message: string) => void } | undefined {
+): { load: (contents: ArrayBuffer) => Promise<boolean>; fail: (message: string) => void } | undefined | null {
+	if (isHootFile(name)) {
+		showHootNotice(onError);
+		return null;
+	}
 	const open = openLogNamed(name);
 	if (open !== undefined) {
 		if (run && !open.run) {
