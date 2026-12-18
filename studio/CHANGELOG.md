@@ -1,5 +1,19 @@
 # Changelog
 
+## [2026.7.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.6.0...studio-v2026.7.0) (2026-12-18)
+
+
+### Features
+
+* **studio:** add compact drivetrain, twist and 3D transform previews ([34fdf44](https://github.com/jonahsnider/doglog/commit/34fdf440e24b234c5fcf846b74daf862d4ebd9be))
+* **studio:** support robot editor expressions and show exact fractions in Tuning ([2ff710d](https://github.com/jonahsnider/doglog/commit/2ff710de8e354a0fb19e5b957bbc3f8dd2a3149d))
+
+
+### Bug Fixes
+
+* **studio:** protect encryption keys across windows and clarify recovery ([9e2561f](https://github.com/jonahsnider/doglog/commit/9e2561f05a424a7c01f0114044bf6e2c40382c3a))
+* **studio:** remove .hoot parsing and explain how to convert logs ([973721a](https://github.com/jonahsnider/doglog/commit/973721a7f82ee46245e62b6de69a3d50f21c40cb))
+
 ## [2026.6.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.5.0...studio-v2026.6.0) (2026-12-17)
 
 
