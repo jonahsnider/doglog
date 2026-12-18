@@ -231,3 +231,37 @@ test('a binding can use a catalog field while widgets wait for real samples', ({
 	expect(getVisibleEntry(field)?.samples.valueAt(15)).toBe(42);
 	expect(getVisibleEntry(field)).toBe(getEntry(field));
 });
+
+function readSplit(...records: Uint8Array[]) {
+	const bytes = new Uint8Array([log.subarray(0, 12), ...records].flatMap((part) => Array.from(part)));
+	const indexer = logIndexer(() => false);
+	indexer.scan(bytes.subarray(0, 32));
+	indexer.scan(bytes);
+	return new LogReader(indexer).finish();
+}
+
+test('a split log recovers samples before their Start records and still stops at a damaged tail', () => {
+	const tail = record(3, 4n, double(4));
+	const parsed = readSplit(
+		record(1, 1n, double(1)),
+		record(2, 2n, double(2)),
+		record(0, 5n, startPayload(2, '/B', 'double')),
+		record(0, 5n, startPayload(1, '/A', 'double')),
+		record(1, 3n, double(3)),
+		tail,
+	);
+	expect(parsed.recovered).toBe(true);
+	expect(parsed.entries.get('/A')?.samples.values()).toEqual([1, 3]);
+	expect(parsed.entries.get('/B')?.samples.values()).toEqual([2]);
+	expect(parsed.unreadBytes).toBe(tail.length);
+});
+
+test('a later Start timestamp alone needs no recovery', () => {
+	const parsed = readSplit(record(0, 5n, startPayload(1, '/A', 'double')), record(1, 1n, double(1)));
+	expect(parsed.recovered).toBe(false);
+	expect(parsed.start).toBe(1);
+});
+
+test('a split log with an undeclared entry is still rejected', () => {
+	expect(() => readSplit(record(1, 1n, double(1)), record(0, 5n, startPayload(2, '/B', 'double')))).toThrow(/damaged/u);
+});

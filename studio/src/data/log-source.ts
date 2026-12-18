@@ -37,7 +37,7 @@ export type LoadLogCallbacks = {
 	 * `unread` is unset when the whole log was read, or all but a partial last record. `restored` is the live session a
 	 * recording loaded with `live` recorded.
 	 */
-	onLoaded: (unread: UnreadEnd | undefined, restored: RestoredLog | undefined) => void;
+	onLoaded: (unread: UnreadEnd | undefined, restored: RestoredLog | undefined, recovered: boolean) => void;
 	onError: (message: string) => void;
 };
 
@@ -140,7 +140,7 @@ function attachLogWorker(
 				}
 				const { restored } = message;
 				// In its own task, so showing the log as loaded isn't rendered in the same frame that adds its entries
-				setTimeout(() => onLoaded(unread, restored));
+				setTimeout(() => onLoaded(unread, restored, message.recovered));
 				break;
 			}
 			case 'error':

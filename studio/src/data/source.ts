@@ -15,7 +15,7 @@ import {
 	logFileExtension,
 	type LogInput,
 	type LogStreamHandle,
-	type UnreadEnd,
+	type LoadLogCallbacks,
 } from '@/data/log-source';
 import type { RestoredLog } from '@/data/log-worker';
 import { waitForRobotConnection } from '@/data/robot-connection';
@@ -108,13 +108,13 @@ function startLogLoad(options: {
 
 	let finished = false;
 	const isActive = () => !finished && sourceState.logData.get(id) === data;
-	const callbacks = {
+	const callbacks: LoadLogCallbacks = {
 		onProgress: (progress: number | undefined) => {
 			if (isActive() && progressLog === id) {
 				logProgressStore.set(progress);
 			}
 		},
-		onLoaded: (unread: UnreadEnd | undefined) => {
+		onLoaded: (unread, _restored, recovered) => {
 			if (!isActive()) {
 				return;
 			}
@@ -125,6 +125,14 @@ function startLogLoad(options: {
 			updateLog(id, { status: 'loaded', cancelable: undefined, unread });
 			if (devFile !== false) {
 				void saveDevLog(devFile);
+			}
+			if (recovered) {
+				toastManager.add({
+					type: 'warning',
+					title: `Recovered samples in ${name}`,
+					description:
+						'Some samples appeared before their entry definitions. Studio decoded them using definitions found later in the file.',
+				});
 			}
 			if (unread !== undefined) {
 				toastManager.add({

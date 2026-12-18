@@ -51,6 +51,8 @@ export type ParsedLog = {
 	 * A robot that loses power can leave a partial last record, or blocks the file system reserved but never wrote.
 	 */
 	unreadBytes: number;
+	/** Leading samples were decoded using Start records found later in the file. */
+	recovered?: boolean;
 	/** For a live session Studio recorded, when it connected */
 	recording: RecordingInfo | undefined;
 	/** IDs of entries that were started and not finished, including ones that aren't shown */

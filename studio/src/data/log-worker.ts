@@ -95,6 +95,7 @@ export type LogWorkerMessage =
 			size: number;
 			/** Bytes at the end of the log that couldn't be read */
 			unreadBytes: number;
+			recovered: boolean;
 			/** When a recorded live session was disconnected */
 			gaps: { start: number; end: number }[];
 			/** For a live session's recording, the session it recorded. Times are on Studio's clock. */
@@ -316,6 +317,7 @@ async function postLog(log: ReadingLog, byteLength: number, live: boolean, prior
 		end,
 		size: byteLength,
 		unreadBytes,
+		recovered: parsed.recovered ?? false,
 		gaps,
 		restored,
 	} satisfies LogWorkerMessage);

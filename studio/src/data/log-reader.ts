@@ -17,6 +17,7 @@ import {
 	structSchemaPrefix,
 	type Target,
 } from '@/data/parse-log';
+import { recoverLog } from '@/data/recover-log';
 import { copyStructs } from '@/data/copy-structs';
 import { embeddedLogFormat, fromTransfer, type Samples } from '@/data/samples';
 
@@ -31,6 +32,7 @@ function hasValues(type: string): boolean {
  */
 export class LogReader {
 	private readonly accumulator = new LogAccumulator();
+	private readonly recovered: boolean;
 	private readonly index: DataLogPreview;
 	readonly canTransferEarly: boolean;
 	private readonly decoder: DataLogIndexDecoder;
@@ -59,7 +61,11 @@ export class LogReader {
 			if (input instanceof Uint8Array) {
 				indexer.scan(input);
 			}
-			this.index = indexer.end();
+			const index = indexer.end();
+			// Only file loads hand over a private buffer. Embedded logs need the original record offsets.
+			const retry = input instanceof DataLogIndexer ? recoverLog(index) : undefined;
+			this.recovered = retry !== undefined;
+			this.index = retry ?? index;
 			if (onRecord) {
 				this.index.complete();
 			}
@@ -278,6 +284,7 @@ export class LogReader {
 		}
 		return {
 			...this.accumulator.finish(this.index.bytes.byteLength, this.index.bytesRead),
+			recovered: this.recovered,
 			openEntryIds: [...last.values()].filter((entry) => !entry.finished).map((entry) => entry.entryId),
 		};
 	}
