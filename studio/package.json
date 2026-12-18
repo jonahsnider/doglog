@@ -164,7 +164,7 @@
 		"react-doctor": "0.9.23",
 		"sentry": "4.8.0",
 		"size-limit": "14.3.0",
-		"typescript": "7.1.0-dev.20261202.1",
+		"typescript": "7.1.2",
 		"vite": "catalog:",
 		"vite-plugin-pwa": "2.0.0",
 		"vite-plugin-svgr": "5.2.0",

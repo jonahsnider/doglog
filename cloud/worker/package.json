@@ -25,7 +25,7 @@
 		"@doglog/studio": "workspace:*",
 		"@tsconfig/strictest": "2.0.9",
 		"drizzle-kit": "1.0.0-rc.6",
-		"typescript": "7.1.0-dev.20261202.1",
+		"typescript": "7.1.2",
 		"vite": "catalog:",
 		"vite-plus": "catalog:",
 		"void": "1.18.0"
