@@ -611,6 +611,8 @@ pub fn run() -> ExitCode {
             updater::install_update,
             #[cfg(desktop)]
             window_state::reveal_window,
+            #[cfg(windows)]
+            window_state::set_title_bar_colors,
             #[cfg(target_os = "macos")]
             window_backdrop::set_window_backdrop,
             sync::lock_sync,

@@ -39,6 +39,40 @@ pub fn restore(window: &WebviewWindow, first_window: bool) {
     }
 }
 
+#[cfg(windows)]
+#[tauri::command]
+pub fn set_title_bar_colors(
+    window: WebviewWindow,
+    background: Option<tauri::window::Color>,
+    text: Option<tauri::window::Color>,
+) -> tauri::Result<()> {
+    use windows_sys::Win32::Graphics::Dwm::{
+        DWMWA_CAPTION_COLOR, DWMWA_COLOR_DEFAULT, DWMWA_TEXT_COLOR, DwmSetWindowAttribute,
+    };
+
+    // Custom caption colors are available starting with Windows 11.
+    if windows_version::OsVersion::current().build < 22000 {
+        return Ok(());
+    }
+    let hwnd = window.hwnd()?;
+    for (attribute, color) in [(DWMWA_CAPTION_COLOR, background), (DWMWA_TEXT_COLOR, text)] {
+        let value = color.map_or(DWMWA_COLOR_DEFAULT, |c| u32::from_le_bytes([c.0, c.1, c.2, 0]));
+        // Both attributes take a COLORREF (0x00BBGGRR), copied during the call.
+        let result = unsafe {
+            DwmSetWindowAttribute(
+                hwnd.0,
+                attribute as u32,
+                (&raw const value).cast(),
+                size_of::<u32>() as u32,
+            )
+        };
+        if result < 0 {
+            log::warn!("Couldn't set title bar attribute {attribute}: {result:#x}");
+        }
+    }
+    Ok(())
+}
+
 /// Make the window opaque, once the frontend painted after showing it
 #[tauri::command]
 pub fn reveal_window(window: WebviewWindow) -> Result<(), String> {

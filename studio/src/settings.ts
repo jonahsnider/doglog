@@ -125,6 +125,22 @@ export const colorModeStore = createAtom<'light' | 'dark'>('light');
 export function syncTheme(): void {
 	const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 	const chromeColor = STUDIO_DESKTOP ? null : document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+	const forcedColors =
+		STUDIO_DESKTOP && navigator.userAgent.includes('Windows') ? matchMedia('(forced-colors: active)') : null;
+	const syncChrome = () => {
+		const style = getComputedStyle(document.documentElement);
+		const background = style.getPropertyValue(themeColorVariable('--color-background-body')).trim();
+		if (chromeColor) {
+			chromeColor.content = background;
+		}
+		if (forcedColors) {
+			void invoke('set_title_bar_colors', {
+				background: forcedColors.matches ? null : background,
+				text: forcedColors.matches ? null : style.getPropertyValue(themeColorVariable('--color-text-primary')).trim(),
+			});
+		}
+	};
+	forcedColors?.addEventListener('change', syncChrome);
 	let appliedTheme: Settings['theme'] | undefined;
 	let appliedBackdrop: string | undefined;
 	let appliedPresetInputs: string | undefined;
@@ -169,10 +185,8 @@ export function syncTheme(): void {
 			appliedHighContrast = highContrast;
 			appliedVisualizationPalette = visualizationPalette;
 		}
-		if (chromeColor && (modeChanged || colorsChanged)) {
-			chromeColor.content = getComputedStyle(document.documentElement)
-				.getPropertyValue(themeColorVariable('--color-background-body'))
-				.trim();
+		if ((chromeColor || forcedColors) && (modeChanged || colorsChanged)) {
+			syncChrome();
 		}
 		if (hasNativeBackdrop) {
 			const { tokens } = themeColors(presetInputs, dark, highContrast, themePreset);

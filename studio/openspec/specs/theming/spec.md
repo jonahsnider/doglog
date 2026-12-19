@@ -110,6 +110,15 @@ Studio SHALL tell the browser to use the active palette's frame color for browse
 - **WHEN** the active palette or resolved light or dark mode changes
 - **THEN** the browser's theme color updates to match the new frame color without reloading
 
+### Requirement: Windows title bar
+
+On Windows 11 and later, Studio SHALL use the active palette's frame and primary text colors for the native title bar. When forced colors are active, Studio SHALL leave both colors to Windows.
+
+#### Scenario: Change the palette
+
+- **WHEN** the user changes the palette or switches between light and dark mode
+- **THEN** the title bar background and text update without reopening the window
+
 ### Requirement: Window frame backdrop
 
 Studio SHALL tint a native backdrop with the theme's frame color on macOS (Liquid Glass over the HUD window material) and Windows 11 22H2 and later (Mica). The backdrop SHALL show through the frame, including under the sidebars and timeline; panes and pages SHALL stay opaque. The frame SHALL be solid without a native backdrop, with forced colors, or when the system or the setting reduces transparency.
