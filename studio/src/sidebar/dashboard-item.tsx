@@ -10,6 +10,7 @@ import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { AppContextMenu, type MenuAction, type MenuEntry } from '@/components/app-context-menu';
 import { DashboardLock } from '@/sidebar/dashboard-lock';
+import { useRowExit } from '@/sidebar/use-row-exit';
 import { DashboardOptions } from '@/sidebar/dashboard-options';
 import { newFolderWithDashboards } from '@/sidebar/folder-actions';
 import { useDashboardCopyItems } from '@/sidebar/dashboard-copy-items';
@@ -204,8 +205,7 @@ export function DashboardItem({
 	// Its spot closes along with the Shared heading when it was the last shared dashboard
 	const collapse = useMotionTransition({ duration: duration.mediumMin, ease: easing.move });
 	const afterEntry = { type: false as const, delay: transition.duration ?? 0 };
-	// Dashboards dragged to the other section already left their spot, so it doesn't open again while it closes
-	const rowExit = isDragSource ? { duration: 0 } : { ...collapse, opacity: exitTransition };
+	const rowExit = useRowExit(row.id, rowIndex, present, isDragSource, { ...collapse, opacity: exitTransition });
 	const shortcut = dashboardShortcut(shortcutIndex);
 	const mainType = mainWidgetType(dashboard.layout);
 	const Icon = mainType ? widgetIcons[mainType.id] : LayoutDashboardIcon;
@@ -219,18 +219,19 @@ export function DashboardItem({
 			depth={row.depth}
 			box={box}
 			data-row-index={rowIndex}
+			inert={!present}
 			data-exiting={present ? undefined : ''}
-			// The new row covers its neighbor while it slides down. The negative margin cancels the gap at zero height.
+			folding={rowExit.folding}
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the dashboards below
 			initial={
 				appear
-					? { height: 0, marginBottom: '-0.25rem', zIndex: 1, '--row-cover': 'var(--row-cover-color)' }
+					? { height: 0, '--row-collapse': 1, zIndex: 1, '--row-cover': 'var(--row-cover-color)' }
 					: landing !== undefined && { zIndex: 1, '--row-cover': 'var(--row-cover-color)' }
 			}
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the dashboards below
-			animate={{ height: 'auto', marginBottom: '0rem', opacity: 1, zIndex: 'auto', '--row-cover': 'transparent' }}
+			animate={{ height: 'auto', '--row-collapse': 0, opacity: 1, zIndex: 'auto', '--row-cover': 'transparent' }}
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the dashboards below
-			exit={{ height: 0, marginBottom: '-0.25rem', opacity: 0, transition: rowExit }}
+			exit={{ height: 0, '--row-collapse': 1, opacity: rowExit.opacity, transition: rowExit.transition }}
 			transition={{ ...transition, zIndex: afterEntry, '--row-cover': afterEntry }}
 		>
 			{/* The input keeps the browser's menu while renaming */}
@@ -240,7 +241,7 @@ export function DashboardItem({
 					// Dropped from elsewhere, it moves the rest of the way in from where it was dropped
 					initial={landing !== undefined && { y: landing }}
 					animate={{ y: '0%' }}
-					exit={{ y: '-100%', transition: exitTransition }}
+					exit={rowExit.folding === undefined ? { y: '-100%', transition: exitTransition } : undefined}
 					transition={transition}
 				>
 					{renaming ? (

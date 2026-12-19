@@ -253,67 +253,53 @@
 	display: none;
 }
 
-/*
- * Expanded top-level folders are boxes around their rows, and so is a nested folder while it's hovered or dropped into.
- * The rows stay one list, so each draws its part of the box: back to the folder's indent, and over the gap below it
- * until the box ends. Parts fade, so a folder's box fades as a whole while its rows slide out. A row sliding in covers
- * its neighbor with about the box's color instead of the frame's.
- */
+/* The heading draws one rounded box behind the folder as its rows grow and shrink. */
 [data-sidebar='menu-item'] {
 	--row-cover-color: var(--color-background-body);
+	--row-gap: calc(var(--spacing-1) * (1 - var(--row-collapse, 0)));
+	margin-block-end: calc(var(--row-gap) - var(--spacing-1));
 
-	&::before,
-	&::after {
+	&[data-folder-id]::before {
 		content: '';
 		position: absolute;
 		z-index: -1;
-		inset-block: 0 calc(-1 * var(--spacing-1));
-		inset-inline-end: 0;
-		opacity: 0;
+		inset-block-start: 0;
+		inset-inline: 0;
+		block-size: var(--folder-height, 100%);
+		border-radius: var(--radius-element);
 		pointer-events: none;
-		transition: opacity calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard);
+		transition: background-color calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard);
 	}
-	&::before {
-		inset-inline-start: calc(-1 * var(--box-indent, 0) * var(--spacing-3));
+	&[data-box~='start']::before {
 		background-color: var(--box-fill, var(--color-overlay-hover));
 	}
-	&::after {
-		inset-inline-start: calc(-1 * var(--nested-box-indent, 0) * var(--spacing-3));
+	&[data-nested-box~='start']::before {
 		background-color: var(--nested-box-fill, var(--color-overlay-hover));
 	}
-	/* Clip the sliding content without cutting off the folder indent or the gap between rows. */
+	&[data-folder-id]:has(+ [data-folding])::before {
+		transition: background-color calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-exit);
+	}
+	&[data-box] {
+		--row-cover-color: transparent;
+	}
+	/* Reveal labels once the expanding rows have room for them. */
+	&[data-depth]:not([data-exiting]):not([data-icon-only] *) > :first-child {
+		opacity: clamp(0, 1 - 3 * var(--row-collapse, 0), 1);
+	}
 	&[data-exiting] {
 		clip-path: inset(0);
 	}
-	&[data-exiting][data-box] {
-		clip-path: inset(0 calc(-1 * var(--box-indent) * var(--spacing-3)) calc(-1 * var(--spacing-1)));
+	&[data-folding]:has(+ [data-folding]) {
+		clip-path: inset(0 0 calc(-100% - 2 * var(--row-gap)));
 	}
-	&[data-box]::before,
-	&[data-nested-box]::after {
-		opacity: 1;
-	}
-	/* Translucent, so it also shows on the peeking sidebar */
-	&:is([data-box], [data-nested-box]) {
-		--row-cover-color: var(--color-background-surface);
-	}
-	&[data-box~='start']::before,
-	&[data-nested-box~='start']::after {
-		border-start-start-radius: var(--radius-element);
-		border-start-end-radius: var(--radius-element);
-	}
-	/* Keep the bottom corners on the exiting row until it leaves the list. */
-	&[data-box~='end']:not(:has(+ [data-exiting][data-depth]))::before,
-	&[data-nested-box~='end']:not(:has(+ [data-exiting][data-nested-box]))::after {
-		inset-block-end: 0;
-		border-end-start-radius: var(--radius-element);
-		border-end-end-radius: var(--radius-element);
-	}
-	/* Room under a box's last row, inside the row so it shrinks with it. A nested box ending there stays above it. */
+	/* Leave room below the last row inside the box. */
 	&[data-box~='end'] > :first-child {
 		margin-block-end: var(--spacing-1);
 	}
-	&[data-box~='end'][data-nested-box~='end']::after {
-		inset-block-end: var(--spacing-1);
+	/* Transfer the bottom gap to the heading as the last child shrinks. */
+	&[data-box~='end']:has(+ [data-folding]) > :first-child {
+		transition: margin-block-end calc(var(--duration-fast-min) * var(--motion-scale)) steps(4)
+			calc(var(--duration-fast-min) * var(--motion-scale));
 	}
 }
 /* The open dashboard in a colored folder, or a collapsed one holding it, is selected in the folder's color */
@@ -321,18 +307,10 @@
 	background-color: color-mix(in srgb, var(--folder-color) 35%, var(--color-background-surface));
 }
 
-/* Offset the tint as the row moves so the folder keeps a straight edge. */
 [data-animation] [data-sidebar='menu-item']:is([data-depth], [data-folder-id]) {
 	transition-property: margin-inline-start, margin-block-start;
 	transition-duration: calc(var(--duration-fast-max) * var(--motion-scale));
 	transition-timing-function: var(--ease-move);
-
-	&::before,
-	&::after {
-		transition:
-			opacity calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard),
-			inset-inline-start calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move);
-	}
 }
 
 /* Fold away the folder heading, its list gap and the space below the last dashboard. */
@@ -349,6 +327,13 @@
 		margin-block-end calc(var(--duration-fast-max) * var(--motion-scale)) var(--ease-move),
 		opacity calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard),
 		visibility calc(var(--duration-fast) * var(--motion-scale));
+}
+
+/* Keep each label in place as the rows above it shrink. */
+[data-sidebar='menu-item'][data-folding] > :first-child {
+	translate: 0 calc(var(--fold-index) * var(--row-collapse) * (var(--size-element-md) + var(--spacing-1)));
+	opacity: 0;
+	transition: opacity calc(var(--duration-fast-min) * var(--motion-scale)) linear;
 }
 
 /* Only the icon rail hides folders. Peeking restores the full hierarchy. */
@@ -368,17 +353,12 @@
 	&[data-depth] {
 		margin-inline-start: 0;
 	}
-	&::before,
-	&::after {
-		inset-inline-start: 0;
-		opacity: 0;
+	&[data-folder-id]::before {
+		background-color: transparent;
 	}
 }
-[data-instant][data-icon-only] [data-sidebar='menu-item'] {
-	&::before,
-	&::after {
-		display: none;
-	}
+[data-instant][data-icon-only] [data-folder-id]::before {
+	display: none;
 }
 
 [data-sidebar='drop-placeholder'] > svg {

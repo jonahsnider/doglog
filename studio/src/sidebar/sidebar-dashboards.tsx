@@ -8,7 +8,16 @@ import { useLocation, useParams, useRouter } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import PlusIcon from 'lucide-react/icons/plus';
 import { AnimatePresence, domAnimation, LazyMotion, m } from 'motion/react';
-import { type MouseEvent, type PointerEvent, type ReactNode, type SyntheticEvent, useRef, useState } from 'react';
+import {
+	type MouseEvent,
+	type PointerEvent,
+	type ReactNode,
+	type SyntheticEvent,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react';
+import { useResizeObserver } from 'usehooks-ts';
 import { AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
 import { TooltipLabel } from '@/components/tooltip-label';
 import { DropPlaceholder } from '@/sidebar/drop-placeholder';
@@ -160,12 +169,46 @@ type SectionProps = {
 	onDoubleClick: (event: MouseEvent) => void;
 };
 
+// The rows share one list for dragging. Follow the last child, including rows still animating out.
+function measureFolderBoxes(list: HTMLUListElement | null) {
+	if (!list) {
+		return;
+	}
+	const folders = list.querySelectorAll<HTMLElement>('[data-folder-id]');
+	const heights = Array.from(folders, (folder) => {
+		const depth = Number(folder.dataset['depth'] ?? 0);
+		let last = folder;
+		for (let next = folder.nextElementSibling; next instanceof HTMLElement; next = next.nextElementSibling) {
+			// Dragged rows and removed placeholders no longer take up space in the list.
+			if (next.offsetParent !== folder.offsetParent || next.matches(':popover-open')) {
+				continue;
+			}
+			if (Number(next.dataset['depth'] ?? 0) <= depth) {
+				break;
+			}
+			last = next;
+		}
+		if (last === folder) {
+			return '';
+		}
+		// oxlint-disable-next-line unicorn/prefer-number-coercion -- Computed margins have a "px" suffix.
+		const margin = Number.parseFloat(getComputedStyle(last).marginBottom);
+		const height = last.offsetTop + last.offsetHeight + margin - folder.offsetTop;
+		// Leave the outer folder's bottom padding outside a nested highlight.
+		return depth > 0 && last.matches('[data-box~="end"]') ? `calc(${height}px - var(--spacing-1))` : `${height}px`;
+	});
+	folders.forEach((folder, index) => folder.style.setProperty('--folder-height', heights[index]!));
+}
+
 function useSectionItems(
 	{ dashboards, visible, collapsed, selection, allRows, rows }: SectionProps & { rows: SidebarRow[] },
 	shared: boolean,
 ) {
 	const router = useRouter();
-	const listRef = useRef<HTMLUListElement>(null);
+	const listRef = useRef<HTMLUListElement>(null!);
+	const measure = () => measureFolderBoxes(listRef.current);
+	useResizeObserver({ ref: listRef, onResize: measure });
+	useLayoutEffect(measure);
 	const placeholderRef = useRef<HTMLLIElement>(null);
 	const openPath = useOpenPath(rows);
 	// Dashboards, folders, and panes dropped anywhere on the section move where the pointer is
@@ -240,7 +283,34 @@ function useSectionItems(
 	// Shown with the Shared heading, see `SharedHeading`
 	const hint = rows.length === 0 && drop === undefined && dragged ? { dragged, crossing } : undefined;
 	const labeled = shared && !dragged ? withCollectionLabels(shown, items) : items;
-	return { ref, listRef, items: labeled, hint, hover };
+	return {
+		ref,
+		listRef,
+		items: (
+			<AnimatePresence initial={false} custom={foldingRows(rows, shown, hidden)}>
+				{labeled}
+			</AnimatePresence>
+		),
+		hint,
+		hover,
+	};
+}
+
+// Exiting rows keep their old indexes. Subtract the first child index to keep each label in place as the list shrinks.
+function foldingRows(rows: SidebarRow[], shown: SidebarRow[], hidden: string | undefined) {
+	if (hidden !== undefined || shown.length === rows.length) {
+		return undefined;
+	}
+	const starts = new Map<string, number>();
+	let index = 0;
+	for (const row of rows) {
+		if (row === shown[index]) {
+			index++;
+		} else {
+			starts.set(row.id, index);
+		}
+	}
+	return starts;
 }
 
 function withCollectionLabels(shown: readonly SidebarRow[], items: readonly ReactNode[]) {
@@ -347,7 +417,6 @@ function folderBoxes(
 			const end = next === undefined || next.depth <= boxDepth;
 			return {
 				edge: start ? (end ? 'start end' : 'start') : end ? 'end' : 'middle',
-				indent: entry.depth - boxDepth,
 				color,
 			};
 		});
@@ -483,7 +552,7 @@ function SharedDashboards(props: SectionProps & { rows: SidebarRow[] }) {
 					{props.showShared && <SharedHeading key="heading" hint={hint} />}
 				</AnimatePresence>
 				<SidebarMenu ref={listRef} xstyle={dragging && styles.dragging} {...hover}>
-					<AnimatePresence initial={false}>{items}</AnimatePresence>
+					{items}
 				</SidebarMenu>
 			</LazyMotion>
 		</SidebarGroup>
@@ -533,7 +602,7 @@ function LocalDashboards(props: SectionProps & { rows: SidebarRow[] }) {
 					</SidebarMenuItem>
 				)}
 				<LazyMotion features={domAnimation} strict>
-					<AnimatePresence initial={false}>{items}</AnimatePresence>
+					{items}
 				</LazyMotion>
 			</SidebarMenu>
 		</SidebarGroup>

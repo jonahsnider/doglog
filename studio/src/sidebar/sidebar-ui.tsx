@@ -109,8 +109,8 @@ export function SidebarMenu({ xstyle, ...props }: Omit<ComponentProps<'ul'>, 'cl
 	return <ul data-sidebar="menu" {...props} {...stylex.props(styles.menu, xstyle)} />;
 }
 
-/** A row's part of a box drawn around an expanded folder, `indent` levels deeper than the folder, in its `color` */
-export type BoxPart = { edge: 'start' | 'middle' | 'end' | 'start end'; indent: number; color: number | undefined };
+/** A row's part of a box drawn around an expanded folder */
+export type BoxPart = { edge: 'start' | 'middle' | 'end' | 'start end'; color: number | undefined };
 
 /** A colored folder's box, a chart series color mixed into the hover tint */
 function boxFill(part: BoxPart | undefined): string | undefined {
@@ -130,14 +130,14 @@ export type RowBox = {
 export function SidebarMenuItem({
 	xstyle,
 	depth = 0,
+	folding,
 	box,
 	...props
-}: Omit<ComponentProps<'li'>, 'className'> & XStyle & { depth?: number; box?: RowBox }) {
+}: Omit<ComponentProps<'li'>, 'className'> & XStyle & { depth?: number; box?: RowBox; folding?: number | undefined }) {
 	const { style, ...rest } = props;
 	const sx = stylex.props(styles.item, depth > 0 && styles.indent(depth), xstyle);
-	const boxIndents = box && {
-		'--box-indent': box.top?.indent ?? 0,
-		'--nested-box-indent': box.nested?.indent ?? 0,
+	const boxStyles = box && {
+		'--fold-index': folding,
 		'--box-fill': boxFill(box.top),
 		'--nested-box-fill': boxFill(box.nested),
 		'--folder-color': box.accent === undefined ? undefined : seriesColor(box.accent),
@@ -147,11 +147,12 @@ export function SidebarMenuItem({
 		<li
 			data-sidebar="menu-item"
 			data-depth={depth > 0 ? depth : undefined}
+			data-folding={folding}
 			data-box={box?.top?.edge}
 			data-nested-box={box?.nested?.edge}
 			data-folder-color={box?.accent === undefined ? undefined : ''}
 			{...sx}
-			style={{ ...sx.style, ...boxIndents, ...style }}
+			style={{ ...sx.style, ...boxStyles, ...style }}
 			{...rest}
 		/>
 	);

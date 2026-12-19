@@ -17,6 +17,7 @@ import { canEditDashboards } from '@/embed/options';
 import { chartCount } from '@doglog/dashboards/theme/choices';
 import { seriesColor } from '@/widgets/series-color';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
+import { useRowExit } from '@/sidebar/use-row-exit';
 import { DashboardOptions } from '@/sidebar/dashboard-options';
 import { newDashboardIn, newFolder, renamingFolderStore } from '@/sidebar/folder-actions';
 import { RenameInput } from '@/sidebar/rename-input';
@@ -149,8 +150,7 @@ export function FolderItem({
 	const transition = useMotionTransition({ duration: duration.fastMax, ease: easing.entrance });
 	const exitTransition = useMotionTransition({ duration: duration.exit, ease: easing.exit });
 	const afterEntry = { type: false as const, delay: transition.duration ?? 0 };
-	// Dragged to the other section, it already left its spot, see `DashboardItem`
-	const rowExit = isDragSource ? { duration: 0 } : exitTransition;
+	const rowExit = useRowExit(row.id, rowIndex, present, isDragSource, exitTransition);
 	// A caret like a browser's tab groups, which says whether it's expanded
 	const Icon = collapsed ? ChevronRightIcon : ChevronDownIcon;
 	const menuItems = folderMenu({ router, row, dashboards, moveTo, rename: () => setRenaming(true) });
@@ -167,15 +167,16 @@ export function FolderItem({
 			depth={row.depth}
 			box={box}
 			data-row-index={rowIndex}
+			inert={!present}
 			data-exiting={present ? undefined : ''}
+			folding={rowExit.folding}
 			data-folder-id={row.id}
-			// Slides in like dashboards, see `DashboardItem`
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the rows below
-			initial={appear && { height: 0, marginBottom: '-0.25rem', zIndex: 1, '--row-cover': 'var(--row-cover-color)' }}
+			initial={appear && { height: 0, '--row-collapse': 1, zIndex: 1, '--row-cover': 'var(--row-cover-color)' }}
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the rows below
-			animate={{ height: 'auto', marginBottom: '0rem', opacity: 1, zIndex: 'auto', '--row-cover': 'transparent' }}
+			animate={{ height: 'auto', '--row-collapse': 0, opacity: 1, zIndex: 'auto', '--row-cover': 'transparent' }}
 			// react-doctor-disable-next-line react-doctor/no-layout-property-animation -- Moves the rows below
-			exit={{ height: 0, marginBottom: '-0.25rem', opacity: 0, transition: rowExit }}
+			exit={{ height: 0, '--row-collapse': 1, opacity: rowExit.opacity, transition: rowExit.transition }}
 			transition={{ ...transition, zIndex: afterEntry, '--row-cover': afterEntry }}
 		>
 			<AppContextMenu items={menuItems} label="Folder actions" disabled={renaming}>
