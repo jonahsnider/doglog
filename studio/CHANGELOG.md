@@ -1,5 +1,14 @@
 # Changelog
 
+## [2026.7.1](https://github.com/jonahsnider/doglog/compare/studio-v2026.7.0...studio-v2026.7.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **studio:** keep dashboard folder backgrounds continuous as rows expand and collapse ([b5ca154](https://github.com/jonahsnider/doglog/commit/b5ca1548088933f3fb98eaf43c427b495fcfe2df))
+* **studio:** match the Windows title bar to the selected theme ([bfd7095](https://github.com/jonahsnider/doglog/commit/bfd70956768d2f8ab17640d1ee37f34b08396de9))
+* **studio:** recover samples before entry definitions in split WPILOG files ([29132e6](https://github.com/jonahsnider/doglog/commit/29132e6f8e8fbab50d008bdbfeaef3fa581f2944))
+
 ## [2026.7.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.6.0...studio-v2026.7.0) (2026-12-18)
 
 
