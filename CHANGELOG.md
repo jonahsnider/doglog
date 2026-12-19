@@ -1,5 +1,12 @@
 # Changelog
 
+## [2027.6.0](https://github.com/jonahsnider/doglog/compare/2027.5.0...2027.6.0) (2026-12-19)
+
+
+### Features
+
+* **logger:** record Commands v3 lifecycle events alongside scheduler snapshots ([b0f50b9](https://github.com/jonahsnider/doglog/commit/b0f50b9191fdb08e459935c666ef13e23f3ffe94))
+
 ## [2027.5.0](https://github.com/jonahsnider/doglog/compare/2027.4.0...2027.5.0) (2026-12-14)
 
 
