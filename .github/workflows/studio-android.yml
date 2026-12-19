@@ -68,7 +68,7 @@ jobs:
         id: google
         if: github.event_name != 'pull_request'
         # Only main can impersonate the Play publisher service account.
-        uses: google-github-actions/auth@v3.0.0
+        uses: google-github-actions/auth@v3.1.0
         with:
           workload_identity_provider: projects/554638415917/locations/global/workloadIdentityPools/github/providers/doglog
           service_account: play-publisher@doglog-515716.iam.gserviceaccount.com
