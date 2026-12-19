@@ -109,7 +109,7 @@
 		"prettier": "3.10.3",
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
-		"react-resizable-panels": "4.27.3",
+		"react-resizable-panels": "4.27.5",
 		"revlog-parser": "1.0.0",
 		"shiki": "4.6.1",
 		"sonner": "2.0.8",
