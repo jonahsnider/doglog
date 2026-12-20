@@ -910,8 +910,8 @@ importers:
         specifier: 0.9.23
         version: 0.9.23(@opentelemetry/core@2.12.1(@opentelemetry/api@1.9.1))(eslint@10.15.0(jiti@2.7.0)(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(vite-plus@1.9.0(@astrojs/compiler-rs@0.6.0(@typescript-eslint/types@8.72.2))(@devframes/agentic@1.4.0)(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools@0.9.2)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.0)(cac@7.1.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(typescript@7.1.2)(vitest@5.1.2)(yaml@2.9.1))
       sentry:
-        specifier: 4.8.0
-        version: 4.8.0
+        specifier: 4.9.0
+        version: 4.9.0
       size-limit:
         specifier: 14.3.0
         version: 14.3.0
@@ -11288,11 +11288,6 @@ packages:
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
-    hasBin: true
-
-  sentry@4.8.0:
-    resolution: {integrity: sha512-VN7bXpePTQxafKgrWOXAcVb+PNesMKALIZJyAYHsFkpTx67J05x3KrNt758P5iogaX0t3xhVF/nuom0Zq/OnqQ==}
-    engines: {node: '>=20.0'}
     hasBin: true
 
   sentry@4.9.0:
@@ -23314,10 +23309,6 @@ snapshots:
   semver@7.8.5: {}
 
   semver@7.8.6: {}
-
-  sentry@4.8.0:
-    optionalDependencies:
-      '@sentry/cli-sqlite-wasm': 0.8.59
 
   sentry@4.9.0:
     optionalDependencies:
