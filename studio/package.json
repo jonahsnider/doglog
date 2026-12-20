@@ -175,7 +175,7 @@
 		"vite-plugin-svgr": "5.2.0",
 		"vite-plus": "catalog:",
 		"wrangler": "4.176.0",
-		"ws": "8.23.3"
+		"ws": "8.23.4"
 	},
 	"devEngines": {
 		"runtime": {
