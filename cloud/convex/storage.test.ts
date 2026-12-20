@@ -76,6 +76,9 @@ test('members publish and remove extensions with team storage and the current re
 	await expect(outsider.client.query(api.extensions.list)).resolves.toBeNull();
 	await expect(outsider.client.mutation(api.extensions.remove, remove)).rejects.toThrow('no longer on the team');
 	await expect(admin.client.query(api.extensions.list)).resolves.toEqual([{ ...extension, iv: null }]);
+	await expect(
+		member.client.mutation(api.extensions.publish, { ...publish, previous: extension.revision, data: bytes(80, 9) }),
+	).rejects.toThrow('new extension revision');
 	const next = { ...publish, revision: 'B'.repeat(16), previous: extension.revision };
 	await member.client.mutation(api.extensions.publish, next);
 	await expect(member.client.mutation(api.extensions.publish, publish)).rejects.toThrow('changed this extension');
