@@ -236,6 +236,17 @@ The desktop app SHALL register itself as an app for `.wpilog`, `.wpilogxz`, `.ho
 - **WHEN** the user opens a `.wpilog` file with DogLog Studio from the OS
 - **THEN** Studio opens and shows that log
 
+### Requirement: Open extension packages from the OS
+
+Studio SHALL register for `.doglogx` files on desktop and in installed web apps that support file handling. Studio SHALL use the Studio logo as the document badge in Finder.
+
+#### Scenario: Open an extension package
+
+- **WHEN** the user opens a local `.doglogx` file with Studio
+- **THEN** Studio validates the package and asks the user to confirm installation or replacement
+- **AND** canceling leaves installed extensions unchanged
+- **AND** the package never appears in recent logs
+
 ### Requirement: Open log links in the desktop app
 
 The desktop app SHALL register itself as the handler for `doglog://open?url=<log-url>` URLs, downloading and opening the log natively without browser CORS limits. On cold start, the link MUST open in the initial window. When Studio is already running, it MUST reuse the last-focused window if that window has neither a log nor a live session; otherwise it MUST open a new window.

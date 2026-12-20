@@ -23,6 +23,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 
 ## Layout and styling
 
+- For a nested utility page, pass `parent` to `UtilityPage` to show Astryx `Breadcrumbs` in the header, as in Settings / Extensions. Leave standalone pages such as the Robot editor outside the Settings hierarchy.
 - Separate independent values with spacing. Put short qualifiers in parentheses, like `Xbox Wireless Controller (disconnected)`. Use font weight for emphasis or a secondary text color for supporting details. Avoid bullets (`•`) and middle dots (`·`) as separators. In plain text, use natural phrasing.
 - When an icon looks high beside a Studio label, use `iconStyles.inline` from `src/components/icon.stylex.ts` to align it with the lettering. Keep standalone icons centered in their controls.
 - The app sits on a darker frame (`--color-background-body`) where panes/pages are cards on it, separated by gaps instead of divider lines

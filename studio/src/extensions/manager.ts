@@ -1,0 +1,279 @@
+import * as z from 'zod';
+import { createPersistedAtom } from '@/lib/persisted-store';
+import { useSelector } from '@tanstack/react-store';
+import { createAtom } from '@tanstack/store';
+import { invoke } from '@tauri-apps/api/core';
+import { createStore, entries, get, del, set } from 'idb-keyval';
+import { clearDiagnostics, reportDiagnostic } from './diagnostics';
+import {
+	compatibilityError,
+	developmentUrl,
+	manifestSchema,
+	unpackExtension,
+	type ExtensionManifest,
+} from './manifest';
+
+export type Extension = {
+	readonly key: string;
+	readonly manifest: ExtensionManifest;
+	readonly source: 'local' | 'team' | 'development';
+	readonly active: boolean;
+	readonly baseUrl: string;
+	readonly url?: string;
+	readonly error?: string;
+	readonly revision?: string;
+	readonly unavailable?: boolean;
+};
+type Package = { bytes: Uint8Array; files: Record<string, Uint8Array> };
+type Saved = Uint8Array | { url: string; manifest: ExtensionManifest };
+const packages = new Map<string, Package>();
+const installed = createAtom<readonly Extension[]>([]);
+const preference = 'disableExtensions';
+const disabled = createPersistedAtom(preference, z.boolean(), false);
+let safeMode = false;
+let updates: BroadcastChannel | undefined;
+// oxlint-disable-next-line unicorn/require-post-message-target-origin -- Broadcast channels have no origin argument
+const notify = (key: string) => updates?.postMessage(key);
+disabled.subscribe(() => resolveExtensions(installed.get()));
+const storage = createStore('doglog-extensions', 'installed');
+const priority = { development: 0, local: 1, team: 2 };
+const preview = STUDIO_DESKTOP && STUDIO_VERSION.startsWith('0.1.');
+
+export function useExtensions() {
+	return useSelector(installed);
+}
+export function getExtensions() {
+	return installed.get();
+}
+export function useExtensionsDisabled() {
+	return useSelector(disabled);
+}
+export function setExtensionsDisabled(value: boolean) {
+	disabled.set(value);
+}
+
+function resolveExtensions(all: readonly Extension[]) {
+	const seen = new Set<string>();
+	const resolved: Extension[] = [];
+	for (const item of all.toSorted((a, b) => priority[a.source] - priority[b.source])) {
+		const active = !safeMode && !disabled.get() && item.error === undefined && !seen.has(item.manifest.id);
+		if (active) {
+			seen.add(item.manifest.id);
+		}
+		resolved.push(item.active === active ? item : { ...item, active });
+	}
+	installed.set(resolved);
+}
+
+function requireExtension(key: string) {
+	const item = installed.get().find((ext) => ext.key === key);
+	if (!item) {
+		throw new Error('This extension is no longer installed.');
+	}
+	return item;
+}
+function register(item: Omit<Extension, 'active'>) {
+	const error = item.error ?? compatibilityError(item.manifest.studioVersion, STUDIO_VERSION, preview);
+	if (error !== undefined) {
+		reportDiagnostic(item.key, '', 'error', error);
+	}
+	resolveExtensions([...installed.get().filter((ext) => ext.key !== item.key), { ...item, error, active: false }]);
+}
+function forget(key: string) {
+	packages.delete(key);
+	clearDiagnostics(key);
+	resolveExtensions(installed.get().filter((item) => item.key !== key));
+}
+
+function registerPackage(
+	source: 'team' | 'local',
+	bytes: Uint8Array,
+	unpacked: ReturnType<typeof unpackExtension>,
+	revision?: string,
+) {
+	const { manifest, files } = unpacked;
+	const key = `${source}:${manifest.id}`;
+	packages.set(key, { bytes, files });
+	register({ key, source, manifest, revision, baseUrl: 'https://extension.invalid/' });
+}
+
+export function extensionFiles(key: string) {
+	const pkg = packages.get(key);
+	if (!pkg) {
+		throw new Error('This extension has no installed package.');
+	}
+	return pkg.files;
+}
+export function exportExtension(key: string) {
+	const pkg = packages.get(key);
+	if (!pkg) {
+		throw new Error('Install a packaged extension first.');
+	}
+	return pkg.bytes;
+}
+
+export async function installExtension(bytes: Uint8Array, replace = false) {
+	const unpacked = unpackExtension(bytes);
+	const key = `local:${unpacked.manifest.id}`;
+	if (!replace && packages.has(key)) {
+		throw new Error('Confirm replacement of the installed extension.');
+	}
+	await set(key, bytes, storage);
+	registerPackage('local', bytes, unpacked);
+	notify(key);
+}
+
+type Expected = { membershipId: string; revision: string | null };
+export async function publishExtension(key: string, expected?: Expected) {
+	const item = requireExtension(key);
+	if (item.source !== 'local') {
+		throw new Error('Choose a locally installed package to publish.');
+	}
+	const cloud = await import('@/cloud/cloud-extensions');
+	await cloud.publishExtension(item.manifest.id, exportExtension(key), expected);
+}
+
+export async function removeExtension(key: string, expected?: Expected) {
+	const item = requireExtension(key);
+	if (item.source === 'team') {
+		const cloud = await import('@/cloud/cloud-extensions');
+		await cloud.removeCloudExtension(item.manifest.id, expected);
+		return;
+	}
+	await del(key, storage);
+	notify(key);
+	forget(key);
+}
+
+async function fetchManifest(url: string) {
+	const response = await fetch(developmentUrl(url), {
+		credentials: 'omit',
+		redirect: 'error',
+		cache: 'no-store',
+		signal: AbortSignal.timeout(8000),
+	});
+	if (!response.ok) {
+		throw new Error(`Could not load the extension manifest (HTTP ${response.status}).`);
+	}
+	return manifestSchema.parse(await response.json());
+}
+function registerDevelopment(url: string, manifest: ExtensionManifest, error?: string) {
+	register({
+		key: `development:${manifest.id}`,
+		source: 'development',
+		manifest,
+		url,
+		baseUrl: new URL('.', url).href,
+		error,
+	});
+}
+export async function connectExtension(input: string) {
+	const url = developmentUrl(input).href;
+	const manifest = await fetchManifest(url);
+	const key = `development:${manifest.id}`;
+	const previous = installed.get().find((item) => item.key === key);
+	if (previous && previous.url !== url) {
+		throw new Error('Disconnect the other development server for this extension first.');
+	}
+	await set(key, { url, manifest }, storage);
+	registerDevelopment(url, manifest);
+	notify(key);
+}
+export async function reloadExtension(key: string) {
+	const item = requireExtension(key);
+	const { url } = item;
+	if (url === undefined) {
+		throw new Error('Choose a development server to reconnect.');
+	}
+	try {
+		const manifest = await fetchManifest(url);
+		if (manifest.id !== item.manifest.id) {
+			throw new Error('The extension ID changed. Disconnect and add this server again.');
+		}
+		if (!installed.get().includes(item)) {
+			return;
+		}
+		await set(key, { url, manifest }, storage);
+		registerDevelopment(url, manifest);
+	} catch (error) {
+		if (installed.get().includes(item)) {
+			registerDevelopment(url, item.manifest, error instanceof Error ? error.message : String(error));
+		}
+		throw error;
+	}
+}
+function syncTeam(artifacts: readonly { id: string; revision: string; bytes?: Uint8Array }[]) {
+	for (const item of installed.get()) {
+		if (item.source === 'team' && !artifacts.some(({ id }) => id === item.manifest.id)) {
+			forget(item.key);
+		}
+	}
+	for (const { id, revision, bytes } of artifacts) {
+		const key = `team:${id}`;
+		if (
+			bytes &&
+			packages.get(key)?.bytes === bytes &&
+			installed.get().some((item) => item.key === key && item.revision === revision)
+		) {
+			continue;
+		}
+		try {
+			if (!bytes) {
+				throw new Error('Could not download this extension from team storage.');
+			}
+			const unpacked = unpackExtension(bytes);
+			if (unpacked.manifest.id !== id) {
+				throw new Error('The package ID differs from its team record.');
+			}
+			registerPackage('team', bytes, unpacked, revision);
+		} catch (error) {
+			packages.delete(key);
+			register({
+				key,
+				source: 'team',
+				revision,
+				baseUrl: '',
+				unavailable: true,
+				error: String(error),
+				manifest: { id, name: id, version: '', studioVersion: '', widgets: [] },
+			});
+		}
+	}
+}
+
+function restore(key: string, saved: Saved | undefined) {
+	try {
+		if (!saved) {
+			forget(key);
+		} else if (saved instanceof Uint8Array) {
+			registerPackage('local', saved, unpackExtension(saved));
+		} else {
+			registerDevelopment(saved.url, saved.manifest, 'Development server disconnected.');
+			if (!safeMode && !disabled.get()) {
+				void reloadExtension(key).catch(() => {});
+			}
+		}
+	} catch (error) {
+		reportDiagnostic(key, '', 'error', String(error));
+	}
+}
+
+export async function startExtensions() {
+	if (import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1') {
+		return;
+	}
+	safeMode =
+		new URLSearchParams(location.search).has(preference) ||
+		(STUDIO_DESKTOP && (await invoke<boolean>('extensions_disabled')));
+	updates = new BroadcastChannel('doglog-extensions');
+	updates.addEventListener('message', ({ data: key }: MessageEvent<unknown>) => {
+		if (typeof key === 'string' && (key.startsWith('local:') || key.startsWith('development:'))) {
+			void get<Saved>(key, storage).then((saved) => restore(key, saved));
+		}
+	});
+	for (const [key, saved] of await entries<string, Saved>(storage)) {
+		restore(key, saved);
+	}
+	const cloud = await import('@/cloud/cloud-extensions');
+	cloud.watchCloudExtensions(syncTeam);
+}

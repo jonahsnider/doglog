@@ -12,6 +12,10 @@ import {
 } from '@astryxdesign/core/theme/tokens.stylex';
 import { Toolbar } from '@astryxdesign/core/Toolbar';
 import * as stylex from '@stylexjs/stylex';
+import { Icon } from '@astryxdesign/core/Icon';
+import BlocksIcon from 'lucide-react/icons/blocks';
+import { WidgetEmpty } from '@/widgets/widget-empty';
+import { embedded } from '@/embed/mode';
 import XIcon from 'lucide-react/icons/x';
 import { use, useMemo, useState } from 'react'; // oxlint-disable studio/no-manual-memo -- React Compiler doesn't memoize `bindings` or `options` on its own
 // react-doctor-disable-next-line react-doctor/no-flush-sync -- A pane's tooltips and entry dragging attach before the pointer reaches them
@@ -64,7 +68,7 @@ import {
 	setPaneWidget,
 	type SplitDirection,
 } from '@doglog/dashboards/panes/layout';
-import { getWidgetType, widgetTypes } from '@/widgets/registry';
+import { findWidgetType, useWidgetTypes } from '@/widgets/registry';
 import { PanePresence } from '@/sharing/presence-avatars';
 import { initialOptions, optionValues } from '@doglog/dashboards/widgets/options';
 import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
@@ -146,7 +150,8 @@ export function PaneView({
 	const movable = allowed.move && !mobile;
 	const update = (operation: (layout: PaneNode) => PaneNode) => updateLayout(dashboardId, operation);
 	const { widget } = pane;
-	const type = widget && getWidgetType(widget.type);
+	const widgetTypes = useWidgetTypes();
+	const type = widget && findWidgetType(widgetTypes, widget.type);
 	const robotParts = useRobotParts();
 	const savedBindings = useMemo(() => widgetBindings(widget, robotParts), [widget, robotParts]);
 	const sources = useBindingSources(savedBindings);
@@ -416,6 +421,20 @@ function PaneBody({
 		);
 	}
 	if (!type) {
+		if (pane.widget.type.includes('/')) {
+			const [extension, widget] = pane.widget.type.split('/');
+			return (
+				<WidgetEmpty
+					icon={<Icon icon={BlocksIcon} />}
+					title="Widget unavailable"
+					description={
+						embedded || import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1'
+							? 'Open this dashboard in Studio on the web or desktop to use extensions.'
+							: `Install or enable ${extension} to show ${widget}. Your settings and entries are saved.`
+					}
+				/>
+			);
+		}
 		return (
 			<Text as="p" color="secondary" xstyle={styles.unknown}>
 				Unknown widget type {pane.widget.type}.

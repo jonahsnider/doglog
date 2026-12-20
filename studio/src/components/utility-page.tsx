@@ -1,11 +1,18 @@
+import { BreadcrumbItem, Breadcrumbs } from '@astryxdesign/core/Breadcrumbs';
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
 import { HStack, Layout, LayoutContent, LayoutHeader, StackItem, VStack } from '@astryxdesign/core/Layout';
 import { Heading, Text } from '@astryxdesign/core/Text';
-import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import type { ReactNode } from 'react';
+import { Link as RouterLink } from '@tanstack/react-router';
+import type { ComponentProps, ReactNode } from 'react';
 import { dragRegion } from '@/desktop/title-bar';
 
 const styles = stylex.create({
+	breadcrumb: {
+		fontSize: typeScaleVars['--text-heading-1-size'],
+		lineHeight: typeScaleVars['--text-heading-1-leading'],
+	},
 	section: {
 		display: 'grid',
 		columnGap: spacingVars['--spacing-10'],
@@ -17,7 +24,22 @@ const styles = stylex.create({
 	},
 });
 
-export function UtilityPage({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+// A parent path also matches the child route. Only mark the actual page as current.
+function ParentLink({ href, ...props }: ComponentProps<'a'>) {
+	return <RouterLink to={href} activeOptions={{ exact: true }} {...props} />;
+}
+
+export function UtilityPage({
+	title,
+	parent,
+	actions,
+	children,
+}: {
+	title: string;
+	parent?: { title: string; href: string };
+	actions?: ReactNode;
+	children: ReactNode;
+}) {
 	return (
 		<Layout
 			contentWidth={896}
@@ -26,7 +48,21 @@ export function UtilityPage({ title, actions, children }: { title: string; actio
 				<LayoutHeader {...dragRegion} data-title-bar-inset="centered" hasDivider>
 					<HStack vAlign="center" wrap="wrap" gap={2}>
 						<StackItem size="fill">
-							<Heading level={1}>{title}</Heading>
+							{parent ? (
+								<>
+									<Breadcrumbs>
+										<BreadcrumbItem as={ParentLink} href={parent.href} xstyle={styles.breadcrumb}>
+											{parent.title}
+										</BreadcrumbItem>
+										<BreadcrumbItem isCurrent xstyle={styles.breadcrumb}>
+											{title}
+										</BreadcrumbItem>
+									</Breadcrumbs>
+									<VisuallyHidden as="h1">{title}</VisuallyHidden>
+								</>
+							) : (
+								<Heading level={1}>{title}</Heading>
+							)}
 						</StackItem>
 						{actions}
 					</HStack>

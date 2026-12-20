@@ -53,6 +53,8 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 liblzma = { version = "0.4", features = ["static"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+mime_guess = "2"
 clap = { version = "4", features = ["string"] }
 rmcp = { version = "3.11", default-features = false, features = ["server", "transport-io"] }
 # The frontend's requests to a team's storage, which can be any host. Its reqwest uses rustls with ring like the rest

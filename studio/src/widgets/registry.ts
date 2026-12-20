@@ -1,4 +1,5 @@
 import { graphRoles } from '@doglog/dashboards/widgets/graph/roles';
+import { getExtensionWidgets, useExtensionWidgets } from '@/extensions/registration';
 import { embedded } from '@/embed/mode';
 import SlidersHorizontalIcon from 'lucide-react/icons/sliders-horizontal';
 import { lazy } from 'react';
@@ -116,8 +117,17 @@ const allWidgetTypes: readonly WidgetType[] = [
 /** Embeds don't offer the notepad, see the embedding spec */
 export const widgetTypes = embedded ? allWidgetTypes.filter((type) => type.id !== 'notepad') : allWidgetTypes;
 
+export function useWidgetTypes(): readonly WidgetType[] {
+	const extensions = useExtensionWidgets();
+	return extensions.length > 0 ? [...widgetTypes, ...extensions] : widgetTypes;
+}
+
+export function findWidgetType(types: readonly WidgetType[], id: string): WidgetType | undefined {
+	return id === tuningWidgetType.id ? tuningWidgetType : types.find((type) => type.id === id);
+}
+
 export function getWidgetType(id: string): WidgetType | undefined {
-	return id === tuningWidgetType.id ? tuningWidgetType : widgetTypes.find((type) => type.id === id);
+	return findWidgetType(id.includes('/') ? getExtensionWidgets() : widgetTypes, id);
 }
 
 export function defaultWidgetTypeId(entry: Entry): string {

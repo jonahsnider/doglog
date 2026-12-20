@@ -21,7 +21,7 @@ import { getMembership } from './teams';
 
 const maxNotifyAttempts = 8;
 
-async function getCallerMembership(ctx: QueryCtx) {
+export async function getCallerMembership(ctx: QueryCtx) {
 	const userId = await getAuthUserId(ctx);
 	return userId ? getMembership(ctx.db, userId) : null;
 }

@@ -23,6 +23,7 @@ import { GradleChangesDialog } from '@/simulator/gradle-changes-dialog';
 import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state';
 import { RouterLink } from '@/components/router-link';
 import { LogDropOverlay } from '@/components/log-drop-overlay';
+import { ExtensionConfirmation } from '@/extensions/extension-confirmation';
 import { embedded, iosCloud } from '@/embed/mode';
 import { useEmbedParts } from '@/embed/options';
 import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
@@ -67,6 +68,7 @@ function AppDialogs() {
 			<LogDropOverlay />
 			<AboutDialog />
 			<OpenLogUrlDialog />
+			{!STUDIO_SYSTEMCORE && !iosCloud && <ExtensionConfirmation />}
 			<CloseDashboardsDialog />
 			{STUDIO_DESKTOP && <GradleChangesDialog />}
 			<KeyboardShortcutsDialog />

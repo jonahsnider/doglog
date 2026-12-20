@@ -26,6 +26,7 @@ check rust "${shared[@]}" rust-toolchain.toml studio/src-tauri studio/src/comman
   studio/package.json studio/vite.config.ts
 check python studio/scripts/field3d
 check formula "${shared[@]}" packages/log-formula
+check widget_sdk "${shared[@]}" packages/widget-sdk
 check embed "${shared[@]}" packages/doglog-studio-embed
 check dashboards "${shared[@]}" packages/dashboards packages/log-formula
 check benchmarks "${shared[@]}" packages/dashboards packages/log-formula studio/src/data studio/src/sharing/topics.ts \

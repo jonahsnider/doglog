@@ -25,7 +25,7 @@ async function getCaller(ctx: QueryCtx) {
 	return membership && team ? { membership, team } : null;
 }
 
-function getConnection(db: DatabaseReader, teamId: Id<'teams'>) {
+export function getConnection(db: DatabaseReader, teamId: Id<'teams'>) {
 	return db
 		.query('storageConnections')
 		.withIndex('by_team', (q) => q.eq('teamId', teamId))

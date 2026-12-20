@@ -3,6 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { AgentError } from '@doglog/dashboards/agent/agent-error';
 import type { Handlers } from '@doglog/dashboards/agent/commands';
 import { dashboardHandlers, requireDashboard, showDashboard } from '@/agent/dashboard-handlers';
+import { extensionHandlers } from '@/agent/extension-handlers';
 import { paneHandlers } from '@/agent/pane-handlers';
 import { computedHandlers } from '@/agent/computed-handlers';
 import { cloudHandlers, openCloudRun } from '@/agent/cloud-handlers';
@@ -121,6 +122,7 @@ function describeSettings() {
 export const handlers: Handlers = {
 	...dashboardHandlers,
 	...paneHandlers,
+	...extensionHandlers,
 	...computedHandlers,
 	...cloudHandlers,
 	...robotHandlers,

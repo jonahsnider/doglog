@@ -8,13 +8,23 @@ Define the Settings page, where users configure Studio and see which version is 
 
 ### Requirement: Settings sections
 
-Settings SHALL group related settings under titled sections in this order: Appearance, Preferred units, Accessibility, Robot, Simulator, Robot projects, Sharing (when signed out of Cloud), and System. Each section SHALL have its description beside its settings on wide windows and above them on narrow ones.
+Settings SHALL show the available sections in this order: Robot, Simulator, Robot projects, Extensions, Appearance, Preferred units, Accessibility, Sharing (when signed out of Cloud), and System. Each section SHALL have its description beside its settings on wide windows and above them on narrow ones.
 
 #### Scenario: Find the theme
 
 - **WHEN** the user opens Settings
 - **THEN** the theme and theme color settings are under Appearance
 - **AND** the high contrast, visualization colors, and reduce motion settings are under Accessibility
+
+### Requirement: Settings navigation
+
+Nested Settings pages SHALL link back to Settings in the header and keep Settings selected in the sidebar. The Robot editor SHALL remain a standalone page regardless of where the user opens it.
+
+#### Scenario: Manage extensions
+
+- **WHEN** the user chooses Manage extensions in Settings
+- **THEN** the header shows Settings / Extensions and the sidebar keeps Settings selected
+- **AND** selecting Settings in the header returns to the main Settings page
 
 ### Requirement: Release channel setting
 

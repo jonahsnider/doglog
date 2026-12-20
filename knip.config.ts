@@ -28,6 +28,11 @@ const config: KnipConfig = {
 			// `vp pack` loads it to generate types with `dts.generator: 'tsgo'`
 			ignoreDependencies: ['@typescript/native-preview'],
 		},
+		'packages/widget-sdk': {
+			// The standalone Vite example has its own dependencies outside the workspace.
+			ignore: ['examples/drive/**'],
+			ignoreDependencies: ['@typescript/native-preview'],
+		},
 		'packages/dashboards': {
 			// Vite+ type checks it, so it has no `typescript` dependency to turn on Knip's TypeScript plugin
 			typescript: { config: ['tsconfig.json'] },

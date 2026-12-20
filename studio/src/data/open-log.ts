@@ -16,6 +16,7 @@ import {
 import { type LogSource, openLog, openPendingLog } from '@/data/source';
 import { handleFileDrops } from '@/desktop/file-drop';
 import { cloudSessionStore } from '@/cloud/session';
+import { offerInstall } from '@/extensions/confirmation';
 import { embedded } from '@/embed/mode';
 import { isMobileLayout } from '@/lib/mobile-layout';
 import {
@@ -27,6 +28,7 @@ import {
 	showDroppedConfigError,
 } from '@/three/robot-projects';
 
+const extensionPackage = /\.doglogx$/iu;
 const logExtensions = ['.wpilog', '.wpilogxz', '.hoot', '.revlog'] as const;
 
 async function chooseLogWithDialog(): Promise<void> {
@@ -137,7 +139,7 @@ export function draggedFileType(transfer: DataTransfer | null): string | undefin
 
 type OpenedLogTarget = { type: 'path'; value: string } | { type: 'url'; value: string };
 
-/** Open the last log the OS, CLI, or `doglog://open?url=...` link asked the desktop app to open */
+/** Open the last file the OS, CLI, or `doglog://open?url=...` link asked the desktop app to open */
 async function openTakenLog(): Promise<void> {
 	const target = await invoke<OpenedLogTarget | null>('take_opened_log');
 	if (target === null) {
@@ -145,6 +147,8 @@ async function openTakenLog(): Promise<void> {
 	}
 	if (target.type === 'url') {
 		await openLogUrl(target.value);
+	} else if (STUDIO_DESKTOP && extensionPackage.test(target.value)) {
+		await offerInstall(async () => new Uint8Array(await invoke<ArrayBuffer>('read_file', { path: target.value })));
 	} else {
 		await openLogPath(target.value);
 	}
@@ -192,7 +196,7 @@ export async function openLogPaths(paths: readonly string[]): Promise<void> {
 	await Promise.all(paths.map((path) => openLogPath(path)));
 }
 
-/** Open log files the OS asks the desktop app to open, ex. when one is double-clicked */
+/** Open files the OS asks the desktop app to open, ex. when one is double-clicked */
 export async function handleOpenedLogFiles(): Promise<void> {
 	await listen('log-opened', () => void openTakenLog());
 	// Logs opened before the listener was added, ex. the one that launched the app
@@ -383,10 +387,14 @@ function folderEntries(folder: FileSystemDirectoryEntry): Promise<FileSystemEntr
 	return next([]);
 }
 
-/** Open logs the OS asks the installed web app to open, see `file_handlers` in the web app manifest */
+/** Open files the OS asks the installed web app to open, see `file_handlers` in the web app manifest */
 export function handleLaunchedLogFiles(): void {
 	window.launchQueue?.setConsumer(({ files }) => {
 		const handles = files.filter((handle) => handle instanceof FileSystemFileHandle);
-		void openInOrder(handles, openLogHandle);
+		void openInOrder(handles, (handle) =>
+			extensionPackage.test(handle.name)
+				? offerInstall(async () => new Uint8Array(await (await handle.getFile()).arrayBuffer()))
+				: openLogHandle(handle),
+		);
 	});
 }

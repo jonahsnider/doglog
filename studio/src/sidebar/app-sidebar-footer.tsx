@@ -90,7 +90,11 @@ export function AppSidebarFooter({
 					{expanded && (
 						<SidebarMenuItem {...expandedRow} inert={closing}>
 							<Tooltip content={<TooltipLabel label="Settings" shortcut={shortcuts.settings} />} placement="end">
-								<SidebarMenuButton size="sm" isActive={pathname === '/settings'} href="/settings">
+								<SidebarMenuButton
+									size="sm"
+									isActive={pathname === '/settings' || pathname === '/settings/extensions'}
+									href="/settings"
+								>
 									<SettingsIcon />
 									<span>Settings</span>
 								</SidebarMenuButton>

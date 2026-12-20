@@ -9,6 +9,7 @@ const reopenedRoutes = new Set([
 	'/tuning',
 	'/robot-editor',
 	'/settings',
+	'/settings/extensions',
 	'/cloud',
 ]);
 

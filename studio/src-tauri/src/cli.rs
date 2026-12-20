@@ -10,14 +10,14 @@ use tauri::{AppHandle, Manager};
 
 /// Parse the `doglog` command's arguments, which Windows and Linux also use to open files. Continues with the log to
 /// open, or breaks with an exit code after running a terminal command, `--help`, `--version`, or invalid arguments.
-pub fn parse_args(version: String) -> ControlFlow<ExitCode, Option<OpenedLogTarget>> {
+pub fn parse_args(version: String) -> ControlFlow<ExitCode, (Option<OpenedLogTarget>, bool)> {
     // Windows and Linux open `doglog://` links by starting Studio with the link as its only argument, which the deep
     // link plugin reads
     if std::env::args_os()
         .nth(1)
         .is_some_and(|arg| arg.to_string_lossy().starts_with("doglog://"))
     {
-        return ControlFlow::Continue(None);
+        return ControlFlow::Continue((None, false));
     }
 
     let command = Command::new("doglog")
@@ -26,8 +26,14 @@ pub fn parse_args(version: String) -> ControlFlow<ExitCode, Option<OpenedLogTarg
         .version(&version)
         .args_conflicts_with_subcommands(true)
         .arg(
+            Arg::new("disable-extensions")
+                .long("disable-extensions")
+                .action(clap::ArgAction::SetTrue)
+                .help("Start Studio with extensions disabled"),
+        )
+        .arg(
             Arg::new("log")
-                .help("Path or HTTP(S) URL of a .wpilog, .wpilogxz, or .revlog file to open in a new window")
+                .help("Open a local .doglogx extension or a robot log (local path or HTTP(S) URL) in a new window")
                 .value_parser(log_target),
         )
         .subcommand(
@@ -46,7 +52,7 @@ pub fn parse_args(version: String) -> ControlFlow<ExitCode, Option<OpenedLogTarg
         }
     };
     match matches.remove_subcommand() {
-        None => ControlFlow::Continue(matches.remove_one("log")),
+        None => ControlFlow::Continue((matches.remove_one("log"), matches.get_flag("disable-extensions"))),
         Some((name, matches)) => {
             attach_console();
             ControlFlow::Break(match (name.as_str(), matches.subcommand_name()) {

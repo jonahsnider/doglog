@@ -59,6 +59,14 @@
 		],
 		"fileAssociations": [
 			{
+				"ext": ["doglogx"],
+				"name": "DOGLOGX",
+				"description": "DogLog Studio extension",
+				"role": "Viewer",
+				"mimeType": "application/x-doglogx",
+				"contentTypes": ["studio.doglog.doglogx"]
+			},
+			{
 				"ext": [
 					"wpilog"
 				],
@@ -122,6 +130,7 @@
 					"shared-mime-info"
 				],
 				"files": {
+					"/usr/share/icons/hicolor/512x512/mimetypes/application-x-doglogx.png": "icons/icon.png",
 					"/usr/bin/doglog": "cli/linux/doglog",
 					"/usr/share/mime/packages/doglog-studio.xml": "mime/doglog-studio.xml"
 				}

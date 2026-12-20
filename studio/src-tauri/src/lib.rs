@@ -8,6 +8,8 @@ mod capture;
 #[cfg(desktop)]
 mod cli;
 mod cloud_sign_in;
+#[cfg(desktop)]
+mod extensions;
 #[cfg(target_os = "macos")]
 mod gamepads;
 mod live_export;
@@ -200,7 +202,12 @@ fn take_opened_link(window: WebviewWindow, opened_link: State<OpenedLink>) -> Op
 /// Open a window for a Studio that was started while this one is running, which passed on its arguments and quit
 #[cfg(desktop)]
 fn open_started_window(app: &AppHandle, args: Vec<String>, cwd: String) {
-    let arg = args.into_iter().nth(1);
+    let mut flags = args.iter().skip(1).take_while(|arg| *arg != "--");
+    let disabled = flags.any(|arg| arg == "--disable-extensions");
+    let arg = args
+        .into_iter()
+        .skip(1)
+        .find(|arg| arg != "--" && (!disabled || arg != "--disable-extensions"));
     // The deep link plugin opens `doglog://` links
     if arg.as_deref().is_some_and(|arg| arg.starts_with("doglog://")) {
         return;
@@ -213,7 +220,7 @@ fn open_started_window(app: &AppHandle, args: Vec<String>, cwd: String) {
             OpenedLogTarget::Path(PathBuf::from(cwd).join(arg))
         }
     });
-    if let Err(error) = new_window::create(app, log) {
+    if let Err(error) = new_window::create_started(app, log, disabled) {
         log::error!("Couldn't open a window: {error}");
     }
 }
@@ -452,7 +459,7 @@ pub fn run() -> ExitCode {
     });
     // Before Tauri starts, so terminal commands like `--help` and `doglog mcp` don't open a window
     #[cfg(desktop)]
-    let log = match cli::parse_args(context.package_info().version.to_string()) {
+    let (log, disable_extensions) = match cli::parse_args(context.package_info().version.to_string()) {
         std::ops::ControlFlow::Continue(log) => log,
         std::ops::ControlFlow::Break(code) => return code,
     };
@@ -460,6 +467,8 @@ pub fn run() -> ExitCode {
     let log: Option<OpenedLogTarget> = None;
 
     let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = builder.invoke_system(include_str!("windows-ipc.js.in"));
     // Windows opened later, ex. from the `doglog` command, open in this process, so all windows share a connection to the
     // robot. Development builds are left out, so they can run alongside an installed Studio, which has the same
     // identifier.
@@ -474,7 +483,8 @@ pub fn run() -> ExitCode {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(window_state::plugin())
         .manage(agent::window::AgentWindows::default())
-        .manage(simulator::Simulator::default());
+        .manage(simulator::Simulator::default())
+        .manage(extensions::Extensions::new(disable_extensions));
     #[cfg(target_os = "macos")]
     let builder = builder
         .manage(gamepads::Gamepads::default())
@@ -539,6 +549,8 @@ pub fn run() -> ExitCode {
                 let app = window.app_handle();
                 #[cfg(desktop)]
                 agent::window::close(app, window.label());
+                #[cfg(desktop)]
+                app.state::<extensions::Extensions>().close(window.label());
                 #[cfg(target_os = "macos")]
                 {
                     window_backdrop::remove(window.label());
@@ -555,6 +567,12 @@ pub fn run() -> ExitCode {
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(desktop)]
+            extensions::mount_extension,
+            #[cfg(desktop)]
+            extensions::unmount_extension,
+            #[cfg(desktop)]
+            extensions::extensions_disabled,
             take_opened_log,
             cloud_sign_in::native_passkeys,
             #[cfg(target_os = "macos")]

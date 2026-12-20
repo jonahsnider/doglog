@@ -1,0 +1,20 @@
+import { defineConfig } from 'vite-plus';
+
+export default defineConfig({
+	lint: {
+		options: {
+			typeAware: true,
+			typeCheck: true,
+		},
+		categories: {
+			correctness: 'error',
+			perf: 'error',
+		},
+	},
+	pack: {
+		entry: ['src/index.ts'],
+		format: ['esm'],
+		deps: { neverBundle: ['react'] },
+		dts: { generator: 'tsgo' },
+	},
+});

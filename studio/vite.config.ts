@@ -649,8 +649,9 @@ export default defineConfig({
 						}),
 					)
 					.parse(manifestScreenshots),
-				// Lets the installed web app open logs from the OS, in Chromium browsers
+				// Lets the installed web app open logs and extensions from the OS, in Chromium browsers
 				file_handlers: [
+					{ action: '/', accept: { 'application/x-doglogx': ['.doglogx'] } },
 					{ action: '/', accept: { 'application/octet-stream': ['.wpilog', '.wpilogxz', '.hoot', '.revlog'] } },
 				],
 			},

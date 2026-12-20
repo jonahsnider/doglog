@@ -1,7 +1,7 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Code } from '@astryxdesign/core/Code';
 import { Divider } from '@astryxdesign/core/Divider';
-import { VStack } from '@astryxdesign/core/Layout';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
 import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList';
 import { Switch } from '@astryxdesign/core/Switch';
@@ -14,6 +14,7 @@ import { cloudAccountStore, teamDefaultsStore } from '@/cloud/session';
 import { aboutDialogOpen } from '@/components/about-dialog-handle';
 import { CliField } from '@/components/cli-field';
 import { UtilityPage, UtilityPageSection } from '@/components/utility-page';
+import { supportsExtensions } from '@/embed/mode';
 import { studioCommit } from '@/lib/build-info';
 import { getRobotHost } from '@/robot-target';
 import { useAnonymousName } from '@/sharing/identity';
@@ -139,6 +140,16 @@ function Settings() {
 								<RobotProjectsSetting dragging={projectDrop.dragging} />
 							</UtilityPageSection>
 
+							<Divider />
+						</>
+					)}
+					{supportsExtensions && (
+						<>
+							<UtilityPageSection title="Extensions" description="Add custom widgets to your dashboards.">
+								<HStack>
+									<Button label="Manage extensions" href="/settings/extensions" />
+								</HStack>
+							</UtilityPageSection>
 							<Divider />
 						</>
 					)}

@@ -6,6 +6,7 @@ import { SceneBoundary } from '@/three/scene-boundary';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
+import { startExtensions } from './extensions/manager';
 import { serveAgents } from './agent/desktop.ts';
 import { setAgentRouter } from './agent/dashboard-handlers.ts';
 import { registerWebMcpTools } from './agent/webmcp.ts';
@@ -129,6 +130,7 @@ if (!embedded && !iosCloud) {
 	syncMediaSession();
 	startSharing();
 	if (!STUDIO_SYSTEMCORE) {
+		void startExtensions().catch(Sentry.captureException);
 		void runUploads();
 		startSimulatorControls();
 	}
@@ -281,9 +283,7 @@ const removeAppShell = router.subscribe('onRendered', () => {
 		void Promise.allSettled(root.getAnimations().map((animation) => animation.finished)).then(finish);
 		setTimeout(finish, 1000);
 	};
-	requestAnimationFrame(() => {
-		requestAnimationFrame(fadeIn);
-	});
+	requestAnimationFrame(() => void requestAnimationFrame(fadeIn));
 });
 
 // The window starts hidden and is shown once it's restored, then revealed after the first page paints, see

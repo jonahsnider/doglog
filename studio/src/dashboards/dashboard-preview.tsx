@@ -5,7 +5,7 @@ import * as stylex from '@stylexjs/stylex';
 import { RouterLink } from '@/components/router-link';
 import type { PaneNode } from '@doglog/dashboards/panes/layout';
 import { childSizes } from '@doglog/dashboards/panes/split-sizes';
-import { getWidgetType } from '@/widgets/registry';
+import { findWidgetType, useWidgetTypes } from '@/widgets/registry';
 
 const styles = stylex.create({
 	preview: {
@@ -70,8 +70,9 @@ export function DashboardPreview({
 
 /** The pane layout and widget icons of `node`, filling its parent */
 function PreviewNode({ node }: { node: PaneNode }) {
+	const widgetTypes = useWidgetTypes();
 	if (node.kind === 'pane') {
-		const WidgetIcon = node.widget === undefined ? undefined : getWidgetType(node.widget.type)?.icon;
+		const WidgetIcon = node.widget === undefined ? undefined : findWidgetType(widgetTypes, node.widget.type)?.icon;
 		return <div {...stylex.props(styles.pane)}>{WidgetIcon && <Icon icon={WidgetIcon} size="sm" />}</div>;
 	}
 

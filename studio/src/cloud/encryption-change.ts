@@ -4,6 +4,7 @@ import { LoroDoc } from 'loro-crdt';
 import { decodeConnection, encodeConnection } from '@/storage/connection';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
+import { extensionPurpose } from './cloud-extensions';
 import { projectPurpose } from './cloud-robot-sync';
 import { joinEncoded, teamSocket, splitEncoded } from './dashboard-socket';
 import { createTeamSecret, plainCodec, secretCheck, secretCodec, type TeamCodec, saveTeamSecret } from './team-secret';
@@ -64,7 +65,7 @@ async function stageDashboard(
 }
 
 /**
- * Replace every Cloud dashboard, robot project, and the storage connection with copies for a new mode: encrypted with `secret`, or
+ * Replace every Cloud dashboard, robot project, extension, and the storage connection with copies for a new mode: encrypted with `secret`, or
  * readable when it's `null`. This device keeps the new secret.
  */
 async function changeTo(client: ConvexReactClient, team: Team, current: TeamCodec, secret: string | null) {
@@ -88,6 +89,15 @@ async function changeTo(client: ConvexReactClient, team: Team, current: TeamCode
 			return { projectId, revision, iv, data };
 		}),
 	);
+	const listedExtensions = (await client.query(api.extensions.list, {})) ?? [];
+	const extensions = await Promise.all(
+		listedExtensions.map(async (row) => {
+			const { key, revision } = row;
+			const purpose = extensionPurpose(key, revision);
+			const { iv, data } = await next.encode(purpose, await current.decode(purpose, row));
+			return { key, revision, iv, data };
+		}),
+	);
 	const stored = await client.query(api.storage.get, {});
 	const storage = stored ? await encodeConnection(next, await decodeConnection(current, stored)) : undefined;
 	await client.mutation(api.teams.setEncryption, {
@@ -95,6 +105,7 @@ async function changeTo(client: ConvexReactClient, team: Team, current: TeamCode
 		secretCheck: secret === null ? null : await secretCheck(team.id, secret),
 		receipts,
 		robotProjects,
+		extensions,
 		storage,
 	});
 	await saveTeamSecret(team.id, epoch, secret);

@@ -63,6 +63,7 @@ export type WidgetProps = {
 };
 
 export type WidgetType = Omit<WidgetDefinition<Entry>, 'options'> & {
+	readonly description?: string;
 	/** A Lucide icon, or a single color SVG imported with `?react` */
 	readonly icon: ComponentType<SVGProps<SVGSVGElement>>;
 	/** Picks this widget in a focused empty pane, or in the Change widget menu while it's open */

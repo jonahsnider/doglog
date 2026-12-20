@@ -16,4 +16,8 @@
 		<comment>REVLOG robot log</comment>
 		<glob pattern="*.revlog"/>
 	</mime-type>
+	<mime-type type="application/x-doglogx">
+		<comment>DogLog Studio extension</comment>
+		<glob pattern="*.doglogx"/>
+	</mime-type>
 </mime-info>

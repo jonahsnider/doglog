@@ -90,6 +90,12 @@ jobs:
         working-directory: packages/doglog-studio-embed
         continue-on-error: true
 
+      - name: Fix widget SDK lint and formatting issues
+        if: steps.paths.outputs.widget_sdk == 'true'
+        run: pnpm check:fix
+        working-directory: packages/widget-sdk
+        continue-on-error: true
+
       - name: Setup uv
         if: steps.paths.outputs.python == 'true'
         uses: astral-sh/setup-uv@v10.4.2

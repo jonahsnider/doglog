@@ -13,11 +13,8 @@ import {
 } from '@doglog/dashboards/agent/layout-edits';
 import { updateDashboard } from '@/dashboards/dashboards';
 import { closeDashboardPane, moveDashboardPane, splitDirectionFor, updateLayout } from '@/dashboards/panes';
-import { flushData, getEntry } from '@/data/data-store';
-import { getWidgetType } from '@/widgets/registry';
-
-/** Agents' layouts are checked against Studio's widget types and the active source's entries */
-const layoutContext = { widgetType: getWidgetType, entryOf: getEntry };
+import { flushData } from '@/data/data-store';
+import { layoutContext } from '@/agent/layout-context';
 
 export const paneHandlers: Pick<
 	Handlers,

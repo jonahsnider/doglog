@@ -1,0 +1,12 @@
+export type Translation2d = { readonly x: number; readonly y: number };
+export type Rotation2d = { readonly value: number };
+export type Pose2d = { readonly translation: Translation2d; readonly rotation: Rotation2d };
+export type Translation3d = Translation2d & { readonly z: number };
+export type Quaternion = Translation3d & { readonly w: number };
+export type Rotation3d = { readonly q: Quaternion };
+export type Pose3d = { readonly translation: Translation3d; readonly rotation: Rotation3d };
+export type Transform2d = Pose2d;
+export type Transform3d = Pose3d;
+export type ChassisSpeeds = { readonly vx: number; readonly vy: number; readonly omega: number };
+export type SwerveModuleState = { readonly speed: number; readonly angle: Rotation2d };
+export type SwerveModulePosition = { readonly distance: number; readonly angle: Rotation2d };

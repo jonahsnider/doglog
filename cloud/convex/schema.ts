@@ -73,6 +73,14 @@ export default defineSchema({
 		iv: v.optional(v.bytes()),
 		data: v.bytes(),
 	}).index('by_team_and_project', ['teamId', 'projectId']),
+	// Each publish writes a new .doglogx file in team storage. Only the manifest ID and digest are encoded here.
+	extensions: defineTable({
+		teamId: v.id('teams'),
+		key: v.string(),
+		revision: v.string(),
+		iv: v.optional(v.bytes()),
+		data: v.bytes(),
+	}).index('by_team_and_key', ['teamId', 'key']),
 	// A Studio window viewing one of the team's Cloud dashboards, see `presence.ts`. data is who's viewing it and which
 	// pane they're on, encrypted with the team secret and iv set with end-to-end encryption, like dashboard updates.
 	presence: defineTable({

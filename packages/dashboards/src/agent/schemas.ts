@@ -102,8 +102,13 @@ function optionSchema(option: WidgetOptionInfo) {
 		.describe(`${option.label}, \`${option.default}\` by default. \`null\` goes back to inferring it or the default.`);
 }
 
+export function optionsSchema(options: readonly WidgetOptionInfo[]) {
+	return z.strictObject(Object.fromEntries(options.map((option) => [option.id, optionSchema(option)])));
+}
+
+const binding = z.strictObject({ entry: entryName, color: color.optional(), hidden: hidden.optional() });
+
 function bindingSchema(info: WidgetInfo) {
-	const binding = z.strictObject({ entry: entryName, color: color.optional(), hidden: hidden.optional() });
 	const [first, ...others] = info.roles.map((role) => role.id);
 	const withRole =
 		first === undefined
@@ -139,15 +144,14 @@ type BindingInput = {
 };
 
 export type WidgetInput = {
-	type: WidgetTypeId;
+	type: WidgetTypeId | `${string}/${string}`;
 	options?: Record<string, string | null | undefined> | undefined;
 	bindings?: BindingInput[] | undefined;
 };
 
-/** A widget of each type, as a discriminated union on `type` so each type's options and roles are listed */
+/** A widget of each type, as a union so each type's options and roles are listed */
 export function widgetSchema(withBindings: boolean): z.ZodType<WidgetInput> {
-	const [first, ...others] = widgetInfos.map((info) => {
-		const options = Object.fromEntries(info.options.map((option) => [option.id, optionSchema(option)]));
+	const builtIns = widgetInfos.map((info) => {
 		const bindings = z
 			.array(bindingSchema(info))
 			.optional()
@@ -157,13 +161,24 @@ export function widgetSchema(withBindings: boolean): z.ZodType<WidgetInput> {
 		return z
 			.strictObject({
 				type: z.literal(info.id),
-				...(info.options.length > 0 && { options: z.strictObject(options).optional() }),
+				...(info.options.length > 0 && { options: optionsSchema(info.options).optional() }),
 				...(withBindings && info.accepts.length > 0 && { bindings }),
 			})
 			.describe(`${info.name}: ${info.description}`);
 	});
+	const custom = z.strictObject({
+		type: z
+			.string()
+			.regex(/^[^/]+\/[^/]+$/u)
+			.describe('Active extension widget type, <extension ID>/<widget ID>'),
+		options: z
+			.record(z.string(), z.string().nullable())
+			.optional()
+			.describe('Option values as strings, or null to reset'),
+		...(withBindings && { bindings: z.array(binding.extend({ role: z.string().min(1).optional() })).optional() }),
+	});
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- TypeScript can't infer the shapes built from `widgetInfos`
-	return z.discriminatedUnion('type', [first!, ...others]) as unknown as z.ZodType<WidgetInput>;
+	return z.union([...builtIns, custom]) as unknown as z.ZodType<WidgetInput>;
 }
 
 export const widgetWithBindings = widgetSchema(true);

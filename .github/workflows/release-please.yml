@@ -25,6 +25,8 @@ jobs:
       log_formula_tag_name: ${{ steps.release.outputs['packages/log-formula--tag_name'] }}
       studio_embed_release_created: ${{ steps.release.outputs['packages/doglog-studio-embed--release_created'] }}
       studio_embed_tag_name: ${{ steps.release.outputs['packages/doglog-studio-embed--tag_name'] }}
+      studio_widget_release_created: ${{ steps.release.outputs['packages/widget-sdk--release_created'] }}
+      studio_widget_tag_name: ${{ steps.release.outputs['packages/widget-sdk--tag_name'] }}
     steps:
       - name: Run release-please
         uses: googleapis/release-please-action@v5.0.4
@@ -191,6 +193,34 @@ jobs:
         uses: voidzero-dev/setup-vp@v1.23.1
         with:
           version-file: packages/doglog-studio-embed/package.json
+          cache: true
+          cache-save: false
+      # `prepublishOnly` builds the package
+      - name: Publish to npm
+        run: pnpm publish --provenance --access public --no-git-checks
+
+  doglog-studio-widget:
+    name: Publish doglog-studio-widget
+    needs: release-please
+    if: needs.release-please.outputs.studio_widget_release_created == 'true'
+    permissions:
+      contents: read
+      # npm trusted publishing and provenance
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/widget-sdk
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ needs.release-please.outputs.studio_widget_tag_name }}
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1.23.1
+        with:
+          version-file: packages/widget-sdk/package.json
           cache: true
           cache-save: false
       # `prepublishOnly` builds the package

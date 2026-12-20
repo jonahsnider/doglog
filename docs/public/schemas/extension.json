@@ -1,0 +1,211 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"type": "object",
+	"properties": {
+		"$schema": {
+			"type": "string"
+		},
+		"id": {
+			"type": "string",
+			"pattern": "^[a-zA-Z0-9][\\w.-]*$"
+		},
+		"name": {
+			"type": "string",
+			"minLength": 1
+		},
+		"version": {
+			"type": "string",
+			"pattern": "^\\d+\\.\\d+\\.\\d+"
+		},
+		"studioVersion": {
+			"type": "string",
+			"pattern": "^(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)$"
+		},
+		"widgets": {
+			"minItems": 1,
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"pattern": "^[a-zA-Z0-9][\\w.-]*$"
+					},
+					"name": {
+						"type": "string",
+						"minLength": 1
+					},
+					"description": {
+						"type": "string",
+						"minLength": 1
+					},
+					"entry": {
+						"type": "string",
+						"allOf": [
+							{
+								"pattern": "^(?:\\.\\/)?(?:[\\w@+ -][\\w@+. -]*\\/)*[\\w@+ -][\\w@+. -]*$"
+							},
+							{
+								"pattern": "\\.html?$"
+							}
+						]
+					},
+					"icon": {
+						"type": "string",
+						"pattern": "^(?:\\.\\/)?(?:[\\w@+ -][\\w@+. -]*\\/)*[\\w@+ -][\\w@+. -]*$"
+					},
+					"bindings": {
+						"type": "object",
+						"propertyNames": {
+							"type": "string",
+							"pattern": "^[a-zA-Z0-9][\\w.-]*$"
+						},
+						"additionalProperties": {
+							"type": "object",
+							"properties": {
+								"name": {
+									"type": "string",
+									"minLength": 1
+								},
+								"type": {
+									"type": "string",
+									"minLength": 1
+								},
+								"default": {
+									"type": "string",
+									"minLength": 1
+								},
+								"multiple": {
+									"type": "boolean"
+								}
+							},
+							"required": ["name", "type"],
+							"additionalProperties": false
+						}
+					},
+					"options": {
+						"type": "object",
+						"propertyNames": {
+							"type": "string",
+							"pattern": "^[a-zA-Z0-9][\\w.-]*$"
+						},
+						"additionalProperties": {
+							"oneOf": [
+								{
+									"type": "object",
+									"properties": {
+										"name": {
+											"type": "string",
+											"minLength": 1
+										},
+										"type": {
+											"type": "string",
+											"const": "string"
+										},
+										"default": {
+											"type": "string"
+										}
+									},
+									"required": ["name", "type"],
+									"additionalProperties": false
+								},
+								{
+									"type": "object",
+									"properties": {
+										"name": {
+											"type": "string",
+											"minLength": 1
+										},
+										"type": {
+											"type": "string",
+											"const": "color"
+										},
+										"default": {
+											"type": "string",
+											"pattern": "^#[\\da-f]{6}$"
+										}
+									},
+									"required": ["name", "type"],
+									"additionalProperties": false
+								},
+								{
+									"type": "object",
+									"properties": {
+										"name": {
+											"type": "string",
+											"minLength": 1
+										},
+										"type": {
+											"type": "string",
+											"const": "boolean"
+										},
+										"default": {
+											"type": "boolean"
+										}
+									},
+									"required": ["name", "type"],
+									"additionalProperties": false
+								},
+								{
+									"type": "object",
+									"properties": {
+										"name": {
+											"type": "string",
+											"minLength": 1
+										},
+										"type": {
+											"type": "string",
+											"const": "number"
+										},
+										"min": {
+											"type": "number"
+										},
+										"max": {
+											"type": "number"
+										},
+										"default": {
+											"type": "number"
+										}
+									},
+									"required": ["name", "type"],
+									"additionalProperties": false
+								},
+								{
+									"type": "object",
+									"properties": {
+										"name": {
+											"type": "string",
+											"minLength": 1
+										},
+										"type": {
+											"type": "string",
+											"const": "select"
+										},
+										"choices": {
+											"minItems": 1,
+											"type": "array",
+											"items": {
+												"type": "string",
+												"minLength": 1
+											}
+										},
+										"default": {
+											"type": "string",
+											"minLength": 1
+										}
+									},
+									"required": ["name", "type", "choices"],
+									"additionalProperties": false
+								}
+							]
+						}
+					}
+				},
+				"required": ["id", "name", "entry"],
+				"additionalProperties": false
+			}
+		}
+	},
+	"required": ["id", "name", "version", "studioVersion", "widgets"],
+	"additionalProperties": false
+}

@@ -20,13 +20,13 @@ import { dashboardName } from '@doglog/dashboards/dashboards/label';
 import { requireUnlocked } from '@doglog/dashboards/dashboards/lock';
 import { splitDashboards } from '@/dashboards/panes';
 import { moveDashboardToSection } from '@/dashboards/sharing';
-import { flushData, getEntry } from '@/data/data-store';
+import { flushData } from '@/data/data-store';
 import { getSource } from '@/data/source';
 import { canJoinLayouts, createPane, findPane } from '@doglog/dashboards/panes/layout';
 import { saveCaptureImage } from '@/desktop/capture';
 import { canExportVideo, saveDashboardVideo } from '@/desktop/video-export';
 import { isMobileLayout } from '@/lib/mobile-layout';
-import { getWidgetType } from '@/widgets/registry';
+import { layoutContext } from '@/agent/layout-context';
 
 let router: RegisteredRouter | undefined;
 
@@ -54,9 +54,6 @@ export function requireDashboard(id: string): Dashboard {
 	}
 	return dashboard;
 }
-
-/** Agents' layouts are checked against Studio's widget types and the active source's entries */
-const layoutContext = { widgetType: getWidgetType, entryOf: getEntry };
 
 /** A dashboard as `dashboard_get` returns it */
 export function describeDashboard(id: string) {

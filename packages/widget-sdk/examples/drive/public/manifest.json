@@ -1,0 +1,34 @@
+{
+	"$schema": "https://doglog.dev/schemas/extension.json",
+	"id": "example.drive",
+	"name": "Drive widgets",
+	"version": "1.0.0",
+	"studioVersion": "2026.7.0",
+	"widgets": [
+		{
+			"id": "value",
+			"name": "Drive value",
+			"entry": "value.html",
+			"bindings": { "velocity": { "name": "Velocity", "type": "number", "default": "/Robot/Velocity" } },
+			"options": { "units": { "name": "Units", "type": "string", "default": "m/s" } }
+		},
+		{
+			"id": "graph",
+			"name": "Drive graph",
+			"entry": "graph.html",
+			"bindings": { "velocity": { "name": "Velocity", "type": "number", "default": "/Robot/Velocity" } }
+		},
+		{
+			"id": "swerve",
+			"name": "Drive modules",
+			"entry": "swerve.html",
+			"bindings": { "modules": { "name": "Modules", "type": "struct:SwerveModuleState[]" } }
+		},
+		{
+			"id": "orientation",
+			"name": "Drive orientation",
+			"entry": "orientation.html",
+			"bindings": { "pose": { "name": "Robot pose", "type": "struct:Pose3d" } }
+		}
+	]
+}

@@ -1,0 +1,27 @@
+body {
+	margin: 0;
+	color: var(--color-text-primary, CanvasText);
+	background: var(--color-background-card, Canvas);
+	font: 1rem system-ui;
+	text-align: center;
+}
+#root {
+	height: 100dvh;
+	display: grid;
+	place-items: center;
+}
+strong {
+	font-size: min(16vw, 45vh);
+	font-variant-numeric: tabular-nums;
+}
+svg,
+canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	min-width: 0;
+}
+.accent {
+	stroke: var(--color-accent, #4084ef);
+}

@@ -10,7 +10,7 @@ import { stopEditing, useEditing } from '@/entries/editing';
 import type { EntryTreeNode } from '@/entries/tree';
 import { findPane } from '@doglog/dashboards/panes/layout';
 import { fieldEntryParts, addEntries, setBoundEntries, widgetBindings } from '@doglog/dashboards/widgets/bindings';
-import { getWidgetType } from '@/widgets/registry';
+import { findWidgetType, useWidgetTypes } from '@/widgets/registry';
 import type { WidgetType } from '@/widgets/widget-type';
 import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
 
@@ -27,9 +27,10 @@ export type EditedWidget = {
 
 /** The widget being edited in this dashboard, `undefined` when its pane was closed or its widget doesn't take entries anymore */
 export function useEditedWidget(dashboard: Dashboard): EditedWidget | undefined {
+	const widgetTypes = useWidgetTypes();
 	const editing = useEditing();
 	const pane = editing?.dashboardId === dashboard.id ? findPane(dashboard.layout, editing.paneId) : undefined;
-	const type = pane?.widget && getWidgetType(pane.widget.type);
+	const type = pane?.widget && findWidgetType(widgetTypes, pane.widget.type);
 	const edited = type && bindsEntries(type) ? type : undefined;
 	const stale = editing !== undefined && edited === undefined;
 	// Opening another dashboard, closing the pane, or changing its widget stops editing

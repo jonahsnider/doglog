@@ -25,6 +25,7 @@ import {
 	pickedOption,
 	setWidgetOption,
 } from '@doglog/dashboards/widgets/options';
+import { getExtensionWidgets } from '@/extensions/registration';
 import { getWidgetType, widgetTypes } from '@/widgets/registry';
 import { widgetTitle } from '@doglog/dashboards/widgets/widget-definition';
 import type { PaletteItem } from '@/commands/palette-items';
@@ -92,7 +93,7 @@ export function widgetItems(
 			detail,
 			target,
 			items: () =>
-				widgetTypes.map((other): PaletteItem => ({
+				[...widgetTypes, ...getExtensionWidgets()].map((other): PaletteItem => ({
 					id: `widget:change:${other.id}`,
 					label: other.name,
 					icon: other.icon,

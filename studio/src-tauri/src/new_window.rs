@@ -31,16 +31,32 @@ pub fn last_focused(app: &AppHandle) -> String {
 
 #[cfg(desktop)]
 pub fn create(app: &AppHandle, log: Option<OpenedLogTarget>) -> tauri::Result<()> {
-    create_at(app, log, None).map(drop)
+    create_started(app, log, false)
+}
+
+#[cfg(desktop)]
+pub fn create_started(app: &AppHandle, log: Option<OpenedLogTarget>, disabled: bool) -> tauri::Result<()> {
+    create_at(app, log, None, disabled).map(drop)
 }
 
 /// Open a window, with its top left corner near `position` in logical screen coordinates when it's given. Returns its label.
 #[cfg(desktop)]
-fn create_at(app: &AppHandle, log: Option<OpenedLogTarget>, position: Option<(f64, f64)>) -> tauri::Result<String> {
+fn create_at(
+    app: &AppHandle,
+    log: Option<OpenedLogTarget>,
+    position: Option<(f64, f64)>,
+    disabled: bool,
+) -> tauri::Result<String> {
     static NEXT: AtomicU32 = AtomicU32::new(1);
     let mut config = app.config().app.windows[0].clone();
     // Windows for moved sources don't restore a live session, see `@/desktop/source-windows`
-    let prefix = if position.is_some() { "source-window" } else { "window" };
+    let prefix = if position.is_some() {
+        "source-window"
+    } else if disabled {
+        "window-safe"
+    } else {
+        "window"
+    };
     config.label = format!("{prefix}-{}", NEXT.fetch_add(1, Ordering::Relaxed));
     // Taken by the window once it loads
     if let Some(log) = log {
@@ -61,7 +77,7 @@ fn create_at(app: &AppHandle, log: Option<OpenedLogTarget>, position: Option<(f6
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn new_source_window(app: AppHandle, x: f64, y: f64) -> Result<String, String> {
-    create_at(&app, None, Some((x, y))).map_err(|error| error.to_string())
+    create_at(&app, None, Some((x, y)), false).map_err(|error| error.to_string())
 }
 
 /// Open another Studio window. Async, since creating a window in a synchronous command deadlocks on Windows.

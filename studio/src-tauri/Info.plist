@@ -11,6 +11,28 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
+			<string>studio.doglog.doglogx</string>
+			<key>UTTypeDescription</key>
+			<string>DogLog Studio extension</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.zip-archive</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<string>doglogx</string>
+				<key>public.mime-type</key>
+				<string>application/x-doglogx</string>
+			</dict>
+			<key>UTTypeIcons</key>
+			<dict>
+				<key>UTTypeIconBadgeName</key>
+				<string>Extension</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
 			<string>studio.doglog.wpilog</string>
 			<key>UTTypeDescription</key>
 			<string>WPILOG robot log</string>

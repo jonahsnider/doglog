@@ -13,6 +13,8 @@ export type RoleOption = {
 	readonly label: string;
 	/** Only offered as an explicit pick, even when other bindings have taken all the usual roles. */
 	readonly manualOnly?: boolean;
+	/** Only one binding in the widget may take this role. Explicit picks take priority over inferred roles. */
+	readonly single?: boolean;
 };
 
 /** Which visible source an entry is from, see the widgets spec's several sources */

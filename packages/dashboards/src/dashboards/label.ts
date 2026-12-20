@@ -136,8 +136,17 @@ function listTopics(topicNames: readonly string[]): string | undefined {
  */
 export function suggestDashboardName(layout: PaneNode): string {
 	const topics = widgetAreas(layout).flatMap(({ widget }) => {
+		const entries = entryTopics(widget);
+		if (entries) {
+			return entries;
+		}
 		const type = getWidgetInfo(widget.type);
-		return entryTopics(widget) ?? [type ? widgetTitle(type, optionValues(type, widget, [])) : 'Unknown widget'];
+		if (type) {
+			return [widgetTitle(type, optionValues(type, widget, []))];
+		}
+		// An extension's widget ID is available even on devices without the extension.
+		const extensionWidget = widget.type.split('/')[1];
+		return [extensionWidget ? entryTopic(extensionWidget) : 'Unknown widget'];
 	});
 	return listTopics(topics) ?? 'Empty dashboard';
 }

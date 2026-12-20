@@ -16,6 +16,7 @@ import type * as cloudDashboards from "../cloudDashboards.js";
 import type * as compatibility from "../compatibility.js";
 import type * as crons from "../crons.js";
 import type * as dashboardSync from "../dashboardSync.js";
+import type * as extensions from "../extensions.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
 import type * as mcp from "../mcp.js";
@@ -43,6 +44,7 @@ declare const fullApi: ApiFromModules<{
   compatibility: typeof compatibility;
   crons: typeof crons;
   dashboardSync: typeof dashboardSync;
+  extensions: typeof extensions;
   http: typeof http;
   invites: typeof invites;
   mcp: typeof mcp;

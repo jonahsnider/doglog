@@ -58,3 +58,57 @@ test('only admins save the connection, and only members read it', async () => {
 	await admin.client.mutation(api.storage.remove);
 	await expect(admin.client.query(api.storage.get)).resolves.toBeNull();
 });
+
+const extension = { key: 'a'.repeat(64), revision: 'A'.repeat(16), data: bytes(80) };
+
+test('members publish and remove extensions with team storage and the current revision', async () => {
+	const { admin, member, memberId, outsider, t, teamId } = await setupTeam();
+	const edit = { membershipId: memberId, epoch: 0 };
+	const publish = { ...edit, ...extension, previous: null };
+	const remove = { ...edit, key: extension.key, revision: extension.revision };
+	await expect(member.client.mutation(api.extensions.publish, publish)).rejects.toThrow('Connect team storage');
+	await admin.client.mutation(api.storage.save, { epoch: 0, stored: { connection: '{}' } });
+	await expect(outsider.client.mutation(api.extensions.publish, publish)).rejects.toThrow('no longer on the team');
+	await expect(member.client.mutation(api.extensions.publish, { ...publish, iv: bytes(12) })).rejects.toThrow(
+		'Invalid extension',
+	);
+	await member.client.mutation(api.extensions.publish, publish);
+	await expect(outsider.client.query(api.extensions.list)).resolves.toBeNull();
+	await expect(outsider.client.mutation(api.extensions.remove, remove)).rejects.toThrow('no longer on the team');
+	await expect(admin.client.query(api.extensions.list)).resolves.toEqual([{ ...extension, iv: null }]);
+	const next = { ...publish, revision: 'B'.repeat(16), previous: extension.revision };
+	await member.client.mutation(api.extensions.publish, next);
+	await expect(member.client.mutation(api.extensions.publish, publish)).rejects.toThrow('changed this extension');
+	await expect(member.client.mutation(api.extensions.remove, remove)).rejects.toThrow('changed this extension');
+	await member.client.mutation(api.extensions.remove, { ...remove, revision: next.revision });
+	await expect(admin.client.query(api.extensions.list)).resolves.toEqual([]);
+	await member.client.mutation(api.extensions.publish, publish);
+	await admin.client.mutation(api.teams.removeMember, { membershipId: memberId });
+	await expect(member.client.mutation(api.extensions.remove, remove)).rejects.toThrow('no longer on the team');
+	await admin.client.mutation(api.teams.remove, { teamId });
+	await expect(t.run((ctx) => ctx.db.query('extensions').collect())).resolves.toEqual([]);
+});
+
+test('changing encryption requires every extension at its current revision and resetting deletes them', async () => {
+	const { admin, member, memberId } = await setupTeam();
+	await admin.client.mutation(api.storage.save, { epoch: 0, stored: { connection: '{}' } });
+	const publish = { membershipId: memberId, epoch: 0, ...extension, previous: null };
+	await member.client.mutation(api.extensions.publish, publish);
+	const turnOn = { epoch: 0, receipts: [], secretCheck: bytes(32), storage: { iv: bytes(12), ciphertext: bytes(100) } };
+	const encrypted = { ...extension, iv: bytes(12), data: bytes(96) };
+	await expect(admin.client.mutation(api.teams.setEncryption, turnOn)).rejects.toThrow('extensions changed');
+	await expect(
+		admin.client.mutation(api.teams.setEncryption, {
+			...turnOn,
+			extensions: [{ ...encrypted, revision: 'B'.repeat(16) }],
+		}),
+	).rejects.toThrow('extensions changed');
+	await expect(admin.client.mutation(api.teams.setEncryption, { ...turnOn, extensions: [extension] })).rejects.toThrow(
+		'Invalid extension',
+	);
+	await admin.client.mutation(api.teams.setEncryption, { ...turnOn, extensions: [encrypted] });
+	await expect(member.client.query(api.extensions.list)).resolves.toEqual([encrypted]);
+	await expect(member.client.mutation(api.extensions.publish, publish)).rejects.toThrow('encryption changed');
+	await admin.client.mutation(api.teams.resetSecret, { epoch: 1, secretCheck: bytes(32, 9) });
+	await expect(member.client.query(api.extensions.list)).resolves.toEqual([]);
+});

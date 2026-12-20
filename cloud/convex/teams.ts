@@ -14,6 +14,7 @@ import {
 	query,
 	type QueryCtx,
 } from './_generated/server';
+import { deleteTeamExtensions, replaceTeamExtensions } from './extensions';
 import { deleteTeamRobotProjects, replaceTeamRobotProjects } from './robotProjects';
 import { deleteTeamRuns } from './runs';
 import { deleteTeamStorage, replaceConnection, vConnection } from './storage';
@@ -82,7 +83,7 @@ const secretCheckLength = 32;
 /**
  * Turn end-to-end encryption on or off, or replace the team secret, see the team-secret spec. The admin's Studio stages
  * every Cloud dashboard as one snapshot encoded for the new mode and sends their receipts, see `checkReceipts`, along
- * with every robot project and the storage connection encoded for it. `secretCheck` is set for a new secret, `null` to
+ * with every robot project, extension, and the storage connection encoded for it. `secretCheck` is set for a new secret, `null` to
  * turn it off. A new secret revokes every invite link, since they carry the old one.
  */
 export const setEncryption = mutation({
@@ -94,9 +95,12 @@ export const setEncryption = mutation({
 		robotProjects: v.optional(
 			v.array(v.object({ projectId: v.string(), revision: v.number(), iv: v.optional(v.bytes()), data: v.bytes() })),
 		),
+		extensions: v.optional(
+			v.array(v.object({ key: v.string(), revision: v.string(), iv: v.optional(v.bytes()), data: v.bytes() })),
+		),
 		storage: v.optional(vConnection),
 	},
-	handler: async (ctx, { epoch, secretCheck, receipts, robotProjects = [], storage }) => {
+	handler: async (ctx, { epoch, secretCheck, receipts, robotProjects = [], extensions = [], storage }) => {
 		const team = await getAdminTeam(ctx, epoch);
 		if (secretCheck !== null && secretCheck.byteLength !== secretCheckLength) {
 			throw new ConvexError('Invalid team secret.');
@@ -109,6 +113,7 @@ export const setEncryption = mutation({
 		await ctx.db.patch('teams', team._id, changes);
 		const updated = { ...team, ...changes };
 		await replaceTeamRobotProjects(ctx, updated, robotProjects);
+		await replaceTeamExtensions(ctx, updated, extensions);
 		await replaceConnection(ctx, updated, storage);
 		if (secretCheck !== null) {
 			await revokeInvites(ctx, team._id);
@@ -117,7 +122,7 @@ export const setEncryption = mutation({
 });
 
 /**
- * Replace the team secret when no admin's device has it. Nobody can read the team's Cloud dashboards, robot projects,
+ * Replace the team secret when no admin's device has it. Nobody can read the team's Cloud dashboards, robot projects, extensions,
  * and storage connection anymore, so they're deleted, but not its runs. Devices with copies of the dashboards upload them again.
  */
 export const resetSecret = mutation({
@@ -131,6 +136,7 @@ export const resetSecret = mutation({
 		// Copies devices upload again under the new secret stay
 		await deleteTeamDashboards(ctx, team._id, epoch + 1);
 		await deleteTeamRobotProjects(ctx, team._id);
+		await deleteTeamExtensions(ctx, team._id);
 		await deleteTeamStorage(ctx, team._id);
 		await revokeInvites(ctx, team._id);
 	},
@@ -175,6 +181,7 @@ export const remove = mutation({
 		await ctx.db.delete('memberships', membership._id);
 		await deleteTeamDashboards(ctx, teamId, Number.MAX_SAFE_INTEGER);
 		await deleteTeamRobotProjects(ctx, teamId);
+		await deleteTeamExtensions(ctx, teamId);
 		await deleteTeamStorage(ctx, teamId);
 		await deleteTeamRuns(ctx, teamId);
 		await deleteTeamConnections(ctx, teamId);

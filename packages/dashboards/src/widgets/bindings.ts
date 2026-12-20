@@ -449,26 +449,39 @@ export function resolveBindings<E extends EntryInfo>(
 	const counts = new Map<string, number>();
 	/** Roles each entry's bindings have, picked ones first */
 	const taken = new Map<string, Set<string>>();
+	const single = new Map<string, string>();
 	for (const { binding, picked } of resolved) {
 		counts.set(binding.name, (counts.get(binding.name) ?? 0) + 1);
 		const roles = taken.get(binding.name) ?? new Set();
 		taken.set(binding.name, roles);
 		if (picked) {
 			roles.add(picked.id);
+			if (picked.single && !single.has(picked.id)) {
+				single.set(picked.id, binding.id);
+			}
 		}
 	}
 
 	// Connections are added once every binding has its role, since what can be connected depends on it
 	const withRoles: Mutable<WidgetBinding<E>>[] = [];
 	for (const { binding, entry, source, others: otherSources, roles, picked } of resolved) {
+		const available =
+			single.size === 0 ? roles : roles.filter(({ id }) => !single.has(id) || single.get(id) === binding.id);
 		let role: RoleOption | undefined =
-			picked ?? (entry && roles.length > 0 ? type.inferRole?.(roles, withRoles, entry) : undefined);
+			picked && available.includes(picked)
+				? picked
+				: entry && available.length > 0
+					? type.inferRole?.(available, withRoles, entry)
+					: undefined;
 		const others = taken.get(binding.name)!;
-		if (role === undefined && roles.length > 0) {
-			role = roles.find((option) => !option.manualOnly && !others.has(option.id)) ?? roles[0]!;
+		if (role === undefined && available.length > 0) {
+			role = available.find((option) => !option.manualOnly && !others.has(option.id)) ?? available[0]!;
 		}
 		if (role !== undefined) {
 			others.add(role.id);
+			if (role.single) {
+				single.set(role.id, binding.id);
+			}
 		}
 		const withRole = {
 			id: binding.id,

@@ -4,6 +4,7 @@ import { AgentError } from './agent-error.ts';
 import type { Handlers } from './commands.ts';
 import {
 	agentOptionValue,
+	inputWidgetType,
 	applyBindingInput,
 	checkBinding,
 	checkConnections,
@@ -121,7 +122,7 @@ export function updatePaneEdit<E extends EntryInfo>(
 	if (widget === null) {
 		next = setPaneWidget(next, paneId, undefined);
 	} else if (widget !== undefined) {
-		const type = context.widgetType(widget.type)!;
+		const type = inputWidgetType(widget, context.widgetType);
 		if (pane.widget === undefined) {
 			next = setPaneWidget(next, paneId, createWidget(type, undefined, initialOptions(type, next)));
 		} else if (pane.widget.type !== type.id) {

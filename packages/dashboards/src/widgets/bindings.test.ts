@@ -278,3 +278,19 @@ test('switching to Value keeps the first compatible entry and rejects moving ano
 	).toThrow(WidgetEntryLimitError);
 	expect(names(changed, right)).toEqual(['/c']);
 });
+
+test('a single role honors a later pick and leaves excess entries unassigned', () => {
+	const type: WidgetDefinition = {
+		id: 'example/meter',
+		name: 'Meter',
+		accepts: ['number'],
+		roles: () => [{ id: 'reading', label: 'Reading', single: true }],
+	};
+	const resolved = resolveBindings(type, [a, { ...b, role: 'reading' }, c], (name) => ({
+		name,
+		type: 'double',
+		kind: 'number',
+		metadata: {},
+	}));
+	expect(resolved.map(({ role }) => role?.id)).toEqual([undefined, 'reading', undefined]);
+});

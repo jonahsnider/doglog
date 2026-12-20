@@ -1,0 +1,19 @@
+{
+	"name": "drive-widgets",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vite",
+		"build": "vite build && node package.js"
+	},
+	"dependencies": {
+		"@team581/doglog-studio-widget": "^1.0.0",
+		"react": "^19.0.0",
+		"react-dom": "^19.0.0",
+		"three": "^0.187.0"
+	},
+	"devDependencies": {
+		"fflate": "^0.8.2",
+		"vite": "^8.0.0"
+	}
+}

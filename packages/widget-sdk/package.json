@@ -1,0 +1,54 @@
+{
+	"name": "@team581/doglog-studio-widget",
+	"version": "0.0.0",
+	"description": "Build React widgets for DogLog Studio",
+	"homepage": "https://doglog.dev/studio/extensions",
+	"license": "MIT",
+	"author": {
+		"name": "Jonah Snider",
+		"email": "jonah@jonahsnider.com",
+		"url": "https://jonahsnider.com"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/jonahsnider/doglog.git",
+		"directory": "packages/widget-sdk"
+	},
+	"files": [
+		"dist"
+	],
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./package.json": "./package.json"
+	},
+	"publishConfig": {
+		"exports": {
+			".": "./dist/index.mjs",
+			"./package.json": "./package.json"
+		},
+		"access": "public"
+	},
+	"scripts": {
+		"build": "vp pack",
+		"check": "vp check",
+		"check:fix": "vp check --fix",
+		"prepublishOnly": "pnpm build",
+		"test": "vp test run"
+	},
+	"dependencies": {
+		"@tanstack/react-store": "0.11.4",
+		"@tanstack/store": "0.11.3"
+	},
+	"devDependencies": {
+		"@tsconfig/recommended": "1.0.14",
+		"@tsconfig/strictest": "2.0.9",
+		"@types/react": "19.3.4",
+		"@typescript/native-preview": "7.0.0-dev.20260707.2",
+		"react": "19.3.1",
+		"vite-plus": "catalog:"
+	},
+	"peerDependencies": {
+		"react": "^18.0.0 || ^19.0.0"
+	}
+}

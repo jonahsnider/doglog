@@ -1,6 +1,6 @@
 // Turns agents' layout and widget input into dashboard layouts, checking it the way the user's edits are limited
 import { AgentError } from './agent-error.ts';
-import type { LayoutInput, WidgetInput } from './schemas.ts';
+import { type LayoutInput, type WidgetInput, optionsSchema } from './schemas.ts';
 import type { PartEntry } from '../three/robot-parts.ts';
 import type { EntryInfo } from '../data/entry-kind.ts';
 import { createId } from '../lib/random-id.ts';
@@ -31,12 +31,14 @@ import { normalize } from '../panes/split-sizes.ts';
 
 export type EntryOf<E extends EntryInfo> = (name: string) => E | undefined;
 
+type AgentWidget<E extends EntryInfo> = WidgetDefinition<E> & { readonly roleIds?: readonly string[] };
+
 /**
  * The widget types and entries agents' layouts are checked against. Studio passes its widget types and the active
  * source's entries, Cloud passes the widget definitions and no entries, see `cloud/worker/agent`.
  */
 export type LayoutContext<E extends EntryInfo> = {
-	readonly widgetType: (id: string) => WidgetDefinition<E> | undefined;
+	readonly widgetType: (id: string) => AgentWidget<E> | undefined;
 	readonly entryOf: EntryOf<E>;
 };
 
@@ -60,7 +62,7 @@ function checkPanesFit(layout: PaneNode): void {
  * bound with any of the widget's roles, in case they're loaded later.
  */
 export function checkBinding<E extends EntryInfo>(
-	type: WidgetDefinition<E>,
+	type: AgentWidget<E>,
 	name: string,
 	role: string | undefined,
 	entryOf: EntryOf<E>,
@@ -83,7 +85,7 @@ export function checkBinding<E extends EntryInfo>(
 		return;
 	}
 	const roles: readonly string[] =
-		widgetInfos.find((info) => info.id === type.id)?.roles.map((option) => option.id) ?? [];
+		type.roleIds ?? widgetInfos.find((info) => info.id === type.id)?.roles.map((option) => option.id) ?? [];
 	if (!roles.includes(role)) {
 		throw new AgentError(
 			roles.length === 0
@@ -185,13 +187,30 @@ function optionPicks<E extends EntryInfo>(
 	return picks;
 }
 
+export function inputWidgetType<E extends EntryInfo>(
+	input: WidgetInput,
+	widgetType: LayoutContext<E>['widgetType'],
+): WidgetDefinition<E> {
+	const type = widgetType(input.type);
+	if (!type) {
+		throw new AgentError(`Widget \`${input.type}\` isn't available. Check that its extension is active.`);
+	}
+	if (input.type.includes('/') && input.options) {
+		const result = optionsSchema(type.options ?? []).safeParse(input.options);
+		if (!result.success) {
+			throw new AgentError(`Invalid options for ${type.name}. ${result.error.message}`);
+		}
+	}
+	return type;
+}
+
 export function showInputWidget<E extends EntryInfo>(
 	layout: PaneNode,
 	paneId: string,
 	input: WidgetInput,
 	{ widgetType, entryOf }: LayoutContext<E>,
 ): PaneNode {
-	const type = widgetType(input.type)!;
+	const type = inputWidgetType(input, widgetType);
 	const { bindings } = input;
 
 	const widget = createWidget(

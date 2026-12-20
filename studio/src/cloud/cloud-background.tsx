@@ -12,6 +12,7 @@ import { api } from '../../../cloud/convex/_generated/api.js';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
 import { cloudCompatibility } from '../../../cloud/convex/compatibility';
 import { startCloudPresence } from './cloud-presence';
+import { startCloudExtensionSync } from './cloud-extensions';
 import { startCloudRobotSync } from './cloud-robot-sync';
 import { startCloudSync } from './cloud-sync';
 import { cloudClient } from './deployment';
@@ -246,6 +247,7 @@ function CloudSync({ session, codec }: { session: CloudSession; codec: TeamCodec
 	useEffect(() => startCloudPresence(client, session, codec), [client, codec, session]);
 	// Every window keeps the robot projects in memory, one downloads their models, see `@/three/cloud-robots`
 	useEffect(() => startCloudRobotSync(client, session, codec), [client, codec, session]);
+	useEffect(() => startCloudExtensionSync(client, session, codec), [client, codec, session]);
 
 	return (
 		<>

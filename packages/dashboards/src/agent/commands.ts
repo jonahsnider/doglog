@@ -4,6 +4,7 @@
 import { builtInFunctions } from '@team581/log-formula';
 import * as z from 'zod';
 import { entryKinds } from '../data/entry-kind.ts';
+import { extensionCommands } from './extension-commands.ts';
 import { cloudCommands, downloadableFile, teamOutput } from './cloud-commands.ts';
 import {
 	type AgentPlatform,
@@ -252,6 +253,7 @@ const localCloudCommands = {
  * `docs/src/content/docs/reference/ai-agent-commands.md`.
  */
 export const commands = {
+	...extensionCommands,
 	window_list: command({
 		description:
 			"List open Studio windows: each one's ID, when it was last focused, the dashboard it shows, its source, and whether it's focused. Use a window's ID as the `window` input of other commands to target it, otherwise they act on the most recently focused window.",

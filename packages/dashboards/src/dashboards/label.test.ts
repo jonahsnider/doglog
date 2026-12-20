@@ -97,3 +97,8 @@ test('picks the widget type in the biggest pane, the first one on ties', () => {
 	expect(mainWidgetType(resizeSplit(layout, layout.id, [0.3, 0.7]))?.id).toBe('table');
 	expect(mainWidgetType(createPane())).toBeUndefined();
 });
+
+test('names an extension widget without entries even when its extension is unavailable', () => {
+	const widget = createWidget({ id: 'org.team581.rebuilt/shooter-speed' });
+	expect(suggestDashboardName(layoutOf(widget))).toBe('Shooter speed');
+});

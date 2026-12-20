@@ -21,32 +21,34 @@ function titledDashboardName(dashboard: DashboardContents): string | undefined {
 	return dashboard.name !== undefined || hasWidgets(dashboard.layout) ? dashboardName(dashboard) : undefined;
 }
 
+function usePageTitle() {
+	const matchRoute = useMatchRoute();
+	const dashboards = useDashboards();
+	const match = matchRoute({ to: '/dashboards/$dashboardId' });
+	if (match !== false) {
+		const dashboard = dashboards.find(({ id }) => id === match.dashboardId);
+		return dashboard && titledDashboardName(dashboard);
+	}
+	const pages = [
+		['/logs', 'Logs'],
+		['/tuning', 'Tuning'],
+		['/cloud', 'Cloud'],
+		['/settings/extensions', 'Extensions'],
+		['/settings', 'Settings'],
+	] as const;
+	return pages.find(([to]) => matchRoute({ to }) !== false)?.[1];
+}
+
 /**
  * Title the window after the page and source it shows, ex. `Auto tuning (match_q42 +1) | DogLog Studio`, so open tabs and
  * windows can be told apart wherever the system lists them
  */
 export function useWindowTitle(): void {
-	const matchRoute = useMatchRoute();
-	const dashboards = useDashboards();
+	const page = usePageTitle();
 	const source = useSource();
 	// Other visible sources are counted after the time base's name, ex. `match_q42 +1`
 	const extra = useSelector(sourcesStore, (sources) => visibleSources(sources).length - 1);
 
-	const dashboardMatch = matchRoute({ to: '/dashboards/$dashboardId' });
-	const dashboard =
-		dashboardMatch === false ? undefined : dashboards.find(({ id }) => id === dashboardMatch.dashboardId);
-	let page: string | undefined;
-	if (dashboard !== undefined) {
-		page = titledDashboardName(dashboard);
-	} else if (matchRoute({ to: '/logs' }) !== false) {
-		page = 'Logs';
-	} else if (matchRoute({ to: '/tuning' }) !== false) {
-		page = 'Tuning';
-	} else if (matchRoute({ to: '/cloud' }) !== false) {
-		page = 'Cloud';
-	} else if (matchRoute({ to: '/settings' }) !== false) {
-		page = 'Settings';
-	}
 	const name =
 		source === undefined
 			? undefined

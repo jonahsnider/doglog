@@ -12,7 +12,7 @@ import { type EntryDropData, entryDragType } from '@/entries/drag';
 import { lockDashboards } from '@/dashboards/dashboards';
 import { DropFeedback } from '@/panes/drop-feedback';
 import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
-import { getWidgetType, widgetTypes } from '@/widgets/registry';
+import { getWidgetType, useWidgetTypes } from '@/widgets/registry';
 import type { WidgetType } from '@/widgets/widget-type';
 import { WidgetEmpty } from '@/widgets/widget-empty';
 
@@ -73,6 +73,7 @@ const styles = stylex.create({
 		height: { default: spacingVars['--spacing-6'], [compact]: spacingVars['--spacing-4'] },
 	},
 	label: {
+		overflowWrap: 'anywhere',
 		display: 'flex',
 		flex: 1,
 		minWidth: 0,
@@ -95,6 +96,7 @@ export function AddWidgetPrompt({
 	onAdd: (type: WidgetType) => void;
 	focused: boolean;
 }) {
+	const widgetTypes = useWidgetTypes();
 	const swipe = usePaneSidebarSwipe();
 	const { ref } = useDroppable<EntryDropData>({
 		id: paneId,
@@ -129,7 +131,7 @@ export function AddWidgetPrompt({
 								<type.icon {...stylex.props(styles.icon)} />
 							</span>
 							<span {...stylex.props(styles.label)}>
-								<span>{type.name}</span>
+								<span title={type.description}>{type.name}</span>
 								{type.hotkey && <InlineShortcut hotkey={type.hotkey} />}
 							</span>
 						</ClickableCard>

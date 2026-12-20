@@ -1,3 +1,5 @@
+import { getExtensionWidgets } from '@/extensions/registration';
+import { addDashboardWidget } from '@/dashboards/add-widget';
 import { deviceTarget } from '@/data/device-names';
 import { isMobileLayout } from '@/lib/mobile-layout';
 import { getRobotProjects } from '@/three/robot-projects';
@@ -19,10 +21,10 @@ import { getSource } from '@/data/source-store';
 import { droppedEntryName, type EntryDragData } from '@/entries/drag';
 import { panes } from '@doglog/dashboards/panes/layout';
 import { getCursorTime } from '@/timeline/timeline';
-import { boundEntryCount, entryLimit, widgetBindings } from '@doglog/dashboards/widgets/bindings';
+import { createWidget, boundEntryCount, entryLimit, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { optionValues } from '@doglog/dashboards/widgets/options';
 import { getWidgetType } from '@/widgets/registry';
-import { acceptsDrop, widgetTitle } from '@doglog/dashboards/widgets/widget-definition';
+import { acceptsEntry, acceptsDrop, widgetTitle } from '@doglog/dashboards/widgets/widget-definition';
 
 /** Copies the value at the cursor, read when chosen since rows don't re-render as the cursor moves */
 function copyValue(entry: Entry): void {
@@ -112,10 +114,19 @@ export function entryMenuItems(
 	}
 	const supported = entry.kind !== 'unsupported';
 	const destinations = supported ? widgetDestinationItems(dashboardId, { name: entry.name, field: field?.name }) : [];
+	const extensions = add
+		? getExtensionWidgets().flatMap((type) => {
+				const match = acceptsEntry(type, entry) ? entry : field && acceptsEntry(type, field) ? field : undefined;
+				return match
+					? [{ label: type.name, onSelect: () => addDashboardWidget(dashboardId, createWidget(type, [match.name])) }]
+					: [];
+			})
+		: [];
 	const embeddedFormat = embeddedLogFormat(entry.type);
 	const { embeddedLog } = entry;
 	return [
 		{ label: 'Add to dashboard', disabled: !add, onSelect: () => add?.() },
+		...(extensions.length > 0 ? [{ label: 'Show in extension widget…', items: extensions }] : []),
 		...(destinations.length > 0 ? [{ label: 'Add to widget…', items: destinations }] : []),
 		{ label: 'Copy name', onSelect: () => void navigator.clipboard.writeText(entry.name) },
 		{ label: 'Copy value', disabled: !supported, onSelect: () => copyValue(entry) },

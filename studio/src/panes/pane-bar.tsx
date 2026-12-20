@@ -9,7 +9,7 @@ import { type PointerEvent, type Ref, useRef } from 'react';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
 import { placeBarHighlight } from '@/panes/pane-highlights';
 import type { Pane } from '@doglog/dashboards/panes/layout';
-import { getWidgetType } from '@/widgets/registry';
+import { findWidgetType, useWidgetTypes } from '@/widgets/registry';
 import './pane-bar.css';
 
 const styles = stylex.create({
@@ -90,6 +90,7 @@ export function PaneBar({
 	onAdd: (() => void) | undefined;
 	ref?: Ref<HTMLDivElement>;
 }) {
+	const widgetTypes = useWidgetTypes();
 	// Where the press that may become a scrub started, and whether it has
 	const press = useRef<{ x: number; scrubbing: boolean }>(undefined);
 	// A scrub ends with a click on the tab it started on, which mustn't select that tab
@@ -174,7 +175,7 @@ export function PaneBar({
 								onBlur={(event) => remeasure(event.currentTarget)}
 							>
 								{order.map((pane) => {
-									const type = pane.widget && getWidgetType(pane.widget.type);
+									const type = pane.widget && findWidgetType(widgetTypes, pane.widget.type);
 									const Icon = type?.icon ?? LayoutDashboardIcon;
 									return (
 										<Tab

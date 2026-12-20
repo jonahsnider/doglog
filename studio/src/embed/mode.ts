@@ -12,3 +12,5 @@ export const iosCloud =
 export const embedded = import.meta.env.DEV
 	? !STUDIO_NATIVE && typeof location !== 'undefined' && location.pathname.replace(/\/$/u, '') === '/embed'
 	: STUDIO_EMBED && !iosCloud;
+
+export const supportsExtensions = !STUDIO_SYSTEMCORE && !embedded && import.meta.env.VITE_DOGLOG_IOS_RENDERER !== '1';
