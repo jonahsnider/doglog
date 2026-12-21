@@ -107,6 +107,8 @@ export default defineConfig({
 			],
 			components: {
 				Head: './src/components/PwaHead.astro',
+				SiteTitle: './src/components/SiteTitle.astro',
+				SocialIcons: './src/components/SocialIcons.astro',
 			},
 		}),
 		markdoc(),

@@ -1,0 +1,43 @@
+---
+interface Props {
+	class: string;
+}
+---
+
+{Astro.locals.starlightRoute.id === '' && (
+	<nav class={Astro.props.class} aria-label="Documentation">
+		<a href="/studio/getting-started">Studio docs</a>
+		<a href="/getting-started/installation">Library docs</a>
+	</nav>
+)}
+
+<style>
+	nav {
+		align-items: center;
+		gap: var(--sl-nav-gap);
+	}
+
+	a {
+		padding-block: 0.5rem;
+		color: var(--sl-color-white);
+		font-size: var(--sl-text-sm);
+		font-weight: 500;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	a:hover {
+		color: var(--sl-color-text-accent);
+		text-decoration: underline;
+	}
+
+	:global(.site-title) + nav {
+		margin-inline-start: var(--sl-nav-gap);
+	}
+
+	@media (max-width: 30rem) {
+		:global(.site-title):has(+ nav) :global(span) {
+			display: none;
+		}
+	}
+</style>
