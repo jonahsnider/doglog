@@ -142,7 +142,7 @@ jobs:
       # Signing every release with the same identity lets SmartScreen reputation carry over between versions
       - name: Sign in to Azure
         if: runner.os == 'Windows'
-        uses: azure/login@v3.1.0
+        uses: azure/login@v3.1.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
