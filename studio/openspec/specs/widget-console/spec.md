@@ -29,6 +29,28 @@ The console SHALL highlight a message's row while it's hovered. Right-clicking a
 - **WHEN** the user right-clicks a message and picks Copy message
 - **THEN** the message's text, without its timestamp, is copied to the clipboard
 
+### Requirement: Links in messages
+
+The console SHALL underline HTTP and HTTPS URLs without credentials and open them in the browser when activated. Links SHALL preserve the message text, ANSI styling and filter highlights. Studio SHALL NOT follow links as it displays messages.
+
+#### Scenario: Web address in a message
+
+- **GIVEN** a message reads "See (https://example.org/status)."
+- **WHEN** the user activates the link
+- **THEN** the browser opens `https://example.org/status` without the surrounding punctuation
+
+#### Scenario: Reveal a local file
+
+- **GIVEN** a message contains a `file://` URL with an absolute local path for the current desktop platform
+- **WHEN** the user activates it in the desktop app
+- **THEN** Studio reveals the file in its folder without opening it
+
+#### Scenario: Unsupported links
+
+- **WHEN** the console displays a message
+- **THEN** network file paths and other URL schemes remain plain text
+- **AND** all file URLs remain plain text outside the desktop app
+
 ### Requirement: DogLog-friendly default
 
 A new console widget SHALL bind WPILib's `console` and `messages` entries by default.

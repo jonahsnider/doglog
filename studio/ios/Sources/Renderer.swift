@@ -370,7 +370,13 @@ final class Renderer: NSObject, WKNavigationDelegate {
   }
 
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-    action.request.url?.absoluteString == "studio://localhost/embed/index.html"
+    if action.navigationType == .linkActivated, action.sourceFrame.isMainFrame, action.targetFrame == nil,
+      let url = action.request.url, let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http"
+    {
+      await UIApplication.shared.open(url)
+      return .cancel
+    }
+    return action.request.url?.absoluteString == "studio://localhost/embed/index.html"
       && action.targetFrame?.isMainFrame == true ? .allow : .cancel
   }
 }
