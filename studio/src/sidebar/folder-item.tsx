@@ -151,8 +151,6 @@ export function FolderItem({
 	const exitTransition = useMotionTransition({ duration: duration.exit, ease: easing.exit });
 	const afterEntry = { type: false as const, delay: transition.duration ?? 0 };
 	const rowExit = useRowExit(row.id, rowIndex, present, isDragSource, exitTransition);
-	// A caret like a browser's tab groups, which says whether it's expanded
-	const Icon = collapsed ? ChevronRightIcon : ChevronDownIcon;
 	const menuItems = folderMenu({ router, row, dashboards, moveTo, rename: () => setRenaming(true) });
 	const stopRenaming = () => {
 		setRenaming(false);
@@ -185,7 +183,7 @@ export function FolderItem({
 						<RenameInput
 							label="Folder name"
 							initialName={row.folder.name}
-							icon={Icon}
+							icon={collapsed ? ChevronRightIcon : ChevronDownIcon}
 							onSave={(name) => {
 								// An embed's host can keep dashboards from changing
 								if (canEditDashboards()) {
@@ -209,7 +207,9 @@ export function FolderItem({
 								onClick={() => setFolderCollapsed(row.id, !collapsed)}
 								tooltip={row.folder.name}
 							>
-								<Icon style={row.folder.color === undefined ? undefined : { color: seriesColor(row.folder.color) }} />
+								<ChevronRightIcon
+									style={row.folder.color === undefined ? undefined : { color: seriesColor(row.folder.color) }}
+								/>
 								<span>{row.folder.name}</span>
 							</SidebarMenuButton>
 							<DashboardOptions items={menuItems} hidden={false} label="Folder options" />

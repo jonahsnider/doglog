@@ -20,6 +20,15 @@
 	}
 }
 
+[data-folder-toggle] {
+	& > svg {
+		transition: transform calc(var(--duration-fast) * var(--motion-scale)) var(--ease-standard);
+	}
+	&[aria-expanded='true'] > svg {
+		transform: rotate(90deg);
+	}
+}
+
 [data-cloud-icon] {
 	display: grid;
 	color: var(--color-icon-secondary);
