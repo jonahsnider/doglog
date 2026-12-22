@@ -138,7 +138,7 @@
 		"@bubblewrap/cli": "1.28.1",
 		"@cloudflare/workers-types": "5.20261217.1",
 		"@codspeed/vitest-plugin": "6.1.1",
-		"@fission-ai/openspec": "2.4.1",
+		"@fission-ai/openspec": "2.4.2",
 		"@fontsource-variable/ibm-plex-sans": "5.3.1",
 		"@interfere/landmines": "0.4.0",
 		"@msgpack/msgpack": "3.1.3",
