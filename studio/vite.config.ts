@@ -140,7 +140,6 @@ function minifyHtmlPlugin(): Plugin {
 		apply: 'build',
 		writeBundle: {
 			order: 'post',
-			sequential: true,
 			async handler({ dir = '' }) {
 				const page = path.join(dir, 'index.html');
 				const html = await minify(await readFile(page, 'utf8'), {

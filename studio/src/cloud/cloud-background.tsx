@@ -164,7 +164,8 @@ function TeamAccess({ team, session, minimum }: { team: Team; session: CloudSess
 				return;
 			}
 			if (access.discardSecret) {
-				return discardTeamSecret(stored);
+				await discardTeamSecret(stored);
+				return;
 			}
 			// Without the secret, the device doesn't show the storage, see the team-secret spec
 			if (access.codec === 'needs-secret') {
