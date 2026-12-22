@@ -15,11 +15,7 @@ catalog:
   three-mesh-bvh: 0.10.1
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vite-plus: 1.11.1
-peerDependencyRules:
-  allowAny:
-    - vite
-  allowedVersions:
-    vite: '*'
+  vitest: 5.1.2
 allowBuilds:
   # Their postinstall scripts only print a suggestion to run `astryx init`
   '@astryxdesign/cli': false
@@ -89,6 +85,8 @@ overrides:
   '@sentry/bundler-plugins>sentry': 4.9.0
   # Both copies augment BufferGeometry.boundsTree, so Studio and Drei must use the same version.
   '@react-three/drei>three-mesh-bvh': 'catalog:'
+  vite@*: 'catalog:'
+  vitest@*: 'catalog:'
 patchedDependencies:
   '@astryxdesign/core@0.7.24': patches/@astryxdesign__core@0.7.24.patch
   '@convex-dev/auth@2.1.0': patches/@convex-dev__auth@2.1.0.patch

@@ -51,7 +51,7 @@
 		"@tsconfig/recommended": "1.0.14",
 		"@tsconfig/strictest": "2.0.9",
 		"@types/node": "26.6.12",
-		"@typescript/native-preview": "7.0.0-dev.20260707.2",
+		"typescript": "7.1.2",
 		"vite-plus": "catalog:"
 	},
 	"tsdocMetadata": "./dist/tsdoc-metadata.json"
