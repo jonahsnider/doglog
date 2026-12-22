@@ -1,0 +1,60 @@
+---
+title: Watch live robot data with DogLog Relay
+description: Share a linked robot's live data with teammates over the internet, manage access, and troubleshoot a remote connection.
+sidebar:
+  label: DogLog Relay
+---
+
+Use Relay to follow a practice session from home. One teammate needs a computer with both internet access and a direct connection to the robot. You can also watch from a second device on your own account.
+
+**Before using Relay at a competition**, check the current game manual and event rules for restrictions on internet access, wireless networks, and communication with the robot. Your team is responsible for following those rules. Studio doesn't automatically block Relay at competitions.
+
+## Set up the computer at the robot
+
+{% steps %}
+1. Open Studio on desktop or the web. Sign in to **Cloud** and [create or join a team](/studio/sharing#share-through-doglog-cloud). Everyone watching must be a member of that team. Guests can't use Relay. If your team uses end-to-end encryption, each device needs the current team secret.
+1. [Connect directly to the robot](/studio/live#connect-to-networktables). Check that live entries appear under **Sources**. A dashboard connection alone can't share live data.
+1. Open **Cloud → Linked robots**. If the robot isn't listed, choose **Link robot**, name it, and review the confirmation. Linking also lets anyone on the robot network edit your team's shared dashboards.
+1. Leave Studio open and the computer awake. Relay is on by default for existing and new links. Any team member can start watching without asking for approval. Studio sends live data for Relay only while someone is watching.
+{% /steps %}
+
+## Watch remotely
+
+{% steps %}
+1. Sign in to the same Cloud team on desktop, the web, or iOS.
+1. Open the **Sources** menu and choose **Connect remotely**, then select a robot. If you see **No data source**, click it to open the menu. On iOS, open **Connect** instead.
+
+   ![Connect remotely lists Competition Robot as available, Practice Robot as offline, and Development Robot as disabled](../../../assets/studio/relay-connect.png){% .screenshot-2x %}
+
+   If the robot is offline, leave the session open. Studio connects when a teammate starts sharing.
+1. Look for **Connected (Relay)** under the robot's name. Select the teammate's name in the sidebar to check the connection type, download speed, and estimated delay.
+
+   ![Competition Robot connected via Sam with a direct connection and about 1 ms of delay](../../../assets/studio/relay-connection.png){% .screenshot-2x %}
+
+1. Open a dashboard or browse the robot's entries. You get the latest values and updates from then on. You can scrub your own timeline and open local logs alongside the live session.
+1. Choose **Disconnect** to stop watching and cancel retries. [Export the session](/studio/live#save-the-test-run) before clearing it or switching robots. Your recording contains only the data your device received, including any gaps.
+{% /steps %}
+
+Relay is read-only. You can't tune or control the robot. Camera feeds and separate Driver Station diagnostics aren't included.
+
+## Pause sharing on this device
+
+While someone is watching, open **Relay** in the sharing computer's sidebar to see who's watching and check your upload speed. Choose **Pause sharing** and pick a duration or **Indefinitely**.
+
+![Two viewers connected through Relay with options to pause for one hour, until tomorrow morning, or indefinitely](../../../assets/studio/relay-pause.png){% .screenshot-2x %}
+
+To pause before anyone connects, open **Settings → Relay**. The pause applies to all robots on this device, even after a restart. Other devices can still share. Choose **Resume sharing** to end a pause early.
+
+## Manage team access
+
+Open **Cloud → Linked robots** to see who's watching. To stop sharing a robot across the team, open its menu and choose **Disable Relay for team**. Any member can change this setting. Viewers keep recordings they already received.
+
+Share only with teammates you trust. A direct connection can reveal each device's public IP address to the other teammate. If a direct connection fails, Studio automatically tries a relay server. Live data stays encrypted end to end on both routes. Cloud doesn't store live data or viewing histories.
+
+## Troubleshoot a connection
+
+- **Connect remotely is missing.** Update Studio or try another browser that supports WebRTC data channels. Studio running on the robot can't use Relay.
+- **The robot is missing or disabled.** Check that both devices are online and signed in to the same team. Check the link under **Cloud → Linked robots**. If your team wants to share, choose **Enable Relay for team** from the robot's menu.
+- **Studio is waiting for a teammate.** Check that the sharing computer still has internet access and receives live data directly from the robot. Choose **Resume sharing** if paused. An iPhone, simulator, or another remote session can't provide the stream.
+- **Graphs lag or skip updates.** Check the connection details in the sidebar. Each viewer uses upload bandwidth on the sharing computer. Turn on **Reduce live bandwidth** and add important entries to your dashboard. Either device can limit updates, and viewers can't override the sharing computer's limit.
+- **The connection drops.** Leave the session open while Studio retries. It can switch to another teammate sharing the same robot. If both direct and relayed connections fail, check whether your network permits WebRTC traffic.
