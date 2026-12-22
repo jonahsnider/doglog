@@ -7,6 +7,7 @@ iCloud
 LEDs?
 Onshape
 rio
+roboRIO(?:'s)?
 Systemcore
 [Tt]eleop
 vendordeps?

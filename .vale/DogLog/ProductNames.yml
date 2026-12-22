@@ -1,0 +1,12 @@
+extends: substitution
+message: "Use '%s' instead of '%s'."
+level: error
+ignorecase: true
+# The accepted bus name "rio" would hide matches like "robo-rio".
+vocab: false
+action:
+  name: replace
+swap:
+  'system(?:[ \t]+|-)?core': Systemcore
+  'robo(?:[ \t]+|-)?rio': roboRIO
+  'wpi(?:[ \t]+|-)?lib': WPILib
