@@ -1,13 +1,13 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Code } from '@astryxdesign/core/Code';
 import { Field } from '@astryxdesign/core/Field';
-import { HStack } from '@astryxdesign/core/Layout';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
 import { SelectableCard } from '@astryxdesign/core/SelectableCard';
 import { SelectableCardGroup } from '@astryxdesign/core/SelectableCardGroup';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
-import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useSelector } from '@tanstack/react-store';
 import type { ReactNode } from 'react';
@@ -53,26 +53,8 @@ const styles = stylex.create({
 	},
 	presetCards: {
 		display: 'grid',
-		// Four to a row at the settings page's full width, so the presets take two rows
 		gridTemplateColumns: 'repeat(auto-fill, minmax(7.5rem, 1fr))',
 		gap: spacingVars['--spacing-2'],
-	},
-	card: {
-		display: 'flex',
-		flexDirection: 'column',
-		gap: spacingVars['--spacing-2'],
-		color: {
-			default: colorVars['--color-text-secondary'],
-			':has(:checked)': colorVars['--color-text-primary'],
-		},
-		fontSize: typeScaleVars['--text-label-size'],
-		textAlign: 'center',
-	},
-	swatches: {
-		display: 'flex',
-		justifyContent: 'center',
-		gap: spacingVars['--spacing-1'],
-		paddingBlock: spacingVars['--spacing-2'],
 	},
 });
 
@@ -102,13 +84,17 @@ export function AppearanceSettings() {
 				controlXstyle={styles.themeCards}
 			>
 				{themes.map((value) => (
-					<SelectableCard key={value} value={value} label={themeLabels[value]} padding={2} xstyle={styles.card}>
-						<ThemeModePreview
-							theme={value}
-							light={themePreviewColors(themePreset, inputs, false, highContrast)}
-							dark={themePreviewColors(themePreset, inputs, true, highContrast)}
-						/>
-						{themeLabels[value]}
+					<SelectableCard key={value} value={value} label={themeLabels[value]}>
+						<VStack gap={2}>
+							<ThemeModePreview
+								theme={value}
+								light={themePreviewColors(themePreset, inputs, false, highContrast)}
+								dark={themePreviewColors(themePreset, inputs, true, highContrast)}
+							/>
+							<Text type="label" justify="center">
+								{themeLabels[value]}
+							</Text>
+						</VStack>
 					</SelectableCard>
 				))}
 			</SelectableCardGroup>
@@ -122,18 +108,16 @@ export function AppearanceSettings() {
 				controlXstyle={styles.presetCards}
 			>
 				{themePresets.map((value) => (
-					<SelectableCard
-						key={value}
-						value={value}
-						label={themePresetLabels[value](teamNumber)}
-						padding={2}
-						xstyle={styles.card}
-					>
-						<span {...stylex.props(styles.swatches)}>
-							<ThemeSwatch colors={themePreviewColors(value, inputs, false, highContrast)} />
-							<ThemeSwatch colors={themePreviewColors(value, inputs, true, highContrast)} />
-						</span>
-						{themePresetLabels[value](teamNumber)}
+					<SelectableCard key={value} value={value} label={themePresetLabels[value](teamNumber)}>
+						<VStack gap={2}>
+							<HStack gap={1} hAlign="center">
+								<ThemeSwatch colors={themePreviewColors(value, inputs, false, highContrast)} />
+								<ThemeSwatch colors={themePreviewColors(value, inputs, true, highContrast)} />
+							</HStack>
+							<Text type="label" justify="center">
+								{themePresetLabels[value](teamNumber)}
+							</Text>
+						</VStack>
 					</SelectableCard>
 				))}
 			</SelectableCardGroup>
