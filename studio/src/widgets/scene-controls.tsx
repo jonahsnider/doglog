@@ -48,7 +48,6 @@ const styles = stylex.create({
 	list: {
 		display: 'grid',
 		gridTemplateColumns: 'auto minmax(0, 1fr)',
-		alignItems: 'baseline',
 		columnGap: spacingVars['--spacing-2'],
 		rowGap: spacingVars['--spacing-0-5'],
 	},
@@ -56,6 +55,7 @@ const styles = stylex.create({
 		gridColumn: 'span 2',
 		display: 'grid',
 		gridTemplateColumns: 'subgrid',
+		alignItems: 'baseline',
 	},
 	action: {
 		fontWeight: fontWeightVars['--font-weight-medium'],
