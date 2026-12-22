@@ -76,7 +76,7 @@ export function updateSimulatorSettings(
 const fallbackTimings: MatchTimings = { auto: 15, delay: 3, teleop: 135 };
 
 /** The season's practice timings, used for each one the user hasn't changed */
-export const seasonTimings: MatchTimings = currentSeason.match ?? fallbackTimings;
+const seasonTimings: MatchTimings = currentSeason.match ?? fallbackTimings;
 
 export function practiceTimings({ practice }: SimulatorSettings): MatchTimings {
 	return {

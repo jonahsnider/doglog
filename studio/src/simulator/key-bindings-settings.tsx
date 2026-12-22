@@ -12,6 +12,7 @@ import * as stylex from '@stylexjs/stylex';
 import { getHotkeyManager } from '@tanstack/react-hotkeys';
 import XIcon from 'lucide-react/icons/x';
 import { useEffect, useState } from 'react';
+import { SettingsHeading } from '@/components/settings-group';
 import { Kbd } from '@/components/shortcut';
 import { toastManager } from '@/components/toast';
 import { reservedKeys } from '@/simulator/inputs';
@@ -202,9 +203,7 @@ export function KeyBindings({
 		<VStack gap={2}>
 			<HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
 				<HStack gap={2} vAlign="center">
-					<Text type="label" weight="semibold">
-						Key bindings
-					</Text>
+					<SettingsHeading>Key bindings</SettingsHeading>
 					{ports.length > 1 ? (
 						<Selector
 							label="Keyboard"

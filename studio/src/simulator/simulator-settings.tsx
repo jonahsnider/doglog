@@ -7,14 +7,11 @@ import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { ListItem } from '@astryxdesign/core/List';
 import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { Text } from '@astryxdesign/core/Text';
-import { spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
-import * as stylex from '@stylexjs/stylex';
 import Gamepad2Icon from 'lucide-react/icons/gamepad-2';
 import KeyboardIcon from 'lucide-react/icons/keyboard';
 import { useState, useSyncExternalStore } from 'react';
 import { AppActionMenu, MenuEntries, type MenuEntry } from '@/components/app-context-menu';
-import { SettingsGroup } from '@/components/settings-group';
+import { SettingsGroup, SettingsHeading } from '@/components/settings-group';
 import { watchUsbGamepads } from '@/simulator/usb-gamepads';
 import { gamepads } from '@/simulator/controllers';
 import { KeyBindings } from '@/simulator/key-bindings-settings';
@@ -24,19 +21,10 @@ import {
 	freePort,
 	newKeyboard,
 	practiceTimings,
-	seasonTimings,
 	type SimulatorSettings,
 	updateSimulatorSettings,
 	useSimulatorSettings,
 } from '@/simulator/settings';
-import { currentSeason } from '@/widgets/field/seasons';
-
-const styles = stylex.create({
-	// Match the field label and gap so validation messages grow below the controls.
-	reset: {
-		marginTop: `calc(${typeScaleVars['--text-label-size']} * ${typeScaleVars['--text-label-leading']} + ${spacingVars['--spacing-1']})`,
-	},
-});
 
 function setControllers(controllers: AssignedController[]): void {
 	updateSimulatorSettings({ controllers });
@@ -78,23 +66,21 @@ function PracticeTimings({ settings }: { settings: SimulatorSettings }) {
 		/>
 	);
 	return (
-		<VStack gap={1.5}>
-			<HStack gap={2} vAlign="start" wrap="wrap">
-				{field('auto', 'Auto')}
-				{field('delay', 'Delay')}
-				{field('teleop', 'Teleop')}
+		<VStack gap={2}>
+			<HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+				<SettingsHeading>Practice match timing</SettingsHeading>
 				<Button
-					xstyle={styles.reset}
+					size="sm"
 					label="Reset"
 					isDisabled={!edited}
 					onClick={() => updateSimulatorSettings({ practice: { auto: null, delay: null, teleop: null } })}
 				/>
 			</HStack>
-			<Text type="supporting" color="secondary">
-				{currentSeason.match === undefined
-					? `Practice match timing, ${seasonTimings.auto} s auto, a ${seasonTimings.delay} s delay, and ${seasonTimings.teleop} s teleop by default.`
-					: `Practice match timing, ${currentSeason.year}'s by default.`}
-			</Text>
+			<HStack gap={2} vAlign="start" wrap="wrap">
+				{field('auto', 'Auto')}
+				{field('delay', 'Delay')}
+				{field('teleop', 'Teleop')}
+			</HStack>
 		</VStack>
 	);
 }
@@ -261,7 +247,7 @@ export function SimulatorSettingsFields() {
 		<>
 			<SimulatorConnection />
 			<PracticeTimings settings={settings} />
-			<SettingsGroup title="Controllers">
+			<SettingsGroup title="Controllers" heading>
 				{controllers.map((controller) => (
 					<ControllerRow
 						key={controller.port}

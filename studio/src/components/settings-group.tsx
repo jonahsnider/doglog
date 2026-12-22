@@ -11,13 +11,23 @@ const styles = stylex.create({
 	scroll: (maxHeight: string) => ({ maxHeight }),
 });
 
+export function SettingsHeading({ id, children }: { id?: string; children: string }) {
+	return (
+		<Text as="h3" id={id} type="label" weight="semibold">
+			{children}
+		</Text>
+	);
+}
+
 /** A card of related rows, each a `ListItem` with its action at the end. With `maxHeight`, the card scrolls past it. */
 export function SettingsGroup({
 	title,
+	heading = false,
 	maxHeight,
 	children,
 }: {
 	title?: string;
+	heading?: boolean;
 	maxHeight?: string;
 	children: ReactNode;
 }) {
@@ -29,11 +39,14 @@ export function SettingsGroup({
 	);
 	return (
 		<VStack gap={1.5}>
-			{title !== undefined && (
-				<Text id={titleId} type="supporting" weight="semibold" color="secondary">
-					{title}
-				</Text>
-			)}
+			{title !== undefined &&
+				(heading ? (
+					<SettingsHeading id={titleId}>{title}</SettingsHeading>
+				) : (
+					<Text id={titleId} type="supporting" weight="semibold" color="secondary">
+						{title}
+					</Text>
+				))}
 			{/* The rows carry the inset, so the card has none */}
 			<Card variant="muted" width="100%" padding={0}>
 				{maxHeight === undefined ? (
