@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/jonahsnider/doglog/compare/doglog-studio-embed-v1.1.0...doglog-studio-embed-v1.2.0) (2026-12-22)
+
+
+### Features
+
+* **studio:** open and sync REV logs ([67cb0c2](https://github.com/jonahsnider/doglog/commit/67cb0c25062e75c975ab2d7081bfe43fdca8ccbc))
+* **studio:** support frameless single-pane embeds ([bbaf603](https://github.com/jonahsnider/doglog/commit/bbaf6039c6c2e7fbd0061bc177a9dbfc282872d1))
+
 ## [1.1.0](https://github.com/jonahsnider/doglog/compare/doglog-studio-embed-v1.0.0...doglog-studio-embed-v1.1.0) (2026-12-08)
 
 
