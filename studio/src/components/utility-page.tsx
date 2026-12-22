@@ -2,15 +2,21 @@ import { BreadcrumbItem, Breadcrumbs } from '@astryxdesign/core/Breadcrumbs';
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
 import { HStack, Layout, LayoutContent, LayoutHeader, StackItem, VStack } from '@astryxdesign/core/Layout';
 import { Heading, Text } from '@astryxdesign/core/Text';
-import { spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { spacingVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { Link as RouterLink } from '@tanstack/react-router';
 import type { ComponentProps, ReactNode } from 'react';
 import { dragRegion } from '@/desktop/title-bar';
 
 const styles = stylex.create({
+	breadcrumbs: {
+		// Let the link's hit area extend into the header padding.
+		marginBlock: `calc(-1 * ${spacingVars['--spacing-1']})`,
+	},
 	breadcrumb: {
+		fontFamily: typographyVars['--font-family-heading'],
 		fontSize: typeScaleVars['--text-heading-1-size'],
+		fontWeight: typeScaleVars['--text-heading-1-weight'],
 		lineHeight: typeScaleVars['--text-heading-1-leading'],
 	},
 	section: {
@@ -50,7 +56,7 @@ export function UtilityPage({
 						<StackItem size="fill">
 							{parent ? (
 								<>
-									<Breadcrumbs>
+									<Breadcrumbs xstyle={styles.breadcrumbs}>
 										<BreadcrumbItem as={ParentLink} href={parent.href} xstyle={styles.breadcrumb}>
 											{parent.title}
 										</BreadcrumbItem>
