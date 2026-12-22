@@ -291,10 +291,6 @@ gradle-app.setting
 # Infer
 infer-out/
 
-# Amp generated portal state
-.amp/portals/
-*.amp-write-meta
-
 # Cloudflare Wrangler
 .wrangler
 
