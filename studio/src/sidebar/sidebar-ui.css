@@ -559,3 +559,46 @@
 		margin-block-end: calc(-1 * (var(--size-element-sm) + var(--spacing-1)));
 	}
 }
+
+/* A clipped dashboard name appears over the preceding row. Let the pointer reach that row. */
+[data-sidebar='sidebar']:not([data-collapsible='icon']) [role='tooltip']:has([data-dashboard-tooltip]) {
+	pointer-events: none;
+}
+
+.dashboard-preview {
+	animation-duration: calc(var(--duration-fast-max) * var(--motion-scale));
+}
+
+/* Fade during the hover card's 200ms grace period. Moving onto the card cancels the exit. */
+[data-sidebar='sidebar']:not(:has([data-preview-trigger='true']:hover))
+	.dashboard-preview-hover:not(:hover, :focus-within) {
+	/* The entrance can still be animating opacity when the pointer leaves. */
+	filter: opacity(calc(1 - var(--motion-scale)));
+	transition: filter calc(var(--duration-fast-min) * var(--motion-scale)) var(--ease-exit) 60ms;
+}
+
+.dashboard-preview[data-preview-switch] {
+	animation: preview-move calc(var(--duration-fast-min) * var(--motion-scale)) var(--ease-move);
+}
+
+@keyframes preview-move {
+	from {
+		translate: var(--preview-offset);
+	}
+}
+
+[data-previous-layout] {
+	background-color: var(--color-background-popover);
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	opacity: 0;
+	z-index: 1;
+	animation: preview-fade calc(var(--duration-fast-min) * var(--motion-scale)) var(--ease-standard);
+}
+
+@keyframes preview-fade {
+	from {
+		opacity: 1;
+	}
+}

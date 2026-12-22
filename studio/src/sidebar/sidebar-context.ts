@@ -1,4 +1,4 @@
-import { createContext, use } from 'react';
+import { createContext, type Dispatch, type SetStateAction, use } from 'react';
 
 export type SidebarContextProps = {
 	/** Whether it only shows icons, the rail. Peeking shows the full sidebar. */
@@ -8,6 +8,8 @@ export type SidebarContextProps = {
 	/** Whether it's the phone layout's drawer */
 	isMobile: boolean;
 	toggleSidebar: () => void;
+	hoveredDashboard?: string;
+	setHoveredDashboard?: Dispatch<SetStateAction<string | undefined>>;
 };
 
 export const SidebarContext = createContext<SidebarContextProps>({

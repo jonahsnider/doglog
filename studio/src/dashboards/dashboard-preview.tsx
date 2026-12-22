@@ -9,6 +9,7 @@ import { findWidgetType, useWidgetTypes } from '@/widgets/registry';
 
 const styles = stylex.create({
 	preview: {
+		position: 'relative',
 		display: 'flex',
 		width: '12rem',
 		aspectRatio: '16 / 9',
@@ -49,11 +50,13 @@ export function DashboardPreview({
 	href,
 	name,
 	layout,
+	previousLayout,
 	onOpen,
 }: {
 	href: string;
 	name: string;
 	layout: PaneNode;
+	previousLayout?: PaneNode;
 	onOpen: () => void;
 }) {
 	return (
@@ -63,6 +66,11 @@ export function DashboardPreview({
 			onClick={onOpen}
 			{...focusOutlineProps.focusVisible(styles.preview)}
 		>
+			{previousLayout && (
+				<div data-previous-layout="" aria-hidden="true">
+					<PreviewNode node={previousLayout} />
+				</div>
+			)}
 			<PreviewNode node={layout} />
 		</RouterLink>
 	);

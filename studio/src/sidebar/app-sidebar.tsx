@@ -30,6 +30,7 @@ export function AppSidebar({ mobile, hasEntryBrowser }: { mobile: boolean; hasEn
 function DesktopAppSidebar() {
 	const collapsed = useSelector(sidebarCollapsedStore);
 	const peeking = useSelector(sidebarPeekingStore);
+	const [hoveredDashboard, setHoveredDashboard] = useState<string>();
 	// Toggling with the keyboard skips the animation, clicking and peeking keep it
 	const [animated, setAnimated] = useState(true);
 	const showTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -170,6 +171,8 @@ function DesktopAppSidebar() {
 		collapsed: iconLayout,
 		open: !collapsed,
 		isMobile: false,
+		hoveredDashboard,
+		setHoveredDashboard,
 		toggleSidebar: () => toggle(!reduceMotion),
 	};
 
@@ -196,7 +199,10 @@ function DesktopAppSidebar() {
 							showTimer.current = setTimeout(peek, peekDelay);
 						}
 					}}
-					onPointerLeave={cancelPeek}
+					onPointerLeave={() => {
+						cancelPeek();
+						setHoveredDashboard(undefined);
+					}}
 					onPointerDownCapture={(event) => {
 						touchPress.current = event.pointerType !== 'mouse';
 					}}

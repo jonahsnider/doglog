@@ -177,6 +177,7 @@ type SidebarMenuButtonProps = Omit<HTMLAttributes<HTMLElement>, 'ref' | 'classNa
 		tooltip?: ReactNode;
 		/** Also shows the tooltip above the row in the expanded sidebar, ex. while the label is clipped */
 		isTooltipEnabled?: boolean;
+		tooltipHover?: Pick<ComponentProps<typeof Tooltip>, 'delay' | 'onOpenChange' | 'isOpen'>;
 		/** Extra triggers, ex. for menus that also open from the button */
 		'aria-haspopup'?: HTMLAttributes<HTMLElement>['aria-haspopup'];
 	};
@@ -192,6 +193,7 @@ export function SidebarMenuButton({
 	size = 'md',
 	tooltip,
 	isTooltipEnabled = false,
+	tooltipHover,
 	xstyle,
 	children,
 	...props
@@ -271,6 +273,7 @@ export function SidebarMenuButton({
 			isEnabled={!isMobile}
 			// Close an already open rail tooltip once peeking reveals the full label.
 			isOpen={collapsed || isTooltipEnabled ? undefined : false}
+			{...tooltipHover}
 		>
 			{element}
 		</Tooltip>

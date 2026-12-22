@@ -4,7 +4,8 @@ import { type RegisteredRouter, useLocation, useRouter } from '@tanstack/react-r
 import LayoutDashboardIcon from 'lucide-react/icons/layout-dashboard';
 import { m, useIsPresent } from 'motion/react';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useSidebar } from '@/sidebar/sidebar-context';
 import { useHoverCard } from '@astryxdesign/core/HoverCard';
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -22,7 +23,13 @@ import { dropLanding } from '@/sidebar/drag';
 import { useDashboardDrag } from '@/sidebar/dashboard-drag';
 import { dashboardName, mainWidgetType, suggestDashboardName } from '@doglog/dashboards/dashboards/label';
 import { widgetIcons } from '@/widgets/icons';
-import { type Dashboard, lockDashboards, renameDashboard, type SidebarRow } from '@/dashboards/dashboards';
+import {
+	type Dashboard,
+	getDashboard,
+	lockDashboards,
+	renameDashboard,
+	type SidebarRow,
+} from '@/dashboards/dashboards';
 import { closeDashboards } from '@/dashboards/close-dashboards';
 import type { DashboardSelection } from '@/sidebar/selection';
 import { DashboardPresence } from '@/sharing/presence-avatars';
@@ -123,6 +130,24 @@ function isEmpty(dashboard: Dashboard): boolean {
 	return dashboard.layout.kind === 'pane' && dashboard.layout.widget === undefined;
 }
 
+/** Start at the previous card's current position, even mid-move or after a viewport flip. */
+function movePreview(trigger: HTMLElement, cardId: string, previousId: string) {
+	const card = trigger.ownerDocument.querySelector<HTMLElement>(`#${CSS.escape(cardId)}`);
+	const previous = trigger.closest('[data-sidebar="sidebar"]')?.querySelector('.dashboard-preview-hover:popover-open');
+	if (!card || !previous) {
+		return undefined;
+	}
+
+	// Measure at rest, before the entrance animation shifts and scales the card.
+	card.style.animation = 'none';
+	const from = previous.getBoundingClientRect();
+	const to = card.getBoundingClientRect();
+	card.style.setProperty('--preview-offset', `${from.x - to.x}px ${from.y - to.y}px`);
+	card.dataset['previewSwitch'] = '';
+	card.style.removeProperty('animation');
+	return getDashboard(previousId)?.layout;
+}
+
 /**
  * The hover card previewing a dashboard's layout. Only previews other dashboards, the selected one is already on
  * screen. A single empty pane has nothing to preview.
@@ -130,19 +155,76 @@ function isEmpty(dashboard: Dashboard): boolean {
 function useDashboardPreview(
 	dashboard: Dashboard,
 	name: string,
-	{ present, active, isDragSource }: { present: boolean; active: boolean; isDragSource: boolean },
+	{
+		present,
+		active,
+		isDragSource,
+		clipped,
+	}: { present: boolean; active: boolean; isDragSource: boolean; clipped: boolean },
 ) {
+	const { collapsed, hoveredDashboard, setHoveredDashboard } = useSidebar();
+	const trigger = useRef<HTMLElement | null>(null);
+	const [tooltipHovered, setTooltipHovered] = useState(false);
+	const [previewHovered, setPreviewHovered] = useState(false);
+	const [previousLayout, setPreviousLayout] = useState<Dashboard['layout']>();
+	const hovering = tooltipHovered || previewHovered;
+	const replaced = hovering && hoveredDashboard !== undefined && hoveredDashboard !== dashboard.id;
+
+	// Both layers stay open briefly across gaps. Keyboard focus should keep the next hover delay.
+	function startHover() {
+		if (trigger.current?.matches(':hover') !== true || !setHoveredDashboard) {
+			return false;
+		}
+		setHoveredDashboard(dashboard.id);
+		return true;
+	}
+
+	useLayoutEffect(() => {
+		if (hovering) {
+			return () => setHoveredDashboard?.((id) => (id === dashboard.id ? undefined : id));
+		}
+		return undefined;
+	}, [hovering, dashboard.id, setHoveredDashboard]);
+
+	const showTooltip = (collapsed || clipped) && !replaced;
+	const delay = hoveredDashboard === undefined ? undefined : 0;
 	// On the link itself rather than `<HoverCard>`, whose trigger would be the tooltip's wrapper, which has no box to anchor to.
-	return useHoverCard({
+	const preview = useHoverCard({
+		delay,
 		label: `${name} preview`,
 		placement: 'end',
 		alignment: 'start',
 		isEnabled: present && !active && !isEmpty(dashboard),
-		// Closed while the dashboard is dragged, since the trigger moves with the pointer and the preview would follow it.
-		// Closed once it's selected too, since `isEnabled` only stops new hovers and leaves an open preview up.
-		// Left uncontrolled otherwise, since a controlled `false` keeps hovering from opening it.
-		isOpen: isDragSource || active ? false : undefined,
+		// `isEnabled` only prevents new hovers. Close the current card when another takes over or its row moves.
+		isOpen: isDragSource || active || replaced ? false : undefined,
+		onShow: () => {
+			const hovered = startHover();
+			setPreviewHovered(hovered);
+			if (hovered && trigger.current && hoveredDashboard !== undefined && hoveredDashboard !== dashboard.id) {
+				setPreviousLayout(movePreview(trigger.current, preview.id, hoveredDashboard));
+			}
+		},
+		onHide: () => {
+			setPreviewHovered(false);
+			setPreviousLayout(undefined);
+		},
 	});
+
+	return {
+		...preview,
+		className: previewHovered ? 'dashboard-preview dashboard-preview-hover' : 'dashboard-preview',
+		previewHovered,
+		previousLayout,
+		tooltipHover: {
+			delay,
+			isOpen: showTooltip ? undefined : false,
+			onOpenChange: (open: boolean) => setTooltipHovered(open && showTooltip && startHover()),
+		},
+		ref: (element: HTMLElement | null) => {
+			trigger.current = element;
+			preview.ref(element);
+		},
+	};
 }
 
 export function DashboardItem({
@@ -199,7 +281,7 @@ export function DashboardItem({
 		observer.observe(label);
 		return () => observer.disconnect();
 	};
-	const preview = useDashboardPreview(dashboard, name, { present, active, isDragSource });
+	const preview = useDashboardPreview(dashboard, name, { present, active, isDragSource, clipped });
 	const transition = useMotionTransition({ duration: duration.fastMax, ease: easing.entrance });
 	const exitTransition = useMotionTransition({ duration: duration.exit, ease: easing.exit });
 	// Its spot closes along with the Shared heading when it was the last shared dashboard
@@ -283,8 +365,13 @@ export function DashboardItem({
 									}
 								}}
 								{...prerenderProps(dashboard.id, active)}
-								tooltip={<TooltipLabel label={name} shortcut={shortcut} />}
-								isTooltipEnabled={clipped}
+								tooltip={
+									<div data-dashboard-tooltip="">
+										<TooltipLabel label={name} shortcut={shortcut} />
+									</div>
+								}
+								data-preview-trigger={preview.previewHovered}
+								tooltipHover={preview.tooltipHover}
 							>
 								<Icon />
 								<span ref={labelRef} className="overflow-fade">
@@ -301,11 +388,13 @@ export function DashboardItem({
 									href={href}
 									name={name}
 									layout={dashboard.layout}
+									previousLayout={preview.previousLayout}
 									onOpen={() => {
 										selection.clear();
 										preview.hide();
 									}}
 								/>,
+								{ className: preview.className },
 							)}
 							<ItemEnd dashboard={dashboard} active={active} shortcut={shortcut} menuItems={menuItems} />
 						</>
