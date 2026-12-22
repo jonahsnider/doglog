@@ -5,6 +5,7 @@ import { type RefObject, useEffect, useRef, useState } from 'react';
 import { type Matrix4, Object3D } from 'three';
 import { type Claims, selectedPart } from '@/robot-editor/editor-model';
 import { amendRobot, editRobot, selectionAtom, toolAtom } from '@/robot-editor/editor-state';
+import { styleGizmo } from '@/robot-editor/gizmo-style';
 import { transformOf } from '@/robot-editor/orient';
 import { updatePart } from '@/robot-editor/part-edits';
 import { namedParts, type RobotJson } from '@doglog/dashboards/three/project-schema';
@@ -50,6 +51,7 @@ export function EditorGizmo({
 		<>
 			<primitive object={target} />
 			<TransformControls
+				ref={styleGizmo}
 				object={target}
 				mode={tool}
 				size={0.8}
