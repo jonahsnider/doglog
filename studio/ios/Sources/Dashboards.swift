@@ -126,7 +126,9 @@ struct Dashboards<Welcome: View, Actions: View>: View {
 
   private var sidebar: some View {
     Group {
-      if !wide && renderer.sources.isEmpty && rows.isEmpty && !renderer.busy {
+      if !wide, renderer.sources.isEmpty, !renderer.busy,
+        let state = cloud.state, !state.signedIn || state.ready, state.dashboards.isEmpty
+      {
         welcome()
       } else {
         browser
