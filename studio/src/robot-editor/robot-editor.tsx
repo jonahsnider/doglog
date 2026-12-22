@@ -24,7 +24,7 @@ import {
 	undo,
 } from '@/robot-editor/editor-state';
 import { EditorHeader } from '@/robot-editor/editor-header';
-import { editorHistory, editorHistoryChanged } from '@/robot-editor/history';
+import { editorHistory, editorHistoryChanged } from '@/commands/editor-history';
 import { Inspector } from '@/robot-editor/inspector';
 import { frontChoices, guessMount, guessUp } from '@/robot-editor/orient';
 import { NodeTree } from '@/robot-editor/node-tree';

@@ -1,5 +1,4 @@
-// The Robot editor's undo history while it's open, so the app's Undo and Redo commands use it, without the commands
-// loading the editor
+// The active editor owns Undo and Redo until it returns control to the dashboard.
 
 type Direction = 'undo' | 'redo';
 

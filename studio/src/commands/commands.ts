@@ -32,7 +32,7 @@ import { connect } from '@/data/source';
 import { shownTuningDashboard } from '@/tuning/dashboard';
 import { getRobotHost } from '@/robot-target';
 import { robotTargetStore } from '@/settings';
-import { editorHistory } from '@/robot-editor/history';
+import { editorHistory } from '@/commands/editor-history';
 
 export { dashboardNumbers, dashboardShortcut, nativeMenu, redoAlternate, shortcuts, useShortcutHint };
 

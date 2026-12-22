@@ -1,4 +1,5 @@
-// The field widget in 3D, see `@/three/field-scene`
+import { usePosition3d } from './copy-position';
+import { toolStyles } from './markers.stylex';
 import HouseIcon from 'lucide-react/icons/house';
 import XIcon from 'lucide-react/icons/x';
 import { useRef, useState } from 'react';
@@ -15,13 +16,13 @@ import { Scene3d, type Scene3dHandle } from '@/three/scene';
 import { useCursorTime, usePlaying } from '@/timeline/timeline';
 import { setCameraMatch, useCameraMatch } from '@/widgets/field/camera-match';
 import type { Field3dProps } from '@/widgets/field/field';
-import { type FieldCoordinates, type FieldPoint, toBlueWall } from '@/widgets/field/geometry';
+import type { FieldCoordinates } from '@/widgets/field/geometry';
 import { fieldValueAt } from '@/widgets/field/data';
 import { UnavailableNote } from '@/widgets/field/image';
 import { fieldLegendItems, usePartGroups } from '@/widgets/field/legend-items';
 import { robotDrawings } from '@/widgets/field/robot-drawings';
 import { Readout } from '@/widgets/field/readout';
-import { useCopyPosition } from '@/widgets/field/copy-position';
+
 import { isRobotBinding, missingRobotNotes } from '@/widgets/field/robots';
 import { useRobotFollow } from '@/widgets/field/robot-follow';
 import { isAttachedRole } from '@doglog/dashboards/widgets/field/roles';
@@ -45,6 +46,7 @@ const styles = stylex.create({
 	matched: { display: 'grid', placeItems: 'center', containerType: 'size' },
 	scene: { position: 'relative', overflow: 'hidden', touchAction: 'none', width: '100%', height: '100%' },
 	drawing: { cursor: 'crosshair' },
+
 	overlay: {
 		pointerEvents: 'none',
 		position: 'absolute',
@@ -79,7 +81,6 @@ export function Field3d(props: Field3dProps) {
 	const { annotations, bindings, options, paneId, layout, viewToggle, pointerIn, lookDown } = props;
 	const time = useCursorTime();
 	const playing = usePlaying();
-	// Values at the cursor change as samples arrive
 	useDataVersion();
 	const scene = useRef<Scene3dHandle>(null);
 	const sceneElement = useRef<HTMLDivElement>(null);
@@ -103,16 +104,6 @@ export function Field3d(props: Field3dProps) {
 	const partGroups = usePartGroups();
 	/** The robot under the pointer, so its binding can be removed by middle-clicking it or from the context menu */
 	const [pointed, setPointed] = useState<string>();
-	const [pointer, setPointer] = useState<FieldPoint>();
-	const [overField, setOverField] = useState(false);
-	const { copied, copyMenuItems } = useCopyPosition(pointer, overField);
-	const movePointer = (point: FieldPoint | undefined) => {
-		// The last position stays shown while it fades out
-		if (point) {
-			setPointer(toBlueWall(point, coordinates, season));
-		}
-		setOverField(point !== undefined);
-	};
 	const projectFloor = useRef<FloorProjection>(null);
 	const [projection, setProjection] = useState<FieldProjection>({ project: () => undefined, pick: () => undefined });
 	const valueOf = (binding: WidgetBinding) =>
@@ -131,15 +122,6 @@ export function Field3d(props: Field3dProps) {
 		stopFollowing,
 		followMenuItems,
 	} = useRobotFollow(scene, bindings, valueOf, coordinates, season, cameraMatched, time);
-	useWidgetMenu((binding, target, point) => ({
-		contextual: [
-			...copyMenuItems(sceneElement.current, target, point, (origin) => {
-				const position = projectFloor.current?.()(origin);
-				return position && toBlueWall(position, coordinates, season);
-			}),
-			...followMenuItems(binding),
-		],
-	}));
 	const { legend, cameraImages } = useFieldCameras({
 		items: fieldLegendItems(bindings, {
 			view: '3d',
@@ -190,13 +172,32 @@ export function Field3d(props: Field3dProps) {
 		...projection,
 		floor: () => projectFloor.current?.() ?? (() => undefined),
 	});
+	const { movePointer, readout, overField, copied, copyMenuItems, coordinatesAt } = usePosition3d(
+		tools.point,
+		coordinates,
+		season,
+	);
+	useWidgetMenu((binding, target, point) => ({
+		contextual: [
+			...copyMenuItems(sceneElement.current, target, point, (origin) => {
+				const rect = sceneElement.current!.getBoundingClientRect();
+				const position =
+					tools.snapAt({ x: origin.clientX - rect.left, y: origin.clientY - rect.top }) ??
+					projectFloor.current?.(annotations.tool !== 'pencil')(origin);
+				return position && coordinatesAt(position);
+			}),
+			...followMenuItems(binding),
+		],
+	}));
 	const followBadge = stylex.props(styles.followBadge);
 	return (
-		// Marks the robot under the pointer, see `bindingIdAt()` in the pane
 		<div {...stylex.props(styles.stage, cameraMatched && styles.matched)} data-binding-id={pointed}>
 			<div
 				ref={sceneElement}
-				{...stylex.props(styles.scene, annotations.tool !== undefined && styles.drawing)}
+				{...stylex.props(
+					styles.scene,
+					annotations.tool === 'pencil' ? toolStyles.pencil : annotations.tool !== undefined && styles.drawing,
+				)}
 				{...controls.handlers}
 				onPointerDownCapture={(event) => {
 					controls.handlers.onPointerDownCapture?.(event);
@@ -235,14 +236,19 @@ export function Field3d(props: Field3dProps) {
 				>
 					<SeasonField season={season} options={options} onReady={() => setFieldReady(true)} />
 					<FieldDrawings coordinates={coordinates} size={season} drawings={drawings} />
-					{annotations.tool && <FieldProjector onChange={setProjection} />}
-					<FloorPointer ref={projectFloor} size={season} pointerIn={pointerIn} onMove={movePointer} />
+					{annotations.tool && <FieldProjector key={season.year} size={season} onChange={setProjection} />}
+					<FloorPointer
+						surface={annotations.tool !== 'pencil'}
+						ref={projectFloor}
+						size={season}
+						pointerIn={pointerIn}
+						onMove={movePointer}
+					/>
 				</Scene3d>
 				{tools.overlay}
 			</div>
 			<div {...stylex.props(styles.overlay)}>
 				<FollowContext value={followControls}>
-					{/* Beside the follow chip while following */}
 					<OverlayLegend
 						items={legend}
 						endInset={followed === undefined ? undefined : `calc(50% + ${spacingVars['--spacing-1-5']})`}
@@ -250,7 +256,7 @@ export function Field3d(props: Field3dProps) {
 				</FollowContext>
 				<SceneControls view="3d" visible={controls.visible} disabled={!showControls} />
 				<Readout
-					pointer={pointer}
+					pointer={readout}
 					hovered={overField}
 					copied={copied}
 					tool={annotations.tool}

@@ -37,15 +37,22 @@ test('both alliances have lower cube shelves than adjacent cone tips', () => {
 	}
 });
 
-test('rotating the field swaps trench sides and keeps the tower rungs stacked', () => {
+test('rotating the field swaps trench sides', () => {
 	const points = fieldWaypoints(2026);
 	const blue = points.find((point) => point.name === 'Blue trench (left)')!;
 	const red = points.find((point) => point.name === 'Red trench (right)')!;
 	expect(blue.y).toBeCloseTo(red.y);
-	const rungs = points.filter((point) => point.name.startsWith('Red tower'));
-	expect(new Set(rungs.map((point) => point.z)).size).toBe(3);
-	expect(new Set(rungs.map((point) => point.x)).size).toBe(1);
-	expect(new Set(rungs.map((point) => point.y)).size).toBe(1);
+});
+
+test('each 2026 tower has one target at carpet level between its uprights', () => {
+	const towers = fieldWaypoints(2026).filter((point) => point.name.includes('tower'));
+	expect(towers).toHaveLength(2);
+	expect(towers).toContainEqual({ name: 'Blue tower', x: 1.062, y: 3.746, z: 0 });
+	for (const tower of towers) {
+		expect(tower.z).toBe(0);
+	}
+	expect(towers[0]!.x + towers[1]!.x).toBeCloseTo(16.541);
+	expect(towers[0]!.y + towers[1]!.y).toBeCloseTo(8.069);
 });
 
 test('both 2023 starting rows have two cones between two cubes', () => {
@@ -68,4 +75,11 @@ test('the 2024 centerline is shared and hiding notes leaves all truss feet selec
 	const feet = hidden.filter((p) => p.name.includes('truss'));
 	expect(feet).toHaveLength(6);
 	expect(feet.every((p) => p.z === 0)).toBe(true);
+});
+
+test('the depot target is on the carpet even with fuel staged', () => {
+	for (const staged of [true, false]) {
+		const depots = fieldWaypoints(2026, staged).filter((p) => p.name.endsWith(' depot'));
+		expect(depots.map((p) => p.z)).toEqual([0, 0]);
+	}
 });

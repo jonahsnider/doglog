@@ -583,7 +583,7 @@ In 3D, the scene SHALL fill the widget, and the legend MUST be in its top-left c
 
 ### Requirement: Cursor position
 
-The field widget SHALL show the field position under the pointer, in meters, on an opaque chip floating over the bottom-left corner of the view, fading in and out quickly as the pointer enters and leaves the field, followed by the copy shortcut. Pressing ⌘C (Ctrl+C on Windows and Linux) while the pointer is over the field MUST copy that position as `x, y`. The position SHALL briefly fade to a "Copied" label only if the copy succeeds.
+A chip at the bottom left SHALL show X, Y and Z in meters with the copy shortcut. It SHALL fade in and out as the pointer enters and leaves. Snapped points SHALL use the target coordinates. Free points in 2D SHALL use zero height. Pressing ⌘C (Ctrl+C on Windows and Linux) over the field MUST copy `x, y, z`. The chip SHALL briefly show "Copied" only on success.
 
 #### Scenario: Switch views without moving the pointer
 
@@ -596,17 +596,17 @@ The field widget SHALL show the field position under the pointer, in meters, on 
 
 - **GIVEN** the pointer is over the center of the field
 - **WHEN** the user presses ⌘C
-- **THEN** `8.27, 4.03` is copied
+- **THEN** `8.27, 4.03, 0.00` is copied
 
 ### Requirement: Copy coordinates from the field menu
 
-When a right-click or long-press opens the field view's context menu over a valid field position in 2D or 3D, the menu SHALL offer "Copy coordinates". It MUST copy the position where the menu opened in the same `x, y` format as the shortcut. The item MUST be omitted if the menu opens without a valid position.
+When a right-click or long-press opens the field view's context menu over a valid field position in 2D or 3D, the menu SHALL offer "Copy coordinates". It MUST copy the position where the menu opened in the same `x, y, z` format as the shortcut. The item MUST be omitted if the menu opens without a valid position.
 
 #### Scenario: Copy the point where the menu opened
 
 - **GIVEN** the user opens the field view's context menu over the center of the field
 - **WHEN** the user moves the pointer to "Copy coordinates" and selects it
-- **THEN** `8.27, 4.03` is copied
+- **THEN** `8.27, 4.03, 0.00` is copied
 
 ### Requirement: Measuring tool buttons
 
@@ -654,7 +654,7 @@ While the pointer is over the field, `M` SHALL activate Distance in either view 
 
 ### Requirement: Distance components
 
-Distance SHALL show straight-line length in meters, including height in both views. The newest or hovered measurement SHALL show signed changes in X and Y and, for endpoints at different heights, horizontal distance and signed change in Z. The expanded line SHALL show its horizontal components as dashed legs in 2D and its horizontal and vertical legs in 3D when they form a triangle. A vertical distance SHALL remain readable in the top view.
+Distance SHALL show the straight-line length in meters beside the line, including height in both views. Drawing, hovering or selecting a distance SHALL show length and right-aligned ΔX and ΔY in the corner, plus ΔZ for height changes and XY when it differs from the rounded length. Dashed guides SHALL show X and Y in 2D or horizontal distance and height in 3D when they form a triangle. Vertical distances MUST remain readable from above.
 
 #### Scenario: Measure a raised target
 
@@ -664,7 +664,40 @@ Distance SHALL show straight-line length in meters, including height in both vie
 
 ### Requirement: Temporary annotations
 
-Free picks SHALL use the floor in 2D and the nearest opaque static field surface in 3D. Transparent walls, nets, robots and game pieces MUST NOT intercept a pick. Distances SHALL remain visible through geometry and across view changes. View changes SHALL clear angles and sketches. Switching tools SHALL preserve annotations in the current view. Clicking a mark SHALL remove only that mark. Escape or toggling the active tool off SHALL clear all annotations. Marks MUST NOT persist.
+Free picks SHALL use the floor in 2D and the nearest opaque static field surface in 3D. The perimeter, AprilTag sheets, nets, robots and game pieces MUST NOT intercept picks, even when opaque. Distances SHALL remain visible through geometry and across views. Changing views SHALL clear angles, sketches and history. Switching tools SHALL preserve annotations. Exiting SHALL clear annotations and history. Marks MUST NOT persist.
+
+#### Scenario: Switch views
+
+- **WHEN** the user switches from 2D to 3D with a sketch and a distance
+- **THEN** only the distance remains
+
+### Requirement: Editing annotations
+
+Clicking a measurement or sketch SHALL select it. Backspace, Delete or the trash button in the upper-right corner SHALL remove the selection. Escape SHALL cancel a pending gesture first, then deselect, then exit the tool. While the pointer is over the active field, Undo and Redo SHALL apply to additions and deletions across tools.
+
+#### Scenario: Select a distance
+
+- **WHEN** the user presses and releases a distance label
+- **THEN** the readout keeps showing that distance throughout the click
+- **AND** Copy and Delete appear in the readout
+
+#### Scenario: Copy a measurement
+
+- **WHEN** the user selects a distance or angle and clicks Copy
+- **THEN** the clipboard contains the displayed number in meters or degrees without the unit
+- **AND** the coordinate shortcut still copies the position under the pointer
+
+#### Scenario: Cancel a measurement
+
+- **GIVEN** a completed sketch and a pending first endpoint
+- **WHEN** the user presses Escape
+- **THEN** the sketch remains and the user can start another measurement
+
+#### Scenario: Undo a deletion
+
+- **WHEN** the user selects a sketch, presses Backspace and then uses Undo
+- **THEN** the sketch returns
+- **AND** Redo removes it again
 
 #### Scenario: Stop measuring
 
@@ -675,6 +708,11 @@ Free picks SHALL use the floor in 2D and the nearest opaque static field surface
 ### Requirement: Snap measurements
 
 Distance and Angle SHALL mark nearby targets and show the name of the current snap candidate. Both endpoints SHALL snap in screen space to visible positions and the season's physical landmarks for both alliances. Overlapping targets SHALL offer a choice by name. Alt SHALL bypass snapping. Shift SHALL constrain the horizontal direction to a multiple of 45° while preserving horizontal length.
+
+#### Scenario: Measure to the depot
+
+- **WHEN** the user measures from the carpet to either 2026 depot
+- **THEN** the height difference is zero even with staged fuel visible
 
 #### Scenario: Measure from a staged piece
 
@@ -709,7 +747,7 @@ A snapped single pose or translation SHALL follow playback using its logged coor
 
 - **WHEN** the user clicks a link between two poses with Distance active and scrubs through the log
 - **THEN** the measurement follows both positions
-- **AND** clicking the measurement removes it without disconnecting the poses
+- **AND** deleting the selected measurement removes it without disconnecting the poses
 
 ### Requirement: Pencil tool
 
@@ -1118,13 +1156,13 @@ In 3D, drawings MUST be hidden behind field elements and robots in front of them
 
 ### Requirement: Cursor position in 3D
 
-In 3D, the cursor position SHALL be where the pointer's line of sight meets the floor, ignoring field elements in the way, and MUST only be shown within the field boundary.
+In 3D, the cursor position SHALL be the snapped target or the nearest opaque field surface under the pointer. Pencil SHALL use the floor. Free picks MUST stay within the field boundary.
 
 #### Scenario: Pointer over a hub
 
 - **GIVEN** a field widget in 3D
 - **WHEN** the pointer is over the top of a hub
-- **THEN** the cursor position shows the point on the floor behind it
+- **THEN** the cursor position includes the height of the surface under the pointer
 
 ### Requirement: Camera matched to video
 

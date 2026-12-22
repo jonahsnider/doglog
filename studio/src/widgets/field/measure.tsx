@@ -1,4 +1,5 @@
-// Both views project their annotations into CSS pixels.
+import { SnapDots } from './snap-dots';
+import { Details } from './measurement-details';
 import {
 	colorVars,
 	radiusVars,
@@ -9,15 +10,7 @@ import {
 } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { Button } from '@astryxdesign/core/Button';
-import {
-	type Endpoint,
-	type Target,
-	type Mark,
-	type Project,
-	components,
-	distance,
-	visibleTargets,
-} from './measurements';
+import { type Endpoint, type Target, type Mark, type Project, components, meters, distance } from './measurements';
 import type { Choice } from './use-field-tools';
 import { type FieldCoordinates, type FieldPoint, toDegrees } from '@/widgets/field/geometry';
 
@@ -60,8 +53,6 @@ const styles = stylex.create({
 });
 
 type Display = { project: Project; three: boolean; coordinates: FieldCoordinates };
-const meters = (n: number) => `${n.toFixed(2)} m`;
-const signed = (n: number) => (n >= 0.005 ? '+' : '') + meters(Math.abs(n) < 0.005 ? 0 : n);
 const xy = ({ x, y }: FieldPoint) => `${x} ${y}`;
 const middle = (a: FieldPoint, b: FieldPoint) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
@@ -71,7 +62,7 @@ function strokePath(stroke: FieldPoint[], project: Project) {
 }
 
 function Label({ point, text, id }: { point: FieldPoint; text: string; id?: string }) {
-	const inset = Math.max(...text.split('\n').map((line) => line.length)) * 4 + 10;
+	const inset = text.length * 4 + 10;
 	return (
 		<div
 			{...stylex.props(styles.label, id !== undefined && styles.clickable)}
@@ -86,17 +77,32 @@ function Label({ point, text, id }: { point: FieldPoint; text: string; id?: stri
 	);
 }
 
-function Line({ d, id, dashed = false }: { d: string; id?: string; dashed?: boolean }) {
+function Line({
+	d,
+	id,
+	dashed = false,
+	highlight = false,
+}: {
+	highlight?: boolean;
+	d: string;
+	id?: string;
+	dashed?: boolean;
+}) {
 	return (
 		<g fill="none" strokeLinecap="round" strokeLinejoin="round" data-mark={id}>
 			<path
 				d={d}
 				stroke="black"
 				strokeOpacity={0.65}
-				strokeWidth={dashed ? 3 : 5}
+				strokeWidth={dashed ? 3 : highlight ? 8 : 5}
 				strokeDasharray={dashed ? '5 5' : undefined}
 			/>
-			<path d={d} stroke="white" strokeWidth={dashed ? 1.5 : 2.5} strokeDasharray={dashed ? '5 5' : undefined} />
+			<path
+				d={d}
+				stroke="white"
+				strokeWidth={dashed ? 1.5 : highlight ? 4 : 2.5}
+				strokeDasharray={dashed ? '5 5' : undefined}
+			/>
 			{id !== undefined && <path d={d} stroke="transparent" strokeWidth={14} pointerEvents="stroke" cursor="pointer" />}
 		</g>
 	);
@@ -112,10 +118,9 @@ function measurementLayout(
 	const { x, y, z, xy: horizontal, length } = components(from, to, coordinates);
 	const angle = Math.atan2(y, x);
 	const vertical = horizontal < 0.005 && Math.abs(z) >= 0.005;
-	let text = tool === 'angle' ? `${toDegrees(angle).toFixed(1)}°` : (vertical ? '↕ ' : '') + meters(length);
+	const text = tool === 'angle' ? `${toDegrees(angle).toFixed(1)}°` : (vertical ? '↕ ' : '') + meters(length);
 	let arc = '',
 		guide = '';
-	const labels: { point: FieldPoint; text: string }[] = [];
 
 	if (tool === 'angle') {
 		const radius = Math.min(horizontal / 2, 1.5);
@@ -129,51 +134,43 @@ function measurementLayout(
 	} else if (expanded) {
 		const corner = project(three ? { ...to, z: from.z } : { ...from, x: to.x });
 		const height = Math.abs(z) >= 0.005;
-		// Fall back to one readout when a component label would cover the main one.
-		const room = (end: FieldPoint) =>
-			corner !== undefined && (Math.abs(end.x - corner.x) > (height ? 270 : 166) || Math.abs(end.y - corner.y) > 68);
-		const long = room(a) && room(b);
 		if (corner && (three ? height && !vertical : Math.abs(x) >= 0.005 && Math.abs(y) >= 0.005)) {
 			guide = `M ${xy(a)} L ${xy(corner)} ${xy(b)}`;
-			if (long) {
-				labels.push(
-					{ point: middle(a, corner), text: three ? `XY ${meters(horizontal)}` : `ΔX ${signed(x)}` },
-					{ point: middle(b, corner), text: three ? `ΔZ ${signed(z)}` : `ΔY ${signed(y)}` },
-				);
-			}
-		}
-		if (three || labels.length === 0) {
-			text += `\nΔX ${signed(x)}  ΔY ${signed(y)}`;
-		}
-		if (height && (!three || labels.length === 0)) {
-			text += `\nXY ${meters(horizontal)}  ΔZ ${signed(z)}`;
 		}
 	}
-	return { text, guide, arc, labels };
+	return { text, guide, arc };
 }
 
-function Drawing({ mark, id, expanded, ...display }: Display & { mark: Mark; id?: string; expanded: boolean }) {
+function Drawing({
+	mark,
+	id,
+	expanded,
+	selected = false,
+	...display
+}: Display & { mark: Mark; id?: string; expanded: boolean; selected?: boolean }) {
 	const a = display.project(mark.from),
 		b = display.project(mark.to);
 	if (!a || !b) {
 		return null;
 	}
 	const center = middle(a, b);
-	const { text, guide, arc, labels } = measurementLayout(mark, a, b, expanded, display);
+	const dx = b.x - a.x,
+		dy = b.y - a.y;
+	const size = Math.hypot(dx, dy);
+	const offset = ((dx < 0 ? -1 : 1) * (17 + (Math.abs(dy) / (size || 1)) * 19)) / (size || 1);
+	const label = { x: center.x + dy * offset, y: center.y - (size ? dx * offset : 20) };
+	const { text, guide, arc } = measurementLayout(mark, a, b, expanded, display);
 
 	return (
 		<>
 			<svg {...stylex.props(styles.layer)} width="100%" height="100%" aria-hidden="true">
 				{guide && <Line d={guide} dashed id={id} />}
 				{arc && <Line d={arc} id={id} />}
-				<Line d={`M ${xy(a)} L ${xy(b)}`} id={id} />
-				<circle cx={a.x} cy={a.y} r={4} stroke="black" strokeWidth={1.5} fill="white" />
-				<circle cx={b.x} cy={b.y} r={4} stroke="black" strokeWidth={1.5} fill="white" />
+				<Line d={`M ${xy(a)} L ${xy(b)}`} highlight={selected || expanded} id={id} />
+				<circle cx={a.x} cy={a.y} r={selected ? 6 : 4} stroke="black" strokeWidth={1.5} fill="white" />
+				<circle cx={b.x} cy={b.y} r={selected ? 6 : 4} stroke="black" strokeWidth={1.5} fill="white" />
 			</svg>
-			{labels.map((label) => (
-				<Label key={label.text} {...label} id={id} />
-			))}
-			<Label point={center} text={text} id={id} />
+			<Label point={label} text={text} id={id} />
 		</>
 	);
 }
@@ -182,7 +179,9 @@ export function MeasurementOverlay({
 	targets,
 	marks,
 	hover,
-	preview,
+	selected,
+	onDelete,
+	preview: draftMark,
 	choice,
 	dismiss,
 	strokes,
@@ -194,6 +193,8 @@ export function MeasurementOverlay({
 	targets: Target[];
 	marks: (Mark & { index: number })[];
 	hover?: string;
+	selected?: string;
+	onDelete: () => void;
 	preview?: Mark;
 	choice?: Choice;
 	dismiss: () => void;
@@ -204,27 +205,24 @@ export function MeasurementOverlay({
 }) {
 	const { project } = display;
 	const start = origin && project(origin);
-	const dots = visibleTargets(targets);
-	const expanded = hover ?? String(marks.at(-1)?.index);
+	const preview =
+		draftMark && distance(draftMark.from, draftMark.to) + Math.abs(draftMark.from.z - draftMark.to.z) > 0.0001
+			? draftMark
+			: undefined;
+	const expanded = selected ?? hover;
+	const detail = preview ?? marks.find((mark) => String(mark.index) === expanded);
 	return (
 		<div {...stylex.props(styles.layer)}>
 			<svg {...stylex.props(styles.layer)} width="100%" height="100%" aria-hidden="true">
 				{[...strokes, { id: 'draft', points: draft }].map(({ id, points: stroke }) => {
 					const d = strokePath(stroke, project);
-					return d !== undefined && <Line key={id} id={id} d={d} />;
+					return (
+						d !== undefined && (
+							<Line key={id} id={id === 'draft' ? undefined : id} highlight={id === hover || id === selected} d={d} />
+						)
+					);
 				})}
-				{dots.map(({ screen, point }) => (
-					<circle
-						key={point.binding ?? point.name}
-						cx={screen.x}
-						cy={screen.y}
-						r={3}
-						stroke="black"
-						strokeOpacity={0.8}
-						fill="white"
-						strokeWidth={1.25}
-					/>
-				))}
+				<SnapDots targets={targets} />
 				{start && <circle cx={start.x} cy={start.y} r={5} stroke="black" fill="white" />}
 			</svg>
 			{marks.map((mark) => (
@@ -233,12 +231,17 @@ export function MeasurementOverlay({
 					mark={mark}
 					id={String(mark.index)}
 					expanded={!preview && expanded === String(mark.index)}
+					selected={selected === String(mark.index)}
 					{...display}
 				/>
 			))}
-			{preview && distance(preview.from, preview.to) + Math.abs(preview.from.z - preview.to.z) > 0.0001 && (
-				<Drawing mark={preview} expanded {...display} />
-			)}
+			{preview && <Drawing mark={preview} expanded {...display} />}
+			<Details
+				key={selected}
+				mark={detail}
+				coordinates={display.coordinates}
+				onDelete={selected === undefined || preview ? undefined : onDelete}
+			/>
 			{snap && !choice && (
 				<>
 					<svg {...stylex.props(styles.layer)} width="100%" height="100%" aria-hidden="true">
@@ -250,7 +253,7 @@ export function MeasurementOverlay({
 			)}
 			{choice && (
 				<div
-					data-target-menu=""
+					data-annotation-control=""
 					{...stylex.props(styles.menu)}
 					style={{
 						left: `clamp(0px, ${choice.at.x}px, 100% - 210px)`,

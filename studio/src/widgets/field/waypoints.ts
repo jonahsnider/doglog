@@ -125,12 +125,10 @@ export function fieldWaypoints(year: number, stagedGamePieces = true): Waypoint[
 			both('trench (right)', 4.626, 0.64, 0);
 			both('bump (left)', 4.626, width - 2.512, 0.165);
 			both('bump (right)', 4.626, 2.512, 0.165);
-			// Center of the staged fuel inside the depot rails.
-			both('depot', 0.305, 5.965, 0.075);
+			// Center of the carpet inside the depot rails.
+			both('depot', 0.305, 5.965, 0);
 			both('outpost', 0, 0.666, 0.803);
-			both('tower (L1)', 1.062, 3.746, 0.685);
-			both('tower (L2)', 1.062, 3.746, 1.143);
-			both('tower (L3)', 1.062, 3.746, 1.6);
+			both('tower', 1.062, 3.746, 0);
 			break;
 	}
 	return points;

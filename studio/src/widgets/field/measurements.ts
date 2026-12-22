@@ -94,3 +94,5 @@ export function snapTargets(targets: readonly Target[], cursor: FieldPoint, radi
 	const first = close[0];
 	return first ? close.filter((t) => distance(t.screen, first.screen) < overlapPixels) : [];
 }
+
+export const meters = (n: number) => `${n.toFixed(2)} m`;

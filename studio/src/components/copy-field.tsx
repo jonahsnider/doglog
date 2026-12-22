@@ -1,5 +1,5 @@
 import { useClipboard } from '@astryxdesign/core/hooks';
-import { IconButton } from '@astryxdesign/core/IconButton';
+import { IconButton, type IconButtonProps } from '@astryxdesign/core/IconButton';
 import { InputGroup } from '@astryxdesign/core/InputGroup';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { durationVars, easeVars } from '@astryxdesign/core/theme/tokens.stylex';
@@ -24,6 +24,24 @@ const styles = stylex.create({
 
 /** A value people copy, ex. a link, with a button that copies it */
 export function CopyField({ label, value }: { label: string; value: string }) {
+	return (
+		<InputGroup label={label} isLabelHidden>
+			<TextInput label={label} isReadOnly value={value} />
+			<CopyButton label={label} value={value} />
+		</InputGroup>
+	);
+}
+
+export function CopyButton({
+	label,
+	value,
+	tooltip = 'Copy',
+	...button
+}: {
+	label: string;
+	value: string;
+	tooltip?: string;
+} & Pick<IconButtonProps, 'variant' | 'xstyle'>) {
 	const name = label.toLowerCase();
 	const { copy, isCopied } = useClipboard({ announce: `Copied the ${name}` });
 
@@ -34,19 +52,17 @@ export function CopyField({ label, value }: { label: string; value: string }) {
 	}
 
 	return (
-		<InputGroup label={label} isLabelHidden>
-			<TextInput label={label} isReadOnly value={value} />
-			<IconButton
-				label={`Copy ${name}`}
-				tooltip="Copy"
-				icon={
-					<span {...stylex.props(styles.icons)}>
-						<CopyIcon {...stylex.props(styles.icon, isCopied && styles.hidden)} />
-						<CheckIcon {...stylex.props(styles.icon, !isCopied && styles.hidden)} />
-					</span>
-				}
-				onClick={() => void copyValue()}
-			/>
-		</InputGroup>
+		<IconButton
+			label={`Copy ${name}`}
+			tooltip={tooltip}
+			{...button}
+			icon={
+				<span {...stylex.props(styles.icons)}>
+					<CopyIcon {...stylex.props(styles.icon, isCopied && styles.hidden)} />
+					<CheckIcon {...stylex.props(styles.icon, !isCopied && styles.hidden)} />
+				</span>
+			}
+			onClick={() => void copyValue()}
+		/>
 	);
 }

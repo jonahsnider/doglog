@@ -12,7 +12,7 @@ import { openLogPath } from '@/data/open-log';
 import { clearRecentLogs, recentLogLabels, recentLogsStore } from '@/data/recent-logs';
 import { subscribeSource } from '@/data/source';
 import { subscribeVideoExport } from '@/desktop/video-export';
-import { subscribeEditorHistory } from '@/robot-editor/history';
+import { subscribeEditorHistory } from '@/commands/editor-history';
 import { isUpdateBusy, type UpdateState, updateLabel, watchUpdate } from '@/updater';
 import { consoleFilterInputs } from '@/widgets/console/filter-inputs';
 

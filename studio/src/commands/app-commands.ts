@@ -48,6 +48,7 @@ import ZoomInIcon from 'lucide-react/icons/zoom-in';
 import ZoomOutIcon from 'lucide-react/icons/zoom-out';
 import type { LucideIcon } from 'lucide-react/types';
 import { openCommandPaletteAt, toggleCommandPalette } from '@/commands/command-palette-handle';
+import { editorHistory } from './editor-history';
 import { newComputed } from '@/computed/editing';
 import {
 	canUndoOrRedo,
@@ -572,6 +573,9 @@ export function canRunCommand(router: RegisteredRouter, command: AppCommand): bo
 
 /** The locked dashboard a command would edit, if it would edit one */
 function lockedDashboardFor(router: RegisteredRouter, command: AppCommand): string | undefined {
+	if (editorHistory.current && (command === commands.undo || command === commands.redo)) {
+		return undefined;
+	}
 	const dashboard = command.editsDashboard ? paneCommandDashboard(router) : undefined;
 	return dashboard?.locked === true ? dashboard.id : undefined;
 }

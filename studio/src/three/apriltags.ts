@@ -125,7 +125,10 @@ export function addAprilTags(model: Object3D, family: AprilTagFamily) {
 	});
 	sheetGeometry.dispose();
 	if (sheets.length > 0) {
-		model.add(new Mesh(mergeGeometries(sheets), aprilTagMaterial(family)));
+		const tags = new Mesh(mergeGeometries(sheets), aprilTagMaterial(family));
+		// Sheets share one mesh, including those attached to the perimeter. Pick the underlying field geometry.
+		tags.userData['fieldSurface'] = false;
+		model.add(tags);
 		for (const sheet of sheets) {
 			sheet.dispose();
 		}

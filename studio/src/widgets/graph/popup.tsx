@@ -1,4 +1,4 @@
-import { colorVars, radiusVars, shadowVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { popupStyles } from '../popup.stylex';
 import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -9,27 +9,7 @@ export type Offset = { left: number; top: number };
 
 const windowMargin = 4;
 
-const styles = stylex.create({
-	popup: {
-		pointerEvents: 'none',
-		position: 'fixed',
-		zIndex: 50,
-		width: 'max-content',
-		borderRadius: radiusVars['--radius-element'],
-		borderWidth: 1,
-		borderStyle: 'solid',
-		borderColor: colorVars['--color-border'],
-		backgroundColor: colorVars['--color-background-popover'],
-		paddingInline: spacingVars['--spacing-2'],
-		paddingBlock: spacingVars['--spacing-1-5'],
-		fontSize: typeScaleVars['--text-supporting-size'],
-		lineHeight: '1rem',
-		whiteSpace: 'nowrap',
-		color: colorVars['--color-text-primary'],
-		boxShadow: shadowVars['--shadow-med'],
-	},
-});
-
+const styles = stylex.create({ position: { position: 'fixed', zIndex: 50 } });
 /**
  * Beside the pointer, on whichever side of the graph has more room, as wide as its content, with its top at `top`, or
  * its bottom when `above`. Drawn over the whole window so other panes don't cut it off, and moved over the pointer only
@@ -58,7 +38,7 @@ export function Popup({
 	const minY = (bounds?.top ?? 0) + windowMargin - y;
 	return createPortal(
 		<div
-			{...stylex.props(styles.popup)}
+			{...stylex.props(popupStyles.popup, styles.position)}
 			style={{
 				left,
 				top: y,

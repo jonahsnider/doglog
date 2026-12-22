@@ -1,3 +1,5 @@
+import type { Position } from './measurements';
+import type { FieldSize } from './geometry';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { useCopyToClipboard, useIsMounted } from 'usehooks-ts';
@@ -11,20 +13,21 @@ import {
 	toBlueWall,
 } from '@/widgets/field/geometry';
 
+type Coordinate = FieldPoint & { z?: number };
 // The menu can rerender while it is open, even while the field's camera or orientation moves.
-const menuPositions = new WeakMap<MenuPoint, FieldPoint | undefined>();
+const menuPositions = new WeakMap<MenuPoint, Coordinate | undefined>();
 
 /**
- * Copies `x, y` from the field menu or the hovered position on ⌘C (Ctrl+C), sharing the readout's success feedback.
+ * Copies `x, y, z` from the field menu or the hovered position on ⌘C (Ctrl+C), sharing the readout's success feedback.
  */
-export function useCopyPosition(pointer: FieldPoint | undefined, enabled: boolean) {
+function useCopyPosition(pointer: Coordinate | undefined, enabled: boolean) {
 	const [, copy] = useCopyToClipboard();
 	const isMounted = useIsMounted();
 	const [copied, setCopied] = useState(false);
 	const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 	useEffect(() => () => clearTimeout(copiedTimer.current), []);
-	const copyPosition = async ({ x, y }: FieldPoint) => {
-		if (!(await copy(`${x.toFixed(2)}, ${y.toFixed(2)}`)) || !isMounted()) {
+	const copyPosition = async ({ x, y, z = 0 }: Coordinate) => {
+		if (!(await copy(`${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}`)) || !isMounted()) {
 			return;
 		}
 		setCopied(true);
@@ -46,7 +49,7 @@ export function useCopyPosition(pointer: FieldPoint | undefined, enabled: boolea
 		scene: HTMLElement | null,
 		target: Element,
 		point: MenuPoint | undefined,
-		project: (point: MenuPoint) => FieldPoint | undefined,
+		project: (point: MenuPoint) => Coordinate | undefined,
 	): MenuEntry[] => {
 		if (!point) {
 			return [];
@@ -72,16 +75,22 @@ export function useCopyPosition(pointer: FieldPoint | undefined, enabled: boolea
 
 /** Uses the rendered SVG transform, including the current pan and zoom, to resolve the point at menu opening. */
 export function useCopyPosition2d(
-	pointer: FieldPoint | undefined,
+	pointer: Coordinate | undefined,
 	hovered: boolean,
 	scene: RefObject<HTMLDivElement | null>,
 	field: FieldView,
 	coordinates: FieldCoordinates,
+	snapAt: (point: FieldPoint) => Coordinate | undefined,
 ) {
 	const fieldRef = useRef<SVGGElement>(null);
 	const { copied, copyMenuItems } = useCopyPosition(pointer, hovered);
 	useWidgetMenu((_binding, target, point) => ({
 		contextual: copyMenuItems(scene.current, target, point, ({ clientX, clientY }) => {
+			const rect = scene.current!.getBoundingClientRect();
+			const snap = snapAt({ x: clientX - rect.left, y: clientY - rect.top });
+			if (snap) {
+				return { ...toBlueWall(snap, coordinates, field.size), z: snap.z };
+			}
 			const matrix = fieldRef.current?.getScreenCTM();
 			if (!matrix) {
 				return undefined;
@@ -91,4 +100,30 @@ export function useCopyPosition2d(
 		}),
 	}));
 	return { copied, fieldRef };
+}
+
+export function usePosition3d(picked: Position | undefined, coordinates: FieldCoordinates, season: FieldSize) {
+	const [pointer, setPointer] = useState<Position>();
+	const [overField, setOverField] = useState(false);
+
+	const movePointer = (point: Position | undefined) => {
+		// The last position stays shown while it fades out
+		if (point) {
+			setPointer(point);
+		}
+		setOverField(point !== undefined);
+	};
+	const coordinatesAt = (p: Position) => ({ ...toBlueWall(p, coordinates, season), z: p.z });
+	const current = picked ?? pointer;
+	const point = current && coordinatesAt(current);
+	const { copied, copyMenuItems } = useCopyPosition(point, overField || picked !== undefined);
+
+	return {
+		movePointer,
+		readout: point,
+		overField: overField || picked !== undefined,
+		copied,
+		copyMenuItems,
+		coordinatesAt,
+	};
 }

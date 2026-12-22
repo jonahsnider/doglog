@@ -124,7 +124,7 @@ const styles = stylex.create({
 		fontFamily: typographyVars['--font-family-code'],
 		fontVariantNumeric: 'tabular-nums',
 		// Reserve room for signed coordinates so moving the cursor doesn't move the controls to another line.
-		minInlineSize: '20ch',
+		minInlineSize: '29ch',
 	},
 	copiedText: {
 		textAlign: 'center',
@@ -141,23 +141,18 @@ const tools = [
 		key: 'M',
 		label: 'Distance',
 		icon: RulerIcon,
-		hint: 'Drag or pick two points to measure distance',
+		hint: 'Measure distance',
 	},
 	{
 		tool: 'angle',
 		key: 'A',
 		label: 'Angle',
 		icon: DraftingCompassIcon,
-		hint: 'Drag or pick two points to measure the angle from +X',
+		hint: 'Measure angle from +X',
 	},
 	{ tool: 'pencil', key: 'P', label: 'Pencil', icon: PencilIcon, hint: 'Drag to sketch a line on the field' },
 ] as const;
 
-/**
- * Chips over the bottom of the field, left out of copied images: the cursor position, then the tools and `actions`, and
- * `children`. `angle` shows the angle tool. Controls hide while the field is idle
- * unless `isShown`.
- */
 export function Readout({
 	ref,
 	pointer,
@@ -171,7 +166,7 @@ export function Readout({
 	children,
 }: {
 	ref?: RefObject<HTMLDivElement>;
-	pointer: FieldPoint | undefined;
+	pointer: (FieldPoint & { z?: number }) | undefined;
 	hovered: boolean;
 	copied: boolean;
 	tool: FieldTool | undefined;
@@ -218,7 +213,7 @@ function CursorPosition({
 	hovered,
 	copied,
 }: {
-	pointer: FieldPoint | undefined;
+	pointer: (FieldPoint & { z?: number }) | undefined;
 	hovered: boolean;
 	copied: boolean;
 }) {
@@ -226,7 +221,7 @@ function CursorPosition({
 		<span {...stylex.props(styles.position, styles.fades, (!hovered || !pointer) && !copied && styles.hidden)}>
 			<span {...stylex.props(styles.readout, copied && styles.copied)}>
 				<span {...stylex.props(styles.label, styles.coordinates, copied && styles.faded)}>
-					{pointer && `X ${pointer.x.toFixed(2)} m  Y ${pointer.y.toFixed(2)} m`}
+					{pointer && `X ${pointer.x.toFixed(2)} m  Y ${pointer.y.toFixed(2)} m  Z ${(pointer.z ?? 0).toFixed(2)} m`}
 				</span>
 				<span {...stylex.props(styles.label, styles.copiedText, !copied && styles.faded)}>Copied</span>
 			</span>
@@ -252,19 +247,7 @@ function ToolButtons({
 	return tools
 		.filter((option) => angle || option.tool !== 'angle')
 		.map(({ tool: value, key, label, icon: Icon, hint }) => (
-			<Tooltip
-				key={value}
-				content={
-					showKeys ? (
-						<TooltipLabel
-							label={value === 'pencil' ? hint : `${hint}. Hold Shift for 45° steps or Alt to ignore targets.`}
-							shortcut={key}
-						/>
-					) : (
-						hint
-					)
-				}
-			>
+			<Tooltip key={value} content={showKeys ? <TooltipLabel label={hint} shortcut={key} /> : hint}>
 				<ToggleButton
 					label={label}
 					size="sm"

@@ -1,3 +1,4 @@
+import { toolStyles } from './markers.stylex';
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useFieldTools } from './use-field-tools';
@@ -46,6 +47,7 @@ const styles = stylex.create({
 	box: { position: 'absolute', inset: 0, overflow: 'hidden', touchAction: 'none' },
 	pannable: { cursor: { default: 'grab', ':active': 'grabbing' } },
 	measuring: { cursor: 'crosshair' },
+
 	svg: { display: 'block', width: '100%', height: '100%' },
 	area: { pointerEvents: 'none', position: 'absolute' },
 	// The controls reference and readout chips in the bottom corners, where the field leaves room for them until it's
@@ -94,7 +96,6 @@ export function Field2d({ annotations, bindings, options, paneId, viewToggle, po
 	const [pointer, setPointer] = useState<FieldPoint>();
 	const [hovered, setHovered] = useState(false);
 	const [minimapLeft, setMinimapLeft] = useState(false);
-	const { copied, fieldRef } = useCopyPosition2d(pointer, hovered, boxRef, field, coordinates);
 	const unbound = bindings.length === 0;
 	const controls = useSceneControls(unbound);
 	const { tool, toggle: toggleTool } = annotations;
@@ -172,6 +173,8 @@ export function Field2d({ annotations, bindings, options, paneId, viewToggle, po
 		}),
 		floor: projectPointer,
 	});
+	const readout = tools.point ? { ...toBlueWall(tools.point, coordinates, season), z: tools.point.z } : pointer;
+	const { copied, fieldRef } = useCopyPosition2d(readout, hovered, boxRef, field, coordinates, tools.snapAt);
 	const cancelDrag = (event: PointerEvent) => {
 		endPan();
 		tools.cancel(event);
@@ -182,7 +185,14 @@ export function Field2d({ annotations, bindings, options, paneId, viewToggle, po
 		<div {...stylex.props(styles.stage, vertical ? styles.portrait : styles.landscape)}>
 			<div
 				ref={boxRef}
-				{...stylex.props(styles.box, tool === undefined ? zoom.scale > 1 && styles.pannable : styles.measuring)}
+				{...stylex.props(
+					styles.box,
+					tool === undefined
+						? zoom.scale > 1 && styles.pannable
+						: tool === 'pencil'
+							? toolStyles.pencil
+							: styles.measuring,
+				)}
 				{...controls.handlers}
 				onPointerDown={(event) => {
 					// Middle-dragging pans even while a tool uses plain drags
@@ -259,7 +269,7 @@ export function Field2d({ annotations, bindings, options, paneId, viewToggle, po
 			{image.failed && <UnavailableNote year={season.year} />}
 			<div {...stylex.props(styles.overlay)}>
 				{unbound && <SceneControls view="2d" visible={controls.visible} />}
-				<Readout ref={readoutRef} pointer={pointer} hovered={hovered} copied={copied} tool={tool} onToggle={toggleTool}>
+				<Readout ref={readoutRef} pointer={readout} hovered={hovered} copied={copied} tool={tool} onToggle={toggleTool}>
 					{viewToggle}
 				</Readout>
 			</div>

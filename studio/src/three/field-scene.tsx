@@ -1,4 +1,3 @@
-// The field widget's 3D scene: the field's model, which poses are drawn on, see `@/three/field-drawings`
 import { Line, useTexture } from '@react-three/drei';
 import { useLoader, useThree } from '@react-three/fiber';
 import { type ReactNode, type Ref, Suspense, useEffect, useEffectEvent, useImperativeHandle, useMemo } from 'react';
@@ -10,14 +9,14 @@ import { floorOffset } from '@/three/field-poses';
 import { gltfLoader } from '@/three/gltf-loader';
 import { isMesh } from '@/three/robot-loading';
 import type { PointerInField } from '@/widgets/field/field';
-import { fieldBackground, type FieldPoint, type FieldSize, isOnField } from '@/widgets/field/geometry';
-import type { PencilPointAt } from '@/widgets/field/pencil';
+import { fieldBackground, type FieldSize, isOnField } from '@/widgets/field/geometry';
+import { surfacePoint } from './field-surface';
+import type { Position } from '@/widgets/field/measurements';
 import { useSeasonFile } from '@/widgets/field/season-files';
 import { currentSeason, type FieldSeason } from '@/widgets/field/seasons';
 import type { OptionValues } from '@doglog/dashboards/widgets/widget-definition';
 import { fieldMargin } from '@/widgets/field/seasons/season';
 
-/** Name of the node in the field's model holding the game pieces staged at the start of a match */
 const stagedGamePiecesNode = 'StagedGamePieces';
 /** Name of the node in the field's model holding its perimeter: the guardrails and alliance walls */
 const fieldBorderNode = 'FieldBorder';
@@ -59,7 +58,6 @@ function FieldModel({
 	onDrawn?: () => void;
 }) {
 	const { scene } = useLoader(gltfLoader, url);
-	// Models can only be in one scene, each widget draws its own copy
 	const model = addAprilTags(scene.clone(), aprilTags);
 	// Each copy's perimeter has its own materials, since each widget can make it see-through
 	model.getObjectByName(fieldBorderNode)?.traverse((object) => {
@@ -88,12 +86,16 @@ function FieldModel({
 					material.opacity = glassOpacity;
 				}
 			}
-			object.userData['fieldSurface'] = true;
+			if (object.userData['fieldSurface'] !== false) {
+				object.userData['fieldSurface'] = true;
+			}
 			accelerateRaycasts(object);
 		});
-		model.getObjectByName(stagedGamePiecesNode)?.traverse((object) => {
-			object.userData['fieldSurface'] = false;
-		});
+		for (const name of [stagedGamePiecesNode, fieldBorderNode]) {
+			model.getObjectByName(name)?.traverse((object) => {
+				object.userData['fieldSurface'] = false;
+			});
+		}
 		invalidate();
 	}, [model, invalidate]);
 	useEffect(() => {
@@ -220,19 +222,23 @@ function BoundaryFloor({ size }: { size: FieldSize }) {
 	);
 }
 
-export type FloorProjection = () => PencilPointAt;
+export type FloorProjection = (
+	surface?: boolean,
+) => (client: { clientX: number; clientY: number }) => Position | undefined;
 
-/** Reports the field position under the pointer, where its line of sight meets the floor, if it's on the field */
+/** Reports the field position under the pointer, on the field surface or pencil plane, if it's on the field */
 export function FloorPointer({
+	surface,
 	ref,
 	size,
 	pointerIn,
 	onMove,
 }: {
 	ref: Ref<FloorProjection>;
+	surface: boolean;
 	size: FieldSize;
 	pointerIn: PointerInField;
-	onMove: (point: FieldPoint | undefined) => void;
+	onMove: (point: Position | undefined) => void;
 }) {
 	const get = useThree((state) => state.get);
 	const activeCamera = useThree((state) => state.camera);
@@ -244,19 +250,23 @@ export function FloorPointer({
 	// oxlint-disable-next-line studio/no-manual-memo -- Effects depend on it, and `react-hooks/exhaustive-deps` can't tell that React Compiler memoizes it
 	const project = useMemo<FloorProjection>(() => {
 		const raycaster = new Raycaster();
+		raycaster.firstHitOnly = true;
 		const floor = new Plane(new Vector3(0, 0, 1), 0);
 		const ndc = new Vector2();
 		const position = new Vector3();
-		return () => {
+		return (pickSurface = false) => {
 			const { left, top, width, height } = element.getBoundingClientRect();
-			const { camera } = get();
+			const { camera, scene } = get();
 			return ({ clientX, clientY }) => {
 				raycaster.setFromCamera(
 					ndc.set(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2),
 					camera,
 				);
+				if (pickSurface) {
+					return surfacePoint(scene, raycaster, size);
+				}
 				const hit = raycaster.ray.intersectPlane(floor, position);
-				return hit !== null && isOnField(hit, size) ? { x: hit.x, y: hit.y } : undefined;
+				return hit !== null && isOnField(hit, size) ? { x: hit.x, y: hit.y, z: 0 } : undefined;
 			};
 		};
 	}, [element, get, size]);
@@ -271,12 +281,12 @@ export function FloorPointer({
 				return;
 			}
 			const point = lastPointerIn(element);
-			report(point && project()(point));
+			report(point && project(surface)(point));
 		});
 		return () => cancelAnimationFrame(frame);
-	}, [activeCamera, controls, element, get, project]);
+	}, [activeCamera, controls, element, get, project, surface]);
 	useEffect(() => {
-		const move = (event: PointerEvent) => report(project()(event));
+		const move = (event: PointerEvent) => report(project(surface)(event));
 		const leave = () => report(undefined);
 		element.addEventListener('pointermove', move);
 		element.addEventListener('pointerleave', leave);
@@ -284,6 +294,6 @@ export function FloorPointer({
 			element.removeEventListener('pointermove', move);
 			element.removeEventListener('pointerleave', leave);
 		};
-	}, [element, project]);
+	}, [element, project, surface]);
 	return null;
 }

@@ -1,7 +1,8 @@
-import { useFrame } from '@react-three/fiber';
-import { useState } from 'react';
-import { Matrix4, Material, type Mesh, Raycaster, Vector2, Vector3 } from 'three';
-import { isMesh } from '@/three/robot-loading';
+import type { FieldSize } from '@/widgets/field/geometry';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useState, useEffect } from 'react';
+import { Matrix4, Raycaster, Vector2, Vector3 } from 'three';
+import { surfacePoint } from './field-surface';
 
 type ScreenPoint = { x: number; y: number };
 type WorldPoint = ScreenPoint & { z: number };
@@ -24,8 +25,20 @@ function projectionState() {
 	};
 }
 
-export function FieldProjector({ onChange }: { onChange: (projection: FieldProjection) => void }) {
+export function FieldProjector({
+	onChange,
+	size,
+}: {
+	size: FieldSize;
+	onChange: (projection: FieldProjection) => void;
+}) {
 	const [last] = useState(projectionState);
+	const invalidate = useThree((state) => state.invalidate);
+	// Mounting a tool alone doesn't move the camera or schedule a frame.
+	useEffect(() => {
+		invalidate();
+	}, [invalidate]);
+
 	useFrame(({ camera, scene, size: { width, height } }) => {
 		camera.updateMatrixWorld();
 
@@ -54,26 +67,7 @@ export function FieldProjector({ onChange }: { onChange: (projection: FieldProje
 			},
 			pick(point) {
 				raycaster.setFromCamera(ndc.set((point.x / width) * 2 - 1, 1 - (point.y / height) * 2), camera);
-				// The model can replace the floor or change border opacity without moving the camera.
-				const surfaces: Mesh[] = [];
-				scene.traverseVisible((object) => {
-					if (!isMesh(object)) {
-						return;
-					}
-					const { material, userData } = object;
-					if (
-						userData['fieldFloor'] === true ||
-						(userData['fieldSurface'] === true &&
-							material instanceof Material &&
-							material.visible &&
-							!material.transparent &&
-							material.opacity === 1)
-					) {
-						surfaces.push(object);
-					}
-				});
-				const hit = raycaster.intersectObjects(surfaces, false)[0]?.point;
-				return hit && { x: hit.x, y: hit.y, z: hit.z };
+				return surfacePoint(scene, raycaster, size);
 			},
 		});
 	});

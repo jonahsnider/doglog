@@ -1,3 +1,4 @@
+import { useHotkey } from '@tanstack/react-hotkeys';
 import { type PointerEvent, useState } from 'react';
 import { type FieldPoint, snapTo45 } from './geometry';
 import {
@@ -15,7 +16,7 @@ import type { Annotations } from './use-annotations';
 import { measurementTargets, type TargetInputs } from './measurement-targets';
 
 type Picked = { bypass: boolean; screen: FieldPoint; point?: Endpoint; choices: Target[] };
-type Gesture = { dragged: boolean; id: number; start: Picked; stroke: FieldPoint[]; remove?: string };
+type Gesture = { dragged: boolean; id: number; start: Picked; stroke: FieldPoint[]; mark?: string };
 type Choice = { at: FieldPoint; targets: Target[]; choose: (point: Endpoint) => void };
 type Props = TargetInputs & {
 	annotations: Annotations;
@@ -47,29 +48,54 @@ function locate(
 	return { screen, point, choices, bypass: event.altKey };
 }
 
-function useGestureState(tool: Annotations['tool'], { season, stagedGamePieces }: Props) {
-	const [strokes, setStrokes] = useState<{ id: string; points: FieldPoint[] }[]>([]);
+function linkPosition(cursor: Picked | undefined) {
+	return cursor && !cursor.bypass && cursor.choices.length === 0 ? cursor.screen : undefined;
+}
+
+function useGestureState({ season, stagedGamePieces, annotations, three }: Props) {
+	const { items, tool, selected, select } = annotations;
 	const [cursor, setCursor] = useState<Picked>();
 	const [pending, setPending] = useState<Endpoint>();
 	const [choice, setChoice] = useState<Choice>();
 	const [hover, setHover] = useState<string>();
 	const [active, setActive] = useState<Gesture>();
 	const draft = active && active.stroke.length > 1 ? smoothStroke(active.stroke) : [];
-	const [previous, setPrevious] = useState({ tool, season, stagedGamePieces });
-	if (previous.tool !== tool || previous.season !== season || previous.stagedGamePieces !== stagedGamePieces) {
-		setPrevious({ tool, season, stagedGamePieces });
+	const [previous, setPrevious] = useState({ tool, season, stagedGamePieces, items });
+	const targetsChanged =
+		previous.tool !== tool || previous.season !== season || previous.stagedGamePieces !== stagedGamePieces;
+	if (previous.items !== items || targetsChanged) {
+		setPrevious({ tool, season, stagedGamePieces, items });
 		setActive(undefined);
-		setCursor(undefined);
+		if (targetsChanged) {
+			setCursor(undefined);
+		}
 		setPending(undefined);
 		setChoice(undefined);
 		setHover(undefined);
-		if (!tool || previous.season !== season) {
-			setStrokes([]);
-		}
 	}
+	useHotkey(
+		'Escape',
+		() => {
+			if (active || pending || choice) {
+				setActive(undefined);
+				setPending(undefined);
+				setCursor(undefined);
+				setChoice(undefined);
+			} else if (selected === undefined) {
+				annotations.clear();
+			} else {
+				select(undefined);
+			}
+		},
+		{
+			enabled: annotations.enabled && three === (annotations.view === '3d'),
+			conflictBehavior: 'allow',
+			ignoreInputs: true,
+		},
+	);
 	return {
-		strokes,
-		setStrokes,
+		activeStart: pending ?? (active?.dragged === true ? active.start.point : undefined),
+		linkScreen: pending || active || selected !== undefined || hover !== undefined ? undefined : linkPosition(cursor),
 		cursor,
 		setCursor,
 		pending,
@@ -86,10 +112,10 @@ function useGestureState(tool: Annotations['tool'], { season, stagedGamePieces }
 
 export function useFieldTools(props: Props) {
 	const { annotations, coordinates, project, floor, three } = props;
-	const { tool, marks, setMarks } = annotations;
+	const { tool, items, add, selected, select } = annotations;
 	const {
-		strokes,
-		setStrokes,
+		activeStart,
+		linkScreen,
 		cursor,
 		setCursor,
 		pending,
@@ -101,7 +127,7 @@ export function useFieldTools(props: Props) {
 		active,
 		setActive,
 		draft,
-	} = useGestureState(tool, props);
+	} = useGestureState(props);
 	const { positions, targets, findLink } = measurementTargets(tool, props);
 	const resolve = (point: Endpoint) => resolvePoint(point, positions);
 	const choose = (picked: Picked, accept: (point: Endpoint) => void) => {
@@ -118,24 +144,14 @@ export function useFieldTools(props: Props) {
 		if (distance(from, to) < 0.0001 && (tool === 'angle' || Math.abs(from.z - to.z) < 0.0001)) {
 			return;
 		}
-		setMarks([...marks, { tool, from, to, link }]);
+		add({ tool, from, to, link });
 		setPending(undefined);
-		setCursor(undefined);
-	};
-	const remove = (id: string) => {
-		if (id.startsWith('s')) {
-			setStrokes(strokes.filter((stroke) => stroke.id !== id));
-		} else {
-			setMarks(marks.filter((_, index) => String(index) !== id));
-		}
-		setHover(undefined);
-		setCursor(undefined);
 	};
 	const start = (event: PointerEvent) => {
 		if (!tool || event.button !== 0 || !event.isPrimary) {
 			return;
 		}
-		if (event.target instanceof Element && event.target.closest('[data-target-menu]')) {
+		if (event.target instanceof Element && event.target.closest('[data-annotation-control]')) {
 			return;
 		}
 		event.stopPropagation();
@@ -151,7 +167,7 @@ export function useFieldTools(props: Props) {
 			id: event.pointerId,
 			start: first,
 			stroke: point ? [point] : [],
-			remove: markAt(event),
+			mark: markAt(event),
 		});
 		setCursor(first);
 	};
@@ -163,7 +179,7 @@ export function useFieldTools(props: Props) {
 		if (active && active.id !== event.pointerId) {
 			return;
 		}
-		setHover(active ? undefined : markAt(event));
+		setHover(active ? active.mark : markAt(event));
 		if (active) {
 			const rect = event.currentTarget.getBoundingClientRect();
 			const dragged =
@@ -193,16 +209,17 @@ export function useFieldTools(props: Props) {
 		const { start: first, stroke } = active;
 		const origin = pending ?? first.point;
 		const end = locate(event, origin && resolve(origin), targets, props);
+		setCursor(end);
 		const click = !active.dragged && distance(first.screen, end.screen) < 5;
-		if (click && !pending && active.remove !== undefined) {
-			remove(active.remove);
+		if (click && !pending && (active.mark !== undefined || selected !== undefined)) {
+			select(active.mark);
 			return;
 		}
 		if (tool === 'pencil') {
 			const p = floor()(event);
 			const points = p ? [...stroke, p] : stroke;
 			if (points.length > 1 && !click) {
-				setStrokes([...strokes, { id: `s${event.timeStamp}`, points: smoothStroke(points) }]);
+				add({ tool: 'pencil', points: smoothStroke(points) });
 			}
 			return;
 		}
@@ -213,11 +230,11 @@ export function useFieldTools(props: Props) {
 		if (click) {
 			const link = first.bypass ? undefined : findLink(first.screen);
 			if (link && first.choices.length === 0) {
-				const existing = marks.findIndex((mark) => mark.link === link.link);
+				const existing = items.findIndex((mark) => mark.tool !== 'pencil' && mark.link === link.link);
 				if (existing < 0) {
 					commit(link.from, link.to, link.link);
 				} else {
-					remove(String(existing));
+					select(String(existing));
 				}
 
 				return;
@@ -233,17 +250,17 @@ export function useFieldTools(props: Props) {
 			setCursor(undefined);
 		}
 	};
-	const renderMarks = marks.flatMap((mark, index) => {
+	const strokes = items.flatMap((item, i) => (item.tool === 'pencil' ? [{ id: String(i), points: item.points }] : []));
+	const renderMarks = items.flatMap((mark, index) => {
+		if (mark.tool === 'pencil') {
+			return [];
+		}
 		const from = resolve(mark.from),
 			to = resolve(mark.to);
 		return from && to ? [{ ...mark, from, to, index }] : [];
 	});
-	const activeStart = pending ?? active?.start.point;
 	const from = activeStart && resolve(activeStart);
-	const link =
-		cursor && !cursor.bypass && !activeStart && hover === undefined && cursor.choices.length === 0
-			? findLink(cursor.screen)
-			: undefined;
+	const link = linkScreen && findLink(linkScreen);
 	const preview: Mark | undefined =
 		tool && tool !== 'pencil' && from && cursor?.point
 			? { from, to: cursor.point, tool }
@@ -251,6 +268,8 @@ export function useFieldTools(props: Props) {
 				? { ...link, tool: 'distance' }
 				: undefined;
 	return {
+		snapAt: (screen: FieldPoint) => (cursor?.bypass === true ? undefined : snapTargets(targets, screen, 11)[0]?.point),
+		point: tool === 'pencil' ? undefined : cursor?.point,
 		start,
 		move,
 		finish,
@@ -259,9 +278,10 @@ export function useFieldTools(props: Props) {
 			setCursor(undefined);
 			setHover(undefined);
 		},
-		overlay: tool && (
+		overlay: (
 			<MeasurementOverlay
-				{...{ targets, project, three, coordinates, hover, preview, choice, strokes, draft }}
+				{...{ targets, project, three, coordinates, hover, selected, preview, choice, strokes, draft }}
+				onDelete={annotations.remove}
 				marks={renderMarks}
 				origin={from}
 				snap={cursor?.choices[0]}
