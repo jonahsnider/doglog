@@ -1,3 +1,4 @@
+import { isAttachedRole } from '@doglog/dashboards/widgets/field/roles';
 import type { RobotProject } from '@/three/robot-projects';
 import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
 import type { WidgetBinding } from '@/widgets/widget-type';
@@ -17,14 +18,18 @@ export function fieldRobot(binding: WidgetBinding, bindings: readonly WidgetBind
 	return binding.robot ?? bindings.find((other) => other.role?.id === 'robot')?.robot ?? (widgetRobot || defaultRobot);
 }
 
-/** Notes for robots whose project isn't added on this device, which are drawn as the swerve drivebase */
+/** Notes for missing robot projects and parts without a robot */
 export function missingRobotNotes(
 	bindings: readonly WidgetBinding[],
 	projects: readonly RobotProject[] | undefined,
 	widgetRobot: string,
 ): Map<string, string> {
 	const notes = new Map<string, string>();
+	const onlyRobot = bindings.filter((binding) => binding.role?.id === 'robot').length === 1;
 	for (const binding of bindings) {
+		if (isAttachedRole(binding.role?.id) && binding.entry !== undefined && binding.sources.length === 0 && !onlyRobot) {
+			notes.set(binding.id, 'Connect to a robot');
+		}
 		const robot = isRobotBinding(binding) ? fieldRobot(binding, bindings, widgetRobot) : defaultRobot;
 		if (robot !== defaultRobot && projects?.some((project) => project.name === robot) === false) {
 			notes.set(binding.id, 'Robot not added');

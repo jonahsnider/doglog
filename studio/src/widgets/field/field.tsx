@@ -6,6 +6,8 @@ import { domAnimation, LazyMotion, m } from 'motion/react';
 import { duration, useMotionTransition, useReducesMotion } from '@/lib/motion';
 import type { LookDown } from '@/three/field-framing';
 import { useCameraMatch } from '@/widgets/field/camera-match';
+import { useAnnotations, type Annotations } from './use-annotations';
+import { fieldSeason } from './seasons';
 import { Field2d } from '@/widgets/field/field-2d';
 import type { TopView } from '@/widgets/field/geometry';
 import { loadField3d } from '@/widgets/field/load-3d';
@@ -33,7 +35,7 @@ const viewShortcuts = { '2d': '2', '3d': '3' } as const;
 
 type ClientPoint = Pick<PointerEvent, 'clientX' | 'clientY'>;
 export type PointerInField = (element: Element) => ClientPoint | undefined;
-type FieldViewProps = WidgetProps & { viewToggle: ReactNode; pointerIn: PointerInField };
+type FieldViewProps = WidgetProps & { annotations: Annotations; viewToggle: ReactNode; pointerIn: PointerInField };
 /** `topView` says what the 2D view shows, for the 3D camera to look down at when switching views */
 export type Field2dProps = FieldViewProps & { topView: Ref<() => TopView | undefined> };
 export type Field3dProps = FieldViewProps & { lookDown: Omit<LookDown, 'ready'> };
@@ -83,6 +85,7 @@ export function Field(props: WidgetProps) {
 		return point && element.contains(document.elementFromPoint(point.clientX, point.clientY)) ? point : undefined;
 	};
 	const view: View = props.options['view'] === '3d' ? '3d' : '2d';
+	const annotations = useAnnotations(hovered, view, fieldSeason(props.options['season']).year);
 	const setView = (next: string) => props.setOption('view', next);
 	useHotkeys(
 		Object.entries(viewShortcuts).map(([value, hotkey]) => ({
@@ -123,7 +126,13 @@ export function Field(props: WidgetProps) {
 				{(view === '3d' || shown === '3d') && (
 					<div key="3d" {...stylex.props(styles.layer, front !== '3d' && shown !== '3d' && styles.hidden)}>
 						<Suspense fallback={null}>
-							<Field3d {...props} viewToggle={viewToggle} pointerIn={pointerIn} lookDown={lookDown} />
+							<Field3d
+								{...props}
+								annotations={annotations}
+								viewToggle={viewToggle}
+								pointerIn={pointerIn}
+								lookDown={lookDown}
+							/>
 						</Suspense>
 					</div>
 				)}
@@ -137,7 +146,13 @@ export function Field(props: WidgetProps) {
 						transition={fade}
 						onAnimationComplete={faded}
 					>
-						<Field2d {...props} viewToggle={viewToggle} pointerIn={pointerIn} topView={topView} />
+						<Field2d
+							{...props}
+							annotations={annotations}
+							viewToggle={viewToggle}
+							pointerIn={pointerIn}
+							topView={topView}
+						/>
 					</m.div>
 				)}
 			</LazyMotion>

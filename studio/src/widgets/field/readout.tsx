@@ -141,21 +141,21 @@ const tools = [
 		key: 'M',
 		label: 'Distance',
 		icon: RulerIcon,
-		hint: 'Drag to measure distance',
+		hint: 'Drag or pick two points to measure distance',
 	},
 	{
 		tool: 'angle',
 		key: 'A',
 		label: 'Angle',
 		icon: DraftingCompassIcon,
-		hint: 'Drag to measure the angle from +X',
+		hint: 'Drag or pick two points to measure the angle from +X',
 	},
 	{ tool: 'pencil', key: 'P', label: 'Pencil', icon: PencilIcon, hint: 'Drag to sketch a line on the field' },
 ] as const;
 
 /**
  * Chips over the bottom of the field, left out of copied images: the cursor position, then the tools and `actions`, and
- * `children`. `measure` adds the measuring tools to the pencil. Controls hide while the field is idle
+ * `children`. `angle` shows the angle tool. Controls hide while the field is idle
  * unless `isShown`.
  */
 export function Readout({
@@ -165,7 +165,7 @@ export function Readout({
 	copied,
 	tool,
 	onToggle,
-	measure = true,
+	angle = true,
 	isShown = false,
 	actions,
 	children,
@@ -176,7 +176,7 @@ export function Readout({
 	copied: boolean;
 	tool: FieldTool | undefined;
 	onToggle: (tool: FieldTool) => void;
-	measure?: boolean;
+	angle?: boolean;
 	isShown?: boolean;
 	actions?: ReactNode;
 	children: ReactNode;
@@ -201,7 +201,7 @@ export function Readout({
 					<ToolButtons
 						tool={tool}
 						onToggle={onToggle}
-						measure={measure}
+						angle={angle}
 						compact={width < compactWidth}
 						showKeys={useSceneHintInput() === 'pointer-with-keys'}
 					/>
@@ -239,24 +239,27 @@ function CursorPosition({
 function ToolButtons({
 	tool,
 	onToggle,
-	measure,
+	angle,
 	compact,
 	showKeys,
 }: {
 	tool: FieldTool | undefined;
 	onToggle: (tool: FieldTool) => void;
-	measure: boolean;
+	angle: boolean;
 	compact: boolean;
 	showKeys: boolean;
 }) {
 	return tools
-		.filter((option) => measure || option.tool === 'pencil')
+		.filter((option) => angle || option.tool !== 'angle')
 		.map(({ tool: value, key, label, icon: Icon, hint }) => (
 			<Tooltip
 				key={value}
 				content={
 					showKeys ? (
-						<TooltipLabel label={value === 'pencil' ? hint : `${hint}, hold Shift to snap to 45°`} shortcut={key} />
+						<TooltipLabel
+							label={value === 'pencil' ? hint : `${hint}. Hold Shift for 45° steps or Alt to ignore targets.`}
+							shortcut={key}
+						/>
 					) : (
 						hint
 					)

@@ -9,13 +9,13 @@ import { useDataVersion } from '@/data/data-store';
 import { FittedEntryName } from '@/entries/fitted-entry-name';
 import { useWidgetMenu } from '@/panes/widget-menu';
 import { FieldDrawings, type FieldDrawingProps } from '@/three/field-drawings';
-import { FloorPointer, type FloorProjection, FloorSketch, SeasonField } from '@/three/field-scene';
+import { FloorPointer, type FloorProjection, SeasonField } from '@/three/field-scene';
 import { useRobotProjects } from '@/three/robot-projects';
 import { Scene3d, type Scene3dHandle } from '@/three/scene';
 import { useCursorTime, usePlaying } from '@/timeline/timeline';
 import { setCameraMatch, useCameraMatch } from '@/widgets/field/camera-match';
 import type { Field3dProps } from '@/widgets/field/field';
-import { type FieldCoordinates, type FieldPoint, type FieldSize, toBlueWall } from '@/widgets/field/geometry';
+import { type FieldCoordinates, type FieldPoint, toBlueWall } from '@/widgets/field/geometry';
 import { fieldValueAt } from '@/widgets/field/data';
 import { UnavailableNote } from '@/widgets/field/image';
 import { fieldLegendItems, usePartGroups } from '@/widgets/field/legend-items';
@@ -28,21 +28,22 @@ import { isAttachedRole } from '@doglog/dashboards/widgets/field/roles';
 import { useSeasonFile } from '@/widgets/field/season-files';
 import { fieldSeason } from '@/widgets/field/seasons';
 import { useFieldCameras } from '@/widgets/field/use-field-cameras';
-import { useFloorPencil } from '@/widgets/field/use-floor-pencil';
-import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
+import { useFieldTools } from './use-field-tools';
+import { FieldProjector, type FieldProjection } from '@/three/field-projection';
+import { anchor } from '@/three/field-poses';
+import { sceneField } from './scene-field';
 import { FollowContext } from '@/widgets/legend/follow-context';
 import { OverlayLegend } from '@/widgets/legend/overlay-legend';
 import { SceneControls } from '@/widgets/scene-controls';
 import { useMechanisms } from '@/widgets/use-mechanisms';
 import { useSceneControls } from '@/widgets/use-scene-controls';
 import type { WidgetBinding } from '@/widgets/widget-type';
-import type { OptionValues } from '@doglog/dashboards/widgets/widget-definition';
 
 const styles = stylex.create({
 	stage: { position: 'relative', height: '100%' },
 	// Fits the scene to the matched camera's aspect ratio
 	matched: { display: 'grid', placeItems: 'center', containerType: 'size' },
-	scene: { width: '100%', height: '100%' },
+	scene: { position: 'relative', overflow: 'hidden', touchAction: 'none', width: '100%', height: '100%' },
 	drawing: { cursor: 'crosshair' },
 	overlay: {
 		pointerEvents: 'none',
@@ -72,29 +73,10 @@ const styles = stylex.create({
 	followDetails: { overflow: 'hidden', textOverflow: 'ellipsis' },
 });
 
-/** Where the default view looks from for each orientation, the 2D view's bottom edge, in radians from +X */
-const azimuths: Readonly<Record<string, number>> = {
-	'blue-left': -Math.PI / 2,
-	'red-left': Math.PI / 2,
-	'blue-top': 0,
-	'red-top': Math.PI,
-};
-
-const defaultFov = Number(widgetOptions.field.fov.default);
-
-/** The field the scene draws, of `size`, seen from the orientation and field of view in the widget's options */
-function sceneField(options: OptionValues, { length, width }: FieldSize) {
-	return {
-		length,
-		width,
-		azimuth: azimuths[options['orientation'] ?? ''] ?? -Math.PI / 2,
-		fov: Number(options['fov']) || defaultFov,
-	};
-}
-
 const isAttached = (binding: WidgetBinding) => isAttachedRole(binding.role?.id);
 
-export function Field3d({ bindings, options, paneId, layout, viewToggle, pointerIn, lookDown }: Field3dProps) {
+export function Field3d(props: Field3dProps) {
+	const { annotations, bindings, options, paneId, layout, viewToggle, pointerIn, lookDown } = props;
 	const time = useCursorTime();
 	const playing = usePlaying();
 	// Values at the cursor change as samples arrive
@@ -132,8 +114,7 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 		setOverField(point !== undefined);
 	};
 	const projectFloor = useRef<FloorProjection>(null);
-	const pencil = useFloorPencil(projectFloor, movePointer, controls.handlers.onPointerDownCapture);
-
+	const [projection, setProjection] = useState<FieldProjection>({ project: () => undefined, pick: () => undefined });
 	const valueOf = (binding: WidgetBinding) =>
 		binding.hidden || binding.entry === undefined || time === undefined
 			? undefined
@@ -141,14 +122,7 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 
 	// Parts and mechanisms are drawn on the robots they're connected to, or on the only robot
 	const robotDrawing = robotDrawings(bindings, valueOf, mechanisms, widgetRobot);
-	const onlyRobot = bindings.filter((binding) => binding.role?.id === 'robot').length === 1;
-
 	const notes = missingRobotNotes(bindings, projects, widgetRobot);
-	for (const binding of bindings) {
-		if (isAttached(binding) && binding.entry !== undefined && binding.sources.length === 0 && !onlyRobot) {
-			notes.set(binding.id, 'Connect to a robot');
-		}
-	}
 	const {
 		controls: followControls,
 		legend: followedInLegend,
@@ -204,15 +178,43 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 		];
 	});
 
+	const tools = useFieldTools({
+		stagedGamePieces: options['stagedGamePieces'] !== 'hidden',
+		annotations,
+		season,
+		coordinates,
+		bindings,
+		valueOf,
+		three: true,
+		linkAnchor: anchor,
+		...projection,
+		floor: () => projectFloor.current?.() ?? (() => undefined),
+	});
 	const followBadge = stylex.props(styles.followBadge);
 	return (
 		// Marks the robot under the pointer, see `bindingIdAt()` in the pane
 		<div {...stylex.props(styles.stage, cameraMatched && styles.matched)} data-binding-id={pointed}>
 			<div
 				ref={sceneElement}
-				{...stylex.props(styles.scene, pencil.tool === 'pencil' && styles.drawing)}
+				{...stylex.props(styles.scene, annotations.tool !== undefined && styles.drawing)}
 				{...controls.handlers}
-				{...pencil.handlers}
+				onPointerDownCapture={(event) => {
+					controls.handlers.onPointerDownCapture?.(event);
+					tools.start(event);
+				}}
+				onPointerMove={tools.move}
+				onPointerUp={tools.finish}
+				onPointerCancel={tools.cancel}
+				onLostPointerCapture={tools.cancel}
+				onPointerLeave={() => {
+					tools.leave();
+					movePointer(undefined);
+				}}
+				onDoubleClickCapture={(event) => {
+					if (annotations.tool) {
+						event.stopPropagation();
+					}
+				}}
 				style={
 					cameraMatch && {
 						width: `min(100cqw, calc(100cqh * ${cameraMatch.aspect}))`,
@@ -233,9 +235,10 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 				>
 					<SeasonField season={season} options={options} onReady={() => setFieldReady(true)} />
 					<FieldDrawings coordinates={coordinates} size={season} drawings={drawings} />
-					<FloorSketch points={pencil.points} />
+					{annotations.tool && <FieldProjector onChange={setProjection} />}
 					<FloorPointer ref={projectFloor} size={season} pointerIn={pointerIn} onMove={movePointer} />
 				</Scene3d>
+				{tools.overlay}
 			</div>
 			<div {...stylex.props(styles.overlay)}>
 				<FollowContext value={followControls}>
@@ -250,9 +253,9 @@ export function Field3d({ bindings, options, paneId, layout, viewToggle, pointer
 					pointer={pointer}
 					hovered={overField}
 					copied={copied}
-					tool={pencil.tool}
-					onToggle={pencil.toggle}
-					measure={false}
+					tool={annotations.tool}
+					onToggle={annotations.toggle}
+					angle={false}
 					isShown={cameraMatched}
 					actions={
 						<IconButton

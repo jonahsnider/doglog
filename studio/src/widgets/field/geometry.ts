@@ -209,40 +209,10 @@ export type MeasureTool = 'distance' | 'angle';
 
 export type FieldPoint = { x: number; y: number };
 
-/** A line dragged from `from` to `to`, measured as its length or its angle from +X */
-export type Measurement = { tool: MeasureTool; from: FieldPoint; to: FieldPoint };
-
 /** `to` moved to the nearest 45° line through `from`, keeping its distance */
 export function snapTo45(from: FieldPoint, to: FieldPoint): FieldPoint {
 	const step = Math.PI / 4;
 	const angle = Math.round(Math.atan2(to.y - from.y, to.x - from.x) / step) * step;
 	const length = Math.hypot(to.x - from.x, to.y - from.y);
 	return { x: from.x + Math.cos(angle) * length, y: from.y + Math.sin(angle) * length };
-}
-
-const maxArcRadius = 1.5;
-
-export function arcRadius({ from, to }: Measurement): number {
-	return Math.min(Math.hypot(to.x - from.x, to.y - from.y) / 2, maxArcRadius);
-}
-
-export function angleOf({ from, to }: Measurement): number {
-	return Math.atan2(to.y - from.y, to.x - from.x);
-}
-
-export function measurementLabel(measurement: Measurement): { text: string; at: FieldPoint } {
-	const { from, to } = measurement;
-	if (measurement.tool === 'distance') {
-		return {
-			text: `${Math.hypot(to.x - from.x, to.y - from.y).toFixed(2)} m`,
-			at: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
-		};
-	}
-	// Counterclockwise from +X like a WPILib Rotation2d, past the middle of the arc so it doesn't cover the line
-	const angle = angleOf(measurement);
-	const labelRadius = arcRadius(measurement) + 0.4;
-	return {
-		text: `${toDegrees(angle).toFixed(1)}°`,
-		at: { x: from.x + Math.cos(angle / 2) * labelRadius, y: from.y + Math.sin(angle / 2) * labelRadius },
-	};
 }

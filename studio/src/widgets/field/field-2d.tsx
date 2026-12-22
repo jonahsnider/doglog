@@ -1,8 +1,7 @@
-// oxlint-disable max-lines -- The 2D field's drawing, tools, and zoom share the pointer and layout state
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { useHotkey } from '@tanstack/react-hotkeys';
-import { type PointerEvent, useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState } from 'react';
+import { useFieldTools } from './use-field-tools';
+import { type PointerEvent, useEffect, useEffectEvent, useId, useImperativeHandle, useState } from 'react';
 import { type Entry, useDataVersion } from '@/data/data-store';
 import { useCursorTime, usePlaying } from '@/timeline/timeline';
 import { setCameraMatch } from '@/widgets/field/camera-match';
@@ -11,19 +10,14 @@ import type { Field2dProps } from '@/widgets/field/field';
 import {
 	type FieldCoordinates,
 	type FieldPoint,
-	type Measurement,
 	coordinatesTransform,
 	fieldLayout,
-	measurementLabel,
 	orientedField,
-	snapTo45,
 	toBlueWall,
 	topViewOf,
 } from '@/widgets/field/geometry';
 import { FieldImage, Minimap, UnavailableNote } from '@/widgets/field/image';
 import { preloadField3d } from '@/widgets/field/load-3d';
-import { MeasurementDrawing, MeasurementLabel, PencilDrawing } from '@/widgets/field/measure';
-import { type FieldTool, usePencil } from '@/widgets/field/pencil';
 import { FieldLegend } from '@/widgets/field/field-legend';
 import { fieldLegendItems } from '@/widgets/field/legend-items';
 import { Readout } from '@/widgets/field/readout';
@@ -68,10 +62,8 @@ const styles = stylex.create({
 
 /** Milliseconds after a field appears in 2D that its 3D view starts loading, so it doesn't slow down opening the log */
 const preloadDelay = 2000;
-/** Shorter measurements are dropped as accidental clicks */
-const minMeasurePixels = 8;
 
-export function Field2d({ bindings, options, paneId, viewToggle, pointerIn, topView }: Field2dProps) {
+export function Field2d({ annotations, bindings, options, paneId, viewToggle, pointerIn, topView }: Field2dProps) {
 	useEffect(() => setCameraMatch(paneId, undefined), [paneId]);
 	const season = fieldSeason(options['season']);
 	// three.js and the field's model load in the background, so switching to 3D doesn't wait for them
@@ -105,26 +97,7 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn, topV
 	const { copied, fieldRef } = useCopyPosition2d(pointer, hovered, boxRef, field, coordinates);
 	const unbound = bindings.length === 0;
 	const controls = useSceneControls(unbound);
-	const [tool, setTool] = useState<FieldTool>();
-	const [measurement, setMeasurement] = useState<Measurement>();
-	const measuring = useRef(false);
-	const pencil = usePencil();
-
-	const selectTool = (next: FieldTool | undefined) => {
-		setTool(next);
-		setMeasurement(undefined);
-		measuring.current = false;
-		pencil.clear();
-		endPan();
-	};
-	const toggleTool = (next: FieldTool) => selectTool(tool === next ? undefined : next);
-	// Every field widget registers these, but only the hovered one is enabled
-	const whileHovered = { enabled: hovered, conflictBehavior: 'allow' } as const;
-	useHotkey('M', () => toggleTool('distance'), whileHovered);
-	useHotkey('A', () => toggleTool('angle'), whileHovered);
-	useHotkey('P', () => toggleTool('pencil'), whileHovered);
-	useHotkey('Escape', () => selectTool(undefined), { ...whileHovered, enabled: hovered && tool !== undefined });
-
+	const { tool, toggle: toggleTool } = annotations;
 	const projectPointer = () => {
 		const toContent = contentPointAt();
 		return (event: Pick<PointerEvent, 'clientX' | 'clientY'>) => field.fromSvg(toContent(event));
@@ -144,14 +117,6 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn, topV
 		const frame = requestAnimationFrame(() => restorePointer());
 		return () => cancelAnimationFrame(frame);
 	}, [box]);
-	const cancelDrag = (event: PointerEvent) => {
-		endPan();
-		pencil.cancel(event);
-		if (measuring.current) {
-			measuring.current = false;
-			setMeasurement(undefined);
-		}
-	};
 	/** Where a field point is in the field's box, as fractions of its width and height */
 	const toFraction = (point: FieldPoint) => {
 		const { x, y } = field.toSvg(toBlueWall(point, coordinates, season));
@@ -178,18 +143,39 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn, topV
 	const underLegend =
 		Math.round((zoom.scale * bounds.x + zoom.x - view.x) * pixelsPerUnit) < box.legendWidth &&
 		Math.round((zoom.scale * bounds.y + zoom.y - view.y) * pixelsPerUnit) < box.legendHeight;
-	const toPercent = (point: FieldPoint) => {
-		const { x, y } = toFraction(point);
-		return { left: `${x * 100}%`, top: `${y * 100}%` };
-	};
-
 	const valueOf = (entry: Entry | undefined) =>
 		entry && time !== undefined ? fieldValueAt(entry, time, playing) : undefined;
 	const mechanisms = useMechanisms(bindings);
 	const legend = fieldLegendItems(bindings, { view: '2d', time, mechanisms });
 
-	const label = measurement && measurementLabel(measurement);
-
+	const tools = useFieldTools({
+		stagedGamePieces: options['stagedGamePieces'] !== 'hidden',
+		annotations,
+		season,
+		coordinates,
+		bindings,
+		valueOf: (binding) => valueOf(binding.entry),
+		three: false,
+		project: (point) => {
+			const p = field.toSvg(point);
+			return {
+				x: (zoom.scale * p.x + zoom.x - view.x) * pixelsPerUnit,
+				y: (zoom.scale * p.y + zoom.y - view.y) * pixelsPerUnit,
+			};
+		},
+		pick: (point) => ({
+			...field.fromSvg({
+				x: (point.x / pixelsPerUnit + view.x - zoom.x) / zoom.scale,
+				y: (point.y / pixelsPerUnit + view.y - zoom.y) / zoom.scale,
+			}),
+			z: 0,
+		}),
+		floor: projectPointer,
+	});
+	const cancelDrag = (event: PointerEvent) => {
+		endPan();
+		tools.cancel(event);
+	};
 	return (
 		// The legend floats over the top-left corner, wide when it's above the field and tall when the widget is wider
 		// than the field and has room beside it. The field fits beside or under it, and zooms in under it.
@@ -204,18 +190,7 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn, topV
 						startPan(event);
 						return;
 					}
-					if (event.button !== 0 || tool === undefined) {
-						return;
-					}
-					const point = projectPointer()(event);
-					if (tool === 'pencil') {
-						pencil.start(event, point);
-						return;
-					}
-					event.currentTarget.setPointerCapture(event.pointerId);
-					measuring.current = true;
-					const position = toBlueWall(point, coordinates, season);
-					setMeasurement({ tool, from: position, to: position });
+					tools.start(event);
 				}}
 				onPointerMove={(event) => {
 					const pointAt = projectPointer();
@@ -226,38 +201,20 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn, topV
 					// The minimap only switches sides past the middle, so it doesn't flicker while the pointer is near it
 					const { x } = toFraction(point);
 					setMinimapLeft((current) => (x > 0.6 ? true : x < 0.4 ? false : current));
-					if (pencil.isDrawing(event)) {
-						pencil.move(event, pointAt, fieldPoint);
-					} else if (measuring.current) {
-						setMeasurement(
-							(current) => current && { ...current, to: event.shiftKey ? snapTo45(current.from, point) : point },
-						);
-					} else {
-						movePan(event);
-					}
+					tools.move(event);
+					movePan(event);
 				}}
 				onPointerUp={(event) => {
 					endPan();
-					if (pencil.isDrawing(event)) {
-						pencil.finish(event, projectPointer()(event));
-					}
-					if (measuring.current) {
-						measuring.current = false;
-						// A click, or a drag too short to see, measures nothing
-						const pixelsPerMeter = zoom.scale * svgRef.current.getScreenCTM()!.a;
-						setMeasurement((current) =>
-							current &&
-							Math.hypot(current.to.x - current.from.x, current.to.y - current.from.y) * pixelsPerMeter >=
-								minMeasurePixels
-								? current
-								: undefined,
-						);
-					}
+					tools.finish(event);
 				}}
 				onPointerCancel={cancelDrag}
 				onLostPointerCapture={cancelDrag}
 				onPointerEnter={() => setHovered(true)}
-				onPointerLeave={() => setHovered(false)}
+				onPointerLeave={() => {
+					setHovered(false);
+					tools.leave();
+				}}
 				onDoubleClick={() => {
 					if (tool === undefined) {
 						reset();
@@ -281,14 +238,12 @@ export function Field2d({ bindings, options, paneId, viewToggle, pointerIn, topV
 							<g transform="scale(1 -1)">
 								<g transform={coordinatesTransform(coordinates, season)}>
 									{fieldDrawings(bindings, valueOf, options['robot']!)}
-									{measurement && <MeasurementDrawing measurement={measurement} />}
 								</g>
-								<PencilDrawing points={pencil.points} />
 							</g>
 						</g>
 					</g>
 				</svg>
-				{label && <MeasurementLabel text={label.text} position={toPercent(label.at)} />}
+				{tools.overlay}
 				<div {...stylex.props(styles.area)} style={area}>
 					<Minimap
 						shown={shown}

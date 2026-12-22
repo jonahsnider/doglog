@@ -88,7 +88,11 @@ function FieldModel({
 					material.opacity = glassOpacity;
 				}
 			}
+			object.userData['fieldSurface'] = true;
 			accelerateRaycasts(object);
+		});
+		model.getObjectByName(stagedGamePiecesNode)?.traverse((object) => {
+			object.userData['fieldSurface'] = false;
 		});
 		invalidate();
 	}, [model, invalidate]);
@@ -179,7 +183,7 @@ function FieldFloor({ size, image }: { size: FieldSize; image: string | undefine
 /** Where the drawing goes on the floor: it covers the field and its margin, with blue on the left like the 2D view */
 function FloorPlane({ size: { length, width }, children }: { size: FieldSize; children: ReactNode }) {
 	return (
-		<mesh position={[length / 2, width / 2, 0]}>
+		<mesh position={[length / 2, width / 2, 0]} userData={{ fieldFloor: true }}>
 			<planeGeometry args={[length + fieldMargin * 2, width + fieldMargin * 2]} />
 			{children}
 		</mesh>
@@ -214,17 +218,6 @@ function BoundaryFloor({ size }: { size: FieldSize }) {
 			<Line points={corners} color="white" transparent opacity={0.6} lineWidth={2} />
 		</>
 	);
-}
-
-/** A temporary pencil stroke on the carpet, in blue-wall coordinates. */
-export function FloorSketch({ points }: { points: readonly FieldPoint[] }) {
-	const line = points.map(({ x, y }) => [x, y, floorOffset] as const);
-	return line.length > 1 ? (
-		<>
-			<Line points={line} color="black" lineWidth={6} depthWrite={false} />
-			<Line points={line} color="white" lineWidth={3} renderOrder={1} />
-		</>
-	) : null;
 }
 
 export type FloorProjection = () => PencilPointAt;

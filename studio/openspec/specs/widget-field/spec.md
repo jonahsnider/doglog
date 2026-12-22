@@ -610,7 +610,7 @@ When a right-click or long-press opens the field view's context menu over a vali
 
 ### Requirement: Measuring tool buttons
 
-In 2D, buttons on an opaque chip floating over the bottom-right corner of the view SHALL show the distance and angle tools with their keys, toggle them when clicked, and show which one is active. On devices that support hover, the buttons SHALL only be visible while the field widget is hovered, focus is within it, or a measuring tool is selected.
+Buttons on an opaque chip in the bottom-right corner SHALL show Distance and Pencil in both views and Angle in 2D. Each button SHALL show its shortcut, toggle its tool when clicked and indicate when the tool is active. On devices that support hover, the buttons SHALL only be visible while the field widget is hovered, focus is within it, or a measuring tool is selected.
 
 #### Scenario: Leave an idle field
 
@@ -633,7 +633,7 @@ In 2D, buttons on an opaque chip floating over the bottom-right corner of the vi
 
 ### Requirement: Measuring
 
-In 2D, while the pointer is over the field, `M` SHALL start measuring distances and `A` angles. Dragging MUST then draw a line labeled with its length, or its angle counterclockwise from +X with an arc from +X, instead of panning. Drags only a few pixels long MUST be ignored as accidental clicks. The last measurement SHALL stay until the user starts another, presses the same key again, or presses Escape, which also stop measuring.
+While the pointer is over the field, `M` SHALL activate Distance in either view and `A` SHALL activate Angle in 2D. Dragging or picking two endpoints SHALL add a measurement. Measurement lines and endpoints SHALL be white with a black outline. Angle SHALL show the signed angle counterclockwise from +X and draw an arc from +X.
 
 #### Scenario: Measure a distance
 
@@ -645,11 +645,26 @@ In 2D, while the pointer is over the field, `M` SHALL start measuring distances 
 - **WHEN** the user presses `A` and drags from (2, 2) to (3, 3)
 - **THEN** the line is labeled `45.0°`
 
-#### Scenario: Accidental click
+#### Scenario: Pick endpoints separately
 
 - **GIVEN** the user is measuring angles
 - **WHEN** the user clicks the field without dragging
-- **THEN** no measurement is shown
+- **THEN** the first endpoint is marked
+- **AND** clicking a different point completes the angle
+
+### Requirement: Distance components
+
+Distance SHALL show straight-line length in meters, including height in both views. The newest or hovered measurement SHALL show signed changes in X and Y and, for endpoints at different heights, horizontal distance and signed change in Z. The expanded line SHALL show its horizontal components as dashed legs in 2D and its horizontal and vertical legs in 3D when they form a triangle. A vertical distance SHALL remain readable in the top view.
+
+#### Scenario: Measure a raised target
+
+- **WHEN** the user picks points 3 m apart horizontally with a rise of 4 m
+- **THEN** the distance is 5 m and the expanded readout includes the horizontal distance and rise
+- **AND** switching to 3D shows the same endpoints with a right triangle
+
+### Requirement: Temporary annotations
+
+Free picks SHALL use the floor in 2D and the nearest opaque static field surface in 3D. Transparent walls, nets, robots and game pieces MUST NOT intercept a pick. Distances SHALL remain visible through geometry and across view changes. View changes SHALL clear angles and sketches. Switching tools SHALL preserve annotations in the current view. Clicking a mark SHALL remove only that mark. Escape or toggling the active tool off SHALL clear all annotations. Marks MUST NOT persist.
 
 #### Scenario: Stop measuring
 
@@ -659,12 +674,42 @@ In 2D, while the pointer is over the field, `M` SHALL start measuring distances 
 
 ### Requirement: Snap measurements
 
-Holding Shift while dragging a measurement SHALL snap its line to the nearest multiple of 45° from its start, keeping its length.
+Distance and Angle SHALL mark nearby targets and show the name of the current snap candidate. Both endpoints SHALL snap in screen space to visible positions and the season's physical landmarks for both alliances. Overlapping targets SHALL offer a choice by name. Alt SHALL bypass snapping. Shift SHALL constrain the horizontal direction to a multiple of 45° while preserving horizontal length.
+
+#### Scenario: Measure from a staged piece
+
+- **GIVEN** the 2023 or 2024 field with Staged game pieces on
+- **WHEN** the user measures from a starting piece on the carpet
+- **THEN** the endpoint snaps to the center of the cube, cone or note
+- **AND** the five 2024 centerline notes each have a single target shared by both alliances
+
+#### Scenario: Measure between stage corners
+
+- **GIVEN** the 2024 field with Staged game pieces off
+- **WHEN** the user measures across a stage
+- **THEN** all three truss feet on each stage remain selectable at carpet level
+- **AND** the hidden notes have no snap targets
+
+#### Scenario: Select a scoring level
+
+- **WHEN** multiple reef levels overlap at the selected location on the 2025 field
+- **THEN** the user can select the intended level by name
+- **AND** the measurement uses the selected height even in 2D
 
 #### Scenario: Snap to 45°
 
 - **WHEN** the user presses `M` and drags from (2, 2) toward (5, 2.3) while holding Shift
 - **THEN** the line ends level with (2, 2), at about (5.01, 2)
+
+### Requirement: Track measurement endpoints
+
+A snapped single pose or translation SHALL follow playback using its logged coordinates. Free picks, landmarks and array elements SHALL stay fixed. If a tracked position becomes unavailable, the measurement SHALL disappear until the position returns. In Distance, hovering a connection SHALL preview its distance and clicking it SHALL measure its endpoints.
+
+#### Scenario: Compare two moving positions
+
+- **WHEN** the user clicks a link between two poses with Distance active and scrubs through the log
+- **THEN** the measurement follows both positions
+- **AND** clicking the measurement removes it without disconnecting the poses
 
 ### Requirement: Pencil tool
 
@@ -675,12 +720,12 @@ In 2D and 3D, the Pencil button over the view SHALL toggle freehand drawing and 
 - **WHEN** the user presses `P` and drags along a curved route on the field
 - **THEN** a line follows the route as they draw and stays visible after they release
 
-#### Scenario: Replace or clear a sketch
+#### Scenario: Add or clear a sketch
 
 - **GIVEN** Pencil is active and a line is visible
 - **WHEN** the user draws again
-- **THEN** the new line replaces the previous one
-- **AND** toggling Pencil off, pressing Escape over the view, or switching views clears the line and restores the normal drag behavior
+- **THEN** both strokes remain visible
+- **AND** toggling Pencil off, pressing Escape over the view, or switching views clears both strokes
 
 ### Requirement: 3D field
 
@@ -735,7 +780,7 @@ In 3D, the driver station glass, the field perimeter's other clear plastic, and 
 
 ### Requirement: Staged game pieces
 
-The field widget SHALL have a Staged game pieces option, on by default, that draws the game pieces where they're staged at the start of a match, in 2D and 3D.
+The field widget SHALL have a Staged game pieces option, on by default, that draws the game pieces where they're staged at the start of a match, in 2D and 3D. Hiding staged pieces SHALL also hide their snap targets.
 
 #### Scenario: Turn off staged game pieces
 
