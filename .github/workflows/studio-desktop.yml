@@ -13,6 +13,9 @@ on:
       version:
         required: true
         type: string
+      previous_version:
+        description: Published channel version used to calculate the prerelease counter
+        type: string
       ref:
         description: Release Please tag ref or the exact main commit for a prerelease
         required: true
@@ -256,7 +259,7 @@ jobs:
       contents: write
     env:
       # Retrying a publish must not overwrite bundles referenced by an existing manifest.
-      BUNDLE_PATH: studio/${{ inputs.channel }}/${{ inputs.version }}/${{ github.run_attempt }}
+      BUNDLE_PATH: studio/${{ inputs.channel }}/${{ inputs.version }}/${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Checkout Git repository
         uses: actions/checkout@v7.0.1
@@ -372,6 +375,20 @@ jobs:
         working-directory: studio
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Re-running failed jobs can reuse a version selected before another build shipped.
+      - name: Check that the prerelease is still current
+        if: inputs.channel != 'stable'
+        env:
+          PREVIOUS_VERSION: ${{ inputs.previous_version }}
+        run: |
+          set -euo pipefail
+          if (( GITHUB_RUN_ATTEMPT > 1 )); then
+            main=$(gh api 'repos/{owner}/{repo}/commits/main' --jq .sha)
+            [[ "$main" == "$GITHUB_SHA" ]]
+          fi
+          current=$(curl -fsS --retry 3 "https://updates.doglog.dev/$UPDATE_PATH/latest.json?publish=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" |
+            jq -er '.version')
+          [[ "$current" == "$PREVIOUS_VERSION" ]]
       - name: Publish manifest
         run: pnpm --dir studio exec wrangler r2 object put "doglog-updates/$UPDATE_PATH/latest.json" --file ../latest.json --content-type application/json --cache-control 'public, max-age=300' --remote
         env:

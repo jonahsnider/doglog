@@ -470,8 +470,8 @@ The desktop app SHALL check for updates on the release channel selected in Setti
 #### Scenario: Switch to a channel with a lower version number
 
 - **GIVEN** the user installed Studio 2026.0.0 from Stable
-- **WHEN** they select Dev, whose latest build is 0.1.24
-- **THEN** Studio offers 0.1.24 without installing it
+- **WHEN** they select Dev, whose latest build is 2026.0.0-dev.24
+- **THEN** Studio offers 2026.0.0-dev.24 without installing it
 
 #### Scenario: Check for updates from the menu
 

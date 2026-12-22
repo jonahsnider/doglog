@@ -47,16 +47,27 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: read
+      contents: read
     outputs:
       channel: ${{ steps.channel.outputs.channel }}
+      version: ${{ steps.channel.outputs.version }}
+      previous_version: ${{ steps.channel.outputs.previous_version }}
     steps:
-      - name: Check for a new Nightly commit
+      - name: Select prerelease channel and version
         id: channel
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          # A retry after a Stable release could give older code a higher version.
+          if (( GITHUB_RUN_ATTEMPT > 1 )); then
+            main=$(gh api 'repos/{owner}/{repo}/commits/main' --jq .sha)
+            if [[ "$main" != "$GITHUB_SHA" ]]; then
+              echo 'Skipping retry because main has moved on.'
+              exit 0
+            fi
+          fi
           channel=nightly
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             channel=dev
@@ -68,6 +79,22 @@ jobs:
               exit 0
             fi
           fi
+          # Bypass the five-minute manifest cache. Runs are serialized per channel.
+          published_version() {
+            curl -fsS --retry 3 "https://updates.doglog.dev/studio/$1/latest.json?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" |
+              jq -er '.version'
+          }
+          stable=$(published_version stable)
+          current=$(published_version "$channel")
+          [[ "$stable" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          [[ "$current" =~ ^[0-9]+[.][0-9]+[.][0-9]+(-$channel[.][1-9][0-9]*)?$ ]]
+          counter=1
+          if [[ "$current" == "$stable-$channel."* ]]; then
+            previous_counter=${current##*.}
+            counter=$((previous_counter + 1))
+          fi
+          echo "previous_version=$current" >> "$GITHUB_OUTPUT"
+          echo "version=$stable-$channel.$counter" >> "$GITHUB_OUTPUT"
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
 
   desktop:
@@ -80,7 +107,7 @@ jobs:
     uses: ./.github/workflows/studio-desktop.yml
     with:
       channel: ${{ needs.check.outputs.channel }}
-      # Above the old 0.0.x previews and below the first Stable version.
-      version: 0.1.${{ github.run_number }}
+      version: ${{ needs.check.outputs.version }}
+      previous_version: ${{ needs.check.outputs.previous_version }}
       ref: ${{ github.sha }}
     secrets: inherit

@@ -29,7 +29,7 @@ async function prune() {
 	const prefix = `studio/${channel}/`;
 	const manifestKey = `${prefix}latest.json`;
 	const bundleKey = new RegExp(
-		String.raw`^${prefix}\d+\.\d+\.\d+/\d+/[^/]+\.(?:app\.tar\.gz|dmg|exe|AppImage|deb)$`,
+		String.raw`^${prefix}\d+\.\d+\.\d+(?:-${channel}\.\d+)?/\d+(?:-\d+)?/[^/]+\.(?:app\.tar\.gz|dmg|exe|AppImage|deb)$`,
 		'u',
 	);
 	const cutoff = Date.now() - bundleMaxAgeMs;
