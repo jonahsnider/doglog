@@ -1,3 +1,4 @@
+import { remoteName } from '@/relay/state';
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import { useSyncExternalStore } from 'react';
@@ -115,6 +116,10 @@ export function sourceName(source: Source): string {
 	}
 	if (STUDIO_SYSTEMCORE) {
 		return 'Systemcore';
+	}
+	const remote = remoteName(source.host);
+	if (remote !== undefined) {
+		return `${remote} · Remote`;
 	}
 	if (isRemoteSimulator(source.host)) {
 		return `Simulator at ${source.host}`;

@@ -6,6 +6,8 @@ Define how users load data into Studio, by opening WPILOG files and connecting t
 
 For Studio hosted on Systemcore, the systemcore spec replaces target selection, startup, simulator fallback and automatic live recording requirements.
 
+The [Relay spec](../relay/spec.md) governs remote live sessions. Connect remotely selects a team link independently of the local address, simulator fallback and browser permission for local robot connections.
+
 ## Requirements
 
 ### Requirement: Several sources

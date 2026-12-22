@@ -204,7 +204,11 @@ struct Dashboards<Welcome: View, Actions: View>: View {
               ContentUnavailableView {
                 Label("Waiting for data", systemImage: "antenna.radiowaves.left.and.right")
               } description: {
-                Text("Check the server address and local network access in Settings.")
+                if live.remote {
+                  Text("A teammate needs to connect directly to this robot and share live data.")
+                } else {
+                  Text("Check the server address and local network access in Settings.")
+                }
               } actions: {
                 Button("Disconnect") { renderer.sourceAction(.disconnect, live) }
               }

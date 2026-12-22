@@ -79,6 +79,12 @@ function timelineSummary({ time, start, end, live }: z.output<typeof describedTi
 	return `The cursor is ${live ? 'following live data' : `at ${time ?? start} s`}, and the sources span ${start} to ${end} s.`;
 }
 
+const relayId = z
+	.string()
+	.min(1)
+	.optional()
+	.describe('Linked robot ID from `relay_list` for a read-only remote connection.');
+
 const runId = z
 	.string()
 	.min(1)
@@ -234,7 +240,7 @@ const localCloudCommands = {
 	}),
 	tunable_update: command({
 		description:
-			"Change tunable values on the robot right away, all together, even while it's enabled. The robot uses them until it restarts. Use it only when the user asked. Returns each value with the one it replaced.",
+			"Change tunable values over a direct connection right away, all together, even while it's enabled. The robot uses them until it restarts. Use it only when the user asked. Returns each value with the one it replaced.",
 		input: z.strictObject({
 			values: z
 				.record(tunableName, tunableValue)
@@ -540,6 +546,17 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 		input: z.strictObject({ dashboardId, name: computedName }),
 		summary: (_result, { name }) => `Deleted \`${name}\`.`,
 	}),
+	relay_list: command({
+		description:
+			"List the Cloud team's linked robots and their Relay status. Pass an available or offline robot's ID to `source_update` as `relayId`.",
+		input: empty,
+		output: z.object({
+			robots: z.array(
+				z.object({ id: z.string(), name: z.string(), status: z.enum(['Available', 'Offline', 'Disabled']) }),
+			),
+		}),
+		summary: ({ robots }) => `Found ${count(robots.length, 'linked robot')}.`,
+	}),
 	source_get: command({
 		description:
 			"List the window's sources in order: the live connection to the robot or simulator first, then log files, each with its ID, status, how many entries it has, whether it's visible, and whether it's the time base, the top visible source whose clock times are in. Widgets show every visible source at once.",
@@ -549,31 +566,25 @@ Formulas combine numeric and true/false entries. The result can also be a struct
 	}),
 	source_update: command({
 		description:
-			"Open a WPILOG or REVLOG file by path or HTTP(S) URL, or a Cloud run's logs from the team's storage, adding them to the window's sources and lining them up, or connect to the robot from the `robotTarget` setting (or the simulator when the robot isn't reachable). Returns once the log is loaded or the connection is made, like `source_get`.",
+			'Pass one of `path`, `url`, or `runId` to add logs, or `relayId` from `relay_list` to start a read-only remote session. Relay returns immediately and waits for a teammate if offline. Check progress with `source_get`. With no arguments, connect locally using `robotTarget`, falling back to the simulator.',
 		input: z.strictObject({
-			path: z
-				.string()
-				.min(1)
-				.optional()
-				.describe(
-					'Absolute path of a WPILOG or REVLOG file to open. Left out with `url`, connects to the robot instead.',
-				),
+			path: z.string().min(1).optional().describe('Absolute path of a WPILOG or REVLOG file to open.'),
 			url: z
 				.string()
 				.min(1)
 				.optional()
 				.describe('HTTP(S) URL of a .wpilog, .wpilogxz, or .revlog file to download and open.'),
 			runId,
+			relayId,
 		}),
 		webInput: z.strictObject({
 			url: z
 				.string()
 				.min(1)
 				.optional()
-				.describe(
-					'HTTP(S) URL of a .wpilog, .wpilogxz, or .revlog file to download and open. Left out, connects to the robot instead.',
-				),
+				.describe('HTTP(S) URL of a .wpilog, .wpilogxz, or .revlog file to download and open.'),
 			runId,
+			relayId,
 		}),
 		output: describedSources,
 		summary: sourcesSummary,

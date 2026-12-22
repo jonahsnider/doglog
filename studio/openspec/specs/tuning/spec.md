@@ -52,7 +52,7 @@ The Tuning pane MUST NOT be closed, split, dragged, or changed to another widget
 
 ### Requirement: Connect on open
 
-Opening the Tuning page MUST connect like Connect does, unless the live session is already shown and connecting or connected.
+Opening the Tuning page MUST connect like Connect does, unless the live session is already shown and connecting or connected, or the window holds a remote session. Opening Tuning MUST preserve a remote session even when hidden or disconnected. Relay provides no tuning controls.
 
 #### Scenario: Open Tuning with a log shown
 

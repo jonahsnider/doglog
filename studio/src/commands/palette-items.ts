@@ -1,3 +1,4 @@
+import { relayChoices } from '@/relay/destinations';
 import type { Hotkey } from '@tanstack/react-hotkeys';
 import FileIcon from 'lucide-react/icons/file';
 import LayoutDashboardIcon from 'lucide-react/icons/layout-dashboard';
@@ -65,7 +66,9 @@ export function commandItems(router: RegisteredRouter): PaletteItem[] {
 				keywords: command.keywords,
 				shortcut: command.shortcut,
 			};
-			if (id === 'startSimulator') {
+			if (id === 'connectRemotely') {
+				item.items = () => relayChoices(router);
+			} else if (id === 'startSimulator') {
 				const project = runningSimulatorStore.get();
 				const running = project !== undefined;
 				item.label = running ? 'Restart simulator' : 'Start simulator';

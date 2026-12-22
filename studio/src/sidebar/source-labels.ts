@@ -1,3 +1,4 @@
+import { remoteName } from '@/relay/state';
 import { getLogEntry, type LiveSource, type Source } from '@/data/source';
 import { dateTimeFormat, matchLabel } from '@/sync/format';
 import { isVendorLog, parseLogName, readLogMatch } from '@/sync/log-names';
@@ -18,6 +19,10 @@ export function sourceLabels(source: Source | undefined) {
 		return { name: 'No data source', detail: 'Open a log or connect' };
 	}
 	if (source.type === 'live') {
+		const remote = remoteName(source.host);
+		if (remote !== undefined) {
+			return { name: remote, detail: `${statusLabels[source.status]} (Relay)` };
+		}
 		return { name: STUDIO_SYSTEMCORE ? 'Systemcore' : source.host, detail: statusLabels[source.status] };
 	}
 	const parsed = parseLogName(source.fileName);

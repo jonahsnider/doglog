@@ -8,6 +8,7 @@ import { paneHandlers } from '@/agent/pane-handlers';
 import { computedHandlers } from '@/agent/computed-handlers';
 import { cloudHandlers, openCloudRun } from '@/agent/cloud-handlers';
 import { robotHandlers } from '@/agent/robot-handlers';
+import { relayHandlers, requireRelayRobot } from '@/agent/relay-handlers';
 import { tuningHandlers } from '@/agent/tuning-handlers';
 import { type Entry, flushData, getTimeRange, getVisibleEntries } from '@/data/data-store';
 import { saveLiveExport } from '@/data/export-live';
@@ -17,6 +18,7 @@ import { canConnect } from '@/data/connect-target';
 import {
 	closeSource,
 	connect,
+	connectRemote,
 	getSource,
 	getSources,
 	type LogSource,
@@ -127,6 +129,7 @@ export const handlers: Handlers = {
 	...cloudHandlers,
 	...robotHandlers,
 	...tuningHandlers,
+	...relayHandlers,
 
 	window_update: async ({ dashboardId, focus }) => {
 		if (dashboardId !== undefined) {
@@ -169,10 +172,14 @@ export const handlers: Handlers = {
 	source_get: () => describeSource(),
 
 	source_update: async (input) => {
-		const { url, runId } = input;
+		const { url, runId, relayId } = input;
 		const path = 'path' in input ? input.path : undefined;
-		if ([path, url, runId].filter((value) => value !== undefined).length > 1) {
-			throw new AgentError('Pass one of `path`, `url`, or `runId`.');
+		if ([path, url, runId, relayId].filter((value) => value !== undefined).length > 1) {
+			throw new AgentError('Pass one of `path`, `url`, `runId`, or `relayId`.');
+		}
+		if (relayId !== undefined) {
+			await connectRemote(requireRelayRobot(relayId));
+			return describeSource();
 		}
 		if (runId !== undefined) {
 			await openCloudRun(runId);

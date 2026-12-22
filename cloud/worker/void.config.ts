@@ -9,8 +9,9 @@ export default defineConfig({
 		compatibility_date: '2026-11-15',
 	},
 	cloudflare: {
+		ratelimits: [{ name: 'TURN_LIMIT', namespace_id: dev ? '1002' : '1001', simple: { limit: 30, period: 60 } }],
 		...(dev
-			? { name: 'doglog-cloud-dev', workers_dev: true }
+			? { name: 'doglog-cloud-dev', workers_dev: true, routes: [] }
 			: { name: 'doglog-cloud', routes: [{ pattern: 'cloud.doglog.dev', custom_domain: true }], workers_dev: false }),
 		// Set explicitly, since changing a secret drops what Void recorded from the last deploy
 		preview_urls: false,

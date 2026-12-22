@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SourceList: View {
+  @Environment(Cloud.self) private var cloud
   let renderer: Renderer
   @State private var confirmingClose = false
   @State private var saving = false
@@ -24,6 +25,17 @@ struct SourceList: View {
                   Text(source.title).lineLimit(1).truncationMode(.middle)
                   if source.host != nil {
                     Text(source.statusLabel).font(.caption).foregroundStyle(.secondary)
+                  }
+                  if source.remote, source.status != "disconnected" {
+                    if let problem = cloud.relay.error {
+                      Text(problem).font(.caption).foregroundStyle(.orange)
+                    }
+                    if let provider = cloud.relay.provider {
+                      Text(provider.details).font(.caption).foregroundStyle(.secondary)
+                      if provider.degraded == true {
+                        Text("Some updates dropped").font(.caption).foregroundStyle(.orange)
+                      }
+                    }
                   }
                   if visible.count > 1 && source == visible.first && source.host == nil {
                     Text("Time base").font(.caption).foregroundStyle(.secondary)
@@ -188,5 +200,18 @@ struct ViewerTitle: View {
     }
     .font(.caption)
     .lineLimit(1).truncationMode(.middle)
+  }
+}
+
+extension Relay.Provider {
+  fileprivate var details: String {
+    var parts = [name]
+    if let relayed { parts.append(relayed ? "Relayed" : "Direct") }
+    if let bytesPerSecond {
+      parts.append(ByteCountFormatter.string(fromByteCount: Int64(bytesPerSecond), countStyle: .file) + "/s")
+    }
+    if let delayMs { parts.append("\(Int(delayMs)) ms delay") }
+    if let rttMs { parts.append("\(Int(rttMs)) ms round trip") }
+    return parts.joined(separator: ", ")
   }
 }

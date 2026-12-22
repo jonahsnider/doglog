@@ -1,3 +1,6 @@
+import { remoteBridge } from './ios-remote';
+import { openRemote } from '@/relay/manager';
+import { relayError, relayProvider, relayRobots, relaySupported, remoteHost, relayVersion } from '@/relay/state';
 import { dashboardRows, widgetChoices } from './ios-sidebar';
 import { importNativeDashboards } from './ios-import';
 import { logLabel, runMatchLabel } from '@/sync/format';
@@ -26,7 +29,9 @@ import { encodeBase64, socketEvents } from './ios-socket';
 
 import { changeDashboard } from './ios-dashboards';
 
-declare const webkit: { messageHandlers: { cloudState: { postMessage(state: object): void } } };
+declare const webkit: {
+	messageHandlers: { relay: { postMessage(state: object): void }; cloudState: { postMessage(state: object): void } };
+};
 
 const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
@@ -127,6 +132,16 @@ export function startCloudBridge() {
 		const available = runs !== undefined && runs.teamId === storage?.teamId;
 		const state = {
 			signedIn: account !== null,
+			relaySupported,
+			robots: ready
+				? (relayRobots.get()?.map((robot) => ({
+						id: robot.id,
+						name: robot.name,
+						host: remoteHost(robot),
+						enabled: robot.enabled,
+						available: robot.providers.some((p) => p.version === relayVersion),
+					})) ?? null)
+				: null,
 			...(account && account.displayName !== null && { account: account.displayName }),
 			...(current && { team: current.name }),
 			...(current && current.defaults.teamNumber !== null && { teamNumber: current.defaults.teamNumber }),
@@ -161,6 +176,7 @@ export function startCloudBridge() {
 	Object.assign(window, {
 		studioCloud: {
 			robot: followLiveRobot(),
+			remote: remoteBridge(openRemote),
 			syncLogs(logs: (PlannedLog & LocalLog)[], active: boolean) {
 				plannedStore.set({ logs, at: Date.now() });
 				folderStore.set(
@@ -248,6 +264,14 @@ export function startCloudBridge() {
 
 	if (iosCloud) {
 		statusStore.subscribe(publish);
+		relayRobots.subscribe(publish);
+		const publishProvider = () => {
+			const data = { provider: relayProvider.get() ?? null, error: relayError.get() ?? null };
+			// oxlint-disable-next-line unicorn/require-post-message-target-origin -- Native script handler
+			webkit.messageHandlers.relay.postMessage(data);
+		};
+		relayProvider.subscribe(publishProvider);
+		relayError.subscribe(publishProvider);
 		void runUploads();
 	}
 	cloudSessionStore.subscribe(membershipChanged);

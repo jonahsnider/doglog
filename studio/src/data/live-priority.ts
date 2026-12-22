@@ -3,7 +3,7 @@ import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { type Dashboard, getDashboard, getDashboards, subscribeDashboards } from '@/dashboards/dashboards';
 import { withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
 import { alternateEntryName, isStudioEntry, systemcorePrefix } from '@/data/samples';
-import type { NtClient } from '@/nt/client';
+import type { ReadonlyNtClient } from '@/nt/client';
 import { panes } from '@doglog/dashboards/panes/layout';
 import { settingsStore } from '@/settings';
 import { tunablesPrefixes, tuningDashboardId } from '@/tuning/tunables';
@@ -38,7 +38,7 @@ export function dashboardEntryNames(dashboards: Dashboard[]): string[] {
  * Keep the faster NT4 subscriptions in sync with dashboard bindings and topics discovered on this connection. Topics are
  * named as the live session names them, with `prefix` before the server's names, ex. `/Systemcore` for Systemcore's.
  */
-export function prioritizeLiveTopics(nt: NtClient, prefix = '') {
+export function prioritizeLiveTopics(nt: ReadonlyNtClient, prefix = '', remote = false) {
 	/** Only this server's names, as it names them */
 	const toServer = (names: Iterable<string>) =>
 		[...names].filter((name) => name.startsWith(`${prefix}/`)).map((name) => name.slice(prefix.length));
@@ -57,7 +57,7 @@ export function prioritizeLiveTopics(nt: NtClient, prefix = '') {
 			if (closed) {
 				return;
 			}
-			if (!settingsStore.get().reduceLiveBandwidth) {
+			if (!remote && !settingsStore.get().reduceLiveBandwidth) {
 				nt.setLivePriority('full');
 				return;
 			}

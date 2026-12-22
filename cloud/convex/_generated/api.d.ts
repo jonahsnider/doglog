@@ -22,6 +22,7 @@ import type * as invites from "../invites.js";
 import type * as mcp from "../mcp.js";
 import type * as pairings from "../pairings.js";
 import type * as presence from "../presence.js";
+import type * as relay from "../relay.js";
 import type * as robotProjects from "../robotProjects.js";
 import type * as runs from "../runs.js";
 import type * as storage from "../storage.js";
@@ -50,6 +51,7 @@ declare const fullApi: ApiFromModules<{
   mcp: typeof mcp;
   pairings: typeof pairings;
   presence: typeof presence;
+  relay: typeof relay;
   robotProjects: typeof robotProjects;
   runs: typeof runs;
   storage: typeof storage;

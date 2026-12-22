@@ -1,6 +1,16 @@
 {
   "version": 1,
   "source": {
+    "ratelimits": [
+      {
+        "name": "TURN_LIMIT",
+        "namespace_id": "1001",
+        "simple": {
+          "limit": 30,
+          "period": 60
+        }
+      }
+    ],
     "name": "doglog-cloud",
     "routes": [
       {
@@ -64,7 +74,17 @@
           "DashboardSyncDurableObject"
         ]
       }
+    ],
+    "ratelimits": [
+      {
+        "name": "TURN_LIMIT",
+        "namespace_id": "1001",
+        "simple": {
+          "limit": 30,
+          "period": 60
+        }
+      }
     ]
   },
-  "text": "{\n  \"name\": \"doglog-cloud\",\n  \"routes\": [\n    {\n      \"pattern\": \"cloud.doglog.dev\",\n      \"custom_domain\": true\n    }\n  ],\n  \"workers_dev\": false,\n  \"preview_urls\": false,\n  \"upload_source_maps\": true,\n  \"observability\": {\n    \"enabled\": false,\n    \"issues\": {\n      \"enabled\": true\n    },\n    \"logs\": {\n      \"enabled\": false\n    },\n    \"traces\": {\n      \"enabled\": false\n    }\n  },\n  \"account_id\": \"f68b36deba20f32b6c5c27172b7d5803\",\n  \"compatibility_date\": \"2026-02-24\",\n  \"durable_objects\": {\n    \"bindings\": [\n      {\n        \"name\": \"DASHBOARD_SYNC\",\n        \"class_name\": \"DashboardSyncDurableObject\"\n      }\n    ]\n  },\n  \"migrations\": [\n    {\n      \"tag\": \"void-durable-dashboard-sync-v1\",\n      \"new_sqlite_classes\": [\n        \"DashboardSyncDurableObject\"\n      ]\n    }\n  ]\n}\n"
+  "text": "{\n  \"name\": \"doglog-cloud\",\n  \"routes\": [\n    {\n      \"pattern\": \"cloud.doglog.dev\",\n      \"custom_domain\": true\n    }\n  ],\n  \"workers_dev\": false,\n  \"preview_urls\": false,\n  \"upload_source_maps\": true,\n  \"observability\": {\n    \"enabled\": false,\n    \"issues\": {\n      \"enabled\": true\n    },\n    \"logs\": {\n      \"enabled\": false\n    },\n    \"traces\": {\n      \"enabled\": false\n    }\n  },\n  \"account_id\": \"f68b36deba20f32b6c5c27172b7d5803\",\n  \"compatibility_date\": \"2026-02-24\",\n  \"durable_objects\": {\n    \"bindings\": [\n      {\n        \"name\": \"DASHBOARD_SYNC\",\n        \"class_name\": \"DashboardSyncDurableObject\"\n      }\n    ]\n  },\n  \"migrations\": [\n    {\n      \"tag\": \"void-durable-dashboard-sync-v1\",\n      \"new_sqlite_classes\": [\n        \"DashboardSyncDurableObject\"\n      ]\n    }\n  ],\n  \"ratelimits\": [\n    {\n      \"name\": \"TURN_LIMIT\",\n      \"namespace_id\": \"1001\",\n      \"simple\": {\n        \"limit\": 30,\n        \"period\": 60\n      }\n    }\n  ]\n}\n"
 }

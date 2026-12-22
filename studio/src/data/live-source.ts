@@ -6,11 +6,12 @@ import { clearCameraStreams, updateCameraStreams } from '@/data/camera-streams';
 import { clearStringChoosers, updateStringChoosers } from '@/data/string-choosers';
 import type { DataSet } from '@/data/data-set';
 import { type Entry, liveTime, parseMetadata } from '@/data/data-store';
+
 import { setLiveConnection } from '@/data/live-connection';
 import { prioritizeLiveTopics } from '@/data/live-priority';
 import type { LiveRecording } from '@/data/recording';
 import { isSchemaEntry, isStudioEntry, normalizeEntryName, systemcorePrefix, type Value } from '@/data/samples';
-import type { NtClient, NtValue } from '@/nt/client';
+import type { NtClient, ReadonlyNtClient, NtValue } from '@/nt/client';
 
 /**
  * `connecting` until the first connection is made, `reconnecting` while trying again after it dropped, and `disconnected`
@@ -18,6 +19,9 @@ import type { NtClient, NtValue } from '@/nt/client';
  */
 export type LiveStatus = 'connecting' | 'connected' | 'no-robot-code' | 'reconnecting' | 'disconnected';
 
+function writable(nt: ReadonlyNtClient): nt is NtClient {
+	return 'publish' in nt;
+}
 const structSchemaPrefix = '/.schema/struct:';
 const protobufSchemaPrefix = '/.schema/proto:';
 /** How long (µs) the NT4 client goes without hearing from the server before it drops the connection */
@@ -31,18 +35,20 @@ const textDecoder = new TextDecoder();
  * established robot session, so its connection never starts the recording or changes the session's status.
  */
 export function connectLive(
-	nt: NtClient,
+	nt: ReadonlyNtClient,
 	data: DataSet,
 	recording: Pick<LiveRecording, 'record'> | undefined,
 	onStatus: ((status: 'connecting' | 'connected' | 'reconnecting') => void) | undefined,
 	server?: 'systemcore' | 'ds',
 ): () => void {
 	const robotCode = server === undefined;
+	const remote = !writable(nt);
 	if (robotCode) {
-		setLiveConnection(nt);
+		setLiveConnection(remote ? undefined : nt);
 	}
+
 	const prefix = server === 'ds' ? '/DS:' : server === 'systemcore' ? systemcorePrefix : '';
-	const priority = server === 'ds' ? undefined : prioritizeLiveTopics(nt, prefix);
+	const priority = server === 'ds' ? undefined : prioritizeLiveTopics(nt, prefix, remote);
 	/** The session's name for a topic. Schemas aren't moved, since they're named by the type they describe. */
 	const localName = (topicName: string): string => {
 		const name = normalizeEntryName(topicName);
@@ -240,7 +246,7 @@ export function connectLive(
 				if (robotCode && (type === 'string[]' || type === 'string')) {
 					updateStringChoosers(topicName, value);
 				}
-				if (type === 'string[]' && robotCode) {
+				if (!remote && type === 'string[]' && robotCode) {
 					updateCameraStreams(topicName, value);
 				}
 				recordValue(name, type, value, serverTime);

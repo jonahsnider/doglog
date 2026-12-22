@@ -9,6 +9,7 @@ import { use, useRef, useState } from 'react';
 import { InlineShortcut } from '@/components/shortcut';
 import { toastManager } from '@/components/toast';
 import { useDataVersion } from '@/data/data-store';
+import { remoteId } from '@/relay/state';
 import type { LiveStatus } from '@/data/live-source';
 import { useSource } from '@/data/source';
 import { WidgetBindingsContext } from '@/entries/drag';
@@ -98,6 +99,15 @@ export function TuningWidget({ bindings }: WidgetProps) {
 				icon={<SlidersHorizontalIcon aria-hidden />}
 				title="Live connection required"
 				description="Connect to a robot to tune its values."
+			/>
+		);
+	}
+	if (remoteId(source.host) !== undefined) {
+		return (
+			<WidgetEmpty
+				icon={<SlidersHorizontalIcon aria-hidden />}
+				title="Remote connections are read-only"
+				description="Connect directly to the robot to tune its values."
 			/>
 		);
 	}

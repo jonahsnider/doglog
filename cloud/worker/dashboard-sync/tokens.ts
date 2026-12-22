@@ -11,6 +11,10 @@ const teamClaims = z.object({
 	admin: z.boolean(),
 });
 const tokens = {
+	turn: {
+		ttl: 15000,
+		claims: z.object({ site: z.url(), id: z.string(), peer: z.string(), userId: z.string(), nonce: z.string() }),
+	},
 	team: { ttl: ticketTtl, claims: teamClaims },
 	// A batch of registered dashboards, separate so the WebSocket URL stays small.
 	directory: {

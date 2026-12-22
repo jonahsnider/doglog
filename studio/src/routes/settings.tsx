@@ -1,3 +1,5 @@
+import { RelaySetting } from '@/relay/controls';
+import { relaySupported } from '@/relay/state';
 import { Button } from '@astryxdesign/core/Button';
 import { Code } from '@astryxdesign/core/Code';
 import { Divider } from '@astryxdesign/core/Divider';
@@ -113,6 +115,7 @@ function Settings() {
 							value={reduceLiveBandwidth}
 							onChange={(checked) => updateSettings({ reduceLiveBandwidth: checked })}
 						/>
+						{relaySupported && <RelaySetting />}
 					</UtilityPageSection>
 
 					<Divider />

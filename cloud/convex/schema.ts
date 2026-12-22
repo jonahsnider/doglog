@@ -36,10 +36,42 @@ export default defineSchema({
 	robotLinks: defineTable({
 		teamId: v.id('teams'),
 		robotId: v.string(),
+		relayEnabled: v.optional(v.boolean()),
 		name: v.string(),
 	})
 		.index('by_team', ['teamId'])
 		.index('by_robot', ['robotId']),
+	relayPeers: defineTable({
+		peer: v.string(),
+		membershipId: v.id('memberships'),
+		teamId: v.id('teams'),
+		epoch: v.number(),
+		version: v.number(),
+		linkId: v.optional(v.id('robotLinks')),
+		expiresAt: v.number(),
+	})
+		.index('by_peer', ['peer'])
+		.index('by_team', ['teamId']),
+	relayConnections: defineTable({
+		linkId: v.id('robotLinks'),
+		provider: v.string(),
+		viewer: v.string(),
+		session: v.string(),
+		accepted: v.boolean(),
+		turn: v.boolean(),
+		connected: v.boolean(),
+		offer: v.optional(v.bytes()),
+		answer: v.optional(v.bytes()),
+		providerTicket: v.optional(v.string()),
+		viewerTicket: v.optional(v.string()),
+	})
+		.index('by_provider', ['provider'])
+		.index('by_viewer', ['viewer'])
+		.index('by_session', ['session'])
+		.index('by_link', ['linkId']),
+	// Anonymous retry keys expire independently of the lifetime aggregate.
+	relaySessions: defineTable({ session: v.string() }).index('by_session', ['session']),
+	relayTotals: defineTable({ views: v.number() }),
 	memberships: defineTable(
 		v.union(
 			v.object({

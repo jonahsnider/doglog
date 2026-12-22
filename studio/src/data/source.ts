@@ -1,4 +1,7 @@
 // oxlint-disable max-lines -- Opening logs and connecting the live session share the source state they set up
+import { iosCloud } from '@/embed/mode';
+import { trackDirectRobot } from '@/relay/direct';
+import { lastRelayTarget, remoteId, remoteHost, relaySupported, type RelayRobot } from '@/relay/state';
 import { showHootNotice } from '@/components/hoot-notice-handle';
 import { isHootFile } from '@/data/hoot';
 import { toastManager } from '@/components/toast';
@@ -355,10 +358,51 @@ function setLive(host: string, status: LiveStatus): void {
 	updateSources({ live: { ...sourcesStore.get().live, type: 'live', host, status } });
 }
 
-/** Connect the live session to the NT4 server at `host`, adding to its data */
+export async function connectRemote(robot: RelayRobot) {
+	if (!relaySupported || !robot.enabled) {
+		return;
+	}
+	const host = remoteHost(robot);
+	const live = sourcesStore.get().live;
+	lastRelayTarget.set(robot.id);
+	if (iosCloud) {
+		(await import('@/embed/ios-remote')).requestIosRemote(host);
+		return;
+	}
+	if (live && remoteId(live.host) === robot.id) {
+		if (live.status === 'disconnected') {
+			sourceState.liveGeneration++;
+			await connectToHost(host, 'reconnecting');
+		}
+		return;
+	}
+	startLiveSession(host);
+	await connectToHost(host, 'connecting');
+}
+
+/** Connect the live session to its chosen source, adding to its data. */
 export async function connectToHost(host: string, status: LiveStatus): Promise<void> {
 	setLive(host, status);
 	const requestedAt = sourceState.liveGeneration;
+	if (host.startsWith('relay:')) {
+		const [{ connectLive }, open] = await Promise.all([
+			import('@/data/live-source'),
+			import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1'
+				? import('@/embed/ios-remote').then((m) => m.openIosRemote)
+				: import('@/relay/manager').then((m) => m.openRemote),
+		]);
+		const data = sourceState.liveData;
+		if (requestedAt !== sourceState.liveGeneration || !data) {
+			return;
+		}
+		const nt = open(host, () => {
+			if (requestedAt === sourceState.liveGeneration) {
+				disconnect();
+			}
+		});
+		sourceState.stopLive = connectLive(nt, data, recordLive(host), (state) => setLive(host, state));
+		return;
+	}
 	if (!isSimulator(host)) {
 		await waitForRobotConnection();
 		if (sourceState.liveGeneration !== requestedAt) {
@@ -403,6 +447,10 @@ export async function connectToHost(host: string, status: LiveStatus): Promise<v
 		// A robot without Systemcore never connects to it, so it's only mentioned once it did
 		setLive(host, robotCodeStatus !== 'connected' && systemcoreConnected ? 'no-robot-code' : robotCodeStatus);
 	};
+	const stopIdentity =
+		STUDIO_SYSTEMCORE || isSimulator(host) || import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1'
+			? undefined
+			: trackDirectRobot(nt, host);
 	const stopRobotCode = connectLive(nt, data, recording, (liveStatus) => {
 		robotCodeStatus = liveStatus;
 		update();
@@ -420,6 +468,7 @@ export async function connectToHost(host: string, status: LiveStatus): Promise<v
 			'systemcore',
 		);
 	sourceState.stopLive = () => {
+		stopIdentity?.();
 		stopRobotCode();
 		stopSystemcore?.();
 		stopDriverStation?.();

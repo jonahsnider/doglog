@@ -1,4 +1,6 @@
 // oxlint-disable max-lines -- Every app-wide command is kept together, it's mostly their labels and shortcuts
+import { connectRemotely, relayChoices } from '@/relay/destinations';
+import { relaySupported } from '@/relay/state';
 import { embedded } from '@/embed/mode';
 import { type Hotkey, type UseHotkeyDefinition, useHotkeys } from '@tanstack/react-hotkeys';
 import { type RegisteredRouter, useRouter } from '@tanstack/react-router';
@@ -45,7 +47,7 @@ import XIcon from 'lucide-react/icons/x';
 import ZoomInIcon from 'lucide-react/icons/zoom-in';
 import ZoomOutIcon from 'lucide-react/icons/zoom-out';
 import type { LucideIcon } from 'lucide-react/types';
-import { toggleCommandPalette } from '@/commands/command-palette-handle';
+import { openCommandPaletteAt, toggleCommandPalette } from '@/commands/command-palette-handle';
 import { newComputed } from '@/computed/editing';
 import {
 	canUndoOrRedo,
@@ -487,6 +489,13 @@ export const commands = {
 		shortcut: exportLiveShortcut,
 		canRun: canExportLive,
 		run: () => void exportLive(),
+	},
+	connectRemotely: {
+		label: connectRemotely,
+		icon: GlobeIcon,
+		keywords: ['relay', 'robot', 'live'],
+		available: relaySupported,
+		run: (router) => openCommandPaletteAt({ label: connectRemotely, items: () => relayChoices(router) }),
 	},
 	connect: {
 		label: menuCommands.connect.label,

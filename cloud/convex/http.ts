@@ -7,7 +7,7 @@ import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
-import type { ActionCtx } from './_generated/server';
+import { httpAction, type ActionCtx } from './_generated/server';
 import { mcp } from './mcp';
 import { type Change, maxListed } from './runs';
 
@@ -282,5 +282,14 @@ app.doc31('/v1/openapi.json', {
 const router = new HttpRouterWithHono<ActionCtx>(app);
 // The hosted MCP server and its OAuth endpoints, see `mcp.ts`. Convex routes take precedence over the API's.
 mcp.registerRoutes(router);
+router.route({
+	path: '/relay/redeem',
+	method: 'POST',
+	handler: httpAction(async (ctx, request) => {
+		const ticket = request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
+		const ok = ticket && (await ctx.runMutation(internal.relay.redeem, { ticket }));
+		return new Response(null, { status: ok ? 204 : 401 });
+	}),
+});
 
 export default router;

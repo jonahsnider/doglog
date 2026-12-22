@@ -1,3 +1,7 @@
+import { toastManager } from '@/components/toast';
+import { connectRemote } from '@/data/source';
+import { relayAvailability, connectRemotely } from '@/relay/destinations';
+import { relayRobots, relaySupported, type RelayRobot } from '@/relay/state';
 import { Button } from '@astryxdesign/core/Button';
 import { Divider } from '@astryxdesign/core/Divider';
 import { ListItem } from '@astryxdesign/core/List';
@@ -19,7 +23,38 @@ type Action =
 	| { kind: 'rename' | 'unlink'; robotId: string; id: Id<'robotLinks'>; name: string }
 	| { kind: 'link'; robotId: string; replace: Id<'robotLinks'> | null; name: string };
 
+function relayActions(
+	robot: RelayRobot | undefined,
+	ready: boolean,
+	setEnabled: ReturnType<typeof useMutation<typeof api.relay.setEnabled>>,
+) {
+	if (!robot) {
+		return [];
+	}
+	const actions = [];
+	if (robot.enabled) {
+		actions.push({
+			id: 'connect-remotely',
+			label: connectRemotely,
+			isDisabled: !ready,
+			onClick: () => void connectRemote(robot),
+		});
+	}
+	actions.push({
+		id: 'relay',
+		label: robot.enabled ? 'Disable Relay for team' : 'Enable Relay for team',
+		isDisabled: !ready,
+		onClick: () =>
+			void setEnabled({ linkId: robot.id, enabled: !robot.enabled }).catch(() => {
+				toastManager.add({ type: 'error', title: 'Couldn’t update Relay access. Try again.' });
+			}),
+	});
+	return actions;
+}
+
 export function LinkedRobots() {
+	const setEnabled = useMutation(api.relay.setEnabled);
+	const directory = useSelector(relayRobots);
 	const robots = useQuery(api.teams.linkedRobots);
 	const connected = useSelector(connectedRobot);
 	const target = useSelector(robotTargetStore);
@@ -33,38 +68,49 @@ export function LinkedRobots() {
 				description="Link a robot to sync dashboard changes between its local network and Cloud. Anyone on that network can edit all your team’s Cloud dashboards without signing in."
 			>
 				<SettingsGroup maxHeight="26.5rem">
-					{robots?.map((robot) => (
-						<ListItem
-							key={robot.id}
-							label={robot.name}
-							description={
-								<>
-									{robot.robotId} ({connected === robot.robotId ? 'connected' : 'disconnected'})
-								</>
-							}
-							endContent={
-								<MoreMenu
-									label={`Options for ${robot.name}`}
-									size="sm"
-									alignment="end"
-									items={[
-										{
-											id: 'rename',
-											label: 'Rename',
-											isDisabled: !ready,
-											onClick: () => setAction({ kind: 'rename', ...robot }),
-										},
-										{
-											id: 'unlink',
-											label: 'Unlink',
-											isDisabled: !ready,
-											onClick: () => setAction({ kind: 'unlink', ...robot }),
-										},
-									]}
-								/>
-							}
-						/>
-					))}
+					{robots?.map((robot) => {
+						const relay = relaySupported ? directory?.find((link) => link.id === robot.id) : undefined;
+						return (
+							<ListItem
+								key={robot.id}
+								label={robot.name}
+								description={
+									<>
+										{relay && (
+											<>
+												Relay ({relayAvailability(relay).toLowerCase()})
+												{relay.viewers.length > 0 && ` viewed by ${relay.viewers.join(', ')}`}
+												<br />
+											</>
+										)}
+										{robot.robotId} ({connected === robot.robotId ? 'connected' : 'disconnected'})
+									</>
+								}
+								endContent={
+									<MoreMenu
+										label={`Options for ${robot.name}`}
+										size="sm"
+										alignment="end"
+										items={[
+											...relayActions(relay, ready, setEnabled),
+											{
+												id: 'rename',
+												label: 'Rename',
+												isDisabled: !ready,
+												onClick: () => setAction({ kind: 'rename', ...robot }),
+											},
+											{
+												id: 'unlink',
+												label: 'Unlink',
+												isDisabled: !ready,
+												onClick: () => setAction({ kind: 'unlink', ...robot }),
+											},
+										]}
+									/>
+								}
+							/>
+						);
+					})}
 					{connected === undefined ? (
 						<ListItem
 							label="Connect a robot"

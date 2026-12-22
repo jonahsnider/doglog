@@ -1,3 +1,6 @@
+import { useRelayEntry } from '@/relay/destinations';
+import { remoteId } from '@/relay/state';
+import { RelayStatus } from '@/relay/controls';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -74,14 +77,6 @@ const styles = stylex.create({
 	},
 });
 
-/** What the live session is connected to, `undefined` while it's still looking for the robot or simulator */
-function liveTarget(live: LiveSource): ConnectTarget | undefined {
-	if (live.status === 'connecting' && live.host.includes(' or ')) {
-		return undefined;
-	}
-	return isSimulator(live.host) ? 'simulator' : 'robot';
-}
-
 const connectLabels: Record<ConnectTarget, string> = {
 	robot: 'Connect to robot',
 	simulator: 'Connect to simulator',
@@ -105,7 +100,12 @@ function useConnectTarget() {
 }
 
 /** The live session's menu: exporting once it has data, then connecting, disconnecting, or clearing the data */
-function liveItems(live: LiveSource, connectTarget: ConnectTarget | undefined, hasLogs: boolean): MenuEntry[] {
+function liveItems(
+	live: LiveSource,
+	connectTarget: ConnectTarget | undefined,
+	hasLogs: boolean,
+	remoteEntry: MenuEntry[],
+): MenuEntry[] {
 	const items: MenuEntry[] = [];
 	if (canExportLive()) {
 		items.push(
@@ -113,8 +113,11 @@ function liveItems(live: LiveSource, connectTarget: ConnectTarget | undefined, h
 			'separator',
 		);
 	}
-	const target = liveTarget(live) ?? 'live';
-	if (live.status === 'disconnected') {
+	const remote = remoteId(live.host);
+	if (remote !== undefined && live.status === 'disconnected') {
+		items.push(...remoteEntry, { label: 'Clear', onSelect: closeLive });
+	} else if (live.status === 'disconnected') {
+		const target = isSimulator(live.host) ? 'simulator' : 'robot';
 		// Connect switches to the other target when only it's reachable
 		const label =
 			connectTarget === undefined || isSourceTarget(live, connectTarget)
@@ -152,6 +155,7 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 	const robotEnabled = useSelector(simulatorStore, (view) => view.status === 'connected' && view.robot.enabled);
 	useKeyboardDriving(simulatorControls && robotEnabled);
 	const connect = useConnectTarget();
+	const remoteEntry = useRelayEntry();
 	const openRecent = useOpenRecentEntry();
 	const moveTo = useMoveToEntry();
 	const listRef = useRef<HTMLUListElement>(null);
@@ -171,9 +175,10 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 		{ label: 'Open log', shortcut: shortcuts.openLog, onSelect: chooseLog },
 		{ label: 'Open from URL…', shortcut: shortcuts.openLogUrl, onSelect: openLogUrlPrompt },
 		...(STUDIO_DESKTOP || supportsFileHandles ? [openRecent] : []),
-		...(live === undefined
+		...(live === undefined || remoteId(live.host) !== undefined
 			? ['separator' as const, connectAction(connect.target === undefined ? 'Connect' : connectLabels[connect.target])]
 			: []),
+		...remoteEntry,
 	];
 
 	const shown = collapsed ? list.slice(0, list.length > railSources ? railSources - 1 : railSources) : list;
@@ -231,12 +236,13 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 									logIndex={undefined}
 									menuItems={[
 										...visibilityItems(source, list.length, visible.length),
-										...liveItems(source, connect.target, logs.length > 0),
+										...liveItems(source, connect.target, logs.length > 0, remoteEntry),
 										...(move === undefined ? [] : ['separator' as const, move]),
 									]}
 									onOpenChange={checkOnOpen}
 									railDot={simulatorControls && robotEnabled}
 								/>
+								<RelayStatus remote={remoteId(source.host) !== undefined && source.status !== 'disconnected'} />
 								{simulatorControls && !collapsed && (
 									<li>
 										<SimulatorControlsCard />

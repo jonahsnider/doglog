@@ -27,6 +27,7 @@ The agent commands SHALL be these, each named `<resource>_<action>`, ex. `pane_d
 - entry: list
 - computed: list, check, set, delete
 - source: get, update, delete, export
+- relay: list
 - timeline: get, update
 - settings: get, update
 - tunable: list, update
@@ -112,6 +113,16 @@ The robot commands SHALL cover the team's Cloud robot projects and the projects 
 - **WHEN** an agent calls `robot_update` on it with `shared` set
 - **THEN** every member's Studio draws its robots, as when the user shares it from Settings
 
+### Requirement: Remote sources
+
+`relay_list` SHALL return the current team's linked robot IDs, names and availability. `source_update` SHALL use Relay only with an explicit `relayId` from that list. It MUST reject disabled or inaccessible links and reject combinations with a log source.
+
+#### Scenario: Wait for a teammate
+
+- **WHEN** an agent selects an offline robot with `relayId`
+- **THEN** Studio returns the source state without waiting for a teammate to connect
+- **AND** the agent can check progress with `source_get`
+
 ### Requirement: List tunables
 
 `tunable_list` SHALL list the tunables the live session has, as the Tuning page finds them, with each one's type, current value, the value in the robot's code, and whether the robot accepts changes. It MUST fail and say why without a live connection.
@@ -124,7 +135,7 @@ The robot commands SHALL cover the team's Cloud robot projects and the projects 
 
 ### Requirement: Change tunables
 
-`tunable_update` SHALL send its values to the robot together right away, as Apply does, even while the robot is enabled, and return each value with the one it replaced. It MUST change nothing and say why without a live connection, or when a value is for an unknown tunable, one the robot doesn't accept changes to, or the wrong type.
+`tunable_update` SHALL send its values to the robot together right away, as Apply does, even while the robot is enabled, and return each value with the one it replaced. Over Relay, `tunable_list` MUST report every tunable as read-only. `tunable_update` MUST change nothing and say why over Relay, without a live connection, or when a value is for an unknown tunable, one the robot doesn't accept changes to, or the wrong type.
 
 #### Scenario: Tune a PID constant
 

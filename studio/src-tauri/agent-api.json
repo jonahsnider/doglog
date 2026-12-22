@@ -6397,6 +6397,56 @@
 			"capture": false
 		},
 		{
+			"name": "relay_list",
+			"description": "List the Cloud team's linked robots and their Relay status. Pass an available or offline robot's ID to `source_update` as `relayId`.",
+			"inputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"robots": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"name": {
+									"type": "string"
+								},
+								"status": {
+									"type": "string",
+									"enum": [
+										"Available",
+										"Offline",
+										"Disabled"
+									]
+								}
+							},
+							"required": [
+								"id",
+								"name",
+								"status"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"robots"
+				],
+				"additionalProperties": false
+			},
+			"bridge": false,
+			"capture": false
+		},
+		{
 			"name": "source_get",
 			"description": "List the window's sources in order: the live connection to the robot or simulator first, then log files, each with its ID, status, how many entries it has, whether it's visible, and whether it's the time base, the top visible source whose clock times are in. Widgets show every visible source at once.",
 			"inputSchema": {
@@ -6470,13 +6520,13 @@
 		},
 		{
 			"name": "source_update",
-			"description": "Open a WPILOG or REVLOG file by path or HTTP(S) URL, or a Cloud run's logs from the team's storage, adding them to the window's sources and lining them up, or connect to the robot from the `robotTarget` setting (or the simulator when the robot isn't reachable). Returns once the log is loaded or the connection is made, like `source_get`.",
+			"description": "Pass one of `path`, `url`, or `runId` to add logs, or `relayId` from `relay_list` to start a read-only remote session. Relay returns immediately and waits for a teammate if offline. Check progress with `source_get`. With no arguments, connect locally using `robotTarget`, falling back to the simulator.",
 			"inputSchema": {
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
 				"type": "object",
 				"properties": {
 					"path": {
-						"description": "Absolute path of a WPILOG or REVLOG file to open. Left out with `url`, connects to the robot instead.",
+						"description": "Absolute path of a WPILOG or REVLOG file to open.",
 						"type": "string",
 						"minLength": 1
 					},
@@ -6487,6 +6537,11 @@
 					},
 					"runId": {
 						"description": "A Cloud run from `run_list`, to open its logs from the team's storage",
+						"type": "string",
+						"minLength": 1
+					},
+					"relayId": {
+						"description": "Linked robot ID from `relay_list` for a read-only remote connection.",
 						"type": "string",
 						"minLength": 1
 					}
@@ -9144,7 +9199,7 @@
 		},
 		{
 			"name": "tunable_update",
-			"description": "Change tunable values on the robot right away, all together, even while it's enabled. The robot uses them until it restarts. Use it only when the user asked. Returns each value with the one it replaced.",
+			"description": "Change tunable values over a direct connection right away, all together, even while it's enabled. The robot uses them until it restarts. Use it only when the user asked. Returns each value with the one it replaced.",
 			"inputSchema": {
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
 				"type": "object",

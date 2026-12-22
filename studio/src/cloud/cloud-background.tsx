@@ -1,3 +1,4 @@
+import { startRelay } from '@/relay/manager';
 import { watchRobotLink } from './robot-links';
 import { ConvexAuthProvider } from '@convex-dev/auth/react';
 import * as Sentry from '@sentry/react';
@@ -244,6 +245,7 @@ function CloudSync({ session, codec }: { session: CloudSession; codec: TeamCodec
 		};
 	}, [client, codec, session]);
 
+	useEffect(() => startRelay(client, session, codec), [client, session, codec]);
 	// Every window shares its own presence
 	useEffect(() => startCloudPresence(client, session, codec), [client, codec, session]);
 	// Every window keeps the robot projects in memory, one downloads their models, see `@/three/cloud-robots`

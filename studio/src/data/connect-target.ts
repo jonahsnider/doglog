@@ -1,3 +1,4 @@
+import { remoteId } from '@/relay/state';
 import { waitForRobotConnection } from '@/data/robot-connection';
 import type { Source } from '@/data/source';
 import { robotCodePort, systemcorePort } from '@/nt/client';
@@ -188,7 +189,7 @@ export function isSourceTarget(
 	target: ConnectTarget | undefined,
 	simulator = simulatorTarget(),
 ): boolean {
-	if (source?.type !== 'live' || source.status === 'connecting') {
+	if (source?.type !== 'live' || remoteId(source.host) !== undefined || source.status === 'connecting') {
 		return false;
 	}
 	if (isSimulator(source.host)) {

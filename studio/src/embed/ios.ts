@@ -1,3 +1,5 @@
+import { remoteEvents } from './ios-remote';
+import { remoteId } from '@/relay/state';
 import { robotDownloads } from './ios-downloads';
 import { viewerControls } from './ios-viewer';
 import { acceptsEntry } from '@doglog/dashboards/widgets/widget-definition';
@@ -166,6 +168,7 @@ export function startRenderer(commands: Commands) {
 			...playbackControls(),
 			pickerEntries: () => entryMetadata(true),
 			socketEvents,
+			remoteEvents,
 			robotDownloads,
 			async restore(options: unknown) {
 				updateOptions(options);
@@ -189,7 +192,7 @@ export function startRenderer(commands: Commands) {
 			},
 			async connect(target: string, options: unknown) {
 				updateOptions(options);
-				const host = getRobotHost(target);
+				const host = remoteId(target) === undefined ? getRobotHost(target) : target;
 				if (host === undefined || getSources().live) {
 					throw new Error('Choose a team number or IPv4 address before connecting.');
 				}

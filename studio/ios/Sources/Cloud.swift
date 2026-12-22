@@ -53,6 +53,8 @@ final class Cloud: NSObject, WKNavigationDelegate {
 
   struct Snapshot: Decodable {
     let signedIn: Bool
+    let relaySupported: Bool
+    let robots: [Relay.Robot]?
     let account: String?
     let team: String?
     let teamNumber: Int?
@@ -84,12 +86,14 @@ final class Cloud: NSObject, WKNavigationDelegate {
         let data = try JSONSerialization.data(withJSONObject: message.body)
         let next = try JSONDecoder().decode(Snapshot.self, from: data)
         cloud.state = next
+        cloud.relay.ready(cloud.view)
         cloud.loading = false
         cloud.importDashboards()
       } catch { cloud.fail() }
     }
   }
 
+  let relay = Relay()
   let transport = NTTransport()
   @ObservationIgnored lazy var view: WKWebView = {
     let config = WKWebViewConfiguration()
@@ -97,6 +101,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let messages = Messages()
     messages.cloud = self
     config.userContentController.add(messages, name: "cloudState")
+    config.userContentController.add(relay, name: "relay")
     config.userContentController.addScriptMessageHandler(CloudSignIn(), contentWorld: .page, name: "cloudSignIn")
     config.userContentController.addScriptMessageHandler(TeamStorage(), contentWorld: .page, name: "storage")
     config.preferences.inactiveSchedulingPolicy = .throttle
@@ -167,6 +172,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
   }
 
   private func fail() {
+    relay.unavailable()
     state = nil
     loading = false
     failed = true

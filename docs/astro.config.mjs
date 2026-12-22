@@ -80,7 +80,13 @@ export default defineConfig({
 						},
 						{
 							label: 'Live data and simulation',
-							items: ['studio/live', 'studio/simulator', 'studio/browser-connections', 'studio/connection-warning'],
+							items: [
+								'studio/live',
+								'studio/relay',
+								'studio/simulator',
+								'studio/browser-connections',
+								'studio/connection-warning',
+							],
 						},
 						{ label: 'Robot setup', items: ['studio/systemcore', 'studio/robot-model', 'studio/phoenix-devices'] },
 						{

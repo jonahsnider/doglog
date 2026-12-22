@@ -5,7 +5,7 @@ sidebar:
   label: Privacy policy
 ---
 
-_Effective December 10, 2026_
+_Effective December 22, 2026_
 
 This policy covers DogLog Studio ("Studio"): the web app at [doglog.studio](https://doglog.studio), the desktop apps, the Android app, and DogLog Cloud ("Cloud"), Studio's optional service for sharing dashboards with a team.
 Jonah Snider develops Studio.
@@ -16,12 +16,20 @@ Studio doesn't show ads or sell your data.
 
 Studio keeps these on your device and doesn't send them to us:
 
-- Logs you open, live robot data, and recordings of it
+- Logs you open and recordings of live robot data
 - Local dashboards, settings, recent logs, and the name you set in Settings
 - Your Cloud encryption keys
 
 Studio downloads a log you open from a URL directly from that URL's server.
-It connects to your robot directly over your local network.
+For local sessions, Studio connects to your robot directly over your local network.
+
+## DogLog Relay
+
+[Relay](/studio/relay) lets signed-in teammates view live data from a linked robot. Relay is on by default for linked robots. When a teammate watches, Studio sends live data from the sharing device to the viewer. Viewers can save their own recordings.
+
+Cloud temporarily stores connection details to match teammates and set up the stream. These can include network addresses. If your team uses end-to-end encryption, Studio also encrypts the connection descriptions with your team secret. Teammates can see who's sharing and watching. A direct connection can reveal your public IP address to the other device.
+
+Cloudflare helps devices connect and forwards encrypted traffic if they can't connect directly. Live data stays encrypted between devices on either route. Cloud doesn't store the stream. Cloud counts successful sessions and temporarily keeps random session IDs to avoid counting retries twice.
 
 ## Sharing on a robot
 
@@ -113,7 +121,7 @@ A profile contains only the account or team ID and when it was last active, to t
 These providers process data only to run Studio:
 
 - [Convex](https://www.convex.dev/legal/privacy): Cloud's database and sign-in
-- [Cloudflare](https://www.cloudflare.com/privacypolicy): the web app, link previews, desktop updates, and web analytics
+- [Cloudflare](https://www.cloudflare.com/privacypolicy): the web app, link previews, desktop updates, web analytics, and Relay connectivity
 - [Sentry](https://sentry.io/privacy): error reports from Studio and Cloud
 - [PostHog](https://posthog.com/privacy): Cloud analytics
 - [Apple](https://www.apple.com/legal/privacy) and [Google](https://policies.google.com/privacy): Sign in with Apple and Sign in with Google

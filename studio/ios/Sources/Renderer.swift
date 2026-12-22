@@ -60,7 +60,13 @@ struct LogSource: Identifiable, Hashable {
   let hidden: Bool
   var host: String?
   var status: String?
-  var title: String { file?.lastPathComponent ?? host ?? "Live" }
+  var remote: Bool { host?.hasPrefix("relay:") == true }
+  var title: String {
+    if remote, let name = host?.split(separator: ":", maxSplits: 2).last?.removingPercentEncoding {
+      return "Relay (\(name))"
+    }
+    return file?.lastPathComponent ?? host ?? "Live"
+  }
   var statusLabel: String {
     switch status {
     case "connected": "Connected"
@@ -80,6 +86,7 @@ final class Renderer: NSObject, WKNavigationDelegate {
   private(set) var sources: [LogSource] = []
   var live: LogSource? { sources.first { $0.id == "live" } }
   @ObservationIgnored var widgetOwner: UUID?
+  weak var relay: Relay?
   let transport = NTTransport()
   let downloads = RobotDownloads()
   private var pendingTarget: String?
@@ -342,6 +349,7 @@ final class Renderer: NSObject, WKNavigationDelegate {
   }
 
   private func failed(_ error: Error) {
+    relay?.close()
     startup = .idle
     ready = false
     guard busy || tree != nil else { return }

@@ -80,3 +80,5 @@ export async function openNt(host: string, port = robotCodePort): Promise<NtClie
 	const { openLocalNt } = await import('@/nt/local');
 	return openLocalNt(host, port);
 }
+
+export type ReadonlyNtClient = Omit<NtClient, 'publish' | 'unpublish' | 'setValue'>;

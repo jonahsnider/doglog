@@ -32,6 +32,23 @@ private struct StudioWindow: View {
   @State private var pending: [URL] = []
   @State private var error: String?
 
+  private func connect(_ target: String) {
+    if let live = renderer.live, live.host == target {
+      if live.status == "disconnected" { renderer.sourceAction(.reconnect, live) }
+    } else {
+      guard renderer.live == nil, !renderer.busy else {
+        error = "Close the current session before connecting to another robot."
+        return
+      }
+      if let robot = cloud.state?.robots?.first(where: { $0.host == target }) {
+        UserDefaults.standard.set(robot.id, forKey: "lastRemoteRobot")
+      }
+      renderer.connect(target, options: preferences.options)
+    }
+    dashboardPath = []
+    page = .dashboards
+  }
+
   var body: some View {
     TabView(selection: $page) {
       Tab("Dashboards", systemImage: "rectangle.grid.2x2", value: .dashboards) {
@@ -60,6 +77,8 @@ private struct StudioWindow: View {
       }
     }
     .onAppear {
+      renderer.relay = cloud.relay
+      cloud.relay.attach(renderer.view)
       renderer.prepare(options: preferences.options)
       cloud.start()
     }
@@ -70,11 +89,13 @@ private struct StudioWindow: View {
       cloud.transport.stop()
     }
     .sheet(isPresented: $connecting) {
-      ConnectSheet(teamNumber: cloud.state?.teamNumber) { target in
-        dashboardPath = []
-        renderer.connect(target, options: preferences.options)
-        page = .dashboards
-      }
+      ConnectSheet(connect: connect).environment(cloud)
+    }
+    .onChange(of: cloud.relay.destination) { _, destination in
+      guard let destination else { return }
+      cloud.relay.destination = nil
+      connecting = false
+      connect(destination)
     }
     .onOpenURL(perform: open)
     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
@@ -444,7 +465,8 @@ private struct ConnectSheet: View {
   @AppStorage("lastTarget") private var lastTarget = ""
   @State private var target = ""
   @FocusState private var focused: Bool
-  let teamNumber: Int?
+  @Environment(Cloud.self) private var cloud
+  @AppStorage("lastRemoteRobot") private var lastRemoteRobot = ""
   let connect: (String) -> Void
 
   private var address: String? { RobotDownloads.address(target) }
@@ -465,6 +487,42 @@ private struct ConnectSheet: View {
             Text("Team number or IP address of the robot")
           }
         }
+        if let state = cloud.state, state.relaySupported {
+          Section("Connect remotely") {
+            if let robots = state.robots, !robots.isEmpty {
+              ForEach(robots.sorted { $0.id == lastRemoteRobot && $1.id != lastRemoteRobot }) { robot in
+                if robot.enabled {
+                  Button {
+                    dismiss()
+                    connect(robot.host)
+                  } label: {
+                    LabeledContent(robot.name, value: robot.status)
+                  }
+                } else {
+                  NavigationLink {
+                    CloudPage()
+                  } label: {
+                    LabeledContent(robot.name, value: "Disabled (manage in Cloud)")
+                  }
+                }
+              }
+            } else {
+              NavigationLink {
+                CloudPage()
+              } label: {
+                if !state.signedIn {
+                  Text("Sign in to Cloud")
+                } else if state.team == nil {
+                  Text("Create or join a team")
+                } else if state.robots == nil {
+                  Text("Check Cloud access")
+                } else {
+                  Text("Link a robot in Cloud")
+                }
+              }
+            }
+          }
+        }
       }
       .navigationTitle("Connect to robot")
       .navigationBarTitleDisplayMode(.inline)
@@ -480,8 +538,8 @@ private struct ConnectSheet: View {
         }
       }
       .onAppear {
-        target = lastTarget.isEmpty ? teamNumber.map(String.init) ?? "" : lastTarget
-        focused = true
+        target = lastTarget.isEmpty ? cloud.state?.teamNumber.map(String.init) ?? "" : lastTarget
+        focused = cloud.state?.robots?.isEmpty != false
       }
     }
     .presentationDetents([.medium, .large])

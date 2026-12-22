@@ -8,7 +8,8 @@ import { robotTargetStore } from '@/settings';
 import { DashboardComputedEntries } from '@/computed/computed-section';
 import { DashboardPanes } from '@/dashboards/dashboard-panes';
 import { getDashboard, subscribeDashboards } from '@/dashboards/dashboards';
-import { connect, getSource } from '@/data/source';
+import { remoteId } from '@/relay/state';
+import { connect, getSource, getSources } from '@/data/source';
 import { EntryBrowser } from '@/entries/entry-browser';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { tuningDashboardId } from '@/tuning/tunables';
@@ -47,7 +48,11 @@ function Tuning() {
 	useEffect(() => {
 		const shown = getSource();
 		const attempt = new AbortController();
-		if (shown?.type !== 'live' || shown.status === 'disconnected') {
+		const live = getSources().live;
+		if (
+			(live === undefined || remoteId(live.host) === undefined) &&
+			(shown?.type !== 'live' || shown.status === 'disconnected')
+		) {
 			void connect(getRobotHost(robotTargetStore.get()), undefined, attempt.signal);
 		}
 		return () => attempt.abort();
