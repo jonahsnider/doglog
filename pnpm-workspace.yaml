@@ -95,7 +95,7 @@ patchedDependencies:
   '@tanstack/react-router@1.171.0': patches/@tanstack__react-router@1.171.0.patch
   '@tanstack/store': patches/@tanstack__store.patch
   js-aruco2@2.0.0: patches/js-aruco2@2.0.0.patch
-  react-resizable-panels@4.27.3: patches/react-resizable-panels@4.27.3.patch
+  react-resizable-panels@4.27.7: patches/react-resizable-panels@4.27.7.patch
   three@0.188.0: patches/three@0.188.0.patch
   torph@0.2.0: patches/torph@0.2.0.patch
 permissions:
