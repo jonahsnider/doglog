@@ -21,7 +21,7 @@ import { useMediaQuery } from '@/hooks/use-media-query';
 import { useSize } from '@/hooks/use-size';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
-import { changeSpeed, step, TimelineCursorContext, togglePlayback, useTimelineBarState } from '@/timeline/timeline';
+import { changeSpeed, step, togglePlayback, useTimelineBarState } from '@/timeline/timeline';
 import { seekHotkeys, skip } from '@/timeline/seek';
 import './fade-in.css';
 
@@ -154,7 +154,7 @@ function TimelineControls({
 	// Read here rather than in the bar, so a cursor move or Play doesn't re-render the bar's animation around them
 	const present = useIsPresent();
 	const timeline = useTimelineBarState(present);
-	const { time, playback, speed } = timeline;
+	const { playback, speed } = timeline;
 	const [speedOpen, setSpeedOpen] = useState(false);
 	const [optionsOpen, setOptionsOpen] = useState(false);
 	const bar = useRef<HTMLElement>(null);
@@ -204,9 +204,8 @@ function TimelineControls({
 				<PlayButton paused={playback === 'paused'} />
 				{!speedInMenu && <SpeedMenu speed={speed} onOpenChange={setSpeedOpen} />}
 
-				<TimelineCursorContext value={capturing ? time : timeline.clockTime}>
-					<CursorTime range={range} capturing={capturing} />
-				</TimelineCursorContext>
+				<CursorTime range={range} capturing={capturing} />
+
 				{compact && end}
 				{!stacked && track}
 				{stacked && <Duration range={range} xstyle={styles.stackedDuration} />}

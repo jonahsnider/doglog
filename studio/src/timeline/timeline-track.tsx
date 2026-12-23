@@ -12,7 +12,7 @@ import type { SourcesRange } from '@/data/data-store';
 import type { Source } from '@/data/source';
 import { useSettings } from '@/settings';
 import { getSourceYear } from '@/timeline/shifts';
-import { formatTime, goLive, type Timeline, TimelineCursorContext } from '@/timeline/timeline';
+import { formatTime, goLive, type useTimelineBarState } from '@/timeline/timeline';
 import { Scrubber } from '@/timeline/timeline-scrubber';
 
 const styles = stylex.create({
@@ -94,30 +94,29 @@ export function TimelineTrack({
 	duration: boolean;
 	range: SourcesRange | undefined;
 	source: Source;
-	timeline: Timeline;
+	timeline: ReturnType<typeof useTimelineBarState>;
 	xstyle?: stylex.StyleXStyles;
 }) {
-	const { time, playback, live, videoRange } = timeline;
+	const { hasTime, playback, live, videoRange } = timeline;
 	const { timelineAlerts, timelineCompress, timelineShifts } = useSettings();
 	const following = playback === 'following';
 	return (
 		<div {...stylex.props(styles.track, ownRow && styles.compactTrack, xstyle)}>
-			<TimelineCursorContext value={time}>
-				{range && time !== undefined ? (
-					<Scrubber
-						range={range}
-						// Frozen live history doesn't need room to grow.
-						live={live && !videoRange}
-						showAlerts={timelineAlerts}
-						showShifts={timelineShifts}
-						compress={timelineCompress}
-						year={getSourceYear(source)}
-						unread={source.type === 'log' ? source.unread : undefined}
-					/>
-				) : (
-					<div {...stylex.props(styles.emptyTrack)} />
-				)}
-			</TimelineCursorContext>
+			{range && hasTime ? (
+				<Scrubber
+					range={range}
+					// Frozen live history doesn't need room to grow.
+					live={live && !videoRange}
+					showAlerts={timelineAlerts}
+					showShifts={timelineShifts}
+					compress={timelineCompress}
+					year={getSourceYear(source)}
+					unread={source.type === 'log' ? source.unread : undefined}
+				/>
+			) : (
+				<div {...stylex.props(styles.emptyTrack)} />
+			)}
+
 			{duration && <Duration range={range} />}
 			{live && (
 				<Button

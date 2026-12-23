@@ -1,6 +1,6 @@
 import { Icon } from '@astryxdesign/core/Icon';
 import FastForwardIcon from 'lucide-react/icons/fast-forward';
-import { type ComponentPropsWithRef, use, useState } from 'react';
+import { type ComponentPropsWithRef, useState } from 'react';
 import {
 	colorVars,
 	durationVars,
@@ -16,7 +16,8 @@ import * as stylex from '@stylexjs/stylex';
 import type { SourcesRange } from '@/data/data-store';
 import { getActiveCompressedSpans } from '@/timeline/events';
 import { TimeField } from '@/timeline/time-field';
-import { formatTime, seek, TimelineCursorContext } from '@/timeline/timeline';
+import { formatTime, seek, useBarTime } from '@/timeline/timeline';
+import { useIsPresent } from 'motion/react';
 import './cursor-time.css';
 
 const styles = stylex.create({
@@ -82,7 +83,7 @@ function CursorTimeButton({
 	onClick,
 	...props
 }: ComponentPropsWithRef<'button'> & { start: number; onEdit: (text: string) => void }) {
-	const time = use(TimelineCursorContext)!;
+	const time = useBarTime(useIsPresent(), 'clockTime')!;
 	const text = formatTime(time, start);
 	const sx = focusOutlineProps.focusVisible(styles.button);
 	return (
@@ -104,7 +105,7 @@ function CursorTimeButton({
 
 /** The cursor's time in the timeline bar, click it to type a time to go to */
 export function CursorTime({ range, capturing }: { range: SourcesRange | undefined; capturing: boolean }) {
-	const time = use(TimelineCursorContext);
+	const time = useBarTime(useIsPresent(), capturing ? 'time' : 'clockTime');
 	// The time shown when the user clicked it to type one, `undefined` while not typing
 	const [editText, setEditText] = useState<string>();
 	if (range === undefined || time === undefined) {

@@ -1,10 +1,10 @@
 import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { use } from 'react';
+import { useIsPresent } from 'motion/react';
 import { VideoRange } from '@/timeline/video-range';
 import { useHoverTime } from '@/timeline/hover';
 import type { TimeScale } from '@/timeline/scale';
-import { TimelineCursorContext } from '@/timeline/timeline';
+import { useBarTime } from '@/timeline/timeline';
 import { useZoomedRange } from '@/widgets/graph/view';
 
 const styles = stylex.create({
@@ -36,7 +36,7 @@ export function ScrubberPosition({
 	xstyle: stylex.StyleXStyles;
 	kind: 'playhead' | 'played';
 }) {
-	const time = use(TimelineCursorContext)!;
+	const time = useBarTime(useIsPresent())!;
 	const percent = toPercent(time);
 	if (kind === 'played') {
 		return <div {...stylex.props(xstyle)} style={{ transform: `scaleX(${percent / 100})` }} />;

@@ -1,7 +1,6 @@
 // oxlint-disable max-lines -- The timeline's state and the functions that change it are kept together
 import { useSelector } from '@tanstack/react-store';
-import { createAtom } from '@tanstack/store';
-import { createContext } from 'react';
+import { createAtom, shallow } from '@tanstack/store';
 import * as z from 'zod';
 import { getTimeRange, subscribeData, type TimeRange } from '@/data/data-store';
 import { isHostControlled } from '@/embed/options';
@@ -50,9 +49,6 @@ const store = createAtom<Timeline>({
 	live: false,
 	videoRange: undefined,
 });
-
-/** The timeline bar's cursor, frozen at its last time while the bar animates out. */
-export const TimelineCursorContext = createContext<number | undefined>(undefined);
 
 /** How many logs to remember the cursor time of, the least recently saved are forgotten first */
 const maxSavedLogs = 100;
@@ -233,8 +229,23 @@ export function useTimeline(): Timeline {
 }
 
 /** Keep the last displayed controls during exit, even before a live source has its first timestamp. */
-export function useTimelineBarState(present: boolean): Timeline {
-	return useSelector(store, undefined, {
+export function useTimelineBarState(present: boolean) {
+	return useSelector(
+		store,
+		({ time, playback, speed, live, videoRange }) => ({
+			hasTime: time !== undefined,
+			playback,
+			speed,
+			live,
+			videoRange,
+		}),
+		{ compare: (shown, next) => !present || shallow(shown, next) },
+	);
+}
+
+/** Only the moving parts of the bar subscribe to the cursor. Freeze them during exit too. */
+export function useBarTime(present: boolean, key: 'time' | 'clockTime' = 'time'): number | undefined {
+	return useSelector(store, (state) => state[key], {
 		compare: (shown, next) => !present || shown === next,
 	});
 }

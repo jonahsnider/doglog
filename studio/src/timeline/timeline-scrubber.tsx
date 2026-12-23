@@ -2,7 +2,8 @@
 import { radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useHotkeys } from '@tanstack/react-hotkeys';
-import { type PointerEvent, use, useMemo, useRef, useState } from 'react';
+import { type ComponentPropsWithRef, type PointerEvent, useMemo, useRef, useState } from 'react';
+import { useIsPresent } from 'motion/react';
 import { useEventListener } from 'usehooks-ts';
 import { alertFills } from '@/timeline/colors';
 import { HoverTooltip, ScrubberTooltip, UnreadTooltip } from '@/timeline/timeline-tooltip';
@@ -12,7 +13,7 @@ import { ScrubberBar } from '@/timeline/scrubber-bar';
 import { getGaps, type SourcesRange, useEntries } from '@/data/data-store';
 import type { UnreadEnd } from '@/data/log-source';
 import { settingsStore } from '@/settings';
-import { formatTime, getCursorTime, seek, TimelineCursorContext } from '@/timeline/timeline';
+import { formatTime, getCursorTime, seek, useBarTime } from '@/timeline/timeline';
 import { seekHotkeys } from '@/timeline/seek';
 import { getAlertSpans, getCompressedSpans, getModePeriods } from '@/timeline/events';
 import { getActiveShifts } from '@/timeline/shifts';
@@ -76,6 +77,22 @@ type Hover = { x: number; width: number };
 
 /** How close (px) the pointer has to be to the start of a section, ex. the start of auto, to snap to it */
 const snapDistance = 6;
+
+function TimeSlider({ range, ...props }: ComponentPropsWithRef<'div'> & { range: SourcesRange }) {
+	const time = useBarTime(useIsPresent())!;
+	return (
+		<div
+			{...props}
+			role="slider"
+			tabIndex={0}
+			aria-label="Time"
+			aria-valuemin={0}
+			aria-valuemax={(range.end - range.start) / 1_000_000}
+			aria-valuenow={(time - range.start) / 1_000_000}
+			aria-valuetext={formatTime(time, range.start)}
+		/>
+	);
+}
 
 export function Scrubber({
 	range,
@@ -202,17 +219,10 @@ export function Scrubber({
 		{ passive: false },
 	);
 
-	const time = use(TimelineCursorContext)!;
 	return (
-		<div
+		<TimeSlider
 			ref={slider}
-			role="slider"
-			tabIndex={0}
-			aria-label="Time"
-			aria-valuemin={0}
-			aria-valuemax={duration / 1_000_000}
-			aria-valuenow={(time - range.start) / 1_000_000}
-			aria-valuetext={formatTime(time, range.start)}
+			range={range}
 			{...stylex.props(!pointerFocused && scrubberMarker, styles.slider)}
 			onBlur={() => setPointerFocused(false)}
 			onKeyDown={() => setPointerFocused(false)}
@@ -280,6 +290,6 @@ export function Scrubber({
 				<ScrubberPosition toPercent={toPercent} kind="playhead" xstyle={playheadStyles.root} />
 				<ScrubberTooltip x={hover?.x} content={tooltip} />
 			</div>
-		</div>
+		</TimeSlider>
 	);
 }
