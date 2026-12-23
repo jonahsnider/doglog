@@ -8,7 +8,7 @@ import { Button } from '@astryxdesign/core/Button';
 import { Center } from '@astryxdesign/core/Center';
 import { Divider } from '@astryxdesign/core/Divider';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
-import { HStack, LayoutContent, VStack } from '@astryxdesign/core/Layout';
+import { HStack, Layout, LayoutContent, VStack } from '@astryxdesign/core/Layout';
 import { ListItem } from '@astryxdesign/core/List';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
@@ -72,9 +72,14 @@ function CloudPage() {
 	}
 	if (iosCloud) {
 		return (
-			<LayoutContent data-page-scroll padding={4}>
-				<SignedIn team={team} />
-			</LayoutContent>
+			<Layout
+				contentWidth={896}
+				content={
+					<LayoutContent data-page-scroll padding={4}>
+						<SignedIn team={team} />
+					</LayoutContent>
+				}
+			/>
 		);
 	}
 	return (
