@@ -19,7 +19,7 @@ Creating a tunable value returns a WPILib tunable.
 
 ### Adding units
 
-You can provide a unit when creating tunable numbers, which allows apps like AdvantageScope to better display the logged value.
+When you specify a unit for a tunable number, DogLog Studio displays it next to the value in the tuning pane.
 Pass a third argument containing a unit string, a [`Unit`](https://github.wpilib.org/allwpilib/docs/release/java/org/wpilib/units/Unit.html), or a [`Measure`](https://github.wpilib.org/allwpilib/docs/release/java/org/wpilib/units/measure/package-summary.html):
 
 ```java
@@ -100,7 +100,7 @@ So, a tunable value with a key of `Intake/Voltage` is published at `/Tunables/In
 
 Here are some examples of how to change a tunable value using various popular FRC dashboards:
 
-- [AdvantageScope](https://docs.advantagescope.org/getting-started/connect-live/#tuning-mode)
+- [Studio](/studio/live#tune-a-mechanism)
 - [Elastic](https://frc-elastic.gitbook.io/docs/customizing-your-dashboard/adding-and-customizing-widgets)
 - [Glass](https://docs.wpilib.org/en/stable/docs/software/dashboards/glass/networktables-connection.html#viewing-networktables-entries)
 
