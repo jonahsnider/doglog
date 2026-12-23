@@ -19,6 +19,16 @@ export function turn(from: number, to: number): number {
 	return ((((to - from + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
 }
 
+/** OrbitControls takes a full step per event, even for a trackpad's smallest deltas. */
+function wheelSteps(event: WheelEvent) {
+	const mode = event.deltaMode;
+	const delta = Math.abs(event.deltaY || (event.shiftKey ? event.deltaX : 0));
+	// One wheel notch is typically three lines or 100 pixels. Pinches send much smaller pixel deltas.
+	const perStep =
+		mode === WheelEvent.DOM_DELTA_LINE ? 3 : mode === WheelEvent.DOM_DELTA_PAGE ? 1 : event.ctrlKey ? 10 : 100;
+	return Math.min(delta / perStep, 1);
+}
+
 /** Sets the base zoom speed and doubles zoom and pan speed while Shift is held. Use inside the scene's canvas. */
 export function useShiftSpeedup(controls: RefObject<ComponentRef<typeof OrbitControls> | null>, zoomSpeed = 1) {
 	// Where drei's orbit controls listen for input
@@ -35,7 +45,7 @@ export function useShiftSpeedup(controls: RefObject<ComponentRef<typeof OrbitCon
 				return;
 			}
 			const inputSpeed = event.shiftKey ? shiftSpeedup : 1;
-			orbitControls.zoomSpeed = zoomSpeed * inputSpeed;
+			orbitControls.zoomSpeed = zoomSpeed * inputSpeed * (event instanceof WheelEvent ? wheelSteps(event) : 1);
 			orbitControls.panSpeed = inputSpeed;
 			// The controls swap orbiting and panning while Shift is held, so the right button orbits to keep panning
 			if (event.type === 'pointerdown') {
