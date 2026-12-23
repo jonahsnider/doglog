@@ -1,6 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import { DataLogWriter, isDataRecord, parseDataLog } from 'wpilog-parser';
-import { parseLog } from '@/data/log-reader';
+import { fromTransfer } from '@/data/samples';
+import { LogReader, parseLog } from '@/data/log-reader';
 import { recordedGaps, toLiveTimes } from '@/data/read-recording';
 import { finishRecords, Recorder, type RecordingClock } from '@/data/recorder';
 
@@ -176,4 +177,43 @@ test("a recording that starts on Systemcore's own server keeps its topics, and w
 		{ start: at(120 * second), end: at(125 * second) },
 	]);
 	expect(restored.disconnectedAt).toBe(at(125 * second));
+});
+
+test('restore keeps the newest history and the last value of quiet entries without unpacking structs on reconnect', async () => {
+	const writer = new DataLogWriter();
+	const recorder = new Recorder(writer, 'localhost');
+	recorder.record({ type: 'connected', liveTime: studioStart, serverTime: 100 });
+	recorder.record({ type: 'value', name: '/Quiet', topicType: 'boolean', value: true, serverTime: 101 });
+	writer.addStructSchema('Point', 'double x', 102);
+	// A restart finishes the old entries and starts fresh ones in the same file.
+	for (const start of [1, 11]) {
+		const point = writer.start('/Point', 'struct:Point', '', 102 + start * 2);
+		const count = writer.start('/Count', 'double', '', 102 + start * 2);
+		for (let i = start; i < start + 10; i++) {
+			writer.append(point, { x: i }, 102 + i * 2);
+			writer.append(count, i, 103 + i * 2);
+		}
+		writer.finish(point, 103 + (start + 9) * 2);
+		writer.finish(count, 103 + (start + 9) * 2);
+	}
+	const bytes = await bytesOf(writer);
+	const reader = new LogReader(bytes);
+	reader.limitLiveHistory(10);
+	const { entries, recording, end, openEntryIds } = reader.finish();
+	const full = parseLog(bytes, () => {});
+	expect(openEntryIds).toEqual(full.openEntryIds);
+	expect(full.entries.get('/Point')!.samples).toHaveLength(20);
+	expect(toLiveTimes(entries.values(), recording!, end!)?.disconnectedAt).toBe(studioStart + 43);
+	expect(entries.get('/Quiet')!.samples.values()).toEqual([true]);
+	expect(entries.get('/Count')!.samples.values()).toEqual([17, 18, 19, 20]);
+	const points = entries.get('/Point')!.samples;
+	expect(points.values()).toEqual([{ x: 17 }, { x: 18 }, { x: 19 }, { x: 20 }]);
+	points.push(studioStart + 44, { x: 21 });
+	points.trimBefore(studioStart + 40);
+	const transfer = points.copy().toTransfer();
+	expect(transfer).toHaveProperty('structs');
+	const received = fromTransfer(structuredClone(transfer));
+	expect(received.values()).toEqual([{ x: 19 }, { x: 20 }, { x: 21 }]);
+	received.trimBefore(studioStart + 44);
+	expect(received.values()).toEqual([{ x: 21 }]);
 });

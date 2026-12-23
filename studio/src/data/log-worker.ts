@@ -12,7 +12,7 @@ import type { OpenLogUrlError } from '@/data/open-log-url';
 import { logIndexer, type ParsedLog } from '@/data/parse-log';
 import { recordedGaps, type RestoredRecording, toLiveTimes } from '@/data/read-recording';
 import { withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
-import { embeddedLogFormat, type SamplesTransfer, transferables } from '@/data/samples';
+import { maxLiveSamples, embeddedLogFormat, type SamplesTransfer, transferables } from '@/data/samples';
 import { StreamingLogParser } from '@/data/stream-log';
 import { readParser, type ParserRequest } from './parser-port';
 import { isXz } from '@/data/xz';
@@ -616,7 +616,9 @@ async function handleRequest(request: LogWorkerRequest): Promise<void> {
 				if (request.format !== 'wpilog') {
 					log = new builtinParsers.revlog.Reader(bytes, onProgress);
 				} else if (request.live) {
-					log = new builtinParsers.wpilog.Reader(bytes, onProgress);
+					const reader = new builtinParsers.wpilog.Reader(bytes, onProgress);
+					reader.limitLiveHistory(maxLiveSamples);
+					log = reader;
 				} else {
 					const indexer = logIndexer(priorityTest(request.priority));
 					indexer.scan(bytes);

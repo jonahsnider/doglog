@@ -1,30 +1,24 @@
-import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { StructRegistry } from 'wpilib-struct';
 import {
 	type DataLogPreview,
 	DataLogIndexer,
-	type PreviewEntry,
 	DataLogIndexDecoder,
 	type IndexedEntry,
 	type StructDeclaration,
 } from 'wpilog-parser';
 import {
+	hasValues,
 	LogAccumulator,
 	logParseOptions,
 	type OnRecord,
 	type ParsedEntry,
 	type ParsedLog,
 	structSchemaPrefix,
-	type Target,
 } from '@/data/parse-log';
+import { liveHistory, type PendingEntry } from '@/data/live-history';
 import { recoverLog } from '@/data/recover-log';
 import { copyStructs } from '@/data/copy-structs';
 import { embeddedLogFormat, fromTransfer, type Samples } from '@/data/samples';
-
-/** Whether records of an entry of `type` hold values Studio shows, see `toValue()` */
-function hasValues(type: string): boolean {
-	return type === 'json' || getEntryKind(type) !== 'unsupported';
-}
 
 /**
  * Reads a WPILOG file's entries in any order: finds where every record is first, then decodes the entries asked for,
@@ -38,7 +32,7 @@ export class LogReader {
 	readonly canReprioritize = true;
 	private readonly decoder: DataLogIndexDecoder;
 	// Entries whose records aren't read yet, in the order they were started, with what their records are for
-	private unread: { entry: PreviewEntry; target: NonNullable<Target>; repeated: boolean }[] = [];
+	private unread: PendingEntry[] = [];
 	private readonly structDefinitions = new Map<string, string>();
 	private readonly structRegistry: StructRegistry | undefined;
 	private readonly onProgress: (progress: number) => void;
@@ -123,13 +117,10 @@ export class LogReader {
 		}
 		this.records = records;
 		this.decoder = new DataLogIndexDecoder(this.index, logParseOptions);
-		const recording = this.unread.some(({ target }) => target.kind === 'recording');
-		// Needed to read other entries
 		this.readRecording();
 		this.readWhere((kind) => kind === 'schema');
-		// A live recording may be appended to, so keep its already-decoded samples. Only pack schemas we can reproduce.
+		// Only pack schemas we can reproduce.
 		if (
-			!recording &&
 			this.structDefinitions.size > 0 &&
 			!entries.some((entry) => entry.type === 'structschema' && !entry.name.startsWith(structSchemaPrefix))
 		) {
@@ -143,6 +134,10 @@ export class LogReader {
 				// If the final schema definitions can't be reproduced, use the parser's decoded values.
 			}
 		}
+	}
+
+	limitLiveHistory(limit: number): void {
+		this.unread = liveHistory(this.unread, limit);
 	}
 
 	/** Read the values Studio wrote to a recorded live session, in file order since they depend on the ones before them */
@@ -229,7 +224,7 @@ export class LogReader {
 	}
 
 	private readWhere(
-		include: (kind: NonNullable<Target>['kind'], name: string) => boolean,
+		include: (kind: PendingEntry['target']['kind'], name: string) => boolean,
 		packStructs = false,
 	): string[] {
 		const names = new Set<string>();

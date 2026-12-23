@@ -5,6 +5,12 @@ import type { ProtobufPayload, ProtobufValue, StructPayload } from 'wpilog-parse
 import { type EntryKind, protobufMessage } from '@doglog/dashboards/data/entry-kind';
 import { ntLogPrefix, withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
 
+/**
+ * Live history keeps at most this many samples across all entries, about 160 MB of numeric samples.
+ * Past the limit the oldest samples are dropped, always keeping the latest value of every entry.
+ */
+export const maxLiveSamples = 10_000_000;
+
 /** A decoded value of a supported entry type */
 export type Value =
 	| number
@@ -103,7 +109,7 @@ export type SamplesTransfer = { timestamps: Float64Array<ArrayBuffer>; length: n
 	| { numbers: Float64Array<ArrayBuffer>; changes?: Uint32Array<ArrayBuffer> }
 	| EncodedStrings
 	| { items: Float64Array<ArrayBuffer>; offsets: Uint32Array<ArrayBuffer> }
-	| { structs: PackedStructs }
+	| { structs: PackedStructs; appended?: Value[] }
 );
 
 function grow<T extends Float64Array<ArrayBuffer> | Uint32Array<ArrayBuffer>>(array: T, size: number): T {
@@ -116,7 +122,7 @@ function grow<T extends Float64Array<ArrayBuffer> | Uint32Array<ArrayBuffer>>(ar
 	return grown;
 }
 
-function lastAtOrBefore(values: Float64Array | Uint32Array, length: number, target: number): number {
+export function lastAtOrBefore(values: Float64Array | Uint32Array, length: number, target: number): number {
 	let low = 0;
 	let high = length;
 	while (low < high) {
@@ -317,8 +323,8 @@ class StructSamples extends ValueSamples {
 	/** The last two values decoded, ex. the samples around the cursor while playback interpolates between them */
 	private cached: { index: number; value: StructPayload | StructPayload[] }[] = [];
 
-	constructor(timestamps: Float64Array<ArrayBuffer>, length: number, structs: PackedStructs) {
-		super(timestamps);
+	constructor(timestamps: Float64Array<ArrayBuffer>, length: number, structs: PackedStructs, appended?: Value[]) {
+		super(timestamps, appended);
 		this.length = length;
 		this.structs = structs;
 	}
@@ -329,6 +335,10 @@ class StructSamples extends ValueSamples {
 		}
 		if (!this.has(index)) {
 			return undefined;
+		}
+		const packed = this.structs.offsets.length - 1;
+		if (index >= packed) {
+			return this.stored[index - packed];
 		}
 		const cached = this.cached.find((item) => item.index === index);
 		if (cached) {
@@ -357,7 +367,7 @@ class StructSamples extends ValueSamples {
 
 	override lengthAt(index: number): number {
 		const { structs } = this;
-		if (!structs) {
+		if (!structs || index >= structs.offsets.length - 1) {
 			return super.lengthAt(index);
 		}
 		return structs.array && this.has(index)
@@ -365,41 +375,62 @@ class StructSamples extends ValueSamples {
 			: 0;
 	}
 
-	private unpack(keepValues: boolean): void {
-		if (this.structs) {
-			if (keepValues) {
-				this.stored = this.values();
-			}
-			this.structs = undefined;
-			this.registry = undefined;
-			this.cached = [];
-		}
-	}
-
+	// Keep restored history packed when the live connection starts appending values.
 	protected override insertValue(index: number, value: Value): void {
-		this.unpack(true);
+		const packed = this.structs ? this.structs.offsets.length - 1 : 0;
+		if (index >= packed) {
+			super.insertValue(index - packed, value);
+			return;
+		}
+		// An out-of-order update inside the packed history needs a writable array.
+		this.stored = this.values();
+		this.structs = undefined;
+		this.registry = undefined;
+		this.cached = [];
 		super.insertValue(index, value);
 	}
 
 	protected override removeValues(count: number): void {
-		this.unpack(count < this.length);
-		super.removeValues(count);
+		const { structs } = this;
+		if (!structs) {
+			super.removeValues(count);
+			return;
+		}
+		this.cached = [];
+		const packed = structs.offsets.length - 1;
+		if (count >= packed) {
+			this.structs = undefined;
+			this.registry = undefined;
+			super.removeValues(count - packed);
+			return;
+		}
+		const start = structs.offsets[count]!;
+		structs.bytes = structs.bytes.slice(start);
+		structs.offsets = structs.offsets.slice(count);
+		for (let i = 0; i < structs.offsets.length; i++) {
+			structs.offsets[i] = structs.offsets[i]! - start;
+		}
 	}
 
 	override copy(): Samples {
 		const { structs, timestamps, length } = this;
 		return structs
-			? new StructSamples(timestamps.slice(0, length), length, {
-					...structs,
-					bytes: structs.bytes.slice(),
-					offsets: structs.offsets.slice(),
-				})
+			? new StructSamples(
+					timestamps.slice(0, length),
+					length,
+					{
+						...structs,
+						bytes: structs.bytes.slice(),
+						offsets: structs.offsets.slice(),
+					},
+					this.stored.slice(),
+				)
 			: super.copy();
 	}
 
 	override toTransfer(): SamplesTransfer {
 		const { timestamps, length, structs } = this;
-		return structs ? { timestamps, length, structs } : super.toTransfer();
+		return structs ? { timestamps, length, structs, appended: this.stored } : super.toTransfer();
 	}
 }
 
@@ -601,7 +632,7 @@ export function fromTransfer(transfer: SamplesTransfer): Samples {
 		return new NumberArraySamples(timestamps, transfer.items, transfer.offsets, length);
 	}
 	if ('structs' in transfer) {
-		return new StructSamples(timestamps, length, transfer.structs);
+		return new StructSamples(timestamps, length, transfer.structs, transfer.appended);
 	}
 	return new ValueSamples(timestamps, transfer.values);
 }
@@ -632,8 +663,14 @@ export function transferables(transfer: SamplesTransfer): ArrayBuffer[] {
  * Removes fewer if there aren't enough. Returns how many samples were removed.
  */
 export function trimOldest(samples: readonly Samples[], count: number): number {
+	const cutoff = historyCutoff(samples, count);
+	return samples.reduce((total, item) => total + item.trimBefore(cutoff), 0);
+}
+
+/** Earliest time that drops the requested number of samples, keeping a value at the cutoff for each entry. */
+export function historyCutoff(samples: readonly Pick<Samples, 'timestamps' | 'length'>[], count: number): number {
 	const removableBefore = (time: number) =>
-		samples.reduce((total, item) => total + Math.max(0, item.indexAtOrBefore(time)), 0);
+		samples.reduce((total, item) => total + Math.max(0, lastAtOrBefore(item.timestamps, item.length, time)), 0);
 
 	// Binary search for the earliest cutoff time that removes enough samples
 	let low = Infinity;
@@ -653,5 +690,5 @@ export function trimOldest(samples: readonly Samples[], count: number): number {
 		}
 	}
 
-	return samples.reduce((total, item) => total + item.trimBefore(high), 0);
+	return high;
 }

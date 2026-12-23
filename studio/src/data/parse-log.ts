@@ -79,6 +79,11 @@ export function logIndexer(priority: (name: string) => boolean): DataLogIndexer 
 	});
 }
 
+/** Whether records of an entry of `type` hold values Studio shows, see `toValue()` */
+export function hasValues(type: string): boolean {
+	return type === 'json' || getEntryKind(type) !== 'unsupported';
+}
+
 function toValue(record: DataRecord, entryType: string): Value | undefined {
 	switch (record.type) {
 		case 'int64':

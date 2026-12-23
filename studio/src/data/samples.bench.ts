@@ -1,6 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { maxLiveSamples } from '@/data/data-set';
-import { createSamples, type Samples, trimOldest } from '@/data/samples';
+import { maxLiveSamples, createSamples, type Samples, trimOldest } from '@/data/samples';
 
 /** Live history at its limit, spread across entries like a robot's topics */
 function fullHistory(): Samples[] {

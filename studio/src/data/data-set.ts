@@ -8,6 +8,7 @@ import type { Entry, TimeRange } from '@/data/data-store';
 import { type FieldKey, FieldEntry, protobufFieldType, structFieldType } from '@/data/field-entry';
 import {
 	createSamples,
+	maxLiveSamples,
 	formulaProperty,
 	fromTransfer,
 	type Samples,
@@ -18,12 +19,6 @@ import {
 
 /** The fields found so far in a protobuf entry's values, and the fields found in each of them */
 type FoundFields = Map<FieldKey, FoundFields>;
-
-/**
- * Live history keeps at most this many samples across all entries, about 160 MB of numeric samples.
- * Past the limit the oldest samples are dropped, always keeping the latest value of every entry.
- */
-export const maxLiveSamples = 10_000_000;
 
 export type EntriesSnapshot = { readonly list: readonly Entry[]; readonly map: ReadonlyMap<string, Entry> };
 
