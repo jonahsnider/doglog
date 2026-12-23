@@ -9,7 +9,7 @@ crate-type = ["staticlib"]
 
 [dependencies]
 robot-sftp = { path = "../../src-tauri/robot-sftp" }
-russh = { version = "0.66", default-features = false, features = ["ring", "rsa"] }
+russh = { version = "0.67", default-features = false, features = ["ring", "rsa"] }
 russh-sftp = "4"
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
