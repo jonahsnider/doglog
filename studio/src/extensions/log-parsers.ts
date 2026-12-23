@@ -1,6 +1,6 @@
 import { listenForDiagnostics } from './parser-diagnostics';
 import { supportsExtensions } from '@/embed/mode';
-import { extensionFiles, getExtensions, startExtensions, watchExtensions, type Extension } from './manager';
+import { canRun, extensionFiles, getExtensions, startExtensions, watchExtensions, type Extension } from './manager';
 import { reportDiagnostic } from './diagnostics';
 import type { ExtensionLogParser } from './manifest';
 
@@ -30,7 +30,7 @@ export function parserExtensions() {
 }
 
 export function teamParserExtensions() {
-	return suffixes((extension) => extension.source === 'team');
+	return suffixes((extension) => extension.source === 'team' || extension.source === 'managed');
 }
 
 export function hasLogParser(name: string) {
@@ -160,7 +160,7 @@ async function start(candidate: Candidate, signal: AbortSignal) {
 	const stop = () => controller.abort();
 	const lifetime = AbortSignal.any([controller.signal, signal]);
 	const unsubscribe = watchExtensions(() => {
-		if (!getExtensions().some((item) => item.key === extension.key && item.active)) {
+		if (!getExtensions().some((item) => item.key === extension.key && canRun(item))) {
 			stop();
 		}
 	});

@@ -105,6 +105,18 @@ export default defineSchema({
 		iv: v.optional(v.bytes()),
 		data: v.bytes(),
 	}).index('by_team_and_project', ['teamId', 'projectId']),
+	registry: defineTable({
+		id: v.string(),
+		name: v.string(),
+		version: v.string(),
+		studioVersion: v.string(),
+		hash: v.string(),
+		storageId: v.id('_storage'),
+		updatedAt: v.number(),
+	}).index('by_manifest_id', ['id']),
+	registryGrants: defineTable({ teamId: v.id('teams'), extensionId: v.id('registry') })
+		.index('by_team_extension', ['teamId', 'extensionId'])
+		.index('by_extension', ['extensionId']),
 	// Each publish writes a new .doglogx file in team storage. Only the manifest ID and digest are encoded here.
 	extensions: defineTable({
 		teamId: v.id('teams'),

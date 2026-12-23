@@ -8,6 +8,7 @@
 		"check:convex": "tsc -p convex",
 		"deploy:dev-worker": "node scripts/deploy-dev-worker.ts",
 		"dev:local": "node scripts/dev-local.ts",
+		"registry": "node scripts/registry.ts",
 		"seed:storage": "node scripts/seed-storage.ts",
 		"test:convex": "vp test run --config vitest.config.ts"
 	},
@@ -23,9 +24,12 @@
 		"fetch-extras": "3.2.1",
 		"hono": "5.0.0",
 		"jsonc-parser": "3.3.1",
+		"semver": "7.8.6",
 		"zod": "4.6.7"
 	},
 	"devDependencies": {
+		"@drizzle-team/brocli": "0.12.1",
+		"@types/semver": "7.8.0",
 		"convex-test": "0.0.76",
 		"execa": "10.2.1",
 		"get-port": "7.2.0",

@@ -31,7 +31,7 @@ Web and desktop Studio SHALL accept a `.doglogx` ZIP with a root `manifest.json`
 
 ### Requirement: Connect a development server
 
-Studio SHALL remember development manifest URLs on localhost or HTTPS, support manual reload and reconnect, and let the server handle source updates. Development, local and team versions SHALL take precedence in that order. Settings SHALL identify the active version and unavailable servers.
+Studio SHALL remember development manifest URLs on localhost or HTTPS, support manual reload and reconnect, and let the server handle source updates. Development, local, managed and team versions SHALL take precedence in that order. Settings SHALL identify the active version and unavailable servers.
 
 #### Scenario: Return to the field
 

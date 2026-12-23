@@ -4,7 +4,7 @@ import { convexTest, type TestConvex } from 'convex-test';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
 import { receiptTtl, ticketTtl } from '../worker/dashboard-sync/protocol';
 import { signToken, verifyToken } from '../worker/dashboard-sync/tokens';
-import { api, components } from './_generated/api';
+import { api, components, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import schema from './schema';
 
@@ -607,4 +607,50 @@ test('members can transfer a robot only from the confirmed link and cannot manag
 	expect(third).not.toBe(first);
 	await member.client.mutation(api.teams.updateRobotLink, { id: third, name: 'New name' });
 	expect(await a.client.query(api.teams.linkedRobots)).toEqual([{ id: third, robotId, name: 'New name' }]);
+});
+
+test('managed package downloads require a current grant and revision, independently of team storage', async () => {
+	vi.stubEnv('CONVEX_SITE_URL', 'https://cloud.example.test');
+	const t = setup();
+	const admin = await signIn(t);
+	const member = await signIn(t);
+	const outsider = await signIn(t);
+	const teamId = await admin.client.mutation(api.teams.create, { name: 'Robodogs' });
+	await outsider.client.mutation(api.teams.create, { name: 'Robodogs' });
+	const id = 'sample';
+	const { publish, enroll, remove } = internal.registry;
+	async function upload(version: string) {
+		const storageId = await t.run((ctx) => ctx.storage.store(new Blob([version])));
+		const hash = (await t.run((ctx) => ctx.db.system.get('_storage', storageId)))!.sha256;
+		return { id, storageId, hash, version, studioVersion: '2026.7.0', name: 'Test', force: false };
+	}
+	const first = await upload('1.0.0');
+	const path = '/registry/download?' + new URLSearchParams({ id, hash: first.hash });
+	await t.mutation(publish, first);
+	expect((await admin.client.query(api.registry.assigned))?.items).toEqual([]);
+	const grant = { id, teamId, grant: true };
+	expect(await t.mutation(enroll, grant)).toEqual({ changed: true });
+	expect(await t.mutation(enroll, grant)).toEqual({ changed: false });
+	await t.run((ctx) => ctx.db.insert('memberships', { userId: member.userId, teamId, role: 'member' }));
+	expect((await member.client.query(api.registry.assigned))?.items).toMatchObject([{ id, hash: first.hash }]);
+	expect((await outsider.client.query(api.registry.assigned))?.items).toEqual([]);
+	expect((await outsider.client.fetch(path)).status).toBe(404);
+	expect((await t.fetch(path)).status).toBe(404);
+	expect(await (await member.client.fetch(path)).text()).toBe(first.version);
+	expect(await t.mutation(publish, await upload('1.0.0'))).toEqual({ changed: false });
+	expect(await t.mutation(publish, await upload('0.9.0'))).toHaveProperty('error');
+	expect((await admin.client.fetch(path)).status).toBe(200);
+	const next = await upload('1.1.0');
+	await t.mutation(publish, next);
+	expect((await member.client.fetch(path)).status).toBe(404);
+	expect(await t.run((ctx) => ctx.storage.get(first.storageId))).toBeNull();
+	const nextPath = '/registry/download?' + new URLSearchParams({ id, hash: next.hash });
+	expect((await member.client.fetch(nextPath)).status).toBe(200);
+	await t.mutation(enroll, { ...grant, grant: false });
+	expect((await member.client.fetch(nextPath)).status).toBe(404);
+	await t.mutation(enroll, grant);
+	await t.mutation(remove, { id });
+	expect((await member.client.query(api.registry.assigned))?.items).toEqual([]);
+	expect(await t.run((ctx) => ctx.db.query('registryGrants').collect())).toEqual([]);
+	expect(await t.run((ctx) => ctx.db.system.query('_storage').collect())).toEqual([]);
 });

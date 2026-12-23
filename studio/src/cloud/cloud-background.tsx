@@ -1,6 +1,7 @@
 import { startRelay } from '@/relay/manager';
 import { watchRobotLink } from './robot-links';
-import { ConvexAuthProvider } from '@convex-dev/auth/react';
+import { startManagedSync } from './managed-extensions';
+import { ConvexAuthProvider, useAuthToken } from '@convex-dev/auth/react';
 import * as Sentry from '@sentry/react';
 import { useMatches } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
@@ -184,7 +185,12 @@ function TeamAccess({ team, session, minimum }: { team: Team; session: CloudSess
 	}, [codec]);
 	useEffect(() => () => teamCodecStore.set(undefined), []);
 
+	const token = useAuthToken();
 	const outdated = minimum !== undefined && minimum > cloudCompatibility;
+	useEffect(
+		() => (minimum !== undefined && !outdated ? startManagedSync(client, session, token) : undefined),
+		[client, session, token, minimum, outdated],
+	);
 	useEffect(() => {
 		cloudOutdatedStore.set(outdated);
 		if (outdated) {

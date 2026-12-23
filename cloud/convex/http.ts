@@ -292,4 +292,29 @@ router.route({
 	}),
 });
 
+const downloadHeaders = {
+	'Access-Control-Allow-Origin': '*',
+	'Access-Control-Allow-Headers': 'Authorization',
+	'Access-Control-Allow-Methods': 'GET',
+	'Cache-Control': 'private, no-store',
+};
+router.route({
+	path: '/registry/download',
+	method: 'OPTIONS',
+	handler: httpAction(async () => new Response(null, { status: 204, headers: downloadHeaders })),
+});
+router.route({
+	path: '/registry/download',
+	method: 'GET',
+	handler: httpAction(async (ctx, request) => {
+		const params = new URL(request.url).searchParams;
+		const storageId = await ctx.runQuery(internal.registry.authorize, {
+			id: params.get('id') ?? '',
+			hash: params.get('hash') ?? '',
+		});
+		const file = storageId && (await ctx.storage.get(storageId));
+		return new Response(file, { status: file ? 200 : 404, headers: downloadHeaders });
+	}),
+});
+
 export default router;

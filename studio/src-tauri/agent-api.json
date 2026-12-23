@@ -39,6 +39,7 @@
 									"enum": [
 										"local",
 										"development",
+										"managed",
 										"team"
 									]
 								},
@@ -144,6 +145,7 @@
 						"enum": [
 							"local",
 							"development",
+							"managed",
 							"team"
 						]
 					},

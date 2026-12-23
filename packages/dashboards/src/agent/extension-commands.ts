@@ -8,7 +8,7 @@ const extension = z.object({
 	id: z.string(),
 	name: z.string(),
 	version: z.string(),
-	source: z.enum(['local', 'development', 'team']),
+	source: z.enum(['local', 'development', 'managed', 'team']),
 	active: z.boolean(),
 	error: z.string().optional(),
 	logParsers: z.array(z.object({ id: z.string(), name: z.string(), extensions: z.array(z.string()) })).optional(),

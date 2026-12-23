@@ -598,7 +598,7 @@ Admins SHALL be able to download, from the Cloud page, one JSON file with everyt
 
 ### Requirement: Discover team log formats
 
-Studio SHALL discover custom recordings by team extension suffixes alone. Listings MUST NOT execute parsers or read file contents. Local and development versions MUST NOT affect shared discovery. Custom files SHALL be supplementary and use existing filename grouping rules. Unknown names SHALL form standalone runs by basename within their folder. After opening a recording, Studio MAY enrich shared details with validated start time, duration, team, event, match and enabled periods.
+Studio SHALL discover recordings by team and managed extension suffixes. Listings MUST NOT execute parsers or read file contents. Local and development versions MUST NOT affect shared discovery. Custom files SHALL be supplementary and follow filename grouping rules. Unknown names SHALL form standalone runs by basename within their folder. After opening a recording, Studio MAY enrich shared details with validated start time, duration, team, event, match and enabled periods.
 
 #### Scenario: Open a custom recording alone
 

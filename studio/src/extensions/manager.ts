@@ -1,3 +1,4 @@
+import type { ExtensionArtifact } from '@/cloud/managed-extensions';
 import * as z from 'zod';
 import { createPersistedAtom } from '@/lib/persisted-store';
 import { useSelector } from '@tanstack/react-store';
@@ -5,18 +6,13 @@ import { createAtom } from '@tanstack/store';
 import { invoke } from '@tauri-apps/api/core';
 import { createStore, entries, get, del, set } from 'idb-keyval';
 import { clearDiagnostics, reportDiagnostic } from './diagnostics';
-import {
-	compatibilityError,
-	developmentUrl,
-	manifestSchema,
-	unpackExtension,
-	type ExtensionManifest,
-} from './manifest';
+import * as manifests from './manifest';
 
 export type Extension = {
 	readonly key: string;
-	readonly manifest: ExtensionManifest;
-	readonly source: 'local' | 'team' | 'development';
+	readonly manifest: manifests.ExtensionManifest;
+	readonly source: 'local' | 'team' | 'development' | 'managed';
+	readonly disabled?: boolean;
 	readonly active: boolean;
 	readonly baseUrl: string;
 	readonly url?: string;
@@ -25,7 +21,7 @@ export type Extension = {
 	readonly unavailable?: boolean;
 };
 type Package = { bytes: Uint8Array; files: Record<string, Uint8Array> };
-type Saved = Uint8Array | { url: string; manifest: ExtensionManifest };
+type Saved = Uint8Array | { url: string; manifest: manifests.ExtensionManifest };
 const packages = new Map<string, Package>();
 const installed = createAtom<readonly Extension[]>([]);
 const preference = 'disableExtensions';
@@ -36,7 +32,7 @@ let updates: BroadcastChannel | undefined;
 const notify = (key: string) => updates?.postMessage(key);
 disabled.subscribe(() => resolveExtensions(installed.get()));
 const storage = createStore('doglog-extensions', 'installed');
-const priority = { development: 0, local: 1, team: 2 };
+const priority = { development: 0, local: 1, managed: 2, team: 3 };
 const preview = STUDIO_DESKTOP && STUDIO_VERSION.startsWith('0.1.');
 
 export function useExtensions() {
@@ -52,11 +48,14 @@ export function setExtensionsDisabled(value: boolean) {
 	disabled.set(value);
 }
 
+export function canRun(item: Extension) {
+	return !safeMode && !disabled.get() && item.disabled !== true && item.error === undefined;
+}
 function resolveExtensions(all: readonly Extension[]) {
 	const seen = new Set<string>();
 	const resolved: Extension[] = [];
 	for (const item of all.toSorted((a, b) => priority[a.source] - priority[b.source])) {
-		const active = !safeMode && !disabled.get() && item.error === undefined && !seen.has(item.manifest.id);
+		const active = canRun(item) && !seen.has(item.manifest.id);
 		if (active) {
 			seen.add(item.manifest.id);
 		}
@@ -73,7 +72,7 @@ function requireExtension(key: string) {
 	return item;
 }
 function register(item: Omit<Extension, 'active'>) {
-	const error = item.error ?? compatibilityError(item.manifest.studioVersion, STUDIO_VERSION, preview);
+	const error = item.error ?? manifests.compatibilityError(item.manifest.studioVersion, STUDIO_VERSION, preview);
 	if (error !== undefined) {
 		reportDiagnostic(item.key, '', 'error', error);
 	}
@@ -85,16 +84,11 @@ function forget(key: string) {
 	resolveExtensions(installed.get().filter((item) => item.key !== key));
 }
 
-function registerPackage(
-	source: 'team' | 'local',
-	bytes: Uint8Array,
-	unpacked: ReturnType<typeof unpackExtension>,
-	revision?: string,
-) {
+function registerLocal(bytes: Uint8Array, unpacked: ReturnType<typeof manifests.unpackExtension>) {
 	const { manifest, files } = unpacked;
-	const key = `${source}:${manifest.id}`;
+	const key = `local:${manifest.id}`;
 	packages.set(key, { bytes, files });
-	register({ key, source, manifest, revision, baseUrl: 'https://extension.invalid/' });
+	register({ key, source: 'local', manifest, baseUrl: 'https://extension.invalid/' });
 }
 
 export function extensionFiles(key: string) {
@@ -105,6 +99,9 @@ export function extensionFiles(key: string) {
 	return pkg.files;
 }
 export function exportExtension(key: string) {
+	if (requireExtension(key).source === 'managed') {
+		throw new Error('Managed extensions cannot be exported.');
+	}
 	const pkg = packages.get(key);
 	if (!pkg) {
 		throw new Error('Install a packaged extension first.');
@@ -113,13 +110,13 @@ export function exportExtension(key: string) {
 }
 
 export async function installExtension(bytes: Uint8Array, replace = false) {
-	const unpacked = unpackExtension(bytes);
+	const unpacked = manifests.unpackExtension(bytes);
 	const key = `local:${unpacked.manifest.id}`;
 	if (!replace && packages.has(key)) {
 		throw new Error('Confirm replacement of the installed extension.');
 	}
 	await set(key, bytes, storage);
-	registerPackage('local', bytes, unpacked);
+	registerLocal(bytes, unpacked);
 	notify(key);
 }
 
@@ -135,6 +132,9 @@ export async function publishExtension(key: string, expected?: Expected) {
 
 export async function removeExtension(key: string, expected?: Expected) {
 	const item = requireExtension(key);
+	if (item.source === 'managed') {
+		throw new Error('Managed extensions can only be disabled.');
+	}
 	if (item.source === 'team') {
 		const cloud = await import('@/cloud/cloud-extensions');
 		await cloud.removeCloudExtension(item.manifest.id, expected);
@@ -146,7 +146,7 @@ export async function removeExtension(key: string, expected?: Expected) {
 }
 
 async function fetchManifest(url: string) {
-	const response = await fetch(developmentUrl(url), {
+	const response = await fetch(manifests.developmentUrl(url), {
 		credentials: 'omit',
 		redirect: 'error',
 		cache: 'no-store',
@@ -155,9 +155,9 @@ async function fetchManifest(url: string) {
 	if (!response.ok) {
 		throw new Error(`Could not load the extension manifest (HTTP ${response.status}).`);
 	}
-	return manifestSchema.parse(await response.json());
+	return manifests.manifestSchema.parse(await response.json());
 }
-function registerDevelopment(url: string, manifest: ExtensionManifest, error?: string) {
+function registerDevelopment(url: string, manifest: manifests.ExtensionManifest, error?: string) {
 	register({
 		key: `development:${manifest.id}`,
 		source: 'development',
@@ -168,7 +168,7 @@ function registerDevelopment(url: string, manifest: ExtensionManifest, error?: s
 	});
 }
 export async function connectExtension(input: string) {
-	const url = developmentUrl(input).href;
+	const url = manifests.developmentUrl(input).href;
 	const manifest = await fetchManifest(url);
 	const key = `development:${manifest.id}`;
 	const previous = installed.get().find((item) => item.key === key);
@@ -202,40 +202,42 @@ export async function reloadExtension(key: string) {
 		throw error;
 	}
 }
-function syncTeam(artifacts: readonly { id: string; revision: string; bytes?: Uint8Array }[]) {
+function syncPackages(source: 'team' | 'managed', artifacts: readonly ExtensionArtifact[]) {
 	for (const item of installed.get()) {
-		if (item.source === 'team' && !artifacts.some(({ id }) => id === item.manifest.id)) {
+		if (item.source === source && !artifacts.some(({ id }) => id === item.manifest.id)) {
 			forget(item.key);
 		}
 	}
-	for (const { id, revision, bytes } of artifacts) {
-		const key = `team:${id}`;
+	for (const { id, revision, bytes, package: pkg, disabled: off, issue, metadata } of artifacts) {
+		const key = `${source}:${id}`;
+		const previous = installed.get().find((item) => item.key === key);
 		if (
-			bytes &&
-			packages.get(key)?.bytes === bytes &&
-			installed.get().some((item) => item.key === key && item.revision === revision)
+			previous?.revision === revision &&
+			previous.disabled === off &&
+			(bytes !== undefined || previous.error === issue) &&
+			packages.get(key)?.bytes === bytes
 		) {
 			continue;
 		}
+		const base = { key, source, revision, disabled: off };
 		try {
 			if (!bytes) {
-				throw new Error('Could not download this extension from team storage.');
+				throw new Error(issue ?? 'Could not download this extension from team storage.');
 			}
-			const unpacked = unpackExtension(bytes);
-			if (unpacked.manifest.id !== id) {
+			const { manifest, files } = pkg ?? manifests.unpackExtension(bytes);
+			if (manifest.id !== id) {
 				throw new Error('The package ID differs from its team record.');
 			}
-			registerPackage('team', bytes, unpacked, revision);
+			packages.set(key, { files, bytes });
+			register({ ...base, manifest, baseUrl: 'https://extension.invalid/' });
 		} catch (error) {
 			packages.delete(key);
 			register({
-				key,
-				source: 'team',
-				revision,
+				...base,
 				baseUrl: '',
 				unavailable: true,
-				error: String(error),
-				manifest: { id, name: id, version: '', studioVersion: '', widgets: [] },
+				error: issue ?? String(error),
+				manifest: metadata ?? { id, name: id, version: '', studioVersion: '', widgets: [] },
 			});
 		}
 	}
@@ -246,7 +248,7 @@ async function restore(key: string, saved: Saved | undefined) {
 		if (!saved) {
 			forget(key);
 		} else if (saved instanceof Uint8Array) {
-			registerPackage('local', saved, unpackExtension(saved));
+			registerLocal(saved, manifests.unpackExtension(saved));
 		} else {
 			registerDevelopment(saved.url, saved.manifest, 'Development server disconnected.');
 			if (!safeMode && !disabled.get()) {
@@ -283,6 +285,12 @@ async function initializeExtensions() {
 	});
 	const saved = await entries<string, Saved>(storage);
 	await Promise.all(saved.map(([key, value]) => restore(key, value)));
-	const cloud = await import('@/cloud/cloud-extensions');
-	await cloud.watchCloudExtensions(syncTeam);
+	await Promise.all([
+		import('@/cloud/cloud-extensions').then(({ watchCloudExtensions }) =>
+			watchCloudExtensions((items) => syncPackages('team', items)),
+		),
+		import('@/cloud/managed-extensions').then(({ watchManagedExtensions }) =>
+			watchManagedExtensions((items) => syncPackages('managed', items)),
+		),
+	]);
 }

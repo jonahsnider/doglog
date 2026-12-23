@@ -182,6 +182,11 @@ export const remove = mutation({
 		await deleteTeamDashboards(ctx, teamId, Number.MAX_SAFE_INTEGER);
 		await deleteTeamRobotProjects(ctx, teamId);
 		await deleteTeamExtensions(ctx, teamId);
+		for await (const grant of ctx.db
+			.query('registryGrants')
+			.withIndex('by_team_extension', (q) => q.eq('teamId', teamId))) {
+			await ctx.db.delete('registryGrants', grant._id);
+		}
 		await deleteTeamStorage(ctx, teamId);
 		await deleteTeamRuns(ctx, teamId);
 		await deleteTeamConnections(ctx, teamId);

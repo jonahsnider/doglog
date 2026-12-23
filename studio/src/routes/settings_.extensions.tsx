@@ -14,6 +14,7 @@ import { useSelector } from '@tanstack/react-store';
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useState } from 'react';
+import { setManagedEnabled, useManagedIssues } from '@/cloud/managed-extensions';
 import { cloudSessionStore } from '@/cloud/session';
 import { SettingsGroup } from '@/components/settings-group';
 import { toastManager } from '@/components/toast';
@@ -44,7 +45,7 @@ const styles = stylex.create({
 });
 
 const filter = { name: 'DogLog extension', extensions: ['doglogx'] };
-const sources = { team: 'Team', local: 'This device', development: 'Development' };
+const sources = { managed: 'Managed', team: 'Team', local: 'This device', development: 'Development' };
 
 async function chooseExtension() {
 	if (STUDIO_DESKTOP) {
@@ -64,6 +65,7 @@ async function chooseExtension() {
 
 function Extensions() {
 	const extensions = useExtensions();
+	const managed = useManagedIssues();
 	const disabled = useExtensionsDisabled();
 	const session = useSelector(cloudSessionStore);
 	const [url, setUrl] = useState('');
@@ -71,6 +73,16 @@ function Extensions() {
 		const { key, source } = extension;
 		const { name, version, id } = extension.manifest;
 		const expected = session ? { membershipId: session.membershipId, revision: extension.revision ?? null } : undefined;
+		if (source === 'managed') {
+			return (
+				<Switch
+					label={`Enable ${name} on this device`}
+					isLabelHidden
+					value={extension.disabled !== true}
+					onChange={(value) => setManagedEnabled(id, value)}
+				/>
+			);
+		}
 		const items = [];
 		if (source === 'development') {
 			items.push({ id: 'reload', label: 'Reconnect', onClick: () => void attempt(() => reloadExtension(key)) });
@@ -130,9 +142,12 @@ function Extensions() {
 				<UtilityPageSection title="Installed" description="Install a .doglogx file to add widgets or log formats.">
 					<SettingsGroup maxHeight="26.5rem">
 						{extensions.map((extension) => {
-							const { manifest, source, url: address, error } = extension;
+							const { manifest, source, url: address } = extension;
+							const error =
+								extension.error ??
+								(source === 'managed' ? managed.find((item) => item.release.id === manifest.id)?.issue : undefined);
 							const override =
-								extension.active || error !== undefined
+								extension.active || extension.disabled === true || error !== undefined
 									? undefined
 									: extensions.find((item) => item.active && item.manifest.id === manifest.id);
 							return (

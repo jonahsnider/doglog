@@ -280,10 +280,19 @@ importers:
       jsonc-parser:
         specifier: 3.3.1
         version: 3.3.1
+      semver:
+        specifier: 7.8.6
+        version: 7.8.6
       zod:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@drizzle-team/brocli':
+        specifier: 0.12.1
+        version: 0.12.1
+      '@types/semver':
+        specifier: 7.8.0
+        version: 7.8.0
       convex-test:
         specifier: 0.0.76
         version: 0.0.76(convex@1.51.2(react@19.3.1))
