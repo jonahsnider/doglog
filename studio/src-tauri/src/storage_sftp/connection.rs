@@ -117,13 +117,12 @@ impl Server {
             private_key,
             ..
         } = connection;
-        let config = Arc::new(client::Config {
-            // Notice a server that left the network instead of waiting on it forever
-            keepalive_interval: Some(Duration::from_secs(15)),
-            keepalive_max: 3,
-            nodelay: true,
-            ..Default::default()
-        });
+        let mut config = client::Config::default();
+        // Notice a server that left the network instead of waiting on it forever
+        config.keepalive_interval = Some(Duration::from_secs(15));
+        config.keepalive_max = 3;
+        config.nodelay = true;
+        let config = Arc::new(config);
         let mut ssh = tokio::time::timeout(CONNECT_TIMEOUT, client::connect(config, (host.as_str(), *port), Client))
             .await
             .map_err(|_| format!("Timed out connecting to {host}"))?

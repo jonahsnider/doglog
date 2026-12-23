@@ -1,4 +1,3 @@
-// oxlint-disable landmines/colocated-tests -- This test lives beside the Worker it exercises; the shared config is not its owner.
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
