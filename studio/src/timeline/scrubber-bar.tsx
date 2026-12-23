@@ -26,6 +26,8 @@ const styles = stylex.create({
 		backgroundColor: colorVars['--color-border'],
 	},
 	played: {
+		width: '100%',
+		transformOrigin: 'left',
 		position: 'absolute',
 		insetBlock: 0,
 		left: 0,
@@ -78,7 +80,7 @@ export function ScrubberBar({
 		<div {...stylex.props(styles.bar)}>
 			<div {...stylex.props(styles.data)} style={{ width: `${toPercent(end)}%` }} />
 			{periods.length === 0 ? (
-				<ScrubberPosition toPercent={toPercent} xstyle={styles.played} property="width" />
+				<ScrubberPosition toPercent={toPercent} xstyle={styles.played} kind="played" />
 			) : (
 				periods.map((period) => {
 					const color = modeFills[period.mode];

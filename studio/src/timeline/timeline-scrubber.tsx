@@ -277,7 +277,7 @@ export function Scrubber({
 
 				<GraphMarks scale={scale} hoverTime={hoverTime} />
 
-				<ScrubberPosition toPercent={toPercent} property="left" xstyle={playheadStyles.root} />
+				<ScrubberPosition toPercent={toPercent} kind="playhead" xstyle={playheadStyles.root} />
 				<ScrubberTooltip x={hover?.x} content={tooltip} />
 			</div>
 		</div>

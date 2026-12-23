@@ -8,6 +8,7 @@ import { TimelineCursorContext } from '@/timeline/timeline';
 import { useZoomedRange } from '@/widgets/graph/view';
 
 const styles = stylex.create({
+	playhead: { position: 'absolute', inset: 0, pointerEvents: 'none' },
 	zoomed: {
 		position: 'absolute',
 		insetBlock: 0,
@@ -29,14 +30,23 @@ const styles = stylex.create({
 export function ScrubberPosition({
 	toPercent,
 	xstyle,
-	property,
+	kind,
 }: {
 	toPercent: (time: number) => number;
 	xstyle: stylex.StyleXStyles;
-	property: 'left' | 'width';
+	kind: 'playhead' | 'played';
 }) {
 	const time = use(TimelineCursorContext)!;
-	return <div {...stylex.props(xstyle)} style={{ [property]: `${toPercent(time)}%` }} />;
+	const percent = toPercent(time);
+	if (kind === 'played') {
+		return <div {...stylex.props(xstyle)} style={{ transform: `scaleX(${percent / 100})` }} />;
+	}
+	// Percentage translations use the moving element's width, so move a track-sized wrapper.
+	return (
+		<div {...stylex.props(styles.playhead)} style={{ transform: `translateX(${percent}%)` }}>
+			<div {...stylex.props(xstyle)} />
+		</div>
+	);
 }
 
 /**
