@@ -30,7 +30,7 @@ workflows:
         - 'googleapis/release-please-action@v5.0.4'
         - 'gradle/actions@v6.5.0'
         - 'pnpm/setup@v3.2.0'
-        - 'voidzero-dev/setup-vp@v1.23.1'
+        - 'voidzero-dev/setup-vp@v1.23.2'
         - 'wpilibsuite/vendor-json-repo@main'
     '.github/workflows/studio-android.yml':
         - 'actions/checkout@v7.0.1'
@@ -187,9 +187,9 @@ dependencies:
         commit: 'sha1-2bdb93444bec41549fade7826d20ae1631b599eb'
         owner_id: 54536011
         repo_id: 277927923
-    'voidzero-dev/setup-vp@v1.23.1':
-        ref: 'v1.23.1'
-        commit: 'sha1-18364cd6654b7cbd8e66ce9e864c858e19681f28'
+    'voidzero-dev/setup-vp@v1.23.2':
+        ref: 'v1.23.2'
+        commit: 'sha1-f73b5bad028718b08aaee25279c97aecd73644b3'
         owner_id: 149750581
         repo_id: 1133264797
     'wpilibsuite/vendor-json-repo@main':
