@@ -353,6 +353,16 @@ Clicking the current time in the timeline bar SHALL replace it with a text field
 - **WHEN** the user clicks the current time, types `2:00`, and presses Escape
 - **THEN** the cursor doesn't move
 
+### Requirement: Playback frame rate
+
+In the macOS app, Studio SHALL limit log playback to 60 frames per second on battery and 30 in Low Power Mode. Otherwise, playback follows the display refresh rate. Studio SHALL skip playback updates while the window is hidden and catch up when it becomes visible. These limits MUST preserve playback speed, live recording, and video export timing.
+
+#### Scenario: Switch to battery during playback
+
+- **GIVEN** a log is playing at 2x on a Mac with a 120 Hz display and Low Power Mode off
+- **WHEN** the user unplugs the Mac
+- **THEN** Studio updates the cursor at most 60 times per second and keeps playing at 2x
+
 ### Requirement: Log playback controls
 
 For log sources, Studio SHALL provide play/pause, a playback speed multiplier, step forward and back, skip forward and back, and jump to start and end, each with a keyboard shortcut. The shortcuts SHALL match YouTube's: Space or K plays and pauses, comma and period step back and forward, the left and right arrow keys skip 5 seconds, and J and L skip 10 seconds. Shift with the left and right arrow keys goes to the previous and next section. Skipping MUST NOT change playback.

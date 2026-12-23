@@ -63,6 +63,14 @@ let logOffset = 0;
 
 let frame: number | undefined;
 let lastFrameTime = 0;
+let frameInterval = 0;
+let nextFrameTime = 0;
+
+export function setPlaybackFps(fps: number | null): void {
+	frameInterval = fps === null ? 0 : 1000 / fps;
+	nextFrameTime = lastFrameTime + frameInterval;
+}
+
 // While a video is saved, only its frames move the cursor
 let savingVideo = false;
 
@@ -94,6 +102,7 @@ function update(changes: Partial<Timeline>, spans?: readonly CompressedSpan[]): 
 	const playing = store.get().playback === 'playing';
 	if (playing && frame === undefined) {
 		lastFrameTime = performance.now();
+		nextFrameTime = lastFrameTime + frameInterval;
 		frame = requestAnimationFrame(tick);
 	} else if (!playing && frame !== undefined) {
 		cancelAnimationFrame(frame);
@@ -102,6 +111,15 @@ function update(changes: Partial<Timeline>, spans?: readonly CompressedSpan[]): 
 }
 
 function tick(now: number): void {
+	// Skip presentation only. The next update includes all elapsed time, even after the window was hidden.
+	if (!savingVideo && !isHostControlled()) {
+		if (globalThis.document?.hidden || now + 0.5 < nextFrameTime) {
+			frame = requestAnimationFrame(tick);
+			return;
+		}
+		// Keep the deadline aligned across fractional display intervals, without catching up missed frames.
+		nextFrameTime = (now - nextFrameTime >= frameInterval ? now : nextFrameTime) + frameInterval;
+	}
 	frame = undefined;
 	const { time, speed, live, videoRange, playbackClock } = store.get();
 	const sourceRange = getTimeRange();

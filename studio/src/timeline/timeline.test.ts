@@ -4,7 +4,7 @@ import { DataSet } from '@/data/data-set';
 import { setActiveData, setVisibleData } from '@/data/data-store';
 import { formatDuration, formatTime } from './format-time';
 import { registerPlaybackVideo } from './playback-clock';
-import { getTimeline, resetTimeline, seek, setSpeed, setVideoRange, togglePlayback } from './timeline';
+import { getTimeline, resetTimeline, seek, setPlaybackFps, setSpeed, setVideoRange, togglePlayback } from './timeline';
 
 test.each([
 	[42_000, '0.042 s'],
@@ -31,6 +31,7 @@ afterEach(() => {
 	setActiveData(undefined);
 	resetTimeline(undefined);
 	setSpeed(1);
+	setPlaybackFps(null);
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
@@ -45,6 +46,35 @@ function playbackFrames(): FrameRequestCallback {
 	vi.stubGlobal('cancelAnimationFrame', () => undefined);
 	return (now) => frame?.(now);
 }
+
+test.each([30, 60])('playback at %i fps keeps wall time across skipped frames and power changes', (fps) => {
+	const frame = playbackFrames();
+	const log = new DataSet(() => {});
+	const value = log.addEntry('/Value', 'double');
+	log.addSample(value, 0, 0);
+	log.addSample(value, 10_000_000, 1);
+	setActiveData(log);
+	seek(0);
+	setPlaybackFps(fps);
+	togglePlayback();
+	const updates = new Set<number | undefined>();
+	for (let i = 1; i <= 144; i++) {
+		frame((i * 1000) / 144);
+		updates.add(getTimeline().time);
+	}
+	updates.delete(0);
+	expect(updates.size).toBe(fps);
+	expect(getTimeline().time).toBeCloseTo(1_000_000);
+	setPlaybackFps(null);
+	frame(1005);
+	expect(getTimeline().time).toBeCloseTo(1_005_000);
+	vi.stubGlobal('document', { hidden: true });
+	frame(1200);
+	expect(getTimeline().time).toBeCloseTo(1_005_000);
+	vi.stubGlobal('document', { hidden: false });
+	frame(1300);
+	expect(getTimeline().time).toBeCloseTo(1_300_000);
+});
 
 test('playback reports the compressed rate up to the span end and previews exports at 1x', () => {
 	const frame = playbackFrames();

@@ -89,6 +89,7 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 # Passkeys in the OS's sheet, see `cloud_sign_in_apple.rs`
 dispatch2 = "0.3"
 objc2 = "0.6"
+objc2-io-kit = { version = "0.3", default-features = false, features = ["std", "ps"] }
 objc2-authentication-services = { version = "0.3", default-features = false, features = [
 	"std",
 	"ASAuthorization",
@@ -151,6 +152,10 @@ objc2-quartz-core = { version = "0.3", default-features = false, features = ["st
 objc2-foundation = { version = "0.3", default-features = false, features = [
 	"std",
 	"NSDictionary",
+	"NSNotification",
+	"NSOperation",
+	"NSProcessInfo",
+	"block2",
 	"NSString",
 	"NSURL",
 	"NSValue",

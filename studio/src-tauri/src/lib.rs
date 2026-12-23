@@ -17,6 +17,8 @@ mod log_url;
 #[cfg(desktop)]
 mod mcp_install;
 mod new_window;
+#[cfg(target_os = "macos")]
+mod power;
 #[cfg(desktop)]
 mod recent_logs;
 #[cfg(desktop)]
@@ -580,6 +582,8 @@ pub fn run() -> ExitCode {
             set_window_has_source,
             #[cfg(target_os = "macos")]
             app_menu::update_app_menu,
+            #[cfg(target_os = "macos")]
+            power::playback_fps,
             set_crash_report_identity,
             take_opened_link,
             read_file,
@@ -687,7 +691,10 @@ pub fn run() -> ExitCode {
             #[cfg(desktop)]
             window_state::restore(&main_window, true);
             #[cfg(target_os = "macos")]
-            window_backdrop::install(&main_window);
+            {
+                window_backdrop::install(&main_window);
+                power::watch(app.handle());
+            }
 
             if let Some(log) = log {
                 set_opened_log(app.handle(), "main", log);

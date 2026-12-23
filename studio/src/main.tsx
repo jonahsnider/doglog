@@ -10,6 +10,7 @@ import { startExtensions } from './extensions/manager';
 import { serveAgents } from './agent/desktop.ts';
 import { setAgentRouter } from './agent/dashboard-handlers.ts';
 import { registerWebMcpTools } from './agent/webmcp.ts';
+import { watchPlaybackFps } from './desktop/power.ts';
 import { setUpAppMenu } from './desktop/app-menu.ts';
 import { trackHistory } from './commands/history.ts';
 import { flushPendingToasts } from './components/toast.tsx';
@@ -208,6 +209,7 @@ if (STUDIO_NATIVE) {
 	void handleOpenedLinks(router);
 }
 if (STUDIO_DESKTOP) {
+	void watchPlaybackFps();
 	void setUpAppMenu(router);
 	void serveAgents(router);
 } else if (iosCloud) {
@@ -247,9 +249,7 @@ if (!framed) {
 	);
 }
 
-// The app shell prerendered into `index.html` shows until the first route renders, since the router renders nothing
-// while it loads the route's chunks. Then the app fades in over it, unless the shell was never on screen, see
-// `app-shell.tsx`.
+// Keep the prerendered shell until the first route renders, then fade in the app, see `app-shell.tsx`.
 const removeAppShell = router.subscribe('onRendered', () => {
 	removeAppShell();
 	const shell = document.querySelector('[data-app-shell]');
