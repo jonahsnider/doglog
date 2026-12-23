@@ -35,8 +35,9 @@ const styles = stylex.create({
 		position: 'absolute',
 		top: spacingVars['--spacing-1'],
 		left: '50%',
+		width: 'max-content',
 		zIndex: 10,
-		translate: '-50% 0',
+		maxWidth: '100cqi',
 		borderRadius: radiusVars['--radius-element'],
 		borderWidth: 1,
 		borderStyle: 'solid',
@@ -54,11 +55,14 @@ const styles = stylex.create({
 		fontWeight: fontWeightVars['--font-weight-medium'],
 		fontVariantNumeric: 'tabular-nums',
 	},
+	loops: {
+		color: colorVars['--color-text-secondary'],
+	},
 	changes: {
 		display: 'grid',
 		gridTemplateColumns: 'auto minmax(0, auto) auto',
 		alignItems: 'center',
-		columnGap: spacingVars['--spacing-2'],
+		columnGap: spacingVars['--spacing-1-5'],
 		rowGap: spacingVars['--spacing-0-5'],
 		marginTop: { default: spacingVars['--spacing-1'], ':empty': 0 },
 	},
@@ -112,13 +116,16 @@ export function RangeSelection({
 	if (right <= left) {
 		return undefined;
 	}
+	const center = (left + right) * 50;
 	return (
 		<div {...stylex.props(styles.selection)} style={{ left: `${left * 100}%`, width: `${(right - left) * 100}%` }}>
-			<div {...stylex.props(styles.label)}>
+			<div
+				{...stylex.props(styles.label)}
+				style={{ translate: `clamp(${-center}cqi, -50%, calc(${100 - center}cqi - 100%)) 0` }}
+			>
 				<div {...stylex.props(styles.duration)}>
-					{' '}
 					{formatDuration(selection.end - selection.start)}
-					{loops !== undefined && `\u2003${loops}`}
+					{loops !== undefined && <span {...stylex.props(styles.loops)}> ({loops})</span>}
 				</div>
 				<div {...stylex.props(styles.changes)}>
 					{plotted.map((binding, index) =>

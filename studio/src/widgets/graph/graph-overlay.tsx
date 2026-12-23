@@ -15,6 +15,7 @@ import type { WidgetBinding } from '@/widgets/widget-type';
 
 const styles = stylex.create({
 	area: {
+		containerType: 'inline-size',
 		pointerEvents: 'none',
 		position: 'absolute',
 		top: 0,
@@ -67,6 +68,9 @@ const styles = stylex.create({
 	},
 	deltaHidden: {
 		display: 'none',
+	},
+	loops: {
+		color: colorVars['--color-text-secondary'],
 	},
 	deltaLabel: {
 		position: 'absolute',
@@ -141,7 +145,10 @@ export function GraphOverlay({
 				{...withClass(stylex.props(styles.delta, deltaHidden && styles.deltaHidden), 'capture-invisible')}
 				style={{ bottom: deltaBottom }}
 			>
-				<span {...stylex.props(styles.deltaLabel)} />
+				<span {...stylex.props(styles.deltaLabel)}>
+					<span />
+					<span {...stylex.props(styles.loops)} />
+				</span>
 			</div>
 		</div>
 	);
