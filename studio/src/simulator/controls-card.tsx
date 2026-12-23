@@ -24,7 +24,7 @@ import { keyboardDriving } from '@/simulator/controllers';
 import { GameDataDialog } from '@/simulator/game-data-dialog';
 import { ModeSelector } from '@/simulator/mode-selector';
 import { SimulatorControlsBody } from '@/simulator/controls-body';
-import { restartSimulator, runningSimulatorStore, stopSimulator } from '@/simulator/start-simulator';
+import { restartSimulator, stoppableSimulatorStore, stopSimulator } from '@/simulator/start-simulator';
 import { modeLabels, type SimulatorView } from '@/simulator/driver-station';
 import { updateSimulatorSettings, useSimulatorSettings } from '@/simulator/settings';
 
@@ -130,19 +130,21 @@ function toggleCollapsed(): void {
 function ControlsMenu({ view, message }: { view: SimulatorView; message: string }) {
 	const router = useRouter();
 	const [gameData, setGameData] = useState<string>();
-	const running = useSelector(runningSimulatorStore) !== undefined;
+	const project = useSelector(stoppableSimulatorStore);
 	const menuItems: MenuEntry[] = [
 		view.status === 'connected' || view.status === 'connecting'
 			? { label: 'Disconnect controls', onSelect: disconnectControls }
 			: { label: 'Connect controls', onSelect: connectControls },
-		...(running ? [{ label: 'Stop simulator', destructive: true, onSelect: stopSimulator } satisfies MenuEntry] : []),
+		...(project === undefined
+			? []
+			: [{ label: 'Stop simulator', destructive: true, onSelect: () => stopSimulator(project) } satisfies MenuEntry]),
 		'separator',
 		{ label: 'Game data…', onSelect: () => setGameData(message) },
 		{ label: 'Simulator settings', onSelect: () => void router.navigate({ to: '/settings', hash: 'simulator' }) },
 	];
 	return (
 		<>
-			<div data-simulator-action="restart" inert={!running}>
+			<div data-simulator-action="restart" inert={project === undefined}>
 				<Tooltip content={<TooltipLabel label="Restart simulator" shortcut={shortcuts.startSimulator} />}>
 					<IconButton
 						label="Restart simulator"
@@ -150,7 +152,7 @@ function ControlsMenu({ view, message }: { view: SimulatorView; message: string 
 						icon={<RotateCwIcon />}
 						size="sm"
 						variant="ghost"
-						onClick={restartSimulator}
+						onClick={() => restartSimulator(project)}
 					/>
 				</Tooltip>
 			</div>

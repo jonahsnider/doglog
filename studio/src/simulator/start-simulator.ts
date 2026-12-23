@@ -11,6 +11,7 @@ import { toastManager } from '@/components/toast';
 import { connect } from '@/data/source';
 import { sourcesStore, subscribeSource } from '@/data/source-store';
 import { simulatorHost } from '@/robot-target';
+import { isRemoteSimulator } from '@/simulator/target';
 import { simulatorSettingsStore, updateSimulatorSettings } from '@/simulator/settings';
 import { addRobotProject, folderName, getRobotProjects, watchRobotProjects } from '@/three/robot-projects';
 
@@ -19,6 +20,15 @@ export type SimulatorProject = { readonly path: string; readonly name: string };
 
 /** The folder of the project whose simulation Studio is running, from any window */
 export const runningSimulatorStore = createAtom<string | undefined>(undefined);
+
+// Disconnecting doesn't end a local build, but Stop and Restart must never target it from another simulator's controls.
+export const stoppableSimulatorStore = createAtom(() => {
+	const { live } = sourcesStore.get();
+	if (live && live.status !== 'disconnected' && isRemoteSimulator(live.host)) {
+		return undefined;
+	}
+	return runningSimulatorStore.get();
+});
 
 /** A project whose `build.gradle` starting the simulator changes, until the user agrees or cancels */
 type SimulationTarget = { module: string | null; changes: readonly string[] };
@@ -147,10 +157,15 @@ export function simulatorProjectItems(): PaletteItem[] {
 		}));
 }
 
+export function canStartOrRestartSimulator(): boolean {
+	return runningSimulatorStore.get() === undefined || stoppableSimulatorStore.get() !== undefined;
+}
+
 /** F5 restarts the running project even if another window started it or the default project changed. */
 export function runStartSimulator(): void {
-	if (runningSimulatorStore.get() !== undefined) {
-		restartSimulator();
+	const running = runningSimulatorStore.get();
+	if (running !== undefined) {
+		restartSimulator(running);
 		return;
 	}
 	const project = defaultSimulatorProject();
@@ -167,14 +182,14 @@ export function runStartSimulator(): void {
 	}
 }
 
-export function stopSimulator(): void {
-	if (STUDIO_DESKTOP) {
+export function stopSimulator(project: string): void {
+	if (STUDIO_DESKTOP && stoppableSimulatorStore.get() === project) {
 		void invoke('stop_simulator', { restart: false });
 	}
 }
 
-export function restartSimulator(): void {
-	if (STUDIO_DESKTOP) {
+export function restartSimulator(project: string | undefined): void {
+	if (STUDIO_DESKTOP && project !== undefined && stoppableSimulatorStore.get() === project) {
 		void invoke('stop_simulator', { restart: true });
 	}
 }

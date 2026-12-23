@@ -168,7 +168,7 @@ The expanded card SHALL show the available action, Enable or Disable, without re
 
 ### Requirement: Simulator commands
 
-The command palette SHALL offer simulator settings, Stop simulator while Studio runs a project, and Connect or Disconnect simulator controls during a live simulator session. When controls are connected it MUST offer the simulator's modes and, while the robot is enabled with a keyboard assigned, a command to turn keyboard driving on or off.
+The command palette SHALL offer simulator settings, Stop simulator while Studio runs a project and the window has no active remote simulator session, and Connect or Disconnect simulator controls during a live simulator session. When controls are connected it MUST offer the simulator's modes and, while the robot is enabled with a keyboard assigned, a command to turn keyboard driving on or off.
 
 #### Scenario: Switch modes
 
@@ -516,7 +516,7 @@ Before Start simulator runs a project whose `build.gradle` doesn't turn on WPILi
 
 ### Requirement: Restart the simulator
 
-While Studio runs a simulation, the controls card SHALL show a Restart simulator button and the command palette SHALL offer Restart simulator. The button, command and F5 MUST wait for the simulation to stop, then start the same project and module and reconnect.
+While Studio runs a simulation and the window has no active remote simulator session, the controls card SHALL show a Restart simulator button and the command palette SHALL offer Restart simulator. The button, command and F5 MUST wait for the simulation to stop, then start the same project and module and reconnect.
 
 #### Scenario: Restart a project with several robots
 
@@ -526,7 +526,15 @@ While Studio runs a simulation, the controls card SHALL show a Restart simulator
 
 ### Requirement: Stop the simulator
 
-While a simulation Studio started runs, the card's "…" menu SHALL offer Stop simulator, and Start simulator MUST NOT be offered. Studio MUST stop the simulation when it quits. When the simulation stops without the user stopping it, ex. a build error or robot code crashing, the window that started it MUST say so with the last lines Gradle printed.
+While Studio runs a simulation, it MUST NOT offer Start simulator. The local simulator card's "…" menu SHALL offer Stop simulator. Studio MUST stop the simulation when it quits. When the simulation stops without the user stopping it, ex. a build error or robot code crashing, the window that started it MUST say so with the last lines Gradle printed.
+
+#### Scenario: Switch to a remote simulator
+
+- **GIVEN** Studio is running a local simulation
+- **WHEN** the user connects to a remote simulator
+- **THEN** the controls card and command palette omit Stop simulator and Restart simulator, and F5 leaves both simulations running
+- **WHEN** the user disconnects from the remote simulator
+- **THEN** the command palette offers Stop simulator and Restart simulator for the local project again
 
 #### Scenario: Build error
 

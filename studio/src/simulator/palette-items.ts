@@ -12,7 +12,7 @@ import { keyboardDriving, setKeyboardDriving } from '@/simulator/controllers';
 import { modes, modeLabels } from '@/simulator/driver-station';
 import { modeFields, selectModeField } from '@/simulator/mode-fields';
 import { simulatorSettingsStore } from '@/simulator/settings';
-import { runningSimulatorStore, stopSimulator } from '@/simulator/start-simulator';
+import { stoppableSimulatorStore, stopSimulator } from '@/simulator/start-simulator';
 
 function modeItems(): PaletteItem[] {
 	const view = simulatorStore.get();
@@ -83,18 +83,14 @@ export function simulatorItems(router: RegisteredRouter): PaletteItem[] {
 			run: () => void router.navigate({ to: '/settings', hash: 'simulator' }),
 		},
 	];
-	const project = runningSimulatorStore.get();
+	const project = stoppableSimulatorStore.get();
 	if (project !== undefined) {
 		items.push({
 			id: 'simulator:stop',
 			label: 'Stop simulator',
 			icon: SquareIcon,
 			kind: 'Command',
-			run: () => {
-				if (runningSimulatorStore.get() === project) {
-					stopSimulator();
-				}
-			},
+			run: () => stopSimulator(project),
 		});
 	}
 	const view = simulatorStore.get();

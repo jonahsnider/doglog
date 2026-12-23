@@ -13,6 +13,7 @@ import { clearRecentLogs, recentLogLabels, recentLogsStore } from '@/data/recent
 import { subscribeSource } from '@/data/source';
 import { subscribeVideoExport } from '@/desktop/video-export';
 import { subscribeEditorHistory } from '@/commands/editor-history';
+import { runningSimulatorStore } from '@/simulator/start-simulator';
 import { isUpdateBusy, type UpdateState, updateLabel, watchUpdate } from '@/updater';
 import { consoleFilterInputs } from '@/widgets/console/filter-inputs';
 
@@ -82,6 +83,7 @@ export async function setUpAppMenu(router: RegisteredRouter): Promise<void> {
 	hoveredPaneIdStore.subscribe(publish);
 	closedStore.subscribe(publish);
 	subscribeSource(publish);
+	runningSimulatorStore.subscribe(publish);
 	subscribeData(publish);
 	subscribeVideoExport(publish);
 	consoleFilterInputs.subscribe(publish);
