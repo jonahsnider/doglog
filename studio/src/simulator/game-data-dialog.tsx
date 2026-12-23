@@ -1,6 +1,6 @@
 import { Button } from '@astryxdesign/core/Button';
 import * as stylex from '@stylexjs/stylex';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Dialog, DialogHeader } from '@/components/dialog';
 import { Layout, LayoutContent, LayoutFooter, HStack } from '@astryxdesign/core/Layout';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { updateSimulatorSettings } from '@/simulator/settings';

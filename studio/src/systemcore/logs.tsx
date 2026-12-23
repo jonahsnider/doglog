@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import { RunsTable } from '@/storage/runs-table';
 import { defaultRunLogs, type Run, type RunLog } from '@/sync/runs';
 import { robotRuns } from './robot-runs';
@@ -185,7 +186,9 @@ export function RobotLogs() {
 				failureMessage="Couldn’t delete logs"
 				onConfirm={() => change(remove)}
 			/>
-			{rename && <Rename file={rename} close={() => setRename(undefined)} change={change} />}
+			<AnimatePresence>
+				{rename && <Rename file={rename} close={() => setRename(undefined)} change={change} />}
+			</AnimatePresence>
 		</UtilityPage>
 	);
 }

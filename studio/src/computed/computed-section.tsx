@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import { useCollapsible } from '@astryxdesign/core/Collapsible';
 import { Divider } from '@astryxdesign/core/Divider';
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -244,10 +245,12 @@ export function DashboardComputedEntries({ dashboardId }: { dashboardId: string 
 
 	const edit = useComputedEdit();
 	return (
-		edit && (
-			<Suspense>
-				<ComputedEditor key={edit.key} dashboardId={dashboardId} edit={edit} />
-			</Suspense>
-		)
+		<AnimatePresence>
+			{edit && (
+				<Suspense>
+					<ComputedEditor key={edit.key} dashboardId={dashboardId} edit={edit} />
+				</Suspense>
+			)}
+		</AnimatePresence>
 	);
 }

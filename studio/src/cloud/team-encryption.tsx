@@ -1,6 +1,7 @@
+import { AnimatePresence } from 'motion/react';
 // The Team section's end-to-end encryption controls, see the team-secret spec
 import { Button } from '@astryxdesign/core/Button';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Dialog, DialogHeader } from '@/components/dialog';
 import { Icon } from '@astryxdesign/core/Icon';
 import { HStack, Layout, LayoutContent, LayoutFooter, VStack } from '@astryxdesign/core/Layout';
 import { Switch } from '@astryxdesign/core/Switch';
@@ -256,7 +257,9 @@ export function TeamEncryption({ team }: { team: Team }) {
 					)}
 				</HStack>
 			)}
-			{dialog === 'change' && <ChangeDialog team={team} onClose={() => setDialog(undefined)} />}
+			<AnimatePresence>
+				{dialog === 'change' && <ChangeDialog team={team} onClose={() => setDialog(undefined)} />}
+			</AnimatePresence>
 			<ConfirmCloudDialog
 				open={canReset && resetMode !== undefined && dialog === resetMode}
 				onOpenChange={(open) => setDialog(open ? resetMode : undefined)}

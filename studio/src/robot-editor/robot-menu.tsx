@@ -1,8 +1,8 @@
+import { AnimatePresence } from 'motion/react';
 // The Robot editor's robot actions: adding and deleting robots, exporting a smaller copy of a model, and a Cloud robot's
 // models
-import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Button } from '@astryxdesign/core/Button';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { AlertDialog, Dialog, DialogHeader } from '@/components/dialog';
 import { HStack, Layout, LayoutContent, LayoutFooter, VStack } from '@astryxdesign/core/Layout';
 import { MoreMenu } from '@astryxdesign/core/MoreMenu';
 import { Selector } from '@astryxdesign/core/Selector';
@@ -177,14 +177,16 @@ export function RobotMenu({
 					},
 				]}
 			/>
-			{dialog === 'new' && <NewRobotDialog models={models} onClose={() => setDialog(undefined)} />}
-			{dialog === 'remove-model' && (
-				<RemoveModelDialog
-					models={(models ?? []).filter((file) => !used.has(file))}
-					onClose={() => setDialog(undefined)}
-					onRemoved={onModelSaved}
-				/>
-			)}
+			<AnimatePresence>
+				{dialog === 'new' && <NewRobotDialog models={models} onClose={() => setDialog(undefined)} />}
+				{dialog === 'remove-model' && (
+					<RemoveModelDialog
+						models={(models ?? []).filter((file) => !used.has(file))}
+						onClose={() => setDialog(undefined)}
+						onRemoved={onModelSaved}
+					/>
+				)}
+			</AnimatePresence>
 			<AlertDialog
 				isOpen={dialog === 'compress'}
 				onOpenChange={(open) => !open && setDialog(undefined)}

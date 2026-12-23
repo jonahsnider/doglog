@@ -1,4 +1,4 @@
-import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { AlertDialog } from '@/components/dialog';
 import { useSelector } from '@tanstack/react-store';
 import { closeRequestStore } from '@/dashboards/close-dashboards';
 import { deleteDashboards } from '@/dashboards/dashboards';

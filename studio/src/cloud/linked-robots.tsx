@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import { toastManager } from '@/components/toast';
 import { connectRemote } from '@/data/source';
 import { relayAvailability, connectRemotely } from '@/relay/destinations';
@@ -139,7 +140,9 @@ export function LinkedRobots() {
 				</SettingsGroup>
 			</UtilityPageSection>
 			<Divider />
-			{action && <RobotLinkDialog action={action} close={() => setAction(undefined)} />}
+			<AnimatePresence>
+				{action && <RobotLinkDialog action={action} close={() => setAction(undefined)} />}
+			</AnimatePresence>
 		</>
 	);
 }

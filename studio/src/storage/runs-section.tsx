@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 // The team's runs from the sync folder and Cloud on the Logs page, see the log-storage spec's runs table and files
 import { Button } from '@astryxdesign/core/Button';
 import { Center } from '@astryxdesign/core/Center';
@@ -204,7 +205,9 @@ export function RunsSection({
 
 	return (
 		<VStack gap={4}>
-			{adding && <AddFilesDialog add={adding} runs={runs} onClose={() => onAdd(undefined)} />}
+			<AnimatePresence>
+				{adding && <AddFilesDialog add={adding} runs={runs} onClose={() => onAdd(undefined)} />}
+			</AnimatePresence>
 			<ConfirmCloudDialog
 				open={removing.length > 0}
 				onOpenChange={(isOpen) => {

@@ -368,6 +368,12 @@
 	--dialog-dir-y: 0px !important;
 }
 
+.astryx-dialog[data-closing],
+.astryx-dialog[data-closing]::backdrop {
+	opacity: 0;
+	transition: opacity calc(var(--duration-exit) * var(--motion-scale)) var(--ease-exit);
+}
+
 /* Splits already size their panels. Keep the contents out of flex sizing to avoid repeatedly measuring nested
    widgets on resize. During zoom the pane positions itself against the whole dashboard. */
 [data-dashboard-panes]:not([data-zooming]) [data-panel] {

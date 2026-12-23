@@ -1,6 +1,7 @@
+import { AnimatePresence } from 'motion/react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Dialog, DialogHeader } from '@/components/dialog';
 import { HStack, Layout, LayoutContent, LayoutFooter, VStack } from '@astryxdesign/core/Layout';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { useSelector } from '@tanstack/react-store';
@@ -8,9 +9,10 @@ import { queue } from './choose-parser';
 
 export function ParserChooser() {
 	const request = useSelector(queue, (items) => items[0]);
-	if (!request) {
-		return null;
-	}
+	return <AnimatePresence>{request && <RequestDialog request={request} />}</AnimatePresence>;
+}
+
+function RequestDialog({ request }: { request: ReturnType<typeof queue.get>[number] }) {
 	const { fileName, choices, error, finish } = request;
 	const changeOpen = (open: boolean) => {
 		if (!open) {

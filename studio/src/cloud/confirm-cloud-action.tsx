@@ -1,6 +1,5 @@
-import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Button, type ButtonVariant } from '@astryxdesign/core/Button';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { AlertDialog, Dialog, DialogHeader } from '@/components/dialog';
 import { HStack, Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { ConvexError } from 'convex/values';
 import { type ReactNode, useState } from 'react';

@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import { Card } from '@astryxdesign/core/Card';
 import { Divider } from '@astryxdesign/core/Divider';
 import { HStack } from '@astryxdesign/core/Layout';
@@ -289,7 +290,9 @@ export function Devices({
 				</Text>
 				{changed && <Text type="supporting">Saving can change entry paths. Dashboard references won’t update.</Text>}
 			</HStack>
-			{importing && <DeviceImport rows={rows} detected={detected} buses={buses} close={() => setImporting(false)} />}
+			<AnimatePresence>
+				{importing && <DeviceImport rows={rows} detected={detected} buses={buses} close={() => setImporting(false)} />}
+			</AnimatePresence>
 		</Card>
 	);
 }

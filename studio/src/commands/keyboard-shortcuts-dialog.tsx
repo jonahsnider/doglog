@@ -1,4 +1,4 @@
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Dialog, DialogHeader } from '@/components/dialog';
 import { Grid } from '@astryxdesign/core/Grid';
 import { HStack, Layout, LayoutContent, VStack } from '@astryxdesign/core/Layout';
 import { List, ListItem } from '@astryxdesign/core/List';

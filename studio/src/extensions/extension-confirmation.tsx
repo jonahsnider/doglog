@@ -1,4 +1,5 @@
-import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { AnimatePresence } from 'motion/react';
+import { AlertDialog } from '@/components/dialog';
 import { useSelector } from '@tanstack/react-store';
 import { useState } from 'react';
 import { installExtension, useExtensions } from './manager';
@@ -6,11 +7,13 @@ import { attempt, dismiss, queue, trust, type Confirmation } from './confirmatio
 
 export function ExtensionConfirmation() {
 	const request = useSelector(queue, (items) => items[0]);
+	return <AnimatePresence>{request && <RequestDialog request={request} />}</AnimatePresence>;
+}
+
+function RequestDialog({ request }: { request: ReturnType<typeof queue.get>[number] }) {
 	const extensions = useExtensions();
 	const [pending, setPending] = useState(false);
-	if (!request) {
-		return null;
-	}
+
 	let confirmation: Confirmation;
 	if ('bytes' in request) {
 		const {

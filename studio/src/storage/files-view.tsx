@@ -1,9 +1,10 @@
+import { AnimatePresence } from 'motion/react';
 // oxlint-disable max-lines -- The Files view's rows, dialogs, and drag and drop share its helpers
 // The folders and files in the team's storage, see the log-storage spec's files
 import { Icon } from '@astryxdesign/core/Icon';
 import { BreadcrumbItem, Breadcrumbs } from '@astryxdesign/core/Breadcrumbs';
 import { Button } from '@astryxdesign/core/Button';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Dialog, DialogHeader } from '@/components/dialog';
 import { HStack, Layout, LayoutContent, LayoutFooter, VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -406,46 +407,48 @@ export function FilesView({
 					)}
 				</VStack>
 			</AppContextMenu>
-			{dialog?.type === 'new-folder' && (
-				<NameDialog
-					title="New folder"
-					label="Create"
-					initial=""
-					onClose={() => setDialog(undefined)}
-					onSubmit={(name) => {
-						const path = joinPath(folder, name);
-						setCreated((current) => [...current, path]);
-						setFolder(path);
-					}}
-				/>
-			)}
-			{dialog?.type === 'rename' && (
-				<NameDialog
-					title={`Rename ${dialog.entry.name}`}
-					label="Rename"
-					initial={dialog.entry.name}
-					onClose={() => setDialog(undefined)}
-					onSubmit={(name) => {
-						const { entry } = dialog;
-						if (name !== entry.name) {
-							void change(`rename ${entry.name}`, `Renaming ${entry.name}…`, () =>
-								moveEntry(entry.path, joinPath(parentOf(entry.path), name)),
-							);
-						}
-					}}
-				/>
-			)}
-			{dialog?.type === 'move' && (
-				<NameDialog
-					title={`Move ${dialog.entry.name}`}
-					label="Move"
-					field="Folder"
-					initial={parentOf(dialog.entry.path)}
-					isPath
-					onClose={() => setDialog(undefined)}
-					onSubmit={(path) => moveInto(dialog.entry.path, joinPath(path))}
-				/>
-			)}
+			<AnimatePresence>
+				{dialog?.type === 'new-folder' && (
+					<NameDialog
+						title="New folder"
+						label="Create"
+						initial=""
+						onClose={() => setDialog(undefined)}
+						onSubmit={(name) => {
+							const path = joinPath(folder, name);
+							setCreated((current) => [...current, path]);
+							setFolder(path);
+						}}
+					/>
+				)}
+				{dialog?.type === 'rename' && (
+					<NameDialog
+						title={`Rename ${dialog.entry.name}`}
+						label="Rename"
+						initial={dialog.entry.name}
+						onClose={() => setDialog(undefined)}
+						onSubmit={(name) => {
+							const { entry } = dialog;
+							if (name !== entry.name) {
+								void change(`rename ${entry.name}`, `Renaming ${entry.name}…`, () =>
+									moveEntry(entry.path, joinPath(parentOf(entry.path), name)),
+								);
+							}
+						}}
+					/>
+				)}
+				{dialog?.type === 'move' && (
+					<NameDialog
+						title={`Move ${dialog.entry.name}`}
+						label="Move"
+						field="Folder"
+						initial={parentOf(dialog.entry.path)}
+						isPath
+						onClose={() => setDialog(undefined)}
+						onSubmit={(path) => moveInto(dialog.entry.path, joinPath(path))}
+					/>
+				)}
+			</AnimatePresence>
 			<ConfirmCloudDialog
 				open={dialog?.type === 'delete'}
 				onOpenChange={() => setDialog(undefined)}

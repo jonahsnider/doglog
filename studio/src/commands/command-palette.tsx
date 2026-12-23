@@ -8,6 +8,8 @@ import { useRouter } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import { go } from 'fuzzysort';
 import CheckIcon from 'lucide-react/icons/check';
+import { AnimatePresence } from 'motion/react';
+import { useDialogExit } from '@/components/use-dialog-exit';
 import { useEffect, useRef, useState } from 'react';
 import { commandPaletteOpen, commandPaletteStartPage } from '@/commands/command-palette-handle';
 import { HighlightedText } from '@/components/highlighted-text';
@@ -179,6 +181,12 @@ function PaletteInput({
 /** Searches commands, dashboards, pages, recent logs, and the focused widget's commands, opened with its shortcut or from the sidebar */
 export function CommandPaletteDialog() {
 	const open = useSelector(commandPaletteOpen);
+	const startPage = useSelector(commandPaletteStartPage);
+	return <AnimatePresence>{open && <Palette startPage={startPage} />}</AnimatePresence>;
+}
+
+function Palette({ startPage }: { startPage: Omit<Page, 'target'> | undefined }) {
+	const ref = useDialogExit();
 	const router = useRouter();
 	const dashboards = useDashboards();
 	const savedPaths = useRecentLogs();
@@ -186,7 +194,6 @@ export function CommandPaletteDialog() {
 	const sources = useBindingSources();
 	const mobile = useMobileLayout();
 	const [pages, setPages] = useState<readonly Page[]>([]);
-	const startPage = useSelector(commandPaletteStartPage);
 	const page: Page | undefined = pages.at(-1) ?? (startPage && { ...startPage, target: undefined });
 	/** The chosen item's action, run once the palette has closed and given focus back */
 	const pendingRef = useRef<(() => void) | undefined>(undefined);
@@ -214,18 +221,22 @@ export function CommandPaletteDialog() {
 		search: (query) => search(getItems(), query),
 	};
 
-	// Runs after the dialog's own close, so focus it moves, ex. to the entry search box, isn't taken back
-	useEffect(() => {
-		if (!open) {
+	// Let the dialog restore focus before the command moves it elsewhere.
+	useEffect(
+		() => () => {
 			const run = pendingRef.current;
 			pendingRef.current = undefined;
-			run?.();
-		}
-	}, [open]);
+			if (run) {
+				queueMicrotask(run);
+			}
+		},
+		[],
+	);
 
 	return (
 		<CommandPalette
-			isOpen={open}
+			ref={ref}
+			isOpen
 			// Choosing an item closes the palette, unless it opened a page
 			onOpenChange={(next) => {
 				if (!next && openedPageRef.current) {
@@ -233,7 +244,6 @@ export function CommandPaletteDialog() {
 					return;
 				}
 				if (!next) {
-					setPages([]);
 					commandPaletteStartPage.set(undefined);
 				}
 				commandPaletteOpen.set(next);

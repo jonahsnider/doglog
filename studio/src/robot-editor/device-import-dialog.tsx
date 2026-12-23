@@ -4,7 +4,7 @@ import { ScrollableArea } from '@astryxdesign/core/ScrollableArea';
 import { Table } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Dialog, DialogHeader } from '@/components/dialog';
 import { HStack, VStack, Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { FileInput } from '@astryxdesign/core/FileInput';

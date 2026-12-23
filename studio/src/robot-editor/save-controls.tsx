@@ -1,5 +1,5 @@
 // The Robot editor's Save button, and asking before leaving it with unsaved changes
-import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { AlertDialog } from '@/components/dialog';
 import { Button } from '@astryxdesign/core/Button';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { useHotkey } from '@tanstack/react-hotkeys';

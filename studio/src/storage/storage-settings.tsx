@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 // oxlint-disable max-lines -- The connection form's fields for each kind of storage are kept together
 // The team's storage connection on the Cloud page, see the log-storage spec's team storage connection
 import { iosCloud } from '@/embed/mode';
@@ -10,7 +11,7 @@ import { ClickableCard } from '@astryxdesign/core/ClickableCard';
 import { Code } from '@astryxdesign/core/Code';
 import { CodeBlock } from '@astryxdesign/core/CodeBlock';
 import { Collapsible } from '@astryxdesign/core/Collapsible';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { Dialog, DialogHeader } from '@/components/dialog';
 import { Divider } from '@astryxdesign/core/Divider';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { FormLayout } from '@astryxdesign/core/FormLayout';
@@ -984,13 +985,15 @@ export function TeamStorageSettings({ team }: { team: FunctionReturnType<typeof 
 				<ConnectedStorage isAdmin={isAdmin} onReplace={() => storageDialogStore.set('replace')} />
 			)}
 			{/* Kept here so the dialog stays open while the section switches to the saved connection */}
-			{dialog && (
-				<ConnectionDialog
-					teamId={team.id}
-					initial={dialog === 'replace' ? local?.connection : undefined}
-					onClose={() => storageDialogStore.set(undefined)}
-				/>
-			)}
+			<AnimatePresence>
+				{dialog && (
+					<ConnectionDialog
+						teamId={team.id}
+						initial={dialog === 'replace' ? local?.connection : undefined}
+						onClose={() => storageDialogStore.set(undefined)}
+					/>
+				)}
+			</AnimatePresence>
 			<Divider />
 		</>
 	);

@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import { type RefObject, use, useEffect, useRef, useState } from 'react';
 import { toastManager } from '@/components/toast';
 import { getDashboard } from '@/dashboards/dashboards';
@@ -140,17 +141,18 @@ export function MatchFieldMenu({ player }: { player: RefObject<Player | null> })
 		};
 	});
 
-	if (selection) {
-		return (
-			<CameraMatchCrop
-				frame={selection.frame}
-				onClose={() => setSelection(undefined)}
-				onMatch={(crop) => {
-					setSelection(undefined);
-					match(selection.fieldId, selection.frame, crop);
-				}}
-			/>
-		);
-	}
-	return null;
+	return (
+		<AnimatePresence>
+			{selection && (
+				<CameraMatchCrop
+					frame={selection.frame}
+					onClose={() => setSelection(undefined)}
+					onMatch={(crop) => {
+						setSelection(undefined);
+						match(selection.fieldId, selection.frame, crop);
+					}}
+				/>
+			)}
+		</AnimatePresence>
+	);
 }

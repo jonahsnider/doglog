@@ -1,13 +1,15 @@
-import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { AnimatePresence } from 'motion/react';
+import { AlertDialog } from '@/components/dialog';
 import { useSelector } from '@tanstack/react-store';
 import { gradleChangesStore, launchSimulator } from '@/simulator/start-simulator';
 
 /** Asks before Start simulator changes a project's `build.gradle`, see the simulator-controls spec */
 export function GradleChangesDialog() {
 	const request = useSelector(gradleChangesStore);
-	if (request === undefined) {
-		return null;
-	}
+	return <AnimatePresence>{request && <RequestDialog request={request} />}</AnimatePresence>;
+}
+
+function RequestDialog({ request }: { request: NonNullable<ReturnType<typeof gradleChangesStore.get>> }) {
 	return (
 		<AlertDialog
 			isOpen

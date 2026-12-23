@@ -1,6 +1,7 @@
+import { AnimatePresence } from 'motion/react';
 // Settings' key bindings for a keyboard controller, see the simulator-controls spec's key bindings in Settings
 import { Icon } from '@astryxdesign/core/Icon';
-import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { AlertDialog } from '@/components/dialog';
 import { Button } from '@astryxdesign/core/Button';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
@@ -258,24 +259,26 @@ export function KeyBindings({
 					))}
 				</div>
 			</Card>
-			{confirm !== undefined && text !== undefined && (
-				<AlertDialog
-					isOpen
-					onOpenChange={(open) => !open && setConfirm(undefined)}
-					title={text.title}
-					description={text.description}
-					actionLabel={confirm.kind === 'reset' ? 'Reset' : 'Clear'}
-					actionVariant="destructive"
-					onAction={() => {
-						setConfirm(undefined);
-						if (confirm.kind === 'reset') {
-							setControllers(resetBindings(controllers, confirm.port).controllers);
-						} else {
-							setControllers(clearBindings(controllers, confirm.port));
-						}
-					}}
-				/>
-			)}
+			<AnimatePresence>
+				{confirm !== undefined && text !== undefined && (
+					<AlertDialog
+						isOpen
+						onOpenChange={(open) => !open && setConfirm(undefined)}
+						title={text.title}
+						description={text.description}
+						actionLabel={confirm.kind === 'reset' ? 'Reset' : 'Clear'}
+						actionVariant="destructive"
+						onAction={() => {
+							setConfirm(undefined);
+							if (confirm.kind === 'reset') {
+								setControllers(resetBindings(controllers, confirm.port).controllers);
+							} else {
+								setControllers(clearBindings(controllers, confirm.port));
+							}
+						}}
+					/>
+				)}
+			</AnimatePresence>
 		</VStack>
 	);
 }

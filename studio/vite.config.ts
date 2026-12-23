@@ -417,6 +417,11 @@ export default defineConfig({
 				'error',
 				{
 					paths: [
+						...['@astryxdesign/core/Dialog', '@astryxdesign/core/AlertDialog'].map((name) => ({
+							name,
+							importNames: ['Dialog', 'AlertDialog'],
+							message: 'Use @/components/dialog so the dialog can animate out.',
+						})),
 						{
 							name: 'motion/react',
 							importNames: ['useReducedMotion'],
