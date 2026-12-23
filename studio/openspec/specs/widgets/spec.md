@@ -28,11 +28,11 @@ Each widget type SHALL declare the data types it accepts, which MAY be specific 
 
 ### Requirement: Entry limit
 
-Adding entries MUST NOT grow a widget beyond 30 bindings, or one binding for Value. Hidden entries, missing entries, and repeated bindings all count. A group that doesn't fit MUST be rejected as a whole, and the user MUST be told why. Existing widgets above the limit MUST keep their bindings and still allow editing, reordering, and removal.
+The tuning pane MUST accept any number of tunables. For all other widgets, Studio MUST limit new additions to a total of 30 bindings per widget, or one for Value. Hidden entries, missing entries, and repeated bindings all count. A group that doesn't fit MUST be rejected as a whole, and the user MUST be told why. Existing widgets above the limit MUST keep their bindings and still allow editing, reordering, and removal.
 
 #### Scenario: Move to a full widget
 
-- **GIVEN** a widget with 30 bindings
+- **GIVEN** a graph with 30 bindings
 - **WHEN** the user drags a compatible entry from another widget onto it
 - **THEN** the entry stays in the original widget
 - **AND** the target widget shows why it can't accept the entry

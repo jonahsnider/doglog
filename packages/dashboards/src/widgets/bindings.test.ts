@@ -99,6 +99,16 @@ test('adding entries skips ones the widget already shows', () => {
 	expect(names(addEntries(layout, left, ['/a', '/b']), left)).toEqual(['/a', '/b']);
 });
 
+test('the tuning pane accepts a group of more than 30 tunables and further drops', () => {
+	const pane = { ...createPane(), widget: { type: 'tuning', config: { bindings: [] } } };
+	const group = Array.from({ length: 40 }, (_, index) => `/Tunables/Arm/state${index}`);
+	const added = addEntries(pane, pane.id, group);
+	const extra = '/Tunables/Elevator/kP';
+	const dropped = dropEntry(added, { name: extra }, { paneId: pane.id });
+
+	expect(names(dropped, pane.id)).toEqual([...group, extra]);
+});
+
 test('a group must fit after counting hidden and repeated bindings and skipping names already bound', () => {
 	const { layout, left } = twoPanes(
 		Array.from({ length: 29 }, (_, index) => ({ id: String(index), name: '/a', hidden: true })),

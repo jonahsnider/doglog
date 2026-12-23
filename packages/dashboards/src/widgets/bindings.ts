@@ -46,6 +46,9 @@ export type Binding = z.infer<typeof bindingSchema>;
 
 export const maxWidgetEntries = 30;
 export function entryLimit(type: string) {
+	if (type === 'tuning') {
+		return Infinity;
+	}
 	return type === 'value' ? 1 : maxWidgetEntries;
 }
 export function widgetEntryLimitMessage(type: string) {
