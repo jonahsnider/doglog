@@ -3,6 +3,8 @@ import { sha256 } from '@/three/cloud-robots';
 import { createTeamSecret, plainCodec, secretCodec } from './team-secret';
 import { checkRevision, extensionKey, extensionPurpose, readCloudExtension } from './cloud-extensions';
 
+await import('@/storage/client');
+
 test('encrypted extension metadata identifies one team, manifest and revision', async () => {
 	const codec = await secretCodec('team', createTeamSecret(), 1);
 	const key = await extensionKey('team', 'example');
