@@ -116,7 +116,7 @@
 		"react-resizable-panels": "4.27.7",
 		"revlog-parser": "1.0.0",
 		"semver": "7.8.6",
-		"shiki": "4.8.2",
+		"shiki": "4.8.1",
 		"sonner": "2.0.8",
 		"takumi-js": "2.23.2",
 		"three": "0.188.0",
@@ -176,7 +176,7 @@
 		"vite-plugin-svgr": "5.2.0",
 		"vite-plus": "catalog:",
 		"vitest": "catalog:",
-		"wrangler": "4.176.2",
+		"wrangler": "4.177.0",
 		"ws": "8.23.4"
 	},
 	"devEngines": {
