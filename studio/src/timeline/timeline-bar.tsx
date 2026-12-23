@@ -160,6 +160,7 @@ function TimelineControls({
 	const bar = useRef<HTMLElement>(null);
 	const { mobile, compact, stacked, wrapped, speedInMenu, barStyle, controlsStyle, trackStyle } = useBarLayout(bar);
 	const capture = useCaptureFrame();
+	const capturing = capture !== undefined || timeline.videoRange !== undefined;
 	const shortcutsEnabled = present && !speedOpen;
 
 	// Skips keys used by a focused text field, button, or menu, and keys already handled, ex. by a pane divider.
@@ -203,8 +204,8 @@ function TimelineControls({
 				<PlayButton paused={playback === 'paused'} />
 				{!speedInMenu && <SpeedMenu speed={speed} onOpenChange={setSpeedOpen} />}
 
-				<TimelineCursorContext value={time}>
-					<CursorTime range={range} />
+				<TimelineCursorContext value={capturing ? time : timeline.clockTime}>
+					<CursorTime range={range} capturing={capturing} />
 				</TimelineCursorContext>
 				{compact && end}
 				{!stacked && track}

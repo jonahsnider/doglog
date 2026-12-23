@@ -76,6 +76,32 @@ test.each([30, 60])('playback at %i fps keeps wall time across skipped frames an
 	expect(getTimeline().time).toBeCloseTo(1_300_000);
 });
 
+test('only the displayed clock slows down during playback, and seeks and pauses refresh it immediately', () => {
+	const frame = playbackFrames();
+	const log = new DataSet(() => {});
+	const value = log.addEntry('/Value', 'double');
+	log.addSample(value, 0, 0);
+	log.addSample(value, 10_000_000, 1);
+	setActiveData(log);
+	seek(0);
+	setSpeed(2);
+	togglePlayback();
+	const shown = new Set<number | undefined>();
+	for (let i = 1; i <= 120; i++) {
+		frame((i * 1000) / 120);
+		shown.add(getTimeline().clockTime);
+	}
+	shown.delete(0);
+	expect(shown.size).toBe(30);
+	expect(getTimeline().time).toBeCloseTo(2_000_000);
+	seek(3_000_000);
+	expect(getTimeline().clockTime).toBe(3_000_000);
+	frame(1010);
+	expect(getTimeline()).toMatchObject({ time: 3_020_000, clockTime: 3_000_000 });
+	togglePlayback();
+	expect(getTimeline().clockTime).toBe(3_020_000);
+});
+
 test('playback reports the compressed rate up to the span end and previews exports at 1x', () => {
 	const frame = playbackFrames();
 	const log = new DataSet(() => {});

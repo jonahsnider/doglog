@@ -18,6 +18,8 @@ type Playback = 'paused' | 'playing' | 'following';
 export type Timeline = {
 	/** Cursor time in microseconds, on the same clock as sample timestamps. `undefined` until the source has data. */
 	readonly time: number | undefined;
+	/** Cursor shown in the clock, refreshed at 30 Hz during playback. */
+	readonly clockTime: number | undefined;
 	readonly playback: Playback;
 	readonly speed: number;
 	/** How fast the cursor will move during playback, including compressed spans and export previews. */
@@ -39,6 +41,7 @@ const stepSize = 20_000;
 // The one time cursor shared by every dashboard and widget
 const store = createAtom<Timeline>({
 	time: undefined,
+	clockTime: undefined,
 	playback: 'paused',
 	speed: 1,
 	playbackRate: 1,
@@ -83,7 +86,7 @@ export function getCursorRange(): TimeRange | undefined {
 	return store.get().videoRange ?? getTimeRange();
 }
 
-function update(changes: Partial<Timeline>, spans?: readonly CompressedSpan[]): void {
+function update(changes: Partial<Timeline>, spans?: readonly CompressedSpan[], refreshClock = true): void {
 	const next = { ...store.get(), ...changes };
 	const { playback, time, speed, videoRange } = next;
 	// An embed's host plays at its own rate, ex. its video's, so idle time isn't skipped and videos don't drive it
@@ -97,7 +100,12 @@ function update(changes: Partial<Timeline>, spans?: readonly CompressedSpan[]): 
 		range && !host && !next.live && !compressed && time !== undefined
 			? videoClockAt(time - range.origin, speed)
 			: undefined;
-	store.set({ ...next, playbackRate: rateInSpan(videoRange ? 1 : speed, compressed), playbackClock });
+	store.set({
+		...next,
+		clockTime: refreshClock ? time : next.clockTime,
+		playbackRate: rateInSpan(videoRange ? 1 : speed, compressed),
+		playbackClock,
+	});
 
 	const playing = store.get().playback === 'playing';
 	if (playing && frame === undefined) {
@@ -129,6 +137,8 @@ function tick(now: number): void {
 		return;
 	}
 
+	// Sample wall time so changing playback speed doesn't change the clock's refresh rate.
+	const refreshClock = Math.floor((now * 30) / 1000) !== Math.floor((lastFrameTime * 30) / 1000);
 	const elapsed = Math.max(0, now - lastFrameTime);
 	lastFrameTime = now;
 	// Exports preview at the source's own timing. With compression, stop at the span end without skipping past it.
@@ -142,7 +152,7 @@ function tick(now: number): void {
 		update({ time: range.end, playback: live && !videoRange ? 'following' : 'paused' });
 	} else {
 		frame = requestAnimationFrame(tick);
-		update({ time: next }, spans);
+		update({ time: next }, spans, refreshClock);
 	}
 }
 

@@ -53,9 +53,11 @@ const styles = stylex.create({
 	visible: {
 		opacity: 1,
 	},
-	// Right-aligned so the icon stays pinned as the time widens. The negative margin offsets the padding.
+	// The negative margin offsets the padding.
 	button: {
-		marginInlineStart: 'auto',
+		flex: 1,
+		textAlign: 'right',
+		whiteSpace: 'nowrap',
 		marginInlineEnd: `calc(${spacingVars['--spacing-1']} * -1)`,
 		minHeight: { default: null, '@media (pointer: coarse)': '2.75rem' },
 		paddingInline: spacingVars['--spacing-1'],
@@ -74,7 +76,6 @@ const styles = stylex.create({
 	},
 });
 
-/** The time changes every tick; the tooltip around this button doesn't need to. */
 function CursorTimeButton({
 	start,
 	onEdit,
@@ -102,7 +103,7 @@ function CursorTimeButton({
 }
 
 /** The cursor's time in the timeline bar, click it to type a time to go to */
-export function CursorTime({ range }: { range: SourcesRange | undefined }) {
+export function CursorTime({ range, capturing }: { range: SourcesRange | undefined; capturing: boolean }) {
 	const time = use(TimelineCursorContext);
 	// The time shown when the user clicked it to type one, `undefined` while not typing
 	const [editText, setEditText] = useState<string>();
@@ -117,9 +118,11 @@ export function CursorTime({ range }: { range: SourcesRange | undefined }) {
 	const skippedMark = stylex.props(styles.skippedMark, skipped && styles.visible);
 	return (
 		<span {...stylex.props(styles.time, styles.cursor)} style={{ width: `max(5rem, calc(${maxLength}ch + 1rem))` }}>
-			<span data-capture-time {...stylex.props(styles.captureTime)}>
-				{formatTime(time, range.start)}
-			</span>
+			{capturing && (
+				<span data-capture-time {...stylex.props(styles.captureTime)}>
+					{formatTime(time, range.start)}
+				</span>
+			)}
 			{editText === undefined ? (
 				<>
 					{/* Always rendered so it can fade in and out, its tooltip only works while it's shown */}
