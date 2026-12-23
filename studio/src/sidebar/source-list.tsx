@@ -210,6 +210,7 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 				{list.length === 0 && (
 					<SidebarMenuItem>
 						<DropdownMenu
+							aria-label="Add a source"
 							menuWidth={224}
 							onOpenChange={checkOnOpen}
 							renderTrigger={(trigger) => (

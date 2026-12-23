@@ -1,3 +1,4 @@
+import { InternationalizationProvider } from '@astryxdesign/core/i18n';
 import { Theme } from '@astryxdesign/core/theme';
 import { useSelector } from '@tanstack/react-store';
 import type { ReactNode } from 'react';
@@ -8,8 +9,10 @@ import { studioTheme } from '@/theme/studio-astryx-theme';
 export function StudioTheme({ children }: { children: ReactNode }) {
 	const mode = useSelector(colorModeStore);
 	return (
-		<Theme theme={studioTheme} mode={mode}>
-			{children}
-		</Theme>
+		<InternationalizationProvider locale="en" overrides={{ en: { '@astryx.dropdownMenu.backTo': 'Back' } }}>
+			<Theme theme={studioTheme} mode={mode}>
+				{children}
+			</Theme>
+		</InternationalizationProvider>
 	);
 }
