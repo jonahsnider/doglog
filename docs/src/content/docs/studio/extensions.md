@@ -88,10 +88,16 @@ export default {
 ## Watch the elevator move
 
 1. Run `npx vite --port 5174 --strictPort` and leave it running.
-2. In Studio on the web, open **Settings → Manage extensions**. Under **Development**, enter `http://localhost:5174/manifest.json` and choose **Connect**. Allow local network access if your browser asks. **Elevator tools** appears under **Installed**.
+2. In Studio on the web, open **Settings → Manage extensions**. Under **Development**, enter `http://localhost:5174/manifest.json` and choose **Connect**. Check the URL in the trust prompt and choose **Connect** again. Allow local network access if your browser asks. Look for **Elevator tools** under **Installed**.
+
+   ![Elevator tools labeled Development with the manifest URL on port 5174](../../../assets/studio/extension-connected.png)
+
 3. [Open the sample match](https://doglog.studio/open?url=https%3A%2F%2Fdoglog.dev%2Fdemo%2FFRC_20251109_211045__E2.wpilogxz). Wait for **E2** under **Sources**.
 4. Choose **New dashboard**, then choose **Elevator height** under **Add widget**.
-5. Drag the time cursor from **2:17** to **2:18**. The height rises to about **3.87 ft**.
+5. Drag the time cursor from **2:17** to **2:18**. The height rises to about **3.87 ft**. To check the conversion, search for `Elevator/Height` under **Entries**.
+
+   ![At 2:18, the widget shows 3.87 ft for a logged height of 46.429 inches](../../../assets/studio/extension-elevator.png)
+
 6. Change `toFixed(2)` to `toFixed(1)` in `height.jsx` and save. The same height now reads **3.9 ft**.
 
 Next, [package your widget](/studio/extensions/publishing) or explore the [drive widgets example](https://github.com/jonahsnider/doglog/tree/main/packages/extension-sdk/examples/drive) for a graph, swerve modules, and a 3D robot.

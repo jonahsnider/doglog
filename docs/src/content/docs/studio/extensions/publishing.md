@@ -12,10 +12,12 @@ Only connect servers and install packages you trust. A widget can read open logs
 ## Test a development build
 
 1. Serve your manifest, parser bundles, and widget files over HTTPS or HTTP on localhost. Allow cross-origin requests from Studio for the manifest and parser bundles, and from the sandbox's opaque origin (`Origin: null`) for widget assets. Keep the server local and serve only files you're willing to expose.
-2. Open **Settings → Manage extensions** on the web or desktop. Under **Development**, paste the full manifest URL, such as `http://localhost:5174/manifest.json`, and choose **Connect**. Grant local network access if prompted.
+2. Open **Settings → Manage extensions** on the web or desktop. Under **Development**, paste the full manifest URL, such as `http://localhost:5174/manifest.json`, and choose **Connect**. Check the URL in the trust prompt and choose **Connect** again. Grant local network access if prompted.
 3. For a parser, open a matching file and check its entries and timestamps. Edit the parser bundle and save it. Studio rereads open local files when the bundle changes. Open a file with the same suffix and a different header to check your detector.
 4. For a widget, add it to a dashboard. Check it with no log, then open a log and drag a compatible entry onto it. Move the cursor before the first sample and back. Resize the pane and switch Studio's theme.
 5. After editing the manifest, open the development copy's menu and choose **Reconnect**. If you changed the extension ID, remove the old connection and connect again.
+
+   ![The menu beside Elevator tools in Development offers Reconnect and Remove](../../../../assets/studio/extension-reconnect.png)
 
 ## Build a .doglogx file
 

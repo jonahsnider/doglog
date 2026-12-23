@@ -72,10 +72,16 @@ Keep the original timestamps when you call `append`. Studio uses them to line up
 2. Rename the ZIP to `drive.doglogx`.
 3. In Studio, open **Settings → Manage extensions → Choose file**, select `drive.doglogx`, and choose **Install**. Look for **Drive speed (.csv)** under **Drive telemetry**.
 
+   ![Drive telemetry installed on this device with Drive speed listed for .csv files](../../../../assets/studio/extension-installed.png)
+
 ## Open the recording
 
 1. Drag `drive.csv` into Studio. You can open it on its own or alongside a robot log. If several parsers recognize the file, choose **Drive speed**.
 2. Expand **Drive** under **Entries**. At the start of the recording, **Speed** reads **1.5**.
-3. Add a **Graph** widget and drag **Speed** onto it. Move the time cursor to the end of the recording. The speed drops to **-2** and returns to **0**.
+3. Add a **Graph** widget and drag **Speed** onto it. Move the time cursor to the end of the recording. The speed drops to **-2 m/s** and returns to **0**.
+
+   ![The Drive/Speed graph starts at 1.5 m/s, drops to -2 m/s after 0.88 seconds and returns to zero at 1.88 seconds](../../../../assets/studio/extension-drive-speed.png)
+
+If the graph shows **ft/s**, open **Settings → Preferred units** and set **Linear velocity** to **m/s** to match the CSV.
 
 For larger recordings, see the [streaming CSV example](https://github.com/jonahsnider/doglog/tree/main/packages/extension-sdk/examples/csv) and the [parser API](/studio/extensions/reference#log-parsers). To give teammates the same parser, [publish it to your team](/studio/extensions/publishing#publish-to-your-team).
