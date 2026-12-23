@@ -1,6 +1,6 @@
 {
 	"name": "@team581/doglog-studio-widget",
-	"version": "0.0.0",
+	"version": "1.0.0",
 	"description": "Build React widgets for DogLog Studio",
 	"homepage": "https://doglog.dev/studio/extensions",
 	"license": "MIT",
