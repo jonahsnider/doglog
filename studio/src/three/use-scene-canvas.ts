@@ -19,7 +19,19 @@ export function useSceneCanvas() {
 		};
 	}, []);
 	// Match the canvas's lifetime: only discard the baked lighting when the context is removed, not while hidden.
-	useInsertionEffect(() => () => root.current?.environment.dispose(), []);
+	useInsertionEffect(
+		() => () => {
+			if (!root.current) {
+				return;
+			}
+			root.current.environment.dispose();
+			// WebKit can retain the full drawing buffer even after the renderer loses its context.
+			const canvas = root.current.get().gl.domElement;
+			canvas.width = 1;
+			canvas.height = 1;
+		},
+		[],
+	);
 
 	const onCreated = ({ get, gl, scene, setFrameloop, invalidate }: RootState) => {
 		if (root.current?.get !== get) {
