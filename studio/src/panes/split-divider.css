@@ -1,33 +1,58 @@
-/* A line in the middle of the gap between panes, while the divider is hovered, dragged, focused, or moves with one that is */
+[data-pane-divider] {
+	position: relative;
+	z-index: 10;
+	outline: none;
+}
+
 [data-pane-divider]::before {
 	content: '';
 	position: absolute;
+	inset: 0;
+	margin: auto;
 	border-radius: var(--radius-full);
 	transition: background-color var(--duration-fast) var(--ease-standard);
 }
+
+[data-pane-divider='row'] {
+	width: var(--spacing-1-5);
+	--highlight-inset: var(--spacing-1) var(--spacing-0-5);
+}
+[data-pane-divider='row']::before {
+	width: 3px;
+	height: min(100%, var(--spacing-8));
+}
+[data-pane-divider='column'] {
+	height: var(--spacing-1-5);
+	--highlight-inset: var(--spacing-0-5) var(--spacing-1);
+}
+[data-pane-divider='column']::before {
+	width: min(100%, var(--spacing-8));
+	height: 3px;
+}
+
 [data-pane-divider]:is(
 		:focus-visible,
+		[data-separator='focus']:hover,
 		[data-separator='hover'],
-		[data-separator='active'],
-		[data-snap-guide],
 		[data-linked]
 	)::before {
 	background-color: var(--focus-outline-color);
 }
+
+[data-pane-divider]:is([data-separator='active'], [data-snap-guide])::before {
+	background-color: var(--focus-outline-color);
+	width: auto;
+	height: auto;
+	inset: var(--highlight-inset);
+}
+
 /* Widens it to the library's 10px hit area, so double-clicks land on it */
 [data-pane-divider]::after {
 	content: '';
 	position: absolute;
 }
-
-[data-pane-divider='row']::before {
-	inset: var(--spacing-1) var(--spacing-0-5);
-}
 [data-pane-divider='row']::after {
 	inset: 0 calc(var(--spacing-0-5) * -1);
-}
-[data-pane-divider='column']::before {
-	inset: var(--spacing-0-5) var(--spacing-1);
 }
 [data-pane-divider='column']::after {
 	inset: calc(var(--spacing-0-5) * -1) 0;

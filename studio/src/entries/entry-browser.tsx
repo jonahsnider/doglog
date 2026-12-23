@@ -2,14 +2,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Drawer, DrawerHeader } from '@astryxdesign/core/Drawer';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Layout } from '@astryxdesign/core/Layout';
-import {
-	durationVars,
-	easeVars,
-	radiusVars,
-	sizeVars,
-	spacingVars,
-	typographyVars,
-} from '@astryxdesign/core/theme/tokens.stylex';
+import { sizeVars, spacingVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import * as stylex from '@stylexjs/stylex';
 import { useHotkey } from '@tanstack/react-hotkeys';
@@ -18,6 +11,7 @@ import PanelRightOpenIcon from 'lucide-react/icons/panel-right-open';
 import XIcon from 'lucide-react/icons/x';
 import { useRef } from 'react';
 import { Panel, Separator, usePanelRef } from 'react-resizable-panels';
+import '@/panes/split-divider.css';
 import { ToggleButton } from '@/entries/entry-browser-toggle';
 import { EntryTree } from '@/entries/entry-browser-tree';
 import { type EditedWidget, useEditedWidget } from '@/entries/edited-widget';
@@ -59,35 +53,6 @@ const styles = stylex.create({
 		paddingInlineEnd: spacingVars['--spacing-3'],
 		paddingTop: spacingVars['--spacing-3'],
 		paddingBottom: spacingVars['--spacing-1-5'],
-	},
-	separator: {
-		position: 'relative',
-		zIndex: 10,
-		width: '0.375rem',
-		outline: 'none',
-		'::before': {
-			content: "''",
-			position: 'absolute',
-			insetInline: '0.125rem',
-			insetBlock: spacingVars['--spacing-1'],
-			borderRadius: radiusVars['--radius-full'],
-			backgroundColor: {
-				default: null,
-				':focus-visible': 'var(--focus-outline-color)',
-				':is([data-separator=active])': 'var(--focus-outline-color)',
-				':is([data-separator=hover])': 'var(--focus-outline-color)',
-			},
-			transitionProperty: 'background-color',
-			transitionDuration: durationVars['--duration-fast'],
-			transitionTimingFunction: easeVars['--ease-standard'],
-		},
-		// Covers the library's 10px hit area so double-clicks land on the separator
-		'::after': {
-			content: "''",
-			position: 'absolute',
-			insetBlock: 0,
-			insetInline: '-0.125rem',
-		},
 	},
 	browser: {
 		display: 'flex',
@@ -191,13 +156,13 @@ export function EntryBrowser({ dashboard }: { dashboard: Dashboard }) {
 		);
 	}
 
-	const separator = stylex.props(styles.separator);
 	return (
 		<DashboardIdContext value={dashboard.id}>
 			<Separator
 				aria-label="Resize entry browser"
 				disabled={exporting}
-				className={`${separator.className} capture-invisible`}
+				data-pane-divider="row"
+				className="capture-invisible"
 				// The built-in reset would use the saved width
 				disableDoubleClick
 				onDoubleClick={() => panelRef.current?.resize(defaultWidthPx)}

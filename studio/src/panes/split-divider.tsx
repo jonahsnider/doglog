@@ -1,4 +1,3 @@
-import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useEffect, useRef } from 'react';
 import { Separator } from 'react-resizable-panels';
@@ -8,13 +7,6 @@ import { resetDivider, type SplitDirection } from '@doglog/dashboards/panes/layo
 import './split-divider.css';
 
 const styles = stylex.create({
-	divider: {
-		position: 'relative',
-		zIndex: 10,
-		outline: 'none',
-	},
-	row: { width: spacingVars['--spacing-1-5'] },
-	column: { height: spacingVars['--spacing-1-5'] },
 	hidden: { display: 'none' },
 });
 
@@ -107,7 +99,6 @@ export function SplitDivider({
 	/** Hidden by a zoomed pane */
 	hidden: boolean;
 }) {
-	const row = direction === 'row';
 	const element = useRef<HTMLDivElement>(null);
 	useEffect(() => (element.current ? followSeparatorState(element.current) : undefined), []);
 	return (
@@ -117,9 +108,8 @@ export function SplitDivider({
 			// Disabled dividers don't get the hover and active highlights, and the not-allowed cursor is replaced so they don't look interactive
 			disabled={locked}
 			style={locked ? { cursor: 'auto' } : undefined}
-			// The gap between panes, with a line in the middle while it's hovered or dragged, see `split-divider.css`
 			data-pane-divider={direction}
-			className={stylex.props(styles.divider, row ? styles.row : styles.column, hidden && styles.hidden).className}
+			className={stylex.props(hidden && styles.hidden).className}
 			onDoubleClick={(event) => {
 				if (!locked) {
 					const resetLinks = event.altKey ? undefined : resetLinked(event.currentTarget);
