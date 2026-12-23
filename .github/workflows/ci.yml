@@ -56,7 +56,7 @@ jobs:
           install: false
       - name: Validate workspace lockfile
         if: github.event_name == 'pull_request' && steps.paths.outputs.lockfile == 'true'
-        run: pnpm install --frozen-lockfile --lockfile-only --offline --ignore-scripts --no-runtime
+        run: pnpm install --frozen-lockfile --lockfile-only --ignore-scripts --no-runtime
 
       # Retry deferred docs deployments on the next push, even if only unrelated files changed.
       - name: Look up vendordep availability
