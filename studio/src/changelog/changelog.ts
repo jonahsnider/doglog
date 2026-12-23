@@ -4,11 +4,10 @@ import { createPersistedAtom } from '@/lib/persisted-store';
 
 /** The newest product update, shown in the sidebar. Increment `id` when changing it so it's shown again. */
 const update = {
-	id: 18,
-	title: 'DogLog Relay',
+	id: 19,
+	title: 'Introducing DogLog Relay',
 	description:
-		'Watch live robot data from anywhere. When a teammate connects to a linked robot, choose Connect remotely under Sources to follow along.',
-	url: 'https://doglog.dev/studio/relay',
+		'Stream live robot data to teammates at home with DogLog Relay. Build extensions to add custom dashboard widgets and support new log formats. Measure distances in 3D with automatic snapping to field elements.',
 };
 
 /** ID of the update the user dismissed. New users start caught up, so they only see updates made after they started. */

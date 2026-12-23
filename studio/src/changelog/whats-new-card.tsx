@@ -1,4 +1,3 @@
-import { Link } from '@astryxdesign/core/Link';
 import { Card } from '@astryxdesign/core/Card';
 import { VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
@@ -64,10 +63,7 @@ export function WhatsNewCard({ onShow }: { onShow: () => void }) {
 										{update.title}
 									</Text>
 									<Text as="p" type="supporting" color="secondary">
-										{update.description}{' '}
-										<Link href={update.url} isExternalLink type="inherit">
-											Learn more
-										</Link>
+										{update.description}
 									</Text>
 								</VStack>
 								<IconButton
