@@ -27,7 +27,7 @@ tauri-plugin-log = "2"
 tauri-plugin-clipboard-manager = "2.5"
 tauri-plugin-dialog = "2"
 robot-sftp = { path = "robot-sftp" }
-russh = { version = "0.66", default-features = false, features = ["ring", "rsa"] }
+russh = { version = "0.67", default-features = false, features = ["ring", "rsa"] }
 russh-sftp = "4"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "io-std", "sync", "time"] }
 tauri-plugin-fs = "2"
