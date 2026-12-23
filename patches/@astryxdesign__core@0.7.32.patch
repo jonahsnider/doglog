@@ -1,8 +1,7 @@
 diff --git a/dist/ContextMenu/ContextMenu.js b/dist/ContextMenu/ContextMenu.js
-index 64934b3eeed7f52f94e5450064e1c3f432311de7..aadfd9cbd43a6abfe9ade662fb6599df46cc8a0c 100644
 --- a/dist/ContextMenu/ContextMenu.js
 +++ b/dist/ContextMenu/ContextMenu.js
-@@ -648,7 +648,14 @@ export function ContextMenu({
+@@ -648,7 +648,14 @@
      onKeyDown: listKeyDown,
      onContextMenu: e => e.preventDefault(),
      ...menuPress.menuProps,
@@ -19,10 +18,9 @@ index 64934b3eeed7f52f94e5450064e1c3f432311de7..aadfd9cbd43a6abfe9ade662fb6599df
        value: contextValue,
        children: /*#__PURE__*/_jsx(DropdownMenuRootOpenContext, {
 diff --git a/dist/DropdownMenu/DropdownMenuSubMenu.js b/dist/DropdownMenu/DropdownMenuSubMenu.js
-index 9e87721b9bc5a5a219802861dadf593d4fcc94c2..074f6153fd698af8f9836fec4a4b1afb236bc9fc 100644
 --- a/dist/DropdownMenu/DropdownMenuSubMenu.js
 +++ b/dist/DropdownMenu/DropdownMenuSubMenu.js
-@@ -93,6 +93,26 @@ registerEnglishFallback(english);
+@@ -93,6 +93,26 @@
  const MENU_BLOCK_CAP = '300px';
  const MENU_MAX_BLOCK_SIZE = `min(${MENU_BLOCK_CAP}, ${layerViewportInset.maxBlockSize})`;
  const MENU_MAX_BLOCK_SIZE_FALLBACK = `min(${MENU_BLOCK_CAP}, ${layerViewportInset.maxBlockSizeFallback})`;
@@ -49,7 +47,7 @@ index 9e87721b9bc5a5a219802861dadf593d4fcc94c2..074f6153fd698af8f9836fec4a4b1afb
  const triggerStyles = {
    root: {
      kB7OPa: "x9f619",
-@@ -1108,12 +1128,14 @@ export function DropdownMenuSubMenu(props) {
+@@ -1093,12 +1113,14 @@
        ...mergeProps(themeProps('dropdown-menu', {
          presentation: 'popover'
        }), stylex.props(flyoutStyles.menu, surfaceEdgeStyles.edgeKeepingFocus, hasOverflow ? flyoutStyles.touchPanYPinchZoom : flyoutStyles.touchPinchZoom, hasOverflow && flyoutStyles.scrollable, layerAnimations.end)),
@@ -69,10 +67,9 @@ index 9e87721b9bc5a5a219802861dadf593d4fcc94c2..074f6153fd698af8f9836fec4a4b1afb
    });
  }
 diff --git a/dist/Tooltip/useTooltip.js b/dist/Tooltip/useTooltip.js
-index 345512b668de30ddca3c26e79b44f590c0070634..da13640c19e39f15e9bb9af2f3b121b6e09b61ab 100644
 --- a/dist/Tooltip/useTooltip.js
 +++ b/dist/Tooltip/useTooltip.js
-@@ -33,6 +33,7 @@ import { registerLayerSurface } from "../Layer/layerSurfacePress.js";
+@@ -34,6 +34,7 @@
  import { noteOutsideDismissal } from "../Layer/outsidePress.js";
  import { useLayerDismissal } from "../Layer/useLayerDismissal.js";
  import { themeProps } from "../utils/themeProps.js";
@@ -80,7 +77,7 @@ index 345512b668de30ddca3c26e79b44f590c0070634..da13640c19e39f15e9bb9af2f3b121b6
  import "../theme/tokens.stylex.js";
  import { colorVars, radiusVars, spacingVars, typographyVars, typeScaleVars } from "../theme/tokens.stylex.js";
  import { tooltipDescriptionProps } from "../privateAttributes/tooltipDescription.stylex.js";
-@@ -674,6 +675,13 @@ export function useTooltip(options = {}) {
+@@ -724,6 +725,13 @@
      };
      // A held tooltip's own focus-leave close, whatever `focusTrigger` is.
      const onHeldFocusOut = e => latest().handleHeldFocusOut(e);
@@ -94,7 +91,7 @@ index 345512b668de30ddca3c26e79b44f590c0070634..da13640c19e39f15e9bb9af2f3b121b6
      el.addEventListener('pointerenter', onPointerEnter);
      el.addEventListener('mouseenter', onMouseEnter);
      el.addEventListener('pointermove', onPointerMove);
-@@ -683,6 +691,7 @@ export function useTooltip(options = {}) {
+@@ -733,6 +741,7 @@
      el.addEventListener('focusin', onFocusIn);
      el.addEventListener('focusout', onFocusOut);
      el.addEventListener('focusout', onHeldFocusOut);
@@ -102,7 +99,7 @@ index 345512b668de30ddca3c26e79b44f590c0070634..da13640c19e39f15e9bb9af2f3b121b6
      triggerRef.current = el;
      syncMouseMoveHold();
  
-@@ -732,6 +741,7 @@ export function useTooltip(options = {}) {
+@@ -782,6 +791,7 @@
        el.removeEventListener('focusin', onFocusIn);
        el.removeEventListener('focusout', onFocusOut);
        el.removeEventListener('focusout', onHeldFocusOut);
@@ -111,10 +108,9 @@ index 345512b668de30ddca3c26e79b44f590c0070634..da13640c19e39f15e9bb9af2f3b121b6
        if (triggerRef.current === el) {
          triggerRef.current = null;
 diff --git a/dist/hooks/anchoredHint.js b/dist/hooks/anchoredHint.js
-index 4ced007b6a09692396bd8c5d0835534932c3cad7..15f29fd2ead36d82111370444436dfcf03fca719 100644
 --- a/dist/hooks/anchoredHint.js
 +++ b/dist/hooks/anchoredHint.js
-@@ -75,6 +75,12 @@ const styles = {
+@@ -75,6 +75,12 @@
    }
  };
  
@@ -128,10 +124,9 @@ index 4ced007b6a09692396bd8c5d0835534932c3cad7..15f29fd2ead36d82111370444436dfcf
  export const anchoredHintStyles = {
    keys: styles.keys,
 diff --git a/dist/hooks/useAnnounceRenderedText.js b/dist/hooks/useAnnounceRenderedText.js
-index c09601a0be9492a85dd5a15587762b46f41484dc..7a868a5860b8f446e6cc77c5df9515490d5765fe 100644
 --- a/dist/hooks/useAnnounceRenderedText.js
 +++ b/dist/hooks/useAnnounceRenderedText.js
-@@ -135,53 +135,60 @@ export function useAnnounceRenderedText(ref, isShown, occasion, {
+@@ -134,53 +134,60 @@
    // without a prop that this hook sees. One text read per render is cheap, and
    // the dedupe below makes later renders no-ops.
    useEffect(() => {
@@ -242,10 +237,9 @@ index c09601a0be9492a85dd5a15587762b46f41484dc..7a868a5860b8f446e6cc77c5df951549
  }
 \ No newline at end of file
 diff --git a/dist/hooks/useKeyboardHint.js b/dist/hooks/useKeyboardHint.js
-index c6b43650503f4d7f0266a19eb1f0d8511e54b197..224ed8a55d9cfe0ab54abda987d3ce79b2372bf8 100644
 --- a/dist/hooks/useKeyboardHint.js
 +++ b/dist/hooks/useKeyboardHint.js
-@@ -24,7 +24,7 @@ import { noInvoker, useLayerInternal } from "../Layer/useLayer.js";
+@@ -24,7 +24,7 @@
  import { useLayerDismissal } from "../Layer/useLayerDismissal.js";
  import { registerEnglishFallback, useComponentTranslator } from "../i18n/useComponentTranslator.js";
  import english from "../i18n/generated-english/hooks/useKeyboardHint.generated.js";
@@ -254,7 +248,7 @@ index c6b43650503f4d7f0266a19eb1f0d8511e54b197..224ed8a55d9cfe0ab54abda987d3ce79
  import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
  import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  registerEnglishFallback(english);
-@@ -130,6 +130,9 @@ export function useKeyboardHint(options = {}) {
+@@ -130,6 +130,9 @@
      layerAnchorRef.current(anchor);
      setIsShowing(true);
      layer.show();
@@ -265,10 +259,9 @@ index c6b43650503f4d7f0266a19eb1f0d8511e54b197..224ed8a55d9cfe0ab54abda987d3ce79
      if (dismissAfterMs != null) {
        timeoutRef.current = setTimeout(() => {
 diff --git a/dist/theme/generateThemeRules.js b/dist/theme/generateThemeRules.js
-index 48aa4d72aad5e4e351da8e9401284f1213ee9b17..e2266c14c53a361aafca412bff4615fc17ce6ba3 100644
 --- a/dist/theme/generateThemeRules.js
 +++ b/dist/theme/generateThemeRules.js
-@@ -1249,7 +1249,7 @@ function expandComponentDeclarations(component, props, resetInheritedPaddingSpec
+@@ -1292,7 +1292,7 @@
   * sit below all component styles in the cascade.
   */
  function generateProseRules(val, parts) {
@@ -277,7 +270,7 @@ index 48aa4d72aad5e4e351da8e9401284f1213ee9b17..e2266c14c53a361aafca412bff4615fc
      font-family: var(--font-family-heading);
      color: var(--color-text-primary);
    }`);
-@@ -1273,7 +1273,7 @@ function generateProseRules(val, parts) {
+@@ -1316,7 +1316,7 @@
      line-height: ${val('--text-supporting-leading')};
      color: var(--color-text-secondary);
    }`);
@@ -287,10 +280,9 @@ index 48aa4d72aad5e4e351da8e9401284f1213ee9b17..e2266c14c53a361aafca412bff4615fc
      font-size: ${val('--text-code-size')};
      line-height: ${val('--text-code-leading')};
 diff --git a/src/ContextMenu/ContextMenu.tsx b/src/ContextMenu/ContextMenu.tsx
-index 9702c109fb084982351e9038a04d268a0af653d0..b71fd55bd1d5fdb1467efbf602bec3b9361e0d27 100644
 --- a/src/ContextMenu/ContextMenu.tsx
 +++ b/src/ContextMenu/ContextMenu.tsx
-@@ -873,7 +873,12 @@ export function ContextMenu({
+@@ -873,7 +873,12 @@
            xstyle,
          ),
          className,
@@ -305,13 +297,13 @@ index 9702c109fb084982351e9038a04d268a0af653d0..b71fd55bd1d5fdb1467efbf602bec3b9
        <DropdownMenuContext value={contextValue}>
          <DropdownMenuRootOpenContext value={isOpen}>
 diff --git a/src/DropdownMenu/DropdownMenuSubMenu.tsx b/src/DropdownMenu/DropdownMenuSubMenu.tsx
-index c61af1f1ab2230a5b24536baad789e792c31abd3..b8aa55998cafe365dfe8bc94be1c86be51034873 100644
 --- a/src/DropdownMenu/DropdownMenuSubMenu.tsx
 +++ b/src/DropdownMenu/DropdownMenuSubMenu.tsx
-@@ -144,6 +144,27 @@ const MENU_BLOCK_CAP = '300px';
+@@ -138,6 +138,27 @@
+ const MENU_BLOCK_CAP = '300px';
  const MENU_MAX_BLOCK_SIZE = `min(${MENU_BLOCK_CAP}, ${layerViewportInset.maxBlockSize})`;
  const MENU_MAX_BLOCK_SIZE_FALLBACK = `min(${MENU_BLOCK_CAP}, ${layerViewportInset.maxBlockSizeFallback})`;
- 
++
 +/**
 + * DogLog: the flyout's position and size, inline so the prebuilt `dist` CSS
 + * and a source build agree. It's as tall as the viewport allows, like a native
@@ -332,11 +324,10 @@ index c61af1f1ab2230a5b24536baad789e792c31abd3..b8aa55998cafe365dfe8bc94be1c86be
 +  marginInline: spacingVars['--spacing-1'],
 +  maxBlockSize: layerViewportInset.maxBlockSize,
 +} as React.CSSProperties;
-+
+ 
  const triggerStyles = stylex.create({
    root: {
-     boxSizing: 'border-box',
-@@ -1493,15 +1514,15 @@ export function DropdownMenuSubMenu(
+@@ -1476,15 +1497,15 @@
                        hasOverflow && flyoutStyles.scrollable,
                        layerAnimations.end,
                      ),
@@ -357,10 +348,9 @@ index c61af1f1ab2230a5b24536baad789e792c31abd3..b8aa55998cafe365dfe8bc94be1c86be
              ),
            )}
 diff --git a/src/Tooltip/useTooltip.tsx b/src/Tooltip/useTooltip.tsx
-index f545fe4dd485ecc34e04c268ab55e086a4c25c4e..629d168f2921b6d0fc23fa9a0f4eb27c11b0e8ab 100644
 --- a/src/Tooltip/useTooltip.tsx
 +++ b/src/Tooltip/useTooltip.tsx
-@@ -59,6 +59,7 @@ import {registerLayerSurface} from '../Layer/layerSurfacePress';
+@@ -61,6 +61,7 @@
  import {noteOutsideDismissal} from '../Layer/outsidePress';
  import {useLayerDismissal} from '../Layer/useLayerDismissal';
  import {themeProps} from '../utils/themeProps';
@@ -368,7 +358,7 @@ index f545fe4dd485ecc34e04c268ab55e086a4c25c4e..629d168f2921b6d0fc23fa9a0f4eb27c
  import {
    colorVars,
    radiusVars,
-@@ -968,6 +969,13 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
+@@ -1039,6 +1040,13 @@
        };
        // A held tooltip's own focus-leave close, whatever `focusTrigger` is.
        const onHeldFocusOut = (e: FocusEvent) => latest().handleHeldFocusOut(e);
@@ -382,7 +372,7 @@ index f545fe4dd485ecc34e04c268ab55e086a4c25c4e..629d168f2921b6d0fc23fa9a0f4eb27c
        el.addEventListener('pointerenter', onPointerEnter);
        el.addEventListener('mouseenter', onMouseEnter);
        el.addEventListener('pointermove', onPointerMove);
-@@ -977,6 +985,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
+@@ -1048,6 +1056,7 @@
        el.addEventListener('focusin', onFocusIn);
        el.addEventListener('focusout', onFocusOut);
        el.addEventListener('focusout', onHeldFocusOut);
@@ -390,7 +380,7 @@ index f545fe4dd485ecc34e04c268ab55e086a4c25c4e..629d168f2921b6d0fc23fa9a0f4eb27c
        triggerRef.current = el;
        syncMouseMoveHold();
  
-@@ -1041,6 +1050,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
+@@ -1112,6 +1121,7 @@
          el.removeEventListener('focusin', onFocusIn);
          el.removeEventListener('focusout', onFocusOut);
          el.removeEventListener('focusout', onHeldFocusOut);
@@ -399,10 +389,9 @@ index f545fe4dd485ecc34e04c268ab55e086a4c25c4e..629d168f2921b6d0fc23fa9a0f4eb27c
          if (triggerRef.current === el) {
            triggerRef.current = null;
 diff --git a/src/hooks/anchoredHint.tsx b/src/hooks/anchoredHint.tsx
-index d209bac0fa25935f325ab501343ec14b9c35a45f..d863c0877f62f1203d62f10f5d1e13c308d89115 100644
 --- a/src/hooks/anchoredHint.tsx
 +++ b/src/hooks/anchoredHint.tsx
-@@ -105,6 +105,12 @@ const styles = stylex.create({
+@@ -105,6 +105,12 @@
    },
  });
  
@@ -416,10 +405,9 @@ index d209bac0fa25935f325ab501343ec14b9c35a45f..d863c0877f62f1203d62f10f5d1e13c3
  export const anchoredHintStyles = {
    keys: styles.keys,
 diff --git a/src/hooks/useAnnounceRenderedText.ts b/src/hooks/useAnnounceRenderedText.ts
-index 26984c9177eb1e3098082dbcd3d2d4b540c9ece5..6a47301a38d3c0c15cd663bf8399fff160fb0a8e 100644
 --- a/src/hooks/useAnnounceRenderedText.ts
 +++ b/src/hooks/useAnnounceRenderedText.ts
-@@ -196,62 +196,69 @@ export function useAnnounceRenderedText(
+@@ -195,62 +195,69 @@
    // without a prop that this hook sees. One text read per render is cheap, and
    // the dedupe below makes later renders no-ops.
    useEffect(() => {
@@ -547,10 +535,9 @@ index 26984c9177eb1e3098082dbcd3d2d4b540c9ece5..6a47301a38d3c0c15cd663bf8399fff1
    });
  }
 diff --git a/src/hooks/useKeyboardHint.tsx b/src/hooks/useKeyboardHint.tsx
-index d680692db022409f390b32c370042e6a56b93ac8..af55da26b5b33045d45dc9b48ee16ed5246d3532 100644
 --- a/src/hooks/useKeyboardHint.tsx
 +++ b/src/hooks/useKeyboardHint.tsx
-@@ -34,7 +34,11 @@ import {
+@@ -34,7 +34,11 @@
    useComponentTranslator,
  } from '../i18n/useComponentTranslator';
  import english from '../i18n/generated-english/hooks/useKeyboardHint.generated';
@@ -563,7 +550,7 @@ index d680692db022409f390b32c370042e6a56b93ac8..af55da26b5b33045d45dc9b48ee16ed5
  import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
  
  registerEnglishFallback(english);
-@@ -212,6 +216,7 @@ export function useKeyboardHint(
+@@ -212,6 +216,7 @@
        layerAnchorRef.current(anchor);
        setIsShowing(true);
        layer.show();
@@ -572,7 +559,6 @@ index d680692db022409f390b32c370042e6a56b93ac8..af55da26b5b33045d45dc9b48ee16ed5
        clearDismissTimeout();
        if (dismissAfterMs != null) {
 diff --git a/src/reset.css b/src/reset.css
-index 205c9c4b2aad4fcd724b25c01646204655023566..00568b1dd5c943e50e7285c7153d86a0d67ac915 100644
 --- a/src/reset.css
 +++ b/src/reset.css
 @@ -110,7 +110,7 @@
@@ -693,10 +679,9 @@ index 205c9c4b2aad4fcd724b25c01646204655023566..00568b1dd5c943e50e7285c7153d86a0
      color: var(--color-text-secondary, light-dark(#445564, #B0B5BB));
    }
 diff --git a/src/theme/generateThemeRules.ts b/src/theme/generateThemeRules.ts
-index 081afb688ed72ffd8db91360ee17991d0f7451b6..7d2c5513cf87fa0b416dd7633677acc457f5d93b 100644
 --- a/src/theme/generateThemeRules.ts
 +++ b/src/theme/generateThemeRules.ts
-@@ -1742,7 +1742,7 @@ function generateProseRules(
+@@ -1804,7 +1804,7 @@
    val: (key: string) => string,
    parts: string[],
  ): void {
@@ -705,7 +690,7 @@ index 081afb688ed72ffd8db91360ee17991d0f7451b6..7d2c5513cf87fa0b416dd7633677acc4
      font-family: var(--font-family-heading);
      color: var(--color-text-primary);
    }`);
-@@ -1770,7 +1770,7 @@ function generateProseRules(
+@@ -1832,7 +1832,7 @@
      color: var(--color-text-secondary);
    }`);
  
