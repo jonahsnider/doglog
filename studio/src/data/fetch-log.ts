@@ -1,4 +1,4 @@
-// Fetches a log from a URL in the log worker, so the download doesn't wait on the main thread
+// Shared HTTP and file validation for worker and extension downloads.
 import { hootNotice, isHootFile } from '@/data/hoot';
 import {
 	authErrorMessage,
@@ -58,16 +58,16 @@ export type FetchedLog = {
 	fileName: string;
 	totalBytes: number | undefined;
 	/** The first bytes read, enough to identify the format unless the download already ended */
-	initial: Uint8Array;
+	initial: Uint8Array<ArrayBuffer>;
 	/** The rest of the download, unless it already ended */
-	reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+	reader: ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>> | undefined;
 };
 
 /** Read chunks until the format can be identified or the stream ends */
 async function readLogHeader(
-	reader: ReadableStreamDefaultReader<Uint8Array>,
-): Promise<{ initial: Uint8Array; done: boolean }> {
-	let initial: Uint8Array = new Uint8Array(0);
+	reader: ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>>,
+): Promise<{ initial: Uint8Array<ArrayBuffer>; done: boolean }> {
+	let initial: Uint8Array<ArrayBuffer> = new Uint8Array(0);
 	while (initial.length <= hootHeaderSize && !hasWpilogMagic(initial)) {
 		// oxlint-disable-next-line no-await-in-loop -- Each read depends on the header so far.
 		const step = await reader.read();
@@ -112,16 +112,26 @@ function rejectResponse(response: Response): [OpenLogUrlError['kind'], string] |
 	return undefined;
 }
 
-/** Fetch a log, checking its HTTP and file headers */
+type ParserDownload = Pick<FetchedLog, 'fileName' | 'totalBytes'> & { stream: ReadableStream<Uint8Array<ArrayBuffer>> };
+type DownloadResult<T> = { ok: true; log: T } | { ok: false; error: OpenLogUrlError };
+type DownloadOptions = { hasParser: (name: string) => boolean; signal: AbortSignal };
+
+/** Fetch a log, checking its HTTP and file headers unless parser selection needs the original stream. */
+export function fetchLog(url: string): Promise<DownloadResult<FetchedLog>>;
+export function fetchLog(
+	url: string,
+	options: DownloadOptions | undefined,
+): Promise<DownloadResult<FetchedLog | ParserDownload>>;
 export async function fetchLog(
 	url: string,
-): Promise<{ ok: true; log: FetchedLog } | { ok: false; error: OpenLogUrlError }> {
+	options?: DownloadOptions,
+): Promise<DownloadResult<FetchedLog | ParserDownload>> {
 	const fail = (kind: OpenLogUrlError['kind'], message: string) =>
 		({ ok: false, error: { kind, message, url } }) as const;
 
 	let response: Response;
 	try {
-		response = await fetch(url);
+		response = await fetch(url, { signal: options?.signal });
 	} catch (caught) {
 		// Browsers throw TypeError for both CORS blocks and unreachable hosts
 		return caught instanceof TypeError
@@ -136,8 +146,19 @@ export async function fetchLog(
 		return fail(...(rejected ?? ['invalid-log', "It's empty."]));
 	}
 
+	const disposition = response.headers.get('Content-Disposition');
+	const finalUrl = response.url || url;
+	// When the server compressed the HTTP response with gzip/br, Content-Length is compressed bytes while `body` yields
+	// decoded bytes, so omit Content-Length unless no Content-Encoding is set
+	const encoding = response.headers.get('Content-Encoding');
+	const totalBytes =
+		encoding !== null && encoding !== '' ? undefined : parseContentLength(response.headers.get('Content-Length'));
+	const name = guessLogFileName(finalUrl, disposition);
+	if (options?.hasParser(name) === true) {
+		return { ok: true, log: { fileName: name, totalBytes, stream: body } };
+	}
 	const reader = body.getReader();
-	let initial: Uint8Array;
+	let initial: Uint8Array<ArrayBuffer>;
 	let done: boolean;
 	try {
 		({ initial, done } = await readLogHeader(reader));
@@ -145,11 +166,7 @@ export async function fetchLog(
 		return fail('network', `Download failed: ${caught instanceof Error ? caught.message : String(caught)}`);
 	}
 	const revlog = hasRevlogHeader(initial);
-	const fileName = guessLogFileName(
-		response.url || url,
-		response.headers.get('Content-Disposition'),
-		revlog ? 'revlog' : 'wpilog',
-	);
+	const fileName = guessLogFileName(finalUrl, disposition, revlog ? 'revlog' : 'wpilog');
 	const unknownFormat = !revlog && !hasWpilogMagic(initial);
 	if (isHootFile(fileName) || (unknownFormat && hasHootHeader(initial))) {
 		void reader.cancel();
@@ -160,17 +177,5 @@ export async function fetchLog(
 		return fail('invalid-log', initial.byteLength === 0 ? "It's empty." : "It isn't a WPILOG or REV log.");
 	}
 
-	// When the server compressed the HTTP response with gzip/br, Content-Length is compressed bytes while `body` yields
-	// decoded bytes, so omit Content-Length unless no Content-Encoding is set
-	const encoding = response.headers.get('Content-Encoding');
-	return {
-		ok: true,
-		log: {
-			fileName,
-			totalBytes:
-				encoding !== null && encoding !== '' ? undefined : parseContentLength(response.headers.get('Content-Length')),
-			initial,
-			reader: done ? undefined : reader,
-		},
-	};
+	return { ok: true, log: { fileName, totalBytes, initial, reader: done ? undefined : reader } };
 }

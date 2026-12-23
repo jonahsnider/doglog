@@ -168,7 +168,7 @@ Every member SHALL be able to upload, rename, move, and delete anything in the t
 
 ### Requirement: Runs
 
-A run SHALL be one robot log, with its parts if WPILib split it into several files, every HOOT or REV log whose recording overlaps it, and every video linked to it. A log that covers many enables, such as a practice session, MUST stay one run. A video that isn't linked to a log yet MUST be a run of its own. Runs MUST NOT contain other runs.
+A run SHALL be one robot log, with its parts if WPILib split it into several files, every supplementary log (including custom formats) whose recording overlaps it, and every video linked to it. A log that covers many enables, such as a practice session, MUST stay one run. A video that isn't linked to a log yet MUST be a run of its own. Runs MUST NOT contain other runs.
 
 #### Scenario: Qualification match
 
@@ -442,7 +442,7 @@ The runs table SHALL have a search field matching event, match, date, and file n
 
 ### Requirement: Open a run
 
-Opening a run SHALL add its robot logs to the window as sources, like opening them one by one (see the data-sources spec), and MUST NOT open or download its HOOT or REV logs, which are rarely needed. A run without a robot log in storage or on this computer MUST open its HOOT and REV logs instead. Logs on this computer MUST open from the sync folder, and logs opened from storage MUST NOT be added to recent logs.
+Opening a run SHALL add its robot logs to the window as sources, like opening them one by one (see the data-sources spec), and MUST NOT open or download its supplementary logs. A run without a robot log in storage or on this computer MUST open its supplementary logs instead. Logs on this computer MUST open from the sync folder, and logs opened from storage MUST NOT be added to recent logs.
 
 #### Scenario: Open a run with HOOT logs
 
@@ -595,3 +595,19 @@ Admins SHALL be able to download, from the Cloud page, one JSON file with everyt
 - **GIVEN** a team is leaving Cloud
 - **WHEN** an admin exports the team's runs
 - **THEN** the downloaded file has the sync of every video in storage, by its path
+
+### Requirement: Discover team log formats
+
+Studio SHALL discover custom recordings by team extension suffixes alone. Listings MUST NOT execute parsers or read file contents. Local and development versions MUST NOT affect shared discovery. Custom files SHALL be supplementary and use existing filename grouping rules. Unknown names SHALL form standalone runs by basename within their folder. After opening a recording, Studio MAY enrich shared details with validated start time, duration, team, event, match and enabled periods.
+
+#### Scenario: Open a custom recording alone
+
+- **WHEN** a user opens a custom recording directly or opens a run containing only that file
+- **THEN** Studio opens it without requiring a robot log
+
+#### Scenario: A client lacks a parser
+
+- **WHEN** a client lacks parser support or a team removes its extension
+- **THEN** existing recordings and metadata remain visible with an explanation if opening is unavailable
+- **AND** reconciliation checks known paths against the full listing before declaring files missing
+- **AND** removing the team extension stops discovery of new files unique to its suffixes

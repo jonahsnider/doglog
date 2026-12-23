@@ -1,5 +1,5 @@
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
-import { indexRevlog, type RevlogColumn } from 'revlog-parser';
+import { registerRevlogColumns, type RevColumn } from '@/data/revlog-columns';
 import type { OnRecord, ParsedLog } from '@/data/parse-log';
 import {
 	createSamples,
@@ -38,24 +38,24 @@ export function packNumbers(timestamps: Float64Array<ArrayBuffer>, numbers: Floa
 	return new NumberSamples(timestamps, values, length, changes);
 }
 
-function readColumn(column: RevlogColumn): Samples {
+function readColumn(column: RevColumn): Samples {
 	const { timestamps } = column;
 	const data = column.read();
-	if ('numbers' in data) {
-		return packNumbers(timestamps, data.numbers);
+	if (data instanceof Float64Array) {
+		return packNumbers(timestamps, data);
 	}
 	const samples = createSamples(getEntryKind(column.type));
 	for (let i = 0; i < timestamps.length; i++) {
-		samples.push(timestamps[i]!, data.values[i]!);
+		samples.push(timestamps[i]!, data[i]!);
 	}
 	return samples;
 }
 
 /** A signal can be present in both short and long frames. Merge in file order so ties and type changes match the log. */
-function mergeColumns(columns: RevlogColumn[]) {
+function mergeColumns(columns: RevColumn[]) {
 	const sources = columns.map((column) => ({ column, values: column.read(), index: 0 }));
 	let type = '';
-	let unit: string | undefined;
+	let metadata: RevColumn['metadata'];
 	let samples = createSamples('number');
 	for (;;) {
 		let next: (typeof sources)[number] | undefined;
@@ -68,65 +68,70 @@ function mergeColumns(columns: RevlogColumn[]) {
 			}
 		}
 		if (!next) {
-			return { type, unit, samples };
+			return { type, metadata, samples };
 		}
 		const { column, values } = next;
 		if (type !== column.type) {
 			type = column.type;
-			unit = column.unit;
+			metadata = column.metadata;
 			samples = createSamples(getEntryKind(type));
 		}
 		const i = next.index++;
-		const value = 'numbers' in values ? values.numbers[i] : values.values[i];
+		const value = values[i];
 		samples.push(column.timestamps[i]!, value!);
 	}
 }
 
 /** Index frames once so dashboard entries can be sent before decoding unrelated fields. */
 export class VendorLogReader {
+	// Pending columns share clocks. Finish them together so background reads can transfer each clock once.
+	readonly canTransferEarly = false;
+	readonly canReprioritize = false;
 	readonly entries: ParsedLog['entries'] = new Map();
 	readonly structSchemas: ParsedLog['structSchemas'] = new Map();
-	private readonly pending = new Map<string, RevlogColumn[]>();
+	private readonly pending = new Map<string, RevColumn[]>();
 	private readonly unordered = new Set<Float64Array>();
 	private readonly unreadBytes: number;
 	private start = Infinity;
 	private end = -Infinity;
 
 	constructor(bytes: Uint8Array, onProgress: (progress: number) => void, onRecord?: OnRecord) {
-		const index = indexRevlog(bytes, (end) => onProgress(end / bytes.length));
-		this.unreadBytes = bytes.length - index.bytesRead;
 		const seen = new Set<Float64Array>();
-		for (const column of index.columns) {
-			const name = normalizeEntryName(column.name);
-			if (isSchemaEntry(name) || isStudioEntry(name)) {
-				continue;
-			}
-			const group = this.pending.get(name);
-			if (group) {
-				group.push(column);
-			} else {
-				this.pending.set(name, [column]);
-			}
-			const { timestamps, ends } = column;
-			if (seen.has(timestamps)) {
-				continue;
-			}
-			seen.add(timestamps);
-			const firmware = name.endsWith('/FIRMWARE');
-			for (let i = 0; i < timestamps.length; i++) {
-				const time = timestamps[i]!;
-				// Untimed firmware tables use zero. Including them would extend playback back to boot.
-				if (firmware && time === 0) {
-					continue;
+		const bytesRead = registerRevlogColumns(bytes, {
+			setProgress: onProgress,
+			registerColumn: (column) => {
+				const name = normalizeEntryName(column.name);
+				if (isSchemaEntry(name) || isStudioEntry(name)) {
+					return;
 				}
-				this.start = Math.min(this.start, time);
-				this.end = Math.max(this.end, time);
-				if (i > 0 && time < timestamps[i - 1]!) {
-					this.unordered.add(timestamps);
+				const group = this.pending.get(name);
+				if (group) {
+					group.push(column);
+				} else {
+					this.pending.set(name, [column]);
 				}
-				onRecord?.(ends[i]!, time);
-			}
-		}
+				const { timestamps, ends } = column;
+				if (seen.has(timestamps)) {
+					return;
+				}
+				seen.add(timestamps);
+				const firmware = name.endsWith('/FIRMWARE');
+				for (let i = 0; i < timestamps.length; i++) {
+					const time = timestamps[i]!;
+					// Untimed firmware tables use zero. Including them would extend playback back to boot.
+					if (firmware && time === 0) {
+						continue;
+					}
+					this.start = Math.min(this.start, time);
+					this.end = Math.max(this.end, time);
+					if (i > 0 && time < timestamps[i - 1]!) {
+						this.unordered.add(timestamps);
+					}
+					onRecord?.(ends[i]!, time);
+				}
+			},
+		});
+		this.unreadBytes = bytes.length - bytesRead;
 		if (this.start === Infinity) {
 			throw new Error('No supported signals could be read from this REV log.');
 		}
@@ -143,12 +148,11 @@ export class VendorLogReader {
 				continue;
 			}
 			const first = columns[0]!;
-			const { type, unit, samples } =
+			const { type, metadata, samples } =
 				columns.length === 1 && !this.unordered.has(first.timestamps)
-					? { type: first.type, unit: first.unit, samples: readColumn(first) }
+					? { type: first.type, metadata: first.metadata, samples: readColumn(first) }
 					: mergeColumns(columns);
-			const metadata = unit === undefined || unit === '' ? '' : JSON.stringify({ unit });
-			this.entries.set(name, { type, metadata, samples });
+			this.entries.set(name, { type, metadata: metadata ? JSON.stringify(metadata) : '', samples });
 			this.pending.delete(name);
 			names.push(name);
 		}

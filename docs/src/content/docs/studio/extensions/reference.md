@@ -1,15 +1,15 @@
 ---
-title: Widget extension reference
-description: The DogLog Studio extension manifest, package format, React hooks, playback controls, and reactive data API.
+title: Extension reference
+description: The DogLog Studio extension manifest, package format, log parsers, React hooks, playback controls, and reactive data API.
 sidebar:
   label: Manifest and SDK
 ---
 
-An extension supplies one or more widgets to DogLog Studio on the web and desktop. Each widget runs in its own iframe with `sandbox="allow-scripts"`. The iframe has an opaque origin. It can make network requests. The SDK can read entries across open sources, including entries outside the widget's bindings. It has no API for writing to the robot.
+Extensions can supply log parsers and dashboard widgets on the web and desktop. Each widget runs in its own iframe with `sandbox="allow-scripts"`. The iframe has an opaque origin. It can make network requests. The SDK can read entries across open sources, including entries outside the widget's bindings. It has no API for writing to the robot.
 
 ## Package format
 
-A `.doglogx` file is a ZIP archive with a static `manifest.json` at its root. It contains each widget's HTML, scripts, styles, and other assets, including React and the SDK. Paths use forward slashes and are relative to the manifest. Absolute paths, duplicate archive paths, and parent directory segments are invalid. The limits are 4,096 archive entries and 128 MiB of uncompressed data.
+A `.doglogx` file is a ZIP archive with a static `manifest.json` at its root. It contains all parser bundles and each widget's HTML, scripts, styles, and other assets, including React and the SDK. Paths use forward slashes and are relative to the manifest. Absolute paths, duplicate archive paths, and parent directory segments are invalid. The limits are 4,096 archive entries and 128 MiB of uncompressed data.
 
 On the web, the package loader resolves module imports, stylesheets, images and relative `fetch()` requests in memory. Bundle worker code and avoid relying on `srcset`, complex CSS imports or dynamically constructed asset URLs. Test the packaged widget offline in each target browser.
 
@@ -17,7 +17,7 @@ Studio uses one copy of each extension ID. An active development server takes pr
 
 ## Manifest
 
-[JSON Schema](/schemas/extension.json) · [Complete example](https://github.com/jonahsnider/doglog/blob/main/packages/widget-sdk/examples/drive/public/manifest.json)
+[JSON Schema](/schemas/extension.json) · [Complete example](https://github.com/jonahsnider/doglog/blob/main/packages/extension-sdk/examples/drive/public/manifest.json)
 
 ```json
 {
@@ -49,9 +49,34 @@ Studio uses one copy of each extension ID. An active development server takes pr
 | `name`          | Display name.                                                                                                                                              |
 | `version`       | Extension version in semantic version format.                                                                                                              |
 | `studioVersion` | Exact Studio release targeted by this build. Released builds accept targets from `2026.7.0` through the installed version. Preview builds skip this check. |
-| `widgets`       | Nonempty array of widgets with unique IDs.                                                                                                                 |
+| `logParsers`    | Array of log parsers.                                                                                                                                      |
+| `widgets`       | Array of dashboard widgets.                                                                                                                                |
 
-Extension, widget, binding, and option IDs start with an ASCII letter or digit. They can also contain underscores, periods, and hyphens. Names inherited from `Object.prototype` are reserved. Unknown manifest fields are invalid.
+A manifest must declare at least one widget or log parser. Widget and parser IDs must be unique within the extension.
+
+Each item in `logParsers` requires an `id`, a display `name`, an `extensions` array with at least one dotted suffix such as `.csv`, and an `entrypoint` path to a self-contained `.js` or `.mjs` file. See the [CSV example](https://github.com/jonahsnider/doglog/tree/main/packages/extension-sdk/examples/csv).
+
+Extension, widget, parser, binding, and option IDs start with an ASCII letter or digit. They can also contain underscores, periods, and hyphens. Names inherited from `Object.prototype` are reserved. Unknown manifest fields are invalid.
+
+### Log parsers
+
+Export a default `LogParser` from the entrypoint. Import its type or the optional `defineParser` helper from `@team581/doglog-studio-extension/parser`. Bundle all dependencies, including any WebAssembly bytes. Each candidate runs in a fresh worker without network access, persistent storage, or access to other files. Studio skips execution when it cannot verify isolation.
+
+Studio matches suffixes case-insensitively. With no detector, a matching suffix is enough. To distinguish several formats that use the same suffix, implement one of the following.
+
+- `detect(file)` returns a boolean or a promise of one. Studio waits for the complete file.
+- `detectPrefix: { bytes, test }` passes up to 1 MiB to `test(prefix)` as a `Uint8Array`. A short recording can yield fewer bytes than requested.
+
+When several parsers accept the file, Studio asks the user to choose. The same parser instance handles detection and parsing. Implement `parse(file, log)` for complete files. Optionally implement `parseStream(stream, log)` for downloads that can start before the file is complete. The stream includes the detection prefix.
+
+Use `log.createEntry(name, type, metadata)` to declare an entry. For example, `log.createEntry("/Drive/Speed", "double", { unit: "m/s" })` returns a handle with two methods.
+
+- `append(timestamp, value)` takes the original source timestamp in seconds.
+- `appendBatch({ timestamps, timestampUnit, values })` takes a `Float64Array` of timestamps. Units are `s` (default), `ms`, `us`, or `ns`. Leave submitted buffers unchanged.
+
+For indexed formats, call `log.registerColumn({ name, type, timestamps, read })` for each column. Columns can share a clock. Studio calls `read()` for dashboard entries first. Return the values directly or in a promise. String columns also accept `{ codes, dictionary }`. Optional `ends` arrays give the byte offset after each record for embedded recordings.
+
+Use `log.setRecordingDetails()` to supply missing run details, `log.setProgress()` for a fraction from 0 to 1, and `log.warn()` to report incomplete data. Throw an error if the recording cannot be read. Studio keeps dashboard entries already decoded when a background read fails.
 
 ### Widgets
 
@@ -79,7 +104,7 @@ Each key in `options` identifies a control in Studio's widget settings. The ID `
 
 ## React API
 
-Import hooks and types from `@team581/doglog-studio-widget`. The SDK connects to Studio when the widget loads. Data can be unavailable on the first render.
+Import hooks and types from `@team581/doglog-studio-extension/widget`. The SDK connects to Studio when the widget loads. Data can be unavailable on the first render.
 
 ### Sources and entries
 
@@ -156,7 +181,7 @@ The `studio` export exposes atoms for renderers outside React's render loop. `st
 `studio.value(entry)` and `studio.samples(entry, range?)` accept an entry, name, or atom that selects one. Their `dispose()` methods release the data subscription. The same timeline commands are available on `studio`.
 
 ```js
-import { studio } from '@team581/doglog-studio-widget';
+import { studio } from '@team581/doglog-studio-extension/widget';
 
 const speed = studio.value(studio.binding('velocity'));
 const subscription = speed.subscribe(draw);

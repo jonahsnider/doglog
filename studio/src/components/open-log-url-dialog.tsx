@@ -1,5 +1,4 @@
 import { Button } from '@astryxdesign/core/Button';
-import { Code } from '@astryxdesign/core/Code';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
 import { HStack, Layout, LayoutContent, LayoutFooter, VStack } from '@astryxdesign/core/Layout';
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -73,12 +72,7 @@ export function OpenLogUrlDialog() {
 					header={
 						<DialogHeader
 							title="Open log from URL"
-							subtitle={
-								<>
-									Link to a <Code size="inherit">.wpilog</Code>, <Code size="inherit">.wpilogxz</Code>, or{' '}
-									<Code size="inherit">.revlog</Code> file.
-								</>
-							}
+							subtitle="Enter a direct link to a log file."
 							onOpenChange={setOpen}
 						/>
 					}

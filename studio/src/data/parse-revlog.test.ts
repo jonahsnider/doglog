@@ -1,12 +1,11 @@
+import { sparkStatus as status, revlogHeader as header } from '@/data/synthetic-revlog';
 import { expect, test } from 'vite-plus/test';
 import { addEmbeddedLogs } from '@/data/embedded-logs';
 import { hasRevlogHeader } from '@/data/fetch-log';
 import { readLogMatch } from '@/sync/log-names';
 import { VendorLogReader } from '@/data/vendor-log-reader';
 
-const status = [3, 0xb8, 5, 2, 0x10, 0x27, 0xc8, 0, 0x96, 0x11, 0x2c, 1];
 const v1 = Uint8Array.of(0, 2, 16, 0xe8, 3, 0, 0, ...status);
-const header = [0, 3, 8, ...new TextEncoder().encode('REVLOG'), 2, 0];
 const timestamp = [0x40, 0x42, 15, 0, 0, 0, 0, 0];
 const parse = (bytes: Uint8Array) => new VendorLogReader(bytes, () => {}).finish();
 

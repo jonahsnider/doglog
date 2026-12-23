@@ -22,7 +22,7 @@ jobs:
       docs: ${{ steps.paths.outputs.docs }}
       rust: ${{ steps.paths.outputs.rust }}
       formula: ${{ steps.paths.outputs.formula }}
-      widget_sdk: ${{ steps.paths.outputs.widget_sdk }}
+      extension_sdk: ${{ steps.paths.outputs.extension_sdk }}
       embed: ${{ steps.paths.outputs.embed }}
       dashboards: ${{ steps.paths.outputs.dashboards }}
       benchmarks: ${{ steps.paths.outputs.benchmarks }}
@@ -110,9 +110,9 @@ jobs:
             if: needs.changes.outputs.embed == 'true'
             working-directory: packages/doglog-studio-embed
             run: pnpm build
-          - name: Widget SDK checks, tests and build
-            if: needs.changes.outputs.widget_sdk == 'true'
-            working-directory: packages/widget-sdk
+          - name: Extension SDK checks, tests and build
+            if: needs.changes.outputs.extension_sdk == 'true'
+            working-directory: packages/extension-sdk
             run: pnpm check && pnpm test && pnpm build
           - name: dashboards lint, formatting and types
             if: needs.changes.outputs.dashboards == 'true'

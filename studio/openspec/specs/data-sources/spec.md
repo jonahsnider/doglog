@@ -347,7 +347,7 @@ A log's menu SHALL have a field for how far it's shifted from where it would be 
 
 ### Requirement: Open a log file
 
-Users SHALL be able to open WPILOG files with a file picker or by dropping them anywhere on the app window. Picking or dropping several MUST add each, in the order given. Studio MUST also open XZ-compressed WPILOG files (`.wpilogxz`), and MUST show what it could decompress from one that was cut off, ex. by the robot losing power. Studio MUST open local HOOT files in format C19 or C21 and REV status logs (`.revlog`) in versions 1 and 2 using the same picker and drop paths.
+Users SHALL open WPILOG files with the picker or by dropping them anywhere in the window. Picking or dropping several MUST add each, in the order given. Studio MUST also open XZ-compressed WPILOG files (`.wpilogxz`), and MUST show what it could decompress from one that was cut off, ex. by the robot losing power. Studio MUST open custom formats through matching extensions (see the log-parsers spec) and REV status logs (`.revlog`) in versions 1 and 2 using the same picker and drop paths.
 
 #### Scenario: Open with the file picker
 
@@ -369,24 +369,10 @@ Users SHALL be able to open WPILOG files with a file picker or by dropping them 
 - **WHEN** the user opens a `.wpilogxz` file
 - **THEN** that log opens the same as the `.wpilog` file it was compressed from
 
-#### Scenario: Open a local HOOT log in the browser
+#### Scenario: Open a HOOT file without a parser
 
-- **WHEN** the user picks or drops a `.hoot` file in format C19 or C21
-- **THEN** Studio decodes it locally without an upload, native converter, or desktop app
-- **AND** supported entries can be viewed and graphed on the log's timeline
-- **AND** Studio skips signals it doesn't know how to decode
-
-#### Scenario: Repeated HOOT signals
-
-- **GIVEN** several fields in a CAN frame, including a number and a device mode that stay the same for many frames
-- **WHEN** the user opens the log with the number bound to a graph
-- **THEN** Studio makes the bound signal available before decoding unrelated CAN fields
-- **AND** every sample keeps its logged time and value, including repeats, for tables, formulas, and analysis
-
-#### Scenario: Unsupported HOOT version
-
-- **WHEN** the user opens a `.hoot` file in a format Studio doesn't support
-- **THEN** Studio reports that only C19 and C21 are supported
+- **WHEN** the user opens a .hoot file and no extension accepts it
+- **THEN** Studio explains how to convert the recording
 
 #### Scenario: Drag and drop
 
@@ -435,6 +421,8 @@ A log SHALL show in the source list, loading, as soon as it's opened, before it'
 - **THEN** the HOOT log's row goes away, and a toast says it couldn't be opened and why
 
 ### Requirement: HOOT CAN buses
+
+HOOT signal scenarios require an installed parser that provides the corresponding signals.
 
 Studio SHALL put the CAN bus in the entry names of a HOOT log's devices, after `/Phoenix6`, so the devices of several HOOT logs opened together don't share entries. C19 logs, which have one file per CAN bus, MUST use the bus their file is from, with the roboRIO's bus named `rio` and a CANivore named as robot code names it. Other logs MUST use the bus names they have, ex. a Systemcore's onboard buses.
 
@@ -492,7 +480,7 @@ Studio SHALL rename open HOOT logs' devices again, without reopening them, when 
 
 ### Requirement: Open a log from a URL
 
-Users SHALL be able to open a `.wpilog`, `.wpilogxz`, `.hoot`, or `.revlog` file from an `http://` or `https://` URL, including via an in-app "Open from URL..." dialog in the source list's header menu and macOS File menu. Other schemes like `file://` MUST be rejected, including after redirects. Scheme-less URLs SHALL default to `https://` when they do not start with `/` and their host is `localhost` or contains a dot. URL logs MUST stay in memory only and MUST NOT be added to recent logs.
+Users SHALL be able to open a built-in or extension-supported recording from an `http://` or `https://` URL, including via an in-app "Open from URL..." dialog in the source list's header menu and macOS File menu. Other schemes like `file://` MUST be rejected, including after redirects. Scheme-less URLs SHALL default to `https://` when they do not start with `/` and their host is `localhost` or contains a dot. URL logs MUST stay in memory only and MUST NOT be added to recent logs.
 
 #### Scenario: Open a valid log URL from the dialog
 
@@ -500,9 +488,9 @@ Users SHALL be able to open a `.wpilog`, `.wpilogxz`, `.hoot`, or `.revlog` file
 - **THEN** Studio displays `qual12.wpilog` and begins rendering its data after the download completes
 - **AND** `qual12.wpilog` is not added to recent logs
 
-#### Scenario: Download a HOOT file without an extension
+#### Scenario: Download a custom recording
 
-- **WHEN** a URL returns a supported C19 or C21 HOOT log without a file extension
+- **WHEN** a URL returns a .hoot file accepted by an installed parser
 - **THEN** Studio reads its signals like a local HOOT log
 
 #### Scenario: Scheme-less URL
@@ -517,7 +505,7 @@ Users SHALL be able to open a `.wpilog`, `.wpilogxz`, `.hoot`, or `.revlog` file
 
 ### Requirement: Streaming URL log download and progress
 
-Studio SHALL check HTTP status, `Content-Type`, and the WPILOG, XZ, HOOT, or REVLOG header before adding the log to the source list. Studio MUST stream downloads and decompress XZ incrementally. Studio SHALL index raw WPILOGs as they arrive and publish visible dashboard and timeline entries first. The timeline SHALL show determinate progress when `Content-Length` is known, indeterminate progress otherwise, and a Cancel button that aborts the download and removes the log.
+Studio SHALL check HTTP status, `Content-Type`, and the built-in header or extension parser match before adding the log to the source list. Studio MUST stream downloads and decompress XZ incrementally. Studio SHALL index raw WPILOGs as they arrive and publish visible dashboard and timeline entries first. The timeline SHALL show determinate progress when `Content-Length` is known, indeterminate progress otherwise, and a Cancel button that aborts the download and removes the log.
 
 #### Scenario: Busy interface during a download
 
@@ -922,7 +910,7 @@ Studio SHALL decode numeric, boolean, string, array, WPILib struct, and protobuf
 
 ### Requirement: Embedded logs
 
-Studio SHALL read logs embedded in a log's entries, which let one WPILOG file hold a robot's other logs, ex. vendor or coprocessor logs. An embedded log is a raw entry with a `log:<format>` type, ex. `log:hoot`, whose records joined in time order are the bytes of the embedded log's file. Studio MUST list the entries of embedded WPILOG, WPILOGXZ, HOOT, and REVLOG files under the entry they're embedded in, and MUST list embedded logs of other formats marked as unreadable.
+Studio SHALL read logs embedded in a log's entries, which let one WPILOG file hold a robot's other logs, ex. vendor or coprocessor logs. An embedded log is a raw entry with a `log:<format>` type, ex. `log:hoot`, whose records joined in time order are the bytes of the embedded log's file. Studio MUST list the entries of embedded WPILOG, WPILOGXZ, REVLOG and extension-supported files under the entry they're embedded in, and MUST list embedded logs of other formats marked as unreadable.
 
 #### Scenario: Embedded WPILOG file
 

@@ -1,5 +1,5 @@
 ---
-title: Test and share a widget extension
+title: Test and share a Studio extension
 description: Connect a development server, build a .doglogx file, and publish an extension to your team.
 sidebar:
   label: Test and share
@@ -7,20 +7,22 @@ sidebar:
 
 Team storage holds the compiled archive. Team encryption protects the extension metadata. Anyone who can read the archive in storage can read its contents.
 
-Only connect servers and install packages you trust. An extension can read open logs and live data and send them over the network, even if you haven't bound those entries to a widget.
+Only connect servers and install packages you trust. A widget can read open logs and live data and send them over the network. A log parser runs offline and receives only the recording it reads. A package can include both.
 
 ## Test a development build
 
-1. Serve your manifest and widget files over HTTPS or HTTP on localhost. Allow cross-origin requests from Studio for the manifest and from the sandbox's opaque origin (`Origin: null`) for widget assets. Keep the server local and serve only files you're willing to expose.
+1. Serve your manifest, parser bundles, and widget files over HTTPS or HTTP on localhost. Allow cross-origin requests from Studio for the manifest and parser bundles, and from the sandbox's opaque origin (`Origin: null`) for widget assets. Keep the server local and serve only files you're willing to expose.
 2. Open **Settings → Manage extensions** on the web or desktop. Under **Development**, paste the full manifest URL, such as `http://localhost:5174/manifest.json`, and choose **Connect**. Grant local network access if prompted.
-3. Add your widget to a dashboard. Check it with no log, then open a log and drag a compatible entry onto it. Move the cursor before the first sample and back. Resize the pane and switch Studio's theme.
-4. After editing the manifest, open the development copy's menu and choose **Reconnect**. If you changed the extension ID, remove the old connection and connect again.
+3. For a parser, open a matching file and check its entries and timestamps. Edit the parser bundle and save it. Studio rereads open local files when the bundle changes. Open a file with the same suffix and a different header to check your detector.
+4. For a widget, add it to a dashboard. Check it with no log, then open a log and drag a compatible entry onto it. Move the cursor before the first sample and back. Resize the pane and switch Studio's theme.
+5. After editing the manifest, open the development copy's menu and choose **Reconnect**. If you changed the extension ID, remove the old connection and connect again.
 
 ## Build a .doglogx file
 
-1. Give your extension a unique ID and update its version in `manifest.json`. Keep the extension and widget IDs stable across releases so saved dashboards can find them.
-2. Bundle React, the SDK, and your assets. With Vite, set `base: './'`, place the manifest in `public/`, and include each widget's HTML file as a build input. See the [multi-page example](https://github.com/jonahsnider/doglog/blob/main/packages/widget-sdk/examples/drive/vite.config.js).
-3. Zip the **contents** of the build directory. Check that `manifest.json` sits at the root of the ZIP alongside your entry files. For the [elevator widget](/studio/extensions), run these commands from the project root with the `zip` utility installed. Use a new archive name for each release so old files can't carry over.
+1. Give your extension a unique ID and update its version in `manifest.json`. Keep extension, parser, and widget IDs stable across releases.
+2. Bundle each parser into one JavaScript module with its dependencies. The [CSV tutorial](/studio/extensions/log-parsers) uses plain JavaScript and needs no build step.
+3. For widgets, bundle React, the SDK, and your assets. With Vite, set `base: './'`, place the manifest in `public/`, and include each widget's HTML file as a build input. See the [multi-page example](https://github.com/jonahsnider/doglog/blob/main/packages/extension-sdk/examples/drive/vite.config.js).
+4. Zip the **contents** of the build directory. Check that `manifest.json` sits at the root of the ZIP alongside your entry files. For the [elevator widget](/studio/extensions), run these commands from the project root with the `zip` utility installed. Use a new archive name for each release so old files can't carry over.
 
 ```sh
 npx vite build
@@ -35,7 +37,7 @@ You can also install a package from Settings.
 
 1. In **Settings → Manage extensions**, remove any development connection for the same ID. Otherwise, Studio keeps showing the development build.
 2. Select **Choose file**, open the `.doglogx` file, and check its ID and version. Select **Install** or **Replace**.
-3. Stop your development server and reopen the dashboard. Check that every widget still loads.
+3. Stop your development server. Reopen a sample recording for each parser and check that your widgets still load.
 
 To send someone a copy, choose **Export** from the installed extension's menu and share the file.
 
@@ -48,4 +50,4 @@ To send someone a copy, choose **Export** from the installed extension's menu an
 
 ## Recover from a broken extension
 
-Open [Studio with extensions disabled](https://doglog.studio/?disableExtensions) or launch the desktop app with `--disable-extensions`. In **Settings → Manage extensions**, remove the broken copy or connection. Reopen Studio normally. If you also turned on **Disable extensions** in Settings, turn it off to resume loading widgets.
+Open [Studio with extensions disabled](https://doglog.studio/?disableExtensions) or launch the desktop app with `--disable-extensions`. In **Settings → Manage extensions**, remove the broken copy or connection. Reopen Studio normally. If you also turned on **Disable extensions** in Settings, turn it off to resume loading extensions.

@@ -24,7 +24,7 @@ const config: KnipConfig = {
 			// An optional peer of Vite+'s Oxfmt, which formats `.astro` files with it, see `astro` in `vite.config.ts`
 			ignoreDependencies: ['@astrojs/compiler-rs'],
 		},
-		'packages/widget-sdk': {
+		'packages/extension-sdk': {
 			// The standalone Vite example has its own dependencies outside the workspace.
 			ignore: ['examples/drive/**'],
 		},

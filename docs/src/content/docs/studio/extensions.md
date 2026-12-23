@@ -15,7 +15,7 @@ Run these commands in a terminal.
 mkdir elevator-widget
 cd elevator-widget
 npm init -y
-npm install react react-dom @team581/doglog-studio-widget@^1.0.0
+npm install react react-dom @team581/doglog-studio-extension@^1.0.0
 npm install -D vite
 mkdir public
 ```
@@ -62,7 +62,7 @@ Create `index.html` in the project root.
 Create `height.jsx` beside it. The key `height` matches the binding in the manifest. The sample log records inches, so divide the value at the time cursor by 12 to display feet.
 
 ```jsx
-import { useBinding, useValue } from '@team581/doglog-studio-widget';
+import { useBinding, useValue } from '@team581/doglog-studio-extension/widget';
 import { createRoot } from 'react-dom/client';
 
 function Height() {
@@ -94,4 +94,4 @@ export default {
 5. Drag the time cursor from **2:17** to **2:18**. The height rises to about **3.87 ft**.
 6. Change `toFixed(2)` to `toFixed(1)` in `height.jsx` and save. The same height now reads **3.9 ft**.
 
-Next, [package your widget](/studio/extensions/publishing) or explore the [drive widgets example](https://github.com/jonahsnider/doglog/tree/main/packages/widget-sdk/examples/drive) for a graph, swerve modules, and a 3D robot.
+Next, [package your widget](/studio/extensions/publishing) or explore the [drive widgets example](https://github.com/jonahsnider/doglog/tree/main/packages/extension-sdk/examples/drive) for a graph, swerve modules, and a 3D robot.

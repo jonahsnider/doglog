@@ -9,6 +9,8 @@ import { ConvexError } from 'convex/values';
 import { useEffect, useState } from 'react';
 import { uint8ArrayToBase64 } from 'uint8array-extras';
 import { toastManager } from '@/components/toast';
+import { teamParserExtensions } from '@/extensions/log-parsers';
+import { watchExtensions } from '@/extensions/manager';
 import { decodeConnection } from '@/storage/connection';
 import type { TeamCodec } from '@/cloud/team-secret';
 import { createStorage, permissionDenied } from '@/storage/client';
@@ -365,19 +367,23 @@ export function CloudRunsSync({ teamId, codec }: { teamId: string; codec: TeamCo
 	const files = listing.data?.error === undefined ? listing.data : undefined;
 	useEffect(() => {
 		if (!files || !cloud || waiting || !caughtUp) {
-			return;
+			return undefined;
 		}
 		// Only recent runs are on every device, so only their files are compared, see the log-storage spec's recent runs
 		const from = recentFrom();
 		const recent = (path: string | undefined) => path === undefined || path >= from;
 		const recentCloud = { ...cloud, files: cloud.files.filter((file) => recent(file.path)) };
-		queueChanges(
-			reconcile(
-				files.files.filter((file) => recent(file.path)),
-				recentCloud,
-				files.at,
-			),
-		);
+		const discover = () =>
+			queueChanges(
+				reconcile(
+					files.files.filter((file) => recent(file.path)),
+					recentCloud,
+					files.at,
+					teamParserExtensions(),
+				),
+			);
+		discover();
+		return watchExtensions(discover);
 	}, [caughtUp, cloud, files, waiting]);
 
 	// Write a new API key to the storage when Cloud needs one, see the cloud-api spec's replace the API key

@@ -57,12 +57,17 @@ export const change = v.union(
 		...video,
 	}),
 	v.object({ type: v.literal('update'), file: fileRef, ...video }),
-	v.object({ type: v.literal('details'), run: runRef, details }),
+	v.object({ type: v.literal('details'), run: runRef, details, fillMissing: v.optional(v.boolean()) }),
 	/** A file moved in storage, optionally to another run */
 	v.object({ type: v.literal('move'), from: v.string(), to: v.string(), run: v.optional(runRef) }),
 	v.object({ type: v.literal('assign'), file: fileRef, run: runRef }),
 	/** A complete listing that started at `listedAt` didn't have the file */
-	v.object({ type: v.literal('missing'), path: v.string(), listedAt: v.number() }),
+	v.object({
+		type: v.literal('missing'),
+		path: v.string(),
+		listedAt: v.number(),
+		fullListing: v.optional(v.boolean()),
+	}),
 	v.object({ type: v.literal('found'), path: v.string() }),
 	v.object({ type: v.literal('remove'), file: fileRef }),
 	v.object({ type: v.literal('removeRun'), run: v.id('runs') }),
@@ -216,8 +221,11 @@ async function resolveRun(
 	return runId;
 }
 
-async function setDetails(ctx: MutationCtx, runId: Id<'runs'>, value: Infer<typeof details>) {
-	const changes = Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined));
+async function setDetails(ctx: MutationCtx, runId: Id<'runs'>, value: Infer<typeof details>, fillMissing = false) {
+	const current = fillMissing ? await ctx.db.get('runs', runId) : null;
+	const changes = Object.fromEntries(
+		Object.entries(value).filter(([key, field]) => field !== undefined && (!current || !Object.hasOwn(current, key))),
+	);
 	if (Object.keys(changes).length > 0) {
 		await ctx.db.patch('runs', runId, { ...changes, ...stamp(ctx) });
 	}
@@ -293,7 +301,7 @@ export async function applyChanges(
 			case 'details': {
 				const runId = await resolveRun(ctx, teamId, item.run, created);
 				if (runId) {
-					await setDetails(ctx, runId, item.details);
+					await setDetails(ctx, runId, item.details, item.fillMissing);
 				}
 				break;
 			}
@@ -335,6 +343,15 @@ export async function applyChanges(
 				break;
 			}
 			case 'missing': {
+				// Older Studio builds filtered listings to these formats before checking known paths.
+				if (
+					by.source === 'studio' &&
+					!item.fullListing &&
+					!/\.(?:wpilog|wpilogxz|hoot|revlog)$/u.test(item.path) &&
+					!/\.(?:mp4|mov|m4v|webm|mkv)$/iu.test(item.path)
+				) {
+					break;
+				}
 				const file = await fileAt(ctx.db, teamId, item.path);
 				if (file && !file.missing && file.changedAt < item.listedAt - listingMargin) {
 					await ctx.db.patch('runFiles', file._id, { missing: true, ...stamp(ctx) });

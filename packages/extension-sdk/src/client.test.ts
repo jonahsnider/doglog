@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import { append, inRange } from './history.ts';
 import { receive, snapshot } from './client.ts';
-import { studio, createAtom } from './index.ts';
+import { studio, createAtom } from './widget.ts';
 import type { Entry, Frame } from './protocol.ts';
 
 test('live columns preserve older snapshots and pick the last duplicate at or before a time', () => {

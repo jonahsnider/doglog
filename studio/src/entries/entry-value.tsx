@@ -79,13 +79,21 @@ const unsupportedLabel = "Unsupported type, can't be shown in widgets";
  * An entry's value at the cursor, or a mark for entries of unsupported types. Embedded logs Studio reads have no mark,
  * their entries are listed under them.
  */
-export function EntryRowValue({ entry, field }: { entry: Entry; field: Entry | undefined }) {
+export function EntryRowValue({
+	entry,
+	field,
+	hasChildren,
+}: {
+	entry: Entry;
+	field: Entry | undefined;
+	hasChildren: boolean;
+}) {
 	const shown = field ?? entry;
 	if (shown.kind !== 'unsupported') {
 		return <EntryValue entry={entry} field={field} />;
 	}
 	const format = embeddedLogFormat(shown.type);
-	if (format !== undefined && readableEmbeddedLogFormats.has(format)) {
+	if (format !== undefined && (hasChildren || readableEmbeddedLogFormats.has(format))) {
 		return null;
 	}
 	const label =

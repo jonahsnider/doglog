@@ -43,7 +43,7 @@ export function groupFiles(cloud: CloudRuns, paths: readonly string[]): Map<stri
 				!moving.has(file.path) &&
 				parentOf(file.path) === folder,
 		);
-		const newLogs = inFolder.filter((path) => isLogFileName(nameOf(path)));
+		const newLogs = inFolder.filter((path) => !isVideoFile(nameOf(path)));
 		const keys = runFolders([...cloudLogs.map((file) => nameOf(file.path!)), ...newLogs.map((path) => nameOf(path))]);
 		const logRuns = new Map<string, RunRef>(cloudLogs.map((file) => [refId({ id: file.runId! }), { id: file.runId! }]));
 		for (const path of newLogs) {
@@ -79,15 +79,17 @@ export function moveChanges(cloud: CloudRuns, moves: ReadonlyMap<string, string>
  * moved files, files that are missing or found again, new files, and files added through the API without a run. Videos
  * in a folder whose logs became one run join it.
  */
-export function reconcile(listing: readonly StorageFile[], cloud: CloudRuns, listedAt: number): Change[] {
-	const listed = new Map(
-		listing
-			.filter((file) => !isStudioFile(file.path) && (isLogFileName(file.path) || isVideoFile(file.path)))
-			.map((file) => [file.path, file]),
-	);
+export function reconcile(
+	listing: readonly StorageFile[],
+	cloud: CloudRuns,
+	listedAt: number,
+	extensions: readonly string[] = [],
+): Change[] {
+	// A known file can still be present or move after its team removes the parser.
+	const listed = new Map(listing.map((file) => [file.path, file]));
 	const inCloud = new Map(cloud.files.flatMap((file) => (file.path === undefined ? [] : [[file.path, file]])));
 	const gone = [...inCloud.values()].filter((file) => !listed.has(file.path!));
-	const fresh = [...listed.values()].filter((file) => !inCloud.has(file.path));
+	const fresh = [...listed.values()].filter((file) => !isStudioFile(file.path) && !inCloud.has(file.path));
 
 	// A file is moved when exactly one file with its name and size is gone and exactly one is new
 	const moves = new Map<string, string>();
@@ -98,7 +100,9 @@ export function reconcile(listing: readonly StorageFile[], cloud: CloudRuns, lis
 		}
 	}
 	const movedTo = new Set(moves.values());
-	const added = fresh.filter((file) => !movedTo.has(file.path));
+	const added = fresh.filter(
+		(file) => !movedTo.has(file.path) && (isLogFileName(file.path, extensions) || isVideoFile(file.path)),
+	);
 	const ungrouped = cloud.files.filter(
 		(file) => file.runId === undefined && file.path !== undefined && listed.has(file.path),
 	);
@@ -113,7 +117,7 @@ export function reconcile(listing: readonly StorageFile[], cloud: CloudRuns, lis
 	const changes = moveChanges(cloud, moves);
 	for (const file of gone) {
 		if (!moves.has(file.path!) && !file.missing) {
-			changes.push({ type: 'missing', path: file.path!, listedAt });
+			changes.push({ type: 'missing', path: file.path!, listedAt, fullListing: true });
 		}
 	}
 	for (const file of cloud.files) {
@@ -124,7 +128,7 @@ export function reconcile(listing: readonly StorageFile[], cloud: CloudRuns, lis
 	for (const file of added) {
 		changes.push({
 			type: 'add',
-			kind: isLogFileName(file.path) ? 'log' : 'video',
+			kind: isVideoFile(file.path) ? 'video' : 'log',
 			path: file.path,
 			size: file.size,
 			run: groups.get(file.path),

@@ -1,3 +1,5 @@
+import type { RecordingDetails } from '../../../packages/extension-sdk/src/parser';
+import { parserExtensions } from '@/extensions/log-parsers';
 import { startLogWorker } from '@/data/start-log-worker';
 import { DataSet } from '@/data/data-set';
 import { flushData, parseMetadata } from '@/data/data-store';
@@ -31,6 +33,8 @@ export type UnreadEnd = {
 };
 
 export type LoadLogCallbacks = {
+	onDetails?: (details: RecordingDetails) => void;
+	onWarning?: (message: string) => void;
 	/** Called with the fraction parsed/downloaded from 0 to 1, or `undefined` when indeterminate */
 	onProgress: (progress: number | undefined) => void;
 	/**
@@ -49,16 +53,23 @@ export type LogStreamHandle = {
 };
 
 /** Add the entries `worker` reads to `data` */
-function attachLogWorker(
+export function attachLogWorker(
 	data: DataSet,
-	{ onProgress, onLoaded, onError }: LoadLogCallbacks,
+	{ onProgress, onLoaded, onError, onWarning, onDetails }: LoadLogCallbacks,
 	worker = startLogWorker(),
 ): { worker: Worker; stop: () => void } {
 	let stopped = false;
+	const controller = new AbortController();
+	const selections = new Map<string, Promise<string | undefined>>();
+	const suffixes = parserExtensions();
+	if (suffixes.length > 0) {
+		worker.postMessage({ kind: 'parser-formats', suffixes } satisfies LogWorkerRequest, []);
+	}
 	let unsubscribe: (() => void) | undefined;
 
 	const stop = () => {
 		stopped = true;
+		controller.abort();
 		unsubscribe?.();
 		worker.terminate();
 	};
@@ -78,6 +89,17 @@ function attachLogWorker(
 
 		const message = event.data;
 		switch (message.type) {
+			case 'embedded-parser':
+				void import('@/extensions/embedded-parser')
+					.then(({ chooseEmbedded }) => chooseEmbedded(message.file, message.port, controller.signal, selections))
+					.catch((error: unknown) => message.port.postMessage({ error: String(error) }, []));
+				break;
+			case 'details':
+				onDetails?.(message.details);
+				break;
+			case 'warning':
+				onWarning?.(message.message);
+				break;
 			case 'progress':
 				onProgress(message.progress);
 				break;
@@ -115,6 +137,7 @@ function attachLogWorker(
 			case 'done': {
 				// The worker closes itself
 				stopped = true;
+				controller.abort();
 				unsubscribe?.();
 				data.setLogCatalog(undefined);
 				for (const entry of rest) {

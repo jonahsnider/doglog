@@ -241,7 +241,7 @@ function syncTeam(artifacts: readonly { id: string; revision: string; bytes?: Ui
 	}
 }
 
-function restore(key: string, saved: Saved | undefined) {
+async function restore(key: string, saved: Saved | undefined) {
 	try {
 		if (!saved) {
 			forget(key);
@@ -250,7 +250,7 @@ function restore(key: string, saved: Saved | undefined) {
 		} else {
 			registerDevelopment(saved.url, saved.manifest, 'Development server disconnected.');
 			if (!safeMode && !disabled.get()) {
-				void reloadExtension(key).catch(() => {});
+				await reloadExtension(key);
 			}
 		}
 	} catch (error) {
@@ -258,7 +258,17 @@ function restore(key: string, saved: Saved | undefined) {
 	}
 }
 
-export async function startExtensions() {
+export function watchExtensions(listener: () => void) {
+	return installed.subscribe(listener).unsubscribe;
+}
+
+let startup: Promise<void> | undefined;
+export function startExtensions() {
+	startup ??= initializeExtensions();
+	return startup;
+}
+
+async function initializeExtensions() {
 	if (import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1') {
 		return;
 	}
@@ -271,9 +281,8 @@ export async function startExtensions() {
 			void get<Saved>(key, storage).then((saved) => restore(key, saved));
 		}
 	});
-	for (const [key, saved] of await entries<string, Saved>(storage)) {
-		restore(key, saved);
-	}
+	const saved = await entries<string, Saved>(storage);
+	await Promise.all(saved.map(([key, value]) => restore(key, value)));
 	const cloud = await import('@/cloud/cloud-extensions');
-	cloud.watchCloudExtensions(syncTeam);
+	await cloud.watchCloudExtensions(syncTeam);
 }

@@ -1,4 +1,4 @@
-import { useBinding, useSamples, useTimeline } from '@team581/doglog-studio-widget';
+import { useBinding, useSamples, useTimeline } from '@team581/doglog-studio-extension/widget';
 import { createRoot } from 'react-dom/client';
 
 function Graph() {

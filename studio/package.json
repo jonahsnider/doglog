@@ -37,7 +37,8 @@
 		"systemcore:build": "node scripts/build-systemcore.ts",
 		"store:images": "node scripts/store-images.ts",
 		"tauri": "tauri",
-		"test": "vp test run"
+		"test": "vp test run",
+		"test:parser-sandbox": "node scripts/test-parser-sandbox.ts"
 	},
 	"dependencies": {
 		"@astryxdesign/core": "0.7.24",

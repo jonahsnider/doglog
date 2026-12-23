@@ -8,7 +8,7 @@ Teams build visualizations for their robots and share them as dashboard widgets.
 
 ### Requirement: Install and manage extensions
 
-Web and desktop Studio SHALL accept a `.doglogx` ZIP with a static `manifest.json` at its root and one or more HTML widget pages. Each extension SHALL declare its stable ID, name, semantic version and exact target Studio version. Widget IDs MUST be unique within their extension. Studio SHALL validate paths, limit extraction, check referenced pages and icons, and reject invalid packages before replacing an installation. Installation SHALL disclose access to logs and network requests.
+Web and desktop Studio SHALL accept a `.doglogx` ZIP with a root `manifest.json` and widgets, log parsers or both. Extensions MUST declare a stable ID, name, semantic version and exact Studio target. Widget IDs MUST be unique within their extension. Studio SHALL validate paths, limit extraction, check referenced pages, parser bundles and icons, and reject invalid packages before replacing an installation. Installation SHALL disclose access to logs and network requests.
 
 #### Scenario: Open a widget offline
 
@@ -52,7 +52,7 @@ Studio SHALL list each active widget type in the picker and offer compatible wid
 
 ### Requirement: Connect isolated widget instances
 
-Studio SHALL sandbox each instance separately and establish a dedicated channel with the SDK. Extension code MUST NOT have direct access to Studio's DOM, credentials, native commands or robot writes. A trusted extension MAY inspect available log data and make network requests. The SDK SHALL initialize automatically. Studio SHALL surface fatal errors with a reload action and provide a way to start with all extensions disabled.
+Studio SHALL sandbox each instance separately and establish a dedicated channel with the SDK. Extension code MUST NOT have direct access to Studio's DOM, credentials, native commands or robot writes. A trusted widget MAY inspect available log data and make network requests. The SDK SHALL initialize automatically. Studio SHALL surface fatal errors with a reload action and provide a way to start with all extensions disabled.
 
 #### Scenario: Recover a broken dashboard
 
@@ -62,7 +62,7 @@ Studio SHALL sandbox each instance separately and establish a dedicated channel 
 
 ### Requirement: Read data and control playback
 
-The independently versioned React SDK SHALL expose hooks and read-only reactive values, entry discovery, named bindings, theme, configuration and instance state. Entries retain source identity. Unqualified paths use the primary visible source. Studio SHALL supply decoded values for supported structures and raw bytes where available. Times SHALL be seconds relative to the displayed timeline. Widgets MAY seek, hover and control playback and the visible range.
+The React widget entry point of the independently versioned extension SDK SHALL expose hooks and read-only reactive values, entry discovery, named bindings, theme, configuration and instance state. Entries retain source identity. Unqualified paths use the primary visible source. Studio SHALL supply decoded values for supported structures and raw bytes where available. Times SHALL be seconds relative to the displayed timeline. Widgets MAY seek, hover and control playback and the visible range.
 
 #### Scenario: Sample a recorded log
 

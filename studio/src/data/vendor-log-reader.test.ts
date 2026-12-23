@@ -1,3 +1,6 @@
+import type { EntryType, LogColumn, LogWriter } from '../../../packages/extension-sdk/src/parser';
+import { registerRevlogColumns } from '@/data/revlog-columns';
+import { syntheticRevlog } from '@/data/synthetic-revlog';
 import { expect, test } from 'vite-plus/test';
 import { DataSet } from '@/data/data-set';
 import { packNumbers } from '@/data/vendor-log-reader';
@@ -36,4 +39,25 @@ test('numeric runs keep exact values across backward seeks, formula access and i
 	expect([...packed.numbers]).toEqual(values);
 	copy.push(15, 7);
 	expect(copy.values()).toEqual([...values.slice(0, 2), 7, ...values.slice(2)]);
+});
+
+test('REV columns expose shared microsecond clocks and record boundaries to an SDK writer', async () => {
+	const bytes = syntheticRevlog(2);
+	const columns = new Map<string, LogColumn<EntryType>>();
+	const writer: Pick<LogWriter, 'registerColumn' | 'setProgress'> = {
+		setProgress() {},
+		registerColumn(column) {
+			columns.set(column.name, column);
+		},
+	};
+	expect(registerRevlogColumns(bytes, writer)).toBe(bytes.length);
+	const voltage = columns.get('/REV/CAN_0/Spark-8/VOLTAGE')!;
+	const current = columns.get('/REV/CAN_0/Spark-8/CURRENT')!;
+	expect(voltage.timestampUnit).toBe('us');
+	expect(voltage.timestamps).toEqual(Float64Array.of(0, 20_000));
+	expect(voltage.timestamps).toBe(current.timestamps);
+	expect(voltage.ends).toBe(current.ends);
+	expect(voltage.ends?.at(-1)).toBe(bytes.length);
+	expect(voltage.metadata).toEqual({ unit: 'V' });
+	expect(await voltage.read()).toBeInstanceOf(Float64Array);
 });

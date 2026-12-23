@@ -1,4 +1,10 @@
-type Diagnostic = { key: string; paneId: string; level: 'warn' | 'error' | 'fatal'; message: string; time: number };
+type Diagnostic = {
+	key: string;
+	paneId: string;
+	level: 'info' | 'warn' | 'error' | 'fatal';
+	message: string;
+	time: number;
+};
 const messages: Diagnostic[] = [];
 export function reportDiagnostic(key: string, paneId: string, level: Diagnostic['level'], message: string) {
 	messages.push({ key, paneId, level, message: message.slice(0, 4096), time: Date.now() });

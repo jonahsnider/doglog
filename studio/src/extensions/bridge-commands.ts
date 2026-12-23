@@ -4,7 +4,7 @@ import { setHoverTime } from '@/timeline/hover';
 import { getTimeline, goLive, seek, setSpeed, stopFollowing, togglePlayback } from '@/timeline/timeline';
 import { panTime, resetView } from '@/widgets/graph/view';
 import type { WidgetProps } from '@/widgets/widget-type';
-import type { Command } from '../../../packages/widget-sdk/src/protocol';
+import type { Command } from '../../../packages/extension-sdk/src/protocol';
 import type { ExtensionWidget } from './manifest';
 import { micros, type subscriptions } from './bridge-data';
 

@@ -63,8 +63,8 @@
 			"release-type": "node",
 			"initial-version": "1.0.0"
 		},
-		"packages/widget-sdk": {
-			"component": "doglog-studio-widget",
+		"packages/extension-sdk": {
+			"component": "doglog-studio-extension",
 			"release-type": "node",
 			"initial-version": "1.0.0"
 		}

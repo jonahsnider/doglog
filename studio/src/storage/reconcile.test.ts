@@ -86,7 +86,12 @@ test('a file with the same name and size at one new path moved, a gone file with
 		1000,
 	);
 	expect(changes).toContainEqual({ type: 'move', from: '2027/CAPH/Q18/stands.mp4', to: '2027/CAPH/Q19/stands.mp4' });
-	expect(changes).toContainEqual({ type: 'missing', path: '2027/CAPH/Q18/broadcast.mp4', listedAt: 1000 });
+	expect(changes).toContainEqual({
+		type: 'missing',
+		path: '2027/CAPH/Q18/broadcast.mp4',
+		listedAt: 1000,
+		fullListing: true,
+	});
 	expect(changes.filter((change) => change.type === 'add').map((change) => change.path)).toEqual([
 		'2027/CAPH/Q20/broadcast.mp4',
 	]);
@@ -161,5 +166,58 @@ test("renaming a run's folder keeps its run, and moving a log into another run's
 	]);
 	expect(moveChanges(files, new Map([[`practice/${practiceHoot}`, `elsewhere/${practiceHoot}`]]))).toEqual([
 		{ type: 'move', from: `practice/${practiceHoot}`, to: `elsewhere/${practiceHoot}`, run: { id: 'other' } },
+	]);
+});
+
+test('team suffixes discover recordings by name and group them only within their folder', () => {
+	const custom = 'FRC_20261112_203822.CAN.BIN';
+	const match = 'REV_20270313_231205_CAPH_Q18.can.bin';
+	const changes = reconcile(
+		listed([
+			[practice, 10],
+			[q18, 12],
+			[custom, 3],
+			[match, 4],
+			['a/test.can.bin', 5],
+			['b/test.can.bin', 6],
+			['a/other.can.bin', 7],
+			['notes.bin', 8],
+			['.doglog/test.can.bin', 9],
+		]),
+		cloud([]),
+		0,
+		['.can.bin'],
+	);
+	const added = changes.filter((change) => change.type === 'add');
+	expect(added.every((change) => change.kind === 'log')).toBe(true);
+	expect(added).toHaveLength(7);
+	const runs = new Map(added.map(({ path, run }) => [path, run]));
+	expect(runs.get(custom)).toEqual(runs.get(practice));
+	expect(runs.get(match)).toEqual(runs.get(q18));
+	expect(new Set(added.map(({ run }) => JSON.stringify(run))).size).toBe(5);
+});
+
+test('without a parser known recordings stay visible, move and return, but new ones are ignored', () => {
+	const files = cloud([
+		file('a', 'one', { kind: 'log', path: 'present.xyz', size: 1 }),
+		file('b', 'two', { kind: 'log', path: 'returned.xyz', size: 2, missing: true }),
+		file('c', 'three', { kind: 'log', path: 'old/moved.xyz', size: 3 }),
+		file('d', 'four', { kind: 'log', path: 'absent.xyz', size: 4 }),
+	]);
+	expect(
+		reconcile(
+			listed([
+				['present.xyz', 1],
+				['returned.xyz', 2],
+				['new/moved.xyz', 3],
+				['new.xyz', 4],
+			]),
+			files,
+			10,
+		),
+	).toEqual([
+		{ type: 'move', from: 'old/moved.xyz', to: 'new/moved.xyz', run: undefined },
+		{ type: 'missing', path: 'absent.xyz', listedAt: 10, fullListing: true },
+		{ type: 'found', path: 'returned.xyz' },
 	]);
 });

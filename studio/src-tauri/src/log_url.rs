@@ -37,7 +37,7 @@ fn is_revlog(bytes: &[u8]) -> bool {
 
 struct ActiveDownload {
     window_label: String,
-    cancel: watch::Sender<bool>,
+    resume: watch::Sender<bool>,
 }
 
 /// Active remote log downloads, keyed by download ID so the frontend or a closing window can cancel them
@@ -85,21 +85,21 @@ pub fn is_http_url(value: &str) -> bool {
 pub fn cancel_for_window(app: &AppHandle, label: &str) {
     let state = app.state::<ActiveUrlDownloads>();
     let mut active = state.0.lock().unwrap();
-    active.retain(|_, download| {
-        if download.window_label == label {
-            let _ = download.cancel.send(true);
-            false
-        } else {
-            true
-        }
-    });
+    active.retain(|_, download| download.window_label != label);
+}
+
+/// Built-ins consume the whole stream. For extension detection and parsing, send one raw chunk per pull.
+#[tauri::command]
+pub fn resume_log_url(id: u64, continuous: bool, downloads: State<ActiveUrlDownloads>) {
+    if let Some(download) = downloads.0.lock().unwrap().get(&id) {
+        let _ = download.resume.send(continuous);
+    }
 }
 
 #[tauri::command]
 pub fn cancel_log_url(id: u64, downloads: State<ActiveUrlDownloads>) {
-    if let Some(download) = downloads.0.lock().unwrap().remove(&id) {
-        let _ = download.cancel.send(true);
-    }
+    // Dropping the sender wakes both a paused download and a pending network read.
+    downloads.0.lock().unwrap().remove(&id);
 }
 
 fn is_html_content_type(content_type: Option<&str>) -> bool {
@@ -125,6 +125,7 @@ pub async fn start_log_url(
     app: AppHandle,
     window: WebviewWindow,
     url: String,
+    allow_custom: bool,
     on_event: Channel<InvokeResponseBody>,
 ) -> Result<StartedLogUrl, LogUrlStartError> {
     if !is_http_url(&url) {
@@ -217,6 +218,9 @@ pub async fn start_log_url(
         "revlog"
     } else if initial.len() > 80 && matches!(&initial[70..72], [19, 1] | [21, 2]) {
         "hoot"
+    } else if allow_custom && !initial.is_empty() {
+        // The frontend matches the sanitized filename after redirects and Content-Disposition.
+        "unknown"
     } else {
         let message = if initial.is_empty() {
             "It's empty."
@@ -231,27 +235,18 @@ pub async fn start_log_url(
     };
 
     let id = NEXT_DOWNLOAD_ID.fetch_add(1, Ordering::Relaxed);
-    let (cancel_tx, cancel_rx) = watch::channel(false);
+    let (resume, demand) = watch::channel(false);
     app.state::<ActiveUrlDownloads>().0.lock().unwrap().insert(
         id,
         ActiveDownload {
             window_label: window.label().to_owned(),
-            cancel: cancel_tx,
+            resume,
         },
     );
 
     let app_handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        stream_response(
-            response,
-            initial,
-            reached_eof,
-            is_xz,
-            content_length,
-            on_event,
-            cancel_rx,
-        )
-        .await;
+        stream_response(response, initial, reached_eof, is_xz, content_length, on_event, demand).await;
         app_handle.state::<ActiveUrlDownloads>().0.lock().unwrap().remove(&id);
     });
 
@@ -271,10 +266,14 @@ async fn stream_response(
     is_xz: bool,
     content_length: Option<u64>,
     on_event: Channel<InvokeResponseBody>,
-    mut cancel_rx: watch::Receiver<bool>,
+    mut demand: watch::Receiver<bool>,
 ) {
+    if demand.changed().await.is_err() {
+        return;
+    }
+    let continuous = *demand.borrow_and_update();
     let mut downloaded = initial.len() as u64;
-    let mut xz_decoder = is_xz.then(|| XzDecoder::new(Vec::new()));
+    let mut xz_decoder = (continuous && is_xz).then(|| XzDecoder::new(Vec::new()));
     let mut xz_damaged = false;
     let mut xz_error: Option<String> = None;
     let mut emitted_bytes: u64 = 0;
@@ -299,22 +298,24 @@ async fn stream_response(
     }
 
     while !reached_eof {
+        if !continuous && demand.changed().await.is_err() {
+            return;
+        }
         let next_chunk = tokio::select! {
             biased;
-            changed = cancel_rx.changed() => {
-                if changed.is_err() || *cancel_rx.borrow() {
-                    return;
+            _ = demand.changed() => return,
+            chunk = async {
+                loop {
+                    match response.chunk().await {
+                        Ok(Some(chunk)) if chunk.is_empty() => continue,
+                        result => break result,
+                    }
                 }
-                continue;
-            }
-            chunk = response.chunk() => chunk,
+            } => chunk,
         };
 
         match next_chunk {
             Ok(Some(chunk)) => {
-                if chunk.is_empty() {
-                    continue;
-                }
                 downloaded += chunk.len() as u64;
                 if let Some(decoder) = xz_decoder.as_mut() {
                     if !xz_damaged && let Err(error) = decoder.write_all(&chunk) {
@@ -376,4 +377,70 @@ async fn stream_response(
     }
 
     let _ = on_event.send(build_frame(FRAME_END, downloaded, &[]));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::sync::mpsc;
+
+    fn capture() -> (Channel<InvokeResponseBody>, mpsc::UnboundedReceiver<Vec<u8>>) {
+        let (send, frames) = mpsc::unbounded_channel();
+        let channel = Channel::new(move |body| {
+            let InvokeResponseBody::Raw(frame) = body else {
+                panic!("Expected a binary frame")
+            };
+            send.send(frame).unwrap();
+            Ok(())
+        });
+        (channel, frames)
+    }
+
+    #[tokio::test]
+    async fn builtins_stream_to_completion_after_one_request() {
+        let (resume, demand) = watch::channel(false);
+        let (channel, mut frames) = capture();
+        let response = axum::http::Response::new("tail").into();
+        resume.send(true).unwrap();
+        let download = stream_response(response, WPILOG_MAGIC.to_vec(), false, false, Some(10), channel, demand);
+        tokio::select! {
+            biased;
+            _ = download => {}
+            _ = std::future::ready(()) => panic!("Download stalled"),
+        }
+        assert_eq!(&frames.try_recv().unwrap()[9..], WPILOG_MAGIC);
+        assert_eq!(&frames.try_recv().unwrap()[9..], b"tail");
+        assert_eq!(frames.try_recv().unwrap()[0], FRAME_END);
+    }
+
+    #[tokio::test]
+    async fn parser_pulls_raw_chunks_and_can_cancel_between_reads() {
+        let (resume, demand) = watch::channel(false);
+        let (channel, mut frames) = capture();
+        let response = axum::http::Response::new("tail").into();
+        let download = stream_response(response, crate::XZ_MAGIC.to_vec(), false, true, None, channel, demand);
+        tokio::pin!(download);
+
+        for bytes in [crate::XZ_MAGIC.as_slice(), b"tail"] {
+            // Poll until blocked, even though the entire response is already available.
+            tokio::select! {
+                biased;
+                _ = &mut download => panic!("Download finished before the next pull"),
+                _ = std::future::ready(()) => {}
+            }
+            assert!(frames.try_recv().is_err());
+            resume.send(false).unwrap();
+            let frame = tokio::select! {
+                biased;
+                _ = &mut download => panic!("Downloaded past the requested chunk"),
+                frame = frames.recv() => frame.unwrap(),
+            };
+            assert_eq!(frame[0], FRAME_CHUNK);
+            assert_eq!(&frame[9..], bytes);
+        }
+
+        drop(resume);
+        download.await;
+        assert!(frames.try_recv().is_err());
+    }
 }

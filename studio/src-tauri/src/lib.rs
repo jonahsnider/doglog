@@ -250,14 +250,14 @@ async fn read_file_range(path: PathBuf, offset: u64, length: u64) -> Result<Resp
 /// The magic bytes every XZ file starts with, ex. a `.wpilogxz` log
 const XZ_MAGIC: [u8; 6] = [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00];
 
-/// Read a log, decompressing it if it's a `.wpilogxz` log, since that's faster here than in the webview
+/// Decompress XZ logs here for speed unless a parser needs the original file for detection.
 #[tauri::command]
-async fn read_log(path: PathBuf) -> Result<Response, String> {
+async fn read_log(path: PathBuf, raw: Option<bool>) -> Result<Response, String> {
     spawn_blocking(move || {
         let file = File::open(&path)?;
         let mut contents = Vec::with_capacity(usize::try_from(file.metadata()?.len()).unwrap_or_default());
         let mut reader = BufReader::new(file);
-        if reader.fill_buf()?.starts_with(&XZ_MAGIC) {
+        if !raw.unwrap_or_default() && reader.fill_buf()?.starts_with(&XZ_MAGIC) {
             // A robot that loses power cuts the file off, so keep what was decompressed before an error
             if let Err(error) = XzDecoder::new(reader).read_to_end(&mut contents) {
                 if contents.is_empty() {
@@ -595,6 +595,7 @@ pub fn run() -> ExitCode {
             camera_stream::read_camera_stream,
             camera_stream::close_camera_stream,
             log_url::start_log_url,
+            log_url::resume_log_url,
             log_url::cancel_log_url,
             #[cfg(any(target_os = "macos", windows))]
             capture::copy_capture,
@@ -713,4 +714,32 @@ pub fn run() -> ExitCode {
         .expect("error while building tauri application")
         .run(handle_run_event);
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use liblzma::write::XzEncoder;
+    use tauri::ipc::{InvokeResponseBody, IpcResponse};
+
+    #[test]
+    fn extension_parsers_receive_original_xz_bytes() {
+        let path = std::env::temp_dir().join(format!("doglog-{}.wpilogxz", std::process::id()));
+        let mut encoder = XzEncoder::new(Vec::new(), 1);
+        encoder.write_all(b"WPILOG").unwrap();
+        let compressed = encoder.finish().unwrap();
+        File::create_new(&path).unwrap().write_all(&compressed).unwrap();
+        let read = |raw| {
+            let response = tauri::async_runtime::block_on(read_log(path.clone(), raw)).unwrap();
+            let InvokeResponseBody::Raw(bytes) = response.body().unwrap() else {
+                panic!("Expected binary log data");
+            };
+            bytes
+        };
+        let original = read(Some(true));
+        let decoded = read(None);
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(original, compressed);
+        assert_eq!(decoded, b"WPILOG");
+    }
 }

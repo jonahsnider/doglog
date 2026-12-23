@@ -3,7 +3,7 @@ import { groupBy } from '@/lib/group-by';
 import type { CloudRuns, ListedFile } from '@/storage/cloud-runs';
 import { posterPath } from '@/storage/format';
 import type { Listing } from '@/storage/listing';
-import { type MatchType, parseLogName } from '@/sync/log-names';
+import { type MatchType, parseRunLogName } from '@/sync/log-names';
 import { formatSize } from '@/sync/format';
 import {
 	type Run,
@@ -50,7 +50,7 @@ export function cloudRuns(cloud: CloudRuns, listing: Listing | undefined): Run[]
 			.toSorted(compareRunVideos);
 		const first = logs[0]?.path ?? videos[0]?.file;
 		const folder = first === undefined ? '' : parentOf(first);
-		const parsed = logs.map((log) => parseLogName(nameOf(log.path!)));
+		const parsed = logs.map((log) => parseRunLogName(nameOf(log.path!)));
 		const fromNames = parsed.flatMap((name) => (name ? [name.date.getTime()] : []));
 		const fromDetails = info.start === undefined ? Number.NaN : Date.parse(info.start);
 		const nameMatch = parsed.find((name) => name?.match)?.match;

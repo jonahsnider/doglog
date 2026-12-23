@@ -24,6 +24,7 @@ import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state'
 import { RouterLink } from '@/components/router-link';
 import { LogDropOverlay } from '@/components/log-drop-overlay';
 import { ExtensionConfirmation } from '@/extensions/extension-confirmation';
+import { ParserChooser } from '@/extensions/parser-chooser';
 import { embedded, iosCloud } from '@/embed/mode';
 import { useEmbedParts } from '@/embed/options';
 import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
@@ -69,6 +70,7 @@ function AppDialogs() {
 			<AboutDialog />
 			<OpenLogUrlDialog />
 			{!STUDIO_SYSTEMCORE && !iosCloud && <ExtensionConfirmation />}
+			{!STUDIO_SYSTEMCORE && !iosCloud && <ParserChooser />}
 			<CloseDashboardsDialog />
 			{STUDIO_DESKTOP && <GradleChangesDialog />}
 			<KeyboardShortcutsDialog />

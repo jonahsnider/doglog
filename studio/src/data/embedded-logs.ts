@@ -1,7 +1,7 @@
 import { decompress } from '@/data/decompress';
 import { controlBits, controlDataName, controlWordEntries, driverStationEntries } from '@/data/driver-station';
-import { VendorLogReader } from '@/data/vendor-log-reader';
-import { parseLog } from '@/data/log-reader';
+import { builtinParsers } from './builtin-parsers';
+import { readParser } from './parser-port';
 import type { EmbeddedLog, ParsedLog } from '@/data/parse-log';
 import { findEntry, readableEmbeddedLogFormats, type Value } from '@/data/samples';
 import { isXz } from '@/data/xz';
@@ -19,40 +19,121 @@ type Edge = { time: number; rising: boolean };
 /** Boolean entries for whether the robot is enabled besides WPILib's and AdvantageKit's, ex. Phoenix's in HOOT logs */
 const enabledEntries = ['/RobotEnable', '/DS:controlWord/enabled'];
 
-/**
- * Add the entries of the embedded logs Studio reads under the name of the entry each is embedded in, ex.
- * `/WPILOG/Arm/Angle`. Embedded logs that can't be read are left out, their entries are still listed and can be exported.
- */
-export async function addEmbeddedLogs(log: ParsedLog): Promise<void> {
-	const readable = log.embeddedLogs.filter(({ format }) => readableEmbeddedLogFormats.has(format));
-	if (readable.length === 0) {
-		return;
+type SelectParser = (file: File, port: MessagePort) => void;
+type Selection = {
+	format?: string;
+	error?: string;
+	name: string;
+	port?: MessagePort;
+	retry?: boolean;
+	disabled?: boolean;
+};
+
+async function readBuiltin(embedded: EmbeddedLog, format: string) {
+	if (!readableEmbeddedLogFormats.has(format)) {
+		return undefined;
 	}
-	// Read before the first await, since the log's entries are sent to the main thread while embedded logs are read
-	const robot = enableEdges(log);
-	const files = await Promise.all(
-		readable.map(({ bytes }) => (isXz(bytes) ? decompress(bytes) : Promise.resolve(bytes))),
-	);
-	for (const [index, embedded] of readable.entries()) {
-		try {
-			addEmbeddedLog(log, embedded, files[index]!, robot);
-		} catch {
-			// Damaged so none of it could be read
-		}
+	const bound = new CaptureBound(embedded.captures);
+	const bytes = isXz(embedded.bytes) ? await decompress(embedded.bytes) : embedded.bytes;
+	const reader = builtinParsers[format === 'revlog' ? 'revlog' : 'wpilog'];
+	const child = new reader.Reader(bytes, () => {}, bytes === embedded.bytes ? bound.add : undefined).finish();
+	return { embedded, child, bound };
+}
+
+async function selectEmbedded(embedded: EmbeddedLog, select: SelectParser, warn: (message: string) => void) {
+	const file = new File([embedded.bytes], `embedded.${embedded.format}`);
+	const { port1, port2 } = new MessageChannel();
+	try {
+		return await new Promise<Awaited<ReturnType<typeof readBuiltin>>>((resolve, reject) => {
+			let active: MessagePort | undefined;
+			let retry = false;
+			const failed = (error: unknown) => {
+				active?.close();
+				active = undefined;
+				if (retry) {
+					port1.postMessage({ failure: error instanceof Error ? error.message : String(error) }, []);
+				} else {
+					reject(error instanceof Error ? error : new Error(String(error)));
+				}
+			};
+			port1.addEventListener('message', ({ data }: MessageEvent<Selection>) => {
+				if (data.disabled === true) {
+					if (active) {
+						failed(new Error('The parser was disabled.'));
+					}
+					return;
+				}
+				retry = data.retry === true;
+				if (data.error !== undefined) {
+					reject(new Error(data.error));
+				} else if (data.port) {
+					active = data.port;
+					const bound = new CaptureBound(embedded.captures);
+					void readParser(
+						{ kind: 'parser', port: data.port, name: data.name, contents: file },
+						() => false,
+						() => {},
+						warn,
+						undefined,
+						bound.add,
+					).then((child) => resolve({ embedded, child, bound }), failed);
+				} else if (data.format === undefined) {
+					resolve(undefined);
+				} else {
+					void readBuiltin(embedded, data.format).then(resolve, failed);
+				}
+			});
+			port1.start();
+			select(file, port2);
+		});
+	} finally {
+		port1.postMessage('done', []);
+		port1.close();
 	}
 }
 
 /**
- * Add the entries of an embedded log, `bytes` is its file, decompressed. `robot` is when the log it's embedded in shows
- * the robot was enabled and disabled. Throws if it can't be read.
+ * Add the entries of the embedded logs Studio reads under the name of the entry each is embedded in, ex.
+ * `/WPILOG/Arm/Angle`. Embedded logs that can't be read are left out, their entries are still listed and can be exported.
  */
-function addEmbeddedLog(log: ParsedLog, embedded: EmbeddedLog, bytes: Uint8Array, robot: Edge[]): void {
-	// The byte ranges of a decompressed log don't match the captures of the compressed one
-	const bound = bytes === embedded.bytes ? new CaptureBound(embedded.captures) : undefined;
-	const child =
-		embedded.format === 'revlog'
-			? new VendorLogReader(bytes, () => {}, bound?.add).finish()
-			: parseLog(bytes, () => {}, bound?.add);
+export async function addEmbeddedLogs(
+	log: ParsedLog,
+	suffixes: string[] = [],
+	select?: SelectParser,
+	warn: (message: string) => void = () => {},
+): Promise<void> {
+	if (log.embeddedLogs.length === 0) {
+		return;
+	}
+	// Read before the first await, while the parent still owns the buffers.
+	const robot = enableEdges(log);
+	const children = await Promise.all(
+		log.embeddedLogs.map(async (embedded) => {
+			try {
+				if (select && suffixes.includes(`.${embedded.format}`)) {
+					return await selectEmbedded(embedded, select, warn);
+				}
+				return await readBuiltin(embedded, embedded.format);
+			} catch (error) {
+				warn(`${embedded.name}: ${String(error)}`);
+				return undefined;
+			}
+		}),
+	);
+	for (const result of children) {
+		if (result) {
+			addEmbeddedLog(log, result.embedded, result.child, robot, result.bound);
+		}
+	}
+}
+
+function addEmbeddedLog(
+	log: ParsedLog,
+	embedded: EmbeddedLog,
+	child: ParsedLog,
+	robot: Edge[],
+	bound: CaptureBound,
+): void {
 	if (child.start === undefined || child.end === undefined) {
 		return;
 	}

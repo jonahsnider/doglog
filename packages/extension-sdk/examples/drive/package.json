@@ -7,7 +7,7 @@
 		"build": "vite build && node package.js"
 	},
 	"dependencies": {
-		"@team581/doglog-studio-widget": "^1.0.0",
+		"@team581/doglog-studio-extension": "^1.0.0",
 		"react": "^19.0.0",
 		"react-dom": "^19.0.0",
 		"three": "^0.187.0"

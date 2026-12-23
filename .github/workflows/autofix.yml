@@ -90,10 +90,10 @@ jobs:
         working-directory: packages/doglog-studio-embed
         continue-on-error: true
 
-      - name: Fix widget SDK lint and formatting issues
-        if: steps.paths.outputs.widget_sdk == 'true'
+      - name: Fix extension SDK lint and formatting issues
+        if: steps.paths.outputs.extension_sdk == 'true'
         run: pnpm check:fix
-        working-directory: packages/widget-sdk
+        working-directory: packages/extension-sdk
         continue-on-error: true
 
       - name: Setup uv

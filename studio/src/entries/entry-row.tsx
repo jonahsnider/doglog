@@ -194,7 +194,7 @@ export const EntryRowView = memo(function EntryRowView({
 				</TreeItemLabel>
 				<PartialSourcesMark node={node} />
 				{node.children && <GroupMark path={node.value} />}
-				{entry && <EntryRowValue entry={entry} field={field} />}
+				{entry && <EntryRowValue entry={entry} field={field} hasChildren={node.children !== undefined} />}
 				<div data-entry-actions="">
 					<AppActionMenu
 						items={menuItems}

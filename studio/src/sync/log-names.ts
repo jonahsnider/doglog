@@ -32,6 +32,7 @@ const advantageKitPattern = /^akit_(\d{2})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2
 const advantageKitMatchPattern = /_[pqe]\d+$/u;
 // REVLib StatusLogger, ex. REV_20270313_231204_CAPH_Q18.revlog
 const revPattern = /^REV_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(_.*_[PQE]\d+)?\.revlog$/u;
+export const isRobotLog = (name: string) => /\.wpilog(?:xz)?$/iu.test(name);
 export const isVendorLog = (name: string) => /\.(?:hoot|revlog)$/iu.test(name);
 
 // Phoenix 6's signal logger, the CANivore's serial number or `rio` followed by when it started, ex. `rio_2026-11-06_18-39-11.hoot`
@@ -84,6 +85,17 @@ export function parseLogName(name: string): LogName | undefined {
 	const label = parts.join(' ').toUpperCase();
 	// The last part is the match, ex. `Q12`
 	return { date, match: { label, type: matchTypes[parts.at(-1)![0]!.toUpperCase()]! }, ...canBus, ...segment };
+}
+
+/** Read the same naming schemes from a known recording even after its parser is removed.
+ * Keep robot sync strict: it uses parseLogName directly to decide which files it can delete.
+ */
+export function parseRunLogName(name: string): LogName | undefined {
+	if (isRobotLog(name) || isVendorLog(name)) {
+		return parseLogName(name);
+	}
+	const stem = name.replace(/(?:\.[\w+-]+)+$/u, '');
+	return parseLogName(`${stem}.wpilog`) ?? parseLogName(`${stem}.revlog`) ?? parseLogName(`${stem}.hoot`);
 }
 
 /** Order logs that started at the same time by name, with the parts of a split log in order */

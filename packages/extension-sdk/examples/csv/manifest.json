@@ -1,0 +1,8 @@
+{
+	"$schema": "https://doglog.dev/schemas/extension.json",
+	"id": "example.drive-telemetry",
+	"name": "Drive telemetry",
+	"version": "1.0.0",
+	"studioVersion": "2026.7.0",
+	"logParsers": [{ "id": "drive", "name": "Drive speed", "extensions": [".csv"], "entrypoint": "drive.js" }]
+}

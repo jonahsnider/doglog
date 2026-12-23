@@ -73,7 +73,12 @@ function save(session: CloudSession, items: Package[]) {
 	void set('packages', { membershipId: session.membershipId, items }, cache).catch(() => {});
 }
 
-export function watchCloudExtensions(callback: (items: readonly Package[]) => void): () => void {
+export async function watchCloudExtensions(callback: (items: readonly Package[]) => void) {
+	let restore;
+	do {
+		restore = loading;
+		await restore; // oxlint-disable-line no-await-in-loop -- A session change can start another restore.
+	} while (restore !== loading);
 	const subscription = packages.subscribe(callback);
 	callback(packages.get());
 	return () => subscription.unsubscribe();

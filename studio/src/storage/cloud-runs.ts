@@ -140,3 +140,19 @@ export function useCloudRuns(): CloudRuns | undefined {
 		pending.filter((item) => item.teamId === teamId).map((item) => item.change),
 	);
 }
+
+/** A supplementary recording may fill gaps in a run without replacing details from its robot log. */
+export function supplyRunDetails(id: ListedRun['id'], details: Extract<Change, { type: 'details' }>['details']) {
+	const cloud = cloudRunsStore.get();
+	if (!cloud || cloud.teamId !== teamStorageStore.get()?.teamId) {
+		return;
+	}
+	const current = cloud.runs.find((item) => item.id === id);
+	if (!current) {
+		return;
+	}
+	const missing = Object.fromEntries(Object.entries(details).filter(([key]) => !Object.hasOwn(current, key)));
+	if (Object.keys(missing).length > 0) {
+		queueChanges([{ type: 'details', run: { id }, fillMissing: true, details: missing }]);
+	}
+}

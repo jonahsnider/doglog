@@ -1,13 +1,20 @@
-import { type LogName, type MatchType, compareLogNames, isVendorLog, parseLogName } from '@/sync/log-names';
+import {
+	type LogName,
+	type MatchType,
+	compareLogNames,
+	isRobotLog,
+	parseLogName,
+	parseRunLogName,
+} from '@/sync/log-names';
 import type { BoardLog } from '@/sync/sync-board';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
 
-/** How far apart a vendor log and a robot log from outside a match can start and still be from the same run */
-const vendorWindowMs = 2 * 60 * 1000;
+/** How far apart a supplementary log and a robot log from outside a match can start and still be from the same run */
+const supplementaryWindowMs = 2 * 60 * 1000;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** A run's folder for a log that isn't a vendor log, ex. `2027/CAPH/Q12` or `2027/2027-03-13/14-02-04` */
+/** A run's folder for a log that isn't a supplementary log, ex. `2027/CAPH/Q12` or `2027/2027-03-13/14-02-04` */
 function ownFolder({ date, match }: LogName): string {
 	// Folders use the computer's time zone, so an evening practice is on the day it happened
 	const season = date.getFullYear();
@@ -23,41 +30,41 @@ function ownFolder({ date, match }: LogName): string {
 
 /**
  * The folder of the run each log belongs to, relative to the sync folder or the storage's root folder, by log name.
- * Logs from a match are grouped by the match, a WPILib log split into several files stays together, and a vendor log
+ * Logs from a match are grouped by the match, a WPILib log split into several files stays together, and a supplementary log
  * from outside a match joins the robot log that started closest to it, within a couple of minutes.
  * Names that aren't logs are left out.
  */
 export function runFolders(names: Iterable<string>): Map<string, string> {
 	const folders = new Map<string, string>();
-	const vendorLogs: [string, LogName][] = [];
+	const supplementaryLogs: [string, LogName][] = [];
 	const robotLogs: LogName[] = [];
 	for (const name of names) {
-		const parsed = parseLogName(name);
+		const parsed = parseRunLogName(name);
 		if (!parsed) {
 			continue;
 		}
-		if (isVendorLog(name) && !parsed.match) {
-			vendorLogs.push([name, parsed]);
+		if (!isRobotLog(name) && !parsed.match) {
+			supplementaryLogs.push([name, parsed]);
 		} else {
 			folders.set(name, ownFolder(parsed));
-			if (!isVendorLog(name) && !parsed.match) {
+			if (isRobotLog(name) && !parsed.match) {
 				robotLogs.push(parsed);
 			}
 		}
 	}
 
-	for (const [name, vendor] of vendorLogs) {
+	for (const [name, supplementary] of supplementaryLogs) {
 		let closest: LogName | undefined;
 		for (const log of robotLogs) {
-			const distance = Math.abs(log.date.getTime() - vendor.date.getTime());
+			const distance = Math.abs(log.date.getTime() - supplementary.date.getTime());
 			if (
-				distance <= vendorWindowMs &&
-				(!closest || distance < Math.abs(closest.date.getTime() - vendor.date.getTime()))
+				distance <= supplementaryWindowMs &&
+				(!closest || distance < Math.abs(closest.date.getTime() - supplementary.date.getTime()))
 			) {
 				closest = log;
 			}
 		}
-		folders.set(name, ownFolder(closest ?? vendor));
+		folders.set(name, ownFolder(closest ?? supplementary));
 	}
 	return folders;
 }
@@ -109,23 +116,23 @@ export interface Run {
 	kind: MatchType | 'other';
 	/** The event, from the match or a log from the field outside a match */
 	event: string | undefined;
-	/** Robot logs first, then vendor logs, each in name order */
+	/** Robot logs first, then supplementary logs, each in name order */
 	logs: RunLog[];
 	videos: RunVideo[];
 	/** Seconds, when Cloud has the run's details */
 	duration?: number;
 }
 
-/** Order a run's logs, robot logs first, then vendor logs, each in name order */
+/** Order a run's logs, robot logs first, then supplementary logs, each in name order */
 export const compareRunLogs = (a: { name: string }, b: { name: string }) =>
-	Number(isVendorLog(a.name)) - Number(isVendorLog(b.name)) || compareLogNames(a.name, b.name);
+	Number(isRobotLog(b.name)) - Number(isRobotLog(a.name)) || compareLogNames(a.name, b.name);
 
 /**
  * The logs opening a run opens, see the log-storage spec's open a run: its robot logs, or every log when none of its
  * robot logs are in storage or on this computer
  */
 export function defaultRunLogs(run: Run): RunLog[] {
-	const robotLogs = run.logs.filter((log) => !isVendorLog(log.name));
+	const robotLogs = run.logs.filter((log) => isRobotLog(log.name));
 	return robotLogs.some((log) => log.missing !== true) ? robotLogs : run.logs;
 }
 

@@ -9,7 +9,7 @@ test('automatic handshake accepts the parent port and flushes early diagnostics 
 	vi.stubGlobal('window', child);
 	vi.stubGlobal('console', { ...console, warn: vi.fn(), error: vi.fn() });
 	try {
-		const { studio, seek } = await import('./index.ts');
+		const { studio, seek } = await import('./widget.ts');
 		console.warn('before ready');
 		const entry = {
 			id: 'speed',

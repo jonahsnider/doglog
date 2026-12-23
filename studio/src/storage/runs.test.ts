@@ -236,3 +236,23 @@ test('a standalone file identifies a run only when its name is unambiguous', () 
 	expect(runForLog(runs, q18Hoot)?.logs.map((log) => log.name)).toContain(q18);
 	expect(runForLog(runs, q19)).toBeUndefined();
 });
+
+test('custom recordings open alone and stay supplementary when a robot log is present', () => {
+	const [mixed, alone] = cloudRuns(
+		cloud(
+			[run('mixed'), run('alone', { duration: 12 })],
+			[
+				file('a', 'mixed', { kind: 'log', path: 'A.xyz' }),
+				file('robot', 'mixed', { kind: 'log', path: q19 }),
+				file('b', 'alone', { kind: 'log', path: 'REV_20270313_231205_CAPH_Q18.xyz' }),
+			],
+		),
+		undefined,
+	);
+	expect(recentRunLogs(mixed!, { reachable: true }).map((log) => log.name)).toEqual([q19]);
+	expect(mixed!.logs.map((log) => log.name)).toEqual([q19, 'A.xyz']);
+	expect(alone).toMatchObject({ duration: 12, match: 'CAPH Q18' });
+	expect(recentRunLogs(alone!, { reachable: true }).map((log) => log.name)).toEqual([
+		'REV_20270313_231205_CAPH_Q18.xyz',
+	]);
+});

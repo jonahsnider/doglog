@@ -4,7 +4,7 @@ import { getHoverTime, subscribeHover } from '@/timeline/hover';
 import { getTimeline, subscribeTimeline } from '@/timeline/timeline';
 import { getViewRange, subscribeView } from '@/widgets/graph/view';
 import type { WidgetProps } from '@/widgets/widget-type';
-import type { Frame } from '../../../packages/widget-sdk/src/protocol';
+import type { Frame } from '../../../packages/extension-sdk/src/protocol';
 import { handleCommand } from './bridge-commands';
 import { catalogFor, configuration, micros, subscriptions } from './bridge-data';
 import type { ExtensionWidget } from './manifest';

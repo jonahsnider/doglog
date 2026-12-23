@@ -9,7 +9,9 @@ const videoExtensions = ['.mp4', '.mov', '.m4v', '.webm', '.mkv'];
 
 export const isVideoFile = (name: string) =>
 	videoExtensions.some((extension) => name.toLowerCase().endsWith(extension));
-export const isLogFileName = (name: string) => /\.(?:wpilog|wpilogxz|hoot|revlog)$/u.test(name);
+export const isLogFileName = (name: string, extensions: readonly string[] = []) =>
+	/\.(?:wpilog|wpilogxz|hoot|revlog)$/u.test(name) ||
+	(!isVideoFile(name) && extensions.some((suffix) => name.toLowerCase().endsWith(suffix.toLowerCase())));
 /** Files that can be added to runs: logs and videos */
 export const isAddable = (name: string) => isLogFileName(name) || isVideoFile(name);
 

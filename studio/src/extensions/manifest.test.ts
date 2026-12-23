@@ -3,12 +3,18 @@ import { expect, test } from 'vite-plus/test';
 import { compatibilityError, developmentUrl, manifestSchema, unpackExtension } from './manifest';
 
 const widget = { id: 'wheel', name: 'Wheel', entry: './views/wheel.html' };
-const manifest = {
+const metadata = {
 	id: 'org.team581.drive',
 	name: 'Drive',
 	version: '1.0.0',
 	studioVersion: '2026.7.0',
-	widgets: [widget],
+};
+const manifest = { ...metadata, widgets: [widget] };
+const parser = {
+	id: 'drive',
+	name: 'Drive telemetry',
+	extensions: ['.csv', '.data.gz'],
+	entrypoint: './parsers/drive.js',
 };
 const site = { 'manifest.json': strToU8(JSON.stringify(manifest)), 'views/wheel.html': strToU8('<main>Wheel</main>') };
 
@@ -17,6 +23,40 @@ test('an archive resolves widget pages against the package root and rejects ambi
 	expect(() => unpackExtension(zipSync({ 'manifest.json': site['manifest.json'] }))).toThrow('missing');
 	for (const path of ['../outside', '/absolute', 'a/../index', 'a\\b', '%2e%2e/escape', 'a//b']) {
 		expect(() => unpackExtension(zipSync({ ...site, [path]: new Uint8Array() }))).toThrow('Invalid or duplicate');
+	}
+});
+test('parser-only and mixed archives require every referenced bundle', () => {
+	for (const base of [metadata, manifest]) {
+		const input = { ...base, logParsers: [parser] };
+		const files = { ...site, 'manifest.json': strToU8(JSON.stringify(input)) };
+		expect(() => unpackExtension(zipSync(files))).toThrow('missing "./parsers/drive.js"');
+		const archive = zipSync({ ...files, 'parsers/drive.js': strToU8('export default {}') });
+		expect(unpackExtension(archive).manifest).toEqual({ widgets: [], ...input });
+	}
+});
+test('manifests require contributions with unique IDs', () => {
+	for (const input of [
+		metadata,
+		{ ...metadata, widgets: [], logParsers: [] },
+		{ ...metadata, logParsers: [parser, parser] },
+		{ ...manifest, logParsers: [{ ...parser, id: widget.id }] },
+	]) {
+		expect(manifestSchema.safeParse(input).success).toBe(false);
+	}
+});
+test('parsers require dotted suffixes and relative JavaScript paths', () => {
+	for (const invalid of [
+		{ extensions: [] },
+		{ extensions: ['.csv', 'txt'] },
+		{ extensions: ['.'] },
+		{ extensions: ['.csv/path'] },
+		{ entrypoint: '../drive.js' },
+		{ entrypoint: '/drive.js' },
+		{ entrypoint: 'https://example.org/drive.js' },
+		{ entrypoint: 'drive.html' },
+		{ trusted: true },
+	]) {
+		expect(manifestSchema.safeParse({ ...manifest, logParsers: [{ ...parser, ...invalid }] }).success).toBe(false);
 	}
 });
 test('manifests reject duplicate widgets, invalid options and unpinned targets', () => {

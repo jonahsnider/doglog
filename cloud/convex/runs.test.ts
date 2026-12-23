@@ -91,6 +91,23 @@ function follow(client: Client) {
 const q18 = 'WPILIB_20270313_231204_CAPH_Q18.wpilog';
 const hoot = 'CAPH_Q18_rio_2027-03-13_23-12-04.hoot';
 
+test('supplementary details fill only fields still missing when the change arrives', async () => {
+	const { admin, member } = await setupTeam();
+	await admin.client.mutation(api.runs.apply, {
+		changes: [{ type: 'add', kind: 'log', path: q18, run: { key: 'Q18' }, details: { duration: 154, auto: false } }],
+	});
+	const sync = follow(member.client);
+	const run = { id: (await sync())!.runs[0]!.id };
+	await member.client.mutation(api.runs.apply, {
+		changes: [{ type: 'details', run, fillMissing: true, details: { duration: 30, auto: true, team: 581 } }],
+	});
+	expect((await sync())?.runs[0]).toMatchObject({ duration: 154, auto: false, team: 581 });
+	await admin.client.mutation(api.runs.apply, {
+		changes: [{ type: 'details', run, details: { team: 254 } }],
+	});
+	expect((await sync())?.runs[0]?.team).toBe(254);
+});
+
 test('devices adding files to a run by its key make one run, which goes with its last file', async () => {
 	const { admin, member, outsider } = await setupTeam();
 	const run = { key: '2027/CAPH/Q18|CAPH Q18' };
@@ -286,4 +303,20 @@ test('pages of files by path come as whole runs, and runs load by ID', async () 
 		runs: [{ key: 'split' }],
 	});
 	await expect(outsider.client.query(api.runs.get, { runs: [old!] })).resolves.toBeNull();
+});
+
+test('only a full listing can mark a custom recording missing', async () => {
+	vi.useFakeTimers({ now: Date.parse('2027-03-14T00:00:00Z') });
+	const { admin } = await setupTeam();
+	const path = '2027/test.xyz';
+	await admin.client.mutation(api.runs.apply, {
+		changes: [{ type: 'add', kind: 'log', path, size: 1, run: { key: 'test' } }],
+	});
+	const sync = follow(admin.client);
+	vi.setSystemTime(Date.now() + 60 * 60 * 1000);
+	const listedAt = Date.now();
+	await admin.client.mutation(api.runs.apply, { changes: [{ type: 'missing', path, listedAt }] });
+	expect((await sync())?.files[0]?.missing).toBeUndefined();
+	await admin.client.mutation(api.runs.apply, { changes: [{ type: 'missing', path, listedAt, fullListing: true }] });
+	expect((await sync())?.files[0]?.missing).toBe(true);
 });

@@ -13,6 +13,7 @@ import { useRef, useState } from 'react';
 import { useEventListener } from 'usehooks-ts';
 import { draggedFileType, handleLogFileDrop, isLogFile } from '@/data/open-log';
 import { toastManager } from '@/components/toast';
+import { parserExtensions } from '@/extensions/log-parsers';
 import { useDraggedFile } from '@/desktop/file-drop';
 import { createCloudDraft } from '@/three/cloud-robots';
 import { isRobotConfig } from '@/three/robot-projects';
@@ -100,7 +101,8 @@ export function LogDropOverlay() {
 				type === 'application/x-hoot');
 		if (!event.defaultPrevented) {
 			event.preventDefault();
-			transfer.dropEffect = log ? 'copy' : 'none';
+			// The browser only gives us a MIME type until drop. A parser can claim any suffix.
+			transfer.dropEffect = log || parserExtensions().length > 0 ? 'copy' : 'none';
 		}
 		setDragging(log);
 	});

@@ -1,4 +1,4 @@
-import { useBinding, useValue } from '@team581/doglog-studio-widget';
+import { useBinding, useValue } from '@team581/doglog-studio-extension/widget';
 import { useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';

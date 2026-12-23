@@ -103,7 +103,7 @@ function startFrame(
 		stop();
 		frame.dataset['capturePending'] = '';
 		timeout = window.setTimeout(
-			() => fail('The widget did not connect. Check that it loads the Studio widget SDK.'),
+			() => fail('The widget did not connect. Check that it loads the Studio extension SDK.'),
 			15000,
 		);
 		retry = window.setInterval(offer, 300);

@@ -127,10 +127,7 @@ function Extensions() {
 	return (
 		<UtilityPage title="Extensions" parent={{ title: 'Settings', href: '/settings' }}>
 			<VStack gap={8}>
-				<UtilityPageSection
-					title="Installed"
-					description="Install a .doglogx file to add custom widgets to your dashboards."
-				>
+				<UtilityPageSection title="Installed" description="Install a .doglogx file to add widgets or log formats.">
 					<SettingsGroup maxHeight="26.5rem">
 						{extensions.map((extension) => {
 							const { manifest, source, url: address, error } = extension;
@@ -148,6 +145,12 @@ function Extensions() {
 											{override && ` — overridden by ${sources[override.source].toLowerCase()}`}
 											<br />
 											{address ?? manifest.id}
+											{manifest.logParsers?.map((parser) => (
+												<span key={parser.id}>
+													<br />
+													{parser.name} ({parser.extensions.join(', ')})
+												</span>
+											))}
 											{error !== undefined && (
 												<span {...stylex.props(styles.error)}>
 													<br />

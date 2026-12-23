@@ -16,6 +16,7 @@ import {
 import { type LogSource, openLog, openPendingLog } from '@/data/source';
 import { handleFileDrops } from '@/desktop/file-drop';
 import { cloudSessionStore } from '@/cloud/session';
+import { hasLogParser, parserExtensions, parsersReady } from '@/extensions/log-parsers';
 import { offerInstall } from '@/extensions/confirmation';
 import { embedded } from '@/embed/mode';
 import { isMobileLayout } from '@/lib/mobile-layout';
@@ -29,12 +30,15 @@ import {
 } from '@/three/robot-projects';
 
 const extensionPackage = /\.doglogx$/iu;
-const logExtensions = ['.wpilog', '.wpilogxz', '.hoot', '.revlog'] as const;
+function logExtensions(): string[] {
+	return [...new Set(['.wpilog', '.wpilogxz', '.hoot', '.revlog', ...parserExtensions()])];
+}
 
 async function chooseLogWithDialog(): Promise<void> {
+	await parsersReady();
 	const paths = await openDialog({
 		multiple: true,
-		filters: [{ name: 'Robot logs', extensions: logExtensions.map((extension) => extension.slice(1)) }],
+		filters: [{ name: 'Robot logs', extensions: logExtensions().map((extension) => extension.slice(1)) }],
 	});
 	await openLogPaths(paths ?? []);
 }
@@ -43,9 +47,11 @@ async function chooseLogWithDialog(): Promise<void> {
 async function chooseLogWithPicker(): Promise<void> {
 	let handles: FileSystemFileHandle[];
 	try {
+		// One invalid suffix makes the browser reject the entire picker. All files remain selectable.
+		const extensions = logExtensions().filter((suffix) => suffix.length <= 16 && !suffix.includes('_'));
 		handles = await window.showOpenFilePicker!({
 			multiple: true,
-			types: [{ description: 'Robot logs', accept: { 'application/octet-stream': [...logExtensions] } }],
+			types: [{ description: 'Robot logs', accept: { 'application/octet-stream': extensions } }],
 		});
 	} catch (error) {
 		if (error instanceof DOMException && error.name === 'AbortError') {
@@ -120,7 +126,7 @@ export function chooseLog(): void {
 
 	const input = document.createElement('input');
 	input.type = 'file';
-	input.accept = logExtensions.join(',');
+	input.accept = logExtensions().join(',');
 	input.multiple = true;
 	input.addEventListener('change', () => {
 		void openInOrder([...(input.files ?? [])], (file) => openLog(file));
@@ -167,7 +173,8 @@ export async function openLogPath(
 	if (!STUDIO_NATIVE) {
 		return false;
 	}
-	// Added before anything is awaited, so logs opened one after another keep their order
+	// Wait before checking the name, since an extension may handle .hoot files.
+	await parsersReady();
 	const pending = openPendingLog(path.split(/[/\\]/u).at(-1)!, onError, run);
 	if (pending === null) {
 		return false;
@@ -178,7 +185,8 @@ export async function openLogPath(
 	prepareLogWorker();
 	let contents: ArrayBuffer;
 	try {
-		contents = await invoke<ArrayBuffer>('read_log', { path });
+		// Extension detectors need the original bytes, even if the file starts with XZ magic.
+		contents = await invoke<ArrayBuffer>('read_log', { path, raw: hasLogParser(path) });
 	} catch (error) {
 		// Ex. a recent log that was moved or deleted
 		removeRecentLog(path);
@@ -205,7 +213,7 @@ export async function handleOpenedLogFiles(): Promise<void> {
 
 /** Whether a file's name or path is a log's */
 export function isLogFile(name: string): boolean {
-	return logFileExtension.test(name);
+	return logFileExtension.test(name) || hasLogParser(name);
 }
 
 /** Logs directly in a dropped folder, by name, see the data-sources spec's open several logs at once */
@@ -238,6 +246,7 @@ async function handleUnusedFolder(
 export function handleDroppedLogPaths(): Promise<void> {
 	return handleFileDrops((paths) => {
 		void (async () => {
+			await parsersReady();
 			const projects = new Set<string>();
 			const unused: string[] = [];
 			const logs: string[] = [];
@@ -309,14 +318,21 @@ export function handleLogFileDrop(event: DragEvent, offerModel: (file: File) => 
 		const file = item.getAsFile();
 		if (file && isRobotConfig(file.name)) {
 			showDroppedConfigError(file.name);
+			return [];
 		}
 		if (file && offersCloudRobot(file.name)) {
 			offerModel(file);
 		}
-		return file && isLogFile(file.name) ? [{ file, handle }] : [];
+		return file ? [{ file, handle }] : [];
 	});
-	void openInOrder(dropped, (item) =>
-		'file' in item ? openDroppedLog(item.file, item.handle) : openDroppedFolder(item.folder, item.handle),
+	void parsersReady().then(() =>
+		openInOrder(dropped, async (item) => {
+			if ('folder' in item) {
+				await openDroppedFolder(item.folder, item.handle);
+			} else if (isLogFile(item.file.name)) {
+				await openDroppedLog(item.file, item.handle);
+			}
+		}),
 	);
 }
 
@@ -325,7 +341,7 @@ async function openDroppedLog(file: File, handle: Promise<FileSystemHandle | nul
 		return;
 	}
 	const resolved = await handle;
-	if (resolved instanceof FileSystemFileHandle) {
+	if (resolved && resolved instanceof FileSystemFileHandle) {
 		await addRecentLogHandle(resolved);
 	}
 }
@@ -336,7 +352,7 @@ async function openDroppedFolder(
 	handle: Promise<FileSystemHandle | null> | undefined,
 ): Promise<void> {
 	const resolved = await handle;
-	if (resolved instanceof FileSystemDirectoryHandle) {
+	if (resolved && resolved instanceof FileSystemDirectoryHandle) {
 		const handles: FileSystemFileHandle[] = [];
 		for await (const child of resolved.values()) {
 			if (child instanceof FileSystemFileHandle) {

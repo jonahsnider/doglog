@@ -6,6 +6,8 @@ import { toastManager } from '@/components/toast';
 import { openLogPath } from '@/data/open-log';
 import { type LogSource, type Source, openPendingLog } from '@/data/source';
 import { type StorageClient, createStorage } from '@/storage/client';
+import { hasLogParser, parsersReady } from '@/extensions/log-parsers';
+import { isLogFileName } from '@/storage/format';
 import { queueChanges, useCloudRuns } from '@/storage/cloud-runs';
 import { logDetails, summarizeLog } from '@/storage/run-details';
 import { DownloadedSize } from '@/storage/downloaded-size';
@@ -86,12 +88,40 @@ async function downloadLogs(run: Run, downloads: readonly Download[], storage: S
 		void saveDetails(run, log.name, contents);
 		return contents;
 	};
+	const openDownload = async (item: Download) => {
+		const { log, pending } = item;
+		if (storage.stream && hasLogParser(log.name)) {
+			const controller = new AbortController();
+			const stream = await storage.stream(log.stored!, controller.signal);
+			let read = 0;
+			const counted = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+				transform(chunk, target) {
+					read += chunk.length;
+					showProgress(read);
+					target.enqueue(chunk);
+				},
+			});
+			pending.stream(counted.readable, log.size, () => controller.abort());
+			try {
+				await stream.pipeTo(counted.writable, { signal: controller.signal });
+			} catch (error) {
+				if (!controller.signal.aborted) {
+					throw error;
+				}
+			}
+			downloaded += log.size;
+		} else {
+			await pending.load(await download(item));
+		}
+	};
 	const loaded = new Set<Download>();
 	try {
-		if (STUDIO_NATIVE) {
+		// Only keep formats the desktop sync folder tracks.
+		const cacheable = downloads.filter(({ log }) => isLogFileName(log.name));
+		if (STUDIO_NATIVE && cacheable.length > 0) {
 			try {
 				await saveToSyncFolder(
-					downloads.map(({ log }) => log),
+					cacheable.map(({ log }) => log),
 					async (name, path) => {
 						const item = downloads.find(({ log }) => log.name === name)!;
 						const contents = await download(item);
@@ -114,7 +144,7 @@ async function downloadLogs(run: Run, downloads: readonly Download[], storage: S
 		for (const item of downloads.filter((it) => !loaded.has(it))) {
 			try {
 				// react-doctor-disable-next-line react-doctor/async-await-in-loop -- One at a time, like saving, so the first log loads soonest
-				await item.pending.load(await download(item)); // oxlint-disable-line no-await-in-loop
+				await openDownload(item); // oxlint-disable-line no-await-in-loop
 			} catch (error) {
 				item.pending.fail(String(error));
 			}
@@ -130,6 +160,7 @@ async function downloadLogs(run: Run, downloads: readonly Download[], storage: S
  * missing from storage are named instead.
  */
 export async function openRun(run: Run, logs: readonly RunLog[] = defaultRunLogs(run)): Promise<void> {
+	await parsersReady();
 	const team = teamStorageStore.get();
 	const storage = team ? createStorage(team.connection) : undefined;
 

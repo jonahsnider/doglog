@@ -20,6 +20,7 @@ export interface StorageClient {
 	/** Every file under the root folder */
 	list: () => Promise<StorageFile[]>;
 	/** `onProgress` gets the bytes read so far, when the storage can tell */
+	stream?: (path: string, signal: AbortSignal) => Promise<ReadableStream<Uint8Array<ArrayBuffer>>>;
 	read: (path: string, onProgress?: (read: number) => void) => Promise<ArrayBuffer>;
 	/** Write a whole file, for small files like `doglog.json` and posters */
 	write: (path: string, bytes: Uint8Array<ArrayBuffer>, contentType?: string) => Promise<void>;
@@ -200,9 +201,13 @@ export class S3Storage implements StorageClient {
 		return files;
 	}
 
-	async read(path: string, onProgress?: (read: number) => void): Promise<ArrayBuffer> {
+	async stream(path: string, signal?: AbortSignal): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
 		const { client, sdk } = await this.#connect();
-		const { Body } = await client.send(new sdk.GetObjectCommand(this.#object(path)));
+		const { Body } = await client.send(new sdk.GetObjectCommand(this.#object(path)), { abortSignal: signal });
+		return new Response(Body?.transformToWebStream()).body ?? new Blob().stream();
+	}
+	async read(path: string, onProgress?: (read: number) => void): Promise<ArrayBuffer> {
+		const stream = await this.stream(path);
 		let read = 0;
 		const counted = new TransformStream<Uint8Array, Uint8Array>({
 			transform(chunk, controller) {
@@ -211,7 +216,7 @@ export class S3Storage implements StorageClient {
 				controller.enqueue(chunk);
 			},
 		});
-		return new Response(Body?.transformToWebStream().pipeThrough(counted)).arrayBuffer();
+		return new Response(stream.pipeThrough(counted)).arrayBuffer();
 	}
 
 	async write(path: string, bytes: Uint8Array<ArrayBuffer>, contentType?: string): Promise<void> {

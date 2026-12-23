@@ -22,7 +22,7 @@
 			"pattern": "^(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)$"
 		},
 		"widgets": {
-			"minItems": 1,
+			"default": [],
 			"type": "array",
 			"items": {
 				"type": "object",
@@ -204,8 +204,63 @@
 				"required": ["id", "name", "entry"],
 				"additionalProperties": false
 			}
+		},
+		"logParsers": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"pattern": "^[a-zA-Z0-9][\\w.-]*$"
+					},
+					"name": {
+						"type": "string",
+						"minLength": 1
+					},
+					"extensions": {
+						"minItems": 1,
+						"type": "array",
+						"items": {
+							"type": "string",
+							"pattern": "^(?:\\.[\\w+-]+)+$"
+						}
+					},
+					"entrypoint": {
+						"type": "string",
+						"allOf": [
+							{
+								"pattern": "^(?:\\.\\/)?(?:[\\w@+ -][\\w@+. -]*\\/)*[\\w@+ -][\\w@+. -]*$"
+							},
+							{
+								"pattern": "\\.[mM]?[jJ][sS]$"
+							}
+						]
+					}
+				},
+				"required": ["id", "name", "extensions", "entrypoint"],
+				"additionalProperties": false
+			}
 		}
 	},
-	"required": ["id", "name", "version", "studioVersion", "widgets"],
-	"additionalProperties": false
+	"required": ["id", "name", "version", "studioVersion"],
+	"additionalProperties": false,
+	"anyOf": [
+		{
+			"required": ["widgets"],
+			"properties": {
+				"widgets": {
+					"minItems": 1
+				}
+			}
+		},
+		{
+			"required": ["logParsers"],
+			"properties": {
+				"logParsers": {
+					"minItems": 1
+				}
+			}
+		}
+	]
 }

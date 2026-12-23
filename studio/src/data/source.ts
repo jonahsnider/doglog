@@ -1,4 +1,7 @@
 // oxlint-disable max-lines -- Opening logs and connecting the live session share the source state they set up
+import type { RecordingDetails } from '../../../packages/extension-sdk/src/parser';
+import { hasLogParser, parsersReady, watchParser, type ParserSession } from '@/extensions/log-parsers';
+import { loadWithParsers } from '@/extensions/load-parser';
 import { iosCloud } from '@/embed/mode';
 import { trackDirectRobot } from '@/relay/direct';
 import { lastRelayTarget, remoteId, remoteHost, relaySupported, type RelayRobot } from '@/relay/state';
@@ -102,7 +105,7 @@ function startLogLoad(options: {
 	const { name, initialProgress, cancelable, onError } = options;
 	let { devFile = false } = options;
 	const id = createId();
-	const data = createDataSet();
+	let data = createDataSet();
 	sourceState.logData.set(id, data);
 	progressLog = id;
 	logProgressStore.set(initialProgress);
@@ -111,7 +114,16 @@ function startLogLoad(options: {
 
 	let finished = false;
 	const isActive = () => !finished && sourceState.logData.get(id) === data;
+	let details: RecordingDetails | undefined;
 	const callbacks: LoadLogCallbacks = {
+		onDetails(value) {
+			details = value;
+		},
+		onWarning(message) {
+			if (isActive()) {
+				toastManager.add({ type: 'warning', title: name, description: message });
+			}
+		},
 		onProgress: (progress: number | undefined) => {
 			if (isActive() && progressLog === id) {
 				logProgressStore.set(progress);
@@ -122,6 +134,11 @@ function startLogLoad(options: {
 				return;
 			}
 			finished = true;
+			if (options.run?.id && details) {
+				const idOfRun = options.run.id;
+				const supplied = details;
+				void import('@/storage/cloud-runs').then(({ supplyRunDetails }) => supplyRunDetails(idOfRun, supplied));
+			}
 			flushData();
 			data.publish();
 			lineUpLog(id);
@@ -160,6 +177,12 @@ function startLogLoad(options: {
 		data,
 		callbacks,
 		isActive,
+		retry: () => {
+			data = createDataSet();
+			sourceState.logData.set(id, data);
+			flushData();
+			return data;
+		},
 		markFinished: () => (finished = true),
 		keepForDev: (file: File | false) => (devFile = file),
 	};
@@ -181,7 +204,7 @@ async function checkLog(name: string, contents: File | ArrayBuffer): Promise<'wp
 		return 'wpilog';
 	}
 	const extension = logFileExtension.exec(name)?.[1]?.toLowerCase();
-	return extension === 'revlog' ? extension : { error: "It isn't a WPILOG or REV log." };
+	return extension === 'revlog' ? extension : { error: 'No installed parser recognizes this recording.' };
 }
 
 /** Keep a copy for dev reloads before the worker takes ownership of the buffer */
@@ -194,6 +217,14 @@ const devCopy = (name: string, contents: File | ArrayBuffer) =>
  */
 export async function openLog(input: LogInput, onError?: (message: string) => void): Promise<boolean> {
 	const { name } = input;
+	await parsersReady();
+	if (hasLogParser(name)) {
+		const pending = openPendingLog(name, onError);
+		if (pending) {
+			await pending.load(input instanceof File ? input : input.contents);
+		}
+		return pending !== null;
+	}
 	if (isHootFile(name)) {
 		showHootNotice(onError);
 		return false;
@@ -236,8 +267,16 @@ export function openPendingLog(
 	name: string,
 	onError?: (message: string) => void,
 	run?: LogSource['run'],
-): { load: (contents: ArrayBuffer) => Promise<boolean>; fail: (message: string) => void } | undefined | null {
-	if (isHootFile(name)) {
+):
+	| {
+			id: string;
+			load: (contents: ArrayBuffer | File) => Promise<boolean>;
+			fail: (message: string) => void;
+			stream: (input: ReadableStream<Uint8Array<ArrayBuffer>>, size: number | undefined, onCancel: () => void) => void;
+	  }
+	| undefined
+	| null {
+	if (isHootFile(name) && !hasLogParser(name)) {
 		showHootNotice(onError);
 		return null;
 	}
@@ -249,14 +288,113 @@ export function openPendingLog(
 		highlightSource(open.id);
 		return undefined;
 	}
-	const { id, data, callbacks, isActive, keepForDev } = startLogLoad({
+	const { id, data, callbacks, isActive, keepForDev, retry } = startLogLoad({
 		name,
 		initialProgress: undefined,
 		onError,
 		run,
 	});
+	function loaded(session: ParserSession, file: File) {
+		if (!session.development) {
+			return;
+		}
+		let cancel: (() => void) | undefined;
+		const { key, id: parserId } = session;
+		const stopWatch = watchParser(session.development, () => {
+			cancel?.();
+			const next = createDataSet();
+			cancel = loadWithParsers(
+				name,
+				file,
+				next,
+				{
+					onLoaded() {
+						const current = sourceState.logData.get(id);
+						if (current) {
+							next.shift(current.offset);
+							next.publish();
+							sourceState.logData.set(id, next);
+							updateLog(id, { status: 'loaded' });
+							flushData();
+						}
+					},
+					onProgress: () => {},
+					onError: (message) => {
+						toastManager.add({ type: 'error', title: `Couldn't reload ${name}`, description: message });
+					},
+				},
+				() => {},
+				{ preferred: { key, id: parserId } },
+			);
+		});
+		sourceState.stopLog.set(id, () => {
+			stopWatch();
+			cancel?.();
+		});
+	}
+	function parse(input: File | ReadableStream<Uint8Array<ArrayBuffer>>, onCancel?: () => void) {
+		if (!isActive()) {
+			onCancel?.();
+			return;
+		}
+		updateLog(id, { cancelable: true });
+		const stop = loadWithParsers(
+			name,
+			input,
+			data,
+			{
+				...callbacks,
+				onLoaded(...args) {
+					sourceState.stopLog.delete(id);
+					callbacks.onLoaded(...args);
+				},
+			},
+			() => closeLog(id),
+			{ loaded, retry },
+		);
+		sourceState.stopLog.set(id, () => {
+			stop();
+			if (isActive()) {
+				onCancel?.();
+			}
+		});
+	}
 	return {
+		id,
+		stream(input, size, onCancel) {
+			if (size === undefined || size <= 0) {
+				parse(input, onCancel);
+				return;
+			}
+			let received = 0;
+			parse(
+				input.pipeThrough(
+					new TransformStream({
+						transform(chunk, target) {
+							received += chunk.length;
+							callbacks.onProgress(Math.min(1, received / size));
+							target.enqueue(chunk);
+						},
+						flush() {
+							if (received < size) {
+								throw new Error('Download ended early (connection interrupted).');
+							}
+						},
+					}),
+				),
+				onCancel,
+			);
+		},
 		load: async (contents) => {
+			await parsersReady();
+			if (hasLogParser(name)) {
+				const file = contents instanceof File ? contents : new File([contents], name);
+				if (import.meta.env.DEV) {
+					keepForDev(file);
+				}
+				parse(file);
+				return true;
+			}
 			const format = await checkLog(name, contents);
 			if (typeof format === 'object') {
 				callbacks.onError(format.error);

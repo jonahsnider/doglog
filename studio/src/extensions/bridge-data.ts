@@ -1,6 +1,6 @@
 import type { Entry, VisibleEntries } from '@/data/data-store';
 import type { WidgetProps } from '@/widgets/widget-type';
-import type { Catalog, Configuration, Frame, Source } from '../../../packages/widget-sdk/src/protocol';
+import type { Catalog, Configuration, Frame, Source } from '../../../packages/extension-sdk/src/protocol';
 import type { ExtensionWidget } from './manifest';
 
 export const micros = 1_000_000;

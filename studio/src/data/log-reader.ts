@@ -35,6 +35,7 @@ export class LogReader {
 	private readonly recovered: boolean;
 	private readonly index: DataLogPreview;
 	readonly canTransferEarly: boolean;
+	readonly canReprioritize = true;
 	private readonly decoder: DataLogIndexDecoder;
 	// Entries whose records aren't read yet, in the order they were started, with what their records are for
 	private unread: { entry: PreviewEntry; target: NonNullable<Target>; repeated: boolean }[] = [];

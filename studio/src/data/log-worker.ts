@@ -1,18 +1,20 @@
 // oxlint-disable max-lines -- Reading a log and sending its entries in order share the messages the worker posts
 // Parses log files off the main thread so the UI stays responsive while large logs load
+import type { RecordingDetails } from '../../../packages/extension-sdk/src/parser';
 import type { StructDeclaration } from 'wpilib-struct';
 import { XzReadableStream } from 'xz-decompress';
 import { decompress } from '@/data/decompress';
 import { addEmbeddedLogs } from '@/data/embedded-logs';
-import { fetchLog, hasRevlogHeader, hasWpilogMagic, hootHeaderSize } from '@/data/fetch-log';
-import { VendorLogReader } from '@/data/vendor-log-reader';
-import { LogReader } from '@/data/log-reader';
+import { fetchLog, hootHeaderSize } from '@/data/fetch-log';
+import { builtinParsers } from '@/data/builtin-parsers';
+import type { LogReader } from '@/data/log-reader';
 import type { OpenLogUrlError } from '@/data/open-log-url';
 import { logIndexer, type ParsedLog } from '@/data/parse-log';
 import { recordedGaps, type RestoredRecording, toLiveTimes } from '@/data/read-recording';
 import { withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
 import { embeddedLogFormat, type SamplesTransfer, transferables } from '@/data/samples';
 import { StreamingLogParser } from '@/data/stream-log';
+import { readParser, type ParserRequest } from './parser-port';
 import { isXz } from '@/data/xz';
 
 /** A live session read back from its recording, with what's needed to continue writing it */
@@ -32,6 +34,8 @@ export type LogPriority = {
 
 /** Messages sent to the worker: a complete buffer/File, a URL to download, or a download streamed in from elsewhere */
 export type LogWorkerRequest =
+	| { kind: 'parser-formats'; suffixes: string[] }
+	| (ParserRequest & { priority: LogPriority })
 	| {
 			kind: 'buffer';
 			contents: File | ArrayBuffer;
@@ -66,6 +70,9 @@ export type LogWorkerEntry = {
  * The worker ends with `done` or `error`.
  */
 export type LogWorkerMessage =
+	| { type: 'details'; details: RecordingDetails }
+	| { type: 'embedded-parser'; file: File; port: MessagePort }
+	| { type: 'warning'; message: string }
 	| {
 			type: 'fetched';
 			fileName: string;
@@ -130,7 +137,12 @@ function parentPaths(name: string): string[] {
 }
 
 /** A log whose entries are read as they're asked for, see `LogReader` */
-type ReadingLog = Pick<LogReader, 'entries' | 'structSchemas' | 'timeRange' | 'read' | 'finish'>;
+type ReadingLog = Pick<LogReader, 'entries' | 'structSchemas' | 'timeRange' | 'read' | 'finish'> & {
+	/** Unread entries already have a catalog and can be decoded in any order. */
+	readonly canReprioritize?: boolean;
+	/** No pending column needs buffers from entries already decoded. */
+	readonly canTransferEarly?: boolean;
+};
 
 /** A log that was read all at once, ex. as it downloaded */
 function readLog(parsed: ParsedLog): ReadingLog {
@@ -211,7 +223,7 @@ function postEntries(
 let requested: string[] | undefined;
 
 /** Finish eagerly, letting newly bound signals jump ahead of the remaining work. */
-async function readBackground(log: LogReader, sent: Set<string>, priority: LogPriority): Promise<void> {
+async function readBackground(log: ReadingLog, sent: Set<string>, priority: LogPriority): Promise<void> {
 	const entries = [];
 	for (const [name, entry] of log.entries) {
 		if (!sent.has(name)) {
@@ -250,7 +262,7 @@ async function readBackground(log: LogReader, sent: Set<string>, priority: LogPr
 				.map((entry) => entry.name);
 			if (names.length > 0) {
 				log.read(include, true);
-				postEntries(log, names, { range: log.timeRange(), transfer: log.canTransferEarly }, include);
+				postEntries(log, names, { range: log.timeRange(), transfer: log.canTransferEarly ?? false }, include);
 				for (const name of names) {
 					sent.add(name);
 				}
@@ -262,28 +274,36 @@ async function readBackground(log: LogReader, sent: Set<string>, priority: LogPr
 	port2.close();
 }
 
-async function postLog(log: ReadingLog, byteLength: number, live: boolean, priority: LogPriority): Promise<void> {
+let suffixes: string[] = [];
+async function postLog(
+	log: ReadingLog,
+	byteLength: number,
+	live: boolean,
+	priority: LogPriority,
+	sent = new Set<string>(),
+): Promise<void> {
 	const isPriority = priorityTest(priority);
-	const sent = new Set<string>();
 	// A live session's recording is sent once it's on Studio's clock, see `toLiveTimes()`
 	if (!live) {
-		const names = log.read(isPriority);
-		postEntries(
-			log,
-			names,
-			{ range: log.timeRange(), transfer: log instanceof LogReader && log.canTransferEarly },
-			isPriority,
-		);
+		const names = log.read((name) => !sent.has(name) && isPriority(name));
+		postEntries(log, names, { range: log.timeRange(), transfer: log.canTransferEarly ?? false }, isPriority);
 		for (const name of names) {
 			sent.add(name);
 		}
-		if (log instanceof LogReader) {
+		if (log.canReprioritize === true) {
 			await readBackground(log, sent, priority);
 		}
 	}
 	const parsed = log.finish();
 	// Embedded logs are read while the log's own entries are sent
-	const embedding = addEmbeddedLogs(parsed);
+	const embedding = addEmbeddedLogs(
+		parsed,
+		suffixes,
+		(file, port) => {
+			postMessage({ type: 'embedded-parser', file, port } satisfies LogWorkerMessage, { transfer: [port] });
+		},
+		(message) => postMessage({ type: 'warning', message } satisfies LogWorkerMessage),
+	);
 	const embeddedLogs = new Map(parsed.embeddedLogs.map(({ name, bytes }) => [name, bytes]));
 	if (!live) {
 		const names = [...parsed.entries.keys()].filter((name) => !sent.has(name) && !embeddedLogs.has(name));
@@ -375,7 +395,11 @@ class StreamSession {
 				combined.set(chunk, this.probe.byteLength);
 				this.probe = combined;
 			}
-			if (this.probe.byteLength <= hootHeaderSize && !hasWpilogMagic(this.probe) && !hasRevlogHeader(this.probe)) {
+			if (
+				this.probe.byteLength <= hootHeaderSize &&
+				!builtinParsers.wpilog.detect(this.probe) &&
+				!builtinParsers.revlog.detect(this.probe)
+			) {
 				return;
 			}
 			const initial = this.probe;
@@ -384,7 +408,7 @@ class StreamSession {
 				this.mode = 'xz';
 				this.startXz(initial);
 			} else {
-				this.mode = hasRevlogHeader(initial) ? 'revlog' : 'raw';
+				this.mode = builtinParsers.revlog.detect(initial) ? 'revlog' : 'raw';
 				this.raw = new Uint8Array(
 					this.totalBytes !== undefined && this.totalBytes > 0 ? this.totalBytes : unknownLengthCapacity,
 				);
@@ -472,12 +496,12 @@ class StreamSession {
 				}
 				await postLog(readLog(this.xzParser!.finish()), this.decompressedBytes, false, this.priority);
 			} else if (this.mode === 'revlog') {
-				const log = new VendorLogReader(this.raw!.subarray(0, this.decompressedBytes), (progress) => {
+				const log = new builtinParsers.revlog.Reader(this.raw!.subarray(0, this.decompressedBytes), (progress) => {
 					postMessage({ type: 'progress', progress } satisfies LogWorkerMessage);
 				});
 				await postLog(log, this.decompressedBytes, false, this.priority);
 			} else {
-				await postLog(new LogReader(this.indexer), this.decompressedBytes, false, this.priority);
+				await postLog(new builtinParsers.wpilog.Reader(this.indexer), this.decompressedBytes, false, this.priority);
 			}
 		} catch (error) {
 			postMessage({
@@ -536,6 +560,43 @@ async function downloadLog(url: string, priority: LogPriority): Promise<void> {
 
 async function handleRequest(request: LogWorkerRequest): Promise<void> {
 	switch (request.kind) {
+		case 'parser-formats':
+			suffixes = request.suffixes;
+			return;
+		case 'parser': {
+			try {
+				const priority = priorityTest(request.priority);
+				const sent = new Set<string>();
+				const parsed = await readParser(
+					request,
+					priority,
+					(progress) => postMessage({ type: 'progress', progress } satisfies LogWorkerMessage),
+					(message) => postMessage({ type: 'warning', message } satisfies LogWorkerMessage),
+					(log) => {
+						const names = [...log.entries.keys()];
+						postEntries(log, names, { range: log, transfer: false }, priority);
+						for (const name of names) {
+							sent.add(name);
+						}
+					},
+					undefined,
+					(details) => postMessage({ type: 'details', details } satisfies LogWorkerMessage),
+				);
+				await postLog(
+					readLog(parsed),
+					request.contents instanceof File ? request.contents.size : 0,
+					false,
+					request.priority,
+					sent,
+				);
+			} catch (error) {
+				postMessage({
+					type: 'error',
+					message: error instanceof Error ? error.message : String(error),
+				} satisfies LogWorkerMessage);
+			}
+			return;
+		}
 		case 'buffer': {
 			try {
 				if (request.format === 'wpilog' && !request.live && request.contents instanceof File) {
@@ -553,13 +614,13 @@ async function handleRequest(request: LogWorkerRequest): Promise<void> {
 				};
 				let log: ReadingLog;
 				if (request.format !== 'wpilog') {
-					log = new VendorLogReader(bytes, onProgress);
+					log = new builtinParsers.revlog.Reader(bytes, onProgress);
 				} else if (request.live) {
-					log = new LogReader(bytes, onProgress);
+					log = new builtinParsers.wpilog.Reader(bytes, onProgress);
 				} else {
 					const indexer = logIndexer(priorityTest(request.priority));
 					indexer.scan(bytes);
-					log = new LogReader(indexer, onProgress);
+					log = new builtinParsers.wpilog.Reader(indexer, onProgress);
 				}
 				await postLog(log, bytes.byteLength, request.live, request.priority);
 			} catch (error) {

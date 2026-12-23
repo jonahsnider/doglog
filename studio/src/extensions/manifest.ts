@@ -58,23 +58,37 @@ const widget = z.strictObject({
 		)
 		.optional(),
 });
-export const manifestSchema = z.strictObject({
-	$schema: z.string().optional(),
+const logParser = z.strictObject({
 	id,
 	name,
-	version: z
-		.string()
-		.regex(/^\d+\.\d+\.\d+/u)
-		.refine((value) => valid(value) !== null),
-	studioVersion: z
-		.string()
-		.regex(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u)
-		.refine((value) => valid(value) !== null),
-	widgets: z
-		.array(widget)
-		.min(1)
-		.refine((items) => new Set(items.map((item) => item.id)).size === items.length, 'Widget IDs must be unique.'),
+	extensions: z.array(z.string().regex(/^(?:\.[\w+-]+)+$/u)).min(1),
+	entrypoint: path.regex(/\.m?js$/iu),
 });
+export const manifestSchema = z
+	.strictObject({
+		$schema: z.string().optional(),
+		id,
+		name,
+		version: z
+			.string()
+			.regex(/^\d+\.\d+\.\d+/u)
+			.refine((value) => valid(value) !== null),
+		studioVersion: z
+			.string()
+			.regex(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u)
+			.refine((value) => valid(value) !== null),
+		widgets: z.array(widget).default([]),
+		logParsers: z.array(logParser).optional(),
+	})
+	.refine(
+		({ widgets, logParsers }) => widgets.length > 0 || (logParsers?.length ?? 0) > 0,
+		'Add at least one widget or log parser.',
+	)
+	.refine(({ widgets, logParsers }) => {
+		const contributions = [...widgets, ...(logParsers ?? [])];
+		return new Set(contributions.map((item) => item.id)).size === contributions.length;
+	}, 'Widget and log parser IDs must be unique within the extension.');
+export type ExtensionLogParser = z.infer<typeof logParser>;
 export type ExtensionManifest = z.infer<typeof manifestSchema>;
 export type ExtensionWidget = z.infer<typeof widget>;
 
@@ -136,11 +150,13 @@ export function unpackExtension(bytes: Uint8Array) {
 		throw new Error('Place manifest.json at the root of the extension.');
 	}
 	const manifest = manifestSchema.parse(JSON.parse(new TextDecoder().decode(files['manifest.json'])));
-	for (const item of manifest.widgets) {
-		for (const file of [item.entry, item.icon]) {
-			if (file !== undefined && !Object.hasOwn(files, file.replace(/^\.\//u, ''))) {
-				throw new Error(`The extension is missing "${file}".`);
-			}
+	const references = [
+		...manifest.widgets.flatMap((item) => [item.entry, item.icon]),
+		...(manifest.logParsers ?? []).map((item) => item.entrypoint),
+	];
+	for (const file of references) {
+		if (file !== undefined && !Object.hasOwn(files, file.replace(/^\.\//u, ''))) {
+			throw new Error(`The extension is missing "${file}".`);
 		}
 	}
 	return { manifest, files };

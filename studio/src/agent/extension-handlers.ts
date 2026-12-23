@@ -13,7 +13,21 @@ import {
 
 function describe({ key, manifest, source, active, error }: Extension) {
 	const { id, name, version, widgets } = manifest;
-	return { key, id, name, version, source, active, error, widgets: widgets.map((widget) => `${id}/${widget.id}`) };
+	return {
+		key,
+		id,
+		name,
+		version,
+		source,
+		active,
+		error,
+		logParsers: manifest.logParsers?.map((parser) => ({
+			id: parser.id,
+			name: parser.name,
+			extensions: parser.extensions,
+		})),
+		widgets: widgets.map((widget) => `${id}/${widget.id}`),
+	};
 }
 
 function requireExtension(key: string, source?: Extension['source']) {

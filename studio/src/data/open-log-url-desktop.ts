@@ -5,12 +5,13 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { toastManager } from '@/components/toast';
 import { guessLogFileName, initialLogLabel } from '@/data/log-url';
 import type { OpenLogUrlError, OpenLogUrlErrorKind, OpenLogUrlResult } from '@/data/open-log-url';
-import { openLogStream } from '@/data/source';
+import { hasLogParser, parserExtensions } from '@/extensions/log-parsers';
+import { getSources, openLogStream, openPendingLog } from '@/data/source';
 
 type StartedLogUrl = {
 	id: number;
 	finalUrl: string;
-	format: 'wpilog' | 'hoot' | 'revlog';
+	format: 'wpilog' | 'hoot' | 'revlog' | 'unknown';
 	contentDisposition: string | null;
 	contentLength: number | null;
 };
@@ -44,7 +45,8 @@ function isErrorKind(value: string | undefined): value is OpenLogUrlErrorKind {
 function parseDesktopStartError(error: unknown, url: string): OpenLogUrlError {
 	if (typeof error === 'object' && error !== null) {
 		const { kind, message, finalUrl, contentDisposition } = error as RustStartError;
-		if (typeof finalUrl === 'string' && isHootFile(guessLogFileName(finalUrl, contentDisposition))) {
+		const name = typeof finalUrl === 'string' ? guessLogFileName(finalUrl, contentDisposition) : undefined;
+		if (name !== undefined && isHootFile(name) && !hasLogParser(name)) {
 			return { kind: 'hoot', message: hootNotice.description, url };
 		}
 		if (isErrorKind(kind) && typeof message === 'string') {
@@ -67,17 +69,34 @@ export function showUrlErrorToast(title: string, error: OpenLogUrlError): void {
 	});
 }
 
+export function openUrlStream(
+	fileName: string,
+	stream: ReadableStream<Uint8Array<ArrayBuffer>>,
+	size: number | undefined,
+	cancel: () => void,
+	onError?: (message: string) => void,
+): OpenLogUrlResult {
+	const pending = openPendingLog(fileName, onError);
+	if (pending === null || pending === undefined) {
+		cancel();
+		const existing = getSources().logs.find((log) => log.fileName === fileName);
+		return existing
+			? { ok: true, fileName, id: existing.id }
+			: { ok: false, error: { kind: 'hoot', message: hootNotice.description } };
+	}
+	pending.stream(stream, size, cancel);
+	return { ok: true, fileName, id: pending.id };
+}
+
 /** Stream a remote log URL natively through Rust (no browser CORS limits) */
 export async function openLogUrlDesktop(
 	normalized: URL,
 	options: { signal?: AbortSignal; showToast: boolean; onError?: (message: string) => void },
 ): Promise<OpenLogUrlResult> {
 	const label = initialLogLabel(normalized.href);
-	const bufferedFrames: ArrayBuffer[] = [];
-	const streamRef: { current: ReturnType<typeof openLogStream> | undefined } = { current: undefined };
-
-	const deliverFrame = (frame: ArrayBuffer) => {
-		const stream = streamRef.current;
+	let stream: Pick<ReturnType<typeof openLogStream>, 'push' | 'finish' | 'fail'> | undefined;
+	let received: (() => void) | undefined;
+	const channel = new Channel<ArrayBuffer>((frame) => {
 		if (stream === undefined || frame.byteLength < 9) {
 			return;
 		}
@@ -98,14 +117,7 @@ export async function openLogUrlDesktop(
 				break;
 			}
 		}
-	};
-
-	const channel = new Channel<ArrayBuffer>((frame) => {
-		if (streamRef.current === undefined) {
-			bufferedFrames.push(frame);
-		} else {
-			deliverFrame(frame);
-		}
+		received?.();
 	});
 
 	let started: StartedLogUrl;
@@ -113,6 +125,7 @@ export async function openLogUrlDesktop(
 		started = await invoke<StartedLogUrl>('start_log_url', {
 			url: normalized.href,
 			onEvent: channel,
+			allowCustom: parserExtensions().length > 0,
 		});
 	} catch (caught) {
 		if (options.signal?.aborted === true) {
@@ -135,22 +148,75 @@ export async function openLogUrlDesktop(
 		return { ok: false, error: { kind: 'aborted', message: 'Canceled.', url: normalized.href } };
 	}
 
-	const fileName = guessLogFileName(started.finalUrl, started.contentDisposition, started.format);
+	const fileName = guessLogFileName(
+		started.finalUrl,
+		started.contentDisposition,
+		started.format === 'unknown' ? undefined : started.format,
+	);
+	const cancel = () => void invoke('cancel_log_url', { id: started.id });
+	const totalBytes = started.contentLength ?? undefined;
+	if (hasLogParser(fileName)) {
+		const stop = () => {
+			if (stream !== undefined) {
+				stream = undefined;
+				received?.();
+				cancel();
+			}
+		};
+		const input = new ReadableStream<Uint8Array<ArrayBuffer>>({
+			start(controller) {
+				stream = {
+					push: (chunk) => controller.enqueue(new Uint8Array(chunk)),
+					finish: () => controller.close(),
+					fail: (message) => controller.error(new Error(message)),
+				};
+			},
+			async pull(controller) {
+				if (stream === undefined) {
+					controller.close();
+					return;
+				}
+				// Wait for the channel frame before asking Rust for another chunk.
+				const frame = new Promise<void>((resolve) => {
+					received = resolve;
+				});
+				try {
+					await invoke('resume_log_url', { id: started.id, continuous: false });
+					await frame;
+				} catch (error) {
+					stop();
+					throw error;
+				}
+			},
+			cancel: stop,
+		});
+		return openUrlStream(fileName, input, totalBytes, stop, options.onError);
+	}
 	if (started.format === 'hoot' || isHootFile(fileName)) {
-		void invoke('cancel_log_url', { id: started.id });
+		cancel();
 		showHootNotice(options.onError);
 		return { ok: false, error: { kind: 'hoot', message: hootNotice.description, url: normalized.href } };
 	}
-	streamRef.current = openLogStream({
-		name: fileName,
-		totalBytes: started.contentLength ?? undefined,
-		onCancel: () => void invoke('cancel_log_url', { id: started.id }),
-		onError: options.onError,
-	});
-	for (const frame of bufferedFrames) {
-		deliverFrame(frame);
+	if (started.format === 'unknown') {
+		cancel();
+		const error: OpenLogUrlError = {
+			kind: 'invalid-log',
+			message: "It isn't a WPILOG or REV log.",
+			url: normalized.href,
+		};
+		if (options.showToast) {
+			showUrlErrorToast(`Couldn't open ${label}`, error);
+		}
+		options.onError?.(error.message);
+		return { ok: false, error };
 	}
-	bufferedFrames.length = 0;
-
-	return { ok: true, fileName, id: streamRef.current.id };
+	const builtin = openLogStream({ name: fileName, totalBytes, onCancel: cancel, onError: options.onError });
+	stream = builtin;
+	if (builtin.isActive()) {
+		void invoke('resume_log_url', { id: started.id, continuous: true }).catch((error: unknown) => {
+			cancel();
+			builtin.fail(String(error));
+		});
+	}
+	return { ok: true, fileName, id: builtin.id };
 }

@@ -103,8 +103,13 @@ export default defineConfig({
 						'guides/connecting-an-ai-agent',
 						'reference/ai-agent-commands',
 						{
-							label: 'Widget extensions',
-							items: ['studio/extensions', 'studio/extensions/publishing', 'studio/extensions/reference'],
+							label: 'Studio extensions',
+							items: [
+								'studio/extensions',
+								'studio/extensions/log-parsers',
+								'studio/extensions/publishing',
+								'studio/extensions/reference',
+							],
 						},
 						'studio/http-api',
 						...openAPISidebarGroups,

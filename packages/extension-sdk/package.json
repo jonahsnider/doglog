@@ -1,7 +1,7 @@
 {
-	"name": "@team581/doglog-studio-widget",
+	"name": "@team581/doglog-studio-extension",
 	"version": "0.0.0",
-	"description": "Build React widgets for DogLog Studio",
+	"description": "Build widgets and log parsers for DogLog Studio",
 	"homepage": "https://doglog.dev/studio/extensions",
 	"license": "MIT",
 	"author": {
@@ -12,19 +12,21 @@
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/jonahsnider/doglog.git",
-		"directory": "packages/widget-sdk"
+		"directory": "packages/extension-sdk"
 	},
 	"files": [
 		"dist"
 	],
 	"type": "module",
 	"exports": {
-		".": "./src/index.ts",
+		"./widget": "./src/widget.ts",
+		"./parser": "./src/parser.ts",
 		"./package.json": "./package.json"
 	},
 	"publishConfig": {
 		"exports": {
-			".": "./dist/index.mjs",
+			"./widget": "./dist/widget.mjs",
+			"./parser": "./dist/parser.mjs",
 			"./package.json": "./package.json"
 		},
 		"access": "public"
@@ -37,18 +39,24 @@
 		"test": "vp test run"
 	},
 	"dependencies": {
-		"@tanstack/react-store": "0.11.4",
 		"@tanstack/store": "0.11.3"
 	},
 	"devDependencies": {
+		"@tanstack/react-store": "0.11.4",
 		"@tsconfig/recommended": "1.0.14",
 		"@tsconfig/strictest": "2.0.9",
 		"@types/react": "19.3.4",
 		"react": "19.3.1",
+		"rolldown": "1.5.1",
 		"typescript": "7.1.2",
 		"vite-plus": "catalog:"
 	},
 	"peerDependencies": {
 		"react": "^18.0.0 || ^19.0.0"
+	},
+	"peerDependenciesMeta": {
+		"react": {
+			"optional": true
+		}
 	}
 }
