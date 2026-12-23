@@ -1,6 +1,28 @@
 name: Studio Size Limit
 
-on: pull_request
+on:
+  pull_request:
+    paths:
+      - .github/workflows/studio-size-limit.yml
+      - studio/.size-limit.js
+      - studio/src/**
+      - '!studio/src/**/*.test.*'
+      - '!studio/src/**/*.bench.*'
+      - studio/src-tauri/tauri.conf.json
+      - studio/index.html
+      - studio/public/**
+      - studio/assets/**
+      - studio/store-listing/manifest-screenshots.json
+      - studio/tsconfig*.json
+      - studio/vite.config.ts
+      - studio/package.json
+      - packages/**
+      - cloud/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - patches/**
+      - vite.config.ts
 
 concurrency:
   group: studio-size-limit-${{ github.ref }}

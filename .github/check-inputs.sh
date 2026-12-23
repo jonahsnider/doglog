@@ -18,6 +18,7 @@ check() {
 }
 
 shared=(package.json pnpm-lock.yaml pnpm-workspace.yaml patches vite.config.ts)
+check lockfile package.json '*/package.json' pnpm-lock.yaml pnpm-workspace.yaml patches
 check doglog lib test-project gradle gradlew gradle.properties settings.gradle version.txt vendordep.json \
   LICENSE packages/log-formula/fixtures
 check docs "${shared[@]}" docs .vale .vale.ini mise.toml CHANGELOG.md version.txt vendordep.json \
@@ -29,8 +30,9 @@ check formula "${shared[@]}" packages/log-formula
 check extension_sdk "${shared[@]}" packages/extension-sdk
 check embed "${shared[@]}" packages/doglog-studio-embed
 check dashboards "${shared[@]}" packages/dashboards packages/log-formula
-check benchmarks "${shared[@]}" packages/dashboards packages/log-formula studio/src/data studio/src/sharing/topics.ts \
-  studio/package.json studio/vite.config.ts 'studio/tsconfig*.json' studio/store-listing/manifest-screenshots.json
+check benchmarks "${shared[@]}" packages/dashboards/src/data packages/dashboards/src/three packages/dashboards/package.json \
+  packages/log-formula studio/src/data studio/src/sharing/topics.ts studio/package.json studio/vite.config.ts \
+  'studio/tsconfig*.json' studio/store-listing/manifest-screenshots.json ':(exclude)**/*.test.*'
 # The Worker renders Studio link previews, and Convex parses log names with Studio's parser.
 check cloud "${shared[@]}" cloud packages/dashboards packages/log-formula studio/package.json \
   studio/src/link-previews studio/public/logo.svg studio/src/sync/log-names.ts

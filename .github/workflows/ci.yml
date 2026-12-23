@@ -37,6 +37,10 @@ jobs:
           fetch-depth: 2
           sparse-checkout: |
             /version.txt
+            package.json
+            /pnpm-lock.yaml
+            /pnpm-workspace.yaml
+            /patches/
             /.github/check-inputs.sh
           sparse-checkout-cone-mode: false
       - name: Check build inputs
@@ -45,6 +49,14 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           WORKFLOW: .github/workflows/ci.yml
         run: bash .github/check-inputs.sh
+
+      - uses: pnpm/setup@v3.2.0
+        if: github.event_name == 'pull_request' && steps.paths.outputs.lockfile == 'true'
+        with:
+          install: false
+      - name: Validate workspace lockfile
+        if: github.event_name == 'pull_request' && steps.paths.outputs.lockfile == 'true'
+        run: pnpm install --frozen-lockfile --lockfile-only --offline --ignore-scripts --no-runtime
 
       # Retry deferred docs deployments on the next push, even if only unrelated files changed.
       - name: Look up vendordep availability
@@ -59,6 +71,8 @@ jobs:
   packages:
     name: Packages and specs
     needs: changes
+    # A failed input check must fail a required check instead of skipping them all.
+    if: ${{ !cancelled() }}
 
     runs-on: ubuntu-latest
 
@@ -68,6 +82,9 @@ jobs:
       OPENSPEC_TELEMETRY: '0'
 
     steps:
+      - name: Check build selection
+        if: needs.changes.result != 'success'
+        run: exit 1
       - name: Checkout Git repository
         uses: actions/checkout@v7.0.1
       - name: Setup pnpm

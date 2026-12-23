@@ -55,7 +55,29 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  renderer:
+    name: Bundle the iOS renderer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Setup pnpm
+        uses: pnpm/setup@v3.2.0
+        with:
+          cache: true
+          save-cache: false
+      - run: ./studio/ios/build-renderer.sh
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ios-renderer
+          path: studio/ios/Renderer
+          if-no-files-found: error
+          retention-days: 7
+
   ios:
+    needs: renderer
     name: Studio iOS
 
     runs-on: xcode-27
@@ -81,22 +103,21 @@ jobs:
           echo "device=$device" >> "$GITHUB_OUTPUT"
       - name: Check Swift formatting and lint
         run: swift format lint --strict --recursive --parallel studio/ios/Sources studio/ios/Tests
-      - name: Setup pnpm
-        uses: pnpm/setup@v3.2.0
+      - uses: actions/download-artifact@v8.0.2
         with:
-          cache: true
-          save-cache: false
+          name: ios-renderer
+          path: studio/ios/Renderer
       - name: Install Rust targets
         run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
-      - name: Generate the Studio project and bundle the renderer
-        working-directory: studio
+      - name: Generate the Studio project
+        working-directory: studio/ios
         run: |
           command -v xcodegen || brew install xcodegen
-          pnpm ios:generate
+          xcodegen generate
       - wait: simulator
       - name: Build and test Studio on an iPhone simulator
         working-directory: studio
-        run: pnpm ios:test -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.device }}"
+        run: xcodebuild -project ios/Studio.xcodeproj -scheme Studio test -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.device }}"
       - name: Upload Studio to App Store Connect
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release_candidate)
         working-directory: studio

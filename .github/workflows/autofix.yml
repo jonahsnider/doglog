@@ -10,6 +10,7 @@ jobs:
     if: github.ref_name != 'release-please--branches--main' && github.head_ref != 'release-please--branches--main'
     name: Autofix
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout Git repository
         uses: actions/checkout@v7.0.1
