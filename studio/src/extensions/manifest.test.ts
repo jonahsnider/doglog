@@ -69,7 +69,9 @@ test('compatibility spans seasons and exempts desktop previews', () => {
 	expect(compatibilityError('2026.7.0', '2027.1.0', false)).toBeUndefined();
 	expect(compatibilityError('2026.5.0', '2027.1.0', false)).toContain('extension');
 	expect(compatibilityError('2027.1.0', '2026.7.0', false)).toContain('Update Studio');
-	expect(compatibilityError('2027.1.0', '0.1.1', true)).toBeUndefined();
+	expect(compatibilityError('2026.7.0', '2026.7.0-dev.1', true)).toBeUndefined();
+	expect(compatibilityError('2026.7.0', '2026.7.0-dev.1', false)).toContain('Update Studio');
+	expect(compatibilityError('2027.1.0', '2026.7.0', true)).toContain('Update Studio');
 });
 test('only HTTPS and loopback servers can supply development manifests', () => {
 	for (const url of ['http://localhost:5174', 'http://[::1]', 'https://example.org']) {

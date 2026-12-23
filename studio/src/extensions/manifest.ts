@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate';
-import { lt, valid } from 'semver';
+import { lt, prerelease, valid } from 'semver';
 import * as z from 'zod';
 
 const id = z
@@ -92,8 +92,8 @@ export type ExtensionLogParser = z.infer<typeof logParser>;
 export type ExtensionManifest = z.infer<typeof manifestSchema>;
 export type ExtensionWidget = z.infer<typeof widget>;
 
-export function compatibilityError(target: string, current: string, preview: boolean) {
-	if (preview) {
+export function compatibilityError(target: string, current = STUDIO_VERSION, desktop = STUDIO_DESKTOP) {
+	if (desktop && prerelease(current)) {
 		return undefined;
 	}
 	if (lt(current, target)) {

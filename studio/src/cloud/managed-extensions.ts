@@ -19,7 +19,6 @@ type Saved = { membershipId: string; studioVersion: string; packages: Managed<Ca
 const cache = createStore('doglog-managed-extensions', 'packages');
 const items = createAtom<readonly Managed[]>([]);
 const disabled = createPersistedAtom('managed-disabled', z.array(z.string()), [] as string[], { saveInitial: false });
-const preview = STUDIO_DESKTOP && STUDIO_VERSION.startsWith('0.1.');
 
 export function setManagedEnabled(id: string, enabled: boolean) {
 	disabled.set((current) => (enabled ? current.filter((value) => value !== id) : [...current, id]));
@@ -151,7 +150,7 @@ export async function prepareManagedUpdate(
 	if (installed?.release.hash === release.hash) {
 		return { release, installed };
 	}
-	const issue = compatibilityError(release.studioVersion, STUDIO_VERSION, preview);
+	const issue = compatibilityError(release.studioVersion);
 	if (issue !== undefined) {
 		return {
 			release,

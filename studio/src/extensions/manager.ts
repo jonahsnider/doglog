@@ -33,7 +33,6 @@ const notify = (key: string) => updates?.postMessage(key);
 disabled.subscribe(() => resolveExtensions(installed.get()));
 const storage = createStore('doglog-extensions', 'installed');
 const priority = { development: 0, local: 1, managed: 2, team: 3 };
-const preview = STUDIO_DESKTOP && STUDIO_VERSION.startsWith('0.1.');
 
 export function useExtensions() {
 	return useSelector(installed);
@@ -72,7 +71,7 @@ function requireExtension(key: string) {
 	return item;
 }
 function register(item: Omit<Extension, 'active'>) {
-	const error = item.error ?? manifests.compatibilityError(item.manifest.studioVersion, STUDIO_VERSION, preview);
+	const error = item.error ?? manifests.compatibilityError(item.manifest.studioVersion);
 	if (error !== undefined) {
 		reportDiagnostic(item.key, '', 'error', error);
 	}
