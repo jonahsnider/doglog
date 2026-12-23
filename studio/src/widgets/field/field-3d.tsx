@@ -121,7 +121,7 @@ export function Field3d(props: Field3dProps) {
 		followed,
 		stopFollowing,
 		followMenuItems,
-	} = useRobotFollow(scene, bindings, valueOf, coordinates, season, cameraMatched, time);
+	} = useRobotFollow(paneId, bindings, valueOf, coordinates, season, cameraMatched, time);
 	const { legend, cameraImages } = useFieldCameras({
 		items: fieldLegendItems(bindings, {
 			view: '3d',

@@ -1,12 +1,10 @@
-// Following a robot with the field widget's 3D camera, see `Rig.follow`
-import { type RefObject, useEffect, useRef, useState } from 'react';
-import { Vector3 } from 'three';
+import { useState, useEffect } from 'react';
+import { fieldView, saveFieldView } from './saved-view';
 import type { MenuEntry } from '@/components/app-context-menu';
 import { getEntry } from '@/data/data-store';
 import type { Value } from '@/data/samples';
 import { driverEye, robotPosition } from '@/three/field-poses';
 import { getCursorTime } from '@/timeline/timeline';
-import type { Scene3dHandle } from '@/three/scene';
 import {
 	type DriverStation,
 	driverStationKey,
@@ -38,7 +36,7 @@ function robotDriverStation(time: number | undefined): DriverStation | undefined
 type Follow = { id: string; from?: DriverStation };
 
 export function useRobotFollow(
-	scene: RefObject<Scene3dHandle | null>,
+	paneId: string,
 	bindings: WidgetProps['bindings'],
 	valueOf: (binding: WidgetBinding) => Value | undefined,
 	coordinates: FieldCoordinates,
@@ -46,27 +44,22 @@ export function useRobotFollow(
 	cameraMatched: boolean,
 	time: number | undefined,
 ) {
-	const [follow, setFollow] = useState<Follow>();
+	const [follow, setFollow] = useState<Follow | undefined>(() => fieldView(paneId).follow);
+	useEffect(() => {
+		saveFieldView(paneId, { follow });
+	}, [paneId, follow]);
 	const stopFollowing = () => setFollow(undefined);
-	const followed = bindings.find((binding) => binding.id === follow?.id && !binding.hidden && isRobotBinding(binding));
+	// A saved binding has no role until its log or live source connects.
+	const followed = bindings.find(
+		(binding) =>
+			binding.id === follow?.id && !binding.hidden && (binding.entry === undefined || isRobotBinding(binding)),
+	);
 	// Following stops when the binding is hidden or removed, or the camera is matched to video.
 	if (follow !== undefined && (followed === undefined || cameraMatched)) {
 		setFollow(undefined);
 	}
 	const followedValue = followed && valueOf(followed);
-	const [x, y, z] = followedValue === undefined ? [] : robotPosition(followedValue, coordinates, season).toArray();
 	const from = follow?.from;
-	const lastFollowed = useRef<Follow>(undefined);
-	useEffect(() => {
-		// Following another robot, or the same one another way, starts again from it, instead of moving the camera as far
-		// as it is from the last one
-		if (lastFollowed.current !== follow) {
-			lastFollowed.current = follow;
-			scene.current?.follow(undefined);
-		}
-		scene.current?.follow(x === undefined ? undefined : new Vector3(x, y, z), from && driverEye(from, season));
-	}, [scene, lastFollowed, follow, from, season, x, y, z]);
-
 	const followMenuItems = (binding: WidgetBinding | undefined): MenuEntry[] => {
 		// Hidden robots can't be followed
 		if (cameraMatched || !binding || binding.hidden || !isRobotBinding(binding)) {
@@ -109,7 +102,11 @@ export function useRobotFollow(
 		controls,
 		/** What the legend shows the camera follows, see `fieldLegendItems()` */
 		legend: { id: followed.id, key: from ? driverStationKey(from) : 'robot' },
-		following: from ? ('driver-station' as const) : ('robot' as const),
+		following: {
+			id: followed.id,
+			position: followedValue === undefined ? undefined : robotPosition(followedValue, coordinates, season),
+			from: from && driverEye(from, season),
+		},
 		followed: {
 			name: followed.name,
 			names: bindings.flatMap((binding) => (isRobotBinding(binding) ? [binding.name] : [])),

@@ -37,7 +37,7 @@ import {
 import { useDriverStationWatch } from '@/three/field-watch';
 import { isControls, turn, useShiftSpeedup } from '@/three/orbit';
 import type { TopView } from '@/widgets/field/geometry';
-import { share3dView, sharedView } from '@/widgets/field/shared-view';
+import { fieldView, saveFieldView } from '@/widgets/field/saved-view';
 import { fieldMargin } from '@/widgets/field/seasons/season';
 
 /** How many times as fast wheel zoom is as in the robot widget, since the field is much bigger */
@@ -121,11 +121,7 @@ export function FieldCameraControls({ field, following }: { field: FieldFraming;
 	);
 }
 
-/**
- * Each field's view while the app is open, by the scene's `viewKey`, so it's kept when the scene is drawn again, ex.
- * after its pane is split or moved, or the widget goes back to 3D
- */
-const keptViews = new Map<string, { orbit: Orbit; azimuth: number; size: Size }>();
+export type Following = { id: string; position: Vector3 | undefined; from: Vector3 | undefined };
 
 /** With easeInOut, the last 13% of travel takes about a quarter of the move, matching the short fade. */
 const fadeProgress = 0.87;
@@ -183,11 +179,13 @@ export function FieldCameraRig({
 	ref,
 	field,
 	viewKey,
+	following,
 	lookDown,
 }: {
 	ref: Ref<Rig>;
 	field: FieldFraming;
 	viewKey?: string;
+	following?: Following;
 	lookDown?: LookDown;
 }) {
 	// three.js objects are changed in place, outside of React's state
@@ -343,7 +341,7 @@ export function FieldCameraRig({
 	const lastOrbit = useRef(Number.NEGATIVE_INFINITY);
 	/** The position the camera follows, where it was last */
 	const followed = useRef<Vector3>(undefined);
-	const watch = useDriverStationWatch((target, from) => place(orbitAround(target, from)));
+	const aimFromStation = useDriverStationWatch((target, from) => settle(orbitAround(target, from)));
 
 	useImperativeHandle(ref, () => ({
 		reset: () => animateTo(resetOrbit()),
@@ -354,21 +352,6 @@ export function FieldCameraRig({
 				azimuth: horizontal < 1e-6 ? current().azimuth : Math.atan2(direction.y, direction.x),
 				elevation: MathUtils.clamp(Math.atan2(direction.z, horizontal), minElevation, maxElevation),
 			});
-		},
-		follow: (position, from) => {
-			const last = followed.current;
-			followed.current = position?.clone();
-			if (from) {
-				stop();
-			}
-			watch(position, from);
-			if (position === undefined || from !== undefined || (last !== undefined && last.equals(position))) {
-				return;
-			}
-			stop();
-			const orbit = current();
-			// Starts by looking at the robot, then moves with it
-			place({ ...orbit, target: last === undefined ? position.clone() : orbit.target.add(position).sub(last) });
 		},
 		stop,
 		orbit: (azimuth, elevation) => {
@@ -428,10 +411,16 @@ export function FieldCameraRig({
 			framed.current = field.azimuth;
 			if (first) {
 				framedSize.current = get().size;
-				const kept = viewKey === undefined ? undefined : keptViews.get(viewKey);
-				const orbit = kept?.azimuth === field.azimuth ? reframed(kept.orbit, kept.size) : resetOrbit();
-				// What the 2D view shows, when the user moved it since the camera was last here
-				const shared = viewKey === undefined ? undefined : sharedView(viewKey);
+				const saved = viewKey === undefined ? undefined : fieldView(viewKey);
+				const kept = saved?.camera;
+				const shared = saved?.shared;
+				let orbit = resetOrbit();
+				if (kept?.azimuth === field.azimuth) {
+					orbit = reframed({ ...kept.orbit, target: new Vector3().copy(kept.orbit.target) }, kept.size);
+					if (shared?.from === '3d' && kept.robot && following && saved?.follow?.id === following.id) {
+						followed.current = new Vector3().copy(kept.robot);
+					}
+				}
 				settle(shared?.from === '2d' ? showing(orbit, shared.view) : orbit);
 			} else if (down.current > 0) {
 				settle(resetOrbit());
@@ -440,6 +429,42 @@ export function FieldCameraRig({
 			}
 		}
 	});
+	// The canvas can mount after the widget has already received the robot's first pose.
+	const previous = useRef(following);
+	useEffect(() => {
+		if (!controls) {
+			return;
+		}
+		const last = previous.current;
+		previous.current = following;
+		const { position, from } = following ?? {};
+		if (last?.id !== following?.id || !following || Boolean(last?.from) !== Boolean(from)) {
+			followed.current = undefined;
+			aimFromStation(undefined);
+		}
+		if (!position) {
+			if (from) {
+				followed.current = undefined;
+			}
+			aimFromStation(undefined);
+			return;
+		}
+		const before = followed.current;
+		if (before?.equals(position) === true && (!from || last?.from?.equals(from) === true)) {
+			return;
+		}
+		followed.current = position;
+		stop();
+		aimFromStation(position, from);
+		if (!from) {
+			const orbit = down.current > 0 ? restOrbit() : current();
+			settle({
+				...orbit,
+				target: before ? new Vector3().subVectors(position, before).add(orbit.target) : position.clone(),
+			});
+		}
+	});
+
 	useFrame(({ camera, controls: orbitControls, size }) => {
 		// Keep showing the same part of the field when the widget is resized, instead of zooming with the canvas's
 		// height. Before it's drawn at the new size.
@@ -456,10 +481,22 @@ export function FieldCameraRig({
 		if (progress === 0) {
 			// For the 2D view to show the same part of the field, once the camera is framed
 			if (viewKey !== undefined && framed.current !== undefined) {
-				const { target, distance } = current();
-				share3dView(viewKey, {
-					center: { x: target.x, y: target.y },
-					metersPerPixel: (2 * distance * halfTan(field.fov)) / size.height,
+				const orbit = current();
+				const { target, distance } = orbit;
+				saveFieldView(viewKey, {
+					camera: {
+						orbit,
+						azimuth: framed.current,
+						size: { width: size.width, height: size.height },
+						robot: following?.from ? undefined : followed.current,
+					},
+					shared: {
+						from: '3d',
+						view: {
+							center: { x: target.x, y: target.y },
+							metersPerPixel: (2 * distance * halfTan(field.fov)) / size.height,
+						},
+					},
 				});
 			}
 			return;
@@ -498,16 +535,13 @@ export function FieldCameraRig({
 			lookDown?.onDown();
 		}
 	});
-	const keepView = useEffectEvent(() => {
-		moving.current?.stop();
-		lowering.current?.stop();
-		if (viewKey !== undefined && framed.current !== undefined) {
-			const orbit = down.current > 0 ? restOrbit() : current();
-			keptViews.set(viewKey, { orbit, azimuth: framed.current, size: get().size });
-		}
-	});
-	// Save before the controls' passive cleanup clears the orbit target from the store.
-	useLayoutEffect(() => () => keepView(), []);
+	useLayoutEffect(
+		() => () => {
+			moving.current?.stop();
+			lowering.current?.stop();
+		},
+		[],
+	);
 
 	return null;
 }

@@ -12,7 +12,7 @@ import { cameraKeys } from '@/three/camera-keys';
 import { dragOf, shiftSpeedup } from '@/three/orbit';
 import { useRightClickMenu } from '@/three/right-click-menu';
 import { useThemeColor } from '@/three/theme';
-import { FieldCameraControls, FieldCameraRig } from '@/three/field-camera';
+import { FieldCameraControls, FieldCameraRig, type Following } from '@/three/field-camera';
 import { ResizeWithPane } from '@/three/resize';
 import { cameraFar, cameraNear, type FieldFraming, type LookDown } from '@/three/field-framing';
 import { ViewCube } from '@/three/view-cube';
@@ -76,18 +76,18 @@ if (typeof window !== 'undefined') {
 }
 
 /** Moves the camera of a `Scene3d` from outside it, ex. a reset button in the widget's toolbar */
-export type Scene3dHandle = Pick<Rig, 'reset'> & Required<Pick<Rig, 'follow'>>;
+export type Scene3dHandle = Pick<Rig, 'reset'>;
 
 type SceneProps = {
 	ref?: Ref<Scene3dHandle>;
 	label: string;
 	/** Shows a field with a perspective camera instead of a robot, without the robot's floor grid and view cube */
 	field?: FieldFraming;
-	/** The camera follows a robot, see `Rig.follow`: moving with it, or from a driver station until it's moved */
-	following?: 'robot' | 'driver-station';
+	/** The camera follows a robot: moving with it, or from a driver station until it's moved */
+	following?: Following;
 	/** The user reset the view, or moved it while following from a driver station, which stops following */
 	onStopFollowing?: () => void;
-	/** Keeps the field's view while the app is open when the scene is drawn again, ex. the pane's ID */
+	/** Keeps the field's view when the scene is drawn again, ex. the pane's ID */
 	viewKey?: string;
 	cameraMatch?: CameraMatch;
 	onExitCameraMatch?: () => void;
@@ -125,7 +125,6 @@ function SceneCanvas({
 	const rig = useRef<Rig>(null);
 	useImperativeHandle(ref, () => ({
 		reset: () => (cameraMatch ? onExitCameraMatch?.() : rig.current?.reset()),
-		follow: (position, from) => rig.current?.follow?.(position, from),
 	}));
 	const [cubeHovered, setCubeHovered] = useState(false);
 	const canvas = useSceneCanvas();
@@ -187,7 +186,7 @@ function SceneCanvas({
 		event.preventDefault();
 		if (!held.current.has(key)) {
 			held.current.add(key);
-			if (following === 'driver-station') {
+			if (following?.from !== undefined) {
 				onStopFollowing?.();
 			}
 			rig.current?.stop();
@@ -198,7 +197,7 @@ function SceneCanvas({
 	const [drag, setDrag] = useState<'orbit' | 'pan'>();
 	// Dragging moves the camera, which stops following from a driver station. Clicking doesn't.
 	const rightClick = useRightClickMenu(() => {
-		if (following === 'driver-station' && !cameraMatch) {
+		if (following?.from !== undefined && !cameraMatch) {
 			onStopFollowing?.();
 		}
 	});
@@ -239,7 +238,7 @@ function SceneCanvas({
 			onLostPointerCapture={() => setDrag(undefined)}
 			onWheel={() => {
 				rig.current?.stop();
-				if (following === 'driver-station') {
+				if (following?.from !== undefined) {
 					onStopFollowing?.();
 				}
 			}}
@@ -280,8 +279,8 @@ function SceneCanvas({
 						/>
 					) : (
 						<>
-							<FieldCameraControls field={field} following={following === 'robot'} />
-							<FieldCameraRig ref={rig} field={field} viewKey={viewKey} lookDown={lookDown} />
+							<FieldCameraControls field={field} following={following !== undefined && following.from === undefined} />
+							<FieldCameraRig following={following} ref={rig} field={field} viewKey={viewKey} lookDown={lookDown} />
 						</>
 					)}
 					<OnFrame callback={positionLabels} />

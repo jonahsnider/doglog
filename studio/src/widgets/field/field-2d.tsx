@@ -138,7 +138,6 @@ export function Field2d({ annotations, bindings, options, paneId, viewToggle, po
 	const pixelsPerUnit = box.width / view.width;
 	// For the 3D view to look down at the same part of the field when switching views
 	useImperativeHandle(topView, () => () => topViewOf(field, view, zoom, box));
-	useShared2dView(paneId, field, view, box, zoom, zoomTo);
 	// The zoomed field's top-left corner reaches under the legend. Rounded to pixels like the legend's size, since a field
 	// laid out right against the legend can land a fraction of a pixel under it.
 	const underLegend =

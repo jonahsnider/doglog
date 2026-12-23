@@ -850,7 +850,7 @@ The current season's 3D field model MUST be available offline, see [Past seasons
 
 ### Requirement: 3D camera
 
-In 3D, the field widget SHALL use a camera with perspective. Dragging MUST orbit, right-dragging MUST pan, and scrolling or pinching MUST zoom, with the robot widget's keyboard controls and faster zoom and pan with Shift. Double-clicking and the Reset view button SHALL reset the camera, animating unless the system reduces motion. Right-clicking without dragging MUST open the context menu. The camera MUST keep its view while the app is open, but MUST NOT be saved with the dashboard.
+In 3D, the field widget SHALL use a camera with perspective. Dragging MUST orbit, right-dragging MUST pan, and scrolling or pinching MUST zoom, with the robot widget's keyboard controls and faster zoom and pan with Shift. Double-clicking and the Reset view button SHALL reset the camera, animating unless the system reduces motion. Right-clicking without dragging MUST open the context menu.
 
 #### Scenario: Reset the camera
 
@@ -869,6 +869,16 @@ In 3D, the field widget SHALL use a camera with perspective. Dragging MUST orbit
 - **GIVEN** the user has orbited, panned, or zoomed the 3D camera
 - **WHEN** the user switches to 2D and then back to 3D
 - **THEN** the field is shown from the same viewpoint as before
+
+### Requirement: Remember field views on this device
+
+Studio MUST remember each field widget's 3D camera position, follow target and driver station, and 2D zoom and pan on this device across tab switches and app restarts. These settings MUST NOT be saved with the dashboard.
+
+#### Scenario: Return to a moving robot
+
+- **GIVEN** the user follows a robot and pans to keep it in the corner
+- **WHEN** the user switches tabs and returns after the robot moves
+- **THEN** the camera keeps following the robot in the same corner
 
 ### Requirement: 3D keyboard movement speed
 

@@ -19,7 +19,7 @@ export function readStorage(key: string): unknown {
 	}
 }
 
-function writeStorage(key: string, value: unknown): void {
+export function writeStorage(key: string, value: unknown): void {
 	if (embedded) {
 		return;
 	}
