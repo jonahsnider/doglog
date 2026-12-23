@@ -55,13 +55,12 @@ pub struct Robot {
 
 impl Robot {
     pub async fn connect(host: &str, port: u16) -> Result<Self> {
-        let config = Arc::new(client::Config {
-            // Notice a robot that turned off or left the network instead of waiting on it forever
-            keepalive_interval: Some(Duration::from_secs(5)),
-            keepalive_max: 2,
-            nodelay: true,
-            ..Default::default()
-        });
+        let mut config = client::Config::default();
+        // Notice a robot that turned off or left the network instead of waiting on it forever
+        config.keepalive_interval = Some(Duration::from_secs(5));
+        config.keepalive_max = 2;
+        config.nodelay = true;
+        let config = Arc::new(config);
 
         // SSH servers disconnect a login that switches users, so each login gets its own connection
         for (user, password) in LOGINS {

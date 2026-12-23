@@ -44,6 +44,8 @@ vi.mock('idb-keyval', async (importOriginal) => ({
 	},
 }));
 
+await import('@/cloud/cloud-extensions');
+
 test('startup makes cached team and managed parsers available offline', async () => {
 	vi.stubGlobal('location', { search: '', pathname: '/' });
 	try {
