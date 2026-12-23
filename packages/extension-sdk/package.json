@@ -1,6 +1,6 @@
 {
 	"name": "@team581/doglog-studio-extension",
-	"version": "0.0.0",
+	"version": "1.0.0",
 	"description": "Build widgets and log parsers for DogLog Studio",
 	"homepage": "https://doglog.dev/studio/extensions",
 	"license": "MIT",
