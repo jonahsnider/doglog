@@ -1,9 +1,8 @@
-import { Text } from '@astryxdesign/core/Text';
 import { Switch } from '@astryxdesign/core/Switch';
 import { TextInput } from '@astryxdesign/core/TextInput';
-import { colorVars, fontWeightVars, spacingVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, spacingVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { TextMorph } from '@/components/text-morph';
 import { inferUnit } from '@doglog/dashboards/data/units';
 import { roundText } from '@/tuning/expression';
@@ -47,26 +46,9 @@ const styles = stylex.create({
 	changed: { borderColor: colorVars['--color-accent'] },
 	scalarRow: {
 		display: 'grid',
-		gridTemplateColumns: 'minmax(0, 1fr) auto 7.5rem 3.75rem',
-	},
-	heading: {
-		position: 'sticky',
-		top: 0,
-		zIndex: 1,
-		display: 'flex',
 		alignItems: 'center',
 		gap: spacingVars['--spacing-2'],
-		margin: 0,
-		paddingTop: spacingVars['--spacing-3'],
-		paddingInline: spacingVars['--spacing-1-5'],
-		paddingBottom: spacingVars['--spacing-1'],
-		backgroundColor: colorVars['--color-background-surface'],
-		fontFamily: typographyVars['--font-family-heading'],
-	},
-	path: { flex: 1, minWidth: 0 },
-	parents: {
-		fontWeight: fontWeightVars['--font-weight-medium'],
-		color: colorVars['--color-text-secondary'],
+		gridTemplateColumns: 'minmax(0, 1fr) auto 7.5rem 3.75rem',
 	},
 });
 
@@ -228,19 +210,5 @@ export function ScalarRow({ tunable, editing }: { tunable: Tunable; editing: Edi
 			/>
 			<span {...stylex.props(tunableStyles.code, tunableStyles.truncate)}>{unit?.label}</span>
 		</div>
-	);
-}
-
-/** A table's path, with the tables it's in muted, and `children` at its end */
-export function SectionHeading({ table, title, children }: { table: string; title?: string; children?: ReactNode }) {
-	const segments = table.split('/');
-	return (
-		<Text as="h3" weight="semibold" xstyle={styles.heading}>
-			<span title={title} {...stylex.props(styles.path, tunableStyles.truncate)}>
-				{segments.length > 1 && <span {...stylex.props(styles.parents)}>{segments.slice(0, -1).join(' / ')} / </span>}
-				{segments.at(-1)}
-			</span>
-			{children}
-		</Text>
 	);
 }

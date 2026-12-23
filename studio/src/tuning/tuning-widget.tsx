@@ -1,3 +1,4 @@
+import { HStack } from '@astryxdesign/core/Layout';
 import { Button } from '@astryxdesign/core/Button';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { colorVars, spacingVars, textSizeVars } from '@astryxdesign/core/theme/tokens.stylex';
@@ -28,7 +29,8 @@ import {
 } from '@/tuning/tunables';
 import { ArrayTunable } from '@/tuning/array-tunable';
 import { listSections } from '@/tuning/sections';
-import { type Editing, Notes, ScalarRow, SectionHeading } from '@/tuning/tunable-rows';
+import { type Editing, Notes, ScalarRow } from '@/tuning/tunable-rows';
+import { TuningSection } from '@/tuning/tuning-section';
 import { WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
 import type { WidgetProps } from '@/widgets/widget-type';
 
@@ -44,18 +46,12 @@ const styles = stylex.create({
 		paddingBottom: spacingVars['--spacing-2'],
 	},
 	footer: {
-		display: 'flex',
 		flexShrink: 0,
-		alignItems: 'center',
-		gap: spacingVars['--spacing-2'],
 		paddingBlock: spacingVars['--spacing-2'],
 		paddingInline: spacingVars['--spacing-3'],
 	},
 	status: {
-		display: 'flex',
 		flex: 1,
-		alignItems: 'center',
-		gap: spacingVars['--spacing-1-5'],
 		fontSize: textSizeVars['--font-size-sm'],
 		fontVariantNumeric: 'tabular-nums',
 		color: colorVars['--color-text-secondary'],
@@ -248,17 +244,16 @@ function Tunables({ bindings, status }: Pick<WidgetProps, 'bindings'> & { status
 							onLayoutChange={(layout) => widget?.setRole(section.binding.id, layout)}
 						/>
 					) : (
-						<section key={section.key}>
-							{section.key !== '' && <SectionHeading table={section.key} />}
+						<TuningSection key={section.key} table={section.key}>
 							{section.tunables.map((tunable) => (
 								<ScalarRow key={tunable.entry.name} tunable={tunable} editing={editing} />
 							))}
-						</section>
+						</TuningSection>
 					),
 				)}
 			</div>
-			<div {...stylex.props(styles.footer)}>
-				<span {...stylex.props(styles.status)}>
+			<HStack gap={2} vAlign="center" xstyle={styles.footer}>
+				<HStack gap={1.5} vAlign="center" xstyle={styles.status}>
 					{status === 'reconnecting' && <Spinner size="sm" aria-label="Reconnecting" />}
 					<Notes
 						notes={[
@@ -267,7 +262,7 @@ function Tunables({ bindings, status }: Pick<WidgetProps, 'bindings'> & { status
 							!connected && { text: notConnectedLabels[status] },
 						]}
 					/>
-				</span>
+				</HStack>
 				<Button
 					label="Discard"
 					variant="ghost"
@@ -284,7 +279,7 @@ function Tunables({ bindings, status }: Pick<WidgetProps, 'bindings'> & { status
 					endContent={<InlineShortcut hotkey={applyShortcut} />}
 					onClick={apply}
 				/>
-			</div>
+			</HStack>
 		</div>
 	);
 }

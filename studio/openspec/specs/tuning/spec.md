@@ -106,6 +106,14 @@ The Tuning widget SHALL show the tunable values bound to it, picked by editing i
 
 Values MUST be grouped in sections by table, with a heading for each table's path that's at least as prominent as the values' names, and values at the top level of each tunable table MUST come first, without a heading.
 
+Each section with a heading MUST start expanded. Users MUST be able to collapse and expand each section independently.
+
+#### Scenario: Collapse a section with edits
+
+- **WHEN** the user collapses a table or array section
+- **THEN** its heading stays visible and its rows are hidden
+- **AND** the widget keeps drafts and includes staged changes in Apply
+
 #### Scenario: Bind a whole table
 
 - **GIVEN** the robot publishes `/Tunables/Shooter/TargetRPM`, `/Tunables/Shooter/Left/kP`, and `/Tunables/Shooter/Left/MotionMagic/Acceleration`

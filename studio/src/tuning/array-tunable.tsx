@@ -1,3 +1,4 @@
+import { HStack } from '@astryxdesign/core/Layout';
 import { Button } from '@astryxdesign/core/Button';
 import { DropdownMenu, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu';
 import { Icon } from '@astryxdesign/core/Icon';
@@ -9,7 +10,8 @@ import PlusIcon from 'lucide-react/icons/plus';
 import XIcon from 'lucide-react/icons/x';
 import { useState } from 'react';
 import { arrayRowMarker } from './markers.stylex';
-import { type Editing, Notes, SectionHeading, ValueField } from '@/tuning/tunable-rows';
+import { type Editing, Notes, ValueField } from '@/tuning/tunable-rows';
+import { TuningSection } from '@/tuning/tuning-section';
 import { tunableStyles } from '@/tuning/tunable-styles';
 import {
 	arrayLayouts,
@@ -24,8 +26,7 @@ import {
 import type { RoleOption } from '@doglog/dashboards/widgets/widget-definition';
 
 const styles = stylex.create({
-	notes: { fontWeight: fontWeightVars['--font-weight-normal'] },
-	row: { display: 'flex' },
+	notes: { maxWidth: '30%', fontWeight: fontWeightVars['--font-weight-normal'] },
 	index: { flex: 1 },
 	field: { flexShrink: 1, width: '7.5rem', minWidth: 0 },
 	// Shown while the row is hovered or in use, and always without hover, like the pane controls
@@ -92,44 +93,49 @@ export function ArrayTunable({
 	const edit = (next: readonly string[]) => editing.edit(tunable, next);
 
 	return (
-		<section>
-			<SectionHeading table={tunable.table === '' ? tunable.label : `${tunable.table}/${tunable.label}`} title={name}>
-				{/* No unit, its name's is usually only one column's, ex. a distance to RPM map */}
-				<Notes
-					xstyle={[tunableStyles.code, tunableStyles.truncate, styles.notes]}
-					notes={[
-						texts.length % size !== 0 && {
-							text: `${texts.length} values aren't whole ${layout?.label.toLowerCase()}`,
-						},
-						editing.stale.has(name) && { text: 'changed since staged', warning: true },
-						name in previous && { text: `was ${formatTunableValue(previous[name], { rounded: true })}` },
-					]}
-				/>
-				<DropdownMenu
-					// A ghost button like the timeline's speed, so it doesn't compete with the fields below
-					button={{
-						label: `Edit ${tunable.label} as`,
-						variant: 'ghost',
-						size: 'sm',
-						endContent: <Icon icon={ChevronsUpDownIcon} size="sm" />,
-						children: (layout ?? arrayLayouts[0]).label,
-					}}
-					hasChevron={false}
-					alignment="end"
-				>
-					<DropdownMenuRadioGroup
-						label={`Edit ${tunable.label} as`}
-						value={layout?.id ?? arrayLayouts[0].id}
-						onChange={onLayoutChange}
+		<TuningSection
+			table={tunable.table === '' ? tunable.label : `${tunable.table}/${tunable.label}`}
+			title={name}
+			actions={
+				<>
+					{/* No unit, its name's is usually only one column's, ex. a distance to RPM map */}
+					<Notes
+						xstyle={[tunableStyles.code, tunableStyles.truncate, styles.notes]}
+						notes={[
+							texts.length % size !== 0 && {
+								text: `${texts.length} values aren't whole ${layout?.label.toLowerCase()}`,
+							},
+							editing.stale.has(name) && { text: 'changed since staged', warning: true },
+							name in previous && { text: `was ${formatTunableValue(previous[name], { rounded: true })}` },
+						]}
+					/>
+					<DropdownMenu
+						// A ghost button like the timeline's speed, so it doesn't compete with the fields below
+						button={{
+							label: `Edit ${tunable.label} as`,
+							variant: 'ghost',
+							size: 'sm',
+							endContent: <Icon icon={ChevronsUpDownIcon} size="sm" />,
+							children: (layout ?? arrayLayouts[0]).label,
+						}}
+						hasChevron={false}
+						alignment="end"
 					>
-						{arrayLayouts.map(({ id, label }) => (
-							<DropdownMenuRadioItem key={id} value={id} label={label} />
-						))}
-					</DropdownMenuRadioGroup>
-				</DropdownMenu>
-			</SectionHeading>
+						<DropdownMenuRadioGroup
+							label={`Edit ${tunable.label} as`}
+							value={layout?.id ?? arrayLayouts[0].id}
+							onChange={onLayoutChange}
+						>
+							{arrayLayouts.map(({ id, label }) => (
+								<DropdownMenuRadioItem key={id} value={id} label={label} />
+							))}
+						</DropdownMenuRadioGroup>
+					</DropdownMenu>
+				</>
+			}
+		>
 			{rows.map((start, row) => (
-				<div key={start} {...stylex.props(arrayRowMarker, tunableStyles.row, styles.row)}>
+				<HStack key={start} gap={2} vAlign="center" xstyle={[arrayRowMarker, tunableStyles.row]}>
 					<span {...stylex.props(tunableStyles.code, styles.index)}>{row}</span>
 					{texts.slice(start, start + size).map((text, offset) => {
 						const index = start + offset;
@@ -160,7 +166,7 @@ export function ArrayTunable({
 							/>
 						)}
 					</span>
-				</div>
+				</HStack>
 			))}
 			{tunable.mutable && (
 				<div {...stylex.props(styles.add)}>
@@ -178,6 +184,6 @@ export function ArrayTunable({
 					/>
 				</div>
 			)}
-		</section>
+		</TuningSection>
 	);
 }

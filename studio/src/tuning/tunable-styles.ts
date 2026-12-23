@@ -11,8 +11,6 @@ import * as stylex from '@stylexjs/stylex';
 /** Styles shared by the tuning widget's parts */
 export const tunableStyles = stylex.create({
 	row: {
-		alignItems: 'center',
-		gap: spacingVars['--spacing-2'],
 		minHeight: sizeVars['--size-element-md'],
 		paddingInline: spacingVars['--spacing-1-5'],
 		borderRadius: radiusVars['--radius-inner'],
