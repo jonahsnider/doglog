@@ -55,8 +55,8 @@ export const minDistance = 0.1;
 /** How far the camera can be from the field's center, as a multiple of the default view's distance */
 export const zoomOut = 2;
 /**
- * Orbiting with the keyboard after this long without orbiting aims at the center of the view.
- * Aiming checks the field's every triangle, too slow to do for every step of a gesture.
+ * After this many milliseconds, the next arrow key starts a new orbit gesture.
+ * Only check for a new pivot once per gesture to avoid raycasting every frame while panning and orbiting.
  */
 export const gestureGap = 150;
 /** Room around the field in the default view, as a fraction of its size */
@@ -68,7 +68,9 @@ const raycaster = new Raycaster();
 // Only the nearest hit is used, so the field's meshes stop at their first, see `FieldModel`
 raycaster.firstHitOnly = true;
 /** The center of the view, in normalized device coordinates */
-export const viewCenter = new Vector2(0, 0);
+const viewCenter = new Vector2(0, 0);
+// Mouse and keyboard share the controls' mutable target. Only pick a new pivot once that target moves.
+const orbitPivots = new WeakMap<Vector3, Vector3>();
 
 /**
  * How far the default view is from the field's center, the closest the camera can be with the field's corners in a
@@ -176,19 +178,25 @@ function depthAt(
 }
 
 /**
- * Moves the orbit target along the view's center line to the depth of what's at `pointer`, without moving or turning
- * the camera. Panning moves the camera relative to its distance to the target, and orbiting pivots around it, so they
- * then work at the scale of what the user points at.
+ * Panning uses the depth under the pointer so the grabbed point follows the drag.
+ * Orbiting uses the depth at the center of the view and keeps that pivot even if something blocks it.
+ * Moving the target along the center line leaves the camera in place.
  */
 export function aim(
 	state: Pick<RootState, 'scene' | 'camera'>,
 	target: Vector3,
-	pointer: Vector2,
 	field: FieldFraming,
+	pointer?: Vector2,
 ) {
+	if (!pointer && orbitPivots.get(target)?.equals(target) === true) {
+		return;
+	}
 	const { camera } = state;
-	const depth = Math.max(depthAt(state, pointer, field), minDistance);
+	const depth = Math.max(depthAt(state, pointer ?? viewCenter, field), minDistance);
 	target.copy(camera.position).addScaledVector(camera.getWorldDirection(new Vector3()), depth);
+	if (!pointer) {
+		orbitPivots.set(target, target.clone());
+	}
 }
 
 /**

@@ -32,7 +32,6 @@ import {
 	orbitAround,
 	resetElevation,
 	topDownFov,
-	viewCenter,
 	zoomOut,
 } from '@/three/field-framing';
 import { useDriverStationWatch } from '@/three/field-watch';
@@ -82,10 +81,12 @@ export function FieldCameraControls({ field, following }: { field: FieldFraming;
 			}
 			if (event instanceof WheelEvent) {
 				aimZoom(orbitControls.object, orbitControls.target, field);
-			} else {
+			} else if (pans(event)) {
 				const { left, top, width, height } = element.getBoundingClientRect();
 				const pointer = new Vector2(((event.clientX - left) / width) * 2 - 1, 1 - ((event.clientY - top) / height) * 2);
-				aim(get(), orbitControls.target, pans(event) ? pointer : viewCenter, field);
+				aim(get(), orbitControls.target, field, pointer);
+			} else {
+				aim(get(), orbitControls.target, field);
 			}
 			orbitControls.update();
 		};
@@ -374,7 +375,7 @@ export function FieldCameraRig({
 			const state = get();
 			const now = performance.now();
 			if (isControls(state.controls) && followed.current === undefined && now - lastOrbit.current >= gestureGap) {
-				aim(state, state.controls.target, viewCenter, field);
+				aim(state, state.controls.target, field);
 			}
 			lastOrbit.current = now;
 			const orbit = current();
