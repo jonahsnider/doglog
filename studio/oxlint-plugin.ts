@@ -63,6 +63,16 @@ export default definePlugin({
 				},
 			}),
 		}),
+		'prefer-code': defineRule({
+			create: (context) => ({
+				'JSXOpeningElement[name.name="code"]'(node) {
+					context.report({ node, message: 'Use Code for inline code.' });
+				},
+				'JSXOpeningElement[name.name="pre"]'(node) {
+					context.report({ node, message: 'Use CodeBlock for preformatted text.' });
+				},
+			}),
+		}),
 		'prefer-collapsible': defineRule({
 			create: (context) => ({
 				'JSXOpeningElement[name.name="details"]'(node) {

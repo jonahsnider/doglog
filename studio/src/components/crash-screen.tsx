@@ -1,9 +1,10 @@
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
+import { CodeBlock } from '@astryxdesign/core/CodeBlock';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
-import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { embedded } from '@/embed/mode';
 import { checkOrInstallUpdate, isUpdateBusy, updateLabel, useUpdate } from '@/updater';
@@ -31,12 +32,6 @@ const styles = stylex.create({
 	},
 	trace: {
 		marginTop: spacingVars['--spacing-2'],
-		padding: spacingVars['--spacing-3'],
-		backgroundColor: colorVars['--color-background-muted'],
-		borderRadius: radiusVars['--radius-element'],
-		fontSize: typeScaleVars['--text-code-size'],
-		whiteSpace: 'pre-wrap',
-		overflowWrap: 'anywhere',
 		userSelect: 'text',
 		WebkitUserSelect: 'text',
 	},
@@ -75,7 +70,7 @@ export function CrashScreen({ error }: { error: unknown }) {
 					{/* oxlint-disable-next-line studio/prefer-collapsible -- Keep the trace accessible even if JavaScript stops responding. */}
 					<details {...stylex.props(styles.details)}>
 						<summary {...stylex.props(styles.summary)}>Error details</summary>
-						<pre {...stylex.props(styles.trace)}>{details}</pre>
+						<CodeBlock code={details} size="sm" width="100%" isWrapped hasLanguageLabel={false} xstyle={styles.trace} />
 					</details>
 				</VStack>
 			</Card>

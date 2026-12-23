@@ -313,6 +313,7 @@ export default defineConfig({
 			'studio/prefer-alert': 'error',
 			'studio/prefer-card': 'error',
 			'studio/prefer-clickable-card': 'error',
+			'studio/prefer-code': 'error',
 			'studio/prefer-collapsible': 'error',
 			'studio/prefer-form-controls': 'error',
 			'studio/prefer-dropdown-button': 'error',

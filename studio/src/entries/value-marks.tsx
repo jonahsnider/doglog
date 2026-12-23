@@ -1,4 +1,5 @@
 import { iconStyles } from '../components/icon.stylex';
+import { Code } from '@astryxdesign/core/Code';
 import { Icon } from '@astryxdesign/core/Icon';
 import { CheckboxIndicator } from '@astryxdesign/core/Indicator';
 import { colorVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
@@ -51,9 +52,6 @@ const styles = stylex.create({
 		display: 'block',
 		fontFamily: typographyVars['--font-family-code'],
 		whiteSpace: 'pre-wrap',
-	},
-	code: {
-		fontFamily: typographyVars['--font-family-code'],
 	},
 	device: {
 		flexShrink: 0,
@@ -132,9 +130,9 @@ function WithCode({ text }: { text: string }) {
 	return text.split('`').map((part, index) =>
 		index % 2 === 1 ? (
 			// oxlint-disable-next-line react/no-array-index-key -- Parts of a fixed text
-			<code key={index} {...stylex.props(styles.code)}>
+			<Code key={index} size="inherit">
 				{part}
-			</code>
+			</Code>
 		) : (
 			part
 		),
