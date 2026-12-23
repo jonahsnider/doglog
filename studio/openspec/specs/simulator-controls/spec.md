@@ -465,6 +465,13 @@ Each keyboard controller in Settings SHALL offer Reset to defaults, which binds 
 
 In the desktop app, Studio SHALL offer Start simulator (F5, like WPILib's editor extension) for the robot projects added in Settings, from the command palette and each project's menu in Settings. It MUST run the project's simulation and connect the live session to it, showing a "Starting simulator…" toast while Gradle builds the project and the live session connects. The toast MUST disappear when the session connects, the connection attempt is cancelled, or the simulation exits.
 
+#### Scenario: Another simulator is running
+
+- **GIVEN** another process is listening on local port 5810 or 3300
+- **WHEN** the user starts a simulation
+- **THEN** Studio identifies the busy port without changing the project, running Gradle or stopping the other process
+- **AND** the user can start the simulation as soon as both ports are free, without restarting Studio
+
 #### Scenario: Start with F5
 
 - **GIVEN** one robot project added in Settings, whose `build.gradle` is set up for the simulator controls

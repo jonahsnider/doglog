@@ -4,10 +4,12 @@ use serde::Serialize;
 use std::{
     collections::VecDeque,
     io::{BufRead, BufReader, Read},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpStream},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{Arc, Mutex},
     thread,
+    time::{Duration, Instant},
 };
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
@@ -256,6 +258,28 @@ fn collect_output(source: impl Read + Send + 'static, output: Arc<Mutex<Output>>
     });
 }
 
+const SIMULATOR_PORTS: [u16; 2] = [5810, 3300]; // NetworkTables and simulator controls
+
+/// Check for listeners without opening a WebSocket and taking control of another simulation.
+fn check_simulator_ports(ports: &[u16], wait: Duration) -> Result<(), String> {
+    let deadline = Instant::now() + wait;
+    let hosts = [IpAddr::V4(Ipv4Addr::LOCALHOST), IpAddr::V6(Ipv6Addr::LOCALHOST)];
+    for &port in ports {
+        while hosts
+            .iter()
+            .any(|&host| TcpStream::connect_timeout(&(host, port).into(), Duration::from_millis(100)).is_ok())
+        {
+            if Instant::now() >= deadline {
+                return Err(format!(
+                    "Port {port} is in use. Stop the other simulator or app using this port, then try again."
+                ));
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+    }
+    Ok(())
+}
+
 /// Sets up the project's `build.gradle` and runs its simulation, telling every window with `simulator-started`, then
 /// `simulator-exited` once it stops
 #[tauri::command]
@@ -270,6 +294,8 @@ pub fn start_simulator<R: Runtime>(
     if running.is_some() {
         return Err("The simulator is already running".into());
     }
+    // Studio would otherwise connect to the existing server while Gradle builds the new robot.
+    check_simulator_ports(&SIMULATOR_PORTS, Duration::ZERO)?;
     let target = simulator_targets(path.clone())?
         .into_iter()
         .find(|target| target.module == module && target.changes == changes)
@@ -322,7 +348,14 @@ pub fn start_simulator<R: Runtime>(
 
     thread::spawn(move || {
         let success = child.wait().is_ok_and(|status| status.success());
-        let running = app.state::<Simulator>().0.lock().unwrap().take().unwrap();
+        let state = app.state::<Simulator>();
+        // Gradle's daemon can still be shutting down the robot after the client exits.
+        // Start checks again and reports any remaining conflict.
+        let restarting = state.0.lock().unwrap().as_ref().unwrap().restart_window.is_some();
+        if restarting {
+            let _ = check_simulator_ports(&SIMULATOR_PORTS, Duration::from_secs(2));
+        }
+        let running = state.0.lock().unwrap().take().unwrap();
         let output = output.lock().unwrap().report();
         let _ = app.emit(
             "simulator-exited",
@@ -376,7 +409,8 @@ pub fn stop_simulator<R: Runtime>(window: tauri::Window<R>, state: State<Simulat
 
 /// Stops the simulation when Studio quits
 pub fn stop_on_exit<R: Runtime>(app: &AppHandle<R>) {
-    if let Some(running) = app.state::<Simulator>().0.lock().unwrap().as_ref() {
+    let state = app.state::<Simulator>();
+    if let Some(running) = state.0.lock().unwrap().as_ref().filter(|running| !running.stopped) {
         terminate(running.pid);
     }
 }
@@ -386,6 +420,30 @@ mod tests {
     use super::*;
 
     const TEMPLATE: &str = "plugins {\n    id \"java\"\n    id \"org.wpilib.GradleRIO\" version \"2027.0.0-alpha-8\"\n}\n\nwpi.sim.addGui().defaultEnabled = true\nwpi.sim.addDriverstation()\n\napplication.mainClass = ROBOT_MAIN_CLASS\n";
+
+    #[test]
+    fn retries_after_an_external_simulator_exits() {
+        let server = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = server.local_addr().unwrap().port();
+        assert!(
+            check_simulator_ports(&[port], Duration::ZERO)
+                .unwrap_err()
+                .contains(&port.to_string())
+        );
+        drop(server);
+        assert!(check_simulator_ports(&[port], Duration::ZERO).is_ok());
+    }
+
+    #[test]
+    fn waits_for_the_previous_robot_to_exit_on_restart() {
+        let server = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = server.local_addr().unwrap().port();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(100));
+            drop(server);
+        });
+        assert!(check_simulator_ports(&[port], Duration::from_secs(2)).is_ok());
+    }
 
     #[test]
     fn sets_up_the_template() {
