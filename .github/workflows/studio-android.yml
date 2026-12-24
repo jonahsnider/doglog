@@ -50,7 +50,7 @@ jobs:
       - name: Install Android targets
         run: |
           rustup target add aarch64-linux-android x86_64-linux-android
-          sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358"
       - name: Test and build Android App Bundle
         # The offset skips version codes uploaded before this workflow existed.
         run: |
