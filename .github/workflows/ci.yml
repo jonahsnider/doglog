@@ -231,7 +231,7 @@ jobs:
       - name: Checkout Git repository
         uses: actions/checkout@v7.0.1
       - name: Setup mise
-        uses: jdx/mise-action@v5.6.2
+        uses: jdx/mise-action@v5.7.0
         with:
           install_args: vale
           cache: false
