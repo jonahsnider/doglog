@@ -9,7 +9,14 @@ import { type ConfigFile, type DraftRobot, editConfig, loadPrettier } from '@/ro
 import { sweptAxes } from '@/robot-editor/motion';
 import { draftConfig, latestCloudProject } from '@/three/cloud-robots';
 import { projectSchema, type RobotJson } from '@doglog/dashboards/three/project-schema';
-import { projectFileReader, reloadProjectFolder, type RobotProject, writeRobotConfig } from '@/three/robot-projects';
+import {
+	saveProjectCopy,
+	latestProjectCopy,
+	projectFileReader,
+	reloadProjectFolder,
+	type RobotProject,
+	writeRobotConfig,
+} from '@/three/robot-projects';
 
 export type EditorSession = {
 	readonly project: RobotProject;
@@ -263,7 +270,8 @@ export async function saveEditor(replace = false): Promise<boolean> {
 	if (invalidDevices(session)) {
 		throw new Error('Fix device errors before saving');
 	}
-	const current = await readConfig(session.project);
+	const project = await latestProjectCopy(session.project);
+	const current = await readConfig(project);
 	if (!replace && current?.text !== session.text) {
 		return false;
 	}
@@ -277,6 +285,11 @@ export async function saveEditor(replace = false): Promise<boolean> {
 					json,
 				}));
 	const text = await editConfig(base, saved, session.draft, session.file);
+	if (project.copy) {
+		const updated = await saveProjectCopy(project.copy, session.file, text);
+		sessionAtom.set({ ...sessionAtom.get()!, project: { ...project, copy: updated }, text, saved: session.draft });
+		return true;
+	}
 	await writeRobotConfig(session.project, session.file, text);
 	sessionAtom.set({ ...sessionAtom.get()!, text, saved: session.draft });
 	// Robots renamed, added, or deleted are saved as the project's robots, and widgets load the changes

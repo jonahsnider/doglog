@@ -257,7 +257,7 @@ A new robot widget SHALL start with the robot picked last on the device, from a 
 
 ### Requirement: Robot projects
 
-A robot project SHALL be a folder with a `doglog.jsonc` or `doglog.json` file in it, and `doglog.jsonc` MUST be used when both are present. Both MUST allow comments and trailing commas, and a published JSON schema MUST describe them so editors can validate them. Project files MUST be read where they are, so changes to them are used the next time the robot is loaded without adding the project again. When the Robot editor saves a robot, every widget showing it MUST load it again right away.
+A robot project SHALL have a root `doglog.jsonc` or `doglog.json`, preferring `doglog.jsonc`. Both MUST allow comments and trailing commas and have a published JSON schema for editor validation. When Studio can keep folder access, it MUST read files in place so the next load picks up changes. Saving in the Robot editor MUST immediately reload the robot in every widget showing it.
 
 #### Scenario: Robot code repository
 
@@ -350,7 +350,15 @@ When an added or dropped folder has no `doglog.jsonc`, `doglog.json`, `config.js
 
 ### Requirement: Robot projects on the web
 
-The web app SHALL only add robot projects in browsers that can keep access to folders, and MUST say why "Add project…" is unavailable in others. When the browser asks to allow access to a project's folder again, ex. after it's reopened, the widget MUST offer a button to allow it, then draw the robot.
+The web app SHALL use folder handles when available and offer to restore lost access. When a browser only provides files, Studio MUST import a browser copy of configs and models with relative paths, label it in Settings, save config edits and new configs there, and offer config downloads. The original folder MUST stay unchanged. If folder selection is unavailable, Studio MUST explain why.
+
+#### Scenario: Import a robot code folder
+
+- **GIVEN** a browser that can select folders but cannot keep access to them
+- **WHEN** the user selects or drops a project with two robots and a model in a subfolder
+- **THEN** both robots and the model remain available after reopening Studio
+- **WHEN** the user adds the same folder again with one of those robots removed
+- **THEN** Studio replaces the copy, asking first if the user saved edits in the browser
 
 #### Scenario: Reopened web app
 
@@ -366,6 +374,7 @@ A robot project whose files aren't valid SHALL NOT be drawn, and the widget MUST
 
 #### Scenario: Folder without a config
 
+- **GIVEN** Studio can keep access to the folder
 - **WHEN** the user picks "Add project…" and chooses a folder without `doglog.jsonc`, `doglog.json`, an AdvantageScope robot's `config.json`, or `.glb` files
 - **THEN** nothing is added, and a message says the folder doesn't have a `doglog.jsonc`, with a "Try again" button
 - **WHEN** the user creates a `doglog.jsonc` in the folder and presses "Try again"

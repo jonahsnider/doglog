@@ -131,7 +131,7 @@ Settings SHALL list the team's Cloud projects with the projects added on the dev
 
 ### Requirement: Differences from Cloud
 
-When an added project's config or models differ from the Cloud project with its robots, its row in Settings SHALL say it differs from Cloud and offer Upload to Cloud, which replaces the Cloud project as sharing does, and Save to folder. Save to folder MUST ask first, then write the Cloud project's config to the project's `doglog.jsonc` or `doglog.json` and download its missing or different models into the folder. Studio MUST check again when it reads added projects, ex. on focus.
+When an added project's config or models differ from Cloud, Settings SHALL indicate the difference and offer Upload to Cloud, which replaces the Cloud project as sharing does. Writable folders MUST also offer Save to folder. After confirmation, Studio MUST write the Cloud config to the folder's `doglog.jsonc` or `doglog.json` and download missing or changed models. Studio MUST recheck differences when it reads projects, including on focus.
 
 #### Scenario: A teammate edited the Cloud project
 
@@ -184,11 +184,11 @@ Compressing a Cloud project's model SHALL ask first, then replace it in the stor
 
 ### Requirement: Make a Cloud robot from a model
 
-Settings SHALL offer "New Cloud robot" to members outside the phone layout, which can start with a name alone or upload a `.glb` from the device and [set up a robot from it](../widget-robot/spec.md#requirement-set-up-a-robot-from-cad) in the Robot editor. Saving MUST create the Cloud project; leaving without saving MUST remove the uploaded model. In browsers that can't add robot projects, dropping a `.glb` on the window MUST offer the same.
+Settings SHALL offer "New Cloud robot" to members outside the phone layout, which can start with a name alone or upload a `.glb` from the device and [set up a robot from it](../widget-robot/spec.md#requirement-set-up-a-robot-from-cad) in the Robot editor. Saving MUST create the Cloud project; leaving without saving MUST remove the uploaded model. In browsers that can't write to project folders, dropping a `.glb` on the window MUST offer the same.
 
 #### Scenario: Set up a robot in Safari
 
-- **GIVEN** a member using the web app in Safari, which can't add robot projects
+- **GIVEN** a member using the web app in Safari, which can't write to project folders
 - **WHEN** they drop `robot.glb` on the window and accept the offer
 - **THEN** the Robot editor opens with a new robot using it
 - **WHEN** they name it "581 2026" and save

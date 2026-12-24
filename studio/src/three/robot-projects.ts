@@ -1,6 +1,15 @@
 // oxlint-disable max-lines -- Adding projects, from pickers, drops, and AdvantageScope's robots, shares the saved projects
-// Robot projects the user added, read where they are: the desktop app remembers folder paths, and the web app keeps
-// directory handles. Both are kept in IndexedDB, which can store handles.
+// IndexedDB keeps desktop paths, browser directory handles, or copies when the browser only provides files.
+import {
+	modelKey,
+	projectDirectory,
+	separateModels,
+	readCopy,
+	droppedProjectCopy,
+	pickProjectCopy,
+	type ProjectCopy,
+} from '@/three/project-copy';
+import { createId } from '@doglog/dashboards/lib/random-id';
 import { embedded } from '@/embed/mode';
 import { useSelector } from '@tanstack/react-store';
 import { Code } from '@astryxdesign/core/Code';
@@ -8,7 +17,7 @@ import { createElement, Fragment, useEffect, useState } from 'react';
 import { createAtom } from '@tanstack/store';
 import { invoke } from '@tauri-apps/api/core';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { get, set } from 'idb-keyval';
+import { get, setMany, delMany } from 'idb-keyval';
 import * as z from 'zod';
 import { toastManager } from '@/components/toast';
 import { createPersistedAtom } from '@/lib/persisted-store';
@@ -38,6 +47,7 @@ export type RobotProject = {
 	readonly path?: string;
 	/** The project folder on the web */
 	readonly handle?: FileSystemDirectoryHandle;
+	readonly copy?: ProjectCopy;
 	/** The team's Cloud project, see the cloud-robot-projects spec */
 	readonly cloud?: CloudProject;
 };
@@ -69,7 +79,7 @@ export function getLastRobot(): string | undefined {
 
 function isSameFolder(a: RobotProject, b: RobotProject): Promise<boolean> {
 	// A Cloud project that changed is a new object, so its robots load again
-	if (a.path !== b.path || a.cloud !== b.cloud) {
+	if (a.path !== b.path || a.cloud !== b.cloud || a.copy?.id !== b.copy?.id) {
 		return Promise.resolve(false);
 	}
 	return a.handle === undefined || b.handle === undefined
@@ -78,14 +88,17 @@ function isSameFolder(a: RobotProject, b: RobotProject): Promise<boolean> {
 }
 
 function isSameProject(a: RobotProject, b: RobotProject): Promise<boolean> {
-	return a.name === b.name ? isSameFolder(a, b) : Promise.resolve(false);
+	return a.name === b.name && a.copy?.revision === b.copy?.revision ? isSameFolder(a, b) : Promise.resolve(false);
 }
 
 /** The saved projects without the robots of `project`'s folder, or with the same names as `names` */
-async function savedProjectsWithout(project: RobotProject, names: readonly string[] = []): Promise<RobotProject[]> {
-	const saved = (await get<RobotProject[]>(storageKey)) ?? [];
+async function savedProjectsWithout(
+	saved: RobotProject[],
+	project: RobotProject,
+	replaced: ReadonlySet<string> = new Set(),
+): Promise<RobotProject[]> {
 	const same = await Promise.all(saved.map((other) => isSameFolder(other, project)));
-	const replaced = new Set(names);
+
 	return saved.filter((other, index) => same[index] === false && !replaced.has(other.name));
 }
 
@@ -209,8 +222,17 @@ export function watchRobotProjects(): void {
 	}
 }
 
-async function saveProjects(projects: readonly RobotProject[]): Promise<void> {
-	await set(storageKey, projects);
+async function saveProjects(projects: readonly RobotProject[], models: [string, ArrayBuffer][] = []): Promise<void> {
+	const kept = new Set(projects.map((project) => project.copy?.id));
+	const removed = new Set(
+		getRobotProjects().flatMap(({ copy }) =>
+			copy && !kept.has(copy.id) ? [...copy.models.keys()].map((path) => modelKey(copy, path)) : [],
+		),
+	);
+	await setMany([[storageKey, projects], ...models]);
+	if (removed.size > 0) {
+		await delMany([...removed]);
+	}
 	await loadProjects();
 }
 
@@ -294,18 +316,24 @@ export function useRobotDimensions(name: string): RobotDimensions {
 	return project && result?.project === project ? result.dimensions : defaultRobotDimensions;
 }
 
-/** Why projects can't be added, `undefined` when they can. The web app needs a Chromium browser to keep access to folders. */
+export const supportsProjectFolders =
+	STUDIO_DESKTOP || (typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function');
+
 export const cantAddRobotProjects = embedded
 	? 'Not available here'
-	: STUDIO_DESKTOP || 'showDirectoryPicker' in globalThis
+	: supportsProjectFolders ||
+		  (typeof HTMLInputElement !== 'undefined' && 'webkitdirectory' in HTMLInputElement.prototype)
 		? undefined
-		: 'Needs Chrome, Edge, or the desktop app';
+		: "This browser can't select folders";
 
 /** The web app lost access to a project's folder, ex. after reloading, and needs the user to allow it again */
 export class ProjectAccessError extends Error {}
 
 export function projectFileReader(project: RobotProject): ReadProjectFile {
-	const { path, handle, cloud } = project;
+	const { path, handle, cloud, copy } = project;
+	if (copy) {
+		return (file) => readCopy(copy, file);
+	}
 	if (cloud !== undefined) {
 		return cloudFileReader(cloud);
 	}
@@ -344,7 +372,22 @@ export function projectFileReader(project: RobotProject): ReadProjectFile {
 }
 
 /** Lists the folders in a project's folders, see `findAdvantageScopeRobots()` */
-function projectFolderLister({ path, handle }: Omit<RobotProject, 'name'>): ListProjectFolders {
+function projectFolderLister({ path, handle, copy }: Omit<RobotProject, 'name'>): ListProjectFolders {
+	if (copy) {
+		return (folder) => {
+			const prefix = folder === '' ? '' : `${folder}/`;
+			const names = new Set<string>();
+			for (const file of copy.files.keys()) {
+				if (file.startsWith(prefix)) {
+					const [child, rest] = file.slice(prefix.length).split('/');
+					if (child !== undefined && rest !== undefined) {
+						names.add(child);
+					}
+				}
+			}
+			return Promise.resolve([...names]);
+		};
+	}
 	if (STUDIO_DESKTOP && path !== undefined) {
 		return (folder) =>
 			invoke<string[]>('subfolders', { path: folder === '' ? path : `${path}/${folder}` }).catch(() => []);
@@ -370,8 +413,10 @@ function projectFolderLister({ path, handle }: Omit<RobotProject, 'name'>): List
 }
 
 /** The name of a project's folder, ex. `robot-2026` */
-export function folderName({ path, handle, cloud }: Omit<RobotProject, 'name'>): string {
-	return cloud?.folder ?? path?.split(/[/\\]/u).findLast((segment) => segment !== '') ?? handle?.name ?? '';
+export function folderName({ path, handle, cloud, copy }: Omit<RobotProject, 'name'>): string {
+	return (
+		copy?.folder ?? cloud?.folder ?? path?.split(/[/\\]/u).findLast((segment) => segment !== '') ?? handle?.name ?? ''
+	);
 }
 
 /** Ask to read a project's folder again, call it from a click */
@@ -409,7 +454,10 @@ function showAddError(error: unknown, project?: Omit<RobotProject, 'name'>): voi
 		type: 'error',
 		title: "Couldn't add the project",
 		description: error instanceof Error ? error.message : String(error),
-		actionProps: project && { children: 'Try again', onClick: () => void addProjectFolderWithToast(project) },
+		actionProps: project && {
+			children: 'Try again',
+			onClick: () => (project.copy ? void addRobotProject() : void addProjectFolderWithToast(project)),
+		},
 	});
 }
 
@@ -432,6 +480,26 @@ async function createRobotConfig({ path, handle }: Omit<RobotProject, 'name'>, c
 	const writable = await (await handle!.getFileHandle('doglog.jsonc', { create: true })).createWritable();
 	await writable.write(contents);
 	await writable.close();
+}
+
+export async function latestProjectCopy(project: RobotProject): Promise<RobotProject> {
+	const { copy } = project;
+	if (!copy) {
+		return project;
+	}
+	const saved = await get<RobotProject[]>(storageKey);
+	const latest = saved?.find((other) => other.copy?.id === copy.id);
+	if (!latest) {
+		throw new Error('This project was removed. Open the project again.');
+	}
+	return latest;
+}
+
+export async function saveProjectCopy(copy: ProjectCopy, file: string, text: string): Promise<ProjectCopy> {
+	const files = new Map([...copy.files, [file, new TextEncoder().encode(text).buffer] as const]);
+	const updated = { ...copy, revision: createId(), files };
+	await addProjectFolder({ copy: updated }, false);
+	return updated;
 }
 
 /** Replace a project's config file, the web app asks to change the folder, so call it from a click */
@@ -510,12 +578,19 @@ export async function offerRobotConfig(project: Omit<RobotProject, 'name'>, onAd
 	}
 	const create = async () => {
 		try {
-			await createRobotConfig(project, contents);
+			if (project.copy) {
+				project.copy.files.set('doglog.jsonc', new TextEncoder().encode(contents).buffer);
+			} else {
+				await createRobotConfig(project, contents);
+			}
 			const names = await addProjectFolder(project, true, onAdded);
+			if (!names) {
+				return;
+			}
 			toastManager.add({
 				type: 'success',
-				title: 'Created doglog.jsonc and added the project',
-				description: names?.join(', '),
+				title: project.copy ? 'Created doglog.jsonc in the browser copy' : 'Created doglog.jsonc and added the project',
+				description: names.join(', '),
 			});
 		} catch (error) {
 			showAddError(error, project);
@@ -523,7 +598,14 @@ export async function offerRobotConfig(project: Omit<RobotProject, 'name'>, onAd
 	};
 	toastManager.add({
 		title: createElement(Fragment, null, 'Generate ', createElement(Code, null, 'doglog.jsonc'), '?'),
-		description: createElement(Fragment, null, 'Create a ', createElement(Code, null, 'doglog.jsonc'), source),
+		description: createElement(
+			Fragment,
+			null,
+			'Create a ',
+			createElement(Code, null, 'doglog.jsonc'),
+			source,
+			project.copy && '. Studio saves the config in this browser.',
+		),
 		actionProps: { children: 'Create', onClick: () => void create() },
 		timeout: 0,
 	});
@@ -531,15 +613,14 @@ export async function offerRobotConfig(project: Omit<RobotProject, 'name'>, onAd
 }
 
 /**
- * Add a project folder's robots, replacing robots with the same names and the folder's robots from when it was added
- * before. The first robot is remembered for new robot widgets. Returns the robots' names, or `undefined` when the folder
- * has no config and Studio offered to create one, see `offerRobotConfig()`. Calls `onAdded` once it's added, even after
- * the offer.
+ * Replace the folder's robots and any robots with matching names. Returns their names, or `undefined` while
+ * waiting for the user to create a config or confirm replacement. Calls `onAdded` once the project is saved.
  */
 export async function addProjectFolder(
 	project: Omit<RobotProject, 'name'>,
 	remember = true,
 	onAdded?: () => void,
+	confirmed: ReadonlySet<string> = new Set(),
 ): Promise<string[] | undefined> {
 	const { RobotConfigError, readRobotConfigs } = await import('@/three/robot-config');
 	let configs;
@@ -552,10 +633,36 @@ export async function addProjectFolder(
 		throw error;
 	}
 	const names = configs.map(({ name }) => name);
-	const others = await savedProjectsWithout({ name: '', ...project }, names);
-	// Removed first so a project added again is a new object, and its models load again with any changes
-	await saveProjects(others);
-	await saveProjects([...others, ...names.map((name) => ({ name, ...project }))]);
+	const saved = (await get<RobotProject[]>(storageKey)) ?? [];
+	const incoming = new Set(names);
+	let others = await savedProjectsWithout(saved, { name: '', ...project }, incoming);
+	if (project.copy && remember) {
+		const folder = project.copy.folder;
+		const replaced = saved.filter((other) => other.copy !== undefined && incoming.has(other.name));
+		const revisions = replaced.flatMap((other) => other.copy?.revision ?? []);
+		if (revisions.some((revision) => !confirmed.has(revision))) {
+			toastManager.add({
+				title: `Replace the browser copy of ${folder}?`,
+				description: 'Download any edits you want to keep from Settings before replacing the copy.',
+				timeout: 0,
+				actionProps: {
+					children: 'Replace',
+					onClick: () => void addProjectFolderWithToast(project, onAdded, new Set(revisions)),
+				},
+			});
+			return undefined;
+		}
+		const ids = new Set(replaced.filter((other) => other.copy?.folder === folder).map((other) => other.copy?.id));
+		others = others.filter((other) => !ids.has(other.copy?.id));
+	}
+	// Copies have revision IDs. Remove other projects first so reloading creates new objects and refreshes models.
+	if (!project.copy) {
+		await saveProjects(others);
+	}
+	await saveProjects(
+		[...others, ...names.map((name) => ({ name, ...project }))],
+		project.copy ? await separateModels(project.copy) : [],
+	);
 	if (remember) {
 		rememberRobot(names[0]!);
 	}
@@ -574,11 +681,11 @@ export async function reloadProjectFolder({ path, handle, cloud }: RobotProject)
 	await addProjectFolder(path === undefined ? { handle } : { path }, false);
 }
 
-/** Folders that hold build output or dependencies, not a robot's models */
-const skippedFolders = new Set(['node_modules', 'build', 'bin', 'out', 'target', 'vendordeps']);
-
 /** The `.glb` models in a project's folder and the folders a few levels into it, by their paths in the folder */
 export async function listModelFiles(project: RobotProject): Promise<string[]> {
+	if (project.copy) {
+		return [...project.copy.models.keys()].toSorted();
+	}
 	if (project.cloud !== undefined) {
 		return latestCloudProject(project.cloud)
 			.models.map(({ path }) => path)
@@ -612,9 +719,7 @@ export async function listModelFiles(project: RobotProject): Promise<string[]> {
 		const prefix = folder === '' ? '' : `${folder}/`;
 		const [files, folders] = await Promise.all([filesIn(folder), depth < 4 ? lister(folder) : Promise.resolve([])]);
 		const nested = await Promise.all(
-			folders
-				.filter((name) => !name.startsWith('.') && !skippedFolders.has(name))
-				.map((name) => visit(`${prefix}${name}`, depth + 1)),
+			folders.filter((name) => projectDirectory(name)).map((name) => visit(`${prefix}${name}`, depth + 1)),
 		);
 		return [
 			...files.filter((name) => name.toLowerCase().endsWith('.glb')).map((name) => `${prefix}${name}`),
@@ -625,9 +730,7 @@ export async function listModelFiles(project: RobotProject): Promise<string[]> {
 }
 
 /**
- * Pick a project's folder and add its robots, see `addProjectFolder()`, which calls `onAdded` with the folder's path
- * once it's added. Returns the first robot's name, or `undefined` when it's canceled, fails, showing a toast saying
- * why, or asks to create a config first.
+ * Returns the first robot's name if added immediately. Only desktop projects have a path for `onAdded`.
  */
 export async function addRobotProject(onAdded?: (path: string | undefined) => void): Promise<string | undefined> {
 	let project: Omit<RobotProject, 'name'> | undefined;
@@ -638,8 +741,14 @@ export async function addRobotProject(onAdded?: (path: string | undefined) => vo
 				return undefined;
 			}
 			project = { path };
-		} else {
+		} else if (supportsProjectFolders) {
 			project = { handle: await window.showDirectoryPicker!({ mode: 'read' }) };
+		} else {
+			const copy = await pickProjectCopy();
+			if (!copy) {
+				return undefined;
+			}
+			project = { copy };
 		}
 		const added = project;
 		return (await addProjectFolder(project, true, onAdded && (() => onAdded(added.path))))?.[0];
@@ -653,20 +762,30 @@ export async function addRobotProject(onAdded?: (path: string | undefined) => vo
 
 /**
  * Add a project folder dropped on the window, by its path on desktop or its handle on the web, with a toast either way.
- * `undefined` for a folder the browser can't keep access to.
+ * Browsers without handles give us a directory entry to copy.
  */
-export async function addDroppedRobotProject(project: Omit<RobotProject, 'name'> | undefined): Promise<void> {
-	if (project === undefined) {
-		showAddError(cantAddRobotProjects ?? "The browser didn't give access to the folder");
+export async function addDroppedRobotProject(
+	project: Omit<RobotProject, 'name'> | FileSystemDirectoryEntry,
+): Promise<void> {
+	if ('createReader' in project) {
+		try {
+			await addProjectFolderWithToast({ copy: await droppedProjectCopy(project) });
+		} catch (error) {
+			showAddError(error);
+		}
 		return;
 	}
 	await addProjectFolderWithToast(project);
 }
 
 /** Add a project folder with a toast either way, see `addProjectFolder()` */
-async function addProjectFolderWithToast(project: Omit<RobotProject, 'name'>): Promise<void> {
+async function addProjectFolderWithToast(
+	project: Omit<RobotProject, 'name'>,
+	onAdded?: () => void,
+	confirmed?: ReadonlySet<string>,
+): Promise<void> {
 	try {
-		const names = await addProjectFolder(project);
+		const names = await addProjectFolder(project, true, onAdded, confirmed);
 		if (names !== undefined) {
 			toastManager.add({ type: 'success', title: 'Added a robot project', description: names.join(', ') });
 		}
@@ -680,7 +799,7 @@ export async function removeRobotProject(name: string): Promise<void> {
 	const project = getRobotProjects().find((other) => other.name === name);
 	// Cloud projects are removed from Cloud instead, see `removeCloudProject()`
 	if (project !== undefined && project.cloud === undefined) {
-		const kept = await savedProjectsWithout(project);
+		const kept = await savedProjectsWithout((await get<RobotProject[]>(storageKey)) ?? [], project);
 		await saveProjects(kept);
 		if (!kept.some((other) => other.name === lastRobotStore.get())) {
 			lastRobotStore.set('');

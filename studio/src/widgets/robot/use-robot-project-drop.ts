@@ -4,7 +4,9 @@ import { useFileDropTarget } from '@/desktop/file-drop';
 import { addDroppedRobotProject, isRobotConfig, type RobotProject } from '@/three/robot-projects';
 
 /** Add dropped project folders one at a time, so they don't overwrite each other's saved projects */
-function addDroppedProjects(projects: readonly (Omit<RobotProject, 'name'> | undefined)[]): Promise<void> {
+function addDroppedProjects(
+	projects: readonly (Omit<RobotProject, 'name'> | FileSystemDirectoryEntry)[],
+): Promise<void> {
 	return projects.reduce<Promise<void>>(
 		(previous, project) => previous.then(() => addDroppedRobotProject(project)),
 		Promise.resolve(),
@@ -49,19 +51,23 @@ export function useRobotProjectDrop() {
 			onDrop: (event: DragEvent<HTMLDivElement>) => {
 				setWebDragging(false);
 				// Handles have to be requested before the event ends
-				const folders = Array.from(event.dataTransfer.items).flatMap((item) =>
-					item.kind === 'file' && item.webkitGetAsEntry()?.isDirectory === true
-						? [item.getAsFileSystemHandle?.() ?? Promise.resolve(null)]
-						: [],
-				);
-				// Files, like logs or a project's config, are left to the window
+				const folders = Array.from(event.dataTransfer.items).flatMap((item) => {
+					const entry = item.webkitGetAsEntry();
+					if (entry?.isDirectory !== true) {
+						return [];
+					}
+					// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- It's a folder's entry
+					const folder = entry as FileSystemDirectoryEntry;
+					return [
+						item
+							.getAsFileSystemHandle?.()
+							.then((handle) => (handle instanceof FileSystemDirectoryHandle ? { handle } : folder)) ??
+							Promise.resolve(folder),
+					];
+				});
 				if (folders.length > 0) {
 					event.preventDefault();
-					void Promise.all(folders).then((handles) =>
-						addDroppedProjects(
-							handles.map((handle) => (handle instanceof FileSystemDirectoryHandle ? { handle } : undefined)),
-						),
-					);
+					void Promise.all(folders).then(addDroppedProjects);
 				}
 			},
 		},

@@ -18,11 +18,12 @@ import { handleFileDrops } from '@/desktop/file-drop';
 import { cloudSessionStore } from '@/cloud/session';
 import { hasLogParser, parserExtensions, parsersReady } from '@/extensions/log-parsers';
 import { offerInstall } from '@/extensions/confirmation';
+import { droppedProjectCopy, folderEntries, type ProjectCopy } from '@/three/project-copy';
 import { embedded } from '@/embed/mode';
 import { isMobileLayout } from '@/lib/mobile-layout';
 import {
 	addDroppedRobotProject,
-	cantAddRobotProjects,
+	supportsProjectFolders,
 	isRobotConfig,
 	isRobotProjectFolder,
 	offerRobotConfig,
@@ -223,13 +224,13 @@ function byName<T extends { name: string }>(files: T[]): T[] {
 
 /**
  * A dropped folder without logs or a robot config: offer to create its config when it has AdvantageScope robots in it,
- * or say it was ignored. `project` is `undefined` for folders the browser can't keep access to.
+ * or say it was ignored.
  */
 async function handleUnusedFolder(
 	name: string,
-	project: { path: string } | { handle: FileSystemDirectoryHandle } | undefined,
+	project: { path: string } | { handle: FileSystemDirectoryHandle } | { copy: ProjectCopy },
 ): Promise<void> {
-	if (project !== undefined && (await offerRobotConfig(project))) {
+	if (await offerRobotConfig(project)) {
 		return;
 	}
 	toastManager.add({
@@ -279,13 +280,13 @@ type DroppedItem =
 	| { folder: FileSystemDirectoryEntry; handle: Promise<FileSystemHandle | null> | undefined };
 
 /**
- * Whether a dropped `.glb` model offers to set up a Cloud robot: for members in browsers that can't add robot projects,
+ * Whether a dropped `.glb` model offers to set up a Cloud robot: for members in browsers that can't write to folders,
  * outside the phone layout, see the cloud-robot-projects spec's make a Cloud robot from a model
  */
 function offersCloudRobot(name: string | undefined): boolean {
 	return (
 		(name === undefined || /\.glb$/iu.test(name)) &&
-		cantAddRobotProjects !== undefined &&
+		!supportsProjectFolders &&
 		!embedded &&
 		cloudSessionStore.get() !== null &&
 		!isMobileLayout()
@@ -371,11 +372,15 @@ async function openDroppedFolder(
 	// Browsers without folder handles can't keep access to a project's folder
 	const entries = (await folderEntries(folder)).filter((entry): entry is FileSystemFileEntry => entry.isFile);
 	if (isRobotProjectFolder(entries.map((entry) => entry.name))) {
-		await addDroppedRobotProject(undefined);
+		await addDroppedRobotProject(folder);
 		return;
 	}
 	if (byName(entries).length === 0) {
-		await handleUnusedFolder(folder.name, undefined);
+		try {
+			await handleUnusedFolder(folder.name, { copy: await droppedProjectCopy(folder) });
+		} catch (error) {
+			toastManager.add({ type: 'error', title: "Couldn't read the folder", description: String(error) });
+		}
 		return;
 	}
 	const files = await Promise.all(
@@ -387,20 +392,6 @@ async function openDroppedFolder(
 		),
 	);
 	await openInOrder(byName(files), (file) => openLog(file));
-}
-
-/** Every entry in a folder, which a reader returns in batches until one is empty */
-function folderEntries(folder: FileSystemDirectoryEntry): Promise<FileSystemEntry[]> {
-	const reader = folder.createReader();
-	const read = () =>
-		new Promise<FileSystemEntry[]>((resolve, reject) => {
-			reader.readEntries(resolve, reject);
-		});
-	const next = async (entries: FileSystemEntry[]): Promise<FileSystemEntry[]> => {
-		const batch = await read();
-		return batch.length === 0 ? entries : next([...entries, ...batch]);
-	};
-	return next([]);
 }
 
 /** Open files the OS asks the installed web app to open, see `file_handlers` in the web app manifest */

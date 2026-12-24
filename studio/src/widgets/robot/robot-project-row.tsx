@@ -7,7 +7,8 @@ import { useSelector } from '@tanstack/react-store';
 import CloudIcon from 'lucide-react/icons/cloud';
 import FolderIcon from 'lucide-react/icons/folder';
 import { useEffect, useState } from 'react';
-import { AppActionMenu } from '@/components/app-context-menu';
+import { AppActionMenu, type MenuAction } from '@/components/app-context-menu';
+import { downloadFile } from '@/lib/download-file';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { runningSimulatorStore, startSimulator } from '@/simulator/start-simulator';
 import { type CloudProject, cloudProjectsStore } from '@/three/cloud-robots';
@@ -52,7 +53,44 @@ function useDiffersFromCloud(project: RobotProject, cloud: CloudProject | undefi
 	return result?.project === project && result.cloud === cloud ? result.differs : undefined;
 }
 
+function downloadConfigAction(files: Map<string, ArrayBuffer>) {
+	const file = ['doglog.jsonc', 'doglog.json', 'config.json'].find((name) => files.has(name))!;
+	return { label: `Download ${file}`, onSelect: () => downloadFile(new Blob([files.get(file)!]), file) };
+}
+
 export type Confirm = { remove: CloudProject } | { save: RobotProject; cloud: CloudProject };
+
+function projectActions(
+	first: RobotProject,
+	simulatorRunning: boolean,
+	inTeam: boolean,
+	copy: CloudProject | undefined,
+	differs: boolean | undefined,
+	onConfirm: (confirm: Confirm) => void,
+) {
+	const actions: MenuAction[] = [];
+	const { path, cloud } = first;
+	if (STUDIO_DESKTOP && path !== undefined) {
+		actions.push({
+			label: 'Start simulator',
+			disabled: simulatorRunning,
+			onSelect: () => void startSimulator({ path, name: folderName(first) }),
+		});
+	}
+	if (!cloud && inTeam && copy === undefined) {
+		actions.push({ label: 'Share with team', onSelect: () => shareWithTeam(first, false) });
+	}
+	if (copy !== undefined && differs === true) {
+		actions.push({ label: 'Upload to Cloud', onSelect: () => shareWithTeam(first, true) });
+		if (!first.copy) {
+			actions.push({ label: 'Save to folder…', onSelect: () => onConfirm({ save: first, cloud: copy }) });
+		}
+	}
+	if (first.copy) {
+		actions.push(downloadConfigAction(first.copy.files));
+	}
+	return actions;
+}
 
 export function ProjectRow({
 	robots,
@@ -76,24 +114,7 @@ export function ProjectRow({
 		: cloudProjects?.find((project) => robots.some((robot) => project.robots.includes(robot.name)));
 	const differs = useDiffersFromCloud(first, inTeam ? copy : undefined);
 	const ProjectIcon = cloud ? CloudIcon : FolderIcon;
-	const actions: { label: string; disabled?: boolean; onSelect: () => void }[] = [];
-	const { path } = first;
-	if (STUDIO_DESKTOP && path !== undefined) {
-		actions.push({
-			label: 'Start simulator',
-			disabled: simulatorRunning,
-			onSelect: () => void startSimulator({ path, name }),
-		});
-	}
-	if (!cloud && inTeam && copy === undefined) {
-		actions.push({ label: 'Share with team', onSelect: () => shareWithTeam(first, false) });
-	}
-	if (copy !== undefined && differs === true) {
-		actions.push(
-			{ label: 'Upload to Cloud', onSelect: () => shareWithTeam(first, true) },
-			{ label: 'Save to folder…', onSelect: () => onConfirm({ save: first, cloud: copy }) },
-		);
-	}
+	const actions = projectActions(first, simulatorRunning, inTeam, copy, differs, onConfirm);
 	const robotNames = robots.map((robot) => robot.name).join(', ');
 	return (
 		<ListItem
@@ -102,6 +123,7 @@ export function ProjectRow({
 			description={
 				<>
 					{robotNames}
+					{first.copy && ' (browser copy)'}
 					{differs === true && ' (differs from Cloud)'}
 				</>
 			}

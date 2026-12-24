@@ -6,6 +6,7 @@ import { useHotkey } from '@tanstack/react-hotkeys';
 import { useBlocker } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import { useState } from 'react';
+import { downloadFile } from '@/lib/download-file';
 import { shortcuts } from '@/commands/shortcuts';
 import { TextMorph } from '@/components/text-morph';
 import { TooltipLabel } from '@/components/tooltip-label';
@@ -42,6 +43,16 @@ export function SaveButton({ unsaved }: { unsaved: boolean }) {
 		try {
 			if (await saveEditor(replace)) {
 				setReplacing(false);
+				const session = sessionAtom.get();
+				if (session?.project.copy) {
+					const { file, text } = session;
+					toastManager.add({
+						type: 'success',
+						title: 'Saved in this browser',
+						description: 'Download the config to update your robot code folder.',
+						actionProps: { children: 'Download', onClick: () => downloadFile(new Blob([text]), file) },
+					});
+				}
 			} else {
 				setReplacing(true);
 			}

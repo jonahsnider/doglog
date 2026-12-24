@@ -20,7 +20,12 @@ import { cloudSessionStore } from '@/cloud/session';
 import { SettingsGroup } from '@/components/settings-group';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { reducesMotion } from '@/lib/motion';
-import { addRobotProject, cantAddRobotProjects, useRobotProjectFolders } from '@/three/robot-projects';
+import {
+	addRobotProject,
+	cantAddRobotProjects,
+	supportsProjectFolders,
+	useRobotProjectFolders,
+} from '@/three/robot-projects';
 import { newCloudRobot, removeFromCloud, saveToFolder } from '@/widgets/robot/cloud-project-actions';
 import { type Confirm, ProjectRow } from '@/widgets/robot/robot-project-row';
 
@@ -74,7 +79,7 @@ export function RobotProjectsSetting({ dragging }: { dragging: boolean }) {
 	}
 
 	return (
-		<div ref={ref} {...stylex.props(styles.root)}>
+		<div ref={ref} data-robot-projects="" {...stylex.props(styles.root)}>
 			<SettingsGroup>
 				{folders.map((robots) => (
 					<ProjectRow
@@ -88,7 +93,12 @@ export function RobotProjectsSetting({ dragging }: { dragging: boolean }) {
 					startContent={<Icon icon={PlusIcon} size="md" />}
 					label="Add a project"
 					// A fragment wraps on narrow screens, where a string description is cut off
-					description={<>Select your robot code folder</>}
+					description={
+						<>
+							Select your robot code folder
+							{supportsProjectFolders ? '' : ' to save a copy in this browser. Add it again to import changes.'}
+						</>
+					}
 					endContent={
 						<Button
 							label="Add project"

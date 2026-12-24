@@ -472,3 +472,10 @@ html[data-ios-cloud] {
 		font-size: max(16px, 1rem);
 	}
 }
+
+/* With both block insets set, a scrolled project menu can be offset by the scroll distance twice. */
+@supports (-moz-appearance: none) {
+	[data-robot-projects] [popover]:has([role='menu']) {
+		inset-block-end: auto;
+	}
+}
