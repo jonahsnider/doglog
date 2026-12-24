@@ -18,19 +18,11 @@ For a simulator build without opening Xcode, use `pnpm ios:build`. After generat
 
 ## Internal TestFlight builds
 
-The Studio iOS workflow queues app and renderer changes pushed to `main`. After the simulator tests pass, it creates an unsigned archive for `studio.doglog`. Xcode signs the app during export and uploads it for internal testing only. This avoids creating a development certificate on each fresh runner. The workflow uses `0.1.1` as the marketing version and the workflow run number as the build number. Pull requests only run checks.
-
-Set these repository secrets for an App Store Connect team key with access to automatic signing and uploads for team `W8SSFFCVLR`. The workflow fails on pushes to `main` if any are missing.
-
-- `APPLE_API_KEY` holds the key ID.
-- `APPLE_API_ISSUER` holds the issuer ID.
-- `APPLE_API_KEY_P8` holds the full text of the private key file, including its header and footer.
-
-After processing, check TestFlight for export compliance questions and confirm automatic distribution is enabled for the internal group. If an upload fails, check whether Apple already received that build before retrying. A rerun uses the same build number.
+Xcode Cloud runs simulator tests and archives the app from `main` nightly or on demand. These builds are for internal testers only. GitHub Actions checks pull requests without publishing.
 
 ## Release candidates
 
-For an external build, manually run Studio iOS on `main` with the release candidate option. It uploads to App Store Connect without the internal-only restriction. It doesn't submit to review or select testers. Verify the build on a physical iPhone and iPad, including local network permission, live cameras, foreground transfers, signed website links and offline launch. Confirm privacy and encryption declarations, screenshots, and the reason for allowing HTTP to user-selected servers before submitting for review.
+The manual release candidate workflow in Xcode Cloud produces a build eligible for external testing and App Store review. It doesn't submit to review or select testers. Verify the build on a physical iPhone and iPad, including local network permission, live cameras, foreground transfers, signed website links and offline launch. Confirm privacy and encryption declarations, screenshots, and the reason for allowing HTTP to user-selected servers before submitting for review.
 
 ## Try it
 
