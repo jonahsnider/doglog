@@ -1,5 +1,6 @@
 import * as z from 'zod';
 import type { NtTopic, NtValue, ReadonlyNtClient } from '@/nt/client';
+import { isSchemaType } from '@/data/samples';
 import { settingsStore } from '@/settings';
 import { telemetryChannel, maxTopics, visible, topicName } from './telemetry-codec';
 
@@ -17,7 +18,7 @@ export function serveTelemetry(
 	channel: RTCDataChannel,
 	report?: (stats: { degraded: boolean }) => void,
 ): () => void {
-	const topics = new Map<string, { id: number; fast: boolean; seen: boolean }>();
+	const topics = new Map<string, { id: number; type: string; fast: boolean; seen: boolean }>();
 	let nextId = 0;
 	let priority = new Set<string>();
 	let prefixes: string[] = [];
@@ -33,8 +34,8 @@ export function serveTelemetry(
 	let changes: Change[] = [];
 	let lastRequest = -Infinity;
 	let pending: unknown;
-	const fast = (name: string) =>
-		name.startsWith('/.schema/') || priority.has(name) || prefixes.some((prefix) => name.startsWith(prefix));
+	const fast = (name: string, type: string) =>
+		isSchemaType(type) || priority.has(name) || prefixes.some((prefix) => name.startsWith(prefix));
 
 	function receive(message: unknown) {
 		if (typeof message === 'number' && Number.isFinite(message)) {
@@ -59,7 +60,7 @@ export function serveTelemetry(
 		// A viewer can raise individual priorities, never enable full rate.
 		nt.setLivePriority({ topics: request.topics, prefixes });
 		for (const [name, topic] of topics) {
-			topic.fast = fast(name);
+			topic.fast = fast(name, topic.type);
 			const sample = background.get(topic.id);
 			if (sample && topic.fast) {
 				latest.set(topic.id, sample);
@@ -146,7 +147,7 @@ export function serveTelemetry(
 					}
 					forget(topic.name);
 					const id = nextId++;
-					topics.set(topic.name, { id, fast: fast(topic.name), seen: false });
+					topics.set(topic.name, { id, type: topic.type, fast: fast(topic.name, topic.type), seen: false });
 					changes.push(['+', id, topic]);
 				},
 				unannounce: forget,

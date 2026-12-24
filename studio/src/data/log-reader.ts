@@ -13,12 +13,11 @@ import {
 	type OnRecord,
 	type ParsedEntry,
 	type ParsedLog,
-	structSchemaPrefix,
 } from '@/data/parse-log';
 import { liveHistory, type PendingEntry } from '@/data/live-history';
 import { recoverLog } from '@/data/recover-log';
 import { copyStructs } from '@/data/copy-structs';
-import { embeddedLogFormat, fromTransfer, type Samples } from '@/data/samples';
+import { embeddedLogFormat, fromTransfer, structSchemaPrefix, type Samples } from '@/data/samples';
 
 /**
  * Reads a WPILOG file's entries in any order: finds where every record is first, then decodes the entries asked for,

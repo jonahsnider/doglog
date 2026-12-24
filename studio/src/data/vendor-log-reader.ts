@@ -3,7 +3,7 @@ import { registerRevlogColumns, type RevColumn } from '@/data/revlog-columns';
 import type { OnRecord, ParsedLog } from '@/data/parse-log';
 import {
 	createSamples,
-	isSchemaEntry,
+	isSchemaPath,
 	isStudioEntry,
 	normalizeEntryName,
 	NumberSamples,
@@ -101,7 +101,7 @@ export class VendorLogReader {
 			setProgress: onProgress,
 			registerColumn: (column) => {
 				const name = normalizeEntryName(column.name);
-				if (isSchemaEntry(name) || isStudioEntry(name)) {
+				if (isSchemaPath(name) || isStudioEntry(name)) {
 					return;
 				}
 				const group = this.pending.get(name);

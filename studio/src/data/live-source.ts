@@ -10,7 +10,16 @@ import { type Entry, liveTime, parseMetadata } from '@/data/data-store';
 import { setLiveConnection } from '@/data/live-connection';
 import { prioritizeLiveTopics } from '@/data/live-priority';
 import type { LiveRecording } from '@/data/recording';
-import { isSchemaEntry, isStudioEntry, normalizeEntryName, systemcorePrefix, type Value } from '@/data/samples';
+import {
+	isSchemaType,
+	isSchemaPath,
+	structNameFromSchemaPath,
+	structSchemaPrefix,
+	isStudioEntry,
+	normalizeEntryName,
+	systemcorePrefix,
+	type Value,
+} from '@/data/samples';
 import type { NtClient, ReadonlyNtClient, NtValue } from '@/nt/client';
 
 /**
@@ -22,8 +31,7 @@ export type LiveStatus = 'connecting' | 'connected' | 'no-robot-code' | 'reconne
 function writable(nt: ReadonlyNtClient): nt is NtClient {
 	return 'publish' in nt;
 }
-const structSchemaPrefix = '/.schema/struct:';
-const protobufSchemaPrefix = '/.schema/proto:';
+const rootSchemaPrefixes = [structSchemaPrefix, '/.schema/proto:'];
 /** How long (µs) the NT4 client goes without hearing from the server before it drops the connection */
 const idleTimeout = 3_000_000;
 const textDecoder = new TextDecoder();
@@ -49,10 +57,10 @@ export function connectLive(
 
 	const prefix = server === 'ds' ? '/DS:' : server === 'systemcore' ? systemcorePrefix : '';
 	const priority = server === 'ds' ? undefined : prioritizeLiveTopics(nt, prefix, remote);
-	/** The session's name for a topic. Schemas aren't moved, since they're named by the type they describe. */
+	/** The session's name for a topic. Root schema paths aren't moved, since they're named by the type they describe. */
 	const localName = (topicName: string): string => {
 		const name = normalizeEntryName(topicName);
-		return isSchemaEntry(name) ? name : prefix + name;
+		return isSchemaPath(name) ? name : prefix + name;
 	};
 	const structs = new StructRegistry();
 	const protobufs = new ProtobufRegistry();
@@ -142,7 +150,10 @@ export function connectLive(
 	};
 
 	const registerStructSchema = (name: string, schema: string): void => {
-		const structName = name.slice(structSchemaPrefix.length);
+		const structName = structNameFromSchemaPath(name);
+		if (structName === undefined) {
+			return;
+		}
 		try {
 			structs.register(structName, schema);
 		} catch {
@@ -152,6 +163,24 @@ export function connectLive(
 		data.addStructSchema(structName, structs.getDefinition(structName));
 		decodePending();
 	};
+
+	function receiveSchema(name: string, type: string, value: NtValue, serverTime: number): void {
+		if (closed || !isSchemaType(type) || isStudioEntry(name)) {
+			return;
+		}
+		recordValue(name, type, value, serverTime);
+		if (type === 'structschema') {
+			registerStructSchema(name, value instanceof Uint8Array ? textDecoder.decode(value) : String(value));
+		} else if (value instanceof Uint8Array) {
+			try {
+				protobufs.register(value);
+			} catch {
+				// Invalid schema, values using it stay pending
+				return;
+			}
+			decodePending();
+		}
+	}
 
 	// Notified right away, since other windows or shared dashboards might have connected to the same server already
 	nt.onConnectedChange((isConnected) => {
@@ -208,7 +237,7 @@ export function connectLive(
 					return;
 				}
 				recording?.record({ type: 'announce', name, topicType: type, properties, liveTime: liveTime() });
-				if (!isSchemaEntry(name)) {
+				if (!isSchemaType(type)) {
 					data.addEntry(name, type, undefined, parseMetadata(properties));
 					priority?.announce(name, type);
 				}
@@ -249,10 +278,14 @@ export function connectLive(
 				if (!remote && type === 'string[]' && robotCode) {
 					updateCameraStreams(topicName, value);
 				}
-				recordValue(name, type, value, serverTime);
-				if (isSchemaEntry(name)) {
+				if (isSchemaType(type)) {
+					// Root schemas arrive through the dedicated subscriptions below.
+					if (!rootSchemaPrefixes.some((path) => name.startsWith(path))) {
+						receiveSchema(name, type, value, serverTime);
+					}
 					return;
 				}
+				recordValue(name, type, value, serverTime);
 
 				// Values that changed before this connection (sent when subscribing) are placed at the connection time
 				const timestamp = toLiveTime(serverTime);
@@ -270,38 +303,10 @@ export function connectLive(
 		},
 	);
 
-	nt.subscribe(
-		structSchemaPrefix,
-		{ all: true },
-		{
-			value: (name, type, value, serverTime) => {
-				if (!closed) {
-					recordValue(normalizeEntryName(name), type, value, serverTime);
-					registerStructSchema(name, value instanceof Uint8Array ? textDecoder.decode(value) : String(value));
-				}
-			},
-		},
-	);
-
-	nt.subscribe(
-		protobufSchemaPrefix,
-		{ all: true },
-		{
-			value: (name, type, value, serverTime) => {
-				if (closed || !(value instanceof Uint8Array)) {
-					return;
-				}
-				recordValue(normalizeEntryName(name), type, value, serverTime);
-				try {
-					protobufs.register(value);
-				} catch {
-					// Invalid schema, values using it stay pending
-					return;
-				}
-				decodePending();
-			},
-		},
-	);
+	// The NT client may already have cached these schemas before the session subscribed to '/'.
+	for (const schemaPrefix of rootSchemaPrefixes) {
+		nt.subscribe(schemaPrefix, { all: true }, { value: receiveSchema });
+	}
 
 	return () => {
 		closed = true;

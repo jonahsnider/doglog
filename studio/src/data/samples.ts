@@ -54,8 +54,20 @@ export function embeddedLogFormat(type: string): string | undefined {
 /** Formats of embedded logs that Studio reads, their entries are listed under the embedded log's entry */
 export const readableEmbeddedLogFormats: ReadonlySet<string> = new Set(['wpilog', 'wpilogxz', 'revlog']);
 
-/** Whether an entry holds schemas used to decode other entries (ex. `/.schema/struct:Pose2d`), these are hidden from users */
-export function isSchemaEntry(name: string): boolean {
+export const structSchemaPrefix = '/.schema/struct:';
+export const protobufSchemaType = 'proto:FileDescriptorProto';
+
+export function structNameFromSchemaPath(name: string): string | undefined {
+	const index = name.indexOf(structSchemaPrefix);
+	return index === -1 ? undefined : name.slice(index + structSchemaPrefix.length);
+}
+
+export function isSchemaType(type: string): boolean {
+	return type === 'structschema' || type === protobufSchemaType;
+}
+
+/** The root schema namespace, including its NetworkTables log prefix. */
+export function isSchemaPath(name: string): boolean {
 	return withoutNtPrefix(name).startsWith('/.schema/');
 }
 

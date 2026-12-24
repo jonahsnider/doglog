@@ -1,6 +1,7 @@
 // How Studio records live sessions to WPILOG files, see `@/data/recording` for where they're stored and
 // `@/data/read-recording` for reading them back
 import type { DataLogWriter } from 'wpilog-parser';
+import { structSchemaPrefix, protobufSchemaType } from '@/data/samples';
 import type { NtValue } from '@/nt/client';
 
 /** Entries Studio adds to a recording, to rebuild the live session from it */
@@ -20,8 +21,6 @@ export const hiddenEntries = {
 	systemcoreServerTime: `${recordingPrefix}Systemcore/ServerTime`,
 };
 
-const structSchemaPrefix = '/.schema/struct:';
-const protobufSchemaPrefix = '/.schema/proto:';
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
@@ -46,8 +45,8 @@ export class Recorder {
 	private readonly writer: DataLogWriter;
 	private readonly host: string;
 	private readonly entries = new Map<string, { id: number; type: string; properties: Record<string, unknown> }>();
-	// Protobuf schema topics whose value was written
-	private readonly protobufSchemas = new Set<string>();
+	// A topic can publish several file descriptors and replay them on reconnect.
+	private readonly protobufSchemas = new Map<string, Uint8Array[]>();
 	private clock: RecordingClock | undefined;
 	/** When the current connection was made, on the recording's clock */
 	private connectedAt: number | undefined;
@@ -72,6 +71,14 @@ export class Recorder {
 		if (clock === undefined) {
 			return;
 		}
+		// The writer needs a type name to start a struct schema entry.
+		if (
+			(event.type === 'announce' || event.type === 'value') &&
+			event.topicType === 'structschema' &&
+			!event.name.includes(structSchemaPrefix)
+		) {
+			return;
+		}
 		switch (event.type) {
 			case 'status':
 				if (event.server === undefined) {
@@ -85,7 +92,7 @@ export class Recorder {
 				);
 				break;
 			case 'announce':
-				if (!event.name.startsWith(structSchemaPrefix)) {
+				if (event.topicType !== 'structschema' || !event.name.startsWith(structSchemaPrefix)) {
 					this.entry(event.name, event.topicType, event.properties, this.fromLive(event.liveTime));
 				}
 				break;
@@ -112,14 +119,20 @@ export class Recorder {
 				} else {
 					time = Math.round(event.serverTime + clock.shift);
 				}
-				// Schemas are received by more than one subscription, and a schema file never changes
-				if (event.name.startsWith(protobufSchemaPrefix)) {
-					if (this.protobufSchemas.has(event.name)) {
+				if (event.topicType === protobufSchemaType && event.value instanceof Uint8Array) {
+					const descriptors = this.protobufSchemas.get(event.name) ?? [];
+					const bytes = event.value;
+					if (
+						descriptors.some(
+							(previous) => previous.length === bytes.length && previous.every((byte, index) => byte === bytes[index]),
+						)
+					) {
 						return;
 					}
-					this.protobufSchemas.add(event.name);
+					descriptors.push(bytes.slice());
+					this.protobufSchemas.set(event.name, descriptors);
 				}
-				if (event.name.startsWith(structSchemaPrefix)) {
+				if (event.topicType === 'structschema' && event.name.startsWith(structSchemaPrefix)) {
 					const schema = event.value instanceof Uint8Array ? textDecoder.decode(event.value) : String(event.value);
 					try {
 						// Does nothing for a schema it already has

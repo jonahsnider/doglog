@@ -1,5 +1,4 @@
 // oxlint-disable max-lines -- Each record is read into the entries, schemas, and recording it belongs to in one pass
-import { withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import {
 	type ControlRecordPayload,
@@ -18,7 +17,8 @@ import {
 	createSamples,
 	embeddedLogFormat,
 	fromTransfer,
-	isSchemaEntry,
+	isSchemaType,
+	structNameFromSchemaPath,
 	isStudioEntry,
 	normalizeEntryName,
 	type Samples,
@@ -69,7 +69,6 @@ const textDecoder = new TextDecoder();
  * is a `raw` record instead, so one bad value doesn't hide the rest of the log.
  */
 export const logParseOptions = { strict: true, invalidValues: 'raw' } as const satisfies DecodeRecordsOptions;
-export const structSchemaPrefix = '/.schema/struct:';
 
 /** Recording metadata sets the clock, and nonempty embedded payloads contribute to the time range. */
 export function logIndexer(priority: (name: string) => boolean): DataLogIndexer {
@@ -117,7 +116,7 @@ function handleControlRecord(
 
 	const name = normalizeEntryName(payload.entryName);
 	// The parser reads schemas itself
-	if (isSchemaEntry(name) || isStudioEntry(name)) {
+	if (isSchemaType(payload.entryType) || isStudioEntry(name)) {
 		return;
 	}
 	names.set(payload.entryId, name);
@@ -289,10 +288,8 @@ export class LogAccumulator {
 			return { kind: 'recording', name };
 		}
 		if (type === 'structschema') {
-			const topic = withoutNtPrefix(name);
-			return topic.startsWith(structSchemaPrefix)
-				? { kind: 'schema', name: topic.slice(structSchemaPrefix.length) }
-				: null;
+			const structName = structNameFromSchemaPath(name);
+			return structName === undefined ? null : { kind: 'schema', name: structName };
 		}
 		const entry = this.entries.get(name);
 		if (!entry) {

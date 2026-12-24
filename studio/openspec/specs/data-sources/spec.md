@@ -886,7 +886,7 @@ Studio SHALL decode numeric, boolean, string, array, WPILib struct, and protobuf
 
 #### Scenario: Struct schemas
 
-- **GIVEN** a source contains the `/.schema/struct:Pose2d` or `/NT:/.schema/struct:Pose2d` schema entry
+- **GIVEN** a source contains a `structschema` entry with `/.schema/struct:Pose2d` at the root or under any table, ex. `/NT:/Robot/.schema/struct:Pose2d`
 - **THEN** the schema is used to decode `Pose2d` entries
 - **AND** the schema entry isn't listed anywhere in Studio
 
@@ -904,7 +904,7 @@ Studio SHALL decode numeric, boolean, string, array, WPILib struct, and protobuf
 
 #### Scenario: Protobuf schemas
 
-- **GIVEN** a source contains `/.schema/proto:` or `/NT:/.schema/proto:` schema entries
+- **GIVEN** a source contains `proto:FileDescriptorProto` entries at any path
 - **THEN** they're used to decode protobuf entries, including values logged or received before them
 - **AND** the schema entries aren't listed anywhere in Studio
 

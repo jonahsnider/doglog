@@ -6,7 +6,7 @@ import type { ParsedLog, OnRecord } from '@/data/parse-log';
 import {
 	createSamples,
 	fromTransfer,
-	isSchemaEntry,
+	isSchemaPath,
 	isStudioEntry,
 	normalizeEntryName,
 	type Value,
@@ -306,7 +306,7 @@ export class ParserOutput {
 		}
 		const name = normalizeEntryName(input['name']);
 		try {
-			if (!name.replaceAll('/', '').trim() || name.includes('\0') || isSchemaEntry(name) || isStudioEntry(name)) {
+			if (!name.replaceAll('/', '').trim() || name.includes('\0') || isSchemaPath(name) || isStudioEntry(name)) {
 				throw new Error('Choose a nonempty, unreserved entry path.');
 			}
 			const { type, metadata, ends } = input;
