@@ -29,7 +29,6 @@ import { isExportingVideo } from '@/desktop/video-export';
 import { prepareLogWorker } from '@/data/start-log-worker';
 import { allowRobotConnection } from '@/data/robot-connection';
 import { connect } from '@/data/source';
-import { shownTuningDashboard } from '@/tuning/dashboard';
 import { getRobotHost } from '@/robot-target';
 import { robotTargetStore } from '@/settings';
 import { editorHistory } from '@/commands/editor-history';
@@ -64,7 +63,7 @@ export function newWindow(): void {
 
 /** On desktop, closes the window once there's no dashboard left to close */
 export function closeFocused(router: RegisteredRouter): void {
-	const dashboard = currentDashboard(router) ?? shownTuningDashboard(router);
+	const dashboard = currentDashboard(router);
 	if (dashboard) {
 		// Video export mode keeps the layout it previews
 		if (!isExportingVideo()) {
@@ -113,7 +112,7 @@ export function canUndoOrRedo(router: RegisteredRouter, direction: 'undo' | 'red
 	if (editorHistory.current) {
 		return editorHistory.current.canTravel(direction);
 	}
-	const dashboard = currentDashboard(router) ?? shownTuningDashboard(router);
+	const dashboard = currentDashboard(router);
 	return dashboard !== undefined && !isExportingVideo() && getDoc(dashboard.id).canTravel(direction);
 }
 
@@ -129,7 +128,7 @@ export function undoOrRedo(router: RegisteredRouter, direction: 'undo' | 'redo')
 		return;
 	}
 
-	const dashboard = currentDashboard(router) ?? shownTuningDashboard(router);
+	const dashboard = currentDashboard(router);
 	if (dashboard && !isExportingVideo()) {
 		(direction === 'undo' ? undoDashboard : redoDashboard)(dashboard.id);
 	}

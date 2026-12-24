@@ -16,7 +16,6 @@ import { DashboardLockedError, requireUnlocked } from '@doglog/dashboards/dashbo
 import { showLockedToast } from '@/dashboards/lock-ui';
 import { closeDashboards } from '@/dashboards/close-dashboards';
 import { focusPane, zoomPane } from '@/dashboards/pane-state';
-import { allowsLayout } from '@/dashboards/unlisted';
 import { isCloudScope, requireCloud } from '@/cloud/session';
 import { placeDashboard } from '@/dashboards/sharing';
 import { isMobileLayout } from '@/lib/mobile-layout';
@@ -33,7 +32,6 @@ import {
 	type Pane,
 	type PaneNode,
 	type PaneSide,
-	setPaneWidget,
 	type SplitDirection,
 	splitPane,
 } from '@doglog/dashboards/panes/layout';
@@ -98,31 +96,12 @@ export function toggleZoom(id: string, paneId: string): void {
 	focusPane(id, paneId);
 }
 
-/** Whether closing a pane leaves a layout its dashboard allows */
-function canClose(id: string, layout: PaneNode, paneId: string): boolean {
-	return allowsLayout(id, closePane(layout, paneId));
-}
-
-/**
- * What a pane's dashboard allows doing to it, ex. the Tuning page's tuning pane can't be split, closed, moved, or show
- * another widget, and a locked dashboard's panes can't do any of these
- */
-export function allowedActions(id: string, layout: PaneNode, paneId: string, locked: boolean | undefined) {
+export function allowedSplits(layout: PaneNode, paneId: string, locked: boolean | undefined) {
 	const editable = locked !== true;
-	const right = editable && allowsLayout(id, splitPane(layout, paneId, 'row'));
-	const down = editable && allowsLayout(id, splitPane(layout, paneId, 'column'));
-	const close = editable && canClose(id, layout, paneId);
 	return {
-		splitRight: right && canSplitPane(layout, paneId, 'row'),
-		splitDown: down && canSplitPane(layout, paneId, 'column'),
-		// Show the controls even when the row or column is full
-		splittable: right || down,
-		close,
-		// Show the close button for panes that could be closed once split, ex. the only pane beside the Tuning pane
-		closable: close || right || down,
-		// Dragging a pane takes it out of its place, like closing it
-		move: close,
-		changeWidget: editable && allowsLayout(id, setPaneWidget(layout, paneId, undefined)),
+		splitRight: editable && canSplitPane(layout, paneId, 'row'),
+		splitDown: editable && canSplitPane(layout, paneId, 'column'),
+		splittable: editable,
 	};
 }
 
@@ -202,7 +181,7 @@ export function moveDashboardPane(id: string, paneId: string, targetId: string, 
 export function movePaneToNewDashboard(id: string, paneId: string, target: SidebarTarget): void {
 	const dashboard = getDashboard(id);
 	const pane = dashboard && findPane(dashboard.layout, paneId);
-	if (!dashboard || !pane || (dashboard.layout.kind === 'split' && !canClose(id, dashboard.layout, paneId))) {
+	if (!dashboard || !pane) {
 		return;
 	}
 

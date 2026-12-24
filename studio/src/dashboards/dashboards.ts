@@ -1,3 +1,4 @@
+import { migrateTuningDashboard } from '@/dashboards/migrate-tuning';
 import { toastManager } from '@/components/toast';
 // oxlint-disable max-lines -- Dashboards and the functions that change them, which embeds can lock, are kept together
 import { useSelector } from '@tanstack/react-store';
@@ -43,7 +44,6 @@ import {
 	isShown,
 	sharingScope,
 } from '@/dashboards/scope';
-import { allowsLayout, isUnlisted } from '@/dashboards/unlisted';
 import { embedded, iosCloud } from '@/embed/mode';
 import { canEditDashboards } from '@/embed/options';
 import { createPersistedAtom } from '@/lib/persisted-store';
@@ -209,6 +209,10 @@ function refresh(): void {
 }
 
 if (inWindow) {
+	const tuning = migrateTuningDashboard();
+	if (tuning !== undefined) {
+		idsStore.set((ids) => [...ids, tuning]);
+	}
 	refresh();
 }
 idsStore.subscribe(refresh);
@@ -266,7 +270,7 @@ export function getDashboards(): Dashboard[] {
 }
 
 export function getDashboard(id: string): Dashboard | undefined {
-	return store.get().find((dashboard) => dashboard.id === id) ?? (isUnlisted(id) ? readDashboard(id) : undefined);
+	return store.get().find((dashboard) => dashboard.id === id);
 }
 
 /** Called whenever a dashboard or the list changes, including dashboards that aren't shown */
@@ -321,7 +325,7 @@ export function updateDashboard(id: string, update: (dashboard: Dashboard) => Da
 	const dashboard = getDashboard(id);
 	const updated = dashboard && update(dashboard);
 	// An embed's host can keep dashboards from changing, see the embedding spec
-	if (!dashboard || !updated || !allowsLayout(id, updated.layout) || (!canEditDashboards() && !isUnlisted(id))) {
+	if (!dashboard || !updated || !canEditDashboards()) {
 		return;
 	}
 	if (dashboard.locked === true && changesLockedParts(dashboard, updated)) {

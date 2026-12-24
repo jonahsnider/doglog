@@ -1,37 +1,31 @@
+import { useSuggestions } from './suggestions';
+import { Notes } from './notes';
+import { useTuningEdits, without, stage } from './use-tuning-edits';
 import { HStack } from '@astryxdesign/core/Layout';
 import { Button } from '@astryxdesign/core/Button';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { colorVars, spacingVars, textSizeVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useHotkey } from '@tanstack/react-hotkeys';
-import { useSelector } from '@tanstack/react-store';
+import { useTuningHistory } from './history';
+import { Recommendations, TuningActions } from './tuning-actions';
 import SlidersHorizontalIcon from 'lucide-react/icons/sliders-horizontal';
-import { use, useRef, useState } from 'react';
+import { type ReactNode, use, useRef, useState } from 'react';
 import { InlineShortcut } from '@/components/shortcut';
 import { toastManager } from '@/components/toast';
-import { useDataVersion } from '@/data/data-store';
+import { useDataVersion, useEntries } from '@/data/data-store';
 import { remoteId } from '@/relay/state';
 import type { LiveStatus } from '@/data/live-source';
 import { useSource } from '@/data/source';
 import { WidgetBindingsContext } from '@/entries/drag';
+import { DashboardIdContext } from '@/dashboards/panes';
 import { startEditing } from '@/entries/editing';
-import {
-	tuningDashboardId,
-	applyTunables,
-	committedDraft,
-	currentValue,
-	type Draft,
-	parseDraft,
-	previousStore,
-	sameTunableValue,
-	type Tunable,
-	type TunableValue,
-} from '@/tuning/tunables';
+import { applyTunables, appliedValues, committedDraft, parseDraft, sameTunableValue } from '@/tuning/tunables';
 import { ArrayTunable } from '@/tuning/array-tunable';
-import { listSections } from '@/tuning/sections';
-import { type Editing, Notes, ScalarRow } from '@/tuning/tunable-rows';
+import { listSections, tuningBindings } from '@/tuning/sections';
+import { type Editing, ScalarRow, ScalarHeader } from '@/tuning/tunable-rows';
 import { TuningSection } from '@/tuning/tuning-section';
-import { WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
+import { NoEntries, WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
 import type { WidgetProps } from '@/widgets/widget-type';
 
 const applyShortcut = 'Mod+Enter';
@@ -58,21 +52,6 @@ const styles = stylex.create({
 	},
 });
 
-/** Staged values, with the robot's value when each was staged */
-type Staged = Readonly<Record<string, { value: TunableValue; base: TunableValue | undefined }>>;
-
-function without<T>(record: Readonly<Record<string, T>>, key: string): Readonly<Record<string, T>> {
-	const { [key]: _, ...rest } = record;
-	return rest;
-}
-
-/** Stage a value, or unstage it if it's what the robot has */
-function stage(current: Staged, tunable: Tunable, value: TunableValue): Staged {
-	const rest = without(current, tunable.entry.name);
-	const base = currentValue(tunable);
-	return sameTunableValue(value, base) ? rest : { ...rest, [tunable.entry.name]: { value, base } };
-}
-
 function showApplyError(error: unknown): void {
 	toastManager.add({
 		type: 'error',
@@ -86,7 +65,7 @@ function showApplyError(error: unknown): void {
  * session has connected, its values stay editable while it's reconnecting or disconnected, and are applied once it's
  * connected again.
  */
-export function TuningWidget({ bindings }: WidgetProps) {
+export function TuningWidget({ bindings, layout }: WidgetProps) {
 	const source = useSource();
 	// Until the live session first connects, there's nothing to tune
 	if (source?.type !== 'live') {
@@ -110,7 +89,7 @@ export function TuningWidget({ bindings }: WidgetProps) {
 	if (source.status === 'connecting') {
 		return <WidgetLoading label="Connecting to robot…" />;
 	}
-	return <Tunables bindings={bindings} status={source.status} />;
+	return <Tunables key={source.host} bindings={bindings} status={source.status} layout={layout} />;
 }
 
 /** Why values can't be applied while the robot code isn't connected */
@@ -122,33 +101,27 @@ const notConnectedLabels: Record<LiveStatus, string> = {
 	disconnected: 'Disconnected',
 };
 
-function Tunables({ bindings, status }: Pick<WidgetProps, 'bindings'> & { status: LiveStatus }) {
+function Tunables({ bindings, layout, status }: Pick<WidgetProps, 'bindings' | 'layout'> & { status: LiveStatus }) {
+	const entries = useEntries();
+	const listed = tuningBindings(bindings, entries);
+	const suggestions = useSuggestions(layout, entries, listed, status === 'connected');
 	const connected = status === 'connected';
-	useDataVersion();
 	const widget = use(WidgetBindingsContext);
-	const paneId = widget?.paneId;
-	const { tunables, sections } = listSections(bindings);
-	const previous = useSelector(previousStore);
 
-	const [staged, setStaged] = useState<Staged>({});
-	// Values the robot already has, ex. someone else applied them, aren't staged anymore
-	const settled = tunables.filter((tunable) => {
-		const value = staged[tunable.entry.name]?.value;
-		return value !== undefined && sameTunableValue(value, currentValue(tunable));
-	});
-	if (settled.length > 0) {
-		setStaged(settled.reduce((rest, { entry }) => without(rest, entry.name), staged));
-	}
+	const version = useDataVersion();
+	const { tunables, sections } = listSections(listed, version);
+	const values = appliedValues(tunables, version);
+	const { previous, changes } = useTuningHistory();
+
+	const { staged, setStaged, drafts, setDrafts, restore } = useTuningEdits(tunables, values);
 	const stagedValues = Object.fromEntries(Object.entries(staged).map(([name, { value }]) => [name, value]));
 	// Staged values the robot's value changed under, ex. someone else applied another value
 	const stale = new Set(
 		tunables.flatMap((tunable) => {
 			const { name } = tunable.entry;
-			return name in staged && !sameTunableValue(staged[name]!.base, currentValue(tunable)) ? [name] : [];
+			return name in staged && !sameTunableValue(staged[name]!.base, values[name]) ? [name] : [];
 		}),
 	);
-	// What's typed in each field, staged as soon as it's a valid value
-	const [drafts, setDrafts] = useState<Readonly<Record<string, Draft>>>({});
 	const [applying, setApplying] = useState(false);
 	const stagedCount = Object.keys(staged).length;
 	// Invalid values aren't staged, but Discard still clears them
@@ -158,6 +131,8 @@ function Tunables({ bindings, status }: Pick<WidgetProps, 'bindings'> & { status
 	});
 
 	const editing: Editing = {
+		applied: values,
+		restore: (target, value) => restore((tunable) => (tunable === target ? value : undefined)),
 		staged: stagedValues,
 		stale,
 		drafts,
@@ -212,22 +187,17 @@ function Tunables({ bindings, status }: Pick<WidgetProps, 'bindings'> & { status
 	const panelRef = useRef<HTMLDivElement>(null);
 	useHotkey(applyShortcut, apply, { target: panelRef, ignoreInputs: false });
 
+	const actions = (
+		<TuningActions
+			suggestions={suggestions}
+			tunables={tunables}
+			bindings={bindings}
+			last={changes.findLast(({ before }) => tunables.some(({ entry }) => entry.name in before))?.before}
+			restore={restore}
+		/>
+	);
 	if (tunables.length === 0) {
-		return (
-			<WidgetEmpty
-				icon={<SlidersHorizontalIcon />}
-				title={bindings.length === 0 ? 'No tunables' : 'No data'}
-				description={
-					bindings.length === 0
-						? 'Pick the values to tune from the entry browser.'
-						: "The robot doesn't publish any of these tunables."
-				}
-			>
-				{paneId !== undefined && (
-					<Button label="Edit entries" size="sm" onClick={() => startEditing(tuningDashboardId, paneId)} />
-				)}
-			</WidgetEmpty>
-		);
+		return <EmptyTunables bindings={bindings} suggestions={suggestions} actions={actions} />;
 	}
 
 	return (
@@ -241,10 +211,15 @@ function Tunables({ bindings, status }: Pick<WidgetProps, 'bindings'> & { status
 							tunable={section.tunable}
 							editing={editing}
 							layout={section.binding.role}
-							onLayoutChange={(layout) => widget?.setRole(section.binding.id, layout)}
+							onLayoutChange={
+								widget && !widget.locked && !section.binding.name.endsWith('/*')
+									? (role) => widget.setRole(section.binding.id, role)
+									: undefined
+							}
 						/>
 					) : (
 						<TuningSection key={section.key} table={section.key}>
+							<ScalarHeader />
 							{section.tunables.map((tunable) => (
 								<ScalarRow key={tunable.entry.name} tunable={tunable} editing={editing} />
 							))}
@@ -253,6 +228,7 @@ function Tunables({ bindings, status }: Pick<WidgetProps, 'bindings'> & { status
 				)}
 			</div>
 			<HStack gap={2} vAlign="center" xstyle={styles.footer}>
+				{actions}
 				<HStack gap={1.5} vAlign="center" xstyle={styles.status}>
 					{status === 'reconnecting' && <Spinner size="sm" aria-label="Reconnecting" />}
 					<Notes
@@ -281,5 +257,35 @@ function Tunables({ bindings, status }: Pick<WidgetProps, 'bindings'> & { status
 				/>
 			</HStack>
 		</div>
+	);
+}
+
+function EmptyTunables({
+	bindings,
+	suggestions,
+	actions,
+}: Pick<WidgetProps, 'bindings'> & { suggestions: ReturnType<typeof useSuggestions>; actions: ReactNode }) {
+	const widget = use(WidgetBindingsContext);
+	const dashboardId = use(DashboardIdContext);
+	if (bindings.length === 0) {
+		return (
+			<NoEntries>
+				<Recommendations suggestions={suggestions} />
+			</NoEntries>
+		);
+	}
+	return (
+		<WidgetEmpty
+			icon={<SlidersHorizontalIcon />}
+			title="No data"
+			description="The robot doesn't publish any of these tunables."
+		>
+			{widget && !widget.locked && (
+				<HStack gap={1} vAlign="center">
+					<Button label="Edit entries" size="sm" onClick={() => startEditing(dashboardId, widget.paneId)} />
+					{bindings.some((binding) => binding.name.endsWith('/*')) && actions}
+				</HStack>
+			)}
+		</WidgetEmpty>
 	);
 }

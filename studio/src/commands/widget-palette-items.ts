@@ -6,7 +6,7 @@ import ShapesIcon from 'lucide-react/icons/shapes';
 import ZapIcon from 'lucide-react/icons/zap';
 import { paneCommandDashboard } from '@/commands/dashboard-commands';
 import type { MenuEntry } from '@/components/app-context-menu';
-import { allowedActions, getFocusedPane, updateLayout } from '@/dashboards/panes';
+import { getFocusedPane, updateLayout } from '@/dashboards/panes';
 import { type Entry, getEntry } from '@/data/data-store';
 import { type PaneNode, setPaneWidget } from '@doglog/dashboards/panes/layout';
 import { widgetMenuItems } from '@/panes/widget-menu';
@@ -84,7 +84,7 @@ export function widgetItems(
 	const target = { icon: type?.icon ?? LayoutDashboardIcon, label: detail ?? widget?.type ?? 'Empty pane' };
 	const items: PaletteItem[] = [];
 
-	if (allowedActions(dashboard.id, dashboard.layout, pane.id, dashboard.locked).changeWidget) {
+	if (dashboard.locked !== true) {
 		items.push({
 			id: 'widget:change',
 			label: widget === undefined ? 'Add widget' : 'Change widget',

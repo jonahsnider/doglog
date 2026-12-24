@@ -1,4 +1,6 @@
-import { createAtom } from '@tanstack/store';
+import { liveTime } from '@/data/data-store';
+import { sourceState } from '@/data/source-store';
+import { recordTuning } from './history';
 import type { Entry } from '@/data/data-store';
 import { FieldEntry } from '@/data/field-entry';
 import { setLiveValue } from '@/data/live-connection';
@@ -6,15 +8,13 @@ import type { NtPublishType, NtValue } from '@/nt/client';
 import { inferUnit } from '@doglog/dashboards/data/units';
 import { evaluateExpression, formatRatio, roundNumber, typedFraction } from '@/tuning/expression';
 import type { RoleOption } from '@doglog/dashboards/widgets/widget-definition';
-
-/** NetworkTables topics the robot reads directly, excluding logged copies under DashboardInputs */
-export const tunablesPrefixes = ['/Tunables/', '/Tunable/', '/Tuning/'];
-
-/** The Tuning page's panes, saved like a dashboard that isn't in the sidebar */
-export const tuningDashboardId = 'tuning-panes';
-
-type ScalarType = 'double' | 'float' | 'int' | 'boolean' | 'string';
-const scalarTypes = new Set<string>(['double', 'float', 'int', 'boolean', 'string'] satisfies ScalarType[]);
+import {
+	type ScalarType,
+	arrayLayouts,
+	scalarTypeOf,
+	topicProperty,
+	tunablesPrefixes,
+} from '@doglog/dashboards/widgets/tuning';
 
 export type TunableScalar = number | boolean | string;
 export type TunableValue = TunableScalar | readonly TunableScalar[];
@@ -33,71 +33,36 @@ export type Tunable = {
 	mutable: boolean;
 };
 
-/** The ways an array can be edited, as the tuning widget's roles: a list, or a table of pairs or triplets */
-export const arrayLayouts = [
-	{ id: 'list', label: 'List' },
-	{ id: 'pairs', label: 'Pairs' },
-	{ id: 'triplets', label: 'Triplets' },
-] as const satisfies RoleOption[];
-
 /** How many elements each row of an array laid out as `role` holds */
 export function rowSize(role: RoleOption | undefined): number {
 	return Math.max(1, arrayLayouts.findIndex(({ id }) => id === role?.id) + 1);
 }
 
-/** A property the robot publishes with a tunable's topic, ex. `tupleSize` */
-function topicProperty(entry: Entry, key: string): unknown {
-	const { properties } = entry.metadata;
-	// Logs nest NT topic properties in `properties`
-	return (
-		entry.metadata[key] ??
-		(typeof properties === 'object' && properties !== null ? Reflect.get(properties, key) : undefined)
-	);
+/** Whether `value` fits a tunable's type, ex. a whole number for an `int` */
+export function fitsTunable({ scalarType, array }: Tunable, value: unknown): value is TunableValue {
+	const fits = (element: unknown) =>
+		scalarType === 'boolean' || scalarType === 'string'
+			? typeof element === scalarType
+			: typeof element === 'number' && Number.isFinite(element) && (scalarType !== 'int' || Number.isInteger(element));
+	return array ? Array.isArray(value) && value.every((element) => fits(element)) : fits(value);
 }
 
-/** The layout the robot asks for with the `tupleSize` property, ex. DogLog's interpolating map tunables are pairs */
-export function inferArrayLayout(entry: Entry): RoleOption {
-	const tupleSize = topicProperty(entry, 'tupleSize');
-	return (typeof tupleSize === 'number' ? arrayLayouts[tupleSize - 1] : undefined) ?? arrayLayouts[0];
+export function defaultValue(tunable: Tunable): TunableValue | undefined {
+	const value = topicProperty(tunable.entry, 'default');
+	return fitsTunable(tunable, value) ? value : undefined;
 }
 
-/** The value in the robot's code, from the topic's `default` property, `undefined` when the robot doesn't publish one */
-export function defaultValue({ entry, scalarType, array }: Tunable): TunableValue | undefined {
-	const value = topicProperty(entry, 'default');
-	const jsType = scalarType === 'boolean' || scalarType === 'string' ? scalarType : 'number';
-	const valid = (element: unknown): element is TunableScalar => typeof element === jsType;
-	if (array) {
-		return Array.isArray(value) && value.every((element) => valid(element)) ? value : undefined;
-	}
-	return valid(value) ? value : undefined;
-}
-
-/** The type of a tunable value, or of an array's elements, `undefined` for types that can't be tuned */
-function scalarTypeOf(type: string): ScalarType | undefined {
-	const scalar = type.endsWith('[]') ? type.slice(0, -2) : type;
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Checked by the set
-	return scalarTypes.has(scalar) ? (scalar as ScalarType) : undefined;
-}
-
-/**
- * Whether an entry is a tunable value Studio can change. Robust tunables, which split their value and changes into two
- * topics, aren't supported, and neither are the elements of arrays, which aren't topics of their own.
- */
-export function isTunable(entry: Entry): boolean {
-	return (
-		tunablesPrefixes.some((prefix) => entry.name.startsWith(prefix)) &&
-		scalarTypeOf(entry.type) !== undefined &&
-		entry.metadata['robust'] !== true &&
-		!(entry instanceof FieldEntry)
-	);
-}
-
-/** The tunable values in live entries, see `isTunable()` */
+/** The tunable values in live entries, excluding robust tunables and array elements */
 export function findTunables(entries: readonly Entry[]): Tunable[] {
 	return entries.flatMap((entry) => {
 		const prefix = tunablesPrefixes.find((other) => entry.name.startsWith(other));
 		const scalarType = scalarTypeOf(entry.type);
-		if (prefix === undefined || scalarType === undefined || !isTunable(entry)) {
+		if (
+			prefix === undefined ||
+			scalarType === undefined ||
+			entry.metadata['robust'] === true ||
+			entry instanceof FieldEntry
+		) {
 			return [];
 		}
 		const path = entry.name.slice(prefix.length);
@@ -131,6 +96,11 @@ export function currentValue({ entry, array }: Tunable): TunableValue | undefine
 		return isScalarArray(value) ? value : undefined;
 	}
 	return isScalar(value) ? value : undefined;
+}
+
+/** Sample buffers change in place, so refresh the displayed values when the data version changes. */
+export function appliedValues(tunables: readonly Tunable[], _dataVersion: number) {
+	return Object.fromEntries(tunables.map((tunable) => [tunable.entry.name, currentValue(tunable)]));
 }
 
 /**
@@ -217,15 +187,37 @@ export function sameTunableValue(a: TunableValue | undefined, b: TunableValue | 
 	return a === b;
 }
 
-/** Each applied tunable's value before it was last applied, by entry name. Kept until Studio reloads. */
-export const previousStore = createAtom<Readonly<Record<string, TunableValue>>>({});
+export function changedValues(tunables: readonly Tunable[]): string {
+	return tunables
+		.flatMap((tunable) => {
+			const code = defaultValue(tunable);
+			const applied = currentValue(tunable);
+			return code === undefined || applied === undefined || sameTunableValue(code, applied)
+				? []
+				: [`${tunable.entry.name} = ${JSON.stringify(applied)}`];
+		})
+		.join('\n');
+}
 
 /** Send `staged` values (by entry name) of `tunables` to the robot together */
 export async function applyTunables(
 	tunables: readonly Tunable[],
 	staged: Readonly<Record<string, TunableValue>>,
 ): Promise<void> {
+	const data = sourceState.liveData;
+	const time = liveTime();
 	const changed = tunables.filter(({ entry }) => entry.name in staged);
+	for (const tunable of changed) {
+		const { entry } = tunable;
+		if (
+			entry.metadata['mutable'] === false ||
+			entry.metadata['robust'] === true ||
+			!fitsTunable(tunable, staged[entry.name]) ||
+			(data && data.entries.get(entry.name) !== entry)
+		) {
+			throw new Error(`Check the current value and type of ${entry.name} before applying changes.`);
+		}
+	}
 	const before = Object.fromEntries(
 		changed.flatMap((tunable) => {
 			const value = currentValue(tunable);
@@ -238,7 +230,13 @@ export async function applyTunables(
 			setLiveValue(entry.name, type, staged[entry.name] as NtValue),
 		),
 	);
-	previousStore.set((previous) => ({ ...previous, ...before }));
+	if (data && changed.length > 0) {
+		recordTuning(data, {
+			time,
+			before,
+			after: Object.fromEntries(changed.map(({ entry }) => [entry.name, staged[entry.name]!])),
+		});
+	}
 }
 
 /** Order tables so each one comes right before the tables nested in it */

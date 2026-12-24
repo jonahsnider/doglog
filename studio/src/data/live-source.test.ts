@@ -16,7 +16,7 @@ import { getTimeline, seek } from '@/timeline/timeline';
 import { createWidget, setBoundEntries } from '@doglog/dashboards/widgets/bindings';
 import { getViewRange, resetView, zoomTime } from '@/widgets/graph/view';
 import { applyTunables, findTunables } from '@/tuning/tunables';
-import { getWidgetType } from '@/widgets/registry';
+import { defaultWidget, getWidgetType } from '@/widgets/registry';
 
 test.for([
 	{ session: 'never connected', status: 'connecting', start: undefined, remainingStatus: undefined },
@@ -78,6 +78,25 @@ test('after clearing live data, the graph window only pans for seeks outside it'
 	expect(getViewRange()).toEqual({ start: 110_000_000, end: 130_000_000 });
 });
 
+test('only a direct live tunable defaults to Tuning', ({ onTestFinished }) => {
+	// oxlint-disable-next-line landmines/no-test-doubles -- Publishing source data needs a browser frame in Node tests
+	vi.stubGlobal('requestAnimationFrame', queueMicrotask);
+	onTestFinished(() => {
+		closeLive();
+		vi.unstubAllGlobals();
+	});
+	const data = new DataSet(() => {});
+	const gain = data.addEntry('/Tuning/Arm/kP', 'double');
+	data.addSample(gain, 1, 2);
+	data.publish();
+	adoptLive({ live: { type: 'live', host: 'localhost', status: 'disconnected' }, data: data.toTransfer() });
+	const live = sourceState.liveData!.entries.get(gain.name)!;
+	expect(defaultWidget(live)?.type).toBe('tuning');
+	expect(defaultWidget(gain)?.type).toBe('graph');
+	updateSources({ live: { type: 'live', host: 'relay:robot', status: 'connected' } });
+	expect(defaultWidget(live)?.type).toBe('graph');
+});
+
 test('tuning writes to the live topic and ignores its logged copy', async ({ onTestFinished }) => {
 	const data = new DataSet(() => {});
 	const { nt, subscriptions } = fakeNt();
@@ -97,6 +116,9 @@ test('tuning writes to the live topic and ignores its logged copy', async ({ onT
 	expect(tunables).toMatchObject([{ table: 'Drive', label: 'kP' }]);
 	await applyTunables(tunables, { '/Tuning/Drive/kP': 0.5 });
 	expect(writes).toEqual(new Map([['/Tuning/Drive/kP', 0.5]]));
+	listener.properties?.('/Tuning/Drive/kP', { mutable: false });
+	await expect(applyTunables(tunables, { '/Tuning/Drive/kP': 1 })).rejects.toThrow('/Tuning/Drive/kP');
+	expect(writes.get('/Tuning/Drive/kP')).toBe(0.5);
 });
 
 test('a live session prioritizes the topics behind dashboard fields but still records background data', async ({

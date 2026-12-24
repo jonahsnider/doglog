@@ -95,11 +95,13 @@ let lastExported: string | undefined;
 /** Set while the host's dashboards replace Studio's, which isn't a change to tell it about */
 let settingHost = false;
 
-function hasNotepad(layout: LayoutInput | undefined): boolean {
+function hasUnsupportedWidget(layout: LayoutInput | undefined): boolean {
 	if (layout === undefined) {
 		return false;
 	}
-	return layout.kind === 'pane' ? layout.widget?.type === 'notepad' : layout.children.some(hasNotepad);
+	return layout.kind === 'pane'
+		? layout.widget?.type === 'notepad' || layout.widget?.type === 'tuning'
+		: layout.children.some(hasUnsupportedWidget);
 }
 
 /** Replace the dashboards with the host's, unless they're the ones Studio has. Throws an `AgentError` for invalid ones. */
@@ -112,9 +114,9 @@ export function setHostDashboards(dashboards: readonly EmbedDashboard[]): void {
 	if (new Set(dashboards.map(({ id }) => id)).size !== dashboards.length) {
 		throw new AgentError('Each dashboard needs its own ID.');
 	}
-	const withNotepad = dashboards.find(({ layout }) => hasNotepad(layout));
-	if (withNotepad) {
-		throw new AgentError(`Embeds don't have notepads, remove it from the \`${withNotepad.id}\` dashboard.`);
+	const unsupported = dashboards.find(({ layout }) => hasUnsupportedWidget(layout));
+	if (unsupported) {
+		throw new AgentError(`Remove Notepad and Tuning widgets from the \`${unsupported.id}\` dashboard.`);
 	}
 	flushData();
 	// Every layout is checked before any dashboard changes

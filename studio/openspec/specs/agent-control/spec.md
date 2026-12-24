@@ -125,7 +125,7 @@ The robot commands SHALL cover the team's Cloud robot projects and the projects 
 
 ### Requirement: List tunables
 
-`tunable_list` SHALL list the tunables the live session has, as the Tuning page finds them, with each one's type, current value, the value in the robot's code, and whether the robot accepts changes. It MUST fail and say why without a live connection.
+`tunable_list` SHALL list the tunables the live session has, as the Tuning widget finds them, with each one's type, current value, the value in the robot's code, and whether the robot accepts changes. It MUST fail and say why without a live connection.
 
 #### Scenario: Read the elevator's constants
 

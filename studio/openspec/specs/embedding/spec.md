@@ -309,7 +309,7 @@ The embed SHALL NOT save dashboards, settings, sources, cursor times, or other s
 
 ### Requirement: What embeds leave out
 
-Embeds SHALL NOT include Cloud, robot sharing, live connections, the command palette, the Settings, robot editor, and tuning pages, What's new, install prompts, or update toasts.
+Embeds SHALL NOT include Cloud, robot sharing, live connections, the command palette, the Settings and robot editor pages, What's new, install prompts, or update toasts.
 
 #### Scenario: Open the command palette
 
@@ -327,14 +327,14 @@ The dashboard switcher SHALL end with an About button that opens Studio's About 
 - **WHEN** the user selects About at the bottom of it
 - **THEN** the About dialog shows Studio's version, without Check for updates
 
-### Requirement: No notepad in embeds
+### Requirement: Unavailable widgets in embeds
 
-Embeds SHALL NOT offer the notepad widget. A dashboard from the host with a notepad MUST be rejected with an explanation, like any other invalid layout.
+Embeds SHALL NOT offer Notepad or Tuning. A dashboard from the host with either widget MUST be rejected with an explanation, like any other invalid layout.
 
 #### Scenario: Pass a dashboard with a notepad
 
 - **WHEN** the host passes a dashboard with a notepad pane
-- **THEN** the command fails, saying embeds don't have notepads
+- **THEN** the command fails, asking the host to remove the widget
 
 ### Requirement: Videos in embeds
 

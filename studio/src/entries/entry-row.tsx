@@ -9,7 +9,7 @@ import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-
 import { SectionHeaderLabel } from '@/entries/section-header-label';
 import { GroupCheckbox, GroupMark, type RowCheck, TypeMark } from '@/entries/value-marks';
 import { EntryRowValue } from '@/entries/entry-value';
-import { deviceMenuItems, entryMenuItems } from '@/entries/entry-menu';
+import { deviceMenuItems, entryMenuItems, tuneFolderItems } from '@/entries/entry-menu';
 import { addDashboardWidget } from '@/dashboards/add-widget';
 import { DashboardIdContext } from '@/dashboards/panes';
 import type { EntryDragData, EntryDragItem, EntrySectionDropData } from '@/entries/drag';
@@ -167,6 +167,7 @@ export const EntryRowView = memo(function EntryRowView({
 	}
 
 	const menuItems = (): MenuEntry[] => [
+		...tuneFolderItems(dashboardId, node.value, group),
 		...deviceMenuItems(node.value, navigate),
 		...entryMenuItems(dashboardId, entry, field, add),
 		...sectionMenuItems(node.value, section),

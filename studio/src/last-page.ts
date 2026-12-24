@@ -1,12 +1,11 @@
 import type { RegisteredRouter } from '@tanstack/react-router';
 import * as z from 'zod';
-import { createPersistedAtom } from '@/lib/persisted-store';
+import { createPersistedAtom, readStorage } from '@/lib/persisted-store';
 
 /** Pages Studio reopens to, other pages act on a link and then move on */
 const reopenedRoutes = new Set([
 	'/dashboards/$dashboardId',
 	'/logs/',
-	'/tuning',
 	'/robot-editor',
 	'/settings',
 	'/settings/extensions',
@@ -21,7 +20,15 @@ const lastPageStore = createPersistedAtom('last-page', z.string().startsWith('/'
  */
 export function restoreLastPage(): void {
 	if (location.pathname === '/' && location.search === '' && location.hash === '') {
-		history.replaceState(history.state, '', lastPageStore.get());
+		const page = lastPageStore.get();
+		if (page.split(/[?#]/u)[0] === '/tuning') {
+			const id = readStorage('migrated-tuning');
+			if (typeof id === 'string') {
+				history.replaceState(history.state, '', `/dashboards/${encodeURIComponent(id)}`);
+			}
+			return;
+		}
+		history.replaceState(history.state, '', page);
 	}
 }
 

@@ -2,7 +2,7 @@ import type { RegisteredRouter } from '@tanstack/react-router';
 import { canCopyDashboardLink, copyDashboardLink } from '@/dashboards/copy-dashboard-link';
 import { type Dashboard, getDashboard, updateDashboard } from '@/dashboards/dashboards';
 import {
-	allowedActions,
+	allowedSplits,
 	getFocusedPane,
 	getZoomedPane,
 	splitDashboardPane,
@@ -16,7 +16,6 @@ import { canExportVideo, isExportingVideo, startVideoExport } from '@/desktop/vi
 import { toggleEditing, toggleEntryBrowser } from '@/entries/editing';
 import { isMobileLayout } from '@/lib/mobile-layout';
 import { balanceLayout, findPane, isBalanced, panes, type SplitDirection } from '@doglog/dashboards/panes/layout';
-import { shownTuningDashboard } from '@/tuning/dashboard';
 import { consoleFilterInputs } from '@/widgets/console/filter-inputs';
 import { getWidgetType } from '@/widgets/registry';
 import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
@@ -30,7 +29,7 @@ export function currentDashboard(router: RegisteredRouter): Dashboard | undefine
 
 /** The dashboard that pane commands act on. Video export mode keeps the layout it previews. */
 export function paneCommandDashboard(router: RegisteredRouter): Dashboard | undefined {
-	return isExportingVideo() ? undefined : (currentDashboard(router) ?? shownTuningDashboard(router));
+	return isExportingVideo() ? undefined : currentDashboard(router);
 }
 
 function visibleConsoleFilters(router: RegisteredRouter) {
@@ -107,13 +106,12 @@ export function toggleEntryEditing(router: RegisteredRouter): void {
 	}
 }
 
-/** Whether the focused pane has room to split, and its dashboard allows it, ex. the Tuning page's tuning pane doesn't */
 export function canSplitFocused(router: RegisteredRouter, direction: SplitDirection): boolean {
 	const dashboard = paneCommandDashboard(router);
 	if (!dashboard) {
 		return false;
 	}
-	const allowed = allowedActions(dashboard.id, dashboard.layout, getFocusedPane(dashboard).id, dashboard.locked);
+	const allowed = allowedSplits(dashboard.layout, getFocusedPane(dashboard).id, dashboard.locked);
 	return direction === 'row' ? allowed.splitRight : allowed.splitDown;
 }
 
@@ -159,7 +157,7 @@ export function balancePanes(router: RegisteredRouter): void {
 
 /** The entry browser is only shown beside a dashboard */
 export function canToggleEntryBrowser(router: RegisteredRouter): boolean {
-	return (currentDashboard(router) ?? shownTuningDashboard(router)) !== undefined;
+	return currentDashboard(router) !== undefined;
 }
 
 export function toggleDashboardEntryBrowser(router: RegisteredRouter): void {

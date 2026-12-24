@@ -63,8 +63,12 @@ struct EntryPicker: View {
             } else {
               Text(widget.capitalized)
             }
-            Text("\(selection.count)/\(tree.limit(for: widget))").monospacedDigit().foregroundStyle(.secondary)
-              .accessibilityLabel("\(selection.count) of \(tree.limit(for: widget)) selected")
+            if tree.limit(for: widget) == .max {
+              Text("\(selection.count) selected").monospacedDigit().foregroundStyle(.secondary)
+            } else {
+              Text("\(selection.count)/\(tree.limit(for: widget))").monospacedDigit().foregroundStyle(.secondary)
+                .accessibilityLabel("\(selection.count) of \(tree.limit(for: widget)) selected")
+            }
             Spacer()
             Button("Clear") {
               selection.removeAll()

@@ -1,3 +1,4 @@
+import { TuningMarkers } from './tuning-markers';
 import {
 	colorVars,
 	fontWeightVars,
@@ -130,6 +131,7 @@ export function GraphOverlay({
 	return (
 		<div ref={areaRef} {...stylex.props(styles.area)} style={{ left: insets.left, right: insets.right }}>
 			<div ref={gapsRef} />
+			<TuningMarkers />
 			{selection && <RangeSelection selection={selection} series={series} plotted={plotted} units={units} />}
 			<div ref={hoverLineRef} hidden {...withClass(stylex.props(styles.line, styles.hoverLine), 'capture-invisible')} />
 			<div ref={cursorLineRef} hidden {...stylex.props(styles.line, styles.cursorLine)} />

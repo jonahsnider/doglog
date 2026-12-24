@@ -49,7 +49,7 @@ export type WidgetProps = {
 	/**
 	 * Bound entries in the order they were bound. There's at least one unless the type is `rendersEmpty`. Without data,
 	 * none of them has an entry and the widget is hidden under a placeholder.
-	 * Widgets are read-only, except the Tuning page's tuning widget, and follow the cursor with `useCursorTime()` or `subscribeTimeline()` from `@/timeline/timeline`.
+	 * Only Tuning writes to the robot. Read the cursor with `useCursorTime()` or `subscribeTimeline()` from `@/timeline/timeline`.
 	 */
 	readonly bindings: readonly WidgetBinding[];
 	/** The value of each of the type's `options` by option ID: one of its choices' IDs, or a text option's text (empty when it isn't set) */

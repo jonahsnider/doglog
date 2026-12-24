@@ -1,3 +1,4 @@
+import { inferArrayLayout } from '@doglog/dashboards/widgets/tuning';
 import type { Entry } from '@/data/data-store';
 import { compareTables, findTunables, type Tunable } from '@/tuning/tunables';
 import type { WidgetBinding } from '@/widgets/widget-type';
@@ -15,15 +16,31 @@ function sectionKey(tunable: Tunable): string {
 	return tunable.table === '' ? tunable.label : `${tunable.table}/${tunable.label}`;
 }
 
-/** The bound tunables, in sections ordered like `compareTables()` */
-export function listSections(bindings: readonly WidgetBinding[]): { tunables: Tunable[]; sections: Section[] } {
+export function tuningBindings(bindings: readonly WidgetBinding[], entries: readonly Entry[]) {
 	// An entry can be bound more than once, its first binding is used
 	const firstBindings = new Map<string, WidgetBinding & { entry: Entry }>();
 	for (const binding of bindings) {
-		if (binding.entry !== undefined && !firstBindings.has(binding.name)) {
-			firstBindings.set(binding.name, { ...binding, entry: binding.entry });
+		if (binding.source?.id === 'live' && binding.entry !== undefined && !firstBindings.has(binding.entry.name)) {
+			firstBindings.set(binding.entry.name, { ...binding, entry: binding.entry });
 		}
 	}
+	// A folder follows new topics without editing a shared dashboard on each announcement.
+	for (const binding of bindings) {
+		if (!binding.name.endsWith('/*')) {
+			continue;
+		}
+		const prefix = binding.name.slice(0, -1);
+		for (const entry of entries) {
+			if (entry.name.startsWith(prefix) && !firstBindings.has(entry.name)) {
+				firstBindings.set(entry.name, { ...binding, entry, role: inferArrayLayout(entry) });
+			}
+		}
+	}
+	return firstBindings;
+}
+
+/** Topic metadata, including write permissions, can change without replacing the entries. */
+export function listSections(firstBindings: ReturnType<typeof tuningBindings>, _dataVersion: number) {
 	const tunables = findTunables([...firstBindings.values()].map(({ entry }) => entry)).toSorted(
 		(a, b) =>
 			compareTables(sectionKey(a), sectionKey(b)) || a.label.localeCompare(b.label, undefined, { numeric: true }),

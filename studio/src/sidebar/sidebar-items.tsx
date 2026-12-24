@@ -12,7 +12,6 @@ import { embedded } from '@/embed/mode';
 import { useLocation } from '@tanstack/react-router';
 import CloudIcon from 'lucide-react/icons/cloud';
 import FolderSyncIcon from 'lucide-react/icons/folder-sync';
-import SlidersHorizontalIcon from 'lucide-react/icons/sliders-horizontal';
 import { shortcuts } from '@/commands/commands';
 import { TooltipLabel } from '@/components/tooltip-label';
 import { AppSidebarFooter } from '@/sidebar/app-sidebar-footer';
@@ -85,12 +84,6 @@ export function SidebarItems({
 								<span>Logs</span>
 							</SidebarMenuButton>
 							<ShortcutHint shortcut={shortcuts.logs} />
-						</SidebarMenuItem>
-						<SidebarMenuItem>
-							<SidebarMenuButton isActive={pathname === '/tuning'} href="/tuning" tooltip="Tuning">
-								<SlidersHorizontalIcon />
-								<span>Tuning</span>
-							</SidebarMenuButton>
 						</SidebarMenuItem>
 						<SidebarMenuItem>
 							<CloudButton active={pathname === '/cloud'} />

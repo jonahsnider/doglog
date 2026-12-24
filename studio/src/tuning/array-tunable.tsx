@@ -1,3 +1,5 @@
+import { Notes } from './notes';
+import { arrayLayouts } from '@doglog/dashboards/widgets/tuning';
 import { HStack } from '@astryxdesign/core/Layout';
 import { Button } from '@astryxdesign/core/Button';
 import { DropdownMenu, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu';
@@ -10,12 +12,10 @@ import PlusIcon from 'lucide-react/icons/plus';
 import XIcon from 'lucide-react/icons/x';
 import { useState } from 'react';
 import { arrayRowMarker } from './markers.stylex';
-import { type Editing, Notes, ValueField } from '@/tuning/tunable-rows';
+import { type Editing, RestoreValue, ValueField } from '@/tuning/tunable-rows';
 import { TuningSection } from '@/tuning/tuning-section';
 import { tunableStyles } from '@/tuning/tunable-styles';
 import {
-	arrayLayouts,
-	currentValue,
 	defaultValue,
 	formatTunableValue,
 	parseTunableValue,
@@ -60,17 +60,17 @@ const addLabels: Record<string, string> = { list: 'Add value', pairs: 'Add pair'
 export function ArrayTunable({
 	tunable,
 	editing,
-	layout,
+	layout = arrayLayouts[0],
 	onLayoutChange,
 }: {
 	tunable: Tunable;
 	editing: Editing;
 	layout: RoleOption | undefined;
-	onLayoutChange: (layout: string) => void;
+	onLayoutChange: ((layout: string) => void) | undefined;
 }) {
 	const { name } = tunable.entry;
 	const { staged, drafts, previous } = editing;
-	const current = currentValue(tunable);
+	const current = editing.applied[name];
 	// `Array.isArray()` doesn't narrow readonly arrays
 	const applied = typeof current === 'object' ? current : [];
 	const shown = name in staged ? staged[name] : current;
@@ -103,34 +103,34 @@ export function ArrayTunable({
 						xstyle={[tunableStyles.code, tunableStyles.truncate, styles.notes]}
 						notes={[
 							texts.length % size !== 0 && {
-								text: `${texts.length} values aren't whole ${layout?.label.toLowerCase()}`,
+								text: `${texts.length} values aren't whole ${layout.label.toLowerCase()}`,
 							},
 							editing.stale.has(name) && { text: 'changed since staged', warning: true },
-							name in previous && { text: `was ${formatTunableValue(previous[name], { rounded: true })}` },
 						]}
 					/>
-					<DropdownMenu
-						// A ghost button like the timeline's speed, so it doesn't compete with the fields below
-						button={{
-							label: `Edit ${tunable.label} as`,
-							variant: 'ghost',
-							size: 'sm',
-							endContent: <Icon icon={ChevronsUpDownIcon} size="sm" />,
-							children: (layout ?? arrayLayouts[0]).label,
-						}}
-						hasChevron={false}
-						alignment="end"
-					>
-						<DropdownMenuRadioGroup
-							label={`Edit ${tunable.label} as`}
-							value={layout?.id ?? arrayLayouts[0].id}
-							onChange={onLayoutChange}
+					{fallback !== undefined && <RestoreValue tunable={tunable} editing={editing} value={fallback} />}
+					{name in previous && <RestoreValue tunable={tunable} editing={editing} value={previous[name]} previous />}
+					{onLayoutChange === undefined ? (
+						layout.label
+					) : (
+						<DropdownMenu
+							button={{
+								label: `Edit ${tunable.label} as`,
+								variant: 'ghost',
+								size: 'sm',
+								endContent: <Icon icon={ChevronsUpDownIcon} size="sm" />,
+								children: layout.label,
+							}}
+							hasChevron={false}
+							alignment="end"
 						>
-							{arrayLayouts.map(({ id, label }) => (
-								<DropdownMenuRadioItem key={id} value={id} label={label} />
-							))}
-						</DropdownMenuRadioGroup>
-					</DropdownMenu>
+							<DropdownMenuRadioGroup label={`Edit ${tunable.label} as`} value={layout.id} onChange={onLayoutChange}>
+								{arrayLayouts.map(({ id, label }) => (
+									<DropdownMenuRadioItem key={id} value={id} label={label} />
+								))}
+							</DropdownMenuRadioGroup>
+						</DropdownMenu>
+					)}
 				</>
 			}
 		>
@@ -158,7 +158,7 @@ export function ArrayTunable({
 					<span {...stylex.props(styles.remove)}>
 						{tunable.mutable && (
 							<IconButton
-								label={`Remove ${layout?.id === 'list' ? 'value' : 'row'} ${row}`}
+								label={`Remove ${layout.id === 'list' ? 'value' : 'row'} ${row}`}
 								icon={<XIcon />}
 								variant="ghost"
 								size="sm"
@@ -171,7 +171,7 @@ export function ArrayTunable({
 			{tunable.mutable && (
 				<div {...stylex.props(styles.add)}>
 					<Button
-						label={addLabels[layout?.id ?? 'list']!}
+						label={addLabels[layout.id]!}
 						icon={<PlusIcon />}
 						variant="ghost"
 						size="sm"

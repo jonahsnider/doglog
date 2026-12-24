@@ -1,11 +1,8 @@
 import { useDroppable } from '@dnd-kit/react';
 import { durationVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import ListPlusIcon from 'lucide-react/icons/list-plus';
 import TriangleAlertIcon from 'lucide-react/icons/triangle-exclamation-point';
 import { Component, type ReactNode, Suspense, use, useState } from 'react';
-import { shortcuts } from '@/commands/shortcuts';
-import { InlineShortcut } from '@/components/shortcut';
 import { Button } from '@astryxdesign/core/Button';
 import {
 	connectBindings,
@@ -18,10 +15,10 @@ import {
 import { DashboardIdContext, DashboardLayoutContext, updateLayout, WidgetBodiesShownContext } from '@/dashboards/panes';
 import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import { type EntryDropData, entryDragType, type WidgetBindings, WidgetBindingsContext } from '@/entries/drag';
-import { startEditing, useEditingPane } from '@/entries/editing';
+import { useEditingPane } from '@/entries/editing';
 import { DropFeedback } from '@/panes/drop-feedback';
 import { GraphControls } from '@/widgets/graph/graph-controls';
-import { WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
+import { NoEntries, WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
 import { rememberRobot } from '@/three/robot-projects';
 import { setWidgetOption } from '@doglog/dashboards/widgets/options';
 import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
@@ -110,32 +107,7 @@ export function WidgetView({
 		// Widgets show their own state without data, so they're already built when it arrives
 		content = widget;
 	} else {
-		content = (
-			<WidgetEmpty
-				icon={<ListPlusIcon aria-hidden />}
-				title="No entries"
-				// oxlint-disable-next-line no-warning-comments -- Track the prerelease color formats
-				// TODO: Mention color structs here once they ship.
-				description={
-					locked
-						? 'Unlock the dashboard to add entries.'
-						: type.id === 'leds'
-							? 'Drag a string array here with one #RRGGBB color per LED.'
-							: 'Drag entries here from the entry browser.'
-				}
-			>
-				{!locked && (
-					<Button
-						label="Add entries"
-						data-edit-entries
-						className="capture-invisible"
-						endContent={<InlineShortcut hotkey={shortcuts.editEntries} />}
-						onClick={() => startEditing(dashboardId, paneId)}
-					/>
-				)}
-				{type.id === 'graph' && <GraphControls />}
-			</WidgetEmpty>
-		);
+		content = <NoEntries leds={type.id === 'leds'}>{type.id === 'graph' && <GraphControls />}</NoEntries>;
 	}
 
 	return (

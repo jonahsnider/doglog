@@ -1,7 +1,9 @@
+import { getSource, sourceState } from '@/data/source-store';
+import { remoteId } from '@/relay/state';
 import { graphRoles } from '@doglog/dashboards/widgets/graph/roles';
 import { getExtensionWidgets, useExtensionWidgets } from '@/extensions/registration';
 import { embedded } from '@/embed/mode';
-import SlidersHorizontalIcon from 'lucide-react/icons/sliders-horizontal';
+import { FieldEntry } from '@/data/field-entry';
 import { lazy } from 'react';
 import { createWidget } from '@doglog/dashboards/widgets/bindings';
 import type { Entry } from '@/data/data-store';
@@ -30,7 +32,7 @@ import { ValueWidget } from './value/value';
 import { isDriverDisplay } from './value/display';
 import { Video } from '@/widgets/video/video';
 import { videoOptions } from '@/widgets/video/video-options';
-import { arrayLayouts, inferArrayLayout, isTunable } from '@/tuning/tunables';
+import { tuningRoles } from '@doglog/dashboards/widgets/tuning';
 import type { WidgetTypeId } from '@doglog/dashboards/widgets/widget-info';
 import type { WidgetType } from '@/widgets/widget-type';
 
@@ -42,27 +44,6 @@ function definition(id: WidgetTypeId) {
 const loadRobot = async () => ({ default: (await import('@/widgets/robot/robot')).Robot });
 const loadNotepad = async () => ({ default: (await import('@/widgets/notepad/notepad')).Notepad });
 const loadTuning = async () => ({ default: (await import('@/tuning/tuning-widget')).TuningWidget });
-
-const tunableRoles = [{ id: 'tunable', label: 'Tunable' }] as const;
-
-/** The Tuning page's tuning pane, kept out of the widget picker so it's the only place Studio writes to the robot */
-export const tuningWidgetType: WidgetType = {
-	id: 'tuning',
-	name: 'Tuning',
-	icon: SlidersHorizontalIcon,
-	accepts: ['number', 'boolean', 'string', 'number[]', 'boolean[]', 'string[]'],
-	// Arrays pick how they're edited, see `arrayLayouts`
-	roles: (entry) => {
-		if (!isTunable(entry)) {
-			return [];
-		}
-		return entry.type.endsWith('[]') ? arrayLayouts : tunableRoles;
-	},
-	inferRole: (_roles, _earlier, entry) => (entry.type.endsWith('[]') ? inferArrayLayout(entry) : undefined),
-	rendersEmpty: true,
-	preload: loadTuning,
-	component: lazy(loadTuning),
-};
 
 /**
  * The widget picker fills each row from left to right. Keep these pairs together:
@@ -106,6 +87,13 @@ const allWidgetTypes: readonly WidgetType[] = [
 		component: Leds,
 	},
 	{
+		...definition('tuning'),
+		roles: (entry) => (entry instanceof FieldEntry ? [] : tuningRoles(entry)),
+		rendersEmpty: true,
+		preload: loadTuning,
+		component: lazy(loadTuning),
+	},
+	{
 		...definition('notepad'),
 		hotkey: 'N',
 		rendersEmpty: true,
@@ -114,8 +102,12 @@ const allWidgetTypes: readonly WidgetType[] = [
 	},
 ];
 
-/** Embeds don't offer the notepad, see the embedding spec */
-export const widgetTypes = embedded ? allWidgetTypes.filter((type) => type.id !== 'notepad') : allWidgetTypes;
+/** Public embeds have no live connection. The native app renders Tuning here and Notepad itself. */
+export const widgetTypes = embedded
+	? allWidgetTypes.filter(
+			(type) => type.id !== 'notepad' && (type.id !== 'tuning' || import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1'),
+		)
+	: allWidgetTypes;
 
 export function useWidgetTypes(): readonly WidgetType[] {
 	const extensions = useExtensionWidgets();
@@ -123,14 +115,27 @@ export function useWidgetTypes(): readonly WidgetType[] {
 }
 
 export function findWidgetType(types: readonly WidgetType[], id: string): WidgetType | undefined {
-	return id === tuningWidgetType.id ? tuningWidgetType : types.find((type) => type.id === id);
+	return types.find((type) => type.id === id);
 }
 
 export function getWidgetType(id: string): WidgetType | undefined {
 	return findWidgetType(id.includes('/') ? getExtensionWidgets() : widgetTypes, id);
 }
 
+export function liveTunable(entry: Entry): boolean {
+	const source = getSource();
+	return (
+		source?.type === 'live' &&
+		remoteId(source.host) === undefined &&
+		sourceState.liveData?.entries.get(entry.name) === entry &&
+		tuningRoles(entry).length > 0
+	);
+}
+
 export function defaultWidgetTypeId(entry: Entry): string {
+	if (liveTunable(entry)) {
+		return 'tuning';
+	}
 	if (entry.kind === 'string' && isDriverDisplay(entry.name)) {
 		return 'value';
 	}

@@ -1,3 +1,4 @@
+import SlidersHorizontalIcon from 'lucide-react/icons/sliders-horizontal';
 import BotIcon from 'lucide-react/icons/bot';
 import CameraIcon from 'lucide-react/icons/camera';
 import ChartColumnIcon from 'lucide-react/icons/chart-column';
@@ -25,6 +26,7 @@ export const widgetIcons: Record<WidgetTypeId, ComponentType<SVGProps<SVGSVGElem
 	console: TerminalIcon,
 	swerve: SwerveDriveIcon,
 	controller: Gamepad2Icon,
+	tuning: SlidersHorizontalIcon,
 	notepad: NotebookPenIcon,
 	video: ClapperboardIcon,
 	camera: CameraIcon,

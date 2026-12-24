@@ -1641,6 +1641,58 @@
 												"properties": {
 													"type": {
 														"type": "string",
+														"const": "tuning"
+													},
+													"bindings": {
+														"description": "Entries to show, in order. Accepted kinds: number, boolean, string, number[], boolean[], string[]. Left out, the widget starts like one the user adds.",
+														"type": "array",
+														"items": {
+															"type": "object",
+															"properties": {
+																"entry": {
+																	"type": "string",
+																	"minLength": 1,
+																	"description": "Full entry name, ex. `/Robot/Drive/Pose`. Entries missing from the source can be bound too."
+																},
+																"color": {
+																	"type": "integer",
+																	"minimum": 0,
+																	"maximum": 8,
+																	"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
+																},
+																"hidden": {
+																	"type": "boolean",
+																	"description": "Listed in the legend but not drawn"
+																},
+																"role": {
+																	"description": "How the widget shows the entry. Left out, it's inferred from the entry and the bindings before it.",
+																	"type": "string",
+																	"enum": [
+																		"tunable",
+																		"list",
+																		"pairs",
+																		"triplets"
+																	]
+																}
+															},
+															"required": [
+																"entry"
+															],
+															"additionalProperties": false
+														}
+													}
+												},
+												"required": [
+													"type"
+												],
+												"additionalProperties": false,
+												"description": "Tuning: Stage and apply changes to live robot values under /Tunables, /Tunable, or /Tuning. Array roles set the number of values per row."
+											},
+											{
+												"type": "object",
+												"properties": {
+													"type": {
+														"type": "string",
 														"const": "notepad"
 													}
 												},
@@ -3503,6 +3555,58 @@
 								"properties": {
 									"type": {
 										"type": "string",
+										"const": "tuning"
+									},
+									"bindings": {
+										"description": "Entries to show, in order. Accepted kinds: number, boolean, string, number[], boolean[], string[]. Left out, the widget starts like one the user adds.",
+										"type": "array",
+										"items": {
+											"type": "object",
+											"properties": {
+												"entry": {
+													"type": "string",
+													"minLength": 1,
+													"description": "Full entry name, ex. `/Robot/Drive/Pose`. Entries missing from the source can be bound too."
+												},
+												"color": {
+													"type": "integer",
+													"minimum": 0,
+													"maximum": 8,
+													"description": "One of the theme's 9 chart colors, by index. Left out, the widget picks one."
+												},
+												"hidden": {
+													"type": "boolean",
+													"description": "Listed in the legend but not drawn"
+												},
+												"role": {
+													"description": "How the widget shows the entry. Left out, it's inferred from the entry and the bindings before it.",
+													"type": "string",
+													"enum": [
+														"tunable",
+														"list",
+														"pairs",
+														"triplets"
+													]
+												}
+											},
+											"required": [
+												"entry"
+											],
+											"additionalProperties": false
+										}
+									}
+								},
+								"required": [
+									"type"
+								],
+								"additionalProperties": false,
+								"description": "Tuning: Stage and apply changes to live robot values under /Tunables, /Tunable, or /Tuning. Array roles set the number of values per row."
+							},
+							{
+								"type": "object",
+								"properties": {
+									"type": {
+										"type": "string",
 										"const": "notepad"
 									}
 								},
@@ -4384,6 +4488,20 @@
 										],
 										"additionalProperties": false,
 										"description": "Camera: Shows a live robot camera feed while following live data. Does not take entries or record frames."
+									},
+									{
+										"type": "object",
+										"properties": {
+											"type": {
+												"type": "string",
+												"const": "tuning"
+											}
+										},
+										"required": [
+											"type"
+										],
+										"additionalProperties": false,
+										"description": "Tuning: Stage and apply changes to live robot values under /Tunables, /Tunable, or /Tuning. Array roles set the number of values per row."
 									},
 									{
 										"type": "object",

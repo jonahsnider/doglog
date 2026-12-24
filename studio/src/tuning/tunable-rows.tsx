@@ -2,18 +2,18 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { colorVars, spacingVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { Fragment, useLayoutEffect, useRef, useState } from 'react';
-import { TextMorph } from '@/components/text-morph';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Notes } from './notes';
 import { inferUnit } from '@doglog/dashboards/data/units';
 import { roundText } from '@/tuning/expression';
 import { tunableStyles } from '@/tuning/tunable-styles';
 import {
-	currentValue,
 	defaultValue,
 	type Draft,
 	isExpression,
 	formatTunableValue,
 	parseTunableValue,
+	sameTunableValue,
 	shownDraft,
 	type Tunable,
 	type TunableScalar,
@@ -23,11 +23,13 @@ import './tuning.css';
 
 /** The tuning widget's staged values and drafts, and how to change them */
 export type Editing = {
+	applied: Readonly<Record<string, TunableValue | undefined>>;
+	restore: (tunable: Tunable, value: TunableValue) => void;
 	staged: Readonly<Record<string, TunableValue>>;
 	/** Staged values the robot's value changed under since they were staged */
 	stale: ReadonlySet<string>;
 	drafts: Readonly<Record<string, Draft>>;
-	/** Values before they were last applied, see `previousStore` */
+	/** Values before they were last applied, in this live session */
 	previous: Readonly<Record<string, TunableValue>>;
 	/** Type in a value's fields, `undefined` unstages it */
 	edit: (tunable: Tunable, draft: Draft | undefined) => void;
@@ -47,31 +49,29 @@ const styles = stylex.create({
 	scalarRow: {
 		display: 'grid',
 		alignItems: 'center',
-		gap: spacingVars['--spacing-2'],
-		gridTemplateColumns: 'minmax(0, 1fr) auto 7.5rem 3.75rem',
+		columnGap: spacingVars['--spacing-2'],
+		gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 0.7fr) minmax(0, 0.8fr) minmax(0, 1fr)',
 	},
+	number: { textAlign: 'end', minWidth: 0 },
+	action: {
+		textAlign: 'end',
+		maxWidth: '100%',
+		textDecorationLine: { default: null, ':hover': 'underline' },
+		cursor: 'pointer',
+	},
+	header: { color: colorVars['--color-text-secondary'] },
+	note: {
+		gridColumn: '1 / -1',
+		display: 'flex',
+		alignItems: 'center',
+		justifyContent: 'end',
+		gap: spacingVars['--spacing-2'],
+	},
+	applied: { color: colorVars['--color-text-primary'] },
+	body: { fontFamily: typographyVars['--font-family-body'] },
+	link: { color: colorVars['--color-accent'] },
+	fieldCell: { minWidth: 0, textAlign: 'end' },
 });
-
-type Note = { text: string; warning?: boolean; morphKey?: string };
-
-/** Notes about a value or the widget, separated by commas, `false` ones are left out */
-export function Notes({ notes, xstyle }: { notes: readonly (Note | false)[]; xstyle?: stylex.StyleXStyles }) {
-	return (
-		<span {...stylex.props(xstyle)}>
-			{notes
-				.filter((note) => note !== false)
-				.map(({ text, warning, morphKey }, index) => {
-					const Label = morphKey === undefined ? 'span' : TextMorph;
-					return (
-						<Fragment key={morphKey ?? text}>
-							{index > 0 && ', '}
-							<Label {...stylex.props(warning === true && styles.warning)}>{text}</Label>
-						</Fragment>
-					);
-				})}
-		</span>
-	);
-}
 
 /**
  * The field of a value, or of one of an array's elements, its number rounded until it's focused. `onFocused` focuses
@@ -100,6 +100,13 @@ export function ValueField({
 	placeholder: string;
 }) {
 	const [focused, setFocused] = useState(false);
+	const empty =
+		!focused &&
+		!tunable.array &&
+		!changed &&
+		value !== undefined &&
+		!isExpression(tunable, text, value) &&
+		tunable.scalarType !== 'boolean';
 	// Tabbing in selects the rounded number, the whole number is selected once it's shown so typing replaces it
 	const selectWhenShown = useRef<HTMLInputElement>(null);
 	useLayoutEffect(() => {
@@ -137,14 +144,14 @@ export function ValueField({
 			width="100%"
 			status={value === undefined ? { type: 'error', message: 'Invalid value' } : undefined}
 			statusVariant="tooltip"
-			placeholder={placeholder}
+			placeholder={empty ? '' : placeholder}
 			isDisabled={!tunable.mutable}
 			hasSpellCheck={false}
 			containerXstyle={styles.field}
 			// An invalid value shows as invalid instead
 			controlXstyle={changed && value !== undefined && styles.changed}
 			data-tunable-field
-			value={focused || tunable.scalarType === 'string' ? text : roundText(text)}
+			value={empty ? '' : focused || tunable.scalarType === 'string' ? text : roundText(text)}
 			onChange={onTextChange}
 			onFocus={(event) => {
 				const input = event.target;
@@ -170,10 +177,68 @@ export function ValueField({
 	);
 }
 
+export function ScalarHeader() {
+	return (
+		<div {...stylex.props(tunableStyles.row, styles.scalarRow, styles.header)}>
+			<span>Name</span>
+			<span {...stylex.props(styles.number)}>Code</span>
+			<span {...stylex.props(styles.number)}>Applied</span>
+			<span {...stylex.props(styles.number)}>New</span>
+		</div>
+	);
+}
+
+export function RestoreValue({
+	tunable,
+	editing,
+	value,
+	previous = false,
+}: {
+	tunable: Tunable;
+	editing: Editing;
+	value: TunableValue | undefined;
+	previous?: boolean;
+}) {
+	const text = value === undefined ? '—' : formatTunableValue(value, { rounded: true }) || '""';
+	const label = tunable.array ? (
+		previous ? (
+			'Previous'
+		) : (
+			'Code'
+		)
+	) : previous ? (
+		<>
+			<span {...stylex.props(styles.body)}>Was</span> {text}
+		</>
+	) : (
+		text
+	);
+	if (!tunable.mutable || value === undefined) {
+		return <span {...stylex.props(tunableStyles.code, tunableStyles.truncate, styles.number)}>{label}</span>;
+	}
+	const title = `Stage ${previous ? 'previous' : 'code'} value for ${tunable.label} (${JSON.stringify(value)})`;
+	return (
+		<button
+			type="button"
+			{...stylex.props(
+				tunableStyles.code,
+				tunableStyles.truncate,
+				styles.action,
+				(previous || !sameTunableValue(value, editing.applied[tunable.entry.name])) && styles.link,
+			)}
+			title={title}
+			aria-label={title}
+			onClick={() => editing.restore(tunable, value)}
+		>
+			{label}
+		</button>
+	);
+}
+
 export function ScalarRow({ tunable, editing }: { tunable: Tunable; editing: Editing }) {
 	const { name } = tunable.entry;
 	const { staged, drafts, previous } = editing;
-	const current = currentValue(tunable);
+	const current = editing.applied[tunable.entry.name];
 	const isStaged = name in staged;
 	const shown = isStaged ? staged[name] : current;
 	const draft = shownDraft(tunable, drafts[name], shown);
@@ -182,33 +247,51 @@ export function ScalarRow({ tunable, editing }: { tunable: Tunable; editing: Edi
 	const unit =
 		tunable.scalarType === 'string' || tunable.scalarType === 'boolean' ? undefined : inferUnit(tunable.entry);
 	const applied = formatTunableValue(current, { rounded: true });
+	const stale = editing.stale.has(name);
+	const expression = isExpression(tunable, text, value);
 	return (
 		<div {...stylex.props(tunableStyles.row, styles.scalarRow)}>
 			<span title={name} {...stylex.props(tunableStyles.truncate)}>
 				{tunable.label}
+				{unit && ` (${unit.label})`}
 			</span>
-			<Notes
-				xstyle={tunableStyles.code}
-				notes={[
-					isExpression(tunable, text, value) && { text: `= ${formatTunableValue(value, { rounded: true })}` },
-					isStaged &&
-						(editing.stale.has(name)
-							? { text: `changed to ${applied}`, warning: true }
-							: { text: `applied ${applied}` }),
-					name in previous && { text: `was ${formatTunableValue(previous[name], { rounded: true })}` },
-				]}
-			/>
-			<ValueField
-				tunable={tunable}
-				editing={editing}
-				label={tunable.label}
-				text={text}
-				value={value}
-				changed={isStaged}
-				placeholder={formatTunableValue(defaultValue(tunable))}
-				onTextChange={(next) => editing.edit(tunable, next)}
-			/>
-			<span {...stylex.props(tunableStyles.code, tunableStyles.truncate)}>{unit?.label}</span>
+			<RestoreValue tunable={tunable} editing={editing} value={defaultValue(tunable)} />
+			<span
+				title={JSON.stringify(current)}
+				{...stylex.props(
+					tunableStyles.code,
+					tunableStyles.truncate,
+					styles.number,
+					styles.applied,
+					stale && styles.warning,
+				)}
+			>
+				{current === undefined ? '—' : applied || '""'}
+			</span>
+			<div {...stylex.props(styles.fieldCell)}>
+				<ValueField
+					tunable={tunable}
+					editing={editing}
+					label={tunable.label}
+					text={text}
+					value={value}
+					changed={isStaged}
+					placeholder={formatTunableValue(defaultValue(tunable))}
+					onTextChange={(next) => editing.edit(tunable, next)}
+				/>
+			</div>
+			{(expression || stale || name in previous) && (
+				<div {...stylex.props(styles.note)}>
+					<Notes
+						xstyle={tunableStyles.code}
+						notes={[
+							expression && { text: `= ${formatTunableValue(value, { rounded: true })}` },
+							stale && { text: 'Changed since staged', warning: true },
+						]}
+					/>
+					{name in previous && <RestoreValue tunable={tunable} editing={editing} value={previous[name]} previous />}
+				</div>
+			)}
 		</div>
 	);
 }

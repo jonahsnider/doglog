@@ -46,8 +46,8 @@ function applySavedLayout(shell: HTMLElement, desktop: boolean, mobileQuery: str
 	if (read('sidebar-collapsed') === true) {
 		shell.dataset['sidebarCollapsed'] = '';
 	}
-	// Dashboards and Tuning have the entry browser at the end, or its rail when it's closed. `/` opens a dashboard.
-	if (/^\/(?:dashboards\/[^/]+|tuning)?\/?$/u.test(location.pathname)) {
+	// Dashboards have the entry browser at the end, or its rail when it's closed. `/` opens a dashboard.
+	if (/^\/(?:dashboards\/[^/]+)?\/?$/u.test(location.pathname)) {
 		if (read('entry-browser-open') === false) {
 			shell.dataset['entryBrowserRail'] = '';
 		} else {

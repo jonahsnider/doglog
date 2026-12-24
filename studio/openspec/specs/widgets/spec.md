@@ -8,7 +8,7 @@ Define the behavior shared by every widget: binding entries by name, filtering b
 
 ### Requirement: Read-only widgets
 
-Widgets SHALL only display data and MUST NOT write to or modify any data source. The only exception is the Tuning widget, which changes the robot's tunable values and is only shown on the Tuning page (see the tuning spec).
+Widgets SHALL only display data and MUST NOT write to or modify any data source. The only exception is the Tuning widget, which changes the robot's tunable values (see the tuning spec).
 
 #### Scenario: No editing
 
@@ -476,7 +476,7 @@ Widgets and the entry browser SHALL show the slashes in full entry names dimmed,
 
 ### Requirement: Default widget for an entry
 
-Entries added without a widget SHALL use these defaults. Driver Station controllers use Controller, `/console` and `/messages` use Console, Driver Station display strings use Value, and other numbers, strings and booleans use Graph. `SwerveModuleState[]`, `SwerveModuleVelocity[]` and `SwerveModulePosition[]` use Swerve, `Color` and `Color8Bit` scalars and arrays use LEDs, and `Mechanism2d` uses Robot. Remaining entries use Field if it accepts them, otherwise Table.
+Direct live tunables SHALL default to Tuning. Driver Station controllers use Controller, `/console` and `/messages` use Console, Driver Station display strings use Value, and other numbers, strings and booleans use Graph. `SwerveModuleState[]`, `SwerveModuleVelocity[]` and `SwerveModulePosition[]` use Swerve, `Color` and `Color8Bit` scalars and arrays use LEDs, and `Mechanism2d` uses Robot. Remaining entries use Field if it accepts them, otherwise Table.
 
 #### Scenario: Numeric entry
 

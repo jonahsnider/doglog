@@ -1,3 +1,4 @@
+import { tuningRoles, inferArrayLayout } from './tuning.ts';
 // Every widget type's definition: its entries, roles, and options, the same wherever dashboards are edited. Studio adds
 // how each is drawn and the parts of its options that use the device, see `studio/src/widgets/registry.ts`.
 import { inferPartRole, isListedBinding, partOf } from './config-bindings.ts';
@@ -81,6 +82,10 @@ export const widgetDefinitions = {
 		},
 	),
 	camera: define('camera'),
+	tuning: define('tuning', {
+		roles: tuningRoles,
+		inferRole: (_roles, _earlier, entry) => (entry.type.endsWith('[]') ? inferArrayLayout(entry) : undefined),
+	}),
 	notepad: define('notepad'),
 	leds: define('leds', {
 		roles: (entry) =>

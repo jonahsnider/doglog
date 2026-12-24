@@ -237,15 +237,9 @@ Each Studio tab and window SHALL be titled after what it shows, so they can be t
 
 ### Requirement: Pages section
 
-The pages section SHALL show Logs and Tuning (see the tuning spec).
+The pages section SHALL show Logs and Cloud.
 
 Settings and the Logs sync overview SHALL use the same centered page column and side padding so their headings line up when switching pages. Settings panels SHALL have a narrower maximum width and stay aligned with the start of the heading. Each heading and its actions MUST stay visible while the content scrolls.
-
-#### Scenario: Open Tuning
-
-- **WHEN** the user selects Tuning in the sidebar
-- **THEN** the Tuning page is shown in the main area
-- **AND** Tuning is marked as the selected sidebar item
 
 #### Scenario: Open Settings
 
@@ -296,13 +290,13 @@ Selecting a page or dashboard SHALL mark it as the selected sidebar item right a
 
 ### Requirement: Reopen the last page
 
-Opening the desktop app or installed web app to its start page SHALL show the page or dashboard the user was last on in any of its windows. Only dashboards, Logs, Tuning, the robot editor, Settings, and Cloud MUST be remembered, not pages that act on a link. Visits to the start page from inside Studio MUST still show the first dashboard. The website MUST NOT reopen the last page, and pages visited on it MUST NOT change where the installed web app reopens.
+Opening the desktop app or installed web app to its start page SHALL show the page or dashboard the user was last on in any of its windows. Only dashboards, Logs, the robot editor, Settings, and Cloud MUST be remembered, not pages that act on a link. Visits to the start page from inside Studio MUST still show the first dashboard. The website MUST NOT reopen the last page, and pages visited on it MUST NOT change where the installed web app reopens.
 
-#### Scenario: Reopen Studio on Tuning
+#### Scenario: Reopen Studio on Logs
 
-- **GIVEN** the user was on Tuning when they closed Studio
+- **GIVEN** the user was on Logs when they closed Studio
 - **WHEN** they open Studio again
-- **THEN** Tuning is shown
+- **THEN** Logs is shown
 
 #### Scenario: Remembered dashboard was closed
 
@@ -318,7 +312,7 @@ Opening the desktop app or installed web app to its start page SHALL show the pa
 
 #### Scenario: Open the website
 
-- **GIVEN** the user was on Tuning in the website
+- **GIVEN** the user was on Logs in the website
 - **WHEN** they open the website's root again
 - **THEN** the first dashboard is shown
 
@@ -468,7 +462,7 @@ The iOS app MUST keep the page at its initial scale while allowing widgets to ha
 
 ### Requirement: iOS app navigation
 
-The iOS app's phone layout SHALL replace the sidebar with iOS's own tab bar: Dashboards, Logs, Tuning, and Settings. Cloud MUST be reachable from the top of Settings, whose tab stays selected on it. The tab bar MUST hide while a dialog or the command palette is open. Pages MUST reach the bottom of the screen with the tab bar floating over them, and their content and toasts MUST be able to scroll or show clear of it. Wider layouts, ex. on iPad, SHALL keep the sidebar.
+The iOS app's phone layout SHALL replace the sidebar with iOS's own tab bar: Dashboards, Logs, and Settings. Cloud MUST be reachable from the top of Settings, whose tab stays selected on it. The tab bar MUST hide while a dialog or the command palette is open. Pages MUST reach the bottom of the screen with the tab bar floating over them, and their content and toasts MUST be able to scroll or show clear of it. Wider layouts, ex. on iPad, SHALL keep the sidebar.
 
 #### Scenario: Switch tabs
 

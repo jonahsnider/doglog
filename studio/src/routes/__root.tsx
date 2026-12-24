@@ -230,7 +230,7 @@ function useSidebarLayout(panes: boolean) {
 			'data-title-bar-overlay': trafficLights && collapsed ? '' : undefined,
 			'data-title-bar-notches': trafficLights && (collapsed || motion !== undefined) ? '' : undefined,
 		},
-		// Pages are in the top left, dashboards and Tuning notch their top left pane
+		// Pages are in the top left, dashboards notch their top left pane
 		main: { ref: mainRef, 'data-sidebar-motion': motion, 'data-title-bar-notch': panes ? undefined : '' },
 	};
 }
@@ -242,13 +242,11 @@ function RootLayout() {
 	// would mount the new page in the old page's frame, then lay it out again
 	const route = useMatches({ select: (matches) => matches.at(-1)?.routeId });
 	const dashboard = route === '/dashboards/$dashboardId';
-	// Dashboards and Tuning lay out their own panes and entry browser on the frame, other pages are one container
-	const panes = dashboard || route === '/tuning';
-	const sidebarLayout = useSidebarLayout(panes);
+	const sidebarLayout = useSidebarLayout(dashboard);
 	const exporting = useVideoExport() !== undefined;
 	const mobile = useMobileLayout();
 	const pageSwipe = useSwipeToOpen(
-		mobile && !panes
+		mobile && !dashboard
 			? (dx) => {
 					if (dx > 0) {
 						requestSidebarToggle();
@@ -268,14 +266,14 @@ function RootLayout() {
 							{...stylex.props(styles.frame, mobile && styles.mobileFrame, !STUDIO_DESKTOP && styles.webFrame)}
 						>
 							<div {...sidebarLayout.body} {...stylex.props(styles.body, mobile && styles.mobileBody)}>
-								<SidebarSlot inert={exporting} mobile={mobile} hasEntryBrowser={panes} />
+								<SidebarSlot inert={exporting} mobile={mobile} hasEntryBrowser={dashboard} />
 								<main
 									{...sidebarLayout.main}
 									{...pageSwipe}
 									{...stylex.props(
 										styles.main,
-										!panes && styles.page,
-										mobile && (panes ? styles.mobilePanes : styles.mobilePage),
+										!dashboard && styles.page,
+										mobile && (dashboard ? styles.mobilePanes : styles.mobilePage),
 									)}
 								>
 									<Outlet />

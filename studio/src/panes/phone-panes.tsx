@@ -4,7 +4,7 @@ import { useSelector } from '@tanstack/react-store';
 import { use, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DashboardLockedContext } from '@/dashboards/lock-ui';
-import { allowedActions, splitDashboardPane } from '@/dashboards/panes';
+import { allowedSplits, splitDashboardPane } from '@/dashboards/panes';
 import { focusPane } from '@/dashboards/pane-state';
 import { useOnScreenKeyboard } from '@/hooks/use-on-screen-keyboard';
 import { paneTabsSlot } from '@/lib/mobile-layout';
@@ -216,7 +216,7 @@ export function PhonePanes({
 		}
 	};
 
-	const allowed = shown && allowedActions(dashboardId, layout, shown.id, locked);
+	const allowed = shown && allowedSplits(layout, shown.id, locked);
 	const direction = allowed?.splitRight === true ? 'row' : allowed?.splitDown === true ? 'column' : undefined;
 	const paneBar = (
 		<PaneBar

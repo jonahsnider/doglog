@@ -27,16 +27,16 @@ If **Reduce live bandwidth** is on, add the signals you need to the dashboard be
 Tune one gain at a time so you can tell which change affected the response. The screenshots use simulated elevator data.
 
 {% steps %}
-1. Open **Tuning**. Drag the gain from the entry browser into the tuning pane and add both heights to the graph beside it.
-1. Enter a new gain. Studio shows the pending value beside the applied one. Choose **Discard** to cancel pending edits.
+1. Double-click a live gain to open it in **Tuning**. To include future gains, right-click its folder and choose **Tune folder**. Add both heights to a **Graph** widget beside it.
+1. Enter a gain under **New**. Compare it with **Applied** on the robot and **Code** in your project. Choose **Discard** to cancel pending edits.
 
    ![A staged gain of 3.5 beside the applied gain of 2, with Discard and Apply below](../../../assets/studio/tuning-staged.png)
 
-1. Choose **Apply** to send all staged changes together. Compare the time to reach the target and how far the elevator moves past it. The previous value stays visible for the session.
+1. Choose **Apply** to send all staged changes together. Hover over the dashed marker on the graph to see what changed. Select the previous value or the code default to stage it again.
 
    ![Measured elevator height in orange following the target in blue](../../../assets/studio/elevator-response.png)
 
-1. Copy the final values into your robot code to keep them after a restart.
+1. Open the **…** menu and choose **Copy changes**. Studio copies applied values that differ from known code defaults. Update your robot code to keep those values after a restart.
 {% /steps %}
 
 If a setting is missing, check its type and topic. The tuning pane accepts numbers, booleans, strings, and arrays of those types under `/Tunables`. Older DogLog releases use `/Tunable`. Studio can't tune values that receive changes on a separate topic.

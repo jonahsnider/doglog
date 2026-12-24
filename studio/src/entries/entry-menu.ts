@@ -23,7 +23,7 @@ import { panes } from '@doglog/dashboards/panes/layout';
 import { getCursorTime } from '@/timeline/timeline';
 import { createWidget, boundEntryCount, entryLimit, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { optionValues } from '@doglog/dashboards/widgets/options';
-import { getWidgetType } from '@/widgets/registry';
+import { getWidgetType, liveTunable } from '@/widgets/registry';
 import { acceptsEntry, acceptsDrop, widgetTitle } from '@doglog/dashboards/widgets/widget-definition';
 
 /** Copies the value at the cursor, read when chosen since rows don't re-render as the cursor moves */
@@ -102,6 +102,24 @@ export function computedMenuItems(dashboardId: string, name: string): MenuAction
 	];
 }
 
+export function tuneFolderItems(dashboardId: string, path: string, group: EntryDragData['group']): MenuAction[] {
+	if (
+		!group ||
+		!group.some(({ name }) => {
+			const child = getVisibleEntry(name);
+			return child !== undefined && liveTunable(child);
+		})
+	) {
+		return [];
+	}
+	return [
+		{
+			label: 'Tune folder',
+			onSelect: () => addDashboardWidget(dashboardId, createWidget({ id: 'tuning' }, [`${path}/*`])),
+		},
+	];
+}
+
 /** Actions for an entry's row, none for groups */
 export function entryMenuItems(
 	dashboardId: string,
@@ -125,7 +143,7 @@ export function entryMenuItems(
 	const embeddedFormat = embeddedLogFormat(entry.type);
 	const { embeddedLog } = entry;
 	return [
-		{ label: 'Add to dashboard', disabled: !add, onSelect: () => add?.() },
+		{ label: liveTunable(entry) ? 'Tune' : 'Add to dashboard', disabled: !add, onSelect: () => add?.() },
 		...(extensions.length > 0 ? [{ label: 'Show in extension widget…', items: extensions }] : []),
 		...(destinations.length > 0 ? [{ label: 'Add to widget…', items: destinations }] : []),
 		{ label: 'Copy name', onSelect: () => void navigator.clipboard.writeText(entry.name) },

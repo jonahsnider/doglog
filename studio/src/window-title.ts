@@ -31,7 +31,6 @@ function usePageTitle() {
 	}
 	const pages = [
 		['/logs', 'Logs'],
-		['/tuning', 'Tuning'],
 		['/cloud', 'Cloud'],
 		['/settings/extensions', 'Extensions'],
 		['/settings', 'Settings'],

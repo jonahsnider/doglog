@@ -2,79 +2,44 @@
 
 ## Purpose
 
-Define the Tuning page, where users change the robot's tunable values while connected to it and watch the result in graphs beside them. It's the only place Studio writes to a data source.
+Define how users change live robot values alongside other dashboard widgets.
 
 ## Requirements
 
-### Requirement: Layout
+### Requirement: Dashboard widget
 
-The Tuning page SHALL show a Tuning widget's pane on its left half and other panes on its right half, with the entry browser beside them like on a dashboard. The right half MUST hold one widget, or two stacked vertically. The panes are kept when the user leaves the page or reloads Studio, and SHALL start with an empty Tuning widget and an empty graph. The page MUST NOT be listed with the dashboards.
+Studio SHALL offer Tuning in the widget picker on regular dashboards. Adding the widget or opening a dashboard MUST leave the current data sources unchanged. Only direct live connections allow tuning. Each widget MUST keep its drafts local and apply only its own staged changes.
 
-#### Scenario: Compute an entry on Tuning
+#### Scenario: Tune beside a graph
 
-- **WHEN** the user adds a computed entry from the entry browser or command palette on Tuning
-- **THEN** the formula editor opens and the saved entry is available to the page's widgets
-- **AND** the formula belongs to Tuning and is active again when the user returns to the page
+- **GIVEN** a dashboard with a graph
+- **WHEN** the user splits the pane and adds Tuning
+- **THEN** the graph stays visible and the new pane can be moved, split, closed, or changed like any other widget
 
-#### Scenario: First visit
+#### Scenario: Suggest tunables from visible entries
 
-- **WHEN** the user opens the Tuning page for the first time
-- **THEN** the left half shows the Tuning widget, asking the user to pick values to tune, and the right half shows a graph
+- **GIVEN** a graph shows Elevator height and target on an unlocked dashboard and the connected robot publishes Elevator tunables
+- **WHEN** the user opens an empty Tuning widget
+- **THEN** Studio suggests adding the editable Elevator tunables, ranking matches by distinct visible entries on that dashboard
+- **AND** the standard No entries view offers a direct button for one match or a Recommendations menu for multiple matches
+- **AND** each menu shows only the three highest-ranked matches, breaking ties alphabetically
+- **AND** selecting the suggestion adds those entries without staging or writing values
+- **AND** the widget's actions offer remaining matches as the dashboard changes
 
-#### Scenario: Split the panes
+#### Scenario: Upgrade a customized Tuning page
 
-- **GIVEN** the Tuning page has one pane beside the Tuning pane
-- **WHEN** the user splits it down
-- **THEN** two panes are stacked on the right half
-- **AND** neither pane can be split again, and Split right is unavailable
-
-#### Scenario: Add a graph
-
-- **WHEN** the user double-clicks `/Elevator/Position` in the entry browser on the Tuning page
-- **THEN** it's added to the Tuning page's panes, not to a dashboard
-
-### Requirement: Panes
-
-The Tuning pane MUST NOT be closed, split, dragged, or changed to another widget, and the Tuning widget MUST NOT be offered anywhere else. Pane shortcuts, ex. splitting, zooming, and closing panes, MUST act on the Tuning page's panes while it's shown.
-
-#### Scenario: Tuning pane
-
-- **GIVEN** the Tuning page is shown
-- **THEN** the Tuning pane has no controls to close or split it, and can't be dragged
-- **AND** the only pane beside it shows its Close pane button disabled
-- **AND** the Tuning widget isn't offered when changing another pane's widget
-
-#### Scenario: Close a graph
-
-- **GIVEN** the Tuning page is shown, and the graph beside the Tuning pane is focused
-- **WHEN** the user presses the shortcut to close a pane
-- **THEN** the graph is closed
-
-### Requirement: Connect on open
-
-Opening the Tuning page MUST connect like Connect does, unless the live session is already shown and connecting or connected, or the window holds a remote session. Opening Tuning MUST preserve a remote session even when hidden or disconnected. Relay provides no tuning controls.
-
-#### Scenario: Open Tuning with a log shown
-
-- **GIVEN** `qual12.wpilog` is shown
-- **WHEN** the user opens the Tuning page
-- **THEN** Studio connects to the robot and shows the live session
-- **AND** the Tuning widget says it's connecting until it's connected
-
-#### Scenario: Leave Tuning before connecting
-
-- **GIVEN** opening Tuning started a new live session
-- **WHEN** the user leaves Tuning before that session has ever connected
-- **THEN** Studio MUST stop trying to connect and clear that session
-- **AND** leaving Tuning MUST preserve sessions started elsewhere or that have connected at least once
+- **GIVEN** the user configured the former Tuning page
+- **WHEN** Studio upgrades
+- **THEN** the user finds the saved widgets and computed entries in a local dashboard named Tuning
+- **AND** Studio skips untouched default layouts
 
 ### Requirement: Live only
 
 The Tuning widget SHALL only show tunable values while the live session is shown, once it has connected. While it's reconnecting or disconnected, the widget MUST keep showing the values the robot last sent, with staged values and what's typed kept and still editable, and MUST NOT apply until it's connected again, saying it's reconnecting or disconnected.
 
-#### Scenario: Disconnected on the Tuning page
+#### Scenario: Disconnected on the Tuning widget
 
-- **GIVEN** the Tuning page is shown, and Elevator kP is staged as 12
+- **GIVEN** the Tuning widget is shown, and Elevator kP is staged as 12
 - **WHEN** the user disconnects
 - **THEN** Studio doesn't reconnect on its own, and the Tuning widget still lists kP staged as 12, says it's disconnected, and can't apply
 - **WHEN** the user reconnects
@@ -82,7 +47,7 @@ The Tuning widget SHALL only show tunable values while the live session is shown
 
 #### Scenario: Robot drops out
 
-- **GIVEN** the Tuning page is shown and connected
+- **GIVEN** the Tuning widget is shown and connected
 - **WHEN** the connection drops
 - **THEN** the Tuning widget keeps its values and says it's reconnecting until the robot is back
 
@@ -122,7 +87,7 @@ Each section with a heading MUST start expanded. Users MUST be able to collapse 
 
 ### Requirement: Value fields
 
-Values MUST be listed with their units, booleans as switches. When the robot publishes a tunable's value in its code as the topic's `default` property, an empty field MUST show it as a placeholder, or each element's for arrays. Values the robot marks as not mutable MUST NOT be editable.
+Scalar rows SHALL distinguish the code default, the applied value and the new edit. The applied value MUST follow the robot even while an edit is staged. Values MUST be listed with their units, booleans as switches. When the robot publishes a tunable's value in its code as the topic's `default` property, an empty field MUST show it as a placeholder, or each element's for arrays. Values the robot marks as not mutable MUST NOT be editable.
 
 #### Scenario: Default value
 
@@ -132,7 +97,7 @@ Values MUST be listed with their units, booleans as switches. When the robot pub
 
 ### Requirement: Arrays
 
-Each array SHALL get its own section, after the values of its table, headed by its path with a picker for how it's edited: as a list of values, or as rows of pairs or triplets, ex. an interpolating map's x, y points. Arrays MUST start as pairs or triplets when the robot sets the topic's `tupleSize` property to 2 or 3, and as a list otherwise. The picked layout SHALL be kept with the Tuning page's panes.
+Each array SHALL get its own section, after the values of its table, headed by its path with a picker for how it's edited: as a list of values, or as rows of pairs or triplets, ex. an interpolating map's x, y points. Arrays MUST start as pairs or triplets when the robot sets the topic's `tupleSize` property to 2 or 3, and as a list otherwise. The picked layout SHALL be kept with the dashboard.
 
 #### Scenario: Interpolating map
 
@@ -143,7 +108,7 @@ Each array SHALL get its own section, after the values of its table, headed by i
 
 - **GIVEN** `DistanceToRPM` is shown as pairs
 - **WHEN** the user picks List
-- **THEN** it's shown as 4 rows of one value each, and stays that way when the user comes back to the Tuning page
+- **THEN** it's shown as 4 rows of one value each, and stays that way when the user comes back to the Tuning widget
 
 ### Requirement: Array rows
 
@@ -177,7 +142,7 @@ Values SHALL be staged as soon as what's typed is valid for their type, and stay
 - **WHEN** the user types `abc` for kP
 - **THEN** the field is marked invalid and kP isn't staged
 - **WHEN** the user clicks Discard
-- **THEN** the field shows kP's value again
+- **THEN** the New field clears and Applied still shows the robot's value
 
 ### Requirement: Changes on the robot
 
@@ -229,14 +194,14 @@ Scalar and array fields SHALL show a robot value as a fraction when the fraction
 #### Scenario: Recover a fraction from the robot
 
 - **GIVEN** the robot's kV is 0.6666666666666666
-- **WHEN** the user opens Tuning
+- **WHEN** the user adds a Tuning widget
 - **THEN** the field shows `2/3` with `= 0.67` beside it
 - **AND** the field keeps showing `2/3` when focused
 
 #### Scenario: Rounded until focused
 
 - **GIVEN** the robot's kV is 0.123456
-- **THEN** the field shows `0.12`
+- **THEN** Applied shows `0.12`
 - **WHEN** the user focuses it
 - **THEN** it shows `0.123456`
 
@@ -252,10 +217,29 @@ Studio SHALL publish a tunable's topic only while sending a value the user appli
 
 ### Requirement: Previous values
 
-Each value applied in this session SHALL show what it was before it was last applied, until Studio reloads.
+Each value SHALL show what it was before the last successful apply in this live session. Selecting a previous value or code default MUST stage it. Revert last changes MUST stage the previous values from the latest batch affecting this widget. Reset to code MUST stage known defaults. These actions MUST skip read-only values and values incompatible with the current topic type.
 
 #### Scenario: After applying
 
 - **GIVEN** Elevator kP is 8
 - **WHEN** the user applies 12
 - **THEN** kP shows 12, and that it was 8
+
+### Requirement: Discover tunables
+
+Double-clicking a direct live tunable, choosing Tune, or dropping it into an empty pane SHALL use Tuning. Logs and remote sessions MUST keep their usual viewing widgets. Tune folder SHALL follow the table and its descendants, including newly announced topics, until removed. Dragging a group SHALL keep the current selection.
+
+#### Scenario: New topic in a followed table
+
+- **WHEN** the user chooses Tune folder on `/Tunables/Arm` and the robot later publishes `/Tunables/Arm/kD`
+- **THEN** kD appears once without changing the dashboard or staging a write
+
+### Requirement: Review and copy changes
+
+Graphs SHALL mark each successful batch applied in the current live session. Hovering over the marker SHALL show topic names and their before and after values. Copy changes SHALL copy this widget's applied values that differ from known code defaults, at full precision.
+
+#### Scenario: Another edit after applying
+
+- **GIVEN** the code sets kP to 2 and the user applies 3.5
+- **WHEN** the user stages 4 and chooses Copy changes
+- **THEN** the clipboard contains kP set to 3.5 and the graph has one marker showing 2 to 3.5

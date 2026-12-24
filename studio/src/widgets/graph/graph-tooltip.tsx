@@ -1,3 +1,4 @@
+import { TuningDetails } from './tuning-markers';
 import { schedulerType } from '@doglog/dashboards/widgets/graph/roles';
 import {
 	colorVars,
@@ -140,7 +141,6 @@ export function GraphTooltip({
 	assignments: ColorAssignments;
 	at: LineHover | undefined;
 	pinned: boolean;
-	/** Where the graph is in the window */
 	origin: { left: number; top: number; width: number } | undefined;
 	plotted: readonly WidgetBinding[];
 	units: ReadonlyMap<string, SeriesUnit>;
@@ -219,14 +219,13 @@ function LineTooltip({ at, time, top, above, plotted, units, offset, bounds }: L
 	return (
 		<Popup at={at} top={top} above={above} offset={offset} bounds={bounds}>
 			<TimeHeader time={time} />
+			<TuningDetails time={time} width={at.width} />
 			<div {...stylex.props(styles.values)}>
 				{plotted.flatMap((binding, index) => {
 					if (binding.hidden) {
 						return [];
 					}
-					const sources = binding.entry
-						? [{ entry: binding.entry, source: binding.source }, ...binding.others]
-						: [{ entry: undefined, source: undefined }];
+					const sources = [binding, ...binding.others];
 					const numbered = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
 					return sources.map(({ entry, source }) => (
 						<div key={`${binding.id}:${source?.id}`} {...stylex.props(styles.row)}>
@@ -280,6 +279,7 @@ function BandTooltip({
 	const above = entry.type === schedulerType && hover.top > 60;
 	return (
 		<Popup at={hover} above={above} top={above ? hover.top - 4 : hover.top + rowSize(entry) - 2} offset={offset}>
+			<TuningDetails time={hover.time} width={hover.width} />
 			<div {...stylex.props(styles.bandValue)}>
 				{color !== undefined && <span aria-hidden="true" {...stylex.props(styles.dot)} style={{ background: color }} />}
 				<span {...stylex.props(details.id !== undefined && styles.commandName)}>

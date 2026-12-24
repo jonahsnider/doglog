@@ -99,6 +99,24 @@ test('adding entries skips ones the widget already shows', () => {
 	expect(names(addEntries(layout, left, ['/a', '/b']), left)).toEqual(['/a', '/b']);
 });
 
+test('Tuning infers array rows and rejects logged copies and robust topics', () => {
+	const tuning = getWidgetDefinition('tuning')!;
+	const name = '/Tunables/Shooter/Map';
+	const bindings = [
+		{ id: 'map', name },
+		{ id: 'copy', name: '/DashboardInputs' + name },
+		{ id: 'robust', name: '/Tunables/Other' },
+	];
+	const resolved = resolveBindings(tuning, bindings, (path) => ({
+		name: path,
+		kind: 'number[]',
+		type: 'double[]',
+		metadata: { tupleSize: 2, robust: path === '/Tunables/Other' },
+	}));
+	expect(resolved.map((binding) => binding.role?.id)).toEqual(['pairs', undefined, undefined]);
+	expect(resolved.slice(1).every((binding) => binding.entry === undefined)).toBe(true);
+});
+
 test('the tuning pane accepts a group of more than 30 tunables and further drops', () => {
 	const pane = { ...createPane(), widget: { type: 'tuning', config: { bindings: [] } } };
 	const group = Array.from({ length: 40 }, (_, index) => `/Tunables/Arm/state${index}`);

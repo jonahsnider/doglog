@@ -38,7 +38,6 @@ import Rows2Icon from 'lucide-react/icons/rows-2';
 import SearchIcon from 'lucide-react/icons/search';
 import SettingsIcon from 'lucide-react/icons/settings';
 import SigmaIcon from 'lucide-react/icons/sigma';
-import SlidersHorizontalIcon from 'lucide-react/icons/sliders-horizontal';
 import SquareXIcon from 'lucide-react/icons/square-x';
 import TextSearchIcon from 'lucide-react/icons/text-search';
 import Undo2Icon from 'lucide-react/icons/undo-2';
@@ -108,7 +107,6 @@ import { requestSidebarToggle } from '@/sidebar/sidebar';
 import { newFolderWithSelected, selectedOrOpenIds } from '@/sidebar/selection';
 import { setEnabled, simulatorStore } from '@/simulator/connection';
 import { canStartOrRestartSimulator, runStartSimulator } from '@/simulator/start-simulator';
-import { shownTuningDashboard } from '@/tuning/dashboard';
 import { checkOrInstallUpdate } from '@/updater';
 import { mobileLayoutQuery } from '@/lib/mobile-layout';
 import { getLastRobot, getRobotProjects } from '@/three/robot-projects';
@@ -179,8 +177,7 @@ export const commands = {
 		keywords: desktop ? ['dashboard', 'window'] : ['dashboard'],
 		shortcut: shortcuts.close,
 		alternates: reservedAlternate('Alt+W'),
-		canRun: (router) =>
-			!isExportingVideo() && (desktop || (currentDashboard(router) ?? shownTuningDashboard(router)) !== undefined),
+		canRun: (router) => !isExportingVideo() && (desktop || currentDashboard(router) !== undefined),
 		run: closeFocused,
 	},
 	closeDashboard: {
@@ -274,12 +271,6 @@ export const commands = {
 		shortcut: shortcuts.logs,
 		alternates: reservedAlternate('Alt+L'),
 		run: openLogs,
-	},
-	tuning: {
-		label: 'Tuning',
-		icon: SlidersHorizontalIcon,
-		page: true,
-		run: (router) => void router.navigate({ to: '/tuning' }),
 	},
 	deviceNames: {
 		label: 'Edit device names',

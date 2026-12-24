@@ -77,7 +77,7 @@ test('extension widgets validate options and roles against the active manifest e
 	expect(() => update({ type, options: { limit: '11' } })).toThrow('range');
 	expect(() => update({ type, options: { extensionState: 'private' } })).toThrow('Invalid options');
 	expect(() => update({ type: 'org.test/missing' })).toThrow("isn't available");
-	expect(() => update({ type: 'tuning' })).toThrow(z.ZodError);
+	expect(() => update({ type: 'unknown' })).toThrow(z.ZodError);
 	expect(describeLayout(update({ type, options: { limit: '5' } }), layoutContext, false, false)).toMatchObject({
 		widget: { options: { limit: '5' } },
 	});

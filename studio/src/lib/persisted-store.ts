@@ -81,7 +81,7 @@ export function createPersistedAtom<T>(
 	return atom;
 }
 
-function readDoc(doc: LoroDoc, key: string): Uint8Array | undefined {
+export function readDoc(doc: LoroDoc, key: string): Uint8Array | undefined {
 	const stored = readStorage(key);
 	if (typeof stored !== 'string') {
 		return undefined;

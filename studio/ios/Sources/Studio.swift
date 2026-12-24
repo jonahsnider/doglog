@@ -444,6 +444,7 @@ extension Entry {
     switch widget {
     case "": Image(systemName: "rectangle.dashed")
     case "controller": Image(systemName: "gamecontroller")
+    case "tuning": Image(systemName: "slider.horizontal.3")
     case "notepad": Image(systemName: "note.text")
     case "camera": Image(systemName: "video")
     case "video": Image(systemName: "film")

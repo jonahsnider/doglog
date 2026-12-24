@@ -36,7 +36,7 @@ import { useBindingSources } from '@/widgets/source-entries';
 import { useRobotParts } from '@/three/robot-parts-store';
 import { shortcuts } from '@/commands/commands';
 import { lockDashboards } from '@/dashboards/dashboards';
-import { allowedActions, closeDashboardPane, splitDashboardPane, toggleZoom, updateLayout } from '@/dashboards/panes';
+import { allowedSplits, closeDashboardPane, splitDashboardPane, toggleZoom, updateLayout } from '@/dashboards/panes';
 import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import { focusPane, hoveredPaneIdStore } from '@/dashboards/pane-state';
 import { canCapture, copyImage } from '@/desktop/capture';
@@ -143,11 +143,11 @@ export function PaneView({
 	// The standalone iOS viewer owns the layout and entry selection. The widget can still change its display options.
 	const nativeLayout = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
 	const locked = use(DashboardLockedContext) || nativeLayout;
-	const allowed = allowedActions(dashboardId, dashboardLayout, pane.id, locked);
-	const closable = closableHere && allowed.close;
+	const allowed = allowedSplits(dashboardLayout, pane.id, locked);
+	const closable = closableHere && !locked;
 	const mobile = useMobileLayout();
 	// Dragging the header switches panes in the phone layout instead
-	const movable = allowed.move && !mobile;
+	const movable = !locked && !mobile;
 	const update = (operation: (layout: PaneNode) => PaneNode) => updateLayout(dashboardId, operation);
 	const { widget } = pane;
 	const widgetTypes = useWidgetTypes();
@@ -223,7 +223,7 @@ export function PaneView({
 			'separator',
 			{
 				label: widget === undefined ? 'Add widget' : 'Change widget',
-				disabled: !allowed.changeWidget,
+				disabled: locked,
 				items: widgetTypes.map((other) => ({
 					label: other.name,
 					accessKey: other.hotkey,
@@ -357,7 +357,7 @@ export function PaneView({
 										onSplit={split}
 										onZoom={zoom}
 									/>
-									{allowed.closable && (
+									{!locked && (
 										<PaneButton
 											label="Close pane"
 											shortcut={shortcuts.close}

@@ -30,6 +30,12 @@ export const gamePieceRoles = {
 
 /** The roles bindings can take in each widget, see `WidgetType.roles`. IDs are saved in dashboards, don't change them. */
 export const widgetRoles = {
+	tuning: {
+		tunable: { id: 'tunable', label: 'Tunable' },
+		list: { id: 'list', label: 'List' },
+		pairs: { id: 'pairs', label: 'Pairs' },
+		triplets: { id: 'triplets', label: 'Triplets' },
+	},
 	leds: { strip: { id: 'strip', label: 'LED strip' } },
 	graph: {
 		left: { id: 'left', label: 'Left axis' },
@@ -447,6 +453,15 @@ export const widgetInfos = [
 		roles: [],
 		options: Object.values(widgetOptions.camera),
 		title: ({ camera = '' }) => (camera === '' ? 'Camera' : camera),
+	},
+	{
+		id: 'tuning',
+		name: 'Tuning',
+		description:
+			'Stage and apply changes to live robot values under /Tunables, /Tunable, or /Tuning. Array roles set the number of values per row.',
+		accepts: ['number', 'boolean', 'string', 'number[]', 'boolean[]', 'string[]'],
+		roles: Object.values(widgetRoles.tuning),
+		options: [],
 	},
 	{
 		id: 'notepad',

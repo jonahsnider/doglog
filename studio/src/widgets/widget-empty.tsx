@@ -1,3 +1,9 @@
+import ListPlusIcon from 'lucide-react/icons/list-plus';
+import { shortcuts } from '@/commands/shortcuts';
+import { InlineShortcut } from '@/components/shortcut';
+import { Button } from '@astryxdesign/core/Button';
+import { DashboardIdContext } from '@/dashboards/panes';
+import { startEditing } from '@/entries/editing';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
@@ -62,5 +68,37 @@ export function WidgetEmpty({
 			isCompact
 			xstyle={styles.widget}
 		/>
+	);
+}
+
+export function NoEntries({ leds = false, children }: { leds?: boolean; children?: ReactNode }) {
+	const widget = use(WidgetBindingsContext);
+	const dashboardId = use(DashboardIdContext);
+	const locked = widget?.locked === true;
+	return (
+		<WidgetEmpty
+			icon={<ListPlusIcon aria-hidden />}
+			title="No entries"
+			// oxlint-disable-next-line no-warning-comments -- Track the prerelease color formats
+			// TODO: Mention color structs here once they ship.
+			description={
+				locked
+					? 'Unlock the dashboard to add entries.'
+					: leds
+						? 'Drag a string array here with one #RRGGBB color per LED.'
+						: 'Drag entries here from the entry browser.'
+			}
+		>
+			{widget && !locked && (
+				<Button
+					label="Add entries"
+					data-edit-entries
+					className="capture-invisible"
+					endContent={<InlineShortcut hotkey={shortcuts.editEntries} />}
+					onClick={() => startEditing(dashboardId, widget.paneId)}
+				/>
+			)}
+			{children}
+		</WidgetEmpty>
 	);
 }

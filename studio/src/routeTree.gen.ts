@@ -16,7 +16,6 @@ import { Route as DesktopSignInRouteImport } from './routes/desktop-sign-in'
 import { Route as OpenRouteImport } from './routes/open'
 import { Route as RobotEditorRouteImport } from './routes/robot-editor'
 import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as TuningRouteImport } from './routes/tuning'
 import { Route as DashboardsDashboardIdRouteImport } from './routes/dashboards.$dashboardId'
 import { Route as ImportLinkRouteImport } from './routes/import.$link'
 import { Route as LogsIndexRouteImport } from './routes/logs.index'
@@ -58,11 +57,6 @@ const RobotEditorRoute = RobotEditorRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TuningRoute = TuningRouteImport.update({
-  id: '/tuning',
-  path: '/tuning',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardsDashboardIdRoute = DashboardsDashboardIdRouteImport.update({
@@ -109,7 +103,6 @@ export interface FileRoutesByFullPath {
   '/open': typeof OpenRoute
   '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
-  '/tuning': typeof TuningRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/import/$link': typeof ImportLinkRoute
   '/logs/$': typeof LogsSplatRoute
@@ -126,7 +119,6 @@ export interface FileRoutesByTo {
   '/open': typeof OpenRoute
   '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
-  '/tuning': typeof TuningRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/import/$link': typeof ImportLinkRoute
   '/logs/$': typeof LogsSplatRoute
@@ -144,7 +136,6 @@ export interface FileRoutesById {
   '/open': typeof OpenRoute
   '/robot-editor': typeof RobotEditorRoute
   '/settings': typeof SettingsRoute
-  '/tuning': typeof TuningRoute
   '/dashboards/$dashboardId': typeof DashboardsDashboardIdRoute
   '/import/$link': typeof ImportLinkRoute
   '/logs/$': typeof LogsSplatRoute
@@ -163,7 +154,6 @@ export interface FileRouteTypes {
     | '/open'
     | '/robot-editor'
     | '/settings'
-    | '/tuning'
     | '/dashboards/$dashboardId'
     | '/import/$link'
     | '/logs/$'
@@ -180,7 +170,6 @@ export interface FileRouteTypes {
     | '/open'
     | '/robot-editor'
     | '/settings'
-    | '/tuning'
     | '/dashboards/$dashboardId'
     | '/import/$link'
     | '/logs/$'
@@ -197,7 +186,6 @@ export interface FileRouteTypes {
     | '/open'
     | '/robot-editor'
     | '/settings'
-    | '/tuning'
     | '/dashboards/$dashboardId'
     | '/import/$link'
     | '/logs/$'
@@ -215,7 +203,6 @@ export interface RootRouteChildren {
   OpenRoute: typeof OpenRoute
   RobotEditorRoute: typeof RobotEditorRoute
   SettingsRoute: typeof SettingsRoute
-  TuningRoute: typeof TuningRoute
   DashboardsDashboardIdRoute: typeof DashboardsDashboardIdRoute
   ImportLinkRoute: typeof ImportLinkRoute
   LogsSplatRoute: typeof LogsSplatRoute
@@ -274,13 +261,6 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/tuning': {
-      id: '/tuning'
-      path: '/tuning'
-      fullPath: '/tuning'
-      preLoaderRoute: typeof TuningRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboards/$dashboardId': {
@@ -343,7 +323,6 @@ const rootRouteChildren: RootRouteChildren = {
   OpenRoute: OpenRoute,
   RobotEditorRoute: RobotEditorRoute,
   SettingsRoute: SettingsRoute,
-  TuningRoute: TuningRoute,
   DashboardsDashboardIdRoute: DashboardsDashboardIdRoute,
   ImportLinkRoute: ImportLinkRoute,
   LogsSplatRoute: LogsSplatRoute,

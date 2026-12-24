@@ -137,7 +137,7 @@ private struct EntryQuery {
     compatible[entry.name]?.contains(widget) == true
   }
 
-  func limit(for widget: String?) -> Int { widget == "value" ? 1 : limit }
+  func limit(for widget: String?) -> Int { widget == "tuning" ? .max : widget == "value" ? 1 : limit }
 
   func widgetChoices(for selected: [Entry]) -> [String] {
     guard let first = selected.first else { return [] }
