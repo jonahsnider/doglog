@@ -33,17 +33,20 @@ targets:
           INFOPLIST_KEY_CFBundleDisplayName: DogLog Studio
       base:
         SWIFT_OBJC_BRIDGING_HEADER: native/Studio.h
-        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: 'NO'
         OTHER_LDFLAGS: $(inherited) -lstudio_ios
         DEVELOPMENT_TEAM: W8SSFFCVLR
-        MARKETING_VERSION: 2026.7.0
+        MARKETING_VERSION: 2026.8.0
         CURRENT_PROJECT_VERSION: 1
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: false
         INFOPLIST_FILE: Info.plist
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown
+        GENERATE_INFOPLIST_FILE: 'YES'
+        INFOPLIST_KEY_UILaunchScreen_Generation: 'YES'
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: 'YES'
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: >-
+          UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft
+          UIInterfaceOrientationLandscapeRight
+          UIInterfaceOrientationPortraitUpsideDown
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SWIFT_VERSION: '6.0'
@@ -57,5 +60,5 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: studio.doglog.tests
-        GENERATE_INFOPLIST_FILE: YES
+        GENERATE_INFOPLIST_FILE: 'YES'
         SWIFT_VERSION: '6.0'

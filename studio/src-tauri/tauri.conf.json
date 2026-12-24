@@ -1,7 +1,7 @@
 {
 	"$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
 	"productName": "DogLog Studio",
-	"version": "2026.7.0",
+	"version": "2026.8.0",
 	"identifier": "studio.doglog",
 	"build": {
 		"frontendDist": "../dist",
@@ -59,12 +59,16 @@
 		],
 		"fileAssociations": [
 			{
-				"ext": ["doglogx"],
+				"ext": [
+					"doglogx"
+				],
 				"name": "DOGLOGX",
 				"description": "DogLog Studio extension",
 				"role": "Viewer",
 				"mimeType": "application/x-doglogx",
-				"contentTypes": ["studio.doglog.doglogx"]
+				"contentTypes": [
+					"studio.doglog.doglogx"
+				]
 			},
 			{
 				"ext": [
