@@ -1,5 +1,66 @@
 # Changelog
 
+## [2026.8.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.7.0...studio-v2026.8.0) (2026-12-24)
+
+
+### Features
+
+* **studio:** announce Relay, extensions and 3D field measurements ([d8070de](https://github.com/jonahsnider/doglog/commit/d8070decea6bd22b7ecaf87e9347cf5b49f34514))
+* **studio:** distribute managed extensions to enrolled Cloud teams ([08b7f21](https://github.com/jonahsnider/doglog/commit/08b7f2169dd7a2af15114ba0b9d6062a526732c9))
+* **studio:** link web and local file URLs in console messages ([ecf003a](https://github.com/jonahsnider/doglog/commit/ecf003a7f274cb8eb8c5f4bfd91d8157e7ae6b87)), refs [#819](https://github.com/jonahsnider/doglog/issues/819)
+* **studio:** make tuning groups collapsible ([fa76a7d](https://github.com/jonahsnider/doglog/commit/fa76a7df48da3dc680e0d7b98b3d612955ecc063))
+* **studio:** measure distances between field landmarks and logged positions in 2D and 3D ([5ed6b20](https://github.com/jonahsnider/doglog/commit/5ed6b2069e59b5510d33cb91254910954a8af49d))
+* **studio:** preview mobile and desktop dashboards in the theme picker ([2d26a2e](https://github.com/jonahsnider/doglog/commit/2d26a2e0928a3c1c8ca0f41c114d761a2ee36dd4))
+* **studio:** select, copy and undo field annotations ([8737d54](https://github.com/jonahsnider/doglog/commit/8737d54a22587a0fc22de91ad71a17d67c671a29))
+* **studio:** share live robot data with teammates through DogLog Relay ([51ead2e](https://github.com/jonahsnider/doglog/commit/51ead2ea0894b292fa50c27a9b347c58b977cfad))
+* **studio:** show resize grips on hover and keyboard focus ([4ed43d9](https://github.com/jonahsnider/doglog/commit/4ed43d948bb619e50907a1b3ee43459a70de9fa9))
+* **studio:** support custom dashboard widgets and team extensions ([2fae204](https://github.com/jonahsnider/doglog/commit/2fae2042438c021d9162e721ac2be2cc73a593c3))
+* **studio:** support custom log formats through extensions ([c61ef98](https://github.com/jonahsnider/doglog/commit/c61ef9888e8ce9af65b0aa85174734a651de2ee5))
+* **studio:** tune live robot values in dashboard widgets ([527c9b0](https://github.com/jonahsnider/doglog/commit/527c9b0c56321762176ff662f277cc9e40b9f827))
+
+
+### Bug Fixes
+
+* **studio:** align scene control labels with shortcut hints ([087cc7e](https://github.com/jonahsnider/doglog/commit/087cc7e419ce328c4a4e1ab4516792f245684fc4))
+* **studio:** align simulator settings headings and simplify practice timing ([92491b6](https://github.com/jonahsnider/doglog/commit/92491b6b387b25ae3b69d39c70d6a7ee88353d69))
+* **studio:** align the Extensions breadcrumb with the Settings heading ([b26b3b5](https://github.com/jonahsnider/doglog/commit/b26b3b54aa83eafc016c9b329bfcbde2a46e499c))
+* **studio:** animate dashboard folder carets ([31ba345](https://github.com/jonahsnider/doglog/commit/31ba345fbd4335f9935afb06ab7ea3dad8337635))
+* **studio:** avoid flashing the welcome screen on iOS launch ([8513d4c](https://github.com/jonahsnider/doglog/commit/8513d4c2c22783c869e050407e623ab49f12f932))
+* **studio:** balance text in the What's New card ([a851a3d](https://github.com/jonahsnider/doglog/commit/a851a3d1da9c2ba9a430a4a0ed9af46c112dc63b))
+* **studio:** check simulator ports before launching Gradle ([c972aba](https://github.com/jonahsnider/doglog/commit/c972abad3cffe4d77787e9295c1a70519f6205f2))
+* **studio:** decode nested struct schemas and recognize protobuf descriptors by type ([04afccd](https://github.com/jonahsnider/doglog/commit/04afccdec1cb8bfcbc44e4266fa3a6c929410f70))
+* **studio:** fade dialogs and backdrops out together ([d690caf](https://github.com/jonahsnider/doglog/commit/d690caf052c82076ae57cefd7fef8790679f7e2c))
+* **studio:** guard local stop and restart while connected to a remote simulator ([e28bdd6](https://github.com/jonahsnider/doglog/commit/e28bdd6687a33a3cef8c4eb49f1f06fdcb555805))
+* **studio:** improve move and rotate handle visibility in the robot editor ([132fa08](https://github.com/jonahsnider/doglog/commit/132fa08232370ed4d159e9acaf7b5c55c7b6246d))
+* **studio:** keep dashboard folder backgrounds continuous as rows expand and collapse ([b5ca154](https://github.com/jonahsnider/doglog/commit/b5ca1548088933f3fb98eaf43c427b495fcfe2df))
+* **studio:** keep dashboard previews open when hovering between sidebar rows ([f63bf7a](https://github.com/jonahsnider/doglog/commit/f63bf7a7f25df1cec622bc926c6f2cbe57724992))
+* **studio:** keep graph measurement labels readable on short selections ([b45f7da](https://github.com/jonahsnider/doglog/commit/b45f7da58ba312fbe1aa9c45f083a5eb865f2e0f))
+* **studio:** keep the field camera pivot across orbit gestures ([f440579](https://github.com/jonahsnider/doglog/commit/f4405793c41d0b93907613bafb8b490f7ee8e621))
+* **studio:** keep widget labels on one line in narrow two-column panes ([f02b899](https://github.com/jonahsnider/doglog/commit/f02b899452ee6c638995ce129578bdddf393bfa5))
+* **studio:** match iOS widget picker order to web ([7e1ac9e](https://github.com/jonahsnider/doglog/commit/7e1ac9ec98b8bc9f69e277cfc237e9a2dcf1e74e))
+* **studio:** match the Windows title bar to the selected theme ([bfd7095](https://github.com/jonahsnider/doglog/commit/bfd70956768d2f8ab17640d1ee37f34b08396de9))
+* **studio:** preserve Windows user PATH during setup ([#910](https://github.com/jonahsnider/doglog/issues/910)) ([8317506](https://github.com/jonahsnider/doglog/commit/83175069218847ceb8bc6843c797510651b4365c))
+* **studio:** recover samples before entry definitions in split WPILOG files ([29132e6](https://github.com/jonahsnider/doglog/commit/29132e6f8e8fbab50d008bdbfeaef3fa581f2944))
+* **studio:** remove the 30-entry limit from the tuning pane ([e4e0559](https://github.com/jonahsnider/doglog/commit/e4e0559c60772da7d4cfd3d124f15175e8fccb76))
+* **studio:** restore field views and robot following across tabs and restarts ([f77f025](https://github.com/jonahsnider/doglog/commit/f77f025db501a78df7d963684bab99222dec6c94))
+* **studio:** restore side padding in iOS Cloud settings ([157e5b3](https://github.com/jonahsnider/doglog/commit/157e5b3ac790c68f6d47575bce71a3dced369bbf))
+* **studio:** scale 3D camera zoom by scroll distance ([0a773ad](https://github.com/jonahsnider/doglog/commit/0a773ad34f54bc5e8a147796670da27c5419c522))
+* **studio:** show live simulator inputs in controller widgets ([da86216](https://github.com/jonahsnider/doglog/commit/da862166c47a8455c25907f591937fba13bb581d))
+* **studio:** shrink WebGL drawing buffers when 3D widgets close ([783bae4](https://github.com/jonahsnider/doglog/commit/783bae4f665a14f2be7fbc4b9e2e4207dd311844))
+* **studio:** skip extension version checks on desktop prereleases ([8f208eb](https://github.com/jonahsnider/doglog/commit/8f208eb04a250ddbf3d301047c13e3b1f98e8b0d))
+* **studio:** use Back for submenu navigation ([48d6b41](https://github.com/jonahsnider/doglog/commit/48d6b4190448e55213e8f15a61759efeadb0f679))
+* **studio:** use native iOS pane controls and scroll while scrubbing ([ef73803](https://github.com/jonahsnider/doglog/commit/ef73803cc5ded4d369c534e998cbf1a426558767))
+
+
+### Performance Improvements
+
+* **studio:** adapt playback to macOS power settings and window visibility ([1fd97ac](https://github.com/jonahsnider/doglog/commit/1fd97ac81703d1e68e143b7a7dab7324fdd3881d))
+* **studio:** isolate timeline cursor subscriptions ([4e84f60](https://github.com/jonahsnider/doglog/commit/4e84f6026b3fb16f874cb35f02762250ff332c2c))
+* **studio:** move the timeline playhead and fill with transforms ([8073d8d](https://github.com/jonahsnider/doglog/commit/8073d8d632bf172e5ae838173a84ce4ba2df5b96))
+* **studio:** refresh the playback clock at 30 Hz ([dd62a27](https://github.com/jonahsnider/doglog/commit/dd62a2756b97a06a4b41ba7245200c99bd1ee4db))
+* **studio:** smooth pane transitions and reuse graph plots during layout changes ([0337ffa](https://github.com/jonahsnider/doglog/commit/0337ffa6fba088c22fad8b133aea871efbc47b58))
+* **studio:** trim live history before decoding and keep restored structs packed ([f02503d](https://github.com/jonahsnider/doglog/commit/f02503d795a060457d41da58077ad278c9e2673a))
+
 ## [2026.7.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.6.0...studio-v2026.7.0) (2026-12-18)
 
 
