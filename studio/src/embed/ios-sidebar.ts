@@ -2,14 +2,14 @@ import { dashboardName } from '@doglog/dashboards/dashboards/label';
 import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
 import { getComputedEntries } from '@/dashboards/computed';
 import { getDashboardNotes } from '@doglog/dashboards/dashboards/doc';
-import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
+import { allWidgetTypes } from '@/widgets/registry';
 import { widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { paneRects } from '@/panes/pane-highlights';
 import { folderContents } from '@/dashboards/folders';
 import { canSplitPane, panes } from '@doglog/dashboards/panes/layout';
 import { canAccessScope } from './ios-sharing';
 import { getDashboard, getDoc, getSidebarRows } from '@/dashboards/dashboards';
-export const widgetChoices = Object.values(widgetDefinitions).map((type) => ({
+export const widgetChoices = allWidgetTypes.map((type) => ({
 	id: type.id,
 	name: type.name,
 	entries: bindsEntries(type),

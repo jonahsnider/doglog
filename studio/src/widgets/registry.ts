@@ -56,7 +56,7 @@ const loadTuning = async () => ({ default: (await import('@/tuning/tuning-widget
  *
  * Always put Notepad last.
  */
-const allWidgetTypes: readonly WidgetType[] = [
+export const allWidgetTypes: readonly WidgetType[] = [
 	{ ...definition('graph'), hotkey: 'G', component: Graph },
 	{ ...definition('field'), hotkey: 'F', rendersEmpty: true, options: fieldOptions, component: Field },
 	{
