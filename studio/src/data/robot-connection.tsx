@@ -7,7 +7,11 @@ import { settingsStore, updateSettings } from '@/settings';
 import { toastManager } from '@/components/toast';
 
 // Even a failed robot probe can mark an HTTPS page as mixed content. One click releases all pending work in this tab.
-let allowed = STUDIO_NATIVE || STUDIO_SYSTEMCORE || settingsStore.get().alwaysAllowRobotConnections;
+let allowed =
+	STUDIO_NATIVE ||
+	STUDIO_SYSTEMCORE ||
+	import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1' ||
+	settingsStore.get().alwaysAllowRobotConnections;
 let resume: () => void;
 const ready = new Promise<void>((resolve) => {
 	resume = resolve;

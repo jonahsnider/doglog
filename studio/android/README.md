@@ -1,23 +1,35 @@
 # Build DogLog Studio for Android
 
-The Android package (`studio.doglog`) opens the deployed Studio PWA at `https://doglog.studio/`. It doesn't embed the local Studio build.
+## Run on a phone or emulator
 
-## Build and install a test APK
+Use JDK 21, Rust, the workspace dependencies, and an Android SDK with command-line tools. Set `JAVA_HOME` and `ANDROID_HOME`. Use an ARM64 or x86-64 device running Android 9 or later with an up-to-date Android System WebView.
 
-Use JDK 17 or 21 and an Android SDK with Android 16 (API 36) and Build Tools 36.0.0 installed. Set `JAVA_HOME` and `ANDROID_HOME` to their installation paths.
-
-From `studio/`, build and install on a running emulator or a phone with USB debugging enabled:
+From `studio`, run
 
 ```sh
+sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358"
+rustup target add aarch64-linux-android x86_64-linux-android
 pnpm android:build
-"$ANDROID_HOME/platform-tools/adb" install -r android/build/app/build/outputs/apk/debug/app-debug.apk
+pnpm android:test
+"$ANDROID_HOME/platform-tools/adb" install -r android/build/outputs/apk/debug/Studio-debug.apk
 ```
 
-Bubblewrap regenerates the Gradle project in the ignored `android/build/` directory. Change `android/twa-manifest.json`, not the generated files. Gradle signs the APK with the local debug key. The site won't trust that key, so the test APK opens in a browser Custom Tab with an address bar. Uninstall the debug APK before installing a copy signed with a release key.
+Open Studio Dev (`studio.doglog.debug`). To work in Android Studio, open the `android` directory after running `pnpm android:generate`. Repeat generation after cleaning the build directory or changing the mobile renderer, sample, or Rust sources.
+
+## Check the app
+
+1. Disconnect from the internet before first launch. On a phone, use Back to show the dashboard list and bottom navigation. On a tablet, use the list beside the dashboard. Choose Add a source → Try sample log. On the dashboard, tap Browse entries, search for voltage, scrub the timeline, open an entry, and save the graph. Relaunch and reopen the sample and saved dashboard.
+2. In Logs, import a log from Files. On a phone, use the toolbar arrow to return to the list. Visit Logs, then switch back to Dashboards and reopen the selected dashboard. Check that the same pane and playback position appear. Close the file from Sources and reopen the local copy. Open another log to compare them.
+   - With playback paused on a split dashboard, narrow the window until one pane fills the screen. Check that the bottom bar stays hidden, then widen the window until the rail returns. Check that both panes reappear at the same playback position.
+3. Join the robot's Wi-Fi. In Logs, choose Connect to robot and enter a team number or IPv4 address. Check live values, pause playback, return to live data, and save a recording.
+4. Choose Start downloading. Pause and resume a transfer, then open the downloaded log. Check that downloads pause while the robot is enabled.
+5. Select Cloud in the bottom bar or navigation rail. Sign in, verify team access, and check shared dashboards, team logs, and uploads on a test team.
 
 ## Release on Play
 
-Testers get Studio updates from the website, so the Play package only needs a new release when `android/twa-manifest.json` changes. Update `appVersion`, the version name testers see, in the same commit. CI sets `appVersionCode` from the workflow's run number, so leave it at 1. When the change reaches `main`, the `Studio Android` workflow builds the bundle, signs it with the Play upload key, and releases it to internal and closed testing. Internal testers get it within minutes. Closed testers get it after Play reviews the release.
+The release package keeps `studio.doglog`. Local dashboards and sessions from the former browser app stay in the browser. Sign in again to access team dashboards.
+
+Update `versionName` in `build.gradle.kts` for a release. Changes under `studio/android` on `main` trigger the Studio Android workflow. Run it manually on `main` to release changes confined to shared code. CI assigns an increasing version code, signs the bundle, and publishes it to internal and closed testing.
 
 The workflow signs with these repository secrets:
 

@@ -1,3 +1,8 @@
+import { unitPreferences } from '@doglog/dashboards/data/unit-preferences';
+import { updateSettings } from '@/settings';
+import { syncMediaSession } from '@/timeline/media-session';
+import * as z from 'zod';
+import { startAndroidBridge } from './android';
 import { remoteEvents } from './ios-remote';
 import { remoteId } from '@/relay/state';
 import { robotDownloads } from './ios-downloads';
@@ -121,10 +126,19 @@ function entryMetadata(computed = false) {
 		});
 }
 
+const nativeOptions = embedOptionsSchema.extend({
+	units: unitPreferences.default({}),
+	mediaControls: z.boolean().default(false),
+});
+
 export function startRenderer(commands: Commands) {
+	syncMediaSession();
+	startAndroidBridge();
 	function updateOptions(options: unknown) {
+		const { units, mediaControls, ...embed } = nativeOptions.parse(options);
+		updateSettings({ units, mediaControls });
 		commands.options_update({
-			...embedOptionsSchema.parse(options),
+			...embed,
 			dashboards: 'editable',
 			entryBrowser: false,
 			timelineBar: 'hidden',

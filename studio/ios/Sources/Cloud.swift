@@ -9,6 +9,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let id: String
     let name: String
     let size: Int64
+    let path: String?
   }
 
   struct Run: Decodable, Identifiable {
@@ -51,7 +52,18 @@ final class Cloud: NSObject, WKNavigationDelegate {
     }
   }
 
+  struct UnitChoice: Decodable {
+    let key: String
+    let label: String
+    let automatic: String
+    let values: [String]
+  }
+
   struct Snapshot: Decodable {
+    let units: [String: String]
+    let unitChoices: [UnitChoice]
+    let unitsReadOnly: Bool
+    let sharingName: String
     let signedIn: Bool
     let relaySupported: Bool
     let robots: [Relay.Robot]?
@@ -141,7 +153,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
 
   func change(
     _ action: String, _ row: DashboardRow? = nil, pane: String = "", value: String = "", entries: [String] = [],
-    extra: [String: Any] = [:], open: ((String) -> Void)? = nil
+    extra: [String: Any] = [:], open: ((String) -> Void)? = nil, completion: ((Bool) -> Void)? = nil
   ) {
     var input: [String: Any] = [
       "action": action, "id": row?.id ?? "", "pane": pane, "value": value, "entries": entries,
@@ -153,6 +165,29 @@ final class Cloud: NSObject, WKNavigationDelegate {
         let result = try await view.callAsyncJavaScript(
           "return window.studioCloud.change(input)", arguments: ["input": input], in: nil, contentWorld: .page)
         if let id = result as? String { open?(id) }
+        completion?(true)
+      } catch {
+        completion?(false)
+        report(error)
+      }
+    }
+  }
+
+  func setUnit(_ key: String, value: String) {
+    Task {
+      do {
+        _ = try await view.callAsyncJavaScript(
+          "await window.studioCloud.setUnit(key, value)", arguments: ["key": key, "value": value], in: nil,
+          contentWorld: .page)
+      } catch { report(error) }
+    }
+  }
+
+  func setSharingName(_ name: String) {
+    Task {
+      do {
+        _ = try await view.callAsyncJavaScript(
+          "window.studioCloud.setSharingName(name)", arguments: ["name": name], in: nil, contentWorld: .page)
       } catch { report(error) }
     }
   }
@@ -188,10 +223,9 @@ final class Cloud: NSObject, WKNavigationDelegate {
     fail()
   }
 
-  struct LinkedLogs: Decodable, Identifiable {
+  struct LinkedLogs: Decodable, Hashable {
     let ids: [String]
     let folder: String?
-    var id: String { folder ?? "" }
 
     func logs(in state: Snapshot?) -> [Log] {
       let available = (state?.days ?? []).flatMap(\.runs).flatMap(\.logs)

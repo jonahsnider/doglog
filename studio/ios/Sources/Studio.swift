@@ -4,24 +4,37 @@ import UniformTypeIdentifiers
 
 @main
 struct Studio: App {
+  @State private var showingCommands = false
   private var preferences = Preferences()
   var body: some Scene {
     WindowGroup {
-      StudioWindow()
+      StudioWindow(showingCommands: $showingCommands)
         .preferredColorScheme(preferences.colorScheme)
+    }.commands {
+      CommandGroup(after: .newItem) {
+        Button("Command palette") { showingCommands.toggle() }.keyboardShortcut("p")
+      }
     }
   }
 }
 
+enum StudioPage { case dashboards, logs, cloud, settings }
+
+extension EnvironmentValues {
+  @Entry var studioPage: Binding<StudioPage> = .constant(.dashboards)
+}
+
 private struct StudioWindow: View {
-  private enum Page { case dashboards, logs, settings }
-  @State private var page = Page.dashboards
+  @Binding var showingCommands: Bool
+  @State private var pendingCommand: CommandPalette.Item?
+  @State private var compactColumn = NavigationSplitViewColumn.detail
+  @State private var page = StudioPage.dashboards
   private let demo = Bundle.main.url(forResource: "Elimination 2", withExtension: "wpilog", subdirectory: "Renderer")!
   @State private var cloud = Cloud()
   private let documents = URL.documentsDirectory
   @State private var files: [URL] = []
   @State private var renderer = Renderer()
-  @State private var dashboardPath: [String] = []
+  @State private var dashboard: String?
   private var preferences = Preferences()
   @State private var connecting = false
   @State private var importing = false
@@ -43,28 +56,72 @@ private struct StudioWindow: View {
       if let robot = cloud.state?.robots?.first(where: { $0.host == target }) {
         UserDefaults.standard.set(robot.id, forKey: "lastRemoteRobot")
       }
-      renderer.connect(target, options: preferences.options)
+      renderer.connect(target, options: preferences.options(cloud))
     }
-    dashboardPath = []
+    compactColumn = .detail
     page = .dashboards
   }
 
   var body: some View {
     TabView(selection: $page) {
       Tab("Dashboards", systemImage: "rectangle.grid.2x2", value: .dashboards) {
-        Dashboards(renderer: renderer, path: $dashboardPath) {
-          welcome
-        } sourceActions: {
-          Button("Open log", systemImage: "folder") { importing = true }
-          Button("Connect to robot", systemImage: "antenna.radiowaves.left.and.right") { connecting = true }
+        Dashboards(
+          renderer: renderer, selection: $dashboard, compactColumn: $compactColumn, showingCommands: $showingCommands
+        ) {
+          Button("Open log", systemImage: "folder") {
+            importing = true
+          }
+          Button("Open from URL…", systemImage: "link") {
+            logURL = ""
+            enteringURL = true
+          }
+          if renderer.live == nil {
+            Button("Connect to robot", systemImage: "antenna.radiowaves.left.and.right") {
+              connecting = true
+            }
+          }
           Button("Try sample log", systemImage: "flag.checkered") { show(demo) }
         }
       }
-      Tab("Logs", systemImage: "folder", value: .logs) { logs }
+      Tab("Logs", systemImage: "folder", value: .logs) {
+        NavigationStack {
+          logs.navigationDestination(item: $folder) { selection in
+            List(selection.logs(in: cloud.state)) { log in
+              Button(log.name) {
+                Task {
+                  do {
+                    show(try await cloud.download(log))
+                    refresh()
+                  } catch { self.error = "Couldn’t download the log." }
+                }
+              }
+            }
+            .navigationTitle(selection.folder?.split(separator: "/").last.map(String.init) ?? "Team logs")
+          }
+        }
+      }
+      Tab("Cloud", systemImage: "icloud", value: .cloud) {
+        NavigationStack { CloudPage() }
+      }
       Tab("Settings", systemImage: "gearshape", value: .settings) {
         NavigationStack { PreferencesView() }
       }
     }
+    .tabViewStyle(.tabBarOnly)
+    .sheet(
+      isPresented: $showingCommands,
+      onDismiss: {
+        let command = pendingCommand
+        pendingCommand = nil
+        command?.run()
+      }
+    ) {
+      CommandPalette(items: commands, selection: $pendingCommand)
+    }
+    .onChange(of: preferences.options(cloud) as NSDictionary) {
+      renderer.updateOptions(preferences.options(cloud))
+    }
+    .transaction { if preferences.reduceMotion || preferences.systemReduceMotion { $0.disablesAnimations = true } }
     .modifier(DownloadMonitor(renderer: renderer, cloud: cloud))
     .environment(cloud)
     .modifier(UploadQueue(cloud: cloud, downloads: renderer.downloads))
@@ -79,7 +136,7 @@ private struct StudioWindow: View {
     .onAppear {
       renderer.relay = cloud.relay
       cloud.relay.attach(renderer.view)
-      renderer.prepare(options: preferences.options)
+      renderer.prepare(options: preferences.options(cloud))
       cloud.start()
     }
     .task(id: renderer.monitoredHost) { await renderer.monitorLive() }
@@ -107,8 +164,8 @@ private struct StudioWindow: View {
       do { try await follow(link) } catch {
         guard !Task.isCancelled else { return }
         switch link {
-        case .team: self.error = "Log unavailable. Check your team account and storage in Settings."
-        case .dashboard: self.error = "Dashboard unavailable. Check your team account in Settings."
+        case .team: self.error = "Log unavailable. Check your team account and storage in Cloud."
+        case .dashboard: self.error = "Dashboard unavailable. Check your team account in Cloud."
         case .remote:
           self.error =
             "Couldn’t download the log. Check the link points directly to a WPILOG, WPILOGXZ, HOOT, or REVLOG file."
@@ -116,179 +173,179 @@ private struct StudioWindow: View {
         }
       }
     }
-    .sheet(item: $folder) { selection in
-      NavigationStack {
-        List(selection.logs(in: cloud.state)) { log in
-          Button(log.name) {
-            folder = nil
-            Task {
-              do {
-                show(try await cloud.download(log))
-                refresh()
-              } catch { self.error = "Couldn’t download the log." }
-            }
-          }
-        }
-        .navigationTitle(selection.folder?.split(separator: "/").last.map(String.init) ?? "Team logs")
-        .toolbar { Button("Done") { folder = nil } }
-      }
-    }
     .onChange(of: renderer.recordingError) { _, message in
       if let message { error = "Live recording stopped. \(message)" }
     }
     .onChange(of: renderer.error) { _, message in
       guard let message else { return }
-      dashboardPath = []
       error = message
       renderer.error = nil
     }
     .fileImporter(isPresented: $importing, allowedContentTypes: LogFile.types) { result in
       do { open(try result.get()) } catch { self.error = error.localizedDescription }
     }
+    .alert("Open log from URL", isPresented: $enteringURL) {
+      TextField("Log URL", text: $logURL)
+        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+      Button("Cancel", role: .cancel) {}
+      Button("Open") {
+        if let url = StudioLink.logURL(logURL) { link = .remote(url) }
+      }.disabled(StudioLink.logURL(logURL) == nil)
+    } message: {
+      Text("Enter the URL of a .wpilog, .wpilogxz, .hoot, or .revlog file.")
+    }
     .alert("Studio error", isPresented: Binding(get: { error != nil }, set: { _ in error = nil })) {
       Button("OK") {}
     } message: {
       Text(error ?? "")
     }
+    .environment(\.studioPage, $page)
   }
 
-  private var welcome: some View {
-    ScrollView {
-      VStack(spacing: 16) {
-        if let path = Bundle.main.path(forResource: "AppIcon-60x60@3x", ofType: "png"),
-          let logo = UIImage(contentsOfFile: path)
-        {
-          Image(uiImage: logo).resizable().frame(width: 80, height: 80)
-            .clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityHidden(true)
-        }
-        Text("DogLog Studio").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-        Text("Review a match log or connect to a robot for live data.")
-          .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-          .padding(.bottom, 8)
-        Button {
-          importing = true
-        } label: {
-          Label("Open log", systemImage: "folder").frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.borderedProminent)
-        Button {
-          connecting = true
-        } label: {
-          Label("Connect to robot", systemImage: "antenna.radiowaves.left.and.right").frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.bordered)
-        Button("Try sample log") { show(demo) }
-      }
-      .controlSize(.large)
-      .frame(maxWidth: 320)
-      .padding(24)
+  private var commands: [CommandPalette.Item] {
+    var items: [CommandPalette.Item] = []
+    func add(_ title: String, _ icon: String, _ run: @escaping () -> Void) {
+      items.append(.init(title: title, icon: icon, run: run))
     }
-    .defaultScrollAnchor(.center, for: .alignment)
-    .frame(maxWidth: .infinity)
-    .disabled(!pending.isEmpty)
+    func select(_ id: String) {
+      dashboard = id
+      compactColumn = .detail
+      page = .dashboards
+    }
+    if !renderer.busy {
+      add("Open log", "folder") { importing = true }
+      add("Open from URL…", "link") {
+        logURL = ""
+        enteringURL = true
+      }
+      if renderer.live == nil { add("Connect to robot", "antenna.radiowaves.left.and.right") { connecting = true } }
+      add("Try sample log", "flag.checkered") { show(demo) }
+    }
+    add("Dashboards", "rectangle.grid.2x2") { page = .dashboards }
+    add("Logs", "folder") { page = .logs }
+    add("Cloud", "icloud") { page = .cloud }
+    add("Settings", "gearshape") { page = .settings }
+    if let state = cloud.state {
+      add("New dashboard", "plus") { cloud.change("create", open: select) }
+      if state.reopen {
+        add("Reopen closed dashboard", "arrow.uturn.backward") { cloud.change("reopen", open: select) }
+      }
+      if page == .dashboards, let row = state.dashboards.first(where: { $0.id == dashboard && !$0.folder }) {
+        let locked = row.locked == true
+        add(locked ? "Unlock dashboard" : "Lock dashboard", locked ? "lock.open" : "lock") {
+          cloud.change("lock", row, value: locked ? "false" : "true")
+        }
+        add("Duplicate dashboard", "plus.square.on.square") { cloud.change("duplicate", row, open: select) }
+        if !locked, row.undo == true { add("Undo", "arrow.uturn.backward") { cloud.change("undo", row) } }
+        if !locked, row.redo == true { add("Redo", "arrow.uturn.forward") { cloud.change("redo", row) } }
+        for (index, pane) in (row.panes ?? []).enumerated() where !locked {
+          let target = row.layout == nil ? "" : " · \(index + 1). \(pane.label)"
+          if pane.right {
+            add("Split right" + target, "rectangle.split.2x1") {
+              cloud.change("split", row, pane: pane.id, extra: ["direction": "row"])
+            }
+          }
+          if pane.down {
+            add("Split down" + target, "rectangle.split.1x2") {
+              cloud.change("split", row, pane: pane.id, extra: ["direction": "column"])
+            }
+          }
+        }
+      }
+      for row in state.dashboards where !row.folder { add(row.title, "rectangle.grid.2x2") { select(row.id) } }
+    }
+    return items
   }
 
   private var logs: some View {
-    NavigationStack {
-      List {
+    List {
+      Section {
+        if let live = renderer.live {
+          Button {
+            compactColumn = .detail
+            page = .dashboards
+          } label: {
+            LabeledContent {
+              Text(live.statusLabel)
+            } label: {
+              Label(live.title, systemImage: "antenna.radiowaves.left.and.right")
+            }
+          }
+        } else {
+          Button("Connect to robot…", systemImage: "antenna.radiowaves.left.and.right") { connecting = true }
+        }
+        if !pending.isEmpty || link != nil {
+          HStack {
+            ProgressView()
+            Text(link == nil ? "Importing log…" : "Opening link…")
+          }
+        } else {
+          Button("Open log…", systemImage: "folder.badge.plus") { importing = true }
+          Button("Open from URL…", systemImage: "link") {
+            logURL = ""
+            enteringURL = true
+          }
+        }
+      } footer: {
+        if files.isEmpty { Text("Choose a WPILOG, WPILOGXZ, HOOT, or REVLOG file to keep a copy on this device.") }
+      }
+      DownloadSection(downloads: renderer.downloads, open: show)
+      TeamUploads()
+      if cloud.state?.team != nil {
         Section {
-          if let live = renderer.live {
-            Button {
-              dashboardPath = []
-              page = .dashboards
-            } label: {
-              LabeledContent {
-                Text(live.statusLabel)
-              } label: {
-                Label(live.title, systemImage: "antenna.radiowaves.left.and.right")
-              }
+          NavigationLink {
+            CloudLogs { file in
+              refresh()
+              show(file)
             }
-          } else {
-            Button("Connect to robot…", systemImage: "antenna.radiowaves.left.and.right") { connecting = true }
-          }
-          if !pending.isEmpty || link != nil {
-            HStack {
-              ProgressView()
-              Text(link == nil ? "Importing log…" : "Opening link…")
-            }
-          } else {
-            Button("Open log…", systemImage: "folder.badge.plus") { importing = true }
-            Button("Open from URL…", systemImage: "link") {
-              logURL = ""
-              enteringURL = true
-            }
-            .alert("Open log from URL", isPresented: $enteringURL) {
-              TextField("Log URL", text: $logURL)
-                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-              Button("Cancel", role: .cancel) {}
-              Button("Open") {
-                if let url = StudioLink.logURL(logURL) { link = .remote(url) }
-              }.disabled(StudioLink.logURL(logURL) == nil)
-            } message: {
-              Text("Enter the URL of a .wpilog, .wpilogxz, .hoot, or .revlog file.")
-            }
-          }
-        } footer: {
-          if files.isEmpty { Text("Choose a WPILOG, WPILOGXZ, HOOT, or REVLOG file to keep a copy on this device.") }
-        }
-        DownloadSection(downloads: renderer.downloads, open: show)
-        TeamUploads()
-        if cloud.state?.team != nil {
-          Section {
-            NavigationLink {
-              CloudLogs { file in
-                refresh()
-                show(file)
-              }
-            } label: {
-              Label("Team logs", systemImage: "icloud")
-            }
+          } label: {
+            Label("Team logs", systemImage: "icloud")
           }
         }
-        if !files.isEmpty {
-          Section("On this device") {
-            ForEach(files, id: \.self) { file in
-              logButton(file) {
-                Label(file.lastPathComponent, systemImage: "doc.text")
-              }
-              .contextMenu {
-                ShareLink(item: file)
-              }
-              .swipeActions {
-                Button("Delete", role: .destructive) {
-                  do {
-                    try FileManager.default.removeItem(at: file)
-                    if let source = renderer.sources.first(where: { $0.file == file }) {
-                      renderer.sourceAction(.close, source)
-                    }
-                    refresh()
-                  } catch { self.error = error.localizedDescription }
-                }
-              }
+      }
+      if !files.isEmpty {
+        Section("On this device") {
+          ForEach(files, id: \.self) { file in
+            logButton(file) {
+              Label(file.lastPathComponent, systemImage: "doc.text")
             }
-          }
-        }
-        Section("Sample log") {
-          logButton(demo) {
-            Label {
-              VStack(alignment: .leading) {
-                Text("Elimination 2")
-                HStack {
-                  Text("November 9, 2025")
-                  Text("Full match")
-                }
-                .foregroundStyle(.secondary).font(.subheadline)
+            .contextMenu {
+              ShareLink(item: file)
+            }
+            .swipeActions {
+              Button("Delete", role: .destructive) {
+                do {
+                  try FileManager.default.removeItem(at: file)
+                  if let source = renderer.sources.first(where: { $0.file == file }) {
+                    renderer.sourceAction(.close, source)
+                  }
+                  refresh()
+                } catch { self.error = error.localizedDescription }
               }
-            } icon: {
-              Image(systemName: "flag.checkered")
             }
           }
         }
       }
-      .disabled(!pending.isEmpty || renderer.busy)
-      .navigationTitle("Logs")
-      .onAppear(perform: refresh)
+      Section("Sample log") {
+        logButton(demo) {
+          Label {
+            VStack(alignment: .leading) {
+              Text("Elimination 2")
+              HStack {
+                Text("November 9, 2025")
+                Text("Full match")
+              }
+              .foregroundStyle(.secondary).font(.subheadline)
+            }
+          } icon: {
+            Image(systemName: "flag.checkered")
+          }
+        }
+      }
     }
+    .disabled(!pending.isEmpty || renderer.busy)
+    .navigationTitle("Logs")
+    .onAppear(perform: refresh)
   }
 
   private func logButton(_ file: URL, @ViewBuilder label: () -> some View) -> some View {
@@ -308,8 +365,8 @@ private struct StudioWindow: View {
   }
 
   private func show(_ file: URL) {
-    dashboardPath = []
-    renderer.open(file, options: preferences.options)
+    compactColumn = .detail
+    renderer.open(file, options: preferences.options(cloud))
     page = .dashboards
   }
 
@@ -324,7 +381,8 @@ private struct StudioWindow: View {
     case .dashboard(let id):
       for _ in 0..<150 {
         if let state = cloud.state, DashboardRow.canOpen(id, in: state.dashboards, scope: state.shareScope) {
-          dashboardPath = [id]
+          compactColumn = .detail
+          dashboard = id
           page = .dashboards
           return
         }
@@ -355,7 +413,8 @@ private struct StudioWindow: View {
   private func open(_ source: URL) {
     if !source.isFileURL {
       if let target = StudioLink(source) {
-        folder = nil
+        if case .team = target { folder = nil }
+        compactColumn = .detail
         page = .logs
         link = target
       } else if source.scheme == "https", source.host == "doglog.studio" {
@@ -369,7 +428,7 @@ private struct StudioWindow: View {
     }
     importing = false
     page = .logs
-    dashboardPath = []
+    compactColumn = .detail
     // Files can deliver several URLs while the first copy is still running.
     pending.append(source)
     guard pending.count == 1 else { return }
@@ -380,7 +439,7 @@ private struct StudioWindow: View {
             try LogFile.importCopy(of: next)
           }.value
           refresh()
-          renderer.open(destination, options: preferences.options)
+          renderer.open(destination, options: preferences.options(cloud))
           if pending.count == 1 { page = .dashboards }
         } catch { self.error = error.localizedDescription }
         pending.removeFirst()
@@ -462,6 +521,11 @@ extension Entry {
 }
 
 private struct ConnectSheet: View {
+  @Environment(\.studioPage) private var page
+  private func openCloud() {
+    dismiss()
+    page.wrappedValue = .cloud
+  }
   @Environment(\.dismiss) private var dismiss
   @AppStorage("lastTarget") private var lastTarget = ""
   @State private var target = ""
@@ -500,17 +564,13 @@ private struct ConnectSheet: View {
                     LabeledContent(robot.name, value: robot.status)
                   }
                 } else {
-                  NavigationLink {
-                    CloudPage()
-                  } label: {
+                  Button(action: openCloud) {
                     LabeledContent(robot.name, value: "Disabled (manage in Cloud)")
                   }
                 }
               }
             } else {
-              NavigationLink {
-                CloudPage()
-              } label: {
+              Button(action: openCloud) {
                 if !state.signedIn {
                   Text("Sign in to Cloud")
                 } else if state.team == nil {
@@ -544,5 +604,43 @@ private struct ConnectSheet: View {
       }
     }
     .presentationDetents([.medium, .large])
+  }
+}
+
+private struct CommandPalette: View {
+  struct Item: Identifiable {
+    let id = UUID()
+    let title: String
+    let icon: String
+    let run: () -> Void
+  }
+  let items: [Item]
+  @Binding var selection: Item?
+  @Environment(\.dismiss) private var dismiss
+  @State private var query = ""
+  @FocusState private var focused: Bool
+  var body: some View {
+    let matches = items.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
+    NavigationStack {
+      List(matches) { item in
+        Button(item.title, systemImage: item.icon) { choose(item) }
+      }
+      .overlay { if matches.isEmpty { ContentUnavailableView.search(text: query) } }
+      .navigationTitle("Command palette")
+      .navigationBarTitleDisplayMode(.inline)
+      .searchable(
+        text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search commands and dashboards"
+      )
+      .searchFocused($focused)
+      .onAppear { focused = true }
+      .onSubmit(of: .search) { if let first = matches.first { choose(first) } }
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction) }
+      }
+    }
+  }
+  private func choose(_ item: Item) {
+    selection = item
+    dismiss()
   }
 }

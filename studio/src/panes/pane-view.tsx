@@ -13,11 +13,13 @@ import {
 import { Toolbar } from '@astryxdesign/core/Toolbar';
 import * as stylex from '@stylexjs/stylex';
 import { Icon } from '@astryxdesign/core/Icon';
+import { IconButton } from '@astryxdesign/core/IconButton';
 import BlocksIcon from 'lucide-react/icons/blocks';
 import { WidgetEmpty } from '@/widgets/widget-empty';
 import { embedded } from '@/embed/mode';
+import CheckIcon from 'lucide-react/icons/check';
 import XIcon from 'lucide-react/icons/x';
-import { use, useMemo, useState } from 'react'; // oxlint-disable studio/no-manual-memo -- React Compiler doesn't memoize `bindings` or `options` on its own
+import { type ReactNode, use, useMemo, useState } from 'react'; // oxlint-disable studio/no-manual-memo -- React Compiler doesn't memoize `bindings` or `options` on its own
 // react-doctor-disable-next-line react-doctor/no-flush-sync -- A pane's tooltips and entry dragging attach before the pointer reaches them
 import { flushSync } from 'react-dom';
 import { frameConsts } from '../app-frame.stylex';
@@ -131,6 +133,62 @@ function topLeft(paneId: string, layout: PaneNode): '' | undefined {
 	return paneId === firstPane(layout).id ? '' : undefined;
 }
 
+function useNoteEditing(widget: Pane['widget'], mobile: boolean) {
+	const [noteEditor, setNoteEditor] = useState<HTMLTextAreaElement>();
+	return {
+		focus(target: EventTarget) {
+			if (
+				widget?.type === 'notepad' &&
+				target instanceof HTMLTextAreaElement &&
+				(mobile || matchMedia('(pointer: coarse)').matches)
+			) {
+				setNoteEditor(target);
+			}
+		},
+		blur(next: Element | null) {
+			if (noteEditor && !next?.closest('[data-finish-note]')) {
+				setNoteEditor(undefined);
+			}
+		},
+		done: noteEditor ? (
+			<IconButton
+				data-finish-note=""
+				label="Done"
+				variant="ghost"
+				icon={<Icon icon={CheckIcon} size="sm" />}
+				onMouseDown={(event) => event.preventDefault()}
+				onClick={() => {
+					noteEditor.blur();
+					setNoteEditor(undefined);
+				}}
+			/>
+		) : undefined,
+	};
+}
+
+function PaneToolbar({
+	mobile,
+	focused,
+	done,
+	children,
+}: {
+	mobile: boolean;
+	focused: boolean;
+	done: ReactNode;
+	children: ReactNode;
+}) {
+	return (
+		<Toolbar
+			label="Pane controls"
+			size="sm"
+			gap={0.5}
+			xstyle={styles.controls}
+			className={!mobile && !focused ? 'capture-hidden pane-controls-on-interaction' : 'capture-hidden'}
+			endContent={done ?? children}
+		/>
+	);
+}
+
 export function PaneView({
 	dashboardId,
 	dashboardLayout,
@@ -189,6 +247,7 @@ export function PaneView({
 		focusEditingPane(dashboardId, pane.id, type !== undefined && bindsEntries(type), target);
 	};
 	const remove = (bindingId: string) => update((layout) => removeBinding(layout, pane.id, bindingId));
+	const note = useNoteEditing(widget, mobile);
 	// Without hover, the pane can be used before anything else in it is, so it's ready right away, see `PaneInteractedContext`
 	const [interacted, setInteracted] = useState(() => matchMedia('(hover: none)').matches);
 
@@ -287,8 +346,10 @@ export function PaneView({
 				onPointerDownCapture={(event) => focus(event.target)}
 				onFocusCapture={(event) => {
 					setInteracted(true);
+					note.focus(event.target);
 					focus(event.target);
 				}}
+				onBlurCapture={(event) => note.blur(event.relatedTarget)}
 				// Before the pointer reaches a button in the same move, which React would otherwise render after
 				onPointerEnter={() => {
 					hoveredPaneIdStore.set(pane.id);
@@ -330,45 +391,36 @@ export function PaneView({
 							/>
 						</span>
 						<PanePresence dashboardId={dashboardId} paneId={pane.id} />
-						<Toolbar
-							label="Pane controls"
-							size="sm"
-							gap={0.5}
-							xstyle={styles.controls}
-							className={!mobile && !focused ? 'capture-hidden pane-controls-on-interaction' : 'capture-hidden'}
-							endContent={
-								<>
-									{type && (
-										<WidgetButtons
-											dashboardId={dashboardId}
-											paneId={pane.id}
-											type={type}
-											widget={widget}
-											bindings={bindings}
-											editing={editing}
-										/>
-									)}
-									<PaneLayoutButtons
-										splittable={allowed.splittable}
-										canSplitRight={allowed.splitRight}
-										canSplitDown={allowed.splitDown}
-										canZoom={dashboardLayout.kind === 'split'}
-										zoomed={zoomed}
-										onSplit={split}
-										onZoom={zoom}
-									/>
-									{!locked && (
-										<PaneButton
-											label="Close pane"
-											shortcut={shortcuts.close}
-											disabled={!closable}
-											onClick={close}
-											icon={XIcon}
-										/>
-									)}
-								</>
-							}
-						/>
+						<PaneToolbar mobile={mobile} focused={focused} done={note.done}>
+							{type && (
+								<WidgetButtons
+									dashboardId={dashboardId}
+									paneId={pane.id}
+									type={type}
+									widget={widget}
+									bindings={bindings}
+									editing={editing}
+								/>
+							)}
+							<PaneLayoutButtons
+								splittable={allowed.splittable}
+								canSplitRight={allowed.splitRight}
+								canSplitDown={allowed.splitDown}
+								canZoom={dashboardLayout.kind === 'split'}
+								zoomed={zoomed}
+								onSplit={split}
+								onZoom={zoom}
+							/>
+							{!locked && (
+								<PaneButton
+									label="Close pane"
+									shortcut={shortcuts.close}
+									disabled={!closable}
+									onClick={close}
+									icon={XIcon}
+								/>
+							)}
+						</PaneToolbar>
 					</div>
 					{/* Keeps its size while the macOS sidebar animates, see `useSidebarLayout()` */}
 					<div data-pane-content="" {...stylex.props(styles.content)}>

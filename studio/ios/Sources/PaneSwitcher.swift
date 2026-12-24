@@ -9,7 +9,9 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
   let add: (() -> Void)?
   @ViewBuilder let content: () -> Content
   @ViewBuilder let playback: () -> Playback
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+  @AppStorage("reduceMotion") private var reduceMotion = false
+  private var reduced: Bool { systemReduceMotion || reduceMotion }
   @GestureState private var dragging = false
   @State private var position: CGFloat?
   @State private var scrubFirst: Int?
@@ -28,36 +30,36 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
   private var motion: Animation? { reduced ? nil : .smooth(duration: 0.23) }
 
   var body: some View {
-    VStack(spacing: 0) {
-      GeometryReader { frame in
-        let width = frame.size.width
-        ZStack {
-          content().frame(maxWidth: .infinity, maxHeight: .infinity)
-            .offset(x: reduced ? 0 : (CGFloat(index) - shown) * width)
-          if !reduced, let position, position != CGFloat(index) {
-            let target = position > CGFloat(index) ? Int(ceil(position)) : Int(floor(position))
-            if panels.indices.contains(target) {
-              let item = panels[target]
-              VStack(spacing: 10) {
-                Entry.symbol(for: item.type ?? "").font(.largeTitle).foregroundStyle(.tint)
-                Text(item.label).font(.headline)
-              }.offset(x: (CGFloat(target) - shown) * width).accessibilityHidden(true)
-            }
+    GeometryReader { frame in
+      let width = frame.size.width
+      ZStack {
+        content().frame(maxWidth: .infinity, maxHeight: .infinity)
+          .offset(x: reduced ? 0 : (CGFloat(index) - shown) * width)
+        if !reduced, let position, position != CGFloat(index) {
+          let target = position > CGFloat(index) ? Int(ceil(position)) : Int(floor(position))
+          if panels.indices.contains(target) {
+            let item = panels[target]
+            VStack(spacing: 10) {
+              Entry.symbol(for: item.type ?? "").font(.largeTitle).foregroundStyle(.tint)
+              Text(item.label).font(.headline)
+            }.offset(x: (CGFloat(target) - shown) * width).accessibilityHidden(true)
           }
-        }.frame(width: width, height: frame.size.height).clipped()
-          .simultaneousGesture(swipe(width: width))
-          .overlay(alignment: .topTrailing) {
-            if !keyboard && panels.count > 1 && rects.count == panels.count && (panels[index].type != nil || dragging) {
-              map.opacity(visible ? 1 : 0).allowsHitTesting(visible).accessibilityHidden(true)
-                .animation(reduced ? nil : .easeOut(duration: 0.14), value: visible)
-                .padding(.trailing, 10).padding(.top, 42)
-            }
+        }
+      }.frame(width: width, height: frame.size.height)
+        .simultaneousGesture(swipe(width: width))
+        .overlay(alignment: .topTrailing) {
+          if !keyboard && panels.count > 1 && rects.count == panels.count && (panels[index].type != nil || dragging) {
+            map.opacity(visible ? 1 : 0).allowsHitTesting(visible).accessibilityHidden(true)
+              .animation(reduced ? nil : .easeOut(duration: 0.14), value: visible)
+              .padding(.trailing, 10).padding(.top, 42)
           }
-      }
+        }
+    }
+    .safeAreaInset(edge: .bottom, spacing: 0) {
       VStack(spacing: 0) {
         playback()
         if !keyboard && (panels.count > 1 || add != nil) { bar }
-      }.background(.bar)
+      }
     }
     .onChange(of: active) {
       position = nil

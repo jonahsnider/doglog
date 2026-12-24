@@ -64,6 +64,41 @@ test('editing a phone pane preserves the original splits, other widgets, missing
 	expect(() => changeDashboard(change)).toThrow(/locked/u);
 });
 
+test('moving and combining panes keeps the mixed layout in reading order', () => {
+	const graph = { ...createPane(), widget: createWidget(widgetDefinitions.graph, ['/Speed']) };
+	const notes = { ...createPane(), widget: createWidget(widgetDefinitions.notepad) };
+	const empty = createPane();
+	const layout = splitPane(splitPane(graph, graph.id, 'row', notes), graph.id, 'column', empty);
+	const { id } = createDashboard('top', { layout });
+	const edit = { ...base, id, entries: [] };
+	changeDashboard({ ...edit, action: 'reorder', pane: empty.id, target: graph.id, side: 'left' });
+	expect(dashboardRows().find((row) => row.id === id)).toMatchObject({
+		panes: [{ id: empty.id }, { id: graph.id }, { id: notes.id }],
+		rects: [
+			{ paneId: empty.id, x: 0, y: 0 },
+			{ paneId: graph.id, x: 0, y: 0.5 },
+			{ paneId: notes.id, x: 0.5, y: 0 },
+		],
+	});
+	const before = new Set(dashboardRows().map((row) => row.id));
+	changeDashboard({ ...edit, action: 'detach', pane: notes.id });
+	const detached = dashboardRows().find((row) => !before.has(row.id))!;
+	expect(getDashboard(detached.id)?.layout).toEqual(notes);
+	expect(panes(getDashboard(id)!.layout)).toEqual([empty, graph]);
+	changeDashboard({ ...edit, action: 'combine', target: detached.id });
+	expect(panes(getDashboard(id)!.layout)).toEqual([empty, graph, notes]);
+	expect(getDashboard(detached.id)).toBeUndefined();
+});
+
+test('a locked dashboard allows notes and prevents structural undo', () => {
+	const { id } = createDashboard();
+	const edit = { ...base, id, entries: [] };
+	changeDashboard({ ...edit, action: 'lock', value: 'true' });
+	changeDashboard({ ...edit, action: 'notes', value: 'Check motor temperature' });
+	expect(getDashboardNotes(getDoc(id).doc).toString()).toBe('Check motor temperature');
+	expect(() => changeDashboard({ ...edit, action: 'undo' })).toThrow(/locked/u);
+});
+
 test('sharing follows verified team access, and unsharing keeps a private copy', ({ onTestFinished }) => {
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Opaque IDs for an isolated team
 	const session = { userId: 'user', teamId: 'team', membershipId: 'member' } as CloudSession;

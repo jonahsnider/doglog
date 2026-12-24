@@ -1,0 +1,483 @@
+package studio.doglog
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.*
+import androidx.core.content.edit
+import androidx.core.net.toUri
+import androidx.lifecycle.lifecycleScope
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.*
+
+class MainActivity : ComponentActivity() {
+    lateinit var session: Session
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        session = Session(this)
+        setContent { Studio(session) }
+        session.start()
+        if (savedInstanceState == null) session.handle(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        session.handle(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        session.foreground = true
+        lifecycleScope.launch {
+            delay(750)
+            if (session.foreground) session.finishSignIn(null)
+        }
+    }
+
+    override fun onPause() {
+        session.viewer.send("pausePlayback")
+        session.foreground = false
+        session.transfers.stopCopy()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        session.transfers.close()
+        session.viewer.destroy()
+        session.library.destroy()
+        super.onDestroy()
+    }
+}
+
+enum class Tab {
+    Dashboards,
+    Logs,
+    Cloud,
+    Settings,
+}
+
+class Session(val activity: MainActivity) {
+    private val scope = activity.lifecycleScope
+    val prefs = activity.getSharedPreferences("studio", 0)
+    val logs = Logs(activity)
+    val transfers = Transfers(logs)
+    val viewer = Renderer(activity, false) { type, payload -> handleEvent(false, type, payload) }
+    val library = Renderer(activity, true) { type, payload -> handleEvent(true, type, payload) }
+    var files by mutableStateOf(emptyList<File>())
+    var cloud by mutableStateOf(JSONObject())
+    var snapshot by mutableStateOf(JSONObject())
+    var playback by mutableStateOf(JSONObject())
+    var track by mutableStateOf(JSONObject())
+    private var deviceOptions by mutableStateOf(JSONObject(prefs.getString("options", "{}")!!))
+    val options
+        get() = JSONObject(deviceOptions.toString()).put("units", cloud.optJSONObject("units"))
+
+    var tab by mutableStateOf(Tab.Dashboards)
+    var dashboardOpen by mutableStateOf(true)
+        private set
+
+    val navigations = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    var connecting by mutableStateOf(false)
+    var teamFolder by mutableStateOf<String?>(null)
+    var teamLogs by mutableStateOf(false)
+    var selected by mutableStateOf<String?>(null)
+    var preview by mutableStateOf<JSONObject?>(null)
+    var error by mutableStateOf<String?>(null)
+    var busy by mutableStateOf(false)
+    var foreground by mutableStateOf(false)
+    var syncing by mutableStateOf(false)
+    var target by mutableStateOf(prefs.getString("target", "").orEmpty())
+    val connectionTarget
+        get() = target.ifBlank { cloud.optString("teamNumber") }
+
+    fun saveTarget(value: String) {
+        if (value.isNotEmpty()) robotAddress(value)
+        target = value
+        prefs.edit { putString("target", value) }
+    }
+
+    var pendingUrl by mutableStateOf<String?>(null)
+    val sources = mutableStateMapOf<String, File>()
+    val dashboards
+        get() = cloud.rows("dashboards")
+
+    val live
+        get() = snapshot.optJSONObject("live")
+
+    private val mutations = Mutex()
+    private var signIn: Int? = null
+
+    fun launch(block: suspend () -> Unit) = scope.launch { attempt(block) }
+
+    suspend fun attempt(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            error = e.message ?: "Studio couldn't finish this action."
+        }
+    }
+
+    fun start() {
+        refresh()
+        launch {
+            viewer.start()
+            library.start()
+            withTimeoutOrNull(30000) {
+                viewer.ready.await()
+                library.ready.await()
+            } ?: error("Studio couldn't start. Update Android System WebView and reopen Studio.")
+        }
+        if (prefs.getBoolean("live", false))
+            mutate { applySnapshot(viewer.call("restore", options)) }
+        launch {
+            while (scope.isActive) {
+                delay(250)
+                if (foreground && live != null && !busy)
+                    mutations.withLock {
+                        viewer.call("liveChanges")?.let { applySnapshot(it, false) }
+                    }
+            }
+        }
+    }
+
+    fun refresh() = launch { files = withContext(Dispatchers.IO) { logs.list() } }
+
+    fun setOption(key: String, value: Any) {
+        deviceOptions = JSONObject(deviceOptions.toString()).put(key, value)
+        prefs.edit { putString("options", deviceOptions.toString()) }
+        viewer.send("updateOptions", options)
+        viewer.send("watchPlayback")
+    }
+
+    fun finishSignIn(link: String?) {
+        signIn?.let { library.reply(it, link) }
+        signIn = null
+    }
+
+    private fun handleEvent(isCloud: Boolean, type: String, payload: JSONObject) {
+        val page = if (isCloud) library else viewer
+        val id = payload.optInt("id")
+        val data = payload.optJSONObject("data")
+        when (type) {
+            "library" -> {
+                if (
+                    teamLogs &&
+                        (!data!!.optBoolean("ready") ||
+                            data.optString("team") != cloud.optString("team"))
+                ) {
+                    teamLogs = false
+                    teamFolder = null
+                }
+                val previousUnits = cloud.optJSONObject("units")?.toString()
+                cloud = data!!
+                if (previousUnits != cloud.optJSONObject("units")?.toString())
+                    viewer.send("updateOptions", options)
+                if (dashboards.none { it.optString("id") == selected && !it.optBoolean("folder") })
+                    selected = dashboards.firstOrNull { !it.optBoolean("folder") }?.getString("id")
+            }
+            "playback" -> {
+                playback = data!!
+                if (data.has("duration")) track = data
+            }
+            "widget" -> {
+                val owner = data!!.getString("owner")
+                if (owner == "preview")
+                    preview =
+                        preview?.let {
+                            if (it.getString("widget") == data.getString("previous"))
+                                JSONObject(it.toString()).put("widget", data.getString("value"))
+                            else it
+                        }
+                else
+                    dashboards
+                        .find { it.getString("id") == owner }
+                        ?.let {
+                            change(
+                                "options",
+                                it,
+                                data.getString("value"),
+                                data.getString("pane"),
+                                previous = data.getString("previous"),
+                            )
+                        }
+            }
+            "error" -> error = payload.getString("data")
+            "enabled" -> {
+                transfers.paused = payload.getBoolean("data")
+                if (transfers.paused) transfers.stopCopy()
+            }
+            "signIn",
+            "link" ->
+                launch {
+                    val uri = payload.getString("data").toUri()
+                    if (type == "signIn") {
+                        if (
+                            !isCloud ||
+                                uri.scheme != "https" ||
+                                uri.authority + uri.path !in
+                                    setOf(
+                                        "doglog.studio/desktop-sign-in",
+                                        "accounts.google.com/o/oauth2/v2/auth",
+                                        "appleid.apple.com/auth/authorize",
+                                    )
+                        ) {
+                            page.reply(id, error = "Invalid sign-in request.")
+                            return@launch
+                        }
+                        finishSignIn(null)
+                        signIn = id
+                    }
+                    activity.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                }
+            "storage",
+            "camera" ->
+                launch {
+                    try {
+                        val result =
+                            withContext(Dispatchers.IO) {
+                                if (type == "storage" && isCloud) transfers.storage(data!!)
+                                else if (type == "camera" && !isCloud) transfers.camera(data!!)
+                                else error("Invalid request.")
+                            }
+                        page.reply(id, result)
+                    } catch (e: Exception) {
+                        page.reply(id, error = e.message ?: "Transfer failed.")
+                    }
+                }
+            "relay" ->
+                if (!isCloud) {
+                    launch {
+                        library.call(
+                            "remote",
+                            data?.takeIf { it.optString("host").startsWith("relay:") },
+                        )
+                    }
+                } else if (data?.optString("connect")?.startsWith("relay:") == true) {
+                    if (live == null) connect(data.getString("connect"))
+                    else error = "Close the current live session first."
+                } else if (data?.has("events") == true)
+                    viewer.send("remoteEvents", data.getInt("client"), data.getString("events"))
+        }
+    }
+
+    fun mutate(block: suspend () -> Unit) = launch {
+        mutations.withLock {
+            busy = true
+            try {
+                block()
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    private fun applySnapshot(result: Any?, watch: Boolean = true) {
+        val previous =
+            live?.takeUnless { it.optString("status") == "disconnected" }?.optString("host")
+        snapshot = result as JSONObject
+        prefs.edit { putBoolean("live", live != null) }
+        val host = live?.takeUnless { it.optString("status") == "disconnected" }?.optString("host")
+        if (previous != host) launch { library.call("robot", host.orEmpty()) }
+        if (watch) {
+            playback = JSONObject()
+            viewer.send("watchPlayback")
+        }
+        if (!result.isNull("recordingError")) error = result.getString("recordingError")
+    }
+
+    fun open(get: suspend () -> File) = mutate { openFile(get()) }
+
+    private suspend fun openFile(file: File) {
+        refresh()
+        val existing = sources.entries.find { it.value == file }?.key
+        if (existing == null) {
+            val id = UUID.randomUUID().toString()
+            viewer.importing = id to file
+            try {
+                val result = viewer.call("open", id, file.name, options)
+                sources[id] = file
+                applySnapshot(result)
+            } finally {
+                viewer.importing = null
+            }
+        } else if (
+            snapshot.rows("sources").any {
+                it.getString("id") == existing && it.getBoolean("hidden")
+            }
+        ) {
+            applySnapshot(viewer.call("sourceAction", "toggle", existing, 0))
+        }
+        home()
+    }
+
+    fun connect(address: String) = mutate {
+        val host = if (address.startsWith("relay:")) address else robotAddress(address)
+        applySnapshot(viewer.call("connect", host, options))
+        home()
+    }
+
+    fun source(action: String, id: String) = mutate {
+        applySnapshot(viewer.call("sourceAction", action, id, 0))
+        if (action == "close") sources.remove(id)
+    }
+
+    fun home(id: String? = selected) {
+        selected = id
+        dashboardOpen = true
+        preview = null
+        navigate(Tab.Dashboards)
+    }
+
+    fun selectTab(destination: Tab, wide: Boolean) {
+        if (destination == Tab.Dashboards && !wide) {
+            dashboardOpen = false
+            preview = null
+        }
+        navigate(destination)
+    }
+
+    private fun navigate(destination: Tab) {
+        tab = destination
+        navigations.tryEmit(Unit)
+    }
+
+    fun back(wide: Boolean) {
+        when {
+            tab == Tab.Logs && teamLogs && !teamFolder.isNullOrEmpty() ->
+                teamFolder = teamFolder!!.substringBeforeLast('/', "")
+            tab == Tab.Logs && teamLogs -> {
+                teamLogs = false
+                teamFolder = null
+            }
+            tab == Tab.Dashboards && preview != null -> preview = null
+            else -> selectTab(Tab.Dashboards, wide)
+        }
+    }
+
+    fun change(
+        action: String,
+        row: JSONObject? = null,
+        value: String = "",
+        pane: String = "",
+        entries: List<String> = emptyList(),
+        previous: String = "",
+        direction: String = "row",
+        target: String = "",
+        side: String = "right",
+        parent: String? = null,
+        unit: String? = null,
+        done: (String?) -> Unit = {},
+    ) = launch {
+        val input =
+            json(
+                "parent" to parent,
+                "unit" to unit,
+                "action" to action,
+                "id" to row?.getString("id"),
+                "scope" to row?.opt("scope"),
+                "value" to value,
+                "pane" to pane,
+                "entries" to JSONArray(entries),
+                "previous" to previous,
+                "direction" to direction,
+                "target" to target,
+                "side" to side,
+            )
+        done(library.call("change", input) as? String)
+    }
+
+    fun inspect(entry: JSONObject, type: String = entry.getString("widget")) {
+        change("preview", value = type, entries = listOf(entry.getString("name"))) {
+            navigate(Tab.Dashboards)
+            preview = JSONObject(entry.toString()).put("widget", it).put("type", type)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    fun handle(intent: Intent) {
+        val uri =
+            when (intent.action) {
+                Intent.ACTION_SEND ->
+                    intent.getParcelableExtra<android.os.Parcelable>(Intent.EXTRA_STREAM) as? Uri
+                Intent.ACTION_VIEW -> intent.data
+                else -> null
+            } ?: return
+        if (uri.scheme == "content") {
+            open { logs.import(uri) }
+            return
+        }
+        if (!uri.isHierarchical) return
+        val path =
+            when {
+                uri.scheme == "https" && uri.authority == "doglog.studio" ->
+                    uri.encodedPath.orEmpty()
+                uri.scheme == "doglog" -> "/" + uri.authority + uri.encodedPath.orEmpty()
+                else -> return
+            }
+        when {
+            path == "/sign-in" -> finishSignIn(uri.toString())
+            path == "/open" -> pendingUrl = uri.getQueryParameter("url")
+            path.startsWith("/shared/") ->
+                launch {
+                    val row =
+                        withTimeoutOrNull(15000) {
+                            snapshotFlow {
+                                    dashboards.find {
+                                        it.optString("id") == path.removePrefix("/shared/") &&
+                                            it.optString("scope").startsWith("cloud:")
+                                    }
+                                }
+                                .first { it != null }
+                        }
+                            ?: error(
+                                "Connect to the team that shared this dashboard and reopen the link."
+                            )
+                    home(row.getString("id"))
+                }
+            path.startsWith("/logs/") || path.startsWith("/runs/") ->
+                mutate {
+                    require(
+                        withTimeoutOrNull(15000) {
+                            snapshotFlow { cloud.optBoolean("ready") }.first { it }
+                        } == true
+                    ) {
+                        "Connect to your team and reopen the link."
+                    }
+                    val result = library.call("linked", path) as JSONObject
+                    val ids = result.getJSONArray("ids")
+                    val requested = (0 until ids.length()).map { ids.getString(it) }.toSet()
+                    if (result.has("folder")) {
+                        navigate(Tab.Logs)
+                        teamFolder = result.getString("folder")
+                        teamLogs = true
+                        return@mutate
+                    }
+                    teamFolder = null
+                    val byId = teamFiles().associateBy { it.getString("id") }
+                    val matches = requested.mapNotNull { byId[it] }
+                    require(matches.isNotEmpty()) {
+                        "No team logs found. Check your team connection."
+                    }
+                    for (log in matches) openFile(logs.receive(library, log))
+                }
+        }
+    }
+
+    fun openRun(files: List<JSONObject>) = mutate {
+        for (file in files) openFile(logs.receive(library, file))
+    }
+
+    fun teamFiles() = cloud.rows("days").flatMap { it.rows("runs") }.flatMap { it.rows("logs") }
+}

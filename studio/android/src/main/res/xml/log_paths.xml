@@ -1,0 +1,4 @@
+<paths>
+    <files-path name="logs" path="imports/" />
+    <files-path name="robot" path="robot/" />
+</paths>

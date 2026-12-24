@@ -1,8 +1,9 @@
 import SwiftUI
 
-struct SourceList: View {
+struct SourceList<Actions: View>: View {
   @Environment(Cloud.self) private var cloud
   let renderer: Renderer
+  @ViewBuilder let sourceActions: () -> Actions
   @State private var confirmingClose = false
   @State private var saving = false
   @State private var saved: URL?
@@ -13,6 +14,15 @@ struct SourceList: View {
     let visible = sources.filter { !$0.hidden }
     let editing = editMode?.wrappedValue.isEditing == true
     Section {
+      Menu {
+        sourceActions()
+      } label: {
+        Label("Add a source", systemImage: "plus")
+          .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity, alignment: .leading)
+          .padding(.horizontal, 20)
+          .contentShape(Rectangle())
+      }
+      .listRowInsets(EdgeInsets())
       ForEach(sources) { source in
         let solo = visible.count == 1 && !source.hidden
         HStack {

@@ -9,4 +9,4 @@ const { bytesRead, entries } = indexDataLog(bytes, { strict: true, invalidValues
 if (entries.length === 0 || bytesRead !== bytes.length) {
 	throw new Error('Incomplete or empty sample log');
 }
-await writeFile('ios/Renderer/Elimination 2.wpilog', bytes);
+await writeFile(`${process.argv[2]}/Elimination 2.wpilog`, bytes);

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define how Studio is distributed and supported: as an installable, offline-capable website, as an Android app that opens that website, as an iOS app for iPhone and iPad, and as a desktop app for Windows, macOS, and Linux. The iOS and desktop apps remove browser networking limits.
+Define how Studio is distributed and supported: as an installable, offline-capable website, as a native Android app, as an iOS app for iPhone and iPad, and as a desktop app for Windows, macOS, and Linux. The Android, iOS, and desktop apps remove browser networking limits.
 
 ## Requirements
 
@@ -94,18 +94,24 @@ The web app SHALL be an installable PWA that works offline after the first visit
 
 ### Requirement: Android app
 
-The Android app SHALL open the Studio web app as a verified Trusted Web Activity in a compatible browser. It MUST support live robot debugging when the browser supports local network WebSockets.
+The Android app SHALL provide native navigation, log selection, entry browsing, playback, dashboard controls, and preferences. It SHALL bundle the mobile renderer, dashboard library, and sample match. It MUST use native connections for robot data and file transfers.
 
-#### Scenario: Open Studio from the Android launcher
+#### Scenario: First launch without internet access
 
-- **GIVEN** the app's signing certificate is associated with the Studio website
-- **WHEN** the user opens the app from the Android launcher
-- **THEN** Studio opens without a browser address bar
+- **WHEN** the user opens Studio on a phone without internet access and selects the sample log
+- **THEN** they can browse entries, scrub playback, and save a widget to a local dashboard
+- **AND** the dashboard remains available after relaunch
+
+#### Scenario: Import a file
+
+- **WHEN** the user selects a supported log or opens it from another app
+- **THEN** Studio keeps a private copy and opens it alongside other sources
+- **AND** closing a source keeps the copy on the device
 
 #### Scenario: Debug a robot on Wi-Fi without internet access
 
-- **GIVEN** the user has opened Studio online before and joined the robot's Wi-Fi while cellular data is still enabled
-- **WHEN** they connect by team number or IP and allow local network access
+- **GIVEN** the user joins the robot's Wi-Fi while cellular data is still enabled
+- **WHEN** they connect by team number or IP
 - **THEN** Studio shows changing robot values
 - **AND** live updates resume after the phone disconnects and rejoins the robot's Wi-Fi
 

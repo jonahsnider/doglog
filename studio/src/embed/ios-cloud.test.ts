@@ -7,7 +7,8 @@ import { cloudRunsStore } from '@/storage/cloud-runs';
 
 vi.stubEnv('VITE_CONVEX_URL', 'https://example.invalid');
 vi.stubGlobal('location', new URL('studio://localhost/embed/index.html?cloud'));
-const { startCloudBridge, runDays, linkedLogs } = await import('./ios-cloud');
+const { runDays, linkedLogs } = await import('./ios-runs');
+const { startCloudBridge } = await import('./ios-cloud');
 
 test('cached logs stay private until a signed-in account has a verified team', async ({ onTestFinished }) => {
 	onTestFinished(() => {
@@ -42,11 +43,27 @@ test('cached logs stay private until a signed-in account has a verified team', a
 	});
 
 	const states: unknown[] = [];
-	const page: { studioCloud?: { download(id: string): Promise<number> } } = {};
+	const page: EventTarget & {
+		studioCloud?: {
+			setUnit(key: string, value: string): Promise<void>;
+			setSharingName(name: string): void;
+			download(id: string): Promise<number>;
+		};
+	} = new EventTarget();
 	vi.stubGlobal('window', page);
 	vi.stubGlobal('webkit', { messageHandlers: { cloudState: { postMessage: (state: unknown) => states.push(state) } } });
 	startCloudBridge();
 	expect(states.at(-1)).toMatchObject({ signedIn: false, ready: false, dashboards: [], days: [], hasOlder: false });
+	await page.studioCloud!.setUnit('distance', 'cm');
+	page.studioCloud!.setSharingName('Scout');
+	expect(states.at(-1)).toMatchObject({ units: { distance: 'cm' }, sharingName: 'Scout' });
+	cloudAccountStore.set({ displayName: null, units: { distance: 'in' } });
+	expect(states.at(-1)).toMatchObject({ units: { distance: 'in' }, unitsReadOnly: true });
+	cloudAccountStore.set(null);
+	expect(states.at(-1)).toMatchObject({ units: { distance: 'cm' } });
+	await page.studioCloud!.setUnit('distance', 'auto');
+	expect(states.at(-1)).toHaveProperty('units', {});
+	page.studioCloud!.setSharingName('');
 	cloudAccountStore.set({ displayName: null });
 	expect(states.at(-1)).toMatchObject({ signedIn: true, ready: false, dashboards: [], days: [], hasOlder: false });
 	await expect(page.studioCloud!.download(id)).rejects.toThrow('unavailable');
@@ -68,7 +85,7 @@ test('team logs group companion files by run and keep undated runs separate', ()
 			{ id: undated },
 		],
 		files: [
-			{ id: id('a'), runId, kind: 'log', path: 'robot.wpilog' },
+			{ id: id('a'), runId, kind: 'log', path: 'Q12/robot.wpilog' },
 			{ id: id('b'), runId, kind: 'log', path: 'motor.hoot' },
 			{ id: id('c'), runId, kind: 'log', path: 'missing.wpilog', missing: true },
 			{ id: id('d'), runId: practice, kind: 'log', path: 'practice.wpilog' },
@@ -77,7 +94,7 @@ test('team logs group companion files by run and keep undated runs separate', ()
 	});
 	expect(days).toHaveLength(2);
 	expect(days.find((item) => item.date !== 'No date')?.runs).toMatchObject([
-		{ match: 'CAPH Q12', logs: [{ name: 'robot.wpilog' }, { name: 'motor.hoot' }] },
+		{ match: 'CAPH Q12', logs: [{ name: 'robot.wpilog', path: 'Q12/robot.wpilog' }, { name: 'motor.hoot' }] },
 		{ duration: 65 },
 	]);
 	expect(days.find((item) => item.date === 'No date')).toMatchObject({ date: 'No date', runs: [{ time: null }] });

@@ -1,19 +1,22 @@
+import { unitKeys } from '@doglog/dashboards/data/unit-preferences';
+import { unitOptions, changeUnit } from '@/change-unit';
+import { settingsStore, updateSettings } from '@/settings';
+import { startAndroidBridge } from './android';
 import { remoteBridge } from './ios-remote';
 import { openRemote } from '@/relay/manager';
 import { relayError, relayProvider, relayRobots, relaySupported, remoteHost, relayVersion } from '@/relay/state';
 import { dashboardRows, widgetChoices } from './ios-sidebar';
 import { importNativeDashboards } from './ios-import';
-import { logLabel, runMatchLabel } from '@/sync/format';
+import { logLabel } from '@/sync/format';
 import { cloudClient } from '@/cloud/deployment';
 import { cloudAccountStore, cloudReadyStore, cloudSessionStore } from '@/cloud/session';
 import { teamCodecStore } from '@/cloud/team-secret';
 import { closedStore, subscribeDashboards } from '@/dashboards/dashboards';
 import { createStorage } from '@/storage/client';
-import { groupBy } from '@/lib/group-by';
+import { runDays, linkedLogs } from './ios-runs';
 import { logLinkTarget, runLinkTarget } from '@/link-previews/log-link-preview';
-import { defaultRunLogs } from '@/sync/runs';
 import { fetchRuns, fetchRunsAt, loadOlderRuns, olderRunsStore, searchRuns } from '@/storage/cloud-runs-fetch';
-import { cloudRunsStore, type CloudRuns } from '@/storage/cloud-runs';
+import { cloudRunsStore } from '@/storage/cloud-runs';
 import { cachedListing, storedLogs } from '@/storage/listing';
 import { runUploads, statusStore, retryUploads } from '@/storage/uploads';
 import { folderStore, plannedStore } from '@/sync/sync';
@@ -21,7 +24,6 @@ import { updateSyncSettings } from '@/sync/sync-settings';
 import type { PlannedLog, LocalLog } from '@/sync/plan';
 import { iosCloud } from './mode';
 import { isLogFileName } from '@/storage/format';
-import { cloudRuns, openableLogs } from '@/storage/runs';
 import { teamStorageStore } from '@/storage/team-storage';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import { followLiveRobot, sharingDestination } from './ios-sharing';
@@ -33,63 +35,9 @@ declare const webkit: {
 	messageHandlers: { relay: { postMessage(state: object): void }; cloudState: { postMessage(state: object): void } };
 };
 
-const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
-
-/** Keep the same run order and file associations as the web runs table. */
-export function runDays(data: CloudRuns) {
-	const runs = cloudRuns(data, undefined).flatMap((run) => {
-		const logs = openableLogs(run).flatMap(({ fileId, name, size }) =>
-			fileId && isLogFileName(name.toLowerCase()) ? [{ id: fileId, name, size }] : [],
-		);
-		if (!run.id || logs.length === 0) {
-			return [];
-		}
-		return [
-			{
-				id: run.id,
-				day: run.start === 0 ? 'No date' : day.format(run.start),
-				time: run.start === 0 ? null : time.format(run.start),
-				match: runMatchLabel(run) ?? null,
-				event: run.event ?? null,
-				kind: run.kind,
-				duration: run.duration ?? null,
-				logs,
-			},
-		];
-	});
-	return [...groupBy(runs, (run) => run.day)].map(([date, items]) => ({ date, runs: items }));
-}
-
-export function linkedLogs(data: CloudRuns, pathname: string) {
-	const run = runLinkTarget(pathname);
-	if (run) {
-		const found = cloudRuns(data, undefined).find((item) => item.id === run.id);
-		return {
-			ids: found
-				? defaultRunLogs(found).flatMap((log) => (log.fileId && log.missing !== true ? [log.fileId] : []))
-				: [],
-		};
-	}
-	const path = logLinkTarget(pathname);
-	if (path === undefined) {
-		return { ids: [] };
-	}
-	const exact = data.files.find((file) => file.path === path);
-	if (exact?.kind === 'log') {
-		return { ids: exact.missing ? [] : [exact.id] };
-	}
-	const folder = exact ? path.split('/').slice(0, -1).join('/') : path;
-	const ids = data.files.flatMap((file) =>
-		file.kind === 'log' && !file.missing && file.path !== undefined && (!folder || file.path.startsWith(`${folder}/`))
-			? [file.id]
-			: [],
-	);
-	return { ids, folder };
-}
-
 /** Only the native Cloud window runs this. Storage credentials, session tokens and team secrets stay in that window. */
 export function startCloudBridge() {
+	startAndroidBridge();
 	const mine = cloudClient.watchQuery(api.teams.getMine, {});
 	let stopWatching: (() => void) | undefined;
 	let transfer: { bytes?: Uint8Array } | undefined;
@@ -132,6 +80,10 @@ export function startCloudBridge() {
 		const available = runs !== undefined && runs.teamId === storage?.teamId;
 		const state = {
 			signedIn: account !== null,
+			sharingName: settingsStore.get().name,
+			units: account?.units ?? settingsStore.get().units,
+			unitChoices: unitOptions,
+			unitsReadOnly: account !== null && !account.id,
 			relaySupported,
 			robots: ready
 				? (relayRobots.get()?.map((robot) => ({
@@ -176,6 +128,14 @@ export function startCloudBridge() {
 	Object.assign(window, {
 		studioCloud: {
 			robot: followLiveRobot(),
+			setUnit(key: string, value: string) {
+				return changeUnit(unitKeys.parse(key), value === 'auto' ? null : value);
+			},
+			setSharingName(name: string) {
+				if (!cloudAccountStore.get()) {
+					updateSettings({ name });
+				}
+			},
 			remote: remoteBridge(openRemote),
 			syncLogs(logs: (PlannedLog & LocalLog)[], active: boolean) {
 				plannedStore.set({ logs, at: Date.now() });
@@ -276,6 +236,7 @@ export function startCloudBridge() {
 	}
 	cloudSessionStore.subscribe(membershipChanged);
 	cloudAccountStore.subscribe(publish);
+	settingsStore.subscribe(publish);
 	cloudReadyStore.subscribe(publish);
 	teamCodecStore.subscribe(publish);
 	teamStorageStore.subscribe(() => {

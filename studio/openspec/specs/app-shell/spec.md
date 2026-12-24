@@ -460,30 +460,77 @@ The iOS app MUST keep the page at its initial scale while allowing widgets to ha
 - **WHEN** the user pinches outward
 - **THEN** the page stays at its initial scale
 
-### Requirement: iOS app navigation
+### Requirement: Native mobile navigation
 
-The iOS app's phone layout SHALL replace the sidebar with iOS's own tab bar: Dashboards, Logs, and Settings. Cloud MUST be reachable from the top of Settings, whose tab stays selected on it. The tab bar MUST hide while a dialog or the command palette is open. Pages MUST reach the bottom of the screen with the tab bar floating over them, and their content and toasts MUST be able to scroll or show clear of it. Wider layouts, ex. on iPad, SHALL keep the sidebar.
+Both native apps SHALL offer Dashboards, Logs, Cloud and Settings as top-level destinations. Phones MUST use a native bottom bar for top-level destinations. In wide windows, iPad MUST use a tab bar and Android MUST use a navigation rail. Both wide layouts SHALL let users hide and show the list of sources and dashboards beside the selected dashboard. The entry browser MUST open directly from a dashboard, with its own search and tree.
 
-#### Scenario: Switch tabs
+#### Scenario: Focus on a dashboard on a phone
 
-- **GIVEN** the iOS app's phone layout on the Dashboards tab
-- **WHEN** the user taps Logs in the tab bar
-- **THEN** the Logs page is shown with Logs selected
+- **WHEN** the user opens a dashboard
+- **THEN** the bottom tab bar hides and the dashboard uses the available height
+- **WHEN** the user goes back with the system gesture or the toolbar arrow
+- **THEN** the dashboard list and bottom navigation bar reappear
+- **AND** the same dashboard stays selected
+
+#### Scenario: Add a source on iOS
+
+- **WHEN** the user taps anywhere in the Add a source row
+- **THEN** the source menu opens
+
+#### Scenario: Switch dashboards on a tablet
+
+- **GIVEN** a wide window with Dashboards selected
+- **WHEN** the user selects a different dashboard in the list
+- **THEN** the detail pane shows that dashboard and the list highlights it
+- **AND** the tab bar or rail still shows Dashboards as the current destination
+- **WHEN** the user switches to Logs
+- **THEN** the dashboard list disappears and the primary navigation stays available
+
+#### Scenario: Switch destinations
+
+- **GIVEN** a user paused a log on a dashboard and opened a folder in Logs
+- **WHEN** they switch to Settings and back to Logs
+- **THEN** Logs still shows the folder
+- **WHEN** they choose Dashboards and reopen the selected dashboard if the list is showing
+- **THEN** the same pane appears at the paused position
+
+#### Scenario: Expand the dashboard on an Android tablet
+
+- **WHEN** the user hides the dashboard list from the top app bar
+- **THEN** the dashboard fills the space beside the navigation rail
+- **AND** the same button restores the list without changing the selected dashboard or playback position
+
+#### Scenario: Resize a window
+
+- **GIVEN** a dashboard with a log open
+- **WHEN** the window changes between compact and wide layouts
+- **THEN** Studio keeps the selected dashboard, open sources and playback position
+
+#### Scenario: First launch
+
+- **WHEN** a user opens a new installation
+- **THEN** Studio opens an empty dashboard with the Add widget grid
+- **AND** the dashboard list shows it under Dashboards
+
+#### Scenario: Inspect an entry
+
+- **GIVEN** a dashboard with a log open
+- **WHEN** the user opens the entry browser and searches for an entry
+- **THEN** they can inspect the entry at the current playback position or scrub to another time
+- **AND** dismissing the browser returns to the same dashboard at the chosen time
+
+#### Scenario: Open a second source
+
+- **GIVEN** a dashboard with several panes
+- **WHEN** the user chooses Add a source in the sidebar and opens a log
+- **THEN** the dashboard stays open with the same pane selected
+- **AND** the new log appears under Sources
 
 #### Scenario: Open Cloud
 
-- **WHEN** the user taps Settings, then Cloud
-- **THEN** the Cloud page is shown with Settings still selected
-
-#### Scenario: Content under the tab bar
-
-- **GIVEN** the iOS app's phone layout on Settings
-- **WHEN** the user scrolls through the page
-- **THEN** the page's content shows through the tab bar's glass
-- **WHEN** the user reaches the end of the page
-- **THEN** its last setting is above the tab bar
-- **WHEN** a toast appears
-- **THEN** it's above the tab bar
+- **WHEN** the user chooses Cloud from the navigation bar
+- **THEN** Studio opens Cloud directly
+- **AND** they can switch directly to Logs, Settings or Dashboards
 
 ### Requirement: iOS Settings form
 
@@ -491,7 +538,7 @@ The phone layout SHALL use a native Settings form. Edits MUST use the same setti
 
 #### Scenario: Edit a robot connection
 
-- **GIVEN** the Settings tab is open
+- **GIVEN** Settings is open
 - **WHEN** the user enters 581 in Robot connection
 - **THEN** the form shows that Connect uses 10.5.81.2
 - **WHEN** the user opens Simulator and taps Done
@@ -510,7 +557,7 @@ The native app SHALL offer System, Light, and Dark appearance and a separate vis
 
 ### Requirement: Native iOS Cloud access
 
-The native app SHALL open Cloud from Settings, use the system authentication sheet and list team data only while membership and access are verified. The app MUST keep team document sync separate from the local widget viewer.
+The native app SHALL offer Cloud as a top-level destination, use the system authentication sheet and list team data only while membership and access are verified. The app MUST keep team document sync separate from the local widget viewer.
 
 #### Scenario: Inspect a team dashboard
 
@@ -567,10 +614,10 @@ The iOS app SHALL let users save named dashboards on the device, edit their widg
 #### Scenario: Browse a log on a phone
 
 - **WHEN** the app opens without a source
-- **THEN** the Dashboards tab offers to open a log, connect to a robot or try the sample
+- **THEN** Add a source in the sidebar offers to open a log, connect to a robot or try the sample
 - **WHEN** a log opens
-- **THEN** sources, team and saved dashboards, and the entry tree appear in that order, without generated dashboards
-- **AND** the timeline stays at the bottom while the user browses entries
+- **THEN** the sidebar lists the new source and keeps the existing dashboards
+- **AND** the entry browser offers a timeline below the entries
 
 #### Scenario: Inspect the iOS timeline
 
@@ -589,8 +636,8 @@ The iOS app SHALL let users save named dashboards on the device, edit their widg
 
 - **WHEN** the user opens a WPILOG, WPILOGXZ or HOOT file
 - **THEN** Studio keeps a local copy without overwriting another file with the same name
-- **AND** the Dashboards tab shows the new log
-- **AND** switching between tabs preserves the current log and playback position
+- **AND** Sources shows the new log
+- **AND** switching between pages preserves the current log and playback position
 
 #### Scenario: Edit the visible widget on a phone
 
@@ -686,31 +733,38 @@ The iOS app's phone layout SHALL NOT offer the command palette on screen, since 
 
 - **GIVEN** the iOS app's phone layout with a keyboard connected
 - **WHEN** the user presses the command palette's shortcut
-- **THEN** the command palette opens and the tab bar hides
+- **THEN** the command palette opens
 - **WHEN** the user closes the palette
-- **THEN** the tab bar is back with the page's own tab selected
+- **THEN** the previous page is still open
 
-### Requirement: iOS app Dashboards tab
+### Requirement: Native mobile dashboard screen
 
-The iOS app's Dashboards tab SHALL list the sidebar's sources, then its Shared and other dashboards, with the same actions as the sidebar. Tapping a dashboard MUST open it full screen (see iOS app dashboard screen).
+On phones, the dashboard SHALL fill the available space. The top bar MUST provide access to navigation and dashboard actions. Selecting a dashboard MUST show it and dismiss compact navigation.
 
-#### Scenario: Dashboards tab with a log open
+#### Scenario: Switch panes while reviewing a log
+
+- **GIVEN** a compact window with several panes and playback paused
+- **WHEN** the user taps a pane icon or swipes the header
+- **THEN** the chosen pane appears at the same playback position
+- **AND** a temporary map shows its place in the dashboard
+
+#### Scenario: Edit a split dashboard
+
+- **GIVEN** a wide window showing a split dashboard
+- **WHEN** the user adds an empty pane, a widget awaiting entries, or a notepad
+- **THEN** the other panes remain visible and the new pane occupies its saved position
+- **AND** the dashboard has no separate pane switcher
+
+#### Scenario: Change timeline options during playback
+
+- **WHEN** the user changes alert visibility, active hub shifts, or idle skipping from the timeline
+- **THEN** playback and Settings reflect the same choice
+
+#### Scenario: Switch dashboards
 
 - **GIVEN** a log is open and there are two dashboards
-- **WHEN** the user opens the Dashboards tab
-- **THEN** it shows the log under Sources, then both dashboards
-
-### Requirement: iOS app dashboard screen
-
-In the iOS app's phone layout, a dashboard SHALL fill the screen without the tab bar. Its top bar MUST have a back button to the Dashboards tab, a static title showing the dashboard's name above the first shown source's name, and a button for the dashboard's actions, including the entry browser.
-
-#### Scenario: Open a dashboard from the Dashboards tab
-
-- **GIVEN** the iOS app's phone layout on the Dashboards tab
-- **WHEN** the user taps a dashboard
-- **THEN** it fills the screen without the tab bar, with its name in the top bar
-- **WHEN** the user taps the back button
-- **THEN** the Dashboards tab is shown again
+- **WHEN** the user opens the sidebar and selects the other dashboard
+- **THEN** the top bar shows its name and the log stays open
 
 ### Requirement: iOS menus
 
@@ -718,23 +772,18 @@ The iOS app SHALL show context menus and options menus as iOS menus, with the sa
 
 #### Scenario: Long-press a dashboard on an iPhone
 
-- **GIVEN** the iOS app's Dashboards tab
+- **GIVEN** the iOS app's sidebar
 - **WHEN** the user long-presses a dashboard
 - **THEN** an iOS menu with the dashboard's actions opens at their finger
 
 ### Requirement: iOS icons
 
-The iOS app SHALL draw its icons with iOS's own symbols wherever the web app shows an icon, and its tab bar MUST use their filled variants. An icon with no fitting system symbol MAY stay the web app's, as MAY drawings of robot parts, ex. the field and swerve widgets.
+The iOS app SHALL draw its icons with iOS's own symbols wherever the web app shows an icon. An icon with no fitting system symbol MAY stay the web app's, as MAY drawings of robot parts, ex. the field and swerve widgets.
 
 #### Scenario: Icons on a dashboard
 
 - **GIVEN** a dashboard open in the iOS app
-- **THEN** its back, actions, and pane buttons show iOS's symbols
-
-#### Scenario: Tab bar icons
-
-- **WHEN** the user opens the iOS app's Dashboards tab
-- **THEN** the tab bar shows each tab's filled symbol
+- **THEN** its sidebar, actions, and pane buttons show iOS's symbols
 
 ### Requirement: Dashboard bottom safe area
 

@@ -43,7 +43,12 @@ private final class WidgetChanges: NSObject, WKScriptMessageHandler {
   }
 }
 
+extension FocusedValues {
+  @Entry var noteFocus: FocusState<Bool>.Binding?
+}
+
 struct DashboardViewer: View {
+  @FocusedValue(\.noteFocus) private var noteFocus
   @Environment(Cloud.self) private var cloud
   @Environment(Renderer.self) private var renderer
   let dashboard: DashboardRow
@@ -99,7 +104,7 @@ struct DashboardViewer: View {
     VStack(spacing: 0) {
       if layout != nil {
         split
-        if loaded && !renderer.sources.isEmpty { PlaybackControls(renderer: renderer) }
+        if loaded && !renderer.sources.isEmpty { PlaybackControls(renderer: renderer).background(.bar) }
       } else if let panel = pane {
         PaneSwitcher(
           panels: panels, rects: dashboard.rects ?? [], active: panel.id, focus: focus,
@@ -124,30 +129,37 @@ struct DashboardViewer: View {
     }
     .navigationTitle(dashboard.title)
     .navigationBarTitleDisplayMode(.inline)
-    .toolbarVisibility(wide ? .automatic : .hidden, for: .tabBar)
     .toolbar {
       ToolbarItem(placement: .principal) {
         ViewerTitle(title: dashboard.title, sources: renderer.sources.filter { !$0.hidden })
       }
-      ToolbarItemGroup(placement: .topBarTrailing) {
-        if layout != nil && !locked {
-          let editable = panels.filter { panel in choices.contains { $0.id == panel.type && $0.entries } }
-          if !editable.isEmpty {
-            Menu("Edit entries", systemImage: "list.bullet.indent") {
-              ForEach(editable) { panel in
-                Button("\((panels.firstIndex(of: panel) ?? 0) + 1). \(panel.label)") { pick(panel) }
+      if let noteFocus {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Done", systemImage: "checkmark") { noteFocus.wrappedValue = false }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderedProminent)
+        }
+      } else {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+          if layout != nil && !locked {
+            let editable = panels.filter { panel in choices.contains { $0.id == panel.type && $0.entries } }
+            if !editable.isEmpty {
+              Menu("Edit entries", systemImage: "list.bullet.indent") {
+                ForEach(editable) { panel in
+                  Button("\((panels.firstIndex(of: panel) ?? 0) + 1). \(panel.label)") { pick(panel) }
+                }
               }
             }
+          } else if let panel = pane, !locked, choices.contains(where: { $0.id == panel.type && $0.entries }) {
+            Button("Edit entries", systemImage: "list.bullet.indent") { pick(panel) }
           }
-        } else if let panel = pane, !locked, choices.contains(where: { $0.id == panel.type && $0.entries }) {
-          Button("Edit entries", systemImage: "list.bullet.indent") { pick(panel) }
-        }
-        if isPreview {
-          Button("Save dashboard", systemImage: "bookmark") {
-            if let raw = pane?.widget { cloud.change("savePreview", value: raw, open: open) }
+          if isPreview {
+            Button("Save dashboard", systemImage: "bookmark") {
+              if let raw = pane?.widget { cloud.change("savePreview", value: raw, open: open) }
+            }
+          } else {
+            DashboardMenu(row: dashboard, open: open, edit: { editing = true })
           }
-        } else {
-          DashboardMenu(row: dashboard, open: open, edit: { editing = true })
         }
       }
     }
@@ -204,7 +216,7 @@ struct DashboardViewer: View {
       error = nil
       guard layout != nil || (panel.type != nil && panel.type != "notepad") else { return }
       do {
-        try await renderer.show(panel, in: dashboard, layout: layout, options: preferences.options)
+        try await renderer.show(panel, in: dashboard, layout: layout, options: preferences.options(cloud))
         if !Task.isCancelled { loaded = true }
       } catch {
         if !Task.isCancelled {
@@ -250,7 +262,8 @@ struct DashboardViewer: View {
         ContentUnavailableView("Empty pane", systemImage: "lock")
       } else {
         ScrollView {
-          LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 12)], spacing: 12) {
+          Text("Add widget").font(.title2.bold()).padding(.top)
+          LazyVGrid(columns: [GridItem(.adaptive(minimum: 154), spacing: 12)], spacing: 12) {
             ForEach(choices) { item in
               Button {
                 widget(item.id, at: panel)
@@ -262,8 +275,8 @@ struct DashboardViewer: View {
                   Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
               }
             }
-          }.padding()
-        }
+          }.frame(maxWidth: 384).padding(16)
+        }.defaultScrollAnchor(.center, for: .alignment)
       }
     } else if panel.type == "notepad" {
       Notes(dashboard: dashboard).id(dashboard.id)
@@ -300,22 +313,18 @@ private struct Notes: View {
   let dashboard: DashboardRow
   @State private var text = ""
   @State private var original = ""
+  @State private var saving = false
   @FocusState private var focused: Bool
   @Environment(\.scenePhase) private var phase
   var body: some View {
     TextEditor(text: $text).font(.body.monospaced()).padding().focused($focused)
       .onChange(of: dashboard.notes, initial: true) {
-        if text == original || text == dashboard.notes {
+        if !saving && (text == original || text == dashboard.notes) {
           original = dashboard.notes ?? ""
           text = original
         }
       }
-      .toolbar {
-        ToolbarItemGroup(placement: .keyboard) {
-          Spacer()
-          Button("Done") { focused = false }
-        }
-      }
+      .focusedValue(\.noteFocus, $focused)
       .task(id: text) {
         guard text != original else { return }
         try? await Task.sleep(for: .milliseconds(400))
@@ -326,8 +335,16 @@ private struct Notes: View {
       .onDisappear { save() }
   }
   private func save() {
-    guard text != original else { return }
-    cloud.change("notes", dashboard, value: text, extra: ["previous": original])
-    original = text
+    guard !saving, text != original else { return }
+    saving = true
+    let submitted = text
+    cloud.change(
+      "notes", dashboard, value: submitted, extra: ["previous": original],
+      completion: { success in
+        saving = false
+        guard success else { return }
+        original = submitted
+        if text != submitted { save() }
+      })
   }
 }

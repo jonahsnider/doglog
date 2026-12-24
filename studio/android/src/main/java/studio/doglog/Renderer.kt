@@ -1,0 +1,176 @@
+package studio.doglog
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.webkit.*
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeout
+import org.json.JSONArray
+import org.json.JSONObject
+
+private const val origin = "https://appassets.androidplatform.net"
+const val sample = "Elimination 2.wpilog"
+
+fun JSONArray.objects() = List(length()) { getJSONObject(it) }
+
+fun JSONObject.rows(key: String) = optJSONArray(key)?.objects().orEmpty()
+
+fun json(vararg fields: Pair<String, Any?>) =
+    JSONObject().apply { fields.forEach { put(it.first, it.second) } }
+
+@SuppressLint("SetJavaScriptEnabled")
+class Renderer(context: Context, val cloud: Boolean, val event: (String, JSONObject) -> Unit) {
+    val view = WebView(context)
+    val ready = CompletableDeferred<Unit>()
+    @Volatile var importing: Pair<String, File>? = null
+    private val pending = mutableMapOf<Int, CompletableDeferred<Any?>>()
+    private var sequence = 0
+    private val api = if (cloud) "studioCloud" else "studio"
+    private val sockets =
+        RobotSockets(context) { batch ->
+            view.evaluateJavascript("window.$api.socketEvents($batch)", null)
+        }
+
+    fun attach() = view.also { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+
+    fun start() {
+        // A wrap-content WebView gives viewport units a zero height on first layout.
+        view.layoutParams =
+            android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        view.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            if (!cloud) mediaPlaybackRequiresUserGesture = false
+            allowContentAccess = false
+            allowFileAccess = false
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(view, "Android", setOf(origin)) {
+                _,
+                message,
+                _,
+                main,
+                _ ->
+                if (!main) return@addWebMessageListener
+                val payload = JSONObject(message.data!!)
+                val type = payload.getString("type")
+                val id = payload.optInt("id")
+                when (type) {
+                    "result" ->
+                        pending
+                            .remove(id)
+                            ?.complete(payload.opt("data").takeUnless { it == JSONObject.NULL })
+                    "error" ->
+                        pending
+                            .remove(id)
+                            ?.completeExceptionally(Exception(payload.getString("data")))
+                            ?: event(type, payload)
+                    "nt" -> sockets.handle(payload.getJSONObject("data"))
+                    else -> {
+                        if (type == "library" || type == "ready") ready.complete(Unit)
+                        event(type, payload)
+                    }
+                }
+            }
+        } else {
+            throw IllegalStateException("Update Android System WebView to use Studio.")
+        }
+        view.webViewClient =
+            object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView,
+                    request: WebResourceRequest,
+                ): Boolean {
+                    if (
+                        request.hasGesture() &&
+                            request.url.scheme == "https" &&
+                            request.url.host != "appassets.androidplatform.net"
+                    )
+                        event("link", json("data" to request.url.toString()))
+                    return true
+                }
+
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    request: WebResourceRequest,
+                ): WebResourceResponse? {
+                    val uri = request.url
+                    if (uri.scheme != "https" || uri.authority != "appassets.androidplatform.net")
+                        return null
+                    val path = uri.path.orEmpty().removePrefix("/")
+                    val file = importing
+                    val mime =
+                        when (path.substringAfterLast('.')) {
+                            "js",
+                            "mjs" -> "text/javascript"
+                            "html" -> "text/html"
+                            "css" -> "text/css"
+                            "wasm" -> "application/wasm"
+                            "svg" -> "image/svg+xml"
+                            else ->
+                                MimeTypeMap.getSingleton()
+                                    .getMimeTypeFromExtension(path.substringAfterLast('.'))
+                                    ?: "application/octet-stream"
+                        }
+                    try {
+                        val stream =
+                            when {
+                                file != null && path == "log/${file.first}" ->
+                                    if (file.second.name == sample && file.second.parent == null)
+                                        view.context.assets.open(sample)
+                                    else file.second.inputStream()
+                                ".." !in path.split('/') &&
+                                    (path.startsWith("embed/") ||
+                                        path == "logo.svg" ||
+                                        path == "favicon.svg") -> view.context.assets.open(path)
+                                else -> null
+                            }
+                        if (stream != null) return WebResourceResponse(mime, null, stream)
+                    } catch (_: IOException) {}
+                    return WebResourceResponse(
+                        "text/plain",
+                        "utf-8",
+                        404,
+                        "Not found",
+                        emptyMap(),
+                        null,
+                    )
+                }
+            }
+        view.loadUrl("$origin/embed/index.html" + if (cloud) "?cloud" else "")
+    }
+
+    fun send(method: String, vararg args: Any?) {
+        if (ready.isCompleted)
+            view.evaluateJavascript("invokeStudio(0,'$method',${JSONArray(args.toList())})", null)
+    }
+
+    suspend fun call(method: String, vararg args: Any?): Any? {
+        withTimeout(30000) { ready.await() }
+        val id = ++sequence
+        val result = CompletableDeferred<Any?>()
+        pending[id] = result
+        try {
+            view.evaluateJavascript("invokeStudio($id,'$method',${JSONArray(args.toList())})", null)
+            return withTimeout(120000) { result.await() }
+        } finally {
+            pending.remove(id)
+        }
+    }
+
+    fun reply(id: Int, value: Any? = null, error: String? = null) {
+        view.evaluateJavascript("reply(...${JSONArray(listOf(id, value, error))})", null)
+    }
+
+    fun destroy() {
+        sockets.close()
+        view.destroy()
+    }
+}

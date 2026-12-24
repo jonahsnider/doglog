@@ -36,7 +36,10 @@ Keep feature behavior and functionality in `openspec/specs`.
   - Phone top bar has page navigation, similar to a dashboard's pane tabs
     - Bottom bar has only its controls in one row, like a native media player
     - Controls that are rarely used are put behind a menu to free up space for more important ones
-  - The iOS app in `ios/` uses native lists, search, navigation, sheets, and playback controls. Use Studio's light and dark accents on system surfaces. Keep sources, dashboards and entries in one list with the timeline below it. In windows at least 800 points wide and 480 points tall, show the list in a collapsible sidebar and render all panes together. In compact windows, show one widget at a time inside the canvas. Center a floating capsule of pane icons below playback with a separate Add pane button. Support header swipes and a temporary corner minimap. Keep pane organization in Edit dashboard and leave resizing to the docked layout. Use the same dashboard actions for a long press and the row menu. Use swipe actions and context menus for organizing entry paths.
+  - In the native mobile apps, keep Dashboards, Logs, Cloud, and Settings in one primary navigation control. Use system tabs on iOS and a bottom bar or navigation rail on Android. Within Dashboards, show sources and dashboard choices in a native list. In compact windows, hide the bottom navigation bar while viewing a dashboard. Back returns to the list and restores the bar. In wide windows, put that list beside the selected dashboard. Open the entry browser in a separate sheet with its own search and timeline.
+  - Show a pane switcher only when the window displays one pane at a time. Keep the dashboard title visible. On Android, put the pane tabs immediately above playback. Both apps support header swipes and briefly show the layout after switching. In wide windows, keep empty panes and notes in their saved positions. Scope editing actions to a specific pane and keep layout changes in Edit dashboard.
+  - Keep timeline options within reach during playback. Use the same preferences in Settings.
+  - On iOS, use Studio's light and dark accents on system surfaces. Let the system manage the split view's sidebar toggle. In compact windows, show one widget at a time inside the canvas. Center a floating capsule of pane icons below playback with a separate Add pane button. Leave resizing to the docked layout. Use the same dashboard actions for a long press and the row menu. Use swipe actions and context menus for organizing entry paths.
 - Text isn't selectable by default, set `userSelect: 'text'` on content people copy, like console messages and table values
 - Use `text-wrap: balance` for short empty-state descriptions instead of hard line breaks. Leave confirmation dialogs on default wrapping.
 - Fade the end of overflowing sidebar labels, entry names, and pane titles, leaving the start readable even when space is tight
@@ -55,6 +58,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 ## Color
 
 - The native iOS shell uses system colors. Its widgets use the same system background and foreground with neutral controls. Keep visualization palettes and saved series colors independent of appearance.
+- Use Material 3 Expressive throughout the native Android app. Use the short navigation bar on phones and the collapsed wide navigation rail on tablets. Let interactive list items handle press and selection states. Keep the Studio palette and use the shared renderer for visualizations.
 - Colors Astryx has no token for are CSS variables: series colors, code colors, FRC game colors, and test mode
 - Presets are seeds for Astryx's palette generator, see `src/theme/theme-color.ts`
   - Change a seed or a palette stop rather than overriding single tokens

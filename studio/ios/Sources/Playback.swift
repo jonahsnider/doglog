@@ -309,12 +309,17 @@ struct PlaybackControls: View {
         }
         .accessibilityLabel("Playback speed")
         .accessibilityValue("\(playback.speed.formatted())×")
+        Menu {
+          TimelineOptions()
+        } label: {
+          Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+        }
+        .accessibilityLabel("Timeline options")
       }
       .buttonStyle(.plain)
     }
     .padding(.horizontal)
     .padding(.top, 4)
-    .background(.bar)
     .onDisappear { playback.command("pausePlayback()") }
   }
 }

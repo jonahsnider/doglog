@@ -1,7 +1,7 @@
 # AGENTS.md
 
 DogLog is a logging library for FRC teams using Java.
-DogLog Studio is a web and desktop app for reviewing and analyzing logs.
+DogLog Studio is a web, desktop, and mobile app for reviewing and analyzing logs.
 
 ## Commits
 
@@ -28,6 +28,9 @@ Use conventional commits with proper scopes.
 - Do not mention specific products when writing comments/specs, only exception is if it's explicitly necessary (ex. "support AdvantageScope JSON")
 - Follow `studio/DESIGN.md` for UI patterns (components, styling, color, motion), and update it when a pattern changes
   - Patterns shared by every Team 581 app live in the `team581-design` skill from `@team581/astryx-theme`, change those there instead
+- Apply and verify each Studio change across web, iOS, and Android. Keep workflows and terminology consistent. If a change only applies to specific platforms, explain why.
+- Use each platform's standard components and interaction patterns by default, especially for navigation, lists, search, settings, menus, and dialogs. Reserve custom controls for needs the platform doesn't cover, such as robot visualizations and log playback.
+- Use Material 3 Expressive for Android UI, including the theme, motion, and interactive components.
 - Run `pnpm check:dev` in `studio` to check your changes, it adds a React Doctor scan of changed files to `pnpm check`
   - If React Doctor fails from unstaged changes run a plain `pnpm check`
 - Dashboards, widget definitions, and agent commands that Cloud shares with Studio are in `packages/dashboards`

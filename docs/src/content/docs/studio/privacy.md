@@ -76,7 +76,7 @@ Sentry doesn't store your IP address, but stores an approximate location for eac
 
 ## Web analytics
 
-The web and Android apps count page views with Cloudflare Web Analytics.
+The web app counts page views with Cloudflare Web Analytics.
 For each page view, it records the page's path, the referring site, your browser, operating system, device type, and country, and how long the page took to load.
 A shared dashboard link's path includes the dashboard's ID.
 Web Analytics doesn't use cookies or record anything after the `?` in a page's address, such as the URL of a log you open.

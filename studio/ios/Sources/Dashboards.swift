@@ -64,11 +64,14 @@ struct DashboardRow: Decodable, Identifiable {
   }
 }
 
-struct Dashboards<Welcome: View, Actions: View>: View {
+struct Dashboards<Actions: View>: View {
   @Environment(Cloud.self) private var cloud
   let renderer: Renderer
-  @Binding var path: [String]
-  @ViewBuilder let welcome: () -> Welcome
+  @Environment(\.horizontalSizeClass) private var sizeClass
+  @Binding var selection: String?
+  @Binding var compactColumn: NavigationSplitViewColumn
+  @Binding var showingCommands: Bool
+  @State private var browsingEntries = false
   @ViewBuilder let sourceActions: () -> Actions
   @State private var search = ""
   @State private var searching = false
@@ -81,37 +84,97 @@ struct Dashboards<Welcome: View, Actions: View>: View {
 
   private var rows: [DashboardRow] { cloud.state?.dashboards ?? [] }
   private func open(_ id: String) {
+    browsingEntries = false
     searching = false
     search = ""
-    path = [id]
+    selection = id
+    compactColumn = .detail
   }
 
   @State private var wide = false
-  var body: some View {
+  @Environment(\.studioPage) private var page
+
+  @FocusedValue(\.noteFocus) private var noteFocus
+
+  private var detail: some View {
     Group {
-      if wide {
-        NavigationSplitView {
-          sidebar.navigationSplitViewColumnWidth(min: 270, ideal: 310, max: 380)
-        } detail: {
-          if let id = path.last {
-            viewer(id)
-          } else if renderer.sources.isEmpty {
-            welcome()
-          } else {
-            ContentUnavailableView("Select a dashboard or entry", systemImage: "rectangle.grid.2x2")
-          }
-        }.navigationSplitViewStyle(.balanced)
+      if let selection {
+        viewer(selection)
+      } else if cloud.state == nil && !cloud.failed {
+        ProgressView()
       } else {
-        NavigationStack(path: $path) {
-          sidebar.navigationDestination(for: String.self) { id in viewer(id) }
+        ContentUnavailableView {
+          Label("No dashboards", systemImage: "rectangle.grid.2x2")
+        } actions: {
+          if cloud.failed {
+            Button("Reload dashboards") { cloud.start() }
+          } else {
+            Button("New dashboard") { cloud.change("create", open: open) }
+          }
         }
       }
+    }
+    .toolbar {
+      if noteFocus == nil {
+        ToolbarItem(placement: .topBarTrailing) {
+          if renderer.sources.isEmpty {
+            Menu("Add a source", systemImage: "folder.badge.plus") { sourceActions() }
+          } else {
+            Button("Browse entries", systemImage: "magnifyingglass") { browsingEntries.toggle() }
+          }
+        }
+      }
+    }
+  }
+
+  var body: some View {
+    NavigationSplitView(preferredCompactColumn: $compactColumn) {
+      sidebar
+    } detail: {
+      NavigationStack { detail }
+    }
+    .navigationSplitViewStyle(.balanced)
+    .toolbar(sizeClass == .compact && compactColumn == .detail ? .hidden : .automatic, for: .tabBar)
+    .onChange(of: page.wrappedValue) { _, _ in browsingEntries = false }
+    .sheet(isPresented: $browsingEntries) {
+      NavigationStack {
+        EntryBrowser(renderer: renderer, open: open) { entry in
+          cloud.change("preview", value: entry.widget, entries: [entry.name]) { widget in
+            let pane = DashboardPane(
+              id: "preview", type: entry.widget, widget: widget, entries: [entry.name], right: false, down: false)
+            preview = DashboardRow(
+              id: "preview", scope: nil, title: entry.title, folder: false, depth: 0, panes: [pane])
+            open("preview")
+          }
+        }
+        .toolbar {
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Done") { browsingEntries = false }
+          }
+        }
+      }
+    }
+    .onChange(of: renderer.sources.isEmpty) { _, empty in
+      if empty {
+        browsingEntries = false
+        if selection == "preview" { selection = rows.first { !$0.folder }?.id }
+      }
+    }
+    .onChange(of: rows.filter { !$0.folder }.map(\.id), initial: true) { _, ids in
+      if selection != "preview", !ids.contains(selection ?? "") {
+        selection = ids.first
+      }
+    }
+    .onChange(of: selection) { _, next in
+      browsingEntries = false
+      if next != "preview" { preview = nil }
     }
     // Match mobileLayoutQuery in the renderer, using the whole window before allocating sidebar space.
     .onGeometryChange(for: Bool.self) { geometry in
       geometry.size.width >= 800 && geometry.size.height >= 480
     } action: {
       wide = $0
+
     }
   }
 
@@ -125,62 +188,51 @@ struct Dashboards<Welcome: View, Actions: View>: View {
   }
 
   private var sidebar: some View {
-    Group {
-      if !wide, renderer.sources.isEmpty, !renderer.busy,
-        let state = cloud.state, !state.signedIn || state.ready, state.dashboards.isEmpty
-      {
-        welcome()
-      } else {
-        browser
+    browser
+      .overlay {
+        if renderer.loading {
+          ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        }
       }
-    }
-    .overlay {
-      if renderer.loading {
-        ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-      }
-    }
-    .toolbar {
-      ToolbarItem(placement: .topBarTrailing) {
-        Menu("Add", systemImage: "plus") {
-          Button("New dashboard", systemImage: "rectangle.grid.2x2") { cloud.change("create", open: open) }
-          Button("New folder…", systemImage: "folder.badge.plus") {
-            folderScope = nil
-            folderName = ""
-            newFolder = true
-          }
-          if let team = cloud.state?.shareScope {
-            Button("New shared folder…", systemImage: "person.2") {
-              folderScope = team
+      .toolbar {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+          if wide { Button("Command palette", systemImage: "command") { showingCommands = true } }
+          Menu("Add", systemImage: "plus") {
+            Button("New dashboard", systemImage: "rectangle.grid.2x2") { cloud.change("create", open: open) }
+            Button("New folder…", systemImage: "folder.badge.plus") {
+              folderScope = nil
               folderName = ""
               newFolder = true
             }
-          }
-          if cloud.state?.reopen == true {
-            Button("Reopen closed dashboard", systemImage: "arrow.uturn.backward") {
-              cloud.change("reopen", open: open)
+            if let team = cloud.state?.shareScope {
+              Button("New shared folder…", systemImage: "person.2") {
+                folderScope = team
+                folderName = ""
+                newFolder = true
+              }
             }
-          }
-        }.disabled(cloud.state == nil)
+            if cloud.state?.reopen == true {
+              Button("Reopen closed dashboard", systemImage: "arrow.uturn.backward") {
+                cloud.change("reopen", open: open)
+              }
+            }
+          }.disabled(cloud.state == nil)
+        }
       }
-    }
-    .alert(folderScope == nil ? "New folder" : "New shared folder", isPresented: $newFolder) {
-      TextField("Folder name", text: $folderName)
-      Button("Create") { cloud.change("folder", value: folderName, extra: folderScope.map { ["scope": $0] } ?? [:]) }
-        .disabled(folderName.isEmpty)
-      Button("Cancel", role: .cancel) {}
-    }
-    .onAppear { renderer.updateOptions(preferences.options) }
-    .onChange(of: renderer.sources.count) { before, after in
-      if after > before {
-        searching = false
-        search = ""
+      .alert(folderScope == nil ? "New folder" : "New shared folder", isPresented: $newFolder) {
+        TextField("Folder name", text: $folderName)
+        Button("Create") { cloud.change("folder", value: folderName, extra: folderScope.map { ["scope": $0] } ?? [:]) }
+          .disabled(folderName.isEmpty)
+        Button("Cancel", role: .cancel) {}
       }
-    }
-    .onChange(of: rows.map(\.id)) { _, ids in
-      if let id = path.last, id != "preview", !ids.contains(id) { path = [] }
-    }
-    .onChange(of: path) { _, next in if next.isEmpty { preview = nil } }
-    .safeAreaInset(edge: .bottom) { if cloud.failed { Button("Reload dashboards") { cloud.start() } } }
+      .onAppear { renderer.updateOptions(preferences.options(cloud)) }
+      .onChange(of: renderer.sources.count) { before, after in
+        if after > before {
+          searching = false
+          search = ""
+        }
+      }
+      .safeAreaInset(edge: .bottom) { if cloud.failed { Button("Reload dashboards") { cloud.start() } } }
   }
 
   private func shown(_ rows: [DashboardRow]) -> [DashboardRow] {
@@ -195,74 +247,32 @@ struct Dashboards<Welcome: View, Actions: View>: View {
 
   private var browser: some View {
     let visible = shown(rows)
-    return List {
+    let selected = Binding(get: { selection }, set: { if let id = $0 { open(id) } })
+    return List(selection: selected) {
       if search.isEmpty {
+        SourceList(renderer: renderer, sourceActions: sourceActions)
         if !renderer.sources.isEmpty {
-          SourceList(renderer: renderer)
-          if renderer.tree?.entries.isEmpty == true {
-            if let live = renderer.live, !live.hidden, live.status != "disconnected" {
-              ContentUnavailableView {
-                Label("Waiting for data", systemImage: "antenna.radiowaves.left.and.right")
-              } description: {
-                if live.remote {
-                  Text("A teammate needs to connect directly to this robot and share live data.")
-                } else {
-                  Text("Check the server address and local network access in Settings.")
-                }
-              } actions: {
-                Button("Disconnect") { renderer.sourceAction(.disconnect, live) }
-              }
-            } else {
-              Text(renderer.sources.allSatisfy(\.hidden) ? "All sources hidden" : "No entries yet.").foregroundStyle(
-                .secondary)
+          Section {
+            Button("Browse entries", systemImage: "magnifyingglass") { browsingEntries = true }
+            if let preview {
+              Button {
+                open(preview.id)
+              } label: {
+                Label("Preview \(preview.title)", systemImage: "eye")
+              }.tag(preview.id)
             }
           }
-        } else {
-          Section("Sources") { sourceActions() }
         }
       }
       section(visible.filter(\.shared), title: "Shared")
       section(visible.filter { !$0.shared }, title: "Dashboards")
-      if let tree = renderer.tree {
-        EntryRows(
-          tree: tree, sections: tree.matching(search), defaults: tree.defaults, search: search, openDashboard: open
-        ) { entry, title in
-          Button {
-            cloud.change("preview", value: entry.widget, entries: [entry.name]) { widget in
-              let pane = DashboardPane(
-                id: "preview", type: entry.widget, widget: widget, entries: [entry.name], right: false, down: false)
-              preview = DashboardRow(
-                id: "preview", scope: nil, title: entry.title, folder: false, depth: 0, panes: [pane])
-              open("preview")
-            }
-          } label: {
-            HStack {
-              Label {
-                title.foregroundStyle(.primary)
-              } icon: {
-                entry.symbol.foregroundStyle(.tint)
-              }
-              Spacer(minLength: 4)
-              EntryValue(name: entry.name)
-            }.contentShape(Rectangle())
-          }.buttonStyle(.plain)
-        }
-      }
     }
-    .listStyle(.plain).listSectionSpacing(0).environment(\.defaultMinListHeaderHeight, 28).font(.subheadline)
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      if !renderer.sources.isEmpty && (!wide || path.isEmpty) { EntryCursor(renderer: renderer) }
-    }
-    .searchable(
-      text: $search, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always),
-      prompt: wide ? "Search" : "Search dashboards and entries"
-    )
+    .listStyle(.sidebar)
+    .searchable(text: $search, isPresented: $searching, prompt: "Search dashboards")
     .overlay {
-      if !search.isEmpty && visible.isEmpty && renderer.tree?.matching(search).isEmpty != false {
-        ContentUnavailableView.search(text: search)
-      }
+      if !search.isEmpty && visible.isEmpty { ContentUnavailableView.search(text: search) }
     }
-    .navigationTitle("DogLog Studio").navigationBarTitleDisplayMode(.inline)
+    .navigationTitle("Dashboards")
     .allowsHitTesting(!renderer.busy)
   }
 
@@ -280,10 +290,70 @@ struct Dashboards<Welcome: View, Actions: View>: View {
               }
             }
           ).padding(.leading, search.isEmpty ? CGFloat(min(7, row.depth) * 16) : 0)
-            .listRowBackground(wide && path.last == row.id ? Color.accentColor.opacity(0.12) : Color.clear)
+            .tag(row.id)
+            .selectionDisabled(row.folder)
         }
       }
     }
+  }
+}
+
+private struct EntryBrowser: View {
+  let renderer: Renderer
+  let open: (String) -> Void
+  let inspect: (Entry) -> Void
+  @State private var search = ""
+
+  var body: some View {
+    List {
+      if let tree = renderer.tree {
+        EntryRows(
+          tree: tree, sections: tree.matching(search), defaults: tree.defaults, search: search, openDashboard: open
+        ) { entry, title in
+          Button {
+            inspect(entry)
+          } label: {
+            HStack {
+              Label {
+                title.foregroundStyle(.primary)
+              } icon: {
+                entry.symbol.foregroundStyle(.tint)
+              }
+              Spacer(minLength: 4)
+              EntryValue(name: entry.name)
+            }.contentShape(Rectangle())
+          }.buttonStyle(.plain)
+        }
+      }
+    }
+    .listStyle(.plain)
+    .font(.subheadline)
+    .searchable(text: $search, prompt: "Search entries")
+    .overlay {
+      if renderer.loading {
+        ProgressView()
+      } else if !search.isEmpty && renderer.tree?.matching(search).isEmpty != false {
+        ContentUnavailableView.search(text: search)
+      } else if renderer.tree?.entries.isEmpty != false {
+        if let live = renderer.live, !live.hidden, live.status != "disconnected" {
+          ContentUnavailableView {
+            Label("Waiting for data", systemImage: "antenna.radiowaves.left.and.right")
+          } description: {
+            Text(
+              live.remote
+                ? "A teammate needs to connect directly to this robot and share live data."
+                : "Check the server address and local network access in Settings.")
+          } actions: {
+            Button("Disconnect") { renderer.sourceAction(.disconnect, live) }
+          }
+        } else {
+          ContentUnavailableView(
+            renderer.sources.allSatisfy(\.hidden) ? "All sources hidden" : "No entries yet", systemImage: "list.bullet")
+        }
+      }
+    }
+    .safeAreaInset(edge: .bottom, spacing: 0) { EntryCursor(renderer: renderer) }
+    .navigationTitle("Entries").navigationBarTitleDisplayMode(.inline)
   }
 }
 
@@ -303,7 +373,7 @@ struct DashboardMenu: View {
   @State private var confirm = false
   @State private var sharing = false
   @State private var team = ""
-  @State private var showCloud = false
+  @Environment(\.studioPage) private var page
   private var rows: [DashboardRow] { (cloud.state?.dashboards ?? []).filter { $0.scope == row.scope } }
 
   @Environment(Renderer.self) private var renderer
@@ -348,7 +418,7 @@ struct DashboardMenu: View {
         sharing = true
       }
     } else {
-      Button("Share with team", systemImage: "person.2") { showCloud = true }
+      Button("Share with team", systemImage: "person.2") { page.wrappedValue = .cloud }
     }
     if row.folder {
       Menu("Color", systemImage: "paintpalette") {
@@ -410,7 +480,7 @@ struct DashboardMenu: View {
                 Image(systemName: collapsed ? "folder" : "folder.fill").foregroundStyle(
                   folderColor(row.color))
               } else {
-                Image(systemName: row.locked == true ? "lock" : "rectangle.grid.2x2").foregroundStyle(.tint)
+                Image(systemName: row.locked == true ? "lock" : "rectangle.grid.2x2")
               }
             }
             Spacer()
@@ -422,12 +492,7 @@ struct DashboardMenu: View {
         actions
       } label: {
         Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
-      }.accessibilityLabel("Actions for \(row.title)")
-    }
-    .sheet(isPresented: $showCloud) {
-      NavigationStack {
-        CloudPage().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showCloud = false } } }
-      }
+      }.buttonStyle(.plain).accessibilityLabel("Actions for \(row.title)")
     }
     .alert("Rename", isPresented: $rename) {
       TextField(row.folder ? "Folder name" : "Dashboard name", text: $name)

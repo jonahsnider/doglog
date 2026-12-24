@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CloudLogs: View {
   @Environment(Cloud.self) private var cloud
+  @State private var files = false
   @State private var search = ""
   @State private var expanded: [String: Bool] = [:]
   @State private var failed = false
@@ -14,50 +15,82 @@ struct CloudLogs: View {
     let days = (cloud.state?.days ?? []).compactMap { $0.matching(query) }
     let latest = days.first { $0.date != "No date" }?.id ?? days.first?.id
     List {
-      ForEach(days) { day in
-        let shown = !query.isEmpty || (expanded[day.id] ?? (day.id == latest))
-        Section {
-          if shown {
-            ForEach(day.runs) { run in
-              if run.logs.count == 1, let log = run.logs.first {
-                download(log) { summary(run) }
-              } else {
-                DisclosureGroup {
-                  ForEach(run.logs) { log in
-                    download(log) {
-                      VStack(alignment: .leading) {
-                        Text(log.name).font(.subheadline)
-                        Text(size(log)).font(.caption).foregroundStyle(.secondary)
+      Picker("View", selection: $files) {
+        Text("Runs").tag(false)
+        Text("Files").tag(true)
+      }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+      if files {
+        let logs = (cloud.state?.days ?? []).flatMap(\.runs).flatMap(\.logs)
+        let folders = Dictionary(
+          grouping: logs.filter { query.isEmpty || ($0.path ?? $0.name).localizedCaseInsensitiveContains(query) }
+        ) { log in
+          (log.path ?? log.name).split(separator: "/").dropLast().joined(separator: "/")
+        }
+        if folders.isEmpty && !loadingOlder {
+          ContentUnavailableView(query.isEmpty ? "No files yet" : "No matching files", systemImage: "folder")
+        }
+        ForEach(folders.keys.sorted(), id: \.self) { folder in
+          let logs = (folders[folder] ?? []).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+          if folder.isEmpty {
+            fileRows(logs)
+          } else {
+            DisclosureGroup(
+              isExpanded: Binding(
+                get: { !query.isEmpty || expanded["folder:" + folder] == true },
+                set: { expanded["folder:" + folder] = $0 })
+            ) {
+              fileRows(logs)
+            } label: {
+              Label(folder, systemImage: "folder")
+            }
+          }
+        }
+      } else {
+        ForEach(days) { day in
+          let shown = !query.isEmpty || (expanded[day.id] ?? (day.id == latest))
+          Section {
+            if shown {
+              ForEach(day.runs) { run in
+                if run.logs.count == 1, let log = run.logs.first {
+                  download(log) { summary(run) }
+                } else {
+                  DisclosureGroup {
+                    Button("Open all logs") {
+                      Task {
+                        do {
+                          for log in run.logs { open(try await cloud.download(log)) }
+                        } catch { failed = true }
                       }
-                    }
+                    }.disabled(cloud.downloading != nil)
+                    fileRows(run.logs)
+                  } label: {
+                    summary(run)
                   }
-                } label: {
-                  summary(run)
                 }
               }
             }
-          }
-        } header: {
-          if query.isEmpty {
-            Button {
-              withAnimation { expanded[day.id] = !shown }
-            } label: {
-              header(day, expanded: shown)
+          } header: {
+            if query.isEmpty {
+              Button {
+                withAnimation { expanded[day.id] = !shown }
+              } label: {
+                header(day, expanded: shown)
+              }
+              .buttonStyle(.plain)
+              .accessibilityValue(shown ? "Expanded" : "Collapsed")
+            } else {
+              header(day, expanded: nil)
             }
-            .buttonStyle(.plain)
-            .accessibilityValue(shown ? "Expanded" : "Collapsed")
-          } else {
-            header(day, expanded: nil)
           }
         }
-      }
-      if days.isEmpty && !loadingOlder {
-        if !query.isEmpty {
-          ContentUnavailableView("No runs match the search", systemImage: "magnifyingglass")
-        } else {
-          ContentUnavailableView(
-            "No runs yet", systemImage: "icloud",
-            description: Text("Check your connection and team storage in Settings → DogLog Cloud."))
+        if days.isEmpty && !loadingOlder {
+          if !query.isEmpty {
+            ContentUnavailableView("No runs match the search", systemImage: "magnifyingglass")
+          } else {
+            ContentUnavailableView(
+              "No runs yet", systemImage: "icloud",
+              description: Text("Check your connection and team storage in Cloud."))
+          }
         }
       }
       if loadingOlder {
@@ -71,7 +104,7 @@ struct CloudLogs: View {
     .navigationTitle("Team logs")
     .searchable(
       text: $search, placement: .navigationBarDrawer(displayMode: .always),
-      prompt: "Search by match, event, date, or file"
+      prompt: files ? "Search folders and files" : "Search by match, event, date, or file"
     )
     .task(id: query) {
       olderFailed = false
@@ -106,6 +139,17 @@ struct CloudLogs: View {
     loadingOlder = true
     defer { loadingOlder = false }
     do { try await cloud.loadOlder(search: query) } catch { if !Task.isCancelled { olderFailed = true } }
+  }
+
+  private func fileRows(_ logs: [Cloud.Log]) -> some View {
+    ForEach(logs) { log in
+      download(log) {
+        VStack(alignment: .leading) {
+          Text(log.name).font(.subheadline)
+          Text(size(log)).font(.caption).foregroundStyle(.secondary)
+        }
+      }
+    }
   }
 
   private func size(_ log: Cloud.Log) -> String {
