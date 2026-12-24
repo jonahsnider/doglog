@@ -1,7 +1,7 @@
 plugins {
 	id "java"
 	id "application"
-	id "org.wpilib.GradleRIO" version "2027.0.0-alpha-8"
+	id "org.wpilib.GradleRIO" version "2027.1-1.0-beta"
 	id "com.diffplug.spotless" version "8.12.0"
 }
 
@@ -12,11 +12,9 @@ java {
 
 def ROBOT_MAIN_CLASS = "frc.robot.Main"
 
-// Define my targets (SystemCore) and artifacts (deployable files)
-// This is added by GradleRIO's backing project DeployUtils.
 deploy {
 	targets {
-		systemcore(getTargetTypeClass('SystemCore')) {
+		systemcore(getTargetTypeClass('Systemcore')) {
 			// Team number is loaded either from the .wpilib/wpilib_preferences.json
 			// or from command line. If not found an exception will be thrown.
 			// You can use getTeamOrDefault(team) instead of getTeamNumber if you
@@ -55,7 +53,6 @@ wpi.java.runSimWithDebugJni = false
 def includeDesktopSupport = false
 
 // Defining my dependencies. In this case, WPILib (+ friends), and vendor libraries.
-// Also defines JUnit 5.
 dependencies {
 	annotationProcessor wpi.java.deps.wpilibAnnotations()
 	implementation wpi.java.deps.wpilib()

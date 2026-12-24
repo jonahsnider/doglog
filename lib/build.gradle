@@ -57,7 +57,7 @@ tasks.withType(JavaCompile).configureEach {
 	}
 }
 
-ext.wpilibVersion = "2027.0.0-alpha-8"
+ext.wpilibVersion = "2027.1-1.0-beta"
 
 repositories {
 	// Use Maven Central for resolving dependencies.

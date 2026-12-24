@@ -46,10 +46,13 @@ public class Robot extends TimedRobot {
   }
 
   @Override
-  public void autonomousExit() {}
+  public void autonomousEnd() {}
 
   @Override
-  public void autonomousInit() {
+  public void autonomousPeriodic() {}
+
+  @Override
+  public void autonomousStart() {
     m_autonomousCommand = m_robotContainer.getAutonomousCommand();
 
     if (m_autonomousCommand != null) {
@@ -60,18 +63,15 @@ public class Robot extends TimedRobot {
   }
 
   @Override
-  public void autonomousPeriodic() {}
-
-  @Override
-  public void disabledExit() {}
-
-  @Override
-  public void disabledInit() {
-    DogLog.decreaseFault("ExampleFault");
-  }
+  public void disabledEnd() {}
 
   @Override
   public void disabledPeriodic() {}
+
+  @Override
+  public void disabledStart() {
+    DogLog.decreaseFault("ExampleFault");
+  }
 
   @Override
   public void robotPeriodic() {
@@ -116,10 +116,13 @@ public class Robot extends TimedRobot {
   }
 
   @Override
-  public void teleopExit() {}
+  public void teleopEnd() {}
 
   @Override
-  public void teleopInit() {
+  public void teleopPeriodic() {}
+
+  @Override
+  public void teleopStart() {
     if (m_autonomousCommand != null) {
       m_autonomousCommand.cancel();
     }
@@ -127,16 +130,13 @@ public class Robot extends TimedRobot {
   }
 
   @Override
-  public void teleopPeriodic() {}
-
-  @Override
-  public void utilityExit() {}
-
-  @Override
-  public void utilityInit() {
-    CommandScheduler.getInstance().cancelAll();
-  }
+  public void utilityEnd() {}
 
   @Override
   public void utilityPeriodic() {}
+
+  @Override
+  public void utilityStart() {
+    CommandScheduler.getInstance().cancelAll();
+  }
 }

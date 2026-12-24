@@ -2,16 +2,18 @@
   "javaDependencies": [{
     "groupId": "com.ctre.phoenix6",
     "artifactId": "wpiapi-java",
-    "version": "26.70.0-alpha-2"
+    "version": "27.0.0-beta-1"
   }],
-  "fileName": "Phoenix6-26.70.0-alpha-2.json",
-  "jsonUrl": "https://maven.ctr-electronics.com/release/com/ctre/phoenix6/latest/Phoenix6-frc2027-latest.json",
+  "fileName": "Phoenix6-frc2027.1-1-beta-1.json",
+  "jsonUrl": "https://maven.ctr-electronics.com/release/com/ctre/phoenix6/latest/Phoenix6-frc2027.1-1-latest.json",
   "name": "CTRE-Phoenix (v6)",
+  "wpilibVersion": "2027.1-1",
   "jniDependencies": [
     {
       "simMode": "hwsim",
       "validPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "linuxsystemcore"
@@ -20,12 +22,13 @@
       "artifactId": "api-cpp",
       "skipInvalidPlatforms": true,
       "isJar": false,
-      "version": "26.70.0-alpha-2"
+      "version": "27.0.0-beta-1"
     },
     {
       "simMode": "hwsim",
       "validPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "linuxsystemcore"
@@ -34,12 +37,13 @@
       "artifactId": "tools",
       "skipInvalidPlatforms": true,
       "isJar": false,
-      "version": "26.70.0-alpha-2"
+      "version": "27.0.0-beta-1"
     },
     {
       "simMode": "swsim",
       "validPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -48,12 +52,13 @@
       "artifactId": "api-cpp-sim",
       "skipInvalidPlatforms": true,
       "isJar": false,
-      "version": "26.70.0-alpha-2"
+      "version": "27.0.0-beta-1"
     },
     {
       "simMode": "swsim",
       "validPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -62,12 +67,13 @@
       "artifactId": "tools-sim",
       "skipInvalidPlatforms": true,
       "isJar": false,
-      "version": "26.70.0-alpha-2"
+      "version": "27.0.0-beta-1"
     },
     {
       "simMode": "swsim",
       "validPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -76,12 +82,13 @@
       "artifactId": "simTalonSRX",
       "skipInvalidPlatforms": true,
       "isJar": false,
-      "version": "26.70.0-alpha-2"
+      "version": "27.0.0-beta-1"
     },
     {
       "simMode": "swsim",
       "validPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -90,12 +97,13 @@
       "artifactId": "simVictorSPX",
       "skipInvalidPlatforms": true,
       "isJar": false,
-      "version": "26.70.0-alpha-2"
+      "version": "27.0.0-beta-1"
     },
     {
       "simMode": "swsim",
       "validPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -104,40 +112,13 @@
       "artifactId": "simPigeonIMU",
       "skipInvalidPlatforms": true,
       "isJar": false,
-      "version": "26.70.0-alpha-2"
+      "version": "27.0.0-beta-1"
     },
     {
       "simMode": "swsim",
       "validPlatforms": [
         "windowsx86-64",
-        "linuxx86-64",
-        "linuxarm64",
-        "osxuniversal"
-      ],
-      "groupId": "com.ctre.phoenix6.sim",
-      "artifactId": "simProTalonFX",
-      "skipInvalidPlatforms": true,
-      "isJar": false,
-      "version": "26.70.0-alpha-2"
-    },
-    {
-      "simMode": "swsim",
-      "validPlatforms": [
-        "windowsx86-64",
-        "linuxx86-64",
-        "linuxarm64",
-        "osxuniversal"
-      ],
-      "groupId": "com.ctre.phoenix6.sim",
-      "artifactId": "simProTalonFXS",
-      "skipInvalidPlatforms": true,
-      "isJar": false,
-      "version": "26.70.0-alpha-2"
-    },
-    {
-      "simMode": "swsim",
-      "validPlatforms": [
-        "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -146,40 +127,13 @@
       "artifactId": "simProCANcoder",
       "skipInvalidPlatforms": true,
       "isJar": false,
-      "version": "26.70.0-alpha-2"
+      "version": "27.0.0-beta-1"
     },
     {
       "simMode": "swsim",
       "validPlatforms": [
         "windowsx86-64",
-        "linuxx86-64",
-        "linuxarm64",
-        "osxuniversal"
-      ],
-      "groupId": "com.ctre.phoenix6.sim",
-      "artifactId": "simProPigeon2",
-      "skipInvalidPlatforms": true,
-      "isJar": false,
-      "version": "26.70.0-alpha-2"
-    },
-    {
-      "simMode": "swsim",
-      "validPlatforms": [
-        "windowsx86-64",
-        "linuxx86-64",
-        "linuxarm64",
-        "osxuniversal"
-      ],
-      "groupId": "com.ctre.phoenix6.sim",
-      "artifactId": "simProCANrange",
-      "skipInvalidPlatforms": true,
-      "isJar": false,
-      "version": "26.70.0-alpha-2"
-    },
-    {
-      "simMode": "swsim",
-      "validPlatforms": [
-        "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -188,12 +142,13 @@
       "artifactId": "simProCANdi",
       "skipInvalidPlatforms": true,
       "isJar": false,
-      "version": "26.70.0-alpha-2"
+      "version": "27.0.0-beta-1"
     },
     {
       "simMode": "swsim",
       "validPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -202,12 +157,87 @@
       "artifactId": "simProCANdle",
       "skipInvalidPlatforms": true,
       "isJar": false,
-      "version": "26.70.0-alpha-2"
+      "version": "27.0.0-beta-1"
+    },
+    {
+      "simMode": "swsim",
+      "validPlatforms": [
+        "windowsx86-64",
+        "windowsarm64",
+        "linuxx86-64",
+        "linuxarm64",
+        "osxuniversal"
+      ],
+      "groupId": "com.ctre.phoenix6.sim",
+      "artifactId": "simProCANrange",
+      "skipInvalidPlatforms": true,
+      "isJar": false,
+      "version": "27.0.0-beta-1"
+    },
+    {
+      "simMode": "swsim",
+      "validPlatforms": [
+        "windowsx86-64",
+        "windowsarm64",
+        "linuxx86-64",
+        "linuxarm64",
+        "osxuniversal"
+      ],
+      "groupId": "com.ctre.phoenix6.sim",
+      "artifactId": "simProPigeon2",
+      "skipInvalidPlatforms": true,
+      "isJar": false,
+      "version": "27.0.0-beta-1"
+    },
+    {
+      "simMode": "swsim",
+      "validPlatforms": [
+        "windowsx86-64",
+        "windowsarm64",
+        "linuxx86-64",
+        "linuxarm64",
+        "osxuniversal"
+      ],
+      "groupId": "com.ctre.phoenix6.sim",
+      "artifactId": "simProPigeon3",
+      "skipInvalidPlatforms": true,
+      "isJar": false,
+      "version": "27.0.0-beta-1"
+    },
+    {
+      "simMode": "swsim",
+      "validPlatforms": [
+        "windowsx86-64",
+        "windowsarm64",
+        "linuxx86-64",
+        "linuxarm64",
+        "osxuniversal"
+      ],
+      "groupId": "com.ctre.phoenix6.sim",
+      "artifactId": "simProTalonFX",
+      "skipInvalidPlatforms": true,
+      "isJar": false,
+      "version": "27.0.0-beta-1"
+    },
+    {
+      "simMode": "swsim",
+      "validPlatforms": [
+        "windowsx86-64",
+        "windowsarm64",
+        "linuxx86-64",
+        "linuxarm64",
+        "osxuniversal"
+      ],
+      "groupId": "com.ctre.phoenix6.sim",
+      "artifactId": "simProTalonFXS",
+      "skipInvalidPlatforms": true,
+      "isJar": false,
+      "version": "27.0.0-beta-1"
     }
   ],
   "conflictsWith": [{
     "errorMessage": "Users cannot have both the replay and regular Phoenix 6 vendordeps in their robot program.",
-    "offlineFileName": "Phoenix6-replay-frc2027-latest.json",
+    "offlineFileName": "Phoenix6-replay-frc2027.1-1-beta-1.json",
     "uuid": "e7900d8d-826f-4dca-a1ff-182f658e98af"
   }],
   "mavenUrls": ["https://maven.ctr-electronics.com/release/"],
@@ -218,10 +248,11 @@
       "libName": "CTRE_Phoenix6_WPI",
       "artifactId": "wpiapi-cpp",
       "skipInvalidPlatforms": true,
-      "version": "26.70.0-alpha-2",
+      "version": "27.0.0-beta-1",
       "headerClassifier": "headers",
       "binaryPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "linuxsystemcore"
@@ -234,10 +265,11 @@
       "libName": "CTRE_PhoenixTools",
       "artifactId": "tools",
       "skipInvalidPlatforms": true,
-      "version": "26.70.0-alpha-2",
+      "version": "27.0.0-beta-1",
       "headerClassifier": "headers",
       "binaryPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "linuxsystemcore"
@@ -250,10 +282,11 @@
       "libName": "CTRE_Phoenix6_WPISim",
       "artifactId": "wpiapi-cpp-sim",
       "skipInvalidPlatforms": true,
-      "version": "26.70.0-alpha-2",
+      "version": "27.0.0-beta-1",
       "headerClassifier": "headers",
       "binaryPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -266,10 +299,11 @@
       "libName": "CTRE_PhoenixTools_Sim",
       "artifactId": "tools-sim",
       "skipInvalidPlatforms": true,
-      "version": "26.70.0-alpha-2",
+      "version": "27.0.0-beta-1",
       "headerClassifier": "headers",
       "binaryPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -282,10 +316,11 @@
       "libName": "CTRE_SimTalonSRX",
       "artifactId": "simTalonSRX",
       "skipInvalidPlatforms": true,
-      "version": "26.70.0-alpha-2",
+      "version": "27.0.0-beta-1",
       "headerClassifier": "headers",
       "binaryPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -298,10 +333,11 @@
       "libName": "CTRE_SimVictorSPX",
       "artifactId": "simVictorSPX",
       "skipInvalidPlatforms": true,
-      "version": "26.70.0-alpha-2",
+      "version": "27.0.0-beta-1",
       "headerClassifier": "headers",
       "binaryPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -314,42 +350,11 @@
       "libName": "CTRE_SimPigeonIMU",
       "artifactId": "simPigeonIMU",
       "skipInvalidPlatforms": true,
-      "version": "26.70.0-alpha-2",
+      "version": "27.0.0-beta-1",
       "headerClassifier": "headers",
       "binaryPlatforms": [
         "windowsx86-64",
-        "linuxx86-64",
-        "linuxarm64",
-        "osxuniversal"
-      ],
-      "sharedLibrary": true
-    },
-    {
-      "simMode": "swsim",
-      "groupId": "com.ctre.phoenix6.sim",
-      "libName": "CTRE_SimProTalonFX",
-      "artifactId": "simProTalonFX",
-      "skipInvalidPlatforms": true,
-      "version": "26.70.0-alpha-2",
-      "headerClassifier": "headers",
-      "binaryPlatforms": [
-        "windowsx86-64",
-        "linuxx86-64",
-        "linuxarm64",
-        "osxuniversal"
-      ],
-      "sharedLibrary": true
-    },
-    {
-      "simMode": "swsim",
-      "groupId": "com.ctre.phoenix6.sim",
-      "libName": "CTRE_SimProTalonFXS",
-      "artifactId": "simProTalonFXS",
-      "skipInvalidPlatforms": true,
-      "version": "26.70.0-alpha-2",
-      "headerClassifier": "headers",
-      "binaryPlatforms": [
-        "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -362,42 +367,11 @@
       "libName": "CTRE_SimProCANcoder",
       "artifactId": "simProCANcoder",
       "skipInvalidPlatforms": true,
-      "version": "26.70.0-alpha-2",
+      "version": "27.0.0-beta-1",
       "headerClassifier": "headers",
       "binaryPlatforms": [
         "windowsx86-64",
-        "linuxx86-64",
-        "linuxarm64",
-        "osxuniversal"
-      ],
-      "sharedLibrary": true
-    },
-    {
-      "simMode": "swsim",
-      "groupId": "com.ctre.phoenix6.sim",
-      "libName": "CTRE_SimProPigeon2",
-      "artifactId": "simProPigeon2",
-      "skipInvalidPlatforms": true,
-      "version": "26.70.0-alpha-2",
-      "headerClassifier": "headers",
-      "binaryPlatforms": [
-        "windowsx86-64",
-        "linuxx86-64",
-        "linuxarm64",
-        "osxuniversal"
-      ],
-      "sharedLibrary": true
-    },
-    {
-      "simMode": "swsim",
-      "groupId": "com.ctre.phoenix6.sim",
-      "libName": "CTRE_SimProCANrange",
-      "artifactId": "simProCANrange",
-      "skipInvalidPlatforms": true,
-      "version": "26.70.0-alpha-2",
-      "headerClassifier": "headers",
-      "binaryPlatforms": [
-        "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -410,10 +384,11 @@
       "libName": "CTRE_SimProCANdi",
       "artifactId": "simProCANdi",
       "skipInvalidPlatforms": true,
-      "version": "26.70.0-alpha-2",
+      "version": "27.0.0-beta-1",
       "headerClassifier": "headers",
       "binaryPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -426,10 +401,96 @@
       "libName": "CTRE_SimProCANdle",
       "artifactId": "simProCANdle",
       "skipInvalidPlatforms": true,
-      "version": "26.70.0-alpha-2",
+      "version": "27.0.0-beta-1",
       "headerClassifier": "headers",
       "binaryPlatforms": [
         "windowsx86-64",
+        "windowsarm64",
+        "linuxx86-64",
+        "linuxarm64",
+        "osxuniversal"
+      ],
+      "sharedLibrary": true
+    },
+    {
+      "simMode": "swsim",
+      "groupId": "com.ctre.phoenix6.sim",
+      "libName": "CTRE_SimProCANrange",
+      "artifactId": "simProCANrange",
+      "skipInvalidPlatforms": true,
+      "version": "27.0.0-beta-1",
+      "headerClassifier": "headers",
+      "binaryPlatforms": [
+        "windowsx86-64",
+        "windowsarm64",
+        "linuxx86-64",
+        "linuxarm64",
+        "osxuniversal"
+      ],
+      "sharedLibrary": true
+    },
+    {
+      "simMode": "swsim",
+      "groupId": "com.ctre.phoenix6.sim",
+      "libName": "CTRE_SimProPigeon2",
+      "artifactId": "simProPigeon2",
+      "skipInvalidPlatforms": true,
+      "version": "27.0.0-beta-1",
+      "headerClassifier": "headers",
+      "binaryPlatforms": [
+        "windowsx86-64",
+        "windowsarm64",
+        "linuxx86-64",
+        "linuxarm64",
+        "osxuniversal"
+      ],
+      "sharedLibrary": true
+    },
+    {
+      "simMode": "swsim",
+      "groupId": "com.ctre.phoenix6.sim",
+      "libName": "CTRE_SimProPigeon3",
+      "artifactId": "simProPigeon3",
+      "skipInvalidPlatforms": true,
+      "version": "27.0.0-beta-1",
+      "headerClassifier": "headers",
+      "binaryPlatforms": [
+        "windowsx86-64",
+        "windowsarm64",
+        "linuxx86-64",
+        "linuxarm64",
+        "osxuniversal"
+      ],
+      "sharedLibrary": true
+    },
+    {
+      "simMode": "swsim",
+      "groupId": "com.ctre.phoenix6.sim",
+      "libName": "CTRE_SimProTalonFX",
+      "artifactId": "simProTalonFX",
+      "skipInvalidPlatforms": true,
+      "version": "27.0.0-beta-1",
+      "headerClassifier": "headers",
+      "binaryPlatforms": [
+        "windowsx86-64",
+        "windowsarm64",
+        "linuxx86-64",
+        "linuxarm64",
+        "osxuniversal"
+      ],
+      "sharedLibrary": true
+    },
+    {
+      "simMode": "swsim",
+      "groupId": "com.ctre.phoenix6.sim",
+      "libName": "CTRE_SimProTalonFXS",
+      "artifactId": "simProTalonFXS",
+      "skipInvalidPlatforms": true,
+      "version": "27.0.0-beta-1",
+      "headerClassifier": "headers",
+      "binaryPlatforms": [
+        "windowsx86-64",
+        "windowsarm64",
         "linuxx86-64",
         "linuxarm64",
         "osxuniversal"
@@ -437,7 +498,6 @@
       "sharedLibrary": true
     }
   ],
-  "version": "26.70.0-alpha-2",
-  "uuid": "e995de00-2c64-4df5-8831-c1441420ff19",
-  "wpilibYear": "2027_alpha7"
+  "version": "27.0.0-beta-1",
+  "uuid": "e995de00-2c64-4df5-8831-c1441420ff19"
 }

@@ -7,11 +7,12 @@
   "fileName": "CommandsV2.json",
   "jsonUrl": "",
   "name": "Commands V2",
+  "wpilibVersion": "2027.1-1",
   "jniDependencies": [],
   "conflictsWith": [{
     "errorMessage": "Users can not have both Commands v2 and Commands v3 vendordeps in their robot program.",
     "offlineFileName": "CommandsV3.json",
-    "uuid": "4decdc05-a056-46cf-9561-39449bbb01306"
+    "uuid": "4decdc05-a056-46cf-9561-39449bbb0130"
   }],
   "mavenUrls": [],
   "cppDependencies": [{
@@ -33,6 +34,5 @@
     "sharedLibrary": true
   }],
   "version": "1.0.0",
-  "uuid": "111e20f7-815e-48f8-9dd6-e675ce75b266",
-  "wpilibYear": "2027_alpha7"
+  "uuid": "111e20f7-815e-48f8-9dd6-e675ce75b266"
 }
