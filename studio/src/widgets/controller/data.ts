@@ -274,3 +274,17 @@ export function readController(
 		},
 	};
 }
+
+/** Follow Studio's inputs immediately, even if the simulator publishes delayed or stale samples. */
+export function controllerAtCursor(
+	source: ControllerSource | undefined,
+	layout: ControllerLayout,
+	time: number | undefined,
+	sent: ControllerState | undefined,
+	following: boolean,
+): ControllerState | undefined {
+	if (sent && following) {
+		return sent;
+	}
+	return source && hasControllerData(source) ? readController(source, layout, time) : sent;
+}

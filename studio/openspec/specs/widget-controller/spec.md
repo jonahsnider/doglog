@@ -121,7 +121,15 @@ When the source has no entries for the shown controller, or only empty values be
 
 ### Requirement: Simulator controller inputs
 
-While Studio controls the simulator, a controller widget showing a controller the live session has no data for SHALL draw the inputs Studio sends on that controller's port, so users can check their key bindings and gamepads.
+While Studio controls the simulator and the timeline follows live data, the widget SHALL show the inputs Studio sends on the selected port. When the user scrubs, the widget MUST show recorded inputs at the cursor if the session has them for that port. Otherwise it MUST keep showing the inputs Studio sends. New widgets MUST prefer unused ports that Studio drives.
+
+#### Scenario: Scrub a simulator session
+
+- **GIVEN** the session recorded A released on port 2 and Studio now sends A pressed on that port
+- **WHEN** the user adds a controller widget while following live data and only port 2 is assigned
+- **THEN** the widget shows controller 2 with A pressed
+- **WHEN** the user moves the cursor to the earlier sample
+- **THEN** the widget shows A released
 
 #### Scenario: Check a keyboard binding
 

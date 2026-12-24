@@ -1,9 +1,16 @@
+import { defaultBindings, keyboardState, releasedState } from '@/simulator/inputs';
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { expect, test } from 'vite-plus/test';
 import type { Entry } from '@/data/data-store';
 import { createSamples, type Value } from '@/data/samples';
 import { createPane, type Pane, splitPane } from '@doglog/dashboards/panes/layout';
-import { findController, hasControllerData, inferLayout, readController } from '@/widgets/controller/data';
+import {
+	controllerAtCursor,
+	findController,
+	hasControllerData,
+	inferLayout,
+	readController,
+} from '@/widgets/controller/data';
 import { nextController } from '@/widgets/controller/options';
 import { controllerPort } from '@doglog/dashboards/widgets/controller/ports';
 
@@ -129,4 +136,24 @@ test('new controller widgets show the next plugged in controller', () => {
 
 	const withBoth = splitPane(withFirst, withFirst.id, 'row', shown('4'));
 	expect(nextController(withBoth, entries)).toBe('0');
+});
+
+test('new widgets prefer the simulator ports Studio drives, skipping ones already shown', () => {
+	const entries = source(xboxAxes(0));
+	const sent = new Map([
+		[2, releasedState],
+		[4, releasedState],
+	]);
+	expect(nextController(createPane(), entries, sent)).toBe('2');
+	expect(nextController(shown('2'), entries, sent)).toBe('4');
+});
+
+test('live simulator inputs override earlier samples only while following', () => {
+	const controller = findController(0, source(xboxAxes(0)))!;
+	const sent = keyboardState(defaultBindings, new Set(['KeyU', 'KeyD']));
+	expect(controllerAtCursor(controller, 'xbox', 0, sent, true)).toEqual(sent);
+	expect(controllerAtCursor(controller, 'xbox', 0, sent, false)?.axes.leftX).toBe(0.5);
+	expect(controllerAtCursor(controller, 'xbox', 0, undefined, true)?.axes.leftX).toBe(0.5);
+	expect(controllerAtCursor(undefined, 'xbox', 0, sent, false)).toEqual(sent);
+	expect(controllerAtCursor(undefined, 'xbox', 0, undefined, true)).toBeUndefined();
 });

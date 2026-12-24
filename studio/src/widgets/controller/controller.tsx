@@ -11,12 +11,12 @@ import { useSource } from '@/data/source';
 import { sentInputsStore } from '@/simulator/connection';
 import { useSelector } from '@tanstack/react-store';
 import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
-import { useCursorTime } from '@/timeline/timeline';
-import { type ControllerSource, findController, hasControllerData, readController } from '@/widgets/controller/data';
+import { useCursorTime, useLiveFollow } from '@/timeline/timeline';
+import { controllerAtCursor, findController } from '@/widgets/controller/data';
 import { height, layouts, width } from '@/widgets/controller/layouts';
 import { Dpad, FaceButtons, MenuButton, Shoulder, Stick } from '@/widgets/controller/shapes';
 import { NoDataNote } from '@/widgets/no-data';
-import type { NoDataState } from '@/widgets/no-data-state';
+import { releasedState } from '@/simulator/inputs';
 import type { WidgetProps } from '@/widgets/widget-type';
 
 const md = '@container (min-width: 28rem)';
@@ -89,33 +89,11 @@ const styles = stylex.create({
 	},
 });
 
-const idleController: ControllerSource = {
-	buttons: undefined,
-	axes: undefined,
-	povs: undefined,
-	mapping: 'ni',
-	name: undefined,
-	xbox: undefined,
-	buttonCount: undefined,
-};
-
 const stickValue = new Intl.NumberFormat('en-US', {
 	minimumFractionDigits: 2,
 	maximumFractionDigits: 2,
 	signDisplay: 'exceptZero',
 });
-
-/** Why there's no controller to draw, `undefined` when there is one */
-function missingController(
-	hasSource: boolean,
-	controller: ControllerSource | undefined,
-	port: number,
-): NoDataState | undefined {
-	if (!hasSource) {
-		return { reason: undefined };
-	}
-	return hasControllerData(controller) ? undefined : { reason: `The current source doesn't have controller ${port}.` };
-}
 
 export function Controller({ options }: WidgetProps) {
 	const swipe = usePaneSidebarSwipe();
@@ -128,16 +106,15 @@ export function Controller({ options }: WidgetProps) {
 
 	const port = Number(options['controller']);
 	const controller = findController(port, getEntry);
-	// While Studio controls the simulator, draws what it sends when the live session doesn't have the controller, see the
-	// widget-controller spec's simulator controller inputs
-	const sent = useSelector(sentInputsStore, (inputs) => inputs.get(port));
-	const simulated = source?.type === 'live' && !hasControllerData(controller) ? sent : undefined;
-	const noData = simulated === undefined ? missingController(source !== undefined, controller, port) : undefined;
-
+	const following = useLiveFollow();
+	const sent = useSelector(sentInputsStore, (inputs) => (source?.type === 'live' ? inputs.get(port) : undefined));
 	const layout = options['layout'] === 'playstation' ? 'playstation' : 'xbox';
 	const shape = layouts[layout];
-	// Without data, the controller is drawn with nothing pressed
-	const state = simulated ?? readController(noData ? idleController : controller!, layout, time);
+	const input = controllerAtCursor(controller, layout, time, sent, following);
+	const noData = input
+		? undefined
+		: { reason: source ? `The current source doesn't have controller ${port}.` : undefined };
+	const state = input ?? releasedState;
 	const { axes, pressed } = state;
 	const showAxisValues = options['axisValues'] === 'on';
 	// Drawn alone, or above the axis values or the no data note
