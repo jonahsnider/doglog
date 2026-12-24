@@ -675,7 +675,7 @@ importers:
         version: 2.7.3
       '@team581/astryx-theme':
         specifier: 1.3.0
-        version: 1.3.0(@astryxdesign/cli@0.7.32(@astryxdesign/core@0.7.32(patch_hash=95b6cb81e65bcae4ae83a4f9e4aedc0f2949759e80d9ad5e120b95462d2c5f1f)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.32(patch_hash=95b6cb81e65bcae4ae83a4f9e4aedc0f2949759e80d9ad5e120b95462d2c5f1f)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)
+        version: 1.3.0(@astryxdesign/cli@0.7.32(@astryxdesign/core@0.7.32(patch_hash=95b6cb81e65bcae4ae83a4f9e4aedc0f2949759e80d9ad5e120b95462d2c5f1f)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.32(patch_hash=95b6cb81e65bcae4ae83a4f9e4aedc0f2949759e80d9ad5e120b95462d2c5f1f)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.96.0(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)
       '@team581/doglog-studio-embed':
         specifier: workspace:*
         version: link:../packages/doglog-studio-embed
@@ -731,8 +731,8 @@ importers:
         specifier: 1.21.2
         version: 1.21.2
       lucide-react:
-        specifier: 1.95.0
-        version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
+        specifier: 1.96.0
+        version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
       meshoptimizer:
         specifier: 1.3.0
         version: 1.3.0
@@ -9932,8 +9932,8 @@ packages:
     resolution: {integrity: sha512-5J9ysMYUpYIg9RF2vJpy9SinEmSviFSe0GyPpCQ4L5QSkLAgeLXlTAOu2ZwWUU5m+0SBl6gUU1R1ZQB3aKypfA==}
     engines: {bun: '>=1.0.0', deno: '>=1.30.0', node: '>=8.0.0'}
 
-  lucide-react@1.95.0:
-    resolution: {integrity: sha512-fPg1dm4dSJH0dxfjPSm08KfAXWxOm4p/uUJABiN4usg3fYueVD7pMkp7ndtHigv84aKGSTQFnpdN41f8cP0Bfg==}
+  lucide-react@1.96.0:
+    resolution: {integrity: sha512-ctA7nWIg+xWPGZZDZbvoQuwelmaE0jFLu4NDujKRCLvIH49gV7K/IC0ed+B45YeKo3Gxkd7cEnbups/9k07hhw==}
     peerDependencies:
       '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -17502,13 +17502,13 @@ snapshots:
     dependencies:
       '@tauri-apps/api': 2.12.5
 
-  '@team581/astryx-theme@1.3.0(@astryxdesign/cli@0.7.32(@astryxdesign/core@0.7.32(patch_hash=95b6cb81e65bcae4ae83a4f9e4aedc0f2949759e80d9ad5e120b95462d2c5f1f)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.32(patch_hash=95b6cb81e65bcae4ae83a4f9e4aedc0f2949759e80d9ad5e120b95462d2c5f1f)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)':
+  '@team581/astryx-theme@1.3.0(@astryxdesign/cli@0.7.32(@astryxdesign/core@0.7.32(patch_hash=95b6cb81e65bcae4ae83a4f9e4aedc0f2949759e80d9ad5e120b95462d2c5f1f)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.32(patch_hash=95b6cb81e65bcae4ae83a4f9e4aedc0f2949759e80d9ad5e120b95462d2c5f1f)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.96.0(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@astryxdesign/core': 0.7.32(patch_hash=95b6cb81e65bcae4ae83a4f9e4aedc0f2949759e80d9ad5e120b95462d2c5f1f)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/ibm-plex-sans': 5.3.1
       '@fontsource-variable/source-sans-3': 5.3.2
       '@fontsource/ibm-plex-mono': 5.3.2
-      lucide-react: 1.95.0(@types/react@19.3.4)(react@19.3.1)
+      lucide-react: 1.96.0(@types/react@19.3.4)(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
       '@astryxdesign/cli': 0.7.32(@astryxdesign/core@0.7.32(patch_hash=95b6cb81e65bcae4ae83a4f9e4aedc0f2949759e80d9ad5e120b95462d2c5f1f)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
@@ -20752,7 +20752,7 @@ snapshots:
 
   lru.min@1.1.5: {}
 
-  lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1):
+  lucide-react@1.96.0(@types/react@19.3.4)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:
