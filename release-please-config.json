@@ -49,6 +49,11 @@
 					"jsonpath": "$.version",
 					"path": "src-tauri/tauri.conf.json",
 					"type": "json"
+				},
+				{
+					"jsonpath": "$.targets.Studio.settings.base.MARKETING_VERSION",
+					"path": "ios/project.yml",
+					"type": "yaml"
 				}
 			],
 			"release-type": "node"
