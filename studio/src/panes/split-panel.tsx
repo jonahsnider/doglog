@@ -10,6 +10,8 @@ export type SplitPanelAnimation = {
 	role: 'enter' | 'leave' | 'stay';
 	/** Its share of the split before the animation, as a percentage */
 	from: number;
+	/** Final size in pixels for widgets that frame their content as the divider moves */
+	target: number | undefined;
 	/** In the closing timing, which is quicker and accelerates */
 	closing: boolean;
 	/** Its share of the split at the end, or before the animation when leaving */
@@ -73,6 +75,8 @@ export function SplitPanel({
 			{...props}
 			className="split-panel-content"
 			data-split-animation={animation?.role}
+			data-split-direction={direction}
+			data-split-target={animation?.target}
 			data-split-closing={animation?.closing === true || undefined}
 			data-split-hidden={hidden || undefined}
 			elementRef={element}

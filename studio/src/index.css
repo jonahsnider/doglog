@@ -354,6 +354,21 @@
 	animation-duration: calc(var(--duration-exit) * var(--motion-scale));
 	animation-timing-function: var(--ease-exit);
 }
+/* Keep the pane edges solid as the widget slides into view or fades away. */
+[data-split-animation='enter'] [data-pane-content] {
+	animation: split-reveal calc(var(--duration-medium-min) * var(--motion-scale)) var(--ease-entrance);
+}
+[data-split-animation='leave'] [data-pane-content] {
+	animation: split-reveal calc(var(--duration-exit) * var(--motion-scale)) ease-in reverse forwards;
+}
+@keyframes split-reveal {
+	from {
+		opacity: 0.15;
+	}
+	to {
+		opacity: 1;
+	}
+}
 @keyframes split-resize {
 	from {
 		flex-grow: var(--split-from);

@@ -4,7 +4,7 @@ import 'uplot/dist/uPlot.min.css';
 import * as stylex from '@stylexjs/stylex';
 import { colorModeStore, usePreferredUnits } from '@/settings';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { seriesUnits } from '@/widgets/graph/axis-units';
+import { seriesSnapshot } from './series';
 import { BandRow } from '@/widgets/graph/band-row';
 import { DropZones } from '@/widgets/graph/drop-zones';
 import { subscribeData } from '@/data/data-store';
@@ -13,15 +13,14 @@ import { bandPalette, darkBandPalette, type ColorAssignments } from '@/widgets/g
 import { AxisUnit, GraphLegend } from '@/widgets/graph/graph-legend';
 import { GraphOverlay } from '@/widgets/graph/graph-overlay';
 import { GraphTooltip } from '@/widgets/graph/graph-tooltip';
-import { axisWidth, edgeInset, type PlotSeries } from '@/widgets/graph/plot';
-import { graphSection, schedulerType } from '@doglog/dashboards/widgets/graph/roles';
+import { axisWidth, edgeInset } from '@/widgets/graph/plot';
+import { schedulerType } from '@doglog/dashboards/widgets/graph/roles';
 import { TimeAxis } from '@/widgets/graph/time-axis';
 import { type GraphElements, useGraphDrawing } from '@/widgets/graph/use-graph-drawing';
 import { useGraphPointer } from '@/widgets/graph/use-graph-pointer';
 import { resetView, useGraphShown } from '@/widgets/graph/view';
 import { useWidgetMenu } from '@/panes/widget-menu';
 import { WidgetNoData } from '@/widgets/no-data';
-import { bindingColor, sourceDash } from '@/widgets/series-color';
 import type { WidgetProps } from '@/widgets/widget-type';
 
 const styles = stylex.create({
@@ -64,33 +63,14 @@ const styles = stylex.create({
 
 export function Graph({ bindings, options }: WidgetProps) {
 	const [assignments] = useState<ColorAssignments>(() => new Map());
-
-	// oxlint-disable-next-line studio/no-manual-memo -- React Compiler skips the component without it
-	const { plotted, bandBindings } = useMemo(() => {
-		const lines = bindings.filter((binding) => graphSection(binding.role) !== 'bands');
-		return { plotted: lines, bandBindings: bindings.filter((binding) => graphSection(binding.role) === 'bands') };
-	}, [bindings]);
-	const units = seriesUnits(plotted, usePreferredUnits(), options['angleWrap']);
-	const series = plotted.flatMap((binding, index): PlotSeries[] => {
-		const line = {
-			binding: binding.id,
-			axis: graphSection(binding.role) === 'right' ? ('y2' as const) : ('y' as const),
-			color: bindingColor(binding, index),
-			hidden: binding.hidden,
-			...units.units.get(binding.id)!,
-		};
-		return binding.entry
-			? [
-					{ ...line, id: binding.id, entry: binding.entry, dash: sourceDash(binding.source?.index ?? 0) },
-					...binding.others.map((other) => ({
-						...line,
-						id: `${binding.id}:${other.source.id}`,
-						entry: other.entry,
-						dash: sourceDash(other.source.index),
-					})),
-				]
-			: [];
-	});
+	const preferredUnits = usePreferredUnits();
+	const angleWrap = options['angleWrap'];
+	// oxlint-disable-next-line studio/no-manual-memo -- Keep the snapshot cache when only the pane layout changes
+	const snapshot = useMemo(
+		() => seriesSnapshot(bindings, preferredUnits, angleWrap),
+		[bindings, preferredUnits, angleWrap],
+	);
+	const { units, series, bandBindings, plotted } = useSyncExternalStore(subscribeData, snapshot);
 	const hasData = bindings.some((binding) => binding.entry !== undefined);
 	const hasPlot = plotted.length > 0;
 	const { bandEntries, rows, bandsHeight, leftInset } = useBandRows(bandBindings, hasPlot);

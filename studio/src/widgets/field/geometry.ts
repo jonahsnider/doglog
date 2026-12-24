@@ -82,6 +82,40 @@ export type FieldBox = {
 	bottomInset: number;
 };
 
+export type ResizingFieldBox = FieldBox & { framing?: { bounds: Bounds; view: Bounds } };
+
+/**
+ * Move the field in pixels by the same fraction of the remaining distance as the divider.
+ * Start at the last frame because the legend and controls can wrap, changing the destination mid-slide.
+ */
+export function resizeField(
+	bounds: Bounds,
+	previous: ResizingFieldBox,
+	box: FieldBox,
+	axis: 'width' | 'height',
+	end: number,
+): ResizingFieldBox {
+	const start = previous[axis];
+	const progress = (box[axis] - start) / (end - start);
+	if (previous.width <= 0 || previous.height <= 0 || end <= 0 || !(progress >= 0 && progress < 1)) {
+		return box;
+	}
+	const initial = previous.framing?.bounds === bounds ? previous.framing.view : fieldLayout(bounds, previous).view;
+	const to = { ...box, [axis]: end };
+	const final = fieldLayout(bounds, to).view;
+	const mix = (x: number, y: number) => x + (y - x) * progress;
+	const first = previous.width / initial.width;
+	const last = to.width / final.width;
+	const scale = mix(first, last);
+	const view = {
+		x: mix(initial.x * first, final.x * last) / scale,
+		y: mix(initial.y * first, final.y * last) / scale,
+		width: box.width / scale,
+		height: box.height / scale,
+	};
+	return { ...box, framing: { bounds, view } };
+}
+
 /**
  * The view box that fills `box`, and the `area` of the box beside the legend or under it, whichever fits a bigger field,
  * above the chips and inside a margin, in pixels. Unzoomed, `bounds` fit in the area, centered on the widget where there's room, so the

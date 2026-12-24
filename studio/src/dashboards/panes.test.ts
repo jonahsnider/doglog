@@ -1,14 +1,35 @@
 import { expect, test } from 'vite-plus/test';
 import { createDashboard, deleteDashboard, getDashboard, undoDashboard } from '@/dashboards/dashboards';
 import { dropDashboardEntry } from '@/dashboards/entry-drop';
-import { splitDashboardPane } from '@/dashboards/panes';
+import { splitDashboardPane, updateLayout } from '@/dashboards/panes';
 import { DataSet } from '@/data/data-set';
 import { setActiveData } from '@/data/data-store';
 import { groupEntries } from '@/entries/edited-widget';
 import { buildEntryTree, entryTreeView } from '@/entries/tree';
-import { createPane, findPane, paneIds, splitPane } from '@doglog/dashboards/panes/layout';
+import { createPane, findPane, paneIds, setPaneWidget, splitPane } from '@doglog/dashboards/panes/layout';
 import { createWidget, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { getWidgetType } from '@/widgets/registry';
+
+test('splitting preserves unchanged widgets even when a pane moves, and editing replaces its widget', async ({
+	onTestFinished,
+}) => {
+	const widget = { type: 'graph', config: { bindings: [{ id: 'angle', name: '/Angle' }] } };
+	const first = createPane();
+	const second = { ...createPane(), widget };
+	const { id } = createDashboard('top', { layout: splitPane(first, first.id, 'row', second) });
+	onTestFinished(() => deleteDashboard(id));
+	const current = () => findPane(getDashboard(id)!.layout, second.id)!.widget;
+	const before = current();
+	expect(before).toMatchObject(widget);
+	splitDashboardPane(id, first.id, 'row');
+	await Promise.resolve();
+	expect(current()).toBe(before);
+	const changed = { type: 'graph', config: { bindings: [{ id: 'angle', name: '/Speed' }] } };
+	updateLayout(id, (layout) => setPaneWidget(layout, second.id, changed));
+	await Promise.resolve();
+	expect(current()).toMatchObject(changed);
+	expect(before).toMatchObject(widget);
+});
 
 test.for(['column', 'row'] as const)(
 	'a split cannot add a fifth pane to a %s',

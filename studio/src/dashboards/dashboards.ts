@@ -1,6 +1,7 @@
 import { migrateTuningDashboard } from '@/dashboards/migrate-tuning';
 import { toastManager } from '@/components/toast';
 // oxlint-disable max-lines -- Dashboards and the functions that change them, which embeds can lock, are kept together
+import { replaceEqualDeep } from '@tanstack/react-query';
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import * as z from 'zod';
@@ -49,7 +50,7 @@ import { canEditDashboards } from '@/embed/options';
 import { createPersistedAtom } from '@/lib/persisted-store';
 import { createId } from '@doglog/dashboards/lib/random-id';
 import { focusedPanesStore, focusPane, zoomedPanesStore, zoomPane } from '@/dashboards/pane-state';
-import { type PaneNode, paneIds } from '@doglog/dashboards/panes/layout';
+import { type PaneNode, paneIds, panes } from '@doglog/dashboards/panes/layout';
 import { restoreLayout, snapshotLayout } from '@doglog/dashboards/panes/layout-snapshot';
 import { settingsStore } from '@/settings';
 
@@ -124,6 +125,17 @@ function readDashboard(id: string): Dashboard {
 	) {
 		// Keeps the same layout when only the focus or zoom changed
 		const { name, layout, locked } = entry.dashboard ?? readDashboardDoc(entry.doc);
+		// Reading a document recreates every widget. Keep unchanged widgets by pane ID even when a split
+		// moves them, so graphs keep their plots and only resize them.
+		const previous = entry.dashboard ? undefined : getDashboard(id);
+		if (previous) {
+			const widgets = new Map(panes(previous.layout).map((pane) => [pane.id, pane.widget]));
+			for (const pane of panes(layout)) {
+				if (pane.widget) {
+					pane.widget = replaceEqualDeep(widgets.get(pane.id), pane.widget);
+				}
+			}
+		}
 		const shared = getSharing(id).scope !== undefined;
 		entry.dashboard = { id, name, layout, locked, shared, focusedPaneId, zoomedPaneId };
 	}

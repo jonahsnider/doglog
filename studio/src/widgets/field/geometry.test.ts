@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { fieldLayout, orientedField, wpilibCoordinates, xAxisAngle } from '@/widgets/field/geometry';
+import { fieldLayout, resizeField, orientedField, wpilibCoordinates, xAxisAngle } from '@/widgets/field/geometry';
 
 /** The 2026 field */
 const size = { length: 16.541, width: 8.069 };
@@ -80,4 +80,25 @@ test.each([
 	expect((bounds.x - view.x) * pixelsPerUnit).toBeCloseTo(expected.left);
 	expect((bounds.y - view.y) * pixelsPerUnit).toBeCloseTo(expected.top);
 	expect(view.height * pixelsPerUnit).toBeCloseTo(box.height);
+});
+
+test('a moving divider scales the field throughout a split, even before the pane limits its width', () => {
+	const bounds = { x: 0, y: 0, width: 20, height: 10 };
+	const from = { width: 800, height: 216, legendWidth: 0, legendHeight: 0, bottomInset: 8 };
+	const box = resizeField(bounds, from, { ...from, width: 500 }, 'width', 200);
+	const view = box.framing!.view;
+	// Halfway between a height-limited 400px field and a width-limited 184px field.
+	expect((bounds.width * box.width) / view.width).toBeCloseTo(292);
+	expect(view.width / view.height).toBeCloseTo(box.width / box.height);
+	expect(resizeField(bounds, box, { ...from, width: 200 }, 'width', 200).framing).toBeUndefined();
+});
+
+test('wrapping the readout without moving the divider keeps the current field framing', () => {
+	const bounds = { x: 0, y: 0, width: 20, height: 10 };
+	const from = { width: 800, height: 400, legendWidth: 200, legendHeight: 40, bottomInset: 40 };
+	const halfway = resizeField(bounds, from, { ...from, height: 300 }, 'height', 200);
+	const wrapped = resizeField(bounds, halfway, { ...from, height: 300, bottomInset: 70 }, 'height', 200);
+	expect(wrapped.framing!.view.x).toBeCloseTo(halfway.framing!.view.x);
+	expect(wrapped.framing!.view.y).toBeCloseTo(halfway.framing!.view.y);
+	expect(wrapped.framing!.view.width).toBeCloseTo(halfway.framing!.view.width);
 });

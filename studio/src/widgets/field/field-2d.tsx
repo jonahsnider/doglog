@@ -84,8 +84,9 @@ export function Field2d({ annotations, bindings, options, paneId, viewToggle, po
 	// Values at the cursor change as samples arrive
 	useDataVersion();
 
-	const { box, boxRef, legendRef, readoutRef } = useFieldBox();
-	const { view, area } = fieldLayout(bounds, box);
+	const { box, boxRef, legendRef, readoutRef } = useFieldBox(bounds);
+	const { view: fitted, area } = fieldLayout(bounds, box);
+	const view = box.framing?.bounds === bounds ? box.framing.view : fitted;
 	const clipId = useId();
 	const { svgRef, zoom, active, transform, contentPointAt, startPan, movePan, endPan, reset, zoomTo } = useFieldZoom(
 		bounds,

@@ -148,13 +148,16 @@ function SplitView({
 		}
 
 		const closing = animation.kind === 'close';
+		const remainingDividers = dividers - (closing ? 1 : 0);
 		const role = index === moving ? (closing ? 'leave' : 'enter') : 'stay';
+		const size = ((role === 'leave' ? from[childId] : targets[childId]) ?? 0) / 100;
 		return {
 			role,
 			from: from[childId] ?? 0,
+			target: role === 'stay' && extent !== undefined ? (extent - remainingDividers * dividerSize) * size : undefined,
 			closing,
-			size: ((role === 'leave' ? from[childId] : targets[childId]) ?? 0) / 100,
-			dividers: role === 'leave' ? animation.split.children.length - 1 : dividers - (closing ? 1 : 0),
+			size,
+			dividers: role === 'leave' ? animation.split.children.length - 1 : remainingDividers,
 			// Beside the child before it, or after it for the first
 			pin: index === 0 ? 'end' : 'start',
 		};
@@ -166,10 +169,16 @@ function SplitView({
 	const applyLayout = useCallback(() => {
 		const layout = pendingLayout.current;
 		const current = groupRef.current?.getLayout();
-		const ids = current && Object.keys(current);
-		if (layout && ids?.length === Object.keys(layout).length && ids.every((id) => id in layout)) {
+		if (!layout || !current) {
+			return;
+		}
+		const ids = Object.keys(current);
+		if (ids.length === Object.keys(layout).length && ids.every((id) => id in layout)) {
 			pendingLayout.current = undefined;
-			groupRef.current?.setLayout(layout);
+			// The panel group rounds percentages to three decimals. Applying the same sizes forces layout.
+			if (ids.some((id) => Math.abs(current[id]! - layout[id]!) > 0.001)) {
+				groupRef.current?.setLayout(layout);
+			}
 		}
 	}, [groupRef]);
 	useLayoutEffect(() => {
