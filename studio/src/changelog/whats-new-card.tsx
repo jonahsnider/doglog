@@ -12,6 +12,7 @@ import { duration, easing, useMotionTransition } from '@/lib/motion';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
 
 const styles = stylex.create({
+	balance: { textWrap: 'balance' },
 	card: {
 		position: 'relative',
 		marginBottom: spacingVars['--spacing-1'],
@@ -59,10 +60,10 @@ export function WhatsNewCard({ onShow }: { onShow: () => void }) {
 									<Text type="supporting" color="accent" weight="medium">
 										What’s new
 									</Text>
-									<Text as="h2" type="label" weight="medium">
+									<Text as="h2" type="label" weight="medium" xstyle={styles.balance}>
 										{update.title}
 									</Text>
-									<Text as="p" type="supporting" color="secondary">
+									<Text as="p" type="supporting" color="secondary" xstyle={styles.balance}>
 										{update.description}
 									</Text>
 								</VStack>
