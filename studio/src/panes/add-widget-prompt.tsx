@@ -18,6 +18,7 @@ import { WidgetEmpty } from '@/widgets/widget-empty';
 
 // Short or narrow panes drop the icon backgrounds, narrow ones list the widgets in one column, and tiny ones also drop the title
 const compact = '@container add-widget ((height < 30rem) or (width < 20rem))';
+const tight = '@container add-widget (20rem <= width < 23rem)';
 const narrow = '@container add-widget (width < 20rem)';
 const tiny = '@container add-widget (height < 11rem)';
 
@@ -48,8 +49,12 @@ const styles = stylex.create({
 	tile: {
 		display: 'flex',
 		alignItems: 'center',
-		gap: { default: spacingVars['--spacing-3'], [compact]: spacingVars['--spacing-2'] },
-		paddingInlineEnd: spacingVars['--spacing-3'],
+		gap: {
+			default: spacingVars['--spacing-3'],
+			[compact]: spacingVars['--spacing-2'],
+			[tight]: spacingVars['--spacing-2'],
+		},
+		paddingInlineEnd: { default: spacingVars['--spacing-3'], [tight]: spacingVars['--spacing-2'] },
 		paddingInlineStart: { default: spacingVars['--spacing-2'], [compact]: spacingVars['--spacing-3'] },
 		color: {
 			default: colorVars['--color-text-secondary'],
@@ -79,7 +84,7 @@ const styles = stylex.create({
 		minWidth: 0,
 		alignItems: 'center',
 		justifyContent: 'space-between',
-		gap: spacingVars['--spacing-2'],
+		gap: { default: spacingVars['--spacing-2'], [tight]: spacingVars['--spacing-1'] },
 	},
 });
 
