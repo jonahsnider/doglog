@@ -12,6 +12,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
   @Environment(\.accessibilityReduceMotion) private var reduced
   @GestureState private var dragging = false
   @State private var position: CGFloat?
+  @State private var scrubFirst: Int?
   @State private var visible = false
   @State private var keyboard = false
   @State private var activity = 0
@@ -60,6 +61,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
     }
     .onChange(of: active) {
       position = nil
+      scrubFirst = nil
       reveal()
     }
     .onChange(of: dragging) { if !dragging && position != nil { settle(index) } }
@@ -84,7 +86,10 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
   private func settle(_ target: Int) {
     reveal()
     let next = panels.indices.contains(target) ? target : index
-    withAnimation(motion) { position = nil }
+    withAnimation(motion) {
+      position = nil
+      scrubFirst = nil
+    }
     if next != index { focus(panels[next].id) }
   }
 
@@ -110,51 +115,93 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
       }
   }
 
+  private func nextScrollStart(first: Int, end: Int) -> Int? {
+    guard scrubFirst != nil, first < end else { return nil }
+    let selected = Int(highlight.rounded())
+    if selected == first && first > 0 { return first - 1 }
+    if selected == end && end < panels.count - 1 { return first + 1 }
+    return nil
+  }
+
   private var bar: some View {
     GeometryReader { frame in
       let total = step * CGFloat(panels.count)
-      let width = min(total, max(0, frame.size.width - (add == nil ? 0 : controlHeight + spacing)))
-      let origin = min(0, max(width - total, width / 2 - (CGFloat(index) + 0.5) * step))
+      let available = frame.size.width - (add == nil ? 0 : step + spacing)
+      let count = min(panels.count, max(1, Int(available / step)))
+      let first = min(panels.count - count, max(0, scrubFirst ?? (index - count / 2)))
+      let end = first + count - 1
+      let origin = -CGFloat(first) * step
+      let next = nextScrollStart(first: first, end: end)
       HStack(spacing: spacing) {
         if panels.count > 1 {
-          HStack(spacing: 0) {
+          Picker(
+            "Panes",
+            selection: Binding(
+              get: { Int(highlight.rounded()) },
+              set: { if !dragging { settle($0) } }
+            )
+          ) {
             ForEach(Array(panels.enumerated()), id: \.element.id) { i, item in
-              Button {
-                settle(i)
-              } label: {
-                Entry.symbol(for: item.type ?? "").font(.system(size: 20, weight: .medium))
-                  .frame(width: step, height: controlHeight).contentShape(Rectangle())
-              }.accessibilityLabel("Pane \(i+1), \(item.label)")
-                .accessibilityAddTraits(item.id == active ? .isSelected : [])
+              Entry.symbol(for: item.type ?? "")
+                .accessibilityLabel("Pane \(i+1), \(item.label)")
+                .tag(i)
             }
           }
-          .background(alignment: .leading) {
-            Capsule().fill(.primary.opacity(0.13)).frame(width: step - 8, height: controlHeight - 8)
-              .offset(x: 4 + highlight * step)
-          }
+          .pickerStyle(.segmented)
+          .controlSize(.large)
+          .frame(width: total)
           .offset(x: origin)
-          .frame(width: width, alignment: .leading).clipShape(Capsule())
+          .frame(width: CGFloat(count) * step, alignment: .leading).clipShape(Capsule())
+          .mask {
+            let fade = 1 / CGFloat(max(2, count))
+            LinearGradient(
+              stops: [
+                .init(color: first > 0 ? .black.opacity(0.25) : .black, location: 0),
+                .init(color: .black, location: fade),
+                .init(color: .black, location: 1 - fade),
+                .init(color: end < panels.count - 1 ? .black.opacity(0.25) : .black, location: 1),
+              ], startPoint: .leading, endPoint: .trailing)
+          }
           .paneGlass()
           .contentShape(Rectangle())
-          .highPriorityGesture(
+          .simultaneousGesture(
             DragGesture(minimumDistance: 6)
               .updating($dragging) { _, state, _ in state = true }
               .onChanged { event in
                 if position == nil { reveal() }
-                position = min(last, max(0, (event.location.x - origin) / step - 0.5))
+                scrubFirst = first
+                position = min(CGFloat(end), max(CGFloat(first), (event.location.x - origin) / step - 0.5))
               }
               .onEnded { _ in settle(Int(highlight.rounded())) }
           )
-          .animation(motion, value: index)
+          .task(id: next) {
+            guard let next else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled, dragging, let position else { return }
+            scrubFirst = next
+            self.position = position + CGFloat(next - first)
+          }
+          .animation(motion, value: first)
         }
         if let add {
-          Button(action: add) {
-            Image(systemName: "plus").font(.system(size: 20, weight: .semibold))
-              .frame(width: controlHeight, height: controlHeight).paneGlass().contentShape(Rectangle())
-          }.accessibilityLabel("Add pane")
+          if #available(iOS 26, *) {
+            Button("Add pane", systemImage: "plus", action: add)
+              .labelStyle(.iconOnly)
+              .buttonStyle(.glass(.regular.tint(panels.count > 1 ? .primary.opacity(0.08) : nil)))
+              .buttonBorderShape(.circle)
+              .controlSize(.large)
+          } else {
+            Button(action: add) {
+              Image(systemName: "plus").font(.system(size: 20, weight: .semibold))
+                .frame(width: controlHeight, height: controlHeight)
+                .background(.regularMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(.quaternary))
+                .contentShape(Rectangle())
+            }.accessibilityLabel("Add pane")
+          }
         }
       }.buttonStyle(.plain).frame(maxWidth: .infinity)
-    }.frame(height: controlHeight).padding(.horizontal, 16).padding(.bottom, 4)
+    }.frame(height: step).padding(.horizontal, 16).padding(.bottom, 4)
   }
 
   private var map: some View {
@@ -199,7 +246,7 @@ extension View {
     if #available(iOS 26, *) {
       glassEffect(.regular, in: Capsule())
     } else {
-      background(.regularMaterial, in: Capsule()).overlay(Capsule().strokeBorder(.quaternary))
+      self
     }
   }
 }
