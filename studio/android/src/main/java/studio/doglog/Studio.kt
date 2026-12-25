@@ -136,7 +136,23 @@ fun Studio(s: Session) {
         BackHandler((!dashboards || canGoBack) && !showEntries) { s.back(wide) }
         var editing by
             remember(s.tab, dashboard?.getString("id")) { mutableStateOf<JSONObject?>(null) }
-        if (dashboard != null) editing?.let { WidgetPicker(s, dashboard, it) { editing = null } }
+        var reveal by remember(dashboard?.optString("id")) { mutableStateOf<String?>(null) }
+        LaunchedEffect(s.revealEntry) {
+            val (pane, name) = s.revealEntry ?: return@LaunchedEffect
+            s.revealEntry = null
+            if (dashboard != null && !dashboard.optBoolean("locked")) {
+                dashboard.rows("panes").find { it.getString("id") == pane }?.let {
+                    reveal = name
+                    editing = it
+                }
+            }
+        }
+        if (dashboard != null) editing?.let {
+            WidgetPicker(s, dashboard, it, reveal) {
+                editing = null
+                reveal = null
+            }
+        }
         val workspace: @Composable () -> Unit = {
             Scaffold(
                 modifier = if (notesDraft.focusedPane != null) Modifier.imePadding() else Modifier,

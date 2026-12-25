@@ -30,6 +30,7 @@ const styles = stylex.create({
 /** Hidden entries and groups, collapsed by default and kept at the bottom of the entry browser */
 export function HiddenSection({
 	results,
+	reveal,
 	onExpandedChange,
 	query,
 	searchToggled,
@@ -38,6 +39,7 @@ export function HiddenSection({
 	edited,
 }: {
 	results: EntryTreeView;
+	reveal: { value: string } | undefined;
 	onExpandedChange: (next: string[]) => void;
 	query: string;
 	searchToggled: ReadonlySet<string>;
@@ -46,6 +48,11 @@ export function HiddenSection({
 	edited: EditedWidget | undefined;
 }) {
 	const [expanded, setExpanded] = useState(false);
+	const [shown, setShown] = useState<typeof reveal>();
+	if (reveal && shown !== reveal) {
+		setShown(reveal);
+		setExpanded(true);
+	}
 	const [collapsedQuery, setCollapsedQuery] = useState<string>();
 	if (collapsedQuery !== undefined && collapsedQuery !== query) {
 		setCollapsedQuery(undefined);
@@ -76,6 +83,7 @@ export function HiddenSection({
 				<EntryRows
 					view={view}
 					label="Hidden entries"
+					reveal={reveal}
 					xstyle={styles.rows}
 					// The whole section shows where rows will be dropped
 					dropSection={undefined}

@@ -281,6 +281,7 @@ struct EntryRows<Leaf: View>: View {
   let defaults: Set<String>
   let search: String
   var selected: [Entry] = []
+  var reveal: String?
   var openDashboard: ((String) -> Void)?
   @ViewBuilder let leaf: (Entry, Text) -> Leaf
   @State private var toggled: Set<String> = []
@@ -344,6 +345,17 @@ struct EntryRows<Leaf: View>: View {
     .onChange(of: search, initial: true) {
       searchToggled.removeAll()
       showHidden = !EntryQuery(search).words.isEmpty
+    }
+    .onChange(of: reveal, initial: true) {
+      guard let reveal else { return }
+      func contains(_ nodes: [EntryTree.Node]) -> Bool {
+        nodes.contains { $0.entry?.name == reveal || contains($0.children) }
+      }
+      let hidden = contains(sections.hidden)
+      if hidden { showHidden = true }
+      for path in defaults where reveal == path || reveal.hasPrefix(path + "/") {
+        if hidden { toggled.insert("hidden:" + path) } else { toggled.remove(path) }
+      }
     }
     .sheet(item: $details) { entry in EntryDetails(path: entry.name) }
   }

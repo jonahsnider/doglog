@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import { DataSet } from '../data/data-set.ts';
 import { entryPlacementsStore, moveToSection } from './sections.ts';
-import { buildEntryTree, sectionEntryTree, entryTreeView } from './tree.ts';
+import { entryLocation, buildEntryTree, sectionEntryTree, entryTreeView } from './tree.ts';
 
 test('dot-prefixed entries and groups start in Hidden and remain searchable', () => {
 	const data = new DataSet(() => {});
@@ -55,4 +55,24 @@ test('a hidden group with a single subgroup keeps its Unhide action during searc
 		'/.metadata/Robot',
 		'/.metadata/Robot/version',
 	]);
+});
+
+test('reveal follows the placed row, skipping hidden context and compacted groups', () => {
+	const data = new DataSet(() => {});
+	for (const name of ['/Arm/A/B/C', '/Arm/A/B/D', '/Arm/E', '/Arm']) {
+		data.addEntry(name, 'double');
+	}
+	data.publish();
+	const { items, hidden } = sectionEntryTree(
+		buildEntryTree(data.snapshot.list),
+		{ '/Arm/A': 'pinned', '/Arm/E': 'hidden' },
+		false,
+	);
+	expect(entryLocation(items, '/Arm/A/B/C')).toEqual({
+		value: '/Arm/A/B/C',
+		parents: ['pinned', '/Arm/A', '/Arm/A/B'],
+	});
+	expect(entryLocation(hidden, '/Arm/E')).toEqual({ value: '/Arm/E', parents: ['/Arm'] });
+	expect(entryLocation(hidden, '/Arm')).toBeUndefined();
+	expect(entryLocation(items, '/Arm/E')).toBeUndefined();
 });

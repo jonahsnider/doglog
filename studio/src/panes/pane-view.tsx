@@ -45,8 +45,8 @@ import { canCapture, copyImage } from '@/desktop/capture';
 import { useVideoExport } from '@/desktop/video-export';
 import { dragRegion } from '@/desktop/title-bar';
 import { focusEditingPane, startEditing, useEditingPane } from '@/entries/editing';
-import { canEditDashboards } from '@/embed/options';
-import { getEntry } from '@/data/data-store';
+import { canEditDashboards, useEmbedParts } from '@/embed/options';
+import { getEntry, getVisibleEntry } from '@/data/data-store';
 import {
 	bindingLabel,
 	changeWidgetType,
@@ -85,6 +85,10 @@ export type PaneNodeProps = {
 	zoomedPaneId: string | undefined;
 	/** The pane zooming in or out, which resizes over the dashboard beneath the others as they slide, see `useZoomAnimation()` */
 	zoomFillingPaneId: string | undefined;
+};
+
+declare const webkit: {
+	messageHandlers: { revealEntry?: { postMessage(input: { pane: string; name: string }): void } };
 };
 
 // Widgets mark the elements that show a binding, ex. a table row
@@ -200,7 +204,9 @@ export function PaneView({
 }: PaneNodeProps & { pane: Pane; closable: boolean }) {
 	// The standalone iOS viewer owns the layout and entry selection. The widget can still change its display options.
 	const nativeLayout = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
-	const locked = use(DashboardLockedContext) || nativeLayout;
+	const { entryBrowser } = useEmbedParts();
+	const dashboardLocked = use(DashboardLockedContext);
+	const locked = dashboardLocked || nativeLayout;
 	const allowed = allowedSplits(dashboardLayout, pane.id, locked);
 	const closable = closableHere && !locked;
 	const mobile = useMobileLayout();
@@ -259,8 +265,25 @@ export function PaneView({
 		const listedLabels = type ? resolveWidgetBindings(type, widget, listed, getEntry).map((b) => bindingLabel(b)) : [];
 		const boundIds = new Set(bindings.map((binding) => binding.id));
 		const { actions = [], contextual = [] } = widgetMenuItems(pane.id, targetBinding, target, point);
+		const reveal: MenuEntry[] = [];
+		const canReveal = nativeLayout
+			? webkit.messageHandlers.revealEntry !== undefined
+			: entryBrowser && canEditDashboards();
+		if (canReveal && !dashboardLocked && targetBinding && getVisibleEntry(targetBinding.name)) {
+			const { name } = targetBinding;
+			reveal.push({
+				label: 'Show in entry browser',
+				onSelect: () => {
+					if (nativeLayout) {
+						webkit.messageHandlers.revealEntry?.postMessage({ pane: pane.id, name });
+					} else {
+						startEditing(dashboardId, pane.id, name);
+					}
+				},
+			});
+		}
 		if (nativeLayout) {
-			return [...actions, ...contextual];
+			return [...actions, ...contextual, ...reveal];
 		}
 		const capture: MenuEntry[] = captureTarget
 			? [{ label: 'Copy image', onSelect: () => void copyImage(captureTarget) }]
@@ -297,6 +320,7 @@ export function PaneView({
 				disabled: !type || !bindsEntries(type),
 				onSelect: () => startEditing(dashboardId, pane.id),
 			},
+			...(targetBinding ? ['separator' as const] : []),
 			targetBinding === undefined
 				? {
 						label: 'Entries',
@@ -318,6 +342,7 @@ export function PaneView({
 						),
 						onSelect: () => remove(targetBinding.id),
 					},
+			...reveal,
 			...(targetBinding ? bindingMenuItems(dashboardId, pane, bindings, targetBinding, target) : []),
 			...contextual,
 			...capture,

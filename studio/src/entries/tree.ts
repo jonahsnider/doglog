@@ -163,6 +163,25 @@ export function toggledGroups(items: readonly EntryTreeNode[], expanded: readonl
 	]);
 }
 
+/** Follow the displayed hierarchy, including pinned groups and fields folded into a struct row. */
+export function entryLocation(
+	nodes: readonly EntryTreeNode[],
+	name: string,
+): { value: string; parents: string[] } | undefined {
+	for (const node of nodes) {
+		if (node.entry?.name === name || node.field?.name === name) {
+			return { value: node.value, parents: [] };
+		}
+		if (node.children) {
+			const child = entryLocation(node.children, name);
+			if (child) {
+				return { value: child.value, parents: [node.value, ...child.parents] };
+			}
+		}
+	}
+	return undefined;
+}
+
 /** Paths of the groups the named entries are in, ex. `/Arm` and `/Arm/Wrist` for `/Arm/Wrist/Angle` */
 export function ancestorGroups(names: Iterable<string>): Set<string> {
 	const groups = new Set<string>();

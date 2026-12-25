@@ -4,6 +4,7 @@ import WebKit
 struct EntryPicker: View {
   @Environment(\.dismiss) private var dismiss
   @State private var search = ""
+  @State private var reveal: String?
   @State private var widget: String?
   @State private var selection: [Entry]
   private let tree: EntryTree
@@ -12,8 +13,12 @@ struct EntryPicker: View {
   private let missing: [Entry]
   private let apply: ([Entry], String) -> Void
 
-  init(tree: EntryTree, selected: [Entry], widget: String? = nil, apply: @escaping ([Entry], String) -> Void) {
+  init(
+    tree: EntryTree, selected: [Entry], widget: String? = nil, reveal: String? = nil,
+    apply: @escaping ([Entry], String) -> Void
+  ) {
     initialWidget = widget
+    _reveal = State(initialValue: reveal)
     _widget = State(initialValue: widget)
     _selection = State(initialValue: selected)
     self.tree = tree
@@ -25,22 +30,36 @@ struct EntryPicker: View {
   var body: some View {
     let choices = tree.widgetChoices(for: selection)
     let matches = tree.matching(search, widget: widget)
-    List {
-      if !missing.isEmpty && search.isEmpty {
-        Section("Unavailable in this log") {
-          ForEach(missing, content: { row($0) })
+    ScrollViewReader { proxy in
+      List {
+        if !missing.isEmpty && search.isEmpty {
+          Section("Unavailable in this log") {
+            ForEach(missing, content: { row($0) })
+          }
+        }
+        if !active.isEmpty && search.isEmpty {
+          Section("Active") {
+            ForEach(active) { entry in
+              row(entry).contextMenu {
+                Button("Show in entry browser", systemImage: "scope") { reveal = entry.name }
+              }
+            }
+          }
+        }
+        EntryRows(
+          tree: tree, sections: matches, defaults: tree.expanded(for: active), search: search, selected: selection,
+          reveal: reveal
+        ) {
+          entry, title in
+          row(entry, title: title).listRowBackground(reveal == entry.name ? Color.accentColor.opacity(0.2) : nil)
         }
       }
-      if !active.isEmpty && search.isEmpty {
-        Section("Active") {
-          ForEach(active) { row($0) }
-        }
-      }
-      EntryRows(
-        tree: tree, sections: matches, defaults: tree.expanded(for: active), search: search, selected: selection
-      ) {
-        entry, title in
-        row(entry, title: title)
+      .task(id: reveal) {
+        guard let reveal else { return }
+        await Task.yield()
+        proxy.scrollTo("entry:" + reveal, anchor: .center)
+        try? await Task.sleep(for: .milliseconds(1500))
+        if !Task.isCancelled { self.reveal = nil }
       }
     }
     .overlay {

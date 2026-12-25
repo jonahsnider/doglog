@@ -26,18 +26,18 @@ export function startAndroidBridge() {
 				}),
 		};
 	}
+	const messageHandlers = {
+		revealEntry: undefined as ReturnType<typeof handler> | undefined,
+		cloudState: handler('library'),
+		cloudSignIn: request('signIn'),
+		ntSocket: handler('nt'),
+		robotEnabled: handler('enabled'),
+		relay: handler('relay'),
+		storage: request('storage'),
+		camera: request('camera'),
+	};
 	Object.assign(window, {
-		webkit: {
-			messageHandlers: {
-				cloudState: handler('library'),
-				cloudSignIn: request('signIn'),
-				ntSocket: handler('nt'),
-				robotEnabled: handler('enabled'),
-				relay: handler('relay'),
-				storage: request('storage'),
-				camera: request('camera'),
-			},
-		},
+		webkit: { messageHandlers },
 		reply(id: number, value: unknown, error: string | null) {
 			const promise = pending.get(id);
 			pending.delete(id);
@@ -51,6 +51,7 @@ export function startAndroidBridge() {
 			try {
 				if (method === 'show') {
 					const owner = args.pop();
+					messageHandlers.revealEntry = owner === 'preview' ? undefined : handler('revealEntry');
 					args.push((pane: string, previous: string, value: string) =>
 						send('widget', { owner, pane, previous, value }),
 					);

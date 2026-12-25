@@ -14,6 +14,7 @@ import type { Entry } from '@/data/data-store';
 import { chooseLog } from '@/data/open-log';
 import { useSource } from '@/data/source';
 import { ComputedSection } from '@/computed/computed-section';
+import { useEntryReveal } from './use-entry-reveal';
 import { ActiveSection } from '@/entries/active-section';
 import type { EntryDragData, EntrySectionDropData } from '@/entries/drag';
 import { type EditedWidget, hiddenEntriesNote } from '@/entries/edited-widget';
@@ -169,6 +170,16 @@ export function EntryTree({ edited }: { edited: EditedWidget | undefined }) {
 		() => entryTreeView(sectioned.hidden, hiddenExpanded, deferredQuery, 'hidden'),
 		[sectioned.hidden, hiddenExpanded, deferredQuery],
 	);
+	const target = useEntryReveal(sectioned, (location, isHidden) => {
+		setQuery('');
+		if (isHidden) {
+			setHiddenExpanded((previous) => [...new Set([...previous, ...location.parents])]);
+		} else {
+			setToggled((previous) =>
+				toggledGroups(sectioned.items, [...expandedGroups(sectioned.items, previous), ...location.parents]),
+			);
+		}
+	});
 	const view = toggleSearchGroups(results, searchToggled);
 	const dropTarget = dropSection === draggedFrom ? undefined : dropSection;
 
@@ -209,6 +220,7 @@ export function EntryTree({ edited }: { edited: EditedWidget | undefined }) {
 			<EntryRows
 				view={view}
 				label="Entries"
+				reveal={!deferredQuery && target?.hidden === false ? target : undefined}
 				xstyle={styles.rows}
 				dropSection={dropTarget}
 				edited={edited}
@@ -238,6 +250,7 @@ export function EntryTree({ edited }: { edited: EditedWidget | undefined }) {
 			{(sectioned.hidden.length > 0 || dragging) && (
 				<HiddenSection
 					results={hidden}
+					reveal={!deferredQuery && target?.hidden === true ? target : undefined}
 					onExpandedChange={setHiddenExpanded}
 					query={deferredQuery}
 					searchToggled={hiddenSearchToggled}

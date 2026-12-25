@@ -33,10 +33,16 @@ private struct WidgetNavigation: UIViewControllerRepresentable {
 }
 
 private final class WidgetChanges: NSObject, WKScriptMessageHandler {
+  var reveal: ((String, String) -> Void)?
   let update: (String, String, String) -> Void
   init(update: @escaping (String, String, String) -> Void) { self.update = update }
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-    guard message.frameInfo.isMainFrame, let body = message.body as? [String: String], let key = body["key"],
+    guard message.frameInfo.isMainFrame, let body = message.body as? [String: String] else { return }
+    if message.name == "revealEntry", let pane = body["pane"], let name = body["name"] {
+      reveal?(pane, name)
+      return
+    }
+    guard let key = body["key"],
       let before = body["previous"], let after = body["value"]
     else { return }
     update(key, before, after)
@@ -59,9 +65,15 @@ struct DashboardViewer: View {
   private struct PickerRequest: Identifiable {
     let panel: DashboardPane
     let tree: EntryTree?
+    let reveal: String?
     var id: String { panel.id }
   }
   @State private var owner = UUID()
+  private struct Reveal: Equatable {
+    let pane: String
+    let name: String
+  }
+  @State private var reveal: Reveal?
   @State private var picking: PickerRequest?
   @State private var editing = false
   @State private var loaded = false
@@ -73,11 +85,11 @@ struct DashboardViewer: View {
   private var pane: DashboardPane? { preview ?? panels.first { $0.id == dashboard.focus } ?? panels.first }
   private var locked: Bool { dashboard.locked == true }
   private var choices: [WidgetChoice] { cloud.state?.widgets ?? [] }
-  private func pick(_ panel: DashboardPane) {
+  private func pick(_ panel: DashboardPane, reveal: String? = nil) {
     Task {
       do {
         let tree = (dashboard.computed ?? []).isEmpty ? renderer.tree : try await renderer.pickerTree()
-        picking = PickerRequest(panel: panel, tree: tree)
+        picking = PickerRequest(panel: panel, tree: tree, reveal: reveal)
       } catch { cloud.report(error) }
     }
   }
@@ -163,11 +175,22 @@ struct DashboardViewer: View {
         }
       }
     }
+    .onChange(of: reveal) {
+      guard let reveal else { return }
+      self.reveal = nil
+      guard !locked, let panel = (isPreview ? pane : panels.first { $0.id == reveal.pane }),
+        panel.entries.contains(reveal.name)
+      else { return }
+      pick(panel, reveal: reveal.name)
+    }
     .sheet(item: $picking) { request in
       let panel = request.panel
       NavigationStack {
         if let tree = request.tree, let type = panel.type {
-          EntryPicker(tree: tree, selected: panel.entries.map { Entry(name: $0, widget: type) }, widget: type) {
+          EntryPicker(
+            tree: tree, selected: panel.entries.map { Entry(name: $0, widget: type) }, widget: type,
+            reveal: request.reveal
+          ) {
             entries, widget in apply(entries, type: widget, at: panel)
           }
           .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { picking = nil } } }
@@ -191,15 +214,19 @@ struct DashboardViewer: View {
           cloud.change("options", dashboard, pane: key, value: value, extra: ["previous": previous])
         }
       }
+      handler.reveal = { id, name in reveal = Reveal(pane: id, name: name) }
       // A sidebar selection mounts the next viewer before the previous one disappears.
       let controller = renderer.view.configuration.userContentController
       renderer.widgetOwner = owner
       controller.removeScriptMessageHandler(forName: "widgetOptions")
       controller.add(handler, name: "widgetOptions")
+      controller.removeScriptMessageHandler(forName: "revealEntry")
+      controller.add(handler, name: "revealEntry")
     }
     .onDisappear {
       guard renderer.widgetOwner == owner else { return }
       renderer.widgetOwner = nil
+      renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "revealEntry")
       renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "widgetOptions")
     }
     .task(

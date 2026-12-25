@@ -805,3 +805,14 @@ Where the Robot editor is available, a HOOT device group or signal SHALL offer E
 
 - **WHEN** the user chooses Edit device name… on a signal under a grouped device name
 - **THEN** the editor focuses the original hardware's name cell
+
+### Requirement: Show in entry browser
+
+On an editable dashboard, users SHALL be able to reveal an available entry from a widget legend or the widget's active entries. Studio SHALL clear the search, show the entry alongside its neighbors, and briefly highlight it without changing the widget's entries or the entry's placement.
+
+#### Scenario: Find a related entry
+
+- **GIVEN** a graph shows `/Arm/Angle` and the Arm group is collapsed
+- **WHEN** the user chooses Show in entry browser for Angle
+- **THEN** the entry browser edits that graph and scrolls to Angle in the expanded Arm group
+- **AND** the user can select Velocity to add it to the same graph

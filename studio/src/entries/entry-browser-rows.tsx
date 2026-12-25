@@ -1,7 +1,7 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { defaultRangeExtractor, type Range, useVirtualizer } from '@tanstack/react-virtual'; // oxlint-disable studio/no-manual-memo -- React Compiler skips this component because of `useVirtualizer()`
 import { Tree } from '@ui-sdk/react/tree';
-import { Fragment, type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Divider } from '@astryxdesign/core/Divider';
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
@@ -33,8 +33,10 @@ export function EntryRows({
 	empty,
 	onExpandedChange,
 	onEntryAction,
+	reveal,
 }: {
 	view: EntryTreeView;
+	reveal?: { value: string } | undefined;
 	label: string;
 	/**
 	 * Shown instead of the rows, ex. before a log has entries. The list stays mounted and measured meanwhile, so rows
@@ -108,6 +110,13 @@ export function EntryRows({
 		),
 	});
 
+	const height = virtualizer.scrollRect?.height;
+	const revealIndex = reveal ? rows.findIndex((row) => row.item.value === reveal.value) : -1;
+	useLayoutEffect(() => {
+		if (revealIndex >= 0 && height !== undefined && height > 0) {
+			virtualizer.scrollToIndex(revealIndex, { align: 'center' });
+		}
+	}, [virtualizer, reveal, revealIndex, height]);
 	const families = useMemo(() => rowFamilies(rows), [rows]);
 	// Leave room to see the rows under the pinned groups
 	const maxSticky = Math.floor((virtualizer.scrollRect?.height ?? 0) / rowHeight / 2);
@@ -213,6 +222,7 @@ export function EntryRows({
 										group={groups.get(row.item.value)}
 										activeGuide={guideAt(item.index)}
 										focused={row.item.value === active}
+										revealed={item.index === revealIndex}
 									/>
 								</Fragment>
 							);

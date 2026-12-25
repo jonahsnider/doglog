@@ -76,6 +76,7 @@ class Session(val activity: MainActivity) {
     val library = Renderer(activity, true) { type, payload -> handleEvent(true, type, payload) }
     var files by mutableStateOf(emptyList<File>())
     var cloud by mutableStateOf(JSONObject())
+    var revealEntry by mutableStateOf<Pair<String, String>?>(null)
     var snapshot by mutableStateOf(JSONObject())
     var playback by mutableStateOf(JSONObject())
     var track by mutableStateOf(JSONObject())
@@ -190,6 +191,9 @@ class Session(val activity: MainActivity) {
             "playback" -> {
                 playback = data!!
                 if (data.has("duration")) track = data
+            }
+            "revealEntry" -> {
+                revealEntry = data!!.getString("pane") to data.getString("name")
             }
             "widget" -> {
                 val owner = data!!.getString("owner")

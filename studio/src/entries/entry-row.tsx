@@ -17,6 +17,7 @@ import { entryDragType, entryRowDragType, entryRowSensors } from '@/entries/drag
 import { sectionMenuItems } from '@/entries/sections';
 import type { EntryTreeNode, EntryTreeRow } from '@/entries/tree';
 import { ContainsBoundMark, IndentGuides, PartialSourcesMark, RowIndicator, RowLabel } from '@/entries/entry-row-parts';
+import { revealEntry } from './editing';
 import { entryRowMarker } from './markers.stylex';
 import { defaultWidget } from '@/widgets/registry';
 import './entry-row.css';
@@ -45,6 +46,7 @@ const styles = stylex.create({
 			':focus-visible': colorVars['--color-overlay-hover'],
 		},
 	},
+	revealed: { backgroundColor: `color-mix(in srgb, ${colorVars['--color-accent']} 22%, transparent)` },
 	// Square while dropping on its section, so the section's rows highlight as one block
 	dropTarget: {
 		borderRadius: 0,
@@ -94,6 +96,7 @@ export const EntryRowView = memo(function EntryRowView({
 	group,
 	activeGuide,
 	focused,
+	revealed,
 }: {
 	row: EntryTreeRow;
 	top: number;
@@ -109,6 +112,7 @@ export const EntryRowView = memo(function EntryRowView({
 	activeGuide: number | undefined;
 	/** The row focused last, which holds the tree's tab stop */
 	focused: boolean;
+	revealed: boolean;
 }) {
 	const navigate = useNavigate();
 	const dashboardId = use(DashboardIdContext);
@@ -166,9 +170,11 @@ export const EntryRowView = memo(function EntryRowView({
 		);
 	}
 
+	const fill = revealed ? styles.revealed : dropTarget && styles.dropTarget;
 	const menuItems = (): MenuEntry[] => [
 		...tuneFolderItems(dashboardId, node.value, group),
 		...deviceMenuItems(node.value, navigate),
+		...(section === 'active' ? [{ label: 'Show in entry browser', onSelect: () => revealEntry(node.value) }] : []),
 		...entryMenuItems(dashboardId, entry, field, add),
 		...sectionMenuItems(node.value, section),
 	];
@@ -182,7 +188,7 @@ export const EntryRowView = memo(function EntryRowView({
 				data-value={node.value}
 				data-entry-row=""
 				ref={ref}
-				{...focusOutlineProps.focusVisible(entryRowMarker, styles.row, dropTarget && styles.dropTarget, styles.entry)}
+				{...focusOutlineProps.focusVisible(entryRowMarker, styles.row, fill, styles.entry)}
 				style={style}
 				onDoubleClick={editing ? undefined : add}
 				onPointerEnter={() => setMenuReady(true)}

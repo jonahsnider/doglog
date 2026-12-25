@@ -74,11 +74,22 @@ export function useEditingPane(dashboardId: string, paneId: string): boolean {
 	return useSelector(editingStore, (editing) => editing?.dashboardId === dashboardId && editing.paneId === paneId);
 }
 
-export function startEditing(dashboardId: string, paneId: string): void {
+export const revealEntryStore = createAtom<{ name: string } | undefined>(undefined);
+
+export function revealEntry(name: string) {
+	revealEntryStore.set({ name });
+}
+
+export function startEditing(dashboardId: string, paneId: string, reveal?: string): void {
 	const current = editingStore.get();
 	const open = getEntryBrowserOpenStore().get();
 	editingStore.set({ dashboardId, paneId, opened: current ? current.opened : !open });
-	focusEntrySearch();
+	if (reveal === undefined) {
+		focusEntrySearch();
+	} else {
+		getEntryBrowserOpenStore().set(true);
+		revealEntry(reveal);
+	}
 }
 
 export function stopEditing(): void {

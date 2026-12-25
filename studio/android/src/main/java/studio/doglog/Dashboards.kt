@@ -850,7 +850,13 @@ private fun PaneContent(
 }
 
 @Composable
-fun WidgetPicker(s: Session, row: JSONObject, pane: JSONObject, dismiss: () -> Unit) {
+fun WidgetPicker(
+    s: Session,
+    row: JSONObject,
+    pane: JSONObject,
+    reveal: String?,
+    dismiss: () -> Unit,
+) {
     var type by remember { mutableStateOf(pane.optString("type")) }
     val initial = pane.getJSONArray("entries")
     var names by remember { mutableStateOf(List(initial.length()) { initial.getString(it) }) }
@@ -894,16 +900,44 @@ fun WidgetPicker(s: Session, row: JSONObject, pane: JSONObject, dismiss: () -> U
                                 }
                                 .mapTo(linkedSetOf()) { it.getString("name") }
                         }
-                    val matches = compatible.filter { it.contains(query, true) }
-                    LazyColumn(Modifier.heightIn(max = 340.dp)) {
-                        items((names + matches).distinct()) { name ->
-                            Item(
-                                name,
-                                if (name in compatible) "" else "Missing entry",
-                                end = { Checkbox(name in names, null) },
-                            ) {
-                                if (name in names) names = names - name
-                                else if (names.size < s.entryLimit(type)) names = names + name
+                    val list = rememberLazyListState()
+                    var target by remember(type) { mutableStateOf(reveal) }
+                    val matches = compatible.filter { it.contains(query, true) }.sorted()
+                    val index = target?.let(matches::indexOf) ?: -1
+                    LaunchedEffect(target, index, names.size) {
+                        if (index >= 0) {
+                            list.scrollToItem(names.size + index)
+                            delay(1500)
+                            target = null
+                        }
+                    }
+                    LazyColumn(Modifier.heightIn(max = 340.dp), state = list) {
+                        items(names.size + matches.size) { i ->
+                            val active = i < names.size
+                            val name = if (active) names[i] else matches[i - names.size]
+                            val color =
+                                if (!active && name == target) MaterialTheme.colorScheme.secondaryContainer
+                                else Color.Transparent
+                            Box(Modifier.background(color)) {
+                                Item(
+                                    name,
+                                    if (name in compatible) "" else "Missing entry",
+                                    end = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (active && name in compatible)
+                                                IconButton({
+                                                    query = ""
+                                                    target = name
+                                                }) {
+                                                    Icon(Icons.Default.Search, "Show in entry browser")
+                                                }
+                                            Checkbox(name in names, null)
+                                        }
+                                    },
+                                ) {
+                                    if (name in names) names = names - name
+                                    else if (names.size < s.entryLimit(type)) names = names + name
+                                }
                             }
                         }
                     }
