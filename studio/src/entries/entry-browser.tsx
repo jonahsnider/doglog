@@ -9,7 +9,6 @@ import { useHotkey } from '@tanstack/react-hotkeys';
 import { useSelector } from '@tanstack/react-store';
 import PanelRightOpenIcon from 'lucide-react/icons/panel-right-open';
 import XIcon from 'lucide-react/icons/x';
-import { useRef } from 'react';
 import { Panel, Separator, usePanelRef } from 'react-resizable-panels';
 import '@/panes/split-divider.css';
 import { ToggleButton } from '@/entries/entry-browser-toggle';
@@ -18,7 +17,7 @@ import { type EditedWidget, useEditedWidget } from '@/entries/edited-widget';
 import { TooltipLabel } from '@/components/tooltip-label';
 import { shortcuts } from '@/commands/commands';
 import { useMobileLayout } from '@/lib/mobile-layout';
-import { useSwipeToClose } from '@/hooks/use-swipe-to-close';
+import { useDrawerSwipe } from '@/hooks/use-drawer-swipe';
 import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
 import type { Dashboard } from '@/dashboards/dashboards';
 import { DashboardIdContext } from '@/dashboards/panes';
@@ -96,11 +95,10 @@ export function EntryBrowser({ dashboard }: { dashboard: Dashboard }) {
 		conflictBehavior: 'allow',
 	});
 	const panelRef = usePanelRef();
-	const drawerRef = useRef<HTMLDialogElement>(null);
-	useSwipeToClose(drawerRef, {
-		isOpen: mobile && open,
+	const drawer = useDrawerSwipe({
+		canOpen: mobile,
 		side: 'end',
-		onClose: () => setEntryBrowserOpen(false),
+		onOpenChange: setEntryBrowserOpen,
 	});
 	// Video export mode keeps the dashboard it previews as it is
 	const exporting = useVideoExport() !== undefined;
@@ -129,7 +127,7 @@ export function EntryBrowser({ dashboard }: { dashboard: Dashboard }) {
 					/>
 				)}
 				<Drawer
-					ref={drawerRef}
+					{...drawer}
 					isOpen={open}
 					onOpenChange={setEntryBrowserOpen}
 					label={title}

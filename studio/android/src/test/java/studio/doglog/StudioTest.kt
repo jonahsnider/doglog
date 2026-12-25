@@ -5,6 +5,15 @@ import org.junit.Test
 
 class StudioTest {
     @Test
+    fun paneSwipeRequiresHalfwayOrAFlickAndRespectsReversal() {
+        assertEquals(0, paneStep(0.49f, 0f))
+        assertEquals(1, paneStep(0.51f, 0f))
+        assertEquals(-1, paneStep(-0.6f, 0f))
+        assertEquals(1, paneStep(0.05f, 600f))
+        assertEquals(-1, paneStep(0.6f, -600f))
+    }
+
+    @Test
     fun targets() {
         assertEquals("10.5.81.2", robotAddress("581"))
         assertEquals("192.168.1.2", robotAddress("192.168.1.2"))

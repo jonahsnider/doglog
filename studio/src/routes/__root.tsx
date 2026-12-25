@@ -27,10 +27,11 @@ import { ExtensionConfirmation } from '@/extensions/extension-confirmation';
 import { ParserChooser } from '@/extensions/parser-chooser';
 import { embedded, iosCloud } from '@/embed/mode';
 import { useEmbedParts } from '@/embed/options';
-import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
+import { useDrawerSwipeArea } from '@/hooks/use-drawer-swipe';
+import { useMergedRefs } from '@astryxdesign/core/hooks';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { overlayTitleBar, useTrafficLights } from '@/desktop/title-bar';
-import { requestSidebarToggle, sidebarAnimationStore, sidebarCollapsedStore } from '@/sidebar/sidebar';
+import { sidebarAnimationStore, sidebarCollapsedStore } from '@/sidebar/sidebar';
 import { queryClient } from '@/storage/listing';
 import { TimelineBar } from '@/timeline/timeline-bar';
 import { useWindowTitle } from '@/window-title';
@@ -80,15 +81,7 @@ function AppDialogs() {
 }
 
 /** Embeds only show the sidebar as a dashboard switcher, when the host page turns it on */
-function SidebarSlot({
-	inert,
-	mobile,
-	hasEntryBrowser,
-}: {
-	inert: boolean;
-	mobile: boolean;
-	hasEntryBrowser: boolean;
-}) {
+function SidebarSlot({ inert, mobile }: { inert: boolean; mobile: boolean }) {
 	const slot = useRef<HTMLDivElement>(null);
 	const pointer = useRef<{ x: number; y: number }>(undefined);
 	useEffect(() => {
@@ -121,7 +114,7 @@ function SidebarSlot({
 	}
 	return (
 		<div ref={slot} inert={inert} {...stylex.props(styles.contents)}>
-			<AppSidebar mobile={mobile} hasEntryBrowser={hasEntryBrowser} />
+			<AppSidebar mobile={mobile} />
 		</div>
 	);
 }
@@ -245,15 +238,8 @@ function RootLayout() {
 	const sidebarLayout = useSidebarLayout(dashboard);
 	const exporting = useVideoExport() !== undefined;
 	const mobile = useMobileLayout();
-	const pageSwipe = useSwipeToOpen(
-		mobile && !dashboard
-			? (dx) => {
-					if (dx > 0) {
-						requestSidebarToggle();
-					}
-				}
-			: undefined,
-	);
+	const swipePage = useDrawerSwipeArea(mobile && !dashboard ? 'start' : undefined);
+	const mainRef = useMergedRefs(sidebarLayout.main.ref, swipePage.ref);
 
 	return (
 		<LinkProvider component={RouterLink}>
@@ -266,10 +252,11 @@ function RootLayout() {
 							{...stylex.props(styles.frame, mobile && styles.mobileFrame, !STUDIO_DESKTOP && styles.webFrame)}
 						>
 							<div {...sidebarLayout.body} {...stylex.props(styles.body, mobile && styles.mobileBody)}>
-								<SidebarSlot inert={exporting} mobile={mobile} hasEntryBrowser={dashboard} />
+								<SidebarSlot inert={exporting} mobile={mobile} />
 								<main
 									{...sidebarLayout.main}
-									{...pageSwipe}
+									{...swipePage}
+									ref={mainRef}
 									{...stylex.props(
 										styles.main,
 										!dashboard && styles.page,

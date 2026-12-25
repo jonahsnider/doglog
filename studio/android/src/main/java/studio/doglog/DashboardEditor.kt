@@ -1,7 +1,9 @@
 package studio.doglog
 
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.selection.selectableGroup
@@ -12,39 +14,117 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 private fun JSONObject.paneName(s: Session) =
     s.cloud.rows("widgets").find { it.getString("id") == optString("type") }?.getString("name")
         ?: "Empty pane"
 
-fun Modifier.paneSwipes(s: Session, dashboard: JSONObject): Modifier {
+// Positive travel goes to the next pane. Velocity is in dp/s.
+fun paneStep(travel: Float, velocity: Float): Int =
+    when {
+        velocity > 500f -> 1
+        velocity < -500f -> -1
+        travel > 0.5f -> 1
+        travel < -0.5f -> -1
+        else -> 0
+    }
+
+class PaneSwipe {
+    var travel by mutableFloatStateOf(0f)
+}
+
+fun Modifier.paneSwipes(s: Session, dashboard: JSONObject, swipe: PaneSwipe): Modifier {
     val panes = dashboard.rows("panes")
     if (panes.size < 2) return this
-    return pointerInput(dashboard) {
-        var distance = 0f
-        var inside = false
-        val edge = 24.dp.toPx()
-        detectHorizontalDragGestures(
-            onDragStart = {
-                distance = 0f
-                inside = it.x in edge..(size.width - edge)
-            },
-            onHorizontalDrag = { _, dx -> distance += dx },
-            onDragEnd = {
-                if (inside && kotlin.math.abs(distance) >= 40.dp.toPx()) {
-                    val current =
-                        panes
-                            .indexOfFirst { it.getString("id") == dashboard.optString("focus") }
-                            .coerceAtLeast(0)
-                    val next = panes.getOrNull(current + if (distance < 0) 1 else -1)
-                    if (next != null) s.change("focus", dashboard, pane = next.getString("id"))
+    val index =
+        panes.indexOfFirst { it.getString("id") == dashboard.optString("focus") }.coerceAtLeast(0)
+    return pointerInput(swipe) {
+        coroutineScope {
+            var settling: Job? = null
+            val edge = 24.dp.toPx()
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                if (down.position.x !in edge..(size.width - edge)) return@awaitEachGesture
+                val tracker = VelocityTracker()
+                tracker.addPointerInputChange(down)
+                val start =
+                    awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                        change.consume()
+                    } ?: return@awaitEachGesture
+                val delta = start.position - down.position
+                if (abs(delta.y) >= abs(delta.x)) return@awaitEachGesture
+                if (settling?.isActive == true) return@awaitEachGesture
+                var lastMove = start.uptimeMillis
+                fun move(change: PointerInputChange) {
+                    lastMove = change.uptimeMillis
+                    tracker.addPointerInputChange(change)
+                    val travel = (down.position.x - change.position.x) / size.width
+                    val pastEnd =
+                        (index == 0 && travel < 0) || (index == panes.lastIndex && travel > 0)
+                    swipe.travel =
+                        if (pastEnd) travel * 0.55f / (1 + abs(travel) * 0.55f) else travel
+                    change.consume()
                 }
-            },
+                move(start)
+                val ended = horizontalDrag(start.id) { move(it) }
+                val up = currentEvent.changes.firstOrNull { it.id == down.id }
+                val step =
+                    if (ended && up != null) {
+                        val release = up.position - down.position
+                        val paused = up.uptimeMillis - lastMove > 50
+                        val velocity = if (paused) 0f else -tracker.calculateVelocity().x / density
+                        if (abs(release.x) > abs(release.y)) paneStep(swipe.travel, velocity) else 0
+                    } else 0
+                val next = panes.getOrNull(index + step).takeIf { step != 0 }
+                settling = launch {
+                    if (!s.options.optBoolean("reduceMotion")) {
+                        animate(
+                            swipe.travel,
+                            if (next == null) 0f else step.toFloat(),
+                            animationSpec = tween(180),
+                        ) { value, _ ->
+                            swipe.travel = value
+                        }
+                    }
+                    if (next != null)
+                        s.change("focus", dashboard, pane = next.getString("id")).join()
+                    swipe.travel = 0f
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PanePreview(s: Session, panes: List<JSONObject>, index: Int, swipe: PaneSwipe) {
+    val step = if (swipe.travel < 0f) -1 else 1
+    val pane = panes.getOrNull(index + step) ?: return
+    Column(
+        Modifier.fillMaxSize()
+            .graphicsLayer { translationX = (step - swipe.travel) * size.width }
+            .clearAndSetSemantics {},
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+    ) {
+        WidgetIcon(
+            pane.optString("type"),
+            modifier = Modifier.size(34.dp),
+            tint = MaterialTheme.colorScheme.primary,
         )
+        Text(pane.paneName(s), style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -84,13 +164,15 @@ fun ColumnScope.PaneTabs(s: Session, row: JSONObject, index: Int) {
 fun JSONObject.fraction(key: String) = getDouble(key).toFloat()
 
 @Composable
-fun BoxScope.PaneMap(row: JSONObject, index: Int) {
+fun BoxScope.PaneMap(row: JSONObject, index: Int, swipe: PaneSwipe) {
     var previous by remember(row.getString("id")) { mutableIntStateOf(index) }
     var visible by remember(row.getString("id")) { mutableStateOf(false) }
-    LaunchedEffect(row.getString("id"), index) {
-        if (previous != index) {
+    val moving = swipe.travel != 0f
+    LaunchedEffect(row.getString("id"), index, moving) {
+        if (moving || previous != index || visible) {
             previous = index
             visible = true
+            if (moving) return@LaunchedEffect
             delay(1500)
             visible = false
         }
@@ -106,7 +188,11 @@ fun BoxScope.PaneMap(row: JSONObject, index: Int) {
             val gap = 1.dp.toPx()
             row.rows("rects").forEachIndexed { i, rect ->
                 drawRect(
-                    if (index == i) colors.primary else colors.surfaceVariant,
+                    lerp(
+                        colors.surfaceVariant,
+                        colors.primary,
+                        (1f - abs(index + swipe.travel - i)).coerceIn(0f, 1f),
+                    ),
                     Offset(
                         size.width * rect.fraction("x") + gap,
                         size.height * rect.fraction("y") + gap,

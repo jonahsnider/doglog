@@ -8,6 +8,7 @@ import { allowedSplits, splitDashboardPane } from '@/dashboards/panes';
 import { focusPane } from '@/dashboards/pane-state';
 import { useOnScreenKeyboard } from '@/hooks/use-on-screen-keyboard';
 import { paneTabsSlot } from '@/lib/mobile-layout';
+import { atScreenEdge } from '@/hooks/use-swipe-to-open';
 import { duration, reducesMotion } from '@/lib/motion';
 import { type PaneNode, panes } from '@doglog/dashboards/panes/layout';
 import { PaneBar } from '@/panes/pane-bar';
@@ -21,8 +22,6 @@ import type { SwipeHandler, Swipes } from '@/panes/pane-swipe';
 // between them. `--pane-position` is the pane in view, fractional mid-swipe and past the ends while resisting a swipe.
 // `--pane-index` is the same within the panes, which the pane bar's highlight follows.
 
-/** In pixels, swipes starting this close to the screen's edge are left to the browser, which goes back with them */
-const screenEdge = 20;
 /** Release speed in px/s that switches panes however far the swipe went */
 const flickSpeed = 500;
 /** How long the minimap stays after the last switch, in milliseconds */
@@ -166,7 +165,7 @@ export function PhonePanes({
 	const onPan = useEffectEvent<SwipeHandler>(({ state, translation, velocity }) => {
 		const width = viewport.current?.clientWidth ?? 0;
 		if (state === 'began') {
-			ignored.current = width === 0 || pressX.current < screenEdge || pressX.current > window.innerWidth - screenEdge;
+			ignored.current = width === 0 || atScreenEdge(pressX.current);
 			if (!ignored.current) {
 				setSwiping(true);
 				setMinimapFor(shown?.id);

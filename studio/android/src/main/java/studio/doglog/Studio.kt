@@ -153,6 +153,16 @@ fun Studio(s: Session) {
                 reveal = null
             }
         }
+        val swipe =
+            remember(
+                viewing,
+                wide,
+                dashboard?.optString("id"),
+                dashboard?.optString("focus"),
+                dashboard?.rows("panes")?.map { it.getString("id") },
+            ) {
+                PaneSwipe()
+            }
         val workspace: @Composable () -> Unit = {
             Scaffold(
                 modifier = if (notesDraft.focusedPane != null) Modifier.imePadding() else Modifier,
@@ -160,7 +170,7 @@ fun Studio(s: Session) {
                     TopAppBar(
                         modifier =
                             if (viewing && !wide && dashboard != null)
-                                Modifier.paneSwipes(s, dashboard)
+                                Modifier.paneSwipes(s, dashboard, swipe)
                             else Modifier,
                         title = {
                             Text(
@@ -273,7 +283,7 @@ fun Studio(s: Session) {
                                 if (showList)
                                     pageState.SaveableStateProvider("sidebar") { DashboardList(s) }
                                 else if (dashboard != null || s.preview != null)
-                                    Viewer(s, dashboard, wide, notesDraft) { editing = it }
+                                    Viewer(s, dashboard, wide, notesDraft, swipe) { editing = it }
                                 else
                                     Box(
                                         Modifier.fillMaxSize(),

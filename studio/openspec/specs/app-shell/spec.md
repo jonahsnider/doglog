@@ -809,7 +809,12 @@ The dashboard and timeline controls SHALL stay above the bottom safe area in the
 
 ### Requirement: Swipe to open sidebars
 
-In the web app, including when installed, users SHALL be able to open a closed sidebar with an inward touch swipe on the app chrome, or a horizontal touch swipe on a phone page or pane surface without a competing gesture. Swipes MUST start clear of the screen edge and outside controls. The existing buttons MUST still open the sidebars. Short or vertical gestures and mouse drags MUST NOT open them.
+In the web app, including when installed, users SHALL be able to swipe inward on app chrome or on phone surfaces without competing gestures. Swipes MUST start outside controls and clear of screen edges. On phones the drawer MUST follow the finger, open past halfway or on an inward flick, and otherwise slide back closed. Vertical gestures and mouse drags MUST NOT open drawers. Buttons MUST still open them.
+
+#### Scenario: Cancel opening a drawer
+
+- **WHEN** the user drags a phone drawer partway open, then draws it back and releases it before halfway without flicking
+- **THEN** the drawer slides closed and the page accepts input again
 
 #### Scenario: Open a sidebar on a phone
 

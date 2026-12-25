@@ -23,8 +23,8 @@ const peekDelay = 300;
 const keepPeekingSelector =
 	'[aria-expanded="true"]:not([data-folder-toggle]), [data-menu-open], input:focus, [data-dnd-dragging]';
 
-export function AppSidebar({ mobile, hasEntryBrowser }: { mobile: boolean; hasEntryBrowser: boolean }) {
-	return mobile ? <MobileAppSidebar hasEntryBrowser={hasEntryBrowser} /> : <DesktopAppSidebar />;
+export function AppSidebar({ mobile }: { mobile: boolean }) {
+	return mobile ? <MobileAppSidebar /> : <DesktopAppSidebar />;
 }
 
 function DesktopAppSidebar() {

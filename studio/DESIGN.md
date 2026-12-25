@@ -7,7 +7,7 @@ Keep feature behavior and functionality in `openspec/specs`.
 
 ## Components
 
-- Let panels that slide in on touch devices close with a swipe toward their edge using `useSwipeToClose`. For swipe-to-open, use `useSwipeToOpen` on the app chrome and non-pane phone pages. Mark those pages' vertical scroll containers with `data-page-scroll`. On phones, opt in pane surfaces without competing gestures using `usePaneSidebarSwipe`. Leave screen edges to the browser or system, and keep the buttons as an alternative.
+- Use `useDrawerSwipe` for sliding panels. On phones, use `useDrawerSwipeArea` on the app header and non-pane pages. Mark vertical page scroll containers with `data-page-scroll`. Opt in pane surfaces without competing gestures using `usePaneSidebarSwipe`. Use `useSwipeToOpen` on docked rails. Leave screen edges to the browser or system and keep the buttons as an alternative.
 - Put swipes that switch between views on chrome like headers and bars, never on widget content, which keeps its own drags
 - Use `MoreMenu` for standalone `…` buttons and `AppActionMenu` when sharing context-menu entries or customizing the trigger's events, focus, or labels. When opening the menu is the row's primary action, use the row itself as the trigger.
 - When a submenu replaces its parent menu, label the return action "Back" and omit the parent menu name

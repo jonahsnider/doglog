@@ -18,10 +18,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -656,6 +658,7 @@ fun Viewer(
     row: JSONObject?,
     tablet: Boolean,
     notesDraft: NotesDraft,
+    swipe: PaneSwipe,
     edit: (JSONObject) -> Unit,
 ) {
     val preview = s.preview
@@ -720,38 +723,48 @@ fun Viewer(
                         Text("Save dashboard")
                     }
                 }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when {
-                    wide ->
-                        BoxWithConstraints(Modifier.fillMaxSize()) {
-                            Page(s.viewer)
-                            val rects = row.rows("rects")
-                            panes.forEachIndexed { i, panel ->
-                                if (panel.needsOverlay())
-                                    key(panel.getString("id")) {
-                                        val rect = rects[i]
-                                        Surface(
-                                            Modifier.absoluteOffset(
-                                                    maxWidth * rect.fraction("x"),
-                                                    maxHeight * rect.fraction("y"),
-                                                )
-                                                .size(
-                                                    maxWidth * rect.fraction("width"),
-                                                    maxHeight * rect.fraction("height"),
-                                                )
-                                                .padding(3.dp),
-                                            shape = MaterialTheme.shapes.medium,
-                                        ) {
-                                            PaneContent(s, row, panel, notesDraft, edit)
-                                        }
-                                    }
-                            }
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                val slide = !tablet && panes.size > 1 && !s.options.optBoolean("reduceMotion")
+                Box(
+                    if (slide)
+                        Modifier.fillMaxSize().graphicsLayer {
+                            translationX = -swipe.travel * size.width
                         }
-                    pane != null && row != null && pane.needsOverlay() ->
-                        PaneContent(s, row, pane, notesDraft, edit)
-                    else -> Page(s.viewer)
+                    else Modifier.fillMaxSize()
+                ) {
+                    when {
+                        wide ->
+                            BoxWithConstraints(Modifier.fillMaxSize()) {
+                                Page(s.viewer)
+                                val rects = row.rows("rects")
+                                panes.forEachIndexed { i, panel ->
+                                    if (panel.needsOverlay())
+                                        key(panel.getString("id")) {
+                                            val rect = rects[i]
+                                            Surface(
+                                                Modifier.absoluteOffset(
+                                                        maxWidth * rect.fraction("x"),
+                                                        maxHeight * rect.fraction("y"),
+                                                    )
+                                                    .size(
+                                                        maxWidth * rect.fraction("width"),
+                                                        maxHeight * rect.fraction("height"),
+                                                    )
+                                                    .padding(3.dp),
+                                                shape = MaterialTheme.shapes.medium,
+                                            ) {
+                                                PaneContent(s, row, panel, notesDraft, edit)
+                                            }
+                                        }
+                                }
+                            }
+                        pane != null && row != null && pane.needsOverlay() ->
+                            PaneContent(s, row, pane, notesDraft, edit)
+                        else -> Page(s.viewer)
+                    }
                 }
-                if (!wide && row != null && panes.size > 1) PaneMap(row, index)
+                if (slide && swipe.travel != 0f) PanePreview(s, panes, index, swipe)
+                if (!wide && row != null && panes.size > 1) PaneMap(row, index, swipe)
             }
             if (!wide && row != null && panes.size > 1) PaneTabs(s, row, index)
         }

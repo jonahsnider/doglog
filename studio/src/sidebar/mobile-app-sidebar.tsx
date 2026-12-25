@@ -5,10 +5,8 @@ import { fontWeightVars, spacingVars, typeScaleVars, typographyVars } from '@ast
 import * as stylex from '@stylexjs/stylex';
 import { useRouter } from '@tanstack/react-router';
 import PanelLeftIcon from 'lucide-react/icons/panel-left';
-import { useEffect, useRef, useState } from 'react';
-import { setEntryBrowserOpen } from '@/entries/editing';
-import { useSwipeToClose } from '@/hooks/use-swipe-to-close';
-import { useSwipeToOpen } from '@/hooks/use-swipe-to-open';
+import { useEffect, useState } from 'react';
+import { useDrawerSwipe, useDrawerSwipeArea } from '@/hooks/use-drawer-swipe';
 import { paneTabsSlot } from '@/lib/mobile-layout';
 import { SidebarContext, type SidebarContextProps } from '@/sidebar/sidebar-context';
 import { SidebarItems } from '@/sidebar/sidebar-items';
@@ -57,27 +55,15 @@ const setPaneTabsSlot = (element: HTMLElement | null) => {
 };
 
 /** The phone layout's top bar, and the sidebar it opens as a drawer */
-export function MobileAppSidebar({ hasEntryBrowser }: { hasEntryBrowser: boolean }) {
+export function MobileAppSidebar() {
 	const [open, setOpen] = useState(false);
 	const router = useRouter();
 	const toggle = () => setOpen((value) => !value);
-	const navRef = useRef<HTMLDialogElement>(null);
-	const swipeHeader = useSwipeToOpen(
-		open
-			? undefined
-			: (dx, startX) => {
-					if (dx > 0 && startX < window.innerWidth / 2) {
-						setOpen(true);
-					} else if (hasEntryBrowser && dx < 0 && startX > window.innerWidth / 2) {
-						setEntryBrowserOpen(true);
-					}
-				},
-	);
-	// Also from the scrim beside it
-	useSwipeToClose(navRef, {
-		isOpen: open,
+	const swipeHeader = useDrawerSwipeArea('header');
+	const drawer = useDrawerSwipe({
+		canOpen: true,
 		side: 'start',
-		onClose: () => setOpen(false),
+		onOpenChange: setOpen,
 		panel: '.astryx-mobile-nav-drawer',
 	});
 	useEffect(() => subscribeSidebarToggle(() => setOpen((value) => !value)), []);
@@ -109,7 +95,7 @@ export function MobileAppSidebar({ hasEntryBrowser }: { hasEntryBrowser: boolean
 				<div ref={setPaneTabsSlot} {...stylex.props(styles.tabs)} />
 			</header>
 			<MobileNav
-				ref={navRef}
+				{...drawer}
 				isOpen={open}
 				onOpenChange={setOpen}
 				side="start"

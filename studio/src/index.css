@@ -151,6 +151,15 @@
 	main[data-sidebar-swipe] [data-page-scroll] {
 		touch-action: pan-y pinch-zoom;
 	}
+	:root.reduce-motion :is(.astryx-mobile-nav-drawer, .astryx-drawer),
+	:root.reduce-motion :is(.astryx-mobile-nav, .astryx-drawer)::backdrop {
+		/* The drawer waits for transitionend before releasing the modal. */
+		transition-duration: 10ms !important;
+	}
+	dialog[data-swiping]::backdrop {
+		opacity: var(--drawer-progress) !important;
+		transition: none !important;
+	}
 	code,
 	kbd,
 	samp,

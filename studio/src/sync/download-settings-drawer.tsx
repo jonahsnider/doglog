@@ -9,8 +9,8 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import SettingsIcon from 'lucide-react/icons/settings';
-import { useRef, useState } from 'react';
-import { useSwipeToClose } from '@/hooks/use-swipe-to-close';
+import { useState } from 'react';
+import { useDrawerSwipe } from '@/hooks/use-drawer-swipe';
 import { getRobotHost } from '@/robot-target';
 import { useRobotTarget } from '@/settings';
 import { addDemoMatch, resetDemo, updateDemo, useDemo } from '@/sync/demo';
@@ -21,8 +21,7 @@ import { useTeamStorage } from '@/storage/team-storage';
 /** A button that opens the download settings in a drawer */
 export function DownloadSettingsDrawer() {
 	const [open, setOpen] = useState(false);
-	const drawerRef = useRef<HTMLDialogElement>(null);
-	useSwipeToClose(drawerRef, { isOpen: open, side: 'end', onClose: () => setOpen(false) });
+	const drawer = useDrawerSwipe({ side: 'end', onOpenChange: setOpen });
 	return (
 		<>
 			<Button
@@ -32,7 +31,7 @@ export function DownloadSettingsDrawer() {
 				icon={<SettingsIcon />}
 				onClick={() => setOpen(true)}
 			/>
-			<Drawer ref={drawerRef} isOpen={open} onOpenChange={setOpen} label="Download settings">
+			<Drawer {...drawer} isOpen={open} onOpenChange={setOpen} label="Download settings">
 				<Layout
 					header={<DrawerHeader title="Download settings" subtitle={<RobotSummary />} onOpenChange={setOpen} />}
 					content={

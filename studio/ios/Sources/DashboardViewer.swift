@@ -119,7 +119,7 @@ struct DashboardViewer: View {
         if loaded && !renderer.sources.isEmpty { PlaybackControls(renderer: renderer).background(.bar) }
       } else if let panel = pane {
         PaneSwitcher(
-          panels: panels, rects: dashboard.rects ?? [], active: panel.id, focus: focus,
+          title: dashboard.title, panels: panels, rects: dashboard.rects ?? [], active: panel.id, focus: focus,
           add: locked || isPreview || (!panel.right && !panel.down)
             ? nil
             : {
@@ -142,8 +142,10 @@ struct DashboardViewer: View {
     .navigationTitle(dashboard.title)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
-      ToolbarItem(placement: .principal) {
-        ViewerTitle(title: dashboard.title, sources: renderer.sources.filter { !$0.hidden })
+      if layout != nil || pane == nil {
+        ToolbarItem(placement: .principal) {
+          ViewerTitle(title: dashboard.title, sources: renderer.sources.filter { !$0.hidden })
+        }
       }
       if let noteFocus {
         ToolbarItem(placement: .confirmationAction) {

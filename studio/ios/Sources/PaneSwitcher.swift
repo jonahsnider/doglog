@@ -2,6 +2,8 @@ import SwiftUI
 
 /// The bar scrubs in pane order. The minimap uses the desktop layout, including its saved sizes.
 struct PaneSwitcher<Content: View, Playback: View>: View {
+  @Environment(Renderer.self) private var renderer
+  let title: String
   let panels: [DashboardPane]
   let rects: [PaneRect]
   let active: String
@@ -46,7 +48,17 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
           }
         }
       }.frame(width: width, height: frame.size.height)
-        .simultaneousGesture(swipe(width: width))
+        .clipped()
+        .animation(position == nil ? motion : nil, value: position == nil)
+        .simultaneousGesture(swipe(width: width, widgetHeader: true), including: hasHeader ? .all : .subviews)
+        .toolbar {
+          ToolbarItem(placement: .principal) {
+            ViewerTitle(title: title, sources: renderer.sources.filter { !$0.hidden })
+              .frame(minWidth: min(150, width * 0.4), minHeight: 44)
+              .contentShape(Rectangle())
+              .simultaneousGesture(swipe(width: width), including: panels.count > 1 ? .all : .subviews)
+          }
+        }
         .overlay(alignment: .topTrailing) {
           if !keyboard && panels.count > 1 && rects.count == panels.count && (panels[index].type != nil || dragging) {
             map.opacity(visible ? 1 : 0).allowsHitTesting(visible).accessibilityHidden(true)
@@ -70,7 +82,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
     .task(id: activity) {
       guard visible else { return }
       try? await Task.sleep(for: .milliseconds(1500))
-      if !Task.isCancelled && !dragging { visible = false }
+      if !Task.isCancelled && position == nil { visible = false }
     }
     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
       keyboard = true
@@ -88,19 +100,26 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
   private func settle(_ target: Int) {
     reveal()
     let next = panels.indices.contains(target) ? target : index
-    withAnimation(motion) {
-      position = nil
-      scrubFirst = nil
-    }
+    position = nil
+    scrubFirst = nil
     if next != index { focus(panels[next].id) }
   }
 
-  private func swipe(width: CGFloat) -> some Gesture {
+  private var hasHeader: Bool {
+    let panel = panels[index]
+    return panels.count > 1 && panel.type != nil && panel.type != "notepad" && !panel.needsEntries
+  }
+
+  private func swipe(width: CGFloat, widgetHeader: Bool = false) -> some Gesture {
     DragGesture(minimumDistance: 8)
       .updating($dragging) { _, state, _ in state = true }
       .onChanged { event in
-        guard panels.count > 1, event.startLocation.y < 36, event.startLocation.x > 20,
-          event.startLocation.x < width - 20,
+        // Only the embedded renderer has a 36-point pane header.
+        guard
+          !widgetHeader
+            || (event.startLocation.y < 36 && event.startLocation.x > 20 && event.startLocation.x < width - 20)
+        else { return }
+        guard panels.count > 1, width > 0,
           abs(event.translation.width) > abs(event.translation.height)
         else { return }
         if position == nil { reveal() }
@@ -111,6 +130,10 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
       }
       .onEnded { event in
         guard position != nil else { return }
+        guard abs(event.translation.width) > abs(event.translation.height) else {
+          settle(index)
+          return
+        }
         let speed = event.velocity.width
         let delta = abs(speed) > 500 ? (speed < 0 ? 1 : -1) : Int((-event.translation.width / width).rounded())
         settle(index + delta)
@@ -152,7 +175,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
           .pickerStyle(.segmented)
           .controlSize(.large)
           .frame(width: total)
-          .offset(x: origin)
+          .animation(motion) { $0.offset(x: origin) }
           .frame(width: CGFloat(count) * step, alignment: .leading).clipShape(Capsule())
           .mask {
             let fade = 1 / CGFloat(max(2, count))
@@ -183,7 +206,6 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
             scrubFirst = next
             self.position = position + CGFloat(next - first)
           }
-          .animation(motion, value: first)
         }
         if let add {
           if #available(iOS 26, *) {

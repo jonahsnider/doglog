@@ -1,3 +1,4 @@
+import { useMergedRefs } from '@astryxdesign/core/hooks';
 import { colorVars, spacingVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { displayAt, isDriverDisplay } from './display';
@@ -119,7 +120,7 @@ export function ValueWidget({ bindings }: WidgetProps) {
 	const { ref, handleRef, handleProps, handleStyle, registration } = useBindingDrag(binding);
 
 	return (
-		<div {...swipe} {...stylex.props(styles.list)} ref={ref} data-binding-id={binding.id}>
+		<div {...swipe} {...stylex.props(styles.list)} ref={useMergedRefs(ref, swipe.ref)} data-binding-id={binding.id}>
 			<div ref={handleRef} {...handleProps} {...stylex.props(styles.label, handleStyle)}>
 				<EntryName name={binding.name} />
 			</div>
