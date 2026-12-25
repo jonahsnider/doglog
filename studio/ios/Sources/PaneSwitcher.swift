@@ -40,7 +40,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
           if panels.indices.contains(target) {
             let item = panels[target]
             VStack(spacing: 10) {
-              Entry.symbol(for: item.type ?? "").font(.largeTitle).foregroundStyle(.tint)
+              Entry.symbol(for: item.type, size: 34).foregroundStyle(.tint)
               Text(item.label).font(.headline)
             }.offset(x: (CGFloat(target) - shown) * width).accessibilityHidden(true)
           }
@@ -144,7 +144,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
             )
           ) {
             ForEach(Array(panels.enumerated()), id: \.element.id) { i, item in
-              Entry.symbol(for: item.type ?? "")
+              Entry.symbol(for: item.type)
                 .accessibilityLabel("Pane \(i+1), \(item.label)")
                 .tag(i)
             }

@@ -13,6 +13,8 @@ on:
       - studio/ios/native/**
       - studio/ios/build-renderer.sh
       - studio/ios/sample.mjs
+      - studio/ios/widget-icons.ts
+      - studio/src/widgets/icons.ts
       - studio/src-tauri/robot-sftp/**
       - studio/src-tauri/src/storage_sftp/**
       - studio/src/embed/**

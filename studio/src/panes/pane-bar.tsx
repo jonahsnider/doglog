@@ -2,7 +2,7 @@ import { IconButton } from '@astryxdesign/core/IconButton';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { radiusVars, sizeVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import LayoutDashboardIcon from 'lucide-react/icons/layout-dashboard';
+import { LayoutDashboardIcon } from '@/widgets/icons';
 import PlusIcon from 'lucide-react/icons/plus';
 import { AnimatePresence, domAnimation, LazyMotion, m } from 'motion/react';
 import { type PointerEvent, type Ref, useRef } from 'react';

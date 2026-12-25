@@ -1,4 +1,4 @@
-import ListPlusIcon from 'lucide-react/icons/list-plus';
+import { ListPlusIcon } from '@/widgets/icons';
 import { shortcuts } from '@/commands/shortcuts';
 import { InlineShortcut } from '@/components/shortcut';
 import { Button } from '@astryxdesign/core/Button';

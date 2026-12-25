@@ -73,6 +73,7 @@ test('moving and combining panes keeps the mixed layout in reading order', () =>
 	const edit = { ...base, id, entries: [] };
 	changeDashboard({ ...edit, action: 'reorder', pane: empty.id, target: graph.id, side: 'left' });
 	expect(dashboardRows().find((row) => row.id === id)).toMatchObject({
+		mainWidget: 'notepad',
 		panes: [{ id: empty.id }, { id: graph.id }, { id: notes.id }],
 		rects: [
 			{ paneId: empty.id, x: 0, y: 0 },

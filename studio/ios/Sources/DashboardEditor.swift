@@ -215,44 +215,20 @@ struct DashboardEditor: View {
                   }
                 }
               } icon: {
-                Entry.symbol(for: panel.type ?? "")
+                Entry.symbol(for: panel.type)
               }
             }.buttonStyle(.borderless)
             Spacer()
             if panel.id == active?.id { Image(systemName: "checkmark").foregroundStyle(.tint) }
             Menu("Pane actions", systemImage: "ellipsis") {
-              Menu(panel.type == nil ? "Add widget" : "Change widget", systemImage: "rectangle.grid.2x2") {
-                ForEach(cloud.state?.widgets ?? []) { choice in
-                  Button(choice.name) {
-                    let kept =
-                      choice.entries
-                      ? panel.entries.filter { path in
-                        guard let tree = renderer.tree else { return true }
-                        return !tree.entries.contains { $0.name == path }
-                          || tree.accepts(Entry(name: path, widget: choice.id), widget: choice.id)
-                      } : []
-                    cloud.change(
-                      "widget", row, pane: panel.id, value: choice.id, entries: kept,
-                      extra: ["previous": panel.widget ?? ""])
-                  }.disabled(
-                    choice.id == panel.type)
-                }
-                Button("Clear pane") { cloud.change("widget", row, pane: panel.id) }
-              }
-              Button("Split right", systemImage: "rectangle.split.2x1") { split(row, panel, "row") }.disabled(
-                !panel.right)
-              Button("Split down", systemImage: "rectangle.split.1x2") { split(row, panel, "column") }.disabled(
-                !panel.down)
-              if panels.count > 1 {
-                Button("Move to new dashboard", systemImage: "rectangle.portrait.on.rectangle.portrait") {
-                  cloud.change("detach", row, pane: panel.id)
-                }
-              }
-              Button("Close pane", systemImage: "xmark", role: .destructive) {
-                cloud.change("remove", row, pane: panel.id)
-              }
+              paneActions(row, panel)
             }.labelStyle(.iconOnly).disabled(row.locked == true)
-          }.moveDisabled(row.locked == true)
+          }
+          .contentShape(Rectangle())
+          .contextMenu {
+            if row.locked != true { paneActions(row, panel) }
+          }
+          .moveDisabled(row.locked == true)
         }
         .onMove { offsets, to in
           guard let from = offsets.first, to != from, to != from + 1 else { return }
@@ -288,6 +264,39 @@ struct DashboardEditor: View {
     }
     .environment(\.editMode, .constant(panels.count > 1 && row.locked != true ? .active : .inactive))
   }
+  @ViewBuilder private func paneActions(_ row: DashboardRow, _ panel: DashboardPane) -> some View {
+    Menu(panel.type == nil ? "Add widget" : "Change widget", systemImage: "rectangle.grid.2x2") {
+      ForEach(cloud.state?.widgets ?? []) { choice in
+        Button(choice.name) {
+          let kept =
+            choice.entries
+            ? panel.entries.filter { path in
+              guard let tree = renderer.tree else { return true }
+              return !tree.entries.contains { $0.name == path }
+                || tree.accepts(Entry(name: path, widget: choice.id), widget: choice.id)
+            } : []
+          cloud.change(
+            "widget", row, pane: panel.id, value: choice.id, entries: kept,
+            extra: ["previous": panel.widget ?? ""])
+        }.disabled(
+          choice.id == panel.type)
+      }
+      Button("Clear pane") { cloud.change("widget", row, pane: panel.id) }
+    }
+    Button("Split right", systemImage: "rectangle.split.2x1") { split(row, panel, "row") }.disabled(
+      !panel.right)
+    Button("Split down", systemImage: "rectangle.split.1x2") { split(row, panel, "column") }.disabled(
+      !panel.down)
+    if (row.panes?.count ?? 0) > 1 {
+      Button("Move to new dashboard", systemImage: "rectangle.portrait.on.rectangle.portrait") {
+        cloud.change("detach", row, pane: panel.id)
+      }
+    }
+    Button("Close pane", systemImage: "xmark", role: .destructive) {
+      cloud.change("remove", row, pane: panel.id)
+    }
+  }
+
   private func split(_ row: DashboardRow, _ panel: DashboardPane, _ direction: String) {
     cloud.change("split", row, pane: panel.id, extra: ["direction": direction])
   }

@@ -169,6 +169,7 @@
 		"portless": "0.19.0",
 		"react-doctor": "0.9.23",
 		"sentry": "4.9.0",
+		"sharp": "^0.35.6",
 		"size-limit": "14.3.0",
 		"typescript": "7.1.2",
 		"vite": "catalog:",

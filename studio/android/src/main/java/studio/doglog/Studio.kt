@@ -537,8 +537,8 @@ fun Menu(
     actions: Map<String, () -> Unit>,
     icon: ImageVector? = null,
     rowIcon: ImageVector? = null,
+    menu: MutableState<Boolean> = remember { mutableStateOf(false) },
 ) {
-    var expanded by remember { mutableStateOf(false) }
     Box {
         if (rowIcon != null)
             ListItem(
@@ -550,26 +550,31 @@ fun Menu(
                         contentColor = MaterialTheme.colorScheme.primary,
                         leadingContentColor = MaterialTheme.colorScheme.primary,
                     ),
-                onClick = { expanded = true },
+                onClick = { menu.value = true },
             )
         else if (icon != null)
-            IconButton({ expanded = true }, IconButtonDefaults.shapes()) { Icon(icon, label) }
+            IconButton({ menu.value = true }, IconButtonDefaults.shapes()) { Icon(icon, label) }
         else if (label.isEmpty())
-            IconButton({ expanded = true }, IconButtonDefaults.shapes()) {
+            IconButton({ menu.value = true }, IconButtonDefaults.shapes()) {
                 Icon(Icons.Default.MoreVert, "More actions")
             }
-        else TextButton({ expanded = true }, ButtonDefaults.shapes()) { Text(label) }
-        ActionMenu(expanded, { expanded = false }) {
-            actions.entries.forEachIndexed { index, (text, action) ->
-                DropdownMenuItem(
-                    shape = MenuDefaults.itemShape(index, actions.size).shape,
-                    text = { Text(text) },
-                    onClick = {
-                        expanded = false
-                        action()
-                    },
-                )
-            }
+        else TextButton({ menu.value = true }, ButtonDefaults.shapes()) { Text(label) }
+        MenuActions(menu, actions)
+    }
+}
+
+@Composable
+fun MenuActions(menu: MutableState<Boolean>, actions: Map<String, () -> Unit>) {
+    ActionMenu(menu.value, { menu.value = false }) {
+        actions.entries.forEachIndexed { index, (text, action) ->
+            DropdownMenuItem(
+                shape = MenuDefaults.itemShape(index, actions.size).shape,
+                text = { Text(text) },
+                onClick = {
+                    menu.value = false
+                    action()
+                },
+            )
         }
     }
 }
@@ -589,6 +594,7 @@ fun Item(
     title: String,
     detail: String = "",
     end: @Composable (() -> Unit)? = null,
+    menu: MutableState<Boolean>? = null,
     action: () -> Unit,
 ) {
     ListItem(
@@ -601,6 +607,7 @@ fun Item(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         trailingContent = end,
         onClick = action,
+        onLongClick = if (menu == null) null else ({ menu.value = true }),
     )
 }
 
@@ -858,13 +865,16 @@ fun LogList(s: Session, team: Boolean) {
                 Text("Logs you import or download appear here.", Modifier.padding(12.dp))
         }
         items(s.files, key = { it.path }) { file ->
+            val menu = remember { mutableStateOf(false) }
             Item(
                 file.name,
                 android.text.format.Formatter.formatFileSize(s.activity, file.length()),
+                menu = menu,
                 end = {
                     Menu(
                         "",
-                        buildMap {
+                        menu = menu,
+                        actions = buildMap {
                             put("Share") { s.logs.share(file) }
                             if (file !in s.sources.values && !s.syncing)
                                 put("Delete") { deleting = file }

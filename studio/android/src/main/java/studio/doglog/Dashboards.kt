@@ -2,6 +2,7 @@ package studio.doglog
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
@@ -12,7 +13,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,8 +21,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -77,7 +77,12 @@ fun CreateMenu(s: Session) {
 }
 
 @Composable
-fun DashboardMenu(s: Session, row: JSONObject, edit: ((JSONObject) -> Unit)? = null) {
+fun DashboardMenu(
+    s: Session,
+    row: JSONObject,
+    menu: MutableState<Boolean> = remember { mutableStateOf(false) },
+    edit: ((JSONObject) -> Unit)? = null,
+) {
     var prompt by remember(row.getString("id")) { mutableStateOf("") }
     val folder = row.optBoolean("folder")
     var formula by remember { mutableStateOf<JSONObject?>(null) }
@@ -123,7 +128,7 @@ fun DashboardMenu(s: Session, row: JSONObject, edit: ((JSONObject) -> Unit)? = n
             if (row.has("parent")) put("Move to top level") { s.change("move", row) }
             put("Close") { prompt = "Close" }
         }
-    Menu("", actions)
+    Menu("", actions, menu = menu)
     formula?.let { FormulaEditor(s, row, it) { formula = null } }
     val dismiss = { prompt = "" }
     when (prompt) {
@@ -168,14 +173,17 @@ fun Source(s: Session, row: JSONObject, live: Boolean = false) {
     val id = if (live) "live" else row.getString("id")
     val hidden = row.optBoolean("hidden")
     var confirm by remember { mutableStateOf(false) }
+    val menu = remember(id) { mutableStateOf(false) }
     val title = if (live) row.getString("host") else s.sources[id]?.name.orEmpty()
     Item(
         title,
         if (hidden) "Hidden" else row.optString("status").replaceFirstChar { it.uppercase() },
+        menu = menu,
         end = {
             Menu(
                 "",
-                buildMap {
+                menu = menu,
+                actions = buildMap {
                     put(if (hidden) "Show" else "Hide") { s.source("toggle", id) }
                     put("Show only this source") { s.source("solo", id) }
                     if (live) {
@@ -278,21 +286,19 @@ fun DashboardList(s: Session) {
             }
             if (id in collapsed) skipped.add(id)
             item(key = id) {
+                val menu = remember { mutableStateOf(false) }
                 val folder = row.optBoolean("folder")
                 val selected = s.preview == null && s.selected == id
                 val titleLabel: @Composable () -> Unit = {
                     Text(row.getString("title"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val leading: @Composable () -> Unit = {
-                    Icon(
-                        when {
-                            folder && id in collapsed -> Icons.Default.Folder
-                            folder -> Icons.Default.FolderOpen
-                            row.optBoolean("locked") -> Icons.Default.Lock
-                            else -> Icons.Default.Dashboard
-                        },
-                        if (row.optBoolean("locked")) "Locked" else null,
-                    )
+                    if (folder)
+                        Icon(
+                            if (id in collapsed) Icons.Default.Folder else Icons.Default.FolderOpen,
+                            null,
+                        )
+                    else WidgetIcon(row.optString("mainWidget"))
                 }
                 val modifier =
                     Modifier.padding(start = (row.optInt("depth").coerceAtMost(6) * 12).dp)
@@ -300,11 +306,17 @@ fun DashboardList(s: Session) {
                     if (folder) collapsed = if (id in collapsed) collapsed - id else collapsed + id
                     else s.home(id)
                 }
-                val trailing: @Composable () -> Unit = { DashboardMenu(s, row) }
+                val trailing: @Composable () -> Unit = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (!folder && row.optBoolean("locked")) Icon(Icons.Default.Lock, "Locked")
+                        DashboardMenu(s, row, menu)
+                    }
+                }
                 val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                 if (folder)
                     ListItem(
                         onClick = onClick,
+                        onLongClick = { menu.value = true },
                         modifier =
                             modifier.semantics {
                                 stateDescription = if (id in collapsed) "Collapsed" else "Expanded"
@@ -318,6 +330,7 @@ fun DashboardList(s: Session) {
                     ListItem(
                         selected = selected,
                         onClick = onClick,
+                        onLongClick = { menu.value = true },
                         modifier = modifier,
                         leadingContent = leading,
                         trailingContent = trailing,
@@ -479,10 +492,12 @@ fun EntryBrowser(s: Session) {
                                     )
                                 }
                         }
+                    val menu = remember { mutableStateOf(false) }
                     Box(Modifier.padding(start = (node.depth * 12).coerceAtMost(72).dp)) {
                         Item(
                             label,
                             if (entry == null) "" else values.optString(name, "—"),
+                            menu = if (node.contextOnly) null else menu,
                             end = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     if (node.children.isNotEmpty())
@@ -496,7 +511,7 @@ fun EntryBrowser(s: Session) {
                                                 if (open) "Collapse $label" else "Expand $label",
                                             )
                                         }
-                                    if (!node.contextOnly) Menu("", actions)
+                                    if (!node.contextOnly) Menu("", actions, menu = menu)
                                 }
                             },
                         ) {
@@ -818,7 +833,7 @@ private fun PaneContent(
                             Modifier.fillMaxWidth().padding(14.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Icon(widgetIcon(type), null, tint = MaterialTheme.colorScheme.primary)
+                            WidgetIcon(type, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 choice.getString("name"),
@@ -834,7 +849,7 @@ private fun PaneContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(widgetIcon(pane.getString("type")), null, Modifier.size(40.dp))
+                WidgetIcon("noEntries", modifier = Modifier.size(40.dp))
                 Text(
                     if (locked) "Unlock the dashboard to add entries." else "No entries",
                     Modifier.padding(12.dp),
@@ -918,19 +933,29 @@ fun WidgetPicker(
                             val color =
                                 if (!active && name == target) MaterialTheme.colorScheme.secondaryContainer
                                 else Color.Transparent
+                            val menu =
+                                if (active && name in compatible) remember(name) { mutableStateOf(false) }
+                                else null
                             Box(Modifier.background(color)) {
                                 Item(
                                     name,
                                     if (name in compatible) "" else "Missing entry",
+                                    menu = menu,
                                     end = {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            if (active && name in compatible)
-                                                IconButton({
+                                            if (menu != null) {
+                                                val label = "Show in entry browser"
+                                                val revealEntry = {
                                                     query = ""
                                                     target = name
-                                                }) {
-                                                    Icon(Icons.Default.Search, "Show in entry browser")
                                                 }
+                                                Box {
+                                                    IconButton(revealEntry) {
+                                                        Icon(Icons.Default.Search, label)
+                                                    }
+                                                    MenuActions(menu, mapOf(label to revealEntry))
+                                                }
+                                            }
                                             Checkbox(name in names, null)
                                         }
                                     },
@@ -1032,21 +1057,16 @@ private fun FormulaEditor(s: Session, row: JSONObject, initial: JSONObject, dism
 }
 
 @Composable
-fun widgetIcon(type: String) =
-    when (type) {
-        "" -> Icons.Default.CropSquare
-        "graph" -> Icons.AutoMirrored.Filled.ShowChart
-        "field" -> ImageVector.vectorResource(R.drawable.competition_field)
-        "robot" -> Icons.Default.PrecisionManufacturing
-        "swerve" -> ImageVector.vectorResource(R.drawable.swerve_drive)
-        "histogram" -> Icons.Default.BarChart
-        "table" -> Icons.Default.TableChart
-        "value" -> Icons.Default.Numbers
-        "console" -> Icons.Default.Terminal
-        "camera" -> Icons.Default.Videocam
-        "video" -> Icons.Default.Movie
-        "leds" -> Icons.Default.GridOn
-        "tuning" -> Icons.Default.Tune
-        "notepad" -> Icons.Default.Description
-        else -> Icons.Default.SportsEsports
+fun WidgetIcon(
+    type: String,
+    description: String? = null,
+    modifier: Modifier = Modifier.size(24.dp),
+    tint: Color = LocalContentColor.current,
+) {
+    val assets = LocalContext.current.assets
+    val bitmap = remember(assets, type) {
+        val name = if (assets.list("icons")?.contains("$type.png") == true) type else "dashboard"
+        assets.open("icons/$name.png").use { BitmapFactory.decodeStream(it).asImageBitmap() }
     }
+    Icon(bitmap, description, modifier, tint)
+}

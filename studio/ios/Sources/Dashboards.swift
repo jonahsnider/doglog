@@ -42,6 +42,7 @@ struct DashboardRow: Decodable, Identifiable {
   let depth: Int
   var color: Int? = nil
   var locked: Bool? = nil
+  var mainWidget: String? = nil
   var hasDashboards: Bool? = nil
   var layout: String? = nil
   var rects: [PaneRect]? = nil
@@ -480,10 +481,11 @@ struct DashboardMenu: View {
                 Image(systemName: collapsed ? "folder" : "folder.fill").foregroundStyle(
                   folderColor(row.color))
               } else {
-                Image(systemName: row.locked == true ? "lock" : "rectangle.grid.2x2")
+                Entry.symbol(for: row.mainWidget)
               }
             }
             Spacer()
+            if !row.folder && row.locked == true { Image(systemName: "lock") }
           }.contentShape(Rectangle())
         }.buttonStyle(.plain)
           .contextMenu { actions }

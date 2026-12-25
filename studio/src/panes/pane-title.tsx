@@ -13,7 +13,7 @@ import {
 } from '@astryxdesign/core/theme/tokens.stylex';
 import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex';
 import * as stylex from '@stylexjs/stylex';
-import LayoutDashboardIcon from 'lucide-react/icons/layout-dashboard';
+import { LayoutDashboardIcon } from '@/widgets/icons';
 import MoveIcon from 'lucide-react/icons/move';
 import { paneTitleMarker } from './markers.stylex';
 import type { WidgetType } from '@/widgets/widget-type';

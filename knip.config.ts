@@ -44,6 +44,7 @@ const config: KnipConfig = {
 			entry: [
 				// Invoked by ios/build-renderer.sh
 				'ios/sample.mjs',
+				'ios/widget-icons.ts',
 				// Knip has no React Doctor plugin
 				'doctor.config.ts',
 				// scripts/build-systemcore.ts bundles the service by path.

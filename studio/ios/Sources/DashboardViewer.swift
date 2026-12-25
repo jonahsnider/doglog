@@ -296,7 +296,7 @@ struct DashboardViewer: View {
                 widget(item.id, at: panel)
               } label: {
                 VStack(spacing: 10) {
-                  Entry.symbol(for: item.id).font(.title2)
+                  Entry.symbol(for: item.id, size: 24)
                   Text(item.name).foregroundStyle(Color.primary).font(.subheadline.weight(.medium))
                 }.frame(maxWidth: .infinity, minHeight: 90).background(
                   Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
@@ -309,7 +309,11 @@ struct DashboardViewer: View {
       Notes(dashboard: dashboard).id(dashboard.id)
     } else if panel.needsEntries {
       ContentUnavailableView {
-        Label(panel.label, systemImage: "list.bullet.indent")
+        Label {
+          Text(panel.label)
+        } icon: {
+          Entry.symbol(for: "noEntries", size: 40)
+        }
       } description: {
         Text(
           locked

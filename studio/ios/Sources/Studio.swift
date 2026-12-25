@@ -499,24 +499,13 @@ enum LogFile {
 extension Entry {
   var symbol: Image { Self.symbol(for: widget) }
 
-  static func symbol(for widget: String) -> Image {
-    switch widget {
-    case "": Image(systemName: "rectangle.dashed")
-    case "controller": Image(systemName: "gamecontroller")
-    case "tuning": Image(systemName: "slider.horizontal.3")
-    case "notepad": Image(systemName: "note.text")
-    case "camera": Image(systemName: "video")
-    case "video": Image(systemName: "film")
-    case "histogram": Image(systemName: "chart.bar")
-    case "leds": Image(systemName: "paintpalette")
-    case "graph": Image(systemName: "chart.xyaxis.line")
-    case "field": Image(.competitionField)
-    case "value": Image(systemName: "equal.square")
-    case "console": Image(systemName: "terminal")
-    case "swerve": Image(.swerveDrive)
-    case "robot": Image(systemName: "cube")
-    default: Image(systemName: "tablecells")
+  static func symbol(for widget: String?, size: CGFloat = 20) -> Image {
+    let name = widget ?? "dashboard"
+    let image = UIImage(named: "Renderer/icons/\(name).png") ?? UIImage(named: "Renderer/icons/dashboard.png")
+    guard let icon = image?.cgImage else {
+      return Image(systemName: "rectangle.grid.2x2")
     }
+    return Image(decorative: icon, scale: CGFloat(icon.width) / size).renderingMode(.template)
   }
 }
 

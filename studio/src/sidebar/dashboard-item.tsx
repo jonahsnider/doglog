@@ -1,7 +1,6 @@
 // oxlint-disable max-lines -- A dashboard's row, its menu, and its preview share the row's state
 import type { Hotkey } from '@tanstack/react-hotkeys';
 import { type RegisteredRouter, useLocation, useRouter } from '@tanstack/react-router';
-import LayoutDashboardIcon from 'lucide-react/icons/layout-dashboard';
 import { m, useIsPresent } from 'motion/react';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -22,7 +21,7 @@ import { dashboardShortcut, shortcuts, useShortcutHint } from '@/commands/comman
 import { dropLanding } from '@/sidebar/drag';
 import { useDashboardDrag } from '@/sidebar/dashboard-drag';
 import { dashboardName, mainWidgetType, suggestDashboardName } from '@doglog/dashboards/dashboards/label';
-import { widgetIcons } from '@/widgets/icons';
+import { LayoutDashboardIcon, widgetIcons } from '@/widgets/icons';
 import {
 	type Dashboard,
 	getDashboard,

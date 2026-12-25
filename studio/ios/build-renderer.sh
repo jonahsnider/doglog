@@ -8,3 +8,4 @@ export VITE_CONVEX_URL=https://convex.doglog.studio
 pnpm exec vp build --outDir "$output/embed" --emptyOutDir
 cp public/logo.svg public/favicon.svg "$output/"
 node ios/sample.mjs "$output"
+node ios/widget-icons.ts "$output"

@@ -71,8 +71,8 @@ fun ColumnScope.PaneTabs(s: Session, row: JSONObject, index: Int) {
                 label = null,
                 modifier = Modifier.size(48.dp),
                 icon = {
-                    Icon(
-                        widgetIcon(panel.optString("type")),
+                    WidgetIcon(
+                        panel.optString("type"),
                         "${panel.paneName(s)}, pane ${i + 1} of ${panes.size}",
                     )
                 },
@@ -153,9 +153,11 @@ fun DashboardEditor(s: Session, row: JSONObject, dismiss: () -> Unit, edit: (JSO
                 val id = pane.getString("id")
                 val name = pane.paneName(s)
                 val bindings = pane.getJSONArray("entries")
+                val menu = remember { mutableStateOf(false) }
                 Item(
                     "${index+1}. $name",
                     if (bindings.length() > 0) bindings.getString(0) else "",
+                    menu = menu,
                     end = {
                         Menu(
                             "Actions for pane ${index + 1}",
@@ -207,6 +209,7 @@ fun DashboardEditor(s: Session, row: JSONObject, dismiss: () -> Unit, edit: (JSO
                                     }
                             },
                             Icons.Default.MoreVert,
+                            menu = menu,
                         )
                     },
                 ) {

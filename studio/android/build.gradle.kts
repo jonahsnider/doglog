@@ -49,6 +49,7 @@ tasks.named("preBuild") {
         for (asset in
             listOf(
                 "renderer/embed/index.html",
+                "renderer/icons/dashboard.png",
                 "jni/arm64-v8a/libstudio.so",
                 "jni/x86_64/libstudio.so",
             )) {

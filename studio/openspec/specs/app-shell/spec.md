@@ -776,14 +776,25 @@ The iOS app SHALL show context menus and options menus as iOS menus, with the sa
 - **WHEN** the user long-presses a dashboard
 - **THEN** an iOS menu with the dashboard's actions opens at their finger
 
-### Requirement: iOS icons
+### Requirement: Dashboard icons across platforms
 
-The iOS app SHALL draw its icons with iOS's own symbols wherever the web app shows an icon. An icon with no fitting system symbol MAY stay the web app's, as MAY drawings of robot parts, ex. the field and swerve widgets.
+The web, iOS, and Android apps SHALL use the same artwork for widgets, empty dashboards, and empty panes. The native apps SHALL use platform symbols for standard controls such as the actions menu.
 
-#### Scenario: Icons on a dashboard
+#### Scenario: Identify a widget on a phone
 
-- **GIVEN** a dashboard open in the iOS app
-- **THEN** its sidebar, actions, and pane buttons show iOS's symbols
+- **GIVEN** a dashboard with a graph as its largest pane and a smaller table
+- **THEN** the dashboard row and graph pane button show the same graph icon as the widget picker
+- **AND** locking the dashboard keeps the graph icon visible
+
+### Requirement: Row actions on touchscreens
+
+Long-pressing a dashboard, folder, source, log, entry, or pane editor row with an actions menu SHALL offer the same actions as the menu button. Releasing the press MUST NOT trigger the row's tap action.
+
+#### Scenario: Open folder actions
+
+- **GIVEN** a collapsed dashboard folder
+- **WHEN** the user long-presses its row
+- **THEN** the folder menu opens and the folder stays collapsed
 
 ### Requirement: Dashboard bottom safe area
 

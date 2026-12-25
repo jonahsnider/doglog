@@ -1,4 +1,4 @@
-import { dashboardName } from '@doglog/dashboards/dashboards/label';
+import { dashboardName, mainWidgetType } from '@doglog/dashboards/dashboards/label';
 import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
 import { getComputedEntries } from '@/dashboards/computed';
 import { getDashboardNotes } from '@doglog/dashboards/dashboards/doc';
@@ -39,6 +39,7 @@ export function dashboardRows(team?: string) {
 		const loaded = getDoc(row.id);
 		return Object.assign(common, {
 			folder: false,
+			mainWidget: mainWidgetType(dashboard.layout)?.id,
 			title: dashboardName(dashboard),
 			name: dashboard.name,
 			locked: dashboard.locked === true,

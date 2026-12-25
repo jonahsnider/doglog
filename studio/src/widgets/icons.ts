@@ -15,6 +15,9 @@ import CompetitionFieldIcon from '@/widgets/field/competition-field.svg?react';
 import SwerveDriveIcon from '@/widgets/swerve/swerve-drive.svg?react';
 import type { WidgetTypeId } from '@doglog/dashboards/widgets/widget-info';
 
+export { default as ListPlusIcon } from 'lucide-react/icons/list-plus';
+export { default as LayoutDashboardIcon } from 'lucide-react/icons/layout-dashboard';
+
 /** Each widget type's icon, a Lucide icon or a single color SVG imported with `?react`. */
 export const widgetIcons: Record<WidgetTypeId, ComponentType<SVGProps<SVGSVGElement>>> = {
 	graph: ChartLineIcon,
