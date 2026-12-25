@@ -237,6 +237,16 @@ Hovering the graph SHALL show a tooltip diagonally off the pointer, toward the m
 - **WHEN** the user moves the pointer down
 - **THEN** the tooltip moves down with the pointer
 
+### Requirement: Pinned value changes
+
+While the tooltip is pinned and the pointer hovers a different time, the tooltip SHALL also show each line's signed change from the cursor to the hovered time, using the same units and angle wrapping as drag measurements. It MUST show a dash for missing comparisons.
+
+#### Scenario: Compare values with the pinned cursor
+
+- **GIVEN** the user pinned the tooltip at 12 s when the speed was 3,000 rpm
+- **WHEN** the user hovers the same graph at 10 s when the speed was 2,500 rpm
+- **THEN** the tooltip shows 2,500 rpm and a change of -500 rpm
+
 ### Requirement: Time offset from the cursor
 
 The hovered graph SHALL draw a bracket between the global cursor and the hover line with the signed time offset. When the cursor is out of view, the bracket MUST run open-ended to the plot's edge on its side. The bracket MUST be hidden when the lines meet or a drag measurement is shown. The tooltip MUST NOT repeat the offset. Both the offset and drag measurement duration SHALL display seconds below a minute and minutes and seconds once rounded to a minute or more.

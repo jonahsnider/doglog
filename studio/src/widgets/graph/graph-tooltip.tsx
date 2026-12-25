@@ -8,12 +8,11 @@ import {
 	typographyVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { use, useSyncExternalStore } from 'react';
-import { type Entry, subscribeData, useTimeRange } from '@/data/data-store';
+import { use } from 'react';
+import { type Entry, useTimeRange } from '@/data/data-store';
 import { useSources } from '@/data/source-store';
 import { useCaptureFrame } from '@/desktop/capture';
 import { WidgetBindingsContext } from '@/entries/drag';
-import { EntryName } from '@/entries/entry-name';
 import { modeFills, modeLabels } from '@/timeline/colors';
 import { getModePeriods } from '@/timeline/events';
 import { useHoverTime } from '@/timeline/hover';
@@ -21,11 +20,10 @@ import { formatTime, useCursorTime } from '@/timeline/timeline';
 import type { SeriesUnit } from '@/widgets/graph/axis-units';
 import { bandDetails, rowSize } from '@/widgets/graph/bands';
 import { bandColor, type BandPalette, type ColorAssignments } from '@/widgets/graph/colors';
-import { formatInUnit } from '@/widgets/graph/format';
+import { LineValues } from './line-values';
 import { type Offset, Popup } from '@/widgets/graph/popup';
 import type { BandHover, LineHover, PointerAt } from '@/widgets/graph/tooltip-side';
 import { useViewRange } from '@/widgets/graph/view';
-import { bindingColor } from '@/widgets/series-color';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 const styles = stylex.create({
@@ -42,38 +40,14 @@ const styles = stylex.create({
 		alignItems: 'center',
 		gap: spacingVars['--spacing-1-5'],
 	},
-	values: {
-		display: 'grid',
-		gridTemplateColumns: 'auto minmax(0, auto) auto',
-		alignItems: 'center',
-		columnGap: spacingVars['--spacing-2'],
-		rowGap: spacingVars['--spacing-0-5'],
-	},
-	row: {
-		display: 'contents',
-	},
 	dot: {
 		width: 8,
 		height: 8,
 		borderRadius: radiusVars['--radius-full'],
 	},
-	name: {
-		maxWidth: '16rem',
-		overflow: 'hidden',
-		textOverflow: 'ellipsis',
-		whiteSpace: 'nowrap',
-		fontFamily: typographyVars['--font-family-code'],
-	},
 	source: {
 		fontFamily: typographyVars['--font-family-body'],
 		color: colorVars['--color-text-secondary'],
-	},
-	value: {
-		// Wide enough for most values, so the tooltip rarely resizes as they change
-		minWidth: '10ch',
-		textAlign: 'end',
-		fontFamily: typographyVars['--font-family-code'],
-		fontVariantNumeric: 'tabular-nums',
 	},
 	bandValue: {
 		display: 'flex',
@@ -162,8 +136,9 @@ export function GraphTooltip({
 	}
 	if (at && !frame) {
 		// Diagonally off the pointer, toward the middle of the graph, so it moves out of the way of what's hovered
+		const Tooltip = pinned ? ComparisonTooltip : LineTooltip;
 		return (
-			<LineTooltip
+			<Tooltip
 				at={at}
 				time={at.time}
 				top={at.y + (at.above ? -12 : 12)}
@@ -185,8 +160,12 @@ export function GraphTooltip({
 	) : undefined;
 }
 
-// Only a pinned tooltip that's following the cursor needs to subscribe to playback. It steps aside while another graph
-// or the timeline is hovered, since that graph shows its own.
+function ComparisonTooltip(props: LineTooltipProps) {
+	const cursor = useCursorTime();
+	return <LineTooltip {...props} baseline={cursor === props.time ? undefined : cursor} />;
+}
+
+// Step aside while another graph or the timeline is hovered, since that graph shows its own.
 function PinnedTooltip({ width, ...props }: Omit<LineTooltipProps, 'at' | 'time' | 'top'> & { width: number }) {
 	const cursor = useCursorTime();
 	const view = useViewRange();
@@ -215,40 +194,24 @@ type LineTooltipProps = {
 	bounds?: DOMRect | undefined;
 };
 
-function LineTooltip({ at, time, top, above, plotted, units, offset, bounds }: LineTooltipProps) {
+function LineTooltip({
+	at,
+	time,
+	top,
+	above,
+	plotted,
+	units,
+	offset,
+	bounds,
+	baseline,
+}: LineTooltipProps & { baseline?: number | undefined }) {
 	return (
 		<Popup at={at} top={top} above={above} offset={offset} bounds={bounds}>
 			<TimeHeader time={time} />
 			<TuningDetails time={time} width={at.width} />
-			<div {...stylex.props(styles.values)}>
-				{plotted.flatMap((binding, index) => {
-					if (binding.hidden) {
-						return [];
-					}
-					const sources = [binding, ...binding.others];
-					const numbered = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
-					return sources.map(({ entry, source }) => (
-						<div key={`${binding.id}:${source?.id}`} {...stylex.props(styles.row)}>
-							<span {...stylex.props(styles.dot)} style={{ background: bindingColor(binding, index) }} />
-							<span {...stylex.props(styles.name)}>
-								{numbered && source?.labeled === true && (
-									<span {...stylex.props(styles.source)}>{source.index + 1} </span>
-								)}
-								<EntryName name={binding.name} />
-								{!numbered && source?.labeled === true && <span {...stylex.props(styles.source)}> {source.label}</span>}
-							</span>
-							<LineValue entry={entry} time={time} unit={units.get(binding.id)!} />
-						</div>
-					));
-				})}
-			</div>
+			<LineValues plotted={plotted} time={time} baseline={baseline} units={units} />
 		</Popup>
 	);
-}
-
-function LineValue({ entry, time, unit }: { entry: Entry | undefined; time: number; unit: SeriesUnit }) {
-	const value = useSyncExternalStore(subscribeData, () => entry?.samples.valueAt(time));
-	return <span {...stylex.props(styles.value)}>{value === undefined ? '—' : formatInUnit(value, unit)}</span>;
 }
 
 /** The hovered band's value and time range, or how many times the value changes within the hovered pixel */
