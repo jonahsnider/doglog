@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -19,17 +21,28 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.layout.PinnableContainer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import java.io.File
@@ -246,99 +259,334 @@ fun AddSourceMenu(s: Session, toolbar: Boolean = false) {
     )
 }
 
+private fun JSONObject.folderKey() = opt("scope") to opt("parent")
+
+private enum class DropPosition {
+    Before,
+    Inside,
+    After,
+}
+
+private data class DashboardDrop(val key: String, val position: DropPosition)
+
+private fun LazyListState.dashboardDrop(
+    row: JSONObject,
+    point: Offset,
+    byId: Map<String, JSONObject>,
+): DashboardDrop? {
+    if (
+        point.x !in 0f..layoutInfo.viewportSize.width.toFloat() ||
+            point.y !in 0f..layoutInfo.viewportSize.height.toFloat()
+    )
+        return null
+    val y = point.y
+    val hit =
+        layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }
+            ?: return null
+    val key = hit.key as? String ?: return null
+    val header = if (row.has("scope")) "Shared" else "Dashboards"
+    if (key == header && row.has("parent")) return DashboardDrop(key, DropPosition.Inside)
+    val target = byId[key] ?: return null
+    if (row.opt("scope") != target.opt("scope")) return null
+    var ancestor: JSONObject? = target
+    while (ancestor != null) {
+        if (ancestor == row) return null
+        ancestor = byId[ancestor.optString("parent")]
+    }
+    val fraction = (y - hit.offset) / hit.size
+    val position =
+        when {
+            target.optBoolean("folder") && fraction in 0.2f..0.8f -> DropPosition.Inside
+            fraction in 0.4f..0.6f ->
+                if (byId.values.first { it == target || it == row } == target) DropPosition.Before
+                else DropPosition.After
+            fraction < 0.5f -> DropPosition.Before
+            else -> DropPosition.After
+        }
+    return DashboardDrop(key, position)
+}
+
+@Composable
+private fun Modifier.dropIndicator(position: DropPosition?): Modifier {
+    val color = MaterialTheme.colorScheme.primary
+    if (position == null) return this
+    if (position == DropPosition.Inside)
+        return background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.medium)
+    return drawBehind {
+        val y = if (position == DropPosition.Before) 0f else size.height
+        drawLine(color, Offset(0f, y), Offset(size.width, y), 3.dp.toPx())
+    }
+}
+
+@Composable
+private fun DashboardHandle(
+    row: JSONObject,
+    siblings: List<JSONObject>,
+    move: (JSONObject, JSONObject?) -> Unit,
+    drag: Modifier,
+) {
+    val index = siblings.indexOf(row)
+    Icon(
+        Icons.Default.DragHandle,
+        "Reorder " + row.getString("title"),
+        drag
+            .semantics {
+                customActions = buildList {
+                    if (index > 0)
+                        add(
+                            CustomAccessibilityAction("Move up") {
+                                move(row, siblings.getOrNull(index - 2))
+                                true
+                            }
+                        )
+                    if (index < siblings.lastIndex)
+                        add(
+                            CustomAccessibilityAction("Move down") {
+                                move(row, siblings[index + 1])
+                                true
+                            }
+                        )
+                }
+            }
+            .padding(12.dp),
+    )
+}
+
 @Composable
 fun DashboardList(s: Session) {
     var query by rememberSaveable { mutableStateOf("") }
     var collapsed by rememberSaveable { mutableStateOf(setOf<String>()) }
-    LazyColumn(contentPadding = PaddingValues(horizontal = 12.dp)) {
-        item {
-            Section("Sources")
-            s.live?.let { Source(s, it, true) }
-            for (row in s.snapshot.rows("sources")) Source(s, row)
-            AddSourceMenu(s)
-            HorizontalDivider()
+    val rows = s.dashboards
+    val list = rememberLazyListState()
+    val byId = remember(rows) { rows.associateBy { it.getString("id") } }
+    val groups = remember(rows) { rows.groupBy { it.folderKey() } }
+    val scopes = remember(rows) { rows.groupingBy { it.opt("scope") }.eachCount() }
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var listCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var pointer by remember { mutableStateOf(Offset.Zero) }
+    val source = dragging?.let(byId::get)
+    val drop = source?.let { list.dashboardDrop(it, pointer, byId) }
+    val edge = with(LocalDensity.current) { 48.dp.toPx() }
+    LaunchedEffect(source != null) {
+        if (source == null) return@LaunchedEffect
+        while (isActive) {
+            withFrameNanos {}
+            val y = pointer.y
+            val bottom = list.layoutInfo.viewportEndOffset
+            val scroll =
+                when {
+                    y < edge -> y - edge
+                    y > bottom - edge -> y - bottom + edge
+                    else -> 0f
+                }
+            if (scroll != 0f) list.scrollBy(scroll.coerceIn(-edge, edge) / 6)
         }
-        if (s.dashboards.isNotEmpty())
-            item {
-                ListSearch(
-                    query,
-                    { query = it },
-                    "Search dashboards",
-                    Modifier.padding(top = 12.dp),
+    }
+    LaunchedEffect(drop) {
+        if (drop?.position == DropPosition.Inside && drop.key in collapsed) {
+            delay(650)
+            collapsed = collapsed - drop.key
+        }
+    }
+    fun move(row: JSONObject, after: JSONObject?) {
+        s.change("move", row, parent = row.opt("parent") as? String, after = after?.getString("id"))
+    }
+    val finish by rememberUpdatedState {
+        val row = dragging?.let(byId::get)
+        dragging = null
+        val destination = row?.let { list.dashboardDrop(it, pointer, byId) }
+        if (row != null && destination != null) {
+            val target = byId[destination.key]
+            if (destination.position == DropPosition.Inside) {
+                val parent = target?.getString("id")
+                if (parent != null) collapsed = collapsed - parent
+                s.change("move", row, parent = parent)
+            } else if (target != null) {
+                val after =
+                    if (destination.position == DropPosition.After) target
+                    else
+                        rows
+                            .takeWhile { it != target }
+                            .lastOrNull { it != row && it.folderKey() == target.folderKey() }
+                s.change(
+                    "move",
+                    row,
+                    parent = target.opt("parent") as? String,
+                    after = after?.getString("id"),
                 )
             }
-        if (
-            query.isNotBlank() &&
-                s.dashboards.none { it.getString("title").contains(query.trim(), true) }
-        )
-            item { Text("No matching dashboards", Modifier.padding(16.dp)) }
-        val skipped = mutableSetOf<String>()
-        var group = ""
-        for (row in s.dashboards) {
-            val id = row.getString("id")
-            if (!row.getString("title").contains(query.trim(), true)) continue
-            if (query.isBlank() && row.optString("parent") in skipped) {
-                skipped.add(id)
-                continue
+        }
+    }
+    @Composable
+    fun dragHandle(id: String): Modifier {
+        val pin = LocalPinnableContainer.current
+        var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        return Modifier.onGloballyPositioned { coordinates = it }
+            .pointerInput(id, pin) {
+                var handle: PinnableContainer.PinnedHandle? = null
+                fun release() {
+                    handle?.release()
+                    handle = null
+                    if (dragging == id) dragging = null
+                }
+                try {
+                    detectDragGestures(
+                        onDragStart = {
+                            dragging = id
+                            handle = pin?.pin()
+                        },
+                        onDragEnd = {
+                            finish()
+                            release()
+                        },
+                        onDragCancel = ::release,
+                    ) { change, _ ->
+                        change.consume()
+                        val origin = listCoordinates
+                        val handleCoordinates = coordinates
+                        if (origin != null && handleCoordinates != null)
+                            pointer = origin.localPositionOf(handleCoordinates, change.position)
+                    }
+                } finally {
+                    release()
+                }
             }
-            val title = if (row.has("scope")) "Shared" else "Dashboards"
-            if (group != title) {
-                group = title
-                item { Section(title) }
+    }
+    Box {
+        LazyColumn(
+            Modifier.onGloballyPositioned { listCoordinates = it },
+            state = list,
+            contentPadding = PaddingValues(horizontal = 12.dp),
+        ) {
+            item {
+                Section("Sources")
+                s.live?.let { Source(s, it, true) }
+                for (row in s.snapshot.rows("sources")) Source(s, row)
+                AddSourceMenu(s)
+                HorizontalDivider()
             }
-            if (id in collapsed) skipped.add(id)
-            item(key = id) {
-                val menu = remember { mutableStateOf(false) }
-                val folder = row.optBoolean("folder")
-                val selected = s.preview == null && s.selected == id
-                val titleLabel: @Composable () -> Unit = {
-                    Text(row.getString("title"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (s.dashboards.isNotEmpty())
+                item {
+                    ListSearch(
+                        query,
+                        { query = it },
+                        "Search dashboards",
+                        Modifier.padding(top = 12.dp),
+                    )
                 }
-                val leading: @Composable () -> Unit = {
-                    if (folder)
-                        Icon(
-                            if (id in collapsed) Icons.Default.Folder else Icons.Default.FolderOpen,
-                            null,
-                        )
-                    else WidgetIcon(row.optString("mainWidget"))
+            if (
+                query.isNotBlank() &&
+                    s.dashboards.none { it.getString("title").contains(query.trim(), true) }
+            )
+                item { Text("No matching dashboards", Modifier.padding(16.dp)) }
+            val skipped = mutableSetOf<String>()
+            var group = ""
+            for (row in rows) {
+                val id = row.getString("id")
+                if (!row.getString("title").contains(query.trim(), true)) continue
+                if (query.isBlank() && row.optString("parent") in skipped) {
+                    skipped.add(id)
+                    continue
                 }
-                val modifier =
-                    Modifier.padding(start = (row.optInt("depth").coerceAtMost(6) * 12).dp)
-                val onClick = {
-                    if (folder) collapsed = if (id in collapsed) collapsed - id else collapsed + id
-                    else s.home(id)
-                }
-                val trailing: @Composable () -> Unit = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (!folder && row.optBoolean("locked")) Icon(Icons.Default.Lock, "Locked")
-                        DashboardMenu(s, row, menu)
+                val title = if (row.has("scope")) "Shared" else "Dashboards"
+                if (group != title) {
+                    group = title
+                    item(key = title) {
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .dropIndicator(drop?.takeIf { it.key == title }?.position)
+                        ) {
+                            Section(title)
+                        }
                     }
                 }
-                val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                if (folder)
-                    ListItem(
-                        onClick = onClick,
-                        onLongClick = { menu.value = true },
-                        modifier =
-                            modifier.semantics {
-                                stateDescription = if (id in collapsed) "Collapsed" else "Expanded"
-                            },
-                        leadingContent = leading,
-                        trailingContent = trailing,
-                        colors = colors,
-                        content = titleLabel,
-                    )
-                else
-                    ListItem(
-                        selected = selected,
-                        onClick = onClick,
-                        onLongClick = { menu.value = true },
-                        modifier = modifier,
-                        leadingContent = leading,
-                        trailingContent = trailing,
-                        colors = colors,
-                        content = titleLabel,
-                    )
+                if (id in collapsed) skipped.add(id)
+                item(key = id) {
+                    val siblings = groups.getValue(row.folderKey())
+                    val movable = query.isBlank() && scopes.getValue(row.opt("scope")) > 1
+                    val draggingRow = dragging == id
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .animateItem()
+                            .dropIndicator(drop?.takeIf { it.key == id }?.position)
+                            .graphicsLayer { alpha = if (draggingRow) 0.45f else 1f }
+                    ) {
+                        val menu = remember { mutableStateOf(false) }
+                        val folder = row.optBoolean("folder")
+                        val selected = s.preview == null && s.selected == id
+                        val titleLabel: @Composable () -> Unit = {
+                            Text(
+                                row.getString("title"),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        val leading: @Composable () -> Unit = {
+                            if (folder)
+                                Icon(
+                                    if (id in collapsed) Icons.Default.Folder
+                                    else Icons.Default.FolderOpen,
+                                    null,
+                                )
+                            else WidgetIcon(row.optString("mainWidget"))
+                        }
+                        val modifier =
+                            Modifier.padding(start = (row.optInt("depth").coerceAtMost(6) * 12).dp)
+                        val onClick = {
+                            if (folder)
+                                collapsed = if (id in collapsed) collapsed - id else collapsed + id
+                            else s.home(id)
+                        }
+                        val trailing: @Composable () -> Unit = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (!folder && row.optBoolean("locked"))
+                                    Icon(Icons.Default.Lock, "Locked")
+                                DashboardMenu(s, row, menu)
+                                if (movable) DashboardHandle(row, siblings, ::move, dragHandle(id))
+                            }
+                        }
+                        val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                        if (folder)
+                            ListItem(
+                                onClick = onClick,
+                                onLongClick = { menu.value = true },
+                                modifier =
+                                    modifier.semantics {
+                                        stateDescription =
+                                            if (id in collapsed) "Collapsed" else "Expanded"
+                                    },
+                                leadingContent = leading,
+                                trailingContent = trailing,
+                                colors = colors,
+                                content = titleLabel,
+                            )
+                        else
+                            ListItem(
+                                selected = selected,
+                                onClick = onClick,
+                                onLongClick = { menu.value = true },
+                                modifier = modifier,
+                                leadingContent = leading,
+                                trailingContent = trailing,
+                                colors = colors,
+                                content = titleLabel,
+                            )
+                    }
+                }
+            }
+        }
+        if (source != null) {
+            ElevatedCard(
+                Modifier.align(Alignment.TopEnd).offset {
+                    IntOffset(-edge.toInt(), (pointer.y - edge).toInt())
+                }
+            ) {
+                Text(
+                    source.getString("title"),
+                    Modifier.padding(12.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

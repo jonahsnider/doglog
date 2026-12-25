@@ -53,6 +53,7 @@ struct DashboardRow: Decodable, Identifiable {
   var focus: String? = nil
   var panes: [DashboardPane]? = nil
   var shared: Bool { scope != nil }
+  var folderKey: [String?] { [scope, parent] }
   static func linkID(_ url: URL) -> String? {
     guard url.scheme == "https", url.host == "doglog.studio", url.user == nil, url.password == nil, url.port == nil,
       let match = url.path(percentEncoded: true).wholeMatch(of: /\/shared\/([a-zA-Z0-9]{16})/)
@@ -277,23 +278,203 @@ struct Dashboards<Actions: View>: View {
     .allowsHitTesting(!renderer.busy)
   }
 
-  @ViewBuilder private func section(_ items: [DashboardRow], title: String) -> some View {
+  @ViewBuilder private func section(_ items: [DashboardRow], title: String)
+    -> some View
+  {
     if !items.isEmpty {
-      Section(title) {
+      let groups = Dictionary(grouping: items, by: \.folderKey)
+      Section {
         ForEach(items) { row in
           DashboardMenu(
             row: row, open: open, collapsed: collapsed.contains(row.id),
-            activate: {
-              if row.folder {
-                if !collapsed.insert(row.id).inserted { collapsed.remove(row.id) }
-              } else {
-                open(row.id)
+            activate: { activate(row) }
+          )
+          .overlay {
+            if search.isEmpty && items.count > 1 {
+              target(row, shared: row.shared).padding(.trailing, 44)
+            }
+          }
+          .padding(.leading, search.isEmpty ? CGFloat(min(7, row.depth) * 16) : 0)
+          .tag(row.id)
+          .selectionDisabled(row.folder)
+          .accessibilityActions {
+            if search.isEmpty, let siblings = groups[row.folderKey],
+              let index = siblings.firstIndex(where: { $0.id == row.id })
+            {
+              if index > 0 {
+                Button("Move up") { move(row, parent: row.parent, after: index > 1 ? siblings[index - 2].id : nil) }
+              }
+              if index + 1 < siblings.count {
+                Button("Move down") { move(row, parent: row.parent, after: siblings[index + 1].id) }
               }
             }
-          ).padding(.leading, search.isEmpty ? CGFloat(min(7, row.depth) * 16) : 0)
-            .tag(row.id)
-            .selectionDisabled(row.folder)
+          }
         }
+      } header: {
+        Text(title).frame(maxWidth: .infinity, alignment: .leading)
+          .overlay { target(nil, shared: items[0].shared).padding(.vertical, -6) }
+      }
+    }
+  }
+
+  private func activate(_ row: DashboardRow) {
+    if row.folder {
+      if !collapsed.insert(row.id).inserted { collapsed.remove(row.id) }
+    } else {
+      open(row.id)
+    }
+  }
+
+  private func move(_ row: DashboardRow, parent: String?, after: String?) {
+    var data: [String: Any] = [:]
+    data["parent"] = parent
+    data["after"] = after
+    cloud.change("move", row, extra: data)
+  }
+
+  private func target(_ row: DashboardRow?, shared: Bool) -> some View {
+    DashboardTarget(
+      row: row, shared: shared, rows: rows, activate: activate, expand: { collapsed.remove($0) }, move: move
+    )
+    .accessibilityHidden(true)
+  }
+}
+
+private struct DashboardTarget: UIViewRepresentable {
+  let row: DashboardRow?
+  let shared: Bool
+  let rows: [DashboardRow]
+  let activate: (DashboardRow) -> Void
+  let expand: (String) -> Void
+  let move: (DashboardRow, String?, String?) -> Void
+
+  func makeUIView(context: Context) -> TargetView { TargetView(self) }
+  func updateUIView(_ view: TargetView, context: Context) { view.target = self }
+
+  final class TargetView: UIView, UIDragInteractionDelegate, UIDropInteractionDelegate {
+    var target: DashboardTarget
+    private enum Position { case before, inside, after }
+    private var position: Position?
+    private var hover: Task<Void, Never>?
+    init(_ target: DashboardTarget) {
+      self.target = target
+      super.init(frame: .zero)
+      isOpaque = false
+      contentMode = .redraw
+      if target.row != nil {
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tap)))
+        let drag = UIDragInteraction(delegate: self)
+        drag.isEnabled = true
+        addInteraction(drag)
+      }
+      addInteraction(UIDropInteraction(delegate: self))
+    }
+    required init?(coder: NSCoder) { nil }
+
+    @objc private func tap() {
+      if let row = target.row { target.activate(row) }
+    }
+
+    func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning session: UIDragSession) -> [UIDragItem] {
+      guard let row = target.row else { return [] }
+      let item = UIDragItem(itemProvider: NSItemProvider())
+      item.localObject = row
+      item.previewProvider = { UIDragPreview(view: Self.preview(row)) }
+      return [item]
+    }
+
+    private static func preview(_ row: DashboardRow) -> UIView {
+      let label = UILabel()
+      label.text = "  " + row.title + "  "
+      label.backgroundColor = .secondarySystemGroupedBackground
+      label.font = .preferredFont(forTextStyle: .body)
+      label.sizeToFit()
+      label.frame.size.height = 48
+      label.frame.size.width = min(label.frame.width, 280)
+      label.layer.cornerRadius = 12
+      label.clipsToBounds = true
+      return label
+    }
+
+    func dragInteraction(_ interaction: UIDragInteraction, previewForLifting item: UIDragItem, session: UIDragSession)
+      -> UITargetedDragPreview?
+    {
+      guard let row = target.row else { return nil }
+      return UITargetedDragPreview(
+        view: Self.preview(row), parameters: UIDragPreviewParameters(),
+        target: UIDragPreviewTarget(container: self, center: CGPoint(x: bounds.midX, y: bounds.midY)))
+    }
+
+    func dragInteraction(
+      _ interaction: UIDragInteraction, sessionIsRestrictedToDraggingApplication session: UIDragSession
+    ) -> Bool { true }
+
+    private func source(_ session: UIDropSession) -> DashboardRow? {
+      guard let row = session.items.first?.localObject as? DashboardRow, row.shared == target.shared,
+        target.rows.contains(where: { $0.id == row.id && $0.scope == row.scope })
+      else { return nil }
+      guard let destination = target.row else { return row.parent == nil ? nil : row }
+      guard destination.scope == row.scope else { return nil }
+      var ancestor: DashboardRow? = destination
+      while let item = ancestor {
+        if item.id == row.id { return nil }
+        ancestor = item.parent.flatMap { id in target.rows.first { $0.id == id } }
+      }
+      return row
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, canHandle session: UIDropSession) -> Bool {
+      source(session) != nil
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, sessionDidUpdate session: UIDropSession) -> UIDropProposal {
+      let y = session.location(in: self).y / max(bounds.height, 1)
+      let inside = target.row == nil || (target.row?.folder == true && (0.2...0.8).contains(y))
+      let sourceID = (session.items.first?.localObject as? DashboardRow)?.id
+      let movingUp = target.rows.first { $0.id == target.row?.id || $0.id == sourceID }?.id == target.row?.id
+      let before = (0.4...0.6).contains(y) ? movingUp : y < 0.5
+      highlight(inside ? .inside : before ? .before : .after)
+      return UIDropProposal(operation: .move)
+    }
+
+    private func highlight(_ next: Position?) {
+      guard next != position else { return }
+      position = next
+      setNeedsDisplay()
+      hover?.cancel()
+      if next == .inside, let row = target.row {
+        hover = Task {
+          try? await Task.sleep(for: .milliseconds(650))
+          if !Task.isCancelled { target.expand(row.id) }
+        }
+      }
+    }
+
+    override func draw(_ rect: CGRect) {
+      guard let position else { return }
+      if position == .inside {
+        tintColor.withAlphaComponent(0.2).setFill()
+        UIBezierPath(roundedRect: bounds, cornerRadius: 10).fill()
+      } else {
+        tintColor.setFill()
+        UIRectFill(CGRect(x: 0, y: position == .before ? 0 : bounds.height - 3, width: bounds.width, height: 3))
+      }
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, sessionDidExit session: UIDropSession) { highlight(nil) }
+    func dropInteraction(_ interaction: UIDropInteraction, sessionDidEnd session: UIDropSession) { highlight(nil) }
+
+    func dropInteraction(_ interaction: UIDropInteraction, performDrop session: UIDropSession) {
+      defer { highlight(nil) }
+      guard let row = source(session), let position else { return }
+      if let destination = target.row, position != .inside {
+        let previous = target.rows.prefix(while: { $0.id != destination.id }).last {
+          $0.folderKey == destination.folderKey && $0.id != row.id
+        }
+        target.move(row, destination.parent, position == .before ? previous?.id : destination.id)
+      } else {
+        if let folder = target.row { target.expand(folder.id) }
+        target.move(row, target.row?.id, nil)
       }
     }
   }
@@ -444,16 +625,6 @@ struct DashboardMenu: View {
       ForEach(rows.filter { $0.folder && $0.id != row.id }) { folder in
         Button(folder.title) { cloud.change("move", row, extra: ["parent": folder.id]) }
       }
-      let siblings = rows.filter { $0.parent == row.parent }
-      if let index = siblings.firstIndex(where: { $0.id == row.id }) {
-        Divider()
-        if index > 0 {
-          Button("Move up", systemImage: "arrow.up") { move(after: index > 1 ? siblings[index - 2].id : nil) }
-        }
-        if index + 1 < siblings.count {
-          Button("Move down", systemImage: "arrow.down") { move(after: siblings[index + 1].id) }
-        }
-      }
     }
     Button(row.folder ? "Close folder" : "Close", systemImage: "xmark", role: .destructive) {
       confirm = true
@@ -488,7 +659,6 @@ struct DashboardMenu: View {
             if !row.folder && row.locked == true { Image(systemName: "lock") }
           }.contentShape(Rectangle())
         }.buttonStyle(.plain)
-          .contextMenu { actions }
       }
       Menu {
         actions
@@ -524,12 +694,5 @@ struct DashboardMenu: View {
           ? "This removes the shared item for everyone and keeps a local copy."
           : "Everyone with access will see all contents, including notes. Changes sync automatically.")
     }
-  }
-
-  private func move(after: String?) {
-    var data: [String: Any] = [:]
-    data["parent"] = row.parent
-    data["after"] = after
-    cloud.change("move", row, extra: data)
   }
 }

@@ -382,12 +382,14 @@ class Session(val activity: MainActivity) {
         target: String = "",
         side: String = "right",
         parent: String? = null,
+        after: String? = null,
         unit: String? = null,
         done: (String?) -> Unit = {},
     ) = launch {
         val input =
             json(
                 "parent" to parent,
+                "after" to after,
                 "unit" to unit,
                 "action" to action,
                 "id" to row?.getString("id"),
