@@ -117,11 +117,11 @@ export function Field3d(props: Field3dProps) {
 	const {
 		controls: followControls,
 		legend: followedInLegend,
-		following,
+		followTarget,
 		followed,
 		stopFollowing,
 		followMenuItems,
-	} = useRobotFollow(paneId, bindings, valueOf, coordinates, season, cameraMatched, time);
+	} = useRobotFollow(paneId, bindings, coordinates, season, cameraMatched, time);
 	const { legend, cameraImages } = useFieldCameras({
 		items: fieldLegendItems(bindings, {
 			view: '3d',
@@ -227,7 +227,7 @@ export function Field3d(props: Field3dProps) {
 					ref={scene}
 					field={field}
 					label={`Robot poses on the ${season.year} field`}
-					following={following}
+					following={followTarget?.(drawings)}
 					onStopFollowing={stopFollowing}
 					viewKey={paneId}
 					cameraMatch={cameraMatch}

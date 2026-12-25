@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { fieldView, saveFieldView } from './saved-view';
 import type { MenuEntry } from '@/components/app-context-menu';
 import { getEntry } from '@/data/data-store';
-import type { Value } from '@/data/samples';
+import type { FieldDrawingProps } from '@/three/field-drawings';
+import type { FieldCoordinates } from '@/widgets/field/geometry';
 import { driverEye, robotPosition } from '@/three/field-poses';
 import { getCursorTime } from '@/timeline/timeline';
 import {
@@ -11,7 +12,6 @@ import {
 	driverStationLabel,
 	driverStations,
 } from '@/widgets/field/driver-stations';
-import type { FieldCoordinates } from '@/widgets/field/geometry';
 import type { FieldSeason } from '@/widgets/field/seasons';
 import { isRobotBinding } from '@/widgets/field/robots';
 import type { FollowControls } from '@/widgets/legend/follow-context';
@@ -38,7 +38,6 @@ type Follow = { id: string; from?: DriverStation };
 export function useRobotFollow(
 	paneId: string,
 	bindings: WidgetProps['bindings'],
-	valueOf: (binding: WidgetBinding) => Value | undefined,
 	coordinates: FieldCoordinates,
 	season: FieldSeason,
 	cameraMatched: boolean,
@@ -58,7 +57,6 @@ export function useRobotFollow(
 	if (follow !== undefined && (followed === undefined || cameraMatched)) {
 		setFollow(undefined);
 	}
-	const followedValue = followed && valueOf(followed);
 	const from = follow?.from;
 	const followMenuItems = (binding: WidgetBinding | undefined): MenuEntry[] => {
 		// Hidden robots can't be followed
@@ -102,10 +100,14 @@ export function useRobotFollow(
 		controls,
 		/** What the legend shows the camera follows, see `fieldLegendItems()` */
 		legend: { id: followed.id, key: from ? driverStationKey(from) : 'robot' },
-		following: {
-			id: followed.id,
-			position: followedValue === undefined ? undefined : robotPosition(followedValue, coordinates, season),
-			from: from && driverEye(from, season),
+		// Samples can change without the cursor moving. Aim at the same pose we draw.
+		followTarget: (drawings: readonly FieldDrawingProps[]) => {
+			const value = drawings.find(({ binding }) => binding.id === followed.id)?.value;
+			return {
+				id: followed.id,
+				position: value === undefined ? undefined : robotPosition(value, coordinates, season),
+				from: from && driverEye(from, season),
+			};
 		},
 		followed: {
 			name: followed.name,
