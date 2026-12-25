@@ -34,6 +34,8 @@ function writable(nt: ReadonlyNtClient): nt is NtClient {
 const rootSchemaPrefixes = [structSchemaPrefix, '/.schema/proto:'];
 /** How long (µs) the NT4 client goes without hearing from the server before it drops the connection */
 const idleTimeout = 3_000_000;
+// Allow accelerated simulation, but a sample more than a day ahead is on a different clock.
+const maxClockLead = 24 * 60 * 60 * 1_000_000;
 const textDecoder = new TextDecoder();
 
 /**
@@ -74,19 +76,23 @@ export function connectLive(
 	// When the newest value received was sent, on Studio's clock
 	let newestValueAt = 0;
 
-	/** When a value changed, on Studio's clock. Values that changed before this connection are placed at its start. */
-	const toLiveTime = (serverTime: number): number => Math.max(serverTime + clockOffset, connectedAt);
-
-	// Studio's clock lets the recorder align Systemcore and Driver Station values with robot time.
-	const recordValue = (name: string, topicType: string, value: NtValue, serverTime: number): void =>
+	/** Record the value and return its timestamp on Studio's clock. */
+	const recordValue = (name: string, topicType: string, value: NtValue, serverTime: number): number => {
+		// A publisher can send Unix time on a server using uptime. Use receipt time for both clocks in that case.
+		const receivedAt = liveTime();
+		const time = serverTime + clockOffset > receivedAt + maxClockLead ? receivedAt - clockOffset : serverTime;
+		// Values cached before this connection keep their original time in the recording.
+		const timestamp = Math.max(time + clockOffset, connectedAt);
 		recording?.record({
 			type: 'value',
 			name,
 			topicType,
 			value,
-			serverTime,
-			...(!robotCode && { liveTime: toLiveTime(serverTime) }),
+			serverTime: time,
+			...(!robotCode && { liveTime: timestamp }),
 		});
+		return timestamp;
+	};
 
 	/** Decode a struct or protobuf value, or get the name of the type whose schema is missing */
 	const decode = (entry: Entry, bytes: Uint8Array): Value | string => {
@@ -285,10 +291,7 @@ export function connectLive(
 					}
 					return;
 				}
-				recordValue(name, type, value, serverTime);
-
-				// Values that changed before this connection (sent when subscribing) are placed at the connection time
-				const timestamp = toLiveTime(serverTime);
+				const timestamp = recordValue(name, type, value, serverTime);
 				newestValueAt = Math.max(newestValueAt, timestamp);
 
 				const entry = data.addEntry(name, type);

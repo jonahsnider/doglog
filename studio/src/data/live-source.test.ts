@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vite-plus/test';
 import { DataLogWriter } from 'wpilog-parser';
 import { createDashboard, deleteDashboard, updateDashboard } from '@/dashboards/dashboards';
+import { parseLog } from '@/data/log-reader';
 import { DataSet } from '@/data/data-set';
 import { stringChoosers } from '@/data/string-choosers';
 import { connectLive } from '@/data/live-source';
@@ -16,6 +17,30 @@ import { createWidget, setBoundEntries } from '@doglog/dashboards/widgets/bindin
 import { getViewRange, resetView, zoomTime } from '@/widgets/graph/view';
 import { applyTunables, findTunables } from '@/tuning/tunables';
 import { defaultWidget, getWidgetType } from '@/widgets/registry';
+
+test('a Unix timestamp on a simulator uptime clock cannot stretch the session or its recording', async () => {
+	const data = new DataSet(() => {});
+	const writer = new DataLogWriter();
+	const { nt, subscriptions } = fakeNt();
+	const start = 2_700_000_000;
+	nt.serverTime = () => start;
+	const stop = connectLive(nt, data, new Recorder(writer, 'localhost'), () => {});
+	await Promise.resolve();
+
+	const { listener } = subscriptions.get('/')!;
+	const name = '/Drive/Speed';
+	listener.value?.(name, 'double', 1, start + 1_798_157_203_450_000);
+	listener.value?.(name, 'double', 2, start + 60_000_000);
+	stop();
+	writer.close();
+	const bytes = new Uint8Array(await new Response(writer.readable).arrayBuffer());
+	const log = parseLog(bytes, () => {});
+
+	expect(data.end! - data.start!).toBe(60_000_000);
+	expect(data.entries.get(name)?.samples.values()).toEqual([1, 2]);
+	expect(log.end! - start).toBe(60_000_000);
+	expect(log.entries.get(name)?.samples.values()).toEqual([1, 2]);
+});
 
 test.for([
 	{ session: 'never connected', status: 'connecting', start: undefined, remainingStatus: undefined },
