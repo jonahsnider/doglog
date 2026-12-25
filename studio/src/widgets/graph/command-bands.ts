@@ -42,16 +42,43 @@ function drawLink(context: CanvasRenderingContext2D, parent: Band, child: Band, 
 	context.stroke();
 }
 
-function drawLabel(context: CanvasRenderingContext2D, band: Band, linked: boolean) {
+function drawLabel(context: CanvasRenderingContext2D, band: Band, linked: boolean, showId: boolean) {
 	const { run, requirement, left, y, size } = band;
 	// Omit the mechanism already shown beside the lane, ex. Intake.Wrist.Hold on IntakeWrist.
 	const path = run.name.split('[')[0]!;
 	const dot = path.lastIndexOf('.');
 	const name = dot > 0 && path.slice(0, dot).replaceAll('.', '') === requirement ? run.name.slice(dot + 1) : run.name;
 	const indent = linked ? 13 : 5;
-	const label = [name, name.split('[')[0]!].find((text) => context.measureText(text).width + indent + 8 <= size);
+	const available = size - indent - 8;
+	if (available <= 0) {
+		return;
+	}
+	const bracket = name.indexOf('[');
+	const short = bracket > 0 ? name.slice(0, bracket) : name;
+	const suffix = showId ? ` #${run.id}` : '';
+	const fits = (text: string) => context.measureText(text).width <= available;
+	const label = (showId ? [name + suffix, short + suffix, name, short] : [name, short]).find((text) => fits(text));
+	const x = left + 4 + indent;
 	if (label !== undefined) {
-		context.fillText(label, left + 4 + indent, y);
+		context.fillText(label, x, y);
+		return;
+	}
+
+	// Find the longest prefix that fits without splitting a surrogate pair.
+	const letters = Array.from(short);
+	const prefix = (length: number) => `${letters.slice(0, length).join('')}…`;
+	let low = 0;
+	let high = letters.length;
+	while (low < high) {
+		const mid = Math.ceil((low + high) / 2);
+		if (fits(prefix(mid))) {
+			low = mid;
+		} else {
+			high = mid - 1;
+		}
+	}
+	if (low > 0) {
+		context.fillText(prefix(low), x, y);
 	}
 }
 
@@ -120,7 +147,7 @@ export function drawCommands(
 		}
 		if (size > 12) {
 			context.globalAlpha = related && !related.has(run) ? 0.38 : 1;
-			drawLabel(context, band, parent !== undefined);
+			drawLabel(context, band, parent !== undefined, related?.has(run) === true);
 		}
 	}
 	context.restore();

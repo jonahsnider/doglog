@@ -464,7 +464,12 @@ The plot, hover markers and tooltip SHALL use the wrapped values. Steps greater 
 
 ### Requirement: Command runs
 
-The graph SHALL show each Commands v3 run as a band on every required mechanism's row and ignore queued commands. Commands without requirements share a separate group. Overlaps use adjacent lanes. Hovering a run SHALL show its name, run ID, parent ID when present, time range, and observed duration. With snapshots alone, a run starts at its first observation and ends at the first snapshot where it is absent. The graph MUST NOT infer why a command stopped.
+The graph SHALL show each Commands v3 run as a band on every required mechanism's row and ignore queued commands. Commands without requirements share a separate group. Overlaps use adjacent lanes with one label per mechanism group. Hovering a run SHALL show its name, run ID, parent ID when present, time range, and observed duration. With snapshots alone, a run starts at its first observation and ends at the first snapshot where it is absent. The graph MUST NOT infer why a command stopped.
+
+#### Scenario: Narrow command band
+
+- **WHEN** a command name is too wide for its band
+- **THEN** the band shows a prefix with an ellipsis when both fit
 
 #### Scenario: Command still present in the latest snapshot
 
@@ -503,7 +508,7 @@ The graph SHALL merge the scheduler's optional `/Events` batches from the same s
 
 ### Requirement: Related commands
 
-Hovering a command band SHALL dim unrelated command runs in that scheduler, keeping every copy of the hovered run, its ancestors and its descendants highlighted.
+Hovering a command band SHALL dim unrelated command runs in that scheduler, keeping every copy of the hovered run, its ancestors and its descendants highlighted. Highlighted bands SHALL show the run ID after the command name when both fit.
 
 #### Scenario: Inspecting one branch
 

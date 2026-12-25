@@ -93,6 +93,9 @@ export function BandRow({
 function Mechanisms({ entry, width }: { entry: Entry; width: number }) {
 	const lanes = useSyncExternalStore(subscribeData, () => schedulerLanes(entry));
 	return lanes.map(({ requirement, key }, index) => {
+		if (index > 0 && lanes[index - 1]!.requirement === requirement) {
+			return null;
+		}
 		const name = requirement ?? 'No requirements';
 		return (
 			<span
