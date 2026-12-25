@@ -13,8 +13,8 @@ packages:
   - 'studio'
 catalog:
   three-mesh-bvh: 0.10.1
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
-  vite-plus: 1.11.1
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vite-plus: 1.12.0
   vitest: 5.1.2
 allowBuilds:
   # Their postinstall scripts only print a suggestion to run `astryx init`
