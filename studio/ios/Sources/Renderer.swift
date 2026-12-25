@@ -2,16 +2,69 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WebKit
 
-/// Only the active import is exposed to WebKit, under an opaque identifier.
+/// Imports and storage downloads are exposed to WebKit under opaque identifiers.
 @MainActor
 final class Resources: NSObject, WKURLSchemeHandler {
   var importing: LogSource?
+  private var downloads: [String: FileHandle] = [:]
+  private var streams: [ObjectIdentifier: Task<Void, Never>] = [:]
+
+  // The caller unlinks the temporary file once we have a handle to it.
+  func download(_ file: URL) throws -> [String: Any] {
+    try Task.checkCancellation()
+    let handle = try FileHandle(forReadingFrom: file)
+    let size = try handle.seekToEnd()
+    try handle.seek(toOffset: 0)
+    let token = UUID().uuidString
+    downloads[token] = handle
+    Task { [weak self] in
+      try await Task.sleep(for: .seconds(120))
+      self?.downloads[token] = nil
+    }
+    return ["token": token, "size": size]
+  }
+
+  private func stream(_ handle: FileHandle, url: URL, task: WKURLSchemeTask) {
+    let id = ObjectIdentifier(task)
+    streams[id] = Task {
+      defer {
+        streams[id] = nil
+        try? handle.close()
+      }
+      do {
+        guard !Task.isCancelled else { return }
+        task.didReceive(
+          HTTPURLResponse(
+            url: url, statusCode: 200, httpVersion: nil,
+            headerFields: ["Content-Type": "application/octet-stream"])!)
+        while !Task.isCancelled {
+          guard let chunk = try handle.read(upToCount: 512 * 1024), !chunk.isEmpty else {
+            task.didFinish()
+            return
+          }
+          task.didReceive(chunk)
+          await Task.yield()
+        }
+      } catch {
+        task.didFailWithError(error)
+      }
+    }
+  }
+
   // Device bundle paths can use either /private/var or /var. Normalize both sides of the containment check.
   let root = Bundle.main.resourceURL!.appending(path: "Renderer", directoryHint: .isDirectory).standardizedFileURL
 
   func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
     guard let url = task.request.url, url.host == "localhost" else {
       task.didFailWithError(URLError(.badURL))
+      return
+    }
+    if url.path.hasPrefix("/storage/") {
+      guard let handle = downloads.removeValue(forKey: String(url.path.dropFirst("/storage/".count))) else {
+        task.didFailWithError(URLError(.fileDoesNotExist))
+        return
+      }
+      stream(handle, url: url, task: task)
       return
     }
     let file: URL
@@ -44,7 +97,9 @@ final class Resources: NSObject, WKURLSchemeHandler {
     }
   }
 
-  func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+  func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {
+    streams.removeValue(forKey: ObjectIdentifier(task))?.cancel()
+  }
 }
 
 struct Entry: Hashable, Identifiable, Codable {

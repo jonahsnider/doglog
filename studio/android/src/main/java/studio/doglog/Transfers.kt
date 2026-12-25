@@ -84,7 +84,7 @@ class Transfers(private val logs: Logs) {
         return part.use { it.body.readByteString().base64() }
     }
 
-    fun storage(input: JSONObject): Any? {
+    fun storage(input: JSONObject, download: (File) -> JSONObject): Any? {
         val id = input.getString("id")
         val action = input.getString("action")
         when (action) {
@@ -122,7 +122,12 @@ class Transfers(private val logs: Logs) {
                                 JSONObject(
                                     response.headers.names().associateWith { response.header(it) }
                                 ),
-                            "body" to response.body!!.byteString().base64(),
+                            "body" to
+                                temporaryDownload(download) { file ->
+                                    file.outputStream().use {
+                                        response.body!!.byteStream().copyTo(it)
+                                    }
+                                },
                         )
                     }
                 } finally {
@@ -130,17 +135,25 @@ class Transfers(private val logs: Logs) {
                 }
             }
             "upload" -> return native(0, input.toString(), local(input.getString("localPath")).path)
-            "download" -> {
-                val file = File.createTempFile("team", ".log", logs.context.cacheDir)
-                try {
+            "download" ->
+                return temporaryDownload(download) { file ->
                     native(0, input.toString(), file.path)
-                    return file.readBytes().toByteString().base64()
-                } finally {
-                    file.delete()
-                    File(file.path + ".part").delete()
                 }
-            }
             else -> return native(0, input.toString())
+        }
+    }
+
+    private fun temporaryDownload(
+        download: (File) -> JSONObject,
+        write: (File) -> Unit,
+    ): JSONObject {
+        val file = File.createTempFile("team", ".log", logs.context.cacheDir)
+        try {
+            write(file)
+            return download(file)
+        } finally {
+            file.delete()
+            File(file.path + ".part").delete()
         }
     }
 

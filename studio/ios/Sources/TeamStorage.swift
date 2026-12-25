@@ -5,6 +5,12 @@ import WebKit
 final class TeamStorage: NSObject, WKScriptMessageHandlerWithReply {
   private var requests: [String: Task<Void, Never>] = [:]
 
+  private let resources: Resources
+
+  init(resources: Resources) {
+    self.resources = resources
+  }
+
   func userContentController(
     _ controller: WKUserContentController, didReceive message: WKScriptMessage,
     replyHandler: @escaping @MainActor (Any?, String?) -> Void
@@ -53,9 +59,10 @@ final class TeamStorage: NSObject, WKScriptMessageHandlerWithReply {
       if let body = input["body"] as? String { request.httpBody = Data(base64Encoded: body) }
       let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
       defer { session.invalidateAndCancel() }
-      let (data, response) = try await session.data(for: request)
+      let (file, response) = try await session.download(for: request)
+      defer { try? FileManager.default.removeItem(at: file) }
       guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-      return ["body": data.base64EncodedString(), "status": http.statusCode, "headers": http.allHeaderFields]
+      return ["body": try resources.download(file), "status": http.statusCode, "headers": http.allHeaderFields]
     }
     if action == "range", let path = input["localPath"] as? String, let offset = input["offset"] as? UInt64,
       let length = input["length"] as? Int, (0...8_388_608).contains(length)
@@ -71,23 +78,22 @@ final class TeamStorage: NSObject, WKScriptMessageHandlerWithReply {
     }
     let request = String(decoding: try JSONSerialization.data(withJSONObject: input), as: UTF8.self)
     let path = input["localPath"] as? String ?? ""
+    let temporary = URL.temporaryDirectory.appending(component: UUID().uuidString)
+    defer {
+      try? FileManager.default.removeItem(at: temporary)
+      try? FileManager.default.removeItem(at: temporary.appendingPathExtension("part"))
+    }
     let result = try await Task.detached {
-      let temporary = URL.temporaryDirectory.appending(component: UUID().uuidString)
       let local = try action == "upload" ? Self.localLog(path) : temporary
-      defer {
-        try? FileManager.default.removeItem(at: temporary)
-        try? FileManager.default.removeItem(at: temporary.appendingPathExtension("part"))
-      }
       guard let raw = storage_request(request, local.path) else { throw URLError(.unknown) }
       defer { studio_free(raw) }
       let json = Data(String(cString: raw).utf8)
       if let failure = try? JSONDecoder().decode([String: String].self, from: json), let error = failure["error"] {
         throw NSError(domain: "SFTP", code: 1, userInfo: [NSLocalizedDescriptionKey: error])
       }
-      if action == "download" { return try Data(contentsOf: local).base64EncodedData() }
       return json
     }.value
-    if action == "download" { return String(decoding: result, as: UTF8.self) }
+    if action == "download" { return try resources.download(temporary) }
     return try JSONSerialization.jsonObject(with: result, options: .fragmentsAllowed)
   }
 }

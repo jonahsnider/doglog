@@ -109,13 +109,15 @@ final class Cloud: NSObject, WKNavigationDelegate {
   let transport = NTTransport()
   @ObservationIgnored lazy var view: WKWebView = {
     let config = WKWebViewConfiguration()
-    config.setURLSchemeHandler(Resources(), forURLScheme: "studio")
+    let resources = Resources()
+    config.setURLSchemeHandler(resources, forURLScheme: "studio")
     let messages = Messages()
     messages.cloud = self
     config.userContentController.add(messages, name: "cloudState")
     config.userContentController.add(relay, name: "relay")
     config.userContentController.addScriptMessageHandler(CloudSignIn(), contentWorld: .page, name: "cloudSignIn")
-    config.userContentController.addScriptMessageHandler(TeamStorage(), contentWorld: .page, name: "storage")
+    config.userContentController.addScriptMessageHandler(
+      TeamStorage(resources: resources), contentWorld: .page, name: "storage")
     config.preferences.inactiveSchedulingPolicy = .throttle
     let view = WKWebView(frame: .zero, configuration: config)
     config.userContentController.add(transport, name: "ntSocket")

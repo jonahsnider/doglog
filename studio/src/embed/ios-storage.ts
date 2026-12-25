@@ -1,4 +1,4 @@
-import { decode, encodeBase64 } from './ios-socket';
+import { encodeBase64 } from './ios-socket';
 
 declare const webkit: { messageHandlers: { storage: { postMessage(input: object): Promise<unknown> } } };
 
@@ -19,9 +19,20 @@ export async function storageRequest<T>(action: string, input: object, signal?: 
 	}
 }
 
+export type StorageBody = { token: string; size: number };
+
+export async function storageBytes(body: StorageBody, signal?: AbortSignal) {
+	const response = await fetch(`/storage/${body.token}`, { signal, cache: 'no-store' });
+	const bytes = await response.arrayBuffer();
+	if (!response.ok || bytes.byteLength !== body.size) {
+		throw new Error('Studio couldn’t read the downloaded file.');
+	}
+	return bytes;
+}
+
 export async function storageFetch(request: Request) {
 	const body = request.body ? encodeBase64(new Uint8Array(await request.arrayBuffer())) : undefined;
-	const result = await storageRequest<{ status: number; headers: Record<string, string>; body: string }>(
+	const result = await storageRequest<{ status: number; headers: Record<string, string>; body: StorageBody }>(
 		'http',
 		{
 			url: request.url,
@@ -31,5 +42,6 @@ export async function storageFetch(request: Request) {
 		},
 		request.signal,
 	);
-	return new Response(result.body ? decode(result.body) : null, { status: result.status, headers: result.headers });
+	const bytes = await storageBytes(result.body, request.signal);
+	return new Response(bytes.byteLength ? bytes : null, { status: result.status, headers: result.headers });
 }

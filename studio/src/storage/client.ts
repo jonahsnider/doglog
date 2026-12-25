@@ -1,7 +1,7 @@
 // oxlint-disable max-lines, max-classes-per-file -- S3 and SFTP implement the same storage interface side by side
 // Reads and writes the team's storage, see the log-storage spec. Paths are relative to the connection's root folder and
 // separated by `/`.
-import { storageFetch, storageRequest } from '@/embed/ios-storage';
+import { type StorageBody, storageBytes, storageFetch, storageRequest } from '@/embed/ios-storage';
 import { decode } from '@/embed/ios-socket';
 import { iosCloud } from '@/embed/mode';
 import { Channel, invoke } from '@tauri-apps/api/core';
@@ -447,7 +447,7 @@ export class SftpStorage implements StorageClient {
 
 	read(path: string): Promise<ArrayBuffer> {
 		if (!STUDIO_NATIVE) {
-			return this.#call<string>('sftp_download', { path }).then(decode);
+			return this.#call<StorageBody>('sftp_download', { path }).then(storageBytes);
 		}
 		return this.#call<ArrayBuffer>('sftp_read', { path });
 	}

@@ -251,7 +251,8 @@ class Session(val activity: MainActivity) {
                     try {
                         val result =
                             withContext(Dispatchers.IO) {
-                                if (type == "storage" && isCloud) transfers.storage(data!!)
+                                if (type == "storage" && isCloud)
+                                    transfers.storage(data!!, page::download)
                                 else if (type == "camera" && !isCloud) transfers.camera(data!!)
                                 else error("Invalid request.")
                             }

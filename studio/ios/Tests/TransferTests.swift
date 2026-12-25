@@ -7,6 +7,44 @@ import WebKit
 
 @MainActor
 struct TransferTests {
+  @Test(.timeLimit(.minutes(1)), arguments: [0, 512 * 1024 + 1])
+  func storageServesBinaryResponsesOnce(size: Int) async throws {
+    let parameters = NWParameters.tcp
+    parameters.requiredInterfaceType = .loopback
+    let listener = try NWListener(using: parameters)
+    defer { listener.cancel() }
+    let status = size == 0 ? 204 : 200
+    listener.newConnectionHandler = { connection in
+      connection.start(queue: .main)
+      connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { _, _, _, _ in
+        let headers = "HTTP/1.1 \(status) OK\r\nContent-Length: \(size)\r\nConnection: close\r\n\r\n"
+        connection.send(content: Data(headers.utf8), completion: .idempotent)
+        connection.send(
+          content: Data(repeating: 255, count: size), completion: .contentProcessed { _ in connection.cancel() })
+      }
+    }
+    listener.start(queue: .main)
+    while listener.port == nil || listener.port == .any { try await Task.sleep(for: .milliseconds(20)) }
+    let port = try #require(listener.port)
+    let cloud = Cloud()
+    cloud.start()
+    while cloud.state == nil && !cloud.failed { try await Task.sleep(for: .milliseconds(50)) }
+    try #require(!cloud.failed)
+    let result = try await cloud.view.callAsyncJavaScript(
+      """
+      const {body, status} = await webkit.messageHandlers.storage.postMessage({
+        action: 'http', id: crypto.randomUUID(), url: 'http://127.0.0.1:\(port.rawValue)/log',
+        method: 'GET', headers: {}
+      });
+      if (status !== \(status) || body.size !== \(size) || !body.token) return false;
+      const read = () => fetch('/storage/' + body.token, {cache: 'no-store'});
+      const bytes = new Uint8Array(await (await read()).arrayBuffer());
+      if (bytes.length !== body.size || !bytes.every(value => value === 255)) return false;
+      try { return !(await read()).ok; } catch { return true; }
+      """, arguments: [:], in: nil, contentWorld: .page)
+    #expect(result as? Bool == true)
+  }
+
   @Test func onlyReadsLogsInsideTheSyncFolder() throws {
     let folder = URL.temporaryDirectory.appending(component: UUID().uuidString)
     let sync = folder.appending(component: "sync")

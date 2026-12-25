@@ -2,11 +2,15 @@ package studio.doglog
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.webkit.*
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
@@ -28,12 +32,30 @@ class Renderer(context: Context, val cloud: Boolean, val event: (String, JSONObj
     val ready = CompletableDeferred<Unit>()
     @Volatile var importing: Pair<String, File>? = null
     private val pending = mutableMapOf<Int, CompletableDeferred<Any?>>()
+    private val downloads = mutableMapOf<String, InputStream>()
+    private val cleanup = Handler(Looper.getMainLooper())
+    private var destroyed = false
+
     private var sequence = 0
     private val api = if (cloud) "studioCloud" else "studio"
     private val sockets =
         RobotSockets(context) { batch ->
             view.evaluateJavascript("window.$api.socketEvents($batch)", null)
         }
+
+    // Keep only an open descriptor. The transfer deletes its temporary file after this returns.
+    fun download(file: File): JSONObject {
+        val token = UUID.randomUUID().toString()
+        synchronized(downloads) {
+            check(!destroyed)
+            downloads[token] = file.inputStream()
+            // A cancelled request may never fetch its body.
+            cleanup.postDelayed({ takeDownload(token)?.close() }, 120000)
+        }
+        return json("token" to token, "size" to file.length())
+    }
+
+    private fun takeDownload(token: String) = synchronized(downloads) { downloads.remove(token) }
 
     fun attach() = view.also { (it.parent as? android.view.ViewGroup)?.removeView(it) }
 
@@ -122,6 +144,8 @@ class Renderer(context: Context, val cloud: Boolean, val event: (String, JSONObj
                     try {
                         val stream =
                             when {
+                                path.startsWith("storage/") ->
+                                    takeDownload(path.removePrefix("storage/"))
                                 file != null && path == "log/${file.first}" ->
                                     if (file.second.name == sample && file.second.parent == null)
                                         view.context.assets.open(sample)
@@ -170,6 +194,12 @@ class Renderer(context: Context, val cloud: Boolean, val event: (String, JSONObj
     }
 
     fun destroy() {
+        synchronized(downloads) {
+            destroyed = true
+            cleanup.removeCallbacksAndMessages(null)
+            downloads.values.forEach { it.close() }
+            downloads.clear()
+        }
         sockets.close()
         view.destroy()
     }
