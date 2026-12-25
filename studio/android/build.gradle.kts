@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "studio.doglog"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "studio.doglog"
         minSdk = 28

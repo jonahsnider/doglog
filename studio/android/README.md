@@ -7,7 +7,7 @@ Use JDK 21, Rust, the workspace dependencies, and an Android SDK with command-li
 From `studio`, run
 
 ```sh
-"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358"
+"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" "ndk;28.2.13676358"
 rustup target add aarch64-linux-android x86_64-linux-android
 pnpm android:build
 pnpm android:test
