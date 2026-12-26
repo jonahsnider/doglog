@@ -501,8 +501,8 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
       rolldown:
-        specifier: 1.5.1
-        version: 1.5.1
+        specifier: 1.6.0
+        version: 1.6.0
       typescript:
         specifier: 7.1.2
         version: 7.1.2
