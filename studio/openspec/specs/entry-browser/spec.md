@@ -816,3 +816,21 @@ On an editable dashboard, users SHALL be able to reveal an available entry from 
 - **WHEN** the user chooses Show in entry browser for Angle
 - **THEN** the entry browser edits that graph and scrolls to Angle in the expanded Arm group
 - **AND** the user can select Velocity to add it to the same graph
+
+### Requirement: Native mobile entry checklist
+
+Both apps SHALL keep one searchable checklist open during edits, showing the target, scrubber and timestamp. Each tap MUST apply immediately as one undoable change. Only entries in the target pane SHALL be checked. The ellipsis and long press MUST offer the same contextual actions, including adding to a new dashboard or a chosen widget, copy, pin, hide and metadata when available. Type and sample count SHALL be available without a separate details screen.
+
+#### Scenario: Select several signals
+
+- **WHEN** a user taps an unchecked entry
+- **THEN** Studio adds it to the target without modifying another existing pane or opening a temporary preview
+- **AND** if there is no dashboard, Studio creates one, filling an empty pane with the suggested widget
+- **AND** if the target is full or incompatible, Studio creates and selects a compatible pane and identifies the change
+- **WHEN** a user unchecks the last signal
+- **THEN** the target widget remains empty and other panes keep their bindings
+
+#### Scenario: Inspect a locked dashboard
+
+- **WHEN** the dashboard is locked
+- **THEN** the browser allows inspection and offers unlocking or adding to a new dashboard without editing the locked layout

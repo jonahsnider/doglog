@@ -1,38 +1,71 @@
+import BackgroundTasks
+import CryptoKit
 import Network
 import SwiftUI
 import WebKit
 
 @MainActor @Observable
 final class RobotDownloads: NSObject, WKScriptMessageHandler {
-  struct Log: Codable, Equatable {
+  struct Log: Decodable, Identifiable, Equatable {
     let name: String
     let label: String
     let dir: String
     let size: UInt64
-    let date: Double
-    var state: String
-    let path: String?
-    let offset: UInt64?
-    var url: URL { RobotDownloads.folder.appending(path: dir).appending(component: name) }
+    let path: String
+    var id: String { path }
   }
+
+  struct Run: Identifiable {
+    let id: String
+    let logs: [Log]
+    static func group(_ logs: [Log]) -> [Run] {
+      let groups = Dictionary(grouping: logs, by: \.dir)
+      var seen = Set<String>()
+      return logs.compactMap { log in
+        guard seen.insert(log.dir).inserted else { return nil }
+        return Run(id: log.dir, logs: groups[log.dir]!)
+      }
+    }
+  }
+
   nonisolated static let folder = URL.documentsDirectory.resolvingSymlinksInPath().appending(
     path: "DogLog/Logs", directoryHint: .isDirectory)
   private(set) var logs: [Log] = []
-  private var paused = false
-  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-    guard message.frameInfo.isMainFrame, let enabled = message.body as? Bool else { return }
-    paused = enabled
-    if enabled { robot_cancel() }
+  struct RobotState {
+    var paused = false
+    var lastUpdate: ContinuousClock.Instant?
+
+    func stale(at now: ContinuousClock.Instant = .now) -> Bool {
+      guard let lastUpdate else { return true }
+      return now - lastUpdate >= .seconds(3)
+    }
   }
 
-  var uploaded: [String: UInt64]?
-  var status = "Downloads are paused"
-  var details: String?
-  var progress: Double?
-  var current: String?
-  var remaining: String?
-  var check = 0
+  private var robot = RobotState()
+  private var interrupted = false
+
+  private func interrupt() {
+    interrupted = true
+    robot_cancel()
+  }
+
+  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+    guard message.frameInfo.isMainFrame, let enabled = message.body as? Bool else { return }
+    robot.lastUpdate = .now
+    robot.paused = enabled
+    if enabled { interrupt() }
+  }
+
+  private(set) var completed = 0
+  private(set) var host: String?
+  private(set) var saved = Set<String>()
+  private(set) var partial = Set<String>()
+  var selection = Set<String>()
+  private(set) var status: String?
+  private(set) var progress: Double?
   private var worker: Task<Void, Never>?
+  var busy: Bool { worker != nil }
+  private let background = DownloadBackground.shared
 
   static func address(_ target: String) -> String? {
     let text = target.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -43,30 +76,14 @@ final class RobotDownloads: NSObject, WKScriptMessageHandler {
     return IPv4Address(text) == nil ? nil : text
   }
 
-  struct Options: Equatable {
-    let active: Bool
-    let host: String?
-    let days: Int
-    let official: Bool
-    let limit: Int
-    let protect: Bool
-    let check: Int
-  }
-
   private struct Failure: LocalizedError, Decodable {
     let error: String
     var errorDescription: String? { error }
   }
 
-  private struct Local: Codable {
-    let dir: String
-    let name: String
-    let size: UInt64
-  }
-  private struct Plan: Decodable {
+  struct Plan: Decodable {
     let logs: [Log]
-    let deletions: [Local]
-    let waiting: Bool
+
   }
 
   nonisolated private static func result(_ pointer: UnsafeMutablePointer<CChar>) throws -> Data {
@@ -85,303 +102,345 @@ final class RobotDownloads: NSObject, WKScriptMessageHandler {
     return file
   }
 
-  nonisolated private static func localFiles() throws -> Data {
-    let fm = FileManager.default
-    try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-    let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey]
-    var files: [Local] = []
-    if let entries = fm.enumerator(at: folder, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles) {
-      for case let url as URL in entries {
-        let values = try url.resourceValues(forKeys: keys)
-        guard values.isRegularFile == true, values.isSymbolicLink != true, LogFile.supports(url) else { continue }
-        let dir = url.deletingLastPathComponent().pathComponents.dropFirst(folder.pathComponents.count).joined(
-          separator: "/")
-        guard !dir.isEmpty else { continue }
-        files.append(Local(dir: dir, name: url.lastPathComponent, size: UInt64(values.fileSize ?? 0)))
+  struct Transfer {
+    let destination: URL
+    let staging: URL
+    let size: UInt64
+
+    init(_ log: Log, host: String) throws {
+      destination = try RobotDownloads.destination(log.dir, log.name)
+      let key = SHA256.hash(data: Data(log.path.utf8)).map { String(format: "%02x", $0) }.joined()
+      staging = URL.applicationSupportDirectory.appending(path: "Robot downloads").appending(component: host)
+        .appending(component: key)
+      size = log.size
+    }
+
+    var saved: Bool {
+      guard let count = try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return false }
+      return UInt64(count) >= size
+    }
+
+    var offset: UInt64 {
+      let attributes = try? FileManager.default.attributesOfItem(atPath: staging.path)
+      return (attributes?[.size] as? NSNumber)?.uint64Value ?? 0
+    }
+
+    func finish() throws {
+      guard offset >= size else { throw CocoaError(.fileReadCorruptFile) }
+      let fm = FileManager.default
+      try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+      if fm.fileExists(atPath: destination.path) {
+        guard !saved else { throw CocoaError(.fileWriteFileExists) }
+        _ = try fm.replaceItemAt(destination, withItemAt: staging)
+      } else {
+        try fm.moveItem(at: staging, to: destination)
       }
     }
-    return try JSONEncoder().encode(files)
   }
 
-  // Wait for a cancelled copy to flush before another plan inspects the destination.
-  func update(_ options: Options, renderer: Renderer) {
-    let previous = worker
-    previous?.cancel()
+  func cancel() {
+    worker?.cancel()
     robot_cancel()
+  }
+
+  func start(host: String, view: WKWebView, download: Bool) {
+    guard !busy else { return }
+    if self.host != host {
+      saved = []
+      partial = []
+      logs = []
+      selection = []
+      self.host = host
+    }
+    let requested = download ? selection : []
+    if download {
+      progress = 0
+      background.begin { [weak self] in self?.cancel() }
+    }
+    status = "Looking for logs…"
     worker = Task {
-      await previous?.value
-      guard !Task.isCancelled else { return }
-      details = nil
-      status = "Downloads are paused"
-      let view = renderer.view
-      guard renderer.ready else { return }
+      let preferences = view.configuration.preferences
+      let policy = preferences.inactiveSchedulingPolicy
+      preferences.inactiveSchedulingPolicy = .none
+      var success = false
       do {
+        robot = RobotState()
         _ = try await view.callAsyncJavaScript(
-          "await window.studio.robotDownloads.watch(host)",
-          arguments: ["host": options.active ? options.host ?? "" : ""], in: nil, contentWorld: .page)
-        guard !Task.isCancelled, UserDefaults.standard.bool(forKey: "downloadsStarted") else { return }
-        if logs.isEmpty {
-          logs = try await plan(Data("[]".utf8), options, view, preview: true).logs
-        }
-        guard options.active, let host = options.host else { return }
-        status = "Looking for the robot"
+          "await window.studio.robotDownloads.watch(host)", arguments: ["host": host], in: nil, contentWorld: .page)
+        // Give the initial NetworkTables subscription time to deliver the control word.
         try await Task.sleep(for: .seconds(1))
-        while !Task.isCancelled {
-          if paused {
-            status = "Waiting for the robot to be disabled"
-            try await Task.sleep(for: .milliseconds(250))
-            continue
-          }
-          do {
-            let remote = try await Task.detached { try Self.result(robot_list(host)) }.value
-            try Task.checkCancellation()
-            let plan = try await plan(remote, options, view)
-            try Task.checkCancellation()
-            details = nil
-            logs = plan.logs
-            for file in plan.deletions {
-              try FileManager.default.removeItem(at: Self.destination(file.dir, file.name))
-            }
-            try await copyLogs()
-            status = plan.waiting ? "Waiting for uploads to free up space" : "Up to date"
-          } catch let failure as Failure {
-            details = failure.error
-            status = renderer.monitoredHost == host ? "Can’t read logs" : "Waiting for the robot"
-          }
-          await Task.detached { robot_disconnect() }.value
-          for _ in 0..<40 {
-            if paused { break }
-            try await Task.sleep(for: .milliseconds(250))
-          }
+        try await waitUntilDisabled()
+        let remote = try await Task.detached { try Self.result(robot_list(host)) }.value
+        try Task.checkCancellation()
+        let result = try await view.callAsyncJavaScript(
+          "return window.studio.robotDownloads.plan(remote)",
+          arguments: ["remote": try JSONSerialization.jsonObject(with: remote)], in: nil, contentWorld: .page)
+        guard let result else { throw CocoaError(.coderReadCorrupt) }
+        let plan = try JSONDecoder().decode(Plan.self, from: JSONSerialization.data(withJSONObject: result))
+        try Task.checkCancellation()
+        logs = plan.logs
+        saved = []
+        partial = []
+        for log in logs {
+          let transfer = try Transfer(log, host: host)
+          if transfer.saved { saved.insert(log.id) } else if transfer.offset > 0 { partial.insert(log.id) }
+        }
+        selection.formIntersection(logs.map(\.id))
+        selection.subtract(saved)
+        if download {
+          try await copyLogs(host: host)
+          success = requested.isSubset(of: saved)
+          status = success ? "Saved to Files" : "Some selected logs are no longer on the robot."
+        } else {
+          status = logs.isEmpty ? "No logs on this robot" : nil
         }
       } catch {
-        await Task.detached { robot_disconnect() }.value
-        if !Task.isCancelled {
-          status = "Couldn’t download logs"
-          details = error.localizedDescription
-        }
+        status = Task.isCancelled ? (download ? "Download canceled" : nil) : error.localizedDescription
       }
-    }
-  }
-
-  private func plan(_ remote: Data, _ options: Options, _ view: WKWebView, preview: Bool = false) async throws -> Plan {
-    let local = try await Task.detached { try Self.localFiles() }.value
-    let args: [String: Any] = [
-      "remote": try JSONSerialization.jsonObject(with: remote),
-      "local": try JSONSerialization.jsonObject(with: local),
-      "days": options.days, "official": options.official,
-      "limit": preview ? 0 : options.limit * 1_000_000_000,
-      "uploaded": options.protect ? (uploaded ?? [:]) as Any : NSNull(),
-    ]
-    let result = try await view.callAsyncJavaScript(
-      "return window.studio.robotDownloads.plan(remote,local,days,official,limit,uploaded)", arguments: args, in: nil,
-      contentWorld: .page)
-    guard let result, JSONSerialization.isValidJSONObject(result) else { throw CocoaError(.coderReadCorrupt) }
-    return try JSONDecoder().decode(Plan.self, from: JSONSerialization.data(withJSONObject: result))
-  }
-
-  private func copyLogs() async throws {
-    let total = logs.reduce(UInt64.zero) { $0 + ($1.state == "queued" ? $1.size - ($1.offset ?? 0) : 0) }
-    var saved: UInt64 = 0
-    let start = Date()
-    defer {
-      current = nil
-      remaining = nil
+      await Task.detached { robot_disconnect() }.value
+      if download { background.end(success: success) }
+      // A suspended WebView may not run the teardown until the app returns to the foreground.
+      view.evaluateJavaScript("void window.studio.robotDownloads.watch('')", completionHandler: nil)
+      preferences.inactiveSchedulingPolicy = policy
       progress = nil
+      worker = nil
     }
-    for index in logs.indices {
-      let log = logs[index]
-      guard let path = log.path, let offset = log.offset else { continue }
-      try Task.checkCancellation()
-      if paused { return }
-      let destination = try Self.destination(log.dir, log.name)
+  }
+
+  private func waitUntilDisabled() async throws {
+    try Task.checkCancellation()
+    while robot.paused || robot.stale() {
+      status = robot.stale() ? "Waiting for robot status" : "Waiting for the robot to be disabled"
+      try await Task.sleep(for: .milliseconds(250))
+    }
+  }
+
+  private func copyLogs(host: String) async throws {
+    let queue = logs.filter { selection.contains($0.id) }
+    let total = queue.reduce(0.0) { $0 + Double($1.size) }
+    var done = 0.0
+    for log in queue {
+      let transfer = try Transfer(log, host: host)
       try FileManager.default.createDirectory(
-        at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-      robot_reset()
-      current = log.name
-      status = "Downloading \(log.label)"
-      let before = saved
-      let progressTask = Task {
-        while !Task.isCancelled {
-          let copied = before + robot_progress()
-          progress = min(1, Double(copied) / Double(total))
-          let elapsed = Date().timeIntervalSince(start)
-          if elapsed > 2 && copied > 0 && copied < total {
-            let seconds = elapsed * Double(total - copied) / Double(copied)
-            let minutes = Int((seconds / 60).rounded())
-            remaining =
-              seconds < 60
-              ? "less than a minute left" : minutes == 1 ? "about 1 minute left" : "about \(minutes) minutes left"
+        at: transfer.staging.deletingLastPathComponent(), withIntermediateDirectories: true)
+      defer { if transfer.offset > 0 { partial.insert(log.id) } }
+      repeat {
+        try await waitUntilDisabled()
+        if transfer.offset > log.size {
+          // The robot replaced or truncated this file since the previous attempt.
+          try FileHandle(forWritingTo: transfer.staging).truncate(atOffset: 0)
+        }
+        let offset = transfer.offset
+        if offset == log.size && offset > 0 { break }
+        interrupted = false
+        robot_reset()
+        status = "Downloading \(log.label)"
+        let before = done + Double(offset)
+        let timer = Task {
+          while !Task.isCancelled {
+            if robot.stale() {
+              interrupt()
+              return
+            }
+            let fraction = min(1, (before + Double(robot_progress())) / max(total, 1))
+            progress = fraction
+            background.update(fraction)
+            try await Task.sleep(for: .milliseconds(250))
           }
-          try await Task.sleep(for: .milliseconds(250))
+        }
+        defer { timer.cancel() }
+        _ = try await Task.detached {
+          try Self.result(robot_download(log.path, transfer.staging.path, offset))
+        }.value
+        try Task.checkCancellation()
+      } while interrupted
+      try transfer.finish()
+      done += Double(log.size)
+      saved.insert(log.id)
+      partial.remove(log.id)
+      selection.remove(log.id)
+      completed += 1
+    }
+  }
+}
+
+@MainActor
+private final class DownloadBackground {
+  static let shared = DownloadBackground()
+  private let identifier = Bundle.main.bundleIdentifier! + ".robot.download"
+  private var registered = false
+  private var task: BGTask?
+  private var assertion = UIBackgroundTaskIdentifier.invalid
+  private var cancel: (() -> Void)?
+
+  func begin(cancel: @escaping () -> Void) {
+    self.cancel = cancel
+    if #available(iOS 26, *) {
+      let scheduler = BGTaskScheduler.shared
+      if !registered {
+        registered = scheduler.register(forTaskWithIdentifier: identifier, using: .main) { [weak self] task in
+          MainActor.assumeIsolated {
+            guard let self, self.cancel != nil else {
+              task.setTaskCompleted(success: false)
+              return
+            }
+            self.task = task
+            task.expirationHandler = { [weak self] in
+              Task { @MainActor in self?.expire() }
+            }
+          }
         }
       }
-      defer { progressTask.cancel() }
-      let bytes = try await Task.detached {
-        let data = try Self.result(robot_download(path, destination.path, offset))
-        return try JSONDecoder().decode(UInt64.self, from: data)
-      }.value
-      saved += bytes
-      if offset + bytes >= log.size { logs[index].state = "synced" }
+      if registered {
+        let request = BGContinuedProcessingTaskRequest(
+          identifier: identifier, title: "Downloading robot logs", subtitle: "Saving to Files")
+        request.strategy = .fail
+        if (try? scheduler.submit(request)) != nil { return }
+      }
+    }
+    assertion = UIApplication.shared.beginBackgroundTask(withName: "Downloading logs") { [weak self] in
+      self?.expire()
+    }
+  }
+
+  private func expire() {
+    cancel?()
+    end(success: false)
+  }
+
+  func update(_ fraction: Double) {
+    if #available(iOS 26, *), let task = task as? BGContinuedProcessingTask {
+      task.progress.totalUnitCount = 1000
+      task.progress.completedUnitCount = Int64(fraction * 1000)
+    }
+  }
+
+  func end(success: Bool) {
+    cancel = nil
+    if success { update(1) }
+    task?.setTaskCompleted(success: success)
+    task = nil
+    if assertion != .invalid {
+      UIApplication.shared.endBackgroundTask(assertion)
+      assertion = .invalid
     }
   }
 }
 
-struct DownloadMonitor: ViewModifier {
+struct DownloadLogs: View {
   let renderer: Renderer
-  let cloud: Cloud
-  @Environment(\.scenePhase) private var phase
-  @AppStorage("lastTarget") private var target = ""
-  @AppStorage("downloadLogs") private var enabled = false
-  @AppStorage("downloadDays") private var days = 14
-  @AppStorage("downloadMatches") private var matches = false
-  @AppStorage("downloadLimit") private var limit = 0
-  @AppStorage("protectLogs") private var protect = true
-
-  func body(content: Content) -> some View {
-    let options = RobotDownloads.Options(
-      active: enabled && phase == .active && renderer.ready, host: RobotDownloads.address(target), days: days,
-      official: matches, limit: limit,
-      protect: protect && (cloud.state?.ready != true && cloud.state?.signedIn != false || cloud.state?.stored != nil),
-      check: renderer.downloads.check)
-    content.onChange(of: options, initial: true) { _, value in renderer.downloads.update(value, renderer: renderer) }
-      .onChange(of: renderer.ready) { _, ready in
-        if ready && !enabled { renderer.downloads.update(options, renderer: renderer) }
-      }
-  }
-}
-
-struct DownloadSection: View {
-  let downloads: RobotDownloads
-  let open: (URL) -> Void
+  private var downloads: RobotDownloads { renderer.downloads }
   @Environment(Cloud.self) private var cloud
   @Environment(\.openURL) private var openURL
   @AppStorage("lastTarget") private var target = ""
-  @AppStorage("downloadLogs") private var enabled = false
-  @AppStorage("downloadsStarted") private var started = false
-  @AppStorage("downloadDays") private var days = 14
-  @AppStorage("downloadMatches") private var matches = false
-  @AppStorage("downloadLimit") private var limit = 0
-  @AppStorage("protectLogs") private var protect = true
-  @State private var settings = false
   @State private var editing = ""
-  @State private var info = false
+  @State private var files = false
   @State private var folderError = false
+  @FocusState private var focused: Bool
 
   var body: some View {
-    Section {
-      HStack {
-        VStack(alignment: .leading) {
-          Text(started ? downloads.status : "Download logs from your robot")
-          if let remaining = downloads.remaining { Text(remaining).font(.caption).foregroundStyle(.secondary) }
-          if let progress = downloads.progress { ProgressView(value: progress) }
+    let host = RobotDownloads.address(editing)
+    let listed = host == downloads.host && !downloads.logs.isEmpty
+    List {
+      Section {
+        TextField("Team number or IPv4 address", text: $editing)
+          .keyboardType(.decimalPad).focused($focused).disabled(downloads.busy)
+        if downloads.busy {
+          if let progress = downloads.progress { ProgressView(value: progress) } else { ProgressView() }
+          Button("Cancel", role: .cancel) { downloads.cancel() }
+        } else {
+          Button(listed ? "Refresh logs" : "Find logs", systemImage: listed ? "arrow.clockwise" : "magnifyingglass") {
+            guard let host else { return }
+            focused = false
+            target = editing
+            downloads.start(host: host, view: renderer.view, download: false)
+          }.disabled(host == nil || !renderer.ready)
         }
-        Spacer()
-        if downloads.details != nil {
-          Button("Robot connection details", systemImage: "info.circle") { info = true }.labelStyle(.iconOnly)
+      } header: {
+        Text("Robot")
+      } footer: {
+        if host == downloads.host, let status = downloads.status { Text(status) }
+      }
+      if listed {
+        Section {
+          Picker("Group by", selection: $files) {
+            Text("Runs").tag(false)
+            Text("Files").tag(true)
+          }.pickerStyle(.segmented)
+          if files {
+            ForEach(downloads.logs) { log in row(log.name, logs: [log]) }
+          } else {
+            ForEach(RobotDownloads.Run.group(downloads.logs)) { run in
+              row(run.id, logs: run.logs)
+            }
+          }
         }
-        if started {
-          Button(
-            enabled ? "Pause downloads" : "Resume downloads", systemImage: enabled ? "pause.fill" : "play.fill",
-            action: toggleDownloads
-          )
-          .labelStyle(.iconOnly).buttonStyle(.bordered)
+      }
+    }
+    .navigationTitle("Download logs")
+    .navigationBarTitleDisplayMode(.inline)
+    .scrollDismissesKeyboard(.immediately)
+    .onAppear {
+      editing = target.isEmpty ? cloud.state?.teamNumber.map(String.init) ?? "" : target
+      if downloads.busy, let host = downloads.host, RobotDownloads.address(editing) != host { editing = host }
+    }
+    .safeAreaInset(edge: .bottom) {
+      if listed && !downloads.selection.isEmpty && !downloads.busy {
+        let resume = !downloads.selection.isDisjoint(with: downloads.partial)
+        Button(resume ? "Resume download" : "Download", systemImage: "arrow.down.circle") {
+          guard let host else { return }
+          focused = false
+          downloads.start(host: host, view: renderer.view, download: true)
         }
+        .disabled(!renderer.ready)
+        .buttonStyle(.borderedProminent).controlSize(.large)
+        .padding(.bottom)
       }
-      .buttonStyle(.borderless)
-      .alert("Robot connection details", isPresented: $info) {
-        Button("OK") {}
-      } message: {
-        Text(downloads.details ?? "")
-      }
-      if !started {
-        Button("Start downloading", systemImage: "play.fill", action: toggleDownloads)
-      }
-      if enabled {
-        Button("Check for new logs", systemImage: "arrow.clockwise") { downloads.check += 1 }.disabled(
-          downloads.current != nil)
-      }
-      Button("Download settings", systemImage: "slider.horizontal.3") { settings = true }
-      if started {
+    }
+    .toolbar {
+      if FileManager.default.fileExists(atPath: RobotDownloads.folder.path) {
         Button("Show in Files", systemImage: "folder") {
           var url = URLComponents(url: RobotDownloads.folder, resolvingAgainstBaseURL: false)
           url?.scheme = "shareddocuments"
           if let folder = url?.url { openURL(folder) { success in folderError = !success } }
-        }.alert("Couldn’t open Files", isPresented: $folderError) {
-          Button("OK") {}
-        } message: {
-          Text("Open DogLog/Logs in the app’s folder in Files.")
         }
       }
-    }.sheet(isPresented: $settings) { panel }
-    if !downloads.logs.isEmpty { runs }
-  }
-
-  private func toggleDownloads() {
-    if !enabled && RobotDownloads.address(target) == nil {
-      settings = true
-    } else {
-      started = true
-      enabled.toggle()
+    }
+    .alert("Couldn’t open Files", isPresented: $folderError) {
+      Button("OK") {}
+    } message: {
+      Text("Open DogLog/Logs in the app’s folder in Files.")
     }
   }
 
-  private var panel: some View {
-    NavigationStack {
-      Form {
-        Section {
-          TextField("Robot connection", text: $editing, prompt: Text("581 or 10.5.81.2")).keyboardType(.decimalPad)
-        } footer: {
-          Text("Team number or IP address of the robot")
-        }
-        Stepper(value: $days, in: 1...365) { LabeledContent("Days of logs", value: days.formatted()) }
-        Toggle("Only official matches", isOn: $matches)
-        Section {
-          Stepper(value: $limit, in: 0...100) {
-            LabeledContent("Storage limit", value: limit == 0 ? "None" : "\(limit) GB")
-          }
-          if limit > 0 && cloud.state?.stored != nil { Toggle("Only delete uploaded logs", isOn: $protect) }
-        } footer: {
-          Text(
-            "With a storage limit, Studio permanently deletes the oldest logs in DogLog/Logs to stay under the limit. Files on the robot are kept."
-          )
-        }
-      }
-      .onAppear { editing = target.isEmpty ? cloud.state?.teamNumber.map(String.init) ?? "" : target }
-      .navigationTitle("Download settings").navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button(started ? "Done" : "Start downloading") {
-            target = editing
-            if !started {
-              started = true
-              enabled = true
+  private func row(_ title: String, logs: [RobotDownloads.Log]) -> some View {
+    let ids = Set(logs.map(\.id)).subtracting(downloads.saved)
+    let selected = ids.isSubset(of: downloads.selection)
+    let mixed = !ids.isDisjoint(with: downloads.selection)
+    let size = Int64(clamping: logs.reduce(UInt64.zero) { $0 + $1.size })
+    return Button {
+      if selected { downloads.selection.subtract(ids) } else { downloads.selection.formUnion(ids) }
+    } label: {
+      HStack {
+        Image(
+          systemName: ids.isEmpty
+            ? "checkmark.circle" : selected ? "checkmark.circle.fill" : mixed ? "minus.circle.fill" : "circle"
+        )
+        .accessibilityHidden(true)
+        VStack(alignment: .leading) {
+          Text(title).foregroundStyle(.primary)
+          HStack {
+            Text(size, format: .byteCount(style: .file))
+            if ids.isEmpty {
+              Text("Saved")
+            } else if !ids.isDisjoint(with: downloads.partial) {
+              Text("Partial download")
             }
-            settings = false
-          }.disabled(RobotDownloads.address(editing) == nil)
+          }.font(.caption).foregroundStyle(.secondary)
         }
-      }
-    }.presentationDetents([.medium, .large])
-  }
-
-  private var runs: some View {
-    let byFolder = Dictionary(grouping: downloads.logs, by: \.dir)
-    let ordered = byFolder.keys.sorted { (byFolder[$0]?.first?.date ?? 0) > (byFolder[$1]?.first?.date ?? 0) }
-    return Section("Downloaded runs") {
-      ForEach(ordered, id: \.self) { dir in
-        let logs = byFolder[dir] ?? []
-        let ready = logs.allSatisfy { $0.state == "synced" }
-        let active = logs.contains { $0.name == downloads.current }
-        Button {
-          for log in logs { open(log.url) }
-        } label: {
-          Label(
-            dir,
-            systemImage: ready
-              ? "checkmark.square.fill"
-              : active ? "arrow.down.square" : logs.contains { $0.state == "over-limit" } ? "square.slash" : "square")
-        }.disabled(!ready)
-      }
+      }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }
+    .accessibilityAddTraits(selected && !ids.isEmpty ? .isSelected : [])
+    .disabled(ids.isEmpty || downloads.busy)
   }
 }

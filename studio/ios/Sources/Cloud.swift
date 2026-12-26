@@ -6,15 +6,17 @@ import WebKit
 /// the viewer's document, so it must never run in the same window as team sync.
 @MainActor @Observable
 final class Cloud: NSObject, WKNavigationDelegate {
-  struct Log: Decodable, Identifiable {
+  struct Log: Decodable, Identifiable, Equatable {
     let id: String
     let name: String
     let size: Int64
     let path: String?
+    let localPath: String?
   }
 
-  struct Run: Decodable, Identifiable {
+  struct Run: Decodable, Identifiable, Equatable {
     let id: String
+    let date: String?
     let match: String?
     let event: String?
     let time: String?
@@ -34,7 +36,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
     }
   }
 
-  struct Day: Decodable, Identifiable {
+  struct Day: Decodable, Identifiable, Equatable {
     let date: String
     let runs: [Run]
     var id: String { date }
@@ -84,7 +86,6 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let reopen: Bool
     let storageReady: Bool
     let upload: UploadState?
-    let stored: [String: UInt64]?
     let days: [Day]
     let hasOlder: Bool
   }
@@ -125,6 +126,10 @@ final class Cloud: NSObject, WKNavigationDelegate {
     }
   }
 
+  let storage = TeamStorage(resources: Resources())
+  var recentRuns: [Run]?
+  var uploading = false
+  var uploadMessage: String?
   let relay = Relay()
   let transport = NTTransport()
   @ObservationIgnored lazy var view: WKWebView = {
@@ -132,7 +137,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
     #if DEBUG
       config.applicationNameForUserAgent = "StudioDev"
     #endif
-    let resources = Resources()
+    let resources = storage.resources
     config.setURLSchemeHandler(resources, forURLScheme: "studio")
     let messages = Messages()
     messages.cloud = self
@@ -140,7 +145,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
     config.userContentController.add(relay, name: "relay")
     config.userContentController.addScriptMessageHandler(CloudSignIn(), contentWorld: .page, name: "cloudSignIn")
     config.userContentController.addScriptMessageHandler(
-      TeamStorage(resources: resources), contentWorld: .page, name: "storage")
+      storage, contentWorld: .page, name: "storage")
     config.preferences.inactiveSchedulingPolicy = .throttle
     let view = WKWebView(frame: .zero, configuration: config)
     config.userContentController.add(transport, name: "ntSocket")
@@ -271,13 +276,15 @@ final class Cloud: NSObject, WKNavigationDelegate {
       "await window.studioCloud.older(search)", arguments: ["search": search], in: nil, contentWorld: .page)
   }
 
-  func download(_ log: Log) async throws -> URL {
+  func download(_ log: Log, save: Bool = false) async throws -> URL {
     guard downloading == nil,
       state?.days.contains(where: { day in day.runs.contains { run in run.logs.contains { $0.id == log.id } } })
         == true,
       !log.name.contains("/"), !log.name.contains("\\"), !log.name.contains("\0"),
       LogFile.supports(URL(filePath: log.name))
     else { throw URLError(.badURL) }
+    let background = TeamTransferBackground("Downloading team log")
+    defer { background.end() }
     downloading = log.id
     defer {
       downloading = nil
@@ -287,7 +294,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
       "return await window.studioCloud.download(id)", arguments: ["id": log.id], in: nil, contentWorld: .page)
     guard let size = result as? Int, size > 0 else { throw URLError(.zeroByteResource) }
     return try await LogFile.receive(
-      name: log.name, size: size, view: view, command: "return window.studioCloud.chunk(offset)")
+      name: log.name, size: size, view: view, command: "return window.studioCloud.chunk(offset)", save: save)
   }
 }
 

@@ -556,7 +556,7 @@ The phone layout SHALL use a native Settings form. Edits MUST use the same setti
 
 ### Requirement: Native iOS appearance
 
-The native app SHALL offer System, Light, and Dark appearance and a separate visualization palette. The native shell SHALL use Studio's accent over system surfaces. Widgets SHALL use Studio's default theme. Both MUST follow system contrast and motion preferences. The native app MUST NOT offer custom or team interface themes.
+The native app SHALL offer System, Light, and Dark appearance and a separate visualization palette. The native shell SHALL use Studio's accent over system surfaces. Widgets SHALL use system fonts and match the surrounding surface. Both MUST follow system contrast and motion preferences. The native app MUST NOT offer custom or team interface themes.
 
 #### Scenario: Change appearance with a saved graph
 
@@ -589,10 +589,15 @@ The native app SHALL offer Cloud as a top-level destination, use the system auth
 - **AND** a run with multiple logs expands to show the individual files
 - **AND** searching by match, event, date, or filename includes collapsed days
 
-#### Scenario: Download a team log
+#### Scenario: Open a team log
 
 - **WHEN** the user selects a log from accessible team storage
-- **THEN** the app opens a local copy without overwriting a file of the same name
+- **THEN** the app opens it temporarily and offers a separate Download action
+
+#### Scenario: Download a team log
+
+- **WHEN** the user chooses Download for a team log
+- **THEN** the file appears in Files on iOS or Downloads on Android
 - **AND** signing out removes the team lists and keeps downloaded copies
 
 ### Requirement: iOS dashboard viewer
@@ -613,13 +618,6 @@ The iOS app SHALL let users save named dashboards on the device, edit their widg
 - **AND** subsequent edits sync with the team
 - **WHEN** the member stops sharing it
 - **THEN** the team dashboard is removed and a private copy remains on the device
-
-#### Scenario: Upgrade a native library
-
-- **GIVEN** the device has saved dashboard lists from an earlier native build
-- **WHEN** the app opens after an update
-- **THEN** the library imports the widgets in order with their saved options and bindings
-- **AND** reopening the app does not import them again
 
 #### Scenario: Browse a log on a phone
 
@@ -645,15 +643,15 @@ The iOS app SHALL let users save named dashboards on the device, edit their widg
 #### Scenario: Open a local log on iOS
 
 - **WHEN** the user opens a WPILOG, WPILOGXZ or HOOT file
-- **THEN** Studio keeps a local copy without overwriting another file with the same name
+- **THEN** Studio opens the file in place and remembers its reference when access persists
 - **AND** Sources shows the new log
 - **AND** switching between pages preserves the current log and playback position
 
 #### Scenario: Edit the visible widget on a phone
 
 - **WHEN** the user opens the entry browser from a widget
-- **THEN** the picker offers widget types compatible with all selected entries and enforces the widget entry limit
-- **AND** confirming updates only that widget at the same playback time
+- **THEN** the browser identifies the target pane and checks its bound entries
+- **AND** each change applies immediately at the same playback time
 - **AND** changing logs preserves entry colors, visibility and connections for unavailable entries
 
 #### Scenario: Browse entries on a phone
@@ -674,7 +672,7 @@ The iOS app SHALL let users save named dashboards on the device, edit their widg
 
 - **WHEN** the user swipes or long-presses an entry or group
 - **THEN** they can pin, hide or restore it across logs and launches
-- **AND** long-pressing an entry offers its details, name and full value at the cursor
+- **AND** long-pressing an entry offers its type, sample count, metadata when available and copy actions for its name and full value
 - **AND** moving entries between sections does not change saved widget bindings
 
 #### Scenario: Compare signals on a phone
@@ -731,16 +729,16 @@ The iOS app SHALL let users save named dashboards on the device, edit their widg
 #### Scenario: Review a different log
 
 - **WHEN** a saved dashboard has entries missing from the open log
-- **THEN** the dashboard list reports how many entries are missing
+- **THEN** the dashboard list keeps its usual labels without missing entry counts
 - **AND** the user can edit those entries or open another log without changing the dashboard
 
-### Requirement: iOS app command palette
+### Requirement: Native mobile command palette
 
-The iOS app's phone layout SHALL NOT offer the command palette on screen, since phone apps don't have one, and its pages and menus MUST offer the commands people use on a phone. The command palette MUST stay available from a keyboard's shortcut, and from the sidebar on wider layouts, where it's faster than tapping.
+Both native apps SHALL keep the command palette off the compact toolbar and provide direct access to common actions. The command palette MUST stay available from a keyboard's shortcut, and from the sidebar on wider layouts, where it's faster than tapping.
 
 #### Scenario: Command palette from a keyboard
 
-- **GIVEN** the iOS app's phone layout with a keyboard connected
+- **GIVEN** a compact native window with a keyboard connected
 - **WHEN** the user presses the command palette's shortcut
 - **THEN** the command palette opens
 - **WHEN** the user closes the palette

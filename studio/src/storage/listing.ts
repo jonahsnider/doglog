@@ -87,7 +87,7 @@ export function storedLogs(listing: Listing | undefined): Map<string, { path: st
 	const logs = new Map<string, { path: string; size: number }>();
 	for (const file of listing?.files ?? []) {
 		const name = file.path.split('/').at(-1)!;
-		if (isLogFileName(name) && file.size > (logs.get(name)?.size ?? -1)) {
+		if (isLogFileName(name.toLowerCase()) && file.size > (logs.get(name)?.size ?? -1)) {
 			logs.set(name, { path: file.path, size: file.size });
 		}
 	}

@@ -1189,9 +1189,14 @@ When a native app displays one pane at a time, it SHALL omit the widget header a
 
 ### Requirement: Pane bar on phones
 
-In the phone layout, a dashboard SHALL show a pane bar with its panes' widget icons in order and an Add pane button. The shown pane's icon MUST be highlighted, following swipes. The bar MUST NOT cover widgets. Tapping an icon MUST slide to its pane, and long-pressing one MUST do nothing. Icons that don't fit MUST fade at the bar's edges and scroll. A single pane has nothing to switch to, so the bar MUST show only Add pane for it.
+In the phone layout, a dashboard SHALL show a pane bar with its panes' widget icons in order and an Add pane button. The shown pane's icon MUST be highlighted, following swipes. The bar MUST NOT cover widgets. Tapping an icon MUST slide to its pane, and long-pressing one MUST do nothing. Icons that don't fit MUST fade at the bar's edges and scroll. For a single pane, the web bar MUST show only Add pane. Native apps MUST keep the selected icon beside Add pane.
 
-#### Scenario: One pane
+#### Scenario: One pane in a native phone app
+
+- **GIVEN** a dashboard with only a graph on an iPhone or Android phone
+- **THEN** the pane bar shows the selected graph icon and Add pane
+
+#### Scenario: One pane on the web
 
 - **GIVEN** a dashboard with only a graph, in the phone layout
 - **THEN** the pane bar shows Add pane without any pane icons
@@ -1264,3 +1269,26 @@ On phones, switching panes SHALL show a 16:10 minimap of the pane layout in the 
 - **GIVEN** the minimap is shown
 - **WHEN** the user drags the shown pane's header a third of the way toward the next pane
 - **THEN** the highlight sits a third of the way between the two panes
+
+### Requirement: Native mobile dashboard actions
+
+Both mobile apps SHALL group active pane and dashboard actions in one menu and keep widget options in the native toolbar. They MUST omit the dashboard search field and separate dashboard editor. Users MUST retain widget changes, entry editing, undo, redo, computed entry editing, naming, folders, duplication, locking, sharing and closing. Mobile MUST omit pane reordering, moving panes between dashboards, combining dashboards and clearing panes.
+
+#### Scenario: Manage a dashboard from the viewer
+
+- **WHEN** the user opens the viewer menu on an unlocked dashboard
+- **THEN** the menu offers pane actions, Undo and Redo, and a Dashboard submenu
+- **AND** adding folders or computed entries does not add rows to the first menu
+- **WHEN** the dashboard is locked
+- **THEN** the first menu offers Unlock dashboard
+- **WHEN** the user opens the menu from the dashboard list
+- **THEN** management actions appear directly
+
+#### Scenario: Add and close panes
+
+- **WHEN** only one pane is visible at a time
+- **THEN** Add pane beside the switcher splits right without a duplicate split command
+- **WHEN** the layout displays panes together
+- **THEN** users can split right or down from the menu
+- **WHEN** the user closes the final pane
+- **THEN** the dashboard shows the empty widget picker

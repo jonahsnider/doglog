@@ -1,15 +1,25 @@
 package studio.doglog
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
 import androidx.core.content.FileProvider
+import androidx.core.content.edit
 import java.io.File
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import java.util.UUID
 import kotlinx.coroutines.*
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 
 val extensions = setOf("wpilog", "wpilogxz", "hoot", "revlog")
@@ -40,12 +50,55 @@ internal fun robotAddress(text: String): String {
     return text
 }
 
-class Logs(val context: Context) {
-    private val root = File(context.filesDir, "imports").apply { mkdirs() }
-    val synced = File(context.filesDir, "robot").apply { mkdirs() }
+private val downloadLock = Any()
 
-    fun share(file: File) {
-        val uri = FileProvider.getUriForFile(context, context.packageName + ".logs", file)
+class MissingLog(val source: LogSource) : Exception()
+
+data class LogSource(
+    val name: String,
+    val uri: Uri? = null,
+    val temporary: File? = null,
+    val size: Long = 0,
+    val downloaded: Boolean = false,
+) {
+    fun input(context: Context) =
+        when {
+            uri != null ->
+                try {
+                    context.contentResolver.openInputStream(uri) ?: error("File unavailable")
+                } catch (_: Exception) {
+                    throw MissingLog(this)
+                }
+            temporary != null -> temporary.inputStream()
+            else -> context.assets.open(sample)
+        }
+}
+
+class Logs(val context: Context) {
+    private val resolver = context.contentResolver
+    val prefs = context.getSharedPreferences("logs", 0)
+    val synced = File(context.cacheDir, "uploads").apply { mkdirs() }
+
+    suspend fun previousImports() =
+        withContext(Dispatchers.IO) {
+            listOf("imports", "robot")
+                .flatMap { folder ->
+                    File(context.filesDir, folder)
+                        .walk()
+                        .filter { it.isFile && it.extension.lowercase() in extensions }
+                        .toList()
+                }
+                .sortedByDescending { it.lastModified() }
+                .map { file ->
+                    LogSource(
+                        file.name,
+                        FileProvider.getUriForFile(context, context.packageName + ".logs", file),
+                        size = file.length(),
+                    )
+                }
+        }
+
+    fun share(uri: Uri) {
         val send =
             Intent(Intent.ACTION_SEND).apply {
                 type = "application/octet-stream"
@@ -55,49 +108,224 @@ class Logs(val context: Context) {
         context.startActivity(Intent.createChooser(send, null))
     }
 
-    fun list() =
-        (root.listFiles().orEmpty().toList() + synced.walk().filter { it.isFile })
-            .filter { it.extension.lowercase() in extensions }
-            .sortedByDescending { it.lastModified() }
+    fun references(key: String) =
+        JSONArray(prefs.getString(key, "[]")).objects().map {
+            LogSource(
+                it.getString("name"),
+                Uri.parse(it.getString("uri")),
+                size = it.getLong("size"),
+                downloaded = key == "downloads" || it.optBoolean("downloaded"),
+            )
+        }
 
-    suspend fun save(name: String, write: suspend (File) -> Unit): File =
+    private fun store(key: String, files: List<LogSource>) {
+        val rows =
+            files.map {
+                json(
+                    "name" to it.name,
+                    "uri" to it.uri.toString(),
+                    "size" to it.size,
+                    "downloaded" to it.downloaded,
+                )
+            }
+        prefs.edit { putString(key, JSONArray(rows).toString()) }
+    }
+
+    suspend fun pruneDownloads() =
         withContext(Dispatchers.IO) {
-            val original = File(root, logName(name))
-            val temp = File.createTempFile("log", ".part", root)
+            val missing =
+                references("downloads")
+                    .filter { file ->
+                        val uri = checkNotNull(file.uri)
+                        try {
+                            if (uri.scheme == "file") !File(checkNotNull(uri.path)).isFile
+                            else
+                                resolver
+                                    .query(
+                                        uri,
+                                        arrayOf(OpenableColumns.DISPLAY_NAME),
+                                        null,
+                                        null,
+                                        null,
+                                    )
+                                    ?.use { !it.moveToFirst() } == true
+                        } catch (_: SecurityException) {
+                            true
+                        } catch (_: Exception) {
+                            // A provider can be temporarily unavailable.
+                            false
+                        }
+                    }
+                    .toSet()
+            if (missing.isNotEmpty())
+                synchronized(downloadLock) {
+                    // The robot service may have saved more logs while the provider was responding.
+                    store("downloads", references("downloads").filterNot { it in missing })
+                }
+        }
+
+    suspend fun deletePrivate(file: LogSource) =
+        withContext(Dispatchers.IO) {
+            val uri = checkNotNull(file.uri)
+            require(uri.scheme == "content" && uri.authority == context.packageName + ".logs")
+            check(resolver.delete(uri, null, null) == 1) { "Couldn't delete ${file.name}." }
+            store("recent", references("recent").filterNot { it.uri == uri })
+        }
+
+    fun remember(file: LogSource, replace: Uri? = null) {
+        val uri = file.uri ?: return
+        if (uri.scheme == "content")
+            try {
+                resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: SecurityException) {
+                // Other apps can grant read access for just this session.
+            }
+        val recent = references("recent")
+        val downloads =
+            synchronized(downloadLock) {
+                val saved = references("downloads")
+                if (
+                    replace != null &&
+                        (saved.any { it.uri == replace } ||
+                            recent.any { it.uri == replace && it.downloaded })
+                ) {
+                    val updated =
+                        listOf(file.copy(downloaded = true)) +
+                            saved.filterNot { it.uri == replace || it.uri == uri }
+                    store("downloads", updated)
+                    updated
+                } else saved
+            }
+        val current = file.copy(downloaded = downloads.any { it.uri == uri })
+        val kept =
+            (listOf(current) + recent.filterNot { it.uri == uri || it.uri == replace }).take(10)
+        store("recent", kept)
+        for (old in recent) {
+            if (kept.any { it.uri == old.uri } || downloads.any { it.uri == old.uri }) continue
+            try {
+                resolver.releasePersistableUriPermission(
+                    old.uri!!,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            } catch (_: SecurityException) {}
+        }
+    }
+
+    suspend fun import(uri: Uri): LogSource =
+        withContext(Dispatchers.IO) {
+            require(uri.scheme == "content")
+            val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+            val file =
+                resolver.query(uri, columns, null, null, null)?.use {
+                    if (it.moveToFirst())
+                        LogSource(logName(it.getString(0)), uri, size = it.getLong(1))
+                    else null
+                } ?: LogSource(logName(uri.lastPathSegment.orEmpty()), uri)
+            file
+        }
+
+    suspend fun upload(page: Renderer, files: List<LogSource>): String {
+        val dir = File(synced, UUID.randomUUID().toString())
+        try {
+            val selected =
+                withContext(Dispatchers.IO) {
+                    JSONArray(
+                        files.mapIndexed { index, source ->
+                            val target = File(dir, "$index/${source.name}")
+                            check(target.parentFile!!.mkdirs())
+                            val digest = MessageDigest.getInstance("SHA-256")
+                            DigestInputStream(source.input(context), digest).use { input ->
+                                target.outputStream().use(input::copyTo)
+                            }
+                            json(
+                                "name" to source.name,
+                                "size" to target.length(),
+                                "fingerprint" to digest.digest().toHexString(),
+                                "localPath" to target.relativeTo(synced).path,
+                            )
+                        }
+                    )
+                }
+            return page.call("uploadLogs", selected) as String
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) { dir.deleteRecursively() }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    suspend fun saveDownload(name: String, file: File): Uri =
+        withContext(Dispatchers.IO) {
+            val displayName = logName(name)
+            val uri =
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val values =
+                        ContentValues().apply {
+                            put(MediaStore.Downloads.DISPLAY_NAME, displayName)
+                            put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
+                            put(MediaStore.Downloads.IS_PENDING, 1)
+                        }
+                    val output =
+                        resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                            ?: error("Couldn't create $displayName in Downloads.")
+                    try {
+                        resolver.openOutputStream(output)!!.use { out ->
+                            file.inputStream().use { it.copyTo(out) }
+                        }
+                        values.clear()
+                        values.put(MediaStore.Downloads.IS_PENDING, 0)
+                        check(resolver.update(output, values, null, null) == 1)
+                        output
+                    } catch (e: Exception) {
+                        resolver.delete(output, null, null)
+                        throw e
+                    }
+                } else {
+                    val folder =
+                        Environment.getExternalStoragePublicDirectory(
+                            Environment.DIRECTORY_DOWNLOADS
+                        )
+                    folder.mkdirs()
+                    val original = File(folder, displayName)
+                    var target = original
+                    var index = 2
+                    while (!target.createNewFile()) target =
+                        File(
+                            folder,
+                            "${original.nameWithoutExtension} ${index++}.${original.extension}",
+                        )
+                    try {
+                        file.inputStream().use { input -> target.outputStream().use(input::copyTo) }
+                        MediaScannerConnection.scanFile(context, arrayOf(target.path), null, null)
+                        Uri.fromFile(target)
+                    } catch (e: Exception) {
+                        target.delete()
+                        throw e
+                    }
+                }
+            synchronized(downloadLock) {
+                val saved = LogSource(displayName, uri, size = file.length(), downloaded = true)
+                store(
+                    "downloads",
+                    listOf(saved) + references("downloads").filterNot { it.uri == uri },
+                )
+            }
+            uri
+        }
+
+    private suspend fun save(name: String, write: suspend (File) -> Unit): LogSource =
+        withContext(Dispatchers.IO) {
+            val temp = File.createTempFile("log", ".part", context.cacheDir)
             try {
                 write(temp)
                 require(temp.length() > 0) { "This log is empty." }
-                var target = original
-                var index = 2
-                while (target.exists() || target.name == sample) {
-                    target =
-                        File(
-                            root,
-                            "${original.nameWithoutExtension} ${index++}.${original.extension}",
-                        )
-                }
-                check(temp.renameTo(target)) { "Couldn't save the log." }
-                target
-            } finally {
+                LogSource(logName(name), temporary = temp, size = temp.length())
+            } catch (e: Exception) {
                 temp.delete()
+                throw e
             }
         }
 
-    suspend fun import(uri: Uri): File =
-        withContext(Dispatchers.IO) {
-            require(uri.scheme == "content")
-            val resolver = context.contentResolver
-            val name =
-                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                    if (it.moveToFirst()) it.getString(0) else null
-                } ?: uri.lastPathSegment.orEmpty()
-            save(name) { dest ->
-                val input = resolver.openInputStream(uri) ?: error("Couldn't open the log.")
-                input.use { dest.outputStream().use(input::copyTo) }
-            }
-        }
-
-    suspend fun download(raw: String): File =
+    suspend fun download(raw: String): LogSource =
         withContext(Dispatchers.IO) {
             val url = (if ("://" in raw) raw else "https://$raw").toHttpUrl()
             require(url.username.isEmpty() && url.password.isEmpty())
@@ -131,7 +359,7 @@ class Logs(val context: Context) {
                 }
         }
 
-    suspend fun receive(page: Renderer, log: JSONObject? = null): File {
+    suspend fun receive(page: Renderer, log: JSONObject? = null): LogSource {
         val recording = log == null
         try {
             val info = log ?: page.call("exportRecording") as JSONObject

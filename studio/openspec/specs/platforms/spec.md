@@ -105,8 +105,8 @@ The Android app SHALL provide native navigation, log selection, entry browsing, 
 #### Scenario: Import a file
 
 - **WHEN** the user selects a supported log or opens it from another app
-- **THEN** Studio keeps a private copy and opens it alongside other sources
-- **AND** closing a source keeps the copy on the device
+- **THEN** Studio opens it in place alongside other sources
+- **AND** closing a source leaves the original untouched
 
 #### Scenario: Debug a robot on Wi-Fi without internet access
 
@@ -127,7 +127,7 @@ Studio SHALL be available as an iOS app for iPhone and iPad on iOS 18 and later.
 
 ### Requirement: App features in the iOS app
 
-Where another spec says a feature needs the desktop app because a browser can't do it, ex. live connections without browser restrictions, camera feeds, opening logs from any URL, log sync from the robot, and SFTP storage or storage at a local network or `http://` address, the iOS app SHALL support it too.
+Where another spec says a feature needs the desktop app because a browser can't do it, ex. live connections without browser restrictions, camera feeds, opening logs from any URL, manual downloads from the robot, and SFTP storage or storage at a local network or `http://` address, the iOS app SHALL support it too.
 
 #### Scenario: Live connection on an iPhone
 
@@ -152,7 +152,7 @@ Where another spec says a feature needs the desktop app because a browser can't 
 
 ### Requirement: Computer features left out of the iOS app
 
-The iOS app MUST NOT offer what only makes sense on a computer: multiple windows, moving sources between windows, the menu bar, updating from within Studio or choosing a release channel, the `doglog` command and connecting agents, page zoom, exporting dashboard images and videos, recent logs, and reading whole folders, ex. robot projects. It MUST NOT offer to download the desktop app or install the web app.
+The iOS app MUST NOT offer what only makes sense on a computer: multiple windows, moving sources between windows, the menu bar, updating from within Studio or choosing a release channel, the `doglog` command and connecting agents, page zoom, exporting dashboard images and videos, and reading whole folders, ex. robot projects. It MUST NOT offer to download the desktop app or install the web app.
 
 #### Scenario: Settings in the iOS app
 

@@ -15,6 +15,7 @@ struct CloudLogs: View {
     let days = (cloud.state?.days ?? []).compactMap { $0.matching(query) }
     let latest = days.first { $0.date != "No date" }?.id ?? days.first?.id
     List {
+      TeamUploads()
       Picker("View", selection: $files) {
         Text("Runs").tag(false)
         Text("Files").tag(true)
@@ -52,7 +53,7 @@ struct CloudLogs: View {
             if shown {
               ForEach(day.runs) { run in
                 if run.logs.count == 1, let log = run.logs.first {
-                  download(log) { summary(run) }
+                  TeamLogRow(log: log, open: open) { summary(run) }
                 } else {
                   DisclosureGroup {
                     Button("Open all logs") {
@@ -112,7 +113,7 @@ struct CloudLogs: View {
       do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
       await older(query)
     }
-    .alert("Couldn’t download log", isPresented: $failed) {
+    .alert("Couldn’t open all logs", isPresented: $failed) {
       Button("OK") {}
     } message: {
       Text("Check your connection and access to team storage, then try again.")
@@ -143,7 +144,7 @@ struct CloudLogs: View {
 
   private func fileRows(_ logs: [Cloud.Log]) -> some View {
     ForEach(logs) { log in
-      download(log) {
+      TeamLogRow(log: log, open: open) {
         VStack(alignment: .leading) {
           Text(log.name).font(.subheadline)
           Text(size(log)).font(.caption).foregroundStyle(.secondary)
@@ -177,24 +178,159 @@ struct CloudLogs: View {
     }
   }
 
-  private func download(_ log: Cloud.Log, @ViewBuilder label: () -> some View) -> some View {
-    Button {
-      Task {
-        do { open(try await cloud.download(log)) } catch { failed = true }
+}
+
+struct TeamLogRow<Content: View>: View {
+  @Environment(Cloud.self) private var cloud
+  let log: Cloud.Log
+  let open: (URL) -> Void
+  @ViewBuilder let label: () -> Content
+  @State private var message: String?
+
+  var body: some View {
+    HStack {
+      Button {
+        transfer(save: false)
+      } label: {
+        label().frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
       }
-    } label: {
-      HStack {
-        label()
-        Spacer()
-        if cloud.downloading == log.id {
-          ProgressView()
-        } else {
-          Image(systemName: "icloud.and.arrow.down").foregroundStyle(.tint)
+      .buttonStyle(.plain)
+      .accessibilityHint("Opens the log without saving it to Files.")
+      if cloud.downloading == log.id {
+        ProgressView().frame(width: 44, height: 44)
+      } else {
+        Button {
+          transfer(save: true)
+        } label: {
+          Image(systemName: "arrow.down.circle").frame(width: 44, height: 44).contentShape(Rectangle())
         }
-      }.contentShape(Rectangle())
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Download \(log.name) to Files")
+      }
     }
-    .buttonStyle(.plain)
-    .accessibilityHint("Download and open \(log.name)")
     .disabled(cloud.downloading != nil)
+    .alert("Team logs", isPresented: Binding(get: { message != nil }, set: { _ in message = nil })) {
+      Button("OK") {}
+    } message: {
+      Text(message ?? "")
+    }
+  }
+
+  private func transfer(save: Bool) {
+    Task {
+      do {
+        let file = try await cloud.download(log, save: save)
+        if save {
+          message = "Saved \(file.lastPathComponent) to Files."
+        } else {
+          open(file)
+        }
+      } catch {
+        message = save ? "Couldn’t download the log to Files." : "Couldn’t open the log."
+      }
+    }
+  }
+}
+
+extension Cloud {
+  private struct DownloadedLog: Encodable {
+    let name: String
+    let path: String
+    let size: Int
+  }
+
+  func refreshRuns() async {
+    guard state != nil else { return }
+    do {
+      let local = try await Task.detached {
+        let root = RobotDownloads.folder
+        let keys: Set<URLResourceKey> = [.fileSizeKey, .isRegularFileKey]
+        let files = FileManager.default.enumerator(
+          at: root, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)
+        var logs: [DownloadedLog] = []
+        while let file = files?.nextObject() as? URL {
+          guard LogFile.supports(file), let info = try? file.resourceValues(forKeys: keys),
+            info.isRegularFile == true, let size = info.fileSize
+          else { continue }
+          logs.append(
+            DownloadedLog(
+              name: file.lastPathComponent, path: String(file.path.dropFirst(root.path.count + 1)), size: size))
+        }
+        return String(decoding: try JSONEncoder().encode(logs), as: UTF8.self)
+      }.value
+      try Task.checkCancellation()
+      let result = try await view.callAsyncJavaScript(
+        "return window.studioCloud.recentRuns(JSON.parse(local))", arguments: ["local": local], in: nil,
+        contentWorld: .page)
+      try Task.checkCancellation()
+      guard let result else { throw URLError(.cannotParseResponse) }
+      recentRuns = try JSONDecoder().decode([Run].self, from: JSONSerialization.data(withJSONObject: result))
+    } catch {
+      if !Task.isCancelled { recentRuns = [] }
+    }
+  }
+}
+
+struct RecentSources: View {
+  @Environment(Renderer.self) private var renderer
+  @Environment(Cloud.self) private var cloud
+  @Environment(\.recentActions) private var actions
+  @Environment(\.studioPage) private var page
+
+  var body: some View {
+    let logs = renderer.recent.items
+    if !logs.isEmpty {
+      Section("Recently opened") {
+        ForEach(logs.prefix(5)) { log in
+          let pending = actions.pending.contains(log.id)
+          Button {
+            actions.reopen(log)
+          } label: {
+            Label {
+              Text(log.name)
+            } icon: {
+              if pending { ProgressView() } else { Image(systemName: "doc.text") }
+            }
+          }.disabled(pending)
+        }
+      }
+    }
+    if let runs = cloud.recentRuns {
+      if !runs.isEmpty {
+        Section("Recent runs") {
+          ForEach(runs.prefix(5)) { run in row(run) }
+          if runs.count > 5 {
+            if page.wrappedValue == .logs {
+              NavigationLink("See all") {
+                List(runs) { run in row(run) }.navigationTitle("Runs")
+              }
+            } else {
+              Button("See all") { page.wrappedValue = .logs }
+            }
+          }
+        }
+      }
+    } else if !cloud.failed {
+      Section("Recent runs") {
+        ForEach(0..<3, id: \.self) { _ in Label("Loading run", systemImage: "clock").redacted(reason: .placeholder) }
+      }
+    }
+  }
+
+  private func row(_ run: Cloud.Run) -> some View {
+    let pending = actions.pending.contains(run.id)
+    return Button {
+      actions.open(run)
+    } label: {
+      Label {
+        VStack(alignment: .leading) {
+          Text(run.title)
+          Text([run.date, run.match == nil ? nil : run.time].compactMap { $0 }.joined(separator: ", "))
+            .font(.caption).foregroundStyle(.secondary)
+        }
+      } icon: {
+        if pending { ProgressView() } else { Image(systemName: run.symbol) }
+      }
+    }.disabled(pending)
   }
 }

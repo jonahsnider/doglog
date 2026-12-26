@@ -1,11 +1,66 @@
+import CryptoKit
 import WebKit
 
-/// Only the bundled Cloud page can read the dedicated sync folder or send signed storage requests.
+@MainActor
+final class TeamTransferBackground {
+  private var identifier = UIBackgroundTaskIdentifier.invalid
+
+  init(_ name: String) {
+    identifier = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() }
+  }
+
+  func end() {
+    guard identifier != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(identifier)
+    identifier = .invalid
+  }
+}
+
+/// Only the bundled Cloud page can read selected logs or send signed storage requests.
 @MainActor
 final class TeamStorage: NSObject, WKScriptMessageHandlerWithReply {
   private var requests: [String: Task<Void, Never>] = [:]
 
-  private let resources: Resources
+  let resources: Resources
+  private var selected: [String: LocalLog] = [:]
+
+  func upload(_ urls: [URL], view: WKWebView) async throws -> String {
+    let background = TeamTransferBackground("Uploading team logs")
+    defer { background.end() }
+    let files = try await Task.detached(priority: .userInitiated) {
+      try urls.map { url in
+        let file = try LocalLog(url)
+        return (file, try Self.fingerprint(file.url))
+      }
+    }.value
+    var logs: [[String: Any]] = []
+    defer { selected.removeAll() }
+    for (file, fingerprint) in files {
+      let name = file.url.lastPathComponent
+      let token = UUID().uuidString + "/" + name
+      selected[token] = file
+      logs.append(["localPath": token, "name": name, "size": file.size, "fingerprint": fingerprint])
+    }
+    let result = try await view.callAsyncJavaScript(
+      "return await window.studioCloud.uploadLogs(logs)", arguments: ["logs": logs], in: nil, contentWorld: .page)
+    guard let message = result as? String else { throw URLError(.cannotParseResponse) }
+    return message
+  }
+
+  private nonisolated static func fingerprint(_ url: URL) throws -> String {
+    let handle = try FileHandle(forReadingFrom: url)
+    defer { try? handle.close() }
+    var hash = SHA256()
+    while let chunk = try handle.read(upToCount: 1024 * 1024), !chunk.isEmpty {
+      hash.update(data: chunk)
+    }
+    return hash.finalize().map { String(format: "%02x", $0) }.joined()
+  }
+
+  private func selectedFile(_ token: String) throws -> LocalLog {
+    guard let file = selected[token] else { throw URLError(.noPermissionsToReadFile) }
+    return file
+  }
 
   init(resources: Resources) {
     self.resources = resources
@@ -67,8 +122,9 @@ final class TeamStorage: NSObject, WKScriptMessageHandlerWithReply {
     if action == "range", let path = input["localPath"] as? String, let offset = input["offset"] as? UInt64,
       let length = input["length"] as? Int, (0...8_388_608).contains(length)
     {
+      let selected = try selectedFile(path)
       return try await Task.detached { () throws -> String in
-        let file = try FileHandle(forReadingFrom: Self.localLog(path))
+        let file = try FileHandle(forReadingFrom: selected.url)
         defer { try? file.close() }
         try file.seek(toOffset: offset)
         let bytes = try file.read(upToCount: length) ?? Data()
@@ -83,8 +139,9 @@ final class TeamStorage: NSObject, WKScriptMessageHandlerWithReply {
       try? FileManager.default.removeItem(at: temporary)
       try? FileManager.default.removeItem(at: temporary.appendingPathExtension("part"))
     }
+    let selected = try action == "upload" ? selectedFile(path) : nil
     let result = try await Task.detached {
-      let local = try action == "upload" ? Self.localLog(path) : temporary
+      let local = selected?.url ?? temporary
       guard let raw = storage_request(request, local.path) else { throw URLError(.unknown) }
       defer { studio_free(raw) }
       let json = Data(String(cString: raw).utf8)

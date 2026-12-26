@@ -5,6 +5,17 @@ import org.junit.Test
 
 class EntryTreeTest {
     @Test
+    fun revealOpensOnlyTheAncestorsInTheActualSection() {
+        val wheel = "/Drive/Left/Speed"
+        val metadata = "Drive/.metadata/value"
+        val tree = EntryTree(listOf(wheel, metadata), setOf("/Drive/Left"), emptySet(), emptySet())
+        assertEquals(setOf("Pinned:/Drive/Left"), tree.ancestorsOf(wheel))
+        val keys = tree.ancestorsOf(metadata)
+        assertEquals(setOf("Hidden", "Hidden:/Drive", "Hidden:/Drive/.metadata"), keys)
+        assertEquals(listOf(metadata), tree.rows(keys, false).mapNotNull { it.name })
+    }
+
+    @Test
     fun searchPrefersWholeTermsAndSupportsAbbreviationsAcrossDirectories() {
         val pose = "/Drive/EstimatedPose"
         val states = "/Drive/module_states"

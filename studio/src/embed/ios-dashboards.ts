@@ -1,15 +1,11 @@
-// SwiftUI presents Studio's sidebar and pane controls. The original document stays here, including on phones.
+// The native apps present Studio's sidebar and pane controls. The original document stays here, including on phones.
 import { getDashboardNotes, setDashboardNotes } from '@doglog/dashboards/dashboards/doc';
 
 import {
-	canMovePane,
-	findParent,
-	canJoinLayouts,
 	canSplitPane,
 	closePane,
 	createPane,
 	findPane,
-	movePane,
 	panes,
 	setPaneWidget,
 	splitPane,
@@ -17,33 +13,20 @@ import {
 } from '@doglog/dashboards/panes/layout';
 import { hashKey } from '@tanstack/react-query';
 import * as z from 'zod';
-import { addEntries, createWidget, setBoundEntries } from '@doglog/dashboards/widgets/bindings';
+import {
+	addEntries,
+	boundEntryCount,
+	createWidget,
+	entryLimit,
+	setBoundEntries,
+	widgetBindings,
+} from '@doglog/dashboards/widgets/bindings';
 import { getWidgetDefinition } from '@doglog/dashboards/widgets/definitions';
 import { initialOptions } from '@doglog/dashboards/widgets/options';
 
-import { movePaneToNewDashboard, combineDashboards } from '@/dashboards/panes';
 import { canAccessScope, sharingDestination } from './ios-sharing';
 import { setComputedEntry } from '@/dashboards/computed';
-import {
-	closeFolders,
-	closedStore,
-	createDashboard,
-	deleteDashboard,
-	duplicateDashboards,
-	getDashboard,
-	getDoc,
-	getSharing,
-	getSidebarRows,
-	lockDashboards,
-	openIdsIn,
-	placeItems,
-	redoDashboard,
-	renameDashboard,
-	reopenClosedDashboards,
-	topPlacement,
-	undoDashboard,
-	updateDashboard,
-} from '@/dashboards/dashboards';
+import * as dashboards from '@/dashboards/dashboards';
 import { createFolder, folderContents, renameFolder, setFolderColor } from '@/dashboards/folders';
 import { focusPane } from '@/dashboards/pane-state';
 import { moveFolder, placeDashboard, shareDashboards } from '@/dashboards/sharing';
@@ -58,7 +41,8 @@ type Action = {
 	after?: string;
 	direction: 'row' | 'column';
 	target: string;
-	side: 'left' | 'right' | 'top' | 'bottom';
+	compatible?: string[];
+	checked?: boolean;
 	previous: string;
 	unit?: string;
 	color?: number;
@@ -83,44 +67,50 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 	if (!canAccessScope(input.scope, team) || !canAccessScope(scope, team)) {
 		throw new Error('Reconnect before editing this shared dashboard.');
 	}
-	const rows = getSidebarRows();
+	const rows = dashboards.getSidebarRows();
 	const row = [...rows.local, ...rows.shared].find((item) => item.id === id);
 	const destination = input.scope;
-	if (action === 'preview') {
-		if (input.previous) {
-			const widget = parseWidget(input.previous);
-			if (widget.type === value) {
-				const base = { ...createPane(), widget };
-				return JSON.stringify(findPane(setBoundEntries(base, base.id, entries), base.id)?.widget);
-			}
+	if (action === 'toggleEntry') {
+		if (entries.length !== 1) {
+			throw new Error('Choose one entry.');
 		}
-		return JSON.stringify(makeWidget(value, entries, createPane()));
-	}
-	if (action === 'savePreview') {
-		const widget = parseWidget(value);
-		return createDashboard('top', { layout: { ...createPane(), widget } }).id;
+		if (input.checked === undefined || (input.checked && !value) || (!input.checked && !id)) {
+			return id || undefined;
+		}
+		if (!id) {
+			const layout = createPane();
+			const widget = makeWidget(value, entries, layout);
+			const dashboard = dashboards.createDashboard('top', { layout });
+			// Keep the first tap undoable, just like a tap in an existing empty pane.
+			dashboards.updateDashboard(dashboard.id, (d) => ({
+				...d,
+				layout: { ...layout, widget },
+				focusedPaneId: layout.id,
+			}));
+			return dashboard.id;
+		}
 	}
 	if (action === 'create') {
 		const layout = createPane();
-		return createDashboard('top', {
+		return dashboards.createDashboard('top', {
 			layout: value ? { ...layout, widget: makeWidget(value, entries, layout) } : layout,
 		}).id;
 	}
 	if (action === 'reopen') {
-		const last = closedStore.get().at(-1);
+		const last = dashboards.closedStore.get().at(-1);
 		if (
 			last !== undefined &&
 			last.some((item) => {
-				const from = item.folder ? item.folder.scope : getSharing(item.id).scope;
+				const from = item.folder ? item.folder.scope : dashboards.getSharing(item.id).scope;
 				return !canAccessScope(from, team);
 			})
 		) {
 			throw new Error('Reconnect to the original team to reopen this dashboard.');
 		}
-		return reopenClosedDashboards()?.id;
+		return dashboards.reopenClosedDashboards()?.id;
 	}
 	if (action === 'folder') {
-		return createFolder(destination, openIdsIn(destination), topPlacement, value);
+		return createFolder(destination, dashboards.openIdsIn(destination), dashboards.topPlacement, value);
 	}
 	if (!row || row.scope !== destination) {
 		throw new Error('This item is no longer available.');
@@ -135,7 +125,7 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 		) {
 			throw new Error('Invalid folder.');
 		}
-		placeItems(row.scope, [id], { parentId: parent, afterId: after });
+		dashboards.placeItems(row.scope, [id], { parentId: parent, afterId: after });
 		return undefined;
 	}
 	if (row.kind === 'folder') {
@@ -146,10 +136,13 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 			) {
 				throw new Error('Reconnect to your team before moving this folder.');
 			}
-			moveFolder(undefined, id, row.scope, { scope: action === 'share' ? scope : undefined, placement: topPlacement });
+			moveFolder(undefined, id, row.scope, {
+				scope: action === 'share' ? scope : undefined,
+				placement: dashboards.topPlacement,
+			});
 		}
 		if (action === 'lock') {
-			lockDashboards(folderContents(row.scope, id).dashboards, value === 'true');
+			dashboards.lockDashboards(folderContents(row.scope, id).dashboards, value === 'true');
 		}
 		if (action === 'rename') {
 			renameFolder(row.scope, id, value);
@@ -158,11 +151,11 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 			setFolderColor(row.scope, id, input.color);
 		}
 		if (action === 'close') {
-			closeFolders(row.scope, [id]);
+			dashboards.closeFolders(row.scope, [id]);
 		}
 		return undefined;
 	}
-	const current = getDashboard(id)!;
+	const current = dashboards.getDashboard(id)!;
 	const { layout } = current;
 	switch (action) {
 		case 'share':
@@ -174,26 +167,26 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 			if (row.scope === undefined) {
 				throw new Error('Dashboard is no longer shared.');
 			}
-			return placeDashboard(id, { scope: undefined, placement: topPlacement });
+			return placeDashboard(id, { scope: undefined, placement: dashboards.topPlacement });
 		case 'duplicate':
-			return duplicateDashboards([id])[0];
+			return dashboards.duplicateDashboards([id])[0];
 		case 'close':
-			deleteDashboard(id);
+			dashboards.deleteDashboard(id);
 			return undefined;
 		case 'rename':
-			renameDashboard(id, value);
+			dashboards.renameDashboard(id, value);
 			return undefined;
 		case 'lock':
-			lockDashboards([id], value === 'true');
+			dashboards.lockDashboards([id], value === 'true');
 			return undefined;
 		case 'undo':
-			undoDashboard(id);
+			dashboards.undoDashboard(id);
 			return undefined;
 		case 'redo':
-			redoDashboard(id);
+			dashboards.redoDashboard(id);
 			return undefined;
 		case 'notes': {
-			const { doc } = getDoc(id);
+			const { doc } = dashboards.getDoc(id);
 			if (getDashboardNotes(doc).toString() !== input.previous) {
 				throw new Error('Notes have changed. Reopen them before saving.');
 			}
@@ -206,20 +199,6 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 			}
 			setComputedEntry(id, input.target, value ? { formula: value, unit: input.unit } : undefined);
 			return undefined;
-		case 'combine': {
-			const other = getDashboard(input.target);
-			if (
-				!other ||
-				!rows.local
-					.concat(rows.shared)
-					.some((item) => item.id === input.target && item.scope === destination && item.kind === 'dashboard') ||
-				!canJoinLayouts([layout, other.layout])
-			) {
-				throw new Error('These dashboards cannot fit together.');
-			}
-			combineDashboards(id, input.target, 'right');
-			return undefined;
-		}
 	}
 	const active = findPane(layout, pane);
 	if (!active) {
@@ -229,47 +208,69 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 	const changed = () => hashKey([active.widget]) !== hashKey([parseWidget(input.previous)]);
 	let next = layout;
 	let focused = pane;
+	function split(direction: Action['direction']) {
+		if (!canSplitPane(layout, pane, direction)) {
+			throw new Error(
+				action === 'toggleEntry'
+					? 'No more panes fit to the right. Choose another pane or create a new dashboard.'
+					: 'No more panes fit in this direction.',
+			);
+		}
+		const added = createPane();
+		next = splitPane(layout, pane, direction, added);
+		if (value) {
+			next = setPaneWidget(next, added.id, makeWidget(value, entries, layout));
+		}
+		focused = added.id;
+	}
 	switch (action) {
-		case 'detach':
-			movePaneToNewDashboard(id, pane, { scope: row.scope, placement: { parentId: row.parentId, afterId: id } });
-			return undefined;
 		case 'focus':
 			focusPane(id, pane);
 			return undefined;
-		case 'split': {
-			if (!canSplitPane(layout, pane, input.direction)) {
-				throw new Error('No more panes fit in this direction.');
+		case 'toggleEntry': {
+			const { widget } = active;
+			const bindings = widgetBindings(widget);
+			const names = bindings.map(({ name }) => name);
+			const name = entries[0]!;
+			if (names.includes(name) === input.checked) {
+				return id;
 			}
-			const added = createPane();
-			next = splitPane(layout, pane, input.direction, added);
-			if (value) {
-				next = setPaneWidget(next, added.id, makeWidget(value, entries, layout));
+			if (!widget) {
+				next = setPaneWidget(layout, pane, makeWidget(value, entries, layout));
+				break;
 			}
-			focused = added.id;
+			if (input.checked === false) {
+				next = setBoundEntries(
+					layout,
+					pane,
+					names.filter((entry) => entry !== name),
+				);
+				break;
+			}
+			if (
+				(widget.type === value || input.compatible?.includes(widget.type) === true) &&
+				boundEntryCount(bindings) < entryLimit(widget.type)
+			) {
+				next = addEntries(layout, pane, entries);
+				break;
+			}
+			split('row');
 			break;
 		}
+		case 'split':
+			split(input.direction);
+			break;
 		case 'remove': {
 			const order = panes(layout);
 			next = closePane(layout, pane);
 			focused = panes(next)[Math.max(0, order.indexOf(active) - 1)]!.id;
 			break;
 		}
-		case 'reorder': {
-			let side = input.side;
-			if (findParent(layout, input.target)?.direction === 'column') {
-				side = side === 'left' ? 'top' : 'bottom';
-			}
-			if (!findPane(layout, input.target) || !canMovePane(layout, pane, input.target, side)) {
-				throw new Error('This pane does not fit there.');
-			}
-			next = movePane(layout, pane, input.target, side);
-			break;
-		}
 		case 'widget':
 			if (input.previous && changed()) {
 				throw new Error('This widget changed. Reopen it before editing.');
 			}
-			next = setPaneWidget(layout, pane, value ? makeWidget(value, entries, layout) : undefined);
+			next = setPaneWidget(layout, pane, makeWidget(value, entries.slice(0, entryLimit(value)), layout));
 			break;
 		case 'add':
 		case 'entries':
@@ -292,6 +293,6 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 		default:
 			throw new Error('Unknown dashboard action.');
 	}
-	updateDashboard(id, (d) => ({ ...d, layout: next, focusedPaneId: focused }));
-	return focused;
+	dashboards.updateDashboard(id, (d) => ({ ...d, layout: next, focusedPaneId: focused }));
+	return action === 'toggleEntry' ? id : focused;
 }

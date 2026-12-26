@@ -13,18 +13,15 @@ import { cloudAccountStore, cloudReadyStore, cloudSessionStore, crashIdentitySto
 import { teamCodecStore } from '@/cloud/team-secret';
 import { closedStore, subscribeDashboards } from '@/dashboards/dashboards';
 import { createStorage } from '@/storage/client';
-import { runDays, linkedLogs } from './ios-runs';
+import { runDays, linkedLogs, recentRuns } from './ios-runs';
 import { logLinkTarget, runLinkTarget } from '@/link-previews/log-link-preview';
 import { fetchRuns, fetchRunsAt, loadOlderRuns, olderRunsStore, searchRuns } from '@/storage/cloud-runs-fetch';
 import { cloudRunsStore } from '@/storage/cloud-runs';
 import { cachedListing, storedLogs } from '@/storage/listing';
-import { runUploads, statusStore, retryUploads } from '@/storage/uploads';
-import { folderStore, plannedStore } from '@/sync/sync';
-import { updateSyncSettings } from '@/sync/sync-settings';
-import type { PlannedLog, LocalLog } from '@/sync/plan';
+import { uploadNativeLogs, statusStore } from '@/storage/uploads';
 import { iosCloud } from './mode';
 import { isLogFileName } from '@/storage/format';
-import { teamStorageStore } from '@/storage/team-storage';
+import { type TeamStorage, teamStorageStore } from '@/storage/team-storage';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import { followLiveRobot, sharingDestination } from './ios-sharing';
 import { encodeBase64, socketEvents } from './ios-socket';
@@ -40,6 +37,7 @@ export function startCloudBridge() {
 	startAndroidBridge();
 	const mine = cloudClient.watchQuery(api.teams.getMine, {});
 	let stopWatching: (() => void) | undefined;
+	let batch: { storage: TeamStorage; controller: AbortController } | undefined;
 	let transfer: { bytes?: Uint8Array } | undefined;
 
 	function team() {
@@ -69,14 +67,14 @@ export function startCloudBridge() {
 	function publish() {
 		const account = cloudAccountStore.get();
 		const { current, ready, storage } = access();
+		if (batch && batch.storage !== storage) {
+			batch.controller.abort(new Error('Cloud access changed.'));
+		}
 		if (!storage) {
 			transfer = undefined;
-			if (folderStore.get()) {
-				folderStore.set(undefined);
-			}
 		}
 		const runs = cloudRunsStore.get();
-		const upload = statusStore.get();
+		const upload = storage?.connection.restriction === 'read-only' ? { type: 'read-only' as const } : statusStore.get();
 		const available = runs !== undefined && runs.teamId === storage?.teamId;
 		const state = {
 			signedIn: account !== null,
@@ -141,16 +139,28 @@ export function startCloudBridge() {
 				}
 			},
 			remote: remoteBridge(openRemote),
-			syncLogs(logs: (PlannedLog & LocalLog)[], active: boolean) {
-				plannedStore.set({ logs, at: Date.now() });
-				folderStore.set(
-					active && access().storage ? { path: '', logs: logs.filter((log) => log.state === 'synced') } : undefined,
-				);
+			recentRuns(local: Parameters<typeof recentRuns>[0]) {
+				const storage = access().storage;
+				const runs = cloudRunsStore.get();
+				return recentRuns(local, storage && runs?.teamId === storage.teamId ? runs : undefined);
 			},
-			setUploads(enabled: boolean) {
-				updateSyncSettings({ uploadsEnabled: enabled });
-				if (enabled) {
-					retryUploads();
+			async uploadLogs(logs: Parameters<typeof uploadNativeLogs>[0]) {
+				const storage = access().storage;
+				if (!storage) {
+					throw new Error('Team storage is unavailable.');
+				}
+				if (batch) {
+					throw new Error('An upload is already in progress.');
+				}
+				batch = { storage, controller: new AbortController() };
+				try {
+					const count = await uploadNativeLogs(logs, storage, batch.controller.signal);
+					if (count < logs.length) {
+						return `Uploaded ${count} of ${logs.length} logs. Skipped files with equal or larger copies in team storage.`;
+					}
+					return count === 1 ? 'Uploaded 1 log.' : `Uploaded ${count} logs.`;
+				} finally {
+					batch = undefined;
 				}
 			},
 			socketEvents,
@@ -236,7 +246,6 @@ export function startCloudBridge() {
 		};
 		relayProvider.subscribe(publishProvider);
 		relayError.subscribe(publishProvider);
-		void runUploads();
 	}
 	cloudSessionStore.subscribe(membershipChanged);
 	cloudAccountStore.subscribe(publish);
@@ -246,6 +255,7 @@ export function startCloudBridge() {
 	teamCodecStore.subscribe(publish);
 	teamStorageStore.subscribe(() => {
 		transfer = undefined;
+		statusStore.set({ type: 'no-storage' });
 		publish();
 	});
 	cloudRunsStore.subscribe(publish);

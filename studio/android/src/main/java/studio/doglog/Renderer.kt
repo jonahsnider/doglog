@@ -30,7 +30,7 @@ fun json(vararg fields: Pair<String, Any?>) =
 class Renderer(context: Context, val cloud: Boolean, val event: (String, JSONObject) -> Unit) {
     val view = WebView(context)
     val ready = CompletableDeferred<Unit>()
-    @Volatile var importing: Pair<String, File>? = null
+    @Volatile var importing: Pair<String, InputStream>? = null
     private val pending = mutableMapOf<Int, CompletableDeferred<Any?>>()
     private val downloads = mutableMapOf<String, InputStream>()
     private val cleanup = Handler(Looper.getMainLooper())
@@ -147,10 +147,7 @@ class Renderer(context: Context, val cloud: Boolean, val event: (String, JSONObj
                             when {
                                 path.startsWith("storage/") ->
                                     takeDownload(path.removePrefix("storage/"))
-                                file != null && path == "log/${file.first}" ->
-                                    if (file.second.name == sample && file.second.parent == null)
-                                        view.context.assets.open(sample)
-                                    else file.second.inputStream()
+                                file != null && path == "log/${file.first}" -> file.second
                                 ".." !in path.split('/') &&
                                     (path.startsWith("embed/") ||
                                         path == "logo.svg" ||
@@ -184,6 +181,8 @@ class Renderer(context: Context, val cloud: Boolean, val event: (String, JSONObj
         pending[id] = result
         try {
             view.evaluateJavascript("invokeStudio($id,'$method',${JSONArray(args.toList())})", null)
+            // Storage providers handle timeouts. Large transfers can take more than two minutes.
+            if (cloud && (method == "uploadLogs" || method == "download")) return result.await()
             return withTimeout(120000) { result.await() }
         } finally {
             pending.remove(id)

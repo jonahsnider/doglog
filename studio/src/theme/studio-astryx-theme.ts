@@ -12,10 +12,12 @@ export const studioTheme = defineTheme({
 	extends: team581Theme,
 	tokens: {
 		...Object.fromEntries(themeColorTokenNames.map((token) => [token, `var(${themeColorVariable(token)})`])),
-		// Match the surrounding native view using WebKit's system colors in the active color scheme.
 		...(import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1' && {
-			'--color-background-body': 'Canvas',
-			'--color-background-surface': 'Canvas',
+			'--font-family-body': 'system-ui, sans-serif',
+			'--font-family-heading': 'system-ui, sans-serif',
+			'--font-family-code': 'ui-monospace, monospace',
+			'--color-background-body': 'var(--native-surface, Canvas)',
+			'--color-background-surface': 'var(--native-surface, Canvas)',
 			'--color-text-primary': 'CanvasText',
 			'--color-icon-primary': 'CanvasText',
 		}),

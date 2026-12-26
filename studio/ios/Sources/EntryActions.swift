@@ -1,10 +1,13 @@
 import SwiftUI
+import WebKit
 
 struct EntryActions: ViewModifier {
   let tree: EntryTree
   let path: String
   let section: EntryTree.Placement?
-  var inspect: (() -> Void)?
+  @Environment(Renderer.self) private var renderer
+  @State private var details: [String: Any]?
+  var inspect: ((EntryMetadata) -> Void)?
   var entry: Entry?
   @Environment(Cloud.self) private var cloud
   var openDashboard: ((String) -> Void)?
@@ -26,48 +29,72 @@ struct EntryActions: ViewModifier {
   }
 
   func body(content: Content) -> some View {
-    content
-      .swipeActions(edge: .leading) { pin.tint(.orange) }
-      .swipeActions(edge: .trailing) { hide.tint(.indigo) }
-      .contextMenu {
-        if let inspect {
-          Button("Details", systemImage: "info.circle", action: inspect)
-          if let entry, let openDashboard {
-            Menu("Add to dashboard", systemImage: "plus.rectangle") {
-              Button("New dashboard", systemImage: "plus") {
-                cloud.change("create", value: entry.widget, entries: [entry.name], open: openDashboard)
+    HStack(spacing: 4) {
+      content
+      Menu {
+        actions
+      } label: {
+        Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+      }.buttonStyle(.plain).accessibilityLabel("Actions for \(path)")
+    }
+    .swipeActions(edge: .leading) { pin.tint(.orange) }
+    .swipeActions(edge: .trailing) { hide.tint(.indigo) }
+    .contextMenu { actions }
+    .task(id: ObjectIdentifier(tree)) {
+      guard let entry else { return }
+      details = nil
+      let result = try? await renderer.view.callAsyncJavaScript(
+        "return window.studio.entryDetails(path)", arguments: ["path": entry.name], in: nil, contentWorld: .page)
+      if !Task.isCancelled { details = result as? [String: Any] }
+    }
+  }
+
+  @ViewBuilder private var actions: some View {
+    if let inspect {
+      if let type = details?["type"] as? String, let samples = details?["samples"] as? Int {
+        Section(samples == 1 ? "\(type) · 1 sample" : "\(type) · \(samples.formatted()) samples") {
+          if let values = details?["metadata"] as? [String: String], !values.isEmpty {
+            Button("Metadata", systemImage: "info.circle") { inspect(EntryMetadata(id: path, values: values)) }
+          }
+          CopyEntryActions(path: entry?.name ?? path)
+        }
+      } else {
+        CopyEntryActions(path: entry?.name ?? path)
+      }
+      if let entry, let openDashboard {
+        Menu("Add to dashboard", systemImage: "plus.rectangle") {
+          Button("New dashboard", systemImage: "plus") {
+            cloud.change("create", value: entry.widget, entries: [entry.name], open: openDashboard)
+          }
+          ForEach((cloud.state?.dashboards ?? []).filter { !$0.folder && $0.locked != true }) { dashboard in
+            Menu(dashboard.title) {
+              if let panel = dashboard.panes?.last {
+                Button("New widget", systemImage: "plus") {
+                  cloud.change(
+                    panel.type == nil ? "widget" : "split", dashboard, pane: panel.id, value: entry.widget,
+                    entries: [entry.name], extra: ["direction": panel.right ? "row" : "column"]
+                  ) { _ in openDashboard(dashboard.id) }
+                }.disabled(panel.type != nil && !panel.right && !panel.down)
               }
-              ForEach((cloud.state?.dashboards ?? []).filter { !$0.folder && $0.locked != true }) { dashboard in
-                Menu(dashboard.title) {
-                  if let panel = dashboard.panes?.last {
-                    Button("New widget", systemImage: "plus") {
-                      cloud.change(
-                        panel.type == nil ? "widget" : "split", dashboard, pane: panel.id, value: entry.widget,
-                        entries: [entry.name], extra: ["direction": panel.right ? "row" : "column"]
-                      ) { _ in openDashboard(dashboard.id) }
-                    }.disabled(panel.type != nil && !panel.right && !panel.down)
-                  }
-                  ForEach(Array((dashboard.panes ?? []).enumerated()), id: \.element.id) { index, panel in
-                    if let type = panel.type, tree.accepts(entry, widget: type),
-                      panel.entries.count < tree.limit(for: type),
-                      !panel.entries.contains(entry.name)
-                    {
-                      Button("\(index + 1). \(panel.label)") {
-                        cloud.change("add", dashboard, pane: panel.id, value: type, entries: [entry.name]) { _ in
-                          openDashboard(dashboard.id)
-                        }
-                      }
+              ForEach(Array((dashboard.panes ?? []).enumerated()), id: \.element.id) { index, panel in
+                if let type = panel.type, tree.accepts(entry, widget: type),
+                  panel.entries.count < tree.limit(for: type),
+                  !panel.entries.contains(entry.name)
+                {
+                  Button("\(index + 1). \(panel.label)") {
+                    cloud.change("add", dashboard, pane: panel.id, value: type, entries: [entry.name]) { _ in
+                      openDashboard(dashboard.id)
                     }
                   }
                 }
               }
             }
           }
-          CopyEntryActions(path: path)
-          Divider()
         }
-        pin
-        hide
       }
+      Divider()
+    }
+    pin
+    hide
   }
 }

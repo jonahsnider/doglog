@@ -1,7 +1,11 @@
 package studio.doglog
 
+import android.content.SharedPreferences
 import android.net.Uri
 import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.selection.selectableGroup
@@ -13,11 +17,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
 fun TeamLogs(s: Session) {
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) s.upload { uris.map { s.logs.import(it) } }
+        }
     val folder = s.teamFolder
     var search by rememberSaveable(folder) { mutableStateOf("") }
     val query = search.trim()
@@ -57,6 +67,22 @@ fun TeamLogs(s: Session) {
                         else ButtonGroupDefaults.connectedTrailingButtonShapes(),
                 ) {
                     Text(label)
+                }
+            }
+        }
+        if (s.canUpload) {
+            val upload = s.cloud.optJSONObject("upload")
+            if (s.uploading) {
+                val label =
+                    if (upload?.optString("type") == "uploading")
+                        "Uploading ${upload.optString("name")}"
+                    else "Uploading logs"
+                Text(label, Modifier.padding(12.dp))
+            } else {
+                TextButton({ picker.launch(arrayOf("*/*")) }, ButtonDefaults.shapes()) {
+                    Icon(Icons.Default.Upload, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Upload logs")
                 }
             }
         }
@@ -112,7 +138,7 @@ private fun LazyListScope.runs(s: Session, query: String) {
                     )
                     .joinToString(" · ")
             if (logs.size == 1) {
-                Item(title, detail) { s.openRun(logs) }
+                Item(title, detail, end = { DownloadLog(s, logs.single()) }) { s.openRun(logs) }
             } else {
                 var expanded by rememberSaveable { mutableStateOf(false) }
                 Item(
@@ -184,7 +210,153 @@ private fun LogFile(s: Session, log: JSONObject, showPath: Boolean = false) {
     Item(
         log.getString(if (showPath) "path" else "name"),
         Formatter.formatFileSize(s.activity, log.getLong("size")),
+        end = { DownloadLog(s, log) },
     ) {
         s.open { s.logs.receive(s.library, log) }
+    }
+}
+
+@Composable
+private fun DownloadLog(s: Session, log: JSONObject) {
+    IconButton({ s.download { s.logs.receive(s.library, log) } }) {
+        Icon(Icons.Default.Download, "Download ${log.getString("name")}")
+    }
+}
+
+@Composable
+fun RecentLogs(s: Session) {
+    var downloads by remember { mutableStateOf(s.logs.references("downloads")) }
+    LaunchedEffect(s.foreground) { if (s.foreground) s.logs.pruneDownloads() }
+    DisposableEffect(s) {
+        val listener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == "downloads") downloads = s.logs.references("downloads")
+            }
+        s.logs.prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { s.logs.prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    var previous by remember { mutableStateOf(emptyList<LogSource>()) }
+    LaunchedEffect(s) { previous = s.logs.previousImports() }
+    val local = downloads + previous
+    val onLogsPage = s.tab == Tab.Logs
+    var runs by remember(s.cloud.optString("team")) { mutableStateOf<List<JSONObject>?>(null) }
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(local, s.cloud.optJSONArray("days")?.toString()) {
+        runs =
+            try {
+                val input =
+                    JSONArray(
+                        local.map {
+                            json("name" to it.name, "path" to it.uri.toString(), "size" to it.size)
+                        }
+                    )
+                (s.library.call("recentRuns", input) as JSONArray).objects()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+    }
+    if (!onLogsPage && s.live == null) {
+        Item(
+            "Connect to robot",
+            s.connectionTarget,
+            leading = { Icon(Icons.Default.Sensors, null) },
+        ) {
+            s.connecting = true
+        }
+    }
+    if (s.recent.isNotEmpty()) {
+        Section("Recently opened")
+        for (file in s.recent.take(5)) {
+            Item(file.name, leading = { Icon(Icons.Default.Description, null) }) { s.open { file } }
+        }
+    }
+    val all = runs.orEmpty()
+    if (runs == null || all.isNotEmpty()) {
+        Section("Recent runs")
+        if (runs == null)
+            repeat(3) {
+                Box(
+                    Modifier.padding(12.dp)
+                        .fillMaxWidth(0.7f)
+                        .height(32.dp)
+                        .background(
+                            MaterialTheme.colorScheme.surfaceContainerHighest,
+                            MaterialTheme.shapes.small,
+                        )
+                )
+            }
+        for (run in if (showAll) all else all.take(5)) {
+            val logs = run.rows("logs")
+            val match = run.optString("match").takeUnless { run.isNull("match") }
+            val time = run.optString("time").takeUnless { run.isNull("time") }
+            val title = match ?: time ?: logs.first().getString("name")
+            val detail =
+                listOfNotNull(run.getString("date"), time.takeIf { match != null })
+                    .joinToString(", ")
+            Item(
+                title,
+                detail,
+                leading = {
+                    Icon(
+                        if (match != null) Icons.Default.EmojiEvents else Icons.Default.Schedule,
+                        null,
+                    )
+                },
+            ) {
+                s.openRun(logs, local)
+            }
+        }
+        if (all.size > 5 && !showAll) {
+            TextButton(
+                {
+                    if (onLogsPage) showAll = true
+                    else {
+                        s.teamLogs = false
+                        s.selectTab(Tab.Logs, wide = false)
+                    }
+                },
+                ButtonDefaults.shapes(),
+            ) {
+                Text("See all")
+            }
+        }
+    }
+    if (onLogsPage && previous.isNotEmpty()) {
+        Section("On this device")
+        var deleting by remember { mutableStateOf<LogSource?>(null) }
+        for (file in previous) key(file.uri) {
+            val menu = remember { mutableStateOf(false) }
+            val open = s.sources.values.any { it.uri == file.uri }
+            Item(
+                file.name,
+                menu = menu,
+                end = {
+                    Menu(
+                        "",
+                        buildMap {
+                            put("Share") { s.logs.share(checkNotNull(file.uri)) }
+                            if (!open) put("Delete") { deleting = file }
+                        },
+                        menu = menu,
+                    )
+                },
+            ) {
+                s.open { file }
+            }
+        }
+        deleting?.let { file ->
+            Confirm("Delete ${file.name} from this device?", "Delete", { deleting = null }) {
+                s.mutate {
+                    check(s.sources.values.none { it.uri == file.uri }) {
+                        "Close this log before deleting it."
+                    }
+                    s.logs.deletePrivate(file)
+                    s.recent = s.logs.references("recent")
+                    previous = previous - file
+                }
+            }
+        }
     }
 }

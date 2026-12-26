@@ -10,7 +10,7 @@ Studio hosted on Systemcore uses the systemcore spec's direct log browser and ex
 
 ### Requirement: Apps only
 
-Copying logs from the robot SHALL only be available in the desktop and iOS apps. The web app's Logs page MUST explain that log sync needs the desktop app in place of the robot's status (see Logs page header), except on phones and tablets, which can't run it, and offer a download of the desktop app for the user's platform, with downloads for every platform in a menu in case the detected platform is wrong. On macOS, the download MUST be the Apple silicon build, with the Intel build in the menu.
+Robot downloads SHALL require desktop, iOS or Android. The web app's Logs page MUST explain that log sync needs the desktop app in place of the robot's status (see Logs page header), except on phones and tablets, which can't run it, and offer a download of the desktop app for the user's platform, with downloads for every platform in a menu in case the detected platform is wrong. On macOS, the download MUST be the Apple silicon build, with the Intel build in the menu.
 
 #### Scenario: Logs page in the browser
 
@@ -193,16 +193,40 @@ Logs SHALL be copied to `DogLog/Logs` in the user's Documents folder, and Downlo
 - **WHEN** the log is still on the robot and passes the sync filters
 - **THEN** sync copies it again
 
-### Requirement: Sync folder on iOS
+### Requirement: Manual transfers on mobile
 
-The iOS app SHALL copy logs to `DogLog/Logs` in its own folder, which Files lists under DogLog Studio, without offering another folder, and MUST only copy logs while it's open. Its Logs page button MUST open the sync folder in Files.
+On iOS and Android, Logs SHALL offer Open log, Open from URL, Try sample log, Connect to robot, Download logs and team logs. Users MUST be able to select runs or files for manual robot downloads, see progress, cancel and resume interrupted transfers. Transfers SHALL continue in the background where the OS permits. Studio MUST respect robot enable state. Automatic sync, automatic uploads, retention limits and automatic deletion SHALL remain outside the mobile workflow.
 
-#### Scenario: Synced logs on an iPhone
+#### Scenario: Download from the robot
 
-- **GIVEN** the iOS app synced a match log
-- **WHEN** the user taps Show in Files on the Logs page
-- **THEN** Files opens to the log's folder under DogLog Studio
-- **AND** Download settings shows the folder without a way to change it
+- **WHEN** the same filename appears on multiple robot drives
+- **THEN** Studio offers the largest copy once and lists the newest logs first
+- **WHEN** the robot enables or the app stops receiving updates from its robot status watcher
+- **THEN** the transfer pauses until the watcher reports that downloading can resume
+- **AND** canceling leaves the app ready to start another transfer
+
+#### Scenario: Save or inspect a log
+
+- **WHEN** a user opens a local file
+- **THEN** Studio remembers a reference where possible without retaining another copy and asks to locate an inaccessible file again
+- **AND** Recently opened and Recent runs follow the web lists separately
+- **WHEN** a user opens a remote log
+- **THEN** it stays temporary unless explicitly downloaded
+- **WHEN** a user downloads logs
+- **THEN** the files are visible in Files on iOS or Downloads on Android
+
+#### Scenario: Upload a log
+
+- **WHEN** a user selects files from team storage's upload action or chooses Upload to team on an open local source
+- **THEN** Studio uploads only the selected files using the configured storage provider
+- **AND** the Cloud WebView retains existing provider configuration
+- **AND** a shorter or equal copy never replaces a larger or equal stored log
+- **AND** resuming a multipart upload requires the same team, destination and file contents
+
+#### Scenario: Return to a live session
+
+- **WHEN** the user reopens Studio after recording live data
+- **THEN** the session remains recoverable until explicitly closed and can be saved
 
 ### Requirement: No folder access before sync starts
 

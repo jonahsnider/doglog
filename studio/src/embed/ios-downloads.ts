@@ -1,21 +1,23 @@
+import { compareLogNames, parseLogName } from '@/sync/log-names';
 import { logLabel } from '@/sync/format';
 import { openNt } from '@/nt/client';
-import { type LocalLog, type RemoteLog, planSync } from '@/sync/plan';
+import type { RemoteLog } from '@/sync/plan';
 import { type RobotEnabledWatcher, watchRobotEnabled } from '@/sync/robot-enabled';
 import { runFolders } from '@/sync/runs';
 
 declare const webkit: { messageHandlers: { robotEnabled: { postMessage(paused: boolean): void } } };
 
 let watcher: RobotEnabledWatcher | undefined;
-let resume: ReturnType<typeof setTimeout> | undefined;
+let heartbeat: ReturnType<typeof setTimeout> | undefined;
 
 function changed() {
-	clearTimeout(resume);
+	clearTimeout(heartbeat);
 	const delay = watcher?.pausedFor() ?? 0;
 	// oxlint-disable-next-line unicorn/require-post-message-target-origin -- Native handler.
 	webkit.messageHandlers.robotEnabled.postMessage(delay > 0);
-	if (delay > 0 && Number.isFinite(delay)) {
-		resume = setTimeout(changed, delay);
+	// A suspended web view stops reporting. Native transfers can then pause until the watcher returns.
+	if (watcher) {
+		heartbeat = setTimeout(changed, Math.min(delay || 1000, 1000));
 	}
 }
 
@@ -23,43 +25,35 @@ export const robotDownloads = {
 	async watch(host: string) {
 		watcher?.stop();
 		watcher = undefined;
-		clearTimeout(resume);
+		clearTimeout(heartbeat);
 		if (host) {
 			watcher = watchRobotEnabled(await openNt(host), changed);
 			changed();
 		}
 	},
-	plan(
-		remote: RemoteLog[],
-		local: LocalLog[],
-		days: number,
-		officialOnly: boolean,
-		limit: number,
-		uploaded: Record<string, number> | null,
-	) {
-		const plan = planSync(
-			remote,
-			local,
-			{
-				days,
-				officialOnly,
-				capBytes: limit || undefined,
-				canDelete: (log) => !uploaded || uploaded[log.name] === log.size,
-			},
-			Date.now(),
-		);
-		const folders = runFolders(plan.logs.map(({ name }) => name));
-		const existing = new Map(local.map(({ name, dir }) => [name, dir]));
-		const queued = new Map(plan.downloads.map(({ log, offset }) => [log.name, { path: log.path, offset }]));
+	plan(remote: RemoteLog[]) {
+		// The robot can write the same log to internal storage and a USB drive.
+		const largest = new Map<string, RemoteLog>();
+		for (const log of remote) {
+			if (log.size > (largest.get(log.name)?.size ?? -1)) {
+				largest.set(log.name, log);
+			}
+		}
+		const folders = runFolders([...largest.keys()]);
 		return {
-			logs: plan.logs.map((log) => ({
-				...log,
-				label: logLabel(log.name),
-				dir: existing.get(log.name) ?? folders.get(log.name),
-				...queued.get(log.name),
-			})),
-			deletions: plan.deletions,
-			waiting: plan.waitingToDelete,
+			logs: [...largest.values()]
+				.toSorted(
+					(a, b) =>
+						(parseLogName(b.name)?.date.getTime() ?? 0) - (parseLogName(a.name)?.date.getTime() ?? 0) ||
+						compareLogNames(a.name, b.name),
+				)
+				.map((log) => ({
+					name: log.name,
+					path: log.path,
+					size: log.size,
+					label: logLabel(log.name),
+					dir: folders.get(log.name) ?? log.name,
+				})),
 		};
 	},
 };

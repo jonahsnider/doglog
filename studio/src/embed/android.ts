@@ -51,7 +51,7 @@ export function startAndroidBridge() {
 			try {
 				if (method === 'show') {
 					const owner = args.pop();
-					messageHandlers.revealEntry = owner === 'preview' ? undefined : handler('revealEntry');
+					messageHandlers.revealEntry = handler('revealEntry');
 					args.push((pane: string, previous: string, value: string) =>
 						send('widget', { owner, pane, previous, value }),
 					);

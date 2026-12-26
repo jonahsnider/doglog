@@ -31,7 +31,7 @@ struct Preferences: DynamicProperty {
       "highContrast": systemContrast == .increased || highContrast,
       "reduceMotion": systemReduceMotion || reduceMotion,
       "mediaControls": mediaControls,
-      "theme": theme, "visualizationPalette": visualizationPalette,
+      "theme": theme, "themePreset": "neutral", "visualizationPalette": visualizationPalette,
       "timelineAlerts": timelineAlerts, "timelineShifts": timelineShifts, "timelineCompress": timelineCompress,
     ]
   }
@@ -48,7 +48,6 @@ struct TimelineOptions: View {
 }
 
 struct PreferencesView: View {
-  @AppStorage("downloadLogs") private var downloading = false
   @AppStorage("lastTarget") private var lastTarget = ""
   @Environment(Cloud.self) private var cloud
   @State private var draft: String?
@@ -67,14 +66,13 @@ struct PreferencesView: View {
         )
         .keyboardType(.decimalPad)
         .focused($editing, equals: .target)
-        .disabled(downloading)
         if target != lastTarget {
           Button("Save connection") {
             editing = nil
             lastTarget = target
             draft = nil
           }
-          .disabled(downloading || (!target.isEmpty && RobotDownloads.address(target) == nil))
+          .disabled(!target.isEmpty && RobotDownloads.address(target) == nil)
         }
       } header: {
         Text("Robot connection")

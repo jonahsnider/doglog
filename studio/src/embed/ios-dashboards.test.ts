@@ -3,7 +3,7 @@ import { importNativeDashboards } from './ios-import';
 import { dashboardRows } from './ios-sidebar';
 import { expect, test } from 'vite-plus/test';
 import { getDashboardNotes, setDashboardNotes } from '@doglog/dashboards/dashboards/doc';
-import { createPane, splitPane, panes, resizeSplit } from '@doglog/dashboards/panes/layout';
+import { createPane, joinLayouts, maxPanesAlong, splitPane, panes, resizeSplit } from '@doglog/dashboards/panes/layout';
 import { createWidget, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
 import { cloudScope, cloudReadyStore, cloudSessionStore, type CloudSession } from '@/cloud/session';
@@ -19,7 +19,6 @@ const base = {
 	entries: [],
 	target: '',
 	previous: '',
-	side: 'right',
 	direction: 'row',
 } as const;
 
@@ -64,31 +63,121 @@ test('editing a phone pane preserves the original splits, other widgets, missing
 	expect(() => changeDashboard(change)).toThrow(/locked/u);
 });
 
-test('moving and combining panes keeps the mixed layout in reading order', () => {
-	const graph = { ...createPane(), widget: createWidget(widgetDefinitions.graph, ['/Speed']) };
-	const notes = { ...createPane(), widget: createWidget(widgetDefinitions.notepad) };
-	const empty = createPane();
-	const layout = splitPane(splitPane(graph, graph.id, 'row', notes), graph.id, 'column', empty);
-	const { id } = createDashboard('top', { layout });
-	const edit = { ...base, id, entries: [] };
-	changeDashboard({ ...edit, action: 'reorder', pane: empty.id, target: graph.id, side: 'left' });
-	expect(dashboardRows().find((row) => row.id === id)).toMatchObject({
-		mainWidget: 'notepad',
-		panes: [{ id: empty.id }, { id: graph.id }, { id: notes.id }],
-		rects: [
-			{ paneId: empty.id, x: 0, y: 0 },
-			{ paneId: graph.id, x: 0, y: 0.5 },
-			{ paneId: notes.id, x: 0.5, y: 0 },
-		],
+test('switching a graph to Value keeps the first entry and undo restores the graph', () => {
+	const entries = ['/Speed', '/Angle'];
+	const graph = { ...createPane(), widget: createWidget(widgetDefinitions.graph, entries) };
+	const { id } = createDashboard('top', { layout: graph });
+	const change = { ...base, id, pane: graph.id, action: 'widget', value: 'value', entries };
+	changeDashboard(change);
+	expect(getDashboard(id)?.layout).toMatchObject({
+		id: graph.id,
+		widget: { type: 'value', config: { bindings: [{ name: '/Speed' }] } },
 	});
-	const before = new Set(dashboardRows().map((row) => row.id));
-	changeDashboard({ ...edit, action: 'detach', pane: notes.id });
-	const detached = dashboardRows().find((row) => !before.has(row.id))!;
-	expect(getDashboard(detached.id)?.layout).toEqual(notes);
-	expect(panes(getDashboard(id)!.layout)).toEqual([empty, graph]);
-	changeDashboard({ ...edit, action: 'combine', target: detached.id });
-	expect(panes(getDashboard(id)!.layout)).toEqual([empty, graph, notes]);
-	expect(getDashboard(detached.id)).toBeUndefined();
+	changeDashboard({ ...change, action: 'undo' });
+	expect(getDashboard(id)?.layout).toEqual(graph);
+});
+
+const toggle = {
+	...base,
+	action: 'toggleEntry',
+	checked: true,
+	value: 'graph',
+	entries: ['/A'],
+	compatible: ['graph', 'value'],
+};
+
+test('the first checklist tap creates a focused widget and can be undone', () => {
+	const id = changeDashboard(toggle)!;
+	const pane = getDashboard(id)!.focusedPaneId!;
+	expect(dashboardRows().find((row) => row.id === id)).toMatchObject({
+		focus: pane,
+		panes: [{ id: pane, type: 'graph', entries: ['/A'] }],
+	});
+	changeDashboard({ ...toggle, id, action: 'undo' });
+	expect(getDashboard(id)?.layout).toEqual({ kind: 'pane', id: pane });
+	expect(changeDashboard({ ...toggle, id, pane })).toBe(id);
+	changeDashboard({ ...toggle, id, pane, action: 'remove' });
+	const empty = getDashboard(id)!;
+	expect(empty.layout).toEqual({ kind: 'pane', id: empty.focusedPaneId });
+});
+
+test('repeated checklist requests leave the binding and undo history unchanged', () => {
+	const pane = { ...createPane(), widget: createWidget(widgetDefinitions.value, ['/A']) };
+	const { id } = createDashboard('top', { layout: pane });
+	const input = { ...toggle, id, pane: pane.id };
+	expect(changeDashboard(input)).toBe(id);
+	expect(changeDashboard({ ...input, checked: false, entries: ['/B'], value: '' })).toBe(id);
+	expect(changeDashboard({ ...input, entries: ['/B'], value: '' })).toBe(id);
+	expect(getDashboard(id)?.layout).toEqual(pane);
+	expect(getDoc(id).canTravel('undo')).toBe(false);
+});
+
+test('checklist edits preserve options and missing bindings and undo each tap separately', () => {
+	const widget = createWidget(widgetDefinitions.graph, ['/Missing'], { angleWrap: 'positive' });
+	const graph = { ...createPane(), widget };
+	const { id } = createDashboard('top', { layout: graph });
+	const input = { ...toggle, id, pane: graph.id, value: 'value' };
+	changeDashboard(input);
+	const added = getDashboard(id)!.layout;
+	expect(added).toMatchObject({
+		widget: {
+			type: 'graph',
+			config: {
+				options: { angleWrap: 'positive' },
+				bindings: [widgetBindings(widget)[0], { name: '/A' }],
+			},
+		},
+	});
+	changeDashboard({ ...input, checked: false });
+	expect(getDashboard(id)?.layout).toEqual(graph);
+	changeDashboard({ ...input, checked: false, value: '', entries: ['/Missing'], compatible: [] });
+	expect(getDashboard(id)?.layout).toMatchObject({
+		widget: { type: 'graph', config: { bindings: [], options: { angleWrap: 'positive' } } },
+	});
+	changeDashboard({ ...input, action: 'undo' });
+	expect(getDashboard(id)?.layout).toEqual(graph);
+	changeDashboard({ ...input, action: 'undo' });
+	expect(getDashboard(id)?.layout).toEqual(added);
+	changeDashboard({ ...input, action: 'lock', value: 'true' });
+	expect(() => changeDashboard({ ...input, checked: false })).toThrow(/locked/u);
+	expect(getDashboard(id)?.layout).toEqual(added);
+});
+
+test.each([createWidget(widgetDefinitions.value, ['/B']), createWidget(widgetDefinitions.notepad)])(
+	'a full or incompatible $type splits right in one undo step',
+	(widget) => {
+		const first = { ...createPane(), widget };
+		const other = { ...createPane(), widget: createWidget(widgetDefinitions.graph, ['/A']) };
+		const layout = splitPane(first, first.id, 'column', other);
+		const { id } = createDashboard('top', { layout });
+		const input = { ...toggle, id, pane: first.id, direction: 'column' as const };
+		expect(changeDashboard(input)).toBe(id);
+		const after = getDashboard(id)!;
+		expect(after.layout).toMatchObject({
+			direction: 'column',
+			children: [
+				{
+					direction: 'row',
+					children: [
+						first,
+						{ id: after.focusedPaneId, widget: { type: 'graph', config: { bindings: [{ name: '/A' }] } } },
+					],
+				},
+				other,
+			],
+		});
+		changeDashboard({ ...input, action: 'undo' });
+		expect(getDashboard(id)?.layout).toEqual(layout);
+	},
+);
+
+test('a checklist tap cannot replace another pane when no more fit to the right', () => {
+	const target = { ...createPane(), widget: createWidget(widgetDefinitions.value, ['/B']) };
+	const layout = joinLayouts([target, ...Array.from({ length: maxPanesAlong - 1 }, createPane)]);
+	const { id } = createDashboard('top', { layout });
+	expect(() => changeDashboard({ ...toggle, id, pane: target.id })).toThrow(/another pane or .*new dashboard/u);
+	expect(getDashboard(id)?.layout).toEqual(layout);
+	expect(getDoc(id).canTravel('undo')).toBe(false);
 });
 
 test('a locked dashboard allows notes and prevents structural undo', () => {
@@ -175,4 +264,22 @@ test('sharing a folder preserves its children and rejects edits after changing r
 	connectedRobot.set('second');
 	expect(dashboardRows().some((r) => r.id === id)).toBe(false);
 	expect(() => changeDashboard({ ...input, action: 'rename', scope: target, value: 'Stale' })).toThrow(/Reconnect/u);
+});
+
+test('mobile move menus distinguish nested and repeated folder names without renaming them', () => {
+	const folder = (value: string) => changeDashboard({ ...base, action: 'folder', value, entries: [] })!;
+	const parent = folder('Practice');
+	const nested = folder('Logs');
+	changeDashboard({ ...base, id: nested, action: 'move', parent, entries: [] });
+	const first = folder('Logs');
+	const second = folder('Logs');
+	const rows = dashboardRows().filter((row) => [first, second, nested].includes(row.id));
+	expect(rows.map((row) => row.title)).toEqual(['Logs', 'Logs', 'Logs']);
+	expect(rows).toEqual(
+		expect.arrayContaining([
+			expect.objectContaining({ id: nested, destination: 'Practice / Logs' }),
+			expect.objectContaining({ destination: 'Logs' }),
+			expect.objectContaining({ destination: 'Logs (2)' }),
+		]),
+	);
 });

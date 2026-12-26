@@ -390,7 +390,8 @@ struct PlaybackControls: View {
         Divider()
         TimelineOptions()
       } label: {
-        Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+        Image(systemName: "ellipsis").font(.title2.weight(.semibold)).frame(width: 44, height: 44).contentShape(
+          Rectangle())
       }
       .accessibilityLabel("Playback options")
       .accessibilityValue("\(playback.speed.formatted())×")

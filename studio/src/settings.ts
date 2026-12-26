@@ -123,6 +123,9 @@ export const colorModeStore = createAtom<'light' | 'dark'>('light');
  * Sync the root classes, palette, and browser chrome or native backdrop with the appearance settings and OS color scheme
  */
 export function syncTheme(): void {
+	if (import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1') {
+		document.documentElement.dataset['mobileRenderer'] = 'Android' in window ? 'android' : 'ios';
+	}
 	const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 	const chromeColor = STUDIO_DESKTOP ? null : document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
 	const forcedColors =

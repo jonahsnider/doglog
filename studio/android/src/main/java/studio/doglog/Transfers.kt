@@ -1,12 +1,9 @@
 package studio.doglog
 
-import androidx.compose.runtime.*
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import okhttp3.*
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.ByteString.Companion.decodeBase64
@@ -57,7 +54,6 @@ class Transfers(private val logs: Logs) {
     private val cameras = ConcurrentHashMap<String, MultipartReader>()
 
     fun close() {
-        native(3)
         native(6)
         calls.values.forEach { it.cancel() }
     }
@@ -157,74 +153,16 @@ class Transfers(private val logs: Logs) {
         }
     }
 
-    private val worker = Mutex()
-    var planned by mutableStateOf(JSONArray())
-    var status by mutableStateOf("")
-    var paused by mutableStateOf(false)
-
     fun stopCopy() = native(3)
 
-    suspend fun sync(
-        host: String,
-        viewer: Renderer,
-        days: Int,
-        official: Boolean,
-        refresh: () -> Unit,
-    ) =
-        worker.withLock {
-            try {
-                viewer.call("watchRobot", host)
-                delay(1000)
-                while (currentCoroutineContext().isActive) {
-                    try {
-                        if (paused) {
-                            status = "Waiting for the robot to disable"
-                            delay(1000)
-                            continue
-                        }
-                        status = "Checking for logs…"
-                        val remote = withContext(Dispatchers.IO) { native(1, host) }
-                        val files =
-                            withContext(Dispatchers.IO) {
-                                logs.synced
-                                    .walk()
-                                    .filter { it.isFile }
-                                    .map {
-                                        json(
-                                            "name" to it.name,
-                                            "size" to it.length(),
-                                            "dir" to it.parentFile!!.relativeTo(logs.synced).path,
-                                        )
-                                    }
-                                    .toList()
-                            }
-                        val plan =
-                            viewer.call("plan", remote, JSONArray(files), days, official, 0, null)
-                                as JSONObject
-                        for (log in plan.rows("logs")) {
-                            if (!log.has("path") || paused) continue
-                            val file =
-                                local(log.getString("dir") + "/" + logName(log.getString("name")))
-                            status = "Downloading ${log.getString("label")}"
-                            native(4)
-                            withContext(Dispatchers.IO) {
-                                file.parentFile!!.mkdirs()
-                                native(2, log.getString("path"), file.path, log.getLong("offset"))
-                                if (file.length() >= log.getLong("size")) log.put("state", "synced")
-                            }
-                            refresh()
-                        }
-                        planned = plan.getJSONArray("logs")
-                        status = "Up to date"
-                    } catch (e: Exception) {
-                        currentCoroutineContext().ensureActive()
-                        status = e.message ?: "Couldn't reach the robot."
-                    }
-                    delay(5000)
-                }
-            } finally {
-                viewer.send("watchRobot", "")
-                withContext(NonCancellable + Dispatchers.IO) { native(5) }
-            }
-        }
+    suspend fun listRobot(host: String) =
+        withContext(Dispatchers.IO) { native(1, host) as JSONArray }
+
+    suspend fun disconnectRobot() = withContext(Dispatchers.IO) { native(5) }
+
+    suspend fun copyRobot(path: String, file: File) {
+        // Reset on the main thread, before an enable event can cancel this copy.
+        native(4)
+        withContext(Dispatchers.IO) { native(2, path, file.path, file.length()) }
+    }
 }

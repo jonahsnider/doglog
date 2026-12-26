@@ -7,7 +7,7 @@ import { cloudRunsStore } from '@/storage/cloud-runs';
 
 vi.stubEnv('VITE_CONVEX_URL', 'https://example.invalid');
 vi.stubGlobal('location', new URL('studio://localhost/embed/index.html?cloud'));
-const { runDays, linkedLogs } = await import('./ios-runs');
+const { recentRuns, runDays, linkedLogs } = await import('./ios-runs');
 const { startCloudBridge } = await import('./ios-cloud');
 
 test('cached logs stay private until a signed-in account has a verified team', async ({ onTestFinished }) => {
@@ -48,6 +48,8 @@ test('cached logs stay private until a signed-in account has a verified team', a
 			setUnit(key: string, value: string): Promise<void>;
 			setSharingName(name: string): void;
 			download(id: string): Promise<number>;
+			recentRuns(local: []): unknown[];
+			uploadLogs(logs: { localPath: string; name: string; size: number; fingerprint: string }[]): Promise<void>;
 		};
 	} = new EventTarget();
 	vi.stubGlobal('window', page);
@@ -66,6 +68,12 @@ test('cached logs stay private until a signed-in account has a verified team', a
 	page.studioCloud!.setSharingName('');
 	cloudAccountStore.set({ displayName: null });
 	expect(states.at(-1)).toMatchObject({ signedIn: true, ready: false, dashboards: [], days: [], hasOlder: false });
+	expect(page.studioCloud!.recentRuns([])).toEqual([]);
+	await expect(
+		page.studioCloud!.uploadLogs([
+			{ localPath: 'opaque', name: 'practice.wpilog', size: 1, fingerprint: 'a'.repeat(64) },
+		]),
+	).rejects.toThrow('unavailable');
 	await expect(page.studioCloud!.download(id)).rejects.toThrow('unavailable');
 });
 
@@ -116,4 +124,48 @@ test('run links open robot logs, file links open only their target and folders r
 	expect(linkedLogs(data, '/logs/Q1/motor%201.hoot')).toEqual({ ids: ['b'] });
 	expect(linkedLogs(data, '/logs/Q1')).toEqual({ ids: ['a', 'b'], folder: 'Q1' });
 	expect(linkedLogs(data, '/logs/Q1/missing.wpilog')).toEqual({ ids: [] });
+});
+
+test('recent runs group local logs and open the robot log by path without Cloud', () => {
+	const name = 'WPILIB_20270313_231204_CAPH_Q18.wpilog';
+	const path = `/sync/${name}`;
+	const runs = recentRuns(
+		[
+			{ name: 'CAPH_Q18_rio_2027-03-13_23-12-04.hoot', path: '/sync/motor.hoot', size: 20 },
+			{ name, path, size: 100 },
+		],
+		undefined,
+	);
+	expect(runs).toMatchObject([
+		{
+			id: path,
+			match: 'CAPH Q18',
+			event: 'CAPH',
+			kind: 'qualification',
+			logs: [{ id: path, name, size: 100, localPath: path }],
+		},
+	]);
+});
+
+test('recent runs merge local copies with team files, newest first and undated last', () => {
+	const name = 'WPILIB_20270313_231204_CAPH_Q18.wpilog';
+	const path = `/sync/${name}`;
+	const runId = id<'runs'>('match');
+	const other = id<'runs'>('other');
+	const undated = id<'runs'>('undated');
+	const runs = recentRuns([{ name, path, size: 100 }], {
+		teamId: 'team',
+		runs: [{ id: runId, duration: 140 }, { id: other, start: '2027-03-14T10:00:00' }, { id: undated }],
+		files: [
+			{ id: id('a'), runId, kind: 'log', path: `moved/${name}`, size: 100 },
+			{ id: id('b'), runId: other, kind: 'log', path: 'practice.wpilog' },
+			{ id: id('c'), runId: undated, kind: 'log', path: 'raw.wpilog' },
+			{ id: id('d'), runId: undated, kind: 'log', path: 'missing.wpilog', missing: true },
+		],
+	});
+	expect(runs).toMatchObject([
+		{ id: other, logs: [{ id: 'b', name: 'practice.wpilog' }] },
+		{ id: runId, duration: 140, logs: [{ id: 'a', name, localPath: path }] },
+		{ id: undated, date: 'No date', time: null, logs: [{ id: 'c' }] },
+	]);
 });

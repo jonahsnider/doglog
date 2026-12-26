@@ -10,6 +10,7 @@ internal class EntryNode(val path: String, val section: EntrySection, val depth:
     val key = "$section:$path"
     val children = linkedMapOf<String, EntryNode>()
     var name: String? = null
+    var count = 0
     var contextOnly = false
 }
 
@@ -23,9 +24,7 @@ internal class EntryTree(
 
     init {
         for (name in names) {
-            val path = if (name.startsWith('/')) name else "/$name"
-            val ancestors =
-                path.indices.filter { it > 0 && path[it] == '/' }.map { path.take(it) } + path
+            val ancestors = prefixes(name)
             var section = EntrySection.Main
             var first = 0
             var hiddenAt = -1
@@ -47,11 +46,33 @@ internal class EntryTree(
             for (index in first..ancestors.lastIndex) {
                 val prefix = ancestors[index]
                 val node = siblings.getOrPut(prefix) { EntryNode(prefix, section, index - first) }
+                node.count++
                 node.contextOnly = section == EntrySection.Hidden && index < hiddenAt
                 if (index == ancestors.lastIndex) node.name = name
                 siblings = node.children
             }
         }
+    }
+
+    private fun prefixes(name: String): List<String> {
+        val path = if (name.startsWith('/')) name else "/$name"
+        return path.indices.filter { it > 0 && path[it] == '/' }.map { path.take(it) } + path
+    }
+
+    fun ancestorsOf(name: String): Set<String> {
+        val path = prefixes(name)
+        for ((section, nodes) in roots) {
+            var siblings = nodes
+            val keys = mutableSetOf<String>()
+            if (section == EntrySection.Hidden) keys.add("Hidden")
+            for (prefix in path) {
+                val node = siblings[prefix] ?: continue
+                if (node.name == name) return keys
+                keys.add(node.key)
+                siblings = node.children
+            }
+        }
+        return emptySet()
     }
 
     fun rows(toggled: Set<String>, search: Boolean) = buildList {

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SourceList<Actions: View>: View {
+  @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(Cloud.self) private var cloud
   let renderer: Renderer
   @ViewBuilder let sourceActions: () -> Actions
@@ -17,10 +18,14 @@ struct SourceList<Actions: View>: View {
       Menu {
         sourceActions()
       } label: {
-        Label("Add a source", systemImage: "plus")
-          .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity, alignment: .leading)
-          .padding(.horizontal, 20)
-          .contentShape(Rectangle())
+        Label {
+          Text("Add a source").fixedSize(horizontal: false, vertical: true)
+        } icon: {
+          if !typeSize.isAccessibilitySize { Image(systemName: "plus") }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+        .contentShape(Rectangle())
       }
       .listRowInsets(EdgeInsets())
       ForEach(sources) { source in
@@ -104,7 +109,7 @@ struct SourceList<Actions: View>: View {
         if sources.count(where: { $0.file != nil }) > 1 || editing { EditButton().textCase(nil) }
       }
     }
-    .alert("Saved to Logs", isPresented: Binding(get: { saved != nil }, set: { _ in saved = nil })) {
+    .alert("Saved to Files", isPresented: Binding(get: { saved != nil }, set: { _ in saved = nil })) {
       Button("OK") {}
     } message: {
       Text(saved?.lastPathComponent ?? "")
@@ -114,8 +119,9 @@ struct SourceList<Actions: View>: View {
         if let live = renderer.live { renderer.sourceAction(.close, live) }
       }
     } message: {
-      Text("This deletes the session recording. Copies saved to Logs are kept.")
+      Text("This deletes the session recording. Copies saved to Files are kept.")
     }
+    if visible.isEmpty { RecentSources() }
   }
 
   @ViewBuilder
@@ -129,6 +135,20 @@ struct SourceList<Actions: View>: View {
       }
     }
     if let file = source.file {
+      if LogFile.isTemporary(file) {
+        Button("Download to Files", systemImage: "arrow.down.circle") {
+          saving = true
+          Task {
+            defer { saving = false }
+            do { saved = try await Task.detached { try LogFile.importCopy(of: file) }.value } catch {
+              renderer.error = error.localizedDescription
+            }
+          }
+        }.disabled(saving)
+      } else if cloud.canUpload, !file.path.hasPrefix(Bundle.main.bundlePath + "/") {
+        Button("Upload to team", systemImage: "icloud.and.arrow.up") { cloud.upload([file]) }
+          .disabled(cloud.uploading)
+      }
       ShareLink(item: file)
       Divider()
       Button("Close log", systemImage: "xmark") { renderer.sourceAction(.close, source) }

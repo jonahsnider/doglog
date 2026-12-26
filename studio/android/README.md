@@ -18,12 +18,12 @@ Open Studio Dev (`studio.doglog.debug`). To work in Android Studio, open the `an
 
 ## Check the app
 
-1. Disconnect from the internet before first launch. On a phone, check that the dashboard list and bottom navigation appear. On a tablet, use the list beside the dashboard. Choose Add a source → Try sample log. On the dashboard, tap Browse entries, search for voltage, scrub the timeline, open an entry, and save the graph. Relaunch and reopen the sample and saved dashboard.
-2. In Logs, import a log from Files. On a phone, use the toolbar arrow to return to the list. Visit Logs, then switch back to Dashboards and reopen the selected dashboard. Check that the same pane and playback position appear. Close the file from Sources and reopen the local copy. Open another log to compare them.
+1. Disconnect from the internet before first launch. On a phone, check that the dashboard list and bottom navigation appear. On a tablet, use the list beside the dashboard. Choose Add a source → Try sample log. On the dashboard, tap Browse entries, search for voltage, scrub the timeline, tap two signals, then uncheck one. Verify that only the checked signal appears in the target pane. Relaunch and reopen the sample and saved dashboard.
+2. In Logs, open a log in place. On a phone, use the toolbar arrow to return to the list. Visit Logs, then switch back to Dashboards and reopen the selected dashboard. Check that the same pane and playback position appear. Close the file from Sources and reopen it from Recently opened. Open another log to compare them.
    - With playback paused on a split dashboard, narrow the window until one pane fills the screen. Check that the bottom bar stays hidden, then widen the window until the rail returns. Check that both panes reappear at the same playback position.
 3. Join the robot's Wi-Fi. In Logs, choose Connect to robot and enter a team number or IPv4 address. Check live values, pause playback, return to live data, and save a recording.
-4. Choose Start downloading. Pause and resume a transfer, then open the downloaded log. Check that downloads pause while the robot is enabled.
-5. Select Cloud in the bottom bar or navigation rail. Sign in, verify team access, and check shared dashboards, team logs, and uploads on a test team.
+4. Choose Download logs. Select a run or individual files. Switch apps during the transfer and verify progress on return. Resume an interrupted transfer and open the result from Downloads. Check that downloads pause while the robot is enabled.
+5. Select Cloud in the bottom bar or navigation rail. Sign in, verify team access, and check shared dashboards, team logs, and explicit uploads from the file picker and an open local source. Check that opening a remote log leaves no permanent copy unless you download it.
 
 ## Release on Play
 

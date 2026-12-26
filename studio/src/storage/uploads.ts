@@ -2,8 +2,7 @@
 // oxlint-disable no-await-in-loop -- Uploads go one at a time, so each gets the whole connection
 // Uploads logs from the sync folder and files members add to the team's storage, see the log-sync spec's upload synced
 // logs and the log-storage spec's upload logs and videos. In the desktop app one window uploads and the others show what
-// it's doing, like sync. On iOS the Cloud page owns the queue. Each browser tab uploads its own files.
-import { iosCloud } from '@/embed/mode';
+// it's doing, like sync. Mobile uploads only the files selected for each batch. Each browser tab uploads its own files.
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import { invoke } from '@tauri-apps/api/core';
@@ -21,7 +20,7 @@ import { fetchRunsAt } from '@/storage/cloud-runs-fetch';
 import { type RunRef, groupFiles } from '@/storage/reconcile';
 import { logDetails, summarizeLog } from '@/storage/run-details';
 import { writePoster } from '@/storage/video-files';
-import { teamStorageStore } from '@/storage/team-storage';
+import { type TeamStorage, teamStorageStore } from '@/storage/team-storage';
 import { parseLogName } from '@/sync/log-names';
 import { runFolders } from '@/sync/runs';
 import { type PlannedLogs, type SyncFolder, folderStore, plannedStore } from '@/sync/sync';
@@ -58,6 +57,9 @@ interface Upload extends UploadSource {
 	log: boolean;
 	/** Whether it's from the sync folder, rather than added by a member */
 	synced: boolean;
+	/** Runs uploads follow moved logs. Files uploads keep the selected destination. */
+	runLog?: boolean | undefined;
+	queuedPath?: string;
 	/** For a video, what Cloud keeps about it, saved with its poster once it's uploaded */
 	video?: VideoInfo;
 }
@@ -83,11 +85,21 @@ const videoInfoSchema = z
 /** Files added in the desktop app, kept until they're uploaded, including after Studio restarts. Shared by every window. */
 const addedUploadsStore = createPersistedAtom(
 	'storage-uploads',
-	z.array(z.object({ localPath: z.string(), path: z.string(), size: z.number(), video: videoInfoSchema })).catch([]),
+	z
+		.array(
+			z.object({
+				localPath: z.string(),
+				path: z.string(),
+				size: z.number(),
+				runLog: z.boolean().optional(),
+				video: videoInfoSchema,
+			}),
+		)
+		.catch([]),
 	[],
 );
 /** Files chosen in the web app, uploaded while the page stays open */
-const webUploadsStore = createAtom<{ file: File; path: string; video?: VideoInfo }[]>([]);
+const webUploadsStore = createAtom<{ file: File; path: string; runLog: boolean; video?: VideoInfo }[]>([]);
 
 export const statusStore = createAtom<UploadStatus>({ type: 'no-storage' });
 
@@ -96,12 +108,19 @@ export function useUploadStatus(): UploadStatus {
 }
 
 /** Upload chosen files to paths in the team's storage, with a video's camera, sync, and run */
-export function addUploads(files: readonly (ChosenFile & { path: string; video?: VideoInfo })[]) {
+export function addUploads(files: readonly (ChosenFile & { path: string; video?: VideoInfo })[], runLog = false) {
+	const destinations = files
+		.filter((file) => isLogFileName(file.name.toLowerCase()))
+		.map((file) => (runLog ? file.name : file.path));
+	if (new Set(destinations).size !== destinations.length) {
+		toastManager.add({ type: 'error', title: 'Choose only one copy of each log.' });
+		return;
+	}
 	const fromDisk = files.flatMap(({ path, size, video, ...file }) =>
-		'localPath' in file ? [{ path, localPath: file.localPath, size, video }] : [],
+		'localPath' in file ? [{ path, localPath: file.localPath, size, runLog, video }] : [],
 	);
 	const chosen = files.flatMap(({ path, video, ...file }) =>
-		'file' in file ? [{ path, file: file.file, video }] : [],
+		'file' in file ? [{ path, file: file.file, runLog, video }] : [],
 	);
 	if (fromDisk.length > 0) {
 		addedUploadsStore.set((uploads) => [...uploads, ...fromDisk]);
@@ -124,6 +143,7 @@ export function uploadLogs(files: readonly ChosenFile[]): ChosenFile[] {
 				path: joinPath(folders.get(file.name) ?? unsortedFolder(new Date(file.modified)), file.name),
 			}),
 		),
+		true,
 	);
 	if (files.some((file) => !isAddable(file.name))) {
 		toastManager.add({
@@ -197,7 +217,7 @@ function syncedLogUploads(folder: SyncFolder | undefined, planned: PlannedLogs, 
 	});
 	return Promise.all(
 		logs.map(async (log) => {
-			const localPath = STUDIO_NATIVE ? await join(folder.path, log.dir, log.name) : joinPath(log.dir, log.name);
+			const localPath = await join(folder.path, log.dir, log.name);
 			return {
 				id: `${localPath}:${log.size}`,
 				name: log.name,
@@ -214,23 +234,25 @@ function syncedLogUploads(folder: SyncFolder | undefined, planned: PlannedLogs, 
 
 function addedUploads(): Upload[] {
 	return [
-		...addedUploadsStore.get().map(({ localPath, path, size, video }) => ({
+		...addedUploadsStore.get().map(({ localPath, path, size, video, runLog }) => ({
+			runLog,
 			id: `${localPath}:${size}`,
 			name: nameOf(localPath),
 			size,
 			localPath,
 			path,
-			log: isLogFileName(path),
+			log: isLogFileName(path.toLowerCase()),
 			synced: false,
 			video,
 		})),
-		...webUploadsStore.get().map(({ file, path, video }) => ({
+		...webUploadsStore.get().map(({ file, path, video, runLog }) => ({
+			runLog,
 			id: `${path}:${file.name}:${file.size}:${file.lastModified}`,
 			name: file.name,
 			size: file.size,
 			file,
 			path,
-			log: isLogFileName(path),
+			log: isLogFileName(path.toLowerCase()),
 			synced: false,
 			video,
 		})),
@@ -242,7 +264,9 @@ function removeAdded(upload: Upload): void {
 		webUploadsStore.set((uploads) => uploads.filter(({ file }) => file !== upload.file));
 	} else {
 		addedUploadsStore.set((uploads) =>
-			uploads.filter(({ localPath, path }) => localPath !== upload.localPath || path !== upload.path),
+			uploads.filter(
+				({ localPath, path }) => localPath !== upload.localPath || path !== (upload.queuedPath ?? upload.path),
+			),
 		);
 	}
 }
@@ -250,7 +274,7 @@ function removeAdded(upload: Upload): void {
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Add an uploaded log to Cloud in its run, with the run's details from a robot log */
-async function addLog(upload: Upload, run: RunRef | undefined): Promise<void> {
+async function addLog(upload: Upload, run: RunRef | undefined, signal: AbortSignal): Promise<void> {
 	let summary;
 	if (logDetails(upload.name, undefined) !== undefined) {
 		try {
@@ -266,6 +290,7 @@ async function addLog(upload: Upload, run: RunRef | undefined): Promise<void> {
 			// Cloud still has the log, its details are worked out when a member opens it
 		}
 	}
+	signal.throwIfAborted();
 	const change: Change = { type: 'add', kind: 'log', path: upload.path, size: upload.size, run };
 	const details = logDetails(upload.name, summary);
 	queueChanges([details ? { ...change, details } : change]);
@@ -274,7 +299,7 @@ async function addLog(upload: Upload, run: RunRef | undefined): Promise<void> {
 /** Upload what's waiting once, returns how long to wait before checking again */
 async function uploadOnce(): Promise<number> {
 	const team = teamStorageStore.get();
-	if (!team || (iosCloud && !folderStore.get())) {
+	if (!team) {
 		statusStore.set({ type: 'no-storage' });
 		return Number.POSITIVE_INFINITY;
 	}
@@ -291,15 +316,20 @@ async function uploadOnce(): Promise<number> {
 		return Number.POSITIVE_INFINITY;
 	}
 
+	const hasAdded = addedUploadsStore.get().length > 0 || webUploadsStore.get().length > 0;
 	let listing: Listing;
 	try {
-		listing = await queryClient.query({ ...listingQuery(team.connection), staleTime: 5000 });
+		listing = await queryClient.query({ ...listingQuery(team.connection), staleTime: hasAdded ? 0 : 5000 });
 	} catch (error) {
 		listing = { files: [], at: 0, error: errorMessage(error) };
 	}
+	const added = addedUploads();
+	if (!hasAdded && added.length > 0) {
+		return 0;
+	}
 	const uploads = [
-		...addedUploads(),
-		...(STUDIO_NATIVE || iosCloud ? await syncedLogUploads(folderStore.get(), plannedStore.get(), listing) : []),
+		...added,
+		...(STUDIO_NATIVE ? await syncedLogUploads(folderStore.get(), plannedStore.get(), listing) : []),
 	];
 	if (!syncSettingsStore.get().uploadsEnabled) {
 		statusStore.set({ type: 'paused', waiting: uploads.length });
@@ -314,6 +344,116 @@ async function uploadOnce(): Promise<number> {
 		return checkDelay;
 	}
 
+	if (teamStorageStore.get() !== team) {
+		return 0;
+	}
+	controller = new AbortController();
+	try {
+		const pending = hasAdded ? pendingUploads(uploads, listing, removeAdded) : uploads;
+		await uploadBatch(team, pending, controller.signal, removeAdded);
+	} catch (error) {
+		if (controller.signal.aborted) {
+			return 0;
+		}
+		if (permissionDenied(error)) {
+			uploadDenied = true;
+			statusStore.set({ type: 'denied' });
+			return Number.POSITIVE_INFINITY;
+		}
+		return retryDelay;
+	}
+	return 0;
+}
+
+function pendingUploads(uploads: Upload[], listing: Listing, discard?: (upload: Upload) => void): Upload[] {
+	const stored = storedLogs(listing);
+	const sizes = new Map(listing.files.map((file) => [file.path, file.size]));
+	const pending: Upload[] = [];
+	for (const upload of uploads) {
+		if (upload.log) {
+			const existing = upload.runLog === true ? stored.get(upload.name) : undefined;
+			if (existing) {
+				upload.queuedPath = upload.path;
+				upload.path = existing.path;
+			}
+			if ((sizes.get(upload.path) ?? -1) >= upload.size) {
+				if (!upload.synced) {
+					discard?.(upload);
+				}
+				continue;
+			}
+			sizes.set(upload.path, upload.size);
+		}
+		pending.push(upload);
+	}
+	return pending;
+}
+
+/** Native file handles expire when the batch finishes. Return the number of files actually transferred. */
+export async function uploadNativeLogs(
+	logs: readonly { localPath: string; name: string; size: number; fingerprint: string }[],
+	team: TeamStorage,
+	signal: AbortSignal,
+): Promise<number> {
+	if (team.connection.restriction === 'read-only') {
+		statusStore.set({ type: 'read-only' });
+		throw new Error('Your team’s storage is read-only.');
+	}
+	const names = logs.map((log) => log.name);
+	if (new Set(names).size !== logs.length) {
+		throw new Error('Choose only one copy of each log.');
+	}
+	const folders = runFolders(names);
+	const fallback = unsortedFolder(new Date());
+	const uploads = logs.map(({ localPath, name, size, fingerprint }) => {
+		if (
+			!isLogFileName(name.toLowerCase()) ||
+			nameOf(name) !== name ||
+			!Number.isSafeInteger(size) ||
+			size < 0 ||
+			typeof fingerprint !== 'string' ||
+			!/^[0-9a-f]{64}$/u.test(fingerprint)
+		) {
+			throw new Error('Choose a valid log file.');
+		}
+		return {
+			// Resolve the destination after pendingUploads follows any moves in storage.
+			get id(): string {
+				return JSON.stringify(['native', team.teamId, this.path, size, fingerprint]);
+			},
+			localPath,
+			name,
+			size,
+			path: joinPath(folders.get(name) ?? fallback, name),
+			runLog: true,
+			log: true,
+			synced: false,
+		};
+	});
+	try {
+		signal.throwIfAborted();
+		const files = await createStorage(team.connection).list();
+		signal.throwIfAborted();
+		const pending = pendingUploads(uploads, { files, at: Date.now() });
+		await uploadBatch(team, pending, signal);
+		statusStore.set({ type: 'up-to-date' });
+		return pending.length;
+	} catch (error) {
+		if (signal.aborted) {
+			statusStore.set({ type: 'no-storage' });
+		} else if (permissionDenied(error)) {
+			statusStore.set({ type: 'denied' });
+		}
+		throw error;
+	}
+}
+
+async function uploadBatch(
+	team: TeamStorage,
+	uploads: Upload[],
+	signal: AbortSignal,
+	onAdded?: (upload: Upload) => void,
+) {
 	const storage = createStorage(team.connection);
 	// Logs uploaded together group with each other, ex. a HOOT log with the robot log it overlaps. A log Cloud already
 	// has, ex. a bigger copy replacing a smaller one, stays in its run.
@@ -330,27 +470,25 @@ async function uploadOnce(): Promise<number> {
 		known,
 		uploads.filter((upload) => upload.log && !inCloud.has(upload.path)).map((upload) => upload.path),
 	);
-	if (teamStorageStore.get() !== team || (iosCloud && !folderStore.get())) {
-		return 0;
-	}
-	controller = new AbortController();
-	const { signal } = controller;
 	for (const [index, upload] of uploads.entries()) {
+		signal.throwIfAborted();
 		const status = { type: 'uploading', name: upload.name, path: upload.path, size: upload.size } as const;
 		const waiting = uploads.length - index - 1;
 		statusStore.set({ ...status, uploaded: 0, waiting });
 		try {
+			// react-doctor-disable-next-line react-doctor/async-await-in-loop -- One transfer at a time shares a single progress bar
 			const done = await storage.upload(
 				upload.path,
 				upload,
 				(uploaded) => statusStore.set({ ...status, uploaded, waiting }),
 				signal,
 			);
+			signal.throwIfAborted();
 			if (!done) {
-				return 0;
+				throw new Error('The upload stopped.');
 			}
 			if (upload.log) {
-				await addLog(upload, runs.get(upload.path));
+				await addLog(upload, runs.get(upload.path), signal);
 			}
 			if (upload.video) {
 				const { camera, offset, run } = upload.video;
@@ -358,25 +496,18 @@ async function uploadOnce(): Promise<number> {
 				await writePoster(storage, upload.path, upload);
 			}
 			if (!upload.synced) {
-				removeAdded(upload);
+				onAdded?.(upload);
 			}
 		} catch (error) {
-			if (signal.aborted) {
-				return 0;
+			if (!signal.aborted) {
+				statusStore.set({ type: 'error', message: errorMessage(error), waiting: waiting + 1 });
 			}
-			if (permissionDenied(error)) {
-				uploadDenied = true;
-				statusStore.set({ type: 'denied' });
-				return Number.POSITIVE_INFINITY;
-			}
-			statusStore.set({ type: 'error', message: errorMessage(error), waiting: waiting + 1 });
-			return retryDelay;
+			throw error;
 		} finally {
 			refreshListing();
 		}
 	}
-	// Check again right away, in case more is waiting
-	return 0;
+	signal.throwIfAborted();
 }
 
 async function uploadLoop(): Promise<never> {
@@ -406,12 +537,7 @@ export async function runUploads(): Promise<void> {
 	});
 	addedUploadsStore.subscribe(() => wake());
 	webUploadsStore.subscribe(() => wake());
-	folderStore.subscribe((folder) => {
-		if (iosCloud && !folder) {
-			controller.abort();
-		}
-		wake();
-	});
+	folderStore.subscribe(() => wake());
 
 	if (!STUDIO_NATIVE) {
 		await uploadLoop();

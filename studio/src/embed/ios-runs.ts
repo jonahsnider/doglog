@@ -1,13 +1,53 @@
 import { runMatchLabel } from '@/sync/format';
 import { groupBy } from '@/lib/group-by';
 import { logLinkTarget, runLinkTarget } from '@/link-previews/log-link-preview';
-import { defaultRunLogs } from '@/sync/runs';
+import { defaultRunLogs, groupRuns, type Run } from '@/sync/runs';
 import { isLogFileName } from '@/storage/format';
-import { cloudRuns, openableLogs } from '@/storage/runs';
+import { cloudRuns, mergeRuns, openableLogs, recentRunLogs } from '@/storage/runs';
 import type { CloudRuns } from '@/storage/cloud-runs';
 
 const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+
+function runDetails(run: Run) {
+	return {
+		time: run.start === 0 ? null : time.format(run.start),
+		match: runMatchLabel(run) ?? null,
+		event: run.event ?? null,
+		kind: run.kind,
+		duration: run.duration ?? null,
+	};
+}
+
+export function recentRuns(
+	local: readonly { name: string; path: string; size: number }[],
+	data: CloudRuns | undefined,
+) {
+	const grouped = groupRuns(local);
+	const runs = data ? mergeRuns(grouped, cloudRuns(data, undefined)) : grouped;
+	return runs
+		.toSorted((a, b) => b.start - a.start)
+		.flatMap((run) => {
+			const logs = recentRunLogs(run, { reachable: data !== undefined }).flatMap(
+				({ fileId, name, size, path, missing }) => {
+					const id = fileId ?? path;
+					return id !== undefined && (path !== undefined || missing !== true) && isLogFileName(name.toLowerCase())
+						? [{ id, name, size, localPath: path }]
+						: [];
+				},
+			);
+			return logs.length === 0
+				? []
+				: [
+						{
+							id: run.id ?? logs[0]!.id,
+							...runDetails(run),
+							date: run.start === 0 ? 'No date' : day.format(run.start),
+							logs,
+						},
+					];
+		});
+}
 
 /** Keep the same run order and file associations as the web runs table. */
 export function runDays(data: CloudRuns) {
@@ -22,11 +62,7 @@ export function runDays(data: CloudRuns) {
 			{
 				id: run.id,
 				day: run.start === 0 ? 'No date' : day.format(run.start),
-				time: run.start === 0 ? null : time.format(run.start),
-				match: runMatchLabel(run) ?? null,
-				event: run.event ?? null,
-				kind: run.kind,
-				duration: run.duration ?? null,
+				...runDetails(run),
 				logs,
 			},
 		];

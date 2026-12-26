@@ -463,6 +463,19 @@
 	}
 }
 
+html[data-mobile-renderer] {
+	font-family: system-ui, sans-serif;
+
+	& :is(code, kbd, samp, pre) {
+		font-family: ui-monospace, monospace;
+	}
+}
+
+/* Android WebView's Canvas color can differ from the Material surface beside it. */
+html[data-mobile-renderer='android'] {
+	--native-surface: light-dark(#fff, #121212);
+}
+
 /* Only the content inside the native Cloud page scrolls. Keep inputs at native scale on focus. */
 html[data-ios-cloud] {
 	overflow: hidden;

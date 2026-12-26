@@ -14,7 +14,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -36,16 +41,20 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
-import java.io.File
 import kotlinx.coroutines.*
 import org.json.*
 
@@ -91,70 +100,264 @@ fun CreateMenu(s: Session) {
         Prompt("Folder name", "", "Create", { folder = false }) { s.change("folder", value = it) }
 }
 
+// The saved index uses the same order as the other clients.
+private val folderColors =
+    listOf(
+        "Blue" to Color(0xff4285d4),
+        "Orange" to Color(0xffdb781d),
+        "Green" to Color(0xff399456),
+        "Red" to Color(0xffd54a49),
+        "Purple" to Color(0xff9b69c6),
+        "Brown" to Color(0xffa3705a),
+        "Pink" to Color(0xffd4599a),
+        "Gray" to Color(0xff858585),
+        "Yellow" to Color(0xffb39a16),
+        "Cyan" to Color(0xff149fae),
+    )
+
+private enum class DashboardSubmenu(val title: String) {
+    Dashboard("Dashboard"),
+    Panes("Select pane"),
+    Computed("Computed entries"),
+    Move("Move to"),
+}
+
 @Composable
 fun DashboardMenu(
     s: Session,
     row: JSONObject,
     menu: MutableState<Boolean> = remember { mutableStateOf(false) },
-    edit: ((JSONObject) -> Unit)? = null,
+    pane: JSONObject? = null,
+    wide: Boolean = false,
+    browse: () -> Unit = {},
 ) {
     var prompt by remember(row.getString("id")) { mutableStateOf("") }
     val folder = row.optBoolean("folder")
     var formula by remember { mutableStateOf<JSONObject?>(null) }
     val locked = row.optBoolean("locked")
     val scope = s.cloud.optString("shareScope")
-    val actions =
-        buildMap<String, () -> Unit> {
-            if (edit != null && !locked) put("Edit dashboard") { prompt = "Edit dashboard" }
-            put("Rename") { prompt = "Rename" }
-            put(if (locked) "Unlock" else "Lock") { s.change("lock", row, (!locked).toString()) }
-            if (!folder) {
-                put("Duplicate") { s.change("duplicate", row) { s.home(it) } }
-                put("Notes") { prompt = "Notes" }
-                if (!locked && s.selected == row.getString("id")) {
-                    put("New computed entry") { formula = JSONObject() }
-                    for (entry in row.rows("computed")) put("Edit " + entry.getString("name")) {
-                        formula = entry
-                    }
-                }
-                if (!locked && row.optBoolean("undo")) put("Undo") { s.change("undo", row) }
-                if (!locked && row.optBoolean("redo")) put("Redo") { s.change("redo", row) }
-                if (row.optString("scope").startsWith("cloud:"))
-                    put("Copy link") {
-                        s.copy("https://doglog.studio/shared/" + row.getString("id"))
-                    }
+    var page by
+        remember(menu.value, row.getString("id")) { mutableStateOf<DashboardSubmenu?>(null) }
+    val viewer = pane != null
+    val destinations =
+        if (
+            menu.value &&
+                (!viewer || page == DashboardSubmenu.Dashboard || page == DashboardSubmenu.Move)
+        ) {
+            val rows = s.dashboards.associateBy { it.getString("id") }
+            rows.values.filter { parent ->
+                parent.optBoolean("folder") &&
+                    parent.getString("id") != row.opt("parent") &&
+                    row.canMoveTo(parent, rows)
             }
-            if (!row.has("scope") && scope.isNotBlank())
-                put(if (scope.startsWith("cloud:")) "Share with team" else "Share on robot") {
-                    prompt = "Share"
+        } else emptyList()
+    Box {
+        IconButton({ menu.value = true }, IconButtonDefaults.shapes()) {
+            Icon(Icons.Default.MoreVert, "Actions for ${row.getString("title")}")
+        }
+        key(page) {
+            ActionMenu(menu.value, { menu.value = false }) {
+                @Composable
+                fun action(label: String, enabled: Boolean = true, run: () -> Unit) {
+                    DropdownMenuItem(
+                        shape = MenuDefaults.middleItemShape,
+                        text = { Text(label) },
+                        enabled = enabled,
+                        onClick = {
+                            menu.value = false
+                            run()
+                        },
+                    )
                 }
-            if (row.has("scope")) put("Stop sharing") { prompt = "Stop sharing" }
-            if (!row.has("scope"))
-                for (parent in
-                    s.dashboards.filter {
-                        it.optBoolean("folder") &&
-                            !it.has("scope") &&
-                            it.getString("id") != row.getString("id")
-                    }) {
-                    put("Move to " + parent.getString("title")) {
-                        s.change("move", row, parent = parent.getString("id"))
+                @Composable
+                fun submenu(target: DashboardSubmenu) {
+                    DropdownMenuItem(
+                        shape = MenuDefaults.middleItemShape,
+                        text = { Text(target.title) },
+                        trailingContent = {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                        },
+                        onClick = { page = target },
+                    )
+                }
+                page?.let { current ->
+                    DropdownMenuItem(
+                        shape = MenuDefaults.leadingItemShape,
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") },
+                        text = { Text(current.title) },
+                        onClick = {
+                            page =
+                                if (
+                                    viewer &&
+                                        (current == DashboardSubmenu.Computed ||
+                                            current == DashboardSubmenu.Move)
+                                )
+                                    DashboardSubmenu.Dashboard
+                                else null
+                        },
+                    )
+                    HorizontalDivider()
+                }
+                when {
+                    page == DashboardSubmenu.Panes -> {
+                        row.rows("panes").forEachIndexed { index, panel ->
+                            if (panel != pane)
+                                action("Pane ${index + 1} · ${panel.paneName(s)}") {
+                                    s.change("focus", row, pane = panel.getString("id"))
+                                }
+                        }
+                    }
+                    page == DashboardSubmenu.Move -> {
+                        if (row.has("parent")) action("Top level") { s.change("move", row) }
+                        for (parent in destinations) action(parent.getString("destination")) {
+                            s.change("move", row, parent = parent.getString("id"))
+                        }
+                    }
+                    page == DashboardSubmenu.Computed && !locked -> {
+                        action("New computed entry") { formula = JSONObject() }
+                        for (entry in row.rows("computed")) action(
+                            "Edit " + entry.getString("name")
+                        ) {
+                            formula = entry
+                        }
+                    }
+                    pane != null && page == null -> {
+                        val selectPane = wide && row.has("layout")
+                        if (selectPane || !locked) {
+                            Section(
+                                "Pane ${row.rows("panes").indexOf(pane) + 1} · ${pane.paneName(s)}"
+                            )
+                            if (selectPane) submenu(DashboardSubmenu.Panes)
+                            if (!locked) {
+                                val id = pane.getString("id")
+                                if (
+                                    (s.sources.isNotEmpty() || s.live != null) &&
+                                        (!pane.has("widget") ||
+                                            s.cloud.rows("widgets").any {
+                                                it.getString("id") == pane.optString("type") &&
+                                                    it.optBoolean("entries")
+                                            })
+                                )
+                                    action("Edit entries", run = browse)
+                                action(if (pane.has("widget")) "Change widget" else "Add widget") {
+                                    prompt = "Change widget"
+                                }
+                                if (wide && pane.optBoolean("right"))
+                                    action("Split right") { s.change("split", row, pane = id) }
+                                if (wide && pane.optBoolean("down"))
+                                    action("Split down") {
+                                        s.change("split", row, pane = id, direction = "column")
+                                    }
+                                if (pane.has("widget") || row.has("layout"))
+                                    action("Close pane") { s.change("remove", row, pane = id) }
+                            }
+
+                            HorizontalDivider()
+                        }
+                        if (locked) action("Unlock dashboard") { s.change("lock", row, "false") }
+                        else
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                            ) {
+                                IconButton(
+                                    {
+                                        menu.value = false
+                                        s.change("undo", row)
+                                    },
+                                    IconButtonDefaults.shapes(),
+                                    enabled = row.optBoolean("undo"),
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.Undo, "Undo")
+                                }
+                                IconButton(
+                                    {
+                                        menu.value = false
+                                        s.change("redo", row)
+                                    },
+                                    IconButtonDefaults.shapes(),
+                                    enabled = row.optBoolean("redo"),
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.Redo, "Redo")
+                                }
+                            }
+                        submenu(DashboardSubmenu.Dashboard)
+                    }
+                    else -> {
+                        if (!folder && !locked) {
+                            if (!viewer) {
+                                action("Undo", row.optBoolean("undo")) { s.change("undo", row) }
+                                action("Redo", row.optBoolean("redo")) { s.change("redo", row) }
+                            }
+                            if (s.selected == row.getString("id"))
+                                submenu(DashboardSubmenu.Computed)
+                        }
+                        if ((!folder || row.optBoolean("hasDashboards")) && !(viewer && locked)) {
+                            val label = if (folder) "dashboards" else "dashboard"
+                            action(if (locked) "Unlock $label" else "Lock $label") {
+                                s.change("lock", row, (!locked).toString())
+                            }
+                        }
+                        if (!folder) {
+                            action("Duplicate") { s.change("duplicate", row) { s.home(it) } }
+                            if (row.optString("scope").startsWith("cloud:"))
+                                action("Copy link") {
+                                    s.copy("https://doglog.studio/shared/" + row.getString("id"))
+                                }
+                        }
+                        if (row.has("scope")) {
+                            action("Stop sharing") { prompt = "Stop sharing" }
+                        } else {
+                            action(
+                                if (scope.startsWith("robot:")) "Share on robot"
+                                else "Share with team"
+                            ) {
+                                if (scope.isBlank()) s.selectTab(Tab.Cloud, wide)
+                                else prompt = "Share"
+                            }
+                        }
+                        if (folder) action("Color") { prompt = "Color" }
+                        if (folder || !locked) action("Rename") { prompt = "Rename" }
+                        if (destinations.isNotEmpty() || row.has("parent"))
+                            submenu(DashboardSubmenu.Move)
+                        action(if (folder) "Close folder" else "Close dashboard") {
+                            prompt = "Close"
+                        }
                     }
                 }
-            if (row.has("parent")) put("Move to top level") { s.change("move", row) }
-            put("Close") { prompt = "Close" }
+            }
         }
-    Menu("", actions, menu = menu)
+        if (folder)
+            ActionMenu(prompt == "Color", { prompt = "" }) {
+                Section("Folder color")
+                for (index in -1..folderColors.lastIndex) {
+                    val color = folderColors.getOrNull(index)
+                    SelectableDropdownMenuItem(
+                        selected = row.optInt("color", -1) == index,
+                        shapes = MenuDefaults.itemShape(index + 1, folderColors.size + 1),
+                        text = { Text(color?.first ?: "Default") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Folder,
+                                null,
+                                tint = color?.second ?: LocalContentColor.current,
+                            )
+                        },
+                        onClick = {
+                            prompt = ""
+                            s.change("color", row, color = index.takeIf { it >= 0 })
+                        },
+                    )
+                }
+            }
+    }
     formula?.let { FormulaEditor(s, row, it) { formula = null } }
     val dismiss = { prompt = "" }
     when (prompt) {
-        "Edit dashboard" -> if (edit != null && !locked) DashboardEditor(s, row, dismiss, edit)
+        "Change widget" -> if (pane != null && !locked) ChangeWidget(s, row, pane, dismiss)
         "Rename" ->
             Prompt("Rename", row.getString("title"), "Save", dismiss) {
                 s.change("rename", row, it)
-            }
-        "Notes" ->
-            Prompt("Notes", row.optString("notes"), "Save", dismiss, true) {
-                s.change("notes", row, it, previous = row.optString("notes"))
             }
         "Share" ->
             Confirm(
@@ -254,17 +457,19 @@ fun Source(s: Session, row: JSONObject, live: Boolean = false, line: Int? = null
                                 if (row.optString("status") == "disconnected")
                                     put("Reconnect") { s.source("reconnect", id) }
                                 else put("Disconnect") { s.source("disconnect", id) }
-                                put("Save recording") {
-                                    s.mutate {
-                                        s.logs.receive(s.viewer)
-                                        s.refresh()
-                                    }
-                                }
+                                put("Save recording") { s.download { s.logs.receive(s.viewer) } }
                             } else {
                                 put("Move to top") { s.source("move", id) }
-                                s.sources[id]
-                                    ?.takeIf { it.parent != null }
-                                    ?.let { file -> put("Share") { s.logs.share(file) } }
+                                s.sources[id]?.let { file ->
+                                    if (file.temporary != null)
+                                        put("Download") { s.download { file } }
+                                    file.uri?.let { uri ->
+                                        if (s.canUpload && !s.uploading)
+                                            put("Upload to team") { s.upload { listOf(file) } }
+                                        if (uri.scheme == "content")
+                                            put("Share") { s.logs.share(uri) }
+                                    }
+                                }
                             }
                             put("Close") { if (live) confirm = true else s.source("close", id) }
                         },
@@ -285,31 +490,44 @@ fun Source(s: Session, row: JSONObject, live: Boolean = false, line: Int? = null
 }
 
 @Composable
-fun AddSourceMenu(s: Session, toolbar: Boolean = false) {
+fun sourceActions(s: Session): Map<String, () -> Unit> {
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             uris.forEach { uri -> s.open { s.logs.import(uri) } }
         }
+    return buildMap {
+        put("Open log") { picker.launch(arrayOf("*/*")) }
+        put("Open from URL…") { s.pendingUrl = "" }
+        if (s.live == null) {
+            put("Connect to robot") { s.connecting = true }
+            for (robot in s.cloud.rows("robots")) if (robot.optBoolean("available"))
+                put("Connect to " + robot.getString("name")) { s.connect(robot.getString("host")) }
+        }
+        put("Try sample log") { s.open { LogSource(sample) } }
+    }
+}
+
+@Composable
+fun AddSourceMenu(s: Session, toolbar: Boolean = false) {
     Menu(
         "Add a source",
-        buildMap {
-            put("Open log") { picker.launch(arrayOf("*/*")) }
-            put("Open from URL…") { s.pendingUrl = "" }
-            if (s.live == null) {
-                put("Connect to robot") { s.connecting = true }
-                for (robot in s.cloud.rows("robots")) if (robot.optBoolean("available"))
-                    put("Connect to " + robot.getString("name")) {
-                        s.connect(robot.getString("host"))
-                    }
-            }
-            put("Try sample log") { s.open { File(sample) } }
-        },
+        sourceActions(s),
         icon = if (toolbar) Icons.Default.FolderOpen else null,
         rowIcon = if (toolbar) null else Icons.Default.Add,
     )
 }
 
 private fun JSONObject.folderKey() = opt("scope") to opt("parent")
+
+private fun JSONObject.canMoveTo(target: JSONObject, byId: Map<String, JSONObject>): Boolean {
+    if (opt("scope") != target.opt("scope")) return false
+    var ancestor: JSONObject? = target
+    while (ancestor != null) {
+        if (ancestor.getString("id") == getString("id")) return false
+        ancestor = byId[ancestor.optString("parent")]
+    }
+    return true
+}
 
 private enum class DropPosition {
     Before,
@@ -337,12 +555,7 @@ private fun LazyListState.dashboardDrop(
     val header = if (row.has("scope")) "Shared" else "Dashboards"
     if (key == header && row.has("parent")) return DashboardDrop(key, DropPosition.Inside)
     val target = byId[key] ?: return null
-    if (row.opt("scope") != target.opt("scope")) return null
-    var ancestor: JSONObject? = target
-    while (ancestor != null) {
-        if (ancestor == row) return null
-        ancestor = byId[ancestor.optString("parent")]
-    }
+    if (!row.canMoveTo(target, byId)) return null
     val fraction = (y - hit.offset) / hit.size
     val position =
         when {
@@ -404,9 +617,9 @@ private fun DashboardHandle(
 
 @Composable
 fun DashboardList(s: Session) {
-    var query by rememberSaveable { mutableStateOf("") }
     var collapsed by rememberSaveable { mutableStateOf(setOf<String>()) }
     val rows = s.dashboards
+    val reduceMotion = s.options.optBoolean("reduceMotion")
     val list = rememberLazyListState()
     val byId = remember(rows) { rows.associateBy { it.getString("id") } }
     val groups = remember(rows) { rows.groupBy { it.folderKey() } }
@@ -523,26 +736,11 @@ fun DashboardList(s: Session) {
                 AddSourceMenu(s)
                 HorizontalDivider()
             }
-            if (s.dashboards.isNotEmpty())
-                item {
-                    ListSearch(
-                        query,
-                        { query = it },
-                        "Search dashboards",
-                        Modifier.padding(top = 12.dp),
-                    )
-                }
-            if (
-                query.isNotBlank() &&
-                    s.dashboards.none { it.getString("title").contains(query.trim(), true) }
-            )
-                item { Text("No matching dashboards", Modifier.padding(16.dp)) }
             val skipped = mutableSetOf<String>()
             var group = ""
             for (row in rows) {
                 val id = row.getString("id")
-                if (!row.getString("title").contains(query.trim(), true)) continue
-                if (query.isBlank() && row.optString("parent") in skipped) {
+                if (row.optString("parent") in skipped) {
                     skipped.add(id)
                     continue
                 }
@@ -561,32 +759,34 @@ fun DashboardList(s: Session) {
                 if (id in collapsed) skipped.add(id)
                 item(key = id) {
                     val siblings = groups.getValue(row.folderKey())
-                    val movable = query.isBlank() && scopes.getValue(row.opt("scope")) > 1
+                    val movable = scopes.getValue(row.opt("scope")) > 1
                     val draggingRow = dragging == id
                     Box(
                         Modifier.fillMaxWidth()
-                            .animateItem()
+                            .then(if (reduceMotion) Modifier else Modifier.animateItem())
                             .dropIndicator(drop?.takeIf { it.key == id }?.position)
                             .graphicsLayer { alpha = if (draggingRow) 0.45f else 1f }
                     ) {
                         val menu = remember { mutableStateOf(false) }
                         val folder = row.optBoolean("folder")
-                        val selected = s.preview == null && s.selected == id
+                        val selected = s.selected == id
                         val titleLabel: @Composable () -> Unit = {
                             Text(
                                 row.getString("title"),
-                                maxLines = 1,
+                                maxLines = if (LocalDensity.current.fontScale > 1.3f) 3 else 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                         val leading: @Composable () -> Unit = {
-                            if (folder)
+                            if (folder) {
+                                val color = folderColors.getOrNull(row.optInt("color", -1))
                                 Icon(
                                     if (id in collapsed) Icons.Default.Folder
                                     else Icons.Default.FolderOpen,
-                                    null,
+                                    color?.let { "${it.first} folder" } ?: "Folder",
+                                    tint = color?.second ?: LocalContentColor.current,
                                 )
-                            else WidgetIcon(row.optString("mainWidget"))
+                            } else WidgetIcon(row.optString("mainWidget"))
                         }
                         val modifier =
                             Modifier.padding(start = (row.optInt("depth").coerceAtMost(6) * 12).dp)
@@ -651,7 +851,68 @@ fun DashboardList(s: Session) {
 }
 
 @Composable
-fun EntryBrowser(s: Session, short: Boolean, dismiss: () -> Unit) {
+private fun EntryLabel(label: String, value: String) {
+    val stacked = LocalDensity.current.fontScale > 1.3f
+    @Composable
+    fun valueText(modifier: Modifier) {
+        Text(
+            value,
+            modifier,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = if (stacked) TextAlign.Start else TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    if (stacked) {
+        Column(Modifier.padding(vertical = 4.dp)) {
+            Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            valueText(Modifier)
+        }
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(label, Modifier.weight(0.65f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            valueText(Modifier.weight(0.35f))
+        }
+    }
+}
+
+@Composable
+fun EntryBrowser(
+    s: Session,
+    short: Boolean,
+    dashboard: JSONObject?,
+    pane: JSONObject?,
+    reveal: String?,
+    revealed: () -> Unit,
+    dismiss: () -> Unit,
+) {
+    val locked = dashboard?.optBoolean("locked") == true
+    val checked = pane?.bindingNames().orEmpty().toSet()
+    val panes = dashboard?.rows("panes").orEmpty()
+    var pending by remember { mutableStateOf(false) }
+    fun applyChange(command: () -> Job) {
+        if (pending) return
+        pending = true
+        command().invokeOnCompletion { pending = false }
+    }
+    fun changeEntry(name: String, entry: JSONObject?) = applyChange {
+        s.change(
+            "toggleEntry",
+            dashboard,
+            entry?.getString("widget").orEmpty(),
+            pane?.getString("id").orEmpty(),
+            listOf(name),
+            compatible = entry?.getJSONArray("compatible") ?: JSONArray(),
+            checked = name !in checked,
+        ) { id ->
+            if (id != null) s.selected = id
+        }
+    }
     val list = rememberLazyListState()
     var query by rememberSaveable { mutableStateOf("") }
     var expanded by rememberSaveable { mutableStateOf(setOf<String>()) }
@@ -678,10 +939,17 @@ fun EntryBrowser(s: Session, short: Boolean, dismiss: () -> Unit) {
                 if (key in collapsedResults) collapsedResults - key else collapsedResults + key
         else expanded = if (key in expanded) expanded - key else expanded + key
     }
+    var metadataEntries by remember(s.snapshot) { mutableStateOf(s.snapshot.rows("entries")) }
+    LaunchedEffect(s.snapshot, dashboard?.optJSONArray("computed")?.toString()) {
+        if (dashboard?.rows("computed")?.isNotEmpty() == true)
+            s.attempt { metadataEntries = (s.viewer.call("pickerEntries") as JSONArray).objects() }
+        else metadataEntries = s.snapshot.rows("entries")
+    }
     val entries =
-        remember(s.snapshot) {
-            s.snapshot.rows("entries").associateBy { it.getString("name") }.toSortedMap()
+        remember(metadataEntries) {
+            metadataEntries.associateBy { it.getString("name") }.toSortedMap()
         }
+    val missing = checked.filter { it !in entries && it.contains(query.trim(), true) }
     val tree =
         remember(entries, query, hidden, pins, shown) {
             val matches =
@@ -713,7 +981,37 @@ fun EntryBrowser(s: Session, short: Boolean, dismiss: () -> Unit) {
                 }
     }
     var adding by remember { mutableStateOf<JSONObject?>(null) }
-    var details by remember { mutableStateOf("") }
+    var metadata by remember { mutableStateOf<JSONObject?>(null) }
+    LaunchedEffect(reveal, tree, visible) {
+        val name = reveal ?: return@LaunchedEffect
+        if (query.isNotEmpty()) {
+            query = ""
+            return@LaunchedEffect
+        }
+        val ancestors = tree.ancestorsOf(name)
+        if (!expanded.containsAll(ancestors)) {
+            expanded = expanded + ancestors
+            return@LaunchedEffect
+        }
+        var index = missing.size
+        for (section in EntrySection.entries) {
+            if (tree.roots.getValue(section).isEmpty()) continue
+            if (section != EntrySection.Main) index++
+            val rows = visible[section].orEmpty()
+            val position = rows.indexOfFirst { it.name == name }
+            if (position >= 0) {
+                list.scrollToItem(index + position)
+                revealed()
+                break
+            }
+            index += rows.size
+            if (
+                section == EntrySection.Pinned &&
+                    tree.roots.getValue(EntrySection.Main).isNotEmpty()
+            )
+                index++
+        }
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(top = if (short) 8.dp else 0.dp),
@@ -723,24 +1021,92 @@ fun EntryBrowser(s: Session, short: Boolean, dismiss: () -> Unit) {
                 IconButton(dismiss, IconButtonDefaults.shapes()) {
                     Icon(Icons.Default.KeyboardArrowDown, "Close entries")
                 }
-            if (short && entries.isNotEmpty())
-                ListSearch(query, { query = it }, "Search entries", Modifier.weight(1f))
-            else
+            Column(
+                Modifier.weight(1f).padding(start = 4.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                }
+            ) {
                 Text(
-                    "Entries",
-                    Modifier.weight(1f).padding(start = 4.dp),
-                    style = MaterialTheme.typography.titleLarge,
+                    dashboard?.getString("title") ?: "New dashboard",
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                if (pane != null && dashboard != null) {
+                    if (panes.size == 1)
+                        Text(
+                            "Pane 1 · ${pane.paneName(s)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    else {
+                        var choosing by remember { mutableStateOf(false) }
+                        Box {
+                            FilledTonalButton(
+                                { choosing = true },
+                                ButtonDefaults.shapes(),
+                                enabled = !pending,
+                            ) {
+                                Text(
+                                    "Pane ${panes.indexOf(pane) + 1} · ${pane.paneName(s)}",
+                                    Modifier.weight(1f, fill = false),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Icon(Icons.Default.ArrowDropDown, null)
+                            }
+                            ActionMenu(choosing, { choosing = false }) {
+                                panes.forEachIndexed { index, item ->
+                                    SelectableDropdownMenuItem(
+                                        selected = item == pane,
+                                        shapes = MenuDefaults.itemShape(index, panes.size),
+                                        text = { Text("Pane ${index + 1} · ${item.paneName(s)}") },
+                                        onClick = {
+                                            choosing = false
+                                            applyChange {
+                                                s.change(
+                                                    "focus",
+                                                    dashboard,
+                                                    pane = item.getString("id"),
+                                                )
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (locked)
+                TextButton({ s.change("lock", dashboard, "false") }, ButtonDefaults.shapes()) {
+                    Text("Unlock")
+                }
+            else if (dashboard?.optBoolean("undo") == true)
+                IconButton(
+                    { applyChange { s.change("undo", dashboard) } },
+                    IconButtonDefaults.shapes(),
+                    enabled = !pending,
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Undo, "Undo")
+                }
+            if (short && (entries.isNotEmpty() || checked.isNotEmpty()))
+                ListSearch(query, { query = it }, "Search entries", Modifier.weight(1f))
             if (!short)
                 IconButton(dismiss, IconButtonDefaults.shapes()) {
                     Icon(Icons.Default.Close, "Close entries")
                 }
         }
-        if (entries.isEmpty()) {
+        if (entries.isEmpty() && checked.isEmpty()) {
             val live = s.live
             val sources = listOfNotNull(live) + s.snapshot.rows("sources")
             when {
-                sources.isEmpty() -> OpenButtons(s)
+                sources.isEmpty() ->
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        OpenButtons(s)
+                        RecentLogs(s)
+                    }
                 sources.all { it.optBoolean("hidden") } -> {
                     Section("All sources hidden")
                     LazyColumn { items(sources) { source -> Source(s, source, source === live) } }
@@ -758,7 +1124,18 @@ fun EntryBrowser(s: Session, short: Boolean, dismiss: () -> Unit) {
         if (!short) ListSearch(query, { query = it }, "Search entries")
         LaunchedEffect(query) { if (query.isNotEmpty()) list.scrollToItem(0) }
         LazyColumn(Modifier.fillMaxSize(), state = list) {
-            if (tree.roots.values.all { it.isEmpty() })
+            items(missing) { name ->
+                ListItem(
+                    checked = true,
+                    enabled = !locked && !pending,
+                    onCheckedChange = { changeEntry(name, null) },
+                    leadingContent = { Checkbox(true, null, enabled = !locked && !pending) },
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                ) {
+                    EntryLabel(name, "Missing entry")
+                }
+            }
+            if (missing.isEmpty() && tree.roots.values.all { it.isEmpty() })
                 item { Text("No matching entries", Modifier.padding(12.dp)) }
             for (section in EntrySection.entries) {
                 if (tree.roots.getValue(section).isEmpty()) continue
@@ -794,21 +1171,36 @@ fun EntryBrowser(s: Session, short: Boolean, dismiss: () -> Unit) {
                     val hiddenHere =
                         !pinned && (path in hidden || (path !in shown && hiddenByDefault(path)))
                     val open = searching != (node.key in toggled)
+                    val menu = remember { mutableStateOf(false) }
+                    var details by remember(name, s.snapshot) { mutableStateOf<JSONObject?>(null) }
+                    if (menu.value && entry != null)
+                        LaunchedEffect(name, s.snapshot) {
+                            s.attempt {
+                                details = s.viewer.call("entryDetails", name) as? JSONObject
+                            }
+                        }
                     val actions =
                         buildMap<String, () -> Unit> {
                             if (entry != null) {
-                                put("Details") {
-                                    s.launch {
-                                        val d =
-                                            s.viewer.call("entryDetails", name) as? JSONObject
-                                                ?: return@launch
-                                        details =
-                                            "$name\n${d.getString("type")}\n${d.getInt("samples")} samples\n" +
-                                                d.getJSONObject("metadata").toString(2)
+                                put("Add to new dashboard") {
+                                    s.change(
+                                        "create",
+                                        value = entry.getString("widget"),
+                                        entries = listOf(name),
+                                    ) {
+                                        s.home(it)
                                     }
                                 }
-                                put("Add to dashboard") { adding = entry }
-                                put("Copy path") { s.copy(name) }
+                                if (
+                                    s.dashboards.any {
+                                        !it.optBoolean("folder") && !it.optBoolean("locked")
+                                    }
+                                )
+                                    put("Add to widget…") { adding = entry }
+                                val fields = details?.optJSONObject("metadata")
+                                if (fields != null && fields.length() > 0)
+                                    put("Metadata") { metadata = fields }
+                                put("Copy name") { s.copy(name) }
                                 put("Copy value") {
                                     s.launch {
                                         (s.viewer.call("entryValueForCopy", name) as? String)?.let(
@@ -828,24 +1220,36 @@ fun EntryBrowser(s: Session, short: Boolean, dismiss: () -> Unit) {
                                     )
                                 }
                         }
-                    val menu = remember { mutableStateOf(false) }
                     Box(Modifier.padding(start = (node.depth * 12).coerceAtMost(72).dp)) {
-                        Item(
-                            label,
-                            if (entry == null) "" else values.optString(name, "—"),
-                            leading =
+                        ListItem(
+                            modifier =
+                                if (entry == null) Modifier
+                                else
+                                    Modifier.semantics {
+                                        toggleableState = ToggleableState(name in checked)
+                                    },
+                            contentPadding = PaddingValues(start = 8.dp),
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            onClick = {
+                                when {
+                                    entry == null -> toggle(node.key)
+                                    locked -> menu.value = true
+                                    else -> changeEntry(name, entry)
+                                }
+                            },
+                            onLongClick = if (node.contextOnly) null else ({ menu.value = true }),
+                            leadingContent =
                                 if (entry == null) null
                                 else {
                                     {
-                                        WidgetIcon(
-                                            entry.getString("widget"),
-                                            modifier = Modifier.size(20.dp),
-                                            tint = MaterialTheme.colorScheme.primary,
+                                        Checkbox(
+                                            name in checked,
+                                            null,
+                                            enabled = !locked && !pending,
                                         )
                                     }
                                 },
-                            menu = if (node.contextOnly) null else menu,
-                            end = {
+                            trailingContent = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     if (node.children.isNotEmpty())
                                         IconButton(
@@ -858,11 +1262,25 @@ fun EntryBrowser(s: Session, short: Boolean, dismiss: () -> Unit) {
                                                 if (open) "Collapse $label" else "Expand $label",
                                             )
                                         }
-                                    if (!node.contextOnly) Menu("", actions, menu = menu)
+                                    if (!node.contextOnly)
+                                        Menu(
+                                            "",
+                                            actions,
+                                            menu = menu,
+                                            header =
+                                                details?.let {
+                                                    val count = it.getInt("samples")
+                                                    "${it.getString("type")} · $count ${if (count == 1) "sample" else "samples"}"
+                                                },
+                                        )
                                 }
                             },
                         ) {
-                            if (entry != null) s.inspect(entry) else toggle(node.key)
+                            EntryLabel(
+                                label,
+                                if (entry == null) node.count.toString()
+                                else values.optString(name, "—"),
+                            )
                         }
                     }
                 }
@@ -875,14 +1293,30 @@ fun EntryBrowser(s: Session, short: Boolean, dismiss: () -> Unit) {
         }
     }
     adding?.let { entry -> AddToDashboard(s, entry) { adding = null } }
-    if (details.isNotBlank())
+    metadata?.let { fields ->
         AlertDialog(
-            { details = "" },
+            { metadata = null },
+            title = { Text("Metadata") },
             confirmButton = {
-                TextButton({ details = "" }, ButtonDefaults.shapes()) { Text("Done") }
+                TextButton({ metadata = null }, ButtonDefaults.shapes()) { Text("Done") }
             },
-            text = { Text(details) },
+            text = {
+                SelectionContainer {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        for (key in fields.keys().asSequence().sorted()) {
+                            Text(key, style = MaterialTheme.typography.labelLarge)
+                            Text(fields.getString(key), Modifier.padding(bottom = 12.dp))
+                        }
+                    }
+                }
+            },
         )
+    }
+}
+
+internal fun JSONObject.bindingNames(): List<String> {
+    val names = getJSONArray("entries")
+    return List(names.length()) { names.getString(it) }
 }
 
 private fun JSONObject.acceptsWidget(type: String): Boolean {
@@ -899,15 +1333,9 @@ private fun AddToDashboard(s: Session, entry: JSONObject, dismiss: () -> Unit) {
     val widget = entry.getString("widget")
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Add to dashboard") },
+        title = { Text("Add to widget") },
         text = {
             LazyColumn {
-                item {
-                    Item("New dashboard") {
-                        s.change("create", value = widget, entries = listOf(name)) { s.home(it) }
-                        dismiss()
-                    }
-                }
                 for (row in
                     s.dashboards.filter { !it.optBoolean("folder") && !it.optBoolean("locked") }) {
                     val panes = row.rows("panes")
@@ -1000,112 +1428,91 @@ class NotesDraft {
 @Composable
 fun Viewer(
     s: Session,
-    row: JSONObject?,
+    row: JSONObject,
     tablet: Boolean,
     notesDraft: NotesDraft,
     swipe: PaneSwipe,
     edit: (JSONObject) -> Unit,
 ) {
-    val preview = s.preview
-    val panes = row?.rows("panes").orEmpty()
-    val index =
-        panes.indexOfFirst { it.getString("id") == row?.optString("focus") }.coerceAtLeast(0)
-    val pane = panes.getOrNull(index) ?: panes.firstOrNull()
-    val id = pane?.getString("id") ?: "preview"
-    val widget = preview?.getString("widget") ?: pane?.optString("widget").orEmpty()
-    val locked = row?.optBoolean("locked") == true
-
-    val choices = s.cloud.rows("widgets")
+    val panes = row.rows("panes")
+    val index = panes.indexOfFirst { it.getString("id") == row.optString("focus") }.coerceAtLeast(0)
+    val pane = panes.getOrNull(index) ?: return
+    val id = pane.getString("id")
+    val widget = pane.optString("widget")
+    val locked = row.optBoolean("locked")
     Box(Modifier.fillMaxSize()) {
-        val wide = tablet && row?.has("layout") == true
-        val layout = if (wide) row!!.getString("layout") else ""
-        val notes = pane?.optString("type") == "notepad"
+        val wide = tablet && row.has("layout")
+        val layout = if (wide) row.getString("layout") else ""
+        val notes = pane.optString("type") == "notepad"
         LaunchedEffect(
-            row?.optString("id"),
+            row.optString("id"),
             if (wide) layout else widget,
             if (wide) null else id,
             locked,
-            row?.optJSONArray("computed")?.toString(),
+            row.optJSONArray("computed")?.toString(),
         ) {
-            if ((widget.isNotEmpty() && !notes) || wide)
+            if ((widget.isNotEmpty() && !notes) || wide || row.rows("computed").isNotEmpty())
                 s.attempt {
                     val tree =
                         if (wide) JSONObject(layout)
-                        else json("kind" to "pane", "id" to id, "widget" to JSONObject(widget))
+                        else
+                            json(
+                                "kind" to "pane",
+                                "id" to id,
+                                "widget" to
+                                    widget.takeIf { it.isNotEmpty() }?.let { JSONObject(it) },
+                            )
                     s.viewer.call(
                         "show",
                         tree,
                         locked,
-                        row?.opt("computed") ?: JSONArray(),
+                        row.opt("computed") ?: JSONArray(),
                         s.options,
-                        row?.getString("id") ?: "preview",
+                        row.getString("id"),
                     )
                 }
         }
-        Column(Modifier.fillMaxSize()) {
-            if (preview != null)
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Menu(
-                        "Widget",
-                        choices
-                            .filter { choice -> preview.acceptsWidget(choice.getString("id")) }
-                            .associate {
-                                it.getString("name") to { s.inspect(preview, it.getString("id")) }
-                            },
-                    )
-                    Button(
-                        { s.change("savePreview", value = widget) { s.home(it) } },
-                        ButtonDefaults.shapes(),
-                    ) {
-                        Text("Save dashboard")
+        Box(Modifier.fillMaxSize().clipToBounds()) {
+            val slide = !tablet && panes.size > 1 && !s.options.optBoolean("reduceMotion")
+            Box(
+                if (slide)
+                    Modifier.fillMaxSize().graphicsLayer {
+                        translationX = -swipe.travel * size.width
                     }
-                }
-            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-                val slide = !tablet && panes.size > 1 && !s.options.optBoolean("reduceMotion")
-                Box(
-                    if (slide)
-                        Modifier.fillMaxSize().graphicsLayer {
-                            translationX = -swipe.travel * size.width
-                        }
-                    else Modifier.fillMaxSize()
-                ) {
-                    when {
-                        wide ->
-                            BoxWithConstraints(Modifier.fillMaxSize()) {
-                                Page(s.viewer)
-                                val rects = row.rows("rects")
-                                panes.forEachIndexed { i, panel ->
-                                    if (panel.needsOverlay())
-                                        key(panel.getString("id")) {
-                                            val rect = rects[i]
-                                            Surface(
-                                                Modifier.absoluteOffset(
-                                                        maxWidth * rect.fraction("x"),
-                                                        maxHeight * rect.fraction("y"),
-                                                    )
-                                                    .size(
-                                                        maxWidth * rect.fraction("width"),
-                                                        maxHeight * rect.fraction("height"),
-                                                    )
-                                                    .padding(3.dp),
-                                                shape = MaterialTheme.shapes.medium,
-                                            ) {
-                                                PaneContent(s, row, panel, notesDraft, edit)
-                                            }
+                else Modifier.fillMaxSize()
+            ) {
+                when {
+                    wide ->
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            Page(s.viewer)
+                            val rects = row.rows("rects")
+                            panes.forEachIndexed { i, panel ->
+                                if (panel.needsOverlay())
+                                    key(panel.getString("id")) {
+                                        val rect = rects[i]
+                                        Surface(
+                                            Modifier.absoluteOffset(
+                                                    maxWidth * rect.fraction("x"),
+                                                    maxHeight * rect.fraction("y"),
+                                                )
+                                                .size(
+                                                    maxWidth * rect.fraction("width"),
+                                                    maxHeight * rect.fraction("height"),
+                                                )
+                                                .padding(3.dp),
+                                            shape = MaterialTheme.shapes.medium,
+                                        ) {
+                                            PaneContent(s, row, panel, notesDraft, edit)
                                         }
-                                }
+                                    }
                             }
-                        pane != null && row != null && pane.needsOverlay() ->
-                            PaneContent(s, row, pane, notesDraft, edit)
-                        else -> Page(s.viewer)
-                    }
+                        }
+                    pane.needsOverlay() -> PaneContent(s, row, pane, notesDraft, edit)
+                    else -> Page(s.viewer)
                 }
-                if (slide && swipe.travel != 0f) PanePreview(s, panes, index, swipe)
-                if (!wide && row != null && panes.size > 1) PaneMap(s, row, index, swipe)
             }
+            if (slide && swipe.travel != 0f) PanePreview(s, panes, index, swipe)
+            if (!wide && panes.size > 1) PaneMap(s, row, index, swipe)
         }
     }
 }
@@ -1216,193 +1623,50 @@ private fun PaneContent(
 }
 
 @Composable
-fun WidgetPicker(
-    s: Session,
-    row: JSONObject,
-    pane: JSONObject,
-    reveal: String?,
-    dismiss: () -> Unit,
-) {
-    var type by remember { mutableStateOf(pane.optString("type")) }
-    val initial = pane.getJSONArray("entries")
-    var names by remember { mutableStateOf(List(initial.length()) { initial.getString(it) }) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var entries by remember { mutableStateOf(s.snapshot.rows("entries")) }
-    LaunchedEffect(Unit) {
-        s.attempt { entries = (s.viewer.call("pickerEntries") as JSONArray).objects() }
-    }
-    val choices = s.cloud.rows("widgets")
-    val choice = choices.find { it.getString("id") == type }
-    val known = remember(entries) { entries.associateBy { it.getString("name") } }
-    EntrySheet(dismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(dismiss, IconButtonDefaults.shapes()) {
-                    Icon(Icons.Default.Close, "Cancel")
-                }
-                var expanded by remember { mutableStateOf(false) }
-                Box(Modifier.weight(1f)) {
-                    TextButton({ expanded = true }, ButtonDefaults.shapes()) {
-                        if (choice != null) {
-                            WidgetIcon(type, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Text(
-                            choice?.getString("name") ?: "Choose widget",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Icon(Icons.Default.ArrowDropDown, null)
-                    }
-                    ActionMenu(expanded, { expanded = false }) {
-                        choices.forEachIndexed { index, item ->
-                            val id = item.getString("id")
-                            SelectableDropdownMenuItem(
-                                selected = type == id,
-                                shapes = MenuDefaults.itemShape(index, choices.size),
-                                text = { Text(item.getString("name")) },
-                                leadingIcon = { WidgetIcon(id) },
-                                onClick = {
-                                    expanded = false
-                                    if (type != id) {
-                                        type = id
-                                        if (!item.getBoolean("entries")) names = emptyList()
-                                        else {
-                                            names =
-                                                names
-                                                    .filter {
-                                                        known[it]?.acceptsWidget(id) != false
-                                                    }
-                                                    .take(s.entryLimit(id))
-                                        }
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-                if (choice?.optBoolean("entries") == true) {
-                    val limit = choice.optInt("limit", Int.MAX_VALUE)
-                    Text(
-                        if (limit == Int.MAX_VALUE) names.size.toString()
-                        else "${names.size}/$limit",
-                        modifier = Modifier.padding(end = 12.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-                Button(
-                    {
-                        val action =
-                            when {
-                                pane.optString("type") == type -> "entries"
-                                else -> "widget"
-                            }
-                        s.change(
-                            action,
-                            row,
-                            type,
-                            pane.getString("id"),
-                            names,
-                            pane.optString("widget"),
-                        ) {
+private fun ChangeWidget(s: Session, row: JSONObject, pane: JSONObject, dismiss: () -> Unit) {
+    val names = pane.bindingNames()
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(if (pane.has("widget")) "Change widget" else "Add widget") },
+        text = {
+            LazyColumn {
+                items(s.cloud.rows("widgets")) { choice ->
+                    val type = choice.getString("id")
+                    ListItem(
+                        selected = pane.optString("type") == type,
+                        leadingContent = { WidgetIcon(type) },
+                        onClick = {
                             dismiss()
-                        }
-                    },
-                    ButtonDefaults.shapes(),
-                    enabled = choice != null,
-                ) {
-                    Text("Save")
-                }
-            }
-            if (choice?.optBoolean("entries") == true) {
-                ListSearch(query, { query = it }, "Search entries")
-                val compatible =
-                    remember(entries, type) {
-                        entries
-                            .filter { it.acceptsWidget(type) }
-                            .mapTo(linkedSetOf()) { it.getString("name") }
-                    }
-                val list = rememberLazyListState()
-                var target by remember(type) { mutableStateOf(reveal) }
-                val matches =
-                    remember(compatible, query) {
-                        matchingEntries(compatible, query) {
-                                known[it]?.optString("searchType", "")
-                            }
-                            .sorted()
-                    }
-                val selectedCount = if (query.isBlank()) names.size else 0
-                val index = target?.let(matches::indexOf) ?: -1
-                LaunchedEffect(target, index, selectedCount) {
-                    if (index >= 0) {
-                        list.scrollToItem(selectedCount + index)
-                        delay(1500)
-                        target = null
-                    }
-                }
-                val limit = choice.optInt("limit", Int.MAX_VALUE)
-                LazyColumn(Modifier.fillMaxSize(), state = list) {
-                    if (matches.isEmpty() && query.isNotBlank())
-                        item { Text("No matching entries", Modifier.padding(16.dp)) }
-                    items(selectedCount + matches.size) { i ->
-                        if (selectedCount > 0 && i == selectedCount) HorizontalDivider()
-                        val active = i < selectedCount
-                        val name = if (active) names[i] else matches[i - selectedCount]
-                        val color =
-                            if (!active && name == target)
-                                MaterialTheme.colorScheme.secondaryContainer
-                            else Color.Transparent
-                        val menu =
-                            if (active && name in compatible)
-                                remember(name) { mutableStateOf(false) }
-                            else null
-                        val checked = name in names
-                        val enabled = checked || names.size < limit
-                        ListItem(
-                            checked = checked,
-                            enabled = enabled,
-                            onCheckedChange = { names = if (it) names + name else names - name },
-                            onLongClick = if (menu == null) null else ({ menu.value = true }),
-                            colors =
-                                ListItemDefaults.colors(
-                                    containerColor = color,
-                                    selectedContainerColor = color,
-                                ),
-                            supportingContent =
-                                if (name in compatible) null
-                                else {
-                                    { Text("Missing entry") }
-                                },
-                            trailingContent = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (menu != null) {
-                                        val label = "Show in entry browser"
-                                        val revealEntry = {
-                                            query = ""
-                                            target = name
-                                        }
-                                        Box {
-                                            IconButton(revealEntry) {
-                                                Icon(Icons.Default.Search, label)
-                                            }
-                                            MenuActions(menu, mapOf(label to revealEntry))
-                                        }
-                                    }
-                                    Checkbox(checked, null, enabled = enabled)
+                            if (type != pane.optString("type"))
+                                s.launch {
+                                    val retained =
+                                        if (choice.getBoolean("entries") && names.isNotEmpty()) {
+                                            val known =
+                                                (s.viewer.call("pickerEntries") as JSONArray)
+                                                    .objects()
+                                                    .associateBy { it.getString("name") }
+                                            names
+                                                .filter { known[it]?.acceptsWidget(type) != false }
+                                                .take(s.entryLimit(type))
+                                        } else emptyList()
+                                    s.change(
+                                        "widget",
+                                        row,
+                                        type,
+                                        pane.getString("id"),
+                                        retained,
+                                        pane.optString("widget"),
+                                    )
                                 }
-                            },
-                        ) {
-                            Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
+                        },
+                    ) {
+                        Text(choice.getString("name"))
                     }
                 }
             }
-        }
-    }
+        },
+        confirmButton = { TextButton(dismiss, ButtonDefaults.shapes()) { Text("Cancel") } },
+    )
 }
 
 @Composable

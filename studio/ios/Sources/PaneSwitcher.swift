@@ -71,7 +71,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
     .safeAreaInset(edge: .bottom, spacing: 0) {
       VStack(spacing: 0) {
         playback()
-        if !keyboard && (panels.count > 1 || add != nil) { bar }
+        if !keyboard { bar }
       }
     }
     .onChange(of: active) {
@@ -149,7 +149,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
       let origin = -CGFloat(first) * step
       let next = nextScrollStart(first: first, end: end)
       HStack(spacing: spacing) {
-        if panels.count > 1 {
+        if !panels.isEmpty {
           Picker(
             "Panes",
             selection: Binding(
@@ -202,7 +202,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
           if #available(iOS 26, *) {
             Button("Add pane", systemImage: "plus", action: add)
               .labelStyle(.iconOnly)
-              .buttonStyle(.glass(.regular.tint(panels.count > 1 ? .primary.opacity(0.08) : nil)))
+              .buttonStyle(.glass(.regular.tint(.primary.opacity(0.08))))
               .buttonBorderShape(.circle)
               .controlSize(.large)
           } else {

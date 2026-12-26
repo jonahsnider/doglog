@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 enum StudioLink: Equatable {
   case dashboard(String)
@@ -49,6 +50,16 @@ enum StudioLink: Equatable {
 }
 
 extension LogFile {
+  private static let remoteRoot = URL.temporaryDirectory.appending(component: "RemoteLogs", directoryHint: .isDirectory)
+
+  static func temporaryFolder() -> URL {
+    remoteRoot.appending(component: UUID().uuidString, directoryHint: .isDirectory)
+  }
+
+  static func isTemporary(_ file: URL) -> Bool {
+    file.deletingLastPathComponent().deletingLastPathComponent().path == remoteRoot.path
+  }
+
   static func download(_ url: URL) async throws -> URL {
     let session = URLSession(configuration: .ephemeral)
     defer { session.invalidateAndCancel() }
@@ -74,12 +85,11 @@ extension LogFile {
     }
     let name = ((http.suggestedFilename ?? "log") as NSString).lastPathComponent as NSString
     let stem = name.deletingPathExtension
-    let folder = URL.temporaryDirectory.appending(component: UUID().uuidString)
+    let folder = temporaryFolder()
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: folder) }
     let file = folder.appending(component: (stem.hasPrefix(".") || stem.isEmpty ? "log" : stem) + "." + ext)
     try FileManager.default.moveItem(at: temporary, to: file)
-    return try importCopy(of: file)
+    return file
   }
 }
 
@@ -95,5 +105,76 @@ private func isRevlog(_ bytes: Data) -> Bool {
   case 2: return length % 16 == 0 && bytes.count >= payload + min(length, 10)
   case 3: return length >= 8 && bytes[payload...].starts(with: "REVLOG".utf8)
   default: return false
+  }
+}
+
+struct RecentLog: Codable, Identifiable {
+  let id: String
+  let name: String
+  let bookmark: Data
+
+  init(_ file: URL) throws {
+    id = file.standardizedFileURL.path
+    name = file.lastPathComponent
+    bookmark = try file.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
+  }
+
+  func resolve() throws -> URL {
+    var stale = false
+    return try URL(resolvingBookmarkData: bookmark, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &stale)
+  }
+}
+
+@MainActor @Observable
+final class RecentLogs {
+  private let defaults: UserDefaults
+  private(set) var items: [RecentLog]
+
+  init(defaults: UserDefaults = .standard) {
+    self.defaults = defaults
+    items = defaults.data(forKey: "recentLogs").flatMap { try? JSONDecoder().decode([RecentLog].self, from: $0) } ?? []
+  }
+
+  func remember(_ file: URL, replacing previous: String? = nil) {
+    guard let item = try? RecentLog(file) else { return }
+    items.removeAll { $0.id == item.id || $0.id == previous }
+    items.insert(item, at: 0)
+    items = Array(items.prefix(10))
+    defaults.set(try? JSONEncoder().encode(items), forKey: "recentLogs")
+  }
+}
+
+/// Keep Files access for the lifetime of the source, including sharing and manual uploads.
+final class LocalLog: Sendable {
+  let url: URL
+  let size: Int
+  private let scoped: Bool
+
+  init(_ url: URL) throws {
+    guard LogFile.supports(url) else { throw URLError(.badURL) }
+    let access = url.startAccessingSecurityScopedResource()
+    do {
+      var result: Result<Int, Error>?
+      var error: NSError?
+      NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &error) { file in
+        result = Result {
+          let info = try file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+          guard info.isRegularFile == true, let size = info.fileSize else { throw URLError(.badURL) }
+          try FileHandle(forReadingFrom: file).close()
+          return size
+        }
+      }
+      guard let result else { throw error ?? CocoaError(.fileReadUnknown) }
+      size = try result.get()
+      scoped = access
+      self.url = url
+    } catch {
+      if access { url.stopAccessingSecurityScopedResource() }
+      throw error
+    }
+  }
+
+  deinit {
+    if scoped { url.stopAccessingSecurityScopedResource() }
   }
 }

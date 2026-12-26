@@ -45,6 +45,70 @@ struct TransferTests {
     #expect(result as? Bool == true)
   }
 
+  @Test(.timeLimit(.minutes(1))) func teamLogsOnlyPersistOnExplicitDownload() async throws {
+    let view = WKWebView()
+    let name = UUID().uuidString + ".wpilog"
+    let destination = URL.documentsDirectory.appending(component: name)
+    defer { try? FileManager.default.removeItem(at: destination) }
+    let command = "return 'AQID'"
+    let preview = try await LogFile.receive(name: name, size: 3, view: view, command: command)
+    try #require(LogFile.isTemporary(preview))
+    defer { try? FileManager.default.removeItem(at: preview.deletingLastPathComponent()) }
+    #expect(try Data(contentsOf: preview) == Data([1, 2, 3]))
+    #expect(!FileManager.default.fileExists(atPath: destination.path))
+    let saved = try await LogFile.receive(name: name, size: 3, view: view, command: command, save: true)
+    #expect(saved == destination)
+    #expect(try Data(contentsOf: saved) == Data([1, 2, 3]))
+  }
+
+  @Test(.timeLimit(.minutes(1))) func uploadOnlyReadsChosenFilesDuringTheBatch() async throws {
+    let folder = URL.temporaryDirectory.appending(component: UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let file = folder.appending(component: "match.wpilog")
+    var bytes = Data([1, 2, 3]) + Data(repeating: 0, count: 1024 * 1024)
+    try bytes.write(to: file)
+    let cloud = Cloud()
+    cloud.start()
+    while cloud.state == nil && !cloud.failed { try await Task.sleep(for: .milliseconds(50)) }
+    try #require(!cloud.failed)
+    _ = try await cloud.view.callAsyncJavaScript(
+      """
+      window.readLog = localPath => webkit.messageHandlers.storage.postMessage({
+        action: 'range', id: crypto.randomUUID(), localPath, offset: 1, length: 2
+      });
+      window.attempts = [];
+      window.studioCloud.uploadLogs = async ([log]) => {
+        attempts.push(log);
+        if (log.name !== 'match.wpilog' || log.size !== 1048579 || await readLog(log.localPath) !== 'AgM=') {
+          throw new Error('Wrong file');
+        }
+        window.chosenPath = log.localPath;
+        try { await readLog(log.localPath + '/other.wpilog'); } catch { return "Complete"; }
+        throw new Error('Read a file outside the selection');
+      };
+      """, arguments: [:], in: nil, contentWorld: .page)
+    #expect(try await cloud.storage.upload([file], view: cloud.view) == "Complete")
+    let revoked = try await cloud.view.callAsyncJavaScript(
+      "try { await readLog(chosenPath); return false; } catch { return true; }",
+      arguments: [:], in: nil, contentWorld: .page)
+    #expect(revoked as? Bool == true)
+
+    #expect(try await cloud.storage.upload([file], view: cloud.view) == "Complete")
+    bytes[bytes.count - 1] = 1
+    try bytes.write(to: file)
+    #expect(try await cloud.storage.upload([file], view: cloud.view) == "Complete")
+    let result = try await cloud.view.callAsyncJavaScript(
+      "return attempts.map(({localPath, fingerprint}) => ({localPath, fingerprint}))",
+      arguments: [:], in: nil, contentWorld: .page)
+    let attempts = try #require(result as? [[String: String]])
+    try #require(attempts.count == 3)
+    #expect(attempts[0]["fingerprint"] == "1f07ce47ec6f8776b9998abaa6edb28e8870ae6ec74789d13a7862993389399e")
+    #expect(attempts[0]["localPath"] != attempts[1]["localPath"])
+    #expect(attempts[0]["fingerprint"] == attempts[1]["fingerprint"])
+    #expect(attempts[1]["fingerprint"] != attempts[2]["fingerprint"])
+  }
+
   @Test func onlyReadsLogsInsideTheSyncFolder() throws {
     let folder = URL.temporaryDirectory.appending(component: UUID().uuidString)
     let sync = folder.appending(component: "sync")

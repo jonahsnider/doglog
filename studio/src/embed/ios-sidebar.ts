@@ -23,6 +23,9 @@ export const widgetChoices = allWidgetTypes.map((type) => {
 export function dashboardRows(team?: string) {
 	const { local, shared } = getSidebarRows();
 	const rows = [...shared.filter((row) => canAccessScope(row.scope, team)), ...local];
+	// The sidebar is in tree order. Flat move menus need the path to distinguish folders with the same name.
+	const paths = new Map<string, string>();
+	const used = new Set<string>();
 	return rows.map((row) => {
 		const common = {
 			id: row.id,
@@ -31,11 +34,20 @@ export function dashboardRows(team?: string) {
 			scope: row.scope,
 		};
 		if (row.kind === 'folder') {
+			const parent = row.parentId === undefined ? undefined : paths.get(row.parentId);
+			const path = parent === undefined ? row.folder.name : `${parent} / ${row.folder.name}`;
+			let destination = path;
+			for (let i = 2; used.has(destination); i++) {
+				destination = `${path} (${i})`;
+			}
+			paths.set(row.id, destination);
+			used.add(destination);
 			const ids = folderContents(row.scope, row.id).dashboards.filter((id) => getDashboard(id));
 			return Object.assign(common, {
 				hasDashboards: ids.length > 0,
 				locked: ids.some((id) => getDashboard(id)?.locked === true),
 				title: row.folder.name,
+				destination,
 				color: row.folder.color,
 				folder: true,
 			});

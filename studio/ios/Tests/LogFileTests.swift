@@ -16,6 +16,42 @@ final class LogFileTests {
     try? FileManager.default.removeItem(at: folder)
   }
 
+  @Test @MainActor func recentFilesReopenInPlaceInMostRecentOrder() throws {
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let history = RecentLogs(defaults: defaults)
+    for number in 0...10 {
+      let file = folder.appending(component: "\(number).wpilog")
+      try Data([UInt8(number)]).write(to: file)
+      let log = try LocalLog(file)
+      #expect(log.url == file)
+      history.remember(log.url)
+    }
+    let first = folder.appending(component: "1.wpilog")
+    history.remember(first)
+    let restored = RecentLogs(defaults: defaults)
+    #expect(restored.items.map(\.name) == [1, 10, 9, 8, 7, 6, 5, 4, 3, 2].map { "\($0).wpilog" })
+    let saved = try #require(restored.items.first)
+    try Data([42]).write(to: first)
+    #expect(try Data(contentsOf: saved.resolve()) == Data([42]))
+    try FileManager.default.removeItem(at: first)
+    #expect(throws: Error.self) { try LocalLog(saved.resolve()) }
+    #expect(restored.items.first?.name == "1.wpilog")
+  }
+
+  @Test func onlyRemoteLogsUseTemporaryStorage() throws {
+    let remote = LogFile.temporaryFolder()
+    try FileManager.default.createDirectory(at: remote, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: remote) }
+    let file = remote.appending(component: "match.wpilog")
+    try Data([12]).write(to: file)
+    #expect(LogFile.isTemporary(file))
+    let downloaded = try LogFile.importCopy(of: file, into: library)
+    #expect(!LogFile.isTemporary(downloaded))
+    #expect(try Data(contentsOf: downloaded) == Data([12]))
+  }
+
   @Test func sameFilenameKeepsEachCopyAndTheOriginal() throws {
     let source = folder.appending(component: "Match 14.WPILOG")
     for number in 1...3 {

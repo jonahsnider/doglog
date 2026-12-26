@@ -30,3 +30,47 @@ import Testing
   #expect(!DashboardRow.canOpen(id, in: [row], scope: "cloud:other"))
   #expect(DashboardRow.canOpen(id, in: [row], scope: "cloud:team"))
 }
+
+@Test func foldersCannotMoveIntoThemselvesOrTheirContents() {
+  func folder(_ id: String, parent: String? = nil, scope: String? = nil) -> DashboardRow {
+    DashboardRow(id: id, scope: scope, title: id, folder: true, parent: parent, depth: 0)
+  }
+  let outer = folder("outer")
+  let dashboard = DashboardRow(id: "drive", scope: nil, title: "Drive", folder: false, parent: "inner", depth: 2)
+  let rows = [
+    outer, folder("inner", parent: "outer"), folder("deepest", parent: "inner"), dashboard, folder("other"),
+    folder("shared", scope: "cloud:team"),
+  ]
+  #expect(outer.destinations(in: rows).map(\.id) == ["other"])
+  #expect(rows[1].destinations(in: rows).map(\.id) == ["outer", "other"])
+  #expect(dashboard.destinations(in: rows).map(\.id) == ["outer", "inner", "deepest", "other"])
+}
+
+@Test func checklistFollowsFocusAndRecoversWhenThePaneCloses() {
+  let first = DashboardPane(id: "first", type: "graph", entries: ["/A"], right: true, down: true)
+  let second = DashboardPane(id: "second", type: "graph", entries: ["/B"], right: true, down: true)
+  var row = DashboardRow(
+    id: "drive", scope: nil, title: "Drive", folder: false, depth: 0,
+    focus: second.id, panes: [first, second])
+  #expect(row.activePane?.entries == ["/B"])
+  row.panes = [first]
+  #expect(row.activePane?.entries == ["/A"])
+  row.panes = []
+  #expect(row.activePane == nil)
+}
+
+@Test func entryChangeWaitsForTheResultingDashboardAndPane() {
+  let first = DashboardPane(id: "first", type: "value", entries: ["/A"], right: true, down: true)
+  let second = DashboardPane(id: "second", type: "graph", entries: ["/B"], right: true, down: true)
+  var row = DashboardRow(
+    id: "drive", scope: nil, title: "Drive", folder: false, depth: 0,
+    focus: first.id, panes: [first, second])
+  var change = EntryChange(name: "/B", checked: true)
+  #expect(!change.applied(to: row))
+  change.dashboardID = row.id
+  #expect(!change.applied(to: row))
+  row.focus = second.id
+  #expect(change.applied(to: row))
+  #expect(!EntryChange(name: "/B", checked: false, dashboardID: row.id).applied(to: row))
+  #expect(!EntryChange(name: "/B", checked: true, dashboardID: "other").applied(to: row))
+}

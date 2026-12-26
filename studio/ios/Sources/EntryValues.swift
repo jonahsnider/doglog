@@ -45,6 +45,7 @@ final class EntryValues {
 }
 
 struct EntryValue: View {
+  @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(EntryValues.self) private var values
   let name: String
 
@@ -65,9 +66,9 @@ struct EntryValue: View {
     .font(.footnote.monospaced())
     .foregroundStyle(.secondary)
     .lineLimit(2)
-    .multilineTextAlignment(.trailing)
-    .frame(maxWidth: 116, alignment: .trailing)
-    .fixedSize(horizontal: true, vertical: true)
+    .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+    .frame(maxWidth: typeSize.isAccessibilitySize ? nil : 116, alignment: .trailing)
+    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
     .onAppear { values.show(name) }
     .onDisappear { values.hide(name) }
   }

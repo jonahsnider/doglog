@@ -38,6 +38,7 @@ struct DashboardRow: Decodable, Identifiable {
   let scope: String?
   let title: String
   var name: String? = nil
+  var destination: String? = nil
   let folder: Bool
   var parent: String? = nil
   let depth: Int
@@ -53,6 +54,10 @@ struct DashboardRow: Decodable, Identifiable {
   var computed: [Formula]? = nil
   var focus: String? = nil
   var panes: [DashboardPane]? = nil
+  func paneTitle(_ panel: DashboardPane) -> String {
+    "Pane \((panes?.firstIndex { $0.id == panel.id } ?? 0) + 1) · \(panel.label)"
+  }
+  var activePane: DashboardPane? { panes?.first { $0.id == focus } ?? panes?.first }
   var shared: Bool { scope != nil }
   var folderKey: [String?] { [scope, parent] }
   static func linkID(_ url: URL) -> String? {
@@ -60,6 +65,18 @@ struct DashboardRow: Decodable, Identifiable {
       let match = url.path(percentEncoded: true).wholeMatch(of: /\/shared\/([a-zA-Z0-9]{16})/)
     else { return nil }
     return String(match.1)
+  }
+  func canMove(to target: Self, in rows: [Self]) -> Bool {
+    guard scope == target.scope else { return false }
+    var ancestor: Self? = target
+    while let item = ancestor {
+      if item.id == id { return false }
+      ancestor = item.parent.flatMap { parent in rows.first { $0.id == parent && $0.scope == scope } }
+    }
+    return true
+  }
+  func destinations(in rows: [Self]) -> [Self] {
+    rows.filter { $0.folder && canMove(to: $0, in: rows) }
   }
   static func canOpen(_ id: String, in rows: [Self], scope: String?) -> Bool {
     guard let scope, scope.hasPrefix("cloud:") else { return false }
@@ -74,12 +91,12 @@ struct Dashboards<Actions: View>: View {
   @Binding var selection: String?
   @Binding var compactColumn: NavigationSplitViewColumn
   @Binding var showingCommands: Bool
+  let wide: Bool
   @State private var browsingEntries = false
   @ViewBuilder let sourceActions: () -> Actions
-  @State private var search = ""
-  @State private var searching = false
+  @State private var reveal: String?
+  @ScaledMetric private var sidebarWidth: CGFloat = 340
   @State private var collapsed = Set<String>()
-  @State private var preview: DashboardRow?
   @State private var folderName = ""
   @State private var newFolder = false
   @State private var folderScope: String?
@@ -88,8 +105,10 @@ struct Dashboards<Actions: View>: View {
   private var rows: [DashboardRow] { cloud.state?.dashboards ?? [] }
   private func open(_ id: String) {
     browsingEntries = false
-    searching = false
-    search = ""
+    select(id)
+  }
+
+  private func select(_ id: String) {
     selection = id
     compactColumn = .detail
   }
@@ -101,7 +120,6 @@ struct Dashboards<Actions: View>: View {
     selection = showingList ? nil : rows.first { !$0.folder }?.id
   }
 
-  @State private var wide = false
   @Environment(\.studioPage) private var page
 
   @FocusedValue(\.noteFocus) private var noteFocus
@@ -139,60 +157,38 @@ struct Dashboards<Actions: View>: View {
 
   var body: some View {
     NavigationSplitView(preferredCompactColumn: $compactColumn) {
-      sidebar
+      sidebar.navigationSplitViewColumnWidth(min: 240, ideal: min(400, sidebarWidth), max: 440)
     } detail: {
       NavigationStack { detail }
     }
     .navigationSplitViewStyle(.balanced)
     .toolbar(sizeClass == .compact && compactColumn == .detail ? .hidden : .automatic, for: .tabBar)
     .onChange(of: page.wrappedValue) { _, _ in browsingEntries = false }
-    .sheet(isPresented: $browsingEntries) {
+    .sheet(isPresented: $browsingEntries, onDismiss: { reveal = nil }) {
       NavigationStack {
-        EntryBrowser(renderer: renderer, open: open) { entry in
-          cloud.change("preview", value: entry.widget, entries: [entry.name]) { widget in
-            let pane = DashboardPane(
-              id: "preview", type: entry.widget, widget: widget, entries: [entry.name], right: false, down: false)
-            preview = DashboardRow(
-              id: "preview", scope: nil, title: entry.title, folder: false, depth: 0, panes: [pane])
-            open("preview")
+        EntryBrowser(renderer: renderer, dashboard: rows.first { $0.id == selection }, open: select, reveal: reveal)
+          .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+              Button("Done") { browsingEntries = false }
+            }
           }
-        }
-        .toolbar {
-          ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { browsingEntries = false }
-          }
-        }
       }
     }
-    .onChange(of: renderer.sources.isEmpty) { _, empty in
-      if empty {
-        browsingEntries = false
-        if selection == "preview" { selectAvailable() }
-      }
-    }
+    .onChange(of: renderer.sources.isEmpty) { if renderer.sources.isEmpty { browsingEntries = false } }
     .onChange(of: rows.filter { !$0.folder }.map(\.id), initial: true) { _, ids in
-      if selection != "preview", !ids.contains(selection ?? "") { selectAvailable() }
+      if !ids.contains(selection ?? "") { selectAvailable() }
     }
     .onChange(of: showingList) { _, showing in
       if !showing && selection == nil { selectAvailable() }
     }
-    .onChange(of: selection) { _, next in
-      browsingEntries = false
-      if next != "preview" { preview = nil }
-    }
-    // Match mobileLayoutQuery in the renderer, using the whole window before allocating sidebar space.
-    .onGeometryChange(for: Bool.self) { geometry in
-      geometry.size.width >= 800 && geometry.size.height >= 480
-    } action: {
-      wide = $0
-
-    }
   }
 
   @ViewBuilder private func viewer(_ id: String) -> some View {
-    if let dashboard = rows.first(where: { $0.id == id }) ?? (preview?.id == id ? preview : nil) {
-      DashboardViewer(dashboard: dashboard, open: open, wide: wide)
-        .id(id == "preview" ? dashboard.panes?.first?.widget ?? id : id)
+    if let dashboard = rows.first(where: { $0.id == id }) {
+      DashboardViewer(dashboard: dashboard, open: open, wide: wide) { path in
+        reveal = path
+        browsingEntries = true
+      }.id(id)
     } else {
       ContentUnavailableView("Dashboard unavailable", systemImage: "rectangle.grid.2x2")
     }
@@ -237,17 +233,10 @@ struct Dashboards<Actions: View>: View {
         Button("Cancel", role: .cancel) {}
       }
       .onAppear { renderer.updateOptions(preferences.options(cloud)) }
-      .onChange(of: renderer.sources.count) { before, after in
-        if after > before {
-          searching = false
-          search = ""
-        }
-      }
       .safeAreaInset(edge: .bottom) { if cloud.failed { Button("Reload dashboards") { cloud.start() } } }
   }
 
   private func shown(_ rows: [DashboardRow]) -> [DashboardRow] {
-    if !search.isEmpty { return rows.filter { $0.title.localizedCaseInsensitiveContains(search) } }
     var hidden = Set<String>()
     return rows.filter { row in
       let skip = row.parent.map { hidden.contains($0) } ?? false
@@ -260,29 +249,16 @@ struct Dashboards<Actions: View>: View {
     let visible = shown(rows)
     let selected = Binding(get: { selection }, set: { if let id = $0 { open(id) } })
     return List(selection: selected) {
-      if search.isEmpty {
-        SourceList(renderer: renderer, sourceActions: sourceActions)
-        if !renderer.sources.isEmpty {
-          Section {
-            Button("Browse entries", systemImage: "magnifyingglass") { browsingEntries = true }
-            if let preview {
-              Button {
-                open(preview.id)
-              } label: {
-                Label("Preview \(preview.title)", systemImage: "eye")
-              }.tag(preview.id)
-            }
-          }
+      SourceList(renderer: renderer, sourceActions: sourceActions)
+      if !renderer.sources.isEmpty {
+        Section {
+          Button("Browse entries", systemImage: "magnifyingglass") { browsingEntries = true }
         }
       }
       section(visible.filter(\.shared), title: "Shared")
       section(visible.filter { !$0.shared }, title: "Dashboards")
     }
     .listStyle(.sidebar)
-    .searchable(text: $search, isPresented: $searching, prompt: "Search dashboards")
-    .overlay {
-      if !search.isEmpty && visible.isEmpty { ContentUnavailableView.search(text: search) }
-    }
     .navigationTitle("Dashboards")
     .allowsHitTesting(!renderer.busy)
   }
@@ -299,16 +275,16 @@ struct Dashboards<Actions: View>: View {
             activate: { activate(row) }
           )
           .overlay {
-            if search.isEmpty && items.count > 1 {
+            if items.count > 1 {
               target(row, shared: row.shared).padding(.trailing, 44)
             }
           }
-          .padding(.leading, search.isEmpty ? CGFloat(min(7, row.depth) * 16) : 0)
+          .padding(.leading, CGFloat(min(7, row.depth) * 16))
           .listRowInsets(.compactRow)
           .tag(row.id)
           .selectionDisabled(row.folder)
           .accessibilityActions {
-            if search.isEmpty, let siblings = groups[row.folderKey],
+            if let siblings = groups[row.folderKey],
               let index = siblings.firstIndex(where: { $0.id == row.id })
             {
               if index > 0 {
@@ -424,13 +400,7 @@ private struct DashboardTarget: UIViewRepresentable {
         target.rows.contains(where: { $0.id == row.id && $0.scope == row.scope })
       else { return nil }
       guard let destination = target.row else { return row.parent == nil ? nil : row }
-      guard destination.scope == row.scope else { return nil }
-      var ancestor: DashboardRow? = destination
-      while let item = ancestor {
-        if item.id == row.id { return nil }
-        ancestor = item.parent.flatMap { id in target.rows.first { $0.id == id } }
-      }
-      return row
+      return row.canMove(to: destination, in: target.rows) ? row : nil
     }
 
     func dropInteraction(_ interaction: UIDropInteraction, canHandle session: UIDropSession) -> Bool {
@@ -490,47 +460,103 @@ private struct DashboardTarget: UIViewRepresentable {
   }
 }
 
+struct EntryChange: Equatable {
+  let name: String
+  let checked: Bool
+  var dashboardID: String?
+
+  func applied(to dashboard: DashboardRow?) -> Bool {
+    guard let dashboard, dashboard.id == dashboardID, let panel = dashboard.activePane else { return false }
+    return panel.entries.contains(name) == checked
+  }
+}
+
 private struct EntryBrowser: View {
+  @Environment(\.dynamicTypeSize) private var typeSize
   let renderer: Renderer
+  let dashboard: DashboardRow?
   let open: (String) -> Void
-  let inspect: (Entry) -> Void
+  @State var reveal: String?
+  @Environment(Cloud.self) private var cloud
   @State private var search = ""
-  @State private var details: Entry?
+  @State private var metadata: EntryMetadata?
+  @State private var pending: EntryChange?
+  @State private var computedTree: EntryTree?
+  private var tree: EntryTree? { computedTree ?? renderer.tree }
+  private var panel: DashboardPane? { dashboard?.activePane }
+  private var locked: Bool { dashboard?.locked == true }
+  private var selected: [Entry] {
+    (panel?.entries ?? []).map { Entry(name: $0, widget: panel?.type ?? "") }
+  }
+
+  private struct Source: Equatable {
+    let tree: ObjectIdentifier?
+    let dashboard: String?
+    let formulas: [Formula]?
+  }
 
   var body: some View {
-    List {
-      if let tree = renderer.tree {
-        EntryRows(
-          tree: tree, sections: tree.matching(search), defaults: tree.defaults, search: search, openDashboard: open,
-          details: $details
-        ) { entry, title in
-          Button {
-            inspect(entry)
-          } label: {
-            HStack {
-              Label {
-                title.foregroundStyle(.primary)
-              } icon: {
-                WidgetIcon(widget: entry.widget).foregroundStyle(.tint)
+    ScrollViewReader { proxy in
+      List {
+        if let tree {
+          let unavailable = selected.filter { tree.compatible[$0.name] == nil }
+          if !unavailable.isEmpty && search.isEmpty {
+            Section("Unavailable in this log") {
+              ForEach(unavailable) { entry in
+                row(entry, title: Text(entry.name), tree: tree, available: false)
+                  .listRowInsets(.entryRow)
               }
-              Spacer(minLength: 4)
-              EntryValue(name: entry.name)
-            }.contentShape(Rectangle())
-          }.buttonStyle(.plain)
+            }
+          }
+          EntryRows(
+            tree: tree, sections: tree.matching(search), defaults: tree.expanded(for: selected), search: search,
+            selected: selected, reveal: reveal, openDashboard: open, metadata: $metadata
+          ) { entry, title in
+            row(entry, title: title, tree: tree)
+              .listRowBackground(reveal == entry.name ? Color.accentColor.opacity(0.2) : nil)
+          }
         }
+      }
+      .task(id: reveal) {
+        guard let reveal else { return }
+        await Task.yield()
+        proxy.scrollTo("entry:" + reveal, anchor: .center)
+        try? await Task.sleep(for: .milliseconds(1500))
+        if !Task.isCancelled { self.reveal = nil }
+      }
+    }
+    .task(
+      id: Source(
+        tree: renderer.tree.map(ObjectIdentifier.init), dashboard: dashboard?.id, formulas: dashboard?.computed)
+    ) {
+      computedTree = nil
+      guard dashboard?.computed?.isEmpty == false else { return }
+      do {
+        let entries = try await renderer.pickerTree()
+        if !Task.isCancelled { computedTree = entries }
+      } catch { cloud.report(error) }
+    }
+    .onChange(of: pending?.applied(to: dashboard) == true) { _, applied in
+      if applied { pending = nil }
+    }
+    .onChange(of: panel?.id) {
+      if let dashboard, let panel {
+        AccessibilityNotification.Announcement(dashboard.paneTitle(panel)).post()
       }
     }
     .listStyle(.plain)
     .font(.subheadline)
     .scrollDismissesKeyboard(.immediately)
     .searchable(text: $search, prompt: "Search entries")
-    .sheet(item: $details) { entry in EntryDetails(path: entry.name) }
+    .sheet(item: $metadata) { EntryDetails(metadata: $0) }
+    .safeAreaInset(edge: .top, spacing: 0) { target }
+    .disabled(pending != nil)
     .overlay {
       if renderer.loading {
         ProgressView()
-      } else if !search.isEmpty && renderer.tree?.matching(search).isEmpty != false {
+      } else if !search.isEmpty && tree?.matching(search).isEmpty != false {
         ContentUnavailableView.search(text: search)
-      } else if renderer.tree?.entries.isEmpty != false {
+      } else if tree?.entries.isEmpty != false && selected.isEmpty {
         if let live = renderer.live, !live.hidden, live.status != "disconnected" {
           ContentUnavailableView {
             Label("Waiting for data", systemImage: "antenna.radiowaves.left.and.right")
@@ -551,19 +577,90 @@ private struct EntryBrowser: View {
     .safeAreaInset(edge: .bottom, spacing: 0) { EntryCursor(renderer: renderer) }
     .navigationTitle("Entries").navigationBarTitleDisplayMode(.inline)
   }
+
+  private var target: some View {
+    HStack {
+      if let dashboard, let panel {
+        VStack(alignment: .leading) {
+          Text(dashboard.title).font(.headline).lineLimit(1)
+          if let panels = dashboard.panes, panels.count > 1 {
+            Menu {
+              ForEach(panels) { item in
+                Button(dashboard.paneTitle(item)) { cloud.change("focus", dashboard, pane: item.id) }
+                  .disabled(item.id == panel.id)
+              }
+            } label: {
+              HStack(spacing: 6) {
+                Text(dashboard.paneTitle(panel))
+                Image(systemName: "chevron.up.chevron.down").font(.caption.bold())
+              }
+            }.accessibilityHint("Select a pane")
+          } else {
+            Text(dashboard.paneTitle(panel)).foregroundStyle(.secondary)
+          }
+        }
+        Spacer()
+        if locked {
+          Button("Unlock", systemImage: "lock.open") { cloud.change("lock", dashboard, value: "false") }
+        } else {
+          Button("Undo", systemImage: "arrow.uturn.backward") { cloud.change("undo", dashboard) }
+            .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).disabled(dashboard.undo != true)
+        }
+      } else {
+        Label("New dashboard", systemImage: "plus.rectangle")
+        Spacer()
+      }
+    }.font(.subheadline).padding(.horizontal).padding(.vertical, 8).background(.bar)
+  }
+
+  private func row(_ entry: Entry, title: Text, tree: EntryTree, available: Bool = true) -> some View {
+    let checked = panel?.entries.contains(entry.name) == true
+    return Button {
+      guard pending == nil else { return }
+      pending = EntryChange(name: entry.name, checked: !checked)
+      cloud.change(
+        "toggleEntry", dashboard, pane: panel?.id ?? "", value: entry.widget, entries: [entry.name],
+        extra: ["compatible": tree.compatible[entry.name] ?? [], "checked": !checked],
+        open: { id in
+          pending?.dashboardID = id
+          open(id)
+        },
+        completion: { success in if !success { pending = nil } })
+    } label: {
+      HStack {
+        Image(systemName: checked ? "checkmark.circle.fill" : "circle")
+          .foregroundStyle(checked ? Color.accentColor : .secondary)
+        if typeSize.isAccessibilitySize {
+          VStack(alignment: .leading, spacing: 2) {
+            title.foregroundStyle(.primary)
+            if available { EntryValue(name: entry.name) }
+          }.padding(.vertical, 4)
+          Spacer(minLength: 0)
+        } else {
+          title.foregroundStyle(.primary)
+          Spacer(minLength: 4)
+          if available { EntryValue(name: entry.name) }
+        }
+      }.frame(minHeight: 44).contentShape(Rectangle())
+    }.buttonStyle(.plain).disabled(locked).accessibilityAddTraits(checked ? .isSelected : [])
+  }
 }
 
-private let folderColors: [Color] = [.blue, .orange, .green, .red, .purple, .brown, .pink, .gray, .yellow, .cyan]
+private let folderColors: [(name: String, color: Color)] = [
+  ("Blue", .blue), ("Orange", .orange), ("Green", .green), ("Red", .red), ("Purple", .purple),
+  ("Brown", .brown), ("Pink", .pink), ("Gray", .gray), ("Yellow", .yellow), ("Cyan", .cyan),
+]
 private func folderColor(_ index: Int?) -> Color {
   guard let index, folderColors.indices.contains(index) else { return .accentColor }
-  return folderColors[index]
+  return folderColors[index].color
 }
 
 struct DashboardMenu: View {
   @Environment(Cloud.self) private var cloud
   let row: DashboardRow
   let open: (String) -> Void
-  var edit: (() -> Void)? = nil
+  var splitLayout = false
+  @State private var formula: Formula?
   var editEntries: (() -> Void)? = nil
   @State private var rename = false
   @State private var name = ""
@@ -571,25 +668,49 @@ struct DashboardMenu: View {
   @State private var sharing = false
   @State private var team = ""
   @Environment(\.studioPage) private var page
-  private var rows: [DashboardRow] { (cloud.state?.dashboards ?? []).filter { $0.scope == row.scope } }
+  @Environment(\.dynamicTypeSize) private var typeSize
 
-  @Environment(Renderer.self) private var renderer
-  private var missing: Int {
-    guard let tree = renderer.tree else { return 0 }
-    let computed = Set((row.computed ?? []).map(\.name))
-    return Set(
-      (row.panes ?? []).flatMap { panel in
-        panel.entries.filter {
-          !computed.contains($0) && !tree.accepts(Entry(name: $0, widget: panel.type ?? ""), widget: panel.type ?? "")
-        }
-      }
-    ).count
-  }
   var collapsed = false
   var activate: (() -> Void)?
   @ViewBuilder private var actions: some View {
-    if let editEntries { Button("Edit entries", systemImage: "list.bullet.indent", action: editEntries) }
-    if let edit { Button("Edit dashboard", systemImage: "rectangle.split.2x1", action: edit) }
+    if let editEntries, row.locked != true {
+      if let panel = row.activePane {
+        Section(row.paneTitle(panel)) {
+          if splitLayout, let panels = row.panes, panels.count > 1 {
+            Menu("Select pane", systemImage: "rectangle.split.2x1") {
+              ForEach(panels) { item in
+                Button(row.paneTitle(item)) { cloud.change("focus", row, pane: item.id) }
+                  .disabled(item.id == panel.id)
+              }
+            }
+          }
+          PaneActions(row: row, panel: panel, splitLayout: splitLayout, editEntries: editEntries)
+        }
+      }
+      ControlGroup {
+        Button("Undo", systemImage: "arrow.uturn.backward") { cloud.change("undo", row) }.disabled(row.undo != true)
+        Button("Redo", systemImage: "arrow.uturn.forward") { cloud.change("redo", row) }.disabled(row.redo != true)
+      }
+    }
+    if editEntries != nil {
+      if row.locked == true { lockAction }
+      Menu("Dashboard", systemImage: "square.grid.2x2") {
+        if row.locked != true {
+          Menu("Computed entries", systemImage: "function") {
+            ForEach(row.computed ?? []) { entry in Button(entry.name) { formula = entry } }
+            Button("New computed entry…", systemImage: "plus") { formula = Formula(name: "", formula: "") }
+          }
+          lockAction
+        }
+        managementActions
+      }
+    } else {
+      lockAction
+      managementActions
+    }
+  }
+
+  @ViewBuilder private var lockAction: some View {
     if !row.folder || row.hasDashboards == true {
       Button(
         row.folder
@@ -600,6 +721,9 @@ struct DashboardMenu: View {
         cloud.change("lock", row, value: row.locked == true ? "false" : "true")
       }
     }
+  }
+
+  @ViewBuilder private var managementActions: some View {
     if !row.folder {
       Button("Duplicate", systemImage: "plus.square.on.square") { cloud.change("duplicate", row, open: open) }
     }
@@ -625,7 +749,7 @@ struct DashboardMenu: View {
           Button {
             cloud.change("color", row, extra: ["color": index])
           } label: {
-            Label("Color \(index+1)", systemImage: "circle.fill").tint(folderColors[index])
+            Label(folderColors[index].name, systemImage: "circle.fill").tint(folderColors[index].color)
           }
         }
       }
@@ -637,12 +761,14 @@ struct DashboardMenu: View {
       }
     }
     Menu("Move to", systemImage: "folder") {
-      Button(row.shared ? "Shared" : "Dashboards") { cloud.change("move", row) }
-      ForEach(rows.filter { $0.folder && $0.id != row.id }) { folder in
-        Button(folder.title) { cloud.change("move", row, extra: ["parent": folder.id]) }
+      Button(row.shared ? "Shared" : "Dashboards") { cloud.change("move", row) }.disabled(row.parent == nil)
+      ForEach(row.destinations(in: cloud.state?.dashboards ?? [])) { folder in
+        Button(folder.destination ?? folder.title, systemImage: "folder") {
+          cloud.change("move", row, extra: ["parent": folder.id])
+        }.disabled(folder.id == row.parent)
       }
     }
-    Button(row.folder ? "Close folder" : "Close", systemImage: "xmark", role: .destructive) {
+    Button(row.folder ? "Close folder" : "Close dashboard", systemImage: "xmark", role: .destructive) {
       confirm = true
     }
 
@@ -655,14 +781,7 @@ struct DashboardMenu: View {
         } label: {
           HStack {
             Label {
-              VStack(alignment: .leading) {
-                Text(row.title).lineLimit(1)
-                let count = missing
-                if count > 0 {
-                  Text(count == 1 ? "1 missing entry" : "\(count) missing entries").font(.caption).foregroundStyle(
-                    .secondary)
-                }
-              }
+              Text(row.title).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             } icon: {
               if row.folder {
                 Image(systemName: collapsed ? "folder" : "folder.fill").foregroundStyle(
@@ -682,6 +801,8 @@ struct DashboardMenu: View {
         Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
       }.buttonStyle(.plain).accessibilityLabel("Actions for \(row.title)")
     }
+    .contextMenu { if activate != nil { actions } }
+    .sheet(item: $formula) { item in FormulaEditor(dashboard: row, initial: item) }
     .alert("Rename", isPresented: $rename) {
       TextField(row.folder ? "Folder name" : "Dashboard name", text: $name)
       Button("Save") { cloud.change("rename", row, value: name) }.disabled(row.folder && name.isEmpty)

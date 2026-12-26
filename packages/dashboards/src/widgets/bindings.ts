@@ -262,11 +262,11 @@ export function addEntries(layout: PaneNode, paneId: string, names: readonly str
 /** Bind exactly these entries, like the entry picker's checkboxes: new ones go last, every binding of the others is removed */
 export function setBoundEntries(layout: PaneNode, paneId: string, names: readonly string[]): PaneNode {
 	const kept = new Set(names);
-	return addEntries(
-		updateBindings(layout, paneId, (bindings) => bindings.filter((binding) => kept.has(binding.name))),
-		paneId,
-		names,
-	);
+	// Decide what's new before removing robots, or their parts would be added back as standalone bindings.
+	return updateBindings(layout, paneId, (bindings) => [
+		...bindings.filter((binding) => kept.has(binding.name)),
+		...unboundEntryNames(bindings, names).map(createBinding),
+	]);
 }
 
 export function removeBinding(layout: PaneNode, paneId: string, bindingId: string): PaneNode {

@@ -13,6 +13,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuOpen
@@ -24,6 +25,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -38,18 +41,19 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.core.content.edit
 import androidx.core.view.WindowCompat
-import java.io.File
 import kotlinx.coroutines.*
 import org.json.*
 
@@ -64,27 +68,6 @@ private val Tab.icon: ImageVector
 
 @Composable
 fun Studio(s: Session) {
-    LaunchedEffect(s.syncing, s.foreground, s.target) {
-        if (s.syncing && s.foreground)
-            try {
-                s.transfers.sync(
-                    robotAddress(s.target),
-                    s.viewer,
-                    s.prefs.getInt("days", 14),
-                    s.prefs.getBoolean("official", false),
-                ) {
-                    s.refresh()
-                }
-            } catch (e: Exception) {
-                ensureActive()
-                s.error = e.message
-                s.syncing = false
-            }
-    }
-    LaunchedEffect(s.cloud.optBoolean("storageReady"), s.foreground, s.transfers.planned) {
-        if (s.cloud.optBoolean("storageReady"))
-            s.library.send("syncLogs", s.transfers.planned, s.foreground)
-    }
     val dark =
         when (s.theme) {
             "dark" -> true
@@ -136,8 +119,7 @@ fun Studio(s: Session) {
         controller.isAppearanceLightNavigationBars = !dark
     }
     MaterialExpressiveTheme(colorScheme = colors) {
-        val selected = s.dashboards.find { it.getString("id") == s.selected }
-        val dashboard = selected.takeIf { s.preview == null }
+        val dashboard = s.dashboards.find { it.getString("id") == s.selected }
         val focusManager = LocalFocusManager.current
         val notesDraft = remember(s.selected) { NotesDraft() }
         val targetDraft = remember(s.connectionTarget) { mutableStateOf(s.connectionTarget) }
@@ -147,37 +129,27 @@ fun Studio(s: Session) {
         val short = with(LocalDensity.current) { size.height.toDp() < 480.dp }
         val wide = !short && with(LocalDensity.current) { size.width.toDp() >= 800.dp }
         var listExpanded by rememberSaveable { mutableStateOf(true) }
-        val viewing = dashboards && (wide || s.dashboardOpen || s.preview != null)
+        val viewing = dashboards && (wide || s.dashboardOpen)
         val showList = dashboards && !viewing
         val showSidebar = viewing && listExpanded
-        val canGoBack = viewing && (!wide || s.preview != null)
+        val canGoBack = viewing && !wide
         var showEntries by rememberSaveable { mutableStateOf(false) }
         val pageState = rememberSaveableStateHolder()
         LaunchedEffect(s) { s.navigations.collect { showEntries = false } }
         BackHandler((!dashboards || canGoBack) && !showEntries) { s.back(wide) }
-        var editing by
-            remember(s.tab, dashboard?.getString("id")) { mutableStateOf<JSONObject?>(null) }
-        var reveal by remember(dashboard?.optString("id")) { mutableStateOf<String?>(null) }
+        var reveal by remember { mutableStateOf<String?>(null) }
+        fun browse(pane: JSONObject, name: String? = null) {
+            if (dashboard == null) return
+            val id = pane.getString("id")
+            reveal = name
+            if (id == dashboard.optString("focus") || !dashboard.has("layout")) showEntries = true
+            else s.change("focus", dashboard, pane = id) { showEntries = true }
+        }
         LaunchedEffect(s.revealEntry) {
             val (pane, name) = s.revealEntry ?: return@LaunchedEffect
             s.revealEntry = null
-            if (dashboard != null && !dashboard.optBoolean("locked")) {
-                dashboard
-                    .rows("panes")
-                    .find { it.getString("id") == pane }
-                    ?.let {
-                        reveal = name
-                        editing = it
-                    }
-            }
+            dashboard?.rows("panes")?.find { it.getString("id") == pane }?.let { browse(it, name) }
         }
-        if (dashboard != null)
-            editing?.let {
-                WidgetPicker(s, dashboard, it, reveal) {
-                    editing = null
-                    reveal = null
-                }
-            }
         val swipe =
             remember(
                 viewing,
@@ -193,8 +165,8 @@ fun Studio(s: Session) {
             panes
                 .indexOfFirst { it.getString("id") == dashboard?.optString("focus") }
                 .coerceAtLeast(0)
-        val active = if (wide) panes.singleOrNull() else panes.getOrNull(activeIndex)
-        val widget = s.preview ?: active?.takeUnless { it.needsOverlay() }
+        val active = panes.getOrNull(activeIndex)
+        val widget = active?.takeUnless { it.needsOverlay() || (wide && panes.size > 1) }
         val workspace: @Composable () -> Unit = {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -211,10 +183,7 @@ fun Studio(s: Session) {
                         title = {
                             Text(
                                 when {
-                                    viewing ->
-                                        s.preview?.getString("name")
-                                            ?: dashboard?.getString("title")
-                                            ?: "DogLog Studio"
+                                    viewing -> dashboard?.getString("title") ?: "DogLog Studio"
                                     team -> "Team logs"
                                     else -> s.tab.name
                                 },
@@ -278,10 +247,10 @@ fun Studio(s: Session) {
                                         ) {
                                             Icon(Icons.Default.Settings, "Widget options")
                                         }
-                                    if (wide && dashboard != null && active != null)
-                                        AddPaneButton(s, dashboard, active)
                                     if (dashboard != null)
-                                        DashboardMenu(s, dashboard) { editing = it }
+                                        DashboardMenu(s, dashboard, pane = active, wide = wide) {
+                                            showEntries = true
+                                        }
                                 }
                             }
                         },
@@ -315,8 +284,7 @@ fun Studio(s: Session) {
             ) { insets ->
                 Box(Modifier.padding(insets).fillMaxSize()) {
                     if (s.tab != Tab.Cloud) BackgroundPage(s.library)
-                    if (!viewing || (dashboard == null && s.preview == null))
-                        BackgroundPage(s.viewer)
+                    if (!viewing || dashboard == null) BackgroundPage(s.viewer)
                     Surface(Modifier.fillMaxSize()) {
                         when (s.tab) {
                             Tab.Cloud -> Page(s.library)
@@ -331,8 +299,8 @@ fun Studio(s: Session) {
                             Tab.Dashboards ->
                                 if (showList)
                                     pageState.SaveableStateProvider("sidebar") { DashboardList(s) }
-                                else if (dashboard != null || s.preview != null)
-                                    Viewer(s, dashboard, wide, notesDraft, swipe) { editing = it }
+                                else if (dashboard != null)
+                                    Viewer(s, dashboard, wide, notesDraft, swipe) { browse(it) }
                                 else
                                     Box(
                                         Modifier.fillMaxSize(),
@@ -349,7 +317,7 @@ fun Studio(s: Session) {
                                     }
                         }
                     }
-                    if (s.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                    if (s.busy || s.uploading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
         }
@@ -357,16 +325,22 @@ fun Studio(s: Session) {
             pageState.SaveableStateProvider("sidebar") { Sidebar(s) }
         }
         Row(Modifier.fillMaxSize()) {
-            if (wide)
+            if (wide) {
+                val railLabel =
+                    TextAutoSize.StepBased(
+                        minFontSize = 8.sp,
+                        maxFontSize = MaterialTheme.typography.labelMedium.fontSize,
+                    )
                 WideNavigationRail() {
                     for (tab in Tab.entries) WideNavigationRailItem(
                         railExpanded = false,
                         selected = s.tab == tab,
                         onClick = { s.selectTab(tab, wide) },
                         icon = { Icon(tab.icon, null) },
-                        label = { Text(tab.name) },
+                        label = { Text(tab.name, maxLines = 1, autoSize = railLabel) },
                     )
                 }
+            }
             if (wide) {
                 val directive =
                     calculatePaneScaffoldDirective(currentWindowAdaptiveInfo())
@@ -398,11 +372,14 @@ fun Studio(s: Session) {
                 )
             } else workspace()
         }
+        CommandPalette(s, wide, dashboard.takeIf { dashboards })
         if (showEntries) {
             EntrySheet({ showEntries = false }) { short ->
                 Box(Modifier.weight(1f, fill = false)) {
                     pageState.SaveableStateProvider("entries") {
-                        EntryBrowser(s, short) { showEntries = false }
+                        EntryBrowser(s, short, dashboard, active, reveal, { reveal = null }) {
+                            showEntries = false
+                        }
                     }
                 }
                 if (!WindowInsets.isImeVisible)
@@ -426,12 +403,32 @@ fun Studio(s: Session) {
                 s.open { s.logs.download(it) }
             }
         }
-        s.error?.let { message ->
+        val locate =
+            rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                val file = s.missing
+                s.missing = null
+                if (uri != null && file != null) s.locate(file, uri)
+            }
+        s.missing?.let { file ->
             AlertDialog(
-                onDismissRequest = { s.error = null },
+                onDismissRequest = { s.missing = null },
+                text = { Text("Studio can’t open ${file.name}. Locate the file again.") },
+                confirmButton = {
+                    TextButton({ locate.launch(arrayOf("*/*")) }, ButtonDefaults.shapes()) {
+                        Text("Locate file")
+                    }
+                },
+                dismissButton = {
+                    TextButton({ s.missing = null }, ButtonDefaults.shapes()) { Text("Cancel") }
+                },
+            )
+        }
+        s.alert?.let { message ->
+            AlertDialog(
+                onDismissRequest = { s.alert = null },
                 text = { Text(message) },
                 confirmButton = {
-                    TextButton({ s.error = null }, ButtonDefaults.shapes()) { Text("OK") }
+                    TextButton({ s.alert = null }, ButtonDefaults.shapes()) { Text("OK") }
                 },
             )
         }
@@ -470,7 +467,113 @@ private fun Sidebar(s: Session) {
             CreateMenu(s)
         }
         Box(Modifier.weight(1f)) { DashboardList(s) }
+        Item("Command palette", leading = { Icon(Icons.Default.Search, null) }) {
+            s.commands = true
+        }
     }
+}
+
+@Composable
+private fun CommandPalette(s: Session, wide: Boolean, dashboard: JSONObject?) {
+    val sources = sourceActions(s)
+    if (!s.commands) return
+    var query by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val commands =
+        buildList<Pair<String, () -> Unit>> {
+                if (!s.busy) {
+                    addAll(sources.toList())
+                    for (file in s.recent) add(file.name to { s.open { file } })
+                }
+                for (tab in Tab.entries) add(tab.name to { s.selectTab(tab, wide) })
+                if (s.cloud.has("dashboards")) {
+                    add("New dashboard" to { s.change("create") { s.home(it) } })
+                    if (s.cloud.optBoolean("reopen"))
+                        add(
+                            "Reopen closed dashboard" to
+                                {
+                                    s.change("reopen") { if (it != null) s.home(it) }
+                                }
+                        )
+                }
+                if (dashboard != null) {
+                    val locked = dashboard.optBoolean("locked")
+                    add(
+                        (if (locked) "Unlock dashboard" else "Lock dashboard") to
+                            {
+                                s.change("lock", dashboard, (!locked).toString())
+                            }
+                    )
+                    add(
+                        "Duplicate dashboard" to { s.change("duplicate", dashboard) { s.home(it) } }
+                    )
+                    if (!locked) {
+                        if (dashboard.optBoolean("undo"))
+                            add("Undo" to { s.change("undo", dashboard) })
+                        if (dashboard.optBoolean("redo"))
+                            add("Redo" to { s.change("redo", dashboard) })
+                        if (wide)
+                            dashboard.rows("panes").forEachIndexed { index, pane ->
+                                val target =
+                                    if (dashboard.has("layout"))
+                                        " · ${index + 1}. ${pane.paneName(s)}"
+                                    else ""
+                                val id = pane.getString("id")
+                                if (pane.optBoolean("right"))
+                                    add(
+                                        "Split right$target" to
+                                            {
+                                                s.change("split", dashboard, pane = id)
+                                            }
+                                    )
+                                if (pane.optBoolean("down"))
+                                    add(
+                                        "Split down$target" to
+                                            {
+                                                s.change(
+                                                    "split",
+                                                    dashboard,
+                                                    pane = id,
+                                                    direction = "column",
+                                                )
+                                            }
+                                    )
+                            }
+                    }
+                }
+                for (row in s.dashboards) if (!row.optBoolean("folder"))
+                    add(row.getString("title") to { s.home(row.getString("id")) })
+            }
+            .filter { it.first.contains(query.trim(), ignoreCase = true) }
+    fun choose(action: () -> Unit) {
+        s.commands = false
+        action()
+    }
+    AlertDialog(
+        onDismissRequest = { s.commands = false },
+        title = { Text("Command palette") },
+        text = {
+            Column {
+                ListSearch(
+                    query,
+                    { query = it },
+                    "Search commands and dashboards",
+                    Modifier.focusRequester(focus),
+                ) {
+                    commands.firstOrNull()?.let { choose(it.second) }
+                }
+                LaunchedEffect(Unit) { focus.requestFocus() }
+                LazyColumn {
+                    if (commands.isEmpty())
+                        item { Text("No matching commands", Modifier.padding(16.dp)) }
+                    items(commands) { (title, action) -> Item(title) { choose(action) } }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton({ s.commands = false }, ButtonDefaults.shapes()) { Text("Cancel") }
+        },
+    )
 }
 
 @Composable
@@ -574,12 +677,13 @@ fun ListSearch(
     change: (String) -> Unit,
     hint: String,
     modifier: Modifier = Modifier,
+    submit: (() -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     SearchBarDefaults.InputField(
         query = query,
         onQueryChange = change,
-        onSearch = { focusManager.clearFocus() },
+        onSearch = { submit?.invoke() ?: focusManager.clearFocus() },
         expanded = false,
         onExpandedChange = {},
         modifier =
@@ -606,6 +710,7 @@ fun Menu(
     icon: ImageVector? = null,
     rowIcon: ImageVector? = null,
     menu: MutableState<Boolean> = remember { mutableStateOf(false) },
+    header: String? = null,
 ) {
     Box {
         if (rowIcon != null)
@@ -627,13 +732,18 @@ fun Menu(
                 Icon(Icons.Default.MoreVert, "More actions")
             }
         else TextButton({ menu.value = true }, ButtonDefaults.shapes()) { Text(label) }
-        MenuActions(menu, actions)
+        MenuActions(menu, actions, header)
     }
 }
 
 @Composable
-fun MenuActions(menu: MutableState<Boolean>, actions: Map<String, () -> Unit>) {
+fun MenuActions(
+    menu: MutableState<Boolean>,
+    actions: Map<String, () -> Unit>,
+    header: String? = null,
+) {
     ActionMenu(menu.value, { menu.value = false }) {
+        if (header != null) Section(header)
         actions.entries.forEachIndexed { index, (text, action) ->
             DropdownMenuItem(
                 shape = MenuDefaults.itemShape(index, actions.size).shape,
@@ -664,9 +774,13 @@ fun Item(
     end: @Composable (() -> Unit)? = null,
     leading: @Composable (() -> Unit)? = null,
     menu: MutableState<Boolean>? = null,
+    checked: Boolean? = null,
     action: () -> Unit,
 ) {
     ListItem(
+        modifier =
+            if (checked == null) Modifier
+            else Modifier.semantics { toggleableState = ToggleableState(checked) },
         content = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent =
             if (detail.isEmpty()) null
@@ -752,7 +866,6 @@ fun Settings(s: Session, draft: MutableState<String>) {
                 { target = it },
                 Modifier.fillMaxWidth(),
                 singleLine = true,
-                enabled = !s.syncing,
                 isError = target.isNotBlank() && address == null,
                 label = { Text("Team number or IPv4 address") },
                 supportingText = {
@@ -764,7 +877,7 @@ fun Settings(s: Session, draft: MutableState<String>) {
                 TextButton(
                     { s.saveTarget(target) },
                     ButtonDefaults.shapes(),
-                    enabled = !s.syncing && (target.isEmpty() || address != null),
+                    enabled = target.isEmpty() || address != null,
                 ) {
                     Text("Save connection")
                 }
@@ -858,7 +971,11 @@ fun OpenButtons(s: Session) {
         Button({ picker.launch(arrayOf("*/*")) }, ButtonDefaults.shapes(), Modifier.weight(1f)) {
             Text("Open log")
         }
-        OutlinedButton({ s.open { File(sample) } }, ButtonDefaults.shapes(), Modifier.weight(1f)) {
+        OutlinedButton(
+            { s.open { LogSource(sample) } },
+            ButtonDefaults.shapes(),
+            Modifier.weight(1f),
+        ) {
             Text("Try sample log")
         }
     }
@@ -870,10 +987,6 @@ fun LogList(s: Session, team: Boolean) {
         TeamLogs(s)
         return
     }
-    var prompt by remember { mutableStateOf("") }
-    var deleting by remember { mutableStateOf<File?>(null) }
-    var days by remember { mutableIntStateOf(s.prefs.getInt("days", 14)) }
-    var official by remember { mutableStateOf(s.prefs.getBoolean("official", false)) }
     LazyColumn(
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -899,108 +1012,9 @@ fun LogList(s: Session, team: Boolean) {
                         s.connect(robot.getString("host"))
                     }
             } else Source(s, s.live!!, true)
-            if (s.syncing) {
-                Item(
-                    "Pause downloads",
-                    s.transfers.status,
-                    leading = { Icon(Icons.Default.Pause, null) },
-                ) {
-                    s.syncing = false
-                    s.transfers.stopCopy()
-                }
-            } else {
-                Item(
-                    "Start downloading",
-                    s.connectionTarget,
-                    leading = { Icon(Icons.Default.Download, null) },
-                ) {
-                    prompt = "Download"
-                }
-                Item("Days of logs", days.toString()) { prompt = "Days" }
-                Toggle("Official matches only", official) {
-                    official = it
-                    s.prefs.edit { putBoolean("official", it) }
-                }
-            }
-            val upload = s.cloud.optJSONObject("upload")
-            if (
-                upload != null &&
-                    s.cloud.optBoolean("storageReady") &&
-                    upload.getString("type") != "no-storage"
-            ) {
-                Section("Team uploads")
-                val state = upload.getString("type")
-                val retry = state in listOf("error", "offline", "denied")
-                val resume = state == "paused" || retry
-                if (state == "read-only") Text("Storage is read-only")
-                else
-                    Item(
-                        if (retry) "Retry" else if (resume) "Resume uploads" else "Pause uploads",
-                        when (state) {
-                            "uploading" -> "Uploading " + upload.optString("name")
-                            "offline" -> "Can't reach team storage"
-                            "denied" -> "Upload denied"
-                            "error" -> "Upload failed"
-                            "paused" -> "Paused"
-                            else -> "Up to date"
-                        },
-                    ) {
-                        s.library.send("setUploads", resume)
-                    }
-            }
-            Section("On this device")
-            if (s.files.isEmpty())
-                Text("Logs you import or download appear here.", Modifier.padding(12.dp))
+            RobotDownloads(s)
+            RecentLogs(s)
         }
-        items(s.files, key = { it.path }) { file ->
-            val menu = remember { mutableStateOf(false) }
-            Item(
-                file.nameWithoutExtension,
-                file.extension.uppercase() +
-                    "  " +
-                    android.text.format.Formatter.formatFileSize(s.activity, file.length()),
-                leading = { Icon(Icons.Default.Description, null) },
-                menu = menu,
-                end = {
-                    Menu(
-                        "",
-                        menu = menu,
-                        actions =
-                            buildMap {
-                                put("Share") { s.logs.share(file) }
-                                if (file !in s.sources.values && !s.syncing)
-                                    put("Delete") { deleting = file }
-                            },
-                    )
-                },
-            ) {
-                s.open { file }
-            }
-        }
-    }
-    deleting?.let { file ->
-        Confirm("Delete ${file.name} from this device?", "Delete", { deleting = null }) {
-            if (!file.delete()) s.error = "Couldn't delete this log."
-            s.refresh()
-        }
-    }
-    when (prompt) {
-        "Download" -> {
-            Prompt("Team number or IPv4 address", s.connectionTarget, prompt, { prompt = "" }) {
-                value ->
-                s.launch {
-                    s.saveTarget(value)
-                    s.syncing = true
-                }
-            }
-        }
-        "Days" ->
-            Prompt("Days of logs", days.toString(), "Save", { prompt = "" }) {
-                if (it.toIntOrNull() in 1..365) {
-                    days = it.toInt()
-                    s.prefs.edit { putInt("days", days) }
-                } else s.error = "Enter a number from 1 to 365."
-            }
     }
 }
 
@@ -1017,7 +1031,7 @@ fun Playback(s: Session, modifier: Modifier = Modifier, compact: Boolean = false
             val inline = !compact && maxWidth >= 600.dp
             val stackTime = maxWidth - 128.dp < 120.dp * LocalDensity.current.fontScale
             Column {
-                if (!inline) PlaybackTrack(s, compact = compact)
+                if (!inline) PlaybackTrack(s, compact)
                 if (!compact)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

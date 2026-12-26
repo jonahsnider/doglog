@@ -54,6 +54,7 @@ extension FocusedValues {
 }
 
 struct DashboardViewer: View {
+  @Environment(\.dynamicTypeSize) private var typeSize
   @FocusedValue(\.noteFocus) private var noteFocus
   @Environment(Cloud.self) private var cloud
   @Environment(Renderer.self) private var renderer
@@ -62,68 +63,31 @@ struct DashboardViewer: View {
   let wide: Bool
   private var layout: String? { wide ? dashboard.layout : nil }
   private var preferences = Preferences()
-  private struct PickerRequest: Identifiable {
-    let panel: DashboardPane
-    let tree: EntryTree?
-    let reveal: String?
-    var id: String { panel.id }
-  }
+  let browse: (String?) -> Void
   @State private var owner = UUID()
   private struct Reveal: Equatable {
     let pane: String
     let name: String
   }
   @State private var reveal: Reveal?
-  @State private var picking: PickerRequest?
-  @State private var editing = false
   @State private var loaded = false
   @State private var error: String?
-  @State private var preview: DashboardPane?
   @State private var lastEdit: String?
-  private var isPreview: Bool { dashboard.id == "preview" }
   private var panels: [DashboardPane] { dashboard.panes ?? [] }
-  private var pane: DashboardPane? { preview ?? panels.first { $0.id == dashboard.focus } ?? panels.first }
+  private var pane: DashboardPane? { dashboard.activePane }
   private var locked: Bool { dashboard.locked == true }
   private var choices: [WidgetChoice] { cloud.state?.widgets ?? [] }
-  private var editEntries: (() -> Void)? {
-    guard layout == nil, let panel = pane, !locked, choices.contains(where: { $0.id == panel.type && $0.entries })
-    else { return nil }
-    return { pick(panel) }
-  }
-
-  private var savePreview: some View {
-    Button("Save dashboard", systemImage: "bookmark") {
-      if let raw = pane?.widget { cloud.change("savePreview", value: raw, open: open) }
-    }
-  }
-
   private func pick(_ panel: DashboardPane, reveal: String? = nil) {
-    Task {
-      do {
-        let tree = (dashboard.computed ?? []).isEmpty ? renderer.tree : try await renderer.pickerTree()
-        picking = PickerRequest(panel: panel, tree: tree, reveal: reveal)
-      } catch { cloud.report(error) }
-    }
+    if panel.id != pane?.id { focus(panel.id) }
+    browse(reveal)
   }
+
   private func focus(_ id: String) {
     cloud.change("focus", dashboard, pane: id)
   }
   private func widget(_ type: String, at panel: DashboardPane) {
     cloud.change("widget", dashboard, pane: panel.id, value: type)
   }
-  private func apply(_ entries: [Entry], type: String, at panel: DashboardPane) {
-    let paths = entries.map(\.name)
-    if isPreview {
-      cloud.change("preview", value: type, entries: paths, extra: ["previous": panel.widget ?? ""]) { value in
-        preview = DashboardPane(id: panel.id, type: type, widget: value, entries: paths, right: false, down: false)
-      }
-    } else {
-      cloud.change(
-        type == panel.type ? "entries" : "widget", dashboard, pane: panel.id, value: type, entries: paths,
-        extra: ["previous": panel.widget ?? ""])
-    }
-  }
-
   var body: some View {
     VStack(spacing: 0) {
       if layout != nil {
@@ -132,10 +96,10 @@ struct DashboardViewer: View {
       } else if let panel = pane {
         PaneSwitcher(
           title: dashboard.title, panels: panels, rects: dashboard.rects ?? [], active: panel.id, focus: focus,
-          add: locked || isPreview || (!panel.right && !panel.down)
+          add: locked || !panel.right
             ? nil
             : {
-              cloud.change("split", dashboard, pane: panel.id, extra: ["direction": panel.right ? "row" : "column"])
+              cloud.change("split", dashboard, pane: panel.id, extra: ["direction": "row"])
             }
         ) {
           content(panel)
@@ -174,69 +138,22 @@ struct DashboardViewer: View {
               renderer.view.evaluateJavaScript("window.studio.toggleWidgetOptions()", completionHandler: nil)
             }.disabled(!loaded)
           }
-          if layout != nil && !locked {
-            let editable = panels.filter { panel in choices.contains { $0.id == panel.type && $0.entries } }
-            if !editable.isEmpty {
-              Menu("Edit entries", systemImage: "list.bullet.indent") {
-                ForEach(editable) { panel in
-                  Button("\((panels.firstIndex(of: panel) ?? 0) + 1). \(panel.label)") { pick(panel) }
-                }
-              }
-            }
-          }
-          if isPreview {
-            if let editEntries {
-              Menu("Actions", systemImage: "ellipsis") {
-                Button("Edit entries", systemImage: "list.bullet.indent", action: editEntries)
-                savePreview
-              }
-            } else {
-              savePreview
-            }
-          } else {
-            DashboardMenu(row: dashboard, open: open, edit: { editing = true }, editEntries: editEntries)
-          }
+          DashboardMenu(row: dashboard, open: open, splitLayout: wide, editEntries: { browse(nil) })
         }
       }
     }
     .onChange(of: reveal) {
       guard let reveal else { return }
       self.reveal = nil
-      guard !locked, let panel = (isPreview ? pane : panels.first { $0.id == reveal.pane }),
+      guard !locked, let panel = panels.first(where: { $0.id == reveal.pane }),
         panel.entries.contains(reveal.name)
       else { return }
       pick(panel, reveal: reveal.name)
     }
-    .sheet(item: $picking) { request in
-      let panel = request.panel
-      NavigationStack {
-        if let tree = request.tree, let type = panel.type {
-          EntryPicker(
-            tree: tree, selected: panel.entries.map { Entry(name: $0, widget: type) }, widget: type,
-            reveal: request.reveal
-          ) {
-            entries, widget in apply(entries, type: widget, at: panel)
-          }
-          .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { picking = nil } } }
-        } else {
-          ContentUnavailableView(
-            "No data source", systemImage: "tray", description: Text("Open a log or connect")
-          )
-          .toolbar { Button("Done") { picking = nil } }
-        }
-      }
-    }
-    .sheet(isPresented: $editing) { DashboardEditor(id: dashboard.id) }
     .onAppear {
       let handler = WidgetChanges { key, previous, value in
         lastEdit = value
-        if isPreview {
-          var updated = pane
-          updated?.widget = value
-          preview = updated
-        } else {
-          cloud.change("options", dashboard, pane: key, value: value, extra: ["previous": previous])
-        }
+        cloud.change("options", dashboard, pane: key, value: value, extra: ["previous": previous])
       }
       handler.reveal = { id, name in reveal = Reveal(pane: id, name: name) }
       // A sidebar selection mounts the next viewer before the previous one disappears.
@@ -314,7 +231,10 @@ struct DashboardViewer: View {
       } else {
         ScrollView {
           Text("Add widget").font(.title2.bold()).padding(.top)
-          LazyVGrid(columns: [GridItem(.adaptive(minimum: 154), spacing: 12)], spacing: 12) {
+          LazyVGrid(
+            columns: [GridItem(typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: 154), spacing: 12)],
+            spacing: 12
+          ) {
             ForEach(choices) { item in
               Button {
                 widget(item.id, at: panel)
@@ -322,7 +242,7 @@ struct DashboardViewer: View {
                 VStack(spacing: 10) {
                   Entry.symbol(for: item.id, size: 24)
                   Text(item.name).foregroundStyle(Color.primary).font(.subheadline.weight(.medium))
-                }.frame(maxWidth: .infinity, minHeight: 90).background(
+                }.padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 90).background(
                   Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
               }
             }

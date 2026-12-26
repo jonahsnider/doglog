@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import { createPane, findPane, type PaneNode } from '../panes/layout.ts';
 import { type RobotParts, setRobotPartsSource } from '../three/robot-parts.ts';
-import { removeBinding, restoreBinding, toggleBindingHidden, widgetBindings } from './bindings.ts';
+import { removeBinding, restoreBinding, setBoundEntries, toggleBindingHidden, widgetBindings } from './bindings.ts';
 import { setWidgetOption } from './options.ts';
 
 let robotParts: RobotParts = {};
@@ -69,5 +69,17 @@ test("field robots list their robot's part entries from their own source, and gh
 		bindings: bindings.slice(1),
 		options: { robot: '581 2026' },
 	});
+	robotParts = {};
+});
+
+test('unchecking a field robot removes its parts without rebinding them as standalone entries', () => {
+	robotParts = { '581 2026': [{ name: 'Arm', entry: '/Arm' }] };
+	const pane = {
+		...createPane(),
+		widget: { type: 'field', config: { bindings: [{ id: 'robot', name: '/Pose' }], options: { robot: '581 2026' } } },
+	};
+	expect(widgetBindings(pane.widget).map(({ name }) => name)).toEqual(['/Pose', '/Arm']);
+	const updated = setBoundEntries(pane, pane.id, ['/Arm']);
+	expect(widgetBindings(findPane(updated, pane.id)?.widget).map(({ name }) => name)).toEqual([]);
 	robotParts = {};
 });

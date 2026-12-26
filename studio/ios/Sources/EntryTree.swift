@@ -292,16 +292,21 @@ private struct EntryQuery {
   }
 }
 
+extension EdgeInsets {
+  static let entryRow = EdgeInsets(top: 2, leading: 20, bottom: 2, trailing: 20)
+}
+
 struct EntryRows<Leaf: View>: View {
   let tree: EntryTree
   let sections: EntryTree.Sections
-  let defaults: Set<String>
+  // Keep manual expansion stable when a checkmark changes.
+  @State var defaults: Set<String>
   let search: String
   var selected: [Entry] = []
   var reveal: String?
   var openDashboard: ((String) -> Void)?
   /// The list presents this. A sheet on these rows would be presented once per section.
-  @Binding var details: Entry?
+  @Binding var metadata: EntryMetadata?
   @ViewBuilder let leaf: (Entry, Text) -> Leaf
   @State private var toggled: Set<String> = []
   @State private var searchToggled: Set<String> = []
@@ -405,6 +410,7 @@ struct EntryRows<Leaf: View>: View {
             Spacer()
             Text(node.count, format: .number).foregroundStyle(.secondary).font(.subheadline)
           }
+          .frame(minHeight: 44)
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -420,9 +426,10 @@ struct EntryRows<Leaf: View>: View {
         leaf(entry, node.title(label)).padding(.leading, indent)
           .modifier(
             EntryActions(
-              tree: tree, path: node.id, section: section, inspect: { details = entry },
+              tree: tree, path: node.id, section: section, inspect: { metadata = $0 },
               entry: entry, openDashboard: openDashboard))
       }
     }
+    .listRowInsets(.entryRow)
   }
 }

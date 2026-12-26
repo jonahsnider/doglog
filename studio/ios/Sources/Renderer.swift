@@ -151,6 +151,19 @@ final class Renderer: NSObject, WKNavigationDelegate {
   let playback = Playback()
   private let resources = Resources()
   private var pending: [URL] = []
+  let recent = RecentLogs()
+  private var local: [URL: (log: LocalLog, previous: String?)] = [:]
+
+  func openLocal(_ log: LocalLog, options: [String: Any], replacing previous: String?) {
+    local[log.url] = (log, previous)
+    if sources.contains(where: { $0.file == log.url }) { recent.remember(log.url, replacing: previous) }
+    open(log.url, options: options)
+  }
+
+  private func release(_ file: URL) {
+    local[file] = nil
+    if LogFile.isTemporary(file) { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+  }
   private enum Startup { case idle, loading, ready }
   private var startup = Startup.idle
   private(set) var ready = false
@@ -293,6 +306,13 @@ final class Renderer: NSObject, WKNavigationDelegate {
     busy = true
     Task {
       defer {
+        if let file = resources.importing?.file {
+          if !sources.contains(where: { $0.file == file }) {
+            release(file)
+          } else if let access = local[file] {
+            recent.remember(file, replacing: access.previous)
+          }
+        }
         resources.importing = nil
         busy = false
         changingVisibility = false
@@ -345,7 +365,10 @@ final class Renderer: NSObject, WKNavigationDelegate {
       next.insert(
         LogSource(id: "live", file: nil, hidden: live["hidden"] as? Bool ?? false, host: host, status: status), at: 0)
     }
-    if sources != next { sources = next }
+    if sources != next {
+      for file in sources.compactMap(\.file) where !next.contains(where: { $0.file == file }) { release(file) }
+      sources = next
+    }
     recordingError = data["recordingError"] as? String
     UserDefaults.standard.set(live != nil, forKey: Self.sessionKey)
     tree = entryTree(metadata, limit: limit)
@@ -400,7 +423,8 @@ final class Renderer: NSObject, WKNavigationDelegate {
       name.wholeMatch(of: /WPILIB_[0-9]{8}_[0-9]{6}\.wpilog/) != nil, let size = info["size"] as? Int, size > 0
     else { throw URLError(.cannotParseResponse) }
     return try await LogFile.receive(
-      name: name, size: size, view: view, command: "return await window.studio.recordingChunk(offset, length)")
+      name: name, size: size, view: view, command: "return await window.studio.recordingChunk(offset, length)",
+      save: true)
   }
 
   private func report(_ error: Error) {
@@ -416,6 +440,7 @@ final class Renderer: NSObject, WKNavigationDelegate {
     transport.stop()
     restoring = false
     pendingTarget = nil
+    for file in pending + sources.compactMap(\.file) { release(file) }
     pending.removeAll()
     sources = []
     tree = nil
@@ -455,10 +480,13 @@ struct Canvas: UIViewRepresentable {
 }
 
 extension LogFile {
-  @MainActor static func receive(name: String, size: Int, view: WKWebView, command: String) async throws -> URL {
-    let folder = URL.temporaryDirectory.appending(component: UUID().uuidString)
+  @MainActor static func receive(name: String, size: Int, view: WKWebView, command: String, save: Bool = false)
+    async throws -> URL
+  {
+    let folder = temporaryFolder()
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    defer { try? FileManager.default.removeItem(at: folder) }
+    var keep = false
+    defer { if !keep { try? FileManager.default.removeItem(at: folder) } }
     let file = folder.appending(component: name)
     try Data().write(to: file)
     let handle = try FileHandle(forWritingTo: file)
@@ -475,6 +503,10 @@ extension LogFile {
       try handle.write(contentsOf: data)
     }
     try handle.synchronize()
+    if !save {
+      keep = true
+      return file
+    }
     return try await Task.detached(priority: .userInitiated) { try LogFile.importCopy(of: file) }.value
   }
 }

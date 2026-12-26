@@ -1,17 +1,21 @@
 package studio.doglog
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
-import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -32,6 +36,15 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) session.handle(intent)
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_P && (event.isCtrlPressed || event.isMetaPressed)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)
+                session.commands = true
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         session.handle(intent)
@@ -49,11 +62,11 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         session.viewer.send("pausePlayback")
         session.foreground = false
-        session.transfers.stopCopy()
         super.onPause()
     }
 
     override fun onDestroy() {
+        session.sources.values.forEach { it.temporary?.delete() }
         session.transfers.close()
         session.viewer.destroy()
         session.library.destroy()
@@ -75,7 +88,8 @@ class Session(val activity: MainActivity) {
     val transfers = Transfers(logs)
     val viewer = Renderer(activity, false) { type, payload -> handleEvent(false, type, payload) }
     val library = Renderer(activity, true) { type, payload -> handleEvent(true, type, payload) }
-    var files by mutableStateOf(emptyList<File>())
+    var missing by mutableStateOf<LogSource?>(null)
+    var recent by mutableStateOf(logs.references("recent"))
     var cloud by mutableStateOf(JSONObject())
     var revealEntry by mutableStateOf<Pair<String, String>?>(null)
     var snapshot by mutableStateOf(JSONObject())
@@ -112,11 +126,10 @@ class Session(val activity: MainActivity) {
     var teamFolder by mutableStateOf<String?>(null)
     var teamLogs by mutableStateOf(false)
     var selected by mutableStateOf<String?>(null)
-    var preview by mutableStateOf<JSONObject?>(null)
-    var error by mutableStateOf<String?>(null)
+    var commands by mutableStateOf(false)
+    var alert by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
     var foreground by mutableStateOf(false)
-    var syncing by mutableStateOf(false)
     var target by mutableStateOf(prefs.getString("target", "").orEmpty())
     val connectionTarget
         get() = target.ifBlank { cloud.optString("teamNumber") }
@@ -128,7 +141,7 @@ class Session(val activity: MainActivity) {
     }
 
     var pendingUrl by mutableStateOf<String?>(null)
-    val sources = mutableStateMapOf<String, File>()
+    val sources = mutableStateMapOf<String, LogSource>()
     val dashboards
         get() = cloud.rows("dashboards")
 
@@ -143,14 +156,15 @@ class Session(val activity: MainActivity) {
     suspend fun attempt(block: suspend () -> Unit) {
         try {
             block()
+        } catch (e: MissingLog) {
+            missing = e.source
         } catch (e: Exception) {
             currentCoroutineContext().ensureActive()
-            error = e.message ?: "Studio couldn't finish this action."
+            alert = e.message ?: "Studio couldn't finish this action."
         }
     }
 
     fun start() {
-        refresh()
         launch {
             viewer.start()
             library.start()
@@ -171,8 +185,6 @@ class Session(val activity: MainActivity) {
             }
         }
     }
-
-    fun refresh() = launch { files = withContext(Dispatchers.IO) { logs.list() } }
 
     fun setOption(key: String, value: Any) {
         deviceOptions = JSONObject(deviceOptions.toString()).put(key, value)
@@ -226,31 +238,19 @@ class Session(val activity: MainActivity) {
             }
             "widget" -> {
                 val owner = data!!.getString("owner")
-                if (owner == "preview")
-                    preview =
-                        preview?.let {
-                            if (it.getString("widget") == data.getString("previous"))
-                                JSONObject(it.toString()).put("widget", data.getString("value"))
-                            else it
-                        }
-                else
-                    dashboards
-                        .find { it.getString("id") == owner }
-                        ?.let {
-                            change(
-                                "options",
-                                it,
-                                data.getString("value"),
-                                data.getString("pane"),
-                                previous = data.getString("previous"),
-                            )
-                        }
+                dashboards
+                    .find { it.getString("id") == owner }
+                    ?.let {
+                        change(
+                            "options",
+                            it,
+                            data.getString("value"),
+                            data.getString("pane"),
+                            previous = data.getString("previous"),
+                        )
+                    }
             }
-            "error" -> error = payload.getString("data")
-            "enabled" -> {
-                transfers.paused = payload.getBoolean("data")
-                if (transfers.paused) transfers.stopCopy()
-            }
+            "error" -> alert = payload.getString("data")
             "signIn",
             "link" ->
                 launch {
@@ -300,7 +300,7 @@ class Session(val activity: MainActivity) {
                     }
                 } else if (data?.optString("connect")?.startsWith("relay:") == true) {
                     if (live == null) connect(data.getString("connect"))
-                    else error = "Close the current live session first."
+                    else alert = "Close the current live session first."
                 } else if (data?.has("events") == true)
                     viewer.send("remoteEvents", data.getInt("client"), data.getString("events"))
         }
@@ -328,23 +328,84 @@ class Session(val activity: MainActivity) {
             playback = JSONObject()
             viewer.send("watchPlayback")
         }
-        if (!result.isNull("recordingError")) error = result.getString("recordingError")
+        if (!result.isNull("recordingError")) alert = result.getString("recordingError")
     }
 
-    fun open(get: suspend () -> File) = mutate { openFile(get()) }
+    private var pendingSave: (suspend () -> Unit)? = null
+    private val permission =
+        activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+            val save = pendingSave
+            pendingSave = null
+            if (allowed && save != null) mutate(save)
+            else alert = "Allow storage access to save logs in Downloads."
+        }
 
-    private suspend fun openFile(file: File) {
-        refresh()
-        val existing = sources.entries.find { it.value == file }?.key
+    fun download(get: suspend () -> LogSource) {
+        val save: suspend () -> Unit = {
+            val source = get()
+            val file = checkNotNull(source.temporary)
+            try {
+                logs.saveDownload(source.name, file)
+                Toast.makeText(activity, "Saved to Downloads", Toast.LENGTH_SHORT).show()
+            } finally {
+                if (sources.values.none { it.temporary == file }) file.delete()
+            }
+        }
+        val write = android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+        if (
+            Build.VERSION.SDK_INT == 28 &&
+                activity.checkSelfPermission(write) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingSave = save
+            permission.launch(write)
+        } else mutate(save)
+    }
+
+    val canUpload
+        get() =
+            cloud.has("upload") && cloud.optJSONObject("upload")?.optString("type") != "read-only"
+
+    var uploading by mutableStateOf(false)
+        private set
+
+    fun upload(get: suspend () -> List<LogSource>) = launch {
+        if (uploading) return@launch
+        uploading = true
+        try {
+            alert = logs.upload(library, get())
+        } finally {
+            uploading = false
+        }
+    }
+
+    fun open(get: suspend () -> LogSource) = mutate { openFile(get()) }
+
+    fun locate(previous: LogSource, uri: Uri) = mutate { openFile(logs.import(uri), previous.uri) }
+
+    private suspend fun openFile(file: LogSource, replace: Uri? = null) {
+        val existing =
+            sources.entries
+                .find { it.value.uri == file.uri && it.value.temporary == file.temporary }
+                ?.key
         if (existing == null) {
             val id = UUID.randomUUID().toString()
-            viewer.importing = id to file
             try {
-                val result = viewer.call("open", id, file.name, options)
-                sources[id] = file
-                applySnapshot(result)
+                val input = withContext(Dispatchers.IO) { file.input(activity) }
+                input.use {
+                    viewer.importing = id to input
+                    // Different documents can share a name, but the renderer keys sources by name.
+                    val names = sources.values.map { it.name }.toSet()
+                    var name = file.name
+                    var number = 2
+                    while (name in names) name =
+                        "${file.name.substringBeforeLast('.')} ${number++}.${file.name.substringAfterLast('.')}"
+                    val result = viewer.call("open", id, name, options)
+                    sources[id] = file.copy(name = name)
+                    applySnapshot(result)
+                }
             } finally {
                 viewer.importing = null
+                if (id !in sources) file.temporary?.delete()
             }
         } else if (
             snapshot.rows("sources").any {
@@ -352,6 +413,10 @@ class Session(val activity: MainActivity) {
             }
         ) {
             applySnapshot(viewer.call("sourceAction", "toggle", existing, 0))
+        }
+        if (file.uri != null) {
+            logs.remember(file, replace = replace)
+            recent = logs.references("recent")
         }
         home()
     }
@@ -364,20 +429,18 @@ class Session(val activity: MainActivity) {
 
     fun source(action: String, id: String) = mutate {
         applySnapshot(viewer.call("sourceAction", action, id, 0))
-        if (action == "close") sources.remove(id)
+        if (action == "close") sources.remove(id)?.temporary?.delete()
     }
 
     fun home(id: String? = selected) {
         selected = id
         dashboardOpen = true
-        preview = null
         navigate(Tab.Dashboards)
     }
 
     fun selectTab(destination: Tab, wide: Boolean) {
         if (destination == Tab.Dashboards && !wide) {
             dashboardOpen = false
-            preview = null
         }
         navigate(destination)
     }
@@ -395,7 +458,6 @@ class Session(val activity: MainActivity) {
                 teamLogs = false
                 teamFolder = null
             }
-            tab == Tab.Dashboards && preview != null -> preview = null
             else -> selectTab(Tab.Dashboards, wide)
         }
     }
@@ -409,10 +471,12 @@ class Session(val activity: MainActivity) {
         previous: String = "",
         direction: String = "row",
         target: String = "",
-        side: String = "right",
         parent: String? = null,
         after: String? = null,
         unit: String? = null,
+        compatible: JSONArray? = null,
+        checked: Boolean? = null,
+        color: Int? = null,
         done: (String?) -> Unit = {},
     ) = launch {
         val input =
@@ -421,7 +485,10 @@ class Session(val activity: MainActivity) {
                 "after" to after,
                 "unit" to unit,
                 "action" to action,
-                "id" to row?.getString("id"),
+                "id" to row?.getString("id").orEmpty(),
+                "compatible" to compatible,
+                "checked" to checked,
+                "color" to color,
                 "scope" to row?.opt("scope"),
                 "value" to value,
                 "pane" to pane,
@@ -429,16 +496,22 @@ class Session(val activity: MainActivity) {
                 "previous" to previous,
                 "direction" to direction,
                 "target" to target,
-                "side" to side,
             )
-        done(library.call("change", input) as? String)
-    }
-
-    fun inspect(entry: JSONObject, type: String = entry.getString("widget")) {
-        change("preview", value = type, entries = listOf(entry.getString("name"))) {
-            navigate(Tab.Dashboards)
-            preview = JSONObject(entry.toString()).put("widget", it).put("type", type)
+        val result = library.call("change", input) as? String
+        if (checked != null && result != null) {
+            // The bridge sends the command result and dashboard snapshot separately.
+            withTimeout(5000) {
+                snapshotFlow { dashboards.find { it.optString("id") == result } }
+                    .first { updated ->
+                        val panes = updated?.rows("panes").orEmpty()
+                        val active =
+                            panes.find { it.optString("id") == updated?.optString("focus") }
+                                ?: panes.firstOrNull()
+                        active != null && (entries.single() in active.bindingNames()) == checked
+                    }
+            }
         }
+        done(result)
     }
 
     @Suppress("DEPRECATION")
@@ -511,8 +584,12 @@ class Session(val activity: MainActivity) {
         }
     }
 
-    fun openRun(files: List<JSONObject>) = mutate {
-        for (file in files) openFile(logs.receive(library, file))
+    fun openRun(files: List<JSONObject>, localRuns: List<LogSource> = emptyList()) = mutate {
+        for (file in files) {
+            val path = file.optString("localPath")
+            val local = localRuns.find { it.uri.toString() == path }
+            openFile(local ?: logs.receive(library, file))
+        }
     }
 
     fun teamFiles() = cloud.rows("days").flatMap { it.rows("runs") }.flatMap { it.rows("logs") }
