@@ -1,5 +1,31 @@
 # Changelog
 
+## [2026.9.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.8.0...studio-v2026.9.0) (2026-12-26)
+
+
+### Features
+
+* **studio:** align mobile navigation, widget controls and playback ([462642b](https://github.com/jonahsnider/doglog/commit/462642b00e077a01379393329c7a036624c39f51))
+* **studio:** build a native Android app and align mobile dashboard workflows ([8ffb7df](https://github.com/jonahsnider/doglog/commit/8ffb7dfd99f0752d605cf179186e0ffdfcbc6e95))
+* **studio:** drag dashboards into and out of folders on mobile ([01722dc](https://github.com/jonahsnider/doglog/commit/01722dc0d45d76ff0b189dfdc0b8c2dd097deea7))
+* **studio:** group scheduler lanes and show command names and run IDs in bands ([b1fa13b](https://github.com/jonahsnider/doglog/commit/b1fa13b379f1f7df2c8c6d07ae374ff6b8df55c6))
+* **studio:** import and edit robot projects in Firefox and Safari ([02c9d93](https://github.com/jonahsnider/doglog/commit/02c9d933cce2de52b08039d7423a189e508e461a))
+* **studio:** make mobile pane and drawer swipes interactive ([514ae8d](https://github.com/jonahsnider/doglog/commit/514ae8d0c756eebc87c712c6197eabd28c7cc55a))
+* **studio:** open team invites and device links directly in the app ([65039c2](https://github.com/jonahsnider/doglog/commit/65039c24e81c1433ad549e835f3cdd686075b471))
+* **studio:** report iOS and Android crashes to Sentry ([e000b3c](https://github.com/jonahsnider/doglog/commit/e000b3c98083c25076acfd5a4552940cf302ca88))
+* **studio:** reveal widget entries in the entry browser ([5345f69](https://github.com/jonahsnider/doglog/commit/5345f694f5e30b6fb554def0b74c7eab003ca565))
+* **studio:** review video uploads in bulk and search runs when linking ([51169f0](https://github.com/jonahsnider/doglog/commit/51169f020896ff1e864a79f9d0b71e72aa8d8b50))
+* **studio:** show value changes from the pinned graph cursor ([06f5242](https://github.com/jonahsnider/doglog/commit/06f52423087759bafc40d1bc8911985582257aaa))
+* **studio:** streamline mobile dashboards, entry selection and log transfers ([6da0ed3](https://github.com/jonahsnider/doglog/commit/6da0ed3fd8e02522899fd12989d3fcf39d4666f4))
+
+
+### Bug Fixes
+
+* **studio:** align dashboard icons and long-press actions across platforms ([6df05aa](https://github.com/jonahsnider/doglog/commit/6df05aa12df64fc8ee6d92303bd29d10cbaa867a))
+* **studio:** avoid out-of-memory crashes on large mobile downloads ([8af0f5a](https://github.com/jonahsnider/doglog/commit/8af0f5a4e2ada8fbd0d4584d9014002d7e0aa178))
+* **studio:** follow the robot pose drawn on the 3D field ([cdfb43e](https://github.com/jonahsnider/doglog/commit/cdfb43eea9e1be4f0b91c992cb42b7397d5083b7))
+* **studio:** keep future NetworkTables timestamps from stretching live sessions ([d56ef22](https://github.com/jonahsnider/doglog/commit/d56ef2201bbe91404d3630743d49f63f71c23a79))
+
 ## [2026.8.0](https://github.com/jonahsnider/doglog/compare/studio-v2026.7.0...studio-v2026.8.0) (2026-12-24)
 
 
