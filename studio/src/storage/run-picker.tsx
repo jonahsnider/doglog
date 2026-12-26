@@ -14,6 +14,7 @@ const styles = stylex.create({
 	viewport: { overflowY: 'auto', overscrollBehavior: 'contain', height: 'min(40dvh, 320px)' },
 	list: { position: 'relative' },
 	row: { position: 'absolute', top: 0, insetInline: 0 },
+	time: { flexShrink: 0, minWidth: '12ch', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
 	sticky: { position: 'sticky', top: 0, zIndex: 1, backgroundColor: colorVars['--color-background-surface'] },
 	day: { display: 'flex', alignItems: 'center', height: 32, paddingInline: spacingVars['--spacing-2'] },
 	option: {
@@ -189,7 +190,7 @@ export function RunPicker({
 					)}
 					{rows.map(({ index, start, key }) => {
 						const option = shown[index]!;
-						const { time, match, run, day } = option;
+						const { time, match, run, day, cameras } = option;
 						const checked = option.value === value;
 						return (
 							<div key={key} {...stylex.props(styles.row)} style={{ transform: `translateY(${start}px)` }}>
@@ -218,15 +219,15 @@ export function RunPicker({
 								>
 									<StackItem size="fill">
 										<HStack gap={3} vAlign="center">
-											<Text maxLines={1}>{time}</Text>
+											{run.start ? <Text xstyle={styles.time}>{time}</Text> : <Text maxLines={1}>{time}</Text>}
 											{match !== undefined && (
 												<Text weight="semibold" maxLines={1}>
 													{match}
 												</Text>
 											)}
-											{run.videos.length > 0 && (
+											{cameras && (
 												<Text color="secondary" type="supporting" maxLines={1}>
-													{run.videos.map((video) => video.camera).join(', ')}
+													{cameras}
 												</Text>
 											)}
 										</HStack>

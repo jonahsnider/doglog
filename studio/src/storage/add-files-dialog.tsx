@@ -5,6 +5,7 @@ import { RunPicker } from '@/storage/run-picker';
 import { VideoBatch } from '@/storage/video-batch';
 import {
 	runOption,
+	runAt,
 	unsorted,
 	useVideoChoices,
 	videoOffset,
@@ -23,7 +24,7 @@ import type { ChosenFile } from '@/storage/choose-files';
 import { createStorage } from '@/storage/client';
 import { queueChanges } from '@/storage/cloud-runs';
 import type { StorageConnection } from '@/storage/connection';
-import { cameraFromName } from '@/storage/format';
+import { cameraFromName, recordingStart } from '@/storage/format';
 import { refreshListing } from '@/storage/listing';
 import { type RunRef, runKey, videoRunKey } from '@/storage/reconcile';
 import { useTeamStorage } from '@/storage/team-storage';
@@ -162,13 +163,16 @@ function SingleVideo({
 
 function LinkVideoDialog({ video, options, onClose }: { video: RunVideo; options: RunOption[]; onClose: () => void }) {
 	const team = useTeamStorage();
-	const [choice, setChoice] = useState<VideoChoice>(() => ({
-		run: '',
-		camera: video.file?.endsWith(video.camera) === true ? cameraFromName(video.camera) : video.camera,
-	}));
+	const name = video.file?.split('/').at(-1) ?? video.camera;
+	const [choice, setChoice] = useState<VideoChoice>(() => {
+		const start = recordingStart(name);
+		return {
+			run: start === undefined ? '' : (runAt(options, start)?.value ?? ''),
+			camera: cameraFromName(name, video.camera),
+		};
+	});
 	const [saving, setSaving] = useState(false);
 	const run = options.find((option) => option.value === choice.run)?.run;
-	const name = video.file?.split('/').at(-1) ?? video.camera;
 	const blocked =
 		team?.connection.restriction !== undefined &&
 		run !== undefined &&

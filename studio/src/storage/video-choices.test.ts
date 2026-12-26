@@ -1,6 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import type { Run } from '@/sync/runs';
-import { runOption, suggestRun, videoOffset, videoPath, unsorted } from './video-choices';
+import { cameraFromName, recordingStart } from './format';
+import { runAt, runOption, suggestRun, videoOffset, videoPath, unsorted } from './video-choices';
 
 function run(folder: string, start: number): Run {
 	return {
@@ -14,6 +15,39 @@ function run(folder: string, start: number): Run {
 		videos: [],
 	};
 }
+
+test('screen recordings use the local capture time without including it in the camera name', () => {
+	const name = 'Screen Recording 2026-12-25 at 9.07.27 PM.mov';
+	expect(cameraFromName(name)).toBe('Screen Recording');
+	expect(recordingStart(name)).toBe(new Date(2026, 11, 25, 21, 7, 27).getTime());
+	expect(recordingStart('Side 2026-02-30 at 12.00.00 AM.mov')).toBeUndefined();
+	expect(recordingStart('front-2.mp4')).toBeUndefined();
+	expect(cameraFromName('front-2.mp4')).toBe('Front 2');
+});
+
+test('suggests the closest active run but not expired or undated runs', () => {
+	const options = [run('unknown', 0), run('first', 1000), run('second', 30000)].map((item) => runOption(item));
+	expect(runAt(options, 500)).toBeUndefined();
+	expect(runAt(options, 30000)).toBe(options[2]);
+	expect(runAt(options, 90000)).toBeUndefined();
+});
+
+test('groups existing recording defaults without renaming custom cameras', () => {
+	const item = run('practice', 1000);
+	const file = 'Unsorted/Screen Recording 2026-12-25 at 9.07.27 PM.mov';
+	item.videos.push(
+		{ file, camera: 'Screen Recording 2026 12 25 at 9.07.27 PM', offset: 0 },
+		{ file, camera: 'Screen Recording 2026-12-25 at 9.07.27 PM.mov', offset: 0 },
+		{ file, camera: 'Recording', offset: 0 },
+	);
+	expect(runOption(item).cameras).toBe('Screen Recording (2), Recording');
+});
+
+test('groups repeated cameras in first appearance order', () => {
+	const item = run('practice', 1000);
+	item.videos = ['Luma', 'Front', 'Luma'].map((camera) => ({ camera, offset: 0 }));
+	expect(runOption(item).cameras).toBe('Luma (2), Front');
+});
 
 test('matches the greatest recording overlap even when other cameras already cover that run', () => {
 	const first = run('first', 1000);

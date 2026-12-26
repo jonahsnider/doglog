@@ -34,12 +34,37 @@ export function unsortedFolder(date: Date): string {
 	return `${date.getFullYear()}/${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}/Unsorted`;
 }
 
+const recordingSuffix = /[ _-]+(\d{4}-\d{2}-\d{2}) at (\d{1,2})\.([0-5]\d)\.([0-5]\d)(?:\s*([AP]M))?$/iu;
+
+export function recordingStart(name: string): number | undefined {
+	const parts = recordingSuffix.exec(name.replace(/\.[^.]+$/u, ''));
+	if (!parts) {
+		return undefined;
+	}
+	const [, day, hours, minutes, seconds, period] = parts;
+	let hour = Number(hours);
+	if (period !== undefined) {
+		if (hour < 1 || hour > 12) {
+			return undefined;
+		}
+		hour = (hour % 12) + (period.toUpperCase() === 'PM' ? 12 : 0);
+	}
+	const timestamp = `${day}T${pad(hour)}:${minutes}:${seconds}`;
+	const date = new Date(timestamp);
+	return isoWithOffset(date).startsWith(timestamp) ? date.getTime() : undefined;
+}
+
 /** A camera name from a video's file name, ex. `stands.mp4` is Stands */
-export function cameraFromName(name: string): string {
-	const stem = name
-		.replace(/\.[^.]+$/u, '')
-		.replaceAll(/[-_]+/gu, ' ')
-		.trim();
+export function cameraFromName(name: string, camera?: string): string {
+	const base = name.replace(/\.[^.]+$/u, '');
+	if (camera !== undefined && camera !== name && camera !== cameraLabel(base)) {
+		return camera;
+	}
+	return cameraLabel(base.replace(recordingSuffix, ''));
+}
+
+function cameraLabel(base: string): string {
+	const stem = base.replaceAll(/[-_]+/gu, ' ').trim();
 	return stem === '' ? 'Video' : stem.charAt(0).toUpperCase() + stem.slice(1);
 }
 

@@ -16,7 +16,13 @@ export function runOption(run: Run) {
 	const time = run.start ? timeFormat.format(run.start) : run.logs[0]!.name;
 	const match = runMatchLabel(run);
 	const label = [match, day, time].filter(Boolean).join(', ');
+	const counts = new Map<string, number>();
+	for (const { camera: name, file } of run.videos) {
+		const camera = file === undefined ? name : cameraFromName(file.split('/').at(-1)!, name);
+		counts.set(camera, (counts.get(camera) ?? 0) + 1);
+	}
 	return {
+		cameras: Array.from(counts, ([name, count]) => (count === 1 ? name : `${name} (${count})`)).join(', '),
 		value: runValue(run),
 		day,
 		time,
@@ -43,12 +49,26 @@ export function videoPath(file: ChosenFile, choice: VideoChoice, run: Run | unde
 	return joinPath(run?.folder ?? unsortedFolder(new Date(choice.start ?? file.modified)), file.name);
 }
 
+const runEnd = (run: Run) => run.start + (run.duration ?? 180) * 1000;
+
+/** Stored videos lack a duration. Prefer the most recently started run still in progress. */
+export function runAt(options: readonly RunOption[], start: number) {
+	let best: RunOption | undefined;
+	for (const option of options) {
+		const { run } = option;
+		if (run.start > (best?.run.start ?? 0) && run.start <= start && start < runEnd(run)) {
+			best = option;
+		}
+	}
+	return best;
+}
+
 /** Use the largest overlap, assuming about a match for runs without a known duration. */
 export function suggestRun(runs: readonly Run[], start: number, end: number) {
 	let best: Run | undefined;
 	let longest = 0;
 	for (const run of runs) {
-		const overlap = Math.min(end, run.start + (run.duration ?? 180) * 1000) - Math.max(start, run.start);
+		const overlap = Math.min(end, runEnd(run)) - Math.max(start, run.start);
 		if (overlap > longest) {
 			best = run;
 			longest = overlap;
