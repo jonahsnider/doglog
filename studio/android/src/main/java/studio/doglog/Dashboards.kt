@@ -184,7 +184,38 @@ fun DashboardMenu(
 }
 
 @Composable
-fun Source(s: Session, row: JSONObject, live: Boolean = false) {
+private fun SourceSample(index: Int) {
+    val color = LocalContentColor.current
+    Canvas(Modifier.size(26.dp, 12.dp)) {
+        val pattern =
+            when (index % 4) {
+                1 -> floatArrayOf(6f, 4f)
+                2 -> floatArrayOf(1.5f, 3f)
+                3 -> floatArrayOf(8f, 3f, 1.5f, 3f)
+                else -> null
+            }
+        drawLine(
+            color,
+            Offset(0f, center.y),
+            Offset(size.width, center.y),
+            2.dp.toPx(),
+            pathEffect =
+                pattern?.let {
+                    androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                        FloatArray(it.size) { i -> it[i] * density }
+                    )
+                },
+        )
+    }
+    Text(
+        (index + 1).toString(),
+        Modifier.padding(start = 6.dp),
+        style = MaterialTheme.typography.labelMedium,
+    )
+}
+
+@Composable
+fun Source(s: Session, row: JSONObject, live: Boolean = false, line: Int? = null) {
     val id = if (live) "live" else row.getString("id")
     val hidden = row.optBoolean("hidden")
     var confirm by remember { mutableStateOf(false) }
@@ -192,34 +223,53 @@ fun Source(s: Session, row: JSONObject, live: Boolean = false) {
     val title = if (live) row.getString("host") else s.sources[id]?.name.orEmpty()
     Item(
         title,
-        if (hidden) "Hidden" else row.optString("status").replaceFirstChar { it.uppercase() },
+        when {
+            hidden -> "Hidden"
+            live -> row.optString("status").replaceFirstChar { it.uppercase() }
+            line == 0 -> "Time base"
+            else -> ""
+        },
+        leading = {
+            Icon(
+                when {
+                    hidden -> Icons.Default.VisibilityOff
+                    live -> Icons.Default.Sensors
+                    else -> Icons.Default.Description
+                },
+                null,
+            )
+        },
         menu = menu,
         end = {
-            Menu(
-                "",
-                menu = menu,
-                actions = buildMap {
-                    put(if (hidden) "Show" else "Hide") { s.source("toggle", id) }
-                    put("Show only this source") { s.source("solo", id) }
-                    if (live) {
-                        if (row.optString("status") == "disconnected")
-                            put("Reconnect") { s.source("reconnect", id) }
-                        else put("Disconnect") { s.source("disconnect", id) }
-                        put("Save recording") {
-                            s.mutate {
-                                s.logs.receive(s.viewer)
-                                s.refresh()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (line != null) SourceSample(line)
+                Menu(
+                    "",
+                    menu = menu,
+                    actions =
+                        buildMap {
+                            put(if (hidden) "Show" else "Hide") { s.source("toggle", id) }
+                            put("Show only this source") { s.source("solo", id) }
+                            if (live) {
+                                if (row.optString("status") == "disconnected")
+                                    put("Reconnect") { s.source("reconnect", id) }
+                                else put("Disconnect") { s.source("disconnect", id) }
+                                put("Save recording") {
+                                    s.mutate {
+                                        s.logs.receive(s.viewer)
+                                        s.refresh()
+                                    }
+                                }
+                            } else {
+                                put("Move to top") { s.source("move", id) }
+                                s.sources[id]
+                                    ?.takeIf { it.parent != null }
+                                    ?.let { file -> put("Share") { s.logs.share(file) } }
                             }
-                        }
-                    } else {
-                        put("Move to top") { s.source("move", id) }
-                        s.sources[id]
-                            ?.takeIf { it.parent != null }
-                            ?.let { file -> put("Share") { s.logs.share(file) } }
-                    }
-                    put("Close") { if (live) confirm = true else s.source("close", id) }
-                },
-            )
+                            put("Close") { if (live) confirm = true else s.source("close", id) }
+                        },
+                )
+            }
         },
     ) {
         s.source("toggle", id)
@@ -460,8 +510,16 @@ fun DashboardList(s: Session) {
         ) {
             item {
                 Section("Sources")
-                s.live?.let { Source(s, it, true) }
-                for (row in s.snapshot.rows("sources")) Source(s, row)
+                val live = s.live
+                val sources = listOfNotNull(live) + s.snapshot.rows("sources")
+                val visible =
+                    sources
+                        .filterNot { it.optBoolean("hidden") }
+                        .sortedBy { it.optBoolean("waitingForData") }
+                for (row in sources) {
+                    val line = visible.indexOf(row).takeIf { visible.size > 1 && it >= 0 }
+                    Source(s, row, row === live, line)
+                }
                 AddSourceMenu(s)
                 HorizontalDivider()
             }
@@ -593,7 +651,7 @@ fun DashboardList(s: Session) {
 }
 
 @Composable
-fun EntryBrowser(s: Session) {
+fun EntryBrowser(s: Session, short: Boolean, dismiss: () -> Unit) {
     val list = rememberLazyListState()
     var query by rememberSaveable { mutableStateOf("") }
     var expanded by rememberSaveable { mutableStateOf(setOf<String>()) }
@@ -626,18 +684,11 @@ fun EntryBrowser(s: Session) {
         }
     val tree =
         remember(entries, query, hidden, pins, shown) {
-            val words = query.trim().split(' ')
             val matches =
-                if (query.isBlank()) entries
-                else
-                    entries.filter { (name, entry) ->
-                        words.all {
-                            name.contains(it, true) ||
-                                (!entry.isNull("searchType") &&
-                                    entry.getString("searchType").contains(it, true))
-                        }
-                    }
-            EntryTree(matches.keys, pins, hidden, shown)
+                matchingEntries(entries.keys, query) { name ->
+                    entries.getValue(name).optString("searchType", "")
+                }
+            EntryTree(matches, pins, hidden, shown)
         }
     val toggled = if (searching) collapsedResults else expanded
     val visible = remember(tree, toggled) { tree.rows(toggled, searching).groupBy { it.section } }
@@ -664,12 +715,47 @@ fun EntryBrowser(s: Session) {
     var adding by remember { mutableStateOf<JSONObject?>(null) }
     var details by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = if (short) 8.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (short)
+                IconButton(dismiss, IconButtonDefaults.shapes()) {
+                    Icon(Icons.Default.KeyboardArrowDown, "Close entries")
+                }
+            if (short && entries.isNotEmpty())
+                ListSearch(query, { query = it }, "Search entries", Modifier.weight(1f))
+            else
+                Text(
+                    "Entries",
+                    Modifier.weight(1f).padding(start = 4.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            if (!short)
+                IconButton(dismiss, IconButtonDefaults.shapes()) {
+                    Icon(Icons.Default.Close, "Close entries")
+                }
+        }
         if (entries.isEmpty()) {
-            Text("No entries", Modifier.padding(vertical = 16.dp))
-            OpenButtons(s)
+            val live = s.live
+            val sources = listOfNotNull(live) + s.snapshot.rows("sources")
+            when {
+                sources.isEmpty() -> OpenButtons(s)
+                sources.all { it.optBoolean("hidden") } -> {
+                    Section("All sources hidden")
+                    LazyColumn { items(sources) { source -> Source(s, source, source === live) } }
+                }
+                live != null &&
+                    !live.optBoolean("hidden") &&
+                    live.optString("status") != "disconnected" -> {
+                    Section("Waiting for data")
+                    Source(s, live, true)
+                }
+                else -> Text("No entries yet", Modifier.padding(16.dp))
+            }
             return
         }
-        ListSearch(query, { query = it }, "Search entries")
+        if (!short) ListSearch(query, { query = it }, "Search entries")
         LaunchedEffect(query) { if (query.isNotEmpty()) list.scrollToItem(0) }
         LazyColumn(Modifier.fillMaxSize(), state = list) {
             if (tree.roots.values.all { it.isEmpty() })
@@ -747,6 +833,17 @@ fun EntryBrowser(s: Session) {
                         Item(
                             label,
                             if (entry == null) "" else values.optString(name, "—"),
+                            leading =
+                                if (entry == null) null
+                                else {
+                                    {
+                                        WidgetIcon(
+                                            entry.getString("widget"),
+                                            modifier = Modifier.size(20.dp),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                },
                             menu = if (node.contextOnly) null else menu,
                             end = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -788,18 +885,18 @@ fun EntryBrowser(s: Session) {
         )
 }
 
+private fun JSONObject.acceptsWidget(type: String): Boolean {
+    val types = getJSONArray("compatible")
+    return (0 until types.length()).any { types.getString(it) == type }
+}
+
 private fun Session.entryLimit(type: String) =
-    when (type) {
-        "value" -> 1
-        "tuning" -> Int.MAX_VALUE
-        else -> snapshot.getInt("maxWidgetEntries")
-    }
+    cloud.rows("widgets").first { it.getString("id") == type }.optInt("limit", Int.MAX_VALUE)
 
 @Composable
 private fun AddToDashboard(s: Session, entry: JSONObject, dismiss: () -> Unit) {
     val name = entry.getString("name")
     val widget = entry.getString("widget")
-    val types = entry.getJSONArray("compatible")
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text("Add to dashboard") },
@@ -838,7 +935,7 @@ private fun AddToDashboard(s: Session, entry: JSONObject, dismiss: () -> Unit) {
                             val type = pane.optString("type")
                             val entries = pane.getJSONArray("entries")
                             if (
-                                (0 until types.length()).any { types.getString(it) == type } &&
+                                entry.acceptsWidget(type) &&
                                     entries.length() < s.entryLimit(type) &&
                                     (0 until entries.length()).none {
                                         entries.getString(it) == name
@@ -951,15 +1048,10 @@ fun Viewer(
                     Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    val types = preview.getJSONArray("compatible")
                     Menu(
                         "Widget",
                         choices
-                            .filter { choice ->
-                                (0 until types.length()).any {
-                                    types.getString(it) == choice.getString("id")
-                                }
-                            }
+                            .filter { choice -> preview.acceptsWidget(choice.getString("id")) }
                             .associate {
                                 it.getString("name") to { s.inspect(preview, it.getString("id")) }
                             },
@@ -1012,9 +1104,8 @@ fun Viewer(
                     }
                 }
                 if (slide && swipe.travel != 0f) PanePreview(s, panes, index, swipe)
-                if (!wide && row != null && panes.size > 1) PaneMap(row, index, swipe)
+                if (!wide && row != null && panes.size > 1) PaneMap(s, row, index, swipe)
             }
-            if (!wide && row != null && panes.size > 1) PaneTabs(s, row, index)
         }
     }
 }
@@ -1023,8 +1114,7 @@ private fun JSONObject.needsEntries() =
     getJSONArray("entries").length() == 0 &&
         optString("type") in setOf("graph", "swerve", "histogram", "value", "console", "table")
 
-private fun JSONObject.needsOverlay() =
-    !has("widget") || optString("type") == "notepad" || needsEntries()
+fun JSONObject.needsOverlay() = !has("widget") || optString("type") == "notepad" || needsEntries()
 
 @Composable
 private fun PaneContent(
@@ -1143,120 +1233,176 @@ fun WidgetPicker(
     }
     val choices = s.cloud.rows("widgets")
     val choice = choices.find { it.getString("id") == type }
-    AlertDialog(
-        onDismissRequest = dismiss,
-        title = { Text("Widget") },
-        text = {
-            Column {
-                Menu(
-                    choice?.getString("name") ?: "Choose widget",
-                    choices.associate { item ->
-                        item.getString("name") to
-                            {
-                                if (type != item.getString("id")) {
-                                    type = item.getString("id")
-                                    names = emptyList()
-                                }
-                            }
-                    },
-                )
-                if (choice?.optBoolean("entries") == true) {
-                    OutlinedTextField(
-                        query,
-                        { query = it },
-                        placeholder = { Text("Find entries") },
-                        singleLine = true,
-                    )
-                    val compatible =
-                        remember(entries, type) {
-                            entries
-                                .filter { entry ->
-                                    val types = entry.getJSONArray("compatible")
-                                    (0 until types.length()).any { types.getString(it) == type }
-                                }
-                                .mapTo(linkedSetOf()) { it.getString("name") }
+    val known = remember(entries) { entries.associateBy { it.getString("name") } }
+    EntrySheet(dismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(dismiss, IconButtonDefaults.shapes()) {
+                    Icon(Icons.Default.Close, "Cancel")
+                }
+                var expanded by remember { mutableStateOf(false) }
+                Box(Modifier.weight(1f)) {
+                    TextButton({ expanded = true }, ButtonDefaults.shapes()) {
+                        if (choice != null) {
+                            WidgetIcon(type, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
                         }
-                    val list = rememberLazyListState()
-                    var target by remember(type) { mutableStateOf(reveal) }
-                    val matches = compatible.filter { it.contains(query, true) }.sorted()
-                    val index = target?.let(matches::indexOf) ?: -1
-                    LaunchedEffect(target, index, names.size) {
-                        if (index >= 0) {
-                            list.scrollToItem(names.size + index)
-                            delay(1500)
-                            target = null
+                        Text(
+                            choice?.getString("name") ?: "Choose widget",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Icon(Icons.Default.ArrowDropDown, null)
+                    }
+                    ActionMenu(expanded, { expanded = false }) {
+                        choices.forEachIndexed { index, item ->
+                            val id = item.getString("id")
+                            SelectableDropdownMenuItem(
+                                selected = type == id,
+                                shapes = MenuDefaults.itemShape(index, choices.size),
+                                text = { Text(item.getString("name")) },
+                                leadingIcon = { WidgetIcon(id) },
+                                onClick = {
+                                    expanded = false
+                                    if (type != id) {
+                                        type = id
+                                        if (!item.getBoolean("entries")) names = emptyList()
+                                        else {
+                                            names =
+                                                names
+                                                    .filter {
+                                                        known[it]?.acceptsWidget(id) != false
+                                                    }
+                                                    .take(s.entryLimit(id))
+                                        }
+                                    }
+                                },
+                            )
                         }
                     }
-                    LazyColumn(Modifier.heightIn(max = 340.dp), state = list) {
-                        items(names.size + matches.size) { i ->
-                            val active = i < names.size
-                            val name = if (active) names[i] else matches[i - names.size]
-                            val color =
-                                if (!active && name == target) MaterialTheme.colorScheme.secondaryContainer
-                                else Color.Transparent
-                            val menu =
-                                if (active && name in compatible) remember(name) { mutableStateOf(false) }
-                                else null
-                            Box(Modifier.background(color)) {
-                                Item(
-                                    name,
-                                    if (name in compatible) "" else "Missing entry",
-                                    menu = menu,
-                                    end = {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            if (menu != null) {
-                                                val label = "Show in entry browser"
-                                                val revealEntry = {
-                                                    query = ""
-                                                    target = name
-                                                }
-                                                Box {
-                                                    IconButton(revealEntry) {
-                                                        Icon(Icons.Default.Search, label)
-                                                    }
-                                                    MenuActions(menu, mapOf(label to revealEntry))
-                                                }
-                                            }
-                                            Checkbox(name in names, null)
-                                        }
-                                    },
-                                ) {
-                                    if (name in names) names = names - name
-                                    else if (names.size < s.entryLimit(type)) names = names + name
-                                }
+                }
+                if (choice?.optBoolean("entries") == true) {
+                    val limit = choice.optInt("limit", Int.MAX_VALUE)
+                    Text(
+                        if (limit == Int.MAX_VALUE) names.size.toString()
+                        else "${names.size}/$limit",
+                        modifier = Modifier.padding(end = 12.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+                Button(
+                    {
+                        val action =
+                            when {
+                                pane.optString("type") == type -> "entries"
+                                else -> "widget"
                             }
+                        s.change(
+                            action,
+                            row,
+                            type,
+                            pane.getString("id"),
+                            names,
+                            pane.optString("widget"),
+                        ) {
+                            dismiss()
+                        }
+                    },
+                    ButtonDefaults.shapes(),
+                    enabled = choice != null,
+                ) {
+                    Text("Save")
+                }
+            }
+            if (choice?.optBoolean("entries") == true) {
+                ListSearch(query, { query = it }, "Search entries")
+                val compatible =
+                    remember(entries, type) {
+                        entries
+                            .filter { it.acceptsWidget(type) }
+                            .mapTo(linkedSetOf()) { it.getString("name") }
+                    }
+                val list = rememberLazyListState()
+                var target by remember(type) { mutableStateOf(reveal) }
+                val matches =
+                    remember(compatible, query) {
+                        matchingEntries(compatible, query) {
+                                known[it]?.optString("searchType", "")
+                            }
+                            .sorted()
+                    }
+                val selectedCount = if (query.isBlank()) names.size else 0
+                val index = target?.let(matches::indexOf) ?: -1
+                LaunchedEffect(target, index, selectedCount) {
+                    if (index >= 0) {
+                        list.scrollToItem(selectedCount + index)
+                        delay(1500)
+                        target = null
+                    }
+                }
+                val limit = choice.optInt("limit", Int.MAX_VALUE)
+                LazyColumn(Modifier.fillMaxSize(), state = list) {
+                    if (matches.isEmpty() && query.isNotBlank())
+                        item { Text("No matching entries", Modifier.padding(16.dp)) }
+                    items(selectedCount + matches.size) { i ->
+                        if (selectedCount > 0 && i == selectedCount) HorizontalDivider()
+                        val active = i < selectedCount
+                        val name = if (active) names[i] else matches[i - selectedCount]
+                        val color =
+                            if (!active && name == target)
+                                MaterialTheme.colorScheme.secondaryContainer
+                            else Color.Transparent
+                        val menu =
+                            if (active && name in compatible)
+                                remember(name) { mutableStateOf(false) }
+                            else null
+                        val checked = name in names
+                        val enabled = checked || names.size < limit
+                        ListItem(
+                            checked = checked,
+                            enabled = enabled,
+                            onCheckedChange = { names = if (it) names + name else names - name },
+                            onLongClick = if (menu == null) null else ({ menu.value = true }),
+                            colors =
+                                ListItemDefaults.colors(
+                                    containerColor = color,
+                                    selectedContainerColor = color,
+                                ),
+                            supportingContent =
+                                if (name in compatible) null
+                                else {
+                                    { Text("Missing entry") }
+                                },
+                            trailingContent = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (menu != null) {
+                                        val label = "Show in entry browser"
+                                        val revealEntry = {
+                                            query = ""
+                                            target = name
+                                        }
+                                        Box {
+                                            IconButton(revealEntry) {
+                                                Icon(Icons.Default.Search, label)
+                                            }
+                                            MenuActions(menu, mapOf(label to revealEntry))
+                                        }
+                                    }
+                                    Checkbox(checked, null, enabled = enabled)
+                                }
+                            },
+                        ) {
+                            Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                {
-                    val action =
-                        when {
-                            pane.optString("type") == type -> "entries"
-                            else -> "widget"
-                        }
-                    s.change(
-                        action,
-                        row,
-                        type,
-                        pane.getString("id"),
-                        names,
-                        pane.optString("widget"),
-                    ) {
-                        dismiss()
-                    }
-                },
-                ButtonDefaults.shapes(),
-                enabled = choice != null,
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = { TextButton(dismiss, ButtonDefaults.shapes()) { Text("Cancel") } },
-    )
+        }
+    }
 }
 
 @Composable
@@ -1325,9 +1471,11 @@ fun WidgetIcon(
     tint: Color = LocalContentColor.current,
 ) {
     val assets = LocalContext.current.assets
-    val bitmap = remember(assets, type) {
-        val name = if (assets.list("icons")?.contains("$type.png") == true) type else "dashboard"
-        assets.open("icons/$name.png").use { BitmapFactory.decodeStream(it).asImageBitmap() }
-    }
+    val bitmap =
+        remember(assets, type) {
+            val name =
+                if (assets.list("icons")?.contains("$type.png") == true) type else "dashboard"
+            assets.open("icons/$name.png").use { BitmapFactory.decodeStream(it).asImageBitmap() }
+        }
     Icon(bitmap, description, modifier, tint)
 }

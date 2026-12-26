@@ -13,6 +13,7 @@ import { useViewRange } from '@/widgets/graph/view';
 
 /** Labels closer than this to an edge are aligned to it instead of centered, so they aren't cut off */
 const edgeLabelPixels = 24;
+const native = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
 
 const styles = stylex.create({
 	axis: {
@@ -118,42 +119,19 @@ export const TimeAxis = memo(function TimeAxis({
 	const shownView = useViewRange();
 	const view = empty ? undefined : shownView;
 	const range = useTimeRange();
-	const { timelineCompress } = useSettings();
-
 	const ticks = view && range && width > 0 ? timeTicks(view, range.start, width) : undefined;
-	const periods = view && range ? getModePeriods(range) : [];
-	const compressed = view && range && timelineCompress ? getActiveCompressedSpans(range) : [];
 	const toPercent = (time: number) => (view ? ((time - view.start) / (view.end - view.start)) * 100 : 0);
-	/** Where a span is in the strip, clipped to the view, `undefined` outside it */
-	const placed = (start: number, end: number) => {
-		const left = Math.max(toPercent(start), 0);
-		const right = Math.min(toPercent(end), 100);
-		return right <= left ? undefined : { left: `${left}%`, width: `${right - left}%` };
-	};
-	const hoverTime =
-		view && hoverX !== undefined && width > 0 ? view.start + (hoverX / width) * (view.end - view.start) : undefined;
 	return (
 		<div {...stylex.props(styles.axis)} style={{ marginLeft: leftInset, marginRight: rightInset }}>
 			<div
 				ref={element}
 				{...stylex.props(styles.fill)}
-				onPointerMove={(event) => setHoverX(event.clientX - event.currentTarget.getBoundingClientRect().left)}
+				onPointerMove={
+					native ? undefined : (event) => setHoverX(event.clientX - event.currentTarget.getBoundingClientRect().left)
+				}
 				onPointerLeave={() => setHoverX(undefined)}
 			>
-				<div {...stylex.props(styles.strip)} hidden={view === undefined || range === undefined}>
-					{periods.map((period) => {
-						const color = modeFills[period.mode];
-						const style = placed(period.start, period.end);
-						return color === undefined || !style ? null : (
-							<div key={period.start} {...stylex.props(styles.span)} style={{ ...style, backgroundColor: color }} />
-						);
-					})}
-					{/* Like the timeline, so it's clear which spans it skips through */}
-					{compressed.map((span) => {
-						const style = placed(span.start, span.end);
-						return style && <div key={span.start} {...stylex.props(styles.span, styles.compressed)} style={style} />;
-					})}
-				</div>
+				{!native && view && range && <ModeStrip view={view} range={range} width={width} hoverX={hoverX} />}
 				{ticks?.times.map((time) => {
 					const x = (toPercent(time) / 100) * width;
 					const align = x < edgeLabelPixels ? 'start' : x > width - edgeLabelPixels ? 'end' : 'center';
@@ -167,8 +145,52 @@ export const TimeAxis = memo(function TimeAxis({
 						</span>
 					);
 				})}
-				<ModeTooltip x={hoverX} time={hoverTime} periods={periods} compressed={compressed} origin={range?.start} />
 			</div>
 		</div>
 	);
 });
+
+function ModeStrip({
+	view,
+	range,
+	width,
+	hoverX,
+}: {
+	view: TimeRange;
+	range: TimeRange;
+	width: number;
+	hoverX: number | undefined;
+}) {
+	const { timelineCompress } = useSettings();
+	const periods = getModePeriods(range);
+	const compressed = timelineCompress ? getActiveCompressedSpans(range) : [];
+	const toPercent = (time: number) => ((time - view.start) / (view.end - view.start)) * 100;
+	/** Where a span is in the strip, clipped to the view, `undefined` outside it */
+	const placed = (start: number, end: number) => {
+		const left = Math.max(toPercent(start), 0);
+		const right = Math.min(toPercent(end), 100);
+		return right <= left ? undefined : { left: `${left}%`, width: `${right - left}%` };
+	};
+	const hoverTime =
+		hoverX !== undefined && width > 0 ? view.start + (hoverX / width) * (view.end - view.start) : undefined;
+	return (
+		<>
+			<div {...stylex.props(styles.strip)}>
+				{periods.map((period) => {
+					const color = modeFills[period.mode];
+					const style = placed(period.start, period.end);
+					return color === undefined || !style ? null : (
+						<div key={period.start} {...stylex.props(styles.span)} style={{ ...style, backgroundColor: color }} />
+					);
+				})}
+				{/* Like the timeline, so it's clear which spans it skips through */}
+				{compressed.map((span) => {
+					const style = placed(span.start, span.end);
+					return style && <div key={span.start} {...stylex.props(styles.span, styles.compressed)} style={style} />;
+				})}
+			</div>
+
+			<ModeTooltip x={hoverX} time={hoverTime} periods={periods} compressed={compressed} origin={range.start} />
+		</>
+	);
+}

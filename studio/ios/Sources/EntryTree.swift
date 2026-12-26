@@ -3,6 +3,7 @@ import SwiftUI
 /// Match each word independently. Offsets are relative to the full path, including its slashes.
 private struct EntryQuery {
   let words: [Substring]
+  var allowAbbreviations = false
 
   init(_ search: String) {
     words = search.lowercased().split { !$0.isLetter && !$0.isNumber }
@@ -30,6 +31,14 @@ private struct EntryQuery {
     if let range = name.range(of: word, options: .backwards) {
       let start = name.distance(from: name.startIndex, to: range.lowerBound)
       return Array(start..<(start + word.count))
+    }
+    if !allowAbbreviations {
+      // Allow separators inside the word, like `module_states` for `modulestates`.
+      let letters = name.enumerated().filter { $0.element.isLetter || $0.element.isNumber }
+      let plain = String(letters.map(\.element))
+      guard let range = plain.range(of: word, options: .backwards) else { return nil }
+      let start = plain.distance(from: plain.startIndex, to: range.lowerBound)
+      return letters[start..<(start + word.count)].map(\.offset)
     }
     var remaining = word
     var offsets: [Int] = []
@@ -266,12 +275,20 @@ private struct EntryQuery {
   }
 
   func matching(_ search: String, widget: String? = nil) -> Sections {
-    let query = EntryQuery(search)
-    if query.words.isEmpty && widget == nil { return sections }
-    func filter(_ nodes: [Node]) -> [Node] {
-      nodes.compactMap { $0.filtered(query: query, widget: widget, tree: self) }
+    var query = EntryQuery(search)
+    if widget == nil && query.words.isEmpty { return sections }
+
+    func results() -> Sections {
+      func filter(_ nodes: [Node]) -> [Node] {
+        nodes.compactMap { $0.filtered(query: query, widget: widget, tree: self) }
+      }
+      return Sections(pinned: filter(sections.pinned), main: filter(sections.main), hidden: filter(sections.hidden))
     }
-    return Sections(pinned: filter(sections.pinned), main: filter(sections.main), hidden: filter(sections.hidden))
+
+    let exact = results()
+    guard exact.isEmpty, !query.words.isEmpty else { return exact }
+    query.allowAbbreviations = true
+    return results()
   }
 }
 
@@ -283,6 +300,8 @@ struct EntryRows<Leaf: View>: View {
   var selected: [Entry] = []
   var reveal: String?
   var openDashboard: ((String) -> Void)?
+  /// The list presents this. A sheet on these rows would be presented once per section.
+  @Binding var details: Entry?
   @ViewBuilder let leaf: (Entry, Text) -> Leaf
   @State private var toggled: Set<String> = []
   @State private var searchToggled: Set<String> = []
@@ -320,7 +339,6 @@ struct EntryRows<Leaf: View>: View {
   }
 
   @State private var showHidden = false
-  @State private var details: Entry?
 
   var body: some View {
     Group {
@@ -330,7 +348,7 @@ struct EntryRows<Leaf: View>: View {
       Section {
         rows(sections.main, in: nil)
       } header: {
-        if !sections.main.isEmpty { Text("Entries") }
+        if !sections.main.isEmpty && !(sections.pinned.isEmpty && selected.isEmpty) { Text("Entries") }
       }
       if !sections.hidden.isEmpty {
         Section {
@@ -357,7 +375,6 @@ struct EntryRows<Leaf: View>: View {
         if hidden { toggled.insert("hidden:" + path) } else { toggled.remove(path) }
       }
     }
-    .sheet(item: $details) { entry in EntryDetails(path: entry.name) }
   }
 
   private func rows(_ nodes: [EntryTree.Node], in section: EntryTree.Placement?) -> some View {

@@ -5,6 +5,19 @@ import org.junit.Test
 
 class EntryTreeTest {
     @Test
+    fun searchPrefersWholeTermsAndSupportsAbbreviationsAcrossDirectories() {
+        val pose = "/Drive/EstimatedPose"
+        val states = "/Drive/module_states"
+        val names = listOf(pose, "/Auto/PoleSelection", "/Vision/EstPose", states)
+        fun search(query: String) =
+            matchingEntries(names, query) { if (it == states) "SwerveModuleState" else null }
+        assertEquals(listOf(pose, "/Vision/EstPose"), search("pose"))
+        assertEquals(listOf(pose), search("drive estpose"))
+        assertEquals(listOf(states), search("drivemodulestates"))
+        assertEquals(listOf(states), search("swerve"))
+    }
+
+    @Test
     fun metadataStartsHiddenAndSearchKeepsItsHierarchy() {
         val names = listOf("/Alerts/errors", "/Alerts/.type", "/.metadata/version")
         val tree = EntryTree(names, emptySet(), emptySet(), emptySet())

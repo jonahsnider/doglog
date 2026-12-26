@@ -113,6 +113,7 @@ const styles = stylex.create({
 		transition: `opacity ${durationVars['--duration-fast']} ${easeVars['--ease-standard']}`,
 	},
 	dragged: { opacity: 0.4 },
+	nativeOptions: { position: 'absolute', top: 0, insetInlineEnd: 8 },
 	header: {
 		position: 'relative',
 		display: 'flex',
@@ -193,6 +194,19 @@ function PaneToolbar({
 	);
 }
 
+const nativeLayout = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
+
+function paneControls(layout: PaneNode, dashboardLocked: boolean, closable: boolean, mobile: boolean) {
+	const locked = dashboardLocked || nativeLayout;
+	return {
+		locked,
+		closable: closable && !locked,
+		// Dragging the header switches panes in the phone layout.
+		movable: !locked && !mobile,
+		nativeToolbar: nativeLayout && layout.kind === 'pane',
+	};
+}
+
 export function PaneView({
 	dashboardId,
 	dashboardLayout,
@@ -202,16 +216,16 @@ export function PaneView({
 	pane,
 	closable: closableHere,
 }: PaneNodeProps & { pane: Pane; closable: boolean }) {
-	// The standalone iOS viewer owns the layout and entry selection. The widget can still change its display options.
-	const nativeLayout = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
 	const { entryBrowser } = useEmbedParts();
 	const dashboardLocked = use(DashboardLockedContext);
-	const locked = dashboardLocked || nativeLayout;
-	const allowed = allowedSplits(dashboardLayout, pane.id, locked);
-	const closable = closableHere && !locked;
 	const mobile = useMobileLayout();
-	// Dragging the header switches panes in the phone layout instead
-	const movable = !locked && !mobile;
+	const { locked, closable, movable, nativeToolbar } = paneControls(
+		dashboardLayout,
+		dashboardLocked,
+		closableHere,
+		mobile,
+	);
+	const allowed = allowedSplits(dashboardLayout, pane.id, locked);
 	const update = (operation: (layout: PaneNode) => PaneNode) => updateLayout(dashboardId, operation);
 	const { widget } = pane;
 	const widgetTypes = useWidgetTypes();
@@ -351,6 +365,17 @@ export function PaneView({
 		];
 	};
 
+	const widgetButtons = type && (
+		<WidgetButtons
+			dashboardId={dashboardId}
+			paneId={pane.id}
+			type={type}
+			widget={widget}
+			bindings={bindings}
+			editing={editing}
+			nativeToolbar={nativeToolbar}
+		/>
+	);
 	return (
 		<AppContextMenu
 			items={menuItems}
@@ -392,61 +417,56 @@ export function PaneView({
 				}}
 			>
 				<PaneInteractedContext value={interacted}>
-					<div
-						ref={header}
-						{...dragRegion}
-						{...stylex.props(styles.header, editing && styles.editing)}
-						data-pane-header
-						data-title-bar-inset={topLeft(pane.id, dashboardLayout)}
-						// Middle-clicking the header closes the pane, like a browser tab
-						onAuxClick={(event) => {
-							if (event.button === 1 && closable) {
-								close();
-							}
-						}}
-					>
-						<span {...stylex.props(styles.title)}>
-							<PaneTitle
-								dragRef={dragRef}
-								movable={movable}
-								isDragging={isDragging}
-								type={type}
-								name={type ? widgetTitle(type, options) : widget?.type}
-								onEdit={locked ? undefined : () => startEditing(dashboardId, pane.id)}
-							/>
-						</span>
-						<PanePresence dashboardId={dashboardId} paneId={pane.id} />
-						<PaneToolbar mobile={mobile} focused={focused} done={note.done}>
-							{type && (
-								<WidgetButtons
-									dashboardId={dashboardId}
-									paneId={pane.id}
+					{nativeToolbar ? (
+						<div {...stylex.props(styles.nativeOptions)}>{widgetButtons}</div>
+					) : (
+						<div
+							ref={header}
+							{...dragRegion}
+							{...stylex.props(styles.header, editing && styles.editing)}
+							data-pane-header
+							data-title-bar-inset={topLeft(pane.id, dashboardLayout)}
+							// Middle-clicking the header closes the pane, like a browser tab
+							onAuxClick={(event) => {
+								if (event.button === 1 && closable) {
+									close();
+								}
+							}}
+						>
+							<span {...stylex.props(styles.title)}>
+								<PaneTitle
+									dragRef={dragRef}
+									movable={movable}
+									isDragging={isDragging}
 									type={type}
-									widget={widget}
-									bindings={bindings}
-									editing={editing}
+									name={type ? widgetTitle(type, options) : widget?.type}
+									onEdit={locked ? undefined : () => startEditing(dashboardId, pane.id)}
 								/>
-							)}
-							<PaneLayoutButtons
-								splittable={allowed.splittable}
-								canSplitRight={allowed.splitRight}
-								canSplitDown={allowed.splitDown}
-								canZoom={dashboardLayout.kind === 'split'}
-								zoomed={zoomed}
-								onSplit={split}
-								onZoom={zoom}
-							/>
-							{!locked && (
-								<PaneButton
-									label="Close pane"
-									shortcut={shortcuts.close}
-									disabled={!closable}
-									onClick={close}
-									icon={XIcon}
+							</span>
+							<PanePresence dashboardId={dashboardId} paneId={pane.id} />
+							<PaneToolbar mobile={mobile} focused={focused} done={note.done}>
+								{widgetButtons}
+								<PaneLayoutButtons
+									splittable={allowed.splittable}
+									canSplitRight={allowed.splitRight}
+									canSplitDown={allowed.splitDown}
+									canZoom={dashboardLayout.kind === 'split'}
+									zoomed={zoomed}
+									onSplit={split}
+									onZoom={zoom}
 								/>
-							)}
-						</PaneToolbar>
-					</div>
+								{!locked && (
+									<PaneButton
+										label="Close pane"
+										shortcut={shortcuts.close}
+										disabled={!closable}
+										onClick={close}
+										icon={XIcon}
+									/>
+								)}
+							</PaneToolbar>
+						</div>
+					)}
 					{/* Keeps its size while the macOS sidebar animates, see `useSidebarLayout()` */}
 					<div data-pane-content="" {...stylex.props(styles.content)}>
 						<PaneMenuOpenContext value={menuBindings !== undefined}>

@@ -4,9 +4,17 @@ import { type PaneNode, panes } from '@doglog/dashboards/panes/layout';
 import { type ComputedDefinition, writeComputed } from '@doglog/dashboards/dashboards/computed-doc';
 import { checkComputed } from '@/computed/check';
 import { getVisibleEntries, type Entry } from '@/data/data-store';
+import { widgetOptionsPane } from '@/panes/widget-options-handle';
+
 export function viewerControls(show: (input: { id: string }) => unknown, updateOptions: (options: unknown) => void) {
 	let stopWatching: (() => void) | undefined;
 	return {
+		toggleWidgetOptions() {
+			const layout = getDashboard('viewer')?.layout;
+			if (layout?.kind === 'pane') {
+				widgetOptionsPane.set((current) => (current === layout.id ? undefined : layout.id));
+			}
+		},
 		check(input: ComputedDefinition & { name: string }) {
 			const sources = getVisibleEntries();
 			for (const map of sources.length > 0 ? sources.map((source) => source.map) : [new Map<string, Entry>()]) {
@@ -24,6 +32,20 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 			saveWidget: (key: string, before: string, after: string) => void,
 		) {
 			stopWatching?.();
+			const open = widgetOptionsPane.get();
+			if (open !== undefined) {
+				const previous = getDashboard('viewer')?.layout;
+				const type = (tree: PaneNode) => panes(tree).find((pane) => pane.id === open)?.widget?.type;
+				// Native saves echo the edited widget back through show. Keep its options open for further edits.
+				if (
+					!previous ||
+					previous.kind !== layout.kind ||
+					type(layout) === undefined ||
+					type(previous) !== type(layout)
+				) {
+					widgetOptionsPane.set(undefined);
+				}
+			}
 			updateOptions(options);
 			const id = 'viewer';
 			docs.delete(id);

@@ -3,17 +3,22 @@ import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
 import { getComputedEntries } from '@/dashboards/computed';
 import { getDashboardNotes } from '@doglog/dashboards/dashboards/doc';
 import { allWidgetTypes } from '@/widgets/registry';
-import { widgetBindings } from '@doglog/dashboards/widgets/bindings';
+import { entryLimit, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { paneRects } from '@/panes/pane-highlights';
 import { folderContents } from '@/dashboards/folders';
 import { canSplitPane, panes } from '@doglog/dashboards/panes/layout';
 import { canAccessScope } from './ios-sharing';
 import { getDashboard, getDoc, getSidebarRows } from '@/dashboards/dashboards';
-export const widgetChoices = allWidgetTypes.map((type) => ({
-	id: type.id,
-	name: type.name,
-	entries: bindsEntries(type),
-}));
+export const widgetChoices = allWidgetTypes.map((type) => {
+	const limit = entryLimit(type.id);
+	return {
+		id: type.id,
+		name: type.name,
+		entries: bindsEntries(type),
+		options: Boolean(type.options?.length),
+		limit: Number.isFinite(limit) ? limit : null,
+	};
+});
 
 export function dashboardRows(team?: string) {
 	const { local, shared } = getSidebarRows();

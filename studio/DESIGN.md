@@ -36,11 +36,6 @@ Keep feature behavior and functionality in `openspec/specs`.
   - Phone top bar has page navigation, similar to a dashboard's pane tabs
     - Bottom bar has only its controls in one row, like a native media player
     - Controls that are rarely used are put behind a menu to free up space for more important ones
-  - In the native mobile apps, keep Dashboards, Logs, Cloud, and Settings in one primary navigation control. Use system tabs on iOS and a bottom bar or navigation rail on Android. Within Dashboards, show sources and dashboard choices in a native list. In compact windows, hide the bottom navigation bar while viewing a dashboard. Back returns to the list and restores the bar. In wide windows, put that list beside the selected dashboard. Open the entry browser in a separate sheet with its own search and timeline.
-  - Show a pane switcher only when the window displays one pane at a time. Keep the dashboard title visible. On Android, put the pane tabs immediately above playback. Both apps support header swipes and briefly show the layout after switching. In wide windows, keep empty panes and notes in their saved positions. Scope editing actions to a specific pane and keep layout changes in Edit dashboard.
-  - Keep timeline options within reach during playback. Use the same preferences in Settings.
-  - Use the web app's widget and dashboard icons on both mobile platforms. Keep platform icons for standard controls. When a row has a menu for secondary actions, offer the same actions on long press.
-  - On iOS, use Studio's light and dark accents on system surfaces. Let the system manage the split view's sidebar toggle. In compact windows, show one widget at a time inside the canvas. Center a floating capsule of pane icons below playback with a separate Add pane button. Leave resizing to the docked layout. Use swipe actions and context menus for organizing entry paths.
 - Text isn't selectable by default, set `userSelect: 'text'` on content people copy, like console messages and table values
 - Use `text-wrap: balance` for short empty-state descriptions instead of hard line breaks. Leave confirmation dialogs on default wrapping.
 - Fade the end of overflowing sidebar labels, entry names, and pane titles, leaving the start readable even when space is tight
@@ -56,6 +51,17 @@ Keep feature behavior and functionality in `openspec/specs`.
   - Use a sibling selector or app state instead.
 - Import `.stylex.ts` files with relative paths, not the `@/` alias, which StyleX's compiler can't resolve. Type checks pass either way, but the dev server fails
 
+### Native mobile apps
+
+Prioritize quick checks on phones. Keep the current widget, dashboard name, and playback controls in view. Preserve the saved layout so people can return to a wider screen for side-by-side analysis.
+
+- Keep Dashboards, Logs, Cloud, and Settings in one primary navigation control. Use system tabs on iOS and a bottom bar or navigation rail on Android. Within Dashboards, show sources and dashboard choices in a native list. Start phones on the list so people can open a log or switch tabs immediately. Open files, links, and restored live sessions directly. Hide the bottom navigation bar while viewing a dashboard on a phone. Back returns to the list and restores the bar. In wide windows, put that list beside the selected dashboard. Open the entry browser in a separate sheet with its own search and timeline.
+- Show a pane switcher only when the window displays one pane at a time. Keep the dashboard title visible. On both platforms, center the pane switcher below playback with Add pane beside it. Both apps support swipes on the dashboard title and briefly show the layout after switching. In wide windows, keep empty panes and notes in their saved positions. Scope editing actions to a specific pane and keep layout changes in Edit dashboard.
+- When one widget fills the viewer, omit its header. Show Widget options in the native toolbar only for widgets with settings. Open the existing controls in the renderer. Use pinch to zoom graphs and Reset view to restore the default range. Keep a header on each pane in a split view so people can tell which widget they are changing.
+- In landscape on phones, fit playback into one row when space allows to leave more height for the widget. Center the controls on the scrubber. Keep the same full-log track across panes. Color the track by robot mode, place alerts above it and hub shifts below it, and outline the zoomed interval. Keep the iOS grip above the alerts and the Android handle gap inside the mode track. The full height of the scrubber accepts touches. Graphs and histograms keep their time labels without repeating the mode strip. Use an ellipsis for Playback options. Show the current speed inside the menu. Keep speed and timeline settings together and omit frame stepping on mobile. Use the same preferences in Settings.
+- Use the web app's widget and dashboard icons on both mobile platforms. Keep platform icons for standard controls. Use a magnifying glass for Browse entries on both platforms. When a row has a menu for secondary actions, offer the same actions on long press.
+- On compact iPhones, put Search beside Back and keep Edit entries in the dashboard menu so the title fits beside Widget options. On iOS, use Studio's light and dark accents on system surfaces. Let the system manage the split view's sidebar toggle. In compact windows, show one widget at a time inside the canvas. Center a floating capsule of pane icons below playback with a separate Add pane button. Leave resizing to the docked layout. Use swipe actions and context menus for organizing entry paths.
+
 ## Color
 
 - The native iOS shell uses system colors. Its widgets use the same system background and foreground with neutral controls. Keep visualization palettes and saved series colors independent of appearance.
@@ -68,6 +74,8 @@ Keep feature behavior and functionality in `openspec/specs`.
   - Sources are told apart by line style (`sourceDash()`), shown with `LineSample` in the source list and legends, and labeled only while several are visible
 
 ## Motion
+
+In the native apps, use system transitions for navigation and sheets. Keep pane swipes tied to the finger and respect reduced motion when settling on a pane. The rules below apply to web content, including the shared widget renderer.
 
 - Don't use the `prefers-reduced-motion` media query, since users can configure their own overrides to the system setting
   - In CSS and StyleX, multiply durations by `--motion-scale` (ex. `calc(var(--duration-fast) * var(--motion-scale))`)

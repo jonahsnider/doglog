@@ -15,7 +15,7 @@ import type { UnreadEnd } from '@/data/log-source';
 import { settingsStore } from '@/settings';
 import { formatTime, getCursorTime, seek, useBarTime } from '@/timeline/timeline';
 import { seekHotkeys } from '@/timeline/seek';
-import { getAlertSpans, getCompressedSpans, getModePeriods } from '@/timeline/events';
+import { alertDrawOrder, getAlertSpans, getCompressedSpans, getModePeriods } from '@/timeline/events';
 import { getActiveShifts } from '@/timeline/shifts';
 import { createTimeScale } from '@/timeline/scale';
 import { playheadStyles, scrubberMarker } from './playhead.stylex';
@@ -135,10 +135,7 @@ export function Scrubber({
 	);
 	const { toPercent } = scale;
 	const alerts = useMemo(
-		() =>
-			showAlerts
-				? getAlertSpans(entries, range).toSorted((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? 1 : -1))
-				: [],
+		() => (showAlerts ? getAlertSpans(entries, range).toSorted(alertDrawOrder) : []),
 		[entries, range, showAlerts],
 	);
 

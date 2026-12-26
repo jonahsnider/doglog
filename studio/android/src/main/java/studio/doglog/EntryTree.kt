@@ -73,3 +73,26 @@ internal class EntryTree(
 
 // A dot-prefixed group moves as a unit, including any dot-prefixed children.
 internal fun hiddenByDefault(path: String) = path.indexOf("/.") == path.lastIndexOf('/')
+
+// Try abbreviations only if no path or type satisfies the whole query directly.
+internal fun matchingEntries(
+    names: Collection<String>,
+    query: String,
+    type: (String) -> String?,
+): Collection<String> {
+    val words = query.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+    if (words.isEmpty()) return names
+    fun String.matches(word: String, abbreviated: Boolean): Boolean {
+        if (!abbreviated) return contains(word)
+        var i = 0
+        for (c in this) if (c == word[i] && ++i == word.length) return true
+        return false
+    }
+    fun find(abbreviated: Boolean) =
+        names.filter { name ->
+            val path = name.lowercase().filter(Char::isLetterOrDigit)
+            val kind = type(name)?.lowercase()?.filter(Char::isLetterOrDigit)
+            words.all { path.matches(it, abbreviated) || kind?.matches(it, abbreviated) == true }
+        }
+    return find(false).ifEmpty { find(true) }
+}

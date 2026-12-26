@@ -506,11 +506,21 @@ Both native apps SHALL offer Dashboards, Logs, Cloud and Settings as top-level d
 - **WHEN** the window changes between compact and wide layouts
 - **THEN** Studio keeps the selected dashboard, open sources and playback position
 
-#### Scenario: First launch
+#### Scenario: Launch on a phone
 
-- **WHEN** a user opens a new installation
-- **THEN** Studio opens an empty dashboard with the Add widget grid
-- **AND** the dashboard list shows it under Dashboards
+- **WHEN** a user launches the app on a phone without opening a file or link or restoring a live session
+- **THEN** the dashboard list shows Add a source and the bottom navigation bar is visible
+- **AND** on first launch, selecting the empty dashboard opens the Add widget grid
+
+#### Scenario: First launch in a wide window
+
+- **WHEN** a user opens a new installation in a wide window
+- **THEN** the dashboard list appears beside the empty dashboard with its Add widget grid
+
+#### Scenario: Resume a live session on a phone
+
+- **WHEN** Studio restores a live session at launch
+- **THEN** the phone opens the dashboard viewer directly
 
 #### Scenario: Inspect an entry
 
@@ -672,21 +682,20 @@ The iOS app SHALL let users save named dashboards on the device, edit their widg
 - **WHEN** the user chooses Edit entries on a graph
 - **THEN** the full entry picker opens directly so they can choose compatible entries
 - **AND** the graph keeps the current playback position
-- **WHEN** they choose a 1, 5, 10 or 30 second window
-- **THEN** the graph centers on the cursor within the available data or follows the newest samples when live
+- **WHEN** they pinch to zoom
+- **THEN** the graph zooms around the pinch or follows the newest samples when live
 - **AND** pausing a live graph holds that interval until the user navigates or resumes
 
-#### Scenario: Pinch a numeric graph on iOS
+#### Scenario: Pinch a numeric graph in a native app
 
-- **WHEN** the user pinches a graph in the iOS app
+- **WHEN** the user pinches a graph on iOS or Android
 - **THEN** the plot and time axis update during the gesture
 - **AND** the time under the pinch stays anchored unless the window reaches a log boundary
 - **AND** releasing keeps the previewed window without moving the playback cursor
 
-#### Scenario: Choose a graph time window on iOS
+#### Scenario: Reset a graph in a native app
 
-- **WHEN** the user selects 1, 5, 10 or 30 seconds in graph settings
-- **THEN** the graph centers that window on the cursor or shows the latest samples while following live data
+- **GIVEN** the user has zoomed in on a graph
 - **WHEN** the user chooses Reset view in the graph's context menu
 - **THEN** the graph shows the full log or the latest 30 seconds of live data without moving the cursor
 

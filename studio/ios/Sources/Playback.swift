@@ -12,6 +12,9 @@ final class Playback: NSObject, WKScriptMessageHandler {
   var playing = false
   var live = false
   var following = false
+  fileprivate var viewStart = 0.0
+  fileprivate var viewEnd = 1.0
+  fileprivate var hasModes = false
   fileprivate var marks: [Mark] = []
   fileprivate var scrubbing = false
   fileprivate var preview: ScrubPreview?
@@ -37,10 +40,11 @@ final class Playback: NSObject, WKScriptMessageHandler {
     view?.evaluateJavaScript("window.studio.\(expression)", completionHandler: nil)
   }
 
-  fileprivate func editing(_ active: Bool) {
-    scrubbing = active
+  fileprivate func endScrub(commit: Bool) {
+    guard scrubbing else { return }
+    scrubbing = false
     preview = nil
-    scrub(percent)
+    if commit { scrub(percent) }
   }
 
   func scrub(_ value: Double) {
@@ -62,9 +66,12 @@ final class Playback: NSObject, WKScriptMessageHandler {
     if let duration = data["duration"] as? String {
       self.duration = duration
       speeds = data["speeds"] as? [Double] ?? []
+      hasModes = data["hasModes"] as? Bool ?? false
       marks = (data["marks"] as? [[String: Any]] ?? []).compactMap(Mark.init)
     }
     if let position = data["percent"] as? Double {
+      viewStart = (data["viewStart"] as? Double ?? 0) / 100
+      viewEnd = (data["viewEnd"] as? Double ?? 100) / 100
       if !scrubbing { percent = position }
       values?.refresh()
       elapsed = data["elapsed"] as? String ?? elapsed
@@ -80,7 +87,7 @@ private struct Mark {
   let start: Double
   let end: Double
   let color: Color
-  let row: CGFloat
+  let kind: String
 
   static func color(for kind: String) -> Color {
     switch kind {
@@ -101,12 +108,7 @@ private struct Mark {
     self.start = start / 100
     self.end = end / 100
     color = Self.color(for: kind)
-    switch kind {
-    case "enabled", "auto", "teleop", "test", "estop": row = 1
-    case "error", "warning": row = 0
-    case "shift": row = 2
-    default: return nil
-    }
+    self.kind = kind
   }
 }
 
@@ -161,18 +163,53 @@ private struct ScrubTooltip: View {
 private struct CursorSlider: View {
   let playback: Playback
 
+  @GestureState private var dragging = false
+  static let inset: CGFloat = 13
+
+  // Keep the grip above the alert lane so only the playhead crosses the data.
+  private var thumb: some View {
+    Capsule()
+      .fill(.primary)
+      .frame(width: 1.5, height: 30)
+      .overlay(Capsule().stroke(Color(uiColor: .systemBackground), lineWidth: 0.5))
+      .overlay(alignment: .top) {
+        Capsule().fill(.primary)
+          .frame(width: dragging ? 10 : 16, height: 6)
+          .offset(y: -5)
+      }
+  }
+
   var body: some View {
-    Slider(value: Binding(get: { playback.percent }, set: playback.scrub), in: 0...100) {
-      Text("Playback position")
-    } onEditingChanged: { editing in
-      playback.editing(editing)
+    GeometryReader { geometry in
+      let width = max(1, geometry.size.width - Self.inset * 2)
+      thumb
+        .position(x: Self.inset + width * playback.percent / 100, y: geometry.size.height / 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .gesture(
+          DragGesture(minimumDistance: 0)
+            .updating($dragging) { _, active, _ in active = true }
+            .onChanged { drag in
+              playback.scrubbing = true
+              playback.scrub(max(0, min(100, (drag.location.x - Self.inset) / width * 100)))
+            }
+            .onEnded { _ in playback.endScrub(commit: true) }
+        )
     }
-    .accessibilityValue("\(playback.elapsed) of \(playback.duration)")
+    .frame(height: 44)
+    .onChange(of: dragging) { if !dragging { playback.endScrub(commit: false) } }
+    .onDisappear { playback.endScrub(commit: false) }
+    .accessibilityRepresentation {
+      Slider(value: Binding(get: { playback.percent }, set: playback.scrub), in: 0...100) {
+        Text("Playback position")
+      }
+      .accessibilityValue("\(playback.elapsed) of \(playback.duration)")
+    }
     .overlay {
       if playback.scrubbing, let preview = playback.preview {
         GeometryReader { geometry in
           let width = geometry.size.width
-          let x = width * playback.percent / 100
+          let x = Self.inset + (width - Self.inset * 2) * playback.percent / 100
           ScrubTooltip(preview: preview)
             .frame(maxWidth: preview.items.isEmpty ? nil : min(332, width))
             .alignmentGuide(.leading) { size in -max(0, min(width - size.width, x - size.width / 2)) }
@@ -229,74 +266,119 @@ struct EntryCursor: View {
 
 private struct TimelineTrack: View {
   let playback: Playback
+
   var body: some View {
-    VStack(spacing: 0) {
-      if !playback.marks.isEmpty {
+    CursorSlider(playback: playback)
+      .background {
         SwiftUI.Canvas { context, size in
+          let track = CGRect(x: 0, y: 8, width: size.width, height: 8)
+          context.fill(Path(roundedRect: track, cornerRadius: 4), with: .color(Color(uiColor: .systemGray4)))
+          if !playback.hasModes {
+            let played = CGRect(x: 0, y: 8, width: size.width * playback.percent / 100, height: 8)
+            context.fill(Path(roundedRect: played, cornerRadius: 4), with: .color(.accentColor))
+          }
           for mark in playback.marks {
-            let rect = CGRect(
-              x: mark.start * size.width, y: mark.row * 5,
-              width: max(2, (mark.end - mark.start) * size.width), height: 4)
-            context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(mark.color))
+            let x = mark.start * size.width
+            let width = (mark.end - mark.start) * size.width
+            switch mark.kind {
+            case "error", "warning", "shift":
+              let shift = mark.kind == "shift"
+              let length = max(6, width - (shift ? 2 : 0))
+              let rect = CGRect(
+                x: min(x + (shift ? 1 : 0), size.width - length), y: shift ? 18 : 0, width: length, height: 6)
+              context.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(mark.color))
+            case "gap", "compressed":
+              let rect = CGRect(x: x, y: 8, width: max(3, width), height: 8)
+              context.fill(Path(rect), with: .color(Color(uiColor: .systemBackground)))
+              if mark.kind == "compressed" {
+                var stripes = context
+                stripes.clip(to: Path(rect))
+                var path = Path()
+                for start in stride(from: x - 8, to: x + width, by: 4) {
+                  path.move(to: CGPoint(x: start, y: 16))
+                  path.addLine(to: CGPoint(x: start + 8, y: 8))
+                }
+                stripes.stroke(path, with: .color(Color(uiColor: .systemGray4)), lineWidth: 2)
+              }
+            default:
+              context.fill(Path(CGRect(x: x, y: 8, width: max(1, width), height: 8)), with: .color(mark.color))
+            }
+          }
+          if playback.viewStart > 0 || playback.viewEnd < 1 {
+            let width = max(4, (playback.viewEnd - playback.viewStart) * size.width)
+            let x = min(playback.viewStart * size.width, size.width - width)
+            let rect = CGRect(x: x, y: 0, width: width, height: size.height)
+            let path = Path(roundedRect: rect, cornerRadius: 4)
+            context.fill(path, with: .color(.primary.opacity(0.08)))
+            context.stroke(path, with: .color(.primary.opacity(0.6)), lineWidth: 1)
           }
         }
-        .frame(height: 14)
-        .overlay {
-          GeometryReader { geometry in
-            Color.clear.contentShape(Rectangle())
-              .gesture(
-                DragGesture(minimumDistance: 0)
-                  .onChanged { drag in
-                    playback.scrubbing = true
-                    playback.scrub(max(0, min(100, drag.location.x / max(1, geometry.size.width) * 100)))
-                  }
-                  .onEnded { _ in playback.editing(false) }
-              )
-          }
-        }
+        .frame(height: 24)
+        .padding(.horizontal, CursorSlider.inset)
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
       }
-      CursorSlider(playback: playback)
-    }
   }
 }
 
 struct PlaybackControls: View {
   let renderer: Renderer
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
   private var playback: Playback { renderer.playback }
 
   var body: some View {
-    VStack(spacing: 0) {
-      TimelineTrack(playback: playback)
-      HStack(spacing: 0) {
-        Button {
-          playback.command("step(-1)")
-        } label: {
-          Image(systemName: "backward.frame.fill").frame(width: 44, height: 44)
-        }.accessibilityLabel("Previous frame")
-        Button {
-          playback.command("togglePlayback()")
-        } label: {
-          Image(systemName: playback.playing ? "pause.fill" : "play.fill")
-            .font(.title2).frame(width: 44, height: 44)
-        }.accessibilityLabel(playback.playing ? "Pause" : "Play")
-        Button {
-          playback.command("step(1)")
-        } label: {
-          Image(systemName: "forward.frame.fill").frame(width: 44, height: 44)
-        }.accessibilityLabel("Next frame")
-        Spacer()
-        HStack(spacing: 4) {
-          Text(playback.elapsed)
-          if !playback.live { Text("/ \(playback.duration)").foregroundStyle(.secondary) }
+    Group {
+      if verticalSizeClass == .compact {
+        HStack(spacing: 12) {
+          play
+          time
+          TimelineTrack(playback: playback)
+          options
         }
-        .font(.footnote.monospacedDigit())
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .accessibilityElement(children: .combine)
-        Spacer()
-        if playback.live { LiveButton(playback: playback) }
-        Menu {
+      } else {
+        VStack(spacing: 0) {
+          TimelineTrack(playback: playback)
+          HStack(spacing: 0) {
+            play
+            time.padding(.leading, 8)
+            Spacer()
+            options
+          }
+        }
+      }
+    }
+    .buttonStyle(.plain)
+    .padding(.horizontal)
+    .padding(.top, 4)
+    .disabled(renderer.tree?.entries.isEmpty != false)
+    .onDisappear { playback.command("pausePlayback()") }
+  }
+
+  private var play: some View {
+    Button {
+      playback.command("togglePlayback()")
+    } label: {
+      Image(systemName: playback.playing ? "pause.fill" : "play.fill")
+        .font(.title2).frame(width: 44, height: 44).contentShape(Rectangle())
+    }.accessibilityLabel(playback.playing ? "Pause" : "Play")
+  }
+
+  private var time: some View {
+    HStack(spacing: 4) {
+      Text(playback.elapsed)
+      if !playback.live { Text("/ \(playback.duration)").foregroundStyle(.secondary) }
+    }
+    .font(.footnote.monospacedDigit())
+    .lineLimit(1)
+    .minimumScaleFactor(0.7)
+    .accessibilityElement(children: .combine)
+  }
+
+  private var options: some View {
+    HStack(spacing: 0) {
+      if playback.live { LiveButton(playback: playback) }
+      Menu {
+        Menu("Playback speed") {
           Picker(
             "Playback speed", selection: Binding(get: { playback.speed }, set: { playback.command("setSpeed(\($0))") })
           ) {
@@ -304,22 +386,14 @@ struct PlaybackControls: View {
               Text("\(speed.formatted())×").tag(speed)
             }
           }
-        } label: {
-          Text("\(playback.speed.formatted())×").font(.body.weight(.medium)).frame(minWidth: 48, minHeight: 44)
         }
-        .accessibilityLabel("Playback speed")
-        .accessibilityValue("\(playback.speed.formatted())×")
-        Menu {
-          TimelineOptions()
-        } label: {
-          Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
-        }
-        .accessibilityLabel("Timeline options")
+        Divider()
+        TimelineOptions()
+      } label: {
+        Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
+      .accessibilityLabel("Playback options")
+      .accessibilityValue("\(playback.speed.formatted())×")
     }
-    .padding(.horizontal)
-    .padding(.top, 4)
-    .onDisappear { playback.command("pausePlayback()") }
   }
 }

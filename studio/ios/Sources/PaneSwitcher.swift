@@ -50,11 +50,12 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
       }.frame(width: width, height: frame.size.height)
         .clipped()
         .animation(position == nil ? motion : nil, value: position == nil)
-        .simultaneousGesture(swipe(width: width, widgetHeader: true), including: hasHeader ? .all : .subviews)
         .toolbar {
           ToolbarItem(placement: .principal) {
             ViewerTitle(title: title, sources: renderer.sources.filter { !$0.hidden })
-              .frame(minWidth: min(150, width * 0.4), minHeight: 44)
+              // The toolbar keeps a truncated title's width after rotating unless it's a new view.
+              .id(width)
+              .frame(minHeight: 44)
               .contentShape(Rectangle())
               .simultaneousGesture(swipe(width: width), including: panels.count > 1 ? .all : .subviews)
           }
@@ -63,7 +64,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
           if !keyboard && panels.count > 1 && rects.count == panels.count && (panels[index].type != nil || dragging) {
             map.opacity(visible ? 1 : 0).allowsHitTesting(visible).accessibilityHidden(true)
               .animation(reduced ? nil : .easeOut(duration: 0.14), value: visible)
-              .padding(.trailing, 10).padding(.top, 42)
+              .padding(.trailing, 10).padding(.top, 8)
           }
         }
     }
@@ -105,20 +106,10 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
     if next != index { focus(panels[next].id) }
   }
 
-  private var hasHeader: Bool {
-    let panel = panels[index]
-    return panels.count > 1 && panel.type != nil && panel.type != "notepad" && !panel.needsEntries
-  }
-
-  private func swipe(width: CGFloat, widgetHeader: Bool = false) -> some Gesture {
+  private func swipe(width: CGFloat) -> some Gesture {
     DragGesture(minimumDistance: 8)
       .updating($dragging) { _, state, _ in state = true }
       .onChanged { event in
-        // Only the embedded renderer has a 36-point pane header.
-        guard
-          !widgetHeader
-            || (event.startLocation.y < 36 && event.startLocation.x > 20 && event.startLocation.x < width - 20)
-        else { return }
         guard panels.count > 1, width > 0,
           abs(event.translation.width) > abs(event.translation.height)
         else { return }

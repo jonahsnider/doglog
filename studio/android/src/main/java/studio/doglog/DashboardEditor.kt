@@ -1,7 +1,10 @@
 package studio.doglog
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
@@ -129,42 +132,70 @@ fun PanePreview(s: Session, panes: List<JSONObject>, index: Int, swipe: PaneSwip
 }
 
 @Composable
-fun ColumnScope.PaneTabs(s: Session, row: JSONObject, index: Int) {
-    val panes = row.rows("panes")
-    val state = rememberLazyListState()
-    LaunchedEffect(index) {
-        if (
-            state.layoutInfo.visibleItemsInfo.none {
-                it.index == index &&
-                    it.offset >= 0 &&
-                    it.offset + it.size <= state.layoutInfo.viewportEndOffset
-            }
-        ) {
-            state.scrollToItem(index)
-        }
-    }
-    LazyRow(Modifier.align(Alignment.CenterHorizontally).selectableGroup(), state = state) {
-        itemsIndexed(panes, key = { _, panel -> panel.getString("id") }) { i, panel ->
-            ShortNavigationBarItem(
-                selected = index == i,
-                onClick = { s.change("focus", row, pane = panel.getString("id")) },
-                label = null,
-                modifier = Modifier.size(48.dp),
-                icon = {
-                    WidgetIcon(
-                        panel.optString("type"),
-                        "${panel.paneName(s)}, pane ${i + 1} of ${panes.size}",
-                    )
-                },
+fun AddPaneButton(s: Session, dashboard: JSONObject, active: JSONObject) {
+    if (dashboard.optBoolean("locked")) return
+    IconButton(
+        {
+            s.change(
+                "split",
+                dashboard,
+                pane = active.getString("id"),
+                direction = if (active.getBoolean("right")) "row" else "column",
             )
+        },
+        IconButtonDefaults.shapes(),
+        enabled = active.getBoolean("right") || active.getBoolean("down"),
+    ) {
+        Icon(Icons.Default.Add, "Add pane")
+    }
+}
+
+@Composable
+fun PaneTabs(s: Session, row: JSONObject, panes: List<JSONObject>, index: Int) {
+    val active = panes.getOrNull(index) ?: return
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (panes.size > 1) {
+            val state = rememberLazyListState()
+            LaunchedEffect(index) {
+                if (
+                    state.layoutInfo.visibleItemsInfo.none {
+                        it.index == index &&
+                            it.offset >= 0 &&
+                            it.offset + it.size <= state.layoutInfo.viewportEndOffset
+                    }
+                ) {
+                    state.scrollToItem(index)
+                }
+            }
+            LazyRow(Modifier.weight(1f, fill = false).selectableGroup(), state = state) {
+                itemsIndexed(panes, key = { _, panel -> panel.getString("id") }) { i, panel ->
+                    ShortNavigationBarItem(
+                        selected = index == i,
+                        onClick = { s.change("focus", row, pane = panel.getString("id")) },
+                        label = null,
+                        modifier = Modifier.size(48.dp),
+                        icon = {
+                            WidgetIcon(
+                                panel.optString("type"),
+                                "${panel.paneName(s)}, pane ${i + 1} of ${panes.size}",
+                            )
+                        },
+                    )
+                }
+            }
         }
+        AddPaneButton(s, row, active)
     }
 }
 
 fun JSONObject.fraction(key: String) = getDouble(key).toFloat()
 
 @Composable
-fun BoxScope.PaneMap(row: JSONObject, index: Int, swipe: PaneSwipe) {
+fun BoxScope.PaneMap(s: Session, row: JSONObject, index: Int, swipe: PaneSwipe) {
     var previous by remember(row.getString("id")) { mutableIntStateOf(index) }
     var visible by remember(row.getString("id")) { mutableStateOf(false) }
     val moving = swipe.travel != 0f
@@ -177,31 +208,55 @@ fun BoxScope.PaneMap(row: JSONObject, index: Int, swipe: PaneSwipe) {
             visible = false
         }
     }
-    if (!visible) return
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        Modifier.align(Alignment.TopEnd).padding(12.dp),
-        shape = MaterialTheme.shapes.small,
-        shadowElevation = 3.dp,
+    if (WindowInsets.isImeVisible) return
+    val reduced = s.options.optBoolean("reduceMotion")
+    AnimatedVisibility(
+        visible,
+        modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 12.dp),
+        enter =
+            if (reduced) androidx.compose.animation.EnterTransition.None
+            else fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+        exit =
+            if (reduced) androidx.compose.animation.ExitTransition.None
+            else fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
     ) {
-        Canvas(Modifier.padding(4.dp).size(68.dp, 42.dp)) {
-            val gap = 1.dp.toPx()
-            row.rows("rects").forEachIndexed { i, rect ->
-                drawRect(
-                    lerp(
-                        colors.surfaceVariant,
-                        colors.primary,
-                        (1f - abs(index + swipe.travel - i)).coerceIn(0f, 1f),
-                    ),
-                    Offset(
-                        size.width * rect.fraction("x") + gap,
-                        size.height * rect.fraction("y") + gap,
-                    ),
-                    Size(
-                        (size.width * rect.fraction("width") - 2 * gap).coerceAtLeast(0f),
-                        (size.height * rect.fraction("height") - 2 * gap).coerceAtLeast(0f),
-                    ),
-                )
+        val colors = MaterialTheme.colorScheme
+        Surface(shape = MaterialTheme.shapes.small, shadowElevation = 3.dp) {
+            val rects = row.rows("rects")
+            Canvas(
+                Modifier.padding(4.dp).size(68.dp, 42.dp).pointerInput(row) {
+                    detectTapGestures { tap ->
+                        val x = tap.x / size.width
+                        val y = tap.y / size.height
+                        val hit =
+                            rects.firstOrNull { rect ->
+                                val left = rect.fraction("x")
+                                val top = rect.fraction("y")
+                                x in left..left + rect.fraction("width") &&
+                                    y in top..top + rect.fraction("height")
+                            }
+                        if (hit != null) s.change("focus", row, pane = hit.getString("paneId"))
+                    }
+                }
+            ) {
+                val gap = 1.dp.toPx()
+                rects.forEachIndexed { i, rect ->
+                    drawRect(
+                        lerp(
+                            colors.surfaceVariant,
+                            colors.primary,
+                            (1f - abs(index + swipe.travel - i)).coerceIn(0f, 1f),
+                        ),
+                        Offset(
+                            size.width * rect.fraction("x") + gap,
+                            size.height * rect.fraction("y") + gap,
+                        ),
+                        Size(
+                            (size.width * rect.fraction("width") - 2 * gap).coerceAtLeast(0f),
+                            (size.height * rect.fraction("height") - 2 * gap).coerceAtLeast(0f),
+                        ),
+                    )
+                }
             }
         }
     }

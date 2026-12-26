@@ -43,18 +43,19 @@ struct EntryActions: ViewModifier {
                     Button("New widget", systemImage: "plus") {
                       cloud.change(
                         panel.type == nil ? "widget" : "split", dashboard, pane: panel.id, value: entry.widget,
-                        entries: [entry.name], extra: ["direction": panel.right ? "row" : "column"])
-                      openDashboard(dashboard.id)
+                        entries: [entry.name], extra: ["direction": panel.right ? "row" : "column"]
+                      ) { _ in openDashboard(dashboard.id) }
                     }.disabled(panel.type != nil && !panel.right && !panel.down)
                   }
-                  ForEach(dashboard.panes ?? []) { panel in
+                  ForEach(Array((dashboard.panes ?? []).enumerated()), id: \.element.id) { index, panel in
                     if let type = panel.type, tree.accepts(entry, widget: type),
                       panel.entries.count < tree.limit(for: type),
                       !panel.entries.contains(entry.name)
                     {
-                      Button(panel.label) {
-                        cloud.change("add", dashboard, pane: panel.id, value: type, entries: [entry.name])
-                        openDashboard(dashboard.id)
+                      Button("\(index + 1). \(panel.label)") {
+                        cloud.change("add", dashboard, pane: panel.id, value: type, entries: [entry.name]) { _ in
+                          openDashboard(dashboard.id)
+                        }
                       }
                     }
                   }

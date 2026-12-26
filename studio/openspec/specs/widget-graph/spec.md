@@ -291,9 +291,9 @@ The graph's tooltip SHALL be drawn over other panes rather than cut off at the g
 
 ### Requirement: Robot mode
 
-The graph SHALL show the robot's mode along the top of its time axis, in the timeline's colors, with the spans the timeline compresses hatched like on the timeline. Hovering the time axis MUST show the hovered mode's tooltip like the timeline's, without its shifts or alerts.
+In the native apps, graphs and histograms SHALL keep time labels on their axes and show robot mode only on the full-log scrubber. On desktop and web, the graph SHALL show the robot's mode along the top of its time axis, in the timeline's colors, with the spans the timeline compresses hatched like on the timeline. Hovering the time axis MUST show the hovered mode's tooltip like the timeline's, without its shifts or alerts.
 
-#### Scenario: Autonomous period
+#### Scenario: Autonomous period on desktop and web
 
 - **GIVEN** a log where the robot was in autonomous from 2 s to 17 s
 - **THEN** the time axis is marked in the autonomous color from 2 s to 17 s

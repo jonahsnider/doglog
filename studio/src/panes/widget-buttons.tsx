@@ -27,6 +27,7 @@ export function WidgetButtons({
 	widget,
 	bindings,
 	editing,
+	nativeToolbar,
 }: {
 	dashboardId: string;
 	paneId: string;
@@ -35,6 +36,7 @@ export function WidgetButtons({
 	bindings: readonly WidgetBinding[];
 	/** Whether the entry browser is editing this widget's entries */
 	editing: boolean;
+	nativeToolbar: boolean;
 }) {
 	const locked = use(DashboardLockedContext);
 	return (
@@ -53,6 +55,7 @@ export function WidgetButtons({
 			)}
 			{(type.options?.length ?? 0) > 0 && (
 				<WidgetOptions
+					nativeToolbar={nativeToolbar}
 					paneId={paneId}
 					type={type}
 					widget={widget}

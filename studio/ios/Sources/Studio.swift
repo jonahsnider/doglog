@@ -51,7 +51,7 @@ extension EnvironmentValues {
 private struct StudioWindow: View {
   @Binding var showingCommands: Bool
   @State private var pendingCommand: CommandPalette.Item?
-  @State private var compactColumn = NavigationSplitViewColumn.detail
+  @State private var compactColumn = NavigationSplitViewColumn.sidebar
   @State private var page = StudioPage.dashboards
   private let demo = Bundle.main.url(forResource: "Elimination 2", withExtension: "wpilog", subdirectory: "Renderer")!
   @State private var cloud = Cloud()
@@ -197,6 +197,10 @@ private struct StudioWindow: View {
         }
       }
     }
+    // A session restored at launch opens straight to its dashboard.
+    .onChange(of: renderer.live == nil) { _, closed in
+      if !closed { compactColumn = .detail }
+    }
     .onChange(of: renderer.recordingError) { _, message in
       if let message { error = "Live recording stopped. \(message)" }
     }
@@ -331,21 +335,27 @@ private struct StudioWindow: View {
         Section("On this device") {
           ForEach(files, id: \.self) { file in
             logButton(file) {
-              Label(file.lastPathComponent, systemImage: "doc.text")
+              Label {
+                VStack(alignment: .leading) {
+                  Text(file.deletingPathExtension().lastPathComponent)
+                  HStack {
+                    Text(file.pathExtension.uppercased())
+                    if let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize {
+                      Text(size.formatted(.byteCount(style: .file)))
+                    }
+                  }
+                  .foregroundStyle(.secondary).font(.subheadline)
+                }
+              } icon: {
+                Image(systemName: "doc.text")
+              }
             }
             .contextMenu {
               ShareLink(item: file)
+              Button("Delete", systemImage: "trash", role: .destructive) { delete(file) }
             }
             .swipeActions {
-              Button("Delete", role: .destructive) {
-                do {
-                  try FileManager.default.removeItem(at: file)
-                  if let source = renderer.sources.first(where: { $0.file == file }) {
-                    renderer.sourceAction(.close, source)
-                  }
-                  refresh()
-                } catch { self.error = error.localizedDescription }
-              }
+              Button("Delete", role: .destructive) { delete(file) }
             }
           }
         }
@@ -386,6 +396,16 @@ private struct StudioWindow: View {
     }
     .buttonStyle(.plain)
     .accessibilityAddTraits(isOpen ? .isSelected : [])
+  }
+
+  private func delete(_ file: URL) {
+    do {
+      try FileManager.default.removeItem(at: file)
+      if let source = renderer.sources.first(where: { $0.file == file }) {
+        renderer.sourceAction(.close, source)
+      }
+      refresh()
+    } catch { self.error = error.localizedDescription }
   }
 
   private func show(_ file: URL) {
@@ -521,7 +541,7 @@ enum LogFile {
 }
 
 extension Entry {
-  var symbol: Image { Self.symbol(for: widget) }
+  static func label(for widget: String) -> String { widget == "leds" ? "LEDs" : widget.capitalized }
 
   static func symbol(for widget: String?, size: CGFloat = 20) -> Image {
     let name = widget ?? "dashboard"
@@ -531,6 +551,13 @@ extension Entry {
     }
     return Image(decorative: icon, scale: CGFloat(icon.width) / size).renderingMode(.template)
   }
+}
+
+struct WidgetIcon: View {
+  let widget: String?
+  @ScaledMetric private var size = 20.0
+
+  var body: some View { Entry.symbol(for: widget, size: size) }
 }
 
 private struct ConnectSheet: View {

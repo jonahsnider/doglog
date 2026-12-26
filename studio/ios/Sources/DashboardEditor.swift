@@ -5,6 +5,7 @@ struct EntryPicker: View {
   @Environment(\.dismiss) private var dismiss
   @State private var search = ""
   @State private var reveal: String?
+  @State private var details: Entry?
   @State private var widget: String?
   @State private var selection: [Entry]
   private let tree: EntryTree
@@ -48,7 +49,7 @@ struct EntryPicker: View {
         }
         EntryRows(
           tree: tree, sections: matches, defaults: tree.expanded(for: active), search: search, selected: selection,
-          reveal: reveal
+          reveal: reveal, details: $details
         ) {
           entry, title in
           row(entry, title: title).listRowBackground(reveal == entry.name ? Color.accentColor.opacity(0.2) : nil)
@@ -73,14 +74,14 @@ struct EntryPicker: View {
               Picker("Widget", selection: self.$widget) {
                 ForEach(choices, id: \.self) { type in
                   Label {
-                    Text(type.capitalized)
+                    Text(Entry.label(for: type))
                   } icon: {
                     Entry.symbol(for: type)
                   }.tag(Optional(type))
                 }
               }.pickerStyle(.menu).fixedSize()
             } else {
-              Text(widget.capitalized)
+              Text(Entry.label(for: widget))
             }
             if tree.limit(for: widget) == .max {
               Text("\(selection.count) selected").monospacedDigit().foregroundStyle(.secondary)
@@ -103,7 +104,9 @@ struct EntryPicker: View {
       .padding(.horizontal, 20).padding(.vertical, 8)
       .background(Color(.systemGroupedBackground))
     }
+    .scrollDismissesKeyboard(.immediately)
     .searchable(text: $search, prompt: "Search entries")
+    .sheet(item: $details) { entry in EntryDetails(path: entry.name) }
     .navigationTitle("Entries")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
@@ -136,7 +139,7 @@ struct EntryPicker: View {
             if title == nil { Text(entry.name).font(.caption).foregroundStyle(.secondary) }
           }
         } icon: {
-          entry.symbol.foregroundStyle(.tint)
+          WidgetIcon(widget: entry.widget).foregroundStyle(.tint)
         }
         Spacer(minLength: 4)
         if !missing.contains(entry) { EntryValue(name: entry.name) }
@@ -215,7 +218,7 @@ struct DashboardEditor: View {
                   }
                 }
               } icon: {
-                Entry.symbol(for: panel.type)
+                WidgetIcon(widget: panel.type)
               }
             }.buttonStyle(.borderless)
             Spacer()

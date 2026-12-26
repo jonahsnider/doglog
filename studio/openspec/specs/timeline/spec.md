@@ -42,7 +42,8 @@ When a dashboard is open and a source is active, the timeline bar SHALL span the
 
 - **GIVEN** a log is open in the phone layout in landscape
 - **THEN** play, the current time, the scrubber, and timeline options share one row, so the panes keep their height
-- **AND** the log's end time is left out so the scrubber has room
+- **AND** the web app omits the log's end time to leave room for the scrubber
+- **AND** the native apps keep the end time beside the current time when space allows
 
 #### Scenario: Open or close the only source
 
@@ -304,9 +305,9 @@ For live sources, the timeline bar SHALL span at least 30 seconds, so it doesn't
 
 ### Requirement: Timeline bar controls
 
-The timeline bar SHALL have buttons for play/pause and playback speed at its start and a timeline options menu at its end, leaving the other playback controls to keyboard shortcuts so the track has room. In the phone layout in landscape, playback speed MUST be in the timeline options menu instead, so the controls fit one row with the track. Keyboard shortcuts MUST NOT act while the speed list or options menu is open.
+On desktop and web, the timeline bar SHALL have buttons for play/pause and playback speed at its start and a timeline options menu at its end, leaving the other playback controls to keyboard shortcuts so the track has room. In the phone layout in landscape, playback speed MUST be in the timeline options menu instead, so the controls fit one row with the track. Keyboard shortcuts MUST NOT act while the speed list or options menu is open.
 
-#### Scenario: Change speed on a phone in landscape
+#### Scenario: Change speed on the web in landscape
 
 - **GIVEN** a log is open in the phone layout in landscape
 - **WHEN** the user opens the timeline options and chooses 2x under Playback speed
@@ -314,8 +315,24 @@ The timeline bar SHALL have buttons for play/pause and playback speed at its sta
 
 #### Scenario: Step from the keyboard
 
-- **WHEN** the user wants to step forward
+- **WHEN** the user wants to step forward on desktop or web
 - **THEN** they press period, there's no step button
+
+### Requirement: Native playback controls
+
+On iOS and Android, the playback bar SHALL keep Play beside the time. An ellipsis button SHALL open a single Playback options menu with a Playback speed submenu and timeline settings. Native apps SHALL omit frame stepping. With an open source, switching panes SHALL preserve the full-log scrubber, including the robot mode colors on the track, alerts above it, and hub shifts below it. The scrubber SHALL outline the visible graph interval on the same compressed time scale as the playhead.
+
+#### Scenario: Switch panes after zooming a graph
+
+- **GIVEN** a zoomed graph and a field on a phone
+- **WHEN** the user switches from the graph to the field
+- **THEN** the playback track, cursor, events, and zoom indicator stay in the same positions
+
+#### Scenario: Change speed on a phone
+
+- **GIVEN** a log open in a native app at 1x
+- **WHEN** the user opens Playback options and chooses 2x under Playback speed
+- **THEN** the Playback speed submenu marks 2x as selected and the playback bar keeps its ellipsis
 
 ### Requirement: Timeline options
 

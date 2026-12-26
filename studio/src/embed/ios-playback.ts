@@ -6,10 +6,10 @@ import {
 	type SourcesRange,
 	type TimeRange,
 } from '@/data/data-store';
-import { getSource, type Source } from '@/data/source-store';
-import { holdLiveWindow } from '@/widgets/graph/view';
+import { getSource, subscribeSource, type Source } from '@/data/source-store';
+import { getViewRange, holdLiveWindow, subscribeView } from '@/widgets/graph/view';
 import { settingsStore } from '@/settings';
-import { getAlertSpans, getCompressedSpans, getModePeriods } from '@/timeline/events';
+import { alertDrawOrder, getAlertSpans, getCompressedSpans, getModePeriods } from '@/timeline/events';
 import { modeLabels } from '@/timeline/colors';
 import { createTimeScale } from '@/timeline/scale';
 import { getActiveShifts, getSourceYear } from '@/timeline/shifts';
@@ -20,7 +20,6 @@ import {
 	playbackSpeeds,
 	seek,
 	setSpeed,
-	step,
 	subscribeTimeline,
 	togglePlayback,
 } from '@/timeline/timeline';
@@ -74,9 +73,12 @@ function playbackTrack(source: Source, range: SourcesRange) {
 		track: {
 			duration: formatTime(range.end, range.origin),
 			speeds: playbackSpeeds,
+			hasModes: periods.length > 0,
 			marks: [
-				...periods.map((period) => mark(period, period.mode)),
-				...alerts.map((alert) => mark(alert, alert.level)),
+				...periods.filter((period) => period.mode !== 'disabled').map((period) => mark(period, period.mode)),
+				...gaps.map((gap) => mark(gap, 'gap')),
+				...compressed.map((span) => mark(span, 'compressed')),
+				...alerts.toSorted(alertDrawOrder).map((alert) => mark(alert, alert.level)),
 				...shifts.map((shift) => mark(shift, 'shift')),
 			],
 		},
@@ -103,7 +105,6 @@ export function playbackControls() {
 			togglePlayback();
 		},
 		setSpeed,
-		step,
 		seekPercent(percent: number) {
 			if (!timeline) {
 				return undefined;
@@ -123,17 +124,30 @@ export function playbackControls() {
 			let scaledRange: SourcesRange | undefined;
 			let lastSent = -Infinity;
 			let previous = getTimeline();
+			let previousStatus = getSource()?.status;
+			let previousView: TimeRange | undefined;
 			let timer: number | undefined;
 			const update = () => {
 				const current = getTimeline();
 				const { time, playback, speed, seekRevision } = current;
 				const range = getTimeRange();
 				const source = getSource();
-				if (time === undefined || !range || !source || (current === previous && range === scaledRange)) {
+				const view = getViewRange();
+				if (
+					time === undefined ||
+					!range ||
+					!source ||
+					(current === previous &&
+						range === scaledRange &&
+						source.status === previousStatus &&
+						view?.start === previousView?.start &&
+						view?.end === previousView?.end)
+				) {
 					return;
 				}
 				const now = performance.now();
 				if (
+					source.status === previousStatus &&
 					previous.playback === playback &&
 					previous.speed === speed &&
 					previous.seekRevision === seekRevision &&
@@ -153,14 +167,19 @@ export function playbackControls() {
 				timer = undefined;
 				lastSent = now;
 				previous = current;
+				previousStatus = source.status;
+				previousView = view;
 				let track: ReturnType<typeof playbackTrack>['track'] | undefined;
 				if (!timeline || scaledRange !== range) {
 					timeline = playbackTrack(source, range);
 					track = timeline.track;
 					scaledRange = range;
 				}
+				const zoom = view !== undefined && (view.start > range.start || view.end < range.end);
 				send({
 					...track,
+					viewStart: zoom ? timeline.scale.toPercent(view.start) : 0,
+					viewEnd: zoom ? timeline.scale.toPercent(view.end) : 100,
 					percent: timeline.scale.toPercent(time),
 					elapsed: formatTime(time, range.origin),
 					speed,
@@ -178,10 +197,15 @@ export function playbackControls() {
 			});
 			// New samples extend the range even while the cursor is paused.
 			const stopData = subscribeData(update);
+			const stopView = subscribeView(update);
+			// A connection can drop or recover without moving the cursor or adding a sample.
+			const stopSource = subscribeSource(update);
 			unsubscribe = () => {
 				window.clearTimeout(timer);
 				stopTimeline();
 				stopData();
+				stopView();
+				stopSource();
 			};
 			update();
 			return unsubscribe;

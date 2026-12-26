@@ -26,6 +26,11 @@ export function getModePeriods(
 	return readModePeriods(range, find, disconnected);
 }
 
+// Draw errors last so a warning cannot cover a more severe alert.
+export function alertDrawOrder(a: AlertSpan, b: AlertSpan): number {
+	return a.level === b.level ? 0 : a.level === 'error' ? 1 : -1;
+}
+
 const alertLevels: readonly { level: AlertLevel; suffix: string }[] = [
 	{ level: 'error', suffix: '/errors' },
 	{ level: 'warning', suffix: '/warnings' },

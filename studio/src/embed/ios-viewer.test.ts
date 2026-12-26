@@ -3,6 +3,7 @@ import { updateDashboard } from '@/dashboards/dashboards';
 import { createPane, setPaneWidget, splitPane } from '@doglog/dashboards/panes/layout';
 import { createWidget } from '@doglog/dashboards/widgets/bindings';
 import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
+import { widgetOptionsPane } from '@/panes/widget-options-handle';
 import { viewerControls } from './ios-viewer';
 
 test('edits in a split viewer send the previous widget for the changed pane only', async () => {
@@ -20,4 +21,26 @@ test('edits in a split viewer send the previous widget for the changed pane only
 		layout: setPaneWidget(dashboard.layout, right.id, widget),
 	}));
 	expect(changes).toEqual([[right.id, right.widget, widget]]);
+});
+
+test('native widget options follow the displayed pane and close when its layout changes', async () => {
+	const left = { ...createPane(), widget: createWidget(widgetDefinitions.graph, ['/A']) };
+	const right = { ...createPane(), widget: createWidget(widgetDefinitions.graph, ['/B']) };
+	const viewer = viewerControls(vi.fn(), vi.fn<() => void>());
+	await viewer.show(left, false, [], {}, vi.fn<() => void>());
+	viewer.toggleWidgetOptions();
+	expect(widgetOptionsPane.get()).toBe(left.id);
+	viewer.toggleWidgetOptions();
+	expect(widgetOptionsPane.get()).toBeUndefined();
+	viewer.toggleWidgetOptions();
+	const edited = { ...left, widget: { ...left.widget, options: { angleWrap: 'positive' } } };
+	await viewer.show(edited, false, [], {}, vi.fn<() => void>());
+	expect(widgetOptionsPane.get()).toBe(left.id);
+	await viewer.show(right, true, [], {}, vi.fn<() => void>());
+	expect(widgetOptionsPane.get()).toBeUndefined();
+	viewer.toggleWidgetOptions();
+	expect(widgetOptionsPane.get()).toBe(right.id);
+	await viewer.show(splitPane(left, left.id, 'row', right), false, [], {}, vi.fn<() => void>());
+	viewer.toggleWidgetOptions();
+	expect(widgetOptionsPane.get()).toBeUndefined();
 });

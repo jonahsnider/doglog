@@ -129,6 +129,9 @@ export function startCloudBridge() {
 	Object.assign(window, {
 		studioCloud: {
 			robot: followLiveRobot(),
+			setAppearance(dark: boolean, reduceMotion: boolean) {
+				updateSettings({ theme: dark ? 'dark' : 'light', reduceMotion });
+			},
 			setUnit(key: string, value: string) {
 				return changeUnit(unitKeys.parse(key), value === 'auto' ? null : value);
 			},

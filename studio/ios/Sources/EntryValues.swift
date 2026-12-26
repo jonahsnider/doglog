@@ -49,7 +49,7 @@ struct EntryValue: View {
   let name: String
 
   var body: some View {
-    let text = values.text[name] ?? "—"
+    let text = values.text[name]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "—"
     HStack(spacing: 6) {
       Text(text)
       if text.utf8.count == 7, text.first == "#", let rgb = UInt32(text.dropFirst(), radix: 16) {

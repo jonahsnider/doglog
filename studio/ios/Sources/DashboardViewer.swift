@@ -85,6 +85,18 @@ struct DashboardViewer: View {
   private var pane: DashboardPane? { preview ?? panels.first { $0.id == dashboard.focus } ?? panels.first }
   private var locked: Bool { dashboard.locked == true }
   private var choices: [WidgetChoice] { cloud.state?.widgets ?? [] }
+  private var editEntries: (() -> Void)? {
+    guard layout == nil, let panel = pane, !locked, choices.contains(where: { $0.id == panel.type && $0.entries })
+    else { return nil }
+    return { pick(panel) }
+  }
+
+  private var savePreview: some View {
+    Button("Save dashboard", systemImage: "bookmark") {
+      if let raw = pane?.widget { cloud.change("savePreview", value: raw, open: open) }
+    }
+  }
+
   private func pick(_ panel: DashboardPane, reveal: String? = nil) {
     Task {
       do {
@@ -116,7 +128,7 @@ struct DashboardViewer: View {
     VStack(spacing: 0) {
       if layout != nil {
         split
-        if loaded && !renderer.sources.isEmpty { PlaybackControls(renderer: renderer).background(.bar) }
+        if !renderer.sources.isEmpty { PlaybackControls(renderer: renderer).background(.bar) }
       } else if let panel = pane {
         PaneSwitcher(
           title: dashboard.title, panels: panels, rects: dashboard.rects ?? [], active: panel.id, focus: focus,
@@ -128,7 +140,7 @@ struct DashboardViewer: View {
         ) {
           content(panel)
         } playback: {
-          if loaded && !renderer.sources.isEmpty && !panel.needsEntries && panel.type != "notepad" {
+          if !renderer.sources.isEmpty {
             PlaybackControls(renderer: renderer)
           }
         }
@@ -155,6 +167,13 @@ struct DashboardViewer: View {
         }
       } else {
         ToolbarItemGroup(placement: .topBarTrailing) {
+          if layout == nil, let panel = pane, !panel.needsEntries, panel.type != "notepad",
+            choices.contains(where: { $0.id == panel.type && $0.options })
+          {
+            Button("Widget options", systemImage: "gearshape") {
+              renderer.view.evaluateJavaScript("window.studio.toggleWidgetOptions()", completionHandler: nil)
+            }.disabled(!loaded)
+          }
           if layout != nil && !locked {
             let editable = panels.filter { panel in choices.contains { $0.id == panel.type && $0.entries } }
             if !editable.isEmpty {
@@ -164,15 +183,18 @@ struct DashboardViewer: View {
                 }
               }
             }
-          } else if let panel = pane, !locked, choices.contains(where: { $0.id == panel.type && $0.entries }) {
-            Button("Edit entries", systemImage: "list.bullet.indent") { pick(panel) }
           }
           if isPreview {
-            Button("Save dashboard", systemImage: "bookmark") {
-              if let raw = pane?.widget { cloud.change("savePreview", value: raw, open: open) }
+            if let editEntries {
+              Menu("Actions", systemImage: "ellipsis") {
+                Button("Edit entries", systemImage: "list.bullet.indent", action: editEntries)
+                savePreview
+              }
+            } else {
+              savePreview
             }
           } else {
-            DashboardMenu(row: dashboard, open: open, edit: { editing = true })
+            DashboardMenu(row: dashboard, open: open, edit: { editing = true }, editEntries: editEntries)
           }
         }
       }
@@ -336,6 +358,7 @@ struct DashboardViewer: View {
         "Couldn’t display this widget", systemImage: "exclamationmark.triangle", description: Text(error))
     } else {
       Canvas(renderer: renderer).opacity(loaded ? 1 : 0)
+        .animation(loaded ? .easeOut(duration: 0.15) : nil, value: loaded)
         .overlay { if !loaded { ProgressView() } }
     }
   }

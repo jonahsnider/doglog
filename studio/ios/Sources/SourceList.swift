@@ -79,6 +79,7 @@ struct SourceList<Actions: View>: View {
             .accessibilityLabel("Actions for \(source.title)")
           }
         }
+        .listRowInsets(.compactRow)
         .moveDisabled(source.host != nil)
         .contextMenu { actions(source, solo: solo) }
         .swipeActions {
@@ -174,6 +175,11 @@ private struct SourceSample: View {
   }
 }
 
+extension EdgeInsets {
+  /// The 44-point actions button already gives these rows their height.
+  static let compactRow = EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20)
+}
+
 struct ViewerTitle: View {
   let title: String
   let sources: [LogSource]
@@ -181,7 +187,7 @@ struct ViewerTitle: View {
 
   var body: some View {
     VStack(spacing: 1) {
-      Text(title).font(.headline)
+      Text(title).font(.headline).truncationMode(.tail)
       if sources.count > 1 {
         Button {
           showingSources = true

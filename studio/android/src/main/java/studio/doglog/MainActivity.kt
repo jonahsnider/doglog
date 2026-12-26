@@ -1,6 +1,7 @@
 package studio.doglog
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -81,14 +82,29 @@ class Session(val activity: MainActivity) {
     var playback by mutableStateOf(JSONObject())
     var track by mutableStateOf(JSONObject())
     private var deviceOptions by mutableStateOf(JSONObject(prefs.getString("options", "{}")!!))
+    val theme
+        get() = deviceOptions.optString("theme", "system")
+
     val options
         get() =
             JSONObject(deviceOptions.toString())
                 .put("units", cloud.optJSONObject("units"))
                 .put("crashIdentity", cloud.optJSONObject("crashIdentity"))
+                .apply {
+                    // The WebView inherits the activity's light theme even in system dark mode.
+                    if (theme == "system") {
+                        val mode =
+                            activity.resources.configuration.uiMode and
+                                Configuration.UI_MODE_NIGHT_MASK
+                        put(
+                            "theme",
+                            if (mode == Configuration.UI_MODE_NIGHT_YES) "dark" else "light",
+                        )
+                    }
+                }
 
     var tab by mutableStateOf(Tab.Dashboards)
-    var dashboardOpen by mutableStateOf(true)
+    var dashboardOpen by mutableStateOf(prefs.getBoolean("live", false))
         private set
 
     val navigations = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -188,11 +204,16 @@ class Session(val activity: MainActivity) {
                 val previous = options
                 cloud = data!!
                 val identity = cloud.optJSONObject("crashIdentity")
-                if (firstSnapshot || previous.optJSONObject("crashIdentity")?.toString() != identity?.toString()) {
-                    setCrashIdentity(identity?.getString("userId"), identity?.opt("teamId") as? String)
+                if (
+                    firstSnapshot ||
+                        previous.optJSONObject("crashIdentity")?.toString() != identity?.toString()
+                ) {
+                    setCrashIdentity(
+                        identity?.getString("userId"),
+                        identity?.opt("teamId") as? String,
+                    )
                 }
-                if (previous.toString() != options.toString())
-                    viewer.send("updateOptions", options)
+                if (previous.toString() != options.toString()) viewer.send("updateOptions", options)
                 if (dashboards.none { it.optString("id") == selected && !it.optBoolean("folder") })
                     selected = dashboards.firstOrNull { !it.optBoolean("folder") }?.getString("id")
             }

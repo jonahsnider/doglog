@@ -924,7 +924,8 @@ Studio SHALL guide users from empty states to a usable dashboard.
 #### Scenario: First launch
 
 - **WHEN** a user opens Studio for the first time
-- **THEN** one empty dashboard is created and opened
+- **THEN** Studio creates one empty dashboard
+- **AND** the native phone apps show it in the dashboard list while other layouts open it
 
 #### Scenario: Empty pane
 
@@ -1149,7 +1150,7 @@ The phone layout SHALL preserve saved split sizes and use them in the minimap. I
 
 ### Requirement: Swipe between panes on phones
 
-Swiping sideways on the shown pane's header SHALL switch to the pane beside it, while swipes on a widget's content MUST go to the widget. The panes MUST follow the finger and switch once released past halfway or flicked, otherwise sliding back. Swiping past the first or last pane MUST resist the finger instead of wrapping around. Swipes MUST NOT start at the screen's edge (see app-shell), and panes MUST switch without sliding when reducing motion.
+Swiping sideways on the dashboard title in native apps or the shown pane's header on the web SHALL switch to the pane beside it, while swipes on a widget's content MUST go to the widget. The panes MUST follow the finger and switch once released past halfway or flicked, otherwise sliding back. Swiping past the first or last pane MUST resist the finger instead of wrapping around. Swipes MUST NOT start at the screen's edge (see app-shell), and panes MUST switch without sliding when reducing motion.
 
 #### Scenario: Swipe to the next pane
 
@@ -1176,6 +1177,16 @@ Swiping sideways on the shown pane's header SHALL switch to the pane beside it, 
 - **WHEN** the user drags sideways across the plot
 - **THEN** the graph pans and the same pane stays shown
 
+### Requirement: Native widget options
+
+When a native app displays one pane at a time, it SHALL omit the widget header and show Widget options in the native toolbar only if the displayed widget has options. The button SHALL open the renderer's controls for that widget. When multiple panes are visible together, each widget SHALL retain its own header and options.
+
+#### Scenario: Switch widgets while options are open
+
+- **GIVEN** a graph and a field in a phone dashboard
+- **WHEN** the user opens Widget options for the graph and switches to the field
+- **THEN** the graph options close and the toolbar opens the field options
+
 ### Requirement: Pane bar on phones
 
 In the phone layout, a dashboard SHALL show a pane bar with its panes' widget icons in order and an Add pane button. The shown pane's icon MUST be highlighted, following swipes. The bar MUST NOT cover widgets. Tapping an icon MUST slide to its pane, and long-pressing one MUST do nothing. Icons that don't fit MUST fade at the bar's edges and scroll. A single pane has nothing to switch to, so the bar MUST show only Add pane for it.
@@ -1187,11 +1198,11 @@ In the phone layout, a dashboard SHALL show a pane bar with its panes' widget ic
 
 ### Requirement: Pane bar placement on phones
 
-The pane bar SHALL be in the top bar, so it takes no row of its own: its icons centered between the sidebar's and entry browser's buttons in place of the app's name, and Add pane before the entry browser's button. The iOS app's dashboard screen has the dashboard's name in its top bar (see app-shell), so it SHALL center a compact floating pane bar at the bottom, below any playback controls, with Add pane in a separate button beside it.
+On the web, the phone layout SHALL center the pane icons in the top bar to save vertical space. Both native apps SHALL keep the dashboard name in the top bar and center the pane switcher below playback with a separate Add pane button beside it.
 
-#### Scenario: Several panes
+#### Scenario: Several panes on the web
 
-- **GIVEN** a dashboard with three panes in the phone layout
+- **GIVEN** a dashboard with three panes in the web app's phone layout
 - **THEN** the top bar shows the sidebar's button, the three pane icons centered on the screen, then Add pane and the entry browser's button
 - **AND** the timeline bar holds only playback controls
 
@@ -1200,6 +1211,12 @@ The pane bar SHALL be in the top bar, so it takes no row of its own: its icons c
 - **GIVEN** a dashboard with three panes in the iOS app's phone layout
 - **THEN** the bottom pane bar shows three pane icons with Add pane beside them
 - **AND** the top bar shows the dashboard's name instead
+
+#### Scenario: Several panes in the Android app
+
+- **GIVEN** a dashboard with three panes and a log open on an Android phone
+- **THEN** the top app bar shows the dashboard name
+- **AND** the three pane tabs appear below playback with Add pane beside them
 
 ### Requirement: Scrub the pane bar
 

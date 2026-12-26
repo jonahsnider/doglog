@@ -8,13 +8,13 @@ package studio.doglog
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuOpen
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -24,19 +24,29 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.*
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import java.io.File
@@ -76,17 +86,27 @@ fun Studio(s: Session) {
             s.library.send("syncLogs", s.transfers.planned, s.foreground)
     }
     val dark =
-        when (s.options.optString("theme")) {
+        when (s.theme) {
             "dark" -> true
             "light" -> false
             else -> isSystemInDarkTheme()
         }
+    val reduceMotion = s.options.optBoolean("reduceMotion")
+    LaunchedEffect(dark, reduceMotion) {
+        s.viewer.ready.await()
+        s.viewer.send("updateOptions", s.options)
+        s.library.ready.await()
+        s.library.send("setAppearance", dark, reduceMotion)
+    }
     val colors =
         if (dark)
             darkColorScheme(
                 primary = Color(0xffffb4ab),
+                primaryContainer = Color(0xff613532),
+                onPrimaryContainer = Color(0xffffdad5),
                 onPrimary = Color(0xff561412),
-                surface = Color(0xff201a19),
+                surface = Color(0xff121212),
+                surfaceContainerLow = Color(0xff251e1d),
                 surfaceContainer = Color(0xff292120),
                 surfaceContainerHigh = Color(0xff342b2a),
                 surfaceContainerHighest = Color(0xff403735),
@@ -98,7 +118,10 @@ fun Studio(s: Session) {
             expressiveLightColorScheme()
                 .copy(
                     primary = Color(0xff992f2b),
+                    primaryContainer = Color(0xffffdad5),
+                    onPrimaryContainer = Color(0xff641914),
                     surface = Color.White,
+                    surfaceContainerLow = Color(0xfffcf8f7),
                     surfaceContainer = Color(0xfff7efed),
                     surfaceContainerHigh = Color(0xfff2e9e7),
                     surfaceContainerHighest = Color(0xffece3e1),
@@ -121,10 +144,8 @@ fun Studio(s: Session) {
         val dashboards = s.tab == Tab.Dashboards
         val team = s.tab == Tab.Logs && s.teamLogs
         val size = LocalWindowInfo.current.containerSize
-        val wide =
-            with(LocalDensity.current) {
-                size.width.toDp() >= 800.dp && size.height.toDp() >= 480.dp
-            }
+        val short = with(LocalDensity.current) { size.height.toDp() < 480.dp }
+        val wide = !short && with(LocalDensity.current) { size.width.toDp() >= 800.dp }
         var listExpanded by rememberSaveable { mutableStateOf(true) }
         val viewing = dashboards && (wide || s.dashboardOpen || s.preview != null)
         val showList = dashboards && !viewing
@@ -141,18 +162,22 @@ fun Studio(s: Session) {
             val (pane, name) = s.revealEntry ?: return@LaunchedEffect
             s.revealEntry = null
             if (dashboard != null && !dashboard.optBoolean("locked")) {
-                dashboard.rows("panes").find { it.getString("id") == pane }?.let {
-                    reveal = name
-                    editing = it
+                dashboard
+                    .rows("panes")
+                    .find { it.getString("id") == pane }
+                    ?.let {
+                        reveal = name
+                        editing = it
+                    }
+            }
+        }
+        if (dashboard != null)
+            editing?.let {
+                WidgetPicker(s, dashboard, it, reveal) {
+                    editing = null
+                    reveal = null
                 }
             }
-        }
-        if (dashboard != null) editing?.let {
-            WidgetPicker(s, dashboard, it, reveal) {
-                editing = null
-                reveal = null
-            }
-        }
         val swipe =
             remember(
                 viewing,
@@ -163,11 +188,22 @@ fun Studio(s: Session) {
             ) {
                 PaneSwipe()
             }
+        val panes = dashboard?.rows("panes").orEmpty()
+        val activeIndex =
+            panes
+                .indexOfFirst { it.getString("id") == dashboard?.optString("focus") }
+                .coerceAtLeast(0)
+        val active = if (wide) panes.singleOrNull() else panes.getOrNull(activeIndex)
+        val widget = s.preview ?: active?.takeUnless { it.needsOverlay() }
         val workspace: @Composable () -> Unit = {
             Scaffold(
+                containerColor = MaterialTheme.colorScheme.surface,
                 modifier = if (notesDraft.focusedPane != null) Modifier.imePadding() else Modifier,
                 topBar = {
                     TopAppBar(
+                        expandedHeight =
+                            if (viewing && short) 48.dp
+                            else TopAppBarDefaults.TopAppBarExpandedHeight,
                         modifier =
                             if (viewing && !wide && dashboard != null)
                                 Modifier.paneSwipes(s, dashboard, swipe)
@@ -182,6 +218,9 @@ fun Studio(s: Session) {
                                     team -> "Team logs"
                                     else -> s.tab.name
                                 },
+                                style =
+                                    if (viewing && !wide) MaterialTheme.typography.titleMedium
+                                    else MaterialTheme.typography.titleLarge,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -224,25 +263,25 @@ fun Studio(s: Session) {
                                             { showEntries = true },
                                             IconButtonDefaults.shapes(),
                                         ) {
-                                            Icon(Icons.Default.AccountTree, "Browse entries")
+                                            Icon(Icons.Default.Search, "Browse entries")
                                         }
-                                }
-                                if (viewing && dashboard != null) {
-                                    val single = dashboard.rows("panes").singleOrNull()
-                                    if (!dashboard.optBoolean("locked") && single != null)
+                                    if (
+                                        widget != null &&
+                                            s.cloud.rows("widgets").any {
+                                                it.getString("id") == widget.optString("type") &&
+                                                    it.optBoolean("options")
+                                            }
+                                    )
                                         IconButton(
-                                            {
-                                                s.change(
-                                                    "split",
-                                                    dashboard,
-                                                    pane = single.getString("id"),
-                                                )
-                                            },
+                                            { s.viewer.send("toggleWidgetOptions") },
                                             IconButtonDefaults.shapes(),
                                         ) {
-                                            Icon(Icons.Default.Add, "Add pane")
+                                            Icon(Icons.Default.Settings, "Widget options")
                                         }
-                                    DashboardMenu(s, dashboard) { editing = it }
+                                    if (wide && dashboard != null && active != null)
+                                        AddPaneButton(s, dashboard, active)
+                                    if (dashboard != null)
+                                        DashboardMenu(s, dashboard) { editing = it }
                                 }
                             }
                         },
@@ -250,7 +289,17 @@ fun Studio(s: Session) {
                 },
                 bottomBar = {
                     Column {
-                        if (viewing) Playback(s)
+                        if (viewing) {
+                            Column(
+                                Modifier.windowInsetsPadding(
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                                )
+                            ) {
+                                Playback(s)
+                                if (!wide && dashboard != null && !WindowInsets.isImeVisible)
+                                    PaneTabs(s, dashboard, panes, activeIndex)
+                            }
+                        }
                         if (wide || viewing) Spacer(Modifier.navigationBarsPadding())
                         else
                             ShortNavigationBar {
@@ -350,31 +399,14 @@ fun Studio(s: Session) {
             } else workspace()
         }
         if (showEntries) {
-            ModalBottomSheet(
-                onDismissRequest = { showEntries = false },
-                sheetState =
-                    rememberBottomSheetState(
-                        SheetValue.Hidden,
-                        setOf(SheetValue.Hidden, SheetValue.Expanded),
-                    ),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "Entries",
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    IconButton({ showEntries = false }, IconButtonDefaults.shapes()) {
-                        Icon(Icons.Default.Close, "Close entries")
+            EntrySheet({ showEntries = false }) { short ->
+                Box(Modifier.weight(1f, fill = false)) {
+                    pageState.SaveableStateProvider("entries") {
+                        EntryBrowser(s, short) { showEntries = false }
                     }
                 }
-                Box(Modifier.weight(1f, fill = false)) {
-                    pageState.SaveableStateProvider("entries") { EntryBrowser(s) }
-                }
-                Playback(s, compact = true)
+                if (!WindowInsets.isImeVisible)
+                    Playback(s, Modifier.padding(top = 8.dp), compact = true)
             }
         }
         if (s.connecting)
@@ -403,6 +435,27 @@ fun Studio(s: Session) {
                 },
             )
         }
+    }
+}
+
+@Composable
+fun EntrySheet(dismiss: () -> Unit, content: @Composable ColumnScope.(Boolean) -> Unit) {
+    val short =
+        with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() < 480.dp }
+    ModalBottomSheet(
+        onDismissRequest = dismiss,
+        dragHandle =
+            if (short) null
+            else {
+                { BottomSheetDefaults.DragHandle() }
+            },
+        sheetState =
+            rememberBottomSheetState(
+                SheetValue.Hidden,
+                setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
+    ) {
+        content(short)
     }
 }
 
@@ -538,6 +591,11 @@ fun ListSearch(
                 ),
         placeholder = { Text(hint) },
         leadingIcon = { Icon(Icons.Default.Search, null) },
+        trailingIcon =
+            if (query.isEmpty()) null
+            else {
+                { IconButton({ change("") }) { Icon(Icons.Default.Close, "Clear search") } }
+            },
     )
 }
 
@@ -604,6 +662,7 @@ fun Item(
     title: String,
     detail: String = "",
     end: @Composable (() -> Unit)? = null,
+    leading: @Composable (() -> Unit)? = null,
     menu: MutableState<Boolean>? = null,
     action: () -> Unit,
 ) {
@@ -615,6 +674,7 @@ fun Item(
                 { Text(detail, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        leadingContent = leading,
         trailingContent = end,
         onClick = action,
         onLongClick = if (menu == null) null else ({ menu.value = true }),
@@ -711,7 +771,7 @@ fun Settings(s: Session, draft: MutableState<String>) {
             Section("Appearance")
             PreferencePicker(
                 "Theme",
-                s.options.optString("theme", "system"),
+                s.theme,
                 mapOf("system" to "System", "light" to "Light", "dark" to "Dark"),
             ) {
                 s.setOption("theme", it)
@@ -754,7 +814,7 @@ fun Settings(s: Session, draft: MutableState<String>) {
             ) {
                 s.setOption("visualizationPalette", it)
             }
-            Toggle("Reduce motion in widgets", s.options.optBoolean("reduceMotion")) {
+            Toggle("Reduce motion", s.options.optBoolean("reduceMotion")) {
                 s.setOption("reduceMotion", it)
             }
             if (s.cloud.has("sharingName") && !s.cloud.optBoolean("signedIn")) {
@@ -820,24 +880,42 @@ fun LogList(s: Session, team: Boolean) {
     ) {
         item {
             OpenButtons(s)
-            Item("Open from URL") { s.pendingUrl = "" }
+            Item("Open from URL", leading = { Icon(Icons.Default.Link, null) }) {
+                s.pendingUrl = ""
+            }
             if (s.cloud.optBoolean("ready"))
                 Item("Team logs", s.cloud.optString("team")) { s.teamLogs = true }
             Section("Robot")
             if (s.live == null) {
-                Item("Connect to robot", s.connectionTarget) { s.connecting = true }
+                Item(
+                    "Connect to robot",
+                    s.connectionTarget,
+                    leading = { Icon(Icons.Default.Sensors, null) },
+                ) {
+                    s.connecting = true
+                }
                 for (robot in s.cloud.rows("robots")) if (robot.optBoolean("available"))
                     Item(robot.getString("name"), "Connect through Relay") {
                         s.connect(robot.getString("host"))
                     }
             } else Source(s, s.live!!, true)
             if (s.syncing) {
-                Item("Pause downloads", s.transfers.status) {
+                Item(
+                    "Pause downloads",
+                    s.transfers.status,
+                    leading = { Icon(Icons.Default.Pause, null) },
+                ) {
                     s.syncing = false
                     s.transfers.stopCopy()
                 }
             } else {
-                Item("Start downloading", s.connectionTarget) { prompt = "Download" }
+                Item(
+                    "Start downloading",
+                    s.connectionTarget,
+                    leading = { Icon(Icons.Default.Download, null) },
+                ) {
+                    prompt = "Download"
+                }
                 Item("Days of logs", days.toString()) { prompt = "Days" }
                 Toggle("Official matches only", official) {
                     official = it
@@ -877,18 +955,22 @@ fun LogList(s: Session, team: Boolean) {
         items(s.files, key = { it.path }) { file ->
             val menu = remember { mutableStateOf(false) }
             Item(
-                file.name,
-                android.text.format.Formatter.formatFileSize(s.activity, file.length()),
+                file.nameWithoutExtension,
+                file.extension.uppercase() +
+                    "  " +
+                    android.text.format.Formatter.formatFileSize(s.activity, file.length()),
+                leading = { Icon(Icons.Default.Description, null) },
                 menu = menu,
                 end = {
                     Menu(
                         "",
                         menu = menu,
-                        actions = buildMap {
-                            put("Share") { s.logs.share(file) }
-                            if (file !in s.sources.values && !s.syncing)
-                                put("Delete") { deleting = file }
-                        },
+                        actions =
+                            buildMap {
+                                put("Share") { s.logs.share(file) }
+                                if (file !in s.sources.values && !s.syncing)
+                                    put("Delete") { deleting = file }
+                            },
                     )
                 },
             ) {
@@ -923,93 +1005,271 @@ fun LogList(s: Session, team: Boolean) {
 }
 
 @Composable
-fun Playback(s: Session, compact: Boolean = false) {
+fun Playback(s: Session, modifier: Modifier = Modifier, compact: Boolean = false) {
     val state = s.playback
     if (!state.has("percent")) return
+    Surface(
+        modifier,
+        color =
+            if (compact) BottomSheetDefaults.ContainerColor else MaterialTheme.colorScheme.surface,
+    ) {
+        BoxWithConstraints(Modifier.padding(horizontal = 12.dp)) {
+            val inline = !compact && maxWidth >= 600.dp
+            val stackTime = maxWidth - 128.dp < 120.dp * LocalDensity.current.fontScale
+            Column {
+                if (!inline) PlaybackTrack(s, compact = compact)
+                if (!compact)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        FilledIconButton(
+                            { s.viewer.send("togglePlayback") },
+                            IconButtonDefaults.shapes(),
+                        ) {
+                            Crossfade(
+                                state.optBoolean("playing"),
+                                animationSpec =
+                                    if (s.options.optBoolean("reduceMotion")) snap()
+                                    else MaterialTheme.motionScheme.fastEffectsSpec(),
+                            ) { playing ->
+                                if (playing) Icon(Icons.Default.Pause, "Pause")
+                                else Icon(Icons.Default.PlayArrow, "Play")
+                            }
+                        }
+                        val live = state.optBoolean("live")
+                        val elapsed = state.optString("elapsed")
+                        val duration = s.track.optString("duration")
+                        Text(
+                            when {
+                                live -> elapsed
+                                stackTime -> "$elapsed\n$duration"
+                                else -> "$elapsed / $duration"
+                            },
+                            style =
+                                MaterialTheme.typography.labelLarge.copy(
+                                    fontFeatureSettings = "tnum"
+                                ),
+                            maxLines = 2,
+                            modifier =
+                                if (inline) Modifier.padding(horizontal = 12.dp)
+                                else Modifier.weight(1f).padding(start = 8.dp),
+                        )
+                        if (live) {
+                            val following = state.optBoolean("following")
+                            TextButton(
+                                { s.viewer.send(if (following) "togglePlayback" else "goLive") },
+                                ButtonDefaults.shapes(),
+                            ) {
+                                Text(if (following) "Live" else "Go live")
+                            }
+                        }
+                        if (inline) Box(Modifier.weight(1f)) { PlaybackTrack(s) }
+                        PlaybackMenu(s)
+                    }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaybackTrack(s: Session, compact: Boolean = false) {
+    val state = s.playback
     var scrub by remember { mutableStateOf<Float?>(null) }
-    Surface {
-        Column(Modifier.padding(horizontal = 12.dp)) {
-            val marks = remember(s.track) { s.track.rows("marks") }
-            Canvas(Modifier.fillMaxWidth().height(10.dp).padding(horizontal = 4.dp)) {
-                for (mark in marks) {
-                    val kind = mark.getString("kind")
-                    val color =
-                        when (kind) {
-                            "teleop" -> Color(0xff3575d9)
-                            "auto" -> Color(0xff238955)
-                            "test" -> Color(0xff9965bb)
-                            "error",
-                            "estop" -> Color(0xffcf4133)
-                            "warning" -> Color(0xffda7b22)
-                            "shift" -> Color(0xffc7a122)
-                            "enabled" -> Color.Gray
-                            else -> continue
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (compact) {
+            Column(Modifier.padding(end = 12.dp)) {
+                Text(state.optString("elapsed"), style = MaterialTheme.typography.labelMedium)
+                Text(
+                    s.track.optString("duration"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        val marks = remember(s.track) { s.track.rows("marks") }
+        val colors = MaterialTheme.colorScheme
+        val trackBackground = if (compact) BottomSheetDefaults.ContainerColor else colors.surface
+        val position = scrub ?: state.optDouble("percent", 0.0).toFloat()
+        val slider = remember { SliderState(position / 100) }
+        SideEffect { slider.value = position / 100 }
+        var preview by remember { mutableStateOf<JSONObject?>(null) }
+        LaunchedEffect(scrub != null) {
+            if (scrub == null) return@LaunchedEffect
+            // Keep one seek in flight and pick up the latest finger position when it completes.
+            snapshotFlow { scrub }
+                .collect { target ->
+                    if (target != null)
+                        s.attempt {
+                            val result = s.viewer.call("seekPercent", target) as? JSONObject
+                            if (scrub != null) preview = result
                         }
-                    val top =
-                        when (kind) {
-                            "error",
-                            "warning" -> 0f
-                            "shift" -> 0.75f
-                            else -> 0.3f
+                }
+        }
+        Box(Modifier.weight(1f)) {
+            Slider(
+                slider,
+                { scrub = it * 100 },
+                modifier =
+                    Modifier.fillMaxWidth().semantics { contentDescription = "Playback position" },
+                onValueChangeFinished = {
+                    scrub?.let { s.viewer.send("seekPercent", it) }
+                    scrub = null
+                    preview = null
+                },
+                track = {
+                    Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                        val height = 12.dp.toPx()
+                        val top = center.y - height / 2
+                        val radius = CornerRadius(height / 2)
+                        drawRoundRect(
+                            colors.outlineVariant,
+                            Offset(0f, top),
+                            Size(size.width, height),
+                            radius,
+                        )
+                        if (!s.track.optBoolean("hasModes")) {
+                            drawRoundRect(
+                                colors.primary,
+                                Offset(0f, top),
+                                Size(size.width * position / 100, height),
+                                radius,
+                            )
                         }
-                    val start = mark.getDouble("start").toFloat() * size.width / 100
-                    val end = mark.getDouble("end").toFloat() * size.width / 100
-                    drawRect(
-                        color,
-                        Offset(start, size.height * top),
-                        Size(
-                            (end - start).coerceAtLeast(2f),
-                            size.height * if (top == 0.3f) 0.4f else 0.25f,
-                        ),
+                        for (mark in marks) {
+                            val kind = mark.getString("kind")
+                            val color =
+                                when (kind) {
+                                    "teleop" -> Color(0xff3575d9)
+                                    "auto" -> Color(0xff238955)
+                                    "test" -> Color(0xff9965bb)
+                                    "error",
+                                    "estop" -> colors.error
+                                    "warning" -> Color(0xffda7b22)
+                                    "shift" -> Color(0xffc7a122)
+                                    "enabled" -> colors.onSurfaceVariant
+                                    "gap",
+                                    "compressed" -> colors.surface
+                                    else -> continue
+                                }
+                            val start = mark.getDouble("start").toFloat() * size.width / 100
+                            val end = mark.getDouble("end").toFloat() * size.width / 100
+                            if (kind == "error" || kind == "warning" || kind == "shift") {
+                                val shift = kind == "shift"
+                                val y = if (shift) 20.dp.toPx() else 0f
+                                val width =
+                                    (end - start - if (shift) 2.dp.toPx() else 0f).coerceAtLeast(
+                                        6.dp.toPx()
+                                    )
+                                val x =
+                                    (start + if (shift) 1.dp.toPx() else 0f).coerceAtMost(
+                                        size.width - width
+                                    )
+                                drawRoundRect(color, Offset(x, y), Size(width, 4.dp.toPx()), radius)
+                            } else {
+                                val width =
+                                    (end - start).coerceAtLeast(
+                                        if (kind == "gap") 3.dp.toPx() else 1f
+                                    )
+                                drawRect(color, Offset(start, top), Size(width, height))
+                                if (kind == "compressed") {
+                                    clipRect(start, top, end, top + height) {
+                                        var x = start - height
+                                        while (x < end) {
+                                            drawLine(
+                                                colors.outlineVariant,
+                                                Offset(x, top + height),
+                                                Offset(x + height, top),
+                                                2.dp.toPx(),
+                                            )
+                                            x += 4.dp.toPx()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // Leave a gap around the Material handle only on the mode track.
+                        val gap = if (scrub != null) 2.dp.toPx() else 4.dp.toPx()
+                        drawRect(
+                            trackBackground,
+                            Offset(size.width * position / 100 - gap, top),
+                            Size(gap * 2, height),
+                        )
+                        val start = state.optDouble("viewStart", 0.0).toFloat()
+                        val end = state.optDouble("viewEnd", 100.0).toFloat()
+                        if (start > 0f || end < 100f) {
+                            val width =
+                                ((end - start) * size.width / 100).coerceAtLeast(4.dp.toPx())
+                            val origin =
+                                Offset(
+                                    (start * size.width / 100).coerceAtMost(size.width - width),
+                                    0f,
+                                )
+                            val bounds = Size(width, size.height)
+                            drawRoundRect(
+                                colors.onSurface.copy(alpha = 0.08f),
+                                origin,
+                                bounds,
+                                radius,
+                            )
+                            drawRoundRect(
+                                colors.onSurface.copy(alpha = 0.6f),
+                                origin,
+                                bounds,
+                                radius,
+                                style = Stroke(1.dp.toPx()),
+                            )
+                        }
+                    }
+                },
+            )
+            if (scrub != null) preview?.let { ScrubPreview(it, position / 100) }
+        }
+    }
+}
+
+@Composable
+private fun ScrubPreview(preview: JSONObject, fraction: Float) {
+    Popup(
+        popupPositionProvider =
+            object : PopupPositionProvider {
+                override fun calculatePosition(
+                    anchorBounds: IntRect,
+                    windowSize: IntSize,
+                    layoutDirection: LayoutDirection,
+                    popupContentSize: IntSize,
+                ): IntOffset {
+                    val cursor = anchorBounds.left + fraction * anchorBounds.width
+                    val x = (cursor - popupContentSize.width / 2).toInt()
+                    return IntOffset(
+                        x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+                        (anchorBounds.top - popupContentSize.height).coerceAtLeast(0),
                     )
                 }
             }
-            Slider(
-                scrub ?: state.optDouble("percent", 0.0).toFloat().coerceIn(0f, 100f),
-                {
-                    scrub = it
-                    s.viewer.send("seekPercent", it)
-                },
-                modifier = Modifier.semantics { contentDescription = "Playback position" },
-                valueRange = 0f..100f,
-                onValueChangeFinished = { scrub = null },
-            )
-            if (!compact)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    IconButton({ s.viewer.send("step", -1) }, IconButtonDefaults.shapes()) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous frame")
-                    }
-                    IconButton({ s.viewer.send("togglePlayback") }, IconButtonDefaults.shapes()) {
-                        if (state.optBoolean("playing")) Icon(Icons.Default.Pause, "Pause")
-                        else Icon(Icons.Default.PlayArrow, "Play")
-                    }
-                    IconButton({ s.viewer.send("step", 1) }, IconButtonDefaults.shapes()) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next frame")
-                    }
-                    val live = state.optBoolean("live")
+    ) {
+        Surface(
+            modifier = Modifier.widthIn(max = 320.dp).clearAndSetSemantics {},
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shadowElevation = 4.dp,
+        ) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Text(preview.getString("elapsed"), style = MaterialTheme.typography.labelLarge)
+                for (item in preview.rows("items")) {
                     Text(
-                        state.optString("elapsed") +
-                            if (live) "" else " / " + s.track.optString("duration"),
+                        item.getString("label"),
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
-                        modifier = Modifier.weight(1f),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    if (live) {
-                        val following = state.optBoolean("following")
-                        TextButton(
-                            { s.viewer.send(if (following) "togglePlayback" else "goLive") },
-                            ButtonDefaults.shapes(),
-                        ) {
-                            Text(if (following) "Live" else "Go live")
-                        }
-                    }
-                    PlaybackMenu(s)
+                    Text(
+                        item.getString("range"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
+            }
         }
     }
 }
@@ -1020,13 +1280,8 @@ private fun PlaybackMenu(s: Session) {
     var speedMenu by remember { mutableStateOf(false) }
     val speed = s.playback.optString("speed", "1") + "×"
     Box {
-        TextButton(
-            { expanded = true },
-            ButtonDefaults.shapes(),
-            modifier = Modifier.semantics { contentDescription = "Timeline options" },
-        ) {
-            Text(speed)
-            Icon(Icons.Default.ArrowDropDown, null)
+        IconButton({ expanded = true }, IconButtonDefaults.shapes()) {
+            Icon(Icons.Default.MoreVert, "Playback options")
         }
         ActionMenu(expanded, { expanded = false }) {
             DropdownMenuItem(

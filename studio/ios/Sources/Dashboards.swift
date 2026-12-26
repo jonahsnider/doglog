@@ -4,6 +4,7 @@ struct WidgetChoice: Decodable, Identifiable {
   let id: String
   let name: String
   let entries: Bool
+  let options: Bool
 }
 
 struct DashboardPane: Decodable, Identifiable, Hashable {
@@ -16,7 +17,7 @@ struct DashboardPane: Decodable, Identifiable, Hashable {
   var needsEntries: Bool {
     entries.isEmpty && ["graph", "swerve", "histogram", "value", "console", "table"].contains(type ?? "")
   }
-  var label: String { type?.capitalized ?? "Empty pane" }
+  var label: String { type.map(Entry.label) ?? "Empty pane" }
 }
 
 struct PaneRect: Decodable {
@@ -93,6 +94,13 @@ struct Dashboards<Actions: View>: View {
     compactColumn = .detail
   }
 
+  private var showingList: Bool { sizeClass == .compact && compactColumn != .detail }
+
+  /// Selecting a dashboard in a compact window also opens it, so the list keeps its place without one.
+  private func selectAvailable() {
+    selection = showingList ? nil : rows.first { !$0.folder }?.id
+  }
+
   @State private var wide = false
   @Environment(\.studioPage) private var page
 
@@ -118,7 +126,7 @@ struct Dashboards<Actions: View>: View {
     }
     .toolbar {
       if noteFocus == nil {
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem(placement: sizeClass == .compact ? .topBarLeading : .topBarTrailing) {
           if renderer.sources.isEmpty {
             Menu("Add a source", systemImage: "folder.badge.plus") { sourceActions() }
           } else {
@@ -159,13 +167,14 @@ struct Dashboards<Actions: View>: View {
     .onChange(of: renderer.sources.isEmpty) { _, empty in
       if empty {
         browsingEntries = false
-        if selection == "preview" { selection = rows.first { !$0.folder }?.id }
+        if selection == "preview" { selectAvailable() }
       }
     }
     .onChange(of: rows.filter { !$0.folder }.map(\.id), initial: true) { _, ids in
-      if selection != "preview", !ids.contains(selection ?? "") {
-        selection = ids.first
-      }
+      if selection != "preview", !ids.contains(selection ?? "") { selectAvailable() }
+    }
+    .onChange(of: showingList) { _, showing in
+      if !showing && selection == nil { selectAvailable() }
     }
     .onChange(of: selection) { _, next in
       browsingEntries = false
@@ -295,6 +304,7 @@ struct Dashboards<Actions: View>: View {
             }
           }
           .padding(.leading, search.isEmpty ? CGFloat(min(7, row.depth) * 16) : 0)
+          .listRowInsets(.compactRow)
           .tag(row.id)
           .selectionDisabled(row.folder)
           .accessibilityActions {
@@ -485,12 +495,14 @@ private struct EntryBrowser: View {
   let open: (String) -> Void
   let inspect: (Entry) -> Void
   @State private var search = ""
+  @State private var details: Entry?
 
   var body: some View {
     List {
       if let tree = renderer.tree {
         EntryRows(
-          tree: tree, sections: tree.matching(search), defaults: tree.defaults, search: search, openDashboard: open
+          tree: tree, sections: tree.matching(search), defaults: tree.defaults, search: search, openDashboard: open,
+          details: $details
         ) { entry, title in
           Button {
             inspect(entry)
@@ -499,7 +511,7 @@ private struct EntryBrowser: View {
               Label {
                 title.foregroundStyle(.primary)
               } icon: {
-                entry.symbol.foregroundStyle(.tint)
+                WidgetIcon(widget: entry.widget).foregroundStyle(.tint)
               }
               Spacer(minLength: 4)
               EntryValue(name: entry.name)
@@ -510,7 +522,9 @@ private struct EntryBrowser: View {
     }
     .listStyle(.plain)
     .font(.subheadline)
+    .scrollDismissesKeyboard(.immediately)
     .searchable(text: $search, prompt: "Search entries")
+    .sheet(item: $details) { entry in EntryDetails(path: entry.name) }
     .overlay {
       if renderer.loading {
         ProgressView()
@@ -550,6 +564,7 @@ struct DashboardMenu: View {
   let row: DashboardRow
   let open: (String) -> Void
   var edit: (() -> Void)? = nil
+  var editEntries: (() -> Void)? = nil
   @State private var rename = false
   @State private var name = ""
   @State private var confirm = false
@@ -573,6 +588,7 @@ struct DashboardMenu: View {
   var collapsed = false
   var activate: (() -> Void)?
   @ViewBuilder private var actions: some View {
+    if let editEntries { Button("Edit entries", systemImage: "list.bullet.indent", action: editEntries) }
     if let edit { Button("Edit dashboard", systemImage: "rectangle.split.2x1", action: edit) }
     if !row.folder || row.hasDashboards == true {
       Button(
@@ -652,7 +668,7 @@ struct DashboardMenu: View {
                 Image(systemName: collapsed ? "folder" : "folder.fill").foregroundStyle(
                   folderColor(row.color))
               } else {
-                Entry.symbol(for: row.mainWidget)
+                WidgetIcon(widget: row.mainWidget)
               }
             }
             Spacer()

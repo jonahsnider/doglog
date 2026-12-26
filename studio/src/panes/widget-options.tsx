@@ -1,5 +1,3 @@
-import { useLiveFollow } from '@/timeline/timeline';
-import { setTimeWindow, useViewRange } from '@/widgets/graph/view';
 import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import {
@@ -28,11 +26,22 @@ import type { OptionMenu, WidgetBinding, WidgetOption, WidgetType } from '@/widg
 const auto = '';
 
 const styles = stylex.create({
+	// Only the native toolbar receives taps. The popover needs an anchor inside the web view.
+	nativeAnchor: {
+		display: 'block',
+		width: 1,
+		height: 1,
+		padding: 0,
+		borderWidth: 0,
+		opacity: 0,
+		pointerEvents: 'none',
+	},
 	// Only disables the controls inside it
 	fieldset: { minWidth: 0, margin: 0, padding: 0, borderWidth: 0 },
 });
 
 type WidgetOptionsProps = {
+	nativeToolbar: boolean;
 	paneId: string;
 	type: WidgetType;
 	widget: Widget | undefined;
@@ -43,7 +52,15 @@ type WidgetOptionsProps = {
 };
 
 /** The widget options button for a pane toolbar, for widgets with options */
-export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange, disabled }: WidgetOptionsProps) {
+export function WidgetOptions({
+	nativeToolbar,
+	paneId,
+	type,
+	widget,
+	bindings,
+	onOptionChange,
+	disabled,
+}: WidgetOptionsProps) {
 	const { options = [] } = type;
 	const mobile = useMobileLayout();
 	const values = optionValues(type, widget, bindings, mobile);
@@ -62,12 +79,10 @@ export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange, 
 			label="Widget options"
 			alignment="end"
 			width={320}
+			padding={nativeToolbar ? 2 : 3}
 			content={
 				opened && (
-					<VStack gap={3}>
-						{import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1' && type.id === 'graph' && (
-							<GraphWindow close={() => setOpen(false)} />
-						)}
+					<VStack gap={nativeToolbar ? 2 : 3}>
 						{disabled && (
 							<Text as="p" size="sm" color="secondary">
 								Unlock the dashboard to change its options.
@@ -110,7 +125,16 @@ export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange, 
 				)
 			}
 		>
-			<IconButton label="Widget options" tooltip="Widget options" icon={<Icon icon={SettingsIcon} />} variant="ghost" />
+			{nativeToolbar ? (
+				<button type="button" tabIndex={-1} aria-hidden="true" {...stylex.props(styles.nativeAnchor)} />
+			) : (
+				<IconButton
+					label="Widget options"
+					tooltip="Widget options"
+					icon={<Icon icon={SettingsIcon} />}
+					variant="ghost"
+				/>
+			)}
 		</Popover>
 	);
 }
@@ -223,34 +247,6 @@ function MenuOptionControl({
 				<DropdownMenuDivider />
 				<menu.Commands value={value} pick={onChange} />
 			</DropdownMenu>
-		</ChoiceField>
-	);
-}
-
-function GraphWindow({ close }: { close: () => void }) {
-	const view = useViewRange();
-	const following = useLiveFollow();
-	if (!view) {
-		return null;
-	}
-	const label = following ? 'Time window for latest samples' : 'Time window around cursor';
-	const seconds = (view.end - view.start) / 1_000_000;
-	return (
-		<ChoiceField label={label}>
-			<SegmentedControl
-				label={label}
-				value={String(seconds)}
-				onChange={(value) => {
-					if (value !== null) {
-						setTimeWindow(Number(value) * 1_000_000);
-						close();
-					}
-				}}
-			>
-				{[1, 5, 10, 30].map((width) => (
-					<SegmentedControlItem key={width} value={String(width)} label={`${width} s`} />
-				))}
-			</SegmentedControl>
 		</ChoiceField>
 	);
 }

@@ -107,6 +107,22 @@ final class EntryTreeTests {
     #expect(source.matching("pose2d", widget: "graph").isEmpty)
   }
 
+  @Test func scatteredLettersOnlyMatchWithoutAWholeWord() {
+    let pose = Entry(name: "/Localization/EstimatedPose", widget: "field")
+    let pole = Entry(name: "/AutoAlign/PoleSelection", widget: "graph")
+    let states = Entry(name: "/Swerve/ModuleStates", widget: "swerve")
+    let snake = Entry(name: "/Swerve/module_states", widget: "swerve")
+    let source = tree([pose, pole, states, snake])
+
+    #expect(source.matching("pose").main.map(\.id) == ["/Localization"])
+    // The compatible entries decide, so a hidden match doesn't leave the picker empty.
+    #expect(source.matching("pose", widget: "graph").main.map(\.id) == ["/AutoAlign"])
+    let other = Entry(name: "/Vision/EstPose", widget: "field")
+    #expect(tree([pose, other]).matching("localization estpose").main.map(\.id) == ["/Localization"])
+    #expect(source.matching("estpose").main.map(\.id) == ["/Localization"])
+    #expect(source.matching("modulestates").main.first?.children.compactMap(\.entry) == [snake, states])
+  }
+
   @Test func searchingAnArrayHidesElementsUntilTheirNamesMatch() {
     let states = Entry(name: "/Drive/ModuleStates", widget: "swerve")
     let module = Entry(name: states.name + "/1", widget: "table")
