@@ -79,6 +79,55 @@ function OlderRuns() {
 	);
 }
 
+function useRunDrop(canDrop: boolean, onAdd: (add: AddFiles) => void) {
+	const [webDragging, setWebDragging] = useState(false);
+	const { ref: dropRef, over: dropOver } = useFileDropTarget(
+		(name) => canDrop && isAddable(name),
+		(paths) => {
+			if (!STUDIO_NATIVE) {
+				return;
+			}
+			const add = async () => {
+				const videos = uploadLogs(await filesFromPaths(paths));
+				if (videos.length > 0) {
+					onAdd({ type: 'files', files: videos });
+				}
+			};
+			void add();
+		},
+	);
+	const dropProps = canDrop && {
+		onDragOver: (event: DragEvent<HTMLDivElement>) => {
+			if (event.dataTransfer.types.includes('Files')) {
+				event.preventDefault();
+				event.dataTransfer.dropEffect = 'copy';
+				setWebDragging(true);
+			}
+		},
+		onDragLeave: (event: DragEvent<HTMLDivElement>) => {
+			if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
+				setWebDragging(false);
+			}
+		},
+		onDrop: (event: DragEvent<HTMLDivElement>) => {
+			setWebDragging(false);
+			const files = [...event.dataTransfer.files].filter((file) => isAddable(file.name));
+			if (files.length > 0) {
+				// Taken here instead of opening the logs in the window
+				event.preventDefault();
+				const videos = uploadLogs(
+					files.map((file) => ({ name: file.name, size: file.size, modified: file.lastModified, file })),
+				);
+				if (videos.length > 0) {
+					onAdd({ type: 'files', files: videos });
+				}
+			}
+		},
+	};
+
+	return { dropRef, dropProps, dragging: webDragging || dropOver };
+}
+
 function useCanUpload() {
 	const team = useTeamStorage();
 	return team !== null && canReach(team.connection) && team.connection.restriction !== 'read-only';
@@ -124,33 +173,18 @@ export function RunsSection({
 	onOpen: (run: Run, logs?: readonly RunLog[]) => Promise<void>;
 }) {
 	const reachable = useCanReachStorage();
-	const canDrop = useCanUpload() && view === 'runs';
+	const canDrop = useCanUpload() && view === 'runs' && !adding;
 	useHotkey(shortcuts.showRuns, () => onView('runs'), { enabled: reachable });
 	useHotkey(shortcuts.showFiles, () => onView('files'), { enabled: reachable });
 	const listing = useListing();
 	const cloud = useCloudRuns();
 	const upload = useUploadStatus();
-	const [webDragging, setWebDragging] = useState(false);
+	const { dropRef, dropProps, dragging } = useRunDrop(canDrop, onAdd);
 	// The run being opened, since logs from storage download before the workspace shows them
 	const [opening, setOpening] = useState<Run>();
 	const [removing, setRemoving] = useState<Run[]>([]);
 	const removingFiles = removing.reduce((sum, run) => sum + missingFiles(run).length, 0);
 	const runs = cloud ? mergeRuns(localRuns, cloudRuns(cloud, listing.data)) : localRuns;
-	const { ref: dropRef, over: dropOver } = useFileDropTarget(
-		(name) => canDrop && isAddable(name),
-		(paths) => {
-			if (!STUDIO_NATIVE) {
-				return;
-			}
-			const add = async () => {
-				const videos = uploadLogs(await filesFromPaths(paths));
-				if (videos.length > 0) {
-					onAdd({ type: 'files', files: videos });
-				}
-			};
-			void add();
-		},
-	);
 	const open = (run: Run, logs?: readonly RunLog[]) => {
 		// A video that isn't linked to a log yet is linked when it's opened
 		const [video] = run.videos;
@@ -163,35 +197,6 @@ export function RunsSection({
 			void onOpen(run, logs).finally(() => setOpening(undefined));
 		}
 	};
-	const dropProps = canDrop && {
-		onDragOver: (event: DragEvent<HTMLDivElement>) => {
-			if (event.dataTransfer.types.includes('Files')) {
-				event.preventDefault();
-				event.dataTransfer.dropEffect = 'copy';
-				setWebDragging(true);
-			}
-		},
-		onDragLeave: (event: DragEvent<HTMLDivElement>) => {
-			if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
-				setWebDragging(false);
-			}
-		},
-		onDrop: (event: DragEvent<HTMLDivElement>) => {
-			setWebDragging(false);
-			const files = [...event.dataTransfer.files].filter((file) => isAddable(file.name));
-			if (files.length > 0) {
-				// Taken here instead of opening the logs in the window
-				event.preventDefault();
-				const videos = uploadLogs(
-					files.map((file) => ({ name: file.name, size: file.size, modified: file.lastModified, file })),
-				);
-				if (videos.length > 0) {
-					onAdd({ type: 'files', files: videos });
-				}
-			}
-		},
-	};
-
 	const viewControl = (
 		<SegmentedControl label="View" value={view} onChange={(value) => onView(value === 'files' ? 'files' : 'runs')}>
 			<Tooltip content={<TooltipLabel label="Runs" shortcut={shortcuts.showRuns} />}>
@@ -243,11 +248,7 @@ export function RunsSection({
 					<FilesView files={listing.data?.files ?? []} initialFolder={folder} />
 				</VStack>
 			) : (
-				<div
-					ref={dropRef}
-					{...dropProps}
-					{...stylex.props(styles.dropZone, (webDragging || dropOver) && styles.dragging)}
-				>
+				<div ref={dropRef} {...dropProps} {...stylex.props(styles.dropZone, dragging && styles.dragging)}>
 					<RunsTable
 						runs={runs}
 						hasStorage={cloud !== undefined}

@@ -23,22 +23,28 @@ async function localUrl(video: LocalVideoFile): Promise<{ url: string; release: 
 	return { url: convertFileSrc(video.localPath!), release: () => {} };
 }
 
-/** A video's length in seconds and a JPEG frame from it, `undefined` parts when the webview can't play it */
-export async function inspectVideo(
+/** Matching only needs the duration. Decode a frame when saving the poster during upload. */
+async function inspectVideo(
 	video: LocalVideoFile,
+	poster: boolean,
 ): Promise<{ duration?: number; poster?: Uint8Array<ArrayBuffer> }> {
 	const { url, release } = await localUrl(video);
 	const element = document.createElement('video');
 	element.muted = true;
-	element.preload = 'auto';
+	element.preload = poster ? 'auto' : 'metadata';
 	element.crossOrigin = 'anonymous';
+	let timer: number | undefined;
 	try {
 		await new Promise<void>((resolve, reject) => {
+			timer = window.setTimeout(() => reject(new Error('Video metadata timed out')), 10000);
 			element.addEventListener('loadedmetadata', () => resolve(), { once: true });
 			element.addEventListener('error', () => reject(new Error("Couldn't read the video")), { once: true });
 			element.src = url;
 		});
 		const duration = Number.isFinite(element.duration) ? element.duration : undefined;
+		if (!poster) {
+			return { duration };
+		}
 		// A little way in, past a black first frame. WebKit draws black until the frame is presented, which is later than
 		// `seeked`, and a window that isn't shown may never present it, so that's left without a poster.
 		const presented = await new Promise<boolean>((resolve) => {
@@ -63,15 +69,20 @@ export async function inspectVideo(
 	} catch {
 		return {};
 	} finally {
+		window.clearTimeout(timer);
 		element.removeAttribute('src');
 		element.load();
 		release();
 	}
 }
 
+export async function videoDuration(video: LocalVideoFile): Promise<number | undefined> {
+	return (await inspectVideo(video, false)).duration;
+}
+
 /** Save a frame from an uploaded video as its poster */
 export async function writePoster(storage: StorageClient, path: string, video: LocalVideoFile): Promise<void> {
-	const { poster } = await inspectVideo(video);
+	const { poster } = await inspectVideo(video, true);
 	if (poster) {
 		await storage.write(posterPath(path), poster, 'image/jpeg');
 	}
