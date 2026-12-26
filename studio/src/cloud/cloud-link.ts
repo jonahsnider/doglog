@@ -20,6 +20,7 @@ export function cloudLinkTarget(link: string) {
 	if ((!website && !desktop) || url.username !== '' || url.password !== '') {
 		throw new Error('Invalid Cloud link.');
 	}
+	// react-doctor-disable-next-line react-doctor/url-prefilled-privileged-action -- JoinTeam previews the invite. Cloud validates it when the user clicks Join team.
 	const invite = url.searchParams.get('invite');
 	const secret = linkSecret(url.hash);
 	return {
