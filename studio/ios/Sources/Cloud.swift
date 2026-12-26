@@ -264,6 +264,12 @@ final class Cloud: NSObject, WKNavigationDelegate {
     }
   }
 
+  func openCloudLink(_ url: URL) async throws {
+    _ = try await view.callAsyncJavaScript(
+      "await window.studioCloud.openCloudLink(url)", arguments: ["url": url.absoluteString], in: nil,
+      contentWorld: .page)
+  }
+
   func linked(_ path: String) async throws -> LinkedLogs {
     let result = try await view.callAsyncJavaScript(
       "return await window.studioCloud.linked(path)", arguments: ["path": path], in: nil, contentWorld: .page)

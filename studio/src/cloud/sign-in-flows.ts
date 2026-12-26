@@ -3,6 +3,7 @@ import type { OauthFlowError, UseOauthSignInReturn } from '@convex-dev/auth/meth
 import { ConvexError } from 'convex/values';
 import { desktopCeremonies, signInWithOauthInBrowser } from '@/cloud/desktop-sign-in';
 import { browserCeremonies } from '@/cloud/passkey-ceremonies';
+import { browserSignInUrl } from './cloud-link';
 import { iosCloud } from '@/embed/mode';
 
 // Native apps sign in through Studio's website, where Cloud's passkeys work
@@ -31,17 +32,18 @@ export async function runOauthSignIn(
 	signIn: UseOauthSignInReturn['signIn'],
 	provider: 'Apple' | 'Google',
 ): Promise<string | undefined> {
-	const outcome =
-		STUDIO_NATIVE || iosCloud
-			? await signInWithOauthInBrowser(signIn)
-			: await signIn().then(
-					(result) => (result.status === 'redirect' ? 'leaving' : 'unavailable'),
-					() => 'unavailable' as const,
-				);
-	if (outcome === 'leaving' || outcome === undefined) {
+	const unavailable = `Couldn’t start signing in with ${provider}. Try again.`;
+	if (!STUDIO_NATIVE && !iosCloud) {
+		try {
+			const result = await signIn({ redirectTo: browserSignInUrl(new URL(location.href)) });
+			return result.status === 'redirect' ? 'leaving' : unavailable;
+		} catch {
+			return unavailable;
+		}
+	}
+	const outcome = await signInWithOauthInBrowser(signIn);
+	if (outcome === undefined) {
 		return outcome;
 	}
-	return outcome === 'unavailable'
-		? `Couldn’t start signing in with ${provider}. Try again.`
-		: oauthErrorMessage(outcome);
+	return outcome === 'unavailable' ? unavailable : oauthErrorMessage(outcome);
 }

@@ -171,7 +171,7 @@ The iOS app SHALL offer to open `.wpilog`, `.wpilogxz`, `.hoot`, and `.revlog` l
 
 ### Requirement: Links open the iOS app
 
-Links to Studio's website that the desktop app handles, ex. shared dashboards, logs, runs, `/open`, and `/import` links, SHALL open in the iOS app when it's installed, along with `doglog://` links. Other pages of the website MUST stay in the browser.
+Links to Studio's website that the desktop app handles, ex. shared dashboards, logs, runs, `/cloud`, `/open`, and `/import` links, SHALL open in the iOS app when it's installed, along with `doglog://` links. Other pages of the website MUST stay in the browser.
 
 #### Scenario: Open a shared dashboard link on an iPhone
 

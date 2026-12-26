@@ -14,14 +14,16 @@ import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useAuthActions } from '@convex-dev/auth/react';
-import { createFileRoute } from '@tanstack/react-router';
+import { isMobileDevice } from '@/lib/mobile-layout';
+import { linkSecret } from '@/cloud/team-secret';
+import { createFileRoute, useLocation } from '@tanstack/react-router';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { ConvexError } from 'convex/values';
 import LogOutIcon from 'lucide-react/icons/log-out';
 import Trash2Icon from 'lucide-react/icons/trash-2';
 import { type SubmitEvent, useState } from 'react';
-import { PasteLink, SecretFromLink } from '@/cloud/add-device';
+import { OpenCloudLink, SecretFromLink } from '@/cloud/add-device';
 import { ConfirmCloudAction } from '@/cloud/confirm-cloud-action';
 import { ConnectedAgents } from '@/cloud/connected-agents';
 import { InviteLink } from '@/cloud/invite-link';
@@ -55,7 +57,29 @@ function SystemcoreCloud() {
 		/>
 	);
 }
+
 function CloudPage() {
+	const { invite } = Route.useSearch();
+	const hash = useLocation({ select: (location) => location.hash });
+	const [browser, setBrowser] = useState(() => new URLSearchParams(location.search).get('browser') === 'true');
+	const device = linkSecret(hash) !== undefined;
+	if (!STUDIO_NATIVE && !iosCloud && !isMobileDevice() && !browser && (invite !== undefined || device)) {
+		return <OpenCloudLink invite={invite} onContinue={() => setBrowser(true)} />;
+	}
+	return (
+		<CloudAccount
+			description={
+				invite === undefined
+					? device
+						? 'Sign in to add this device to your team.'
+						: undefined
+					: 'Sign in to review your team invite.'
+			}
+		/>
+	);
+}
+
+function CloudAccount({ description }: { description: string | undefined }) {
 	const { isLoading, isAuthenticated } = useConvexAuth();
 	// Waits for what decides which sections show, so they don't move the page as they load
 	const team = useQuery(api.teams.getMine, isAuthenticated ? {} : 'skip');
@@ -68,7 +92,7 @@ function CloudPage() {
 		);
 	}
 	if (!isAuthenticated || team === undefined) {
-		return <CloudSignIn />;
+		return description === undefined ? <CloudSignIn /> : <CloudSignIn description={description} />;
 	}
 	if (iosCloud) {
 		return (
@@ -127,7 +151,6 @@ function SignedIn({ team }: { team: Team }) {
 				{team && <TeamEncryption team={team} />}
 				{team && <TeamMembers memberCount={team.memberCount} />}
 				<ConnectedAgents />
-				{(STUDIO_NATIVE || iosCloud) && <PasteLink />}
 			</UtilityPageSection>
 
 			<Divider />

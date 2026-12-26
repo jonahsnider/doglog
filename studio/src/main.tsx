@@ -16,6 +16,7 @@ import { trackHistory } from './commands/history.ts';
 import { flushPendingToasts } from './components/toast.tsx';
 import { Toasts } from './components/toasts.tsx';
 import { restoreLastPage, trackLastPage } from './last-page.ts';
+import { openCloudLink, resumeCloudLink } from './cloud/cloud-link';
 import { handleOpenedLinks } from './lib/studio-links.ts';
 import { startEmbed } from './embed/host.ts';
 import { embedded, iosCloud } from './embed/mode.ts';
@@ -108,6 +109,10 @@ if (STUDIO_DESKTOP) {
 	});
 } else if (!STUDIO_NATIVE && !STUDIO_SYSTEMCORE && !iosCloud) {
 	if (!embedded) {
+		const resumed = resumeCloudLink(new URL(location.href));
+		if (resumed) {
+			history.replaceState(history.state, '', resumed);
+		}
 		trackWebInstallPrompt();
 		handleLaunchedLogFiles();
 	}
@@ -160,7 +165,9 @@ if (STUDIO_DESKTOP) {
 	void setUpAppMenu(router);
 	void serveAgents(router);
 } else if (iosCloud) {
-	void import('./embed/ios-cloud').then(({ startCloudBridge }) => startCloudBridge());
+	void import('./embed/ios-cloud').then(({ startCloudBridge }) =>
+		startCloudBridge((link) => openCloudLink(router, link)),
+	);
 } else if (embedded) {
 	startEmbed(router);
 } else if (!STUDIO_SYSTEMCORE) {

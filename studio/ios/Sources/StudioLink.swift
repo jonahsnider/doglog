@@ -2,6 +2,7 @@ import Foundation
 import Observation
 
 enum StudioLink: Equatable {
+  case cloud(URL)
   case dashboard(String)
   case team(String)
   case remote(URL)
@@ -19,6 +20,8 @@ enum StudioLink: Equatable {
       self = .dashboard(id)
     } else if path.hasPrefix("/runs/") || path.hasPrefix("/logs/") && path != "/logs/" {
       self = .team(path)
+    } else if path == "/cloud", url.scheme == "https" {
+      self = .cloud(url)
     } else if path == "/open" {
       let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
       guard let raw = items?.first(where: { $0.name == "url" })?.value,

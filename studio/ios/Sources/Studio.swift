@@ -195,6 +195,7 @@ private struct StudioWindow: View {
       do { try await follow(link) } catch {
         guard !Task.isCancelled else { return }
         switch link {
+        case .cloud: self.error = "Couldn’t open the link. Try opening it again."
         case .team: self.error = "Log unavailable. Check your team account and storage in Cloud."
         case .dashboard: self.error = "Dashboard unavailable. Check your team account in Cloud."
         case .remote:
@@ -442,6 +443,12 @@ private struct StudioWindow: View {
 
   private func follow(_ link: StudioLink) async throws {
     switch link {
+    case .cloud(let url):
+      for _ in 0..<150 where cloud.state == nil {
+        try await Task.sleep(for: .milliseconds(100))
+      }
+      try Task.checkCancellation()
+      try await cloud.openCloudLink(url)
     case .unsupported: throw URLError(.unsupportedURL)
     case .remote(let url):
       let file = try await LogFile.download(url)
@@ -483,7 +490,7 @@ private struct StudioWindow: View {
       if let target = StudioLink(source) {
         if case .team = target { folder = nil }
         compactColumn = .detail
-        page = .logs
+        if case .cloud = target { page = .cloud } else { page = .logs }
         link = target
       } else if source.scheme == "https", source.host == "doglog.studio" {
         UIApplication.shared.open(source)

@@ -54,7 +54,7 @@ test('cached logs stay private until a signed-in account has a verified team', a
 	} = new EventTarget();
 	vi.stubGlobal('window', page);
 	vi.stubGlobal('webkit', { messageHandlers: { cloudState: { postMessage: (state: unknown) => states.push(state) } } });
-	startCloudBridge();
+	startCloudBridge(() => Promise.reject(new Error('Unexpected link')));
 	expect(states.at(-1)).toMatchObject({ signedIn: false, ready: false, dashboards: [], days: [], hasOlder: false });
 	await page.studioCloud!.setUnit('distance', 'cm');
 	page.studioCloud!.setSharingName('Scout');

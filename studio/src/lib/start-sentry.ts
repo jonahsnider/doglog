@@ -28,6 +28,27 @@ export function filterMobileError(event: Sentry.ErrorEvent) {
 	return event;
 }
 
+// A navigation breadcrumb can keep an invite or team key long after Studio leaves Cloud.
+function includesCloudLink(value: unknown) {
+	// The SDK normalizes console arguments and thrown objects into nested JSON before this hook.
+	return /[?#&](?:invite|secret)=/u.test(JSON.stringify(value));
+}
+
+export function filterStudioError(event: Sentry.ErrorEvent) {
+	delete event.request;
+	delete event.transaction;
+	if (includesCloudLink(event.extra)) {
+		delete event.extra;
+	}
+	if (event.breadcrumbs) {
+		event.breadcrumbs = event.breadcrumbs.filter((crumb) => !includesCloudLink(crumb));
+	}
+	if (includesCloudLink(event.message) || includesCloudLink(event.exception)) {
+		return filterMobileError(event);
+	}
+	return event;
+}
+
 // See the platforms spec's error reports requirement for what may be sent.
 export function startSentry() {
 	// Web previews serve the production bundle on loopback; local desktop packages are marked at build time.
@@ -40,10 +61,8 @@ export function startSentry() {
 	Sentry.init({
 		dsn: sentryDsn,
 		enabled: import.meta.env.PROD && !STUDIO_SYSTEMCORE && !(mobile && navigator.userAgent.endsWith('StudioDev')),
-		...(mobile && {
-			maxBreadcrumbs: 0,
-			beforeSend: filterMobileError,
-		}),
+		...(mobile && { maxBreadcrumbs: 0 }),
+		beforeSend: mobile ? filterMobileError : filterStudioError,
 		environment: import.meta.env.DEV || (!mobile && localPreview) ? 'development' : 'production',
 		initialScope: {
 			tags: {
@@ -64,13 +83,10 @@ export function startSentry() {
 				// Page URLs and referrers can contain log URLs or dashboard IDs.
 				delete span.attributes['url.full'];
 				delete span.attributes['url.path'];
+				delete span.attributes['url.query'];
+				delete span.attributes['url.fragment'];
 				delete span.attributes['http.request.header.referer'];
 				return span;
-			},
-			beforeSend(event) {
-				// Browser tracing also adds the raw pathname as the transaction name on error events.
-				delete event.transaction;
-				return event;
 			},
 		}),
 	});

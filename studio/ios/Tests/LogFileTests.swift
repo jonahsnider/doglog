@@ -94,6 +94,12 @@ final class LogFileTests {
   }
 }
 
+@Test func cloudLinksKeepTheInviteAndKey() throws {
+  let url = try #require(URL(string: "https://doglog.studio/cloud?invite=abc#secret=key"))
+  #expect(StudioLink(url) == .cloud(url))
+  #expect(StudioLink(URL(string: "doglog://cloud")!) == nil)
+}
+
 @Test func linksRejectUnrelatedPagesAndLocalFiles() throws {
   for raw in ["https://doglog.studio/settings", "https://doglog.studio@other.example/logs/example", "doglog://sign-in"]
   {

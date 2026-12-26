@@ -123,8 +123,7 @@ fn take_opened_log(window: WebviewWindow, opened_log: State<OpenedLog>) -> Optio
     opened_log.0.lock().unwrap().remove(window.label())
 }
 
-/// The page from the last `doglog://shared/<dashboard-id>`, `doglog://runs/<id>/<label>`, or `doglog://logs/<path>` link
-/// sent to each window, ex. `/logs/2027/CAPH/Q18`, until its frontend takes it
+/// A pending page or Cloud link per window, including links received at startup.
 #[derive(Default)]
 struct OpenedLink(Mutex<HashMap<String, String>>);
 
@@ -137,6 +136,14 @@ fn handle_deep_link(app: &AppHandle, url: &tauri::Url) {
         Some(host @ ("shared" | "runs" | "logs")) => {
             // Still percent-encoded, the frontend's routes decode it
             open_link(app, format!("/{host}{}", url.path()));
+        }
+        Some("cloud")
+            if url.path().is_empty()
+                && url.username().is_empty()
+                && url.password().is_none()
+                && url.port().is_none() =>
+        {
+            open_link(app, url.to_string())
         }
         Some("sign-in") => cloud_sign_in::forward_link(app, url),
         Some("open") => {
@@ -155,6 +162,11 @@ fn handle_deep_link(app: &AppHandle, url: &tauri::Url) {
 fn open_link(app: &AppHandle, page: String) {
     let label = new_window::last_focused(app);
     app.state::<OpenedLink>().0.lock().unwrap().insert(label.clone(), page);
+    #[cfg(desktop)]
+    if let Some(window) = app.get_webview_window(&label) {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
     // Before the frontend is listening this is dropped, it takes the link when it starts instead
     let _ = app.emit_to(label, "link-opened", ());
 }

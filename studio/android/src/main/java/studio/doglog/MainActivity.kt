@@ -537,6 +537,10 @@ class Session(val activity: MainActivity) {
             }
         when {
             path == "/sign-in" -> finishSignIn(uri.toString())
+            path == "/cloud" && uri.scheme == "https" -> {
+                navigate(Tab.Cloud)
+                launch { library.call("openCloudLink", uri.toString()) }
+            }
             path == "/open" -> pendingUrl = uri.getQueryParameter("url")
             path.startsWith("/shared/") ->
                 launch {

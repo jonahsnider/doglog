@@ -11,5 +11,5 @@ export const cloudClient = /* @__PURE__ */ new ConvexReactClient(
 /** The website the desktop app uses to sign in to Cloud through the browser. */
 export const studioWebsiteOrigin = import.meta.env.DEV ? 'https://doglog.studio.localhost' : 'https://doglog.studio';
 
-/** The origin Cloud links open in, the website even from the desktop app, which pastes them instead */
+/** The origin Cloud links open in, including links shared from native apps */
 export const linkOrigin = STUDIO_NATIVE || iosCloud ? studioWebsiteOrigin : location.origin;

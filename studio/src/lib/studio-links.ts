@@ -2,6 +2,7 @@
 import type { RegisteredRouter } from '@tanstack/react-router';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { openCloudLink } from '@/cloud/cloud-link';
 import { toastManager } from '@/components/toast';
 
 declare global {
@@ -57,7 +58,9 @@ export function openLinkInDesktop(pathname: string): void {
 export async function handleOpenedLinks(router: RegisteredRouter): Promise<void> {
 	const openTakenLink = async () => {
 		const page = await invoke<string | null>('take_opened_link');
-		if (page !== null) {
+		if (page !== null && page.startsWith('doglog://cloud')) {
+			await openCloudLink(router, page);
+		} else if (page !== null) {
 			await router.navigate({ href: page });
 		}
 	};

@@ -33,7 +33,7 @@ declare const webkit: {
 };
 
 /** Only the native Cloud window runs this. Storage credentials, session tokens and team secrets stay in that window. */
-export function startCloudBridge() {
+export function startCloudBridge(openCloudLink: (link: string) => Promise<void>) {
 	startAndroidBridge();
 	const mine = cloudClient.watchQuery(api.teams.getMine, {});
 	let stopWatching: (() => void) | undefined;
@@ -126,6 +126,7 @@ export function startCloudBridge() {
 
 	Object.assign(window, {
 		studioCloud: {
+			openCloudLink,
 			robot: followLiveRobot(),
 			setAppearance(dark: boolean, reduceMotion: boolean) {
 				updateSettings({ theme: dark ? 'dark' : 'light', reduceMotion });

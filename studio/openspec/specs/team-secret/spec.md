@@ -138,15 +138,20 @@ With end-to-end encryption on, a member's device without the team secret SHALL s
 - **WHEN** they open the Logs page
 - **THEN** Studio says to add the device with a link from another device or the team's invite link
 
-### Requirement: Paste a link in the desktop app
+### Requirement: Open team links in Studio
 
-The desktop app's Cloud page SHALL have a Paste link field that accepts invite links and Add a device links, and MUST act on them the same as opening them in the web app.
+The mobile apps SHALL handle verified Cloud links, keeping the invite and encryption key through sign-in. Desktop browsers SHALL offer to open the link in Studio or continue in the browser. The desktop handoff SHALL use `doglog://cloud` with the invite in the query and the encryption key in the fragment when present. It MUST leave the clipboard unchanged.
 
 #### Scenario: Add the desktop app
 
-- **GIVEN** a member's phone shows an Add a device link
-- **WHEN** they copy it and paste it into the desktop app's Cloud page
-- **THEN** the desktop app can open the team's dashboards and storage
+- **GIVEN** a member opens an Add a device link in a desktop browser
+- **WHEN** they choose Open in desktop app
+- **THEN** Studio opens Cloud and checks the key without asking them to paste anything
+
+#### Scenario: Open an invite on a phone
+
+- **WHEN** a signed-out user opens a team invite in the app and signs in
+- **THEN** Studio shows the invitation and waits for them to join before saving the key
 
 ### Requirement: Team secret on the device
 

@@ -1,18 +1,19 @@
-// Giving a device the team secret with a link, see the team-secret spec's add a device and paste a link
+// Giving a device the team secret with a link, see the team-secret spec
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@/components/dialog';
-import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout';
-import { TextInput } from '@astryxdesign/core/TextInput';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { desktopCloudLink } from './cloud-link';
+import LaptopIcon from 'lucide-react/icons/laptop';
+import { PageEmptyState } from '@/components/page-empty-state';
 import * as stylex from '@stylexjs/stylex';
 import { useNavigate, useLocation } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import type { FunctionReturnType } from 'convex/server';
-import { type SubmitEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { encode } from 'uqr';
 import { CopyField } from '@/components/copy-field';
 import type { api } from '../../../cloud/convex/_generated/api.js';
-import { iosCloud } from '@/embed/mode';
 import { linkOrigin } from './deployment';
 import { isCurrentSecret, linkSecret, secretLink, teamSecretStore, saveTeamSecret } from './team-secret';
 
@@ -28,13 +29,8 @@ export function NeedsSecret({ isAdmin = false }: { isAdmin?: boolean }) {
 				<VStack gap={2}>
 					{isAdmin && <span>You need the key to turn off encryption or configure remote storage.</span>}
 					<span>
-						In an app or browser that has the key, open Cloud and choose Add a device. Copy the link or ask a teammate
-						to send you one. Your team’s current invite link also works.
-					</span>
-					<span>
-						{STUDIO_NATIVE || iosCloud
-							? 'On this device, open Cloud. Under Team, enter the link in Paste link and choose Open.'
-							: 'Open the link in this browser while signed in.'}
+						On a device that has the key, open Cloud and choose Add a device. Open the link on this device or scan the
+						QR code. You can also ask a teammate for a link.
 					</span>
 					{isAdmin && (
 						<span>
@@ -95,47 +91,28 @@ export function AddDevice() {
 	);
 }
 
-/** The desktop app's field for invite and Add a device links, which open the website */
-export function PasteLink() {
-	const navigate = useNavigate();
-	const [value, setValue] = useState('');
-	const [error, setError] = useState<string>();
-
-	function submit(event: SubmitEvent<HTMLFormElement>) {
-		event.preventDefault();
-		let url: URL | undefined;
-		try {
-			url = new URL(value.trim());
-		} catch {
-			url = undefined;
-		}
-		// react-doctor-disable-next-line react-doctor/url-prefilled-privileged-action -- Opens the invite like its link does, joining still takes a click and Cloud checks the invite
-		const invite = url?.searchParams.get('invite') ?? undefined;
-		const secret = url && linkSecret(url.hash);
-		if (url?.pathname !== '/cloud' || (invite === undefined && secret === undefined)) {
-			setError('That isn’t an invite or Add a device link.');
-			return;
-		}
-		setError(undefined);
-		setValue('');
-		void navigate({ to: '/cloud', search: invite === undefined ? {} : { invite }, hash: url.hash.slice(1) });
-	}
-
+export function OpenCloudLink({ invite, onContinue }: { invite: string | undefined; onContinue: () => void }) {
+	const hash = useLocation({ select: (location) => location.hash });
 	return (
-		<form onSubmit={submit}>
-			<HStack gap={2} vAlign="end">
-				<StackItem size="fill">
-					<TextInput
-						label="Paste link"
-						description="An invite link, or an Add a device link from another device"
-						value={value}
-						onChange={setValue}
-						status={error === undefined ? undefined : { type: 'error', message: error }}
+		<PageEmptyState
+			icon={<LaptopIcon />}
+			title={invite === undefined ? 'Add this device' : 'Join your team'}
+			description={
+				invite === undefined
+					? 'Choose where to save your team’s encryption key.'
+					: 'Where do you want to open your team invite?'
+			}
+			actions={
+				<VStack gap={2}>
+					<Button
+						label="Open in desktop app"
+						variant="primary"
+						onClick={() => location.assign(desktopCloudLink(invite, hash))}
 					/>
-				</StackItem>
-				<Button type="submit" label="Open" isDisabled={value.trim() === ''} />
-			</HStack>
-		</form>
+					<Button label="Continue in browser" onClick={onContinue} />
+				</VStack>
+			}
+		/>
 	);
 }
 
