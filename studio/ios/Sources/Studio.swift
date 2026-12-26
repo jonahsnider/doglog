@@ -1,4 +1,5 @@
 import Network
+import Sentry
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -6,6 +7,29 @@ import UniformTypeIdentifiers
 struct Studio: App {
   @State private var showingCommands = false
   private var preferences = Preferences()
+
+  init() {
+    #if !DEBUG
+      SentrySDK.start { options in
+        options.dsn = "https://cc0e3a691d3ee00a449b2ee4ea3d55f3@o141130.ingest.us.sentry.io/4512455446495232"
+        options.environment = "production"
+        options.enableSwizzling = false
+        options.enableAutoBreadcrumbTracking = false
+        options.enableCaptureFailedRequests = false
+        options.beforeSend = { event in
+          event.request = nil
+          event.breadcrumbs = nil
+          for exception in event.exceptions ?? [] {
+            exception.value = ""
+            exception.mechanism?.data = nil
+          }
+          return event
+        }
+      }
+      SentrySDK.configureScope { $0.setTag(value: "ios", key: "platform") }
+    #endif
+  }
+
   var body: some Scene {
     WindowGroup {
       StudioWindow(showingCommands: $showingCommands)

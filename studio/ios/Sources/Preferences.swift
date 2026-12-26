@@ -25,6 +25,9 @@ struct Preferences: DynamicProperty {
   @MainActor func options(_ cloud: Cloud) -> [String: Any] {
     [
       "units": cloud.state?.units ?? [:],
+      "crashIdentity": cloud.state?.crashIdentity.map {
+        ["userId": $0.userId, "teamId": $0.teamId].compactMapValues { $0 }
+      } as Any? ?? NSNull(),
       "highContrast": systemContrast == .increased || highContrast,
       "reduceMotion": systemReduceMotion || reduceMotion,
       "mediaControls": mediaControls,

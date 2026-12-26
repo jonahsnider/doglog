@@ -2,6 +2,10 @@ name: Studio
 options:
   deploymentTarget:
     iOS: '18.0'
+packages:
+  Sentry:
+    url: https://github.com/getsentry/sentry-cocoa.git
+    exactVersion: 9.38.0
 targets:
   Studio:
     type: application
@@ -13,6 +17,8 @@ targets:
       - path: Renderer
         type: folder
         buildPhase: resources
+    dependencies:
+      - package: Sentry
     preBuildScripts:
       - name: Build native transfers
         script: sh "$SRCROOT/native/build.sh"

@@ -1,3 +1,4 @@
+import { iosCloud } from '@/embed/mode';
 import { startRelay } from '@/relay/manager';
 import { watchRobotLink } from './robot-links';
 import { startManagedSync } from './managed-extensions';
@@ -20,6 +21,7 @@ import { startCloudSync } from './cloud-sync';
 import { cloudClient } from './deployment';
 import {
 	cloudAccountStore,
+	crashIdentityStore,
 	cloudOutdatedStore,
 	type CloudSession,
 	cloudReadyStore,
@@ -46,6 +48,8 @@ const outdatedToastId = 'cloud-outdated';
 function setNativeCrashIdentity(userId: Id<'users'> | null, teamId: Id<'teams'> | null) {
 	if (STUDIO_NATIVE) {
 		void invoke('set_crash_report_identity', { userId, teamId }).catch(() => {});
+	} else if (iosCloud) {
+		crashIdentityStore.set(userId ? { userId, teamId } : null);
 	}
 }
 

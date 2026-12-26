@@ -1,4 +1,5 @@
 // The options the host page gave the embed, see the embedding spec. Outside an embed they're always the defaults.
+import { unitPreferences } from '@doglog/dashboards/data/unit-preferences';
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import * as z from 'zod';
@@ -26,6 +27,12 @@ export const embedOptionsSchema = z.strictObject({
 	timelineAlerts: z.boolean().optional(),
 	timelineCompress: z.boolean().optional(),
 	timelineShifts: z.boolean().optional(),
+});
+
+export const nativeOptions = embedOptionsSchema.extend({
+	units: unitPreferences.default({}),
+	crashIdentity: z.object({ userId: z.string(), teamId: z.string().nullish() }).nullish(),
+	mediaControls: z.boolean().default(false),
 });
 
 export type EmbedOptions = z.output<typeof embedOptionsSchema>;

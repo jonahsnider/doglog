@@ -13,6 +13,6 @@ for abi in arm64-v8a x86_64; do
     compiler="$bin/${target}28-clang"
     env "CC_$(echo "$target" | tr - _)=$compiler" cargo build --manifest-path ../ios/native/Cargo.toml --locked --release --target "$target"
     mkdir -p "build/jni/$abi"
-    "$compiler" -shared -Wl,-z,max-page-size=16384 -Wl,--exclude-libs,ALL -I../ios/native src/main/native.c \
+    "$compiler" -g -Wl,--build-id -shared -Wl,-z,max-page-size=16384 -Wl,--exclude-libs,ALL -I../ios/native src/main/native.c \
         "$CARGO_TARGET_DIR/$target/release/libstudio_ios.a" -ldl -llog -lm -o "build/jni/$abi/libstudio.so"
 done

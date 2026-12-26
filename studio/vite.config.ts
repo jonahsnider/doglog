@@ -668,14 +668,13 @@ export default defineConfig({
 				injectThemeColor: false,
 			},
 		}),
-		// Uploads source maps when `SENTRY_AUTH_TOKEN` is set. Desktop builds don't write them to `dist`.
 		!isSystemcore &&
 			sentryVitePlugin({
 				org: 'jonah-snider',
 				project: 'doglog-studio',
 				// Same as the desktop app's Rust side, Sentry links the commits through its GitHub integration
 				// CI finalizes the release once the build goes live, not when it's built
-				release: { name: sentryRelease, finalize: false, inject: isNative ? true : 'html' },
+				release: { name: sentryRelease, finalize: false, inject: isNative || iosRenderer ? true : 'html' },
 				telemetry: false,
 				// Sentry's logger code only runs with `debug: true`, which Studio never sets
 				bundleSizeOptimizations: { excludeDebugStatements: true },
@@ -697,9 +696,8 @@ export default defineConfig({
 		tsconfigPaths: true,
 	},
 	build: {
-		// Browsers only fetch source maps with devtools open. Desktop builds leave them to the Sentry plugin, which uploads
-		// and removes them, so the apps don't bundle them.
-		sourcemap: !isNative && !isSystemcore && !iosRenderer,
+		// Leave mobile source maps unset so the plugin can generate and remove them when uploads are enabled.
+		sourcemap: iosRenderer ? undefined : !isNative && !isSystemcore,
 		outDir: isSystemcore ? 'build/systemcore-web' : isEmbed ? 'dist/embed' : 'dist',
 		modulePreload: { polyfill: false },
 		// Chunks stay as Rolldown splits them. Grouping the startup modules into one chunk made cold starts about 0.2 s

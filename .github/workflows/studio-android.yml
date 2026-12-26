@@ -54,12 +54,22 @@ jobs:
           rustup target add aarch64-linux-android x86_64-linux-android
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "ndk;28.2.13676358"
       - name: Test and build Android App Bundle
+        env:
+          SENTRY_AUTH_TOKEN: ${{ github.event_name != 'pull_request' && secrets.SENTRY_AUTH_TOKEN || '' }}
+          SENTRY_ALLOW_FAILURE: 'true'
         # The offset skips version codes uploaded before this workflow existed.
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
           pnpm android:generate
           ../gradlew -p android testDebugUnitTest bundleRelease -PversionCode="$((GITHUB_RUN_NUMBER + 3))"
         working-directory: studio
+      - name: Upload native symbols to Sentry
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        working-directory: studio
+        run: pnpm exec sentry debug-files upload jonah-snider/doglog-studio android/build/jni
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       - name: Sign with the Play upload key
         if: github.event_name != 'pull_request'
         run: |

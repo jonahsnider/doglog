@@ -1,9 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <application android:label="${label}" android:icon="@drawable/studio"
+    <application android:name=".StudioApplication" android:label="${label}" android:icon="@drawable/studio"
         android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/backup_rules" android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <meta-data android:name="io.sentry.auto-init" android:value="false" />
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.logs" android:exported="false"
             android:grantUriPermissions="true">

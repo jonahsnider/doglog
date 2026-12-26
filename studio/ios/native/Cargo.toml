@@ -7,6 +7,9 @@ publish = false
 [lib]
 crate-type = ["staticlib"]
 
+[profile.release]
+debug = "line-tables-only"
+
 [dependencies]
 robot-sftp = { path = "../../src-tauri/robot-sftp" }
 russh = { version = "0.67", default-features = false, features = ["ring", "rsa"] }

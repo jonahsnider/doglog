@@ -67,6 +67,7 @@ class Renderer(context: Context, val cloud: Boolean, val event: (String, JSONObj
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
             )
         view.settings.apply {
+            if (BuildConfig.DEBUG) userAgentString += " StudioDev"
             javaScriptEnabled = true
             domStorageEnabled = true
             if (!cloud) mediaPlaybackRequiresUserGesture = false

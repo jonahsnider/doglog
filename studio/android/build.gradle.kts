@@ -1,6 +1,18 @@
 plugins {
     id("com.android.application") version "9.5.3"
+    id("io.sentry.android.gradle") version "6.30.0"
     id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
+}
+
+sentry {
+    org.set("jonah-snider")
+    projectName.set("doglog-studio")
+    autoInstallation.enabled.set(false)
+    tracingInstrumentation.enabled.set(false)
+    ignoredBuildTypes.set(setOf("debug"))
+    autoUploadProguardMapping.set(
+        providers.environmentVariable("SENTRY_AUTH_TOKEN").map { it.isNotBlank() }.orElse(false)
+    )
 }
 
 android {
@@ -8,6 +20,8 @@ android {
     compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "studio.doglog"
+        // Match the ABIs built by build-native.sh, even when dependencies ship more.
+        ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
         minSdk = 28
         targetSdk = 36
         versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
@@ -26,7 +40,10 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     sourceSets["main"].assets.srcDir("build/renderer")
     sourceSets["main"].jniLibs.srcDir("build/jni")
 }
@@ -34,6 +51,7 @@ android {
 kotlin { compilerOptions { optIn.add("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi") } }
 
 dependencies {
+    implementation("io.sentry:sentry-android:8.69.1")
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3:1.5.0")
     implementation("androidx.compose.material3.adaptive:adaptive-layout")

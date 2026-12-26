@@ -14,3 +14,4 @@ rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
 pnpm install --frozen-lockfile
 cd studio
 pnpm ios:generate
+xcodebuild -resolvePackageDependencies -project ios/Studio.xcodeproj -scheme Studio

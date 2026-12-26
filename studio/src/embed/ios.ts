@@ -1,7 +1,6 @@
-import { unitPreferences } from '@doglog/dashboards/data/unit-preferences';
+import * as Sentry from '@sentry/react';
 import { updateSettings } from '@/settings';
 import { syncMediaSession } from '@/timeline/media-session';
-import * as z from 'zod';
 import { startAndroidBridge } from './android';
 import { remoteEvents } from './ios-remote';
 import { remoteId } from '@/relay/state';
@@ -26,7 +25,7 @@ import { colorPreview, formatStructPreview } from '@/entries/struct-preview';
 import { getCursorTime, seek } from '@/timeline/timeline';
 import { playbackControls } from './ios-playback';
 import { defaultWidgetTypeId, widgetTypes } from '@/widgets/registry';
-import { embedOptionsSchema, type EmbedOptions } from './options';
+import { nativeOptions, type EmbedOptions } from './options';
 
 type Commands = {
 	options_update: (options: EmbedOptions) => unknown;
@@ -126,16 +125,13 @@ function entryMetadata(computed = false) {
 		});
 }
 
-const nativeOptions = embedOptionsSchema.extend({
-	units: unitPreferences.default({}),
-	mediaControls: z.boolean().default(false),
-});
-
 export function startRenderer(commands: Commands) {
 	syncMediaSession();
 	startAndroidBridge();
 	function updateOptions(options: unknown) {
-		const { units, mediaControls, ...embed } = nativeOptions.parse(options);
+		const { units, mediaControls, crashIdentity, ...embed } = nativeOptions.parse(options);
+		Sentry.setUser(crashIdentity ? { id: crashIdentity.userId } : null);
+		Sentry.setTag('cloud.team_id', crashIdentity?.teamId ?? undefined);
 		updateSettings({ units, mediaControls });
 		commands.options_update({
 			...embed,

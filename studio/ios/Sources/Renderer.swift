@@ -161,6 +161,9 @@ final class Renderer: NSObject, WKNavigationDelegate {
 
   @ObservationIgnored lazy var view: WKWebView = {
     let config = WKWebViewConfiguration()
+    #if DEBUG
+      config.applicationNameForUserAgent = "StudioDev"
+    #endif
     config.mediaTypesRequiringUserActionForPlayback = .video
     config.userContentController.addScriptMessageHandler(CameraStream(), contentWorld: .page, name: "camera")
     config.setURLSchemeHandler(resources, forURLScheme: "studio")

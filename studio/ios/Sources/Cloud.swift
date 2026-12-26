@@ -1,3 +1,4 @@
+import Sentry
 import SwiftUI
 import WebKit
 
@@ -59,7 +60,13 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let values: [String]
   }
 
+  struct CrashIdentity: Decodable, Equatable {
+    let userId: String
+    let teamId: String?
+  }
+
   struct Snapshot: Decodable {
+    let crashIdentity: CrashIdentity?
     let units: [String: String]
     let unitChoices: [UnitChoice]
     let unitsReadOnly: Bool
@@ -84,7 +91,20 @@ final class Cloud: NSObject, WKNavigationDelegate {
 
   static let url = URL(string: "studio://localhost/embed/index.html?cloud")!
   var dashboardError: String?
-  private(set) var state: Snapshot?
+  private(set) var state: Snapshot? {
+    didSet {
+      let identity = state?.crashIdentity
+      guard oldValue == nil || identity != oldValue?.crashIdentity else { return }
+      SentrySDK.configureScope { scope in
+        scope.setUser(identity.map { User(userId: $0.userId) })
+        if let team = identity?.teamId {
+          scope.setTag(value: team, key: "cloud.team_id")
+        } else {
+          scope.removeTag(key: "cloud.team_id")
+        }
+      }
+    }
+  }
   private(set) var failed = false
   private(set) var downloading: String?
   private var loading = false
@@ -109,6 +129,9 @@ final class Cloud: NSObject, WKNavigationDelegate {
   let transport = NTTransport()
   @ObservationIgnored lazy var view: WKWebView = {
     let config = WKWebViewConfiguration()
+    #if DEBUG
+      config.applicationNameForUserAgent = "StudioDev"
+    #endif
     let resources = Resources()
     config.setURLSchemeHandler(resources, forURLScheme: "studio")
     let messages = Messages()

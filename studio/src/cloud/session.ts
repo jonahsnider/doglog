@@ -22,6 +22,9 @@ export const cloudAccountStore = createPersistedAtom(
 	null,
 );
 
+// Only publish a resolved identity to the mobile apps. The saved account may be stale.
+export const crashIdentityStore = createAtom<{ userId: Id<'users'>; teamId: Id<'teams'> | null } | null>(null);
+
 const sessionSchema = z
 	.object({ userId: idSchema<'users'>(), teamId: idSchema<'teams'>(), membershipId: idSchema<'memberships'>() })
 	.nullable()

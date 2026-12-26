@@ -25,7 +25,7 @@ import { restoreLive } from './data/restore-live.ts';
 import { isSourceWindow, startSourceWindows } from './desktop/source-windows.ts';
 import { connect, getSources, reopenDevLog, subscribeSource } from './data/source.ts';
 import { reducesMotion } from './lib/motion.ts';
-import { sentryDsn, sentryTunnelPath } from './lib/sentry-config.ts';
+import { startSentry } from './lib/start-sentry';
 import { isInstalledWebApp, trackWebInstallPrompt } from './lib/web-install.ts';
 import { syncMediaSession } from './timeline/media-session.ts';
 import { routeTree } from './routeTree.gen.ts';
@@ -40,19 +40,6 @@ import { runLogSync } from './sync/sync.ts';
 import { runUploads } from './storage/uploads.ts';
 import { registerServiceWorker } from './updater.ts';
 
-/** The origin of the page that framed this embed, never its path */
-function hostOrigin(): string {
-	const origin = location.ancestorOrigins?.[0];
-	if (origin !== undefined) {
-		return origin;
-	}
-	try {
-		return new URL(document.referrer).origin;
-	} catch {
-		return 'unknown';
-	}
-}
-
 /** Whether a frame's parent is Studio itself, which can read its location */
 function isSameOriginFrame(): boolean {
 	try {
@@ -62,47 +49,7 @@ function isSameOriginFrame(): boolean {
 	}
 }
 
-// Web previews serve the production bundle on loopback; local desktop packages are marked at build time.
-const localPreview =
-	import.meta.env.VITE_DOGLOG_LOCAL_PREVIEW === '1' ||
-	(!STUDIO_NATIVE && /^(localhost|127\.[\d.]+|\[::1\])$|\.localhost$/u.test(location.hostname));
-const productionWeb = import.meta.env.PROD && !STUDIO_NATIVE && !localPreview;
-
-// Reports uncaught errors from production-mode builds, with the release set by the build plugin, see the platforms spec's
-// error reports requirement for what may be sent.
-Sentry.init({
-	dsn: sentryDsn,
-	enabled: import.meta.env.PROD && !STUDIO_SYSTEMCORE,
-	environment: import.meta.env.DEV || localPreview ? 'development' : 'production',
-	initialScope: {
-		tags: {
-			platform: STUDIO_DESKTOP ? 'desktop' : 'web',
-			// Only the host page's origin, its path can say what's being reviewed
-			...(embedded && { embed: true, embed_host: hostOrigin() }),
-		},
-	},
-	...(productionWeb &&
-		location.origin === 'https://doglog.studio' && {
-			tunnel: sentryTunnelPath,
-			transportOptions: { fetchOptions: { credentials: 'omit', referrerPolicy: 'no-referrer' } },
-		}),
-	...(productionWeb && {
-		tracesSampleRate: 0.1,
-		integrations: [Sentry.browserTracingCoreIntegration()],
-		beforeSendSpan(span) {
-			// Page URLs and referrers can contain log URLs or dashboard IDs.
-			delete span.attributes['url.full'];
-			delete span.attributes['url.path'];
-			delete span.attributes['http.request.header.referer'];
-			return span;
-		},
-		beforeSend(event) {
-			// Browser tracing also adds the raw pathname as the transaction name on error events.
-			delete event.transaction;
-			return event;
-		},
-	}),
-});
+startSentry();
 
 if (iosCloud) {
 	document

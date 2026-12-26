@@ -82,7 +82,10 @@ class Session(val activity: MainActivity) {
     var track by mutableStateOf(JSONObject())
     private var deviceOptions by mutableStateOf(JSONObject(prefs.getString("options", "{}")!!))
     val options
-        get() = JSONObject(deviceOptions.toString()).put("units", cloud.optJSONObject("units"))
+        get() =
+            JSONObject(deviceOptions.toString())
+                .put("units", cloud.optJSONObject("units"))
+                .put("crashIdentity", cloud.optJSONObject("crashIdentity"))
 
     var tab by mutableStateOf(Tab.Dashboards)
     var dashboardOpen by mutableStateOf(true)
@@ -181,9 +184,14 @@ class Session(val activity: MainActivity) {
                     teamLogs = false
                     teamFolder = null
                 }
-                val previousUnits = cloud.optJSONObject("units")?.toString()
+                val firstSnapshot = !cloud.has("signedIn")
+                val previous = options
                 cloud = data!!
-                if (previousUnits != cloud.optJSONObject("units")?.toString())
+                val identity = cloud.optJSONObject("crashIdentity")
+                if (firstSnapshot || previous.optJSONObject("crashIdentity")?.toString() != identity?.toString()) {
+                    setCrashIdentity(identity?.getString("userId"), identity?.opt("teamId") as? String)
+                }
+                if (previous.toString() != options.toString())
                     viewer.send("updateOptions", options)
                 if (dashboards.none { it.optString("id") == selected && !it.optBoolean("folder") })
                     selected = dashboards.firstOrNull { !it.optBoolean("folder") }?.getString("id")

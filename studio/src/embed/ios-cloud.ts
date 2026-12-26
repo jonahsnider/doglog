@@ -9,7 +9,7 @@ import { dashboardRows, widgetChoices } from './ios-sidebar';
 import { importNativeDashboards } from './ios-import';
 import { logLabel } from '@/sync/format';
 import { cloudClient } from '@/cloud/deployment';
-import { cloudAccountStore, cloudReadyStore, cloudSessionStore } from '@/cloud/session';
+import { cloudAccountStore, cloudReadyStore, cloudSessionStore, crashIdentityStore } from '@/cloud/session';
 import { teamCodecStore } from '@/cloud/team-secret';
 import { closedStore, subscribeDashboards } from '@/dashboards/dashboards';
 import { createStorage } from '@/storage/client';
@@ -80,6 +80,7 @@ export function startCloudBridge() {
 		const available = runs !== undefined && runs.teamId === storage?.teamId;
 		const state = {
 			signedIn: account !== null,
+			crashIdentity: crashIdentityStore.get(),
 			sharingName: settingsStore.get().name,
 			units: account?.units ?? settingsStore.get().units,
 			unitChoices: unitOptions,
@@ -236,6 +237,7 @@ export function startCloudBridge() {
 	}
 	cloudSessionStore.subscribe(membershipChanged);
 	cloudAccountStore.subscribe(publish);
+	crashIdentityStore.subscribe(publish);
 	settingsStore.subscribe(publish);
 	cloudReadyStore.subscribe(publish);
 	teamCodecStore.subscribe(publish);
