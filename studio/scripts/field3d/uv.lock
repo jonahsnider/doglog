@@ -28,14 +28,14 @@ wheels = [
 
 [[package]]
 name = "cadquery-ocp-stubs"
-version = "8.0.1.1.0"
+version = "8.0.1.2.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/49/ae/114c3f48e1456c294dfe93385c2ddfd60115a77422946fec7a5fe55e5c71/cadquery_ocp_stubs-8.0.1.1.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:fcb92e6e5118f1dfc7c85d4a0a1547c93d238546474e3bc0c7169e5d86e198d9", size = 2667836, upload-time = "2026-10-05T16:22:37.198Z" },
-    { url = "https://files.pythonhosted.org/packages/f8/e5/bcf3d4dcf8ca25634d309b40524c4c4372aaf9bc49b7949a5f9b9913ef4f/cadquery_ocp_stubs-8.0.1.1.0-py3-none-macosx_11_0_x86_64.whl", hash = "sha256:0366906c1303b1c19814b871a6aa3494a2df2aaf52af2742337cdd45e6a9ee66", size = 2667837, upload-time = "2026-10-05T16:22:38.747Z" },
-    { url = "https://files.pythonhosted.org/packages/f0/5c/eabe2cf433d70459c6fc3a37497482b35a1715d9f1747a65ec3c7d664c6c/cadquery_ocp_stubs-8.0.1.1.0-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:d1b83dd23193646f4c23ad08e8f86b4fa731d4354c7dab5a80d8b0fea75c205b", size = 2668105, upload-time = "2026-10-05T16:22:40.354Z" },
-    { url = "https://files.pythonhosted.org/packages/46/7f/b91cd251ad52e3540b24f5f4536681c51647376a1700fd82cbbcd6f32d02/cadquery_ocp_stubs-8.0.1.1.0-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:e04f54e6f286b38422c5ab9240e3de9e5a484fc76b400a399c19df5b670581ed", size = 2668105, upload-time = "2026-10-05T16:22:41.992Z" },
-    { url = "https://files.pythonhosted.org/packages/9f/31/1b34d57ad642477ea92ad750fe59d4b8444b02dce3296dc7a7e33f53f85a/cadquery_ocp_stubs-8.0.1.1.0-py3-none-win_amd64.whl", hash = "sha256:0b23659d9243b6b86313837e36f4d9623d341cdc9eec87ea94bf2028abf2040e", size = 2692972, upload-time = "2026-10-05T16:22:43.306Z" },
+    { url = "https://files.pythonhosted.org/packages/8b/70/abee6f564b1af0a8c66cdf8c102b8c07dbab0e9e6a2f07298ccc5fcf272e/cadquery_ocp_stubs-8.0.1.2.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:dbbd5bc45883e8f4931e78c844689e8f5b917deddf416e66cb4f9d00556874ae", size = 2945202, upload-time = "2026-12-26T16:57:36.967Z" },
+    { url = "https://files.pythonhosted.org/packages/40/ca/5718e0cdd73b5828d27aa067f560b7b235f625b50ba4b67da5f03ca3980f/cadquery_ocp_stubs-8.0.1.2.0-py3-none-macosx_11_0_x86_64.whl", hash = "sha256:d7ebbd012b3d81fcda5318986319a8b5216a29223e4628bb17c1d3bac5137564", size = 2945201, upload-time = "2026-12-26T16:57:38.557Z" },
+    { url = "https://files.pythonhosted.org/packages/78/8a/9fb947d5b4c9bbcfa8ad072e3e6240931c376db607c8f41eb17e606431bd/cadquery_ocp_stubs-8.0.1.2.0-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:8be14215a9d1d75d27974ccad47721a51ccd6ad7212b0f004fcf378afcb7248c", size = 2945518, upload-time = "2026-12-26T16:57:40.006Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/10/271c68fe9efbcd25f00cf82c89bf06e79968e2697f40ff21fd41f956c2b2/cadquery_ocp_stubs-8.0.1.2.0-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:a804297acf7d69c0513f39c0f52c380043bb5442809491a3c0ba3cd2a1eecc2b", size = 2945516, upload-time = "2026-12-26T16:57:41.304Z" },
+    { url = "https://files.pythonhosted.org/packages/30/6c/36675d3fae5ef88837588573e4b99d4816893c17f9e63326d6d1113b286d/cadquery_ocp_stubs-8.0.1.2.0-py3-none-win_amd64.whl", hash = "sha256:6d7aafbf2207cbeca71bb0447c75e39c1de1487c557801b61d8cdd8ab0d3fde4", size = 2974696, upload-time = "2026-12-26T16:57:42.622Z" },
 ]
 
 [[package]]
@@ -101,7 +101,7 @@ requires-dist = [{ name = "cadquery-ocp", specifier = "==8.0.1.1.0" }]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "cadquery-ocp-stubs", specifier = "==8.0.1.1.0" },
+    { name = "cadquery-ocp-stubs", specifier = "==8.0.1.2.0" },
     { name = "ruff", specifier = "==0.17.8" },
     { name = "ty", specifier = "==1.5.0" },
 ]

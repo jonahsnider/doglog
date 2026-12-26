@@ -8,7 +8,7 @@ dependencies = ["cadquery-ocp==8.0.1.1.0"]
 [dependency-groups]
 dev = [
 	# Types for ty, which can't read them from OpenCascade's compiled bindings
-	"cadquery-ocp-stubs==8.0.1.1.0",
+	"cadquery-ocp-stubs==8.0.1.2.0",
 	"ruff==0.17.8",
 	"ty==1.5.0",
 ]
