@@ -4,26 +4,26 @@ requires-python = "==3.14.*"
 
 [[package]]
 name = "cadquery-ocp"
-version = "8.0.1.1.0"
+version = "8.0.1.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cadquery-ocp-proxy" },
     { name = "vtk" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d7/74/3e26571178300acbf0d52f1a5b4d926145a5dc4dd85308b51c21e35123af/cadquery_ocp-8.0.1.1.0-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:706a57dd2f6504189b0c25b388aa213b184ea1793b2d33301a7d999480e42465", size = 63374508, upload-time = "2026-10-05T13:35:51.794Z" },
-    { url = "https://files.pythonhosted.org/packages/72/f6/844dcb2be7a9a17326936bf2788d860b3989bfc1f44719ca82ef145ff040/cadquery_ocp-8.0.1.1.0-cp314-cp314-macosx_11_0_x86_64.whl", hash = "sha256:df78b55097f7b757466e060e2d5cb9363887b738b4391c4c2bacbd754477ca58", size = 68186430, upload-time = "2026-10-05T13:35:55.333Z" },
-    { url = "https://files.pythonhosted.org/packages/47/ea/95f7cf79703750af76143447c9a8f50eda88ebc9a6eda3de60c8050533e3/cadquery_ocp-8.0.1.1.0-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:db71a0d0e306419d34a7b4984781c32d29252f2109ee98a7b5cfd85f93f35ba1", size = 61985457, upload-time = "2026-10-05T13:35:58.6Z" },
-    { url = "https://files.pythonhosted.org/packages/09/98/dfb196ad12d892565f1750c730185775a7a074cb2c12aa5401bf0a08df15/cadquery_ocp-8.0.1.1.0-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:b438beae54b6687c11de680514d92f6b298b065347aa512734e00527bdd0fbc7", size = 67187569, upload-time = "2026-10-05T13:36:02.687Z" },
-    { url = "https://files.pythonhosted.org/packages/47/97/808e43596be9fd879481acf082f4ba4cbf1cbd156d872d1b34bebf390e2e/cadquery_ocp-8.0.1.1.0-cp314-cp314-win_amd64.whl", hash = "sha256:5f0fc5e0d367e4de40a5d24b435c6474a8e431246ba73c70acf4fa6e35cacb5d", size = 48145416, upload-time = "2026-10-05T13:36:05.819Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/f0/52c572b4d978e81dcfcd4a88b0361fb2db548f618efbe4efae206883b67c/cadquery_ocp-8.0.1.2.0-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:c8ca7ff33fe7a5c8d3329bd4f3439604cce0d9dacf622a665c658804cab4366d", size = 67694842, upload-time = "2026-12-26T16:25:05.985Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/f9/b5bee9cc26790609c82fe0774ae46b99a1d124c4978dc4dab9d8158a91fa/cadquery_ocp-8.0.1.2.0-cp314-cp314-macosx_11_0_x86_64.whl", hash = "sha256:8682cffd6e95f66a9a593a11a9d31d61c3b0996aa47dbe5fe659f60360fecae9", size = 74132226, upload-time = "2026-12-26T16:25:11.474Z" },
+    { url = "https://files.pythonhosted.org/packages/3a/0c/27e74ae6a34239bb8cd89e37a5c24c9fc044550698660bbf4b250820fb4e/cadquery_ocp-8.0.1.2.0-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:f86e1d86680955349822ff77aad05eb91b4829324d7ef5e3c5c554a759cb3270", size = 73063226, upload-time = "2026-12-26T16:25:17.222Z" },
+    { url = "https://files.pythonhosted.org/packages/d6/c4/bd14371d792f4bdc4c6fadf87775364da21e32edcf04077d442dfd73004c/cadquery_ocp-8.0.1.2.0-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:05e37f5fd7497d01107e017ed5405eebc76f5645f750ac6c15ed5e510a6505bf", size = 78872391, upload-time = "2026-12-26T16:25:23.411Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/f8/05f38292088aa30e155aef36db883efabf61d6dfe280a5063b92bab9c4e6/cadquery_ocp-8.0.1.2.0-cp314-cp314-win_amd64.whl", hash = "sha256:13d36ea8a2bbe44c5a16fa69746ce240804e87e04170fa587d50f796785899a9", size = 49659796, upload-time = "2026-12-26T16:25:28.458Z" },
 ]
 
 [[package]]
 name = "cadquery-ocp-proxy"
-version = "8.0.1.1.0"
+version = "8.0.1.2.0"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/13/5e/29c3d8c4b290dee82387468a33ac06c663518a167963cdb9ff48e6bbd8f9/cadquery_ocp_proxy-8.0.1.1.0-py3-none-any.whl", hash = "sha256:98c71bb60cfb651afe179b134ab88580fd75384fce0cc6d633f727002cd18abd", size = 3250, upload-time = "2026-10-05T16:23:45.717Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/1f/768382eec43bdf998f9759bec6250a5eacfb34bca65ea6d657b2ae77f0d0/cadquery_ocp_proxy-8.0.1.2.0-py3-none-any.whl", hash = "sha256:8b72d2a3c70d4da65e076dab6b526cce754a6f8a63c1c6881954ae034299be8c", size = 3259, upload-time = "2026-12-26T16:48:50.582Z" },
 ]
 
 [[package]]
@@ -97,7 +97,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "cadquery-ocp", specifier = "==8.0.1.1.0" }]
+requires-dist = [{ name = "cadquery-ocp", specifier = "==8.0.1.2.0" }]
 
 [package.metadata.requires-dev]
 dev = [
