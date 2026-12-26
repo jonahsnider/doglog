@@ -194,7 +194,6 @@ catalogs:
       version: 1.12.0
 
 overrides:
-  '@sentry/bundler-plugins>sentry': 4.9.0
   '@react-three/drei>three-mesh-bvh': 0.10.1
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.5000
   vitest@*: 5.1.2
@@ -10439,6 +10438,11 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
+  sentry@0.50.0:
+    resolution: {integrity: sha512-2BCdoK4xO3mN4c0QTXaMtJBJ9rjL5v1VawaV7Wd605hVWVrpZTipLbjGHEFavS8IliI0W68TGi8CuScbHALPjA==}
+    engines: {node: '>=20.0'}
+    hasBin: true
+
   sentry@4.9.0:
     resolution: {integrity: sha512-uJDrB050bRjpMC9rdFL/zuE1Og8F39Nki6Eq3qxb+5wIcA6+E6jzQo5jNl4wAa1oe8mgY+eLWZGcHnD8UcaT1Q==}
     engines: {node: '>=20.0'}
@@ -15862,7 +15866,7 @@ snapshots:
       glob: 14.0.9
       magic-string: 1.5.2
       oxc-parser: 0.152.0
-      sentry: 4.9.0
+      sentry: 0.50.0
     optionalDependencies:
       rollup: 4.71.1
 
@@ -20587,6 +20591,8 @@ snapshots:
   semver@7.7.4: {}
 
   semver@7.8.6: {}
+
+  sentry@0.50.0: {}
 
   sentry@4.9.0:
     optionalDependencies:
