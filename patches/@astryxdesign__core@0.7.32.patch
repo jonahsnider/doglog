@@ -1,3 +1,22 @@
+diff --git a/dist/CommandPalette/CommandPalette.js b/dist/CommandPalette/CommandPalette.js
+--- a/dist/CommandPalette/CommandPalette.js
++++ b/dist/CommandPalette/CommandPalette.js
+@@ -569,13 +569,8 @@
+     ref: ref,
+     isOpen: isOpen,
+     isInline: isInline,
+-    onOpenChange: open => {
+-      if (!open) {
+-        handleClose();
+-      } else {
+-        onOpenChange(true);
+-      }
+-    },
++    // DogLog: keep results visible while the dialog fades out.
++    onOpenChange: onOpenChange,
+     width: width,
+     maxHeight: maxHeight,
+     purpose: "info",
 diff --git a/dist/ContextMenu/ContextMenu.js b/dist/ContextMenu/ContextMenu.js
 --- a/dist/ContextMenu/ContextMenu.js
 +++ b/dist/ContextMenu/ContextMenu.js
@@ -279,6 +298,25 @@ diff --git a/dist/theme/generateThemeRules.js b/dist/theme/generateThemeRules.js
      font-family: var(--font-family-code);
      font-size: ${val('--text-code-size')};
      line-height: ${val('--text-code-leading')};
+diff --git a/src/CommandPalette/CommandPalette.tsx b/src/CommandPalette/CommandPalette.tsx
+--- a/src/CommandPalette/CommandPalette.tsx
++++ b/src/CommandPalette/CommandPalette.tsx
+@@ -782,13 +782,8 @@
+       ref={ref}
+       isOpen={isOpen}
+       isInline={isInline}
+-      onOpenChange={open => {
+-        if (!open) {
+-          handleClose();
+-        } else {
+-          onOpenChange(true);
+-        }
+-      }}
++      // DogLog: keep results visible while the dialog fades out.
++      onOpenChange={onOpenChange}
+       width={width}
+       maxHeight={maxHeight}
+       purpose="info"
 diff --git a/src/ContextMenu/ContextMenu.tsx b/src/ContextMenu/ContextMenu.tsx
 --- a/src/ContextMenu/ContextMenu.tsx
 +++ b/src/ContextMenu/ContextMenu.tsx
