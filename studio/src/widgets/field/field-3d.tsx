@@ -1,10 +1,10 @@
 import { usePosition3d } from './copy-position';
-import { toolStyles } from './markers.stylex';
+import { fieldControlStyles, followMarker, followStyles, toolStyles } from './markers.stylex';
 import HouseIcon from 'lucide-react/icons/house';
 import XIcon from 'lucide-react/icons/x';
 import { useRef, useState } from 'react';
 import { IconButton } from '@astryxdesign/core/IconButton';
-import { colorVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { useDataVersion } from '@/data/data-store';
 import { FittedEntryName } from '@/entries/fitted-entry-name';
@@ -56,23 +56,6 @@ const styles = stylex.create({
 		paddingInline: spacingVars['--spacing-1-5'],
 		paddingBottom: spacingVars['--spacing-1-5'],
 	},
-	followBadge: {
-		position: 'absolute',
-		top: spacingVars['--spacing-1-5'],
-		right: spacingVars['--spacing-1-5'],
-		display: 'flex',
-		maxWidth: '50%',
-		alignItems: 'center',
-		gap: spacingVars['--spacing-1'],
-		paddingInlineStart: spacingVars['--spacing-1-5'],
-		borderRadius: radiusVars['--radius-element'],
-		backgroundColor: colorVars['--color-background-surface'],
-		fontSize: typeScaleVars['--text-supporting-size'],
-		lineHeight: '1rem',
-	},
-	followLabel: { display: 'flex', gap: '0.25em', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden' },
-	followName: { minWidth: '40%', flexShrink: 100 },
-	followDetails: { overflow: 'hidden', textOverflow: 'ellipsis' },
 });
 
 const isAttached = (binding: WidgetBinding) => isAttachedRole(binding.role?.id);
@@ -189,7 +172,12 @@ export function Field3d(props: Field3dProps) {
 			...followMenuItems(binding),
 		],
 	}));
-	const followBadge = stylex.props(styles.followBadge);
+	const followBadge = stylex.props(
+		followMarker,
+		followStyles.badge,
+		fieldControlStyles.fades,
+		fieldControlStyles.hiddenWhileIdle,
+	);
 	return (
 		<div {...stylex.props(styles.stage, cameraMatched && styles.matched)} data-binding-id={pointed}>
 			<div
@@ -284,14 +272,16 @@ export function Field3d(props: Field3dProps) {
 			{model.failed && <UnavailableNote year={season.year} />}
 			{followed !== undefined && (
 				<div className={`${followBadge.className} capture-invisible`}>
-					<span {...stylex.props(styles.followLabel)}>
+					<span {...stylex.props(followStyles.label)}>
 						Following
-						<span {...stylex.props(styles.followName)}>
+						<span {...stylex.props(followStyles.name)}>
 							<FittedEntryName name={followed.name} distinctFrom={followed.names} />
 						</span>
-						<span {...stylex.props(styles.followDetails)}>{followed.details}</span>
+						<span {...stylex.props(followStyles.details)}>{followed.details}</span>
 					</span>
-					<IconButton label="Stop following" icon={<XIcon />} variant="ghost" size="sm" onClick={stopFollowing} />
+					<span {...stylex.props(followStyles.stopFollowing)}>
+						<IconButton label="Stop following" icon={<XIcon />} variant="ghost" size="sm" onClick={stopFollowing} />
+					</span>
 				</div>
 			)}
 		</div>

@@ -23,7 +23,7 @@ import { TooltipLabel } from '@/components/tooltip-label';
 import type { FieldPoint } from '@/widgets/field/geometry';
 import type { FieldTool } from '@/widgets/field/pencil';
 import { useSceneHintInput } from '@/widgets/use-scene-controls';
-import { fieldMarker } from './markers.stylex';
+import { fieldControlStyles } from './markers.stylex';
 
 /** Pixels the row needs to show the tools' labels, 24rem, with icon-only tools in narrower fields */
 const compactWidth = 384;
@@ -65,31 +65,6 @@ const styles = stylex.create({
 		justifyContent: { default: null, [touch]: 'flex-end' },
 		columnGap: spacingVars['--spacing-2'],
 		rowGap: { default: null, [touch]: spacingVars['--spacing-3'] },
-	},
-	fades: {
-		transitionProperty: 'opacity',
-		transitionDuration: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
-		transitionTimingFunction: easeVars['--ease-standard'],
-	},
-	// Hides controls over the field while it isn't hovered or focused, on devices that can hover
-	hiddenWhileIdle: {
-		opacity: {
-			default: null,
-			'@media (hover: hover)': {
-				default: 0,
-				[stylex.when.ancestor(':hover', fieldMarker)]: 1,
-				[stylex.when.ancestor(':focus-within', fieldMarker)]: 1,
-			},
-		},
-		transitionDuration: {
-			default: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
-			'@media (hover: hover)': {
-				default: `calc(${durationVars['--duration-exit']} * var(--motion-scale))`,
-				[stylex.when.ancestor(':hover', fieldMarker)]: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
-				[stylex.when.ancestor(':focus-within', fieldMarker)]:
-					`calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
-			},
-		},
 	},
 	// Lets the pointer through, so the position keeps following it at the field's corner
 	position: {
@@ -189,8 +164,8 @@ export function Readout({
 						styles.group,
 						styles.tools,
 						styles.chip,
-						styles.fades,
-						tool === undefined && !isShown && styles.hiddenWhileIdle,
+						fieldControlStyles.fades,
+						tool === undefined && !isShown && fieldControlStyles.hiddenWhileIdle,
 					)}
 				>
 					<ToolButtons
@@ -202,7 +177,9 @@ export function Readout({
 					/>
 					{actions}
 				</div>
-				<div {...stylex.props(styles.chip, !isShown && [styles.fades, styles.hiddenWhileIdle])}>{children}</div>
+				<div {...stylex.props(styles.chip, !isShown && [fieldControlStyles.fades, fieldControlStyles.hiddenWhileIdle])}>
+					{children}
+				</div>
 			</div>
 		</div>
 	);
@@ -218,7 +195,9 @@ function CursorPosition({
 	copied: boolean;
 }) {
 	return (
-		<span {...stylex.props(styles.position, styles.fades, (!hovered || !pointer) && !copied && styles.hidden)}>
+		<span
+			{...stylex.props(styles.position, fieldControlStyles.fades, (!hovered || !pointer) && !copied && styles.hidden)}
+		>
 			<span {...stylex.props(styles.readout, copied && styles.copied)}>
 				<span {...stylex.props(styles.label, styles.coordinates, copied && styles.faded)}>
 					{pointer && `X ${pointer.x.toFixed(2)} m  Y ${pointer.y.toFixed(2)} m  Z ${(pointer.z ?? 0).toFixed(2)} m`}
