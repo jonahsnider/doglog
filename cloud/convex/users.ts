@@ -162,7 +162,7 @@ export const remove = mutation({
 			throw new ConvexError('Sign in to delete your Cloud account.');
 		}
 		if (await getMembership(ctx.db, userId)) {
-			throw new ConvexError('You can only delete your Cloud account when you don’t belong to a team.');
+			throw new ConvexError('You can’t delete your Cloud account while on a team.');
 		}
 
 		await ctx.runMutation(components.authPasskey.registration.deleteUser, { userId });

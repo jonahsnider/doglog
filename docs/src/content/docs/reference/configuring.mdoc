@@ -78,17 +78,10 @@ By default, no PDH logging is performed.
 
 ## Disabling the logger
 
-By default, the logger is enabled.
-When disabled, all log calls will be ignored and nothing will be logged, which can be useful when debugging things like performance issues.
-
-If you want to disable it, you can do so with `DogLog.setEnabled()`:
+Logging is enabled by default. Disable it temporarily to measure performance without logging.
 
 ```java
 DogLog.setEnabled(false);
-```
-
-And you can re-enable it with:
-
-```java
+// Run the code you want to measure.
 DogLog.setEnabled(true);
 ```

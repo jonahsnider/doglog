@@ -182,7 +182,7 @@ function SyncOverview({ needsSecret }: { needsSecret: boolean }) {
 			<PageEmptyState
 				icon={<FolderSyncIcon />}
 				title="Download logs from your robot"
-				description="Studio downloads new logs while it’s open, and waits while the robot is enabled so it never slows it down."
+				description="Studio downloads new logs while it’s open and the robot is disabled."
 				actions={
 					<>
 						<Button

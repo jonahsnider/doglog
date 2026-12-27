@@ -79,17 +79,13 @@ Re-enabling tuning restores the most recent value accepted while tuning was enab
 
 ### On change callbacks
 
-In addition to periodically polling the latest value of a tunable, you can also register a consumer function to be called whenever the value changes.
+Register one callback per tunable. It receives the new value whenever the tunable changes.
 
 ```java
 private final TunableDouble voltage = DogLog.tunable("Intake/Voltage", 4, newVoltage -> {
 	motor.setVoltage(newVoltage);
 });
-
 ```
-
-One callback can be registered per tunable value.
-When the value is changed, the provided function will be called with the updated value of the tunable.
 
 ## Changing a tunable value
 

@@ -180,7 +180,7 @@ export function RobotLogs() {
 				open={remove.length > 0}
 				onOpenChange={() => setRemove([])}
 				title={remove.length === 1 ? `Delete ${remove[0]?.name}?` : `Delete ${remove.length} logs?`}
-				description={`This permanently deletes ${remove.length} ${remove.length === 1 ? 'file' : 'files'} (${formatSize(size)}) from the robot. This can’t be undone.`}
+				description={`Permanently deletes ${remove.length === 1 ? 'this file' : 'these files'} (${formatSize(size)}) from the robot.`}
 				label="Delete"
 				destructive
 				failureMessage="Couldn’t delete logs"

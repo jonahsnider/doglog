@@ -79,11 +79,7 @@ function DesktopSignIn() {
 
 	if (code !== undefined) {
 		return (
-			<SignInMessage
-				icon={<ExternalLinkIcon />}
-				title="Return to DogLog Studio"
-				description="Finish signing in in the desktop app. You can close this tab."
-			>
+			<SignInMessage icon={<ExternalLinkIcon />} title="Return to DogLog Studio">
 				<VStack gap={4} width="100%">
 					<Button label="Open DogLog Studio" variant="primary" onClick={() => location.assign(signInLink(code))} />
 					<Divider label="or" />

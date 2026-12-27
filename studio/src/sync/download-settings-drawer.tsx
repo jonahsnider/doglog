@@ -98,8 +98,7 @@ function DownloadSettingsForm() {
 			</Field>
 
 			<NumberInput
-				label="Days of logs"
-				description="Only download logs from this many days ago or newer"
+				label="Days to download"
 				value={days}
 				min={1}
 				isIntegerOnly
@@ -110,7 +109,7 @@ function DownloadSettingsForm() {
 
 			<Switch
 				label="Only official matches"
-				description="Skip logs from outside matches run by the field, like practice in the pits"
+				description="Skip logs without a match number"
 				value={officialOnly}
 				onChange={(checked) => updateSyncSettings({ officialOnly: checked })}
 			/>
@@ -137,7 +136,7 @@ function DownloadSettingsForm() {
 				{capGb !== null && hasStorage && (
 					<Switch
 						label="Only delete uploaded logs"
-						description="Keeps logs that aren’t in the team’s storage yet, even if downloads have to wait for them to upload"
+						description="Downloads may pause while uploads finish"
 						value={onlyDeleteUploaded}
 						onChange={(checked) => updateSyncSettings({ onlyDeleteUploaded: checked })}
 					/>

@@ -364,11 +364,17 @@ fun DashboardMenu(
                 "Share ${row.getString("title")} with everyone on this ${if(scope.startsWith("cloud:")) "team" else "robot"}?",
                 "Share",
                 dismiss,
+                message = "All contents, including notes, sync automatically.",
             ) {
                 s.change("share", row, target = scope)
             }
         "Stop sharing" ->
-            Confirm("Remove the shared copy for everyone?", "Stop sharing", dismiss) {
+            Confirm(
+                "Stop sharing ${row.getString("title")}?",
+                "Stop sharing",
+                dismiss,
+                message = "Everyone loses access to the shared copy. You keep a local copy.",
+            ) {
                 s.change("unshare", row)
             }
         "Close" ->

@@ -252,7 +252,7 @@ function dialogCopy(action: LinkAction) {
 		return { title: 'Rename robot', label: 'Save', description: 'Everyone on your team will see this name.' };
 	}
 	const transfer = action.kind === 'link' && action.replace !== null;
-	const warning = transfer ? 'This robot is linked to another team. Continuing disconnects that team. ' : '';
+	const warning = transfer ? 'Transferring this robot disconnects the other team. ' : '';
 	return {
 		title: transfer ? 'Transfer this robot to your team?' : 'Link this robot to your team?',
 		label: transfer ? 'Transfer robot' : 'Link robot',

@@ -72,13 +72,7 @@ function Approve({ requestId, team }: { requestId: string; team: Team }) {
 		return <PageEmptyState icon={<XIcon />} title="Agent not connected" description="You can close this tab." />;
 	}
 	if (approved === true) {
-		return (
-			<PageEmptyState
-				icon={<CheckIcon />}
-				title="Agent connected"
-				description="Go back to your agent. You can disconnect it anytime from the Cloud page."
-			/>
-		);
+		return <PageEmptyState icon={<CheckIcon />} title="Agent connected" description="Return to your agent." />;
 	}
 	if (request === undefined) {
 		return (

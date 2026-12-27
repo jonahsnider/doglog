@@ -2,7 +2,7 @@ import { createAtom } from '@tanstack/store';
 import { toastManager } from '@/components/toast';
 import { unpackExtension, type ExtensionManifest } from './manifest';
 
-export const trust = 'Extensions can read your log data and send it over the internet. Only use extensions you trust.';
+export const trust = 'Extensions can read your logs and live data and send them over the internet.';
 export type Confirmation = {
 	title: string;
 	description: string;

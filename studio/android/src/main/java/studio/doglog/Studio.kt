@@ -412,7 +412,7 @@ fun Studio(s: Session) {
         s.missing?.let { file ->
             AlertDialog(
                 onDismissRequest = { s.missing = null },
-                text = { Text("Studio can’t open ${file.name}. Locate the file again.") },
+                text = { Text("Studio can’t open ${file.name}.") },
                 confirmButton = {
                     TextButton({ locate.launch(arrayOf("*/*")) }, ButtonDefaults.shapes()) {
                         Text("Locate file")
@@ -637,10 +637,17 @@ fun Prompt(
 }
 
 @Composable
-fun Confirm(title: String, action: String, dismiss: () -> Unit, accept: () -> Unit) {
+fun Confirm(
+    title: String,
+    action: String,
+    dismiss: () -> Unit,
+    message: String? = null,
+    accept: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(title) },
+        text = message?.let { { Text(it) } },
         confirmButton = {
             TextButton(
                 {

@@ -132,7 +132,7 @@ test('only a solo admin can delete their team and its invite, without deleting t
 	await expect(admin.mutation(api.teams.remove, { teamId })).rejects.toThrow('only member');
 	await expect(member.mutation(api.teams.remove, { teamId })).rejects.toThrow('only member');
 	await expect(t.mutation(api.users.remove)).rejects.toThrow('Sign in');
-	await expect(member.mutation(api.users.remove)).rejects.toThrow('don’t belong to a team');
+	await expect(member.mutation(api.users.remove)).rejects.toThrow('while on a team');
 	await expect(member.query(api.teams.getMine)).resolves.toMatchObject({ id: teamId });
 
 	await t.run((ctx) => ctx.db.delete('memberships', membershipId));

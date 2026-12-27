@@ -180,7 +180,6 @@ function Extensions() {
 						})}
 						<ListItem
 							label="Install from file"
-							description={<>Only install files you trust.</>}
 							endContent={<Button label="Choose file" onClick={() => void offerInstall(chooseExtension)} />}
 						/>
 					</SettingsGroup>
@@ -237,7 +236,7 @@ function Extensions() {
 				>
 					<Switch
 						label="Disable extensions"
-						description="Keep extensions installed but prevent them from running on this device until you turn this off."
+						description="Extensions stay installed on this device."
 						value={disabled}
 						onChange={setExtensionsDisabled}
 					/>

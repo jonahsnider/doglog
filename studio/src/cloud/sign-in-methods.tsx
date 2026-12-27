@@ -98,7 +98,7 @@ export function SignInMethods() {
 					triggerLabel={`Unlink ${provider}`}
 					variant="ghost"
 					title={`Unlink ${provider}?`}
-					description={`You won’t be able to sign in to this account with ${provider}. You can link it again later.`}
+					description={`You won’t be able to sign in with ${provider}.`}
 					failureMessage={`Couldn’t unlink ${provider}. Try again.`}
 					disabledReason={lastMethod}
 					onConfirm={() => unlink({ provider: provider === 'Apple' ? 'apple' : 'google' })}

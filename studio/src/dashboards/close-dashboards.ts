@@ -26,14 +26,13 @@ export function closeDashboards(ids: readonly string[]): void {
 
 	const single = ids.length === 1;
 	// Reopening is limited to the closed dashboards this device remembers, see `reopenClosedDashboards()`
-	let description = `${shared.length} of these dashboards are shared with your team. Closing them closes them for everyone, and only you can reopen them, from this device.`;
+	let description = `${shared.length} shared dashboards will close for everyone. Only you can reopen them, and only on this device.`;
 	if (single) {
-		description = 'This dashboard is shared with your team. Only you can reopen it for everyone, from this device.';
+		description = 'Only you can reopen it for everyone, and only on this device.';
 	} else if (shared.length === ids.length) {
-		description =
-			'These dashboards are shared with your team. Closing them closes them for everyone, and only you can reopen them, from this device.';
+		description = 'These dashboards will close for everyone. Only you can reopen them, and only on this device.';
 	} else if (shared.length === 1) {
-		description = `${shared[0]} is shared with your team. Closing it closes it for everyone, and only you can reopen it, from this device.`;
+		description = `${shared[0]} will close for everyone. Only you can reopen it, and only on this device.`;
 	}
 	closeRequestStore.set({
 		open: true,

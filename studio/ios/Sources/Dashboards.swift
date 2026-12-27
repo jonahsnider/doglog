@@ -828,8 +828,8 @@ struct DashboardMenu: View {
     } message: {
       Text(
         row.shared
-          ? "This removes the shared item for everyone and keeps a local copy."
-          : "Everyone with access will see all contents, including notes. Changes sync automatically.")
+          ? "Everyone loses access to the shared copy. You keep a local copy."
+          : "All contents, including notes, sync automatically.")
     }
   }
 }

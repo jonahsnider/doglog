@@ -270,9 +270,7 @@ fn check_simulator_ports(ports: &[u16], wait: Duration) -> Result<(), String> {
             .any(|&host| TcpStream::connect_timeout(&(host, port).into(), Duration::from_millis(100)).is_ok())
         {
             if Instant::now() >= deadline {
-                return Err(format!(
-                    "Port {port} is in use. Stop the other simulator or app using this port, then try again."
-                ));
+                return Err(format!("Port {port} is in use. Stop the other app and try again."));
             }
             thread::sleep(Duration::from_millis(50));
         }

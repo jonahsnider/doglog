@@ -112,7 +112,7 @@ function Settings() {
 						)}
 						<Switch
 							label="Reduce live bandwidth"
-							description="Decrease how often fields update when they aren't on the current dashboard. Reduces bandwidth usage, useful when several devices are connected to the robot."
+							description="Update fields outside the current dashboard less often."
 							value={reduceLiveBandwidth}
 							onChange={(checked) => updateSettings({ reduceLiveBandwidth: checked })}
 						/>

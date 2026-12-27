@@ -632,9 +632,8 @@ public class DogLog {
   }
 
   /**
-   * Set the {@link PowerDistribution} instance to use for logging PDH/PDP data when logging extras
-   * is enabled. If this is set to `null`, no PDH data will be logged. Otherwise, information like
-   * battery voltage, device currents, etc. will be logged.
+   * Set the {@link PowerDistribution} module for logging voltage and currents when extras are
+   * enabled. Pass {@code null} to disable PDH/PDP logging.
    *
    * <p>Example:
    *
@@ -647,8 +646,7 @@ public class DogLog {
   }
 
   /**
-   * Start a timer to track how long an operation takes to execute. When you call {@link
-   * #timeEnd(String)} the duration of the operation in seconds will be logged to the specified key.
+   * Start a timer. {@link #timeEnd(String)} logs the elapsed time in seconds under the same key.
    *
    * @param key The key to start the timer for.
    * @see DogLog#timeEnd(String)

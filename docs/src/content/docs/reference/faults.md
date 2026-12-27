@@ -15,15 +15,15 @@ DogLog.logFault("Camera offline");
 
 ### Alerts
 
-By default, faults are also reported as [WPILib persistent alerts](https://docs.wpilib.org/en/stable/docs/software/telemetry/persistent-alerts.html), with the "error" urgency.
+By default, DogLog creates a [WPILib persistent alert](https://docs.wpilib.org/en/stable/docs/software/telemetry/persistent-alerts.html) at `Alert.Level.HIGH`.
 
-You can customize what urgency to report the alerts as by providing an alert level value to `DogLog.logFault()`:
+The first alert for each fault name sets its level.
 
 ```java
-DogLog.logFault("Arm not homed", Alert.Level.kWarning);
+DogLog.logFault("Arm not homed", Alert.Level.MEDIUM);
 ```
 
-Or if you'd like to disable reporting the fault using alerts, you can pass `null` as the alert urgency:
+Pass `null` to log the fault without an alert.
 
 ```java
 DogLog.logFault("Command timeout", null);

@@ -81,7 +81,7 @@ export function InviteLink() {
 						onOpenChange={setRevoking}
 						label="Revoke"
 						title="Revoke your invite link?"
-						description="No one can join with this link anymore. You can create a new link afterward."
+						description="This link will stop working."
 						failureMessage="Couldn’t revoke the invite link. Try again."
 						destructive
 						onConfirm={revoke}

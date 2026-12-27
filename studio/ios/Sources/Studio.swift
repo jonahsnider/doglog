@@ -230,7 +230,7 @@ private struct StudioWindow: View {
       replacing = nil
     }
     .alert(
-      "Can’t access log", isPresented: Binding(get: { locate != nil }, set: { _ in locate = nil }),
+      "Can’t access “\(locate?.name ?? "")”", isPresented: Binding(get: { locate != nil }, set: { _ in locate = nil }),
       presenting: locate
     ) { log in
       Button("Choose file") {
@@ -238,8 +238,6 @@ private struct StudioWindow: View {
         importing = true
       }
       Button("Cancel", role: .cancel) {}
-    } message: { log in
-      Text("Locate “\(log.name)” in Files to open it again.")
     }
     .alert("Open log from URL", isPresented: $enteringURL) {
       TextField("Log URL", text: $logURL)

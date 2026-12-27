@@ -942,7 +942,7 @@ function ConnectedStorage({ isAdmin, onReplace }: { isAdmin: boolean; onReplace:
 				label="Disconnect"
 				destructive
 				title="Disconnect the team’s storage?"
-				description="Members’ Studio stops reaching it. Nothing in the storage or the team’s runs is deleted, and members may still have its credentials until you replace them."
+				description="Your files and runs stay intact. Members may still have access until you replace the storage credentials."
 				failureMessage="Couldn’t disconnect the storage. Try again."
 				onConfirm={() => remove()}
 			/>
