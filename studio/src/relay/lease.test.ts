@@ -35,3 +35,12 @@ test('flapping sockets and late heartbeats cannot extend the Cloud grace period'
 	vi.advanceTimersByTime(30000);
 	expect(expired).toHaveBeenCalledTimes(1);
 });
+
+test('tries a laptop first even if the Systemcore has fewer viewers', () => {
+	const providers = [
+		{ id: 'systemcore:1', name: 'Systemcore', load: 0, version: 1 },
+		{ id: 'laptop', name: 'Sam', load: 1, version: 1 },
+	];
+	expect(chooseProvider(providers, new Set())?.id).toBe('laptop');
+	expect(chooseProvider(providers, new Set(['laptop']))?.id).toBe('systemcore:1');
+});

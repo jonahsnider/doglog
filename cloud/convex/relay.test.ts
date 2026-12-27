@@ -218,3 +218,66 @@ test('refresh extends a peer lease and expiry removes abandoned signaling', asyn
 	await t.finishInProgressScheduledFunctions();
 	expect(await t.run((ctx) => ctx.db.query('relayPeers').collect())).toEqual([]);
 });
+
+test('a member can register Systemcore and its token can only provide for that link', async () => {
+	const { t, source, target, linkId, viewer, request, teamId } = await setupTeam();
+	const token = 'a'.repeat(64);
+	const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))), (b) =>
+		b.toString(16).padStart(2, '0'),
+	).join('');
+	const settings = { linkId, epoch: 0, hash, relaySettings: bytes(310) };
+	await target.mutation(api.teams.registerSystemcore, settings);
+	const peer = 'systemcore:' + crypto.randomUUID();
+	const grant = { linkId, token };
+	expect(await t.query(api.relay.systemcoreAccess, grant)).toMatchObject({ teamId, relay: bytes(310) });
+	await expect(
+		t.mutation(api.relay.systemcoreHeartbeat, { ...grant, peer, token: 'b'.repeat(64), advertise: true }),
+	).rejects.toThrow();
+	await t.mutation(api.relay.systemcoreHeartbeat, { ...grant, peer, advertise: true });
+	const robots = await target.query(api.relay.directory, { membershipId: viewer.membershipId });
+	expect(robots[0]?.providers).toContainEqual({ id: peer, name: 'Systemcore', load: 0, version: 1 });
+	const id = await target.mutation(api.relay.request, { ...request, provider: peer });
+	await expect(t.mutation(api.relay.update, { id, peer, accept: true })).rejects.toThrow();
+	await t.mutation(api.relay.update, { id, peer, token, accept: true });
+	await target.mutation(api.relay.update, { id, peer: viewer.peer, offer: bytes(4) });
+	await t.mutation(api.relay.update, { id, peer, token, answer: bytes(4) });
+	await target.mutation(api.relay.update, { id, peer: viewer.peer, turn: true });
+	const ticket = await t.mutation(api.relay.turnTicket, { peer, id, token });
+	expect(await t.mutation(internal.relay.redeem, { ticket: ticket.ticket })).toBe(true);
+	await source.mutation(api.relay.setEnabled, { linkId, enabled: false });
+	expect(await t.query(api.relay.systemcoreAccess, grant)).toMatchObject({ enabled: false });
+	expect(await target.query(api.relay.connections, { membershipId: viewer.membershipId, peer: viewer.peer })).toEqual(
+		[],
+	);
+	await source.mutation(api.relay.setEnabled, { linkId, enabled: true });
+	await t.mutation(api.relay.systemcoreHeartbeat, { ...grant, peer, advertise: true });
+	await t.run((ctx) => ctx.db.patch('teams', teamId, { epoch: 1 }));
+	await target.mutation(api.teams.registerSystemcore, { ...settings, epoch: 1 });
+	await t.mutation(api.relay.systemcoreHeartbeat, { ...grant, peer, advertise: true });
+	expect(
+		(await target.query(api.relay.directory, { membershipId: viewer.membershipId }))[0]?.providers.some(
+			(p) => p.id === peer,
+		),
+	).toBe(true);
+});
+
+test('only admins approve uploads, and changing storage or reinstalling requires fresh approval', async () => {
+	const { source, target, linkId } = await setupTeam();
+	const hash = 'a'.repeat(64);
+	const installation = { linkId, epoch: 0, hash, relaySettings: bytes(320) };
+	const options = { linkId, epoch: 0, hash, uploads: bytes(310), stored: { connection: '{"bucket":"first"}' } };
+	await source.mutation(api.storage.save, { epoch: 0, stored: { connection: '{"bucket":"first"}' } });
+	await target.mutation(api.teams.registerSystemcore, installation);
+	await expect(target.mutation(api.teams.setSystemcoreUploads, options)).rejects.toThrow();
+	await source.mutation(api.teams.setSystemcoreUploads, options);
+	await target.mutation(api.teams.registerSystemcore, installation);
+	expect(await target.query(api.teams.systemcores)).toEqual([{ id: linkId, uploads: true }]);
+	await source.mutation(api.storage.save, { epoch: 0, stored: { connection: '{"bucket":"second"}' } });
+	expect(await source.query(api.teams.systemcores)).toEqual([{ id: linkId, hash, uploads: false }]);
+	await expect(source.mutation(api.teams.setSystemcoreUploads, options)).rejects.toThrow('Team storage changed');
+	options.stored = { connection: '{"bucket":"second"}' };
+	await source.mutation(api.teams.setSystemcoreUploads, options);
+	await target.mutation(api.teams.registerSystemcore, { ...installation, hash: 'b'.repeat(64) });
+	await expect(source.mutation(api.teams.setSystemcoreUploads, options)).rejects.toThrow();
+	expect(await target.query(api.teams.systemcores)).toEqual([{ id: linkId, uploads: false }]);
+});

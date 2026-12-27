@@ -1,5 +1,6 @@
 import type { ConvexReactClient } from 'convex/react';
-import type { TeamCodec } from '@/cloud/team-secret';
+import { teamSecretStore, secretCodec, type TeamCodec } from '@/cloud/team-secret';
+import { systemcoreSecret } from '@/cloud/codec';
 import { openNt, type NtClient } from '@/nt/client';
 import { directRobot } from './direct';
 import { negotiate, type Pair } from './peer';
@@ -41,7 +42,7 @@ export function startConnection(
 			retry(turn);
 		}
 	}
-	function start() {
+	function start(signalCodec: TeamCodec) {
 		if (closed) {
 			nt?.close();
 			return;
@@ -60,7 +61,7 @@ export function startConnection(
 		};
 		c.negotiation = negotiate(c.pair, {
 			client,
-			codec,
+			codec: signalCodec,
 			peer,
 			failed,
 			report,
@@ -79,10 +80,22 @@ export function startConnection(
 		});
 	}
 	async function prepare() {
+		let signalCodec = codec;
+		if (watching && pair.provider.startsWith('systemcore:') && codec.encrypted) {
+			const saved = teamSecretStore.get();
+			if (!saved) {
+				throw new Error('Missing team secret');
+			}
+			signalCodec = await secretCodec(
+				saved.teamId,
+				await systemcoreSecret(saved.teamId, saved.secret, pair.linkId, codec.epoch),
+				codec.epoch,
+			);
+		}
 		if (!watching && direct) {
 			nt = await openNt(direct.host);
 		}
-		start();
+		start(signalCodec);
 	}
 	void prepare().catch(() => failed(false));
 	return c;

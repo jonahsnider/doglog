@@ -1,9 +1,11 @@
+import { createAtom } from '@tanstack/store';
 import { identify, sharingPrefix } from './protocol';
 import { toastManager } from '@/components/toast';
 import { liveLink, connectedRobot, robotAddresses, robotLinks, verifiedLink } from '@/dashboards/scope';
 import type { NtClient } from '@/nt/client';
 import { connectSharing } from './nt-sync';
 
+export const robotNetwork = createAtom<NtClient | undefined>(undefined);
 export function identifyRobot(nt: NtClient, host: string, onConnectedChange: (connected: boolean) => void) {
 	let active = true;
 	let stop: (() => void) | undefined;
@@ -70,6 +72,7 @@ export function identifyRobot(nt: NtClient, host: string, onConnectedChange: (co
 					},
 				},
 			);
+			robotNetwork.set(nt);
 			connectedRobot.set(robot);
 			stop = connectSharing(nt, onConnectedChange);
 		},
@@ -82,6 +85,7 @@ export function identifyRobot(nt: NtClient, host: string, onConnectedChange: (co
 		active = false;
 		cancel();
 		subscription.unsubscribe();
+		robotNetwork.set(undefined);
 		connectedRobot.set(undefined);
 		liveLink.set(undefined);
 		if (stop) {

@@ -1,7 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { build } from 'vite';
+import { build, loadEnv } from 'vite';
+
+const url = loadEnv('production', process.cwd())['VITE_CONVEX_URL'];
+if (url === undefined || !URL.canParse(url)) {
+	throw new Error('Set VITE_CONVEX_URL to the Cloud deployment URL before building Systemcore.');
+}
 
 const outDir = 'build/systemcore';
 await build({
@@ -17,7 +22,10 @@ await build({
 		outDir,
 		target: 'node26',
 		ssr: 'systemcore/main.ts',
-		rolldownOptions: { output: { format: 'cjs', entryFileNames: 'main.cjs', codeSplitting: false } },
+		rolldownOptions: {
+			external: ['cpu-features'],
+			output: { format: 'cjs', entryFileNames: 'main.cjs', codeSplitting: false },
+		},
 	},
 	ssr: { noExternal: true },
 });

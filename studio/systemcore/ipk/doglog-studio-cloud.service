@@ -1,0 +1,21 @@
+[Unit]
+Description=DogLog Studio log uploads and Relay
+After=doglog-studio.service
+PartOf=doglog-studio.service
+
+[Service]
+Environment=SYSTEMCORE_STATUS=/run/doglog-studio-cloud/status
+RuntimeDirectory=doglog-studio-cloud
+User=systemcore
+StateDirectory=doglog-studio
+WorkingDirectory=/opt/doglog-studio
+Environment=SYSTEMCORE_CLOUD=1
+ExecStart=/opt/doglog-studio/studio /var/lib/doglog-studio/studio.sqlite
+Restart=on-failure
+RestartSec=10
+Nice=15
+CPUQuota=30%
+MemoryMax=256M
+IOWeight=10
+UMask=0077
+NoNewPrivileges=yes

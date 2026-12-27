@@ -26,3 +26,12 @@ export const changes = z.union([
 	z.object({ files: z.tuple([reference]), next: z.string() }),
 ]);
 export const failedFiles = z.array(z.string());
+
+export const cloudStatus = z.object({
+	state: z.enum(['waiting', 'unlinked', 'setup', 'offline', 'connected', 'error']),
+	team: z.string().optional(),
+	relay: z.enum(['available', 'off', 'paused', 'connecting']).optional(),
+	uploads: z.enum(['off', 'paused', 'checking', 'retry', 'current']).optional(),
+	lastUpload: z.number().optional(),
+});
+export type CloudStatus = z.infer<typeof cloudStatus>;

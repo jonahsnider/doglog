@@ -1,7 +1,9 @@
 [Unit]
 Description=DogLog Studio
+Wants=doglog-studio-cloud.service
 
 [Service]
+Environment=SYSTEMCORE_STATUS=/run/doglog-studio-cloud/status
 User=systemcore
 StateDirectory=doglog-studio
 WorkingDirectory=/opt/doglog-studio

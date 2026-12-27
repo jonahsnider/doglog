@@ -96,6 +96,16 @@ function storageProvider(stored: StoredConnection) {
 	}
 }
 
+async function stopRobotUploads(ctx: MutationCtx, teamId: Id<'teams'>) {
+	for await (const link of ctx.db.query('robotLinks').withIndex('by_team', (q) => q.eq('teamId', teamId))) {
+		const config = link.systemcore;
+		if (config?.uploads)
+			await ctx.db.patch('robotLinks', link._id, {
+				systemcore: { hash: config.hash, epoch: config.epoch, relay: config.relay },
+			});
+	}
+}
+
 async function saveConnection(
 	ctx: MutationCtx,
 	caller: { membership: Doc<'memberships'>; team: Doc<'teams'> } | null,
@@ -115,6 +125,7 @@ async function saveConnection(
 	if (existing) {
 		await ctx.db.replace('storageConnections', existing._id, { teamId: team._id, ...stored });
 		// Whoever could read the old credentials could read the API key in storage
+		await stopRobotUploads(ctx, team._id);
 		await deleteApiKeys(ctx, team._id);
 	} else {
 		await ctx.db.insert('storageConnections', { teamId: team._id, ...stored });
@@ -180,6 +191,7 @@ export async function deleteTeamStorage(ctx: MutationCtx, teamId: Id<'teams'>) {
 	if (existing) {
 		await ctx.db.delete('storageConnections', existing._id);
 	}
+	await stopRobotUploads(ctx, teamId);
 	await deleteApiKeys(ctx, teamId);
 }
 

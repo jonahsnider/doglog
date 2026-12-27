@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 if [ "$1" = remove ]; then
+ rm -f /var/lib/doglog-studio/studio.sqlite.key /var/lib/doglog-studio/studio.sqlite.key.tmp /var/lib/doglog-studio/studio.sqlite.uploads /var/lib/doglog-studio/studio.sqlite.uploads-journal
  rm -f /var/lib/doglog-studio/studio.sqlite /var/lib/doglog-studio/studio.sqlite-journal
 fi
 systemctl daemon-reload

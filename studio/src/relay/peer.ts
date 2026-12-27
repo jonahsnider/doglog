@@ -1,18 +1,21 @@
 import type { ConvexReactClient } from 'convex/react';
+import type { ConvexClient } from 'convex/browser';
+
 import type { FunctionReturnType } from 'convex/server';
 import * as z from 'zod';
 import { api } from '../../../cloud/convex/_generated/api';
-import type { TeamCodec } from '@/cloud/team-secret';
+import type { TeamCodec } from '@/cloud/codec';
 import type { RelayStats } from './state';
 
+type Client = ConvexReactClient | ConvexClient;
 export type Pair = FunctionReturnType<typeof api.relay.connections>[number];
 
 const servers = z.object({
 	iceServers: z.array(z.object({ urls: z.array(z.string()), username: z.string(), credential: z.string() })),
 });
 const stun = [{ urls: 'stun:stun.cloudflare.com:3478' }];
-async function turnServers(client: ConvexReactClient, pair: Pair, peer: string) {
-	const { url, ticket } = await client.mutation(api.relay.turnTicket, { id: pair.id, peer });
+async function turnServers(client: Client, pair: Pair, peer: string, token?: string) {
+	const { url, ticket } = await client.mutation(api.relay.turnTicket, { id: pair.id, peer, token });
 	const response = await fetch(url, {
 		method: 'POST',
 		headers: { Authorization: `Bearer ${ticket}` },
@@ -116,7 +119,8 @@ function monitor(pc: RTCPeerConnection, viewing: boolean, report: (stats: Partia
 }
 
 type Options = {
-	client: ConvexReactClient;
+	client: Client;
+	token?: string;
 	codec: TeamCodec;
 	peer: string;
 	attach: (channel: RTCDataChannel, report: (stats: Partial<RelayStats>) => void) => () => void;
@@ -125,11 +129,11 @@ type Options = {
 };
 
 /** Viewer offers first. Both peers keep the active channel until its replacement opens. */
-export function negotiate(initial: Pair, { client, codec, peer, attach, report, failed }: Options) {
+export function negotiate(initial: Pair, { client, codec, peer, token, attach, report, failed }: Options) {
 	const { id } = initial;
 	const viewing = peer === initial.viewer;
 	const write = (change: { offer?: ArrayBuffer; answer?: ArrayBuffer; accept?: true; turn?: true; connected?: true }) =>
-		client.mutation(api.relay.update, { id, peer, ...change });
+		client.mutation(api.relay.update, { id, peer, token, ...change });
 	let active: RTCPeerConnection | undefined;
 	let pending: RTCPeerConnection | undefined;
 	let detach: (() => void) | undefined;
@@ -233,7 +237,7 @@ export function negotiate(initial: Pair, { client, codec, peer, attach, report, 
 		}
 		arm(pair.turn ? 30000 : 20000);
 		pending?.close();
-		const iceServers = pair.turn ? await turnServers(client, pair, peer) : stun;
+		const iceServers = pair.turn ? await turnServers(client, pair, peer, token) : stun;
 		return createPeer(pair, iceServers);
 	}
 	async function createPeer(pair: Pair, iceServers: RTCIceServer[]) {

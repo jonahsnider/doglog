@@ -17,7 +17,8 @@ test('file operations stay inside the log directory and respect revisions and ro
 	symlinkSync('private.txt', join(dir, 'link.wpilog'));
 	let paused = 0;
 	const roots = new Map([['Internal', dir]]);
-	const server = createStudioServer(dir, roots, () => paused);
+	const statusPath = join(dir, 'cloud.json');
+	const server = createStudioServer(dir, roots, () => paused, statusPath);
 	try {
 		server.listen(0, '127.0.0.1');
 		await once(server, 'listening');
@@ -25,6 +26,10 @@ test('file operations stay inside the log directory and respect revisions and ro
 		assert.ok(address !== null);
 		assert.ok(typeof address !== 'string');
 		const base = `http://127.0.0.1:${address.port}/api/`;
+		const status = { state: 'connected', team: 'Practice', relay: 'available', uploads: 'paused' };
+		writeFileSync(statusPath, JSON.stringify({ ...status, token: 'private' }));
+		expect(await (await fetch(`${base}cloud`)).json()).toEqual(status);
+		expect((await fetch(`${base}cloud`, { headers: { origin: 'https://example.org' } })).status).toBe(403);
 		const list = () => listLogs(roots).files;
 		const files = list();
 		expect(await (await fetch(`${base}logs`)).json()).toMatchObject({ files, paused: false });

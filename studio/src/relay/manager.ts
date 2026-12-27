@@ -47,7 +47,7 @@ export function startRelay(client: ConvexReactClient, { membershipId }: CloudSes
 	const failed = new Set<string>();
 	let requesting = false;
 	const active = new Map<string, Connection>();
-	const directory = client.watchQuery(api.relay.directory, { membershipId });
+	const directory = client.watchQuery(api.relay.directory, { membershipId, systemcore: true });
 	const connections = client.watchQuery(api.relay.connections, args);
 	const viewers = () => relayViewers.set([...active.values()].flatMap((c) => (c.stats ? [c.stats] : [])));
 	function remove(c: Connection, close: boolean) {

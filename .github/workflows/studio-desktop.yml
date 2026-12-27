@@ -65,6 +65,8 @@ jobs:
           save-cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir studio systemcore:package
+        env:
+          VITE_CONVEX_URL: https://convex.doglog.studio
       - run: gh release upload "$TAG_NAME" studio/build/doglog-studio-*.ipk --clobber
 
   desktop:

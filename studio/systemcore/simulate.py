@@ -44,13 +44,15 @@ if not (root / "initialized").exists():
 diagnostics = server("diagnostics", 6810)
 cpu = diagnostics.getDoubleTopic("/sys/cpu").publish()
 robot = None
-with subprocess.Popen(
-    ["build/systemcore/studio", str(root / "studio.sqlite")],
-    env=dict(os.environ, SYSTEMCORE_LOGS=str(internal), SYSTEMCORE_USB=str(usb)),
-) as service:
+command = ["build/systemcore/studio", str(root / "studio.sqlite")]
+env = dict(os.environ, SYSTEMCORE_LOGS=str(internal), SYSTEMCORE_USB=str(usb))
+with (
+    subprocess.Popen(command, env=env) as service,
+    subprocess.Popen(command, env=dict(env, SYSTEMCORE_CLOUD="1")) as cloud,
+):
     try:
         print("Studio at http://127.0.0.1:5819", flush=True)
-        while service.poll() is None:
+        while service.poll() is None and cloud.poll() is None:
             stopped = (root / "stopped").exists()
             if robot is None and not stopped:
                 robot = server("robot", 5810)
@@ -71,4 +73,7 @@ with subprocess.Popen(
             cpu.set(20 + math.sin(time.monotonic()))
             time.sleep(0.05)
     except KeyboardInterrupt:
+        pass
+    finally:
         service.terminate()
+        cloud.terminate()

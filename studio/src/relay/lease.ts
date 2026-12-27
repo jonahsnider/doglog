@@ -2,7 +2,11 @@ import { relayVersion, type RelayRobot } from './state';
 
 /** Give each available provider one attempt before retrying the least busy one. */
 export function chooseProvider(providers: RelayRobot['providers'], failed: Set<string>) {
-	const compatible = providers.filter((p) => p.version === relayVersion).toSorted((a, b) => a.load - b.load);
+	const compatible = providers
+		.filter((p) => p.version === relayVersion)
+		.toSorted(
+			(a, b) => Number(a.id.startsWith('systemcore:')) - Number(b.id.startsWith('systemcore:')) || a.load - b.load,
+		);
 	const next = compatible.find((p) => !failed.has(p.id));
 	if (next) {
 		return next;

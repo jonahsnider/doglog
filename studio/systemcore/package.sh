@@ -9,7 +9,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 app="$stage/data/opt/doglog-studio"
 mkdir -p "$stage/control" "$stage/data/etc/systemd/system" "$app"
-cp systemcore/ipk/doglog-studio.service "$stage/data/etc/systemd/system/"
+cp systemcore/ipk/doglog-studio*.service "$stage/data/etc/systemd/system/"
 cp systemcore/ipk/postinst systemcore/ipk/prerm systemcore/ipk/postrm "$stage/control/"
 chmod 755 "$stage/control/"*
 cp build/systemcore/studio "$app/"

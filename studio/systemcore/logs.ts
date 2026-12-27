@@ -72,7 +72,7 @@ export function listLogs(roots: Roots) {
 	return { volumes, files };
 }
 
-function resolveFile(roots: Roots, volume: string, name: string, revision: string, reading = false) {
+export function resolveFile(roots: Roots, volume: string, name: string, revision: string, reading = false) {
 	// Signal logs can be one run directory below a mount. Reject nested paths and symlink directories.
 	const [mount, folder, ...extra] = volume.split('/');
 	const root = roots.get(mount ?? '');

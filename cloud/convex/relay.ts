@@ -9,7 +9,7 @@ import { getMembership } from './teams';
 
 const ttl = 30_000;
 const retryWindow = 60 * 60 * 1000;
-const participant = { peer: v.string(), id: v.id('relayConnections') };
+const participant = { token: v.optional(v.string()), peer: v.string(), id: v.id('relayConnections') };
 const unavailable = () => new ConvexError('This Relay connection is no longer available.');
 
 async function teamFor(ctx: QueryCtx, membershipId: Id<'memberships'>) {
@@ -24,15 +24,96 @@ function findPeer(ctx: QueryCtx, peer: string) {
 		.unique();
 }
 
+async function digest(token: string) {
+	if (token.length !== 64) throw unavailable();
+	const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+	return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const deviceArgs = { linkId: v.id('robotLinks'), token: v.string() };
+async function device(ctx: QueryCtx, linkId: Id<'robotLinks'>, token: string) {
+	const link = await ctx.db.get('robotLinks', linkId);
+	const config = link?.systemcore;
+	if (!link || !config || config.hash !== (await digest(token))) return null;
+	const team = await ctx.db.get('teams', link.teamId);
+	if (!team || team.epoch !== config.epoch) return null;
+	return { link, config, team };
+}
+
+export const systemcoreAccess = query({
+	args: deviceArgs,
+	handler: async (ctx, { linkId, token }) => {
+		const grant = await device(ctx, linkId, token);
+		if (!grant) return null;
+		const { link, config, team } = grant;
+		return {
+			encrypted: team.secretCheck !== undefined,
+			teamName: team.name,
+			robotId: link.robotId,
+			teamId: team._id,
+			uploads: config.uploads,
+			relay: config.relay,
+			enabled: link.relayEnabled !== false,
+			epoch: team.epoch,
+		};
+	},
+});
+
+export const systemcoreHeartbeat = mutation({
+	args: { ...deviceArgs, peer: v.string(), advertise: v.boolean() },
+	handler: async (ctx, { linkId, token, peer, advertise }) => {
+		const grant = await device(ctx, linkId, token);
+		if (!grant || !/^systemcore:[a-f0-9-]{36}$/u.test(peer)) throw unavailable();
+		const { link, config, team } = grant;
+		const old = await findPeer(ctx, peer);
+		if (old && old.deviceHash !== config.hash) throw unavailable();
+		if (!advertise || link.relayEnabled === false) {
+			if (old) await removePeer(ctx, old);
+			return;
+		}
+		const expiresAt = Date.now() + ttl;
+		if (old && old.expiresAt > Date.now() && old.linkId === linkId && old.epoch === team.epoch) {
+			await ctx.db.patch('relayPeers', old._id, { expiresAt });
+			return;
+		}
+		if (old) await removePeer(ctx, old);
+		const id = await ctx.db.insert('relayPeers', {
+			peer,
+			linkId,
+			teamId: team._id,
+			deviceHash: config.hash,
+			epoch: team.epoch,
+			version: 1,
+			expiresAt,
+		});
+		await ctx.scheduler.runAt(expiresAt, internal.relay.expire, { id });
+	},
+});
+
 async function active(ctx: QueryCtx, row: Doc<'relayPeers'> | null, team: Doc<'teams'>) {
 	if (!row || row.expiresAt <= Date.now() || row.teamId !== team._id || row.epoch !== team.epoch) return null;
+	if (!row.membershipId) {
+		if (!row.linkId || !row.deviceHash) return null;
+		const link = await ctx.db.get('robotLinks', row.linkId);
+		if (
+			!link ||
+			link.teamId !== team._id ||
+			!link.systemcore?.relay ||
+			link.systemcore.hash !== row.deviceHash ||
+			link.systemcore.epoch !== team.epoch ||
+			link.relayEnabled === false
+		)
+			return null;
+		return { ...row, userId: 'device:' + row.linkId };
+	}
 	const member = await ctx.db.get('memberships', row.membershipId);
 	if (member?.teamId !== team._id) return null;
 	return { ...row, userId: member.userId };
 }
 
-async function name(ctx: QueryCtx, userId: Id<'users'>) {
-	return (await ctx.db.get('users', userId))?.displayName ?? 'Unnamed account';
+async function name(ctx: QueryCtx, userId: string) {
+	if (userId.startsWith('device:')) return 'Systemcore';
+	return (await ctx.db.get('users', userId as Id<'users'>))?.displayName ?? 'Unnamed account';
 }
 
 function providing(ctx: QueryCtx, peer: string) {
@@ -66,7 +147,14 @@ export const heartbeat = mutation({
 	handler: async (ctx, args) => {
 		const { membershipId, peer, epoch, version, linkId } = args;
 		const team = await teamFor(ctx, membershipId);
-		if (!team || team.epoch !== epoch || !peer || peer.length > 64 || !Number.isSafeInteger(version))
+		if (
+			!team ||
+			team.epoch !== epoch ||
+			!peer ||
+			peer.startsWith('systemcore:') ||
+			peer.length > 64 ||
+			!Number.isSafeInteger(version)
+		)
 			throw unavailable();
 		if (linkId) {
 			const link = await ctx.db.get('robotLinks', linkId);
@@ -105,7 +193,7 @@ export const leave = mutation({
 	args: { peer: v.string() },
 	handler: async (ctx, { peer }) => {
 		const row = await findPeer(ctx, peer);
-		if (row && (await teamFor(ctx, row.membershipId))) await removePeer(ctx, row);
+		if (row?.membershipId && (await teamFor(ctx, row.membershipId))) await removePeer(ctx, row);
 	},
 });
 
@@ -128,14 +216,15 @@ export const setEnabled = mutation({
 });
 
 export const directory = query({
-	args: { membershipId: v.id('memberships') },
-	handler: async (ctx, { membershipId }) => {
+	args: { membershipId: v.id('memberships'), systemcore: v.optional(v.boolean()) },
+	handler: async (ctx, { membershipId, systemcore }) => {
 		const team = await teamFor(ctx, membershipId);
 		if (!team) return [];
 		const peers = new Map<string, { name: string; version: number; linkId?: Id<'robotLinks'> }>();
 		for await (const row of ctx.db.query('relayPeers').withIndex('by_team', (q) => q.eq('teamId', team._id))) {
 			const p = await active(ctx, row, team);
-			if (p) peers.set(p.peer, { name: await name(ctx, p.userId), version: p.version, linkId: p.linkId });
+			if (p && (!p.deviceHash || !team.secretCheck || systemcore))
+				peers.set(p.peer, { name: await name(ctx, p.userId), version: p.version, linkId: p.linkId });
 		}
 		const robots = [];
 		for await (const link of ctx.db.query('robotLinks').withIndex('by_team', (q) => q.eq('teamId', team._id))) {
@@ -171,42 +260,57 @@ async function pair(
 	if (!team) return null;
 	const source = await active(ctx, await findPeer(ctx, provider), team);
 	const target = await active(ctx, await findPeer(ctx, viewer), team);
-	if (!source || !target || source.linkId !== linkId || source.version !== target.version) return null;
+	if (!source || !target?.membershipId || source.linkId !== linkId || source.version !== target.version) return null;
 	return { source, target };
 }
+
+export const systemcoreConnections = query({
+	args: { ...deviceArgs, peer: v.string() },
+	handler: async (ctx, { peer, token, linkId }) => {
+		const grant = await device(ctx, linkId, token);
+		const row = await findPeer(ctx, peer);
+		if (!grant || row?.linkId !== linkId || row.deviceHash !== grant.config.hash) return [];
+		return connectionRows(ctx, await providing(ctx, peer));
+	},
+});
 
 export const connections = query({
 	args: { membershipId: v.id('memberships'), peer: v.string() },
 	handler: async (ctx, { membershipId, peer }) => {
 		if (!(await teamFor(ctx, membershipId)) || (await findPeer(ctx, peer))?.membershipId !== membershipId) return [];
-		const rows = [];
-		for (const c of [...(await providing(ctx, peer)), ...(await viewing(ctx, peer))]) {
-			const peers = await pair(ctx, c);
-			if (!peers) continue;
-			const { _id: id, linkId, provider, viewer, offer, answer, turn, accepted, connected } = c;
-			rows.push({
-				id,
-				linkId,
-				provider,
-				viewer,
-				offer,
-				answer,
-				turn,
-				accepted,
-				connected,
-				providerName: await name(ctx, peers.source.userId),
-				viewerName: await name(ctx, peers.target.userId),
-			});
-		}
-		return rows;
+		return connectionRows(ctx, [...(await providing(ctx, peer)), ...(await viewing(ctx, peer))]);
 	},
 });
+async function connectionRows(ctx: QueryCtx, connections: Doc<'relayConnections'>[]) {
+	const rows = [];
+	for (const c of connections) {
+		const peers = await pair(ctx, c);
+		if (!peers) continue;
+		const { _id: id, linkId, provider, viewer, offer, answer, turn, accepted, connected } = c;
+		rows.push({
+			id,
+			linkId,
+			provider,
+			viewer,
+			offer,
+			answer,
+			turn,
+			accepted,
+			connected,
+			providerName: await name(ctx, peers.source.userId),
+			viewerName: await name(ctx, peers.target.userId),
+		});
+	}
+	return rows;
+}
 
 export const request = mutation({
 	args: { peer: v.string(), linkId: v.id('robotLinks'), provider: v.string(), session: v.string() },
 	handler: async (ctx, { peer: viewer, linkId, provider, session }) => {
 		const peers = await pair(ctx, { linkId, provider, viewer });
 		if (!peers || peers.target.userId !== (await getAuthUserId(ctx)) || !session || session.length > 64)
+			throw unavailable();
+		if (peers.source.deviceHash && (await providing(ctx, provider)).filter((c) => c.viewer !== viewer).length >= 2)
 			throw unavailable();
 		for (const c of await viewing(ctx, viewer)) {
 			if (c.session === session && c.provider === provider && c.linkId === linkId) return c._id;
@@ -238,14 +342,23 @@ async function authorize(ctx: QueryCtx, id: Id<'relayConnections'>, peer: string
 	return c;
 }
 
+async function participantId(ctx: QueryCtx, peer: string, token?: string) {
+	if (token === undefined) return getAuthUserId(ctx);
+	const row = await findPeer(ctx, peer);
+	if (!row?.linkId || !row.deviceHash || row.deviceHash !== (await digest(token))) throw unavailable();
+	return 'device:' + row.linkId;
+}
 export const close = mutation({
 	args: participant,
-	handler: async (ctx, { peer, id }) => {
+	handler: async (ctx, { peer, id, token }) => {
 		const c = await ctx.db.get('relayConnections', id);
 		if (!c) return;
-		const row = await findPeer(ctx, peer);
-		if (!row || (c.viewer !== peer && c.provider !== peer) || !(await teamFor(ctx, row.membershipId)))
-			throw unavailable();
+		if (token !== undefined) await authorize(ctx, id, peer, await participantId(ctx, peer, token));
+		else {
+			const row = await findPeer(ctx, peer);
+			if (!row?.membershipId || (c.viewer !== peer && c.provider !== peer) || !(await teamFor(ctx, row.membershipId)))
+				throw unavailable();
+		}
 		await ctx.db.delete('relayConnections', id);
 	},
 });
@@ -286,8 +399,8 @@ export const update = mutation({
 		answer: v.optional(v.bytes()),
 		connected: v.optional(v.boolean()),
 	},
-	handler: async (ctx, { peer, id, accept, turn, offer, answer, connected }) => {
-		const c = await authorize(ctx, id, peer, await getAuthUserId(ctx));
+	handler: async (ctx, { peer, id, token, accept, turn, offer, answer, connected }) => {
+		const c = await authorize(ctx, id, peer, await participantId(ctx, peer, token));
 		const viewer = peer === c.viewer;
 		if ([accept, turn, offer, answer, connected].filter((x) => x !== undefined).length !== 1) throw unavailable();
 		if (accept && !viewer && !c.accepted) {
@@ -327,8 +440,8 @@ function ticketField(c: Doc<'relayConnections'>, peer: string) {
 
 export const turnTicket = mutation({
 	args: participant,
-	handler: async (ctx, { peer, id }) => {
-		const userId = await getAuthUserId(ctx);
+	handler: async (ctx, { peer, id, token: deviceToken }) => {
+		const userId = await participantId(ctx, peer, deviceToken);
 		if (!userId) throw unavailable();
 		const c = await authorize(ctx, id, peer, userId);
 		if (!c.accepted || !c.turn || c.connected) throw unavailable();

@@ -37,13 +37,22 @@ export default defineSchema({
 		teamId: v.id('teams'),
 		robotId: v.string(),
 		relayEnabled: v.optional(v.boolean()),
+		systemcore: v.optional(
+			v.object({
+				hash: v.string(),
+				epoch: v.number(),
+				uploads: v.optional(v.bytes()),
+				relay: v.bytes(),
+			}),
+		),
 		name: v.string(),
 	})
 		.index('by_team', ['teamId'])
 		.index('by_robot', ['robotId']),
 	relayPeers: defineTable({
 		peer: v.string(),
-		membershipId: v.id('memberships'),
+		membershipId: v.optional(v.id('memberships')),
+		deviceHash: v.optional(v.string()),
 		teamId: v.id('teams'),
 		epoch: v.number(),
 		version: v.number(),

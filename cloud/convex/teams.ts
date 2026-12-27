@@ -1,5 +1,5 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
-import { ConvexError, v } from 'convex/values';
+import { ConvexError, convexToJson, v } from 'convex/values';
 import { type Source, track } from './analytics';
 import { deleteTeamConnections, disconnectTeamConnections } from './agents';
 import { deleteApiKeys } from './apiKeys';
@@ -17,7 +17,7 @@ import {
 import { deleteTeamExtensions, replaceTeamExtensions } from './extensions';
 import { deleteTeamRobotProjects, replaceTeamRobotProjects } from './robotProjects';
 import { deleteTeamRuns } from './runs';
-import { deleteTeamStorage, replaceConnection, vConnection } from './storage';
+import { deleteTeamStorage, getConnection, replaceConnection, vConnection } from './storage';
 
 export function getMembership(db: DatabaseReader, userId: Id<'users'>) {
 	return db
@@ -477,6 +477,84 @@ function robotLink(ctx: QueryCtx, robotId: string) {
 		.withIndex('by_robot', (q) => q.eq('robotId', robotId))
 		.unique();
 }
+
+export const systemcores = query({
+	args: {},
+	handler: async (ctx) => {
+		const member = await callerMembership(ctx);
+		if (!member) return [];
+		const team = await ctx.db.get('teams', member.teamId);
+		const rows = [];
+		for await (const link of ctx.db.query('robotLinks').withIndex('by_team', (q) => q.eq('teamId', member.teamId))) {
+			const config = link.systemcore;
+			if (config && team && config.epoch === team.epoch)
+				rows.push({
+					id: link._id,
+					uploads: Boolean(config.uploads),
+
+					hash: member.role === 'admin' ? config.hash : undefined,
+				});
+		}
+		return rows;
+	},
+});
+
+export const registerSystemcore = mutation({
+	args: { linkId: v.id('robotLinks'), epoch: v.number(), hash: v.string(), relaySettings: v.bytes() },
+	handler: async (ctx, { linkId, epoch, hash, relaySettings }) => {
+		const member = await callerMembership(ctx);
+		const link = await ctx.db.get('robotLinks', linkId);
+		const team = member && (await ctx.db.get('teams', member.teamId));
+		if (
+			!link ||
+			!team ||
+			link.teamId !== team._id ||
+			team.epoch !== epoch ||
+			!/^[0-9a-f]{64}$/u.test(hash) ||
+			relaySettings.byteLength < 284 ||
+			relaySettings.byteLength > 100000
+		)
+			throw new ConvexError('Check the robot link and team settings.');
+		// Reconnecting must not replace an admin's upload settings. A new installation needs fresh approval.
+		if (link.systemcore?.hash === hash && link.systemcore.epoch === epoch) return;
+		await ctx.db.patch('robotLinks', linkId, { systemcore: { hash, epoch, relay: relaySettings } });
+	},
+});
+
+export const setSystemcoreUploads = mutation({
+	args: {
+		linkId: v.id('robotLinks'),
+		epoch: v.number(),
+		hash: v.string(),
+		uploads: v.optional(v.bytes()),
+		stored: v.optional(vConnection),
+	},
+	handler: async (ctx, { linkId, epoch, hash, uploads, stored }) => {
+		const member = await callerMembership(ctx);
+		const link = await ctx.db.get('robotLinks', linkId);
+		const team = member && (await ctx.db.get('teams', member.teamId));
+		const config = link?.systemcore;
+		if (
+			!link ||
+			!team ||
+			member?.role !== 'admin' ||
+			link.teamId !== team._id ||
+			team.epoch !== epoch ||
+			config?.hash !== hash ||
+			config.epoch !== epoch
+		)
+			throw new ConvexError('Check the robot link and admin access.');
+		if (uploads) {
+			const row = await getConnection(ctx.db, team._id);
+			if (!row || !stored || uploads.byteLength < 284 || uploads.byteLength > 100000)
+				throw new ConvexError('Connect team storage first.');
+			const current = 'connection' in row ? { connection: row.connection } : { iv: row.iv, ciphertext: row.ciphertext };
+			if (JSON.stringify(convexToJson(current)) !== JSON.stringify(convexToJson(stored)))
+				throw new ConvexError('Team storage changed. Try again.');
+		}
+		await ctx.db.patch('robotLinks', linkId, { systemcore: { ...config, uploads } });
+	},
+});
 
 export const linkedRobots = query({
 	args: {},

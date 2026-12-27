@@ -1,5 +1,5 @@
-import { changes } from '@/systemcore/api';
-import { createReadStream, statSync } from 'node:fs';
+import { changes, cloudStatus } from '@/systemcore/api';
+import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { listLogs, transfer, changeLog, type Roots } from './logs';
@@ -29,7 +29,7 @@ export function sameOrigin(req: IncomingMessage) {
 	);
 }
 
-export function createStudioServer(web: string, roots: Roots, paused: () => number) {
+export function createStudioServer(web: string, roots: Roots, paused: () => number, statusPath?: string) {
 	const root = resolve(web);
 	return createServer((req, res) => {
 		res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -49,6 +49,12 @@ export function createStudioServer(web: string, roots: Roots, paused: () => numb
 			if (path.startsWith('/api/')) {
 				if (!sameOrigin(req)) {
 					fail(403);
+					return;
+				}
+				if (path === '/api/cloud' && req.method === 'GET' && statusPath !== undefined) {
+					const status = cloudStatus.parse(JSON.parse(readFileSync(statusPath, 'utf8')));
+					res.setHeader('Content-Type', 'application/json');
+					res.end(JSON.stringify(status));
 					return;
 				}
 				if (path === '/api/paused' && req.method === 'GET') {

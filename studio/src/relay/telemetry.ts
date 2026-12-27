@@ -3,7 +3,14 @@ import type { NtListener, NtLivePriority, NtTopic, NtValue, ReadonlyNtClient } f
 import { settingsStore } from '@/settings';
 import { telemetryChannel, maxTopics, visible, topicName } from './telemetry-codec';
 
-export { serveTelemetry } from './telemetry-sender';
+import { serveTelemetry as send } from './telemetry-sender';
+export function serveTelemetry(
+	nt: ReadonlyNtClient,
+	channel: RTCDataChannel,
+	report?: (stats: { degraded: boolean }) => void,
+) {
+	return send(nt, channel, () => settingsStore.get().reduceLiveBandwidth, report);
+}
 const properties = z.record(z.string(), z.unknown());
 function isList(value: unknown): value is unknown[] {
 	return Array.isArray(value);

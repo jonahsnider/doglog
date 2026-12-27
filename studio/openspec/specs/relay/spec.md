@@ -8,7 +8,7 @@ DogLog Relay lets a teammate view live robot data over the internet through a St
 
 ### Requirement: Team access
 
-Relay SHALL default to enabled on existing and new robot links. Any member can change this on the Cloud page. Every current team member, including the person sharing from another device, MAY view without approval. Guests MUST NOT participate. Both devices MUST have the current secret on encrypted teams. The existing linking confirmation stays unchanged.
+Relay SHALL default to enabled on existing and new robot links. Any member can change this on the Cloud page. Every current team member, including the person sharing from another device, MAY view without approval. Guests MUST NOT participate. On encrypted teams, member devices MUST have the current secret. An authorized Systemcore MUST receive only a link-specific signaling key. Relay MUST NOT require a separate linking confirmation.
 
 #### Scenario: Revoke access
 
@@ -25,7 +25,7 @@ Relay SHALL default to enabled on existing and new robot links. Any member can c
 
 ### Requirement: Automatic sharing
 
-Desktop and web Studio SHALL offer Relay while directly receiving live robot code data from a verified team link, even in the background where supported. Dashboard sharing alone, a simulator, a remote source, iOS and robot-hosted Studio MUST NOT provide a stream. Sharing needs no particular robot year, field status or additional robot software. No telemetry leaves for Relay without a viewer.
+Desktop and web Studio SHALL offer Relay while directly receiving live robot code data from a verified team link, even in the background where supported. Dashboard sharing alone, a simulator, a remote source, iOS and robot-hosted browsers MUST NOT provide a stream. The Systemcore service SHALL offer a stream automatically when team Relay is enabled and robot state permits it. Member devices need no additional robot software. No telemetry leaves for Relay without a viewer.
 
 #### Scenario: Watch from home
 
@@ -92,7 +92,7 @@ Remote sessions SHALL expose the robot code entries visible in a direct session,
 
 ### Requirement: Continuity and recording
 
-Studio SHALL distribute new viewers among compatible providers, preferring the least busy, without a fixed viewer cap or moving healthy sessions. Share connections across local windows where supported. Show the provider's display name, direct or relayed transport, rates, estimated delay and round-trip time. Detect stalled connections independently of value changes.
+Studio SHALL distribute new viewers among compatible providers, preferring the least busy member device before Systemcore, with a two-viewer limit only on Systemcore or moving healthy sessions. Share connections across local windows where supported. Show the provider's display name, direct or relayed transport, rates, estimated delay and round-trip time. Detect stalled connections independently of value changes.
 
 #### Scenario: Provider disappears
 

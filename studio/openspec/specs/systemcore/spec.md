@@ -8,7 +8,7 @@ Let a team open DogLog Studio from its Systemcore for development, tuning during
 
 ### Requirement: Install and run offline
 
-Each regular Studio release SHALL include a standalone .ipk with the same version and DogLog Studio name. Teams SHALL install, launch and update it through the Systemcore web interface independently of robot projects, programming language and logging library. One service SHALL start at boot even with no browsers connected. Studio MUST NOT check for or install updates itself.
+Each regular Studio release SHALL include a standalone .ipk with the same version and DogLog Studio name. Teams SHALL install, launch and update it through the Systemcore web interface independently of robot projects, programming language and logging library. The local service SHALL start at boot even with no browsers connected. Studio MUST NOT check for or install updates itself.
 
 #### Scenario: Boot without a browser
 
@@ -55,7 +55,7 @@ Personal dashboards, preferences and the last viewed dashboard SHALL be local to
 
 ### Requirement: Persistent sharing peer
 
-The service SHALL act as a signed-out peer under the shared-dashboards spec even without an open browser. It SHALL store robot documents, exposed guest copies, folders, ordering and closure information on disk, separate from the application's files. It MUST NOT persist presence, appear as a user, store Cloud credentials or bridge directly to Cloud.
+The service SHALL act as a signed-out peer under the shared-dashboards spec even without an open browser. It SHALL store robot documents, exposed guest copies, folders, ordering and closure information on disk, separate from the application's files. The dashboard service MUST NOT persist presence, appear as a user, store Cloud credentials or bridge dashboards directly to Cloud.
 
 #### Scenario: An authorized laptop disconnects
 
@@ -147,3 +147,24 @@ The service SHALL support local testing with simulated telemetry and sample log 
 
 - **WHEN** testing the package on Systemcore
 - **THEN** verify install, boot, offline launch, update, uninstall and resource budgets including live tuning during concurrent use
+
+### Requirement: Autonomous uploads and Relay
+
+When a signed-in member connects directly to a verified team robot, Studio SHALL register Systemcore automatically. Relay SHALL follow the existing team setting for that robot. Uploads MUST default to off. An admin MAY enable uploads from the linked robot's menu while connected and disable them remotely. Systemcore Settings SHALL show read-only Cloud status, including the team, Relay availability, upload state and time of the last successful upload when available.
+
+#### Scenario: Practice without a laptop
+
+- **GIVEN** Relay is enabled and an admin approved uploads on a trusted robot network
+- **WHEN** the robot restarts with internet access and no browsers open
+- **THEN** the service can upload finished logs and provide live data to authorized viewers
+- **AND** guests using the robot's web interface remain signed out
+
+### Requirement: Autonomous service authorization
+
+The separate background service MUST use a device credential bound to the installation and link, keep account sessions and the team secret off the controller, and stop on loss of authorization. It MUST suspend both features while field management is attached or the control word is unknown.
+
+#### Scenario: Access changes
+
+- **WHEN** the link is removed, transferred or the team changes encryption
+- **THEN** the previous device grant stops working
+- **AND** replacing or removing storage turns off automatic uploads

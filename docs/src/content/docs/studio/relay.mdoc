@@ -5,16 +5,24 @@ sidebar:
   label: DogLog Relay
 ---
 
-Use Relay to follow a practice session from home. One teammate needs a computer with both internet access and a direct connection to the robot. You can also watch from a second device on your own account.
+Use Relay to follow a practice session from home. Use an internet-connected Systemcore or a computer connected to both the robot and the internet. You can also watch from a second device on your own account.
 
-**Before using Relay at a competition**, check the current game manual and event rules for restrictions on internet access, wireless networks, and communication with the robot. Your team is responsible for following those rules. Studio doesn't automatically block Relay at competitions.
+**Before using Relay at a competition**, check the current game manual and event rules for restrictions on internet access, wireless networks, and communication with the robot. Your team is responsible for following those rules. A computer can still provide Relay at competitions.
+
+## Share directly from Systemcore
+
+Install Studio on Systemcore and link the robot to your Cloud team. If the robot is already linked, connect directly to it once while signed in to Studio. Relay starts automatically when enabled for the robot. Up to two teammates can watch without leaving a computer connected. Systemcore stops sharing when field management is attached.
+
+To upload finished runs, connect directly to the robot as a team admin. In **Cloud → Linked robots**, open the robot's menu and choose **Upload logs automatically**. This gives Systemcore your storage credentials. Anyone with access to the controller's files could use them. Rotate the credentials to revoke access. Uploads pause when the robot is enabled and resume once it has been disabled for ten seconds. The last run may wait until the next boot.
+
+Open **Settings → Cloud** on Systemcore to check the connection, Relay availability and upload progress. You can turn either feature off remotely from **Cloud → Linked robots** in Studio. After replacing storage credentials, reconnect to enable uploads again.
 
 ## Set up the computer at the robot
 
 {% steps %}
 1. Open Studio on desktop or the web. Sign in to **Cloud** and [create or join a team](/studio/sharing#share-through-doglog-cloud). Everyone watching must be a member of that team. Guests can't use Relay. If your team uses end-to-end encryption, each device needs the current team secret.
 1. [Connect directly to the robot](/studio/live#connect-to-networktables). Check that live entries appear under **Sources**. A dashboard connection alone can't share live data.
-1. Open **Cloud → Linked robots**. If the robot isn't listed, choose **Link robot**, name it, and review the confirmation. Linking also lets anyone on the robot network edit your team's shared dashboards.
+1. Open **Cloud → Linked robots**. If the robot isn't listed, choose **Link robot**, name it, and review the confirmation. Everyone on the robot network can then work together on your team's shared dashboards.
 1. Leave Studio open and the computer awake. Relay is on by default for existing and new links. Any team member can start watching without asking for approval. Studio sends live data for Relay only while someone is watching.
 {% /steps %}
 
@@ -47,14 +55,14 @@ To pause before anyone connects, open **Settings → Relay**. The pause applies 
 
 ## Manage team access
 
-Open **Cloud → Linked robots** to see who's watching. To stop sharing a robot across the team, open its menu and choose **Disable Relay for team**. Any member can change this setting. Viewers keep recordings they already received.
+Open **Cloud → Linked robots** to see who's watching. To stop sharing a robot across the team, open its menu and uncheck **Relay for team**. Any member can change this setting. Viewers keep recordings they already received.
 
 Share only with teammates you trust. A direct connection can reveal each device's public IP address to the other teammate. If a direct connection fails, Studio automatically tries a relay server. Live data stays encrypted end to end on both routes. Cloud doesn't store live data or viewing histories.
 
 ## Troubleshoot a connection
 
-- **Connect remotely is missing.** Update Studio or try another browser that supports WebRTC data channels. Studio running on the robot can't use Relay.
-- **The robot is missing or disabled.** Check that both devices are online and signed in to the same team. Check the link under **Cloud → Linked robots**. If your team wants to share, choose **Enable Relay for team** from the robot's menu.
-- **Studio is waiting for a teammate.** Check that the sharing computer still has internet access and receives live data directly from the robot. Choose **Resume sharing** if paused. An iPhone, simulator, or another remote session can't provide the stream.
+- **Connect remotely is missing.** Update Studio or try another browser that supports WebRTC data channels. The browser served by the robot can't watch Relay sessions.
+- **The robot is missing or disabled.** Check that both devices are online and signed in to the same team. Check the link under **Cloud → Linked robots**. If your team wants to share, check **Relay for team** from the robot's menu.
+- **Studio is waiting for a teammate.** Check that Systemcore or the sharing computer has internet access and receives live data from the robot. Choose **Resume sharing** if paused. An iPhone, simulator, or another remote session can't provide the stream.
 - **Graphs lag or skip updates.** Check the connection details in the sidebar. Each viewer uses upload bandwidth on the sharing computer. Turn on **Reduce live bandwidth** and add important entries to your dashboard. Either device can limit updates, and viewers can't override the sharing computer's limit.
 - **The connection drops.** Leave the session open while Studio retries. It can switch to another teammate sharing the same robot. If both direct and relayed connections fail, check whether your network permits WebRTC traffic.

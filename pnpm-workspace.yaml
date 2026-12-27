@@ -17,6 +17,8 @@ catalog:
   vite-plus: 1.12.0
   vitest: 5.1.2
 allowBuilds:
+  cpu-features: false
+  ssh2: false
   # Their postinstall scripts only print a suggestion to run `astryx init`
   '@astryxdesign/cli': false
   '@astryxdesign/core': false

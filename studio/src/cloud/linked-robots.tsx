@@ -2,11 +2,17 @@ import { AnimatePresence } from 'motion/react';
 import { toastManager } from '@/components/toast';
 import { connectRemote } from '@/data/source';
 import { relayAvailability, connectRemotely } from '@/relay/destinations';
-import { relayRobots, relaySupported, type RelayRobot } from '@/relay/state';
+import { relayRobots, relaySupported } from '@/relay/state';
 import { Button } from '@astryxdesign/core/Button';
 import { Divider } from '@astryxdesign/core/Divider';
 import { ListItem } from '@astryxdesign/core/List';
-import { MoreMenu } from '@astryxdesign/core/MoreMenu';
+import {
+	DropdownMenu,
+	DropdownMenuCheckboxItem,
+	DropdownMenuDivider,
+	DropdownMenuItem,
+} from '@astryxdesign/core/DropdownMenu';
+import EllipsisIcon from 'lucide-react/icons/ellipsis';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { useSelector } from '@tanstack/react-store';
 import { useConvex, useConvexConnectionState, useMutation, useQuery } from 'convex/react';
@@ -20,43 +26,20 @@ import { api } from '../../../cloud/convex/_generated/api.js';
 import type { Id } from '../../../cloud/convex/_generated/dataModel';
 import { ConfirmCloudDialog } from './confirm-cloud-action';
 
-type Action =
+import { uploadSettings } from './systemcore';
+type Action = { kind: 'uploads'; id: Id<'robotLinks'>; hash: string; name: string } | LinkAction;
+type LinkAction =
 	| { kind: 'rename' | 'unlink'; robotId: string; id: Id<'robotLinks'>; name: string }
 	| { kind: 'link'; robotId: string; replace: Id<'robotLinks'> | null; name: string };
-
-function relayActions(
-	robot: RelayRobot | undefined,
-	ready: boolean,
-	setEnabled: ReturnType<typeof useMutation<typeof api.relay.setEnabled>>,
-) {
-	if (!robot) {
-		return [];
-	}
-	const actions = [];
-	if (robot.enabled) {
-		actions.push({
-			id: 'connect-remotely',
-			label: connectRemotely,
-			isDisabled: !ready,
-			onClick: () => void connectRemote(robot),
-		});
-	}
-	actions.push({
-		id: 'relay',
-		label: robot.enabled ? 'Disable Relay for team' : 'Enable Relay for team',
-		isDisabled: !ready,
-		onClick: () =>
-			void setEnabled({ linkId: robot.id, enabled: !robot.enabled }).catch(() => {
-				toastManager.add({ type: 'error', title: 'Couldn’t update Relay access. Try again.' });
-			}),
-	});
-	return actions;
-}
 
 export function LinkedRobots() {
 	const setEnabled = useMutation(api.relay.setEnabled);
 	const directory = useSelector(relayRobots);
 	const robots = useQuery(api.teams.linkedRobots);
+	const team = useQuery(api.teams.getMine);
+	const setUploads = useMutation(api.teams.setSystemcoreUploads);
+	const stored = useQuery(api.storage.get);
+	const devices = useQuery(api.teams.systemcores);
 	const connected = useSelector(connectedRobot);
 	const target = useSelector(robotTargetStore);
 	const status = useSelector(verifiedLink);
@@ -66,10 +49,12 @@ export function LinkedRobots() {
 		<>
 			<UtilityPageSection
 				title="Linked robots"
-				description="Link a robot to sync dashboard changes between its local network and Cloud. Anyone on that network can edit all your team’s Cloud dashboards without signing in."
+				description="Link a robot so everyone on its network can work together on your team’s Cloud dashboards. Changes sync automatically."
 			>
 				<SettingsGroup maxHeight="26.5rem">
 					{robots?.map((robot) => {
+						const device = devices?.find((row) => row.id === robot.id);
+						const hash = team?.role === 'admin' ? device?.hash : undefined;
 						const relay = relaySupported ? directory?.find((link) => link.id === robot.id) : undefined;
 						return (
 							<ListItem
@@ -84,30 +69,79 @@ export function LinkedRobots() {
 												<br />
 											</>
 										)}
+										{device?.uploads === true && (
+											<>
+												Automatic log uploads on
+												<br />
+											</>
+										)}
 										{robot.robotId} ({connected === robot.robotId ? 'connected' : 'disconnected'})
 									</>
 								}
 								endContent={
-									<MoreMenu
-										label={`Options for ${robot.name}`}
-										size="sm"
+									<DropdownMenu
+										button={{
+											label: `Options for ${robot.name}`,
+											isIconOnly: true,
+											icon: <EllipsisIcon />,
+											variant: 'ghost',
+											size: 'sm',
+										}}
+										hasChevron={false}
 										alignment="end"
-										items={[
-											...relayActions(relay, ready, setEnabled),
-											{
-												id: 'rename',
-												label: 'Rename',
-												isDisabled: !ready,
-												onClick: () => setAction({ kind: 'rename', ...robot }),
-											},
-											{
-												id: 'unlink',
-												label: 'Unlink',
-												isDisabled: !ready,
-												onClick: () => setAction({ kind: 'unlink', ...robot }),
-											},
-										]}
-									/>
+									>
+										{relay?.enabled === true && (
+											<>
+												<DropdownMenuItem
+													label={connectRemotely}
+													isDisabled={!ready}
+													onClick={() => void connectRemote(relay)}
+												/>
+												<DropdownMenuDivider />
+											</>
+										)}
+										{relay && (
+											<DropdownMenuCheckboxItem
+												label="Relay for team"
+												value={relay.enabled}
+												isDisabled={!ready}
+												hasCloseOnSelect
+												onChange={(enabled) => {
+													void setEnabled({ linkId: relay.id, enabled }).catch(() => {
+														toastManager.add({ type: 'error', title: 'Couldn’t update Relay access. Try again.' });
+													});
+												}}
+											/>
+										)}
+										{hash !== undefined && device && team && (
+											<DropdownMenuCheckboxItem
+												label="Upload logs automatically"
+												value={device.uploads}
+												isDisabled={!ready}
+												hasCloseOnSelect
+												onChange={(enabled) => {
+													if (enabled) {
+														setAction({ kind: 'uploads', id: robot.id, name: robot.name, hash });
+														return;
+													}
+													void setUploads({ linkId: robot.id, hash, epoch: team.epoch }).catch(() =>
+														toastManager.add({ type: 'error', title: 'Couldn’t stop automatic uploads. Try again.' }),
+													);
+												}}
+											/>
+										)}
+										{(relay !== undefined || hash !== undefined) && <DropdownMenuDivider />}
+										<DropdownMenuItem
+											label="Rename"
+											isDisabled={!ready}
+											onClick={() => setAction({ kind: 'rename', ...robot })}
+										/>
+										<DropdownMenuItem
+											label="Unlink"
+											isDisabled={!ready}
+											onClick={() => setAction({ kind: 'unlink', ...robot })}
+										/>
+									</DropdownMenu>
 								}
 							/>
 						);
@@ -141,13 +175,28 @@ export function LinkedRobots() {
 			</UtilityPageSection>
 			<Divider />
 			<AnimatePresence>
-				{action && <RobotLinkDialog action={action} close={() => setAction(undefined)} />}
+				{action?.kind === 'uploads' && team ? (
+					<ConfirmCloudDialog
+						open
+						onOpenChange={() => setAction(undefined)}
+						title={`Upload logs automatically from ${action.name}?`}
+						label="Enable uploads"
+						description="Systemcore will use your team’s storage credentials to upload finished logs directly, even when no laptop is connected."
+						failureMessage="Couldn’t enable uploads. Try again."
+						onConfirm={async () => {
+							const uploads = await uploadSettings(action.id, action.hash, team.id, team.epoch, stored);
+							await setUploads({ linkId: action.id, epoch: team.epoch, hash: action.hash, uploads });
+						}}
+					/>
+				) : (
+					action && action.kind !== 'uploads' && <RobotLinkDialog action={action} close={() => setAction(undefined)} />
+				)}
 			</AnimatePresence>
 		</>
 	);
 }
 
-function RobotLinkDialog({ action, close }: { action: Action; close: () => void }) {
+function RobotLinkDialog({ action, close }: { action: LinkAction; close: () => void }) {
 	const client = useConvex();
 	const link = useMutation(api.teams.linkRobot);
 	const update = useMutation(api.teams.updateRobotLink);
@@ -190,7 +239,7 @@ function RobotLinkDialog({ action, close }: { action: Action; close: () => void 
 	);
 }
 
-function dialogCopy(action: Action) {
+function dialogCopy(action: LinkAction) {
 	if (action.kind === 'unlink') {
 		return {
 			title: `Unlink ${action.name}?`,
@@ -208,6 +257,6 @@ function dialogCopy(action: Action) {
 		title: transfer ? 'Transfer this robot to your team?' : 'Link this robot to your team?',
 		label: transfer ? 'Transfer robot' : 'Link robot',
 		destructive: transfer,
-		description: `${warning}Anyone on the robot network can read, edit, and close all your team’s dashboards, even with end-to-end encryption on. Copies can remain on their devices.`,
+		description: `${warning}Everyone on the robot network can view, edit, and close all your team’s dashboards without signing in. This also works with end-to-end encryption. Devices can keep local copies.`,
 	};
 }

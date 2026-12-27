@@ -317,3 +317,12 @@ The user SHALL be able to pause and resume uploads from the upload row, and paus
 - **GIVEN** the laptop is on a phone's hotspot
 - **WHEN** the user pauses uploads
 - **THEN** logs keep copying from the robot, and nothing uploads until the user resumes uploads
+
+### Requirement: Upload directly from Systemcore
+
+Systemcore SHALL upload to writable team storage with admin approval. Setup MUST disclose credential access. Use the setup time zone for run folders, skip equal or larger stored copies, resume interrupted transfers and leave originals intact. Wait for ten observed seconds disabled and stop on enable. Studio SHALL discover runs on its next storage listing.
+
+#### Scenario: Final practice run
+
+- **WHEN** the newest run has no successor
+- **THEN** Systemcore holds it until a new run starts or a subsequent boot confirms it came from an earlier session

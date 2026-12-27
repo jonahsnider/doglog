@@ -1,3 +1,4 @@
+import { SystemcoreCloudStatus } from '@/systemcore/cloud-status';
 import { RelaySetting } from '@/relay/controls';
 import { relaySupported } from '@/relay/state';
 import { Button } from '@astryxdesign/core/Button';
@@ -120,7 +121,9 @@ function Settings() {
 
 					<Divider />
 
-					{!STUDIO_SYSTEMCORE && (
+					{STUDIO_SYSTEMCORE ? (
+						<SystemcoreCloudStatus />
+					) : (
 						<>
 							<UtilityPageSection
 								id="simulator"
@@ -142,10 +145,9 @@ function Settings() {
 							>
 								<RobotProjectsSetting dragging={projectDrop.dragging} />
 							</UtilityPageSection>
-
-							<Divider />
 						</>
 					)}
+					<Divider />
 					{supportsExtensions && (
 						<>
 							<UtilityPageSection title="Extensions" description="Add custom widgets to your dashboards.">

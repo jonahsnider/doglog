@@ -5,5 +5,5 @@
 		"types": ["node", "vite/client"],
 		"skipLibCheck": true
 	},
-	"include": ["*.ts"]
+	"include": ["*.ts", "../src/build-info.d.ts"]
 }

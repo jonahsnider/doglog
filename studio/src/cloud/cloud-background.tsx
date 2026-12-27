@@ -1,3 +1,4 @@
+import { useSystemcore } from './systemcore';
 import { iosCloud } from '@/embed/mode';
 import { startRelay } from '@/relay/manager';
 import { watchRobotLink } from './robot-links';
@@ -221,6 +222,7 @@ function TeamAccess({ team, session, minimum }: { team: Team; session: CloudSess
 function CloudSync({ session, codec }: { session: CloudSession; codec: TeamCodec }) {
 	const client = useConvex();
 	const storage = useTeamStorage();
+	useSystemcore(session, codec);
 
 	useEffect(() => {
 		const update = () => cloudReadyStore.set(client.connectionState().isWebSocketConnected);

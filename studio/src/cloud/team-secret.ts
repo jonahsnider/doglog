@@ -1,3 +1,4 @@
+import { plainCodec, secretCodec, secretCheck, type TeamCodec } from './codec';
 // A team that turns on end-to-end encryption encrypts its Cloud dashboards and storage connection with a team secret
 // only its members' devices have, see the team-secret spec. Kept free of Convex imports like `./session`.
 import { createAtom } from '@tanstack/store';
@@ -62,76 +63,11 @@ export function createTeamSecret(): string {
 	return uint8ArrayToBase64(crypto.getRandomValues(new Uint8Array(32)), { urlSafe: true });
 }
 
-function label(teamId: string, purpose: string) {
-	return new TextEncoder().encode(JSON.stringify(['doglog-team-secret-v1', teamId, purpose]));
-}
-
-function importSecret(secret: string) {
-	return crypto.subtle.importKey('raw', base64ToUint8Array(secret), 'HKDF', false, ['deriveBits', 'deriveKey']);
-}
-
-/** What Cloud keeps to tell whether a device's secret is the current one. It can't be used to decrypt anything. */
-export async function secretCheck(teamId: string, secret: string): Promise<ArrayBuffer> {
-	return crypto.subtle.deriveBits(
-		{ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: label(teamId, 'check') },
-		await importSecret(secret),
-		256,
-	);
-}
-
 export async function isCurrentSecret(teamId: string, secret: string, check: ArrayBuffer): Promise<boolean> {
 	return areUint8ArraysEqual(await secretCheck(teamId, secret), check);
 }
 
-/**
- * How a team's dashboard updates and storage connection are sent to Cloud: readable, or encrypted with the team secret.
- * `epoch` is the team's, Cloud refuses what's sent under an earlier one.
- */
-export interface TeamCodec {
-	epoch: number;
-	encrypted: boolean;
-	/** `purpose` names what's encoded, ex. `dashboard:<id>`, so it can't be passed off as something else */
-	encode(purpose: string, bytes: Uint8Array): Promise<{ iv?: ArrayBuffer; data: ArrayBuffer }>;
-	decode(purpose: string, encoded: { iv: ArrayBuffer | null; data: ArrayBuffer }): Promise<Uint8Array<ArrayBuffer>>;
-}
-
-export function plainCodec(epoch: number): TeamCodec {
-	return {
-		epoch,
-		encrypted: false,
-		encode: (_purpose, bytes) => Promise.resolve({ data: new Uint8Array(bytes).buffer }),
-		decode: (_purpose, { iv, data }) =>
-			iv === null ? Promise.resolve(new Uint8Array(data)) : Promise.reject(new Error('This update is encrypted.')),
-	};
-}
-
-export async function secretCodec(teamId: string, secret: string, epoch: number): Promise<TeamCodec> {
-	const key = await crypto.subtle.deriveKey(
-		{ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: label(teamId, 'key') },
-		await importSecret(secret),
-		{ name: 'AES-GCM', length: 256 },
-		false,
-		['encrypt', 'decrypt'],
-	);
-	return {
-		epoch,
-		encrypted: true,
-		encode: async (purpose, bytes) => {
-			const iv = crypto.getRandomValues(new Uint8Array(12));
-			const additionalData = label(teamId, purpose);
-			const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, key, new Uint8Array(bytes));
-			return { iv: iv.buffer, data };
-		},
-		decode: async (purpose, { iv, data }) => {
-			if (iv === null) {
-				throw new Error('This update isn’t encrypted.');
-			}
-			const additionalData = label(teamId, purpose);
-			return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData }, key, data));
-		},
-	};
-}
-
+export { plainCodec, secretCodec, secretCheck, type TeamCodec } from './codec';
 /**
  * How this device sends the team's Cloud dashboards and storage connection, `needs-secret` when the team uses
  * end-to-end encryption and this device doesn't have the current secret, or `undefined` while checking

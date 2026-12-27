@@ -1,7 +1,7 @@
 import * as z from 'zod';
 import type { NtTopic, NtValue, ReadonlyNtClient } from '@/nt/client';
 import { isSchemaType } from '@/data/samples';
-import { settingsStore } from '@/settings';
+
 import { telemetryChannel, maxTopics, visible, topicName } from './telemetry-codec';
 
 const interests = z.strictObject({
@@ -16,6 +16,7 @@ type Change = Sample | ['+', number, NtTopic] | ['-', number] | ['p', number, Re
 export function serveTelemetry(
 	nt: ReadonlyNtClient,
 	channel: RTCDataChannel,
+	reduceBandwidth: () => boolean,
 	report?: (stats: { degraded: boolean }) => void,
 ): () => void {
 	const topics = new Map<string, { id: number; type: string; fast: boolean; seen: boolean }>();
@@ -93,7 +94,7 @@ export function serveTelemetry(
 			}
 			return;
 		}
-		if (now - lastBackground >= 2000 || !(reduce || settingsStore.get().reduceLiveBandwidth)) {
+		if (now - lastBackground >= 2000 || !(reduce || reduceBandwidth())) {
 			for (const value of background.values()) {
 				latest.set(value[0], value);
 			}
@@ -168,7 +169,7 @@ export function serveTelemetry(
 						return;
 					}
 					const sample: Sample = [topic.id, time, value];
-					if (topic.seen && !topic.fast && (reduce || settingsStore.get().reduceLiveBandwidth)) {
+					if (topic.seen && !topic.fast && (reduce || reduceBandwidth())) {
 						background.set(topic.id, sample);
 					} else if (wire.blocked() || latest.has(topic.id) || changes.length >= maxTopics * 2) {
 						background.delete(topic.id);
