@@ -150,12 +150,12 @@ export function LegendSwatch({ item }: { item: LegendItem }) {
 	const [pickerMounted, setPickerMounted] = useState(false);
 	return (
 		<>
-			{/* Hidden bindings show a hollow swatch, unlike dimmed ones that just have no value */}
+			{/* Hollow dots are hidden. Dimmed dots have no value. */}
 			<ToggleButton
 				ref={swatch}
 				size="sm"
 				isIconOnly
-				xstyle={[styles.swatch, item.icon === undefined && item.dimmed && !binding.hidden && styles.dimmed]}
+				xstyle={[styles.swatch, item.icon === undefined && item.dimmed && styles.dimmed]}
 				label={`${binding.hidden ? 'Show' : 'Hide'} ${binding.name}`}
 				isPressed={!binding.hidden}
 				data-binding-color={item.icon === undefined ? '' : undefined}
