@@ -77,7 +77,7 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 		const runs = cloudRunsStore.get();
 		const upload = storage?.connection.restriction === 'read-only' ? { type: 'read-only' as const } : statusStore.get();
 		const available = runs !== undefined && runs.teamId === storage?.teamId;
-		const dashboards = dashboardRows(ready ? current?.id : undefined);
+		const dashboards = dashboardRows();
 		const state = {
 			signedIn: account !== null,
 			crashIdentity: crashIdentityStore.get(),

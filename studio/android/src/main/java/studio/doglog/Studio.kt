@@ -119,7 +119,8 @@ fun Studio(s: Session) {
         controller.isAppearanceLightNavigationBars = !dark
     }
     MaterialExpressiveTheme(colorScheme = colors) {
-        val dashboard = s.dashboards.find { it.getString("id") == s.selected }
+        val ready = s.cloud.has("dashboards")
+        val dashboard = s.dashboardList.find { it.getString("id") == s.selected && it.has("panes") }
         val focusManager = LocalFocusManager.current
         val notesDraft = remember(s.selected) { NotesDraft() }
         val targetDraft = remember(s.connectionTarget) { mutableStateOf(s.connectionTarget) }
@@ -166,6 +167,10 @@ fun Studio(s: Session) {
                 .indexOfFirst { it.getString("id") == dashboard?.optString("focus") }
                 .coerceAtLeast(0)
         val active = panes.getOrNull(activeIndex)
+        val display = remember(viewing, s.selected) { mutableStateOf(WidgetDisplay.Loading) }
+        val controlsEnabled =
+            ready &&
+                (display.value != WidgetDisplay.Loading || active == null || active.needsOverlay())
         val widget = active?.takeUnless { it.needsOverlay() || (wide && panes.size > 1) }
         val workspace: @Composable () -> Unit = {
             Scaffold(
@@ -226,29 +231,39 @@ fun Studio(s: Session) {
                                 if (showList) CreateMenu(s)
                                 if (viewing) {
                                     if (s.live == null && s.sources.isEmpty())
-                                        AddSourceMenu(s, toolbar = true)
+                                        AddSourceMenu(s, toolbar = true, enabled = ready)
                                     else
                                         IconButton(
                                             { showEntries = true },
                                             IconButtonDefaults.shapes(),
+                                            enabled = ready,
                                         ) {
                                             Icon(Icons.Default.Search, "Browse entries")
                                         }
                                     if (
                                         widget != null &&
-                                            s.cloud.rows("widgets").any {
-                                                it.getString("id") == widget.optString("type") &&
-                                                    it.optBoolean("options")
-                                            }
+                                            (widget.optBoolean("options") ||
+                                                s.cloud.rows("widgets").any {
+                                                    it.getString("id") ==
+                                                        widget.optString("type") &&
+                                                        it.optBoolean("options")
+                                                })
                                     )
                                         IconButton(
                                             { s.viewer.send("toggleWidgetOptions") },
                                             IconButtonDefaults.shapes(),
+                                            enabled = display.value == WidgetDisplay.Shown,
                                         ) {
                                             Icon(Icons.Default.Settings, "Widget options")
                                         }
                                     if (dashboard != null)
-                                        DashboardMenu(s, dashboard, pane = active, wide = wide) {
+                                        DashboardMenu(
+                                            s,
+                                            dashboard,
+                                            pane = active,
+                                            wide = wide,
+                                            enabled = controlsEnabled,
+                                        ) {
                                             showEntries = true
                                         }
                                 }
@@ -266,7 +281,7 @@ fun Studio(s: Session) {
                             ) {
                                 Playback(s)
                                 if (!wide && dashboard != null && !WindowInsets.isImeVisible)
-                                    PaneTabs(s, dashboard, panes, activeIndex)
+                                    PaneTabs(s, dashboard, panes, activeIndex, controlsEnabled)
                             }
                         }
                         if (wide || viewing) Spacer(Modifier.navigationBarsPadding())
@@ -283,8 +298,10 @@ fun Studio(s: Session) {
                 },
             ) { insets ->
                 Box(Modifier.padding(insets).fillMaxSize()) {
-                    if (s.tab != Tab.Cloud) BackgroundPage(s.library)
-                    if (!viewing || dashboard == null) BackgroundPage(s.viewer)
+                    if (s.renderersStarted) {
+                        if (s.tab != Tab.Cloud) BackgroundPage(s.library)
+                        if (!viewing || dashboard == null || !ready) BackgroundPage(s.viewer)
+                    }
                     Surface(Modifier.fillMaxSize()) {
                         when (s.tab) {
                             Tab.Cloud -> Page(s.library)
@@ -300,7 +317,9 @@ fun Studio(s: Session) {
                                 if (showList)
                                     pageState.SaveableStateProvider("sidebar") { DashboardList(s) }
                                 else if (dashboard != null)
-                                    Viewer(s, dashboard, wide, notesDraft, swipe) { browse(it) }
+                                    Viewer(s, dashboard, wide, notesDraft, swipe, display) {
+                                        browse(it)
+                                    }
                                 else
                                     Box(
                                         Modifier.fillMaxSize(),
@@ -372,7 +391,7 @@ fun Studio(s: Session) {
                 )
             } else workspace()
         }
-        CommandPalette(s, wide, dashboard.takeIf { dashboards })
+        CommandPalette(s, wide, dashboard.takeIf { dashboards && ready })
         if (showEntries) {
             EntrySheet({ showEntries = false }) { short ->
                 Box(Modifier.weight(1f, fill = false)) {

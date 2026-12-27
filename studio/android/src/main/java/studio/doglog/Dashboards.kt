@@ -65,7 +65,11 @@ fun CreateMenu(s: Session) {
     var menu by remember { mutableStateOf(false) }
     var folder by remember { mutableStateOf(false) }
     Box {
-        IconButton({ menu = true }, IconButtonDefaults.shapes()) {
+        IconButton(
+            { menu = true },
+            IconButtonDefaults.shapes(),
+            enabled = s.cloud.has("dashboards"),
+        ) {
             Icon(Icons.Default.Add, "Create")
         }
         ActionMenu(menu, { menu = false }) {
@@ -131,6 +135,7 @@ fun DashboardMenu(
     menu: MutableState<Boolean> = remember { mutableStateOf(false) },
     pane: JSONObject? = null,
     wide: Boolean = false,
+    enabled: Boolean = s.cloud.has("dashboards"),
     browse: () -> Unit = {},
 ) {
     var prompt by remember(row.getString("id")) { mutableStateOf("") }
@@ -154,7 +159,7 @@ fun DashboardMenu(
             }
         } else emptyList()
     Box {
-        IconButton({ menu.value = true }, IconButtonDefaults.shapes()) {
+        IconButton({ menu.value = true }, IconButtonDefaults.shapes(), enabled = enabled) {
             Icon(Icons.Default.MoreVert, "Actions for ${row.getString("title")}")
         }
         key(page) {
@@ -520,14 +525,14 @@ fun sourceActions(s: Session, openRecent: (() -> Unit)? = null): Map<String, () 
 }
 
 @Composable
-fun AddSourceMenu(s: Session, toolbar: Boolean = false) {
+fun AddSourceMenu(s: Session, toolbar: Boolean = false, enabled: Boolean = true) {
     var expanded by remember { mutableStateOf(false) }
     var recent by remember(expanded) { mutableStateOf(false) }
     val openRecent: () -> Unit = { recent = true }
     val actions = sourceActions(s, openRecent)
     Box {
         if (toolbar)
-            IconButton({ expanded = true }, IconButtonDefaults.shapes()) {
+            IconButton({ expanded = true }, IconButtonDefaults.shapes(), enabled = enabled) {
                 Icon(Icons.Default.FolderOpen, "Add a source")
             }
         else
@@ -713,14 +718,12 @@ fun DashboardList(s: Session, sidebar: Boolean = false) {
     val shareScope = s.cloud.optString("shareScope")
     val canShare = shareScope.isNotEmpty() && rows.any { !it.has("scope") }
     val movableScopes =
-        remember(rows, ready, canShare) {
-            if (ready)
-                rows
-                    .groupingBy { it.opt("scope") }
-                    .eachCount()
-                    .filter { (scope, count) -> count > 1 || (scope == null && canShare) }
-                    .keys
-            else emptySet()
+        remember(rows, canShare) {
+            rows
+                .groupingBy { it.opt("scope") }
+                .eachCount()
+                .filter { (scope, count) -> count > 1 || (scope == null && canShare) }
+                .keys
         }
     val hasShared = rows.any { it.has("scope") }
     val canReorder = movableScopes.isNotEmpty()
@@ -863,7 +866,11 @@ fun DashboardList(s: Session, sidebar: Boolean = false) {
                             style = MaterialTheme.typography.titleMedium,
                         )
                         if (canReorder)
-                            IconButton({ reordering = !reordering }, IconButtonDefaults.shapes()) {
+                            IconButton(
+                                { reordering = !reordering },
+                                IconButtonDefaults.shapes(),
+                                enabled = ready,
+                            ) {
                                 if (reordering) Icon(Icons.Default.Check, "Done")
                                 else Icon(Icons.Default.MoreHoriz, "Reorder dashboards")
                             }
@@ -946,7 +953,7 @@ fun DashboardList(s: Session, sidebar: Boolean = false) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (!folder && row.optBoolean("locked"))
                                     Icon(Icons.Default.Lock, "Locked")
-                                if (ready && !reordering) DashboardMenu(s, row, menu)
+                                if (!reordering) DashboardMenu(s, row, menu)
                                 if (reordering && row.opt("scope") in movableScopes)
                                     DashboardHandle(
                                         row,
@@ -1596,6 +1603,12 @@ class NotesDraft {
     }
 }
 
+enum class WidgetDisplay {
+    Loading,
+    Shown,
+    Failed,
+}
+
 @Composable
 fun Viewer(
     s: Session,
@@ -1603,6 +1616,7 @@ fun Viewer(
     tablet: Boolean,
     notesDraft: NotesDraft,
     swipe: PaneSwipe,
+    display: MutableState<WidgetDisplay>,
     edit: (JSONObject) -> Unit,
 ) {
     val panes = row.rows("panes")
@@ -1612,10 +1626,12 @@ fun Viewer(
     val widget = pane.optString("widget")
     val locked = row.optBoolean("locked")
     Box(Modifier.fillMaxSize()) {
-        val wide = tablet && row.has("layout")
+        val preview = !s.cloud.has("dashboards")
+        val wide = tablet && panes.size > 1
         val layout = row.optString("layout")
         val notes = pane.optString("type") == "notepad"
         LaunchedEffect(
+            preview,
             row.optString("id"),
             layout.ifEmpty { widget },
             wide,
@@ -1623,11 +1639,13 @@ fun Viewer(
             locked,
             row.optJSONArray("computed")?.toString(),
         ) {
+            if (preview) return@LaunchedEffect
             if (
                 (widget.isNotEmpty() && !notes) ||
                     layout.isNotEmpty() ||
                     row.rows("computed").isNotEmpty()
-            )
+            ) {
+                var result = WidgetDisplay.Failed
                 s.attempt {
                     val tree =
                         if (layout.isNotEmpty()) JSONObject(layout)
@@ -1647,16 +1665,21 @@ fun Viewer(
                         row.getString("id"),
                         if (wide || layout.isEmpty()) null else index,
                     )
+                    result = WidgetDisplay.Shown
                 }
+                display.value = result
+            }
         }
+        val shown = display.value == WidgetDisplay.Shown
+        val failed = display.value == WidgetDisplay.Failed
         Box(Modifier.fillMaxSize().clipToBounds()) {
             val slide = !tablet && panes.size > 1 && !s.options.optBoolean("reduceMotion")
             if (wide) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    Page(s.viewer)
+                    if (!preview) Page(s.viewer)
                     val rects = row.rows("rects")
                     panes.forEachIndexed { i, panel ->
-                        if (panel.needsOverlay())
+                        if (!shown || panel.needsOverlay())
                             key(panel.getString("id")) {
                                 val rect = rects[i]
                                 Surface(
@@ -1670,22 +1693,25 @@ fun Viewer(
                                         )
                                         .padding(3.dp),
                                     shape = MaterialTheme.shapes.medium,
+                                    color =
+                                        if (preview) MaterialTheme.colorScheme.surfaceContainerLow
+                                        else MaterialTheme.colorScheme.surface,
                                 ) {
-                                    PaneContent(s, row, panel, notesDraft, edit)
+                                    PaneContent(s, row, panel, notesDraft, failed, edit)
                                 }
                             }
                     }
                 }
             } else {
-                if (panes.size > 1 || !pane.needsOverlay()) Page(s.viewer)
-                if (panes.size > 1) {
-                    LaunchedEffect(swipe, slide) {
+                if (!preview && (panes.size > 1 || !pane.needsOverlay())) Page(s.viewer)
+                if (shown && panes.size > 1) {
+                    LaunchedEffect(swipe, slide, index) {
                         snapshotFlow { if (slide) swipe.travel else 0f }
                             .collect { offset -> s.viewer.send("movePanes", index, index + offset) }
                     }
                 }
                 panes.forEachIndexed { i, panel ->
-                    if (!panel.needsOverlay()) return@forEachIndexed
+                    if (shown && !panel.needsOverlay()) return@forEachIndexed
                     val offset = i - index - (if (slide) swipe.travel else 0f)
                     if (kotlin.math.abs(offset) < 1f) {
                         key(panel.getString("id")) {
@@ -1697,7 +1723,7 @@ fun Viewer(
                                         else Modifier.clearAndSetSemantics {}
                                     )
                             ) {
-                                PaneContent(s, row, panel, notesDraft, edit)
+                                PaneContent(s, row, panel, notesDraft, failed, edit)
                             }
                         }
                     }
@@ -1709,10 +1735,11 @@ fun Viewer(
 }
 
 private fun JSONObject.needsEntries() =
-    getJSONArray("entries").length() == 0 &&
+    !optBoolean("hasEntries") &&
+        getJSONArray("entries").length() == 0 &&
         optString("type") in setOf("graph", "swerve", "histogram", "value", "console", "table")
 
-fun JSONObject.needsOverlay() = !has("widget") || optString("type") == "notepad" || needsEntries()
+fun JSONObject.needsOverlay() = !has("type") || optString("type") == "notepad" || needsEntries()
 
 @Composable
 private fun PaneContent(
@@ -1720,8 +1747,27 @@ private fun PaneContent(
     row: JSONObject,
     pane: JSONObject,
     notesDraft: NotesDraft,
+    failed: Boolean,
     edit: (JSONObject) -> Unit,
 ) {
+    if (!s.cloud.has("dashboards") || !pane.needsOverlay()) {
+        Column(
+            Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            WidgetIcon(
+                pane.optString("type"),
+                modifier = Modifier.size(40.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(pane.paneName(s), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(16.dp))
+            if (!failed) LinearProgressIndicator(Modifier.width(112.dp))
+        }
+        return
+    }
     val locked = row.optBoolean("locked")
     val id = pane.getString("id")
     val choices = s.cloud.rows("widgets")

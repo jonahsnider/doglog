@@ -7,7 +7,8 @@ import { entryLimit, widgetBindings } from '@doglog/dashboards/widgets/bindings'
 import { paneRects } from '@/panes/pane-highlights';
 import { folderContents } from '@/dashboards/folders';
 import { canSplitPane, panes } from '@doglog/dashboards/panes/layout';
-import { canAccessScope } from './ios-sharing';
+import { isCloudScope } from '@/cloud/session';
+import { canAccessScope, savedDashboardTeam } from './ios-sharing';
 import { getDashboard, getDoc, getSidebarRows } from '@/dashboards/dashboards';
 export const widgetChoices = allWidgetTypes.map((type) => {
 	const limit = entryLimit(type.id);
@@ -20,7 +21,8 @@ export const widgetChoices = allWidgetTypes.map((type) => {
 	};
 });
 
-export function dashboardRows(team?: string) {
+export function dashboardRows() {
+	const team = savedDashboardTeam();
 	const { local, shared } = getSidebarRows();
 	const rows = [...shared.filter((row) => canAccessScope(row.scope, team)), ...local];
 	// The sidebar is in tree order. Flat move menus need the path to distinguish folders with the same name.
@@ -83,10 +85,34 @@ export function dashboardRows(team?: string) {
 	});
 }
 
-// Native lists can show local titles before the renderer starts. Shared rows require fresh access checks.
+// Keep the last signed-in list while the renderer starts. Robot and guest rows need a live robot.
 export function dashboardPreview(rows: ReturnType<typeof dashboardRows>) {
+	const visible = rows.filter((row) => row.scope === undefined || isCloudScope(row.scope));
 	return JSON.stringify(
-		rows.filter((row) => row.scope === undefined),
-		['id', 'title', 'folder', 'parent', 'depth', 'color', 'mainWidget', 'locked'],
+		visible.map((row) => {
+			const { id, scope, title, folder, parent, depth, locked } = row;
+			const common = { id, scope, title, folder, parent, depth, locked };
+			if (!('panes' in row)) {
+				return Object.assign(common, { color: row.color });
+			}
+			return Object.assign(common, {
+				mainWidget: row.mainWidget,
+				focus: row.focus,
+				rects: row.rects,
+				panes: row.panes.map(({ id: paneId, type, entries, right }) => {
+					const choice = widgetChoices.find((item) => item.id === type);
+					return {
+						id: paneId,
+						type,
+						label: choice?.name,
+						options: choice?.options,
+						hasEntries: entries.length > 0,
+						entries: [],
+						right,
+						down: false,
+					};
+				}),
+			});
+		}),
 	);
 }

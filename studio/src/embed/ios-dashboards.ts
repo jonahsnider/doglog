@@ -24,7 +24,7 @@ import {
 import { getWidgetDefinition } from '@doglog/dashboards/widgets/definitions';
 import { initialOptions } from '@doglog/dashboards/widgets/options';
 
-import { canAccessScope, sharingDestination } from './ios-sharing';
+import { canAccessScope, savedDashboardTeam, sharingDestination } from './ios-sharing';
 import { setComputedEntry } from '@/dashboards/computed';
 import * as dashboards from '@/dashboards/dashboards';
 import { createFolder, folderContents, renameFolder, setFolderColor } from '@/dashboards/folders';
@@ -64,7 +64,9 @@ function makeWidget(type: string, entries: string[], layout: PaneNode) {
 export function changeDashboard(input: Action, team?: string): string | undefined {
 	const { id, action, pane, value, entries, parent, after } = input;
 	const scope = sharingDestination(team);
-	if (!canAccessScope(input.scope, team) || !canAccessScope(scope, team)) {
+	const needsConnection = action === 'share' || action === 'unshare' || action === 'close';
+	const editTeam = needsConnection ? team : (team ?? savedDashboardTeam());
+	if (!canAccessScope(input.scope, editTeam) || !canAccessScope(scope, team)) {
 		throw new Error('Reconnect before editing this shared dashboard.');
 	}
 	const rows = dashboards.getSidebarRows();
@@ -102,7 +104,7 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 			last !== undefined &&
 			last.some((item) => {
 				const from = item.folder ? item.folder.scope : dashboards.getSharing(item.id).scope;
-				return !canAccessScope(from, team);
+				return !canAccessScope(from, editTeam);
 			})
 		) {
 			throw new Error('Reconnect to the original team to reopen this dashboard.');

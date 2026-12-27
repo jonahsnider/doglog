@@ -82,7 +82,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let teamNumber: Int?
     let ready: Bool
     let shareScope: String?
-    let dashboards: [DashboardRow]
+    var dashboards: [DashboardRow]
     let dashboardPreview: String
     let widgets: [WidgetChoice]
     let reopen: Bool
@@ -95,6 +95,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
 
   static let url = URL(string: "studio://localhost/embed/index.html?cloud")!
   var dashboardError: String?
+  private var previewFocus: [String: String] = [:]
   private(set) var dashboardPreview: [DashboardRow] = {
     guard let data = UserDefaults.standard.data(forKey: "dashboardPreview") else { return [] }
     return (try? JSONDecoder().decode([DashboardRow].self, from: data)) ?? []
@@ -129,7 +130,16 @@ final class Cloud: NSObject, WKNavigationDelegate {
       guard message.frameInfo.isMainFrame, message.frameInfo.request.url == Cloud.url, let cloud else { return }
       do {
         let data = try JSONSerialization.data(withJSONObject: message.body)
-        let next = try JSONDecoder().decode(Snapshot.self, from: data)
+        var next = try JSONDecoder().decode(Snapshot.self, from: data)
+        for row in cloud.dashboardPreview {
+          guard let pane = cloud.previewFocus[row.id],
+            let i = next.dashboards.firstIndex(where: { $0.id == row.id && $0.scope == row.scope }),
+            next.dashboards[i].panes?.contains(where: { $0.id == pane }) == true
+          else { continue }
+          next.dashboards[i].focus = pane
+          cloud.change("focus", next.dashboards[i], pane: pane)
+        }
+        cloud.previewFocus.removeAll()
         cloud.state = next
         cloud.relay.ready(cloud.view)
         cloud.loading = false
@@ -191,6 +201,15 @@ final class Cloud: NSObject, WKNavigationDelegate {
   func report(_ error: Error) {
     dashboardError =
       (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
+  }
+
+  func focus(_ row: DashboardRow, pane: String) {
+    if state != nil {
+      change("focus", row, pane: pane)
+    } else if let i = dashboardPreview.firstIndex(where: { $0.id == row.id && $0.scope == row.scope }) {
+      previewFocus[row.id] = pane
+      dashboardPreview[i].focus = pane
+    }
   }
 
   func change(

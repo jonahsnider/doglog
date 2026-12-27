@@ -35,7 +35,11 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 fun JSONObject.paneName(s: Session) =
-    s.cloud.rows("widgets").find { it.getString("id") == optString("type") }?.getString("name")
+    opt("label") as? String
+        ?: s.cloud
+            .rows("widgets")
+            .find { it.getString("id") == optString("type") }
+            ?.getString("name")
         ?: "Empty pane"
 
 // Positive travel goes to the next pane. Velocity is in dp/s.
@@ -105,8 +109,7 @@ fun Modifier.paneSwipes(s: Session, dashboard: JSONObject, swipe: PaneSwipe): Mo
                             swipe.travel = value
                         }
                     }
-                    if (next != null)
-                        s.change("focus", dashboard, pane = next.getString("id")).join()
+                    if (next != null) s.focus(dashboard, next.getString("id")).join()
                     swipe.travel = 0f
                 }
             }
@@ -115,19 +118,19 @@ fun Modifier.paneSwipes(s: Session, dashboard: JSONObject, swipe: PaneSwipe): Mo
 }
 
 @Composable
-fun AddPaneButton(s: Session, dashboard: JSONObject, active: JSONObject) {
+fun AddPaneButton(s: Session, dashboard: JSONObject, active: JSONObject, enabled: Boolean) {
     if (dashboard.optBoolean("locked")) return
     IconButton(
         { s.change("split", dashboard, pane = active.getString("id")) },
         IconButtonDefaults.shapes(),
-        enabled = active.getBoolean("right"),
+        enabled = enabled && active.getBoolean("right"),
     ) {
         Icon(Icons.Default.Add, "Add pane")
     }
 }
 
 @Composable
-fun PaneTabs(s: Session, row: JSONObject, panes: List<JSONObject>, index: Int) {
+fun PaneTabs(s: Session, row: JSONObject, panes: List<JSONObject>, index: Int, enabled: Boolean) {
     val active = panes.getOrNull(index) ?: return
     Row(
         Modifier.fillMaxWidth(),
@@ -150,7 +153,7 @@ fun PaneTabs(s: Session, row: JSONObject, panes: List<JSONObject>, index: Int) {
             itemsIndexed(panes, key = { _, panel -> panel.getString("id") }) { i, panel ->
                 ShortNavigationBarItem(
                     selected = index == i,
-                    onClick = { s.change("focus", row, pane = panel.getString("id")) },
+                    onClick = { s.focus(row, panel.getString("id")) },
                     label = null,
                     modifier = Modifier.size(48.dp),
                     icon = {
@@ -162,7 +165,7 @@ fun PaneTabs(s: Session, row: JSONObject, panes: List<JSONObject>, index: Int) {
                 )
             }
         }
-        AddPaneButton(s, row, active)
+        AddPaneButton(s, row, active, enabled)
     }
 }
 
@@ -219,7 +222,7 @@ fun BoxScope.PaneMap(s: Session, row: JSONObject, index: Int, swipe: PaneSwipe) 
                                 x in left..left + rect.fraction("width") &&
                                     y in top..top + rect.fraction("height")
                             }
-                        if (hit != null) s.change("focus", row, pane = hit.getString("paneId"))
+                        if (hit != null) s.focus(row, hit.getString("paneId"))
                     }
                 }
             ) {

@@ -4,10 +4,12 @@ import SwiftUI
 struct PaneSwitcher<CanvasContent: View, Content: View, Playback: View>: View {
   @Environment(Renderer.self) private var renderer
   let title: String
+  let loading: Bool
   let panels: [DashboardPane]
   let rects: [PaneRect]
   let active: String
   let focus: (String) -> Void
+  let addEnabled: Bool
   let add: (() -> Void)?
   @ViewBuilder let canvas: () -> CanvasContent
   @ViewBuilder let content: (DashboardPane) -> Content
@@ -45,7 +47,7 @@ struct PaneSwitcher<CanvasContent: View, Content: View, Playback: View>: View {
           canvas().accessibilityHidden(panels[index].needsOverlay)
         }
         ForEach(Array(panels.enumerated()), id: \.element.id) { i, panel in
-          if panel.needsOverlay {
+          if loading || panel.needsOverlay {
             content(panel)
               .frame(maxWidth: .infinity, maxHeight: .infinity)
               .background(.background)
@@ -222,7 +224,7 @@ struct PaneSwitcher<CanvasContent: View, Content: View, Playback: View>: View {
         }
         if let add {
           if #available(iOS 26, *) {
-            Button("Add pane", systemImage: "plus", action: add)
+            Button("Add pane", systemImage: "plus", action: add).disabled(!addEnabled)
               .labelStyle(.iconOnly)
               .buttonStyle(.glass(.regular.tint(.primary.opacity(0.08))))
               .buttonBorderShape(.circle)
@@ -234,7 +236,7 @@ struct PaneSwitcher<CanvasContent: View, Content: View, Playback: View>: View {
                 .background(.regularMaterial, in: Circle())
                 .overlay(Circle().strokeBorder(.quaternary))
                 .contentShape(Rectangle())
-            }.accessibilityLabel("Add pane")
+            }.accessibilityLabel("Add pane").disabled(!addEnabled)
           }
         }
       }.buttonStyle(.plain).frame(maxWidth: .infinity)

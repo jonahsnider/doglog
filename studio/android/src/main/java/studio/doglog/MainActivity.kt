@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.lifecycleScope
 import java.util.UUID
 import kotlinx.coroutines.*
@@ -32,8 +33,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         session = Session(this)
         setContent { Studio(session) }
-        session.start()
-        if (savedInstanceState == null) session.handle(intent)
+        // Draw the saved dashboard list before WebView initialization takes over the main thread.
+        window.decorView.doOnPreDraw { view ->
+            view.post {
+                if (isDestroyed) return@post
+                session.start()
+                if (savedInstanceState == null) session.handle(intent)
+            }
+        }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -125,7 +132,7 @@ class Session(val activity: MainActivity) {
     var connecting by mutableStateOf(false)
     var teamFolder by mutableStateOf<String?>(null)
     var teamLogs by mutableStateOf(false)
-    var selected by mutableStateOf<String?>(null)
+
     var commands by mutableStateOf(false)
     var alert by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
@@ -148,9 +155,34 @@ class Session(val activity: MainActivity) {
     val dashboardList
         get() = if (cloud.has("dashboards")) dashboards else dashboardPreview
 
-    private var dashboardPreview =
-        runCatching { JSONArray(prefs.getString("dashboardPreview", "[]")).objects() }
-            .getOrDefault(emptyList())
+    private var dashboardPreview by
+        mutableStateOf(
+            runCatching { JSONArray(prefs.getString("dashboardPreview", "[]")).objects() }
+                .getOrDefault(emptyList())
+        )
+    var selected by
+        mutableStateOf(dashboardPreview.firstOrNull { !it.optBoolean("folder") }?.getString("id"))
+    private val previewFocus = mutableMapOf<String, String>()
+
+    fun focus(row: JSONObject, pane: String) = launch {
+        val id = row.getString("id")
+        if (cloud.has("dashboards")) {
+            val current =
+                dashboards.find { it.optString("id") == id && it.opt("scope") == row.opt("scope") }
+            if (current != null && current.rows("panes").any { it.optString("id") == pane }) {
+                // Keep the selected tab through the first frame while the library saves its focus.
+                if (previewFocus[id] == pane) current.put("focus", pane)
+                change("focus", current, pane = pane).join()
+            }
+        } else {
+            previewFocus[id] = pane
+            dashboardPreview =
+                dashboardPreview.map {
+                    if (it.getString("id") == id) JSONObject(it.toString()).put("focus", pane)
+                    else it
+                }
+        }
+    }
 
     val live
         get() = snapshot.optJSONObject("live")
@@ -171,10 +203,14 @@ class Session(val activity: MainActivity) {
         }
     }
 
+    var renderersStarted by mutableStateOf(false)
+        private set
+
     fun start() {
         launch {
-            viewer.start()
             library.start()
+            viewer.start()
+            renderersStarted = true
             withTimeoutOrNull(30000) {
                 viewer.ready.await()
                 library.ready.await()
@@ -225,6 +261,11 @@ class Session(val activity: MainActivity) {
                 val preview = cloud.getString("dashboardPreview")
                 if (preview != prefs.getString("dashboardPreview", null))
                     prefs.edit { putString("dashboardPreview", preview) }
+                for (row in dashboardPreview) {
+                    val pane = previewFocus[row.getString("id")] ?: continue
+                    focus(row, pane)
+                }
+                previewFocus.clear()
                 dashboardPreview = emptyList()
                 val identity = cloud.optJSONObject("crashIdentity")
                 if (

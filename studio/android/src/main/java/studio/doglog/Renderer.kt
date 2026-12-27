@@ -27,7 +27,8 @@ fun json(vararg fields: Pair<String, Any?>) =
 
 @SuppressLint("SetJavaScriptEnabled")
 class Renderer(context: Context, val cloud: Boolean, val event: (String, JSONObject) -> Unit) {
-    val view = WebView(context)
+    private val webView = lazy { WebView(context) }
+    private val view by webView
     val ready = CompletableDeferred<Unit>()
     @Volatile var importing: Pair<String, InputStream>? = null
     private val pending = mutableMapOf<Int, CompletableDeferred<Any?>>()
@@ -200,6 +201,6 @@ class Renderer(context: Context, val cloud: Boolean, val event: (String, JSONObj
             downloads.clear()
         }
         sockets.close()
-        view.destroy()
+        if (webView.isInitialized()) view.destroy()
     }
 }

@@ -61,7 +61,9 @@ struct DashboardViewer: View {
   let dashboard: DashboardRow
   let open: (String) -> Void
   let wide: Bool
-  private var layout: String? { wide ? dashboard.layout : nil }
+  private var preview: Bool { cloud.state == nil }
+  private var controlsEnabled: Bool { !preview && (loaded || pane?.needsOverlay == true || error != nil) }
+  private var splitView: Bool { wide && panels.count > 1 }
   private var preferences = Preferences()
   let browse: (String?) -> Void
   @State private var owner = UUID()
@@ -83,26 +85,28 @@ struct DashboardViewer: View {
   }
 
   private func focus(_ id: String) {
-    cloud.change("focus", dashboard, pane: id)
+    cloud.focus(dashboard, pane: id)
   }
   private func widget(_ type: String, at panel: DashboardPane) {
     cloud.change("widget", dashboard, pane: panel.id, value: type)
   }
   var body: some View {
     VStack(spacing: 0) {
-      if layout != nil {
+      if splitView {
         split
         if !renderer.sources.isEmpty { PlaybackControls(renderer: renderer).background(.bar) }
       } else if let panel = pane {
         PaneSwitcher(
-          title: dashboard.title, panels: panels, rects: dashboard.rects ?? [], active: panel.id, focus: focus,
+          title: dashboard.title, loading: preview || (!loaded && error == nil), panels: panels,
+          rects: dashboard.rects ?? [], active: panel.id, focus: focus,
+          addEnabled: controlsEnabled,
           add: locked || !panel.right
             ? nil
             : {
               cloud.change("split", dashboard, pane: panel.id, extra: ["direction": "row"])
             }
         ) {
-          canvas
+          if !preview { canvas }
         } content: { panel in
           content(panel)
         } playback: {
@@ -120,7 +124,7 @@ struct DashboardViewer: View {
     .navigationTitle(dashboard.title)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
-      if layout != nil || pane == nil {
+      if splitView || pane == nil {
         ToolbarItem(placement: .principal) {
           ViewerTitle(title: dashboard.title, sources: renderer.sources.filter { !$0.hidden })
         }
@@ -133,14 +137,15 @@ struct DashboardViewer: View {
         }
       } else {
         ToolbarItemGroup(placement: .topBarTrailing) {
-          if layout == nil, let panel = pane, !panel.needsEntries, panel.type != "notepad",
-            choices.contains(where: { $0.id == panel.type && $0.options })
+          if !splitView, let panel = pane, !panel.needsEntries, panel.type != "notepad",
+            panel.options ?? choices.contains(where: { $0.id == panel.type && $0.options })
           {
             Button("Widget options", systemImage: "gearshape") {
               renderer.view.evaluateJavaScript("window.studio.toggleWidgetOptions()", completionHandler: nil)
             }.disabled(!loaded)
           }
-          DashboardMenu(row: dashboard, open: open, splitLayout: wide, editEntries: { browse(nil) })
+          DashboardMenu(row: dashboard, open: open, splitLayout: wide, editEntries: { browse(nil) }).disabled(
+            !controlsEnabled)
         }
       }
     }
@@ -177,10 +182,10 @@ struct DashboardViewer: View {
       id: Display(
         pane: dashboard.layout == nil ? pane : nil, layout: dashboard.layout, wide: wide, locked: locked,
         computed: dashboard.computed,
-        ready: renderer.ready)
+        ready: renderer.ready && !preview)
     ) {
-      guard renderer.ready, let panel = pane else { return }
-      if let lastEdit, layout == nil && panel.widget == lastEdit {
+      guard !preview, renderer.ready, let panel = pane else { return }
+      if let lastEdit, !splitView && panel.widget == lastEdit {
         self.lastEdit = nil
         return
       }
@@ -211,10 +216,10 @@ struct DashboardViewer: View {
     GeometryReader { geometry in
       let size = geometry.size
       ZStack(alignment: .topLeading) {
-        canvas
+        if !preview { canvas }
         ForEach(dashboard.rects ?? [], id: \.paneId) { rect in
           if let panel = panels.first(where: { $0.id == rect.paneId }),
-            panel.needsOverlay
+            preview || panel.needsOverlay || (!loaded && error == nil)
           {
             content(panel)
               .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -230,7 +235,13 @@ struct DashboardViewer: View {
   }
 
   @ViewBuilder private func content(_ panel: DashboardPane) -> some View {
-    if panel.type == nil {
+    if preview || !panel.needsOverlay {
+      VStack(spacing: 12) {
+        Entry.symbol(for: panel.type ?? "dashboard", size: 40)
+        Text(panel.label).font(.headline)
+        ProgressView()
+      }
+    } else if panel.type == nil {
       if locked {
         ContentUnavailableView("Empty pane", systemImage: "lock")
       } else {

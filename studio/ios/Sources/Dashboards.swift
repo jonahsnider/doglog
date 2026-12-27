@@ -11,12 +11,15 @@ struct DashboardPane: Decodable, Identifiable, Hashable {
   let id: String
   let type: String?
   var widget: String?
+  var options: Bool?
+  var hasEntries: Bool?
   let entries: [String]
   let right: Bool
   let down: Bool
   var needsOverlay: Bool { type == nil || type == "notepad" || needsEntries }
   var needsEntries: Bool {
-    entries.isEmpty && ["graph", "swerve", "histogram", "value", "console", "table"].contains(type ?? "")
+    hasEntries != true && entries.isEmpty
+      && ["graph", "swerve", "histogram", "value", "console", "table"].contains(type ?? "")
   }
   var label: String { type.map(Entry.label) ?? "Empty pane" }
 }
@@ -105,7 +108,7 @@ struct Dashboards<Actions: View>: View {
   @State private var share: DashboardShare?
   private var preferences = Preferences()
 
-  private var rows: [DashboardRow] { cloud.state?.dashboards ?? [] }
+  private var rows: [DashboardRow] { cloud.state?.dashboards ?? (cloud.failed ? [] : cloud.dashboardPreview) }
   private func open(_ id: String) {
     browsingEntries = false
     select(id)
@@ -129,7 +132,7 @@ struct Dashboards<Actions: View>: View {
 
   private var detail: some View {
     Group {
-      if cloud.state == nil && !cloud.failed {
+      if cloud.state == nil && !cloud.failed && rows.first(where: { $0.id == selection })?.panes == nil {
         ProgressView()
       } else if !cloud.failed, !rows.isEmpty, let selection {
         viewer(selection)
@@ -149,9 +152,10 @@ struct Dashboards<Actions: View>: View {
       if noteFocus == nil {
         ToolbarItem(placement: sizeClass == .compact ? .topBarLeading : .topBarTrailing) {
           if renderer.sources.isEmpty {
-            Menu("Add a source", systemImage: "folder.badge.plus") { sourceActions() }
+            Menu("Add a source", systemImage: "folder.badge.plus") { sourceActions() }.disabled(cloud.state == nil)
           } else {
-            Button("Browse entries", systemImage: "magnifyingglass") { browsingEntries.toggle() }
+            Button("Browse entries", systemImage: "magnifyingglass") { browsingEntries.toggle() }.disabled(
+              cloud.state == nil)
           }
         }
       }
@@ -250,7 +254,7 @@ struct Dashboards<Actions: View>: View {
   }
 
   private var browser: some View {
-    let items = cloud.state == nil && !cloud.failed ? cloud.dashboardPreview : rows
+    let items = rows
     let selected = Binding(get: { selection }, set: { if let id = $0 { open(id) } })
     return List(selection: sizeClass == .regular ? selected : nil) {
       SourceList(renderer: renderer, sourceActions: sourceActions)

@@ -1,5 +1,5 @@
 import { connectedRobot, guestScope, sharingScope } from '@/dashboards/scope';
-import { currentCloudScope, cloudScope } from '@/cloud/session';
+import { cloudAccountStore, cloudSessionStore, currentCloudScope, cloudScope } from '@/cloud/session';
 import { getRobotHost } from '@/robot-target';
 import { installSocket } from './ios-socket';
 
@@ -46,6 +46,11 @@ export function followLiveRobot() {
 		}
 		await connect(host);
 	};
+}
+
+export function savedDashboardTeam() {
+	const session = cloudSessionStore.get();
+	return session && session.userId === cloudAccountStore.get()?.id ? session.teamId : undefined;
 }
 
 export function sharingDestination(team?: string) {

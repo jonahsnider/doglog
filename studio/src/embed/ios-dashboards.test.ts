@@ -42,6 +42,9 @@ test('editing a phone pane preserves the original splits, other widgets, missing
 	const { id } = createDashboard('top', { layout });
 	setComputedEntry(id, '/Double', { formula: '2' });
 	setDashboardNotes(getDoc(id).doc, 'Pit notes');
+	const preview = dashboardPreview(dashboardRows().filter((row) => row.id === id));
+	expect(preview).toContain('"type":"graph"');
+	expect(preview).not.toMatch(/Pit notes|\/Missing|\/Double|"widget":/u);
 	const before = getDashboard(id)!;
 	const change = {
 		...base,
@@ -211,14 +214,6 @@ test('sharing follows verified team access, and unsharing keeps a private copy',
 	const share = { ...base, id, entries: [], action: 'share', target: cloudScope(session.teamId) };
 	expect(() => changeDashboard(share)).toThrow(/Connect/u);
 	changeDashboard(share, session.teamId);
-	expect(dashboardRows().some((row) => row.id === id)).toBe(false);
-	expect(dashboardRows(session.teamId).some((row) => row.id === id)).toBe(true);
-	const local = createDashboard();
-	const rows = dashboardRows(session.teamId);
-	const preview: unknown = JSON.parse(dashboardPreview(rows));
-	expect(preview).not.toContainEqual(expect.objectContaining({ id }));
-	const title = rows.find((row) => row.id === local.id)!.title;
-	expect(preview).toContainEqual({ id: local.id, title, depth: 0, folder: false, locked: false });
 	const edit = { ...share, action: 'rename', value: 'Shared', scope: cloudScope(session.teamId) };
 	expect(() => changeDashboard(edit, 'other')).toThrow(/Reconnect/u);
 	changeDashboard(edit, session.teamId);
@@ -235,13 +230,17 @@ test('the phone minimap follows the desktop split sizes in pane order', () => {
 	const third = createPane();
 	const layout = splitPane(splitPane(first, first.id, 'row', third), first.id, 'column', second);
 	const { id } = createDashboard('top', { layout: resizeSplit(layout, layout.id, [0.75, 0.25]) });
-	expect(dashboardRows().find((row) => row.id === id)).toMatchObject({
-		rects: [
-			{ paneId: first.id, x: 0, y: 0, width: 0.75, height: 0.5 },
-			{ paneId: second.id, x: 0, y: 0.5, width: 0.75, height: 0.5 },
-			{ paneId: third.id, x: 0.75, y: 0, width: 0.25, height: 1 },
-		],
-	});
+	const rows = dashboardRows().filter((row) => row.id === id);
+	expect(JSON.parse(dashboardPreview(rows))).toMatchObject([
+		{
+			panes: [{ id: first.id }, { id: second.id }, { id: third.id }],
+			rects: [
+				{ paneId: first.id, x: 0, y: 0, width: 0.75, height: 0.5 },
+				{ paneId: second.id, x: 0, y: 0.5, width: 0.75, height: 0.5 },
+				{ paneId: third.id, x: 0.75, y: 0, width: 0.25, height: 1 },
+			],
+		},
+	]);
 });
 
 test('import keeps binding colors, splits long native lists and only runs once', () => {
@@ -276,6 +275,7 @@ test('sharing a folder preserves its children and rejects edits after changing r
 	changeDashboard({ ...input, action: 'move', parent: folder });
 	changeDashboard({ ...input, action: 'share', id: folder });
 	expect(dashboardRows().find((r) => r.id === id)).toMatchObject({ scope: target, depth: 1 });
+	expect(JSON.parse(dashboardPreview(dashboardRows()))).not.toContainEqual(expect.objectContaining({ id }));
 	connectedRobot.set('second');
 	expect(dashboardRows().some((r) => r.id === id)).toBe(false);
 	expect(() => changeDashboard({ ...input, action: 'rename', scope: target, value: 'Stale' })).toThrow(/Reconnect/u);
