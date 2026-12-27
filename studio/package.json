@@ -119,7 +119,7 @@
 		"semver": "7.8.6",
 		"shiki": "4.8.2",
 		"sonner": "2.0.8",
-		"ssh2": "1.17.0",
+		"ssh2": "2.0.0",
 		"takumi-js": "2.24.1",
 		"three": "0.188.0",
 		"three-mesh-bvh": "catalog:",
