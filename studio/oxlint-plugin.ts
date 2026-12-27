@@ -6,6 +6,43 @@ const memoHooks = new Set(['useMemo', 'useCallback']);
 export default definePlugin({
 	meta: { name: 'studio' },
 	rules: {
+		'no-negative-inline-padding-offset': defineRule({
+			create: (context) => ({
+				'CallExpression[callee.object.name="stylex"][callee.property.name="create"] > ObjectExpression > Property > ObjectExpression > Property[key.name=/^(marginInline|margin)$/]'(
+					node,
+				) {
+					if (node.type !== 'Property' || node.parent.type !== 'ObjectExpression') {
+						return;
+					}
+					const padding = node.parent.properties.findLast(
+						(prop) =>
+							prop.type === 'Property' &&
+							prop.key.type === 'Identifier' &&
+							['paddingInline', 'padding'].includes(prop.key.name),
+					);
+					if (padding?.type !== 'Property') {
+						return;
+					}
+					const margin = node.value;
+					let offset;
+					if (margin.type === 'UnaryExpression' && margin.operator === '-') {
+						offset = margin.argument;
+					} else if (margin.type === 'TemplateLiteral' && margin.expressions.length === 1) {
+						const calc = margin.quasis.map((part) => part.value.raw).join('#');
+						if (calc === 'calc(-1 * #)' || calc === 'calc(# * -1)') {
+							offset = margin.expressions[0];
+						}
+					}
+					if (offset && context.sourceCode.getText(offset) === context.sourceCode.getText(padding.value)) {
+						context.report({
+							node,
+							message:
+								'Negative margins on both sides of a padded control can overlap adjacent buttons. Adjust the gap or offset only one edge.',
+						});
+					}
+				},
+			}),
+		}),
 		'prefer-heading': defineRule({
 			create: (context) => ({
 				'JSXOpeningElement[name.name=/^h[1-6]$/]'(node) {

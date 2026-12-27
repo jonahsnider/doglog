@@ -34,7 +34,7 @@ const styles = stylex.create({
 	secondary: { color: colorVars['--color-text-secondary'] },
 	spacer: { flex: 1 },
 	// Room for another row's follow button
-	followSpace: { flexShrink: 0, width: '1rem' },
+	followSpace: { flexShrink: 0, width: spacingVars['--spacing-5'] },
 	// Shrinks once the name is as short as it gets, scrolling to show the rest while hovered like it
 	note: { flexShrink: 0.001, color: colorVars['--color-text-secondary'] },
 	error: { color: colorVars['--color-text-error'] },

@@ -15,6 +15,7 @@ const styles = stylex.create({
 	},
 	// Each role's width, never shown
 	sizer: {
+		paddingInlineEnd: spacingVars['--spacing-1'],
 		visibility: 'hidden',
 		whiteSpace: 'nowrap',
 		overflow: 'hidden',

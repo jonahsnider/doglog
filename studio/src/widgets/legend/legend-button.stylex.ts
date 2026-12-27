@@ -4,11 +4,11 @@ import * as stylex from '@stylexjs/stylex';
 export const legendButton = stylex.create({
 	inline: {
 		minWidth: 0,
-		// The negative margins put the padding outside the label, so the button can be wider than its grid cell.
 		maxWidth: 'none',
 		flexShrink: 0,
 		fontWeight: 'inherit',
-		marginInline: `calc(-1 * ${spacingVars['--spacing-1']})`,
+		// Offset only the leading padding so adjacent buttons don't both extend into the gap.
+		marginInlineStart: `calc(-1 * ${spacingVars['--spacing-1']})`,
 		paddingInline: spacingVars['--spacing-1'],
 		paddingBlock: 0,
 		borderRadius: radiusVars['--radius-inner'],

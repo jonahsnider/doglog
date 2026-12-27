@@ -308,6 +308,7 @@ export default defineConfig({
 			],
 			'vite-plus/prefer-vite-plus-imports': 'error',
 			'studio/no-manual-memo': 'error',
+			'studio/no-negative-inline-padding-offset': 'error',
 			'studio/prefer-heading': 'error',
 			'studio/prefer-table': 'error',
 			'studio/prefer-alert': 'error',
