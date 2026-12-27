@@ -22,6 +22,15 @@ const base = {
 	direction: 'row',
 } as const;
 
+test.each([
+	{ entries: [], expected: ['/console', '/messages', '/RealOutputs/Console'] },
+	{ entries: ['/PyKit/RealOutputs/Console'], expected: ['/PyKit/RealOutputs/Console'] },
+])('a phone console defaults to standard sources unless given $entries', ({ entries, expected }) => {
+	const id = changeDashboard({ ...base, action: 'create', value: 'console', entries })!;
+	const bindings = widgetBindings(panes(getDashboard(id)!.layout)[0]!.widget);
+	expect(bindings.map((binding) => binding.name)).toEqual(expected);
+});
+
 test('editing a phone pane preserves the original splits, other widgets, missing bindings, notes and formulas', () => {
 	const graph = { ...createPane(), widget: createWidget(widgetDefinitions.graph, ['/A', '/Missing']) };
 	const layout = splitPane(

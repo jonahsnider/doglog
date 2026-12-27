@@ -176,6 +176,12 @@ test('a live session prioritizes the topics behind dashboard fields but still re
 	expect(options).toMatchObject({ periodic: 2 });
 	expect(options.all).not.toBe(true);
 	await Promise.resolve();
+	listener.announce?.({ name: '/PyKit/Drive/Modules', type: 'struct:SwerveModuleState[]', properties: {} });
+	await Promise.resolve();
+	expect(state.priority).toMatchObject({
+		topics: ['/PyKit/Drive/Modules', '/Drive/Heading'],
+	});
+	expect(state.priority).toHaveProperty('prefixes', expect.arrayContaining(['/PyKit/DriverStation/']));
 	listener.announce?.({ name: '/AdvantageKit/Drive/Modules', type: 'struct:SwerveModuleState[]', properties: {} });
 	listener.announce?.({ name: '/Drive/HeadingRaw', type: 'double', properties: {} });
 	listener.value?.('/Drive/HeadingRaw', 'double', 31, 1);

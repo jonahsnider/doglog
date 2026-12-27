@@ -58,7 +58,7 @@ function makeWidget(type: string, entries: string[], layout: PaneNode) {
 	if (!definition) {
 		throw new Error('Unknown widget.');
 	}
-	return createWidget(definition, entries, initialOptions(definition, layout));
+	return createWidget(definition, entries.length === 0 ? undefined : entries, initialOptions(definition, layout));
 }
 
 export function changeDashboard(input: Action, team?: string): string | undefined {

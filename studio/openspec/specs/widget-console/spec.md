@@ -53,12 +53,18 @@ The console SHALL underline HTTP and HTTPS URLs without credentials and open the
 
 ### Requirement: DogLog-friendly default
 
-A new console widget SHALL bind WPILib's `console` and `messages` entries by default.
+A new console widget SHALL bind `/console`, `/messages`, and `/RealOutputs/Console` by default.
+
+#### Scenario: Two bindings resolve to one entry
+
+- **GIVEN** a console bound to both `/RealOutputs/Console` and `/PyKit/RealOutputs/Console`
+- **WHEN** both bindings resolve to the same entry
+- **THEN** the console shows each message once
 
 #### Scenario: New console
 
 - **WHEN** the user adds a console widget
-- **THEN** it is bound to `console` and `messages`
+- **THEN** it is bound to `/console`, `/messages`, and `/RealOutputs/Console`
 
 ### Requirement: Cursor position
 

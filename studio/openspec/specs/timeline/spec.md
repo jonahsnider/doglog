@@ -91,7 +91,7 @@ Clicking or dragging along the timeline bar SHALL snap the cursor to the start o
 
 ### Requirement: Robot mode on the timeline
 
-When the source has Driver Station data, the timeline bar's track SHALL be colored by the robot's mode: autonomous, teleop, test, and e-stopped, leaving disabled periods uncolored. Studio MUST use the first source of mode data available: WPILib's `/DS:` flags, AdvantageKit's `/DriverStation/` entries in a log, its `/AdvantageKit/DriverStation/` or `/NT:/AdvantageKit/DriverStation/` entries from NetworkTables, `/DS:controlWord`, `/DriverStation/ControlWord`, then `/FMSInfo/FMSControlData`.
+When the source has Driver Station data, the timeline bar's track SHALL be colored by the robot's mode: autonomous, teleop, test, and e-stopped, leaving disabled periods uncolored. Studio MUST use the first source of mode data available: WPILib's `/DS:` flags, `/DriverStation/` entries in a log, `/AdvantageKit/DriverStation/` or `/PyKit/DriverStation/` entries from NetworkTables (including recordings under `/NT:`), `/DS:controlWord`, `/DriverStation/ControlWord`, then `/FMSInfo/FMSControlData`.
 
 #### Scenario: HOOT log with robot modes
 

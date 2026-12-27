@@ -1,20 +1,19 @@
 // Which Driver Station controller port entries and controller widgets are for
-import { withoutNtPrefix } from '../../data/entry-names.ts';
+import { driverStationPrefixes, withoutNtPrefix } from '../../data/entry-names.ts';
 import { type PaneNode, panes } from '../../panes/layout.ts';
 import { pickedOption } from '../options.ts';
 import { controllerPorts, type WidgetTypeId, widgetOptions } from '../widget-info.ts';
 
 export const controllerTypeId = 'controller' satisfies WidgetTypeId;
 
-/** AdvantageKit's prefixes for a controller's entries, in a log and over NetworkTables */
-export const advantageKitPrefixes = ['/DriverStation/Joystick', '/AdvantageKit/DriverStation/Joystick'];
+export const joystickPrefixes = driverStationPrefixes.map((prefix) => `${prefix}Joystick`);
 
 export const wpilibPrefix = '/DS:joystick';
 
 /** The controller port an entry belongs to, ex. 2 for `/DS:joystick2/axes`, `undefined` for other entries */
 export function controllerPort(name: string): number | undefined {
 	const bare = withoutNtPrefix(name);
-	for (const prefix of [...advantageKitPrefixes, wpilibPrefix]) {
+	for (const prefix of [...joystickPrefixes, wpilibPrefix]) {
 		const match = bare.startsWith(prefix) ? /^([0-5])\//u.exec(bare.slice(prefix.length)) : null;
 		if (match) {
 			return Number(match[1]);

@@ -1,8 +1,8 @@
 import { schedulerType } from '@doglog/dashboards/widgets/graph/roles';
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import { type Dashboard, getDashboards, subscribeDashboards } from '@/dashboards/dashboards';
-import { withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
-import { alternateEntryName, isStudioEntry, systemcorePrefix } from '@/data/samples';
+import { driverStationPrefixes, withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
+import { alternateEntryNames, isStudioEntry, systemcorePrefix } from '@/data/samples';
 import type { ReadonlyNtClient } from '@/nt/client';
 import { panes } from '@doglog/dashboards/panes/layout';
 import { settingsStore } from '@/settings';
@@ -12,8 +12,7 @@ import { widgetBindings } from '@doglog/dashboards/widgets/bindings';
 // The timeline, controller widgets, and Tuning widget read these without an explicit binding.
 export const builtInPrefixes = [
 	'/FMSInfo/',
-	'/DriverStation/',
-	'/AdvantageKit/DriverStation/',
+	...driverStationPrefixes,
 	'/DS:',
 	`${systemcorePrefix}/Netcomm/Control/`,
 	...tunablesPrefixes,
@@ -96,7 +95,7 @@ export function prioritizeLiveTopics(nt: ReadonlyNtClient, prefix = '', remote =
 				return true;
 			}
 			for (const name of boundEntryNames()) {
-				if (!addTopic(name) && !addTopic(alternateEntryName(name))) {
+				if (!addTopic(name) && !alternateEntryNames(name).some((alternate) => addTopic(alternate))) {
 					topics.add(name);
 				}
 			}

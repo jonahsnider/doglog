@@ -5,3 +5,12 @@ export const ntLogPrefix = '/NT:';
 export function withoutNtPrefix(name: string): string {
 	return name.startsWith(`${ntLogPrefix}/`) ? name.slice(ntLogPrefix.length) : name;
 }
+
+/** Tables that publish a log's root entries over NetworkTables, in lookup order. */
+export const liveLogTables = ['/AdvantageKit', '/PyKit'];
+export const driverStationPrefixes = ['/DriverStation/', ...liveLogTables.map((table) => `${table}/DriverStation/`)];
+
+export function recordedEntryName(name: string): string {
+	const table = liveLogTables.find((prefix) => name.startsWith(`${prefix}/`));
+	return table ? name.slice(table.length) : name;
+}

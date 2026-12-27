@@ -1,12 +1,9 @@
-// Apart from `@/timeline/events` so log workers can read Driver Station data too
+import { driverStationPrefixes } from '@doglog/dashboards/data/entry-names';
 
-/**
- * WPILib's and AdvantageKit's Driver Station entries: whether the robot is enabled, in autonomous, in test, and emergency
- * stopped, and AdvantageKit's mode name
- */
+/** Mode flags and optional mode name, in source priority order for the timeline and log workers. */
 export const driverStationEntries = [
 	['/DS:enabled', '/DS:autonomous', '/DS:test', '/DS:estop'],
-	...['/DriverStation/', '/AdvantageKit/DriverStation/'].map(
+	...driverStationPrefixes.map(
 		(prefix) =>
 			[
 				`${prefix}Enabled`,

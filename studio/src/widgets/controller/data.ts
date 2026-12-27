@@ -1,7 +1,6 @@
-// Reads a Driver Station controller's inputs from the entries WPILib or AdvantageKit log for it.
 import type { Entry } from '@/data/data-store';
 import type { Value } from '@/data/samples';
-import { advantageKitPrefixes, wpilibPrefix } from '@doglog/dashboards/widgets/controller/ports';
+import { joystickPrefixes, wpilibPrefix } from '@doglog/dashboards/widgets/controller/ports';
 
 export type ControllerLayout = 'xbox' | 'playstation';
 
@@ -13,29 +12,25 @@ export type Mapping = 'ni' | 'sdl';
 
 /** A controller's entries in the active source */
 export type ControllerSource = {
-	/** WPILib's `boolean[]` of buttons, or AdvantageKit's bitmask of them */
+	/** Buttons as a `boolean[]` or a bitmask */
 	readonly buttons: Entry | undefined;
 	readonly axes: Entry | undefined;
 	/** POVs in degrees, -1 when not pressed, only read with the `ni` mapping */
 	readonly povs: Entry | undefined;
 	readonly mapping: Mapping;
-	/** AdvantageKit's controller name, ex. `Wireless Controller` for a PS4 controller */
+	/** Controller name, ex. `Wireless Controller` for a PS4 controller */
 	readonly name: Entry | undefined;
-	/** AdvantageKit's flag for Xbox controllers */
 	readonly xbox: Entry | undefined;
-	/** AdvantageKit's button count, WPILib's is the length of its buttons */
+	/** Button count for a bitmask. For an array, use its length. */
 	readonly buttonCount: Entry | undefined;
 };
 
-/**
- * A controller's entries, from the first of AdvantageKit's log, AdvantageKit's NetworkTables, or WPILib's Driver Station
- * log that has them. `undefined` when the source has none.
- */
+/** Prefer joystick entries from the robot log or NetworkTables over the Driver Station's own log. */
 export function findController(
 	port: number,
 	entryOf: (name: string) => Entry | undefined,
 ): ControllerSource | undefined {
-	for (const prefix of advantageKitPrefixes) {
+	for (const prefix of joystickPrefixes) {
 		const field = (name: string) => entryOf(`${prefix}${port}/${name}`);
 		const buttons = field('ButtonValues');
 		const axes = field('AxisValues');
@@ -44,7 +39,7 @@ export function findController(
 				buttons,
 				axes,
 				povs: field('POVs'),
-				// AdvantageKit's 2027 releases log which buttons are available
+				// The SDL mapping includes a mask of available buttons.
 				mapping: field('ButtonsAvailable') ? 'sdl' : 'ni',
 				name: field('Name'),
 				xbox: field('Xbox'),
@@ -91,7 +86,7 @@ export function hasControllerData(source: ControllerSource | undefined): boolean
 const playStationName = /^wireless controller$|dualshock|dualsense|playstation|ps[45]/iu;
 
 /**
- * The layout of a controller, from AdvantageKit's name and Xbox flag, or from its button count: the NI Driver Station
+ * The layout of a controller, from its name and Xbox flag, or from its button count: the NI Driver Station
  * reports 14 buttons for PS4 controllers, and 10 or 16 for Xbox controllers. `undefined` when nothing tells.
  */
 export function inferLayout(source: ControllerSource | undefined): ControllerLayout | undefined {
@@ -206,7 +201,7 @@ export const niAxes: Readonly<Record<ControllerLayout, AxisIndices>> = {
 
 export const sdlAxes: AxisIndices = { leftX: 0, leftY: 1, rightX: 2, rightY: 3, leftTrigger: 4, rightTrigger: 5 };
 
-/** Whether button `index` is pressed in WPILib's `boolean[]` or AdvantageKit's bitmask */
+/** Whether button `index` is pressed in the button array or bitmask */
 function isPressed(buttons: Value | undefined, index: number): boolean {
 	if (Array.isArray(buttons)) {
 		return buttons[index] === true;

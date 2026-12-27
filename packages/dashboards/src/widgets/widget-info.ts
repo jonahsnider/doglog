@@ -352,6 +352,8 @@ export type WidgetInfo = {
 	readonly title?: (options: Readonly<Record<string, string>>) => string;
 };
 
+export const consoleEntryNames: readonly string[] = ['/console', '/messages', '/RealOutputs/Console'];
+
 /** Every widget type, in the order they're listed in the widget picker, see `widgetTypes` */
 export const widgetInfos = [
 	{
@@ -420,11 +422,11 @@ export const widgetInfos = [
 		id: 'console',
 		name: 'Console',
 		description:
-			"Text logged over time, like a terminal. Starts with WPILib's console output (`/console`) and Driver Station messages (`/messages`) bound.",
+			'Shows logged text in time order. By default, it includes robot console output and Driver Station messages.',
 		accepts: ['string'],
 		roles: [],
 		options: [],
-		defaultEntryNames: ['/console', '/messages'],
+		defaultEntryNames: consoleEntryNames,
 	},
 	{
 		id: 'controller',

@@ -1472,7 +1472,7 @@
 													"type"
 												],
 												"additionalProperties": false,
-												"description": "Console: Text logged over time, like a terminal. Starts with WPILib's console output (`/console`) and Driver Station messages (`/messages`) bound."
+												"description": "Console: Shows logged text in time order. By default, it includes robot console output and Driver Station messages."
 											},
 											{
 												"type": "object",
@@ -3386,7 +3386,7 @@
 									"type"
 								],
 								"additionalProperties": false,
-								"description": "Console: Text logged over time, like a terminal. Starts with WPILib's console output (`/console`) and Driver Station messages (`/messages`) bound."
+								"description": "Console: Shows logged text in time order. By default, it includes robot console output and Driver Station messages."
 							},
 							{
 								"type": "object",
@@ -4325,7 +4325,7 @@
 											"type"
 										],
 										"additionalProperties": false,
-										"description": "Console: Text logged over time, like a terminal. Starts with WPILib's console output (`/console`) and Driver Station messages (`/messages`) bound."
+										"description": "Console: Shows logged text in time order. By default, it includes robot console output and Driver Station messages."
 									},
 									{
 										"type": "object",

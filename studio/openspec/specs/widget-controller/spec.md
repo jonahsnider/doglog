@@ -8,7 +8,7 @@ Define the controller widget, which draws a Driver Station controller with its b
 
 ### Requirement: Controller data
 
-The controller widget SHALL show one of the Driver Station's 6 controllers, picked with a Controller option. It MUST read the controller from the first of these that the source has: AdvantageKit's `/DriverStation/JoystickN` entries, AdvantageKit's entries streamed or logged from NetworkTables (`/AdvantageKit/DriverStation/JoystickN` or `/NT:/AdvantageKit/DriverStation/JoystickN`), or WPILib's `/DS:joystickN` entries. Buttons MUST be read from WPILib's `boolean[]` or AdvantageKit's bitmask.
+The controller widget SHALL show one of the Driver Station's 6 controllers, picked with a Controller option. It MUST read the controller from the first of these that the source has: `/DriverStation/JoystickN` entries, `/AdvantageKit/DriverStation/JoystickN` or `/PyKit/DriverStation/JoystickN` entries from NetworkTables (including recordings under `/NT:`), or WPILib's `/DS:joystickN` entries. Buttons MUST be read from WPILib's `boolean[]` or AdvantageKit's bitmask.
 
 #### Scenario: WPILib log
 

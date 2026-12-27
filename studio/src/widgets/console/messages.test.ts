@@ -31,6 +31,12 @@ describe('mergeMessages', () => {
 		expect(merged.texts).toEqual(['a', 'b', 'c', 'd', 'x', 'e', 'f']);
 	});
 
+	test('shows one copy per source even when multiple bindings resolve to it', () => {
+		const live = samplesOf([10, 'Ready']);
+		const other = samplesOf([10, 'Ready']);
+		expect(mergeMessages([live, live, other]).texts).toEqual(['Ready', 'Ready']);
+	});
+
 	test('handles empty sources', () => {
 		expect(mergeMessages([]).texts).toEqual([]);
 		expect(mergeMessages([createSamples('string'), samplesOf([5, 'a'])]).texts).toEqual(['a']);

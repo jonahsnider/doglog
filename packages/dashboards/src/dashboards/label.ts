@@ -17,6 +17,7 @@ const skippedSegments = new Set([
 	'NT:',
 	'Telemetry',
 	'AdvantageKit',
+	'PyKit',
 	'RealOutputs',
 	'Robot',
 	'SmartDashboard',
@@ -100,6 +101,10 @@ function entryTopic(name: string): string {
 
 function entryTopics(widget: Widget): string[] | undefined {
 	const entryNames = new Set(widgetBindings(widget).map((binding) => binding.name));
+	// Keep the names of consoles saved before /RealOutputs/Console became a default.
+	if (widget.type === 'console' && entryNames.size === 2 && entryNames.has('/console') && entryNames.has('/messages')) {
+		return undefined;
+	}
 	const defaults = new Set(getWidgetInfo(widget.type)?.defaultEntryNames);
 	const isDefault = entryNames.size === defaults.size && [...entryNames].every((name) => defaults.has(name));
 	return isDefault ? undefined : [...entryNames].map((name) => entryTopic(name));

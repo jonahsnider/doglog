@@ -53,7 +53,11 @@ test('layouts are created with new IDs, bindings, roles, and options', () => {
 	expect(setpoint?.role).toBe('point');
 	expect(tags?.sources).toEqual([pose?.id]);
 	// Widgets left without bindings start like ones the user adds
-	expect(widgetBindings(console?.widget).map((binding) => binding.name)).toEqual(['/console', '/messages']);
+	expect(widgetBindings(console?.widget).map((binding) => binding.name)).toEqual([
+		'/console',
+		'/messages',
+		'/RealOutputs/Console',
+	]);
 	expect(new Set([layout.id, field?.id, console?.id, pose?.id, setpoint?.id, tags?.id]).size).toBe(6);
 });
 

@@ -86,6 +86,8 @@ test.each<{ prefix: string; fields: Record<string, ModeSamples> }>([
 	{ prefix: '/DriverStation/', fields: oldFlags },
 	{ prefix: '/AdvantageKit/DriverStation/', fields: newFlags },
 	{ prefix: '/NT:/AdvantageKit/DriverStation/', fields: newFlags },
+	{ prefix: '/PyKit/DriverStation/', fields: newFlags },
+	{ prefix: '/NT:/PyKit/DriverStation/', fields: newFlags },
 ])('robot mode periods from $prefix', ({ prefix, fields }) => {
 	const data = new DataSet(() => {});
 	for (const [name, samples] of Object.entries(fields)) {

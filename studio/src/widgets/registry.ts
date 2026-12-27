@@ -33,7 +33,8 @@ import { isDriverDisplay } from './value/display';
 import { Video } from '@/widgets/video/video';
 import { videoOptions } from '@/widgets/video/video-options';
 import { tuningRoles } from '@doglog/dashboards/widgets/tuning';
-import type { WidgetTypeId } from '@doglog/dashboards/widgets/widget-info';
+import { recordedEntryName, withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
+import { consoleEntryNames, type WidgetTypeId } from '@doglog/dashboards/widgets/widget-info';
 import type { WidgetType } from '@/widgets/widget-type';
 
 /** A widget type's definition with its icon, see `@/widgets/definitions` */
@@ -139,7 +140,7 @@ export function defaultWidgetTypeId(entry: Entry): string {
 	if (entry.kind === 'string' && isDriverDisplay(entry.name)) {
 		return 'value';
 	}
-	if (entry.kind === 'string' && (entry.name === '/console' || entry.name === '/messages')) {
+	if (entry.kind === 'string' && consoleEntryNames.includes(recordedEntryName(withoutNtPrefix(entry.name)))) {
 		return 'console';
 	}
 

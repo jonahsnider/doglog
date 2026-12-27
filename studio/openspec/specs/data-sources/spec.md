@@ -1024,7 +1024,7 @@ Logs that record NetworkTables keep its topics under `/NT:`, ex. `/NT:/FMSInfo/E
 
 ### Requirement: Live tables recorded at the log root
 
-When neither the exact entry nor its NetworkTables counterpart exists, Studio SHALL resolve dashboard bindings with or without the leading `/AdvantageKit/` table, including topics recorded under `/NT:`. Studio MUST preserve the saved binding and list only the source's own entries.
+When neither the exact entry nor its NetworkTables counterpart exists, Studio SHALL resolve dashboard bindings with or without a leading `/AdvantageKit/` or `/PyKit/` table, including topics recorded under `/NT:`. For an unprefixed binding, Studio MUST try `/AdvantageKit/` before `/PyKit/`. Studio MUST preserve the saved binding and list only the source's own entries.
 
 #### Scenario: Switching between a live table and a recorded log
 

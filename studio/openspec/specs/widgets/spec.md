@@ -476,7 +476,7 @@ Widgets and the entry browser SHALL show the slashes in full entry names dimmed,
 
 ### Requirement: Default widget for an entry
 
-Direct live tunables SHALL default to Tuning. Driver Station controllers use Controller, `/console` and `/messages` use Console, Driver Station display strings use Value, and other numbers, strings and booleans use Graph. `SwerveModuleState[]`, `SwerveModuleVelocity[]` and `SwerveModulePosition[]` use Swerve, `Color` and `Color8Bit` scalars and arrays use LEDs, and `Mechanism2d` uses Robot. Remaining entries use Field if it accepts them, otherwise Table.
+Direct live tunables SHALL default to Tuning. Driver Station controllers use Controller, `/console`, `/messages`, and `/RealOutputs/Console` use Console, Driver Station display strings use Value, and other numbers, strings and booleans use Graph. `SwerveModuleState[]`, `SwerveModuleVelocity[]` and `SwerveModulePosition[]` use Swerve, `Color` and `Color8Bit` scalars and arrays use LEDs, and `Mechanism2d` uses Robot. Remaining entries use Field if it accepts them, otherwise Table.
 
 #### Scenario: Numeric entry
 
@@ -485,7 +485,7 @@ Direct live tunables SHALL default to Tuning. Driver Station controllers use Con
 
 #### Scenario: Console entry
 
-- **WHEN** `/messages` is added by double-clicking it
+- **WHEN** the user double-clicks `/messages`, `/PyKit/RealOutputs/Console`, or `/NT:/AdvantageKit/RealOutputs/Console`
 - **THEN** it is shown in a console
 
 #### Scenario: Boolean entry

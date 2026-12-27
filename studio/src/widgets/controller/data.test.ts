@@ -118,6 +118,7 @@ test('ports without a controller have no data', () => {
 
 test('controller port of an entry', () => {
 	expect(controllerPort('/DS:joystick2/axes')).toBe(2);
+	expect(controllerPort('/NT:/PyKit/DriverStation/Joystick3/AxisValues')).toBe(3);
 	expect(controllerPort('/NT:/AdvantageKit/DriverStation/Joystick5/Name')).toBe(5);
 	expect(controllerPort('/DriverStation/Enabled')).toBeUndefined();
 	expect(controllerPort('/DS:joystick6/axes')).toBeUndefined();

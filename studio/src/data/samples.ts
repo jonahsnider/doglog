@@ -3,7 +3,7 @@ import { studioTopicPrefix } from '@/sharing/topics';
 import { StructRegistry } from 'wpilib-struct';
 import type { ProtobufPayload, ProtobufValue, StructPayload } from 'wpilog-parser';
 import { type EntryKind, protobufMessage } from '@doglog/dashboards/data/entry-kind';
-import { ntLogPrefix, withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
+import { liveLogTables, recordedEntryName, ntLogPrefix, withoutNtPrefix } from '@doglog/dashboards/data/entry-names';
 
 /**
  * Live history keeps at most this many samples across all entries, about 160 MB of numeric samples.
@@ -79,13 +79,9 @@ export function isStudioEntry(name: string): boolean {
 	return withoutNtPrefix(name).startsWith(studioTopicPrefix);
 }
 
-const advantageKitPrefix = '/AdvantageKit';
-
-/** Switch between the live table and the root of a recorded log, after removing any /NT: prefix. */
-export function alternateEntryName(name: string): string {
-	return name.startsWith(`${advantageKitPrefix}/`)
-		? name.slice(advantageKitPrefix.length)
-		: `${advantageKitPrefix}${name}`;
+export function alternateEntryNames(name: string): string[] {
+	const recorded = recordedEntryName(name);
+	return recorded === name ? liveLogTables.map((table) => table + name) : [recorded];
 }
 
 /** Prefer an exact match, then the same NetworkTables topic, then its other live or recorded path. */
@@ -95,8 +91,13 @@ export function findEntry<T>(entries: ReadonlyMap<string, T>, name: string): T |
 	if (match !== undefined) {
 		return match;
 	}
-	const alternate = alternateEntryName(bare);
-	return entries.get(alternate) ?? entries.get(`${ntLogPrefix}${alternate}`);
+	for (const alternate of alternateEntryNames(bare)) {
+		const value = entries.get(alternate) ?? entries.get(`${ntLogPrefix}${alternate}`);
+		if (value !== undefined) {
+			return value;
+		}
+	}
+	return undefined;
 }
 
 /** Entry names always start with `/`, matching how WPILOG and NT4 names are usually written */

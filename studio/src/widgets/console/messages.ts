@@ -31,7 +31,9 @@ export function messageLevel(line: string): MessageLevel {
  * Merge the samples of string entries into one time-ordered list of messages. Messages at the same time keep the order of `sources`.
  * Samples are split into lines, and indented lines (ex. stack traces) join the source's previous message, even from an earlier sample, since console output is logged in arbitrary chunks.
  */
-export function mergeMessages(sources: readonly Samples[]): ConsoleMessages {
+export function mergeMessages(boundSources: readonly Samples[]): ConsoleMessages {
+	// A recorded path and its live topic can resolve to the same entry.
+	const sources = [...new Set(boundSources)];
 	const total = sources.reduce((sum, samples) => sum + samples.length, 0);
 	const times: number[] = [];
 	const texts: string[] = [];
