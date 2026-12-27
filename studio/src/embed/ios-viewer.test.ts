@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vite-plus/test';
 import { updateDashboard } from '@/dashboards/dashboards';
 import { createPane, setPaneWidget, splitPane } from '@doglog/dashboards/panes/layout';
-import { createWidget } from '@doglog/dashboards/widgets/bindings';
+import { createWidget, toggleBindingHidden, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
 import { widgetOptionsPane } from '@/panes/widget-options-handle';
 import { nativePaneIndex } from '@/lib/mobile-layout';
@@ -49,4 +49,18 @@ test('native widget options follow the displayed pane and close when its layout 
 	expect(widgetOptionsPane.get()).toBe(right.id);
 	await viewer.show(splitPane(left, left.id, 'row', right), false, [], {}, vi.fn<() => void>());
 	expect(widgetOptionsPane.get()).toBeUndefined();
+});
+
+test('overlapping native loads save each locked field visibility change only once', async () => {
+	const pane = { ...createPane(), widget: createWidget(widgetDefinitions.field, ['/Pose']) };
+	const binding = widgetBindings(pane.widget)[0]!;
+	const viewer = viewerControls(vi.fn(), vi.fn<() => void>());
+	const stale = vi.fn<() => void>();
+	const save = vi.fn<() => void>();
+	await Promise.all([viewer.show(pane, true, [], {}, stale), viewer.show(pane, true, [], {}, save)]);
+	for (const count of [1, 2]) {
+		updateDashboard('viewer', (d) => ({ ...d, layout: toggleBindingHidden(d.layout, pane.id, binding.id) }));
+		expect(save).toHaveBeenCalledTimes(count);
+		expect(stale).not.toHaveBeenCalled();
+	}
 });

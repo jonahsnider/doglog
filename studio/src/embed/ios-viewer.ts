@@ -79,6 +79,10 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 			doc.commit();
 			idsStore.set([id]);
 			await show({ id });
+			// A newer native load can replace the viewer during navigation. Only its listener should save edits.
+			if (docs.get(id)?.doc !== doc) {
+				return;
+			}
 			const previous = new Map(panes(layout).map((pane) => [pane.id, pane.widget]));
 			stopWatching = subscribeDashboards(() => {
 				const current = getDashboard(id);
