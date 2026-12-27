@@ -1,6 +1,6 @@
 import { connectedRobot, sharingScope } from '@/dashboards/scope';
 import { importNativeDashboards } from './ios-import';
-import { dashboardRows } from './ios-sidebar';
+import { dashboardPreview, dashboardRows } from './ios-sidebar';
 import { expect, test } from 'vite-plus/test';
 import { getDashboardNotes, setDashboardNotes } from '@doglog/dashboards/dashboards/doc';
 import { createPane, joinLayouts, maxPanesAlong, splitPane, panes, resizeSplit } from '@doglog/dashboards/panes/layout';
@@ -204,6 +204,12 @@ test('sharing follows verified team access, and unsharing keeps a private copy',
 	changeDashboard(share, session.teamId);
 	expect(dashboardRows().some((row) => row.id === id)).toBe(false);
 	expect(dashboardRows(session.teamId).some((row) => row.id === id)).toBe(true);
+	const local = createDashboard();
+	const rows = dashboardRows(session.teamId);
+	const preview: unknown = JSON.parse(dashboardPreview(rows));
+	expect(preview).not.toContainEqual(expect.objectContaining({ id }));
+	const title = rows.find((row) => row.id === local.id)!.title;
+	expect(preview).toContainEqual({ id: local.id, title, depth: 0, folder: false, locked: false });
 	const edit = { ...share, action: 'rename', value: 'Shared', scope: cloudScope(session.teamId) };
 	expect(() => changeDashboard(edit, 'other')).toThrow(/Reconnect/u);
 	changeDashboard(edit, session.teamId);

@@ -145,6 +145,13 @@ class Session(val activity: MainActivity) {
     val dashboards
         get() = cloud.rows("dashboards")
 
+    val dashboardList
+        get() = if (cloud.has("dashboards")) dashboards else dashboardPreview
+
+    private var dashboardPreview =
+        runCatching { JSONArray(prefs.getString("dashboardPreview", "[]")).objects() }
+            .getOrDefault(emptyList())
+
     val live
         get() = snapshot.optJSONObject("live")
 
@@ -215,6 +222,10 @@ class Session(val activity: MainActivity) {
                 val firstSnapshot = !cloud.has("signedIn")
                 val previous = options
                 cloud = data!!
+                val preview = cloud.getString("dashboardPreview")
+                if (preview != prefs.getString("dashboardPreview", null))
+                    prefs.edit { putString("dashboardPreview", preview) }
+                dashboardPreview = emptyList()
                 val identity = cloud.optJSONObject("crashIdentity")
                 if (
                     firstSnapshot ||

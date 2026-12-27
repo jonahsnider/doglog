@@ -126,10 +126,10 @@ struct Dashboards<Actions: View>: View {
 
   private var detail: some View {
     Group {
-      if let selection {
-        viewer(selection)
-      } else if cloud.state == nil && !cloud.failed {
+      if cloud.state == nil && !cloud.failed {
         ProgressView()
+      } else if !cloud.failed, !rows.isEmpty, let selection {
+        viewer(selection)
       } else {
         ContentUnavailableView {
           Label("No dashboards", systemImage: "rectangle.grid.2x2")
@@ -246,7 +246,7 @@ struct Dashboards<Actions: View>: View {
   }
 
   private var browser: some View {
-    let visible = shown(rows)
+    let visible = shown(cloud.state == nil && !cloud.failed ? cloud.dashboardPreview : rows)
     let selected = Binding(get: { selection }, set: { if let id = $0 { open(id) } })
     return List(selection: selected) {
       SourceList(renderer: renderer, sourceActions: sourceActions)
@@ -275,7 +275,7 @@ struct Dashboards<Actions: View>: View {
             activate: { activate(row) }
           )
           .overlay {
-            if items.count > 1 {
+            if cloud.state != nil && items.count > 1 {
               target(row, shared: row.shared).padding(.trailing, 44)
             }
           }
@@ -284,7 +284,7 @@ struct Dashboards<Actions: View>: View {
           .tag(row.id)
           .selectionDisabled(row.folder)
           .accessibilityActions {
-            if let siblings = groups[row.folderKey],
+            if cloud.state != nil, let siblings = groups[row.folderKey],
               let index = siblings.firstIndex(where: { $0.id == row.id })
             {
               if index > 0 {
@@ -298,7 +298,9 @@ struct Dashboards<Actions: View>: View {
         }
       } header: {
         Text(title).frame(maxWidth: .infinity, alignment: .leading)
-          .overlay { target(nil, shared: items[0].shared).padding(.vertical, -6) }
+          .overlay {
+            if cloud.state != nil { target(nil, shared: items[0].shared).padding(.vertical, -6) }
+          }
       }
     }
   }
@@ -800,8 +802,9 @@ struct DashboardMenu: View {
       } label: {
         Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
       }.buttonStyle(.plain).accessibilityLabel("Actions for \(row.title)")
+        .disabled(cloud.state == nil)
     }
-    .contextMenu { if activate != nil { actions } }
+    .contextMenu { if activate != nil && cloud.state != nil { actions } }
     .sheet(item: $formula) { item in FormulaEditor(dashboard: row, initial: item) }
     .alert("Rename", isPresented: $rename) {
       TextField(row.folder ? "Folder name" : "Dashboard name", text: $name)

@@ -82,3 +82,11 @@ export function dashboardRows(team?: string) {
 		});
 	});
 }
+
+// Native lists can show local titles before the renderer starts. Shared rows require fresh access checks.
+export function dashboardPreview(rows: ReturnType<typeof dashboardRows>) {
+	return JSON.stringify(
+		rows.filter((row) => row.scope === undefined),
+		['id', 'title', 'folder', 'parent', 'depth', 'color', 'mainWidget', 'locked'],
+	);
+}

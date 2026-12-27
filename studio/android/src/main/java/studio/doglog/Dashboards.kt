@@ -623,7 +623,8 @@ private fun DashboardHandle(
 @Composable
 fun DashboardList(s: Session) {
     var collapsed by rememberSaveable { mutableStateOf(setOf<String>()) }
-    val rows = s.dashboards
+    val rows = s.dashboardList
+    val ready = s.cloud.has("dashboards")
     val reduceMotion = s.options.optBoolean("reduceMotion")
     val list = rememberLazyListState()
     val byId = remember(rows) { rows.associateBy { it.getString("id") } }
@@ -804,15 +805,15 @@ fun DashboardList(s: Session) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (!folder && row.optBoolean("locked"))
                                     Icon(Icons.Default.Lock, "Locked")
-                                DashboardMenu(s, row, menu)
-                                if (movable) DashboardHandle(row, siblings, ::move, dragHandle(id))
+                                if (ready) DashboardMenu(s, row, menu)
+                                if (ready && movable) DashboardHandle(row, siblings, ::move, dragHandle(id))
                             }
                         }
                         val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                         if (folder)
                             ListItem(
                                 onClick = onClick,
-                                onLongClick = { menu.value = true },
+                                onLongClick = { if (ready) menu.value = true },
                                 modifier =
                                     modifier.semantics {
                                         stateDescription =
@@ -827,7 +828,7 @@ fun DashboardList(s: Session) {
                             ListItem(
                                 selected = selected,
                                 onClick = onClick,
-                                onLongClick = { menu.value = true },
+                                onLongClick = { if (ready) menu.value = true },
                                 modifier = modifier,
                                 leadingContent = leading,
                                 trailingContent = trailing,

@@ -82,6 +82,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let ready: Bool
     let shareScope: String?
     let dashboards: [DashboardRow]
+    let dashboardPreview: String
     let widgets: [WidgetChoice]
     let reopen: Bool
     let storageReady: Bool
@@ -92,8 +93,17 @@ final class Cloud: NSObject, WKNavigationDelegate {
 
   static let url = URL(string: "studio://localhost/embed/index.html?cloud")!
   var dashboardError: String?
+  private(set) var dashboardPreview: [DashboardRow] = {
+    guard let data = UserDefaults.standard.data(forKey: "dashboardPreview") else { return [] }
+    return (try? JSONDecoder().decode([DashboardRow].self, from: data)) ?? []
+  }()
   private(set) var state: Snapshot? {
     didSet {
+      if let preview = state?.dashboardPreview, preview != oldValue?.dashboardPreview {
+        let data = Data(preview.utf8)
+        UserDefaults.standard.set(data, forKey: "dashboardPreview")
+        dashboardPreview = []
+      }
       let identity = state?.crashIdentity
       guard oldValue == nil || identity != oldValue?.crashIdentity else { return }
       SentrySDK.configureScope { scope in

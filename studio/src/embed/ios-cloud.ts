@@ -5,7 +5,7 @@ import { startAndroidBridge } from './android';
 import { remoteBridge } from './ios-remote';
 import { openRemote } from '@/relay/manager';
 import { relayError, relayProvider, relayRobots, relaySupported, remoteHost, relayVersion } from '@/relay/state';
-import { dashboardRows, widgetChoices } from './ios-sidebar';
+import { dashboardPreview, dashboardRows, widgetChoices } from './ios-sidebar';
 import { importNativeDashboards } from './ios-import';
 import { logLabel } from '@/sync/format';
 import { cloudClient } from '@/cloud/deployment';
@@ -76,6 +76,7 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 		const runs = cloudRunsStore.get();
 		const upload = storage?.connection.restriction === 'read-only' ? { type: 'read-only' as const } : statusStore.get();
 		const available = runs !== undefined && runs.teamId === storage?.teamId;
+		const dashboards = dashboardRows(ready ? current?.id : undefined);
 		const state = {
 			signedIn: account !== null,
 			crashIdentity: crashIdentityStore.get(),
@@ -98,7 +99,8 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 			...(current && current.defaults.teamNumber !== null && { teamNumber: current.defaults.teamNumber }),
 			ready,
 			shareScope: sharingDestination(ready ? current?.id : undefined),
-			dashboards: dashboardRows(ready ? current?.id : undefined),
+			dashboards,
+			dashboardPreview: dashboardPreview(dashboards),
 			widgets: widgetChoices,
 			reopen: closedStore.get().length > 0,
 			storageReady: available,
