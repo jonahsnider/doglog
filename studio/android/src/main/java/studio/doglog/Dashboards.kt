@@ -288,9 +288,9 @@ fun DashboardMenu(
                             if (!viewer) {
                                 action("Undo", row.optBoolean("undo")) { s.change("undo", row) }
                                 action("Redo", row.optBoolean("redo")) { s.change("redo", row) }
-                            }
-                            if (s.selected == row.getString("id"))
+                            } else if (s.selected == row.getString("id")) {
                                 submenu(DashboardSubmenu.Computed)
+                            }
                         }
                         if ((!folder || row.optBoolean("hasDashboards")) && !(viewer && locked)) {
                             val label = if (folder) "dashboards" else "dashboard"
