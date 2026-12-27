@@ -252,7 +252,7 @@ struct Dashboards<Actions: View>: View {
   private var browser: some View {
     let items = cloud.state == nil && !cloud.failed ? cloud.dashboardPreview : rows
     let selected = Binding(get: { selection }, set: { if let id = $0 { open(id) } })
-    return List(selection: selected) {
+    return List(selection: sizeClass == .regular ? selected : nil) {
       SourceList(renderer: renderer, sourceActions: sourceActions)
       section(items.filter(\.shared), shared: true)
       section(items.filter { !$0.shared }, shared: false)

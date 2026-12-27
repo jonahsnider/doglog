@@ -700,7 +700,9 @@ private fun DashboardHandle(
 }
 
 @Composable
-fun DashboardList(s: Session, background: Color = MaterialTheme.colorScheme.surface) {
+fun DashboardList(s: Session, sidebar: Boolean = false) {
+    val background =
+        if (sidebar) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface
     var collapsed by rememberSaveable { mutableStateOf(setOf<String>()) }
     val rows = s.dashboardList
     val ready = s.cloud.has("dashboards")
@@ -914,7 +916,7 @@ fun DashboardList(s: Session, background: Color = MaterialTheme.colorScheme.surf
                     ) {
                         val menu = remember { mutableStateOf(false) }
                         val folder = row.optBoolean("folder")
-                        val selected = s.selected == id
+                        val selected = sidebar && s.selected == id
                         val titleLabel: @Composable () -> Unit = {
                             Text(
                                 row.getString("title"),
