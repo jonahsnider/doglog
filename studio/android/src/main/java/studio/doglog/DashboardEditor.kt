@@ -2,6 +2,8 @@ package studio.doglog
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateRectAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,10 +17,13 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
@@ -185,6 +190,9 @@ fun PaneTabs(s: Session, row: JSONObject, panes: List<JSONObject>, index: Int) {
 
 fun JSONObject.fraction(key: String) = getDouble(key).toFloat()
 
+private fun JSONObject.paneBounds() =
+    Rect(Offset(fraction("x"), fraction("y")), Size(fraction("width"), fraction("height")))
+
 @Composable
 fun BoxScope.PaneMap(s: Session, row: JSONObject, index: Int, swipe: PaneSwipe) {
     var previous by remember(row.getString("id")) { mutableIntStateOf(index) }
@@ -201,6 +209,14 @@ fun BoxScope.PaneMap(s: Session, row: JSONObject, index: Int, swipe: PaneSwipe) 
     }
     if (WindowInsets.isImeVisible) return
     val reduced = s.options.optBoolean("reduceMotion")
+    val rects = row.rows("rects")
+    val active = rects.getOrNull(index)?.paneBounds() ?: return
+    val neighbor = rects.getOrNull(index + if (swipe.travel < 0f) -1 else 1)
+    val target = lerp(active, neighbor?.paneBounds() ?: active, abs(swipe.travel).coerceAtMost(1f))
+    val highlight by animateRectAsState(
+        target,
+        if (moving || reduced) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+    )
     AnimatedVisibility(
         visible,
         modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 12.dp),
@@ -213,7 +229,6 @@ fun BoxScope.PaneMap(s: Session, row: JSONObject, index: Int, swipe: PaneSwipe) 
     ) {
         val colors = MaterialTheme.colorScheme
         Surface(shape = MaterialTheme.shapes.small, shadowElevation = 3.dp) {
-            val rects = row.rows("rects")
             Canvas(
                 Modifier.padding(4.dp).size(68.dp, 42.dp).pointerInput(row) {
                     detectTapGestures { tap ->
@@ -231,23 +246,20 @@ fun BoxScope.PaneMap(s: Session, row: JSONObject, index: Int, swipe: PaneSwipe) 
                 }
             ) {
                 val gap = 1.dp.toPx()
-                rects.forEachIndexed { i, rect ->
-                    drawRect(
-                        lerp(
-                            colors.surfaceVariant,
-                            colors.primary,
-                            (1f - abs(index + swipe.travel - i)).coerceIn(0f, 1f),
-                        ),
-                        Offset(
-                            size.width * rect.fraction("x") + gap,
-                            size.height * rect.fraction("y") + gap,
-                        ),
+                val radius = CornerRadius(3.dp.toPx())
+                fun tile(rect: Rect, color: Color) {
+                    drawRoundRect(
+                        color,
+                        Offset(size.width * rect.left + gap, size.height * rect.top + gap),
                         Size(
-                            (size.width * rect.fraction("width") - 2 * gap).coerceAtLeast(0f),
-                            (size.height * rect.fraction("height") - 2 * gap).coerceAtLeast(0f),
+                            (size.width * rect.width - 2 * gap).coerceAtLeast(0f),
+                            (size.height * rect.height - 2 * gap).coerceAtLeast(0f),
                         ),
+                        radius,
                     )
                 }
+                rects.forEach { tile(it.paneBounds(), colors.surfaceVariant) }
+                tile(if (moving || reduced) target else highlight, colors.primary)
             }
         }
     }
