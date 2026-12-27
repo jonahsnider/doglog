@@ -121,7 +121,6 @@ struct SourceList<Actions: View>: View {
     } message: {
       Text("This deletes the session recording. Copies saved to Files are kept.")
     }
-    if visible.isEmpty { RecentSources() }
   }
 
   @ViewBuilder

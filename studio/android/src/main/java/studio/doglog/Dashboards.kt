@@ -497,13 +497,14 @@ fun Source(s: Session, row: JSONObject, live: Boolean = false, line: Int? = null
 }
 
 @Composable
-fun sourceActions(s: Session): Map<String, () -> Unit> {
+fun sourceActions(s: Session, openRecent: (() -> Unit)? = null): Map<String, () -> Unit> {
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             uris.forEach { uri -> s.open { s.logs.import(uri) } }
         }
     return buildMap {
         put("Open log") { picker.launch(arrayOf("*/*")) }
+        if (openRecent != null && s.recent.isNotEmpty()) put("Open recent", openRecent)
         if (s.live == null) {
             put("Connect to robot") { s.connecting = true }
             for (robot in s.cloud.rows("robots")) if (robot.optBoolean("available"))
@@ -515,12 +516,66 @@ fun sourceActions(s: Session): Map<String, () -> Unit> {
 
 @Composable
 fun AddSourceMenu(s: Session, toolbar: Boolean = false) {
-    Menu(
-        "Add a source",
-        sourceActions(s),
-        icon = if (toolbar) Icons.Default.FolderOpen else null,
-        rowIcon = if (toolbar) null else Icons.Default.Add,
-    )
+    var expanded by remember { mutableStateOf(false) }
+    var recent by remember(expanded) { mutableStateOf(false) }
+    val openRecent: () -> Unit = { recent = true }
+    val actions = sourceActions(s, openRecent)
+    Box {
+        if (toolbar)
+            IconButton({ expanded = true }, IconButtonDefaults.shapes()) {
+                Icon(Icons.Default.FolderOpen, "Add a source")
+            }
+        else
+            ListItem(
+                content = { Text("Add a source") },
+                leadingContent = { Icon(Icons.Default.Add, null) },
+                colors =
+                    ListItemDefaults.colors(
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        leadingContentColor = MaterialTheme.colorScheme.primary,
+                    ),
+                onClick = { expanded = true },
+            )
+        key(recent) {
+            ActionMenu(expanded, { expanded = false }) {
+                if (recent) {
+                    DropdownMenuItem(
+                        shape = MenuDefaults.leadingItemShape,
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") },
+                        text = { Text("Open recent") },
+                        onClick = { recent = false },
+                    )
+                    val files = s.recent.take(5)
+                    files.forEachIndexed { index, file ->
+                        DropdownMenuItem(
+                            shape = MenuDefaults.itemShape(index + 1, files.size + 1).shape,
+                            text = { Text(file.name) },
+                            onClick = {
+                                expanded = false
+                                s.open { file }
+                            },
+                        )
+                    }
+                } else {
+                    actions.entries.forEachIndexed { index, (label, action) ->
+                        DropdownMenuItem(
+                            shape = MenuDefaults.itemShape(index, actions.size).shape,
+                            text = { Text(label) },
+                            trailingContent =
+                                if (action === openRecent) {
+                                    { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                                } else null,
+                            onClick = {
+                                if (action !== openRecent) expanded = false
+                                action()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 private fun JSONObject.folderKey() = opt("scope") to opt("parent")

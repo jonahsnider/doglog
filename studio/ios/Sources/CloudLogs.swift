@@ -275,7 +275,6 @@ struct RecentSources: View {
   @Environment(Renderer.self) private var renderer
   @Environment(Cloud.self) private var cloud
   @Environment(\.recentActions) private var actions
-  @Environment(\.studioPage) private var page
 
   var body: some View {
     let logs = renderer.recent.items
@@ -300,12 +299,8 @@ struct RecentSources: View {
         Section("Recent runs") {
           ForEach(runs.prefix(5)) { run in row(run) }
           if runs.count > 5 {
-            if page.wrappedValue == .logs {
-              NavigationLink("See all") {
-                List(runs) { run in row(run) }.navigationTitle("Runs")
-              }
-            } else {
-              Button("See all") { page.wrappedValue = .logs }
+            NavigationLink("See all") {
+              List(runs) { run in row(run) }.navigationTitle("Runs")
             }
           }
         }

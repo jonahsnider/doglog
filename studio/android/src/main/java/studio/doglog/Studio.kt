@@ -730,24 +730,11 @@ fun Menu(
     label: String,
     actions: Map<String, () -> Unit>,
     icon: ImageVector? = null,
-    rowIcon: ImageVector? = null,
     menu: MutableState<Boolean> = remember { mutableStateOf(false) },
     header: String? = null,
 ) {
     Box {
-        if (rowIcon != null)
-            ListItem(
-                content = { Text(label) },
-                leadingContent = { Icon(rowIcon, null) },
-                colors =
-                    ListItemDefaults.colors(
-                        containerColor = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                        leadingContentColor = MaterialTheme.colorScheme.primary,
-                    ),
-                onClick = { menu.value = true },
-            )
-        else if (icon != null)
+        if (icon != null)
             IconButton({ menu.value = true }, IconButtonDefaults.shapes()) { Icon(icon, label) }
         else if (label.isEmpty())
             IconButton({ menu.value = true }, IconButtonDefaults.shapes()) {

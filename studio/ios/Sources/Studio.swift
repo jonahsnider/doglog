@@ -106,6 +106,13 @@ private struct StudioWindow: View {
           Button("Open log", systemImage: "folder") {
             importing = true
           }
+          if !renderer.recent.items.isEmpty {
+            Menu("Open recent", systemImage: "clock") {
+              ForEach(renderer.recent.items.prefix(5)) { log in
+                Button(log.name) { reopen(log) }.disabled(pending.contains(log.id))
+              }
+            }
+          }
           if renderer.live == nil {
             Button("Connect to robot", systemImage: "antenna.radiowaves.left.and.right") {
               connecting = true
