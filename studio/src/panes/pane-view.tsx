@@ -8,6 +8,7 @@ import {
 	durationVars,
 	easeVars,
 	radiusVars,
+	shadowVars,
 	spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
 import { Toolbar } from '@astryxdesign/core/Toolbar';
@@ -22,7 +23,7 @@ import XIcon from 'lucide-react/icons/x';
 import { type ReactNode, use, useMemo, useState } from 'react'; // oxlint-disable studio/no-manual-memo -- React Compiler doesn't memoize `bindings` or `options` on its own
 // react-doctor-disable-next-line react-doctor/no-flush-sync -- A pane's tooltips and entry dragging attach before the pointer reaches them
 import { flushSync } from 'react-dom';
-import { frameConsts } from '../app-frame.stylex';
+import { effects } from '../effects.stylex';
 import { AddWidgetPrompt, LockedPanePrompt } from '@/panes/add-widget-prompt';
 import { AppContextMenu, type MenuCheckbox, type MenuEntry, type MenuPoint } from '@/components/app-context-menu';
 import { WidgetButtons } from '@/panes/widget-buttons';
@@ -109,10 +110,10 @@ const styles = stylex.create({
 		borderWidth: `var(--pane-border-width, ${borderVars['--border-width']})`,
 		borderRadius: `var(--pane-radius, ${radiusVars['--radius-element']})`,
 		backgroundColor: colorVars['--color-background-surface'],
-		boxShadow: frameConsts.cardShadow,
+		boxShadow: shadowVars['--shadow-low'],
 		transition: `opacity ${durationVars['--duration-fast']} ${easeVars['--ease-standard']}`,
 	},
-	dragged: { opacity: 0.4 },
+	dragged: { opacity: effects.dimmedOpacity },
 	nativeOptions: { position: 'absolute', top: 0, insetInlineEnd: 8 },
 	header: {
 		position: 'relative',

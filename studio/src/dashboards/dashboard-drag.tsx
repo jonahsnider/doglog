@@ -11,6 +11,7 @@ import {
 } from '@astryxdesign/core/theme/tokens.stylex';
 import { pointerIntersection } from '@dnd-kit/collision';
 import * as stylex from '@stylexjs/stylex';
+import { effects } from '../effects.stylex';
 import { useDragOperation, useDroppable } from '@dnd-kit/react';
 import { useSelector } from '@tanstack/react-store';
 import PanelLeftIcon from 'lucide-react/icons/panel-left';
@@ -58,7 +59,7 @@ const styles = stylex.create({
 		backgroundColor: colorVars['--color-background-popover'],
 		boxShadow: shadowVars['--shadow-high'],
 	},
-	disabled: { opacity: 0.5 },
+	disabled: { opacity: effects.dimmedOpacity },
 	target: {
 		display: 'flex',
 		flexDirection: 'column',

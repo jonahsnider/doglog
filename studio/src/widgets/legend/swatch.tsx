@@ -2,6 +2,7 @@ import { Popover } from '@astryxdesign/core/Popover';
 import { colorVars, radiusVars, sizeVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { ToggleButton } from '@astryxdesign/core/ToggleButton';
 import * as stylex from '@stylexjs/stylex';
+import { effects } from '../../effects.stylex';
 import { type RefObject, use, useEffect, useRef, useState } from 'react';
 import { WidgetBindingsContext } from '@/entries/drag';
 import { chartCount } from '@doglog/dashboards/theme/choices';
@@ -55,9 +56,9 @@ const styles = stylex.create({
 	icon: {
 		display: 'flex',
 	},
-	hiddenIcon: {
-		opacity: 0.4,
-	},
+	dimmed: { opacity: effects.dimmedOpacity },
+	mutedIcon: { color: colorVars['--color-icon-secondary'] },
+	hiddenIcon: { color: colorVars['--color-icon-disabled'] },
 });
 
 function ColorPicker({
@@ -154,7 +155,7 @@ export function LegendSwatch({ item }: { item: LegendItem }) {
 				ref={swatch}
 				size="sm"
 				isIconOnly
-				xstyle={styles.swatch}
+				xstyle={[styles.swatch, item.icon === undefined && item.dimmed && !binding.hidden && styles.dimmed]}
 				label={`${binding.hidden ? 'Show' : 'Hide'} ${binding.name}`}
 				isPressed={!binding.hidden}
 				data-binding-color={item.icon === undefined ? '' : undefined}
@@ -177,7 +178,9 @@ export function LegendSwatch({ item }: { item: LegendItem }) {
 					item.icon === undefined ? (
 						<span {...stylex.props(styles.dot(item.color ?? 'currentColor', binding.hidden ?? false))} />
 					) : (
-						<span {...stylex.props(styles.icon, binding.hidden && styles.hiddenIcon)}>{item.icon}</span>
+						<span {...stylex.props(styles.icon, item.dimmed && styles.mutedIcon, binding.hidden && styles.hiddenIcon)}>
+							{item.icon}
+						</span>
 					)
 				}
 			/>

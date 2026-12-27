@@ -54,6 +54,22 @@ const inputs = (themeColor: string, teamColors: TeamColors | null = null): Prese
 
 const channels = (color: string) => [1, 3, 5].map((index) => Number.parseInt(color.slice(index, index + 2), 16));
 
+test.each([
+	[false, '66'],
+	[true, '99'],
+] as const)('dialog overlays follow the selected neutral without changing opacity (dark: %s)', (dark, alpha) => {
+	const overlay = (preset: 'match13' | 'neutral') =>
+		themeColors(inputs(defaultThemeColor), dark, false, preset).tokens['--color-overlay']!;
+	const neutral = overlay('neutral');
+	const blue = overlay('match13');
+	expect(channels(neutral)).not.toEqual(channels(blue));
+	expect(blue.slice(7)).toBe(alpha);
+	expect(neutral.slice(7)).toBe(alpha);
+	expect(themeColorVariables(inputs(defaultThemeColor), dark, false, 'match13')).toContain(
+		`--studio-color-overlay:${blue};`,
+	);
+});
+
 test('match13 dark actions and their preview use the site blue', () => {
 	expect(themeColorVariables(inputs(defaultThemeColor), true, false, 'match13')).toContain(
 		'--studio-color-accent:#29a3f6;',

@@ -1,5 +1,6 @@
-import { fontWeightVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, fontWeightVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import { effects } from '../../effects.stylex';
 import TriangleAlertIcon from 'lucide-react/icons/triangle-exclamation-point';
 import { type ReactNode, useRef, useState } from 'react';
 import { TextMorph } from '@/components/text-morph';
@@ -18,16 +19,16 @@ import { YouTubePlayer } from '@/widgets/video/youtube-player';
 
 const styles = stylex.create({
 	root: { display: 'flex', height: '100%', flexDirection: 'column' },
-	stage: { position: 'relative', minHeight: 0, flex: 1, backgroundColor: 'black' },
+	stage: { position: 'relative', minHeight: 0, flex: 1, backgroundColor: effects.mediaBlackColor },
 	frame: { width: '100%', height: '100%' },
-	dimmed: { opacity: 0.38 },
 	outside: {
 		pointerEvents: 'none',
 		position: 'absolute',
 		inset: 0,
 		display: 'grid',
 		placeItems: 'center',
-		color: 'white',
+		backgroundColor: effects.mediaScrimColor,
+		color: colorVars['--color-on-dark'],
 		fontSize: typeScaleVars['--text-label-size'],
 		fontWeight: fontWeightVars['--font-weight-medium'],
 		fontVariantNumeric: 'tabular-nums',
@@ -101,8 +102,7 @@ export function SyncedVideo({
 	return (
 		<div {...stylex.props(styles.root)}>
 			<div {...stylex.props(styles.stage)}>
-				{/* The first or last frame, dimmed */}
-				<div {...stylex.props(styles.frame, outside !== undefined && styles.dimmed)}>
+				<div {...stylex.props(styles.frame)}>
 					{video.kind === 'youtube' ? (
 						<YouTubePlayer id={video.id} muted={muted} ref={player} onInfo={onInfo} />
 					) : (

@@ -1,11 +1,62 @@
+import { colorsNamed } from 'culori';
 import { definePlugin, defineRule } from 'vite-plus/lint/plugins';
 
 const noManualMemo = 'no-manual-memo';
 const memoHooks = new Set(['useMemo', 'useCallback']);
+// Skip the style name or keyframe offset. Constants have no outer style name.
+const stylexBlock =
+	'CallExpression[callee.object.name="stylex"][callee.property.name=/^(create|keyframes)$/] > ObjectExpression > Property';
+const stylexConstants =
+	'CallExpression[callee.object.name="stylex"][callee.property.name="defineConsts"] > ObjectExpression';
+const literalColor = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|(?:ok)?l(?:ab|ch)|color)\(/iu;
+const colorProperty = '/(?:[cC]olor|[sS]hadow|^background|^border|^outline|^fill|^stroke|^filter|^mask|^--)/';
+
+function styleLiterals(property: string, checkAllConstants = false) {
+	const declaration = `:matches(Property[key.name=${property}], Property[key.value=${property}])`;
+	const source = `:matches(${stylexBlock} ${declaration}, ${stylexConstants} > ${checkAllConstants ? 'Property' : declaration})`;
+	return `${source} :matches(Literal, TemplateElement):not(BinaryExpression > Literal, MemberExpression > Literal, Property > .key)`;
+}
 
 export default definePlugin({
 	meta: { name: 'studio' },
 	rules: {
+		'no-hardcoded-color': defineRule({
+			create: (context) => ({
+				[styleLiterals(colorProperty, true)](node) {
+					const value = node.type === 'TemplateElement' ? node.value.raw : node.type === 'Literal' ? node.value : null;
+					if (typeof value !== 'string') {
+						return;
+					}
+					if (
+						literalColor.test(value) ||
+						value
+							.toLowerCase()
+							.split(/[\s,()]+/u)
+							.some((word) => Object.hasOwn(colorsNamed, word))
+					) {
+						context.report({ node, message: 'Use a theme color token instead of a hardcoded color.' });
+					}
+				},
+			}),
+		}),
+		'no-fractional-opacity': defineRule({
+			create: (context) => ({
+				[styleLiterals('/(?:^opacity|Opacity)$/')](node) {
+					const value = node.type === 'TemplateElement' ? node.value.raw : node.type === 'Literal' ? node.value : null;
+					if (typeof value !== 'number' && typeof value !== 'string') {
+						return;
+					}
+					const raw = String(value).trim();
+					const opacity = raw.endsWith('%') ? Number(raw.slice(0, -1)) / 100 : Number(raw);
+					if (opacity > 0 && opacity < 1) {
+						context.report({
+							node,
+							message: 'Use a theme color for text and icons, or a shared effect for dimming and animation.',
+						});
+					}
+				},
+			}),
+		}),
 		'no-negative-inline-padding-offset': defineRule({
 			create: (context) => ({
 				'CallExpression[callee.object.name="stylex"][callee.property.name="create"] > ObjectExpression > Property > ObjectExpression > Property[key.name=/^(marginInline|margin)$/]'(

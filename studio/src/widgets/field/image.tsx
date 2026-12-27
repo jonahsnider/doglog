@@ -3,6 +3,7 @@ import {
 	durationVars,
 	easeVars,
 	radiusVars,
+	shadowVars,
 	spacingVars,
 	typeScaleVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
@@ -21,8 +22,7 @@ const styles = stylex.create({
 		overflow: 'hidden',
 		containerType: 'size',
 		borderRadius: radiusVars['--radius-inner'],
-		// A dark ring and shadow, so it stands out from the field under it
-		boxShadow: '0 0 0 1px rgb(0 0 0 / 0.6), 0 10px 15px -3px rgb(0 0 0 / 0.5), 0 4px 6px -4px rgb(0 0 0 / 0.5)',
+		boxShadow: shadowVars['--shadow-high'],
 		transitionProperty: 'opacity',
 	},
 	left: { left: spacingVars['--spacing-2'] },
@@ -58,8 +58,8 @@ const styles = stylex.create({
 		position: 'absolute',
 		borderWidth: 1.5,
 		borderStyle: 'solid',
-		borderColor: 'white',
-		backgroundColor: 'rgb(255 255 255 / 0.2)',
+		borderColor: colorVars['--color-on-dark'],
+		backgroundColor: colorVars['--color-overlay-pressed'],
 	},
 });
 

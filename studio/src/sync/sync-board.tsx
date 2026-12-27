@@ -11,6 +11,7 @@ import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex';
 import fnv1a from '@sindresorhus/fnv1a';
 import * as stylex from '@stylexjs/stylex';
+import { effects } from '../effects.stylex';
 import type { LucideIcon } from 'lucide-react/types';
 import { dateTimeFormat, formatSize, logLabel } from '@/sync/format';
 import { type MatchType, compareLogNames, parseLogName } from '@/sync/log-names';
@@ -25,7 +26,7 @@ export interface BoardLog {
 	state: 'synced' | 'copying' | 'queued' | 'over-limit';
 }
 
-const pulse = stylex.keyframes({ '50%': { opacity: 0.5 } });
+const pulse = stylex.keyframes({ '50%': { opacity: effects.pulseOpacity } });
 
 const styles = stylex.create({
 	board: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-3'] },

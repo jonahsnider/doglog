@@ -21,7 +21,6 @@ const styles = stylex.create({
 		alignItems: 'center',
 		gap: spacingVars['--spacing-1-5'],
 	},
-	dimmed: { opacity: 0.5 },
 	nested: { paddingInlineStart: spacingVars['--spacing-4'] },
 	// Shrinks first, but only down to its shortest form, or half the row for long ones, see `FittedEntryName`
 	name: (shortest: number) => ({
@@ -40,13 +39,8 @@ const styles = stylex.create({
 	error: { color: colorVars['--color-text-error'] },
 });
 
-function entryStyles({ nested = false, dimmed, binding }: LegendItem) {
-	return stylex.props(
-		legendEntryMarker,
-		styles.entry,
-		nested && styles.nested,
-		dimmed && !binding.hidden && styles.dimmed,
-	);
+function entryStyles({ nested = false }: LegendItem) {
+	return stylex.props(legendEntryMarker, styles.entry, nested && styles.nested);
 }
 
 // Keep pickers clear and use the tighter editing spacing next to units and notes.
@@ -100,7 +94,7 @@ export function LegendEntry({
 					distinctFrom={distinctFrom}
 					handleRef={handleRef}
 					handleProps={handleProps}
-					xstyle={[handleStyle, showRole && styles.withRole, binding.hidden && styles.secondary]}
+					xstyle={[handleStyle, showRole && styles.withRole, (binding.hidden || item.dimmed) && styles.secondary]}
 				/>
 				{vertical && <span {...stylex.props(styles.spacer)} />}
 				{/* Robots pick their role with their robot */}

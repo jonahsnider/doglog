@@ -1,5 +1,5 @@
-/* Avatar paints its initials on a fallback that covers the avatar's own background, which holds the user's color */
-[data-presence-avatar] .astryx-avatar-fallback {
+/* Only active sessions show the user's color through the initials. */
+[data-presence-avatar='true'] .astryx-avatar-fallback {
 	background-color: transparent;
 	color: var(--color-on-accent);
 }

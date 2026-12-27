@@ -1,7 +1,7 @@
 import { Avatar } from '@astryxdesign/core/Avatar';
 import { AvatarGroup, AvatarGroupOverflow } from '@astryxdesign/core/AvatarGroup';
 import fnv1a from '@sindresorhus/fnv1a';
-import { durationVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { AnimatePresence, LazyMotion, domAnimation, m, useIsPresent } from 'motion/react';
 import type { ReactNode } from 'react';
@@ -20,14 +20,6 @@ const styles = stylex.create({
 	color: (color: string) => ({
 		backgroundColor: color,
 	}),
-	avatar: {
-		transitionProperty: 'opacity, filter',
-		transitionDuration: `calc(${durationVars['--duration-fast']} * var(--motion-scale))`,
-	},
-	inactive: {
-		opacity: 0.4,
-		filter: 'grayscale(1)',
-	},
 	count: {
 		fontVariantNumeric: 'tabular-nums',
 	},
@@ -59,7 +51,7 @@ function PresenceAvatar({ children }: { children: ReactNode }) {
 	);
 }
 
-/** Other users in a shared dashboard or pane. Sessions other than each user's active one are grayed out. */
+/** Active sessions use their series color. Inactive sessions keep the default avatar. */
 function PresenceAvatars({
 	sessions,
 	identity,
@@ -86,13 +78,9 @@ function PresenceAvatars({
 									<PresenceAvatar key={session[identity]}>
 										<Avatar
 											name={session.name}
-											data-presence-avatar
+											data-presence-avatar={session.active}
 											tooltip={session.active ? session.name : `${session.name} (inactive)`}
-											xstyle={[
-												styles.avatar,
-												styles.color(userColor(session.userId)),
-												!session.active && styles.inactive,
-											]}
+											xstyle={session.active ? styles.color(userColor(session.userId)) : undefined}
 										/>
 									</PresenceAvatar>
 								))}

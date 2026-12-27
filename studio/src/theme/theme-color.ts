@@ -167,6 +167,8 @@ export function themeColors(
 	const tokens = Object.fromEntries(
 		Object.entries(palette.tokens).map(([token, values]) => [token, values[dark ? 1 : 0]]),
 	);
+	// Use the preset's darkest neutral with the standard 40% light and 60% dark backdrop strengths.
+	tokens['--color-overlay'] = `${tokens['--color-on-light']}${dark ? '99' : '66'}`;
 	if (preset === 'froglog') {
 		tokens['--color-accent-muted'] = frogLogBlue[mode]![dark ? 30 : 85]!;
 	}
@@ -205,7 +207,7 @@ export function themeColors(
 
 // Read from the Team 581 palette, which its package ships precomputed, rather than generating a palette at startup
 /** The color tokens every generated palette sets, which Studio's Astryx theme reads from CSS variables */
-export const themeColorTokenNames = Object.keys(team581Palette.tokens);
+export const themeColorTokenNames = [...Object.keys(team581Palette.tokens), '--color-overlay'];
 
 /** The parts and style keys whose secondary text palettes lift */
 export const liftedParts: Record<string, string[]> = Object.fromEntries(

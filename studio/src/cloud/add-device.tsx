@@ -7,6 +7,7 @@ import { desktopCloudLink } from './cloud-link';
 import LaptopIcon from 'lucide-react/icons/laptop';
 import { PageEmptyState } from '@/components/page-empty-state';
 import * as stylex from '@stylexjs/stylex';
+import { effects } from '../effects.stylex';
 import { useNavigate, useLocation } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import type { FunctionReturnType } from 'convex/server';
@@ -46,7 +47,7 @@ export function NeedsSecret({ isAdmin = false }: { isAdmin?: boolean }) {
 }
 
 const styles = stylex.create({
-	qr: { width: 224, height: 224, padding: 12, backgroundColor: 'white', borderRadius: 8 },
+	qr: { width: 224, height: 224, padding: 12, backgroundColor: effects.qrBackgroundColor, borderRadius: 8 },
 });
 
 /** A QR code people scan with a phone's camera */

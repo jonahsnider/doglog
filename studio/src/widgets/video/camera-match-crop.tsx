@@ -2,9 +2,10 @@ import { Button } from '@astryxdesign/core/Button';
 import { Dialog, DialogHeader } from '@/components/dialog';
 import { HStack, Layout, LayoutContent, LayoutFooter, VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
-import { radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, radiusVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
 import * as stylex from '@stylexjs/stylex';
+import { effects } from '../../effects.stylex';
 import { type PointerEvent, useId, useRef, useState } from 'react';
 
 type Point = { x: number; y: number };
@@ -40,13 +41,13 @@ const styles = stylex.create({
 		height: 'auto',
 		pointerEvents: 'none',
 	},
-	// Marks drawn over the video, so they're white and black whatever the theme
+	// Keep the marks visible over both light and dark footage.
 	crop: {
 		position: 'absolute',
 		borderWidth: 2,
 		borderStyle: 'solid',
-		borderColor: 'white',
-		boxShadow: '0 0 0 100vmax rgb(0 0 0 / 55%)',
+		borderColor: colorVars['--color-on-dark'],
+		boxShadow: `0 0 0 100vmax ${effects.mediaScrimColor}`,
 		pointerEvents: 'none',
 	},
 	corner: {
@@ -55,9 +56,9 @@ const styles = stylex.create({
 		height: 12,
 		borderWidth: 2,
 		borderStyle: 'solid',
-		borderColor: 'white',
+		borderColor: colorVars['--color-on-dark'],
 		borderRadius: '50%',
-		backgroundColor: 'black',
+		backgroundColor: effects.mediaBlackColor,
 		transform: 'translate(-50%, -50%)',
 		pointerEvents: 'none',
 	},
