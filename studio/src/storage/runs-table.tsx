@@ -15,6 +15,8 @@ import {
 } from '@astryxdesign/core/PowerSearch';
 import {
 	Table,
+	type BodyCellRenderProps,
+	type HeaderCellRenderProps,
 	type TableColumn,
 	type TablePlugin,
 	TableCell,
@@ -24,8 +26,9 @@ import {
 	useTableSelectionState,
 } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
-import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, durationVars, easeVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { mergeRefs } from '@astryxdesign/core/utils';
 import * as stylex from '@stylexjs/stylex';
 import ChevronRightIcon from 'lucide-react/icons/chevron-right';
@@ -66,7 +69,7 @@ import { isOnThisComputer, isUploaded, missingFiles, openableLogs, thisDevice } 
 import type { UploadStatus } from '@/storage/uploads';
 import { matchIcons } from '@/sync/match-icons';
 import type { Run, RunLog, RunVideo } from '@/sync/runs';
-import { formatTime } from '@/timeline/format-time';
+import { formatRoughDuration, formatTime } from '@/timeline/format-time';
 
 const styles = stylex.create({
 	thumbnail: {
@@ -84,6 +87,13 @@ const styles = stylex.create({
 		gap: spacingVars['--spacing-1-5'],
 		minWidth: 0,
 	},
+	statusCell: {
+		overflow: 'hidden',
+		transitionProperty: 'width, min-width, padding-inline, opacity, visibility',
+		transitionDuration: `calc(${durationVars['--duration-medium-min']} * var(--motion-scale))`,
+		transitionTimingFunction: easeVars['--ease-move'],
+	},
+	hiddenStatus: { paddingInline: 0, opacity: 0, visibility: 'hidden' },
 	duration: { whiteSpace: 'normal' },
 	status: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1'] },
 	locationIcon: { marginInline: 'auto' },
@@ -135,7 +145,10 @@ const kinds = [
 	{ value: 'other', label: 'Other' },
 ];
 
-function formatDuration(seconds: number): string {
+function formatDuration(seconds: number, mobile: boolean): string {
+	if (mobile) {
+		return formatRoughDuration(seconds * 1_000_000);
+	}
 	if (seconds < 30) {
 		return 'less than 30 seconds';
 	}
@@ -181,24 +194,35 @@ function runBadge(
 }
 
 function statusColumn({
+	shown,
 	mobile,
 	hasStorage,
 	upload,
 	opening,
 	robot,
 }: {
+	shown: readonly RunItem[];
 	mobile: boolean;
 	hasStorage: boolean;
 	upload: UploadStatus;
 	opening: Run | undefined;
 	robot: RobotActions | undefined;
 }): TableColumn<RunItem> {
+	const openingKey = opening && runId(opening);
+	const visible =
+		robot !== undefined ||
+		shown.some(({ key, run }) => key === openingKey || runBadge(run, hasStorage, upload) !== undefined);
+	const width = mobile ? 52 : 112;
 	return {
 		key: 'status',
-		header: robot ? 'Storage' : 'Status',
-		width: pixel(robot ? (mobile ? 96 : 128) : mobile ? 104 : 112),
+		header: robot ? 'Storage' : mobile ? <VisuallyHidden>Status</VisuallyHidden> : 'Status',
+		width: pixel(robot ? (mobile ? 96 : 128) : visible ? width : 0),
+		align: mobile && !robot ? 'center' : 'start',
 		renderCell: ({ key, run }) => {
-			if (opening !== undefined && key === runId(opening)) {
+			if (key === openingKey) {
+				if (mobile) {
+					return <Spinner size="sm" shade="subtle" aria-label="Opening…" />;
+				}
 				return (
 					<Text type="supporting" color="secondary">
 						<span {...stylex.props(styles.status)}>
@@ -215,7 +239,14 @@ function statusColumn({
 			if (!badge) {
 				return null;
 			}
-			if (badge.iconOnly === true) {
+			if (mobile && badge.icon === CloudUploadIcon) {
+				return (
+					<Text type="supporting" color="secondary" hasTabularNumbers>
+						{badge.label}
+					</Text>
+				);
+			}
+			if (mobile || badge.iconOnly === true) {
 				return (
 					<Tooltip content={badge.label}>
 						<Icon icon={badge.icon} size="sm" color="secondary" label={badge.label} xstyle={styles.locationIcon} />
@@ -233,6 +264,23 @@ function statusColumn({
 		},
 	};
 }
+
+// Keep the cells mounted so the browser can transition the column in both directions.
+function animateStatusCell<T extends HeaderCellRenderProps | BodyCellRenderProps>(
+	props: T,
+	column: TableColumn<RunItem>,
+) {
+	if (column.key !== 'status') {
+		return props;
+	}
+	return { ...props, xstyle: props.xstyle.concat(styles.statusCell, column.width?.value === 0 && styles.hiddenStatus) };
+}
+
+const statusMotion: TablePlugin<RunItem> = {
+	rowModel: 'flat',
+	transformHeaderCell: animateStatusCell,
+	transformBodyCell: animateStatusCell,
+};
 
 /** Identifies a run in the table, runs only on this computer don't have an ID in Cloud */
 const runId = (run: Run) => run.id ?? `local:${run.folder}`;
@@ -669,21 +717,23 @@ export function RunsTable({
 		{
 			key: 'duration',
 			header: robot ? 'Size' : 'Duration',
-			width: mobile ? proportional(1, { minWidth: 70 }) : pixel(156),
+			width: pixel(mobile ? 76 : 156),
 			align: 'end',
 			renderCell: ({ run }) =>
 				robot ? (
 					formatSize(run.logs.reduce((sum, log) => sum + log.size, 0))
 				) : run.duration === undefined ? undefined : (
 					<div {...stylex.props(styles.duration)}>
-						<Tooltip content={formatTime(run.duration * 1_000_000, 0, 'clock')}>{formatDuration(run.duration)}</Tooltip>
+						<Tooltip content={formatTime(run.duration * 1_000_000, 0, 'clock')}>
+							{formatDuration(run.duration, mobile)}
+						</Tooltip>
 					</div>
 				),
 		},
 		...(mobile
 			? []
 			: [{ key: 'files', header: 'Files', width: proportional(2), renderCell: ({ run }: RunItem) => fileCounts(run) }]),
-		statusColumn({ mobile, hasStorage, upload, opening, robot }),
+		statusColumn({ shown, mobile, hasStorage, upload, opening, robot }),
 		{
 			key: 'actions',
 			header: robot ? (
@@ -789,7 +839,7 @@ export function RunsTable({
 						data={windowed}
 						idKey="key"
 						columns={columns}
-						plugins={{ selection, sections, windowing, runActions }}
+						plugins={{ selection, sections, windowing, runActions, statusMotion }}
 						density="compact"
 						textOverflow="truncate"
 						hasHover
