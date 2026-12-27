@@ -250,11 +250,6 @@ struct Dashboards<Actions: View>: View {
     let selected = Binding(get: { selection }, set: { if let id = $0 { open(id) } })
     return List(selection: selected) {
       SourceList(renderer: renderer, sourceActions: sourceActions)
-      if !renderer.sources.isEmpty {
-        Section {
-          Button("Browse entries", systemImage: "magnifyingglass") { browsingEntries = true }
-        }
-      }
       section(visible.filter(\.shared), title: "Shared")
       section(visible.filter { !$0.shared }, title: "Dashboards")
     }
