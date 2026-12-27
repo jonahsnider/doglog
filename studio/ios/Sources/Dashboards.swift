@@ -101,6 +101,8 @@ struct Dashboards<Actions: View>: View {
   @State private var folderName = ""
   @State private var newFolder = false
   @State private var folderScope: String?
+  @State private var draggingLocal = false
+  @State private var share: DashboardShare?
   private var preferences = Preferences()
 
   private var rows: [DashboardRow] { cloud.state?.dashboards ?? [] }
@@ -252,23 +254,30 @@ struct Dashboards<Actions: View>: View {
     let selected = Binding(get: { selection }, set: { if let id = $0 { open(id) } })
     return List(selection: selected) {
       SourceList(renderer: renderer, sourceActions: sourceActions)
-      section(items.filter(\.shared), title: "Shared")
-      section(items.filter { !$0.shared }, title: "Dashboards")
+      section(items.filter(\.shared), shared: true)
+      section(items.filter { !$0.shared }, shared: false)
     }
     .listStyle(.sidebar)
     .animation(.easeInOut(duration: 0.3), value: collapsed)
     .environment(\.defaultMinListRowHeight, 0)
     .navigationTitle("Dashboards")
+    .modifier(ShareConfirmation(share: $share))
     .allowsHitTesting(!renderer.busy)
   }
 
-  @ViewBuilder private func section(_ items: [DashboardRow], title: String)
+  @ViewBuilder private func section(_ items: [DashboardRow], shared: Bool)
     -> some View
   {
-    if !items.isEmpty {
+    if !items.isEmpty || (shared && draggingLocal && cloud.state?.shareScope != nil) {
       let hidden = hiddenRows(items)
       let groups = Dictionary(grouping: items, by: \.folderKey)
       Section {
+        if items.isEmpty {
+          Text("Drop here to share")
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay { target(nil, shared: true).padding(.vertical, -10) }
+        }
         ForEach(items) { row in
           let isHidden = hidden.contains(row.id)
 
@@ -278,7 +287,7 @@ struct Dashboards<Actions: View>: View {
               activate: { activate(row) }
             )
             .overlay {
-              if cloud.state != nil && items.count > 1 {
+              if cloud.state != nil && (items.count > 1 || (!shared && cloud.state?.shareScope != nil)) {
                 target(row, shared: row.shared).padding(.trailing, 44)
               }
             }
@@ -309,9 +318,9 @@ struct Dashboards<Actions: View>: View {
           }
         }
       } header: {
-        Text(title).frame(maxWidth: .infinity, alignment: .leading)
+        Text(shared ? "Shared" : "Dashboards").frame(maxWidth: .infinity, alignment: .leading)
           .overlay {
-            if cloud.state != nil { target(nil, shared: items[0].shared).padding(.vertical, -6) }
+            if cloud.state != nil { target(nil, shared: shared).padding(.vertical, -6) }
           }
       }
     }
@@ -334,7 +343,8 @@ struct Dashboards<Actions: View>: View {
 
   private func target(_ row: DashboardRow?, shared: Bool) -> some View {
     DashboardTarget(
-      row: row, shared: shared, rows: rows, activate: activate, expand: { collapsed.remove($0) }, move: move
+      row: row, shared: shared, rows: rows, activate: activate, expand: { collapsed.remove($0) }, move: move,
+      draggingLocal: $draggingLocal, shareScope: cloud.state?.shareScope, share: { share = $0 }
     )
     .accessibilityHidden(true)
   }
@@ -368,6 +378,9 @@ private struct DashboardTarget: UIViewRepresentable {
   let activate: (DashboardRow) -> Void
   let expand: (String) -> Void
   let move: (DashboardRow, String?, String?) -> Void
+  @Binding var draggingLocal: Bool
+  let shareScope: String?
+  let share: (DashboardShare) -> Void
 
   func makeUIView(context: Context) -> TargetView { TargetView(self) }
   func updateUIView(_ view: TargetView, context: Context) { view.target = self }
@@ -404,6 +417,16 @@ private struct DashboardTarget: UIViewRepresentable {
       return [item]
     }
 
+    func dragInteraction(_ interaction: UIDragInteraction, sessionWillBegin session: UIDragSession) {
+      target.draggingLocal = target.row?.shared == false
+    }
+
+    func dragInteraction(
+      _ interaction: UIDragInteraction, session: UIDragSession, didEndWith operation: UIDropOperation
+    ) {
+      target.draggingLocal = false
+    }
+
     private static func preview(_ row: DashboardRow) -> UIView {
       let label = UILabel()
       label.text = "  " + row.title + "  "
@@ -431,9 +454,12 @@ private struct DashboardTarget: UIViewRepresentable {
     ) -> Bool { true }
 
     private func source(_ session: UIDropSession) -> DashboardRow? {
-      guard let row = session.items.first?.localObject as? DashboardRow, row.shared == target.shared,
+      guard let row = session.items.first?.localObject as? DashboardRow,
         target.rows.contains(where: { $0.id == row.id && $0.scope == row.scope })
       else { return nil }
+      if row.shared != target.shared {
+        return target.shared && target.row == nil && target.shareScope != nil ? row : nil
+      }
       guard let destination = target.row else { return row.parent == nil ? nil : row }
       return row.canMove(to: destination, in: target.rows) ? row : nil
     }
@@ -482,7 +508,9 @@ private struct DashboardTarget: UIViewRepresentable {
     func dropInteraction(_ interaction: UIDropInteraction, performDrop session: UIDropSession) {
       defer { highlight(nil) }
       guard let row = source(session), let position else { return }
-      if let destination = target.row, position != .inside {
+      if !row.shared, target.shared, let scope = target.shareScope {
+        target.share(DashboardShare(row: row, scope: scope))
+      } else if let destination = target.row, position != .inside {
         let previous = target.rows.prefix(while: { $0.id != destination.id }).last {
           $0.folderKey == destination.folderKey && $0.id != row.id
         }
@@ -690,6 +718,31 @@ private func folderColor(_ index: Int?) -> Color {
   return folderColors[index].color
 }
 
+private struct DashboardShare {
+  let row: DashboardRow
+  let scope: String
+}
+
+private struct ShareConfirmation: ViewModifier {
+  @Environment(Cloud.self) private var cloud
+  @Binding var share: DashboardShare?
+
+  func body(content: Content) -> some View {
+    let recipient =
+      share?.scope.hasPrefix("robot:") == true ? "everyone on the robot" : cloud.state?.team ?? "your team"
+    content.confirmationDialog(
+      "Share \(share?.row.title ?? "") with \(recipient)?",
+      isPresented: Binding(get: { share != nil }, set: { if !$0 { share = nil } }),
+      titleVisibility: .visible, presenting: share
+    ) { request in
+      Button("Share") { cloud.change("share", request.row, extra: ["target": request.scope]) }
+    } message: { _ in
+      Text("All contents, including notes, sync automatically.")
+    }
+    .onChange(of: cloud.state?.shareScope) { share = nil }
+  }
+}
+
 struct DashboardMenu: View {
   @Environment(Cloud.self) private var cloud
   let row: DashboardRow
@@ -700,8 +753,8 @@ struct DashboardMenu: View {
   @State private var rename = false
   @State private var name = ""
   @State private var confirm = false
-  @State private var sharing = false
-  @State private var team = ""
+  @State private var stopSharing = false
+  @State private var share: DashboardShare?
   @Environment(\.studioPage) private var page
   @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -768,11 +821,10 @@ struct DashboardMenu: View {
       {
         ShareLink(item: url) { Label("Share link", systemImage: "square.and.arrow.up") }
       }
-      Button("Stop sharing", systemImage: "person.crop.circle.badge.minus", role: .destructive) { sharing = true }
+      Button("Stop sharing", systemImage: "person.crop.circle.badge.minus", role: .destructive) { stopSharing = true }
     } else if let id = cloud.state?.shareScope {
       Button(id.hasPrefix("robot:") ? "Share on robot" : "Share with team", systemImage: "person.2") {
-        team = id
-        sharing = true
+        share = DashboardShare(row: row, scope: id)
       }
     } else {
       Button("Share with team", systemImage: "person.2") { page.wrappedValue = .cloud }
@@ -850,22 +902,11 @@ struct DashboardMenu: View {
       if row.folder { Text("This closes all dashboards in the folder.") }
       if row.shared { Text("This removes it for everyone with access.") }
     }
-    .confirmationDialog(
-      row.shared
-        ? "Stop sharing \(row.title)?"
-        : "Share \(row.title) with \(team.hasPrefix("robot:") ? "everyone on the robot" : cloud.state?.team ?? "your team")?",
-      isPresented: $sharing, titleVisibility: .visible
-    ) {
-      if row.shared {
-        Button("Stop sharing", role: .destructive) { cloud.change("unshare", row, open: open) }
-      } else {
-        Button("Share") { cloud.change("share", row, extra: ["target": team]) }
-      }
+    .modifier(ShareConfirmation(share: $share))
+    .confirmationDialog("Stop sharing \(row.title)?", isPresented: $stopSharing, titleVisibility: .visible) {
+      Button("Stop sharing", role: .destructive) { cloud.change("unshare", row, open: open) }
     } message: {
-      Text(
-        row.shared
-          ? "Everyone loses access to the shared copy. You keep a local copy."
-          : "All contents, including notes, sync automatically.")
+      Text("Everyone loses access to the shared copy. You keep a local copy.")
     }
   }
 }

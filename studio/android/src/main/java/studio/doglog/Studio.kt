@@ -466,7 +466,9 @@ private fun Sidebar(s: Session) {
             Text("Dashboards", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             CreateMenu(s)
         }
-        Box(Modifier.weight(1f)) { DashboardList(s) }
+        Box(Modifier.weight(1f)) {
+            DashboardList(s, MaterialTheme.colorScheme.surfaceContainerLow)
+        }
         Item("Command palette", leading = { Icon(Icons.Default.Search, null) }) {
             s.commands = true
         }

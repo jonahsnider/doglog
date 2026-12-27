@@ -3,6 +3,7 @@ package studio.doglog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
@@ -360,15 +361,7 @@ fun DashboardMenu(
             Prompt("Rename", row.getString("title"), "Save", dismiss) {
                 s.change("rename", row, it)
             }
-        "Share" ->
-            Confirm(
-                "Share ${row.getString("title")} with everyone on this ${if(scope.startsWith("cloud:")) "team" else "robot"}?",
-                "Share",
-                dismiss,
-                message = "All contents, including notes, sync automatically.",
-            ) {
-                s.change("share", row, target = scope)
-            }
+        "Share" -> ShareDashboard(s, row, scope, dismiss)
         "Stop sharing" ->
             Confirm(
                 "Stop sharing ${row.getString("title")}?",
@@ -390,6 +383,18 @@ fun DashboardMenu(
             ) {
                 s.change("close", row)
             }
+    }
+}
+
+@Composable
+private fun ShareDashboard(s: Session, row: JSONObject, scope: String, dismiss: () -> Unit) {
+    Confirm(
+        "Share ${row.getString("title")} with everyone on this ${if(scope.startsWith("cloud:")) "team" else "robot"}?",
+        "Share",
+        dismiss,
+        message = "All contents, including notes, sync automatically.",
+    ) {
+        s.change("share", row, target = scope)
     }
 }
 
@@ -578,6 +583,11 @@ fun AddSourceMenu(s: Session, toolbar: Boolean = false) {
     }
 }
 
+private fun JSONObject.dashboardSection() = if (has("scope")) "Shared" else "Local"
+
+private val LazyListState.dashboardHeader
+    get() = layoutInfo.visibleItemsInfo.firstOrNull { it.key == "Dashboards" }
+
 private fun JSONObject.folderKey() = opt("scope") to opt("parent")
 
 private fun JSONObject.canMoveTo(target: JSONObject, byId: Map<String, JSONObject>): Boolean {
@@ -602,6 +612,8 @@ private fun LazyListState.dashboardDrop(
     row: JSONObject,
     point: Offset,
     byId: Map<String, JSONObject>,
+    showSections: Boolean,
+    canShare: Boolean,
 ): DashboardDrop? {
     if (
         point.x !in 0f..layoutInfo.viewportSize.width.toFloat() ||
@@ -610,10 +622,13 @@ private fun LazyListState.dashboardDrop(
         return null
     val y = point.y
     val hit =
-        layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }
+        dashboardHeader?.takeIf { y >= it.offset && y < it.offset + it.size }
+            ?: layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }
             ?: return null
     val key = hit.key as? String ?: return null
-    val header = if (row.has("scope")) "Shared" else "Dashboards"
+    if (key == "Shared" && canShare && !row.has("scope"))
+        return DashboardDrop("Shared", DropPosition.Inside)
+    val header = if (showSections) row.dashboardSection() else "Dashboards"
     if (key == header && row.has("parent")) return DashboardDrop(key, DropPosition.Inside)
     val target = byId[key] ?: return null
     if (!row.canMoveTo(target, byId)) return null
@@ -648,6 +663,7 @@ private fun DashboardHandle(
     siblings: List<JSONObject>,
     move: (JSONObject, JSONObject?) -> Unit,
     drag: Modifier,
+    share: (() -> Unit)?,
 ) {
     val index = siblings.indexOf(row)
     Icon(
@@ -656,6 +672,13 @@ private fun DashboardHandle(
         drag
             .semantics {
                 customActions = buildList {
+                    if (share != null)
+                        add(
+                            CustomAccessibilityAction("Share") {
+                                share()
+                                true
+                            }
+                        )
                     if (index > 0)
                         add(
                             CustomAccessibilityAction("Move up") {
@@ -677,7 +700,7 @@ private fun DashboardHandle(
 }
 
 @Composable
-fun DashboardList(s: Session) {
+fun DashboardList(s: Session, background: Color = MaterialTheme.colorScheme.surface) {
     var collapsed by rememberSaveable { mutableStateOf(setOf<String>()) }
     val rows = s.dashboardList
     val ready = s.cloud.has("dashboards")
@@ -685,22 +708,44 @@ fun DashboardList(s: Session) {
     val list = rememberLazyListState()
     val byId = remember(rows) { rows.associateBy { it.getString("id") } }
     val groups = remember(rows) { rows.groupBy { it.folderKey() } }
-    val scopes = remember(rows) { rows.groupingBy { it.opt("scope") }.eachCount() }
+    val shareScope = s.cloud.optString("shareScope")
+    val canShare = shareScope.isNotEmpty() && rows.any { !it.has("scope") }
+    val movableScopes =
+        remember(rows, ready, canShare) {
+            if (ready)
+                rows
+                    .groupingBy { it.opt("scope") }
+                    .eachCount()
+                    .filter { (scope, count) -> count > 1 || (scope == null && canShare) }
+                    .keys
+            else emptySet()
+        }
+    val hasShared = rows.any { it.has("scope") }
+    val canReorder = movableScopes.isNotEmpty()
+    var reordering by remember(canReorder) { mutableStateOf(false) }
+    val showSections = hasShared || (reordering && canShare)
+    var sharing by remember(shareScope) { mutableStateOf<String?>(null) }
+    sharing
+        ?.let(byId::get)
+        ?.takeUnless { it.has("scope") }
+        ?.let { ShareDashboard(s, it, shareScope) { sharing = null } }
+    BackHandler(reordering) { reordering = false }
     var dragging by remember { mutableStateOf<String?>(null) }
     var listCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var pointer by remember { mutableStateOf(Offset.Zero) }
     val source = dragging?.let(byId::get)
-    val drop = source?.let { list.dashboardDrop(it, pointer, byId) }
+    val drop = source?.let { list.dashboardDrop(it, pointer, byId, showSections, canShare) }
     val edge = with(LocalDensity.current) { 48.dp.toPx() }
     LaunchedEffect(source != null) {
         if (source == null) return@LaunchedEffect
         while (isActive) {
             withFrameNanos {}
             val y = pointer.y
+            val top = list.dashboardHeader?.takeIf { it.offset == 0 }?.size ?: 0
             val bottom = list.layoutInfo.viewportEndOffset
             val scroll =
                 when {
-                    y < edge -> y - edge
+                    y < top + edge -> y - top - edge
                     y > bottom - edge -> y - bottom + edge
                     else -> 0f
                 }
@@ -719,10 +764,12 @@ fun DashboardList(s: Session) {
     val finish by rememberUpdatedState {
         val row = dragging?.let(byId::get)
         dragging = null
-        val destination = row?.let { list.dashboardDrop(it, pointer, byId) }
+        val destination = row?.let { list.dashboardDrop(it, pointer, byId, showSections, canShare) }
         if (row != null && destination != null) {
             val target = byId[destination.key]
-            if (destination.position == DropPosition.Inside) {
+            if (destination.key == "Shared" && !row.has("scope")) {
+                sharing = row.getString("id")
+            } else if (destination.position == DropPosition.Inside) {
                 val parent = target?.getString("id")
                 if (parent != null) collapsed = collapsed - parent
                 s.change("move", row, parent = parent)
@@ -798,30 +845,66 @@ fun DashboardList(s: Session) {
                 AddSourceMenu(s)
                 HorizontalDivider()
             }
+            if (rows.isNotEmpty())
+                stickyHeader(key = "Dashboards") {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .background(background)
+                            .dropIndicator(drop?.takeIf { it.key == "Dashboards" }?.position)
+                            .heightIn(min = 48.dp)
+                            .padding(start = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Dashboards",
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        if (canReorder)
+                            IconButton({ reordering = !reordering }, IconButtonDefaults.shapes()) {
+                                if (reordering) Icon(Icons.Default.Check, "Done")
+                                else Icon(Icons.Default.MoreHoriz, "Reorder dashboards")
+                            }
+                    }
+                }
             val skipped = mutableSetOf<String>()
-            var group = ""
+            if (showSections)
+                item(key = "Shared") {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .dropIndicator(drop?.takeIf { it.key == "Shared" }?.position)
+                    ) {
+                        Section("Shared")
+                        if (!hasShared)
+                            Text(
+                                "Drop here to share",
+                                Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                    }
+                }
+            var localShown = false
             for (row in rows) {
                 val id = row.getString("id")
                 if (row.optString("parent") in skipped) {
                     skipped.add(id)
                     continue
                 }
-                val title = if (row.has("scope")) "Shared" else "Dashboards"
-                if (group != title) {
-                    group = title
-                    item(key = title) {
+                if (showSections && !localShown && !row.has("scope")) {
+                    localShown = true
+                    item(key = "Local") {
                         Box(
                             Modifier.fillMaxWidth()
-                                .dropIndicator(drop?.takeIf { it.key == title }?.position)
+                                .dropIndicator(drop?.takeIf { it.key == "Local" }?.position)
                         ) {
-                            Section(title)
+                            Section("Local")
                         }
                     }
                 }
                 if (id in collapsed) skipped.add(id)
                 item(key = id) {
                     val siblings = groups.getValue(row.folderKey())
-                    val movable = scopes.getValue(row.opt("scope")) > 1
                     val draggingRow = dragging == id
                     Box(
                         Modifier.fillMaxWidth()
@@ -861,15 +944,25 @@ fun DashboardList(s: Session) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (!folder && row.optBoolean("locked"))
                                     Icon(Icons.Default.Lock, "Locked")
-                                if (ready) DashboardMenu(s, row, menu)
-                                if (ready && movable) DashboardHandle(row, siblings, ::move, dragHandle(id))
+                                if (ready && !reordering) DashboardMenu(s, row, menu)
+                                if (reordering && row.opt("scope") in movableScopes)
+                                    DashboardHandle(
+                                        row,
+                                        siblings,
+                                        ::move,
+                                        dragHandle(id),
+                                        if (!row.has("scope") && canShare) ({ sharing = id })
+                                        else null,
+                                    )
                             }
                         }
+                        val onLongClick: (() -> Unit)? =
+                            if (ready && !reordering) ({ menu.value = true }) else null
                         val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                         if (folder)
                             ListItem(
                                 onClick = onClick,
-                                onLongClick = { if (ready) menu.value = true },
+                                onLongClick = onLongClick,
                                 modifier =
                                     modifier.semantics {
                                         stateDescription =
@@ -880,11 +973,25 @@ fun DashboardList(s: Session) {
                                 colors = colors,
                                 content = titleLabel,
                             )
+                        else if (reordering)
+                            ListItem(
+                                headlineContent = titleLabel,
+                                modifier =
+                                    if (selected)
+                                        modifier.background(
+                                            colors.selectedContainerColor,
+                                            MaterialTheme.shapes.large,
+                                        )
+                                    else modifier,
+                                leadingContent = leading,
+                                trailingContent = trailing,
+                                colors = colors,
+                            )
                         else
                             ListItem(
                                 selected = selected,
                                 onClick = onClick,
-                                onLongClick = { if (ready) menu.value = true },
+                                onLongClick = onLongClick,
                                 modifier = modifier,
                                 leadingContent = leading,
                                 trailingContent = trailing,
