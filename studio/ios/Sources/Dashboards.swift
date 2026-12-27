@@ -237,24 +237,27 @@ struct Dashboards<Actions: View>: View {
       .safeAreaInset(edge: .bottom) { if cloud.failed { Button("Reload dashboards") { cloud.start() } } }
   }
 
-  private func shown(_ rows: [DashboardRow]) -> [DashboardRow] {
+  private func hiddenRows(_ rows: [DashboardRow]) -> Set<String> {
     var hidden = Set<String>()
-    return rows.filter { row in
-      let skip = row.parent.map { hidden.contains($0) } ?? false
-      if skip || collapsed.contains(row.id) { hidden.insert(row.id) }
-      return !skip
+    for row in rows {
+      if let parent = row.parent, collapsed.contains(parent) || hidden.contains(parent) {
+        hidden.insert(row.id)
+      }
     }
+    return hidden
   }
 
   private var browser: some View {
-    let visible = shown(cloud.state == nil && !cloud.failed ? cloud.dashboardPreview : rows)
+    let items = cloud.state == nil && !cloud.failed ? cloud.dashboardPreview : rows
     let selected = Binding(get: { selection }, set: { if let id = $0 { open(id) } })
     return List(selection: selected) {
       SourceList(renderer: renderer, sourceActions: sourceActions)
-      section(visible.filter(\.shared), title: "Shared")
-      section(visible.filter { !$0.shared }, title: "Dashboards")
+      section(items.filter(\.shared), title: "Shared")
+      section(items.filter { !$0.shared }, title: "Dashboards")
     }
     .listStyle(.sidebar)
+    .animation(.easeInOut(duration: 0.3), value: collapsed)
+    .environment(\.defaultMinListRowHeight, 0)
     .navigationTitle("Dashboards")
     .allowsHitTesting(!renderer.busy)
   }
@@ -263,22 +266,35 @@ struct Dashboards<Actions: View>: View {
     -> some View
   {
     if !items.isEmpty {
+      let hidden = hiddenRows(items)
       let groups = Dictionary(grouping: items, by: \.folderKey)
       Section {
         ForEach(items) { row in
-          DashboardMenu(
-            row: row, open: open, collapsed: collapsed.contains(row.id),
-            activate: { activate(row) }
-          )
-          .overlay {
-            if cloud.state != nil && items.count > 1 {
-              target(row, shared: row.shared).padding(.trailing, 44)
+          let isHidden = hidden.contains(row.id)
+
+          FolderReveal(progress: isHidden ? 0 : 1) {
+            DashboardMenu(
+              row: row, open: open, collapsed: collapsed.contains(row.id),
+              activate: { activate(row) }
+            )
+            .overlay {
+              if cloud.state != nil && items.count > 1 {
+                target(row, shared: row.shared).padding(.trailing, 44)
+              }
             }
+            .padding(.leading, CGFloat(min(7, row.depth) * 16))
+            .padding(.compactRow)
           }
-          .padding(.leading, CGFloat(min(7, row.depth) * 16))
-          .listRowInsets(.compactRow)
+          // Keep the text baselines inside the shrinking row so List can collapse it completely.
+          .alignmentGuide(.firstTextBaseline) { $0.height / 2 }
+          .alignmentGuide(.lastTextBaseline) { $0.height / 2 }
+          .allowsHitTesting(!isHidden)
+          .clipped()
+          .listRowInsets(EdgeInsets())
+          .listRowSeparator(isHidden ? .hidden : .automatic)
           .tag(row.id)
-          .selectionDisabled(row.folder)
+          .selectionDisabled(row.folder || isHidden)
+          .accessibilityHidden(isHidden)
           .accessibilityActions {
             if cloud.state != nil, let siblings = groups[row.folderKey],
               let index = siblings.firstIndex(where: { $0.id == row.id })
@@ -321,6 +337,27 @@ struct Dashboards<Actions: View>: View {
       row: row, shared: shared, rows: rows, activate: activate, expand: { collapsed.remove($0) }, move: move
     )
     .accessibilityHidden(true)
+  }
+}
+
+/// Animate the space the row occupies while keeping its contents full size against the bottom edge.
+private struct FolderReveal: Layout {
+  var progress: CGFloat
+
+  var animatableData: CGFloat {
+    get { progress }
+    set { progress = newValue }
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let size = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+    return CGSize(width: size.width, height: size.height * progress)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    subviews[0].place(
+      at: CGPoint(x: bounds.minX, y: bounds.maxY), anchor: .bottomLeading,
+      proposal: ProposedViewSize(width: bounds.width, height: nil))
   }
 }
 
