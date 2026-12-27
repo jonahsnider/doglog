@@ -8,6 +8,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
 import { go } from 'fuzzysort';
 import CheckIcon from 'lucide-react/icons/check';
+import HistoryIcon from 'lucide-react/icons/history';
 import { AnimatePresence } from 'motion/react';
 import { useDialogExit } from '@/components/use-dialog-exit';
 import { useEffect, useRef, useState } from 'react';
@@ -201,11 +202,21 @@ function Palette({ startPage }: { startPage: Omit<Page, 'target'> | undefined })
 	const openedPageRef = useRef(false);
 
 	// Whether commands can run is read when the palette opens and on each search
-	const getItems = (): PaletteItem[] => {
+	const getItems = (bootstrap = false): PaletteItem[] => {
 		if (page) {
 			return page.items();
 		}
 		const commandList = commandItems(router);
+		const recent = recentLogItems(savedPaths, handles);
+		if (recent.length > 0) {
+			commandList.push({
+				id: 'command:openRecent',
+				label: 'Open recent',
+				icon: HistoryIcon,
+				kind: 'Command',
+				items: () => recentLogItems(savedPaths, handles),
+			});
+		}
 		return [
 			...dashboardItems(router, dashboards),
 			...commandList.filter((item) => item.kind === 'Page'),
@@ -213,11 +224,12 @@ function Palette({ startPage }: { startPage: Omit<Page, 'target'> | undefined })
 			...commandList.filter((item) => item.kind !== 'Page'),
 			...(STUDIO_SYSTEMCORE ? [] : simulatorItems(router)),
 			...themeItems(),
-			...recentLogItems(savedPaths, handles),
+			// Search already includes the logs under Open recent.
+			...(bootstrap ? recent : []),
 		];
 	};
 	const source: SearchSource<PaletteItem> = {
-		bootstrap: getItems,
+		bootstrap: () => getItems(true),
 		search: (query) => search(getItems(), query),
 	};
 

@@ -28,6 +28,13 @@ The command palette SHALL list every dashboard, the sidebar's pages, recent logs
 - **THEN** it lists Open log and New dashboard
 - **AND** it doesn't list Split right or Zoom or restore pane
 
+#### Scenario: Open recent
+
+- **GIVEN** the user has recent logs
+- **WHEN** the user chooses Open recent in the command palette
+- **THEN** the palette lists only recent logs, newest first
+- **AND** the user can still search for a log by name from the main palette
+
 #### Scenario: Dashboards
 
 - **GIVEN** there are two dashboards

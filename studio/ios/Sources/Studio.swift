@@ -140,7 +140,7 @@ private struct StudioWindow: View {
         command?.run()
       }
     ) {
-      CommandPalette(items: commands, selection: $pendingCommand)
+      CommandPalette(items: commands, recent: recentCommands, selection: $pendingCommand)
     }
     .onChange(of: preferences.options(cloud) as NSDictionary) {
       renderer.updateOptions(preferences.options(cloud))
@@ -265,6 +265,13 @@ private struct StudioWindow: View {
     .environment(\.studioPage, $page)
   }
 
+  private var recentCommands: [CommandPalette.Item] {
+    guard !renderer.busy else { return [] }
+    return renderer.recent.items.map { log in
+      CommandPalette.Item(title: log.name, icon: "doc.text") { reopen(log) }
+    }
+  }
+
   private var commands: [CommandPalette.Item] {
     var items: [CommandPalette.Item] = []
     func add(_ title: String, _ icon: String, _ run: @escaping () -> Void) {
@@ -278,7 +285,6 @@ private struct StudioWindow: View {
     if !renderer.busy {
       add("Open log", "folder") { importing = true }
       if renderer.live == nil { add("Connect to robot", "antenna.radiowaves.left.and.right") { connecting = true } }
-      for log in renderer.recent.items { add(log.name, "doc.text") { reopen(log) } }
       add("Open from URL…", "link") {
         logURL = ""
         enteringURL = true
@@ -710,31 +716,52 @@ private struct CommandPalette: View {
     let run: () -> Void
   }
   let items: [Item]
+  let recent: [Item]
+  @State private var showingRecent = false
   @Binding var selection: Item?
   @Environment(\.dismiss) private var dismiss
   @State private var query = ""
   @FocusState private var focused: Bool
   var body: some View {
-    let matches = items.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
+    let openRecent = Item(title: "Open recent", icon: "clock") {
+      query = ""
+      showingRecent = true
+    }
+    let commands = showingRecent ? recent : items + (recent.isEmpty ? [] : [openRecent] + recent)
+    let matches = commands.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
     NavigationStack {
       List(matches) { item in
-        Button(item.title, systemImage: item.icon) { choose(item) }
+        Button(item.title, systemImage: item.icon) { choose(item, openRecent: openRecent) }
       }
       .overlay { if matches.isEmpty { ContentUnavailableView.search(text: query) } }
-      .navigationTitle("Command palette")
+      .navigationTitle(showingRecent ? "Open recent" : "Command palette")
       .navigationBarTitleDisplayMode(.inline)
       .searchable(
-        text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search commands and dashboards"
+        text: $query, placement: .navigationBarDrawer(displayMode: .always),
+        prompt: showingRecent ? "Search recent logs" : "Search commands and dashboards"
       )
       .searchFocused($focused)
       .onAppear { focused = true }
-      .onSubmit(of: .search) { if let first = matches.first { choose(first) } }
+      .onSubmit(of: .search) { if let first = matches.first { choose(first, openRecent: openRecent) } }
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction) }
+        ToolbarItem(placement: .cancellationAction) {
+          Button(showingRecent ? "Back" : "Cancel") {
+            if showingRecent {
+              query = ""
+              showingRecent = false
+            } else {
+              dismiss()
+            }
+          }.keyboardShortcut(.cancelAction)
+        }
       }
     }
   }
-  private func choose(_ item: Item) {
+  private func choose(_ item: Item, openRecent: Item) {
+    if item.id == openRecent.id {
+      item.run()
+      return
+    }
     selection = item
     dismiss()
   }

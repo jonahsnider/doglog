@@ -479,12 +479,21 @@ private fun CommandPalette(s: Session, wide: Boolean, dashboard: JSONObject?) {
     if (!s.commands) return
     var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
+    var showingRecent by remember { mutableStateOf(false) }
+    val openRecent: () -> Unit = {
+        query = ""
+        showingRecent = true
+    }
     val commands =
         buildList<Pair<String, () -> Unit>> {
                 if (!s.busy) {
-                    addAll(sources.toList())
+                    if (!showingRecent) {
+                        addAll(sources.toList())
+                        if (s.recent.isNotEmpty()) add("Open recent" to openRecent)
+                    }
                     for (file in s.recent) add(file.name to { s.open { file } })
                 }
+                if (showingRecent) return@buildList
                 for (tab in Tab.entries) add(tab.name to { s.selectTab(tab, wide) })
                 if (s.cloud.has("dashboards")) {
                     add("New dashboard" to { s.change("create") { s.home(it) } })
@@ -546,18 +555,24 @@ private fun CommandPalette(s: Session, wide: Boolean, dashboard: JSONObject?) {
             }
             .filter { it.first.contains(query.trim(), ignoreCase = true) }
     fun choose(action: () -> Unit) {
-        s.commands = false
+        if (action !== openRecent) s.commands = false
         action()
     }
+    fun back() {
+        if (showingRecent) {
+            query = ""
+            showingRecent = false
+        } else s.commands = false
+    }
     AlertDialog(
-        onDismissRequest = { s.commands = false },
-        title = { Text("Command palette") },
+        onDismissRequest = ::back,
+        title = { Text(if (showingRecent) "Open recent" else "Command palette") },
         text = {
             Column {
                 ListSearch(
                     query,
                     { query = it },
-                    "Search commands and dashboards",
+                    if (showingRecent) "Search recent logs" else "Search commands and dashboards",
                     Modifier.focusRequester(focus),
                 ) {
                     commands.firstOrNull()?.let { choose(it.second) }
@@ -571,7 +586,7 @@ private fun CommandPalette(s: Session, wide: Boolean, dashboard: JSONObject?) {
             }
         },
         confirmButton = {
-            TextButton({ s.commands = false }, ButtonDefaults.shapes()) { Text("Cancel") }
+            TextButton(::back, ButtonDefaults.shapes()) { Text(if (showingRecent) "Back" else "Cancel") }
         },
     )
 }
