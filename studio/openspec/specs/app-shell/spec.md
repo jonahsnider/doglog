@@ -622,7 +622,7 @@ The iOS app SHALL let users save named dashboards on the device, edit their widg
 #### Scenario: Browse a log on a phone
 
 - **WHEN** the app opens without a source
-- **THEN** Add a source in the sidebar offers to open a log, connect to a robot or try the sample
+- **THEN** Add a source in the sidebar offers Open log, Connect to robot and Open from URL
 - **WHEN** a log opens
 - **THEN** the sidebar lists the new source and keeps the existing dashboards
 - **AND** the entry browser offers a timeline below the entries
@@ -713,9 +713,9 @@ The iOS app SHALL let users save named dashboards on the device, edit their widg
 - **AND** a color or visibility change stays with the entry path when the dashboard is saved and reopened
 - **AND** inspecting a time reads the logged value even when several samples occupy one pixel
 
-#### Scenario: Connect from the native iOS log browser
+#### Scenario: Connect from Dashboards on iOS
 
-- **WHEN** the user opens Connect in Logs
+- **WHEN** the user chooses Add a source → Connect to robot in Dashboards
 - **THEN** Studio accepts a team number or IPv4 address without offering a local simulator
 
 #### Scenario: Review one moment across widgets

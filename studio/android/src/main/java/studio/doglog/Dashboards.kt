@@ -503,13 +503,12 @@ fun sourceActions(s: Session): Map<String, () -> Unit> {
         }
     return buildMap {
         put("Open log") { picker.launch(arrayOf("*/*")) }
-        put("Open from URL…") { s.pendingUrl = "" }
         if (s.live == null) {
             put("Connect to robot") { s.connecting = true }
             for (robot in s.cloud.rows("robots")) if (robot.optBoolean("available"))
                 put("Connect to " + robot.getString("name")) { s.connect(robot.getString("host")) }
         }
-        put("Try sample log") { s.open { LogSource(sample) } }
+        put("Open from URL…") { s.pendingUrl = "" }
     }
 }
 
@@ -1110,7 +1109,7 @@ fun EntryBrowser(
             when {
                 sources.isEmpty() ->
                     Column(Modifier.verticalScroll(rememberScrollState())) {
-                        OpenButtons(s)
+                        OpenLogButton(s)
                         RecentLogs(s)
                     }
                 sources.all { it.optBoolean("hidden") } -> {
@@ -1619,7 +1618,7 @@ private fun PaneContent(
                     Modifier.padding(12.dp),
                 )
                 if (!locked) {
-                    if (s.snapshot.rows("entries").isEmpty()) OpenButtons(s)
+                    if (s.snapshot.rows("entries").isEmpty()) OpenLogButton(s)
                     else Button({ edit(pane) }, ButtonDefaults.shapes()) { Text("Add entries") }
                 }
             }

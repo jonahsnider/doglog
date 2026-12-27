@@ -69,8 +69,7 @@ data class LogSource(
                 } catch (_: Exception) {
                     throw MissingLog(this)
                 }
-            temporary != null -> temporary.inputStream()
-            else -> context.assets.open(sample)
+            else -> checkNotNull(temporary).inputStream()
         }
 }
 

@@ -195,7 +195,15 @@ Logs SHALL be copied to `DogLog/Logs` in the user's Documents folder, and Downlo
 
 ### Requirement: Manual transfers on mobile
 
-On iOS and Android, Logs SHALL offer Open log, Open from URL, Try sample log, Connect to robot, Download logs and team logs. Users MUST be able to select runs or files for manual robot downloads, see progress, cancel and resume interrupted transfers. Transfers SHALL continue in the background where the OS permits. Studio MUST respect robot enable state. Automatic sync, automatic uploads, retention limits and automatic deletion SHALL remain outside the mobile workflow.
+On iOS and Android, Logs SHALL offer local files, URLs, robot downloads and team logs. Live connections SHALL stay in Dashboards. Users MUST be able to select runs or files for manual robot downloads, see progress, cancel and resume interrupted transfers. Transfers SHALL continue in the background where the OS permits. Studio MUST respect robot enable state. Automatic sync, automatic uploads, retention limits and automatic deletion SHALL remain outside the mobile workflow.
+
+#### Scenario: Open a recorded log on mobile
+
+- **WHEN** the user taps Open log in Logs
+- **THEN** the file picker opens
+- **WHEN** the user taps the arrow next to Open log
+- **THEN** a menu offers Open from URL
+- **AND** Logs offers Download logs from robot without requiring a live connection
 
 #### Scenario: Download from the robot
 

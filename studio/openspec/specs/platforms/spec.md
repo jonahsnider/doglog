@@ -94,11 +94,11 @@ The web app SHALL be an installable PWA that works offline after the first visit
 
 ### Requirement: Android app
 
-The Android app SHALL provide native navigation, log selection, entry browsing, playback, dashboard controls, and preferences. It SHALL bundle the mobile renderer, dashboard library, and sample match. It MUST use native connections for robot data and file transfers.
+The Android app SHALL provide native navigation, log selection, entry browsing, playback, dashboard controls, and preferences. It SHALL bundle the mobile renderer and dashboard library. It MUST use native connections for robot data and file transfers.
 
 #### Scenario: First launch without internet access
 
-- **WHEN** the user opens Studio on a phone without internet access and selects the sample log
+- **WHEN** the user opens Studio on a phone without internet access and opens a log stored on the phone
 - **THEN** they can browse entries, scrub playback, and save a widget to a local dashboard
 - **AND** the dashboard remains available after relaunch
 

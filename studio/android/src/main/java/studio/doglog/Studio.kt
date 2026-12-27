@@ -969,23 +969,35 @@ fun Settings(s: Session, draft: MutableState<String>) {
 }
 
 @Composable
-fun OpenButtons(s: Session) {
+fun OpenLogButton(s: Session) {
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             uris.forEach { uri -> s.open { s.logs.import(uri) } }
         }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button({ picker.launch(arrayOf("*/*")) }, ButtonDefaults.shapes(), Modifier.weight(1f)) {
-            Text("Open log")
-        }
-        OutlinedButton(
-            { s.open { LogSource(sample) } },
-            ButtonDefaults.shapes(),
-            Modifier.weight(1f),
-        ) {
-            Text("Try sample log")
-        }
+    val open = { picker.launch(arrayOf("*/*")) }
+    if (s.tab != Tab.Logs) {
+        Button(open, ButtonDefaults.shapes(), Modifier.fillMaxWidth()) { Text("Open log") }
+        return
     }
+    val menu = remember { mutableStateOf(false) }
+    SplitButtonLayout(
+        leadingButton = {
+            SplitButtonDefaults.LeadingButton(onClick = open, modifier = Modifier.fillMaxWidth()) {
+                Text("Open log")
+            }
+        },
+        trailingButton = {
+            Box {
+                SplitButtonDefaults.TrailingButton(
+                    checked = menu.value,
+                    onCheckedChange = { menu.value = it },
+                ) {
+                    Icon(Icons.Default.ArrowDropDown, "More ways to open a log")
+                }
+                MenuActions(menu, mapOf("Open from URL…" to { s.pendingUrl = "" }))
+            }
+        },
+    )
 }
 
 @Composable
@@ -999,27 +1011,10 @@ fun LogList(s: Session, team: Boolean) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         item {
-            OpenButtons(s)
-            Item("Open from URL", leading = { Icon(Icons.Default.Link, null) }) {
-                s.pendingUrl = ""
-            }
+            OpenLogButton(s)
+            RobotDownloads(s)
             if (s.cloud.optBoolean("ready"))
                 Item("Team logs", s.cloud.optString("team")) { s.teamLogs = true }
-            Section("Robot")
-            if (s.live == null) {
-                Item(
-                    "Connect to robot",
-                    s.connectionTarget,
-                    leading = { Icon(Icons.Default.Sensors, null) },
-                ) {
-                    s.connecting = true
-                }
-                for (robot in s.cloud.rows("robots")) if (robot.optBoolean("available"))
-                    Item(robot.getString("name"), "Connect through Relay") {
-                        s.connect(robot.getString("host"))
-                    }
-            } else Source(s, s.live!!, true)
-            RobotDownloads(s)
             RecentLogs(s)
         }
     }

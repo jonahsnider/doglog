@@ -145,7 +145,7 @@ struct SourceList<Actions: View>: View {
             }
           }
         }.disabled(saving)
-      } else if cloud.canUpload, !file.path.hasPrefix(Bundle.main.bundlePath + "/") {
+      } else if cloud.canUpload {
         Button("Upload to team", systemImage: "icloud.and.arrow.up") { cloud.upload([file]) }
           .disabled(cloud.uploading)
       }

@@ -305,7 +305,7 @@ private suspend fun RobotFile.isSavedOnDevice(logs: Logs, host: String) =
 fun RobotDownloads(s: Session) {
     var open by remember { mutableStateOf(false) }
     Item(
-        "Download logs",
+        "Download logs from robot",
         Downloads.status.ifEmpty { s.connectionTarget },
         leading = { Icon(Icons.Default.Download, null) },
     ) {

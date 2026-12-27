@@ -12,7 +12,6 @@ on:
       - studio/src/embed/**
       - studio/package.json
       - studio/vite.config.ts
-      - docs/public/demo/FRC_20251109_211045__E2.wpilogxz
 
 concurrency:
   group: studio-ios-${{ github.ref }}

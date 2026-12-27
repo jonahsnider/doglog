@@ -17,7 +17,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private const val origin = "https://appassets.androidplatform.net"
-const val sample = "Elimination 2.wpilog"
 
 fun JSONArray.objects() = List(length()) { getJSONObject(it) }
 

@@ -12,7 +12,6 @@ on:
       - studio/android/**
       - studio/ios/native/**
       - studio/ios/build-renderer.sh
-      - studio/ios/sample.mjs
       - studio/ios/widget-icons.ts
       - studio/src/widgets/icons.ts
       - studio/src-tauri/robot-sftp/**
@@ -20,7 +19,6 @@ on:
       - studio/src/embed/**
       - studio/package.json
       - studio/vite.config.ts
-      - docs/public/demo/FRC_20251109_211045__E2.wpilogxz
   workflow_dispatch:
 
 concurrency:

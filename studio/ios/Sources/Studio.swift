@@ -61,7 +61,6 @@ private struct StudioWindow: View {
   @State private var wide = false
   @State private var compactColumn = NavigationSplitViewColumn.sidebar
   @State private var page = StudioPage.dashboards
-  private let demo = Bundle.main.url(forResource: "Elimination 2", withExtension: "wpilog", subdirectory: "Renderer")!
   @State private var cloud = Cloud()
   private let documents = URL.documentsDirectory
   @State private var files: [URL] = []
@@ -107,16 +106,12 @@ private struct StudioWindow: View {
           Button("Open log", systemImage: "folder") {
             importing = true
           }
-          Button("Open from URL…", systemImage: "link") {
-            logURL = ""
-            enteringURL = true
-          }
           if renderer.live == nil {
             Button("Connect to robot", systemImage: "antenna.radiowaves.left.and.right") {
               connecting = true
             }
           }
-          Button("Try sample log", systemImage: "flag.checkered") { show(demo) }
+          openURLButton
         }
       }
       Tab("Logs", systemImage: "folder", value: .logs) {
@@ -282,13 +277,12 @@ private struct StudioWindow: View {
     }
     if !renderer.busy {
       add("Open log", "folder") { importing = true }
+      if renderer.live == nil { add("Connect to robot", "antenna.radiowaves.left.and.right") { connecting = true } }
       for log in renderer.recent.items { add(log.name, "doc.text") { reopen(log) } }
       add("Open from URL…", "link") {
         logURL = ""
         enteringURL = true
       }
-      if renderer.live == nil { add("Connect to robot", "antenna.radiowaves.left.and.right") { connecting = true } }
-      add("Try sample log", "flag.checkered") { show(demo) }
     }
     add("Dashboards", "rectangle.grid.2x2") { page = .dashboards }
     add("Logs", "folder") { page = .logs }
@@ -326,6 +320,13 @@ private struct StudioWindow: View {
     return items
   }
 
+  private var openURLButton: some View {
+    Button("Open from URL…", systemImage: "link") {
+      logURL = ""
+      enteringURL = true
+    }
+  }
+
   private var logs: some View {
     List {
       Section {
@@ -335,40 +336,36 @@ private struct StudioWindow: View {
             Text("Opening link…")
           }
         } else {
-          Button("Open log…", systemImage: "folder.badge.plus") { importing = true }
-          Button("Open from URL…", systemImage: "link") {
-            logURL = ""
-            enteringURL = true
+          HStack(spacing: 0) {
+            Button {
+              importing = true
+            } label: {
+              Label("Open log…", systemImage: "folder.badge.plus")
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            Divider().frame(height: 24)
+            Menu {
+              openURLButton
+            } label: {
+              Image(systemName: "chevron.down").frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("More ways to open a log")
           }
+          .buttonStyle(.borderless)
+          .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 4))
         }
-        Button("Try sample log", systemImage: "flag.checkered") { show(demo) }
+        NavigationLink {
+          DownloadLogs(renderer: renderer)
+        } label: {
+          Label("Download logs from robot", systemImage: "arrow.down.circle")
+        }
         if cloud.state?.team != nil {
           NavigationLink {
             CloudLogs(open: show)
           } label: {
             Label("Team logs", systemImage: "icloud")
           }
-        }
-      }
-      Section("Robot") {
-        if let live = renderer.live {
-          Button {
-            compactColumn = .detail
-            page = .dashboards
-          } label: {
-            LabeledContent {
-              Text(live.statusLabel)
-            } label: {
-              Label(live.title, systemImage: "antenna.radiowaves.left.and.right")
-            }
-          }
-        } else {
-          Button("Connect to robot…", systemImage: "antenna.radiowaves.left.and.right") { connecting = true }
-        }
-        NavigationLink {
-          DownloadLogs(renderer: renderer)
-        } label: {
-          Label("Download logs", systemImage: "arrow.down.circle")
         }
       }
       RecentSources()
