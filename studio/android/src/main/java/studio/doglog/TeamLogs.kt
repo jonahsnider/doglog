@@ -116,7 +116,7 @@ private fun LazyListScope.runs(s: Session, query: String) {
         val runs =
             day.rows("runs").filter { run ->
                 date.contains(query, true) ||
-                    listOf("match", "event", "time").any {
+                    listOf("match", "event", "time", "date").any {
                         !run.isNull(it) && run.getString(it).contains(query, true)
                     } ||
                     run.rows("logs").any { it.getString("name").contains(query, true) }
@@ -131,6 +131,7 @@ private fun LazyListScope.runs(s: Session, query: String) {
             val title = match ?: time ?: logs.first().getString("name")
             val detail =
                 listOfNotNull(
+                        run.getString("date").takeUnless { it == date },
                         time.takeIf { match != null },
                         if (logs.size == 1)
                             logs.first().getString("name").takeUnless { it == title }
@@ -241,7 +242,7 @@ fun RecentLogs(s: Session) {
     val onLogsPage = s.tab == Tab.Logs
     var runs by remember(s.cloud.optString("team")) { mutableStateOf<List<JSONObject>?>(null) }
     var showAll by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(local, s.cloud.optJSONArray("days")?.toString()) {
+    LaunchedEffect(local, s.cloud.optString("today"), s.cloud.optJSONArray("days")?.toString()) {
         runs =
             try {
                 val input =
@@ -274,7 +275,7 @@ fun RecentLogs(s: Session) {
     }
     val all = runs.orEmpty()
     if (runs == null || all.isNotEmpty()) {
-        Section("Recent runs")
+        if (!showAll) Section("Recent runs")
         if (runs == null)
             repeat(3) {
                 Box(
@@ -287,7 +288,11 @@ fun RecentLogs(s: Session) {
                         )
                 )
             }
+        var previousSection: String? = null
         for (run in if (showAll) all else all.take(5)) {
+            val section = run.getString("section")
+            if (showAll && section != previousSection) Section(section)
+            previousSection = section
             val logs = run.rows("logs")
             val match = run.optString("match").takeUnless { run.isNull("match") }
             val time = run.optString("time").takeUnless { run.isNull("time") }

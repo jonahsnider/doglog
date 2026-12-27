@@ -614,9 +614,9 @@ The native app SHALL offer Cloud as a top-level destination, use the system auth
 #### Scenario: Browse team logs by run
 
 - **WHEN** a user opens Team logs
-- **THEN** the app groups runs by day, shows the event names and expands the latest dated day
+- **THEN** the app groups runs by recency as in the Logs table, shows the event names and expands the latest dated section
 - **AND** a run with multiple logs expands to show the individual files
-- **AND** searching by match, event, date, or filename includes collapsed days
+- **AND** searching by match, event, date, or filename includes collapsed sections
 
 #### Scenario: Open a team log
 

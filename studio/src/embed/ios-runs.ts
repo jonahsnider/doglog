@@ -1,3 +1,4 @@
+import { runSectionFor } from '@/storage/run-section';
 import { runMatchLabel } from '@/sync/format';
 import { groupBy } from '@/lib/group-by';
 import { logLinkTarget, runLinkTarget } from '@/link-previews/log-link-preview';
@@ -9,8 +10,10 @@ import type { CloudRuns } from '@/storage/cloud-runs';
 const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 
-function runDetails(run: Run) {
+function runDetails(run: Run, section: string) {
 	return {
+		section,
+		date: run.start === 0 ? 'No date' : day.format(run.start),
 		time: run.start === 0 ? null : time.format(run.start),
 		match: runMatchLabel(run) ?? null,
 		event: run.event ?? null,
@@ -23,6 +26,7 @@ export function recentRuns(
 	local: readonly { name: string; path: string; size: number }[],
 	data: CloudRuns | undefined,
 ) {
+	const sectionFor = runSectionFor();
 	const grouped = groupRuns(local);
 	const runs = data ? mergeRuns(grouped, cloudRuns(data, undefined)) : grouped;
 	return runs
@@ -41,8 +45,7 @@ export function recentRuns(
 				: [
 						{
 							id: run.id ?? logs[0]!.id,
-							...runDetails(run),
-							date: run.start === 0 ? 'No date' : day.format(run.start),
+							...runDetails(run, sectionFor(run.start)),
 							logs,
 						},
 					];
@@ -51,6 +54,7 @@ export function recentRuns(
 
 /** Keep the same run order and file associations as the web runs table. */
 export function runDays(data: CloudRuns) {
+	const sectionFor = runSectionFor();
 	const runs = cloudRuns(data, undefined).flatMap((run) => {
 		const logs = openableLogs(run).flatMap(({ fileId, name, size, stored }) =>
 			fileId && isLogFileName(name.toLowerCase()) ? [{ id: fileId, name, size, path: stored }] : [],
@@ -61,13 +65,12 @@ export function runDays(data: CloudRuns) {
 		return [
 			{
 				id: run.id,
-				day: run.start === 0 ? 'No date' : day.format(run.start),
-				...runDetails(run),
+				...runDetails(run, sectionFor(run.start)),
 				logs,
 			},
 		];
 	});
-	return [...groupBy(runs, (run) => run.day)].map(([date, items]) => ({ date, runs: items }));
+	return [...groupBy(runs, (run) => run.section)].map(([date, items]) => ({ date, runs: items }));
 }
 
 export function linkedLogs(data: CloudRuns, pathname: string) {

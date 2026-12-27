@@ -17,6 +17,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
   struct Run: Decodable, Identifiable, Equatable {
     let id: String
     let date: String?
+    let section: String
     let match: String?
     let event: String?
     let time: String?
@@ -48,7 +49,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
     func matching(_ search: String) -> Day? {
       if search.isEmpty || date.localizedCaseInsensitiveContains(search) { return self }
       let hits = runs.filter { run in
-        [run.match, run.event, run.time].contains { $0?.localizedCaseInsensitiveContains(search) == true }
+        [run.match, run.event, run.time, run.date].contains { $0?.localizedCaseInsensitiveContains(search) == true }
           || run.logs.contains { $0.name.localizedCaseInsensitiveContains(search) }
       }
       return hits.isEmpty ? nil : Day(date: date, runs: hits)
@@ -87,6 +88,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let reopen: Bool
     let storageReady: Bool
     let upload: UploadState?
+    let today: String
     let days: [Day]
     let hasOlder: Bool
   }

@@ -166,6 +166,7 @@ struct CloudLogs: View {
     return Label {
       VStack(alignment: .leading, spacing: 3) {
         Text(run.title).font(.body.weight(.medium)).lineLimit(2)
+        if let date = run.date, date != run.section { Text(date).font(.caption).foregroundStyle(.secondary) }
         HStack {
           if run.match != nil, let time = run.time { Text(time) }
           if let duration { Text(duration) }
@@ -300,7 +301,15 @@ struct RecentSources: View {
           ForEach(runs.prefix(5)) { run in row(run) }
           if runs.count > 5 {
             NavigationLink("See all") {
-              List(runs) { run in row(run) }.navigationTitle("Runs")
+              let sections = Dictionary(grouping: runs, by: \.section)
+              let headings = runs.compactMap { run in sections[run.section]?.first?.id == run.id ? run.section : nil }
+              List {
+                ForEach(headings, id: \.self) { section in
+                  Section(section) {
+                    ForEach(sections[section] ?? []) { run in row(run) }
+                  }
+                }
+              }.navigationTitle("Runs")
             }
           }
         }

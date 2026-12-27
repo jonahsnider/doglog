@@ -169,7 +169,10 @@ private struct StudioWindow: View {
       renderer.prepare(options: preferences.options(cloud))
       cloud.start()
     }
-    .task(id: RunList(days: cloud.state?.days, completed: renderer.downloads.completed, page: page)) {
+    .task(
+      id: RunList(
+        today: cloud.state?.today, days: cloud.state?.days, completed: renderer.downloads.completed, page: page)
+    ) {
       await cloud.refreshRuns()
     }
     .task(id: renderer.monitoredHost) { await renderer.monitorLive() }
@@ -517,6 +520,7 @@ private struct StudioWindow: View {
   }
 
   private struct RunList: Equatable {
+    let today: String?
     let days: [Cloud.Day]?
     let completed: Int
     let page: StudioPage

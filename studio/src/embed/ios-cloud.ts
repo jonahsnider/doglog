@@ -16,6 +16,7 @@ import { createStorage } from '@/storage/client';
 import { runDays, linkedLogs, recentRuns } from './ios-runs';
 import { logLinkTarget, runLinkTarget } from '@/link-previews/log-link-preview';
 import { fetchRuns, fetchRunsAt, loadOlderRuns, olderRunsStore, searchRuns } from '@/storage/cloud-runs-fetch';
+import { onDayChange } from '@/storage/run-section';
 import { cloudRunsStore } from '@/storage/cloud-runs';
 import { cachedListing, storedLogs } from '@/storage/listing';
 import { uploadNativeLogs, statusStore } from '@/storage/uploads';
@@ -108,6 +109,7 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 				upload: upload.type === 'uploading' ? { ...upload, name: logLabel(upload.name) } : upload,
 				stored: Object.fromEntries([...storedLogs(cachedListing())].map(([name, file]) => [name, file.size])),
 			}),
+			today: new Date().toDateString(),
 			days: available ? runDays(runs) : [],
 			hasOlder: available && !olderRunsStore.get().done,
 		};
@@ -262,6 +264,7 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 		publish();
 	});
 	cloudRunsStore.subscribe(publish);
+	onDayChange(publish);
 	subscribeDashboards(publish);
 	closedStore.subscribe(publish);
 	membershipChanged();

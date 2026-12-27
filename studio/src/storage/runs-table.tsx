@@ -44,6 +44,7 @@ import {
 	type ReactNode,
 	type RefObject,
 	type SyntheticEvent,
+	useEffect,
 	useRef,
 	useState,
 } from 'react';
@@ -59,6 +60,7 @@ import { runMenu } from '@/storage/log-links';
 import { useStorageUrl } from '@/storage/media';
 import { useCanReachStorage } from '@/storage/listing';
 import { detailsLog, fillDetails } from '@/storage/run-details';
+import { onDayChange, runSectionFor } from '@/storage/run-section';
 import { savableLogs, saveRuns } from '@/storage/save-runs';
 import { isOnThisComputer, isUploaded, missingFiles, openableLogs, thisDevice } from '@/storage/runs';
 import type { UploadStatus } from '@/storage/uploads';
@@ -85,10 +87,10 @@ const styles = stylex.create({
 	duration: { whiteSpace: 'normal' },
 	status: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-1'] },
 	locationIcon: { marginInline: 'auto' },
-	// Day rows are quiet dividers, not data, so they don't take the hover fill
-	dayRow: { backgroundColor: 'transparent' },
+	// Section rows are quiet dividers, not data, so they don't take the hover fill
+	sectionRow: { backgroundColor: 'transparent' },
 	spacer: { padding: 0, borderWidth: 0 },
-	dayToggle: {
+	sectionToggle: {
 		display: 'flex',
 		alignItems: 'center',
 		gap: spacingVars['--spacing-1'],
@@ -235,7 +237,7 @@ function statusColumn({
 /** Identifies a run in the table, runs only on this computer don't have an ID in Cloud */
 const runId = (run: Run) => run.id ?? `local:${run.folder}`;
 
-const dayOf = (run: Run) => (run.start === 0 ? 'No date' : dayFormat.format(run.start));
+const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
@@ -261,13 +263,14 @@ function RunPreview({ video, anchor }: { video: RunVideo; anchor: RefObject<HTML
 }
 
 /**
- * A row of the table: a run and the key it's selected by, a day's divider, or a spacer standing in for the rows scrolled
+ * A row of the table: a run and the key it's selected by, a section divider, or a spacer standing in for the rows scrolled
  * out of view. Dividers and spacers carry a run so the columns stay typed by run.
  */
 type RunItem = {
 	key: string;
 	run: Run;
-	day?: { label: string; count: number; collapsed: boolean };
+	sectionName?: string;
+	section?: { name: string; label: string; count: number; collapsed: boolean };
 	/** The spacer's height */
 	spacer?: number;
 };
@@ -275,7 +278,7 @@ type RunItem = {
 /** Rows are about this tall in the compact table, the virtualizer measures the rows it renders */
 const rowHeight = 38;
 
-const isRunRow = (item: RunItem) => item.day === undefined && item.spacer === undefined;
+const isRunRow = (item: RunItem) => item.section === undefined && item.spacer === undefined;
 
 /** The run's match icon and name, which opens it, with a frame from its first video in a tooltip */
 function RunName({
@@ -414,7 +417,7 @@ function useWindowedRows(rows: RunItem[], columnCount: number) {
 			return {
 				...props,
 				htmlProps: { ...props.htmlProps, 'aria-hidden': true },
-				xstyle: props.xstyle.concat(styles.dayRow),
+				xstyle: props.xstyle.concat(styles.sectionRow),
 				children: <TableCell colSpan={columnCount} xstyle={styles.spacer} style={{ height: spacer }} />,
 			};
 		},
@@ -430,7 +433,7 @@ interface RobotActions {
 	bulk: (runs: Run[], clear: () => void) => DropdownMenuOption[];
 }
 
-/** Checkbox and shortcut selection over the search results, with ranges following expanded days in table order. */
+/** Checkbox and shortcut selection over the search results, with ranges following expanded sections in table order. */
 function useRunSelection(shown: RunItem[], rows: RunItem[], robot?: RobotActions) {
 	const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
 	const anchor = useRef<string>(undefined);
@@ -525,27 +528,26 @@ function useRunSelection(shown: RunItem[], rows: RunItem[], robot?: RobotActions
 	return { selection, runActions, selectedRuns, clearSelection };
 }
 
-function groupByDay(shown: RunItem[], collapsed: ReadonlySet<string>) {
-	// Each day starts with a divider naming its events, ex. `Saturday, March 13  CAPH`
+function groupBySection(shown: RunItem[], collapsed: ReadonlySet<string>) {
 	const rows: RunItem[] = [];
-	for (const [day, dayRuns] of groupBy(shown, ({ run }) => dayOf(run))) {
-		const dayEvents = [...new Set(dayRuns.flatMap(({ run }) => (run.event === undefined ? [] : [run.event])))];
-		const label = dayEvents.length > 0 ? `${day}\u2003${dayEvents.join(', ')}` : day;
-		const collapsedDay = collapsed.has(day);
+	for (const [name, items] of groupBy(shown, (item) => item.sectionName!)) {
+		const events = [...new Set(items.flatMap(({ run }) => (run.event === undefined ? [] : [run.event])))];
+		const label = events.length > 0 ? `${name}\u2003${events.join(', ')}` : name;
+		const isCollapsed = collapsed.has(name);
 		rows.push({
-			key: `day:${day}`,
-			run: dayRuns[0]!.run,
-			day: { label, count: dayRuns.length, collapsed: collapsedDay },
+			key: `section:${name}`,
+			run: items[0]!.run,
+			section: { name, label, count: items.length, collapsed: isCollapsed },
 		});
-		if (!collapsedDay) {
-			rows.push(...dayRuns);
+		if (!isCollapsed) {
+			rows.push(...items);
 		}
 	}
 
 	return rows;
 }
 
-/** Runs newest first, grouped by the day they started, with a search over them next to `tools` */
+/** Runs newest first, grouped by recency, with a search over them next to `tools` */
 export function RunsTable({
 	runs,
 	hasStorage,
@@ -597,11 +599,16 @@ export function RunsTable({
 		fields: config.fields.map(suggestRunFilters),
 	};
 
+	const [sectionFor, setSectionFor] = useState(() => runSectionFor());
+	useEffect(() => onDayChange(() => setSectionFor(() => runSectionFor())), []);
 	const fields = runs.map((run) => {
 		const files = [...run.logs.map((log) => log.name), ...run.videos.flatMap((video) => video.file ?? [])];
-		const date = run.start === 0 ? [] : [dayFormat.format(run.start), timeFormat.format(run.start)];
+		const sectionName = sectionFor(run.start);
+		const date =
+			run.start === 0 ? [] : [dayFormat.format(run.start), shortDate.format(run.start), timeFormat.format(run.start)];
 		return {
-			text: [run.match, runMatchLabel(run), run.event, robot?.storage(run), ...date, ...files]
+			sectionName,
+			text: [sectionName, run.match, runMatchLabel(run), run.event, robot?.storage(run), ...date, ...files]
 				.filter((part) => part !== undefined)
 				.join(' '),
 			event: run.event ?? '',
@@ -613,17 +620,21 @@ export function RunsTable({
 			run,
 		};
 	});
-	const shown = applyFilters(filters, fields).map(({ run }): RunItem => ({ key: runId(run), run }));
-	const toggleDay = (day: string) => {
+	const shown = applyFilters(filters, fields).map(({ run, sectionName }): RunItem => ({
+		key: runId(run),
+		run,
+		sectionName,
+	}));
+	const toggleSection = (name: string) => {
 		setCollapsed((current) => {
 			const next = new Set(current);
-			if (!next.delete(day)) {
-				next.add(day);
+			if (!next.delete(name)) {
+				next.add(name);
 			}
 			return next;
 		});
 	};
-	const rows = groupByDay(shown, collapsed);
+	const rows = groupBySection(shown, collapsed);
 	const { selection, runActions, selectedRuns, clearSelection } = useRunSelection(shown, rows, robot);
 	const menuFor = (run: Run) => (robot ? robot.menu(run) : runMenu(run, { onOpen, onRemoveMissing }));
 
@@ -632,7 +643,16 @@ export function RunsTable({
 			key: 'name',
 			header: selectedRuns.length > 0 ? `${count(selectedRuns.length, 'run')} selected` : 'Run',
 			width: mobile ? proportional(1, { minWidth: 70 }) : proportional(2),
-			renderCell: ({ run }) => <RunName robot={robot} run={run} onOpen={onOpen} />,
+			renderCell: ({ run, sectionName }) => (
+				<VStack>
+					<RunName robot={robot} run={run} onOpen={onOpen} />
+					{run.start !== 0 && sectionName !== 'Today' && sectionName !== 'Yesterday' && (
+						<Text type="supporting" color="secondary">
+							{shortDate.format(run.start)}
+						</Text>
+					)}
+				</VStack>
+			),
 		},
 		...(mobile
 			? []
@@ -690,31 +710,31 @@ export function RunsTable({
 
 	const { tableBox, windowed, windowing } = useWindowedRows(rows, columns.length + 1);
 
-	/** Day dividers span the table, following Astryx's custom row example. The selection column counts too. */
-	const days: TablePlugin<RunItem> = {
+	/** Section dividers span the table, following Astryx's custom row example. The selection column counts too. */
+	const sections: TablePlugin<RunItem> = {
 		rowModel: 'flat',
-		transformBodyRow(props, { day, run }) {
-			if (!day) {
+		transformBodyRow(props, { section }) {
+			if (!section) {
 				return props;
 			}
 			return {
 				...props,
-				xstyle: props.xstyle.concat(styles.dayRow),
+				xstyle: props.xstyle.concat(styles.sectionRow),
 				children: (
 					<TableCell colSpan={columns.length + 1}>
 						<button
 							type="button"
-							aria-expanded={!day.collapsed}
-							onClick={() => toggleDay(dayOf(run))}
-							{...stylex.props(styles.dayToggle)}
+							aria-expanded={!section.collapsed}
+							onClick={() => toggleSection(section.name)}
+							{...stylex.props(styles.sectionToggle)}
 						>
 							<Icon
 								icon={ChevronRightIcon}
 								size="sm"
-								xstyle={[iconStyles.inline, styles.chevron, !day.collapsed && styles.expanded]}
+								xstyle={[iconStyles.inline, styles.chevron, !section.collapsed && styles.expanded]}
 							/>
 							<Text as="h2" type="supporting" color="secondary" hasTabularNumbers>
-								{day.label} ({day.count})
+								{section.label} ({section.count})
 							</Text>
 						</button>
 					</TableCell>
@@ -769,7 +789,7 @@ export function RunsTable({
 						data={windowed}
 						idKey="key"
 						columns={columns}
-						plugins={{ selection, days, windowing, runActions }}
+						plugins={{ selection, sections, windowing, runActions }}
 						density="compact"
 						textOverflow="truncate"
 						hasHover
