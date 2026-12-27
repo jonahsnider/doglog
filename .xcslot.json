@@ -1,0 +1,16 @@
+{
+	"sync": { "includeIgnored": ["studio/ios/Renderer/**"] },
+	"prepare": [
+		{
+			"name": "xcodegen",
+			"run": ["xcodegen", "generate", "--spec", "studio/ios/project.yml"],
+			"inputs": [
+				"studio/ios/project.yml",
+				"studio/ios/Sources/**",
+				"studio/ios/Tests/**",
+				"studio/ios/Assets.xcassets/**"
+			],
+			"outputs": ["studio/ios/Studio.xcodeproj"]
+		}
+	]
+}

@@ -12,8 +12,9 @@ const config: KnipConfig = {
 		'convex',
 		// Runs the field model's Python project in CI, see `studio/scripts/field3d`
 		'uv',
-		// Installed separately to generate the native iOS project
+		// Installed separately for native iOS builds
 		'xcodegen',
+		'xcslot',
 	],
 	compilers: {
 		// Finds packages Studio imports from CSS, like its fonts

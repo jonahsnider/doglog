@@ -71,6 +71,7 @@ Use `agent-device` or the Safari WebDriver MCP to test on mobile device simulato
 
 - From `studio`, run `pnpm ios:generate` and open `ios/Studio.xcodeproj`. Run the Studio scheme on a simulator or iPhone.
 - Debug installs as Studio Dev (`studio.doglog.debug`). Run `pnpm ios:generate` again after changing renderer sources or adding Swift files.
+- Use `pnpm ios:build` for simulator builds so worktrees share xcslot build slots.
 - Run native tests with `pnpm ios:test -destination 'platform=iOS Simulator,name=<simulator name>'` after generation.
 - Format Swift with `swift format --in-place --recursive <path>`, the pre-commit hook and CI only check it
 

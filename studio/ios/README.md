@@ -14,7 +14,7 @@ open ios/Studio.xcodeproj
 
 Choose the Studio scheme and an iPhone simulator, then run. Run `pnpm ios:generate` again after changing the renderer, web assets, project settings, or source file list.
 
-For a simulator build without opening Xcode, use `pnpm ios:build`. After generation, run tests with `pnpm ios:test -destination 'platform=iOS Simulator,name=iPhone 18 Pro'`, substituting an installed simulator.
+Install [xcslot](https://github.com/ertembiyik/xcslot) with `brew install ertembiyik/tap/xcslot` for command-line builds and tests. These commands reuse two build slots across worktrees. Run `pnpm ios:build` to generate the project and build for the simulator. After generation, run tests with `pnpm ios:test -destination 'platform=iOS Simulator,name=iPhone 18 Pro'`, substituting an installed simulator.
 
 ## Internal TestFlight builds
 
