@@ -292,7 +292,7 @@
 		--row-cover-color: transparent;
 	}
 	/* Reveal labels once the expanding rows have room for them. */
-	&[data-depth]:not([data-exiting]):not([data-icon-only] *) > :first-child {
+	&[data-row-index]:not([data-exiting]):not([data-icon-only] [data-folder-id]) > :first-child {
 		opacity: clamp(0, 1 - 3 * var(--row-collapse, 0), 1);
 	}
 	&[data-exiting] {
