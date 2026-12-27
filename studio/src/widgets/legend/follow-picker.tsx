@@ -4,8 +4,12 @@ import { Tooltip } from '@astryxdesign/core/Tooltip';
 import * as stylex from '@stylexjs/stylex';
 import VideoIcon from 'lucide-react/icons/video';
 import { use, useState } from 'react';
-import { type DriverStation, driverStationKey, driverStationLabel } from '@/widgets/field/driver-stations';
-import { dataVars } from '@astryxdesign/core/theme/dataTokens.stylex';
+import {
+	type DriverStation,
+	driverStationKey,
+	driverStationLabel,
+	driverStations,
+} from '@/widgets/field/driver-stations';
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { FollowContext, type FollowControls } from '@/widgets/legend/follow-context';
 import { LegendMenu } from '@/widgets/legend/legend-menu';
@@ -14,13 +18,10 @@ import type { WidgetBinding } from '@/widgets/widget-type';
 const styles = stylex.create({
 	grid: {
 		display: 'grid',
-		gridTemplateColumns: 'repeat(2, 1fr)',
+		gridTemplateColumns: 'repeat(3, 1fr)',
 		gap: spacingVars['--spacing-1'],
 		padding: spacingVars['--spacing-1'],
 	},
-	vertical: { gridTemplateColumns: 'repeat(3, 1fr)' },
-	blue: { boxShadow: `inset 0 0 0 1px ${dataVars['--color-data-categorical-blue']}` },
-	red: { boxShadow: `inset 0 0 0 1px ${dataVars['--color-data-categorical-red']}` },
 	following: { fill: 'currentColor' },
 });
 
@@ -55,7 +56,8 @@ export function FollowPicker({ binding, follow }: { binding: WidgetBinding; foll
 	);
 }
 
-function moveStationFocus(event: React.KeyboardEvent<HTMLElement>, index: number, columns: number) {
+function moveStationFocus(event: React.KeyboardEvent<HTMLElement>, index: number) {
+	const columns = 3;
 	const column = index % columns;
 	const offsets: Record<string, number | undefined> = {
 		ArrowRight: column < columns - 1 ? 1 : undefined,
@@ -86,7 +88,6 @@ export function FollowOptions({
 	follow: string;
 	robotStation: DriverStation | undefined;
 }) {
-	const { columns, stations } = controls.stationGrid();
 	// Unchecking the current choice stops following
 	const pick = (station: DriverStation | undefined) => (checked: boolean) => {
 		if (checked) {
@@ -108,12 +109,11 @@ export function FollowOptions({
 			)}
 			<DropdownMenuDivider />
 			<DropdownMenuGroup title="From driver station">
-				<div {...stylex.props(styles.grid, columns === 3 && styles.vertical)}>
-					{stations.map((station, index) => (
+				<div {...stylex.props(styles.grid)}>
+					{driverStations.map((station, index) => (
 						<DropdownMenuCheckboxItem
 							key={driverStationKey(station)}
-							xstyle={styles[station.alliance]}
-							onKeyDown={(event) => moveStationFocus(event, index, columns)}
+							onKeyDown={(event) => moveStationFocus(event, index)}
 							label={driverStationLabel(station)}
 							description={
 								robotStation && driverStationKey(robotStation) === driverStationKey(station) ? 'From FMS' : undefined

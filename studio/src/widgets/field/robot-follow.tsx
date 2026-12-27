@@ -5,7 +5,7 @@ import type { MenuEntry } from '@/components/app-context-menu';
 import { getEntry } from '@/data/data-store';
 import type { FieldDrawingProps } from '@/three/field-drawings';
 import type { FieldCoordinates } from '@/widgets/field/geometry';
-import { driverEye, robotPosition, stationGrid } from '@/three/field-poses';
+import { driverEye, robotPosition } from '@/three/field-poses';
 import { getCursorTime } from '@/timeline/timeline';
 import { type DriverStation, driverStationKey, driverStationLabel } from '@/widgets/field/driver-stations';
 import type { FieldSeason } from '@/widgets/field/seasons';
@@ -37,7 +37,6 @@ export function useRobotFollow(
 	bindings: WidgetProps['bindings'],
 	coordinates: FieldCoordinates,
 	season: FieldSeason,
-	orientation: string | undefined,
 	cameraMatched: boolean,
 	time: number | undefined,
 ) {
@@ -64,7 +63,6 @@ export function useRobotFollow(
 	};
 	/** For the legend's follow pickers, see `FollowContext` */
 	const controls: FollowControls = {
-		stationGrid: () => stationGrid(season, orientation),
 		follow: (id, station) => setFollow({ id, ...(station && { from: station }) }),
 		stop: stopFollowing,
 		rotation,

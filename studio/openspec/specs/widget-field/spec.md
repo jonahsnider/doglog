@@ -997,11 +997,11 @@ In 3D, a robot's or ghost's context menu SHALL also offer to follow it from any 
 
 In 3D, each robot's and ghost's legend row SHALL have a camera button after its robot that opens the same follow choices as its context menu's Follow submenu, with the current one checked and the button highlighted while it's followed. Unchecking the current one MUST stop following. It MUST NOT be shown while the camera is matched to video.
 
-#### Scenario: Choose a station by its position
+#### Scenario: Choose a driver station
 
 - **WHEN** the user opens either follow menu
-- **THEN** the six stations appear in a grid matching the season and the widget's field orientation
-- **AND** each alliance has its own column in landscape or its own row in portrait
+- **THEN** the top row shows Red 1, Red 2 and Red 3, and the bottom row shows Blue 1, Blue 2 and Blue 3
+- **AND** the order stays the same for every season and field orientation
 
 #### Scenario: Follow from the legend
 

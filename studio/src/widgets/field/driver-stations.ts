@@ -1,7 +1,7 @@
 /** One of the six driver stations, numbered 1 to 3 from the drivers' left */
 export type DriverStation = { readonly alliance: 'blue' | 'red'; readonly number: 1 | 2 | 3 };
 
-export const driverStations: readonly DriverStation[] = (['blue', 'red'] as const).flatMap((alliance) =>
+export const driverStations: readonly DriverStation[] = (['red', 'blue'] as const).flatMap((alliance) =>
 	([1, 2, 3] as const).map((number) => ({ alliance, number })),
 );
 
