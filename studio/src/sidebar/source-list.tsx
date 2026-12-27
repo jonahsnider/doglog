@@ -56,6 +56,7 @@ const styles = stylex.create({
 		display: 'flex',
 		flexDirection: 'column',
 		paddingBottom: spacingVars['--spacing-3'],
+		outline: 'none',
 	},
 	sectionAction: {
 		marginInlineStart: 'auto',
