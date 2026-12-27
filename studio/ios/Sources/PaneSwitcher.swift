@@ -16,6 +16,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
   private var reduced: Bool { systemReduceMotion || reduceMotion }
   @GestureState private var dragging = false
   @State private var position: CGFloat?
+  @State private var pendingFocus: String?
   @State private var scrubFirst: Int?
   @State private var visible = false
   @State private var keyboard = false
@@ -28,7 +29,11 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
   private var index: Int { panels.firstIndex { $0.id == active } ?? 0 }
   private var last: CGFloat { CGFloat(panels.count - 1) }
   private var shown: CGFloat { position ?? CGFloat(index) }
-  private var highlight: CGFloat { min(last, max(0, shown)) }
+  private var selection: Int {
+    if let pendingFocus, let target = panels.firstIndex(where: { $0.id == pendingFocus }) { return target }
+    return index
+  }
+  private var highlight: CGFloat { min(last, max(0, position ?? CGFloat(selection))) }
   private var motion: Animation? { reduced ? nil : .smooth(duration: 0.23) }
 
   var body: some View {
@@ -61,7 +66,8 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
           }
         }
         .overlay(alignment: .topTrailing) {
-          if !keyboard && panels.count > 1 && rects.count == panels.count && (panels[index].type != nil || dragging) {
+          if !keyboard && panels.count > 1 && rects.count == panels.count && (panels[selection].type != nil || dragging)
+          {
             map.opacity(visible ? 1 : 0).allowsHitTesting(visible).accessibilityHidden(true)
               .animation(reduced ? nil : .easeOut(duration: 0.14), value: visible)
               .padding(.trailing, 10).padding(.top, 8)
@@ -75,6 +81,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
       }
     }
     .onChange(of: active) {
+      pendingFocus = nil
       position = nil
       scrubFirst = nil
       reveal()
@@ -83,7 +90,10 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
     .task(id: activity) {
       guard visible else { return }
       try? await Task.sleep(for: .milliseconds(1500))
-      if !Task.isCancelled && position == nil { visible = false }
+      if !Task.isCancelled && position == nil {
+        visible = false
+        pendingFocus = nil
+      }
     }
     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
       keyboard = true
@@ -103,7 +113,9 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
     let next = panels.indices.contains(target) ? target : index
     position = nil
     scrubFirst = nil
-    if next != index { focus(panels[next].id) }
+    // Keep the highlight at the release point while the dashboard applies focus asynchronously.
+    pendingFocus = next == index ? nil : panels[next].id
+    if let pendingFocus { focus(pendingFocus) }
   }
 
   private func swipe(width: CGFloat) -> some Gesture {
@@ -144,7 +156,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
       let total = step * CGFloat(panels.count)
       let available = frame.size.width - (add == nil ? 0 : step + spacing)
       let count = min(panels.count, max(1, Int(available / step)))
-      let first = min(panels.count - count, max(0, scrubFirst ?? (index - count / 2)))
+      let first = min(panels.count - count, max(0, scrubFirst ?? (selection - count / 2)))
       let end = first + count - 1
       let origin = -CGFloat(first) * step
       let next = nextScrollStart(first: first, end: end)
@@ -233,7 +245,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
       }
       tile(selected, .accentColor)
     }.frame(width: mapSize.width, height: mapSize.height, alignment: .topLeading)
-      .animation(motion, value: index)
+      .animation(motion, value: selection)
       .contentShape(Rectangle())
       .onTapGesture { point in
         if let target = rects.firstIndex(where: { rect in
