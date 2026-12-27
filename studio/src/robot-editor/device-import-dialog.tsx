@@ -4,6 +4,7 @@ import { ScrollableArea } from '@astryxdesign/core/ScrollableArea';
 import { Table } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
 import { Button } from '@astryxdesign/core/Button';
+import { scrollFade } from '@/components/scroll-fade';
 import { Dialog, DialogHeader } from '@/components/dialog';
 import { HStack, VStack, Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
@@ -134,7 +135,12 @@ export function DeviceImport({
 										))}
 									</div>
 									{mapped ? (
-										<ScrollableArea label="Device changes" className="device-preview">
+										<ScrollableArea
+											ref={scrollFade}
+											data-scroll-fade=""
+											label="Device changes"
+											className="device-preview"
+										>
 											<Table
 												aria-label="Device changes"
 												density="compact"

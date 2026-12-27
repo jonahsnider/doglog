@@ -19,9 +19,38 @@ The app SHALL show a vertical sidebar on the left containing, from top to bottom
 - **AND** the shared dashboards below the pages section
 - **AND** a divider, then New dashboard and the other dashboards, below the shared dashboards
 
-### Requirement: Sidebar scroll fades
+### Requirement: Vertical scroll fades
 
-The sidebar between the source list and footer, capped settings lists and widget legends SHALL fade rows at edges with more rows beyond them. The fade MUST reach 12% of the scroll area height, capped at 40 pixels, after scrolling 96 pixels from an edge or halfway through the scroll range, whichever comes first. Forced colors and browsers without scroll-driven animations MUST show the rows without a fade.
+The sidebar between the source list and footer, capped settings lists, widget legends, entry browser, computed entries, Add widget grid, tuning values, robot editor lists, run picker, video batch, LED strips, controller values, measurement targets, command results and dialog bodies SHALL fade edges with more rows. Forced colors and browsers without scroll-driven animations MUST show rows without a fade.
+
+#### Scenario: Choose a run with the keyboard
+
+- **WHEN** the user moves through a long list of runs
+- **THEN** the date stays visible above the fade and the active run scrolls clear of both fades
+
+#### Scenario: Scroll a dialog
+
+- **WHEN** a dialog body scrolls
+- **THEN** the header and footer stay clear of the fades
+
+#### Scenario: Scroll tuning values
+
+- **WHEN** a tuning heading sticks to the top of the pane
+- **THEN** the top fade starts below the heading
+
+#### Scenario: Scroll robot settings
+
+- **WHEN** the inspector, device list or import preview overflows
+- **THEN** its edges fade where more rows are available
+
+#### Scenario: Scroll within an expanded group
+
+- **WHEN** a group stays pinned above scrolling tree rows
+- **THEN** the top fade starts below the pinned group
+
+### Requirement: Scroll fade depth
+
+The fade MUST reach 12% of the viewport height (up to 40 pixels) after 96 pixels of scrolling or half the range, whichever comes first.
 
 #### Scenario: Scroll a short legend
 

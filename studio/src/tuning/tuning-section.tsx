@@ -68,7 +68,7 @@ export function TuningSection({
 	}
 	const segments = table.split('/');
 	return (
-		<section>
+		<section data-tuning-group="">
 			<Text
 				as="h3"
 				type="large"

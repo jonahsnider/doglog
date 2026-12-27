@@ -10,6 +10,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import ChevronDownIcon from 'lucide-react/icons/chevron-down';
 import { AnimatePresence } from 'motion/react';
 import { useRef, useState } from 'react';
+import { FadingScrollArea } from '@/components/fading-scroll-area';
 import { EditVideos, VideoActions, type Edit } from '@/storage/edit-videos';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import type { ChosenFile } from '@/storage/choose-files';
@@ -32,7 +33,7 @@ const styles = stylex.create({
 	},
 	compact: { gridTemplateColumns: '24px minmax(0,1fr)', gap: spacingVars['--spacing-1-5'] },
 	header: { height: 38, backgroundColor: colorVars['--color-background-muted'] },
-	viewport: { overflowY: 'auto', overscrollBehavior: 'contain', maxHeight: 'min(52dvh, 520px)' },
+	viewport: { maxHeight: 'min(52dvh, 520px)' },
 	rows: { position: 'relative' },
 	row: {
 		position: 'absolute',
@@ -218,7 +219,7 @@ export function VideoBatch({
 							</>
 						)}
 					</div>
-					<div ref={viewport} {...stylex.props(styles.viewport)}>
+					<FadingScrollArea ref={viewport} label="Videos" overscroll="contain" xstyle={styles.viewport}>
 						<div {...stylex.props(styles.rows)} style={{ height: virtualizer.getTotalSize() }}>
 							{virtualizer.getVirtualItems().map(({ index, start }) => {
 								const i = shown[index]!;
@@ -255,7 +256,7 @@ export function VideoBatch({
 								);
 							})}
 						</div>
-					</div>
+					</FadingScrollArea>
 				</div>
 			)}
 			<AnimatePresence>

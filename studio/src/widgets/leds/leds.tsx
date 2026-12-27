@@ -87,7 +87,7 @@ export function Leds({ bindings, options }: WidgetProps) {
 	const time = useCursorTime();
 	const names = bindings.map((binding) => binding.name);
 	return (
-		<div {...swipe} {...stylex.props(styles.list)}>
+		<div {...swipe} data-scroll-fade="viewport" {...stylex.props(styles.list)}>
 			<WidgetNoData bindings={bindings} />
 			{bindings.map((binding, index) => {
 				const strips = [binding, ...binding.others].map((item) => readStrip(item, time));

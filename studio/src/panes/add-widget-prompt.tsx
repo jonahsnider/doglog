@@ -7,6 +7,7 @@ import * as stylex from '@stylexjs/stylex';
 import { getHotkeyManager, useHotkeys } from '@tanstack/react-hotkeys';
 import LockIcon from 'lucide-react/icons/lock';
 import { useEffect } from 'react';
+import { FadingScrollArea } from '@/components/fading-scroll-area';
 import { InlineShortcut } from '@/components/shortcut';
 import { type EntryDropData, entryDragType } from '@/entries/drag';
 import { lockDashboards } from '@/dashboards/dashboards';
@@ -16,25 +17,23 @@ import { getWidgetType, useWidgetTypes } from '@/widgets/registry';
 import type { WidgetType } from '@/widgets/widget-type';
 import { WidgetEmpty } from '@/widgets/widget-empty';
 
-// Short or narrow panes drop the icon backgrounds, narrow ones list the widgets in one column, and tiny ones also drop the title
-const compact = '@container add-widget ((height < 30rem) or (width < 20rem))';
-const tight = '@container add-widget (20rem <= width < 23rem)';
-const narrow = '@container add-widget (width < 20rem)';
-const tiny = '@container add-widget (height < 11rem)';
+// These breakpoints include the grid's 1rem padding on each side.
+const compact = '@container add-widget ((height < 32rem) or (width < 22rem))';
+const tight = '@container add-widget (22rem <= width < 25rem)';
+const narrow = '@container add-widget (width < 22rem)';
+const tiny = '@container add-widget (height < 13rem)';
 
 const styles = stylex.create({
 	view: { position: 'relative', height: '100%' },
+	viewport: { height: '100%', containerType: 'size', containerName: 'add-widget' },
 	prompt: {
 		display: 'flex',
 		flexDirection: 'column',
 		alignItems: 'center',
 		justifyContent: 'safe center',
 		gap: spacingVars['--spacing-4'],
-		height: '100%',
-		overflow: 'auto',
+		minHeight: '100%',
 		padding: spacingVars['--spacing-4'],
-		containerType: 'size',
-		containerName: 'add-widget',
 	},
 	title: {
 		display: { default: null, [tiny]: 'none' },
@@ -117,7 +116,13 @@ export function AddWidgetPrompt({
 
 	return (
 		<div ref={ref} {...stylex.props(styles.view)}>
-			<div {...swipe} {...stylex.props(styles.prompt)} onDoubleClick={() => onAdd(getWidgetType('graph')!)}>
+			<FadingScrollArea
+				{...swipe}
+				label="Add widget"
+				xstyle={styles.viewport}
+				contentStyle={styles.prompt}
+				onDoubleClick={() => onAdd(getWidgetType('graph')!)}
+			>
 				<div {...stylex.props(styles.title)}>
 					<Heading level={2}>Add widget</Heading>
 				</div>
@@ -142,7 +147,7 @@ export function AddWidgetPrompt({
 						</ClickableCard>
 					))}
 				</div>
-			</div>
+			</FadingScrollArea>
 			<DropFeedback paneId={paneId} />
 		</div>
 	);

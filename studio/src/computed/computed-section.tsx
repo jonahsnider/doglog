@@ -23,6 +23,7 @@ import {
 	preloadEditor,
 	useComputedEdit,
 } from '@/computed/editing';
+import { FadingScrollArea } from '@/components/fading-scroll-area';
 import { useComputedEntries } from '@/dashboards/computed';
 import { addDashboardWidget } from '@/dashboards/add-widget';
 import { DashboardIdContext } from '@/dashboards/panes';
@@ -56,8 +57,9 @@ const styles = stylex.create({
 		marginInline: spacingVars['--spacing-2'],
 	},
 	list: {
-		overflowY: 'auto',
 		minHeight: '5rem',
+	},
+	listContent: {
 		paddingBottom: spacingVars['--spacing-2'],
 	},
 	empty: {
@@ -204,8 +206,10 @@ export function ComputedSection() {
 				/>
 			</div>
 			<SectionBody open={open} {...regionProps}>
-				<div
-					{...stylex.props(styles.list)}
+				<FadingScrollArea
+					label="Computed entries"
+					xstyle={styles.list}
+					contentStyle={styles.listContent}
 					onPointerEnter={preloadEditor}
 					onDoubleClick={(event) => {
 						// Double-clicking the space around the entries adds one, like a file tree's blank space
@@ -228,7 +232,7 @@ export function ComputedSection() {
 							others={[...computed.keys()].filter((other) => other !== name)}
 						/>
 					))}
-				</div>
+				</FadingScrollArea>
 			</SectionBody>
 		</section>
 	);

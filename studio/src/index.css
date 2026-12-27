@@ -26,7 +26,7 @@
 
 @keyframes scroll-fade-top {
 	to {
-		--scroll-fade-top: min(12%, var(--spacing-10));
+		--scroll-fade-top: min(calc(var(--scroll-fade-height) * 0.12), var(--spacing-10));
 	}
 }
 
@@ -43,16 +43,21 @@
 	}
 }
 
-[data-scroll-fade] {
+[data-scroll-fade],
+.astryx-dialog:not(.command-palette) .astryx-layout-content,
+.command-palette .astryx-command-palette-list {
 	scroll-padding-block: min(12%, var(--spacing-10));
 }
 
 @supports (animation-timeline: scroll()) {
 	@media (forced-colors: none) {
-		[data-scroll-fade][data-scrollable-block] > [data-scroll-content] {
+		[data-scroll-fade][data-scrollable-block] > [data-scroll-content],
+		[data-scroll-fade='viewport'],
+		.astryx-dialog:not(.command-palette) .astryx-layout-content,
+		.command-palette .astryx-command-palette-list {
 			mask-image: linear-gradient(
-				transparent,
-				black var(--scroll-fade-top),
+				transparent var(--scroll-fade-inset, 0px),
+				black calc(var(--scroll-fade-inset, 0px) + var(--scroll-fade-top)),
 				black calc(100% - var(--scroll-fade-bottom)),
 				transparent
 			);
@@ -68,6 +73,46 @@
 				normal,
 				0 min(50%, 96px),
 				max(50%, 100% - 96px) 100%;
+		}
+		/* Flex layouts and dialog bodies own their rows. Cut the fades out of the padding box to spare the scrollbar. */
+		[data-scroll-fade='viewport'],
+		.astryx-dialog:not(.command-palette) .astryx-layout-content,
+		.command-palette .astryx-command-palette-list {
+			--scroll-fade-height: 100%;
+			animation-name: none, scroll-fade-top, scroll-fade-bottom;
+			animation-timeline: scroll(self block);
+			mask-image:
+				linear-gradient(black, black),
+				linear-gradient(
+					transparent var(--scroll-fade-sticky, 0px),
+					black var(--scroll-fade-sticky, 0px),
+					transparent calc(var(--scroll-fade-sticky, 0px) + var(--scroll-fade-top)),
+					transparent calc(100% - var(--scroll-fade-bottom)),
+					black
+				);
+			mask-clip: border-box, padding-box;
+			mask-composite: exclude;
+		}
+		/* Each tuning heading covers its section's gradient until it sticks above it. */
+		[data-tuning-values][data-scrollable-block] > [data-scroll-content] {
+			animation-name: scroll-fade-position, none, scroll-fade-bottom;
+		}
+		[data-tuning-values][data-scrollable-block] > [data-scroll-content] > section::before {
+			content: '';
+			display: block;
+			position: sticky;
+			top: 0;
+			z-index: 1;
+			height: var(--spacing-10);
+			margin-bottom: calc(-1 * var(--spacing-10));
+			pointer-events: none;
+			background: linear-gradient(var(--color-background-surface), transparent var(--scroll-fade-top));
+			animation: scroll-fade-top 1ms ease-in-out both;
+			animation-timeline: scroll(nearest block);
+			animation-range: 0 min(50%, 96px);
+		}
+		[data-tuning-values][data-scrollable-block] > [data-scroll-content] > section[data-tuning-group]::before {
+			top: calc(2rem + var(--spacing-2));
 		}
 	}
 }

@@ -1,5 +1,6 @@
 // The Robot editor's inspector: the robot's settings, or the selected part's, or what to do with the selected nodes
 import { Link } from '@astryxdesign/core/Link';
+import { FadingScrollArea } from '@/components/fading-scroll-area';
 import { ExpressionInput } from '@/robot-editor/expression-input';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex';
@@ -23,7 +24,7 @@ import { defaultRobotDimensions, namedParts, type RobotJson } from '@doglog/dash
 
 const styles = stylex.create({
 	missing: { color: colorVars['--color-text-error'] },
-	inspector: { minHeight: 0, overflowY: 'auto' },
+	inspector: { minHeight: 0, display: 'flex', flexDirection: 'column' },
 });
 
 /** Says which node the robot's dimensions are the size of */
@@ -199,7 +200,7 @@ export function Inspector({
 	}
 	return (
 		<aside aria-label="Inspector" {...stylex.props(styles.inspector)}>
-			{contents}
+			<FadingScrollArea label="Inspector">{contents}</FadingScrollArea>
 		</aside>
 	);
 }

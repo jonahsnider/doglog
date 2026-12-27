@@ -5,19 +5,21 @@ import { Fragment, type ReactNode, useCallback, useLayoutEffect, useMemo, useRef
 import { Divider } from '@astryxdesign/core/Divider';
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import { FadingScrollArea } from '@/components/fading-scroll-area';
 import { shortcuts } from '@/commands/commands';
 import { focusEntrySearch } from '@/entries/editing';
 import { EntryRowView, rowHeight, StickyRow } from '@/entries/entry-row';
 import type { EntrySection } from '@/entries/sections';
 import { changedCheckbox, type EditedWidget, groupEntries } from '@/entries/edited-widget';
 import type { RowCheck } from '@/entries/value-marks';
-import { rowFamilies, stickyRows, type RowFamilies } from '@/components/sticky-rows';
+import { revealTreeRow, rowFamilies, stickyRows, type RowFamilies } from '@/components/sticky-rows';
 import { ancestorGroups, type EntryTreeNode, type EntryTreeRow, type EntryTreeView } from '@/entries/tree';
 
 const styles = stylex.create({
 	container: { position: 'relative', display: 'flex', flexDirection: 'column' },
 	// Fills a container that's sized for it, so it's measured at its full height while showing `empty`
-	scroller: { flexGrow: 1, minHeight: 0, overflowY: 'auto', paddingBottom: spacingVars['--spacing-2'] },
+	scroller: { flexGrow: 1, minHeight: 0 },
+	content: { paddingBottom: spacingVars['--spacing-2'] },
 	tree: { position: 'relative' },
 	divider: { position: 'absolute', insetInline: 0 },
 	sticky: { position: 'absolute', insetInline: 0, top: 0, zIndex: 10 },
@@ -130,9 +132,11 @@ export function EntryRows({
 
 	return (
 		<div {...stylex.props(styles.container, xstyle)}>
-			<div
+			<FadingScrollArea
 				ref={container}
-				{...stylex.props(styles.scroller)}
+				xstyle={styles.scroller}
+				contentStyle={styles.content}
+				pinnedHeight={stickyHeight}
 				// Hides the rows scrolled under the pinned groups, which have no background so they match the frame even when it's translucent
 				style={
 					stickyHeight > 0
@@ -189,14 +193,7 @@ export function EntryRows({
 						onHighlight={(_value, { index }) => {
 							if (index >= 0) {
 								setHighlighted(index);
-								// Keep the row out from under the pinned groups, which are its ancestors once it's scrolled to the top
-								const offset = virtualizer.scrollOffset ?? 0;
-								const top = index * rowHeight;
-								if (top < offset + sticky.length * rowHeight) {
-									virtualizer.scrollToOffset(top - Math.min(rows[index]!.level - 1, maxSticky) * rowHeight);
-								} else {
-									virtualizer.scrollToIndex(index);
-								}
+								revealTreeRow(virtualizer, index, rows[index]!.level, rowHeight);
 							}
 						}}
 						{...stylex.props(styles.tree)}
@@ -229,7 +226,7 @@ export function EntryRows({
 						})}
 					</Tree>
 				)}
-			</div>
+			</FadingScrollArea>
 			{sticky.length > 0 && (
 				// Rows in the tree already name these groups to screen readers. Outside the scrolling container so its mask
 				// doesn't hide them, which is why scrolling over them is passed on to it.

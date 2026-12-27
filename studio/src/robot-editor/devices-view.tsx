@@ -15,6 +15,7 @@ import {
 	type TableSortState,
 } from '@astryxdesign/core/Table';
 import { useState, useRef, useEffect, type KeyboardEvent } from 'react';
+import { scrollFade } from '@/components/scroll-fade';
 import { detectedDevices, hardware } from '@/data/device-names';
 import { sourcesStore } from '@/data/source-store';
 import { useSelector } from '@tanstack/react-store';
@@ -280,7 +281,7 @@ export function Devices({
 					</option>
 				))}
 			</datalist>
-			<ScrollableArea label="Devices" className="device-scroll">
+			<ScrollableArea ref={scrollFade} data-scroll-fade="" label="Devices" className="device-scroll">
 				<Table data={visible} idKey="key" columns={columns} density="compact" hasHover plugins={{ sort: sortable }} />
 			</ScrollableArea>
 			<Divider />

@@ -5,6 +5,7 @@ import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { strFromU8 } from 'fflate';
 import { lookup } from 'mrmime';
+import { LegendScrollArea } from '@/widgets/legend/legend-scroll-area';
 import { Legend } from '@/widgets/legend/legend';
 import { Field } from '@astryxdesign/core/Field';
 import { HStack } from '@astryxdesign/core/Layout';
@@ -149,7 +150,8 @@ const styles = stylex.create({
 	body: { display: 'flex', flexDirection: 'column', height: '100%' },
 	frame: { flex: 1, minHeight: 0 },
 	dragging: { pointerEvents: 'none' },
-	legend: { padding: spacingVars['--spacing-2'], maxHeight: '40%', overflow: 'auto' },
+	legend: { maxHeight: '40%' },
+	legendContent: { padding: spacingVars['--spacing-2'] },
 });
 
 function registerWidget(extension: Extension, widget: ExtensionWidget): WidgetType {
@@ -190,15 +192,16 @@ function registerWidget(extension: Extension, widget: ExtensionWidget): WidgetTy
 						/>
 					</div>
 					{props.bindings.length > 0 && (
-						<Legend
-							xstyle={styles.legend}
-							items={props.bindings.map((binding) => ({
-								binding,
-								dimmed: !binding.entry,
-								icon: <Icon icon={BlocksIcon} size="sm" />,
-								...(binding.entry && !binding.role && { error: 'No available binding' }),
-							}))}
-						/>
+						<LegendScrollArea xstyle={styles.legend} contentStyle={styles.legendContent}>
+							<Legend
+								items={props.bindings.map((binding) => ({
+									binding,
+									dimmed: !binding.entry,
+									icon: <Icon icon={BlocksIcon} size="sm" />,
+									...(binding.entry && !binding.role && { error: 'No available binding' }),
+								}))}
+							/>
+						</LegendScrollArea>
 					)}
 				</div>
 			);

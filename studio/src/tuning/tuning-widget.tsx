@@ -11,6 +11,7 @@ import { useTuningHistory } from './history';
 import { Recommendations, TuningActions } from './tuning-actions';
 import SlidersHorizontalIcon from 'lucide-react/icons/sliders-horizontal';
 import { type ReactNode, use, useRef, useState } from 'react';
+import { FadingScrollArea } from '@/components/fading-scroll-area';
 import { InlineShortcut } from '@/components/shortcut';
 import { toastManager } from '@/components/toast';
 import { useDataVersion, useEntries } from '@/data/data-store';
@@ -35,7 +36,8 @@ const styles = stylex.create({
 	values: {
 		flex: 1,
 		minHeight: 0,
-		overflowY: 'auto',
+	},
+	valueRows: {
 		paddingInline: spacingVars['--spacing-1-5'],
 		paddingBottom: spacingVars['--spacing-2'],
 	},
@@ -203,7 +205,12 @@ function Tunables({ bindings, layout, status }: Pick<WidgetProps, 'bindings' | '
 	return (
 		// Focusable so clicking anywhere in the panel lets its shortcut work
 		<div ref={panelRef} tabIndex={-1} {...stylex.props(styles.panel)}>
-			<div {...stylex.props(styles.values)}>
+			<FadingScrollArea
+				label="Tuning values"
+				data-tuning-values=""
+				xstyle={styles.values}
+				contentStyle={styles.valueRows}
+			>
 				{sections.map((section) =>
 					section.array ? (
 						<ArrayTunable
@@ -226,7 +233,7 @@ function Tunables({ bindings, layout, status }: Pick<WidgetProps, 'bindings' | '
 						</TuningSection>
 					),
 				)}
-			</div>
+			</FadingScrollArea>
 			<HStack gap={2} vAlign="center" xstyle={styles.footer}>
 				{actions}
 				<HStack gap={1.5} vAlign="center" xstyle={styles.status}>

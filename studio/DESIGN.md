@@ -39,7 +39,8 @@ Keep feature behavior and functionality in `openspec/specs`.
 - Text isn't selectable by default, set `userSelect: 'text'` on content people copy, like console messages and table values
 - Use `text-wrap: balance` for short empty-state descriptions instead of hard line breaks. Leave confirmation dialogs on default wrapping.
 - Fade the end of overflowing sidebar labels, entry names, and pane titles, leaving the start readable even when space is tight
-- Use `data-scroll-fade` and `ref={scrollFade}` on the viewport of `ScrollableArea` or `useScrollableArea` for the sidebar, capped settings lists and widget legends. Fade the rows at edges with more content, leaving the background and native scrollbar intact.
+- Use `FadingScrollArea` for scrolling lists in panels and panes. Pass `pinnedHeight` to start the fade below pinned tree rows. For an existing `ScrollableArea`, add `data-scroll-fade` and `ref={scrollFade}`. Keep padding inside the scrolling content so the background and scrollbar stay visible.
+- Use `data-scroll-fade="viewport"` when a wrapper would change the layout of a transparent scroller. Set `--scroll-fade-sticky` to the height of any fixed heading. Dialog bodies and command results fade automatically.
 - Put legend padding inside the scroll area so it leaves room for swatch buttons and focus rings.
 - Keep content that loads after the page from moving what's below it. Show `Skeleton` rows the size of the loaded ones, counted from data the page already has. Cap lists that can grow long with `SettingsGroup`'s `maxHeight`, so they scroll inside their card (see `src/cloud/team-members.tsx`).
 - Indent sidebar rows in folders with `SidebarMenuItem`'s `depth`, one `--spacing-3` per level, and leave the rail unindented since it only shows icons

@@ -7,21 +7,30 @@ import * as stylex from '@stylexjs/stylex';
 import { useVirtualizer, defaultRangeExtractor } from '@tanstack/react-virtual';
 import CheckIcon from 'lucide-react/icons/check';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useResizeObserver } from 'usehooks-ts';
 import { type RunOption, unsorted } from '@/storage/video-choices';
 import { formatRoughDuration } from '@/timeline/format-time';
 
+const dayHeight = 32;
+const runHeight = 40;
+
 const styles = stylex.create({
-	viewport: { overflowY: 'auto', overscrollBehavior: 'contain', height: 'min(40dvh, 320px)' },
+	viewport: {
+		'--scroll-fade-sticky': `${dayHeight}px`,
+		overflowY: 'auto',
+		overscrollBehavior: 'contain',
+		height: 'min(40dvh, 320px)',
+	},
 	list: { position: 'relative' },
 	row: { position: 'absolute', top: 0, insetInline: 0 },
 	time: { flexShrink: 0, minWidth: '12ch', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
 	sticky: { position: 'sticky', top: 0, zIndex: 1, backgroundColor: colorVars['--color-background-surface'] },
-	day: { display: 'flex', alignItems: 'center', height: 32, paddingInline: spacingVars['--spacing-2'] },
+	day: { display: 'flex', alignItems: 'center', height: dayHeight, paddingInline: spacingVars['--spacing-2'] },
 	option: {
 		display: 'flex',
 		alignItems: 'center',
 		gap: spacingVars['--spacing-2'],
-		height: 40,
+		height: runHeight,
 		paddingInline: spacingVars['--spacing-2'],
 		borderRadius: radiusVars['--radius-element'],
 		cursor: 'pointer',
@@ -36,21 +45,29 @@ const styles = stylex.create({
 		color: colorVars['--color-accent'],
 	},
 });
-export function RunPicker({
-	options,
-	value,
-	onChange,
-	allowUnsorted = false,
-}: {
+
+type RunPickerProps = {
 	options: RunOption[];
 	value: string;
 	onChange: (value: string) => void;
 	allowUnsorted?: boolean;
-}) {
+};
+
+export function RunPicker(props: RunPickerProps) {
+	if (props.options.length === 0 && props.allowUnsorted !== true) {
+		return <Text color="secondary">Upload a log before linking this video.</Text>;
+	}
+	return <RunList {...props} />;
+}
+
+function RunList({ options, value, onChange, allowUnsorted = false }: RunPickerProps) {
 	const [query, setQuery] = useState('');
 	const [active, setActive] = useState(-1);
 	const id = useId();
-	const viewport = useRef<HTMLDivElement>(null);
+	const viewport = useRef<HTMLDivElement>(null!);
+	// Virtual scrolling ignores CSS scroll padding. Leave the active run clear of the date and both fades.
+	const { height = 0 } = useResizeObserver({ ref: viewport });
+	const fade = Math.min(height * 0.12, 40);
 	const input = useRef<HTMLInputElement>(null);
 	const search = query.trim().toLowerCase();
 	const shown = search ? options.filter((option) => option.search.includes(search)) : options;
@@ -60,9 +77,10 @@ export function RunPicker({
 	const virtualizer = useVirtualizer({
 		count: shown.length,
 		getScrollElement: () => viewport.current,
-		estimateSize: (index) => (dayAt(index) ? 72 : 40),
+		estimateSize: (index) => (dayAt(index) ? dayHeight + runHeight : runHeight),
 		getItemKey: (index) => shown[index]!.value,
-		scrollPaddingStart: 32,
+		scrollPaddingStart: dayHeight + fade,
+		scrollPaddingEnd: fade,
 		overscan: 4,
 		useFlushSync: false,
 		rangeExtractor: (range) => {
@@ -80,16 +98,13 @@ export function RunPicker({
 		}
 	}, [initialIndex, virtualizer]);
 	const rows = virtualizer.getVirtualItems();
-	const first = rows.find((row) => row.end > (virtualizer.scrollOffset ?? 0) + 32);
+	const first = rows.find((row) => row.end > (virtualizer.scrollOffset ?? 0) + dayHeight);
 	const choose = (run: string) => {
 		onChange(run);
 		if (!window.matchMedia('(pointer: coarse)').matches) {
 			input.current?.focus({ preventScroll: true });
 		}
 	};
-	if (options.length === 0 && !allowUnsorted) {
-		return <Text color="secondary">Upload a log before linking this video.</Text>;
-	}
 	return (
 		<VStack gap={2}>
 			<TextInput
@@ -113,7 +128,8 @@ export function RunPicker({
 					if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) {
 						return;
 					}
-					const page = Math.max(1, Math.floor((viewport.current?.clientHeight ?? 0) / 40));
+					const available = height - dayHeight - 2 * fade;
+					const page = Math.max(1, Math.floor(available / runHeight));
 					let next = active < 0 && selected ? shown.indexOf(selected) : active;
 					switch (event.key) {
 						case 'ArrowDown':
@@ -155,7 +171,9 @@ export function RunPicker({
 					if (shown.length > 0) {
 						next = Math.max(0, Math.min(next, shown.length - 1));
 						setActive(next);
-						virtualizer.scrollToIndex(next);
+						// The first run includes its date. On short screens, keep the run itself in view.
+						const align = dayAt(next) && available < dayHeight + runHeight ? 'end' : 'auto';
+						virtualizer.scrollToIndex(next, { align });
 					}
 				}}
 			/>
@@ -176,7 +194,14 @@ export function RunPicker({
 					{value === unsorted && <Icon icon={CheckIcon} size="sm" />}
 				</button>
 			)}
-			<div ref={viewport} {...stylex.props(styles.viewport)} role="listbox" id={id} aria-label="Runs">
+			<div
+				ref={viewport}
+				data-scroll-fade="viewport"
+				{...stylex.props(styles.viewport)}
+				role="listbox"
+				id={id}
+				aria-label="Runs"
+			>
 				{shown.length === 0 && (
 					<Text color="secondary">{options.length > 0 ? 'No runs found' : 'No runs available'}</Text>
 				)}

@@ -1,6 +1,27 @@
 // Pins the groups of a virtualized tree that are scrolled past to its top, so it's clear where the rows below are
 // while scrolling through a long group. Rows are all `rowHeight` tall, in the tree's order.
 
+import type { Virtualizer } from '@tanstack/react-virtual';
+
+/** Keep a revealed row clear of its pinned ancestors and the fades. Virtual scrolling ignores CSS scroll padding. */
+export function revealTreeRow(
+	virtualizer: Virtualizer<HTMLDivElement, Element>,
+	index: number,
+	level: number,
+	rowHeight: number,
+) {
+	const height = virtualizer.scrollRect?.height ?? 0;
+	const pinned = Math.min(level - 1, Math.floor(height / rowHeight / 2)) * rowHeight;
+	const fade = Math.max(0, Math.min(height * 0.12, 40, (height - pinned - rowHeight) / 2));
+	const offset = virtualizer.scrollOffset ?? 0;
+	const top = index * rowHeight;
+	if (top < offset + pinned + fade) {
+		virtualizer.scrollToOffset(top - pinned - fade);
+	} else if (top + rowHeight > offset + height - fade) {
+		virtualizer.scrollToOffset(top + rowHeight + fade - height);
+	}
+}
+
 /** A shown row of a tree, at `level` 1 at the top */
 type TreeRow = { readonly level: number };
 

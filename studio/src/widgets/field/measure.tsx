@@ -1,3 +1,4 @@
+import { FadingScrollArea } from '@/components/fading-scroll-area';
 import { SnapDots } from './snap-dots';
 import { Details } from './measurement-details';
 import {
@@ -19,16 +20,13 @@ const styles = stylex.create({
 	menu: {
 		position: 'absolute',
 		pointerEvents: 'auto',
-		display: 'flex',
-		flexDirection: 'column',
 		backgroundColor: colorVars['--color-background-popover'],
 		borderRadius: radiusVars['--radius-element'],
 		boxShadow: shadowVars['--shadow-med'],
-		padding: spacingVars['--spacing-1'],
 		maxWidth: '100%',
 		maxHeight: '100%',
-		overflow: 'auto',
 	},
+	menuItems: { display: 'flex', flexDirection: 'column', padding: spacingVars['--spacing-1'] },
 	label: {
 		whiteSpace: 'pre',
 		textAlign: 'center',
@@ -252,9 +250,11 @@ export function MeasurementOverlay({
 				</>
 			)}
 			{choice && (
-				<div
+				<FadingScrollArea
+					label="Measurement targets"
 					data-annotation-control=""
-					{...stylex.props(styles.menu)}
+					xstyle={styles.menu}
+					contentStyle={styles.menuItems}
 					style={{
 						left: `clamp(0px, ${choice.at.x}px, 100% - 210px)`,
 						top: `clamp(0px, ${choice.at.y}px, 100% - 170px)`,
@@ -275,7 +275,7 @@ export function MeasurementOverlay({
 							{point.name}
 						</Button>
 					))}
-				</div>
+				</FadingScrollArea>
 			)}
 		</div>
 	);

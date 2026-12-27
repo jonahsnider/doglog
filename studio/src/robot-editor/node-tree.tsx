@@ -8,8 +8,9 @@ import { useVirtualizer } from '@tanstack/react-virtual'; // oxlint-disable stud
 import { Tree, type TreeItemData } from '@ui-sdk/react/tree';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Matrix4 } from 'three';
+import { FadingScrollArea } from '@/components/fading-scroll-area';
 import { AppContextMenu } from '@/components/app-context-menu';
-import { rowFamilies, stickyRows } from '@/components/sticky-rows';
+import { revealTreeRow, rowFamilies, stickyRows } from '@/components/sticky-rows';
 import type { Claims, EditorModel } from '@/robot-editor/editor-model';
 import { hoverAtom, selectionAtom } from '@/robot-editor/editor-state';
 import { NodeRow, type Row, rowHeight, StickyNodeRow } from '@/robot-editor/node-tree-row';
@@ -26,10 +27,7 @@ const styles = stylex.create({
 	},
 	// Holds the scrolling rows and the rows pinned over them
 	body: { position: 'relative', display: 'flex', flexDirection: 'column', flexShrink: 1, minHeight: 0 },
-	scroller: {
-		flexShrink: 1,
-		minHeight: 0,
-		overflowY: 'auto',
+	content: {
 		paddingBottom: spacingVars['--spacing-2'],
 	},
 	sticky: { position: 'absolute', insetInline: 0, top: 0, zIndex: 2 },
@@ -150,14 +148,8 @@ export function NodeTree({
 		if (firstSelected === -1) {
 			return;
 		}
-		// Scrolled to the top, the row's ancestors are pinned over the rows above it
-		const top = firstSelected * rowHeight - Math.min(firstSelectedLevel - 1, maxSticky) * rowHeight;
-		if (top < (virtualizer.scrollOffset ?? 0)) {
-			virtualizer.scrollToOffset(top);
-		} else {
-			virtualizer.scrollToIndex(firstSelected, { align: 'auto' });
-		}
-	}, [virtualizer, firstSelected, firstSelectedLevel, maxSticky, shownSelection]);
+		revealTreeRow(virtualizer, firstSelected, firstSelectedLevel, rowHeight);
+	}, [virtualizer, firstSelected, firstSelectedLevel, virtualizer.scrollRect?.height, shownSelection]);
 	const labelsOf = (node: number) => {
 		const owner = claims.owner[node]!;
 		const claimer = claims.claimer[node]!;
@@ -207,7 +199,11 @@ export function NodeTree({
 					return nodeMenu(model, claims, robot, mount, selected.has(node) ? selection : [node]);
 				}}
 			>
-				<div ref={container} {...stylex.props(styles.scroller)}>
+				<FadingScrollArea
+					ref={container}
+					contentStyle={styles.content}
+					pinnedHeight={Math.max(0, ...sticky.map(({ top }) => top + rowHeight))}
+				>
 					<Tree
 						aria-label="Model nodes"
 						mode="none"
@@ -217,6 +213,11 @@ export function NodeTree({
 						onExpandedChange={(next) => {
 							if (shown === undefined) {
 								setToggled(new Set(next));
+							}
+						}}
+						onHighlight={(_value, { index }) => {
+							if (index >= 0) {
+								revealTreeRow(virtualizer, index, rows[index]!.level, rowHeight);
 							}
 						}}
 						onAction={(value, { event }) => select(Number(value), event)}
@@ -238,7 +239,7 @@ export function NodeTree({
 							);
 						})}
 					</Tree>
-				</div>
+				</FadingScrollArea>
 				{sticky.length > 0 && (
 					<div
 						aria-hidden

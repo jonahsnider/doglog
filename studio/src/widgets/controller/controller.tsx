@@ -167,7 +167,7 @@ export function Controller({ options }: WidgetProps) {
 	}
 
 	return (
-		<div {...swipe} {...stylex.props(styles.container)}>
+		<div {...swipe} data-scroll-fade="viewport" {...stylex.props(styles.container)}>
 			{drawing}
 			{noData && <NoDataNote state={noData} />}
 			{showAxisValues && !noData && (
