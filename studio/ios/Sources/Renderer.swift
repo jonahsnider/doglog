@@ -399,16 +399,18 @@ final class Renderer: NSObject, WKNavigationDelegate {
       entries, searchTypes: searchTypes, compatible: compatible, fieldRoots: fieldRoots, limit: limit)
   }
 
-  func show(_ panel: DashboardPane, in dashboard: DashboardRow, layout: String?, options: [String: Any]) async throws {
+  func show(_ panel: DashboardPane, in dashboard: DashboardRow, wide: Bool, options: [String: Any]) async throws {
+    let layout = dashboard.layout
     guard panel.widget != nil || layout != nil else { return }
     let formulas = try JSONSerialization.jsonObject(with: JSONEncoder().encode(dashboard.computed ?? []))
     _ = try await view.callAsyncJavaScript(
       """
       const tree = layout ? JSON.parse(layout) : {kind:"pane", id:key, widget:JSON.parse(widget)}
       await window.studio.show(tree,locked,computed,options,(key,previous,value) =>
-        window.webkit.messageHandlers.widgetOptions?.postMessage({key,previous,value}))
+        window.webkit.messageHandlers.widgetOptions?.postMessage({key,previous,value}), index)
       """,
       arguments: [
+        "index": wide || layout == nil ? NSNull() : (dashboard.panes?.firstIndex(of: panel) ?? 0) as Any,
         "key": panel.id, "widget": panel.widget ?? "", "layout": layout ?? "", "locked": dashboard.locked == true,
         "computed": formulas, "options": options,
       ], in: nil, contentWorld: .page)

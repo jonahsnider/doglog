@@ -20,7 +20,7 @@ import { WidgetEmpty } from '@/widgets/widget-empty';
 import { embedded } from '@/embed/mode';
 import CheckIcon from 'lucide-react/icons/check';
 import XIcon from 'lucide-react/icons/x';
-import { type ReactNode, use, useMemo, useState } from 'react'; // oxlint-disable studio/no-manual-memo -- React Compiler doesn't memoize `bindings` or `options` on its own
+import { Activity, type ReactNode, use, useMemo, useState, useRef, useLayoutEffect } from 'react'; // oxlint-disable studio/no-manual-memo -- React Compiler doesn't memoize `bindings` or `options` on its own
 // react-doctor-disable-next-line react-doctor/no-flush-sync -- A pane's tooltips and entry dragging attach before the pointer reaches them
 import { flushSync } from 'react-dom';
 import { effects } from '../effects.stylex';
@@ -197,14 +197,14 @@ function PaneToolbar({
 
 const nativeLayout = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
 
-function paneControls(layout: PaneNode, dashboardLocked: boolean, closable: boolean, mobile: boolean) {
+function paneControls(nativePhone: boolean, dashboardLocked: boolean, closable: boolean, mobile: boolean) {
 	const locked = dashboardLocked || nativeLayout;
 	return {
 		locked,
 		closable: closable && !locked,
 		// Dragging the header switches panes in the phone layout.
 		movable: !locked && !mobile,
-		nativeToolbar: nativeLayout && layout.kind === 'pane',
+		nativeToolbar: nativeLayout && nativePhone,
 	};
 }
 
@@ -215,13 +215,14 @@ export function PaneView({
 	zoomedPaneId,
 	zoomFillingPaneId,
 	pane,
+	nativePhone,
 	closable: closableHere,
-}: PaneNodeProps & { pane: Pane; closable: boolean }) {
+}: PaneNodeProps & { pane: Pane; nativePhone: boolean; closable: boolean }) {
 	const { entryBrowser } = useEmbedParts();
 	const dashboardLocked = use(DashboardLockedContext);
 	const mobile = useMobileLayout();
 	const { locked, closable, movable, nativeToolbar } = paneControls(
-		dashboardLayout,
+		nativePhone || dashboardLayout.kind === 'pane',
 		dashboardLocked,
 		closableHere,
 		mobile,
@@ -468,8 +469,7 @@ export function PaneView({
 							</PaneToolbar>
 						</div>
 					)}
-					{/* Keeps its size while the macOS sidebar animates, see `useSidebarLayout()` */}
-					<div data-pane-content="" {...stylex.props(styles.content)}>
+					<PaneContent paged={nativeLayout ? nativePhone : mobile} focused={focused} exporting={exporting}>
 						<PaneMenuOpenContext value={menuBindings !== undefined}>
 							<PaneBody
 								dashboardId={dashboardId}
@@ -482,12 +482,59 @@ export function PaneView({
 								onAdd={setWidget}
 							/>
 						</PaneMenuOpenContext>
-					</div>
+					</PaneContent>
 				</PaneInteractedContext>
 			</Card>
 			{/* Beside the pane, so it isn't cut by the notch for the macOS title bar */}
 			{isDropTarget && <PaneDropIndicator layout={dashboardLayout} paneId={pane.id} />}
 		</AppContextMenu>
+	);
+}
+
+function PaneContent({
+	paged,
+	focused,
+	exporting,
+	children,
+}: {
+	paged: boolean;
+	focused: boolean;
+	exporting: boolean;
+	children: ReactNode;
+}) {
+	const content = useRef<HTMLDivElement>(null);
+	// Wait for the first visit. After that, hiding pauses effects and 3D rendering without resetting the camera.
+	const [mode, setMode] = useState<'visible' | 'hidden' | undefined>(!paged || focused ? 'visible' : undefined);
+	const showAll = !paged || exporting;
+	if (showAll && mode !== 'visible') {
+		setMode('visible');
+	}
+	useLayoutEffect(() => {
+		if (showAll) {
+			return undefined;
+		}
+		// Adjacent panes touch the viewport edge even when none of their pixels are visible.
+		const threshold = 0.0001;
+		const observer = new IntersectionObserver(
+			(entries) => {
+				const entry = entries.at(-1);
+				if (entry && entry.intersectionRatio >= threshold) {
+					setMode('visible');
+				} else {
+					setMode((previous) => (previous === undefined ? undefined : 'hidden'));
+				}
+			},
+			{ threshold },
+		);
+		observer.observe(content.current!);
+		return () => observer.disconnect();
+	}, [showAll]);
+
+	// Keep the container sized even without a widget, including during sidebar animations.
+	return (
+		<div ref={content} data-pane-content="" {...stylex.props(styles.content)}>
+			{mode && <Activity mode={mode}>{children}</Activity>}
+		</div>
 	);
 }
 

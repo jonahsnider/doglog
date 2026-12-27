@@ -4,6 +4,7 @@ import { createPane, setPaneWidget, splitPane } from '@doglog/dashboards/panes/l
 import { createWidget } from '@doglog/dashboards/widgets/bindings';
 import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
 import { widgetOptionsPane } from '@/panes/widget-options-handle';
+import { nativePaneIndex } from '@/lib/mobile-layout';
 import { viewerControls } from './ios-viewer';
 
 test('edits in a split viewer send the previous widget for the changed pane only', async () => {
@@ -42,5 +43,10 @@ test('native widget options follow the displayed pane and close when its layout 
 	expect(widgetOptionsPane.get()).toBe(right.id);
 	await viewer.show(splitPane(left, left.id, 'row', right), false, [], {}, vi.fn<() => void>());
 	viewer.toggleWidgetOptions();
+	expect(widgetOptionsPane.get()).toBeUndefined();
+	nativePaneIndex.set(1);
+	viewer.toggleWidgetOptions();
+	expect(widgetOptionsPane.get()).toBe(right.id);
+	await viewer.show(splitPane(left, left.id, 'row', right), false, [], {}, vi.fn<() => void>());
 	expect(widgetOptionsPane.get()).toBeUndefined();
 });

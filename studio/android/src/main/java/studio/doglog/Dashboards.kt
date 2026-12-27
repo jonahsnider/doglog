@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
@@ -1448,19 +1449,24 @@ fun Viewer(
     val locked = row.optBoolean("locked")
     Box(Modifier.fillMaxSize()) {
         val wide = tablet && row.has("layout")
-        val layout = if (wide) row.getString("layout") else ""
+        val layout = row.optString("layout")
         val notes = pane.optString("type") == "notepad"
         LaunchedEffect(
             row.optString("id"),
-            if (wide) layout else widget,
-            if (wide) null else id,
+            layout.ifEmpty { widget },
+            wide,
+            if (layout.isEmpty()) id else null,
             locked,
             row.optJSONArray("computed")?.toString(),
         ) {
-            if ((widget.isNotEmpty() && !notes) || wide || row.rows("computed").isNotEmpty())
+            if (
+                (widget.isNotEmpty() && !notes) ||
+                    layout.isNotEmpty() ||
+                    row.rows("computed").isNotEmpty()
+            )
                 s.attempt {
                     val tree =
-                        if (wide) JSONObject(layout)
+                        if (layout.isNotEmpty()) JSONObject(layout)
                         else
                             json(
                                 "kind" to "pane",
@@ -1475,49 +1481,64 @@ fun Viewer(
                         row.opt("computed") ?: JSONArray(),
                         s.options,
                         row.getString("id"),
+                        if (wide || layout.isEmpty()) null else index,
                     )
                 }
         }
         Box(Modifier.fillMaxSize().clipToBounds()) {
             val slide = !tablet && panes.size > 1 && !s.options.optBoolean("reduceMotion")
-            Box(
-                if (slide)
-                    Modifier.fillMaxSize().graphicsLayer {
-                        translationX = -swipe.travel * size.width
+            if (wide) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    Page(s.viewer)
+                    val rects = row.rows("rects")
+                    panes.forEachIndexed { i, panel ->
+                        if (panel.needsOverlay())
+                            key(panel.getString("id")) {
+                                val rect = rects[i]
+                                Surface(
+                                    Modifier.absoluteOffset(
+                                            maxWidth * rect.fraction("x"),
+                                            maxHeight * rect.fraction("y"),
+                                        )
+                                        .size(
+                                            maxWidth * rect.fraction("width"),
+                                            maxHeight * rect.fraction("height"),
+                                        )
+                                        .padding(3.dp),
+                                    shape = MaterialTheme.shapes.medium,
+                                ) {
+                                    PaneContent(s, row, panel, notesDraft, edit)
+                                }
+                            }
                     }
-                else Modifier.fillMaxSize()
-            ) {
-                when {
-                    wide ->
-                        BoxWithConstraints(Modifier.fillMaxSize()) {
-                            Page(s.viewer)
-                            val rects = row.rows("rects")
-                            panes.forEachIndexed { i, panel ->
-                                if (panel.needsOverlay())
-                                    key(panel.getString("id")) {
-                                        val rect = rects[i]
-                                        Surface(
-                                            Modifier.absoluteOffset(
-                                                    maxWidth * rect.fraction("x"),
-                                                    maxHeight * rect.fraction("y"),
-                                                )
-                                                .size(
-                                                    maxWidth * rect.fraction("width"),
-                                                    maxHeight * rect.fraction("height"),
-                                                )
-                                                .padding(3.dp),
-                                            shape = MaterialTheme.shapes.medium,
-                                        ) {
-                                            PaneContent(s, row, panel, notesDraft, edit)
-                                        }
-                                    }
+                }
+            } else {
+                if (panes.size > 1 || !pane.needsOverlay()) Page(s.viewer)
+                if (panes.size > 1) {
+                    LaunchedEffect(swipe, slide) {
+                        snapshotFlow { if (slide) swipe.travel else 0f }
+                            .collect { offset -> s.viewer.send("movePanes", index, index + offset) }
+                    }
+                }
+                panes.forEachIndexed { i, panel ->
+                    if (!panel.needsOverlay()) return@forEachIndexed
+                    val offset = i - index - (if (slide) swipe.travel else 0f)
+                    if (kotlin.math.abs(offset) < 1f) {
+                        key(panel.getString("id")) {
+                            Surface(
+                                Modifier.fillMaxSize()
+                                    .graphicsLayer { translationX = offset * size.width }
+                                    .then(
+                                        if (i == index) Modifier
+                                        else Modifier.clearAndSetSemantics {}
+                                    )
+                            ) {
+                                PaneContent(s, row, panel, notesDraft, edit)
                             }
                         }
-                    pane.needsOverlay() -> PaneContent(s, row, pane, notesDraft, edit)
-                    else -> Page(s.viewer)
+                    }
                 }
             }
-            if (slide && swipe.travel != 0f) PanePreview(s, panes, index, swipe)
             if (!wide && panes.size > 1) PaneMap(s, row, index, swipe)
         }
     }

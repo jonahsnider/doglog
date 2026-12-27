@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The bar scrubs in pane order. The minimap uses the desktop layout, including its saved sizes.
-struct PaneSwitcher<Content: View, Playback: View>: View {
+struct PaneSwitcher<CanvasContent: View, Content: View, Playback: View>: View {
   @Environment(Renderer.self) private var renderer
   let title: String
   let panels: [DashboardPane]
@@ -9,7 +9,8 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
   let active: String
   let focus: (String) -> Void
   let add: (() -> Void)?
-  @ViewBuilder let content: () -> Content
+  @ViewBuilder let canvas: () -> CanvasContent
+  @ViewBuilder let content: (DashboardPane) -> Content
   @ViewBuilder let playback: () -> Playback
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
   @AppStorage("reduceMotion") private var reduceMotion = false
@@ -28,33 +29,42 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
   private let mapSize = CGSize(width: 68, height: 42.5)
   private var index: Int { panels.firstIndex { $0.id == active } ?? 0 }
   private var last: CGFloat { CGFloat(panels.count - 1) }
-  private var shown: CGFloat { position ?? CGFloat(index) }
+  private var shown: CGFloat { position ?? CGFloat(selection) }
   private var selection: Int {
     if let pendingFocus, let target = panels.firstIndex(where: { $0.id == pendingFocus }) { return target }
     return index
   }
-  private var highlight: CGFloat { min(last, max(0, position ?? CGFloat(selection))) }
+  private var highlight: CGFloat { min(last, max(0, shown)) }
   private var motion: Animation? { reduced ? nil : .smooth(duration: 0.23) }
 
   var body: some View {
     GeometryReader { frame in
       let width = frame.size.width
       ZStack {
-        content().frame(maxWidth: .infinity, maxHeight: .infinity)
-          .offset(x: reduced ? 0 : (CGFloat(index) - shown) * width)
-        if !reduced, let position, position != CGFloat(index) {
-          let target = position > CGFloat(index) ? Int(ceil(position)) : Int(floor(position))
-          if panels.indices.contains(target) {
-            let item = panels[target]
-            VStack(spacing: 10) {
-              Entry.symbol(for: item.type, size: 34).foregroundStyle(.tint)
-              Text(item.label).font(.headline)
-            }.offset(x: (CGFloat(target) - shown) * width).accessibilityHidden(true)
+        if panels.count > 1 || !panels[index].needsOverlay {
+          canvas().accessibilityHidden(panels[index].needsOverlay)
+        }
+        ForEach(Array(panels.enumerated()), id: \.element.id) { i, panel in
+          if panel.needsOverlay {
+            content(panel)
+              .frame(maxWidth: .infinity, maxHeight: .infinity)
+              .background(.background)
+              .clipped()
+              .offset(x: (CGFloat(i) - (reduced ? CGFloat(index) : shown)) * width)
+              .allowsHitTesting(i == index)
+              .accessibilityHidden(i != index)
           }
         }
       }.frame(width: width, height: frame.size.height)
         .clipped()
-        .animation(position == nil ? motion : nil, value: position == nil)
+        .animation(position == nil ? motion : nil, value: shown)
+        .onChange(of: [shown, CGFloat(index)]) {
+          guard panels.count > 1, renderer.ready else { return }
+          let page = reduced ? CGFloat(index) : shown
+          let duration = position == nil && !reduced ? 230 : 0
+          renderer.view.evaluateJavaScript(
+            "window.studio.movePanes(\(index),\(page),\(duration))", completionHandler: nil)
+        }
         .toolbar {
           ToolbarItem(placement: .principal) {
             ViewerTitle(title: title, sources: renderer.sources.filter { !$0.hidden })
@@ -113,7 +123,7 @@ struct PaneSwitcher<Content: View, Playback: View>: View {
     let next = panels.indices.contains(target) ? target : index
     position = nil
     scrubFirst = nil
-    // Keep the highlight at the release point while the dashboard applies focus asynchronously.
+    // Keep the panes and highlight at the release point while the dashboard applies focus asynchronously.
     pendingFocus = next == index ? nil : panels[next].id
     if let pendingFocus { focus(pendingFocus) }
   }

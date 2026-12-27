@@ -5,14 +5,28 @@ import { type ComputedDefinition, writeComputed } from '@doglog/dashboards/dashb
 import { checkComputed } from '@/computed/check';
 import { getVisibleEntries, type Entry } from '@/data/data-store';
 import { widgetOptionsPane } from '@/panes/widget-options-handle';
+import { nativePaneIndex } from '@/lib/mobile-layout';
+
+function movePanes(index: number, position = index, duration = 0) {
+	if (nativePaneIndex.get() !== index) {
+		widgetOptionsPane.set(undefined);
+		nativePaneIndex.set(index);
+	}
+	const style = document.documentElement.style;
+	style.setProperty('--pane-duration', `${duration}ms`);
+	style.setProperty('--pane-position', String(position));
+}
 
 export function viewerControls(show: (input: { id: string }) => unknown, updateOptions: (options: unknown) => void) {
 	let stopWatching: (() => void) | undefined;
 	return {
+		movePanes,
 		toggleWidgetOptions() {
 			const layout = getDashboard('viewer')?.layout;
-			if (layout?.kind === 'pane') {
-				widgetOptionsPane.set((current) => (current === layout.id ? undefined : layout.id));
+			const index = nativePaneIndex.get();
+			const pane = layout?.kind === 'pane' ? layout : layout && index !== undefined ? panes(layout)[index] : undefined;
+			if (pane) {
+				widgetOptionsPane.set((current) => (current === pane.id ? undefined : pane.id));
 			}
 		},
 		check(input: ComputedDefinition & { name: string }) {
@@ -30,8 +44,17 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 			computed: (ComputedDefinition & { name: string })[],
 			options: unknown,
 			saveWidget: (key: string, before: string, after: string) => void,
+			index?: number | null,
 		) {
 			stopWatching?.();
+			if (index === undefined || index === null) {
+				if (nativePaneIndex.get() !== undefined) {
+					widgetOptionsPane.set(undefined);
+					nativePaneIndex.set(undefined);
+				}
+			} else {
+				movePanes(index);
+			}
 			const open = widgetOptionsPane.get();
 			if (open !== undefined) {
 				const previous = getDashboard('viewer')?.layout;

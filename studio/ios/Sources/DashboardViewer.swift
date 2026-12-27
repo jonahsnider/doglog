@@ -102,6 +102,8 @@ struct DashboardViewer: View {
               cloud.change("split", dashboard, pane: panel.id, extra: ["direction": "row"])
             }
         ) {
+          canvas
+        } content: { panel in
           content(panel)
         } playback: {
           if !renderer.sources.isEmpty {
@@ -142,6 +144,7 @@ struct DashboardViewer: View {
         }
       }
     }
+    .onChange(of: pane?.id) { if !wide { noteFocus?.wrappedValue = false } }
     .onChange(of: reveal) {
       guard let reveal else { return }
       self.reveal = nil
@@ -172,7 +175,8 @@ struct DashboardViewer: View {
     }
     .task(
       id: Display(
-        pane: layout == nil ? pane : nil, layout: layout, locked: locked, computed: dashboard.computed,
+        pane: dashboard.layout == nil ? pane : nil, layout: dashboard.layout, wide: wide, locked: locked,
+        computed: dashboard.computed,
         ready: renderer.ready)
     ) {
       guard renderer.ready, let panel = pane else { return }
@@ -182,9 +186,9 @@ struct DashboardViewer: View {
       }
       loaded = false
       error = nil
-      guard layout != nil || (panel.type != nil && panel.type != "notepad") else { return }
+      guard dashboard.layout != nil || !panel.needsOverlay else { return }
       do {
-        try await renderer.show(panel, in: dashboard, layout: layout, options: preferences.options(cloud))
+        try await renderer.show(panel, in: dashboard, wide: wide, options: preferences.options(cloud))
         if !Task.isCancelled { loaded = true }
       } catch {
         if !Task.isCancelled {
@@ -197,6 +201,7 @@ struct DashboardViewer: View {
   private struct Display: Equatable {
     let pane: DashboardPane?
     let layout: String?
+    let wide: Bool
     let locked: Bool
     let computed: [Formula]?
     let ready: Bool
@@ -209,7 +214,7 @@ struct DashboardViewer: View {
         canvas
         ForEach(dashboard.rects ?? [], id: \.paneId) { rect in
           if let panel = panels.first(where: { $0.id == rect.paneId }),
-            panel.type == nil || panel.type == "notepad" || panel.needsEntries
+            panel.needsOverlay
           {
             content(panel)
               .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -268,8 +273,6 @@ struct DashboardViewer: View {
           Button("Add entries") { pick(panel) }.buttonStyle(.borderedProminent)
         }
       }
-    } else {
-      canvas
     }
   }
   @ViewBuilder private var canvas: some View {

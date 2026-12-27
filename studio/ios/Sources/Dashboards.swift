@@ -14,6 +14,7 @@ struct DashboardPane: Decodable, Identifiable, Hashable {
   let entries: [String]
   let right: Bool
   let down: Bool
+  var needsOverlay: Bool { type == nil || type == "notepad" || needsEntries }
   var needsEntries: Bool {
     entries.isEmpty && ["graph", "swerve", "histogram", "value", "console", "table"].contains(type ?? "")
   }

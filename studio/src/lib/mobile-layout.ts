@@ -7,6 +7,9 @@ export const mobileLayoutQuery = '(width < 800px), (pointer: coarse) and (height
 /** Where a phone dashboard puts its pane tabs, in the top bar, see `PhonePanes` */
 export const paneTabsSlot = createAtom<HTMLElement | null>(null);
 
+// The native shell owns focus and gestures, even when a sidebar narrows the renderer.
+export const nativePaneIndex = createAtom<number | undefined>(undefined);
+
 export function useMobileLayout(): boolean {
 	const mobile = useMediaQuery(mobileLayoutQuery);
 	return !STUDIO_DESKTOP && mobile;

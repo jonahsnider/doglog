@@ -23,11 +23,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlinx.coroutines.Job
@@ -113,26 +111,6 @@ fun Modifier.paneSwipes(s: Session, dashboard: JSONObject, swipe: PaneSwipe): Mo
                 }
             }
         }
-    }
-}
-
-@Composable
-fun PanePreview(s: Session, panes: List<JSONObject>, index: Int, swipe: PaneSwipe) {
-    val step = if (swipe.travel < 0f) -1 else 1
-    val pane = panes.getOrNull(index + step) ?: return
-    Column(
-        Modifier.fillMaxSize()
-            .graphicsLayer { translationX = (step - swipe.travel) * size.width }
-            .clearAndSetSemantics {},
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
-    ) {
-        WidgetIcon(
-            pane.optString("type"),
-            modifier = Modifier.size(34.dp),
-            tint = MaterialTheme.colorScheme.primary,
-        )
-        Text(pane.paneName(s), style = MaterialTheme.typography.titleMedium)
     }
 }
 

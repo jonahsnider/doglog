@@ -10,7 +10,8 @@ import type { Dashboard } from '@/dashboards/dashboards';
 import { type EntryDragData, type EntryDropData, type EntrySectionDropData, entryDragType } from '@/entries/drag';
 import { useMinWindowSize } from '@/desktop/window-size';
 import { useSize } from '@/hooks/use-size';
-import { useMobileLayout } from '@/lib/mobile-layout';
+import { useSelector } from '@tanstack/react-store';
+import { nativePaneIndex, useMobileLayout } from '@/lib/mobile-layout';
 import { PaneNodeView } from '@/panes/docked-panes';
 import { panes } from '@doglog/dashboards/panes/layout';
 import { usePaneHosts } from '@/panes/pane-hosts';
@@ -25,7 +26,22 @@ import { useZoomAnimation } from '@/panes/zoom-animation';
 const instantWidgets = 4;
 
 const styles = stylex.create({
-	native: { position: 'relative', height: '100%' },
+	native: { position: 'relative', height: '100%', overflow: 'clip' },
+	track: {
+		position: 'relative',
+		height: '100%',
+		left: 'calc(var(--pane-position, 0) * -100%)',
+		transitionProperty: 'left',
+		transitionDuration: 'var(--pane-duration, 0ms)',
+	},
+	page: (index: number) => ({
+		position: 'absolute',
+		left: `${index * 100}%`,
+		width: '100%',
+		height: '100%',
+		'--pane-radius': '0px',
+		'--pane-border-width': '0px',
+	}),
 	panel: (x: number, y: number, width: number, height: number) => ({
 		position: 'absolute',
 		left: `${x * 100}%`,
@@ -40,9 +56,11 @@ const styles = stylex.create({
 /** @param parked Whether the dashboard is kept hidden to switch to quickly, see `PanesColumn` */
 export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashboard; parked?: boolean }) {
 	const { layout } = dashboard;
-	const focusedPaneId = getFocusedPane(dashboard).id;
+	const index = useSelector(nativePaneIndex);
+	const nativePhone = index !== undefined;
+	const focusedPaneId = (index === undefined ? undefined : panes(layout)[index]?.id) ?? getFocusedPane(dashboard).id;
 	const phone = useMobileLayout();
-	// SwiftUI places its native editors over the same rectangles, even with a sidebar narrowing the web view.
+	// The native apps place their editors over the same rectangles, even with a sidebar narrowing the web view.
 	const nativeSplit = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1' && layout.kind === 'split';
 	const mobile = phone && !nativeSplit;
 	// The phone layout shows one pane at a time, so it ignores the zoom while keeping it for the docked layout
@@ -104,11 +122,21 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 					<WidgetBodiesShownContext value={bodiesShown}>
 						{nativeSplit ? (
 							<div {...stylex.props(styles.native)}>
-								{paneRects(layout).map(({ paneId, x, y, width, height }) => (
-									<div key={paneId} {...stylex.props(styles.panel(x, y, width, height))}>
-										<PaneSlot hosts={hosts} paneId={paneId} />
+								{index === undefined ? (
+									paneRects(layout).map(({ paneId, x, y, width, height }) => (
+										<div key={paneId} {...stylex.props(styles.panel(x, y, width, height))}>
+											<PaneSlot hosts={hosts} paneId={paneId} />
+										</div>
+									))
+								) : (
+									<div {...stylex.props(styles.track)}>
+										{panes(layout).map(({ id }, i) => (
+											<div key={id} inert={i !== index} {...stylex.props(styles.page(i))}>
+												<PaneSlot hosts={hosts} paneId={id} />
+											</div>
+										))}
 									</div>
-								))}
+								)}
 							</div>
 						) : mobile ? (
 							<PhonePanes
@@ -145,6 +173,7 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 												zoomedPaneId={zoomedPaneId}
 												zoomFillingPaneId={zoom?.paneId}
 												pane={pane}
+												nativePhone={nativePhone}
 												// Closing the only pane does nothing unless there's a widget to remove
 												closable={layout.kind === 'split' || pane.widget !== undefined}
 											/>

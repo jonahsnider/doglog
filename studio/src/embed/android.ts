@@ -50,10 +50,12 @@ export function startAndroidBridge() {
 		async invokeStudio(id: number, method: string, args: unknown[]) {
 			try {
 				if (method === 'show') {
+					const index = args.pop();
 					const owner = args.pop();
 					messageHandlers.revealEntry = handler('revealEntry');
-					args.push((pane: string, previous: string, value: string) =>
-						send('widget', { owner, pane, previous, value }),
+					args.push(
+						(pane: string, previous: string, value: string) => send('widget', { owner, pane, previous, value }),
+						index,
 					);
 				}
 				if (method === 'watchPlayback') {
