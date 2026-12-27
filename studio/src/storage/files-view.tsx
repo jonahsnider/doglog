@@ -71,6 +71,8 @@ interface Entry {
 	size: number;
 }
 
+const fileOrder = new Intl.Collator(undefined, { numeric: true });
+
 /** What's directly in `folder` */
 function entriesIn(files: readonly StorageFile[], folder: string, created: readonly string[]): Entry[] {
 	const prefix = folder === '' ? '' : `${folder}/`;
@@ -96,7 +98,9 @@ function entriesIn(files: readonly StorageFile[], folder: string, created: reado
 			add(path.slice(prefix.length), true);
 		}
 	}
-	return [...entries.values()].toSorted((a, b) => Number(b.folder) - Number(a.folder) || a.name.localeCompare(b.name));
+	return [...entries.values()].toSorted(
+		(a, b) => Number(b.folder) - Number(a.folder) || fileOrder.compare(b.name, a.name),
+	);
 }
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;

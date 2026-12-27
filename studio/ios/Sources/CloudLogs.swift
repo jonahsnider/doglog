@@ -30,8 +30,8 @@ struct CloudLogs: View {
         if folders.isEmpty && !loadingOlder {
           ContentUnavailableView(query.isEmpty ? "No files yet" : "No matching files", systemImage: "folder")
         }
-        ForEach(folders.keys.sorted(), id: \.self) { folder in
-          let logs = (folders[folder] ?? []).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        ForEach(folders.keys.sorted { $0.localizedStandardCompare($1) == .orderedDescending }, id: \.self) { folder in
+          let logs = (folders[folder] ?? []).sorted { $0.name.localizedStandardCompare($1.name) == .orderedDescending }
           if folder.isEmpty {
             fileRows(logs)
           } else {

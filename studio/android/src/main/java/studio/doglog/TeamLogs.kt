@@ -1,6 +1,8 @@
 package studio.doglog
 
 import android.content.SharedPreferences
+import android.icu.text.Collator
+import android.icu.text.RuleBasedCollator
 import android.net.Uri
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -173,9 +175,12 @@ private fun LazyListScope.runs(s: Session, query: String) {
         }
 }
 
+private val fileOrder =
+    (Collator.getInstance() as RuleBasedCollator).apply { numericCollation = true }.freeze().reversed()
+
 private fun LazyListScope.files(s: Session, folder: String, query: String) {
     val prefix = if (folder.isEmpty()) "" else "$folder/"
-    val folders = sortedSetOf<String>()
+    val folders = mutableSetOf<String>()
     val logs =
         s.teamFiles().filter { file ->
             val path = file.getString("path")
@@ -186,7 +191,7 @@ private fun LazyListScope.files(s: Session, folder: String, query: String) {
             folders.add(relative.substringBefore('/'))
             false
         }
-    items(folders.toList()) { name ->
+    items(folders.sortedWith(fileOrder)) { name ->
         Item(name, end = { Icon(Icons.Default.Folder, "Folder") }) {
             val path = prefix + name
             s.teamFolder = path
@@ -194,7 +199,7 @@ private fun LazyListScope.files(s: Session, folder: String, query: String) {
                 s.launch { s.library.call("linked", "/logs/" + Uri.encode(path, "/")) }
         }
     }
-    items(logs.sortedBy { it.getString("path") }, key = { it.getString("id") }) {
+    items(logs.sortedWith(compareBy(fileOrder) { it.getString("path") }), key = { it.getString("id") }) {
         LogFile(s, it, query.isNotEmpty())
     }
     if (logs.isEmpty() && folders.isEmpty())
