@@ -16,11 +16,13 @@ const savedView = z.object({
 			size: z.object({ width: z.number().positive(), height: z.number().positive() }),
 			orbit: z.object({ target: vector, azimuth: z.number(), elevation: z.number(), distance: z.number().positive() }),
 			robot: vector.optional(),
+			robotHeading: z.number().optional(),
 		})
 		.optional(),
 	follow: z
 		.object({
 			id: z.string(),
+			rotation: z.boolean().optional(),
 			from: z.object({ alliance: z.enum(['red', 'blue']), number: z.literal([1, 2, 3]) }).optional(),
 		})
 		.optional(),

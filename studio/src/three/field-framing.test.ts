@@ -1,6 +1,15 @@
 import { BoxGeometry, Mesh, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { expect, test } from 'vite-plus/test';
-import { aim } from '@/three/field-framing';
+import { aim, followOrbit } from '@/three/field-framing';
+
+test('following a turn keeps a panned robot in the same part of the view', () => {
+	const position = new Vector3(3, 4, 0);
+	const orbit = { target: new Vector3(5, 4, 1), azimuth: 0, elevation: 0.5, distance: 6 };
+	const turned = followOrbit(orbit, position, position, Math.PI / 2);
+	expect(turned.azimuth).toBeCloseTo(Math.PI / 2);
+	expect(turned.target.distanceTo(new Vector3(3, 6, 1))).toBeLessThan(1e-6);
+	expect(followOrbit(orbit, position, new Vector3(4, 4, 0), 0)).toEqual({ ...orbit, target: new Vector3(6, 4, 1) });
+});
 
 test('resuming an orbit through a wall keeps the focus until the view moves', () => {
 	const field = { length: 16, width: 8, azimuth: 0, fov: 50 };

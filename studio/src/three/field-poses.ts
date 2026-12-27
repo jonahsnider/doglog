@@ -6,9 +6,9 @@ import { Matrix4, Vector3 } from 'three';
 import { numberField, structField } from '@/data/struct-fields';
 import type { Value } from '@/data/samples';
 import { poseMatrix } from '@/three/poses';
-import type { DriverStation } from '@/widgets/field/driver-stations';
+import { driverStations as stations, type DriverStation } from '@/widgets/field/driver-stations';
 import type { FieldSeason } from '@/widgets/field/seasons';
-import type { FieldCoordinates, FieldSize } from '@/widgets/field/geometry';
+import { orientedField, type FieldCoordinates, type FieldSize } from '@/widgets/field/geometry';
 
 /** Drawings on the floor are lifted this many meters, so they don't flicker into the carpet */
 export const floorOffset = 0.01;
@@ -80,4 +80,16 @@ export function driverEye(
 	return alliance === 'blue'
 		? new Vector3(-driverEyeDistance, y, driverEyeHeight)
 		: new Vector3(length + driverEyeDistance, mirrored ? y : width - y, driverEyeHeight);
+}
+
+/** Order each alliance wall by its position in the widget's overhead view, then read the grid row by row. */
+export function stationGrid(season: FieldSeason, orientation: string | undefined) {
+	const view = orientedField(orientation, season);
+	const ordered = stations
+		.map((station) => ({ station, point: view.toSvg(driverEye(station, season)) }))
+		.toSorted(({ point: a }, { point: b }) => (view.vertical ? a.y - b.y || a.x - b.x : a.x - b.x || a.y - b.y))
+		.map((item) => item.station);
+	return view.vertical
+		? { columns: 3, stations: ordered }
+		: { columns: 2, stations: [ordered[0]!, ordered[3]!, ordered[1]!, ordered[4]!, ordered[2]!, ordered[5]!] };
 }

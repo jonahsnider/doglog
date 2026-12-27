@@ -125,6 +125,15 @@ export function framingDistance(
 /** Where the camera is, as radians around and above the point it orbits, and meters from it */
 export type Orbit = { target: Vector3; azimuth: number; elevation: number; distance: number };
 
+/** Rotate the user's pan offset along with the camera so the robot stays at the same point on screen. */
+export function followOrbit(orbit: Orbit, before: Vector3 | undefined, position: Vector3, rotation: number): Orbit {
+	return {
+		...orbit,
+		azimuth: orbit.azimuth + rotation,
+		target: before ? orbit.target.clone().sub(before).applyAxisAngle(zAxis, rotation).add(position) : position.clone(),
+	};
+}
+
 /** The orbit around `target` that has the camera at `position` */
 export function orbitAround(target: Vector3, position: Vector3): Orbit {
 	const offset = new Vector3().subVectors(position, target);

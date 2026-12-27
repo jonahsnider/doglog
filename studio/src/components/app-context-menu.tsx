@@ -61,6 +61,7 @@ type Submenu = {
 	disabled?: boolean;
 } & (
 	| { items: readonly MenuEntry[] }
+	| { content: ReactNode }
 	| {
 			choices: readonly { value: string; label: string; icon?: ReactNode }[];
 			value: string | null;
@@ -129,10 +130,12 @@ function MenuItems({ items, elements }: { items: readonly MenuEntry[]; elements:
 			return <DropdownMenuDivider key={`after ${typeof previous === 'object' ? previous.label : ''}`} />;
 		}
 
-		if ('items' in item || 'choices' in item) {
+		if ('items' in item || 'choices' in item || 'content' in item) {
 			return (
 				<DropdownMenuSubMenu key={item.id ?? item.label} label={item.label} isDisabled={item.disabled ?? false}>
-					{'choices' in item ? (
+					{'content' in item ? (
+						item.content
+					) : 'choices' in item ? (
 						<DropdownMenuRadioGroup label={item.label} value={item.value ?? undefined} onChange={item.onValueChange}>
 							{item.choices.map(({ value, label, icon }) => (
 								<DropdownMenuRadioItem key={value} value={value} label={label} icon={icon} />

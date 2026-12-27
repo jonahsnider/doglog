@@ -872,7 +872,7 @@ In 3D, the field widget SHALL use a camera with perspective. Dragging MUST orbit
 
 ### Requirement: Remember field views on this device
 
-Studio MUST remember each field widget's 3D camera position, follow target and driver station, and 2D zoom and pan on this device across tab switches and app restarts. These settings MUST NOT be saved with the dashboard.
+Studio MUST remember each field widget's 3D camera position, follow target, rotation choice and driver station, and 2D zoom and pan on this device across tab switches and app restarts. These settings MUST NOT be saved with the dashboard.
 
 #### Scenario: Return to a moving robot
 
@@ -938,7 +938,7 @@ In 3D, scrolling SHALL zoom toward the pointer at a speed set only by how far th
 
 ### Requirement: Follow a robot
 
-In 3D, a robot's or ghost's context menu, on the field or in the legend, SHALL offer to follow it. While following, the camera MUST move with the robot without turning, keeping the user's view direction, and orbiting and zooming MUST work around the robot. Panning MUST move the view relative to the robot and keep following it. A chip in the widget SHALL show which entry is followed, with a button to stop. Following MUST stop when the user resets the view, or hides or removes the followed entry.
+In 3D, a robot's or ghost's context menu, on the field or in the legend, SHALL offer to follow it. By default, the camera MUST move with the robot without turning. Orbiting and zooming MUST work around the robot. Panning MUST move the view relative to the robot and keep following it. A chip in the widget SHALL show which entry is followed, with a button to stop. Following MUST stop when the user resets the view, or hides or removes the followed entry.
 
 #### Scenario: Follow a turning robot
 
@@ -953,6 +953,16 @@ In 3D, a robot's or ghost's context menu, on the field or in the legend, SHALL o
 - **WHEN** the user right-drags the scene to put the robot in the corner of the view
 - **AND** the robot drives forward
 - **THEN** the camera moves with the robot, keeping it in the corner
+
+### Requirement: Follow rotation
+
+While moving with the robot, both follow menus SHALL offer a "Follow rotation" checkbox. When checked, the camera MUST turn with the robot, preserving the current viewing angle relative to its heading.
+
+#### Scenario: Turn in place
+
+- **GIVEN** the user follows a robot and checks "Follow rotation"
+- **WHEN** the robot turns in place
+- **THEN** the camera turns by the same angle and the robot stays in the same place on screen
 
 ### Requirement: Follow from a driver station
 
@@ -986,6 +996,12 @@ In 3D, a robot's or ghost's context menu SHALL also offer to follow it from any 
 ### Requirement: Follow from the legend
 
 In 3D, each robot's and ghost's legend row SHALL have a camera button after its robot that opens the same follow choices as its context menu's Follow submenu, with the current one checked and the button highlighted while it's followed. Unchecking the current one MUST stop following. It MUST NOT be shown while the camera is matched to video.
+
+#### Scenario: Choose a station by its position
+
+- **WHEN** the user opens either follow menu
+- **THEN** the six stations appear in a grid matching the season and the widget's field orientation
+- **AND** each alliance has its own column in landscape or its own row in portrait
 
 #### Scenario: Follow from the legend
 

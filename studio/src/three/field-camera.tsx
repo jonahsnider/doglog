@@ -22,6 +22,7 @@ import {
 	cameraFar,
 	cameraNear,
 	type FieldFraming,
+	followOrbit,
 	framingDistance,
 	gestureGap,
 	keepInBounds,
@@ -121,7 +122,12 @@ export function FieldCameraControls({ field, following }: { field: FieldFraming;
 	);
 }
 
-export type Following = { id: string; position: Vector3 | undefined; from: Vector3 | undefined };
+export type Following = {
+	id: string;
+	heading: number | undefined;
+	position: Vector3 | undefined;
+	from: Vector3 | undefined;
+};
 
 /** With easeInOut, the last 13% of travel takes about a quarter of the move, matching the short fade. */
 const fadeProgress = 0.87;
@@ -341,6 +347,7 @@ export function FieldCameraRig({
 	const lastOrbit = useRef(Number.NEGATIVE_INFINITY);
 	/** The position the camera follows, where it was last */
 	const followed = useRef<Vector3>(undefined);
+	const robotHeading = useRef<number>(undefined);
 	const aimFromStation = useDriverStationWatch((target, from) => settle(orbitAround(target, from)));
 
 	useImperativeHandle(ref, () => ({
@@ -419,6 +426,7 @@ export function FieldCameraRig({
 					orbit = reframed({ ...kept.orbit, target: new Vector3().copy(kept.orbit.target) }, kept.size);
 					if (shared?.from === '3d' && kept.robot && following && saved?.follow?.id === following.id) {
 						followed.current = new Vector3().copy(kept.robot);
+						robotHeading.current = kept.robotHeading;
 					}
 				}
 				settle(shared?.from === '2d' ? showing(orbit, shared.view) : orbit);
@@ -437,7 +445,7 @@ export function FieldCameraRig({
 		}
 		const last = previous.current;
 		previous.current = following;
-		const { position, from } = following ?? {};
+		const { position, from, heading } = following ?? {};
 		if (last?.id !== following?.id || !following || Boolean(last?.from) !== Boolean(from)) {
 			followed.current = undefined;
 			aimFromStation(undefined);
@@ -450,7 +458,10 @@ export function FieldCameraRig({
 			return;
 		}
 		const before = followed.current;
-		if (before?.equals(position) === true && (!from || last?.from?.equals(from) === true)) {
+		const rotation =
+			before && heading !== undefined && robotHeading.current !== undefined ? turn(robotHeading.current, heading) : 0;
+		robotHeading.current = heading;
+		if (rotation === 0 && before?.equals(position) === true && (!from || last?.from?.equals(from) === true)) {
 			return;
 		}
 		followed.current = position;
@@ -458,10 +469,7 @@ export function FieldCameraRig({
 		aimFromStation(position, from);
 		if (!from) {
 			const orbit = down.current > 0 ? restOrbit() : current();
-			settle({
-				...orbit,
-				target: before ? new Vector3().subVectors(position, before).add(orbit.target) : position.clone(),
-			});
+			settle(followOrbit(orbit, before, position, rotation));
 		}
 	});
 
@@ -489,6 +497,7 @@ export function FieldCameraRig({
 						azimuth: framed.current,
 						size: { width: size.width, height: size.height },
 						robot: following?.from ? undefined : followed.current,
+						robotHeading: robotHeading.current,
 					},
 					shared: {
 						from: '3d',

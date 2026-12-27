@@ -1,19 +1,16 @@
 import { useState, useEffect } from 'react';
+import { readPose } from '@/widgets/field/data';
 import { fieldView, saveFieldView } from './saved-view';
 import type { MenuEntry } from '@/components/app-context-menu';
 import { getEntry } from '@/data/data-store';
 import type { FieldDrawingProps } from '@/three/field-drawings';
 import type { FieldCoordinates } from '@/widgets/field/geometry';
-import { driverEye, robotPosition } from '@/three/field-poses';
+import { driverEye, robotPosition, stationGrid } from '@/three/field-poses';
 import { getCursorTime } from '@/timeline/timeline';
-import {
-	type DriverStation,
-	driverStationKey,
-	driverStationLabel,
-	driverStations,
-} from '@/widgets/field/driver-stations';
+import { type DriverStation, driverStationKey, driverStationLabel } from '@/widgets/field/driver-stations';
 import type { FieldSeason } from '@/widgets/field/seasons';
 import { isRobotBinding } from '@/widgets/field/robots';
+import { FollowOptions } from '@/widgets/legend/follow-picker';
 import type { FollowControls } from '@/widgets/legend/follow-context';
 import type { WidgetBinding, WidgetProps } from '@/widgets/widget-type';
 
@@ -33,13 +30,14 @@ function robotDriverStation(time: number | undefined): DriverStation | undefined
 }
 
 /** The robot binding the camera follows, moving with it or from a driver station */
-type Follow = { id: string; from?: DriverStation };
+type Follow = { id: string; rotation?: boolean | undefined; from?: DriverStation };
 
 export function useRobotFollow(
 	paneId: string,
 	bindings: WidgetProps['bindings'],
 	coordinates: FieldCoordinates,
 	season: FieldSeason,
+	orientation: string | undefined,
 	cameraMatched: boolean,
 	time: number | undefined,
 ) {
@@ -58,39 +56,43 @@ export function useRobotFollow(
 		setFollow(undefined);
 	}
 	const from = follow?.from;
+	const rotation = follow?.rotation ?? false;
+	const setRotation = (checked: boolean) => {
+		if (follow && !from) {
+			setFollow({ ...follow, rotation: checked });
+		}
+	};
+	/** For the legend's follow pickers, see `FollowContext` */
+	const controls: FollowControls = {
+		stationGrid: () => stationGrid(season, orientation),
+		follow: (id, station) => setFollow({ id, ...(station && { from: station }) }),
+		stop: stopFollowing,
+		rotation,
+		setRotation,
+		// Reads the cursor when called, so the controls and the legend's pickers don't change at every cursor move
+		robotStation: () => robotDriverStation(getCursorTime()),
+	};
 	const followMenuItems = (binding: WidgetBinding | undefined): MenuEntry[] => {
 		// Hidden robots can't be followed
 		if (cameraMatched || !binding || binding.hidden || !isRobotBinding(binding)) {
 			return [];
 		}
 		const current = follow?.id === binding.id ? (follow.from ? driverStationKey(follow.from) : 'robot') : undefined;
-		const followFrom = (station?: DriverStation) => setFollow({ id: binding.id, ...(station && { from: station }) });
-		const robotStation = robotDriverStation(time);
-		const robotKey = robotStation && driverStationKey(robotStation);
 		return [
 			'separator',
 			...(current === undefined ? [] : [{ label: 'Stop following', onSelect: stopFollowing }]),
 			{
 				label: 'Follow',
-				items: [
-					{ label: 'Follow', checked: current === 'robot', closeOnClick: true, onCheckedChange: () => followFrom() },
-					'separator',
-					...driverStations.map((station) => ({
-						label: `From ${driverStationLabel(station)}${driverStationKey(station) === robotKey ? ' (FMS)' : ''}`,
-						checked: current === driverStationKey(station),
-						closeOnClick: true,
-						onCheckedChange: () => followFrom(station),
-					})),
-				],
+				content: (
+					<FollowOptions
+						controls={controls}
+						bindingId={binding.id}
+						follow={current ?? 'off'}
+						robotStation={robotDriverStation(time)}
+					/>
+				),
 			},
 		];
-	};
-	/** For the legend's follow pickers, see `FollowContext` */
-	const controls: FollowControls = {
-		follow: (id, station) => setFollow({ id, ...(station && { from: station }) }),
-		stop: stopFollowing,
-		// Reads the cursor when called, so the controls and the legend's pickers don't change at every cursor move
-		robotStation: () => robotDriverStation(getCursorTime()),
 	};
 	if (followed === undefined) {
 		// Robots can't be followed while the camera is matched to video
@@ -106,6 +108,7 @@ export function useRobotFollow(
 			return {
 				id: followed.id,
 				position: value === undefined ? undefined : robotPosition(value, coordinates, season),
+				heading: rotation ? readPose(value).heading : undefined,
 				from: from && driverEye(from, season),
 			};
 		},
