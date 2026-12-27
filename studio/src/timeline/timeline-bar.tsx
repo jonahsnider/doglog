@@ -7,9 +7,10 @@ import PauseIcon from 'lucide-react/icons/pause';
 import PlayIcon from 'lucide-react/icons/play';
 import { type Hotkey, type UseHotkeyDefinition, useHotkeys } from '@tanstack/react-hotkeys';
 import { AnimatePresence, domAnimation, LazyMotion, m, useIsPresent } from 'motion/react';
-import { type ReactNode, type RefObject, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { CursorTime } from '@/timeline/cursor-time';
 import { LogProgress } from '@/timeline/log-progress';
+import { morphTrack } from '@/timeline/morph-track';
 import { SpeedMenu } from '@/timeline/speed-menu';
 import { TimelineOptions } from '@/timeline/timeline-options';
 import { Duration, TimelineTrack } from '@/timeline/timeline-track';
@@ -23,7 +24,6 @@ import { useMobileLayout } from '@/lib/mobile-layout';
 import { duration, easing, useMotionTransition } from '@/lib/motion';
 import { changeSpeed, step, togglePlayback, useTimelineBarState } from '@/timeline/timeline';
 import { seekHotkeys, skip } from '@/timeline/seek';
-import './fade-in.css';
 
 const hotkeys: UseHotkeyDefinition[] = [
 	{ hotkey: 'Space', callback: togglePlayback, options: { requireReset: true } },
@@ -43,7 +43,7 @@ const hotkeys: UseHotkeyDefinition[] = [
 
 const styles = stylex.create({
 	bar: {
-		display: 'flex',
+		display: 'grid',
 		height: '3.5rem',
 		contain: 'strict',
 	},
@@ -51,8 +51,8 @@ const styles = stylex.create({
 		height: '5.5rem',
 	},
 	controls: {
+		gridArea: '1 / 1',
 		display: 'flex',
-		flex: 1,
 		alignItems: 'center',
 		gap: spacingVars['--spacing-1'],
 		minWidth: 0,
@@ -143,22 +143,24 @@ function useBarLayout(bar: RefObject<HTMLElement | null>) {
 }
 
 function TimelineControls({
+	layout,
 	fadeIn,
 	range,
 	source,
 }: {
+	layout: ReturnType<typeof useBarLayout>;
 	fadeIn: boolean;
 	range: SourcesRange | undefined;
 	source: Source;
 }) {
 	// Read here rather than in the bar, so a cursor move or Play doesn't re-render the bar's animation around them
 	const present = useIsPresent();
+	const enter = useMotionTransition({ delay: duration.fastMin, duration: duration.medium, ease: easing.entrance });
 	const timeline = useTimelineBarState(present);
 	const { playback, speed } = timeline;
 	const [speedOpen, setSpeedOpen] = useState(false);
 	const [optionsOpen, setOptionsOpen] = useState(false);
-	const bar = useRef<HTMLElement>(null);
-	const { mobile, compact, stacked, wrapped, speedInMenu, barStyle, controlsStyle, trackStyle } = useBarLayout(bar);
+	const { mobile, compact, stacked, wrapped, speedInMenu, controlsStyle, trackStyle } = layout;
 	const capture = useCaptureFrame();
 	const capturing = capture !== undefined || timeline.videoRange !== undefined;
 	const shortcutsEnabled = present && !speedOpen;
@@ -192,25 +194,56 @@ function TimelineControls({
 	);
 
 	return (
+		<m.div
+			initial={fadeIn && { opacity: 0, visibility: 'hidden' }}
+			animate={{ opacity: 1, visibility: 'visible', transition: enter }}
+			{...stylex.props(controlsStyle)}
+		>
+			{stacked && track}
+			<PlayButton paused={playback === 'paused'} />
+			{!speedInMenu && <SpeedMenu speed={speed} onOpenChange={setSpeedOpen} />}
+
+			<CursorTime range={range} capturing={capturing} />
+
+			{compact && end}
+			{!stacked && track}
+			{stacked && <Duration range={range} xstyle={styles.stackedDuration} />}
+			{!compact && end}
+		</m.div>
+	);
+}
+
+function TimelineContent({ source, range }: { source: Source; range: SourcesRange | undefined }) {
+	const bar = useRef<HTMLElement>(null);
+	const layout = useBarLayout(bar);
+	const capture = useCaptureFrame();
+	const present = useIsPresent();
+	const loading = source.type === 'log' && source.status === 'loading' && range === undefined;
+	// Only fade the controls in when they replace progress in this bar.
+	const [showedProgress, setShowedProgress] = useState(loading);
+	if (loading && !showedProgress) {
+		setShowedProgress(true);
+	}
+
+	useLayoutEffect(() => {
+		if (!loading && showedProgress) {
+			return morphTrack(bar.current!);
+		}
+		return undefined;
+	}, [loading, showedProgress]);
+
+	return (
 		<footer
 			ref={bar}
 			aria-label="Timeline"
 			inert={!present}
-			{...stylex.props(barStyle)}
+			{...stylex.props(layout.barStyle)}
 			style={capture?.timelinePadding}
 		>
-			<div data-fade-in={fadeIn || undefined} {...stylex.props(controlsStyle)}>
-				{stacked && track}
-				<PlayButton paused={playback === 'paused'} />
-				{!speedInMenu && <SpeedMenu speed={speed} onOpenChange={setSpeedOpen} />}
-
-				<CursorTime range={range} capturing={capturing} />
-
-				{compact && end}
-				{!stacked && track}
-				{stacked && <Duration range={range} xstyle={styles.stackedDuration} />}
-				{!compact && end}
-			</div>
+			<AnimatePresence propagate>
+				{loading && <LogProgress id={source.id} fileName={source.fileName} cancelable={source.cancelable} />}
+			</AnimatePresence>
+			{!loading && <TimelineControls layout={layout} fadeIn={showedProgress} range={range} source={source} />}
 		</footer>
 	);
 }
@@ -224,14 +257,8 @@ export function TimelineBar({ hidden = false }: { hidden?: boolean }) {
 	// Pass this in so the exiting controls still show the last range after the source clears it, see
 	// `useTimelineBarState()` for the cursor
 	const range = useTimeRange();
-	const loading = source?.type === 'log' && source.status === 'loading' && range === undefined;
 	const enter = useMotionTransition({ duration: duration.medium, ease: easing.entrance });
 	const exit = useMotionTransition({ duration: duration.exit, ease: easing.exit });
-	// Only fade the controls in when they replace the progress, not every time a dashboard is opened
-	const [showedProgress, setShowedProgress] = useState(false);
-	if (loading && !showedProgress) {
-		setShowedProgress(true);
-	}
 
 	return (
 		<LazyMotion features={domAnimation} strict>
@@ -254,11 +281,7 @@ export function TimelineBar({ hidden = false }: { hidden?: boolean }) {
 						}}
 						exit="exit"
 					>
-						{loading ? (
-							<LogProgress id={source.id} fileName={source.fileName} cancelable={source.cancelable} />
-						) : (
-							<TimelineControls fadeIn={showedProgress} range={range} source={source} />
-						)}
+						<TimelineContent source={source} range={range} />
 					</m.div>
 				)}
 			</AnimatePresence>

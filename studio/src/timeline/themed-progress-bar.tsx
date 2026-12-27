@@ -34,7 +34,7 @@ export function ThemedProgressBar({ label, value }: { label: string; value: numb
 	const { themePreset } = useSettings();
 	return (
 		<HStack gap={3} vAlign="center" xstyle={styles.bar}>
-			<Text type="supporting" color="secondary" maxLines={1} xstyle={styles.label}>
+			<Text data-progress-label type="supporting" color="secondary" maxLines={1} xstyle={styles.label}>
 				{label}
 			</Text>
 			<div
@@ -50,7 +50,7 @@ export function ThemedProgressBar({ label, value }: { label: string; value: numb
 				/>
 			</div>
 			{value !== undefined && (
-				<Text type="code" color="secondary" xstyle={styles.value}>
+				<Text data-progress-label type="code" color="secondary" xstyle={styles.value}>
 					{Math.round(value * 100)}%
 				</Text>
 			)}

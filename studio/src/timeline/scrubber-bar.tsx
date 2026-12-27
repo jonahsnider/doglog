@@ -77,7 +77,7 @@ export function ScrubberBar({
 	compressed: readonly TimeRange[];
 }) {
 	return (
-		<div {...stylex.props(styles.bar)}>
+		<div data-scrubber-bar {...stylex.props(styles.bar)}>
 			<div {...stylex.props(styles.data)} style={{ width: `${toPercent(end)}%` }} />
 			{periods.length === 0 ? (
 				<ScrubberPosition toPercent={toPercent} xstyle={styles.played} kind="played" />
