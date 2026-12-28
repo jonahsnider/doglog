@@ -10,7 +10,7 @@ import { HoverTooltip, ScrubberTooltip, UnreadTooltip } from '@/timeline/timelin
 import { setHoverTime } from '@/timeline/hover';
 import { GraphMarks, ScrubberPosition } from '@/timeline/timeline-marks';
 import { ScrubberBar } from '@/timeline/scrubber-bar';
-import { getGaps, type SourcesRange, useEntries } from '@/data/data-store';
+import { type SourcesRange, useEntries, useGaps } from '@/data/data-store';
 import type { UnreadEnd } from '@/data/log-source';
 import { settingsStore } from '@/settings';
 import { formatTime, getCursorTime, seek, useBarTime } from '@/timeline/timeline';
@@ -127,8 +127,11 @@ export function Scrubber({
 	// The range changes whenever data does
 	const periods = getModePeriods(range);
 	// Changed in place, gaps are added along with a new range
-	const gaps = getGaps();
-	const compressed = useMemo(() => (compress ? getCompressedSpans(periods, gaps) : []), [compress, periods, gaps]);
+	const gaps = useGaps();
+	const compressed = useMemo(
+		() => (compress ? getCompressedSpans(periods, gaps, range) : []),
+		[compress, periods, gaps, range],
+	);
 	const scale = useMemo(
 		() => createTimeScale(range.start, shownDuration, compressed),
 		[range.start, shownDuration, compressed],

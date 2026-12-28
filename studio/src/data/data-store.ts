@@ -255,6 +255,11 @@ export function getGaps(): readonly TimeRange[] {
 	return active.gaps;
 }
 
+/** Like `getGaps()`, for components. React Compiler never calls a function without arguments again unless it's a hook. */
+export function useGaps(): readonly TimeRange[] {
+	return useSyncExternalStore(subscribeData, getGaps);
+}
+
 /** When robot code wasn't connected to the time base, see `DataSet.disconnectedTimes()` */
 export function getDisconnectedTimes(): readonly TimeRange[] {
 	return active.disconnectedTimes();

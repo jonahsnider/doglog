@@ -28,7 +28,7 @@ function playbackTrack(source: Source, range: SourcesRange) {
 	const { timelineAlerts, timelineShifts, timelineCompress } = settingsStore.get();
 	const periods = getModePeriods(range);
 	const gaps = getGaps();
-	const compressed = timelineCompress ? getCompressedSpans(periods, gaps) : [];
+	const compressed = timelineCompress ? getCompressedSpans(periods, gaps, range) : [];
 	const shifts = timelineShifts ? getActiveShifts(periods, getSourceYear(source)) : [];
 	const alerts = timelineAlerts ? getAlertSpans(getSourceData().snapshot.list, range) : [];
 	const scale = createTimeScale(range.start, range.end - range.start, compressed);

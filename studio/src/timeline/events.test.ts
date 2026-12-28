@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'vite-plus/test';
 import { DataSet } from '@/data/data-set';
 import { setActiveData } from '@/data/data-store';
 import type { Value } from '@/data/samples';
-import { getModePeriods } from './events.ts';
+import { getCompressedSpans, getModePeriods } from './events.ts';
 
 afterEach(() => {
 	setActiveData(undefined);
@@ -175,5 +175,18 @@ test("robot mode comes from Systemcore while robot code isn't connected", () => 
 		{ mode: 'teleop', start: 10, end: 45 },
 		{ mode: 'disabled', start: 45, end: 60 },
 		{ mode: 'teleop', start: 60, end: 100 },
+	]);
+});
+
+test('idle time outside the source is not compressed', () => {
+	const range = { start: 100_000_000, end: 200_000_000 };
+	const gaps = [
+		{ start: 0, end: 130_000_000 },
+		{ start: 170_000_000, end: 900_000_000 },
+		{ start: 950_000_000, end: 990_000_000 },
+	];
+	expect(getCompressedSpans([], gaps, range)).toEqual([
+		{ start: 102_000_000, end: 128_000_000 },
+		{ start: 172_000_000, end: 198_000_000 },
 	]);
 });

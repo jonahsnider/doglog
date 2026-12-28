@@ -111,7 +111,7 @@ export type CompressedSpan = { readonly start: number; readonly end: number };
 
 /** Long idle spans of the active source that are compressed on the timeline, empty when compression is turned off */
 export function getActiveCompressedSpans(range: TimeRange): CompressedSpan[] {
-	return settingsStore.get().timelineCompress ? getCompressedSpans(getModePeriods(range), getGaps()) : [];
+	return settingsStore.get().timelineCompress ? getCompressedSpans(getModePeriods(range), getGaps(), range) : [];
 }
 
 /** Playback fast-forwards through a compressed span in about 1.5 seconds. */
@@ -123,13 +123,19 @@ export function rateInSpan(speed: number, span: CompressedSpan | undefined): num
  * The long stretches of a source where the robot was disabled or the live session was disconnected (`gaps`), minus a
  * margin at each end, sorted and merged where they overlap. Disabled periods aren't compressed if the robot was never
  * enabled, since there's nothing to make room for. A live source's ongoing disabled period is compressed too, with its
- * newest seconds kept at normal scale like any other margin.
+ * newest seconds kept at normal scale like any other margin. Spans are cut off at `range`, since a gap ends after the
+ * newest data until a reconnected live session sends some.
  */
-export function getCompressedSpans(periods: readonly ModePeriod[], gaps: readonly TimeRange[]): CompressedSpan[] {
+export function getCompressedSpans(
+	periods: readonly ModePeriod[],
+	gaps: readonly TimeRange[],
+	range: TimeRange,
+): CompressedSpan[] {
 	const disabled = periods.some((period) => period.mode !== 'disabled')
 		? periods.filter((period) => period.mode === 'disabled')
 		: [];
 	const idle = [...disabled, ...gaps]
+		.map((span) => ({ start: Math.max(span.start, range.start), end: Math.min(span.end, range.end) }))
 		.filter((span) => span.end - span.start > minCompressedDuration)
 		.map((span) => ({ start: span.start + compressionMargin, end: span.end - compressionMargin }))
 		.toSorted((a, b) => a.start - b.start);
