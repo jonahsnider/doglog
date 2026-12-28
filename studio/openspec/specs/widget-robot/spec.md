@@ -257,7 +257,7 @@ A new robot widget SHALL start with the robot picked last on the device, from a 
 
 ### Requirement: Robot projects
 
-A robot project SHALL have a root `doglog.jsonc` or `doglog.json`, preferring `doglog.jsonc`. Both MUST allow comments and trailing commas and have a published JSON schema for editor validation. When Studio can keep folder access, it MUST read files in place so the next load picks up changes. Saving in the Robot editor MUST immediately reload the robot in every widget showing it.
+A robot project SHALL have a root `doglog.jsonc` or `doglog.json`, preferring `doglog.jsonc`. Both MUST allow comments and trailing commas and have a published JSON schema for editor validation. When Studio can keep folder access, it MUST read files in place and [refresh them](#requirement-refresh-robot-projects). Saving in the Robot editor MUST immediately reload the robot in every widget showing it.
 
 #### Scenario: Robot code repository
 
@@ -270,6 +270,45 @@ A robot project SHALL have a root `doglog.jsonc` or `doglog.json`, preferring `d
 - **GIVEN** a dashboard with a robot widget showing "581 2026"
 - **WHEN** the user moves the arm's pivot in the Robot editor and saves
 - **THEN** the robot widget draws the arm at its new pivot
+
+### Requirement: Refresh robot projects
+
+When its window is focused, Studio SHALL read the projects added from folders it can read in place again, listing the robots in their configs now and reloading only robots whose config or models changed. A folder that can't be read, or whose config isn't valid, MUST keep its robots.
+
+#### Scenario: Add a robot to the config
+
+- **GIVEN** an added project with the robot "581 2026"
+- **WHEN** the user adds the robot "581 Practice" to its `doglog.jsonc` in another app and returns to Studio
+- **THEN** the Robot option's choices include both robots
+
+#### Scenario: Export a model again
+
+- **GIVEN** a robot widget showing a project's robot
+- **WHEN** the user replaces the robot's `.glb` file and returns to Studio
+- **THEN** the widget draws the new model
+- **AND** robots whose files didn't change aren't loaded again
+
+#### Scenario: Return with an unfinished config
+
+- **GIVEN** a robot widget showing a project's robot
+- **WHEN** the user returns to Studio while the project's `doglog.jsonc` isn't valid
+- **THEN** the widget still draws the robot
+
+#### Scenario: Name another project uses
+
+- **GIVEN** added projects with the robots "Comp" and "Practice"
+- **WHEN** the user adds a robot named "Practice" to the first project's config and returns to Studio
+- **THEN** "Practice" is still the second project's robot
+
+### Requirement: Refresh robots command
+
+The Robot option's menu SHALL offer "Refresh robots" when a project was added from a folder Studio can read in place, to [refresh the projects](#requirement-refresh-robot-projects) and reload all their robots, even ones that didn't change. It MUST say when it's done, or why a folder couldn't be read, offering to allow access again when the web app lost it.
+
+#### Scenario: Refresh with an invalid config
+
+- **GIVEN** an added project whose `doglog.jsonc` isn't valid
+- **WHEN** the user picks "Refresh robots"
+- **THEN** a message names the folder and says what's wrong with its config
 
 ### Requirement: Pick a robot project's folder
 

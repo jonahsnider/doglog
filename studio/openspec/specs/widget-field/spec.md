@@ -1068,7 +1068,7 @@ In 3D, each robot and ghost SHALL be drawn at its pose, including height, pitch,
 
 ### Requirement: Robot per binding
 
-In 3D, each robot and ghost binding's legend row SHALL pick its role and Robot in one dropdown, with the same Robot choices, "Add project…", and "Remove project" as the robot widget's Robot option. A binding without one MUST use the first robot binding's Robot, then the field robot default. A Robot whose project isn't added on this device MUST be drawn as the swerve drivebase, with a note on its legend row in 3D. In 2D, a binding's Robot MUST only change its size.
+In 3D, each robot and ghost binding's legend row SHALL pick its role and Robot in one dropdown, with the same Robot choices, "Add project…", "Refresh robots", and "Remove project" as the robot widget's Robot option. A binding without one MUST use the first robot binding's Robot, then the field robot default. A Robot whose project isn't added on this device MUST be drawn as the swerve drivebase, with a note on its legend row in 3D. In 2D, a binding's Robot MUST only change its size.
 
 #### Scenario: Setpoint ghost
 

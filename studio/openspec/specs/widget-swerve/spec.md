@@ -70,7 +70,7 @@ The swerve widget SHALL draw a chassis shaped like its [Robot's](#requirement-sw
 
 ### Requirement: Swerve robot
 
-The swerve widget SHALL have a Robot option with the same choices, "Add project…", "Remove project", and default as the [robot widget's](../widget-robot/spec.md#requirement-robot), and a new swerve widget MUST start with the [last picked robot](../widget-robot/spec.md#requirement-last-picked-robot). The Robot MUST only change the chassis's shape, from its [dimensions](../widget-robot/spec.md#requirement-robot-dimensions).
+The swerve widget SHALL have a Robot option with the same choices, "Add project…", "Refresh robots", "Remove project", and default as the [robot widget's](../widget-robot/spec.md#requirement-robot), and a new swerve widget MUST start with the [last picked robot](../widget-robot/spec.md#requirement-last-picked-robot). The Robot MUST only change the chassis's shape, from its [dimensions](../widget-robot/spec.md#requirement-robot-dimensions).
 
 #### Scenario: Pick a project's robot
 

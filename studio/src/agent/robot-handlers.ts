@@ -3,6 +3,7 @@
 import { AgentError } from '@doglog/dashboards/agent/agent-error';
 import type { Handlers } from '@doglog/dashboards/agent/commands';
 import { type CloudProject, latestCloudProject, setCloudProjects } from '@/three/cloud-robots';
+import { modelPaths } from '@/three/project-files';
 import {
 	addProjectFolder,
 	folderName,
@@ -21,9 +22,12 @@ const cloudClient = async () => (await import('@/cloud/deployment')).cloudClient
 
 type RobotHandlers = Pick<Handlers, 'robot_list' | 'robot_get' | 'robot_create' | 'robot_update' | 'robot_delete'>;
 
-/** A Cloud project's ID, or `device:` and its first robot's name for one added on this device, whose names are unique */
+/**
+ * A Cloud project's ID, or `device:` and its folder's path for one added on this device, which stays the same when its
+ * robots are renamed. Projects without a path, on the web, use their first robot's name, which is unique.
+ */
 function projectIdOf([first]: ProjectFolder): string {
-	return first.cloud === undefined ? `device:${first.name}` : first.cloud.projectId;
+	return first.cloud === undefined ? `device:${first.path ?? first.name}` : first.cloud.projectId;
 }
 
 async function loadFolders(): Promise<readonly ProjectFolder[]> {
@@ -43,10 +47,7 @@ const errorMessage = (error: unknown) => (error instanceof Error ? error.message
 
 /** What keeps a config from drawing its robots: it isn't valid, or its robots use models `models` doesn't have */
 async function configProblems(config: string, file: string, models: readonly string[]): Promise<string[]> {
-	const [{ readRobotConfigs }, { modelPaths }] = await Promise.all([
-		import('@/three/robot-config'),
-		import('@/cloud/cloud-robot-projects'),
-	]);
+	const { readRobotConfigs } = await import('@/three/robot-config');
 	try {
 		const robots = await readRobotConfigs((path) =>
 			Promise.resolve(path === file ? new TextEncoder().encode(config).buffer : undefined),
@@ -137,7 +138,7 @@ export const robotHandlers: RobotHandlers = {
 				"The folder doesn't have a doglog.jsonc, so Studio offered the user to create one from its AdvantageScope robots. Or write one yourself, then add the folder again.",
 			);
 		}
-		return describeDevice(await findFolder(`device:${names[0] ?? ''}`), false);
+		return describeDevice(await findFolder(`device:${path}`), false);
 	},
 
 	robot_update: async ({ projectId, config, shared }) => {

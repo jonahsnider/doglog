@@ -20,7 +20,8 @@ import {
 	sha256,
 	storagePath,
 } from '@/three/cloud-robots';
-import type { ReadProjectFile, RobotConfig } from '@/three/robot-config';
+import { modelPaths } from '@/three/project-files';
+import type { ReadProjectFile } from '@/three/robot-config';
 import { folderName, projectFileReader, type RobotProject } from '@/three/robot-projects';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import { cloudClient } from './deployment';
@@ -146,17 +147,6 @@ export type ModelFile = CloudModel & { readonly bytes: ArrayBuffer; readonly loc
 
 export async function modelFile(path: string, bytes: ArrayBuffer, localPath?: string): Promise<ModelFile> {
 	return { path, size: bytes.byteLength, sha256: await sha256(bytes), bytes, localPath };
-}
-
-/** The models a project's robots use, by their paths in the project */
-export function modelPaths(robots: readonly RobotConfig[]): Set<string> {
-	return new Set(
-		robots.flatMap(({ body, parts }) =>
-			[...(body ? [body.file] : []), ...parts.flatMap(({ source }) => ('file' in source ? [source.file] : []))].map(
-				(path) => path.replaceAll('\\', '/'),
-			),
-		),
-	);
 }
 
 /** Upload the models that changed since `previous`, one at a time with a progress toast */

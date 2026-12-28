@@ -3,7 +3,13 @@ import { DropdownMenuItem, DropdownMenuRadioItem } from '@astryxdesign/core/Drop
 import { useNavigate } from '@tanstack/react-router';
 import CloudIcon from 'lucide-react/icons/cloud';
 import { useMobileLayout } from '@/lib/mobile-layout';
-import { addRobotProject, cantAddRobotProjects, removeRobotProject, useRobotProjects } from '@/three/robot-projects';
+import {
+	addRobotProject,
+	cantAddRobotProjects,
+	refreshRobots,
+	removeRobotProject,
+	useRobotProjects,
+} from '@/three/robot-projects';
 
 /** The robots of the projects the user added and the team's Cloud robots, marked with a cloud */
 export function RobotChoices() {
@@ -22,7 +28,10 @@ export function RobotChoices() {
 }
 
 export function RobotCommands({ value, pick }: { value: string; pick: (value: string | undefined) => void }) {
-	const picked = useRobotProjects()?.find((project) => project.name === value);
+	const projects = useRobotProjects();
+	const picked = projects?.find((project) => project.name === value);
+	// Cloud projects update on their own, and browser copies are added again instead
+	const canRefresh = projects?.some(({ path, handle }) => path !== undefined || handle !== undefined) === true;
 	const added = picked !== undefined;
 	const navigate = useNavigate();
 	const mobile = useMobileLayout();
@@ -40,6 +49,7 @@ export function RobotCommands({ value, pick }: { value: string; pick: (value: st
 				isDisabled={cantAddRobotProjects !== undefined}
 				onClick={() => void add()}
 			/>
+			{canRefresh && <DropdownMenuItem label="Refresh robots" onClick={() => void refreshRobots()} />}
 			{added && !mobile && (
 				<DropdownMenuItem
 					label="Edit robot…"

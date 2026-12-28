@@ -309,6 +309,18 @@ async fn folder_files(path: PathBuf) -> Result<Vec<PathBuf>, String> {
     .map_err(|error: std::io::Error| error.to_string())
 }
 
+/// A file's size and when it was last changed, which change when the file does, ex. a robot's model exported again
+#[tauri::command]
+async fn file_version(path: PathBuf) -> Result<String, String> {
+    spawn_blocking(move || {
+        let metadata = std::fs::metadata(path)?;
+        Ok(format!("{} {:?}", metadata.len(), metadata.modified()?))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+    .map_err(|error: std::io::Error| error.to_string())
+}
+
 /// The names of the folders directly in `path` sorted by name, ex. to find AdvantageScope robots in a robot project
 #[tauri::command]
 async fn subfolders(path: PathBuf) -> Result<Vec<String>, String> {
@@ -603,6 +615,7 @@ pub fn run() -> ExitCode {
             read_log,
             folder_files,
             subfolders,
+            file_version,
             create_robot_config,
             write_robot_config,
             write_project_model,

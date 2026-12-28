@@ -1,6 +1,7 @@
 // Robot projects added on the device whose robots are also in a Cloud project: whether they differ, and saving the Cloud
 // project to the folder, see the cloud-robot-projects spec's differences from Cloud
 import { type CloudProject, cloudFileReader, sha256 } from '@/three/cloud-robots';
+import { modelPaths } from '@/three/project-files';
 import type { ReadProjectFile } from '@/three/robot-config';
 import {
 	projectFileReader,
@@ -9,7 +10,7 @@ import {
 	writeProjectModel,
 	writeRobotConfig,
 } from '@/three/robot-projects';
-import { modelPaths, readConfigFile } from './cloud-robot-projects';
+import { readConfigFile } from './cloud-robot-projects';
 
 /** Whether a project's model at `path` is missing or isn't the same as the Cloud project's */
 async function modelDiffers(read: ReadProjectFile, cloud: CloudProject, path: string): Promise<boolean> {

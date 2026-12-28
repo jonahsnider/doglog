@@ -9,6 +9,7 @@ import {
 	pickProjectCopy,
 	type ProjectCopy,
 } from '@/three/project-copy';
+import { modelPaths, withFolderRobots } from '@/three/project-files';
 import { createId } from '@doglog/dashboards/lib/random-id';
 import { embedded } from '@/embed/mode';
 import { useSelector } from '@tanstack/react-store';
@@ -17,7 +18,7 @@ import { createElement, Fragment, useEffect, useState } from 'react';
 import { createAtom } from '@tanstack/store';
 import { invoke } from '@tauri-apps/api/core';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { get, setMany, delMany } from 'idb-keyval';
+import { get, setMany, delMany, update } from 'idb-keyval';
 import * as z from 'zod';
 import { toastManager } from '@/components/toast';
 import { createPersistedAtom } from '@/lib/persisted-store';
@@ -102,6 +103,9 @@ async function savedProjectsWithout(
 	return saved.filter((other, index) => same[index] === false && !replaced.has(other.name));
 }
 
+/** Projects whose config or models changed in their folder, replaced by new objects so their robots load again */
+const changedProjects = new WeakSet<RobotProject>();
+
 async function loadProjects(): Promise<void> {
 	// Embeds don't use projects added to Studio on the device, see the embedding spec
 	const [local] = await Promise.all([
@@ -114,7 +118,7 @@ async function loadProjects(): Promise<void> {
 		project.robots.map((name): RobotProject => ({ name, cloud: project })),
 	);
 	const saved = [...local, ...cloud.filter(({ name }) => !localNames.has(name))];
-	const current = projectsStore.get() ?? [];
+	const current = (projectsStore.get() ?? []).filter((project) => !changedProjects.has(project));
 	// Unchanged projects keep their objects, so their loaded models are kept, see `useLoadedRobot()`
 	const projects = await Promise.all(
 		saved.map(async (project) => {
@@ -153,16 +157,130 @@ async function loadProjects(): Promise<void> {
 	projectsStore.set(projects);
 }
 
+/** Each robot's config and its models' versions when its folder was last read, empty when it couldn't be read */
+const robotVersions = new WeakMap<RobotProject, string>();
+
+type RefreshError = { readonly project: RobotProject; readonly error: unknown };
+
 /**
- * Read the device names and parts of the added robots from their projects' configs again, keeping the saved ones of
- * projects whose folders can't be read, see `robotDevicesStore` and `robotPartsStore`
+ * Update the projects added from folders with the robots in their configs now, and load robots again whose config or
+ * models changed, or all of them with `force`. Folders that can't be read, or whose config isn't valid while it's
+ * edited, keep their robots, and are returned with why.
  */
-export async function refreshRobotConfigs(): Promise<void> {
+async function refreshFolders(force: boolean): Promise<RefreshError[]> {
+	const { readRobotConfigs } = await import('@/three/robot-config');
+	const added = (projectsStore.get() ?? []).filter(({ cloud }) => cloud === undefined);
+	const versions = new Map<string, string>();
+	const updates: { folder: ProjectFolder; names: ReadonlySet<string> }[] = [];
+	const errors: RefreshError[] = [];
+	let changed = false;
+	await Promise.all(
+		(foldersStore.get() ?? []).map(async (folder) => {
+			const [first] = folder;
+			if (first.path === undefined && first.handle === undefined) {
+				return;
+			}
+			try {
+				const configs = await readRobotConfigs(projectFileReader(first));
+				const read = await Promise.all(
+					configs
+						// Another project's robot with the same name is kept until the user adds this project again
+						.filter(({ name }) => !added.some((other) => other.name === name && !folder.includes(other)))
+						.map(async (config) => {
+							const models = await Promise.all([...modelPaths([config])].map((file) => fileVersion(first, file)));
+							return [config.name, JSON.stringify([config, models])] as const;
+						}),
+				);
+				const names = new Set(read.map(([name]) => name));
+				if (names.size > 0 && (names.size !== folder.length || folder.some((project) => !names.has(project.name)))) {
+					updates.push({ folder, names });
+				}
+				for (const [name, version] of read) {
+					versions.set(name, version);
+				}
+				for (const project of folder) {
+					const before = robotVersions.get(project);
+					if (force || (before !== undefined && before !== versions.get(project.name))) {
+						changedProjects.add(project);
+						changed = true;
+					}
+				}
+			} catch (error) {
+				for (const project of folder) {
+					// Its robots couldn't load either, so they load once it can be read
+					if (!robotVersions.has(project)) {
+						robotVersions.set(project, '');
+					}
+				}
+				errors.push({ project: first, error });
+			}
+		}),
+	);
+	if (updates.length > 0) {
+		await update<readonly RobotProject[]>(storageKey, (saved = []) =>
+			updates.reduce((projects, { folder, names }) => withFolderRobots(projects, folder, [...names]), saved),
+		);
+		if (
+			updates.some(({ folder, names }) => folder.some(({ name }) => name === lastRobotStore.get() && !names.has(name)))
+		) {
+			lastRobotStore.set('');
+		}
+	}
+	if (updates.length > 0 || changed) {
+		await loadProjects();
+	}
+	for (const project of projectsStore.get() ?? []) {
+		const version = versions.get(project.name);
+		if (version !== undefined) {
+			robotVersions.set(project, version);
+		}
+	}
+	return errors;
+}
+
+let refreshing: Promise<unknown> = Promise.resolve();
+
+/**
+ * Read the added robots from their projects' folders again, see `refreshFolders()`, one refresh at a time so they don't
+ * replace each other's projects
+ */
+export function refreshRobotConfigs(force = false): Promise<RefreshError[]> {
+	const next = refreshing.then(() => readProjects(force));
+	refreshing = next.catch(() => {});
+	return next;
+}
+
+/** Load every robot in the added folders again, saying which folders couldn't be read */
+export async function refreshRobots(): Promise<void> {
+	const errors = await refreshRobotConfigs(true);
+	for (const { project, error } of errors) {
+		toastManager.add({
+			type: 'error',
+			title: `Couldn't refresh ${folderName(project)}`,
+			description: error instanceof Error ? error.message : String(error),
+			actionProps:
+				error instanceof ProjectAccessError
+					? { children: 'Allow access', onClick: () => void allowProjectAccess(project) }
+					: undefined,
+		});
+	}
+	if (errors.length === 0) {
+		toastManager.add({ type: 'success', title: 'Refreshed robots' });
+	}
+}
+
+/**
+ * Refresh the projects, then their robots' device names and parts, keeping the saved ones of projects whose folders
+ * can't be read, see `robotDevicesStore` and `robotPartsStore`
+ */
+async function readProjects(force: boolean): Promise<RefreshError[]> {
 	const [{ readRobotConfigs }] = await Promise.all([
 		import('@/three/robot-config'),
 		loadRobotDevices(),
 		loadProjects(),
 	]);
+	// react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- It refreshes the projects loaded above
+	const errors = await refreshFolders(force);
 	const saved = new Map(robotDevicesStore.get()?.map(({ robot, devices }) => [robot, devices]));
 	const read = new Map<string, DeviceNames | undefined>();
 	const savedParts = robotPartsStore.get();
@@ -205,13 +323,14 @@ export async function refreshRobotConfigs(): Promise<void> {
 			return devices && Object.keys(devices).length > 0 ? [{ robot: name, devices }] : [];
 		}),
 	);
+	return errors;
 }
 
 let loading = false;
 
 /**
  * Load the projects and read their configs the first time they're used, and again when the window is focused, since
- * other windows may have added or removed some and configs may have changed
+ * other windows may have added or removed some and their folders may have changed
  */
 export function watchRobotProjects(): void {
 	if (!loading) {
@@ -329,6 +448,34 @@ export const cantAddRobotProjects = embedded
 /** The web app lost access to a project's folder, ex. after reloading, and needs the user to allow it again */
 export class ProjectAccessError extends Error {}
 
+async function handleFile(folder: FileSystemDirectoryHandle, path: string): Promise<File | undefined> {
+	const segments = path.split(/[/\\]/u);
+	const name = segments.pop()!;
+	try {
+		let current = folder;
+		for (const segment of segments) {
+			// oxlint-disable-next-line no-await-in-loop -- Each folder is found inside the one before it
+			current = await current.getDirectoryHandle(segment);
+		}
+		return await (await current.getFileHandle(name)).getFile();
+	} catch (error) {
+		if (error instanceof DOMException && error.name === 'NotFoundError') {
+			return undefined;
+		}
+		throw error;
+	}
+}
+
+/** Changes when a file in a project's folder does, without reading it, `undefined` when it doesn't exist */
+async function fileVersion({ path, handle }: RobotProject, file: string): Promise<string | undefined> {
+	if (STUDIO_DESKTOP && path !== undefined) {
+		return invoke<string>('file_version', { path: `${path}/${file}` }).catch(() => undefined);
+	}
+	// A path the browser doesn't allow only keeps its own robot from loading
+	const found = handle && (await handleFile(handle, file).catch(() => undefined));
+	return found && `${found.size} ${found.lastModified}`;
+}
+
 export function projectFileReader(project: RobotProject): ReadProjectFile {
 	const { path, handle, cloud, copy } = project;
 	if (copy) {
@@ -353,21 +500,7 @@ export function projectFileReader(project: RobotProject): ReadProjectFile {
 		if ((await handle.queryPermission({ mode: 'read' })) !== 'granted') {
 			throw new ProjectAccessError(`DogLog Studio needs access to ${project.name}'s folder again`);
 		}
-		const segments = file.split(/[/\\]/u);
-		const name = segments.pop()!;
-		try {
-			let folder = handle;
-			for (const segment of segments) {
-				// oxlint-disable-next-line no-await-in-loop -- Each folder is found inside the one before it
-				folder = await folder.getDirectoryHandle(segment);
-			}
-			return await (await (await folder.getFileHandle(name)).getFile()).arrayBuffer();
-		} catch (error) {
-			if (error instanceof DOMException && error.name === 'NotFoundError') {
-				return undefined;
-			}
-			throw error;
-		}
+		return (await handleFile(handle, file))?.arrayBuffer();
 	};
 }
 
@@ -419,9 +552,13 @@ export function folderName({ path, handle, cloud, copy }: Omit<RobotProject, 'na
 	);
 }
 
-/** Ask to read a project's folder again, call it from a click */
+/** Ask to read a project's folder again and refresh its robots, call it from a click */
 export async function allowProjectAccess(project: RobotProject): Promise<boolean> {
-	return (await project.handle?.requestPermission({ mode: 'read' })) === 'granted';
+	const allowed = (await project.handle?.requestPermission({ mode: 'read' })) === 'granted';
+	if (allowed) {
+		await refreshRobotConfigs();
+	}
+	return allowed;
 }
 
 /** Whether a file is a robot project's config, see `readRobotConfigs()` */

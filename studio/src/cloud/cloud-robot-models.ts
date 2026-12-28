@@ -12,7 +12,8 @@ import {
 	latestCloudProject,
 	storagePath,
 } from '@/three/cloud-robots';
-import { live, type ModelFile, modelFile, modelPaths, saveProject, uploadModels } from './cloud-robot-projects';
+import { modelPaths } from '@/three/project-files';
+import { live, type ModelFile, modelFile, saveProject, uploadModels } from './cloud-robot-projects';
 
 export type ChosenModel = { readonly name: string; readonly bytes: ArrayBuffer; readonly localPath?: string };
 
