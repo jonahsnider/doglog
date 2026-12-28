@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        session.sources.values.forEach { it.temporary?.delete() }
+        session.sources.values.forEach { it.deleteTemporary() }
         session.transfers.close()
         session.viewer.destroy()
         session.library.destroy()
@@ -134,6 +134,7 @@ class Session(val activity: MainActivity) {
     var teamLogs by mutableStateOf(false)
 
     var commands by mutableStateOf(false)
+    var reordering by mutableStateOf(false)
     var alert by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
     var foreground by mutableStateOf(false)
@@ -186,6 +187,10 @@ class Session(val activity: MainActivity) {
 
     val live
         get() = snapshot.optJSONObject("live")
+
+    /** Who shares the remote robot's data and any problem reaching them */
+    var relay by mutableStateOf(JSONObject())
+        private set
 
     private val mutations = Mutex()
     private var signIn: Int? = null
@@ -344,6 +349,7 @@ class Session(val activity: MainActivity) {
                 }
             "relay" ->
                 if (!isCloud) {
+                    if (data?.optString("host")?.startsWith("relay:") != true) relay = JSONObject()
                     launch {
                         library.call(
                             "remote",
@@ -355,6 +361,7 @@ class Session(val activity: MainActivity) {
                     else alert = "Close the current live session first."
                 } else if (data?.has("events") == true)
                     viewer.send("remoteEvents", data.getInt("client"), data.getString("events"))
+                else if (data?.has("provider") == true) relay = data
         }
     }
 
@@ -400,7 +407,7 @@ class Session(val activity: MainActivity) {
                 logs.saveDownload(source.name, file)
                 Toast.makeText(activity, "Saved to Downloads", Toast.LENGTH_SHORT).show()
             } finally {
-                if (sources.values.none { it.temporary == file }) file.delete()
+                if (sources.values.none { it.temporary == file }) source.deleteTemporary()
             }
         }
         val write = android.Manifest.permission.WRITE_EXTERNAL_STORAGE
@@ -435,38 +442,32 @@ class Session(val activity: MainActivity) {
     fun locate(previous: LogSource, uri: Uri) = mutate { openFile(logs.import(uri), previous.uri) }
 
     private suspend fun openFile(file: LogSource, replace: Uri? = null) {
-        val existing =
-            sources.entries
-                .find { it.value.uri == file.uri && it.value.temporary == file.temporary }
-                ?.key
+        // Like on the web, a file name can only be open once.
+        val existing = sources.entries.find { it.value.name == file.name }?.key
         if (existing == null) {
             val id = UUID.randomUUID().toString()
             try {
                 val input = withContext(Dispatchers.IO) { file.input(activity) }
                 input.use {
                     viewer.importing = id to input
-                    // Different documents can share a name, but the renderer keys sources by name.
-                    val names = sources.values.map { it.name }.toSet()
-                    var name = file.name
-                    var number = 2
-                    while (name in names) name =
-                        "${file.name.substringBeforeLast('.')} ${number++}.${file.name.substringAfterLast('.')}"
-                    val result = viewer.call("open", id, name, options)
-                    sources[id] = file.copy(name = name)
+                    val result = viewer.call("open", id, file.name, options)
+                    sources[id] = file
                     applySnapshot(result)
                 }
             } finally {
                 viewer.importing = null
-                if (id !in sources) file.temporary?.delete()
+                if (id !in sources) file.deleteTemporary()
             }
-        } else if (
-            snapshot.rows("sources").any {
-                it.getString("id") == existing && it.getBoolean("hidden")
-            }
-        ) {
-            applySnapshot(viewer.call("sourceAction", "toggle", existing, 0))
+        } else {
+            if (file.temporary != sources[existing]?.temporary) file.deleteTemporary()
+            if (
+                snapshot.rows("sources").any {
+                    it.getString("id") == existing && it.getBoolean("hidden")
+                }
+            )
+                applySnapshot(viewer.call("sourceAction", "toggle", existing, 0))
         }
-        if (file.uri != null) {
+        if (file.uri != null && sources.values.any { it.uri == file.uri }) {
             logs.remember(file, replace = replace)
             recent = logs.references("recent")
         }
@@ -479,9 +480,9 @@ class Session(val activity: MainActivity) {
         home()
     }
 
-    fun source(action: String, id: String) = mutate {
-        applySnapshot(viewer.call("sourceAction", action, id, 0))
-        if (action == "close") sources.remove(id)?.temporary?.delete()
+    fun source(action: String, id: String, index: Int = 0) = mutate {
+        applySnapshot(viewer.call("sourceAction", action, id, index))
+        if (action == "close") sources.remove(id)?.deleteTemporary()
     }
 
     fun home(id: String? = selected) {

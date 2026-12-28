@@ -219,9 +219,9 @@ On iOS and Android, Logs SHALL offer local files, URLs, robot downloads and team
 - **THEN** Studio remembers a reference where possible without retaining another copy and asks to locate an inaccessible file again
 - **AND** the Logs tab shows Recently opened and Recent runs as separate lists that match the web app
 - **AND** the Dashboards list omits both sections
-- **AND** Add a source shows Open recent after Open log with up to five recently opened files, newest first
+- **AND** Add a source, or the menu beside Open log when no sources are open, shows Open recent with up to five recently opened files, newest first
 - **WHEN** the file history is empty
-- **THEN** Add a source hides Open recent
+- **THEN** neither menu shows Open recent
 - **WHEN** a user opens a remote log
 - **THEN** it stays temporary unless explicitly downloaded
 - **WHEN** a user downloads logs

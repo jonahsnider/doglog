@@ -61,6 +61,10 @@ data class LogSource(
     val size: Long = 0,
     val downloaded: Boolean = false,
 ) {
+    fun deleteTemporary() {
+        temporary?.parentFile?.deleteRecursively()
+    }
+
     fun input(context: Context) =
         when {
             uri != null ->
@@ -106,6 +110,9 @@ class Logs(val context: Context) {
             }
         context.startActivity(Intent.createChooser(send, null))
     }
+
+    fun share(file: File) =
+        share(FileProvider.getUriForFile(context, context.packageName + ".logs", file))
 
     fun references(key: String) =
         JSONArray(prefs.getString(key, "[]")).objects().map {
@@ -313,13 +320,16 @@ class Logs(val context: Context) {
 
     private suspend fun save(name: String, write: suspend (File) -> Unit): LogSource =
         withContext(Dispatchers.IO) {
-            val temp = File.createTempFile("log", ".part", context.cacheDir)
+            // Its own folder lets the file keep the log's name for sharing.
+            val folder = File(context.cacheDir, "logs/${UUID.randomUUID()}")
+            val temp = File(folder, logName(name))
             try {
+                check(folder.mkdirs())
                 write(temp)
                 require(temp.length() > 0) { "This log is empty." }
-                LogSource(logName(name), temporary = temp, size = temp.length())
+                LogSource(temp.name, temporary = temp, size = temp.length())
             } catch (e: Exception) {
-                temp.delete()
+                folder.deleteRecursively()
                 throw e
             }
         }

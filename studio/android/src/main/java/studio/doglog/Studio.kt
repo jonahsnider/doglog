@@ -228,10 +228,18 @@ fun Studio(s: Session) {
                                     Icon(Icons.Default.Check, "Done")
                                 }
                             } else {
-                                if (showList) CreateMenu(s)
+                                if (showList) DashboardListActions(s)
                                 if (viewing) {
                                     if (s.live == null && s.sources.isEmpty())
-                                        AddSourceMenu(s, toolbar = true, enabled = ready)
+                                        AddSourceMenu(s) { open ->
+                                            IconButton(
+                                                open,
+                                                IconButtonDefaults.shapes(),
+                                                enabled = ready,
+                                            ) {
+                                                Icon(Icons.Default.FolderOpen, "Add a source")
+                                            }
+                                        }
                                     else
                                         IconButton(
                                             { showEntries = true },
@@ -483,7 +491,7 @@ private fun Sidebar(s: Session) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Dashboards", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            CreateMenu(s)
+            DashboardListActions(s)
         }
         Box(Modifier.weight(1f)) {
             DashboardList(s, sidebar = true)
@@ -773,7 +781,13 @@ fun MenuActions(
     header: String? = null,
 ) {
     ActionMenu(menu.value, { menu.value = false }) {
-        if (header != null) Section(header)
+        if (header != null)
+            Text(
+                header,
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         actions.entries.forEachIndexed { index, (text, action) ->
             DropdownMenuItem(
                 shape = MenuDefaults.itemShape(index, actions.size).shape,
@@ -801,28 +815,39 @@ fun Section(label: String) {
 fun Item(
     title: String,
     detail: String = "",
+    detailLines: Int = 2,
     end: @Composable (() -> Unit)? = null,
     leading: @Composable (() -> Unit)? = null,
     menu: MutableState<Boolean>? = null,
     checked: Boolean? = null,
-    action: () -> Unit,
+    action: (() -> Unit)?,
 ) {
-    ListItem(
-        modifier =
-            if (checked == null) Modifier
-            else Modifier.semantics { toggleableState = ToggleableState(checked) },
-        content = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        supportingContent =
-            if (detail.isEmpty()) null
-            else {
-                { Text(detail, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = leading,
-        trailingContent = end,
-        onClick = action,
-        onLongClick = if (menu == null) null else ({ menu.value = true }),
-    )
+    val content = @Composable { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    val supporting: @Composable (() -> Unit)? =
+        if (detail.isEmpty()) null
+        else ({ Text(detail, maxLines = detailLines, overflow = TextOverflow.Ellipsis) })
+    val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+    if (action == null)
+        ListItem(
+            headlineContent = content,
+            supportingContent = supporting,
+            colors = colors,
+            leadingContent = leading,
+            trailingContent = end,
+        )
+    else
+        ListItem(
+            modifier =
+                if (checked == null) Modifier
+                else Modifier.semantics { toggleableState = ToggleableState(checked) },
+            content = content,
+            supportingContent = supporting,
+            colors = colors,
+            leadingContent = leading,
+            trailingContent = end,
+            onClick = action,
+            onLongClick = if (menu == null) null else ({ menu.value = true }),
+        )
 }
 
 @Composable

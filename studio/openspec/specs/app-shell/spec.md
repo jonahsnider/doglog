@@ -503,8 +503,46 @@ Both native apps SHALL offer Dashboards, Logs, Cloud and Settings as top-level d
 
 #### Scenario: Add a source on iOS
 
-- **WHEN** the user taps anywhere in the Add a source row
+- **GIVEN** a source is open
+- **WHEN** the user taps anywhere in the Add a source row below the sources
 - **THEN** the source menu opens
+
+#### Scenario: Log names on mobile
+
+- **GIVEN** the user opened `FRC_20260315_143000_CAPH_Q12.wpilog` on iOS or Android
+- **THEN** its row shows the same name and details as the web app's source list, ex. `CAPH Q12` with the local date and time
+- **AND** its menu shows the original filename
+- **AND** saving, sharing, and uploading the log keep the original filename
+
+#### Scenario: Source actions on mobile
+
+- **GIVEN** the same sources open on iOS and Android
+- **THEN** their rows show the same names, connection states, and connection details
+- **AND** their menus offer the same actions
+
+#### Scenario: Open a log with an open log's name on mobile
+
+- **GIVEN** `qual12.wpilog` is open and hidden
+- **WHEN** the user opens a file named `qual12.wpilog` from another folder
+- **THEN** Studio shows the open log again instead of adding a second row, the same as on the web
+
+#### Scenario: Dashboard list headings
+
+- **GIVEN** no shared dashboards
+- **WHEN** the dashboard list is showing
+- **THEN** the dashboards have no section heading, since the page title already names them
+- **WHEN** the team or robot has shared dashboards
+- **THEN** the list labels the Shared and Local sections
+
+#### Scenario: Reorder logs and dashboards on Android
+
+- **GIVEN** several open logs, or dashboards that can be reordered or shared
+- **WHEN** the user chooses Reorder from the menu above the list
+- **THEN** each movable log and dashboard shows a drag handle instead of its menu, and Done replaces the menu above the list
+- **WHEN** the user drags a log by its handle onto another log
+- **THEN** it takes that log's place, and the live session stays above the logs
+- **WHEN** the user taps Done, goes back or switches pages
+- **THEN** the drag handles disappear
 
 #### Scenario: Switch dashboards on a tablet
 
@@ -538,7 +576,7 @@ Both native apps SHALL offer Dashboards, Logs, Cloud and Settings as top-level d
 #### Scenario: Launch on a phone
 
 - **WHEN** a user launches the app on a phone without opening a file or link or restoring a live session
-- **THEN** the dashboard list shows Add a source and the bottom navigation bar is visible
+- **THEN** the dashboard list shows Open log and Connect to robot above the dashboards, and the bottom navigation bar is visible
 - **AND** on first launch, selecting the empty dashboard opens the Add widget grid
 
 #### Scenario: First launch in a wide window
@@ -560,10 +598,10 @@ Both native apps SHALL offer Dashboards, Logs, Cloud and Settings as top-level d
 
 #### Scenario: Open a second source
 
-- **GIVEN** a dashboard with several panes
+- **GIVEN** a dashboard with several panes and a log open
 - **WHEN** the user chooses Add a source in the sidebar and opens a log
 - **THEN** the dashboard stays open with the same pane selected
-- **AND** the new log appears under Sources
+- **AND** the new log appears with the other sources above the dashboards
 
 #### Scenario: Open Cloud
 
@@ -651,7 +689,7 @@ The iOS app SHALL let users save named dashboards on the device, edit their widg
 #### Scenario: Browse a log on a phone
 
 - **WHEN** the app opens without a source
-- **THEN** Add a source in the sidebar offers Open log, Connect to robot and Open from URL
+- **THEN** the dashboard list shows buttons for Open log and Connect to robot, and a menu beside them offers Open from URL
 - **WHEN** a log opens
 - **THEN** the sidebar lists the new source and keeps the existing dashboards
 - **AND** the entry browser offers a timeline below the entries
@@ -673,7 +711,7 @@ The iOS app SHALL let users save named dashboards on the device, edit their widg
 
 - **WHEN** the user opens a WPILOG, WPILOGXZ or HOOT file
 - **THEN** Studio opens the file in place and remembers its reference when access persists
-- **AND** Sources shows the new log
+- **AND** the dashboard list shows the new log
 - **AND** switching between pages preserves the current log and playback position
 
 #### Scenario: Edit the visible widget on a phone
@@ -744,7 +782,7 @@ The iOS app SHALL let users save named dashboards on the device, edit their widg
 
 #### Scenario: Connect from Dashboards on iOS
 
-- **WHEN** the user chooses Add a source → Connect to robot in Dashboards
+- **WHEN** the user chooses Connect to robot in Dashboards
 - **THEN** Studio accepts a team number or IPv4 address without offering a local simulator
 
 #### Scenario: Review one moment across widgets

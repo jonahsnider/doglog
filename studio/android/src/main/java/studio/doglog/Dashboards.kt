@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -104,6 +105,31 @@ fun CreateMenu(s: Session) {
     }
     if (folder)
         Prompt("Folder name", "", "Create", { folder = false }) { s.change("folder", value = it) }
+}
+
+private fun Session.movableScopes(): Set<Any?> {
+    val canShare = cloud.optString("shareScope").isNotEmpty()
+    return dashboardList
+        .groupingBy { it.opt("scope") }
+        .eachCount()
+        .filter { (scope, count) -> count > 1 || (scope == null && canShare) }
+        .keys
+}
+
+private fun Session.canReorder() =
+    snapshot.rows("sources").size > 1 ||
+        (cloud.has("dashboards") && movableScopes().isNotEmpty())
+
+@Composable
+fun DashboardListActions(s: Session) {
+    if (s.reordering)
+        IconButton({ s.reordering = false }, IconButtonDefaults.shapes()) {
+            Icon(Icons.Default.Check, "Done")
+        }
+    else {
+        CreateMenu(s)
+        if (s.canReorder()) Menu("", mapOf("Reorder" to { s.reordering = true }))
+    }
 }
 
 // The saved index uses the same order as the other clients.
@@ -435,20 +461,36 @@ private fun SourceSample(index: Int) {
 }
 
 @Composable
-fun Source(s: Session, row: JSONObject, live: Boolean = false, line: Int? = null) {
+fun Source(
+    s: Session,
+    row: JSONObject,
+    live: Boolean = false,
+    line: Int? = null,
+    reordering: Boolean = false,
+    handle: @Composable () -> Unit = {},
+) {
     val id = if (live) "live" else row.getString("id")
     val hidden = row.optBoolean("hidden")
     var confirm by remember { mutableStateOf(false) }
     val menu = remember(id) { mutableStateOf(false) }
-    val title = if (live) row.getString("host") else s.sources[id]?.name.orEmpty()
+    val title = row.getString("name")
+    val status = row.optString("status")
+    val sources = listOfNotNull(s.live) + s.snapshot.rows("sources")
+    val solo = !hidden && sources.count { !it.optBoolean("hidden") } == 1
+    val details = buildList {
+        add(row.getString("detail"))
+        if (live && status != "disconnected" && row.getString("host").startsWith("relay:")) {
+            if (!s.relay.isNull("error")) add(s.relay.getString("error"))
+            s.relay.optJSONObject("provider")?.let {
+                add(it.getString("details"))
+                if (it.getBoolean("degraded")) add("Poor connection")
+            }
+        }
+    }
     Item(
         title,
-        when {
-            hidden -> "Hidden"
-            live -> row.optString("status").replaceFirstChar { it.uppercase() }
-            line == 0 -> "Time base"
-            else -> ""
-        },
+        details.joinToString("\n"),
+        detailLines = details.size + 1,
         leading = {
             Icon(
                 when {
@@ -456,30 +498,46 @@ fun Source(s: Session, row: JSONObject, live: Boolean = false, line: Int? = null
                     live -> Icons.Default.Sensors
                     else -> Icons.Default.Description
                 },
-                null,
+                if (hidden) "Hidden" else null,
             )
         },
         menu = menu,
         end = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (line != null) SourceSample(line)
-                Menu(
+                if (reordering) handle()
+                else Menu(
                     "",
                     menu = menu,
+                    header = if (live) null else s.sources[id]?.name?.takeIf { it != title },
                     actions =
                         buildMap {
                             put(if (hidden) "Show" else "Hide") { s.source("toggle", id) }
-                            put("Show only this source") { s.source("solo", id) }
+                            if (sources.size > 1)
+                                put(if (solo) "Show others" else "Hide others") {
+                                    s.source("solo", id)
+                                }
                             if (live) {
-                                if (row.optString("status") == "disconnected")
-                                    put("Reconnect") { s.source("reconnect", id) }
-                                else put("Disconnect") { s.source("disconnect", id) }
-                                put("Save recording") { s.download { s.logs.receive(s.viewer) } }
+                                if (status != "connecting")
+                                    put("Save as WPILOG") {
+                                        s.download { s.logs.receive(s.viewer) }
+                                    }
+                                if (status == "disconnected")
+                                    put("Reconnect to robot") { s.source("reconnect", id) }
+                                else
+                                    put(
+                                        if (status == "connecting") "Cancel connection"
+                                        else "Disconnect"
+                                    ) {
+                                        s.source("disconnect", id)
+                                    }
+                                if (status != "connecting") put("Close session") { confirm = true }
                             } else {
-                                put("Move to top") { s.source("move", id) }
                                 s.sources[id]?.let { file ->
-                                    if (file.temporary != null)
+                                    file.temporary?.let { temporary ->
                                         put("Download") { s.download { file } }
+                                        put("Share") { s.logs.share(temporary) }
+                                    }
                                     file.uri?.let { uri ->
                                         if (s.canUpload && !s.uploading)
                                             put("Upload to team") { s.upload { listOf(file) } }
@@ -487,20 +545,20 @@ fun Source(s: Session, row: JSONObject, live: Boolean = false, line: Int? = null
                                             put("Share") { s.logs.share(uri) }
                                     }
                                 }
+                                put("Close log") { s.source("close", id) }
                             }
-                            put("Close") { if (live) confirm = true else s.source("close", id) }
                         },
                 )
             }
         },
-    ) {
-        s.source("toggle", id)
-    }
+        action = if (reordering) null else ({ s.source("toggle", id) }),
+    )
     if (confirm)
         Confirm(
-            "Close this session and delete the unsaved recording?",
-            "Close",
+            "Discard live history?",
+            "Close session",
             { confirm = false },
+            "This deletes the session recording. Copies saved to Downloads are kept.",
         ) {
             s.source("close", id)
         }
@@ -513,10 +571,10 @@ fun sourceActions(s: Session, openRecent: (() -> Unit)? = null): Map<String, () 
             uris.forEach { uri -> s.open { s.logs.import(uri) } }
         }
     return buildMap {
-        put("Open log") { picker.launch(arrayOf("*/*")) }
+        put(OPEN_LOG) { picker.launch(arrayOf("*/*")) }
         if (openRecent != null && s.recent.isNotEmpty()) put("Open recent", openRecent)
         if (s.live == null) {
-            put("Connect to robot") { s.connecting = true }
+            put(CONNECT) { s.connecting = true }
             for (robot in s.cloud.rows("robots")) if (robot.optBoolean("available"))
                 put("Connect to " + robot.getString("name")) { s.connect(robot.getString("host")) }
         }
@@ -524,29 +582,98 @@ fun sourceActions(s: Session, openRecent: (() -> Unit)? = null): Map<String, () 
     }
 }
 
+private const val OPEN_LOG = "Open log"
+private const val CONNECT = "Connect to robot"
+
 @Composable
-fun AddSourceMenu(s: Session, toolbar: Boolean = false, enabled: Boolean = true) {
+private fun SourceCard(
+    s: Session,
+    sidebar: Boolean,
+    log: @Composable (JSONObject, @Composable (handle: @Composable () -> Unit) -> Unit) -> Unit,
+) {
+    val live = s.live
+    val sources = listOfNotNull(live) + s.snapshot.rows("sources")
+    Surface(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        shape = MaterialTheme.shapes.largeIncreased,
+        color =
+            if (sidebar) MaterialTheme.colorScheme.surfaceContainerHigh
+            else MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        if (sources.isEmpty()) {
+            val actions = sourceActions(s)
+            Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 16.dp, bottom = 12.dp)) {
+                Text("No log open", style = MaterialTheme.typography.titleMedium)
+                Row(
+                    Modifier.padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FlowRow(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Button(actions.getValue(OPEN_LOG), ButtonDefaults.shapes()) {
+                            Text(OPEN_LOG)
+                        }
+                        FilledTonalButton(actions.getValue(CONNECT), ButtonDefaults.shapes()) {
+                            // The full label doesn't fit beside Open log in the sidebar.
+                            Text(
+                                if (sidebar) "Connect" else CONNECT,
+                                Modifier.semantics { contentDescription = CONNECT },
+                            )
+                        }
+                    }
+                    AddSourceMenu(s, exclude = setOf(OPEN_LOG, CONNECT)) { open ->
+                        IconButton(open, IconButtonDefaults.shapes()) {
+                            Icon(Icons.Default.MoreVert, "More sources")
+                        }
+                    }
+                }
+            }
+        } else
+            Column {
+                val visible =
+                    sources
+                        .filterNot { it.optBoolean("hidden") }
+                        .sortedBy { it.optBoolean("waitingForData") }
+                for (row in sources) {
+                    val line = visible.indexOf(row).takeIf { visible.size > 1 && it >= 0 }
+                    if (row === live) Source(s, row, true, line, s.reordering)
+                    else
+                        key(row.getString("id")) {
+                            log(row) { handle -> Source(s, row, false, line, s.reordering, handle) }
+                        }
+                }
+                AddSourceMenu(s) { open ->
+                    ListItem(
+                        content = { Text("Add a source") },
+                        leadingContent = { Icon(Icons.Default.Add, null) },
+                        colors =
+                            ListItemDefaults.colors(
+                                containerColor = Color.Transparent,
+                                contentColor = MaterialTheme.colorScheme.primary,
+                                leadingContentColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        onClick = open,
+                    )
+                }
+            }
+    }
+}
+
+@Composable
+fun AddSourceMenu(
+    s: Session,
+    exclude: Set<String> = emptySet(),
+    anchor: @Composable (open: () -> Unit) -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     var recent by remember(expanded) { mutableStateOf(false) }
     val openRecent: () -> Unit = { recent = true }
-    val actions = sourceActions(s, openRecent)
+    val actions = sourceActions(s, openRecent) - exclude
     Box {
-        if (toolbar)
-            IconButton({ expanded = true }, IconButtonDefaults.shapes(), enabled = enabled) {
-                Icon(Icons.Default.FolderOpen, "Add a source")
-            }
-        else
-            ListItem(
-                content = { Text("Add a source") },
-                leadingContent = { Icon(Icons.Default.Add, null) },
-                colors =
-                    ListItemDefaults.colors(
-                        containerColor = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                        leadingContentColor = MaterialTheme.colorScheme.primary,
-                    ),
-                onClick = { expanded = true },
-            )
+        anchor { expanded = true }
         key(recent) {
             ActionMenu(expanded, { expanded = false }) {
                 if (recent) {
@@ -590,9 +717,6 @@ fun AddSourceMenu(s: Session, toolbar: Boolean = false, enabled: Boolean = true)
 
 private fun JSONObject.dashboardSection() = if (has("scope")) "Shared" else "Local"
 
-private val LazyListState.dashboardHeader
-    get() = layoutInfo.visibleItemsInfo.firstOrNull { it.key == "Dashboards" }
-
 private fun JSONObject.folderKey() = opt("scope") to opt("parent")
 
 private fun JSONObject.canMoveTo(target: JSONObject, byId: Map<String, JSONObject>): Boolean {
@@ -613,28 +737,26 @@ private enum class DropPosition {
 
 private data class DashboardDrop(val key: String, val position: DropPosition)
 
+private fun LazyListState.showsPoint(point: Offset) =
+    point.x in 0f..layoutInfo.viewportSize.width.toFloat() &&
+        point.y in 0f..layoutInfo.viewportSize.height.toFloat()
+
 private fun LazyListState.dashboardDrop(
     row: JSONObject,
     point: Offset,
     byId: Map<String, JSONObject>,
-    showSections: Boolean,
     canShare: Boolean,
 ): DashboardDrop? {
-    if (
-        point.x !in 0f..layoutInfo.viewportSize.width.toFloat() ||
-            point.y !in 0f..layoutInfo.viewportSize.height.toFloat()
-    )
-        return null
+    if (!showsPoint(point)) return null
     val y = point.y
     val hit =
-        dashboardHeader?.takeIf { y >= it.offset && y < it.offset + it.size }
-            ?: layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }
+        layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }
             ?: return null
     val key = hit.key as? String ?: return null
     if (key == "Shared" && canShare && !row.has("scope"))
         return DashboardDrop("Shared", DropPosition.Inside)
-    val header = if (showSections) row.dashboardSection() else "Dashboards"
-    if (key == header && row.has("parent")) return DashboardDrop(key, DropPosition.Inside)
+    if (key == row.dashboardSection() && row.has("parent"))
+        return DashboardDrop(key, DropPosition.Inside)
     val target = byId[key] ?: return null
     if (!row.canMoveTo(target, byId)) return null
     val fraction = (y - hit.offset) / hit.size
@@ -657,23 +779,26 @@ private fun Modifier.dropIndicator(position: DropPosition?): Modifier {
     if (position == DropPosition.Inside)
         return background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.medium)
     return drawBehind {
-        val y = if (position == DropPosition.Before) 0f else size.height
-        drawLine(color, Offset(0f, y), Offset(size.width, y), 3.dp.toPx())
+        // Inset so the source card's rounded corners don't clip it.
+        val width = 3.dp.toPx()
+        val inset = 16.dp.toPx()
+        val y = if (position == DropPosition.Before) width / 2 else size.height - width / 2
+        drawLine(color, Offset(inset, y), Offset(size.width - inset, y), width, StrokeCap.Round)
     }
 }
 
 @Composable
-private fun DashboardHandle(
-    row: JSONObject,
-    siblings: List<JSONObject>,
-    move: (JSONObject, JSONObject?) -> Unit,
+private fun ReorderHandle(
+    title: String,
+    index: Int,
+    lastIndex: Int,
+    move: (Int) -> Unit,
     drag: Modifier,
-    share: (() -> Unit)?,
+    share: (() -> Unit)? = null,
 ) {
-    val index = siblings.indexOf(row)
     Icon(
         Icons.Default.DragHandle,
-        "Reorder " + row.getString("title"),
+        "Reorder $title",
         drag
             .semantics {
                 customActions = buildList {
@@ -687,14 +812,14 @@ private fun DashboardHandle(
                     if (index > 0)
                         add(
                             CustomAccessibilityAction("Move up") {
-                                move(row, siblings.getOrNull(index - 2))
+                                move(index - 1)
                                 true
                             }
                         )
-                    if (index < siblings.lastIndex)
+                    if (index < lastIndex)
                         add(
                             CustomAccessibilityAction("Move down") {
-                                move(row, siblings[index + 1])
+                                move(index + 1)
                                 true
                             }
                         )
@@ -706,8 +831,6 @@ private fun DashboardHandle(
 
 @Composable
 fun DashboardList(s: Session, sidebar: Boolean = false) {
-    val background =
-        if (sidebar) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface
     var collapsed by rememberSaveable { mutableStateOf(setOf<String>()) }
     val rows = s.dashboardList
     val ready = s.cloud.has("dashboards")
@@ -717,40 +840,48 @@ fun DashboardList(s: Session, sidebar: Boolean = false) {
     val groups = remember(rows) { rows.groupBy { it.folderKey() } }
     val shareScope = s.cloud.optString("shareScope")
     val canShare = shareScope.isNotEmpty() && rows.any { !it.has("scope") }
-    val movableScopes =
-        remember(rows, canShare) {
-            rows
-                .groupingBy { it.opt("scope") }
-                .eachCount()
-                .filter { (scope, count) -> count > 1 || (scope == null && canShare) }
-                .keys
-        }
+    val movableScopes = remember(rows, shareScope) { s.movableScopes() }
     val hasShared = rows.any { it.has("scope") }
-    val canReorder = movableScopes.isNotEmpty()
-    var reordering by remember(canReorder) { mutableStateOf(false) }
+    val logs = s.snapshot.rows("sources")
+    val canReorder = s.canReorder()
+    val reordering = s.reordering
+    DisposableEffect(canReorder) { onDispose { s.reordering = false } }
     val showSections = hasShared || (reordering && canShare)
     var sharing by remember(shareScope) { mutableStateOf<String?>(null) }
     sharing
         ?.let(byId::get)
         ?.takeUnless { it.has("scope") }
         ?.let { ShareDashboard(s, it, shareScope) { sharing = null } }
-    BackHandler(reordering) { reordering = false }
+    BackHandler(reordering) { s.reordering = false }
     var dragging by remember { mutableStateOf<String?>(null) }
     var listCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var pointer by remember { mutableStateOf(Offset.Zero) }
     val source = dragging?.let(byId::get)
-    val drop = source?.let { list.dashboardDrop(it, pointer, byId, showSections, canShare) }
+    val drop = source?.let { list.dashboardDrop(it, pointer, byId, canShare) }
+    val logCoordinates = remember { mutableMapOf<String, LayoutCoordinates>() }
+    // The log under the pointer, whose place the dragged log takes.
+    fun logDrop(): Int? {
+        val origin = listCoordinates ?: return null
+        if (logs.none { it.getString("id") == dragging }) return null
+        // Reading the layout also updates the drop line while the list scrolls.
+        if (!list.showsPoint(pointer)) return null
+        return logs
+            .indexOfFirst { log ->
+                val row = logCoordinates[log.getString("id")]?.takeIf { it.isAttached }
+                row != null && origin.localBoundingBoxOf(row, false).contains(pointer)
+            }
+            .takeIf { it >= 0 && logs[it].getString("id") != dragging }
+    }
     val edge = with(LocalDensity.current) { 48.dp.toPx() }
-    LaunchedEffect(source != null) {
-        if (source == null) return@LaunchedEffect
+    LaunchedEffect(dragging != null) {
+        if (dragging == null) return@LaunchedEffect
         while (isActive) {
             withFrameNanos {}
             val y = pointer.y
-            val top = list.dashboardHeader?.takeIf { it.offset == 0 }?.size ?: 0
             val bottom = list.layoutInfo.viewportEndOffset
             val scroll =
                 when {
-                    y < top + edge -> y - top - edge
+                    y < edge -> y - edge
                     y > bottom - edge -> y - bottom + edge
                     else -> 0f
                 }
@@ -768,8 +899,11 @@ fun DashboardList(s: Session, sidebar: Boolean = false) {
     }
     val finish by rememberUpdatedState {
         val row = dragging?.let(byId::get)
+        val log = dragging
+        val index = logDrop()
         dragging = null
-        val destination = row?.let { list.dashboardDrop(it, pointer, byId, showSections, canShare) }
+        if (log != null && index != null) s.source("move", log, index)
+        val destination = row?.let { list.dashboardDrop(it, pointer, byId, canShare) }
         if (row != null && destination != null) {
             val target = byId[destination.key]
             if (destination.key == "Shared" && !row.has("scope")) {
@@ -835,47 +969,32 @@ fun DashboardList(s: Session, sidebar: Boolean = false) {
             state = list,
             contentPadding = PaddingValues(horizontal = 12.dp),
         ) {
-            item {
-                Section("Sources")
-                val live = s.live
-                val sources = listOfNotNull(live) + s.snapshot.rows("sources")
-                val visible =
-                    sources
-                        .filterNot { it.optBoolean("hidden") }
-                        .sortedBy { it.optBoolean("waitingForData") }
-                for (row in sources) {
-                    val line = visible.indexOf(row).takeIf { visible.size > 1 && it >= 0 }
-                    Source(s, row, row === live, line)
-                }
-                AddSourceMenu(s)
-                HorizontalDivider()
-            }
-            if (rows.isNotEmpty())
-                stickyHeader(key = "Dashboards") {
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .background(background)
-                            .dropIndicator(drop?.takeIf { it.key == "Dashboards" }?.position)
-                            .heightIn(min = 48.dp)
-                            .padding(start = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+            item(key = "Sources") {
+                SourceCard(s, sidebar) { log, content ->
+                    val id = log.getString("id")
+                    val index = logs.indexOf(log)
+                    val from = logs.indexOfFirst { it.getString("id") == dragging }
+                    val position =
+                        if (logDrop() != index) null
+                        else if (index < from) DropPosition.Before else DropPosition.After
+                    Box(
+                        Modifier.onGloballyPositioned { logCoordinates[id] = it }
+                            .dropIndicator(position)
+                            .graphicsLayer { alpha = if (dragging == id) 0.45f else 1f }
                     ) {
-                        Text(
-                            "Dashboards",
-                            Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        if (canReorder)
-                            IconButton(
-                                { reordering = !reordering },
-                                IconButtonDefaults.shapes(),
-                                enabled = ready,
-                            ) {
-                                if (reordering) Icon(Icons.Default.Check, "Done")
-                                else Icon(Icons.Default.MoreHoriz, "Reorder dashboards")
-                            }
+                        content {
+                            if (logs.size > 1)
+                                ReorderHandle(
+                                    log.getString("name"),
+                                    index,
+                                    logs.lastIndex,
+                                    { s.source("move", id, it) },
+                                    dragHandle(id),
+                                )
+                        }
                     }
                 }
+            }
             val skipped = mutableSetOf<String>()
             if (showSections)
                 item(key = "Shared") {
@@ -955,10 +1074,11 @@ fun DashboardList(s: Session, sidebar: Boolean = false) {
                                     Icon(Icons.Default.Lock, "Locked")
                                 if (!reordering) DashboardMenu(s, row, menu)
                                 if (reordering && row.opt("scope") in movableScopes)
-                                    DashboardHandle(
-                                        row,
-                                        siblings,
-                                        ::move,
+                                    ReorderHandle(
+                                        row.getString("title"),
+                                        siblings.indexOf(row),
+                                        siblings.lastIndex,
+                                        { move(row, (siblings - row).getOrNull(it - 1)) },
                                         dragHandle(id),
                                         if (!row.has("scope") && canShare) ({ sharing = id })
                                         else null,
