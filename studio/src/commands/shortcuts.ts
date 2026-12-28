@@ -84,6 +84,7 @@ export function dashboardShortcut(index: number): Hotkey | undefined {
 /** Whether the user is holding `shortcut`'s modifiers, so the sidebar can show it */
 export function useShortcutHint(shortcut: Hotkey | undefined): boolean {
 	// Unlike `useHotkeyHint`, this includes shortcuts that the native menu handles
+	// oxlint-disable-next-line studio/no-getter-in-render -- The tracker is a singleton that never changes
 	const held = useSelector(getKeyStateTracker().store, (state) => matchesHeldModifiers(shortcut, state.heldKeys));
 	const [delayed] = useDebounceValue(held, 300);
 	return held && delayed;

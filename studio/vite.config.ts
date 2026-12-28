@@ -309,6 +309,8 @@ export default defineConfig({
 			'vite-plus/prefer-vite-plus-imports': 'error',
 			'studio/no-hardcoded-color': 'error',
 			'studio/no-fractional-opacity': 'error',
+			'studio/no-getter-in-render': 'error',
+			'studio/no-ignored-data-version': 'error',
 			'studio/no-manual-memo': 'error',
 			'studio/no-negative-inline-padding-offset': 'error',
 			'studio/prefer-heading': 'error',

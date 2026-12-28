@@ -41,3 +41,40 @@ it('rejects fractional opacity in styles and keyframes', () => {
 		}),
 	).not.toThrow();
 });
+
+it('rejects reading state without a hook while rendering', () => {
+	expect(() =>
+		new RuleTester().run('no-getter-in-render', plugin.rules['no-getter-in-render'], {
+			valid: [
+				'function Scrubber() { const gaps = useGaps(); }',
+				'function Scrubber() { const seekTo = () => seek(getCursorTime()); }',
+				'function Scrubber() { const gaps = useSyncExternalStore(subscribeData, () => getGaps()); }',
+				'function Periods({ range }) { const periods = getModePeriods(range); }',
+				"function EntryValue() { 'use no memo'; const schemas = getStructSchemas(); }",
+				'function readGaps() { return getGaps(); }',
+				'const range = getTimeRange();',
+			],
+			invalid: [
+				{ code: 'function Scrubber() { const gaps = getGaps(); }', errors: 1 },
+				{ code: 'function useShownGaps() { return getGaps(); }', errors: 1 },
+				{ code: 'const Scrubber = () => getGaps().length;', errors: 1 },
+				{ code: 'const Scrubber = memo(() => { const gaps = getGaps(); });', errors: 1 },
+			],
+		}),
+	).not.toThrow();
+});
+
+it('rejects ignoring the data version in memoized components', () => {
+	expect(() =>
+		new RuleTester().run('no-ignored-data-version', plugin.rules['no-ignored-data-version'], {
+			valid: [
+				'function Leds() { const dataVersion = useDataVersion(); return readStrip(entry, time, dataVersion); }',
+				"function Reading() { 'use no memo'; useDataVersion(); return entry.samples.valueAt(time); }",
+			],
+			invalid: [
+				{ code: 'function Reading() { useDataVersion(); return entry.samples.valueAt(time); }', errors: 1 },
+				{ code: 'function useMechanisms() { useDataVersion(); }', errors: 1 },
+			],
+		}),
+	).not.toThrow();
+});

@@ -1,5 +1,6 @@
+// oxlint-disable max-lines -- Every Studio lint rule is kept in one plugin
 import { colorsNamed } from 'culori';
-import { definePlugin, defineRule } from 'vite-plus/lint/plugins';
+import { definePlugin, defineRule, type ESTree } from 'vite-plus/lint/plugins';
 
 const noManualMemo = 'no-manual-memo';
 const memoHooks = new Set(['useMemo', 'useCallback']);
@@ -15,6 +16,33 @@ function styleLiterals(property: string, checkAllConstants = false) {
 	const declaration = `:matches(Property[key.name=${property}], Property[key.value=${property}])`;
 	const source = `:matches(${stylexBlock} ${declaration}, ${stylexConstants} > ${checkAllConstants ? 'Property' : declaration})`;
 	return `${source} :matches(Literal, TemplateElement):not(BinaryExpression > Literal, MemberExpression > Literal, Property > .key)`;
+}
+
+/** Whether `node` runs while a component or hook that React Compiler memoizes renders, unlike ex. in its event handlers */
+function isMemoizedRender(node: ESTree.Node) {
+	let fn: ESTree.Node | null = node.parent;
+	while (
+		fn &&
+		fn.type !== 'FunctionDeclaration' &&
+		fn.type !== 'FunctionExpression' &&
+		fn.type !== 'ArrowFunctionExpression'
+	) {
+		fn = fn.parent;
+	}
+	if (!fn) {
+		return false;
+	}
+	// Looks through wrappers, ex. `const Row = memo(() => ...)`
+	let outer = fn.parent;
+	while (outer?.type === 'CallExpression') {
+		outer = outer.parent;
+	}
+	const id = 'id' in fn && fn.id ? fn.id : outer?.type === 'VariableDeclarator' ? outer.id : undefined;
+	const renders = id?.type === 'Identifier' && /^(?:use)?[A-Z]/u.test(id.name);
+	const uncompiled =
+		fn.body?.type === 'BlockStatement' &&
+		fn.body.body.some((statement) => statement.type === 'ExpressionStatement' && statement.directive === 'use no memo');
+	return renders && !uncompiled;
 }
 
 export default definePlugin({
@@ -234,6 +262,37 @@ export default definePlugin({
 						context.report({
 							node,
 							message: 'Use IconButton from @astryxdesign/core/IconButton for dedicated icon-only buttons.',
+						});
+					}
+				},
+			}),
+		}),
+		// React Compiler calls a function without arguments once per mount, unless it's a hook, so a component that reads
+		// changing state through one never sees it change
+		'no-getter-in-render': defineRule({
+			create: (context) => ({
+				'CallExpression[arguments.length=0][callee.type="Identifier"][callee.name=/^get[A-Z]/]'(
+					node: ESTree.CallExpression,
+				) {
+					if (isMemoizedRender(node)) {
+						context.report({
+							node,
+							message:
+								'React Compiler only calls this once per mount, so later changes are missed. Read it with a hook that subscribes to it.',
+						});
+					}
+				},
+			}),
+		}),
+		// Samples change in place, so rendering again isn't enough for React Compiler to read them again
+		'no-ignored-data-version': defineRule({
+			create: (context) => ({
+				'ExpressionStatement > CallExpression[callee.name="useDataVersion"]'(node: ESTree.CallExpression) {
+					if (isMemoizedRender(node)) {
+						context.report({
+							node,
+							message:
+								"React Compiler keeps values read from samples until their inputs change. Pass the data version to what reads them, or add 'use no memo'.",
 						});
 					}
 				},
