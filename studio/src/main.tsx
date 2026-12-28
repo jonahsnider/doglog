@@ -39,7 +39,8 @@ import { startSimulatorControls } from './simulator/connection.ts';
 import { watchSimulator } from './simulator/start-simulator.ts';
 import { runLogSync } from './sync/sync.ts';
 import { runUploads } from './storage/uploads.ts';
-import { registerServiceWorker } from './updater.ts';
+import { offerWebUpdate } from './updater.ts';
+import { registerServiceWorker } from './web-updater.ts';
 
 /** Whether a frame's parent is Studio itself, which can read its location */
 function isSameOriginFrame(): boolean {
@@ -120,9 +121,9 @@ if (STUDIO_DESKTOP) {
 		// Wait until load so precaching doesn't compete with the initial page's resources. The async web entry can
 		// finish after that event has already fired.
 		if (document.readyState === 'complete') {
-			void registerServiceWorker();
+			void registerServiceWorker(offerWebUpdate);
 		} else {
-			addEventListener('load', () => void registerServiceWorker(), { once: true });
+			addEventListener('load', () => void registerServiceWorker(offerWebUpdate), { once: true });
 		}
 	}
 }

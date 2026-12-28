@@ -520,29 +520,35 @@ The desktop app SHALL check for updates on the release channel selected in Setti
 
 ### Requirement: Web app updates
 
-The web app SHALL offer to update to a newer deployed version, the same way the desktop app does. It MUST NOT switch to the new version on its own while Studio is open, and since the web app can't know the new version's number, it MUST NOT show one.
+The web app SHALL download newer deployed versions in the background and offer to reload into them once they finish downloading. New versions deploy often, so it MUST NOT show a toast about one unless the user checked for updates or can't keep using Cloud without updating. It MUST NOT switch to the new version on its own while Studio is open, and since the web app can't know the new version's number, it MUST NOT show one.
 
 #### Scenario: New version deployed
 
 - **GIVEN** a newer version of the web app is deployed
 - **WHEN** the user opens Studio in a browser with internet access
-- **THEN** once the browser finds the new version, a toast says an update is available and offers to apply it
-- **AND** the bottom of the sidebar shows an Update Studio button, while the new version downloads in the background
-- **AND** clicking it waits for the new version to finish downloading, then offers to reload
-- **AND** choosing to reload reloads every open Studio tab into the new version
+- **THEN** the new version downloads in the background without a toast or a button in the sidebar
+- **AND** once it finishes, the bottom of the sidebar shows a Reload to update button, still without a toast
+- **AND** clicking it reloads every open Studio tab into the new version
+
+#### Scenario: Background download fails on the web
+
+- **WHEN** the internet connection drops while a new version downloads in the background
+- **THEN** Studio keeps working on its current version without showing an update or an error
+- **AND** the new version downloads the next time the browser checks for one
 
 #### Scenario: Update with the keyboard on the web
 
-- **WHEN** the user presses ⌥⇧U in the web app
-- **THEN** a toast shows Studio checking for updates, then says whether a newer version is available, without waiting for it to download
-- **AND** if one is, pressing ⌥⇧U again waits for it to download, then a toast says Update ready and offers to reload
-- **AND** pressing ⌥⇧U once more reloads every open Studio tab into it
+- **WHEN** the user presses ⌥⇧U in the web app before Studio offers an update
+- **THEN** a toast shows Studio checking for updates, then says Studio is up to date or shows the new version downloading
+- **AND** once a new version finishes downloading, the toast says Update ready and offers to reload
+- **AND** pressing ⌥⇧U again reloads every open Studio tab into it
 
 #### Scenario: Update progress on the web
 
-- **WHEN** the web app updates from About, the shortcut, or the toast before the new version finishes downloading
+- **WHEN** the user checks for updates from About, the shortcut, or the crash screen before the new version finishes downloading
 - **THEN** the toast shows how much of the new version has downloaded as it counts up, in the same toast
 - **AND** once the download finishes, the same toast says Update ready and offers to reload
+- **AND** if the download fails, the toast says so, and checking for updates again retries it
 
 #### Scenario: Open the web app offline
 
@@ -651,6 +657,7 @@ Studio SHALL offer About in Settings on every platform and in the macOS app menu
 - **WHEN** the user selects Check for updates in the About dialog
 - **THEN** Studio checks for a newer version and reports the result without installing anything
 - **AND** if an update is found, the same button offers to download it, then to restart into it once downloaded
+- **AND** in the web app, a found update downloads without another click, then the button offers to reload into it
 
 #### Scenario: Open About in the iOS app
 

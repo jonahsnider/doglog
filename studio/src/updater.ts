@@ -1,4 +1,3 @@
-import { embedded } from '@/embed/mode';
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import { createElement } from 'react';
@@ -42,16 +41,13 @@ function showUpdateToast({ title, ...options }: Omit<ToastOptions, 'title'> & { 
 	});
 }
 
+/** Offers a desktop update, which only downloads once the user asks */
 function offerUpdate(update: Update | undefined): void {
 	if (!update || updateStore.get()) {
 		return;
 	}
 	const downloaded = update.downloaded === true;
 	updateStore.set({ update, phase: downloaded ? 'downloaded' : 'available' });
-	// An embed tells its host page instead, see `@/embed/host`
-	if (embedded) {
-		return;
-	}
 	if (downloaded) {
 		showUpdateReadyToast();
 		return;
@@ -77,33 +73,22 @@ async function findUpdate(): Promise<Update | undefined> {
 	if (!registration) {
 		return undefined;
 	}
-	await registration.update();
+	// Checking again would wait for the new version that's already downloading, without showing its progress
+	if (!registration.installing) {
+		await registration.update();
+	}
 	return findWebUpdate(registration, (percent) => downloadPercentStore.set(percent));
 }
 
-/** Registers the web app's service worker, which also checks for a newer version */
-export async function registerServiceWorker(): Promise<void> {
-	// Open tabs would fail to load chunks the new version removed, so they all reload into it. The first service
-	// worker never takes over open tabs, so this only happens when updating.
-	navigator.serviceWorker.addEventListener('controllerchange', () => location.reload());
-
-	let registration: ServiceWorkerRegistration | undefined;
-	try {
-		registration = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
-	} catch {
-		// Usually means there's no internet, ex. at an event, so there's nothing worth telling the user
-		return;
+/**
+ * Offers a new version of the web app that finished downloading in the background. Every deploy is a new version, so
+ * this doesn't show a toast, only the button in the sidebar. An embed tells its host page instead, see `@/embed/host`.
+ */
+export function offerWebUpdate(update: Update): void {
+	// The user may have checked for updates while it downloaded, which shows its own progress
+	if (!updateStore.get()) {
+		updateStore.set({ update, phase: 'downloaded' });
 	}
-	// Some web archivers and extensions stub `register()` to resolve to `undefined`
-	if (registration === undefined) {
-		return;
-	}
-	const showUpdate = (): void =>
-		offerUpdate(findWebUpdate(registration, (percent) => downloadPercentStore.set(percent)));
-	// The browser checks for a new version after loading the page, usually after registering finishes, then downloads it
-	registration.addEventListener('updatefound', showUpdate);
-	// Or it found one before, ex. in a tab that's still open
-	showUpdate();
 }
 
 /** Check for an update. Only report errors or no update if the user asked to check. */
@@ -116,8 +101,12 @@ async function checkForUpdate(manual: boolean): Promise<void> {
 	try {
 		update = await findUpdate();
 	} catch (error) {
-		if (manual && request === desktopCheckId && !updateStore.get()) {
-			showUpdateToast({ type: 'error', title: "Couldn't check for updates", description: String(error) });
+		if (manual && request === desktopCheckId) {
+			if (updateStore.get()?.phase === 'downloaded') {
+				showUpdateReadyToast();
+			} else if (!updateStore.get()) {
+				showUpdateToast({ type: 'error', title: "Couldn't check for updates", description: String(error) });
+			}
 		}
 		return;
 	}
@@ -125,9 +114,17 @@ async function checkForUpdate(manual: boolean): Promise<void> {
 	// A check started on another channel must not put its installer back in the sidebar after switching.
 	if (request !== desktopCheckId || updateStore.get()) {
 		void update?.close?.().catch(() => {});
+		// The web app's update can finish downloading in the background during the check
+		if (manual && request === desktopCheckId && updateStore.get()?.phase === 'downloaded') {
+			showUpdateReadyToast();
+		}
 		return;
 	}
-	if (update) {
+	if (update && !STUDIO_DESKTOP) {
+		// The browser is already downloading it, so there's nothing to ask first
+		showUpdateToast({ type: 'loading', title: undefined });
+		await downloadUpdate(update);
+	} else if (update) {
 		offerUpdate(update);
 	} else if (manual) {
 		showUpdateToast({
@@ -230,7 +227,8 @@ async function downloadUpdate(update: Update): Promise<void> {
 			// Another window may have switched channels while this update was downloading.
 			discardUpdate(update);
 		} else {
-			updateStore.set({ update, phase: 'available' });
+			// The web app only offers updates that finished downloading, checking again retries this one
+			updateStore.set(STUDIO_DESKTOP ? { update, phase: 'available' } : undefined);
 		}
 		showUpdateToast({ type: 'error', title: "Couldn't download the update", description: String(error) });
 		return;

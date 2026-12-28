@@ -1,5 +1,7 @@
+type WebUpdate = NonNullable<ReturnType<typeof findWebUpdate>>;
+
 /** Finds a newer version of the web app that the browser found for `registration`, which may still be downloading */
-export function findWebUpdate(registration: ServiceWorkerRegistration, onProgress: (percent: number) => void) {
+export function findWebUpdate(registration: ServiceWorkerRegistration, onProgress?: (percent: number) => void) {
 	// A page the service worker doesn't control came from the network, so it's already the newest version
 	if (!navigator.serviceWorker.controller || (!registration.installing && !registration.waiting)) {
 		return undefined;
@@ -7,10 +9,6 @@ export function findWebUpdate(registration: ServiceWorkerRegistration, onProgres
 	return {
 		version: undefined as string | undefined,
 		download: async () => {
-			// A download that failed, ex. without internet, discards the new version, so this finds it again
-			if (!registration.installing && !registration.waiting) {
-				await registration.update();
-			}
 			const worker = registration.installing ?? registration.waiting;
 			if (!worker) {
 				throw new Error('The new version is no longer available');
@@ -18,7 +16,7 @@ export function findWebUpdate(registration: ServiceWorkerRegistration, onProgres
 			// Waits for the new version to finish precaching, so it can load offline
 			await Promise.all([
 				waitForInstall(worker),
-				showPrecacheProgress(registration, worker, onProgress).catch(() => {}),
+				onProgress && showPrecacheProgress(registration, worker, onProgress).catch(() => {}),
 			]);
 		},
 		restart: () => {
@@ -30,6 +28,38 @@ export function findWebUpdate(registration: ServiceWorkerRegistration, onProgres
 			registration.waiting.postMessage({ type: 'SKIP_WAITING' });
 		},
 	};
+}
+
+/** Registers the web app's service worker, and calls `onDownloaded` once the browser downloads a newer version */
+export async function registerServiceWorker(onDownloaded: (update: WebUpdate) => void): Promise<void> {
+	// Open tabs would fail to load chunks the new version removed, so they all reload into it. The first service
+	// worker never takes over open tabs, so this only happens when updating.
+	navigator.serviceWorker.addEventListener('controllerchange', () => location.reload());
+
+	let registration: ServiceWorkerRegistration | undefined;
+	try {
+		registration = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
+	} catch {
+		// Usually means there's no internet, ex. at an event, so there's nothing worth telling the user
+		return;
+	}
+	// Some web archivers and extensions stub `register()` to resolve to `undefined`
+	if (registration === undefined) {
+		return;
+	}
+	const waitForUpdate = async (): Promise<void> => {
+		const update = findWebUpdate(registration);
+		// The browser retries a failed download the next time it checks for a new version
+		await update?.download().catch(() => {});
+		// If this download failed, one that finished earlier may still be waiting
+		if (update && registration.waiting) {
+			onDownloaded(update);
+		}
+	};
+	// The browser checks for a new version after loading the page, usually after registering finishes, then downloads it
+	registration.addEventListener('updatefound', () => void waitForUpdate());
+	// Or it found one before, ex. in a tab that's still open
+	await waitForUpdate();
 }
 
 function waitForInstall(worker: ServiceWorker): Promise<void> {

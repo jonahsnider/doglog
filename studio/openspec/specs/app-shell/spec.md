@@ -81,7 +81,7 @@ The expanded or peeking sidebar footer SHALL offer Command palette, Keyboard sho
 
 #### Scenario: Update from the sidebar
 
-- **GIVEN** an update is available
+- **GIVEN** an update is available in the desktop app
 - **WHEN** the user clicks the update button in the sidebar
 - **THEN** the button shows a spinner while Studio downloads the update, without restarting
 - **AND** the expanded or peeking sidebar shows the download percentage at the right of the button when known, until the download finishes
