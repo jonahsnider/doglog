@@ -102,7 +102,7 @@ Before the controls disconnect, whether from Disconnect controls, disconnecting 
 
 ### Requirement: Simulator's own state
 
-When the controls connect, the card SHALL show whether the robot is enabled and its mode as the simulator reports them, ex. still enabled after a Studio window was closed without disabling it, rather than assuming the robot is disabled. Studio MUST then send its alliance station and game data (see Alliance station and game data).
+Studio SHALL remember the last mode the user selected on this device. When the controls connect to a disabled simulator, Studio MUST restore that mode without enabling the robot or starting a match. If the robot is already enabled or the user has never selected a mode, Studio MUST keep the simulator's reported mode and enabled state. Studio MUST then send its alliance station and game data (see Alliance station and game data).
 
 #### Scenario: Robot left enabled
 
@@ -207,7 +207,7 @@ Studio SHALL tell a WPILib 2027 simulator from a 2026 one from the first Driver 
 
 ### Requirement: 2026 modes
 
-For a WPILib 2026 simulator, the card SHALL offer Teleop, Auto, Practice, and Test, starting on Teleop. Changing the mode while the robot is enabled MUST disable it first, like the Driver Station.
+For a WPILib 2026 simulator, the card SHALL offer Teleop, Auto, Practice, and Test. Changing the mode while the robot is enabled MUST disable it first, like the Driver Station.
 
 #### Scenario: Change modes while enabled
 
@@ -217,7 +217,7 @@ For a WPILib 2026 simulator, the card SHALL offer Teleop, Auto, Practice, and Te
 
 ### Requirement: 2027 modes and OpModes
 
-For a WPILib 2027 simulator, the card SHALL offer Auto, Teleop, Utility, and Match, the Driver Station's Match Mode, starting on Teleop, with an OpMode picker below them listing the robot's OpModes for the picked mode, hidden when it has none. Changing the mode or OpMode while the robot is enabled MUST disable it first. Match MUST run a practice match with the Auto OpMode, then the Teleop OpMode.
+For a WPILib 2027 simulator, the card SHALL offer Auto, Teleop, Utility, and Match, the Driver Station's Match Mode, with an OpMode picker below them listing the robot's OpModes for the picked mode, hidden when it has none. Changing the mode or OpMode while the robot is enabled MUST disable it first. Match MUST run a practice match with the Auto OpMode, then the Teleop OpMode.
 
 #### Scenario: Robot without OpModes
 
@@ -244,6 +244,17 @@ In Auto and Practice (Match in 2027), the card SHALL show each live NetworkTable
 - **WHEN** the user picks Left and the robot reports Left as active
 - **THEN** the card shows Left and keeps the robot disabled
 - **AND** enabling locks the selection until the robot is disabled again
+
+### Requirement: Remember autonomous selections
+
+Studio SHALL remember each selection on this device by chooser path. When the controls connect to a disabled simulator, Studio MUST restore each selection once if the chooser offers it before the robot enables.
+
+#### Scenario: Restart a simulator
+
+- **GIVEN** the user selected Practice and picked Left
+- **WHEN** the simulator restarts disabled in Teleop
+- **THEN** Studio selects Practice without starting a match
+- **AND** when the chooser offers Left, Studio sends Left to its `selected` topic
 
 ### Requirement: Practice matches
 

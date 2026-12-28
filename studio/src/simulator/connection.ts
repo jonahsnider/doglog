@@ -204,6 +204,9 @@ export function connectControls(): void {
 			heard = true;
 			setTimeout(() => {
 				if (socket === ws) {
+					if (!reported.enabled) {
+						requested = { ...requested, mode: simulatorSettingsStore.get().mode ?? reported.mode };
+					}
 					status = 'connected';
 					stopGamepads = watchUsbGamepads(() => publish());
 					timer = setInterval(tick, period);
@@ -222,7 +225,6 @@ export function connectControls(): void {
 			return;
 		}
 		reported = readReport(reported, driverStation.data.data);
-		// Until Studio sends its own state, it shows the simulator's, ex. a robot a closed window left enabled
 		if (timer === undefined) {
 			requested = { ...requested, enabled: reported.enabled, mode: reported.mode };
 		}
@@ -257,6 +259,7 @@ export function setEnabled(enabled: boolean): void {
 
 /** Change the mode, disabling the robot first, like the Driver Station */
 export function setMode(mode: Mode): void {
+	updateSimulatorSettings({ mode });
 	requested = { ...requested, mode, enabled: false, practiceStart: undefined };
 	if (timer === undefined) {
 		publish();

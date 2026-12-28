@@ -35,6 +35,7 @@ import { StudioTheme } from './theme/studio-theme.tsx';
 import { syncTeamColors } from './theme/team-colors.ts';
 import { syncRobotParts } from './three/robot-parts-store.ts';
 import { startSharing } from './sharing/sharing.ts';
+import { startRestoringSelections } from './simulator/mode-fields.ts';
 import { startSimulatorControls } from './simulator/connection.ts';
 import { watchSimulator } from './simulator/start-simulator.ts';
 import { runLogSync } from './sync/sync.ts';
@@ -82,6 +83,7 @@ if (!embedded && !iosCloud) {
 	if (!STUDIO_SYSTEMCORE) {
 		void startExtensions().catch(Sentry.captureException);
 		void runUploads();
+		startRestoringSelections();
 		startSimulatorControls();
 	}
 }

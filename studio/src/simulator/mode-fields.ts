@@ -4,7 +4,7 @@ import { type StringChooser, stringChoosers } from '@/data/string-choosers';
 import { distinctSegments } from '@/entries/short-names';
 import { setOpMode, simulatorStore } from '@/simulator/connection';
 import type { SimulatorView } from '@/simulator/driver-station';
-import { simulatorSettingsStore, type SimulatorSettings } from '@/simulator/settings';
+import { updateSimulatorSettings, simulatorSettingsStore, type SimulatorSettings } from '@/simulator/settings';
 
 /** The choices shown under the mode picker and in the command palette. */
 export function modeFields(view: SimulatorView, settings: SimulatorSettings, choosers: readonly StringChooser[]) {
@@ -48,7 +48,43 @@ export function selectModeField(id: string, option: string | null): void {
 		}
 		return;
 	}
+	pendingSelections.delete(id);
+	updateSimulatorSettings(({ autonomousSelections }) => ({
+		autonomousSelections: { ...autonomousSelections, [id]: option },
+	}));
+	sendSelection(id, option);
+}
+
+function sendSelection(id: string, option: string): void {
 	void setLiveValue(`${id}/selected`, 'string', option).catch((error: unknown) => {
 		toastManager.add({ type: 'error', title: "Couldn't change the selection", description: String(error) });
 	});
+}
+
+let pendingSelections = new Map<string, string>();
+
+/** Choosers can arrive before or after the controls connect. Restore each at most once. */
+function restoreSelections(): void {
+	for (const { path, options } of stringChoosers.get()) {
+		const option = pendingSelections.get(path);
+		if (option !== undefined && options.includes(option)) {
+			pendingSelections.delete(path);
+			// The displayed value can still be the default while the active option is in transit.
+			sendSelection(path, option);
+		}
+	}
+}
+
+export function startRestoringSelections(): void {
+	let connected = false;
+	simulatorStore.subscribe((view) => {
+		if (view.status !== 'connected' || view.enabled) {
+			pendingSelections.clear();
+		} else if (!connected) {
+			pendingSelections = new Map(Object.entries(simulatorSettingsStore.get().autonomousSelections));
+			restoreSelections();
+		}
+		connected = view.status === 'connected';
+	});
+	stringChoosers.subscribe(restoreSelections);
 }

@@ -4,6 +4,7 @@ import * as z from 'zod';
 import type { MenuEntry } from '@/components/app-context-menu';
 import { createPersistedAtom } from '@/lib/persisted-store';
 import { type KeyBindings, defaultBindings, keyControls } from '@/simulator/inputs';
+import { modes } from '@/simulator/driver-station';
 import { simulatorHost } from '@/robot-target';
 import { websocketBase } from '@/simulator/target';
 import { currentSeason } from '@/widgets/field/seasons';
@@ -31,6 +32,8 @@ const simulatorSettingsSchema = z.object({
 	ntUrl: z.string().catch(''),
 	halSimUrl: z.string().catch(''),
 	controllers: z.array(controllerSchema).catch([defaultKeyboard]),
+	mode: z.enum(modes[2026]).optional().catch(undefined),
+	autonomousSelections: z.record(z.string(), z.string()).catch({}),
 	station: z.enum(stations).catch('red1'),
 	gameData: z.string().catch(''),
 	/** Practice timings the user changed, `null` to follow the current season */
