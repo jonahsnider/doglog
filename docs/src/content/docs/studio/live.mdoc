@@ -39,7 +39,7 @@ Tune one gain at a time so you can tell which change affected the response. The 
 1. Open the **…** menu and choose **Copy changes**. Studio copies applied values that differ from known code defaults. Update your robot code to keep those values after a restart.
 {% /steps %}
 
-If a setting is missing, check its type and topic. The tuning pane accepts numbers, booleans, strings, and arrays of those types under `/Tunables`. Older DogLog releases use `/Tunable`. Studio can't tune values that receive changes on a separate topic.
+If a setting is missing, check its type and topic. The tuning pane accepts numbers, booleans, strings, and arrays of those types under `/Tunables`, `/Tunable`, or `/Tuning`. To tune a value at another path, set the NetworkTables topic property `mutable` to the boolean `true` in your robot code. Studio can't tune values that receive changes on a separate topic.
 
 ## Save the test run
 

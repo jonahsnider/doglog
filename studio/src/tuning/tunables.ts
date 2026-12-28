@@ -13,7 +13,7 @@ import {
 	arrayLayouts,
 	scalarTypeOf,
 	topicProperty,
-	tunablesPrefixes,
+	tunablePath,
 } from '@doglog/dashboards/widgets/tuning';
 
 export type TunableScalar = number | boolean | string;
@@ -55,17 +55,12 @@ export function defaultValue(tunable: Tunable): TunableValue | undefined {
 /** The tunable values in live entries, excluding robust tunables and array elements */
 export function findTunables(entries: readonly Entry[]): Tunable[] {
 	return entries.flatMap((entry) => {
-		const prefix = tunablesPrefixes.find((other) => entry.name.startsWith(other));
+		const path = tunablePath(entry);
 		const scalarType = scalarTypeOf(entry.type);
-		if (
-			prefix === undefined ||
-			scalarType === undefined ||
-			entry.metadata['robust'] === true ||
-			entry instanceof FieldEntry
-		) {
+		if (path === undefined || scalarType === undefined || entry instanceof FieldEntry) {
 			return [];
 		}
-		const path = entry.name.slice(prefix.length);
+
 		const slash = path.lastIndexOf('/');
 		return [
 			{
@@ -211,7 +206,7 @@ export async function applyTunables(
 		const { entry } = tunable;
 		if (
 			entry.metadata['mutable'] === false ||
-			entry.metadata['robust'] === true ||
+			tunablePath(entry) === undefined ||
 			!fitsTunable(tunable, staged[entry.name]) ||
 			(data && data.entries.get(entry.name) !== entry)
 		) {

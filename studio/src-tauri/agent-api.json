@@ -1694,7 +1694,7 @@
 													"type"
 												],
 												"additionalProperties": false,
-												"description": "Tuning: Stage and apply changes to live robot values under /Tunables, /Tunable, or /Tuning. Array roles set the number of values per row."
+												"description": "Tuning: Stage and apply changes to live robot values under /Tunables, /Tunable, or /Tuning and topics marked as mutable. Array roles set the number of values per row."
 											},
 											{
 												"type": "object",
@@ -3628,7 +3628,7 @@
 									"type"
 								],
 								"additionalProperties": false,
-								"description": "Tuning: Stage and apply changes to live robot values under /Tunables, /Tunable, or /Tuning. Array roles set the number of values per row."
+								"description": "Tuning: Stage and apply changes to live robot values under /Tunables, /Tunable, or /Tuning and topics marked as mutable. Array roles set the number of values per row."
 							},
 							{
 								"type": "object",
@@ -4533,7 +4533,7 @@
 											"type"
 										],
 										"additionalProperties": false,
-										"description": "Tuning: Stage and apply changes to live robot values under /Tunables, /Tunable, or /Tuning. Array roles set the number of values per row."
+										"description": "Tuning: Stage and apply changes to live robot values under /Tunables, /Tunable, or /Tuning and topics marked as mutable. Array roles set the number of values per row."
 									},
 									{
 										"type": "object",
@@ -9334,7 +9334,7 @@
 		},
 		{
 			"name": "tunable_list",
-			"description": "List the values the robot lets you tune, published under `/Tunables`, `/Tunable`, or `/Tuning`: each one's name, type, current value, the value in the robot's code, and whether the robot accepts changes. Unlike other commands, it returns values. Needs a live connection, see `source_update`.",
+			"description": "List tunables under `/Tunables`, `/Tunable`, or `/Tuning` and topics marked with `mutable: true`. Each result includes the name, type, current value, code default if available, and whether the robot accepts changes. Unlike other commands, it returns values. Needs a live connection, see `source_update`.",
 			"inputSchema": {
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
 				"type": "object",

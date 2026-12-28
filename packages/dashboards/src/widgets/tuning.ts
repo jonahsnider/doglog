@@ -33,12 +33,19 @@ export function scalarTypeOf(type: string): ScalarType | undefined {
 	return scalarTypes.has(scalar) ? (scalar as ScalarType) : undefined;
 }
 
+export function tunablePath(entry: EntryInfo): string | undefined {
+	if (entry.metadata['robust'] === true) {
+		return undefined;
+	}
+	const prefix = tunablesPrefixes.find((candidate) => entry.name.startsWith(candidate));
+	if (prefix !== undefined) {
+		return entry.name.slice(prefix.length);
+	}
+	return entry.metadata['mutable'] === true ? entry.name.replace(/^\//, '') : undefined;
+}
+
 export function tuningRoles(entry: EntryInfo): readonly RoleOption[] {
-	if (
-		!tunablesPrefixes.some((prefix) => entry.name.startsWith(prefix)) ||
-		scalarTypeOf(entry.type) === undefined ||
-		entry.metadata['robust'] === true
-	) {
+	if (tunablePath(entry) === undefined || scalarTypeOf(entry.type) === undefined) {
 		return [];
 	}
 	return entry.type.endsWith('[]') ? arrayLayouts : [tunable];

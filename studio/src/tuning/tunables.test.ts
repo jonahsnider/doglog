@@ -1,3 +1,7 @@
+import { DataLogWriter } from 'wpilog-parser';
+import { connectLive } from '@/data/live-source';
+import { fakeNt } from '@/data/fake-nt';
+import { Recorder } from '@/data/recorder';
 import { suggestTunables } from './suggestions';
 import type { Entry } from '@/data/data-store';
 import { expect, test } from 'vite-plus/test';
@@ -5,7 +9,40 @@ import { DataSet } from '@/data/data-set';
 import { resolveBindings } from '@doglog/dashboards/widgets/bindings';
 import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
 import { listSections, tuningBindings } from './sections';
-import { changedValues, defaultValue, findTunables } from './tunables';
+import { applyTunables, changedValues, defaultValue, findTunables } from './tunables';
+
+test('a topic outside the tuning tables is writable only while explicitly mutable', async ({ onTestFinished }) => {
+	const data = new DataSet(() => {});
+	const { nt, subscriptions } = fakeNt();
+	const writes: unknown[] = [];
+	nt.setValue = (name, value) => {
+		writes.push([name, value]);
+	};
+	onTestFinished(connectLive(nt, data, new Recorder(new DataLogWriter(), 'localhost'), () => {}));
+	await Promise.resolve();
+
+	const { listener } = subscriptions.get('/')!;
+	const name = '/DSOptions/UseVision';
+	listener.announce?.({ name, type: 'boolean', properties: {} });
+	listener.value?.(name, 'boolean', true, 1);
+	const entry = data.entries.get(name)!;
+	const tuning = widgetDefinitions.tuning;
+	expect(tuning.roles!(entry, [])).toEqual([]);
+	expect(findTunables([entry])).toEqual([]);
+	listener.properties?.(name, { mutable: true });
+	expect(tuning.roles!(entry, [])).toHaveLength(1);
+	const tunables = findTunables([entry]);
+	expect(tunables).toMatchObject([{ table: 'DSOptions', label: 'UseVision', mutable: true }]);
+	await applyTunables(tunables, { [name]: false });
+	listener.properties?.(name, { mutable: null });
+	expect(findTunables([entry])).toEqual([]);
+	await expect(applyTunables(tunables, { [name]: true })).rejects.toThrow(name);
+	listener.announce?.({ name, type: 'boolean', properties: { mutable: true } });
+	expect(findTunables([entry])).toHaveLength(1);
+	listener.unannounce?.(name);
+	await expect(applyTunables(tunables, { [name]: true })).rejects.toThrow(name);
+	expect(writes).toEqual([[name, false]]);
+});
 
 test('copy changes preserves precision and excludes unchanged values and unknown defaults', () => {
 	const data = new DataSet(() => {});

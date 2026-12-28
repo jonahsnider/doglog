@@ -232,6 +232,10 @@ test("Systemcore's own server is read under /Systemcore, and the session is disc
 	await Promise.resolve();
 
 	const { listener } = systemcore.subscriptions.get('/')!;
+	listener.announce?.({ name: '/sys/cpu', type: 'double', properties: { mutable: true } });
+	expect(findTunables([...data.entries.values()])).toEqual([]);
+	listener.properties?.('/sys/cpu', { mutable: true });
+	expect(findTunables([...data.entries.values()])).toEqual([]);
 	listener.value?.('/sys/cpu', 'double', 12, 1);
 	await Promise.resolve();
 	expect(data.entries.get('/Systemcore/sys/cpu')?.samples.values()).toEqual([12]);

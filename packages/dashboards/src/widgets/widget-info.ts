@@ -460,7 +460,7 @@ export const widgetInfos = [
 		id: 'tuning',
 		name: 'Tuning',
 		description:
-			'Stage and apply changes to live robot values under /Tunables, /Tunable, or /Tuning. Array roles set the number of values per row.',
+			'Stage and apply changes to live robot values under /Tunables, /Tunable, or /Tuning and topics marked as mutable. Array roles set the number of values per row.',
 		accepts: ['number', 'boolean', 'string', 'number[]', 'boolean[]', 'string[]'],
 		roles: Object.values(widgetRoles.tuning),
 		options: [],

@@ -53,7 +53,14 @@ The Tuning widget SHALL only show tunable values while the live session is shown
 
 ### Requirement: Tunable values
 
-The Tuning widget SHALL show the tunable values bound to it, picked by editing its entries in the entry browser like any widget's. It MUST only accept numbers, booleans, strings, and arrays of those types that the robot publishes under `/Tunables`, `/Tuning`, or `/Tunable` in NetworkTables. Robust tunables, which take changes on a separate topic, aren't supported.
+The Tuning widget SHALL show the tunable values bound to it, picked by editing its entries in the entry browser like any widget's. It MUST only accept numbers, booleans, strings, and arrays of those types that the robot publishes under `/Tunables`, `/Tuning`, or `/Tunable` in NetworkTables or marks with the boolean topic property `mutable: true`. Robust tunables, which take changes on a separate topic, aren't supported.
+
+#### Scenario: A robot marks a topic outside the tuning tables as mutable
+
+- **GIVEN** the robot publishes a boolean at `/DSOptions/UseVision`
+- **WHEN** the robot sets the topic property `mutable` to `true`
+- **THEN** the user can bind and edit `UseVision` under `DSOptions`
+- **AND** if the robot removes the property, Studio rejects pending writes to that topic
 
 #### Scenario: Live tuning topic and its logged copy
 

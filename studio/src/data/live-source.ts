@@ -64,6 +64,14 @@ export function connectLive(
 		const name = normalizeEntryName(topicName);
 		return isSchemaPath(name) ? name : prefix + name;
 	};
+	// Tuning publishes only to the robot code server.
+	function topicMetadata(properties: Record<string, unknown>) {
+		const metadata = parseMetadata(properties);
+		if (!robotCode && metadata['mutable'] === true) {
+			metadata['mutable'] = false;
+		}
+		return metadata;
+	}
 	const structs = new StructRegistry();
 	const protobufs = new ProtobufRegistry();
 	// Struct and protobuf values that arrived before their schemas
@@ -244,15 +252,23 @@ export function connectLive(
 				}
 				recording?.record({ type: 'announce', name, topicType: type, properties, liveTime: liveTime() });
 				if (!isSchemaType(type)) {
-					data.addEntry(name, type, undefined, parseMetadata(properties));
+					data.addEntry(name, type, undefined, topicMetadata(properties));
 					priority?.announce(name, type);
 				}
 			},
-			unannounce: (name) => {
-				priority?.unannounce(localName(name));
-				if (!closed && robotCode) {
-					updateCameraStreams(name, undefined);
-					updateStringChoosers(name, undefined);
+			unannounce: (topicName) => {
+				if (closed) {
+					return;
+				}
+				const name = localName(topicName);
+				priority?.unannounce(name);
+				const entry = data.entries.get(name);
+				if (entry?.metadata['mutable'] === true) {
+					data.setMetadata(entry, { ...entry.metadata, mutable: false });
+				}
+				if (robotCode) {
+					updateCameraStreams(topicName, undefined);
+					updateStringChoosers(topicName, undefined);
 				}
 			},
 			properties: (topicName, update) => {
@@ -265,7 +281,7 @@ export function connectLive(
 				if (!entry) {
 					return;
 				}
-				const metadata = { ...entry.metadata, ...parseMetadata(update) };
+				const metadata = { ...entry.metadata, ...topicMetadata(update) };
 				for (const [key, value] of Object.entries(update)) {
 					if (value === null) {
 						delete metadata[key];
