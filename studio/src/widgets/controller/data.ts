@@ -106,16 +106,21 @@ export function inferLayout(source: ControllerSource | undefined): ControllerLay
 	if (source.mapping === 'sdl') {
 		return undefined;
 	}
-	const counts = (
-		source.buttonCount
-			? values(source.buttonCount).filter((value) => typeof value === 'number')
-			: values(source.buttons).map((value) => (Array.isArray(value) ? value.length : 0))
-	).filter((count) => count > 0);
-	if (counts.length === 0) {
-		return undefined;
+	const { buttonCount, buttons } = source;
+	const samples = (buttonCount ?? buttons)?.samples;
+	let layout: ControllerLayout | undefined;
+	// Checked as data arrives, so it counts buttons without making each array
+	for (let index = 0; index < (samples?.length ?? 0); index++) {
+		const count = buttonCount ? samples!.value(index) : samples!.lengthAt(index);
+		if (typeof count === 'number' && count > 0) {
+			// Other controllers can be plugged into the same port during a log, only call it a PlayStation controller if it always was
+			if (count !== 14) {
+				return 'xbox';
+			}
+			layout = 'playstation';
+		}
 	}
-	// Other controllers can be plugged into the same port during a log, only call it a PlayStation controller if it always was
-	return counts.every((count) => count === 14) ? 'playstation' : 'xbox';
+	return layout;
 }
 
 export const controllerButtons = [

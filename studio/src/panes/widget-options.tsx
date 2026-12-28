@@ -15,7 +15,8 @@ import { Selector } from '@astryxdesign/core/Selector';
 import * as stylex from '@stylexjs/stylex';
 import SettingsIcon from 'lucide-react/icons/settings';
 import { useSelector } from '@tanstack/react-store';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId, useState, useSyncExternalStore } from 'react';
+import { subscribeData, useDataSnapshot } from '@/data/data-store';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import type { Widget } from '@doglog/dashboards/panes/layout';
 import { widgetOptionsPane } from '@/panes/widget-options-handle';
@@ -63,7 +64,7 @@ export function WidgetOptions({
 }: WidgetOptionsProps) {
 	const { options = [] } = type;
 	const mobile = useMobileLayout();
-	const values = optionValues(type, widget, bindings, mobile);
+	const values = useDataSnapshot(() => optionValues(type, widget, bindings, mobile));
 	const open = useSelector(widgetOptionsPane, (shown) => shown === paneId);
 	const setOpen = (next: boolean) => widgetOptionsPane.set(next ? paneId : undefined);
 	// The controls mount once it's first opened and stay for its closing animation, since a dashboard mounts every pane's
@@ -115,7 +116,7 @@ export function WidgetOptions({
 									key={option.id}
 									option={option}
 									picked={pickedOption(widget, option)}
-									inferred={inferredOption(option, bindings, values, mobile)}
+									infer={() => inferredOption(option, bindings, values, mobile)}
 									disabled={disabled}
 									onChange={(value) => onOptionChange(option.id, value)}
 								/>
@@ -145,16 +146,17 @@ type ChoiceOption = Extract<WidgetOption, { kind: 'choice' }>;
 function OptionControl({
 	option,
 	picked,
-	inferred,
+	infer,
 	disabled,
 	onChange,
 }: {
 	option: ChoiceOption;
 	picked: string | undefined;
-	inferred: string | undefined;
+	infer: () => string | undefined;
 	disabled: boolean;
 	onChange: (value: string | undefined) => void;
 }) {
+	const inferred = useSyncExternalStore(subscribeData, infer);
 	const choices =
 		inferred === undefined
 			? option.choices

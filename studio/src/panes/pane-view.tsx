@@ -47,7 +47,7 @@ import { useVideoExport } from '@/desktop/video-export';
 import { dragRegion } from '@/desktop/title-bar';
 import { focusEditingPane, startEditing, useEditingPane } from '@/entries/editing';
 import { canEditDashboards, useEmbedParts } from '@/embed/options';
-import { getEntry, getVisibleEntry } from '@/data/data-store';
+import { getEntry, getVisibleEntry, useDataSnapshot } from '@/data/data-store';
 import {
 	bindingLabel,
 	changeWidgetType,
@@ -235,17 +235,18 @@ export function PaneView({
 	const robotParts = useRobotParts();
 	const savedBindings = useMemo(() => widgetBindings(widget, robotParts), [widget, robotParts]);
 	const sources = useBindingSources(savedBindings);
-	const { bindings, options } = useMemo(() => {
-		const resolved = type
-			? resolveWidgetBindings(type, widget, savedBindings, () => undefined, sources, robotParts)
-			: [];
-		const values = type ? optionValues(type, widget, resolved, mobile) : {};
-		const choices =
+	const resolved = useMemo(
+		() => (type ? resolveWidgetBindings(type, widget, savedBindings, () => undefined, sources, robotParts) : []),
+		[sources, type, savedBindings, widget, robotParts],
+	);
+	const options = useDataSnapshot<OptionValues>(() => (type ? optionValues(type, widget, resolved, mobile) : {}));
+	const bindings = useMemo(
+		() =>
 			type?.id === 'field'
-				? resolved.map((binding) => ({ ...binding, roles: fieldRoleChoices(binding, values['season']) }))
-				: resolved;
-		return { bindings: choices, options: values };
-	}, [sources, type, savedBindings, widget, robotParts, mobile]);
+				? resolved.map((binding) => ({ ...binding, roles: fieldRoleChoices(binding, options['season']) }))
+				: resolved,
+		[type, resolved, options],
+	);
 	/** The bindings when the menu opened, so the ones removed from it stay listed and can be restored */
 	const [menuBindings, setMenuBindings] = useState<Binding[]>();
 	const onMenuOpenChange = (open: boolean) => setMenuBindings(open ? restorableBindings(widget, bindings) : undefined);

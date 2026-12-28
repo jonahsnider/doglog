@@ -111,13 +111,14 @@ function ModuleLayer({
 /**
  * Counterclockwise turn of the drivetrain from its front pointing up. A heading from a pose shown on a field, ex.
  * `/Drive/Pose` or its `/Drive/Pose/rotation` field, turns it so field +X points the same way it does there. Otherwise
- * field +X points up.
+ * field +X points up. The data version makes React Compiler check the field's inferred options again.
  */
 function drivetrainRotation(
 	heading: number,
 	headingEntry: Entry | undefined,
 	layout: PaneNode,
 	mobile: boolean,
+	_dataVersion: number,
 ): number {
 	const xAxisAngle = (headingEntry && fieldXAxisAngle(layout, headingEntry.name, mobile)) ?? Math.PI / 2;
 	return heading + xAxisAngle - Math.PI / 2;
@@ -143,7 +144,7 @@ export function Swerve({ bindings, layout, options }: WidgetProps) {
 	const headingBinding = bindings.find((binding) => !binding.hidden && swerveRole(binding) === 'heading');
 	const headingEntry = headingBinding?.entry;
 	const heading = headingRadians(valueOf(headingEntry), headingEntry);
-	const rotation = drivetrainRotation(heading, headingEntry, layout, mobile);
+	const rotation = drivetrainRotation(heading, headingEntry, layout, mobile, dataVersion);
 	const viewHalf = drawingRadius(
 		chassis,
 		modulePositions[0]!,

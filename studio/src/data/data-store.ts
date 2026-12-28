@@ -1,7 +1,7 @@
 // oxlint-disable max-lines -- The shown sources and the entries added to each of them share their state
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import type { StructDeclaration } from 'wpilib-struct';
 import * as z from 'zod';
 import { findShownEntry } from '@/data/computed-entry';
@@ -311,6 +311,16 @@ export function getVisibleEntries(): VisibleEntries {
 /** @public */
 export function useTimeRange(): SourcesRange | undefined {
 	return useSyncExternalStore(subscribeData, getTimeRange);
+}
+
+/**
+ * What `read` returns, read again as data arrives, for values inferred from more than bound entries. It has to be plain
+ * JSON data, and stays the same object until it changes.
+ */
+export function useDataSnapshot<T>(read: () => T): T {
+	const json = useSyncExternalStore(subscribeData, () => JSON.stringify(read()));
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, studio/no-manual-memo -- Made from a `T` above, and it must stay the same between renders
+	return useMemo(() => JSON.parse(json) as T, [json]);
 }
 
 /** A number that changes at most once per frame when new samples arrive, use it to re-render when data changes. @public */
