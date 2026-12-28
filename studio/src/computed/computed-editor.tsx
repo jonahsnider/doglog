@@ -12,7 +12,7 @@ import { type HintSources, useFormulaHints } from '@/computed/hints';
 import { draftEntry } from '@/computed/preview';
 import { checkTarget, formulaPath, joinTarget } from '@/computed/target';
 import { setComputedEntry } from '@/dashboards/computed';
-import { type Entry, useDataVersion, useVisibleEntries } from '@/data/data-store';
+import { type Entry, useDataSnapshot, useVisibleEntries } from '@/data/data-store';
 import { FormulaEntries } from '@/computed/formula-entries';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { createPane } from '@doglog/dashboards/panes/layout';
@@ -79,17 +79,13 @@ const graphPane = createPane();
 
 /** The edited text, checked against the time base's entries */
 function useDraft(edit: ComputedEdit) {
-	// Samples change in place, which React Compiler can't see
-	'use no memo';
 	const initial = edit.formula === '' ? '' : joinTarget(edit.name, edit.formula, edit.unit);
 	// Starts from the edited entry, the editor is remounted for each edit
 	// react-doctor-disable-next-line react-doctor/no-derived-useState
 	const [text, setText] = useState(initial);
-	// Rechecked as inputs and samples arrive
-	useDataVersion();
 	const [first] = useVisibleEntries();
 	const entries: ReadonlyMap<string, Entry> = first?.map ?? new Map();
-	const { target, result } = checkTarget(entries, text);
+	const { target, result } = useDataSnapshot(() => checkTarget(entries, text));
 	return {
 		text,
 		setText,

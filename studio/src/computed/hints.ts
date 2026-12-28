@@ -3,7 +3,7 @@ import { draftEntry, valueAt } from '@/computed/preview';
 import type { ComputedEntry } from '@/data/computed-entry';
 import { findInput } from '@/data/computed-entry';
 import type { DataSet } from '@/data/data-set';
-import type { Entry } from '@/data/data-store';
+import { type Entry, useDataVersion } from '@/data/data-store';
 import { formatValue } from '@/data/format-value';
 import { inferUnit } from '@doglog/dashboards/data/units';
 import { useCursorTime } from '@/timeline/timeline';
@@ -104,7 +104,8 @@ export type HintSources = {
 	readonly unit: string | undefined;
 };
 
-function valueText(entry: ComputedEntry, time: number, unit: string | undefined): string {
+// Samples change in place, so React Compiler needs the data version to read them again
+function valueText(entry: ComputedEntry, time: number, unit: string | undefined, _dataVersion: number): string {
 	const value = valueAt(entry, time);
 	if (value === undefined) {
 		return '—';
@@ -117,6 +118,7 @@ function valueText(entry: ComputedEntry, time: number, unit: string | undefined)
 /** Units of entries, and each definition's and the result's value at the cursor */
 export function useFormulaHints({ data, entries, name, formula, preview, unit }: HintSources): FormulaHint[] {
 	const time = useCursorTime();
+	const dataVersion = useDataVersion();
 	const units = unitHints(entries, name, formula);
 	const steps = data === undefined ? [] : formulaSteps(data, name, formula);
 	if (time === undefined) {
@@ -124,12 +126,12 @@ export function useFormulaHints({ data, entries, name, formula, preview, unit }:
 	}
 	const values = steps.flatMap(({ at, entry }) =>
 		entry.problem === undefined
-			? [{ at, text: valueText(entry, time, inferUnit(entry)?.label), kind: 'step' as const }]
+			? [{ at, text: valueText(entry, time, inferUnit(entry)?.label, dataVersion), kind: 'step' as const }]
 			: [],
 	);
 	const result = preview && {
 		at: formula.trimEnd().length,
-		text: valueText(preview, time, unit),
+		text: valueText(preview, time, unit, dataVersion),
 		kind: 'result' as const,
 	};
 	return [...units, ...values, ...(result ? [result] : [])];
