@@ -13,12 +13,8 @@ final class Relay: NSObject, WKScriptMessageHandler {
   }
 
   struct Provider: Decodable {
-    let name: String
-    let relayed: Bool?
-    let bytesPerSecond: Double?
-    let rttMs: Double?
-    let delayMs: Double?
-    let degraded: Bool?
+    let details: String
+    let degraded: Bool
   }
 
   var destination: String?

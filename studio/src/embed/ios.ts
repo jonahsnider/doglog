@@ -21,6 +21,7 @@ import { formatRowValue, formatValueForCopy } from '@/data/format-value';
 import { formatEntryType } from '@/data/samples';
 import { closeLive, getSource, getSources, moveLog, solo, sourceState, toggleHidden } from '@/data/source-store';
 import { structType } from '@/entries/search';
+import { sourceLabels } from '@/sidebar/source-labels';
 import { colorPreview, formatStructPreview } from '@/entries/struct-preview';
 import { getCursorTime, seek } from '@/timeline/timeline';
 import { playbackControls } from './ios-playback';
@@ -150,10 +151,10 @@ export function startRenderer(commands: Commands) {
 		recordingError = getLiveRecording()?.failure;
 		previousEntries = getVisibleEntries();
 		previousLive = getSources().live;
-		const sources = getSources().logs.map(({ fileName, hidden }) => ({
-			id: hostIds.get(fileName)!,
-			hidden: hidden === true,
-		}));
+		const sources = getSources().logs.map((log) => {
+			const { name, detail } = sourceLabels(log);
+			return { id: hostIds.get(log.fileName)!, name, detail, hidden: log.hidden === true };
+		});
 		// The source store preserves time between visible sources, but clears it when the last one hides.
 		if (!previousLive && sources.length === 0) {
 			hiddenCursor = undefined;
@@ -164,7 +165,7 @@ export function startRenderer(commands: Commands) {
 		return {
 			sources,
 			recordingError: recordingError ?? null,
-			live: previousLive ?? null,
+			live: previousLive ? { ...previousLive, ...sourceLabels(previousLive) } : null,
 			entries: entryMetadata(),
 			maxWidgetEntries,
 		};

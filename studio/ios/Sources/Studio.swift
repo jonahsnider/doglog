@@ -101,10 +101,12 @@ private struct StudioWindow: View {
       Tab("Dashboards", systemImage: "rectangle.grid.2x2", value: .dashboards) {
         Dashboards(
           renderer: renderer, selection: $dashboard, compactColumn: $compactColumn, showingCommands: $showingCommands,
-          wide: wide
-        ) {
-          Button("Open log", systemImage: "folder") {
-            importing = true
+          wide: wide, openLog: { importing = true }, connect: { connecting = true }
+        ) { primary in
+          if primary {
+            Button("Open log", systemImage: "folder") {
+              importing = true
+            }
           }
           if !renderer.recent.items.isEmpty {
             Menu("Open recent", systemImage: "clock") {
@@ -113,7 +115,7 @@ private struct StudioWindow: View {
               }
             }
           }
-          if renderer.live == nil {
+          if primary && renderer.live == nil {
             Button("Connect to robot", systemImage: "antenna.radiowaves.left.and.right") {
               connecting = true
             }

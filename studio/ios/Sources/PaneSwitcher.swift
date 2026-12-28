@@ -69,7 +69,7 @@ struct PaneSwitcher<CanvasContent: View, Content: View, Playback: View>: View {
         }
         .toolbar {
           ToolbarItem(placement: .principal) {
-            ViewerTitle(title: title, sources: renderer.sources.filter { !$0.hidden })
+            ViewerTitle(title: title, sources: renderer.visibleSources)
               // The toolbar keeps a truncated title's width after rotating unless it's a new view.
               .id(width)
               .frame(minHeight: 44)

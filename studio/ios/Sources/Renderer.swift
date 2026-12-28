@@ -113,24 +113,15 @@ struct LogSource: Identifiable, Hashable {
   let id: String
   let file: URL?
   let hidden: Bool
+  /// The source's readable name and the line below it, once the renderer has opened it.
+  var name: String?
+  var detail: String?
   var host: String?
   var status: String?
+  /// Connected without any samples yet, so widgets draw it after the logs.
+  var waitingForData = false
   var remote: Bool { host?.hasPrefix("relay:") == true }
-  var title: String {
-    if remote, let name = host?.split(separator: ":", maxSplits: 2).last?.removingPercentEncoding {
-      return "Relay (\(name))"
-    }
-    return file?.lastPathComponent ?? host ?? "Live"
-  }
-  var statusLabel: String {
-    switch status {
-    case "connected": "Connected"
-    case "reconnecting": "Reconnecting…"
-    case "no-robot-code": "No robot code"
-    case "disconnected": "Disconnected"
-    default: "Connecting…"
-    }
-  }
+  var title: String { name ?? file?.lastPathComponent ?? "" }
 }
 
 @MainActor @Observable
@@ -139,6 +130,11 @@ final class Renderer: NSObject, WKNavigationDelegate {
   var error: String?
   private(set) var recordingError: String?
   private(set) var sources: [LogSource] = []
+  /// The visible sources in the order widgets draw them.
+  var visibleSources: [LogSource] {
+    let visible = sources.filter { !$0.hidden }
+    return visible.filter { !$0.waitingForData } + visible.filter(\.waitingForData)
+  }
   var live: LogSource? { sources.first { $0.id == "live" } }
   @ObservationIgnored var widgetOwner: UUID?
   weak var relay: Relay?
@@ -203,15 +199,24 @@ final class Renderer: NSObject, WKNavigationDelegate {
   }
 
   func open(_ file: URL, options: [String: Any]) {
-    if let source = sources.first(where: { $0.file == file }) {
+    if !busy, showOpen(file) {
       updateOptions(options)
-      if source.hidden { sourceAction(.toggle, source) }
       return
     }
     guard !pending.contains(file), resources.importing?.file != file else { return }
     self.options = options
     pending.append(file)
     start()
+  }
+
+  /// Show the open log with this file name, if any. Like on the web, a name can only be open once.
+  private func showOpen(_ file: URL) -> Bool {
+    guard let source = sources.first(where: { $0.file?.lastPathComponent == file.lastPathComponent }) else {
+      return false
+    }
+    if source.file != file { release(file) }
+    if source.hidden { sourceAction(.toggle, source) }
+    return true
   }
 
   func connect(_ target: String, options: [String: Any]) {
@@ -285,6 +290,10 @@ final class Renderer: NSObject, WKNavigationDelegate {
     }
     guard !pending.isEmpty else { return }
     let file = pending.removeFirst()
+    if showOpen(file) {
+      openNext()
+      return
+    }
     let source = LogSource(id: UUID().uuidString, file: file, hidden: false)
     resources.importing = source
     perform(
@@ -355,15 +364,19 @@ final class Renderer: NSObject, WKNavigationDelegate {
     let known = sources + [resources.importing].compactMap { $0 }
     var next = try rows.map { row in
       guard let id = row["id"] as? String, let hidden = row["hidden"] as? Bool,
+        let name = row["name"] as? String, let detail = row["detail"] as? String,
         let source = known.first(where: { $0.id == id })
       else { throw URLError(.cannotParseResponse) }
-      return LogSource(id: id, file: source.file, hidden: hidden)
+      return LogSource(id: id, file: source.file, hidden: hidden, name: name, detail: detail)
     }
     if let live = data["live"] as? [String: Any], let host = live["host"] as? String,
-      let status = live["status"] as? String
+      let status = live["status"] as? String, let name = live["name"] as? String,
+      let detail = live["detail"] as? String
     {
       next.insert(
-        LogSource(id: "live", file: nil, hidden: live["hidden"] as? Bool ?? false, host: host, status: status), at: 0)
+        LogSource(
+          id: "live", file: nil, hidden: live["hidden"] as? Bool ?? false, name: name, detail: detail, host: host,
+          status: status, waitingForData: live["waitingForData"] as? Bool ?? false), at: 0)
     }
     if sources != next {
       for file in sources.compactMap(\.file) where !next.contains(where: { $0.file == file }) { release(file) }

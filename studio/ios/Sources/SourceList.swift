@@ -4,30 +4,20 @@ struct SourceList<Actions: View>: View {
   @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(Cloud.self) private var cloud
   let renderer: Renderer
-  @ViewBuilder let sourceActions: () -> Actions
+  let openLog: () -> Void
+  let connect: () -> Void
+  @ViewBuilder let sourceActions: (_ primary: Bool) -> Actions
   @State private var confirmingClose = false
   @State private var saving = false
   @State private var saved: URL?
   @Environment(\.editMode) private var editMode
+  @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
     let sources = renderer.sources
-    let visible = sources.filter { !$0.hidden }
+    let visible = renderer.visibleSources
     let editing = editMode?.wrappedValue.isEditing == true
     Section {
-      Menu {
-        sourceActions()
-      } label: {
-        Label {
-          Text("Add a source").fixedSize(horizontal: false, vertical: true)
-        } icon: {
-          if !typeSize.isAccessibilitySize { Image(systemName: "plus") }
-        }
-        .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity, alignment: .leading)
-        .padding(.horizontal, 20)
-        .contentShape(Rectangle())
-      }
-      .listRowInsets(EdgeInsets())
       ForEach(sources) { source in
         let solo = visible.count == 1 && !source.hidden
         HStack {
@@ -38,8 +28,8 @@ struct SourceList<Actions: View>: View {
               Label {
                 VStack(alignment: .leading) {
                   Text(source.title).lineLimit(1).truncationMode(.middle)
-                  if source.host != nil {
-                    Text(source.statusLabel).font(.caption).foregroundStyle(.secondary)
+                  if let detail = source.detail {
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
                   }
                   if source.remote, source.status != "disconnected" {
                     if let problem = cloud.relay.error {
@@ -47,13 +37,10 @@ struct SourceList<Actions: View>: View {
                     }
                     if let provider = cloud.relay.provider {
                       Text(provider.details).font(.caption).foregroundStyle(.secondary)
-                      if provider.degraded == true {
-                        Text("Some updates dropped").font(.caption).foregroundStyle(.orange)
+                      if provider.degraded {
+                        Text("Poor connection").font(.caption).foregroundStyle(.orange)
                       }
                     }
-                  }
-                  if visible.count > 1 && source == visible.first && source.host == nil {
-                    Text("Time base").font(.caption).foregroundStyle(.secondary)
                   }
                 }
               } icon: {
@@ -102,11 +89,32 @@ struct SourceList<Actions: View>: View {
           renderer.sourceAction(.move, sources[from], index: max(0, index - firstLog))
         }
       }
+      if sources.isEmpty {
+        emptyActions
+          .listRowInsets(EdgeInsets())
+          .listRowBackground(Color.clear)
+      } else {
+        Menu {
+          sourceActions(true)
+        } label: {
+          Label {
+            Text("Add a source").fixedSize(horizontal: false, vertical: true)
+          } icon: {
+            if !typeSize.isAccessibilitySize { Image(systemName: "plus") }
+          }
+          .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity, alignment: .leading)
+          .padding(.horizontal, 20)
+          .contentShape(Rectangle())
+        }
+        .listRowInsets(EdgeInsets())
+      }
     } header: {
-      HStack {
-        Text("Sources")
-        Spacer()
-        if sources.count(where: { $0.file != nil }) > 1 || editing { EditButton().textCase(nil) }
+      if sources.count(where: { $0.file != nil }) > 1 || editing {
+        HStack {
+          Text("Sources")
+          Spacer()
+          EditButton().textCase(nil)
+        }
       }
     }
     .alert("Saved to Files", isPresented: Binding(get: { saved != nil }, set: { _ in saved = nil })) {
@@ -123,15 +131,66 @@ struct SourceList<Actions: View>: View {
     }
   }
 
+  private var emptyActions: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack {
+        openButton()
+        connectButton("Connect to robot")
+        moreMenu
+      }
+      HStack {
+        openButton()
+        connectButton("Connect")
+        moreMenu
+      }
+      VStack {
+        openButton(wraps: true)
+        connectButton("Connect to robot", wraps: true)
+        moreMenu
+      }
+    }
+    .buttonBorderShape(.capsule)
+    .controlSize(.large)
+  }
+
+  private func openButton(wraps: Bool = false) -> some View {
+    Button(action: openLog) {
+      Text("Open log").fixedSize(horizontal: !wraps, vertical: true).frame(maxWidth: .infinity)
+        // White is hard to read on the light accent used in dark mode.
+        .foregroundStyle(colorScheme == .dark ? Color.black : .white)
+    }
+    .buttonStyle(.borderedProminent)
+  }
+
+  private func connectButton(_ title: String, wraps: Bool = false) -> some View {
+    Button(action: connect) { Text(title).fixedSize(horizontal: !wraps, vertical: true).frame(maxWidth: .infinity) }
+      .buttonStyle(.bordered)
+      .accessibilityLabel("Connect to robot")
+  }
+
+  private var moreMenu: some View {
+    Menu {
+      sourceActions(false)
+    } label: {
+      Image(systemName: "ellipsis").frame(minHeight: 22)
+    }
+    .buttonStyle(.bordered)
+    .accessibilityLabel("More sources")
+  }
+
   @ViewBuilder
   private func actions(_ source: LogSource, solo: Bool) -> some View {
-    Button(source.hidden ? "Show" : "Hide", systemImage: source.hidden ? "eye" : "eye.slash") {
-      renderer.sourceAction(.toggle, source)
-    }
-    if renderer.sources.count > 1 {
-      Button(solo ? "Show others" : "Hide others", systemImage: solo ? "eye" : "eye.slash") {
-        renderer.sourceAction(.solo, source)
+    Section {
+      Button(source.hidden ? "Show" : "Hide", systemImage: source.hidden ? "eye" : "eye.slash") {
+        renderer.sourceAction(.toggle, source)
       }
+      if renderer.sources.count > 1 {
+        Button(solo ? "Show others" : "Hide others", systemImage: solo ? "eye" : "eye.slash") {
+          renderer.sourceAction(.solo, source)
+        }
+      }
+    } header: {
+      if let file = source.file, file.lastPathComponent != source.title { Text(file.lastPathComponent) }
     }
     if let file = source.file {
       if LogFile.isTemporary(file) {
@@ -222,7 +281,13 @@ struct ViewerTitle: View {
             ForEach(Array(sources.enumerated()), id: \.element.id) { index, source in
               HStack {
                 SourceSample(index: index)
-                Text(source.title).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading) {
+                  Text(source.title)
+                  if let detail = source.detail {
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                  }
+                }
+                .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
               }
             }
           }
@@ -235,18 +300,5 @@ struct ViewerTitle: View {
     }
     .font(.caption)
     .lineLimit(1).truncationMode(.middle)
-  }
-}
-
-extension Relay.Provider {
-  fileprivate var details: String {
-    var parts = [name]
-    if let relayed { parts.append(relayed ? "Relayed" : "Direct") }
-    if let bytesPerSecond {
-      parts.append(ByteCountFormatter.string(fromByteCount: Int64(bytesPerSecond), countStyle: .file) + "/s")
-    }
-    if let delayMs { parts.append("\(Int(delayMs)) ms delay") }
-    if let rttMs { parts.append("\(Int(rttMs)) ms round trip") }
-    return parts.joined(separator: ", ")
   }
 }

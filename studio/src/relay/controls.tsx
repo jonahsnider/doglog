@@ -13,6 +13,7 @@ import { MenuEntries } from '@/components/app-context-menu';
 import { TextMorph } from '@/components/text-morph';
 import { SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
 import { formatSize } from '@/sync/format';
+import { relayDetails } from './details';
 import { suggestedResume } from './pause';
 import { relayEligible, relayError, relayPausedUntil, relayProvider, relayViewers, type RelayStats } from './state';
 
@@ -63,19 +64,14 @@ export function RelaySetting() {
 }
 
 function Connection({ peer }: { peer: RelayStats }) {
-	const details = [
-		peer.relayed === undefined ? undefined : peer.relayed ? 'Relayed' : 'Direct',
-		peer.bytesPerSecond === undefined ? undefined : `${formatSize(peer.bytesPerSecond)}/s`,
-		peer.delayMs === undefined ? undefined : `~${Math.round(peer.delayMs)} ms delay`,
-		peer.rttMs === undefined ? undefined : `${Math.round(peer.rttMs)} ms round trip`,
-	].filter(Boolean);
+	const details = relayDetails(peer);
 	return (
 		<VStack gap={1}>
 			<Text>{peer.name}</Text>
 			{peer.degraded === true && <Text type="supporting">Poor connection</Text>}
-			{details.length > 0 && (
+			{details !== '' && (
 				<Text type="supporting" color="secondary">
-					{details.join(', ')}
+					{details}
 				</Text>
 			)}
 		</VStack>

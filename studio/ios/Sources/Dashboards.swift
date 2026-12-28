@@ -97,7 +97,10 @@ struct Dashboards<Actions: View>: View {
   @Binding var showingCommands: Bool
   let wide: Bool
   @State private var browsingEntries = false
-  @ViewBuilder let sourceActions: () -> Actions
+  let openLog: () -> Void
+  let connect: () -> Void
+  /// Pass false to leave out the actions that already have their own buttons.
+  @ViewBuilder let sourceActions: (_ primary: Bool) -> Actions
   @State private var reveal: String?
   @ScaledMetric private var sidebarWidth: CGFloat = 340
   @State private var collapsed = Set<String>()
@@ -152,7 +155,7 @@ struct Dashboards<Actions: View>: View {
       if noteFocus == nil {
         ToolbarItem(placement: sizeClass == .compact ? .topBarLeading : .topBarTrailing) {
           if renderer.sources.isEmpty {
-            Menu("Add a source", systemImage: "folder.badge.plus") { sourceActions() }.disabled(cloud.state == nil)
+            Menu("Add a source", systemImage: "folder.badge.plus") { sourceActions(true) }.disabled(cloud.state == nil)
           } else {
             Button("Browse entries", systemImage: "magnifyingglass") { browsingEntries.toggle() }.disabled(
               cloud.state == nil)
@@ -257,7 +260,7 @@ struct Dashboards<Actions: View>: View {
     let items = rows
     let selected = Binding(get: { selection }, set: { if let id = $0 { open(id) } })
     return List(selection: sizeClass == .regular ? selected : nil) {
-      SourceList(renderer: renderer, sourceActions: sourceActions)
+      SourceList(renderer: renderer, openLog: openLog, connect: connect, sourceActions: sourceActions)
       section(items.filter(\.shared), shared: true)
       section(items.filter { !$0.shared }, shared: false)
     }
@@ -272,7 +275,8 @@ struct Dashboards<Actions: View>: View {
   @ViewBuilder private func section(_ items: [DashboardRow], shared: Bool)
     -> some View
   {
-    if !items.isEmpty || (shared && draggingLocal && cloud.state?.shareScope != nil) {
+    let sharing = draggingLocal && cloud.state?.shareScope != nil
+    if !items.isEmpty || (shared && sharing) {
       let hidden = hiddenRows(items)
       let groups = Dictionary(grouping: items, by: \.folderKey)
       Section {
@@ -322,10 +326,12 @@ struct Dashboards<Actions: View>: View {
           }
         }
       } header: {
-        Text(shared ? "Shared" : "Dashboards").frame(maxWidth: .infinity, alignment: .leading)
-          .overlay {
-            if cloud.state != nil { target(nil, shared: shared).padding(.vertical, -6) }
-          }
+        if shared || sharing || rows.contains(where: \.shared) {
+          Text(shared ? "Shared" : "Local").frame(maxWidth: .infinity, alignment: .leading)
+            .overlay {
+              if cloud.state != nil { target(nil, shared: shared).padding(.vertical, -6) }
+            }
+        }
       }
     }
   }
@@ -852,7 +858,7 @@ struct DashboardMenu: View {
       }
     }
     Menu("Move to", systemImage: "folder") {
-      Button(row.shared ? "Shared" : "Dashboards") { cloud.change("move", row) }.disabled(row.parent == nil)
+      Button("Top level") { cloud.change("move", row) }.disabled(row.parent == nil)
       ForEach(row.destinations(in: cloud.state?.dashboards ?? [])) { folder in
         Button(folder.destination ?? folder.title, systemImage: "folder") {
           cloud.change("move", row, extra: ["parent": folder.id])

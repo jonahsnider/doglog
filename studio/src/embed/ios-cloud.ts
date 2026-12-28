@@ -3,6 +3,7 @@ import { unitOptions, changeUnit } from '@/change-unit';
 import { settingsStore, updateSettings } from '@/settings';
 import { startAndroidBridge } from './android';
 import { remoteBridge } from './ios-remote';
+import { relayDetails } from '@/relay/details';
 import { openRemote } from '@/relay/manager';
 import { relayError, relayProvider, relayRobots, relaySupported, remoteHost, relayVersion } from '@/relay/state';
 import { dashboardPreview, dashboardRows, widgetChoices } from './ios-sidebar';
@@ -245,7 +246,16 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 		statusStore.subscribe(publish);
 		relayRobots.subscribe(publish);
 		const publishProvider = () => {
-			const data = { provider: relayProvider.get() ?? null, error: relayError.get() ?? null };
+			const provider = relayProvider.get();
+			const data = {
+				provider: provider
+					? {
+							details: [provider.name, relayDetails(provider)].filter(Boolean).join(', '),
+							degraded: provider.degraded === true,
+						}
+					: null,
+				error: relayError.get() ?? null,
+			};
 			// oxlint-disable-next-line unicorn/require-post-message-target-origin -- Native script handler
 			webkit.messageHandlers.relay.postMessage(data);
 		};

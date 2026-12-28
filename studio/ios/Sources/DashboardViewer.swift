@@ -126,7 +126,7 @@ struct DashboardViewer: View {
     .toolbar {
       if splitView || pane == nil {
         ToolbarItem(placement: .principal) {
-          ViewerTitle(title: dashboard.title, sources: renderer.sources.filter { !$0.hidden })
+          ViewerTitle(title: dashboard.title, sources: renderer.visibleSources)
         }
       }
       if let noteFocus {
