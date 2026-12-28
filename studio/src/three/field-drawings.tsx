@@ -17,6 +17,7 @@ import { type PartValue, partPoses } from '@/three/robot-config';
 import { ghostOpacity, RobotModel } from '@/three/robot-model';
 import { useRobotDimensions, useRobotProject } from '@/three/robot-projects';
 import { SwerveDrivebase } from '@/three/swerve-drivebase';
+import { seeThrough } from '@/three/see-through';
 import { useThemeColor } from '@/three/theme';
 import { readShape } from '@/widgets/field/data';
 import type { FieldCoordinates, FieldSize } from '@/widgets/field/geometry';
@@ -33,14 +34,16 @@ function pathPoints(value: Value): Vector3[] {
 	return items(value).map((item) => lifted(new Vector3().setFromMatrixPosition(fieldPoseMatrix(item))));
 }
 
-function Path({ value, color }: { value: Value; color: string }) {
+function Path({ value, color, opacity }: { value: Value; color: string; opacity: number }) {
 	const points = pathPoints(value);
-	return points.length >= 2 ? <Line points={points} color={color} lineWidth={wideLineWidth} /> : null;
+	return points.length >= 2 ? (
+		<Line points={points} color={color} lineWidth={wideLineWidth} {...seeThrough(opacity)} />
+	) : null;
 }
 
 const ellipseSegments = 64;
 
-function Shapes({ value, color }: { value: Value; color: string }) {
+function Shapes({ value, color, opacity }: { value: Value; color: string; opacity: number }) {
 	return items(value).map((item, index) => {
 		const { kind, center, xRadius, yRadius } = readShape(item);
 		const outline =
@@ -59,10 +62,15 @@ function Shapes({ value, color }: { value: Value; color: string }) {
 		return (
 			// oxlint-disable-next-line react/no-array-index-key -- Array items don't have IDs
 			<group key={index} position={[center.x, center.y, floorOffset]} rotation={[0, 0, center.heading ?? 0]}>
-				<Line points={outline.map(([x = 0, y = 0]) => [x, y, 0] as const)} color={color} lineWidth={lineWidth} />
+				<Line
+					points={outline.map(([x = 0, y = 0]) => [x, y, 0] as const)}
+					color={color}
+					lineWidth={lineWidth}
+					{...seeThrough(opacity)}
+				/>
 				<mesh scale={[xRadius * 2, yRadius * 2, 1]}>
 					{kind === 'rectangle' ? <planeGeometry /> : <circleGeometry args={[0.5, ellipseSegments]} />}
-					<meshBasicMaterial color={color} transparent opacity={0.2} depthWrite={false} side={DoubleSide} />
+					<meshBasicMaterial color={color} transparent opacity={0.2 * opacity} depthWrite={false} side={DoubleSide} />
 				</mesh>
 			</group>
 		);
@@ -107,7 +115,7 @@ function Robot({
 				<SwerveDrivebase color={color} opacity={opacity} dimensions={dimensions} />
 			)}
 			{mechanisms.map(({ id, mechanism, plane }) => (
-				<Mechanism3d key={id} mechanism={mechanism} plane={plane} />
+				<Mechanism3d key={id} mechanism={mechanism} plane={plane} opacity={opacity} />
 			))}
 		</group>
 	);
@@ -135,6 +143,7 @@ function FieldDrawing({
 	onPoint: (bindingId: string, pointed: boolean) => void;
 }) {
 	const color = useThemeColor(bindingColor(binding, bindingIndex));
+	const opacity = binding.ghost === true ? ghostOpacity : 1;
 	const role = binding.role?.id;
 	let drawing: ReactNode = null;
 	if (robot) {
@@ -146,7 +155,7 @@ function FieldDrawing({
 				}}
 				onPointerOut={() => onPoint(binding.id, false)}
 			>
-				<Robot value={value} color={color} ghost={role === 'ghost'} robot={robot} />
+				<Robot value={value} color={color} ghost={binding.ghost === true} robot={robot} />
 			</group>
 		);
 	} else if (image) {
@@ -156,16 +165,24 @@ function FieldDrawing({
 				image={image}
 				fov={binding.camera?.fov ?? defaultCameraFov}
 				color={color}
+				opacity={opacity}
 			/>
 		);
 	} else if (isGamePiece(role)) {
-		drawing = <GamePieces value={value} piece={role} />;
+		drawing = <GamePieces value={value} piece={role} opacity={opacity} />;
 	} else if (role === 'point' || role === 'points') {
-		drawing = <FieldPoints value={value} color={color} cssOutline={bindingColor(binding, bindingIndex, 'outline')} />;
+		drawing = (
+			<FieldPoints
+				value={value}
+				color={color}
+				cssOutline={bindingColor(binding, bindingIndex, 'outline')}
+				opacity={opacity}
+			/>
+		);
 	} else if (role === 'path') {
-		drawing = <Path value={value} color={color} />;
+		drawing = <Path value={value} color={color} opacity={opacity} />;
 	} else if (role === 'shape') {
-		drawing = <Shapes value={value} color={color} />;
+		drawing = <Shapes value={value} color={color} opacity={opacity} />;
 	}
 	const ends = sources.length === 0 ? [] : items(value).map((item) => anchor(item, role));
 	return (

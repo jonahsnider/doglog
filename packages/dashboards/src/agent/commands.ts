@@ -23,6 +23,7 @@ import {
 	direction,
 	empty,
 	entryName,
+	ghost,
 	hidden,
 	robot,
 	layoutSchema,
@@ -457,6 +458,7 @@ export const commands = {
 							),
 						color: color.optional(),
 						hidden: hidden.optional(),
+						ghost: ghost.optional(),
 					}),
 				)
 				.min(1),
@@ -466,13 +468,14 @@ export const commands = {
 			dashboardSummary(`Bound ${count(bindingIds.length, 'entry', 'entries')} in`)(dashboard),
 	}),
 	binding_update: command({
-		description: `Change a binding's role, color, hidden state, robot, or connections. ${dashboardReturns}`,
+		description: `Change a binding's role, color, hidden state, ghost state, robot, or connections. ${dashboardReturns}`,
 		input: z.strictObject({
 			dashboardId,
 			bindingId,
 			role: z.string().optional().describe("One of the widget type's roles that fits the entry"),
 			color: color.nullable().optional().describe(`${color.description} \`null\` lets the widget pick again.`),
 			hidden: hidden.optional(),
+			ghost: ghost.optional(),
 			robot: robot.nullable().optional().describe(`${robot.description}. \`null\` uses the first robot's again.`),
 			connectedFrom: z
 				.array(z.string())

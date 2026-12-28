@@ -9,7 +9,6 @@ import {
 	disconnectBindings,
 	removeBinding,
 	setBindingPick,
-	setBindingRole,
 	toggleBindingHidden,
 } from '@doglog/dashboards/widgets/bindings';
 import { DashboardIdContext, DashboardLayoutContext, updateLayout, WidgetBodiesShownContext } from '@/dashboards/panes';
@@ -19,7 +18,7 @@ import { useEditingPane } from '@/entries/editing';
 import { DropFeedback } from '@/panes/drop-feedback';
 import { GraphControls } from '@/widgets/graph/graph-controls';
 import { NoEntries, WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
-import { rememberRobot } from '@/three/robot-projects';
+import { bindingAppearance } from '@/panes/binding-appearance';
 import { setWidgetOption } from '@doglog/dashboards/widgets/options';
 import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
 import type { OptionValues } from '@doglog/dashboards/widgets/widget-definition';
@@ -69,8 +68,7 @@ export function WidgetView({
 		locked,
 		editing: useEditingPane(dashboardId, paneId),
 		remove: (id) => updateLayout(dashboardId, (layout) => removeBinding(layout, paneId, id)),
-		setRole: (bindingId, role) =>
-			updateLayout(dashboardId, (layout) => setBindingRole(layout, paneId, bindingId, role)),
+		...bindingAppearance(dashboardId, paneId, bindings),
 		connect: (sourceId, targetId) =>
 			updateLayout(dashboardId, (layout) => connectBindings(layout, paneId, sourceId, targetId)),
 		disconnect: (sourceId, targetId) =>
@@ -78,12 +76,6 @@ export function WidgetView({
 		toggleHidden: (bindingId) => updateLayout(dashboardId, (layout) => toggleBindingHidden(layout, paneId, bindingId)),
 		setColor: (bindingId, color) =>
 			updateLayout(dashboardId, (layout) => setBindingPick(layout, paneId, bindingId, 'color', color)),
-		setRobot: (bindingId, robot) => {
-			if (robot !== undefined) {
-				rememberRobot(robot);
-			}
-			updateLayout(dashboardId, (layout) => setBindingPick(layout, paneId, bindingId, 'robot', robot));
-		},
 		setCamera: (bindingId, camera) =>
 			updateLayout(dashboardId, (layout) => setBindingPick(layout, paneId, bindingId, 'camera', camera)),
 	};

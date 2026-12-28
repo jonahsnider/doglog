@@ -16,6 +16,7 @@ import {
 } from 'three';
 import type { Value } from '@/data/samples';
 import { fieldPoseMatrix, floorOffset, isPose, items } from '@/three/field-poses';
+import { seeThrough } from '@/three/see-through';
 import { useThemeColor } from '@/three/theme';
 import { pointMarker } from '@/widgets/field/geometry';
 
@@ -63,11 +64,13 @@ function MarkerMeshes({
 	points,
 	color,
 	outline,
+	opacity,
 	arrows = false,
 }: {
 	points: ReturnType<typeof markers>;
 	color: string;
 	outline: string;
+	opacity: number;
 	arrows?: boolean;
 }) {
 	const fill = useRef<InstancedMesh>(null);
@@ -102,20 +105,36 @@ function MarkerMeshes({
 				args={[arrows ? headingArrow : pointFill, undefined, capacity]}
 				instanceMatrix-usage={DynamicDrawUsage}
 			>
-				<meshBasicMaterial color={color} toneMapped={false} />
+				<meshBasicMaterial key={opacity} color={color} toneMapped={false} {...seeThrough(opacity)} />
 			</instancedMesh>
 			<instancedMesh
 				ref={rim}
 				args={[arrows ? headingOutline : pointOutline, undefined, capacity]}
 				instanceMatrix-usage={DynamicDrawUsage}
 			>
-				<meshBasicMaterial color={outline} side={arrows ? FrontSide : BackSide} toneMapped={false} />
+				<meshBasicMaterial
+					key={opacity}
+					color={outline}
+					side={arrows ? FrontSide : BackSide}
+					toneMapped={false}
+					{...seeThrough(opacity)}
+				/>
 			</instancedMesh>
 		</>
 	);
 }
 
-export function FieldPoints({ value, color, cssOutline }: { value: Value; color: string; cssOutline: string }) {
+export function FieldPoints({
+	value,
+	color,
+	cssOutline,
+	opacity,
+}: {
+	value: Value;
+	color: string;
+	cssOutline: string;
+	opacity: number;
+}) {
 	// oxlint-disable-next-line studio/no-manual-memo -- React Compiler doesn't memoize this on its own
 	const points = useMemo(() => markers(value), [value]);
 	const outline = useThemeColor(cssOutline);
@@ -125,9 +144,13 @@ export function FieldPoints({ value, color, cssOutline }: { value: Value; color:
 	);
 	return (
 		<group>
-			{points.length > 0 && <MarkerMeshes points={points} color={color} outline={outline} />}
-			{headings.length > 0 && <MarkerMeshes points={headings} color={color} outline={outline} arrows />}
-			{tethers.length > 0 && <Line segments points={tethers} color={color} lineWidth={1} transparent opacity={0.4} />}
+			{points.length > 0 && <MarkerMeshes points={points} color={color} outline={outline} opacity={opacity} />}
+			{headings.length > 0 && (
+				<MarkerMeshes points={headings} color={color} outline={outline} opacity={opacity} arrows />
+			)}
+			{tethers.length > 0 && (
+				<Line segments points={tethers} color={color} lineWidth={1} transparent opacity={0.4 * opacity} />
+			)}
 		</group>
 	);
 }

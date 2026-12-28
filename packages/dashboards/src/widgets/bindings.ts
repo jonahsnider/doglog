@@ -12,6 +12,7 @@ import {
 	widgetParts,
 	withoutStrayParts,
 } from './config-bindings.ts';
+import { canGhost } from './field/roles.ts';
 import { initialOptions, withInitialOptions } from './options.ts';
 import {
 	acceptsEntry,
@@ -31,6 +32,8 @@ export const bindingSchema = z.object({
 	/** A role the user picked, the widget infers one otherwise. Kept when it doesn't fit the entry, in case it fits again. */
 	role: z.string().optional(),
 	hidden: z.literal(true).optional(),
+	/** Drawn see-through on the field. Ghost robots are saved with the `ghost` role instead, see `setBindingGhost()`. */
+	ghost: z.literal(true).optional().catch(undefined),
 	/** Index of the color picked from the legend, the widget picks one otherwise, see `seriesColor()` */
 	color: z.int().nonnegative().optional().catch(undefined),
 	/** IDs of the bindings connected to this one from the legend, see `connectBindings()` */
@@ -287,9 +290,43 @@ export function restoreBinding(
 	});
 }
 
+/** The field's roles for robots, which already say whether it's a ghost */
+const isRobotRole = (role: string | undefined) => role === 'robot' || role === 'ghost';
+
 export function setBindingRole(layout: PaneNode, paneId: string, bindingId: string, role: string): PaneNode {
 	return updateBindings(layout, paneId, (bindings) =>
-		bindings.map((binding) => (binding.id === bindingId ? { ...binding, role } : binding)),
+		bindings.map((binding) => {
+			if (binding.id !== bindingId) {
+				return binding;
+			}
+			const { ghost, ...rest } = binding;
+			return { ...rest, role, ...(ghost && !isRobotRole(role) && { ghost }) };
+		}),
+	);
+}
+
+/**
+ * Draw a field binding see-through or not. `role` is the one it's shown with, since robots save it as their role, so
+ * Studio versions from before other bindings could be ghosts still draw them.
+ */
+export function setBindingGhost(
+	layout: PaneNode,
+	paneId: string,
+	bindingId: string,
+	role: string | undefined,
+	ghost: boolean,
+): PaneNode {
+	return updateBindings(layout, paneId, (bindings) =>
+		bindings.map((binding) => {
+			if (binding.id !== bindingId) {
+				return binding;
+			}
+			const { ghost: _, ...rest } = binding;
+			if (isRobotRole(role)) {
+				return { ...rest, role: ghost ? 'ghost' : 'robot' };
+			}
+			return ghost ? { ...rest, ghost } : rest;
+		}),
 	);
 }
 
@@ -329,7 +366,12 @@ export function disconnectBindings(layout: PaneNode, paneId: string, sourceId: s
 	);
 }
 
-/** Copies of an entry are told apart by their roles, ex. `/Drive/Pose (Ghost)` */
+/** Ex. `Ghost robot` or `Ghost point` */
+export function ghostLabel({ id, label }: RoleOption, ghost: boolean | undefined): string {
+	return ghost === true ? `Ghost ${id === 'ghost' ? 'robot' : label.toLowerCase()}` : label;
+}
+
+/** Copies of an entry are told apart by their roles, ex. `/Drive/Pose (Ghost robot)` */
 export function bindingLabel({ name, roleLabel }: Pick<WidgetBinding, 'name' | 'roleLabel'>): string {
 	return roleLabel === undefined ? name : `${name} (${roleLabel})`;
 }
@@ -480,12 +522,17 @@ export function resolveBindings<E extends EntryInfo>(
 		if (role === undefined && available.length > 0) {
 			role = available.find((option) => !option.manualOnly && !others.has(option.id)) ?? available[0]!;
 		}
+		if (type.id === 'field' && binding.ghost && role?.id === 'robot') {
+			role = available.find((option) => option.id === 'ghost') ?? role;
+		}
 		if (role !== undefined) {
 			others.add(role.id);
 			if (role.single) {
 				single.set(role.id, binding.id);
 			}
 		}
+		const ghost =
+			type.id === 'field' && canGhost(role?.id) ? role?.id === 'ghost' || binding.ghost === true : undefined;
 		const withRole = {
 			id: binding.id,
 			name: binding.name,
@@ -495,9 +542,13 @@ export function resolveBindings<E extends EntryInfo>(
 			pin: binding.pin,
 			roles,
 			role,
-			roleLabel: role && (roles.length > 1 || counts.get(binding.name)! > 1) ? role.label : undefined,
+			roleLabel:
+				role && (roles.length > 1 || counts.get(binding.name)! > 1 || ghost === true)
+					? ghostLabel(role, ghost)
+					: undefined,
 			hidden: binding.hidden === true,
 			color: binding.color,
+			ghost,
 			robot: binding.robot,
 			...(binding.camera !== undefined && { camera: binding.camera }),
 			connects: undefined,

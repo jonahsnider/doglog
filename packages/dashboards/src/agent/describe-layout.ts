@@ -19,7 +19,7 @@ function describeBindings<E extends EntryInfo>(
 	const resolved = resolveBindings(type, bindings, entryOf, undefined, widgetParts(widget, bindings));
 	const shown = new Set(withoutStrayParts(resolved).map(({ id }) => id));
 	const described = resolved.map((binding, index) => {
-		const { role, sources } = bindings[index]!;
+		const { role, ghost, sources } = bindings[index]!;
 		const entry = entryOf(binding.name);
 		const problems: string[] = [];
 		if (sourceOpen && entry === undefined) {
@@ -40,6 +40,7 @@ function describeBindings<E extends EntryInfo>(
 			role: binding.role?.id ?? role,
 			color: binding.color,
 			hidden: binding.hidden ? true : undefined,
+			ghost: (binding.ghost ?? ghost) === true ? true : undefined,
 			robot: binding.robot,
 			connectedFrom: sources,
 			problems: problems.length > 0 ? problems : undefined,

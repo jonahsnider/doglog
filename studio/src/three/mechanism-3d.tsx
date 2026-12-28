@@ -1,5 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import type { Mechanism } from '@/data/mechanism';
+import { seeThrough } from '@/three/see-through';
 import type { MechanismPlane } from '@doglog/dashboards/widgets/robot/roles';
 
 const x = new Vector3(1, 0, 0);
@@ -20,7 +21,16 @@ const metersPerWeight = 0.01;
  * A mechanism's ligaments as boxes in their logged colors, with the center of the canvas's bottom edge at the robot's
  * origin. Its background isn't drawn. Mechanism units are meters.
  */
-export function Mechanism3d({ mechanism, plane }: { mechanism: Mechanism; plane: MechanismPlane }) {
+export function Mechanism3d({
+	mechanism,
+	plane,
+	opacity = 1,
+}: {
+	mechanism: Mechanism;
+	plane: MechanismPlane;
+	/** Below 1 on ghosts */
+	opacity?: number;
+}) {
 	return (
 		<group matrix={planes[plane]} matrixAutoUpdate={false}>
 			<group position={[-mechanism.width / 2, 0, 0]}>
@@ -39,7 +49,9 @@ export function Mechanism3d({ mechanism, plane }: { mechanism: Mechanism; plane:
 							<boxGeometry />
 							{/* Colors are drawn as logged, they don't follow the theme */}
 							<meshStandardMaterial
+								key={opacity}
 								color={line.color}
+								{...seeThrough(opacity)}
 								// Ligaments of the same weight share faces where they meet, children are drawn over their
 								// parents, and mechanisms over models they line up with
 								polygonOffset

@@ -16,6 +16,7 @@ import {
 } from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { defaultRobotDimensions, type RobotDimensions } from '@doglog/dashboards/three/project-schema';
+import { seeThrough } from '@/three/see-through';
 import { useThemeColor } from '@/three/theme';
 
 // A swerve drivebase in the style of KrayonCAD's swerve drive: a rounded bumper, box tube frame rails, a bellypan,
@@ -242,10 +243,8 @@ function drivebaseOf({ length, width }: RobotDimensions): Drivebase {
 	return drivebase;
 }
 
-/** Material props for a see-through robot, which doesn't hide what's behind it */
-function seeThrough(opacity: number) {
-	return opacity < 1 ? { transparent: true, opacity, depthWrite: false } : {};
-}
+/** A see-through drivebase doesn't hide what's behind it */
+const materialProps = (opacity: number) => ({ ...seeThrough(opacity), depthWrite: opacity === 1 });
 
 /**
  * A swerve drivebase drawn without a model, `dimensions` with its bumpers in `color` or the theme's primary color.
@@ -266,14 +265,14 @@ export function SwerveDrivebase({
 	return (
 		<group>
 			<mesh geometry={bumper}>
-				<meshStandardMaterial color={bumperColor} {...seeThrough(opacity)} />
+				<meshStandardMaterial key={opacity} color={bumperColor} {...materialProps(opacity)} />
 			</mesh>
 			<mesh geometry={parts}>
-				<meshStandardMaterial vertexColors {...seeThrough(opacity)} />
+				<meshStandardMaterial key={opacity} vertexColors {...materialProps(opacity)} />
 			</mesh>
 			{/* See-through objects are drawn farthest first by their centers, which would blend a ghost's parts over its arrow */}
 			<mesh geometry={arrow} renderOrder={opacity < 1 ? 1 : 0}>
-				<meshBasicMaterial color={arrowColor} {...seeThrough(opacity)} />
+				<meshBasicMaterial key={opacity} color={arrowColor} {...materialProps(opacity)} />
 			</mesh>
 		</group>
 	);

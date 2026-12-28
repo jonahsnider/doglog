@@ -61,6 +61,50 @@ test('layouts are created with new IDs, bindings, roles, and options', () => {
 	expect(new Set([layout.id, field?.id, console?.id, pose?.id, setpoint?.id, tags?.id]).size).toBe(6);
 });
 
+test('agents can draw any field binding as a ghost or not', () => {
+	const layout = createInputLayout(
+		{
+			kind: 'pane',
+			widget: {
+				type: 'field',
+				bindings: [
+					{ entry: '/Drive/Pose', ghost: true },
+					// Without `ghost`, a second pose is one
+					{ entry: '/Drive/Setpoint', ghost: false },
+					{ entry: '/Vision/Tags', ghost: true },
+				],
+			},
+		},
+		context,
+	);
+	expect(describeLayout(layout, context, true, false)).toMatchObject({
+		widget: {
+			bindings: [
+				{ role: 'ghost', ghost: true },
+				{ role: 'robot', ghost: undefined },
+				{ role: 'points', ghost: true },
+			],
+		},
+	});
+	const graph = { type: 'graph' as const, bindings: [{ entry: '/Arm/Angle', ghost: true }] };
+	expect(() => createInputLayout({ kind: 'pane', widget: graph }, context)).toThrow("don't draw ghosts");
+});
+
+test("agents can't make a robot's part a ghost, or leave whether an unknown entry is one to be inferred", ({
+	onTestFinished,
+}) => {
+	setRobotPartsSource(() => ({ Competition: [{ name: 'Arm', axis: 'pitch' }] }));
+	onTestFinished(() => setRobotPartsSource(() => ({})));
+	const field = (...bindings: { entry: string; ghost?: boolean }[]) =>
+		createInputLayout(
+			{ kind: 'pane', widget: { type: 'field', options: { view: '3d', robot: 'Competition' }, bindings } },
+			context,
+		);
+	expect(() => field({ entry: '/Drive/Pose' }, { entry: '/Arm/Angle', ghost: true })).toThrow("can't be a ghost");
+	expect(() => field({ entry: '/Missing', ghost: false })).toThrow('set its `role`');
+	expect(() => field({ entry: '/Missing', ghost: true })).not.toThrow();
+});
+
 test('layouts with too many panes side by side are rejected', () => {
 	const pane: LayoutInput = { kind: 'pane' };
 	expect(() => createInputLayout(split([pane, pane, pane, pane, pane]), context)).toThrow('At most 4 panes');

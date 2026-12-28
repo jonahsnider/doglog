@@ -52,6 +52,33 @@ The field widget SHALL offer these roles, the inferred one first: single poses a
 - **WHEN** the user binds `/Auto/ShootingZone`, a `Rectangle2d` entry
 - **THEN** it is drawn as a shape
 
+### Requirement: Ghosts on the field
+
+Any binding drawn on the field, except parts and mechanisms, SHALL be able to be a ghost, picked with a "Ghost" checkbox below the roles in both role menus. Ghosts MUST be drawn see-through in the colors they have otherwise, except [3D robots](#requirement-3d-robots), and parts and mechanisms MUST follow the robot they're on. Dashboards saved with the ghost role MUST still show ghost robots.
+
+#### Scenario: Ghost path
+
+- **GIVEN** a field widget showing `/PathPlanner/ActivePath` as a path
+- **WHEN** the user clicks "Path" in its legend row and checks "Ghost"
+- **THEN** the path is drawn see-through in the same color
+- **AND** its legend row says "Ghost path"
+
+### Requirement: Ghosts in role menus
+
+The role menus MUST NOT list ghost robots as a role of their own. Picking another role MUST keep the binding a ghost, and its label MUST say so, ex. "Ghost point".
+
+#### Scenario: Change a ghost's role
+
+- **GIVEN** a field widget showing `/Drive/Setpoint` as a ghost robot
+- **WHEN** the user picks "Point" in its legend row
+- **THEN** it's drawn as a see-through point
+
+#### Scenario: Robot that isn't a ghost
+
+- **GIVEN** a field widget showing `/Drive/Setpoint` as a ghost robot, inferred since it's the second pose
+- **WHEN** the user unchecks "Ghost"
+- **THEN** it's drawn as a solid robot
+
 ### Requirement: Logged game pieces
 
 For poses and translations (including arrays), both role menus SHALL offer the field season's pieces and the current selection. Both views SHALL draw one piece per position at field scale in its own color, independent of staged pieces. In 3D, 2D positions place pieces on the carpet and 3D positions locate their centers. Poses rotate pieces by yaw in 2D and full rotation in 3D. By default Coral lies along X, Notes lie flat, and Cones stand upright.
@@ -1066,9 +1093,19 @@ In 3D, each robot and ghost SHALL be drawn at its pose, including height, pitch,
 - **GIVEN** a `Pose3d` robot 0.2 m off the floor, rolled 15°
 - **THEN** the robot is drawn 0.2 m off the floor, tipped 15° onto its side
 
+### Requirement: Pick a robot on the field
+
+In 3D, the Robot role in a pose's role menus SHALL open a submenu with the same Robot choices, "Add project…", "Refresh robots", "Edit robot…", and "Remove project" as the robot widget's Robot option, and show the Robot it's drawn as. Picking a Robot MUST also draw the binding as a robot. Robots' legend rows SHALL show their Robot instead of their role, ex. "581 2026 (ghost)".
+
+#### Scenario: Point to robot
+
+- **GIVEN** a 3D field widget showing `/Vision/Pose` as a point
+- **WHEN** the user opens **Robot** in its role menu and picks "581 2026"
+- **THEN** it's drawn as the robot "581 2026"
+
 ### Requirement: Robot per binding
 
-In 3D, each robot and ghost binding's legend row SHALL pick its role and Robot in one dropdown, with the same Robot choices, "Add project…", "Refresh robots", and "Remove project" as the robot widget's Robot option. A binding without one MUST use the first robot binding's Robot, then the field robot default. A Robot whose project isn't added on this device MUST be drawn as the swerve drivebase, with a note on its legend row in 3D. In 2D, a binding's Robot MUST only change its size.
+A robot or ghost without a Robot MUST use the first robot binding's Robot, then the field robot default. A Robot whose project isn't added on this device MUST be drawn as the swerve drivebase, with a note on its legend row in 3D. In 2D, a binding's Robot MUST only change its size.
 
 #### Scenario: Setpoint ghost
 
@@ -1094,7 +1131,7 @@ A new field widget SHALL save the robot picked last on the device, as a new robo
 
 ### Requirement: Appearance in the legend context menu
 
-The Field legend row's context menu SHALL offer **Show as** when the binding has multiple valid roles. Its choices MUST be single-select and indicate the current role. In 3D, robots and ghosts SHALL also offer an adjacent **Robot model** submenu with the same choices and current selection as their legend dropdown. The dropdown's role section SHALL also be labeled **Show as**. These menus MUST affect only the selected binding.
+The Field legend row's context menu SHALL offer **Show as** when the binding has multiple valid roles or [can be a ghost](#requirement-ghosts-on-the-field), with the same choices and current selection as its legend dropdown, including the Robot submenu in 3D. The menu MUST affect only the selected binding.
 
 #### Scenario: Draw a robot pose as a point
 

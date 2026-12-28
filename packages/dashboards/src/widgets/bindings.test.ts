@@ -9,6 +9,8 @@ import {
 	dropEntry,
 	removeBinding,
 	resolveBindings,
+	setBindingGhost,
+	setBindingRole,
 	setBoundEntries,
 	widgetBindings,
 } from './bindings.ts';
@@ -249,6 +251,28 @@ test('the first pose on the field is a robot and later ones are ghosts', () => {
 			{ id: '3', name: '/setpoint' },
 		).map((binding) => binding.role?.id),
 	).toEqual(['points', 'robot', 'ghost']);
+});
+
+test('anything drawn on the field can be a ghost, saved so older versions still draw ghost robots', () => {
+	const pane = { ...createPane(), widget: { type: 'field', config: { bindings: [{ id: '1', name: '/pose' }] } } };
+	const shown = (layout: PaneNode) => resolveField(...widgetBindings(findPane(layout, pane.id)?.widget))[0]!;
+	const saved = (layout: PaneNode) => widgetBindings(findPane(layout, pane.id)?.widget)[0];
+
+	const robot = setBindingGhost(pane, pane.id, '1', 'robot', true);
+	expect(saved(robot)).toEqual({ id: '1', name: '/pose', role: 'ghost' });
+	expect(shown(robot)).toMatchObject({ ghost: true, roleLabel: 'Ghost robot' });
+	expect(saved(setBindingGhost(robot, pane.id, '1', 'ghost', false))?.role).toBe('robot');
+
+	const point = setBindingGhost(setBindingRole(robot, pane.id, '1', 'point'), pane.id, '1', 'point', true);
+	expect(shown(point)).toMatchObject({ role: { id: 'point' }, ghost: true, roleLabel: 'Ghost point' });
+	expect(shown(setBindingRole(point, pane.id, '1', 'fuel'))).toMatchObject({ role: { id: 'fuel' }, ghost: true });
+	expect(shown(setBindingRole(point, pane.id, '1', 'robot'))).toMatchObject({ role: { id: 'robot' }, ghost: false });
+
+	// Saved before its role was known, ex. by an agent without a log open
+	expect(resolveField({ id: '1', name: '/pose', ghost: true })[0]).toMatchObject({
+		role: { id: 'ghost' },
+		ghost: true,
+	});
 });
 
 test('binding a translation twice never infers a game piece', () => {

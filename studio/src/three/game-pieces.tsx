@@ -15,6 +15,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Value } from '@/data/samples';
 import { fieldPoseMatrix, items } from '@/three/field-poses';
+import { seeThrough } from '@/three/see-through';
 import { pieces } from '@/widgets/field/game-pieces';
 
 const { fuel, algae, note, coral, cone, cube } = pieces;
@@ -37,7 +38,7 @@ const geometry = {
 };
 
 // A single draw call even for an array of hundreds of pieces.
-export function GamePieces({ piece, value }: { piece: GamePiece; value: Value }) {
+export function GamePieces({ piece, value, opacity }: { piece: GamePiece; value: Value; opacity: number }) {
 	const mesh = useRef<InstancedMesh>(null);
 	const invalidate = useThree((state) => state.invalidate);
 	const count = items(value).length;
@@ -54,7 +55,7 @@ export function GamePieces({ piece, value }: { piece: GamePiece; value: Value })
 	}, [value, piece, count, invalidate]);
 	return (
 		<instancedMesh ref={mesh} args={[geometry[piece], undefined, capacity]} instanceMatrix-usage={DynamicDrawUsage}>
-			<meshStandardMaterial color={pieces[piece].color} />
+			<meshStandardMaterial key={opacity} color={pieces[piece].color} {...seeThrough(opacity)} />
 		</instancedMesh>
 	);
 }

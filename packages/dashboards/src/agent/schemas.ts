@@ -73,6 +73,12 @@ export const color = z
 
 export const hidden = z.boolean().describe('Listed in the legend but not drawn');
 
+export const ghost = z
+	.boolean()
+	.describe(
+		"Drawn see-through on the field, ex. for a setpoint. The `ghost` role is a robot with this on. Parts and mechanisms can't be ghosts, they follow their robot.",
+	);
+
 export const robot = z
 	.string()
 	.min(1)
@@ -123,6 +129,7 @@ function bindingSchema(info: WidgetInfo) {
 				});
 	return info.id === 'field'
 		? withRole.extend({
+				ghost: ghost.optional(),
 				robot: robot.optional().describe(`${robot.description}. Left out, it's the first robot's.`),
 				connectedFrom: z
 					.array(z.int().nonnegative())
@@ -139,6 +146,7 @@ type BindingInput = {
 	role?: string | undefined;
 	color?: number | undefined;
 	hidden?: boolean | undefined;
+	ghost?: boolean | undefined;
 	connectedFrom?: number[] | undefined;
 	robot?: string | undefined;
 };
@@ -279,6 +287,7 @@ const describedBinding = z.object({
 	role: z.string().optional(),
 	color: z.int().optional(),
 	hidden: z.literal(true).optional(),
+	ghost: z.literal(true).optional(),
 	robot: z.string().optional(),
 	connectedFrom: z.array(z.string()).optional().describe('IDs of the bindings lines are drawn from'),
 	problems,

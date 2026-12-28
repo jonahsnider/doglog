@@ -10,11 +10,14 @@ import {
 	connectBindings,
 	createWidget,
 	resolveBindings,
+	setBindingGhost,
 	setBindingPick,
 	setBindingRole,
 	toggleBindingHidden,
 	widgetBindings,
 } from '../widgets/bindings.ts';
+import { widgetParts } from '../widgets/config-bindings.ts';
+import { canGhost } from '../widgets/field/roles.ts';
 import { initialOptions } from '../widgets/options.ts';
 import { widgetInfos } from '../widgets/widget-info.ts';
 import { acceptsEntry, bindsEntries, canConnect, type WidgetDefinition } from '../widgets/widget-definition.ts';
@@ -154,6 +157,37 @@ export function applyBindingInput(
 	return next;
 }
 
+/** Draws a binding as a ghost or not, once its role is set and the bindings its role is inferred from are bound */
+export function applyGhostInput<E extends EntryInfo>(
+	layout: PaneNode,
+	paneId: string,
+	bindingId: string,
+	ghost: boolean | undefined,
+	type: WidgetDefinition<E>,
+	entryOf: EntryOf<E>,
+): PaneNode {
+	if (ghost === undefined) {
+		return layout;
+	}
+	if (type.id !== 'field') {
+		throw new AgentError(`${type.name} widgets don't draw ghosts.`);
+	}
+	const widget = findPane(layout, paneId)?.widget;
+	const bindings = widgetBindings(widget);
+	const role =
+		resolveBindings(type, bindings, entryOf, undefined, widgetParts(widget, bindings)).find(
+			({ id }) => id === bindingId,
+		)?.role?.id ?? bindings.find(({ id }) => id === bindingId)?.role;
+	if (ghost && role !== undefined && !canGhost(role)) {
+		throw new AgentError(`\`${role}\` can't be a ghost, make the robot it's connected from one instead.`);
+	}
+	if (!ghost && role === undefined) {
+		// It could be inferred as a ghost once its entry is loaded
+		throw new AgentError("The entry isn't in the active source, so set its `role` too, ex. `robot`.");
+	}
+	return setBindingGhost(layout, paneId, bindingId, role, ghost);
+}
+
 /** The value saved for an option an agent set, see `WidgetOption.fromAgent` */
 export function agentOptionValue<E extends EntryInfo>(
 	type: WidgetDefinition<E>,
@@ -232,6 +266,9 @@ export function showInputWidget<E extends EntryInfo>(
 			}
 			next = connectBindings(next, paneId, source.id, target.id);
 		}
+	}
+	for (const [index, { ghost }] of (bindings ?? []).entries()) {
+		next = applyGhostInput(next, paneId, created[index]!.id, ghost, type, entryOf);
 	}
 	const shown = findPane(next, paneId)?.widget;
 	const parts = fieldEntryParts(type, shown, entryOf);

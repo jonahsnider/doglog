@@ -14,23 +14,10 @@ const markerRadius = diameter * (0.5 - outlineWidth);
  * A robot like AdvantageScope draws one: bumpers in the entry's color around a dark body, with a white arrow toward its
  * front, the size of `robot`'s dimensions. Everything is sized in meters, so the robot keeps its look at any zoom.
  */
-export function Robot({
-	pose,
-	color,
-	robot,
-	ghost = false,
-}: {
-	pose: Pose;
-	color: string;
-	robot: string;
-	ghost?: boolean;
-}) {
+export function Robot({ pose, color, robot }: { pose: Pose; color: string; robot: string }) {
 	const { length, width } = useRobotDimensions(robot);
 	return (
-		<g
-			transform={`translate(${pose.x} ${pose.y}) rotate(${toDegrees(pose.heading ?? 0)})`}
-			opacity={ghost ? 0.35 : undefined}
-		>
+		<g transform={`translate(${pose.x} ${pose.y}) rotate(${toDegrees(pose.heading ?? 0)})`}>
 			<rect x={-length / 2} y={-width / 2} width={length} height={width} rx={0.06} fill={color} />
 			<rect
 				x={-length / 2 + bumperWidth}

@@ -55,8 +55,8 @@ export function usePartGroups(): PartGroups {
 
 /**
  * The field's legend in either view. In 3D, robots and ghosts show the robot they're drawn as, which can be picked
- * there, and how the camera follows them. 3D roles are marked "3D only" in 2D, and `notes` adds others, ex. a robot
- * that isn't added on this device.
+ * from any pose's role, and how the camera follows them. 3D roles are marked "3D only" in 2D, and `notes` adds others,
+ * ex. a robot that isn't added on this device.
  */
 export function fieldLegendItems(
 	bindings: readonly WidgetBinding[],
@@ -99,7 +99,8 @@ export function fieldLegendItems(
 			binding,
 			color: bindingColor(binding, index),
 			...(only3d && binding.role?.id !== 'camera' && { icon: mechanism ? mechanismIcon : partsIcon }),
-			...(view === '3d' && isRobotBinding(binding) && { robot: fieldRobot(binding, bindings, robot) }),
+			...(view === '3d' &&
+				binding.roles.some((role) => role.id === 'robot') && { robot: fieldRobot(binding, bindings, robot) }),
 			...(followed !== undefined &&
 				isRobotBinding(binding) && { follow: followed?.id === binding.id ? followed.key : 'off' }),
 			dimmed: value === undefined,

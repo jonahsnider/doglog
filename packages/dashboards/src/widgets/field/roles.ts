@@ -17,6 +17,9 @@ export const isAttachedRole = (id: string | undefined) =>
 /** Whether a role is only drawn in 3D */
 export const is3dRole = (id: string | undefined) => id === 'camera' || isAttachedRole(id);
 
+/** Whether a binding with this role can be drawn see-through. Parts and mechanisms follow the robot they're on instead. */
+export const canGhost = (id: string | undefined) => id !== undefined && Object.hasOwn(field, id) && !isAttachedRole(id);
+
 export type GamePiece = keyof typeof gamePieceRoles;
 export const gamePieces = Object.values(gamePieceRoles).map(({ id }) => id);
 export const isGamePiece = (role: string | undefined): role is GamePiece =>

@@ -55,6 +55,8 @@ export type WidgetBinding<E extends EntryInfo = EntryInfo> = {
 	readonly hidden: boolean;
 	/** Index of the color picked from the legend, widgets use it instead of their own, see `bindingColor()` */
 	readonly color: number | undefined;
+	/** Whether the field draws it see-through, `undefined` when it can't be, see `setBindingGhost()` */
+	readonly ghost: boolean | undefined;
 	/** The robot picked to draw the binding as, ex. a field robot's robot project, see `setBindingPick()` */
 	readonly robot: string | undefined;
 	/** The field camera's advertised name and horizontal field of view in degrees */

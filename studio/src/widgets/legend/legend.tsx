@@ -36,6 +36,8 @@ const styles = stylex.create({
 		touchAction: 'none',
 		cursor: 'crosshair',
 	},
+	// The handle's dot and padding
+	handleSpace: { flexShrink: 0, width: `calc(${spacingVars['--spacing-3']} + 6px)` },
 	dragging: { cursor: 'grabbing' },
 	handleDot: {
 		width: spacingVars['--spacing-3'],
@@ -63,7 +65,7 @@ export type LegendItem = {
 	note?: string;
 	/** Settings or actions specific to this entry's role */
 	controls?: ReactNode;
-	/** The robot a robot or ghost is drawn as, picked with its role, ex. on the field in 3D */
+	/** The robot the binding is drawn as when it's a robot or ghost, picked with its role, ex. on the field in 3D */
 	robot?: string;
 	/** How the camera follows the binding's robot, picked after its robot, see `FollowPicker` */
 	follow?: string;
@@ -167,7 +169,10 @@ function LegendList({ items, vertical = false, dropRole, roles = true, distinctF
 					distinctFrom={names}
 					followable={followable}
 					handle={
-						connectable && widget?.locked !== true && item.binding.connects !== undefined ? (
+						!connectable || widget?.locked === true ? undefined : item.binding.connects === undefined ? (
+							// Keeps the pickers in a column
+							<span {...stylex.props(styles.handleSpace)} />
+						) : (
 							<span
 								{...stylex.props(styles.handle, drag?.from.id === item.binding.id && styles.dragging)}
 								title="Drag to another entry to connect them"
@@ -195,7 +200,7 @@ function LegendList({ items, vertical = false, dropRole, roles = true, distinctF
 									}
 								/>
 							</span>
-						) : undefined
+						)
 					}
 				/>
 			))}

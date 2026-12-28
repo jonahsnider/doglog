@@ -99,7 +99,7 @@ A widget's context menu SHALL offer Edit entries and to remove a bound entry. Ri
 #### Scenario: Remove one of two bindings
 
 - **GIVEN** a field widget showing `/Drive/Pose` as a robot and as a ghost
-- **WHEN** the user opens the context menu outside the drawings and unchecks "Entries", then "/Drive/Pose (Ghost)"
+- **WHEN** the user opens the context menu outside the drawings and unchecks "Entries", then "/Drive/Pose (Ghost robot)"
 - **THEN** the widget only shows `/Drive/Pose` as a robot
 
 ### Requirement: Toggle several entries in one menu
@@ -206,18 +206,28 @@ A widget MAY let bindings be connected to each other, such as the field drawing 
 
 ### Requirement: Pick a role
 
-The legend SHALL show a binding's role after its name when the entry can take more than one role, or is bound more than once, and clicking the role MUST open a dropdown listing the entry's roles. Right-clicking the entry MUST also list its roles to pick from, including in widgets that don't show roles, such as the graph. The role MUST take up the width of the entry's widest role, so picking another doesn't resize the legend or move what's beside it.
+The legend SHALL show a binding's role after its name when the entry can take more than one role, is bound more than once, or [can be a ghost](../widget-field/spec.md#requirement-ghosts-on-the-field), and clicking the role MUST open a dropdown listing the entry's roles. Right-clicking the entry MUST also list its roles to pick from, including in widgets that don't show roles, such as the graph.
 
 #### Scenario: Pick a role
 
 - **GIVEN** a field widget showing `/Drive/Pose` as a robot
-- **WHEN** the user clicks "Robot" in its legend item and chooses "Ghost"
-- **THEN** `/Drive/Pose` is drawn as a ghost
+- **WHEN** the user clicks "Robot" in its legend item and chooses "Point"
+- **THEN** `/Drive/Pose` is drawn as a point
 
 #### Scenario: One role
 
 - **GIVEN** a swerve widget showing `/Drive/MeasuredStates`, a `SwerveModuleState[]` entry, once
 - **THEN** its legend item doesn't show a role
+
+### Requirement: Stable role width
+
+A role in the legend MUST take up the width of the entry's widest role, so picking another doesn't resize the legend or move what's beside it.
+
+#### Scenario: Pick a shorter role
+
+- **GIVEN** a field widget showing `/Drive/Pose` as a robot in 2D
+- **WHEN** the user picks "Fuel" as its role
+- **THEN** the legend keeps its width
 
 ### Requirement: Hide entries
 

@@ -6,6 +6,7 @@ import {
 	agentOptionValue,
 	inputWidgetType,
 	applyBindingInput,
+	applyGhostInput,
 	checkBinding,
 	checkConnections,
 	type LayoutContext,
@@ -165,6 +166,7 @@ export function createBindingsEdit<E extends EntryInfo>(
 		next = dropEntry(next, { name: input.entry }, { paneId });
 		const binding = widgetBindings(findPane(next, paneId)?.widget).at(-1)!;
 		next = applyBindingInput(next, paneId, binding, input);
+		next = applyGhostInput(next, paneId, binding.id, input.ghost, type, context.entryOf);
 		bindingIds.push(binding.id);
 	}
 	const parts = fieldEntryParts(type, findPane(next, paneId)?.widget, context.entryOf);
@@ -176,7 +178,7 @@ export function createBindingsEdit<E extends EntryInfo>(
 
 export function updateBindingEdit<E extends EntryInfo>(
 	layout: PaneNode,
-	{ bindingId, role, color, hidden, robot, connectedFrom }: Input<'binding_update'>,
+	{ bindingId, role, color, hidden, ghost, robot, connectedFrom }: Input<'binding_update'>,
 	context: LayoutContext<E>,
 ): PaneNode {
 	const { pane, binding } = requireBinding(layout, bindingId);
@@ -186,6 +188,7 @@ export function updateBindingEdit<E extends EntryInfo>(
 		throw new AgentError(`${type.name} widgets don't pick a robot for each binding.`);
 	}
 	let next = applyBindingInput(layout, pane.id, binding, { role, color, hidden, robot });
+	next = applyGhostInput(next, pane.id, bindingId, ghost, type, context.entryOf);
 	if (connectedFrom !== undefined) {
 		if (!type.connects) {
 			throw new AgentError(`${type.name} widgets don't connect bindings.`);

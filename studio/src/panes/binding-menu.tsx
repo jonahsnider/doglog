@@ -8,19 +8,18 @@ import { sourceLabels } from '@/sidebar/source-labels';
 import { widgetDestinationItems } from '@/entries/entry-menu';
 import type { Pane } from '@doglog/dashboards/panes/layout';
 import { chartCount } from '@doglog/dashboards/theme/choices';
-import { getRobotProjects, rememberRobot } from '@/three/robot-projects';
+import { bindingAppearance } from '@/panes/binding-appearance';
 import {
 	bindingLabel,
 	connectBindings,
 	disconnectBindings,
 	setBindingPick,
-	setBindingRole,
 	widgetBindings,
 } from '@doglog/dashboards/widgets/bindings';
 import { connectionBetween } from '@/widgets/legend/connections';
 import { seriesColor } from '@/widgets/series-color';
 import { pinName } from '@/widgets/source-entries';
-import { widgetOptions } from '@doglog/dashboards/widgets/widget-info';
+import { ShowAsChoices } from '@/widgets/legend/show-as-choices';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 const styles = stylex.create({
@@ -64,26 +63,18 @@ export function bindingMenuItems(
 		items.push({ label: 'Move to…', items: destinations });
 	}
 
-	if (binding.roles.length > 1) {
+	if (binding.roles.length > 1 || binding.ghost !== undefined) {
+		const label = roleMenuLabels[widget?.type ?? ''] ?? 'Show as';
 		items.push({
-			label: roleMenuLabels[widget?.type ?? ''] ?? 'Show as',
-			value: binding.role?.id ?? null,
-			choices: binding.roles.map((role) => ({ value: role.id, label: role.label })),
-			onValueChange: (role) => updateLayout(dashboardId, (layout) => setBindingRole(layout, paneId, id, role)),
-		});
-	}
-	if (model !== undefined) {
-		items.push({
-			label: 'Robot model',
-			value: model,
-			choices: [
-				...widgetOptions.robot.robot.choices.map((choice) => ({ value: choice.id, label: choice.label })),
-				...getRobotProjects().map((project) => ({ value: project.name, label: project.name })),
-			],
-			onValueChange: (robot) => {
-				rememberRobot(robot);
-				updateLayout(dashboardId, (layout) => setBindingPick(layout, paneId, id, 'robot', robot));
-			},
+			label,
+			content: (
+				<ShowAsChoices
+					binding={binding}
+					robot={model}
+					label={label}
+					edits={bindingAppearance(dashboardId, paneId, bindings)}
+				/>
+			),
 		});
 	}
 	if (target.closest('[data-pane-id]')?.querySelector(`[data-binding-id="${CSS.escape(id)}"] [data-binding-color]`)) {

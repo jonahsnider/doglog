@@ -6,9 +6,17 @@ import type { WidgetBinding } from '@/widgets/widget-type';
 /** The robot drawn without a model */
 export const defaultRobot = widgetOptions.robot.robot.default;
 
+/** A robot's name in menus, ex. `Swerve drivebase` */
+export const robotLabel = (robot: string) =>
+	widgetOptions.robot.robot.choices.find((choice) => choice.id === robot)?.label ?? robot;
+
 export function isRobotBinding(binding: WidgetBinding): boolean {
 	return binding.role?.id === 'robot' || binding.role?.id === 'ghost';
 }
+
+/** The roles to pick from. Ghost robots are robots with the Ghost setting on, so they aren't a choice of their own. */
+export const roleChoices = ({ roles, ghost }: WidgetBinding) =>
+	ghost === undefined ? roles : roles.filter((role) => role.id !== 'ghost');
 
 /**
  * The robot a robot or ghost binding is drawn as in 3D: its own pick, the first robot's, the widget's `robot` option

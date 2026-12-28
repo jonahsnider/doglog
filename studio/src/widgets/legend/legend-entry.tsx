@@ -1,16 +1,16 @@
 import { colorVars, spacingVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import { type ReactNode, use, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { MarqueeText } from '@/components/marquee-text';
-import { useBindingDrag, WidgetBindingsContext } from '@/entries/drag';
+import { useBindingDrag } from '@/entries/drag';
 import { FittedEntryName } from '@/entries/fitted-entry-name';
+import { isRobotBinding } from '@/widgets/field/robots';
 import { rowHeight } from '@/widgets/legend/connections';
 import { FollowPicker } from '@/widgets/legend/follow-picker';
 import type { LegendItem } from '@/widgets/legend/legend';
 import { legendEntryMarker } from './markers.stylex';
 import { RemoveEntry } from './remove-entry';
-import { RobotPicker } from '@/widgets/legend/robot-picker';
-import { RoleLabel } from '@/widgets/legend/role-picker';
+import { RolePicker } from '@/widgets/legend/role-picker';
 import { LegendSwatch } from '@/widgets/legend/swatch';
 import { SourceTags } from '@/widgets/line-sample';
 
@@ -51,6 +51,14 @@ function removeLayout(item: LegendItem, vertical: boolean, showRole: boolean) {
 	return item.note !== undefined || item.error !== undefined ? 'compact' : 'overlay';
 }
 
+/** Robots in 3D show the robot they're drawn as instead of their role */
+function roleShown({ binding, robot }: LegendItem, roles: boolean) {
+	if (robot !== undefined && isRobotBinding(binding)) {
+		return 'robot';
+	}
+	return roles && (binding.roleLabel !== undefined || binding.ghost !== undefined) ? 'role' : undefined;
+}
+
 export function LegendEntry({
 	item,
 	vertical,
@@ -71,8 +79,8 @@ export function LegendEntry({
 	handle: ReactNode;
 }) {
 	const { binding } = item;
-	const showRole = roles && binding.roleLabel !== undefined && item.robot === undefined;
-	const widget = use(WidgetBindingsContext);
+	const shownRole = roleShown(item, roles);
+	const showRole = shownRole === 'role';
 	const { ref, handleRef, handleProps, handleStyle, registration } = useBindingDrag(binding, {
 		orientation: vertical ? 'vertical' : 'horizontal',
 		dropRole,
@@ -97,9 +105,7 @@ export function LegendEntry({
 					xstyle={[handleStyle, showRole && styles.withRole, (binding.hidden || item.dimmed) && styles.secondary]}
 				/>
 				{vertical && <span {...stylex.props(styles.spacer)} />}
-				{/* Robots pick their role with their robot */}
-				{showRole && <RoleLabel binding={binding} onPick={(role) => widget?.setRole(binding.id, role)} />}
-				{item.robot !== undefined && <RobotPicker binding={binding} robot={item.robot} />}
+				{shownRole !== undefined && <RolePicker binding={binding} robot={item.robot} />}
 				{item.follow === undefined ? (
 					followable && <span {...stylex.props(styles.followSpace)} />
 				) : (

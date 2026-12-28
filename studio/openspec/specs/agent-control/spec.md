@@ -312,7 +312,7 @@ Agents SHALL be able to split a pane to add one, move and delete panes, and set 
 
 ### Requirement: Edit bindings
 
-Agents SHALL be able to bind entries to a widget by entry name, and set each binding's role, color, hidden state, connections, and a field robot's Robot. Entries MUST be bound even when they're missing from every visible source, as the user can. A role left unset MUST be inferred as it is for the user.
+Agents SHALL be able to bind entries to a widget by entry name, and set each binding's role, color, hidden state, connections, and on the field, its Robot and whether it's a ghost. Entries MUST be bound even when they're missing from every visible source, as the user can. A role left unset MUST be inferred as it is for the user.
 
 #### Scenario: Bind a pose with an inferred role
 

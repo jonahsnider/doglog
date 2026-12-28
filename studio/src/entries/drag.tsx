@@ -113,12 +113,14 @@ export type WidgetBindings = {
 	editing: boolean;
 	remove: (bindingId: string) => void;
 	setRole: (bindingId: string, role: string) => void;
+	/** Draws the binding see-through on the field */
+	setGhost: (bindingId: string, ghost: boolean) => void;
 	connect: (sourceId: string, targetId: string) => void;
 	disconnect: (sourceId: string, targetId: string) => void;
 	toggleHidden: (bindingId: string) => void;
 	/** `undefined` lets the widget pick the binding's color again */
 	setColor: (bindingId: string, color: number | undefined) => void;
-	/** `undefined` lets the widget pick the binding's robot again */
+	/** Shows the binding as a robot too, `undefined` lets the widget pick its robot again */
 	setRobot: (bindingId: string, robot: string | undefined) => void;
 	setCamera: (bindingId: string, camera: WidgetBinding['camera']) => void;
 };

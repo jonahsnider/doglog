@@ -658,6 +658,10 @@
 																	"type": "boolean",
 																	"const": true
 																},
+																"ghost": {
+																	"type": "boolean",
+																	"const": true
+																},
 																"robot": {
 																	"type": "string"
 																},
@@ -1119,6 +1123,10 @@
 																		"front",
 																		"top"
 																	]
+																},
+																"ghost": {
+																	"type": "boolean",
+																	"description": "Drawn see-through on the field, ex. for a setpoint. The `ghost` role is a robot with this on. Parts and mechanisms can't be ghosts, they follow their robot."
 																},
 																"robot": {
 																	"description": "A robot or ghost's robot in 3D: `swerve-drivebase` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Left out, it's the first robot's.",
@@ -2022,6 +2030,10 @@
 																	"type": "boolean",
 																	"const": true
 																},
+																"ghost": {
+																	"type": "boolean",
+																	"const": true
+																},
 																"robot": {
 																	"type": "string"
 																},
@@ -2233,6 +2245,10 @@
 																	"maximum": 9007199254740991
 																},
 																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"ghost": {
 																	"type": "boolean",
 																	"const": true
 																},
@@ -2459,6 +2475,10 @@
 																	"type": "boolean",
 																	"const": true
 																},
+																"ghost": {
+																	"type": "boolean",
+																	"const": true
+																},
 																"robot": {
 																	"type": "string"
 																},
@@ -2663,6 +2683,10 @@
 																	"maximum": 9007199254740991
 																},
 																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"ghost": {
 																	"type": "boolean",
 																	"const": true
 																},
@@ -3033,6 +3057,10 @@
 														"front",
 														"top"
 													]
+												},
+												"ghost": {
+													"type": "boolean",
+													"description": "Drawn see-through on the field, ex. for a setpoint. The `ghost` role is a robot with this on. Parts and mechanisms can't be ghosts, they follow their robot."
 												},
 												"robot": {
 													"description": "A robot or ghost's robot in 3D: `swerve-drivebase` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. Left out, it's the first robot's.",
@@ -3902,6 +3930,10 @@
 																	"type": "boolean",
 																	"const": true
 																},
+																"ghost": {
+																	"type": "boolean",
+																	"const": true
+																},
 																"robot": {
 																	"type": "string"
 																},
@@ -4735,6 +4767,10 @@
 																	"type": "boolean",
 																	"const": true
 																},
+																"ghost": {
+																	"type": "boolean",
+																	"const": true
+																},
 																"robot": {
 																	"type": "string"
 																},
@@ -4959,6 +4995,10 @@
 																	"type": "boolean",
 																	"const": true
 																},
+																"ghost": {
+																	"type": "boolean",
+																	"const": true
+																},
 																"robot": {
 																	"type": "string"
 																},
@@ -5167,6 +5207,10 @@
 																	"type": "boolean",
 																	"const": true
 																},
+																"ghost": {
+																	"type": "boolean",
+																	"const": true
+																},
 																"robot": {
 																	"type": "string"
 																},
@@ -5300,6 +5344,10 @@
 								"hidden": {
 									"type": "boolean",
 									"description": "Listed in the legend but not drawn"
+								},
+								"ghost": {
+									"type": "boolean",
+									"description": "Drawn see-through on the field, ex. for a setpoint. The `ghost` role is a robot with this on. Parts and mechanisms can't be ghosts, they follow their robot."
 								}
 							},
 							"required": [
@@ -5424,6 +5472,10 @@
 																	"type": "boolean",
 																	"const": true
 																},
+																"ghost": {
+																	"type": "boolean",
+																	"const": true
+																},
 																"robot": {
 																	"type": "string"
 																},
@@ -5520,7 +5572,7 @@
 		},
 		{
 			"name": "binding_update",
-			"description": "Change a binding's role, color, hidden state, robot, or connections. Returns the dashboard like `dashboard_get`.",
+			"description": "Change a binding's role, color, hidden state, ghost state, robot, or connections. Returns the dashboard like `dashboard_get`.",
 			"inputSchema": {
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
 				"type": "object",
@@ -5554,6 +5606,10 @@
 					"hidden": {
 						"type": "boolean",
 						"description": "Listed in the legend but not drawn"
+					},
+					"ghost": {
+						"type": "boolean",
+						"description": "Drawn see-through on the field, ex. for a setpoint. The `ghost` role is a robot with this on. Parts and mechanisms can't be ghosts, they follow their robot."
 					},
 					"robot": {
 						"description": "A robot or ghost's robot in 3D: `swerve-drivebase` (the built-in swerve drivebase) or the name of a robot from a project the user added on their device. `null` uses the first robot's again.",
@@ -5671,6 +5727,10 @@
 																	"maximum": 9007199254740991
 																},
 																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"ghost": {
 																	"type": "boolean",
 																	"const": true
 																},
@@ -5879,6 +5939,10 @@
 																	"maximum": 9007199254740991
 																},
 																"hidden": {
+																	"type": "boolean",
+																	"const": true
+																},
+																"ghost": {
 																	"type": "boolean",
 																	"const": true
 																},

@@ -2,6 +2,7 @@ import { Line } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { type CanvasTexture, DoubleSide, LinearFilter, MathUtils, type Matrix4, SRGBColorSpace } from 'three';
+import { seeThrough } from '@/three/see-through';
 
 /** The stock low-distortion lens on a common global-shutter USB camera. */
 export const defaultCameraFov = 70;
@@ -14,11 +15,13 @@ export function CameraFrustum({
 	image,
 	fov,
 	color,
+	opacity,
 }: {
 	pose: Matrix4;
 	image: CameraImage;
 	fov: number;
 	color: string;
+	opacity: number;
 }) {
 	const { canvas, width, height } = image;
 	const invalidate = useThree((state) => state.invalidate);
@@ -70,7 +73,7 @@ export function CameraFrustum({
 				scale={[2 * halfWidth, 2 * halfHeight, 1]}
 			>
 				<planeGeometry />
-				<meshBasicMaterial side={DoubleSide} toneMapped={false}>
+				<meshBasicMaterial key={opacity} side={DoubleSide} toneMapped={false} {...seeThrough(opacity)}>
 					<canvasTexture
 						ref={texture}
 						key={`${width}x${height}`}
@@ -82,7 +85,7 @@ export function CameraFrustum({
 					/>
 				</meshBasicMaterial>
 			</mesh>
-			<Line segments points={points} color={color} lineWidth={1.5} />
+			<Line segments points={points} color={color} lineWidth={1.5} {...seeThrough(opacity)} />
 		</group>
 	);
 }
