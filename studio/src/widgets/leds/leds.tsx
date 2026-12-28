@@ -39,7 +39,12 @@ const styles = stylex.create({
 
 const icon = <Icon icon={widgetIcons.leds} size="sm" color="secondary" />;
 
-function readStrip({ entry, source }: Pick<WidgetBinding, 'entry' | 'source'>, time: number | undefined) {
+// Samples change in place, so React Compiler needs the data version to read them again
+function readStrip(
+	{ entry, source }: Pick<WidgetBinding, 'entry' | 'source'>,
+	time: number | undefined,
+	_dataVersion: number,
+) {
 	const value = time === undefined ? undefined : entry?.samples.valueAt(time);
 	if (!entry || value === undefined) {
 		return { source, colors: undefined, note: 'No data', dimmed: true };
@@ -83,14 +88,14 @@ function LedGrid({ colors, options }: { colors: string[]; options: WidgetProps['
 
 export function Leds({ bindings, options }: WidgetProps) {
 	const swipe = usePaneSidebarSwipe();
-	useDataVersion();
+	const dataVersion = useDataVersion();
 	const time = useCursorTime();
 	const names = bindings.map((binding) => binding.name);
 	return (
 		<div {...swipe} data-scroll-fade="viewport" {...stylex.props(styles.list)}>
 			<WidgetNoData bindings={bindings} />
 			{bindings.map((binding, index) => {
-				const strips = [binding, ...binding.others].map((item) => readStrip(item, time));
+				const strips = [binding, ...binding.others].map((item) => readStrip(item, time, dataVersion));
 				const multiple = strips.length > 1;
 				const legendNote = multiple ? undefined : strips[0]!.note;
 				return (

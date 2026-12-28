@@ -128,6 +128,6 @@ describe('valueBetween', () => {
 test('entryValueAt only interpolates when asked to', () => {
 	const entry = { type: 'struct:Translation2d', samples: samplesOf([0, { x: 0, y: 0 }], [20_000, { x: 0.1, y: 0 }]) };
 
-	expect(numberAt(entryValueAt(entry, 5_000, false), 'x')).toBe(0);
-	expect(numberAt(entryValueAt(entry, 5_000, true), 'x')).toBeCloseTo(0.025);
+	expect(numberAt(entryValueAt(entry, 5_000, false, 0), 'x')).toBe(0);
+	expect(numberAt(entryValueAt(entry, 5_000, true, 0), 'x')).toBeCloseTo(0.025);
 });

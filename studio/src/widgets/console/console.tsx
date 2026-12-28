@@ -62,6 +62,8 @@ const searchToggles: readonly { option: keyof SearchOptions; label: string; icon
 const noMessages = mergeMessages([]);
 
 export function Console({ bindings, paneId }: WidgetProps) {
+	// Samples change in place, which React Compiler can't see
+	'use no memo';
 	const noData = useNoData(bindings);
 	useDataVersion();
 	const time = useCursorTime();

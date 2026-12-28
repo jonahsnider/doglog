@@ -14,6 +14,7 @@ import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex';
 import * as stylex from '@stylexjs/stylex';
 import type { SourcesRange } from '@/data/data-store';
+import { useSettings } from '@/settings';
 import { getActiveCompressedSpans } from '@/timeline/events';
 import { TimeField } from '@/timeline/time-field';
 import { formatTime, seek, useBarTime } from '@/timeline/timeline';
@@ -106,6 +107,7 @@ function CursorTimeButton({
 /** The cursor's time in the timeline bar, click it to type a time to go to */
 export function CursorTime({ range, capturing }: { range: SourcesRange | undefined; capturing: boolean }) {
 	const time = useBarTime(useIsPresent(), capturing ? 'time' : 'clockTime');
+	const { timelineCompress } = useSettings();
 	// The time shown when the user clicked it to type one, `undefined` while not typing
 	const [editText, setEditText] = useState<string>();
 	if (range === undefined || time === undefined) {
@@ -113,7 +115,8 @@ export function CursorTime({ range, capturing }: { range: SourcesRange | undefin
 		return <span {...stylex.props(styles.time, styles.empty)} />;
 	}
 	// Also shown while paused, so there's time to hover it for the tooltip
-	const skipped = getActiveCompressedSpans(range).some((span) => span.start <= time && time < span.end);
+	const skipped =
+		timelineCompress && getActiveCompressedSpans(range).some((span) => span.start <= time && time < span.end);
 	// Fits the widest time in the log plus the icon and its gap, so the label doesn't resize while playing or typing
 	const maxLength = formatTime(range.end, range.start).length;
 	const skippedMark = stylex.props(styles.skippedMark, skipped && styles.visible);

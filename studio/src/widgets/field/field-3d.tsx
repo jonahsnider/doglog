@@ -64,7 +64,7 @@ export function Field3d(props: Field3dProps) {
 	const { annotations, bindings, options, paneId, layout, viewToggle, pointerIn, lookDown } = props;
 	const time = useCursorTime();
 	const playing = usePlaying();
-	useDataVersion();
+	const dataVersion = useDataVersion();
 	const scene = useRef<Scene3dHandle>(null);
 	const sceneElement = useRef<HTMLDivElement>(null);
 	const season = fieldSeason(options['season']);
@@ -92,7 +92,7 @@ export function Field3d(props: Field3dProps) {
 	const valueOf = (binding: WidgetBinding) =>
 		binding.hidden || binding.entry === undefined || time === undefined
 			? undefined
-			: fieldValueAt(binding.entry, time, playing);
+			: fieldValueAt(binding.entry, time, playing, dataVersion);
 
 	// Parts and mechanisms are drawn on the robots they're connected to, or on the only robot
 	const robotDrawing = robotDrawings(bindings, valueOf, mechanisms, widgetRobot);
@@ -109,6 +109,7 @@ export function Field3d(props: Field3dProps) {
 		items: fieldLegendItems(bindings, {
 			view: '3d',
 			time,
+			dataVersion,
 			mechanisms,
 			notes,
 			followed: followedInLegend,

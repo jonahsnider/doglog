@@ -84,6 +84,8 @@ function fit(text: HTMLDivElement | null) {
 }
 
 function Reading({ entry, source }: { entry: WidgetBinding['entry']; source: WidgetBinding['source'] }) {
+	// Samples change in place, which React Compiler can't see
+	'use no memo';
 	useDataVersion();
 	const time = useCursorTime();
 	const preferences = usePreferredUnits();

@@ -1,7 +1,9 @@
 import type { Entry } from '@/data/data-store';
 import type { Value } from '@/data/samples';
 import { numberField, structField } from '@/data/struct-fields';
+import { inferAngleUnit, toRadians } from '@doglog/dashboards/data/units';
 import { isSpeeds, type Role, swerveRole } from '@doglog/dashboards/widgets/swerve/roles';
+import { readPose } from '@/widgets/field/data';
 import type { WidgetBinding } from '@/widgets/widget-type';
 
 /** A module's speed, `speed` in SwerveModuleState or `velocity` in SwerveModuleVelocity */
@@ -20,6 +22,18 @@ export function readModules(value: Value | undefined, role: Role): Module[] {
 		angle: numberField(structField(module, 'angle'), 'value'),
 		speed: role === 'states' ? moduleSpeed(module) : 0,
 	}));
+}
+
+/** Robot heading in radians, 0 when there's no heading value */
+export function headingRadians(value: Value | undefined, entry: Entry | undefined): number {
+	if (value === undefined || entry === undefined) {
+		return 0;
+	}
+	if (typeof value === 'number') {
+		return toRadians(value, inferAngleUnit(entry));
+	}
+	// Poses are headings too, ex. `/Drive/Pose` shown on a field
+	return structField(value, 'rotation') === undefined ? numberField(value, 'value') : (readPose(value).heading ?? 0);
 }
 
 type HistoryMax = { scanned: number; speed: number; omega: number };

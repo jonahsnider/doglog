@@ -8,8 +8,8 @@ import { numberField, quaternionYaw, structField } from '@/data/struct-fields';
  * numbers and rotations that move parts move between samples, but arrays don't, since their items can change from one
  * sample to the next, ex. the tags a camera sees.
  */
-export function fieldValueAt(entry: Entry, time: number, playing: boolean): Value | undefined {
-	return entryValueAt(entry, time, playing && !entry.type.endsWith('[]'));
+export function fieldValueAt(entry: Entry, time: number, playing: boolean, dataVersion: number): Value | undefined {
+	return entryValueAt(entry, time, playing && !entry.type.endsWith('[]'), dataVersion);
 }
 
 /** Field-relative position in meters, with `heading` in radians counterclockwise from +X, `undefined` for translations */

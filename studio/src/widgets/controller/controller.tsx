@@ -96,6 +96,8 @@ const stickValue = new Intl.NumberFormat('en-US', {
 });
 
 export function Controller({ options }: WidgetProps) {
+	// Samples change in place, which React Compiler can't see
+	'use no memo';
 	const swipe = usePaneSidebarSwipe();
 	const source = useSource();
 	// Controllers are found by entry name, they change when entries are added

@@ -151,8 +151,14 @@ export function valueBetween(samples: Samples, type: string, time: number): Valu
 
 /**
  * The value of `entry` at `time`: between samples when `interpolate` is set, ex. while the log plays, see `valueBetween()`,
- * otherwise exactly the latest at or before `time`
+ * otherwise exactly the latest at or before `time`. Samples change in place, so React Compiler needs the data version to
+ * read them again.
  */
-export function entryValueAt(entry: Pick<Entry, 'samples' | 'type'>, time: number, interpolate: boolean) {
+export function entryValueAt(
+	entry: Pick<Entry, 'samples' | 'type'>,
+	time: number,
+	interpolate: boolean,
+	_dataVersion: number,
+) {
 	return interpolate ? valueBetween(entry.samples, entry.type, time) : entry.samples.valueAt(time);
 }

@@ -9,7 +9,7 @@ import SplineIcon from 'lucide-react/icons/spline';
 import { useSelector } from '@tanstack/react-store';
 import { useRef } from 'react';
 import { Button } from '@astryxdesign/core/Button';
-import type { Entry } from '@/data/data-store';
+import { type Entry, useDataVersion } from '@/data/data-store';
 import { useSource } from '@/data/source';
 import { Mechanism3d } from '@/three/mechanism-3d';
 import type { PartEntry } from '@doglog/dashboards/three/robot-parts';
@@ -107,7 +107,8 @@ function isMissingPart(binding: WidgetBinding, parts: readonly PartEntry[] | und
 	return part !== undefined && parts?.some(({ name }) => name === part) !== true;
 }
 
-function hasValue(entry: Entry | undefined, time: number | undefined): boolean {
+// Samples change in place, so React Compiler needs the data version to read them again
+function hasValue(entry: Entry | undefined, time: number | undefined, _dataVersion: number): boolean {
 	return entry !== undefined && time !== undefined && entry.samples.valueAt(time) !== undefined;
 }
 
@@ -131,6 +132,7 @@ function Empty2d({ mechanism }: { mechanism: WidgetBinding | undefined }) {
 export function Robot({ bindings, options, setOption }: WidgetProps) {
 	const view: View = options['view'] === '2d' ? '2d' : '3d';
 	const time = useCursorTime();
+	const dataVersion = useDataVersion();
 	const mechanisms = useMechanisms(bindings);
 	const scene = useRef<Scene3dHandle>(null);
 	const unbound = bindings.length === 0;
@@ -165,7 +167,9 @@ export function Robot({ bindings, options, setOption }: WidgetProps) {
 		return {
 			binding,
 			icon: isMechanism(binding) ? mechanismIcon : partsIcon,
-			dimmed: isMechanism(binding) ? mechanisms.get(binding.name) === undefined : !hasValue(binding.entry, time),
+			dimmed: isMechanism(binding)
+				? mechanisms.get(binding.name) === undefined
+				: !hasValue(binding.entry, time, dataVersion),
 			...(text !== undefined && { note: text }),
 		};
 	});

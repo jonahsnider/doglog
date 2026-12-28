@@ -81,8 +81,7 @@ export function Field2d({ annotations, bindings, options, paneId, viewToggle, po
 	const { bounds, vertical } = field;
 	const time = useCursorTime();
 	const playing = usePlaying();
-	// Values at the cursor change as samples arrive
-	useDataVersion();
+	const dataVersion = useDataVersion();
 
 	const { box, boxRef, legendRef, readoutRef } = useFieldBox(bounds);
 	const { view: fitted, area } = fieldLayout(bounds, box);
@@ -145,9 +144,9 @@ export function Field2d({ annotations, bindings, options, paneId, viewToggle, po
 		Math.round((zoom.scale * bounds.x + zoom.x - view.x) * pixelsPerUnit) < box.legendWidth &&
 		Math.round((zoom.scale * bounds.y + zoom.y - view.y) * pixelsPerUnit) < box.legendHeight;
 	const valueOf = (entry: Entry | undefined) =>
-		entry && time !== undefined ? fieldValueAt(entry, time, playing) : undefined;
+		entry && time !== undefined ? fieldValueAt(entry, time, playing, dataVersion) : undefined;
 	const mechanisms = useMechanisms(bindings);
-	const legend = fieldLegendItems(bindings, { view: '2d', time, mechanisms });
+	const legend = fieldLegendItems(bindings, { view: '2d', time, dataVersion, mechanisms });
 
 	const tools = useFieldTools({
 		stagedGamePieces: options['stagedGamePieces'] !== 'hidden',

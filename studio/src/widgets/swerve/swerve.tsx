@@ -4,18 +4,15 @@ import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import CompassIcon from 'lucide-react/icons/compass';
 import { type ReactNode, useRef } from 'react';
-import type { Value } from '@/data/samples';
 import { type Entry, useDataVersion } from '@/data/data-store';
 import { entryValueAt } from '@/data/interpolate';
-import { angleUnitLabels, inferAngleUnit, toRadians } from '@doglog/dashboards/data/units';
+import { angleUnitLabels, inferAngleUnit } from '@doglog/dashboards/data/units';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
 import { useRobotDimensions } from '@/three/robot-projects';
 import { useCursorTime, usePlaying } from '@/timeline/timeline';
-import { numberField, structField } from '@/data/struct-fields';
-import { readPose } from '@/widgets/field/data';
 import { fieldXAxisAngle } from '@/widgets/field/options';
-import { historyMax, maxBoundSpeed, type Module, readModules } from '@/widgets/swerve/data';
+import { headingRadians, historyMax, maxBoundSpeed, type Module, readModules } from '@/widgets/swerve/data';
 import { isSpeeds, swerveRole } from '@doglog/dashboards/widgets/swerve/roles';
 import {
 	arcRadius,
@@ -111,18 +108,6 @@ function ModuleLayer({
 	);
 }
 
-/** Robot heading in radians, 0 when there's no heading value */
-function headingRadians(value: Value | undefined, entry: Entry | undefined): number {
-	if (value === undefined || entry === undefined) {
-		return 0;
-	}
-	if (typeof value === 'number') {
-		return toRadians(value, inferAngleUnit(entry));
-	}
-	// Poses are headings too, ex. `/Drive/Pose` shown on a field
-	return structField(value, 'rotation') === undefined ? numberField(value, 'value') : (readPose(value).heading ?? 0);
-}
-
 /**
  * Counterclockwise turn of the drivetrain from its front pointing up. A heading from a pose shown on a field, ex.
  * `/Drive/Pose` or its `/Drive/Pose/rotation` field, turns it so field +X points the same way it does there. Otherwise
@@ -142,6 +127,7 @@ export function Swerve({ bindings, layout, options }: WidgetProps) {
 	const widgetRef = useRef<HTMLDivElement>(null!);
 	const time = useCursorTime();
 	const playing = usePlaying();
+	const dataVersion = useDataVersion();
 	const mobile = useMobileLayout();
 	const swipe = usePaneSidebarSwipe();
 	const chassis = chassisHalf(useRobotDimensions(options['robot']!));
@@ -150,7 +136,9 @@ export function Swerve({ bindings, layout, options }: WidgetProps) {
 	// Headings, module states, and speeds move between samples while the log plays, except number headings, since a
 	// heading in degrees could wrap around from 359 to 0
 	const valueOf = (entry: Entry | undefined) =>
-		entry && time !== undefined ? entryValueAt(entry, time, playing && entry.kind !== 'number') : undefined;
+		entry && time !== undefined
+			? entryValueAt(entry, time, playing && entry.kind !== 'number', dataVersion)
+			: undefined;
 	// Hidden headings are skipped, so hiding the first heading uses the next one
 	const headingBinding = bindings.find((binding) => !binding.hidden && swerveRole(binding) === 'heading');
 	const headingEntry = headingBinding?.entry;
@@ -164,7 +152,7 @@ export function Swerve({ bindings, layout, options }: WidgetProps) {
 		bindings.filter((binding) => !binding.hidden && isSpeeds(swerveRole(binding))).length,
 	);
 
-	const maxSpeed = maxBoundSpeed(bindings, useDataVersion());
+	const maxSpeed = maxBoundSpeed(bindings, dataVersion);
 	const arrowLength = (speed: number) => scaledArrowLength(speed, maxSpeed);
 
 	let wheelAngles: number[] | undefined;

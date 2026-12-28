@@ -1,7 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
 import { Button } from '@astryxdesign/core/Button';
-import type { Entry } from '@/data/data-store';
+import { type Entry, useDataVersion } from '@/data/data-store';
+import { entryValueAt } from '@/data/interpolate';
 import { useLoadedRobot } from '@/three/robot-loading';
 import { partPoses } from '@/three/robot-config';
 import { RobotModel } from '@/three/robot-model';
@@ -37,9 +38,11 @@ export function usePickedRobot(
 	partEntries: ReadonlyMap<string, Entry>,
 ): { robot: ReactNode; note: ReactNode; loading?: true } {
 	const time = useCursorTime();
+	const dataVersion = useDataVersion();
 	const project = useRobotProject(name === defaultRobot ? '' : name);
 	const { state, retry } = useLoadedRobot(name === defaultRobot ? undefined : (project ?? undefined));
-	const valueAt = (entry: Entry | undefined) => (entry && time !== undefined ? entry.samples.valueAt(time) : undefined);
+	const valueAt = (entry: Entry | undefined) =>
+		entry && time !== undefined ? entryValueAt(entry, time, false, dataVersion) : undefined;
 	const poses =
 		state?.status === 'loaded' && state.robot
 			? partPoses(state.robot.config.parts, valueAt(parts), (part) => {

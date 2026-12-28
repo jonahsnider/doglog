@@ -43,6 +43,8 @@ const styles = stylex.create({
 });
 
 function EntryValue({ entry, field }: { entry: Entry; field: Entry | undefined }) {
+	// Samples and schemas change in place, which React Compiler can't see, so it would keep showing the first value
+	'use no memo';
 	const time = useCursorTime();
 	// Values at the cursor can change as samples arrive, ex. while a log loads
 	useDataVersion();

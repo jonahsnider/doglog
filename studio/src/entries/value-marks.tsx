@@ -140,6 +140,8 @@ function WithCode({ text }: { text: string }) {
 }
 
 function ComputedMark({ entry, check }: { entry: ComputedEntry; check: RowCheck | undefined }) {
+	// Computed entries change in place, which React Compiler can't see
+	'use no memo';
 	// Inputs can arrive or change after the formula, ex. while a log loads
 	useDataVersion();
 	const { formula, problem } = entry;

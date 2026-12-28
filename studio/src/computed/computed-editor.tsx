@@ -79,6 +79,8 @@ const graphPane = createPane();
 
 /** The edited text, checked against the time base's entries */
 function useDraft(edit: ComputedEdit) {
+	// Samples change in place, which React Compiler can't see
+	'use no memo';
 	const initial = edit.formula === '' ? '' : joinTarget(edit.name, edit.formula, edit.unit);
 	// Starts from the edited entry, the editor is remounted for each edit
 	// react-doctor-disable-next-line react-doctor/no-derived-useState

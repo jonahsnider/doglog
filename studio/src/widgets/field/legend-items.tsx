@@ -71,6 +71,8 @@ export function fieldLegendItems(
 	}: {
 		view: '2d' | '3d';
 		time: number | undefined;
+		/** Samples change in place, so React Compiler needs this to check again which bindings have a value */
+		dataVersion: number;
 		mechanisms: ReadonlyMap<string, Mechanism | undefined>;
 		notes?: ReadonlyMap<string, string>;
 		/** The binding the camera follows and how, see `FollowPicker`. Robots can be followed when it's set or `null`. */
