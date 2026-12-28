@@ -1,4 +1,5 @@
 // oxlint-disable max-lines -- Each record is read into the entries, schemas, and recording it belongs to in one pass
+import { indexVideo, isVideoType, type LogVideo, type VideoRecord } from '@/data/log-video';
 import { getEntryKind } from '@doglog/dashboards/data/entry-kind';
 import {
 	type ControlRecordPayload,
@@ -25,7 +26,7 @@ import {
 	type Value,
 } from '@/data/samples';
 
-export type ParsedEntry = { type: string; metadata: string; samples: Samples };
+export type ParsedEntry = { video?: LogVideo; type: string; metadata: string; samples: Samples };
 
 /** A log embedded in an entry of another log, see `embeddedLogFormat` */
 export type EmbeddedLog = {
@@ -80,7 +81,7 @@ export function logIndexer(priority: (name: string) => boolean): DataLogIndexer 
 
 /** Whether records of an entry of `type` hold values Studio shows, see `toValue()` */
 export function hasValues(type: string): boolean {
-	return type === 'json' || getEntryKind(type) !== 'unsupported';
+	return isVideoType(type) || type === 'json' || getEntryKind(type) !== 'unsupported';
 }
 
 function toValue(record: DataRecord, entryType: string): Value | undefined {
@@ -154,6 +155,7 @@ export type Target =
 /** Accumulates decoded WPILOG records into entries, struct schemas, time bounds, and live-recording metadata */
 export class LogAccumulator {
 	readonly entries = new Map<string, ParsedEntry>();
+	private readonly videos = new Map<ParsedEntry, VideoRecord[]>();
 	readonly structSchemas = new Map<string, StructDeclaration[]>();
 	private readonly names = new Map<number, string>();
 	// The latest value each entry was set to before the log started, see `finish()`
@@ -234,6 +236,13 @@ export class LogAccumulator {
 				return;
 			case 'samples':
 				break;
+		}
+		if (isVideoType(target.entry.type) && record.type === 'raw' && record.timestamp >= 0 && record.payload.length > 0) {
+			const records = this.videos.get(target.entry) ?? [];
+			records.push({ time: record.timestamp, bytes: record.payload });
+			this.videos.set(target.entry, records);
+			this.extend(record.timestamp);
+			return;
 		}
 		const value = toValue(record, target.entry.type);
 		if (value !== undefined) {
@@ -329,7 +338,13 @@ export class LogAccumulator {
 		const first = this.start <= this.end ? this.start : 0;
 		// A recorded live session starts when it first connected, values from before then are its values at the start
 		const connectedAt = this.recording && recordingStart(this.recording);
-		for (const { samples } of entries) {
+		for (const entry of entries) {
+			const { samples } = entry;
+			const records = this.videos.get(entry);
+			if (records) {
+				entry.video = indexVideo(entry.type, records);
+				this.videos.delete(entry);
+			}
 			if (this.finished.has(samples)) {
 				continue;
 			}

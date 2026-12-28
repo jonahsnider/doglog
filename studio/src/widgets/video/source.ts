@@ -9,6 +9,7 @@ export type VideoSource =
 			/** Where the link starts the video (s), from `t=` or `start=` */
 			readonly start: number | undefined;
 	  }
+	| { readonly kind: 'log'; readonly camera: string }
 	| { readonly kind: 'file'; readonly name: string }
 	/** The video from this camera of the run whose log is the time base, from the team's runs */
 	| { readonly kind: 'run'; readonly camera: string }
@@ -64,16 +65,15 @@ const runPrefix = 'run:';
 /** The `video` option's value for a run's video from this camera, ex. `run:Stands` */
 export const runVideoValue = (camera: string) => `${runPrefix}${camera}`;
 
-/**
- * The video a `video` option's value points to: a YouTube link, a run's video by its camera, or a file's name.
- * `undefined` without a video.
- */
 export function parseVideo(value: string): VideoSource | undefined {
 	const trimmed = value.trim();
 	if (trimmed === '') {
 		return undefined;
 	}
 	// File names can't have colons on macOS or Windows
+	if (value.startsWith('log:') && value.length > 4) {
+		return { kind: 'log', camera: value.slice(4) };
+	}
 	if (trimmed.startsWith(runPrefix) && trimmed.length > runPrefix.length) {
 		return { kind: 'run', camera: trimmed.slice(runPrefix.length) };
 	}

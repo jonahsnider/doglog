@@ -147,6 +147,11 @@ function addEmbeddedLog(
 				entry.samples.timestamps[i]! += offset;
 			}
 		}
+		if (entry.video) {
+			for (const i of entry.video.times.keys()) {
+				entry.video.times[i]! += offset;
+			}
+		}
 		log.entries.set(`${embedded.name}${name}`, entry);
 	}
 	for (const [name, fields] of child.structSchemas) {

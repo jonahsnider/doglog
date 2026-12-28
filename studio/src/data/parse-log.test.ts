@@ -265,3 +265,36 @@ test('a later Start timestamp alone needs no recovery', () => {
 test('a split log with an undeclared entry is still rejected', () => {
 	expect(() => readSplit(record(1, 1n, double(1)), record(0, 5n, startPayload(2, '/B', 'double')))).toThrow(/damaged/u);
 });
+
+test.each([
+	{
+		type: 'h264',
+		codec: 'avc1.42C016',
+		key: [0, 0, 0, 1, 9, 16, 0, 0, 1, 103, 66, 192, 22, 0, 0, 1, 104, 1, 0, 0, 1, 101, 1],
+		delta: [0, 0, 1, 65, 10],
+	},
+	{
+		type: 'h265',
+		codec: 'hev1.1.6.L63.90',
+		key: [
+			0, 0, 1, 64, 1, 12, 0, 0, 1, 66, 1, 1, 1, 96, 0, 0, 3, 0, 144, 0, 0, 3, 0, 0, 3, 0, 63, 0, 0, 1, 68, 1, 193, 0, 0,
+			1, 40, 1, 128,
+		],
+		delta: [0, 0, 1, 2, 1, 128],
+	},
+	{ type: 'vp8', codec: 'vp8', key: [16, 0, 0, 157, 1, 42, 128, 2, 104, 1], delta: [49, 2, 3] },
+])('a $type camera seeks from raw keyframes without metadata', async ({ type, codec, key, delta }) => {
+	const parsed = readSplit(
+		record(0, 0n, startPayload(1, '/Front', `video:${type}`)),
+		record(1, 1n, Uint8Array.from(delta)),
+		record(1, 3n, Uint8Array.from(delta)),
+		record(1, 2n, Uint8Array.from(key)),
+		record(1, 4n, Uint8Array.from(key)),
+	);
+	const video = parsed.entries.get('/Front')!.video!;
+	expect(video.frames[1]!.codec).toBe(codec);
+	expect([...video.times]).toEqual([1, 2, 3, 4]);
+	expect(video.frames.map((frame) => frame.key)).toEqual([-1, 1, 1, 3]);
+	const group = video.bytes.slice(video.frames[1]!.offset, video.frames[3]!.offset);
+	expect(new Uint8Array(await group.arrayBuffer())).toEqual(Uint8Array.of(...key, ...delta));
+});

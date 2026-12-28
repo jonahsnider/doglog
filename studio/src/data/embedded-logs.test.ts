@@ -152,3 +152,13 @@ test('an embedded log that was all captured late lines up by when the robot was 
 		expect(Math.abs(error)).toBeLessThanOrEqual(5000);
 	}
 });
+
+test('embedded camera timestamps follow the robot clock', async () => {
+	const writer = new DataLogWriter();
+	const camera = writer.start('/Front', 'video:vp8', '', 500 * second);
+	writer.append(camera, Uint8Array.of(1, 10), 500 * second);
+	writer.append(camera, Uint8Array.of(0, 20), 501 * second);
+	const log = parse(await embed(await bytesOf(writer), [{ through: Infinity, at: 3 * second }]));
+	await addEmbeddedLogs(log);
+	expect([...log.entries.get('/WPILOG/Front')!.video!.times]).toEqual([2 * second, 3 * second]);
+});

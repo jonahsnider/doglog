@@ -1,4 +1,5 @@
 // oxlint-disable max-lines -- Reading a log and sending its entries in order share the messages the worker posts
+import type { LogVideo } from '@/data/log-video';
 // Parses log files off the main thread so the UI stays responsive while large logs load
 import type { RecordingDetails } from '../../../packages/extension-sdk/src/parser';
 import type { StructDeclaration } from 'wpilib-struct';
@@ -60,6 +61,7 @@ export type LogWorkerEntry = {
 	samples: SamplesTransfer;
 	/** For an entry with a log embedded in it, the embedded log's file */
 	embeddedLog: Uint8Array<ArrayBuffer> | undefined;
+	video?: LogVideo;
 	/** Whether Studio reads it without being asked, ex. a dashboard binds it, see `LogPriority` */
 	priority: boolean;
 };
@@ -177,7 +179,7 @@ function postEntries(
 	// Send fields from a frame together. Transferring the same clock separately would detach it after the first field.
 	const groups = new Map<Float64Array, LogWorkerEntry[]>();
 	for (const name of ordered) {
-		const { type, metadata, samples: entrySamples } = log.entries.get(name)!;
+		const { type, metadata, video, samples: entrySamples } = log.entries.get(name)!;
 		const samples = entrySamples.toTransfer();
 		const group = groups.get(samples.timestamps) ?? [];
 		group.push({
@@ -186,6 +188,7 @@ function postEntries(
 			metadata,
 			samples,
 			embeddedLog: embeddedLogs.get(name),
+			...(video && { video }),
 			priority: isPriority(name),
 		});
 		groups.set(samples.timestamps, group);

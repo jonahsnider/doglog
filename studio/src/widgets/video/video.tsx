@@ -1,3 +1,4 @@
+import { LogCamera } from '@/widgets/video/log-camera';
 import { embedded } from '@/embed/mode';
 import {
 	colorVars,
@@ -81,6 +82,8 @@ export function Video({ options, setOption, paneId }: WidgetProps) {
 				<Button label="Remove video" onClick={() => setOption('video', undefined)} />
 			</WidgetEmpty>
 		);
+	} else if (video.kind === 'log') {
+		content = <LogCamera camera={video.camera} />;
 	} else if (video.kind === 'run') {
 		content = <RunVideo camera={video.camera} paneId={paneId} setOption={setOption} />;
 	} else {

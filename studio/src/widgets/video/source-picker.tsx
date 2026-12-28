@@ -14,28 +14,29 @@ import type { WidgetProps } from '@/widgets/widget-type';
 import { chooseVideoFile } from '@/widgets/video/local-files';
 import { parseVideo, runVideoValue } from '@/widgets/video/source';
 import { startSyncing } from '@/widgets/video/state';
+import { useVisibleEntries } from '@/data/data-store';
 import { useCameras } from '@/widgets/video/use-runs';
 
-/** Play the time base's run's video from the camera picked, offered when the team has videos */
-function RunVideoPicker({
-	camera,
-	isLabelHidden,
+function CameraPicker({
+	kind,
+	video,
+	cameras,
 	setOption,
-}: Pick<WidgetProps, 'setOption'> & { camera?: string; isLabelHidden?: boolean }) {
-	const cameras = useCameras();
+}: Pick<WidgetProps, 'setOption'> & { kind: 'log' | 'run'; video: ReturnType<typeof parseVideo>; cameras: string[] }) {
+	const camera = video?.kind === kind ? video.camera : undefined;
 	if (cameras.length === 0) {
 		return null;
 	}
 	return (
 		<Selector
-			label="Run video"
-			isLabelHidden={isLabelHidden}
+			label={kind === 'log' ? 'Log camera' : 'Run video'}
+			isLabelHidden
 			size="sm"
 			width="100%"
 			placeholder="Choose a camera"
 			options={cameras}
 			value={camera !== undefined && cameras.includes(camera) ? camera : undefined}
-			onChange={(next) => setOption('video', runVideoValue(next))}
+			onChange={(next) => setOption('video', kind === 'log' ? `log:${next}` : runVideoValue(next))}
 		/>
 	);
 }
@@ -50,10 +51,9 @@ export function VideoSourcePicker({
 	setOption,
 }: Pick<WidgetProps, 'paneId' | 'setOption'> & { value: string }) {
 	const video = parseVideo(value);
+	const logCameras = useLogCameras();
 	const cameras = useCameras();
-	const [kind, setKind] = useState<string>(video?.kind === 'file' || video?.kind === 'run' ? video.kind : 'youtube');
-	// Run videos are in a Cloud team's storage, which embeds don't have
-	const offersRuns = !embedded && (cameras.length > 0 || video?.kind === 'run');
+	const [kind, setKind] = useState<string>(video?.kind === 'unsupported' ? 'youtube' : (video?.kind ?? 'youtube'));
 	const replace = (name: string | undefined, start = 0) => {
 		if (name !== undefined) {
 			setOption('video', name);
@@ -62,11 +62,13 @@ export function VideoSourcePicker({
 	};
 	return (
 		<VStack gap={2}>
-			<SegmentedControl label="Video source" size="sm" layout="fill" value={kind} onChange={setKind}>
-				<SegmentedControlItem value="youtube" label="YouTube" />
-				<SegmentedControlItem value="file" label="File" />
-				{offersRuns && <SegmentedControlItem value="run" label="Run video" />}
-			</SegmentedControl>
+			<SourceTabs
+				kind={kind}
+				selected={video?.kind}
+				hasLog={logCameras.length > 0}
+				hasRuns={cameras.length > 0}
+				onChange={setKind}
+			/>
 			{kind === 'youtube' && (
 				<VideoLinkField
 					value={video?.kind === 'youtube' || video?.kind === 'unsupported' ? value : ''}
@@ -74,22 +76,10 @@ export function VideoSourcePicker({
 				/>
 			)}
 			{kind === 'file' && (
-				<HStack gap={2} vAlign="center">
-					{video?.kind === 'file' && (
-						<StackItem size="fill">
-							<Text maxLines={1}>{video.name}</Text>
-						</StackItem>
-					)}
-					<Button
-						label={video?.kind === 'file' ? 'Replace…' : 'Choose file…'}
-						icon={<FileVideoIcon />}
-						size="sm"
-						onClick={() => void chooseVideoFile(paneId).then((name) => replace(name))}
-					/>
-				</HStack>
+				<FilePicker paneId={paneId} name={video?.kind === 'file' ? video.name : undefined} onReplace={replace} />
 			)}
-			{kind === 'run' && (
-				<RunVideoPicker camera={video?.kind === 'run' ? video.camera : undefined} isLabelHidden setOption={setOption} />
+			{(kind === 'log' || kind === 'run') && (
+				<CameraPicker kind={kind} video={video} cameras={kind === 'log' ? logCameras : cameras} setOption={setOption} />
 			)}
 		</VStack>
 	);
@@ -163,5 +153,68 @@ function VideoLinkField({
 				}
 			}}
 		/>
+	);
+}
+
+function useLogCameras() {
+	const names = new Set<string>();
+	const logs = useVisibleEntries();
+	for (const { map } of logs) {
+		for (const entry of map.values()) {
+			if (entry.video) {
+				names.add(entry.name);
+			}
+		}
+	}
+	return [...names];
+}
+
+function FilePicker({
+	paneId,
+	name,
+	onReplace,
+}: {
+	paneId: string;
+	name: string | undefined;
+	onReplace: (name: string | undefined) => void;
+}) {
+	return (
+		<HStack gap={2} vAlign="center">
+			{name !== undefined && (
+				<StackItem size="fill">
+					<Text maxLines={1}>{name}</Text>
+				</StackItem>
+			)}
+			<Button
+				label={name === undefined ? 'Choose file…' : 'Replace…'}
+				icon={<FileVideoIcon />}
+				size="sm"
+				onClick={() => void chooseVideoFile(paneId).then(onReplace)}
+			/>
+		</HStack>
+	);
+}
+
+function SourceTabs({
+	kind,
+	selected,
+	hasLog,
+	hasRuns,
+	onChange,
+}: {
+	kind: string;
+	selected: string | undefined;
+	hasLog: boolean;
+	hasRuns: boolean;
+	onChange: (kind: string) => void;
+}) {
+	const offersRuns = !embedded && (hasRuns || selected === 'run');
+	return (
+		<SegmentedControl label="Video source" size="sm" layout="fill" value={kind} onChange={onChange}>
+			<SegmentedControlItem value="youtube" label="YouTube" />
+			<SegmentedControlItem value="file" label="File" />
+			{(hasLog || selected === 'log') && <SegmentedControlItem value="log" label="Log" />}
+			{offersRuns && <SegmentedControlItem value="run" label="Run video" />}
+		</SegmentedControl>
 	);
 }

@@ -3,6 +3,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { colorVars, spacingVars, typeScaleVars, typographyVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import * as stylex from '@stylexjs/stylex';
+import ClapperboardIcon from 'lucide-react/icons/clapperboard';
 import BanIcon from 'lucide-react/icons/ban';
 import { Fragment } from 'react';
 import { type Entry, getStructSchemas, useDataVersion } from '@/data/data-store';
@@ -93,6 +94,14 @@ export function EntryRowValue({
 	const shown = field ?? entry;
 	if (shown.kind !== 'unsupported') {
 		return <EntryValue entry={entry} field={field} />;
+	}
+	if (shown.video) {
+		const hint = 'Choose Log in a Video widget to watch this camera';
+		return (
+			<Tooltip content={hint}>
+				<Icon icon={ClapperboardIcon} color="secondary" size="sm" xstyle={iconStyles.inline} label={hint} />
+			</Tooltip>
+		);
 	}
 	const format = embeddedLogFormat(shown.type);
 	if (format !== undefined && (hasChildren || readableEmbeddedLogFormats.has(format))) {

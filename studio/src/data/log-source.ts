@@ -76,8 +76,11 @@ export function attachLogWorker(
 
 	// Added together once loaded, since adding them one at a time redraws widgets and the entry browser for each
 	const rest: LogWorkerEntry[] = [];
-	const addEntry = ({ name, entryType, samples, metadata, embeddedLog }: LogWorkerEntry) => {
+	const addEntry = ({ name, entryType, samples, metadata, video, embeddedLog }: LogWorkerEntry) => {
 		const entry = data.addEntry(name, entryType, fromTransfer(samples), parseMetadata(metadata));
+		if (video) {
+			entry.video = video;
+		}
 		if (embeddedLog) {
 			entry.embeddedLog = embeddedLog;
 		}

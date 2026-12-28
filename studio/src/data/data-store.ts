@@ -1,4 +1,5 @@
 // oxlint-disable max-lines -- The shown sources and the entries added to each of them share their state
+import type { LogVideo } from '@/data/log-video';
 import { useSelector } from '@tanstack/react-store';
 import { createAtom } from '@tanstack/store';
 import { useMemo, useSyncExternalStore } from 'react';
@@ -20,6 +21,7 @@ export type Entry = {
 	metadata: Readonly<Record<string, unknown>>;
 	/** For a log's entry with a log embedded in it, the embedded log's file, see `embeddedLogFormat` */
 	embeddedLog?: Uint8Array<ArrayBuffer>;
+	video?: LogVideo;
 	/** For a device entry renamed by a robot project, see `nameDevices()` */
 	device?: {
 		/** The entry's name in the log, ex. `/Phoenix6/rio/TalonFX-11/Velocity` */

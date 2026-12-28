@@ -17,7 +17,6 @@ const VideoSourcePicker = lazy(async () => ({
 	default: (await import('@/widgets/video/source-picker')).VideoSourcePicker,
 }));
 
-/** Which video the widget plays, picked from a YouTube link, a file, or a run's video, and whether it plays sound */
 export function VideoControl({ paneId, values, setOption }: OptionControlProps) {
 	const value = values['video'] ?? '';
 	const video = parseVideo(value);
@@ -42,7 +41,9 @@ export function VideoControl({ paneId, values, setOption }: OptionControlProps) 
 			<Suspense>
 				<VideoSourcePicker key={value} paneId={paneId} value={value} setOption={setOption} />
 			</Suspense>
-			{video !== undefined && <Switch label="Play sound" value={!muted} onChange={(on) => setMuted(paneId, !on)} />}
+			{video !== undefined && video.kind !== 'log' && (
+				<Switch label="Play sound" value={!muted} onChange={(on) => setMuted(paneId, !on)} />
+			)}
 		</VStack>
 	);
 }
@@ -91,7 +92,7 @@ const nudges = [
 /** The moment on the timeline and the moment in the video that are shown together, with nudges to fine-tune it */
 export function SyncControl({ paneId, values, setOption, closeOptions }: OptionControlProps) {
 	const source = useSource();
-	if ((values['video'] ?? '') === '') {
+	if ((values['video'] ?? '') === '' || parseVideo(values['video'] ?? '')?.kind === 'log') {
 		return undefined;
 	}
 	const sync = parseSync(values['sync'] ?? '');

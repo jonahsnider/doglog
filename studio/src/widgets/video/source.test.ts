@@ -50,3 +50,7 @@ test('a sync moved before the start keeps its offset', () => {
 	expect(parseSync(formatSync({ log: 83, video: 296.5 }))).toEqual({ log: 83, video: 296.5 });
 	expect(parseSync('')).toEqual({ log: 0, video: 0 });
 });
+
+test('log cameras preserve the exact entry name', () => {
+	expect(parseVideo('log:/Front ')).toEqual({ kind: 'log', camera: '/Front ' });
+});

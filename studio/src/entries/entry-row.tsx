@@ -284,7 +284,7 @@ function EntryRowLabel({
 			<RowLabel
 				node={node}
 				highlights={highlights}
-				unsupported={entry?.kind === 'unsupported'}
+				unsupported={entry?.kind === 'unsupported' && !entry.video}
 				bound={entry !== undefined && check === 'checked'}
 			/>
 			{containsBound && <ContainsBoundMark />}

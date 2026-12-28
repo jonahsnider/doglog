@@ -1,4 +1,5 @@
 // oxlint-disable max-lines -- Moving and copying data sets for other windows is kept with the data they change
+import type { LogVideo } from '@/data/log-video';
 import { formulaType, getEntryKind, protobufMessage } from '@doglog/dashboards/data/entry-kind';
 import type { ProtobufValue } from 'wpilog-parser';
 import type { StructDeclaration } from 'wpilib-struct';
@@ -30,6 +31,7 @@ export type DataSetTransfer = {
 		samples: SamplesTransfer;
 		metadata: Readonly<Record<string, unknown>>;
 		embeddedLog?: Uint8Array<ArrayBuffer>;
+		video?: LogVideo;
 	}[];
 	structSchemas: [string, readonly StructDeclaration[]][];
 	gaps: TimeRange[];
@@ -334,6 +336,7 @@ export class DataSet {
 				...(entry instanceof ComputedEntry
 					? { samples: entry.formulas.copy().toTransfer(), metadata: entry.logged }
 					: { samples: entry.samples.copy().toTransfer(), metadata: entry.metadata }),
+				...(entry.video && { video: entry.video }),
 				...(entry.embeddedLog && { embeddedLog: entry.embeddedLog }),
 			})),
 			structSchemas: [...this.structSchemas],
@@ -350,8 +353,11 @@ export class DataSet {
 		for (const [name, fields] of transfer.structSchemas) {
 			this.structSchemas.set(name, fields);
 		}
-		for (const { name, type, samples, metadata, embeddedLog } of transfer.entries) {
+		for (const { name, type, samples, metadata, video, embeddedLog } of transfer.entries) {
 			const entry = this.addEntry(name, type, fromTransfer(samples), { ...metadata });
+			if (video) {
+				entry.video = video;
+			}
 			if (embeddedLog) {
 				entry.embeddedLog = embeddedLog;
 			}
