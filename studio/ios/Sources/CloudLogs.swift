@@ -76,6 +76,7 @@ struct CloudLogs: View {
                 withAnimation { expanded[day.id] = !shown }
               } label: {
                 header(day, expanded: shown)
+                  .frame(minHeight: 44).contentShape(Rectangle())
               }
               .buttonStyle(.plain)
               .accessibilityValue(shown ? "Expanded" : "Collapsed")
@@ -133,7 +134,7 @@ struct CloudLogs: View {
         Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.caption.bold()).foregroundStyle(.tint)
           .frame(width: 14)
       }
-    }.frame(minHeight: 44).contentShape(Rectangle()).textCase(nil)
+    }.textCase(nil)
   }
 
   private func older(_ query: String) async {
@@ -220,6 +221,7 @@ struct TeamLogRow<Content: View>: View {
         .accessibilityLabel("Download \(log.name) to Files")
       }
     }
+    .listRowInsets(.compactRow)
     .disabled(cloud.downloading != nil)
     .alert("Team logs", isPresented: Binding(get: { message != nil }, set: { _ in message = nil })) {
       Button("OK") {}

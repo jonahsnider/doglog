@@ -55,6 +55,7 @@ struct SourceList<Actions: View>: View {
                 SourceSample(index: index)
               }
             }
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
@@ -254,8 +255,8 @@ private struct SourceSample: View {
 }
 
 extension EdgeInsets {
-  /// The 44-point actions button already gives these rows their height.
-  static let compactRow = EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20)
+  /// The controls already provide a 44-point tap target.
+  static let compactRow = EdgeInsets(top: 2, leading: 20, bottom: 2, trailing: 20)
 }
 
 struct ViewerTitle: View {

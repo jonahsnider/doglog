@@ -292,10 +292,6 @@ private struct EntryQuery {
   }
 }
 
-extension EdgeInsets {
-  static let entryRow = EdgeInsets(top: 2, leading: 20, bottom: 2, trailing: 20)
-}
-
 struct EntryRows<Leaf: View>: View {
   let tree: EntryTree
   let sections: EntryTree.Sections
@@ -430,6 +426,6 @@ struct EntryRows<Leaf: View>: View {
               entry: entry, openDashboard: openDashboard))
       }
     }
-    .listRowInsets(.entryRow)
+    .listRowInsets(.compactRow)
   }
 }

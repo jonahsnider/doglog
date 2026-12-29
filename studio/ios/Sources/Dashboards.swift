@@ -577,7 +577,7 @@ private struct EntryBrowser: View {
             Section("Unavailable in this log") {
               ForEach(unavailable) { entry in
                 row(entry, title: Text(entry.name), tree: tree, available: false)
-                  .listRowInsets(.entryRow)
+                  .listRowInsets(.compactRow)
               }
             }
           }
@@ -683,7 +683,7 @@ private struct EntryBrowser: View {
         Label("New dashboard", systemImage: "plus.rectangle")
         Spacer()
       }
-    }.font(.subheadline).padding(.horizontal).padding(.vertical, 8).background(.bar)
+    }.font(.subheadline).padding(.horizontal).padding(.vertical, 4).background(.bar)
   }
 
   private func row(_ entry: Entry, title: Text, tree: EntryTree, available: Bool = true) -> some View {
@@ -889,7 +889,7 @@ struct DashboardMenu: View {
             }
             Spacer()
             if !row.folder && row.locked == true { Image(systemName: "lock") }
-          }.contentShape(Rectangle())
+          }.frame(minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.plain)
       }
       Menu {
