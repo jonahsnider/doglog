@@ -1,5 +1,4 @@
-import { esmExternalRequirePlugin } from 'rolldown/plugins';
-import { defineConfig } from 'vite-plus';
+import { defineConfig, esmExternalRequirePlugin } from 'vite-plus';
 
 export default defineConfig({
 	lint: {
