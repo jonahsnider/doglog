@@ -113,17 +113,6 @@ fun TeamLogs(s: Session) {
     }
 }
 
-private fun matchIcon(run: JSONObject): @Composable (() -> Unit)? {
-    val icon =
-        when (run.getString("kind")) {
-            "practice" -> Icons.Default.FitnessCenter
-            "qualification" -> Icons.Default.Flag
-            "elimination" -> Icons.Default.EmojiEvents
-            else -> return null
-        }
-    return { Icon(icon, null) }
-}
-
 private fun LazyListScope.runs(s: Session, query: String) {
     var found = false
     for (day in s.cloud.rows("days")) {
@@ -131,6 +120,8 @@ private fun LazyListScope.runs(s: Session, query: String) {
         val runs =
             day.rows("runs").filter { run ->
                 date.contains(query, true) ||
+                    (!run.isNull("matchCode") && !run.isNull("event") &&
+                        "${run.getString("matchCode")} ${run.getString("event")}".contains(query, true)) ||
                     listOf("match", "event", "time", "date").any {
                         !run.isNull(it) && run.getString(it).contains(query, true)
                     } ||
@@ -141,9 +132,10 @@ private fun LazyListScope.runs(s: Session, query: String) {
         item { Section(date) }
         items(runs, key = { it.getString("id") }) { run ->
             val logs = run.rows("logs")
-            val match = run.optString("match").takeUnless { run.isNull("match") }
+            val match = run.optString("matchCode").takeUnless { run.isNull("matchCode") }
             val time = run.optString("time").takeUnless { run.isNull("time") }
             val title = match ?: time ?: logs.first().getString("name")
+            val event = match?.let { (run.opt("event") as? String).orEmpty() }
             val detail =
                 listOfNotNull(
                         time.takeIf { match != null },
@@ -158,7 +150,7 @@ private fun LazyListScope.runs(s: Session, query: String) {
                     detail,
                     detailLines = Int.MAX_VALUE,
                     end = { DownloadLog(s, logs.single()) },
-                    leading = matchIcon(run),
+                    secondaryTitle = event,
                 ) {
                     s.openRun(logs)
                 }
@@ -168,7 +160,7 @@ private fun LazyListScope.runs(s: Session, query: String) {
                     title,
                     detail,
                     detailLines = Int.MAX_VALUE,
-                    leading = matchIcon(run),
+                    secondaryTitle = event,
                     end = {
                         Icon(
                             if (expanded) Icons.Default.KeyboardArrowUp
@@ -327,9 +319,10 @@ fun RecentLogs(s: Session) {
             if (showAll && section != previousSection) Section(section)
             previousSection = section
             val logs = run.rows("logs")
-            val match = run.optString("match").takeUnless { run.isNull("match") }
+            val match = run.optString("matchCode").takeUnless { run.isNull("matchCode") }
             val time = run.optString("time").takeUnless { run.isNull("time") }
             val title = match ?: time ?: logs.first().getString("name")
+            val event = match?.let { (run.opt("event") as? String).orEmpty() }
             val length = run.optString("length").takeUnless { run.isNull("length") }
             val matchTime = time.takeIf { match != null }
             val top = if (showAll) length else run.getString("shortDate")
@@ -347,7 +340,7 @@ fun RecentLogs(s: Session) {
                 title,
                 detail,
                 detailLines = Int.MAX_VALUE,
-                leading = matchIcon(run),
+                secondaryTitle = event,
                 end =
                     if (stacked || (top == null && bottom == null)) null
                     else

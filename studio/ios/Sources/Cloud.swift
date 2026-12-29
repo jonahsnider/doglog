@@ -21,22 +21,13 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let match: String?
     let event: String?
     let time: String?
-    let kind: String
+    let matchCode: String?
     let shortDate: String
     let files: String
     let length: String?
     let logs: [Log]
 
-    var title: String { match ?? time ?? logs.first?.name ?? "Run" }
-
-    var symbol: String? {
-      switch kind {
-      case "practice": "dumbbell"
-      case "qualification": "flag"
-      case "elimination": "trophy"
-      default: nil
-      }
-    }
+    var title: String { matchCode ?? time ?? logs.first?.name ?? "Run" }
   }
 
   struct Day: Decodable, Identifiable, Equatable {
@@ -51,7 +42,10 @@ final class Cloud: NSObject, WKNavigationDelegate {
     func matching(_ search: String) -> Day? {
       if search.isEmpty || date.localizedCaseInsensitiveContains(search) { return self }
       let hits = runs.filter { run in
-        [run.match, run.event, run.time, run.date].contains { $0?.localizedCaseInsensitiveContains(search) == true }
+        [
+          run.match, run.event, run.time, run.date,
+          [run.matchCode, run.event].compactMap { $0 }.joined(separator: " "),
+        ].contains { $0?.localizedCaseInsensitiveContains(search) == true }
           || run.logs.contains { $0.name.localizedCaseInsensitiveContains(search) }
       }
       return hits.isEmpty ? nil : Day(date: date, runs: hits)

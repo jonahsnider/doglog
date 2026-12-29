@@ -1,4 +1,3 @@
-import { Icon } from '@astryxdesign/core/Icon';
 import { Text } from '@astryxdesign/core/Text';
 import {
 	colorVars,
@@ -12,10 +11,8 @@ import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex'
 import fnv1a from '@sindresorhus/fnv1a';
 import * as stylex from '@stylexjs/stylex';
 import { effects } from '../effects.stylex';
-import type { LucideIcon } from 'lucide-react/types';
-import { dateTimeFormat, formatSize, logLabel } from '@/sync/format';
+import { dateTimeFormat, formatSize, logLabel, matchTypeLabels } from '@/sync/format';
 import { type MatchType, compareLogNames, parseLogName } from '@/sync/log-names';
-import { matchIcons } from '@/sync/match-icons';
 
 export interface BoardLog {
 	name: string;
@@ -69,7 +66,6 @@ const styles = stylex.create({
 		borderStyle: 'none',
 		borderRadius: radiusVars['--radius-element'],
 		backgroundColor: 'transparent',
-		color: colorVars['--color-icon-secondary'],
 		outlineOffset: 2,
 	},
 	synced: {
@@ -78,20 +74,19 @@ const styles = stylex.create({
 			default: colorVars['--color-accent'],
 			':hover': `color-mix(in srgb, ${colorVars['--color-on-accent']} 8%, ${colorVars['--color-accent']})`,
 		},
-		color: colorVars['--color-on-accent'],
 	},
 	copying: {
 		backgroundColor: colorVars['--color-background-muted'],
 		boxShadow: `0 0 0 1px ${colorVars['--color-accent']}`,
 	},
-	queued: { backgroundColor: colorVars['--color-background-muted'] },
+	queued: { backgroundColor: colorVars['--color-border-emphasized'] },
 	overLimit: {
 		borderWidth: 1,
 		borderStyle: 'dashed',
 		borderColor: colorVars['--color-border-emphasized'],
 	},
 	cell: { position: 'relative', overflow: 'hidden' },
-	filledCell: { backgroundColor: colorVars['--color-accent'], color: colorVars['--color-on-accent'] },
+	filledCell: { backgroundColor: colorVars['--color-accent'] },
 	// The next cell to fill pulses while the log is copied
 	nextCell: {
 		'::before': {
@@ -105,13 +100,6 @@ const styles = stylex.create({
 			animationIterationCount: 'infinite',
 		},
 	},
-	// The centered icon spans four cells; each clips and colors its own quadrant
-	cellIcon: { position: 'absolute', width: '200%', height: '200%' },
-	top: { top: 0 },
-	bottom: { top: '-100%' },
-	start: { insetInlineStart: 0 },
-	end: { insetInlineStart: '-100%' },
-	matchIcon: { position: 'absolute', inset: 0, margin: 'auto' },
 	details: { display: 'flex', flexDirection: 'column' },
 	detailsLabel: { fontWeight: fontWeightVars['--font-weight-medium'] },
 });
@@ -125,9 +113,8 @@ const cellCount = 16;
 function logCells(name: string) {
 	const hashes = Array.from({ length: cellCount }, (_, cell) => fnv1a(`${name}/${cell}`));
 	// Each cell's place in the order is how many cells have a smaller hash
-	return hashes.map((hash, index) => ({
-		row: Math.floor(index / 4),
-		column: index % 4,
+	return hashes.map((hash, cell) => ({
+		cell,
 		order: hashes.filter((other) => other < hash).length,
 	}));
 }
@@ -154,7 +141,6 @@ function byDay(logs: BoardLog[]): { day: Date; logs: BoardLog[] }[] {
 /** One square per run, named after its first robot log, filling in as it's copied, grouped by day */
 export function SyncBoard({ logs, onOpen }: { logs: BoardLog[]; onOpen: (name: string) => void }) {
 	const shows = (state: BoardLog['state']) => logs.some((log) => log.state === state);
-	const matchTypes = new Set(logs.map((log) => parseLogName(log.name)?.match?.type));
 
 	return (
 		<div {...stylex.props(styles.board)}>
@@ -188,17 +174,6 @@ export function SyncBoard({ logs, onOpen }: { logs: BoardLog[]; onOpen: (name: s
 						On the robot
 					</li>
 				)}
-				{(['practice', 'qualification', 'elimination'] as const)
-					.filter((type) => matchTypes.has(type))
-					.map((type) => {
-						const { icon, label } = matchIcons[type];
-						return (
-							<li key={type} {...stylex.props(styles.legendItem)}>
-								<Icon icon={icon} size="xsm" />
-								{label}
-							</li>
-						);
-					})}
 				{shows('over-limit') && (
 					<li {...stylex.props(styles.legendItem)}>
 						<span {...stylex.props(styles.swatch, styles.overLimit)} />
@@ -217,29 +192,17 @@ const squareStyles: Record<BoardLog['state'], stylex.StyleXStyles> = {
 	'over-limit': styles.overLimit,
 };
 
-/** The cells of a log that's waiting or being copied, the next one pulses while it's copied */
-function Cells({ log, icon: Glyph }: { log: BoardLog; icon: LucideIcon | undefined }) {
+function Cells({ log }: { log: BoardLog }) {
 	const filled = log.size === 0 ? 0 : Math.floor((log.saved / log.size) * cellCount);
-	return logCells(log.name).map(({ row, column, order }) => (
+	return logCells(log.name).map(({ cell, order }) => (
 		<span
-			key={`${row}:${column}`}
+			key={cell}
 			{...stylex.props(
 				styles.cell,
 				order < filled && styles.filledCell,
 				order === filled && log.state === 'copying' && styles.nextCell,
 			)}
-		>
-			{Glyph && row > 0 && row < 3 && column > 0 && column < 3 && (
-				<Glyph
-					aria-hidden
-					{...stylex.props(
-						styles.cellIcon,
-						row === 1 ? styles.top : styles.bottom,
-						column === 1 ? styles.start : styles.end,
-					)}
-				/>
-			)}
-		</span>
+		/>
 	));
 }
 
@@ -248,7 +211,7 @@ function LogDetails({ log, label, matchType }: { log: BoardLog; label: string; m
 	return (
 		<div {...stylex.props(styles.details)}>
 			<span {...stylex.props(styles.detailsLabel)}>
-				{matchType ? `${label}, ${matchIcons[matchType].label.toLowerCase()}` : label}
+				{matchType ? `${label}, ${matchTypeLabels[matchType].toLowerCase()}` : label}
 			</span>
 			<Text color="secondary">{`${stateText[log.state]}, ${size}`}</Text>
 			{label !== dateTimeFormat.format(log.date) && <Text color="secondary">{dateTimeFormat.format(log.date)}</Text>}
@@ -259,7 +222,6 @@ function LogDetails({ log, label, matchType }: { log: BoardLog; label: string; m
 function LogSquare({ log, onOpen }: { log: BoardLog; onOpen: (name: string) => void }) {
 	const label = logLabel(log.name);
 	const matchType = parseLogName(log.name)?.match?.type;
-	const MatchIcon = matchType && matchIcons[matchType].icon;
 
 	return (
 		<Tooltip content={<LogDetails log={log} label={label} matchType={matchType} />}>
@@ -269,11 +231,7 @@ function LogSquare({ log, onOpen }: { log: BoardLog; onOpen: (name: string) => v
 				onClick={log.state === 'synced' ? () => onOpen(log.name) : undefined}
 				{...focusOutlineProps.focusVisible(styles.square, squareStyles[log.state])}
 			>
-				{log.state === 'copying' || log.state === 'queued' ? (
-					<Cells log={log} icon={MatchIcon} />
-				) : (
-					MatchIcon && <Icon icon={MatchIcon} size="xsm" xstyle={styles.matchIcon} />
-				)}
+				{(log.state === 'copying' || log.state === 'queued') && <Cells log={log} />}
 			</button>
 		</Tooltip>
 	);

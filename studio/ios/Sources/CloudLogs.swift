@@ -174,14 +174,23 @@ private struct RunLabel: View {
     HStack {
       if pending {
         ProgressView()
-      } else if let symbol = run.symbol {
-        Image(systemName: symbol)
       }
       let stacked = typeSize.isAccessibilitySize
       let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
       layout {
         VStack(alignment: .leading) {
-          Text(run.title)
+          if let code = run.matchCode {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+              ZStack(alignment: .trailing) {
+                Text(verbatim: "Q888").hidden().accessibilityHidden(true)
+                Text(code)
+              }
+              .fontWeight(.medium).monospacedDigit().fixedSize().layoutPriority(1)
+              if let event = run.event { Text(event).font(.subheadline).foregroundStyle(.secondary) }
+            }
+          } else {
+            Text(run.title)
+          }
           if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
         }.frame(maxWidth: .infinity, alignment: .leading)
         VStack(alignment: stacked ? .leading : .trailing) {

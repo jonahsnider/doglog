@@ -1,9 +1,8 @@
 import { watchedProject } from '@/data/simulator-history';
-import { matchIcons } from '@/sync/match-icons';
 import { sessionName } from '@/simulator/session';
 import { remoteName } from '@/relay/state';
 import { getLogEntry, type LiveSource, type Source } from '@/data/source';
-import { dateTimeFormat, matchLabel } from '@/sync/format';
+import { dateTimeFormat, matchLabel, matchTypeLabels } from '@/sync/format';
 import { isVendorLog, parseLogName, readLogMatch } from '@/sync/log-names';
 
 const statusLabels: Record<Source['status'], string> = {
@@ -97,7 +96,7 @@ export function rowDescription(source: Source, collapsed: boolean, hidden: boole
 	const path = source.type === 'log' ? source.fileName : watchedProject(source.host);
 	return [
 		collapsed ? `${name}: ${detail}` : undefined,
-		matchType && matchIcons[matchType].label,
+		matchType && matchTypeLabels[matchType],
 		path,
 		hidden ? 'Hidden' : undefined,
 	]

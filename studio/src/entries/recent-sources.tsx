@@ -1,5 +1,5 @@
 import { Text } from '@astryxdesign/core/Text';
-import { fileCounts, formatRunDuration, recentRunDate, runName, runTime } from '@/sync/format';
+import { fileCounts, formatRunDuration, recentRunDate, runTime } from '@/sync/format';
 import { Link } from '@astryxdesign/core/Link';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Spinner } from '@astryxdesign/core/Spinner';
@@ -19,7 +19,7 @@ import { canReach, useListing } from '@/storage/listing';
 import { openRun } from '@/storage/open-run';
 import { cloudRuns, mergeRuns, recentRunLogs } from '@/storage/runs';
 import { useTeamStorage } from '@/storage/team-storage';
-import { matchIcons } from '@/sync/match-icons';
+import { RunLabel } from '@/sync/run-label';
 import type { Run } from '@/sync/runs';
 import { useSyncedRuns } from '@/sync/synced-runs';
 
@@ -97,11 +97,11 @@ function RecentRow({
 	unavailable,
 	open,
 }: {
-	label: string;
+	label: ReactNode;
 	detail?: string;
 	trailing?: ReactNode;
 	showLabelTooltip?: boolean;
-	icon: ReactNode;
+	icon?: ReactNode;
 	unavailable?: string;
 	open: (all: boolean) => Promise<unknown>;
 }) {
@@ -157,8 +157,6 @@ function RecentlyOpened() {
 }
 
 function RunRow({ run, offline }: { run: Run; offline?: string }) {
-	const Icon = run.kind === 'other' ? undefined : matchIcons[run.kind].icon;
-
 	const duration = run.duration === undefined ? undefined : formatRunDuration(run.duration);
 	const matchTime = run.match === undefined ? undefined : runTime(run);
 	const detail = [fileCounts(run), matchTime === undefined ? undefined : duration].filter(Boolean).join('\u2003');
@@ -168,7 +166,7 @@ function RunRow({ run, offline }: { run: Run; offline?: string }) {
 	const available = logs.some((log) => log.path !== undefined || (log.stored !== undefined && log.missing !== true));
 	return (
 		<RecentRow
-			label={runName(run)}
+			label={<RunLabel run={run} />}
 			showLabelTooltip={run.match === undefined && run.start === 0}
 			detail={detail === '' ? undefined : detail}
 			trailing={
@@ -177,7 +175,6 @@ function RunRow({ run, offline }: { run: Run; offline?: string }) {
 					{secondary !== undefined && <span>{secondary}</span>}
 				</span>
 			}
-			icon={Icon && <Icon />}
 			unavailable={available ? undefined : (offline ?? 'This run’s logs are missing from storage.')}
 			open={(all) => openRun(run, all ? recentRunLogs(run, { reachable, all }) : logs)}
 		/>

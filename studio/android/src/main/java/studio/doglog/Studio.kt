@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -820,9 +821,30 @@ fun Item(
     leading: @Composable (() -> Unit)? = null,
     menu: MutableState<Boolean>? = null,
     checked: Boolean? = null,
+    secondaryTitle: String? = null,
     action: (() -> Unit)?,
 ) {
-    val content = @Composable { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    val content = @Composable {
+        if (secondaryTitle == null) Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val codeStyle = MaterialTheme.typography.titleMedium
+            val codeWidth = with(LocalDensity.current) { codeStyle.fontSize.toDp() * 2.6f }
+            Text(
+                title,
+                Modifier.alignByBaseline().widthIn(min = codeWidth),
+                style = codeStyle,
+                textAlign = TextAlign.End,
+            )
+            if (secondaryTitle.isNotEmpty()) Text(
+                secondaryTitle,
+                Modifier.alignByBaseline(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
     val supporting: @Composable (() -> Unit)? =
         if (detail.isEmpty()) null
         else ({ Text(detail, maxLines = detailLines, overflow = TextOverflow.Ellipsis) })

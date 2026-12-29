@@ -373,7 +373,7 @@ Studio SHALL keep changes to the team's runs that it can't save to Cloud yet, in
 
 ### Requirement: Runs table
 
-The Logs page SHALL show runs from the sync folder and Cloud in one table, newest first, grouped by start date with each section's events. Each row MUST show the run's match or start time, its approximate duration, its log and video counts unless it has only one log and no videos, and its status (see Run status). Hovering the name MUST show a frame from its first video.
+The Logs page SHALL show runs from the sync folder and Cloud in one table, newest first, grouped by start date with each section's events. Each row MUST show the run's match or start time, its approximate duration, its log and video counts unless it has only one log and no videos, and its status (see Run status). For matches, the row MUST show the match code first, followed by the event in secondary text when available. Hovering the name MUST show a frame from its first video.
 
 #### Scenario: Browse runs by start date
 

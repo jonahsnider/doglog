@@ -1,6 +1,6 @@
 import type { Run } from '@/sync/runs';
 import { convert } from 'convert';
-import { parseLogName } from '@/sync/log-names';
+import { type MatchType, parseLogName } from '@/sync/log-names';
 
 /** Format a number of bytes in the unit that reads best, ex. `2 GB` */
 export function formatSize(bytes: number): string {
@@ -18,17 +18,24 @@ export function matchLabel(match: string | undefined, start: number | undefined)
 	return match?.replace(/\bE(1[456])$/u, (_, number: string) => `F${Number(number) - 13}`);
 }
 
+export const matchTypeLabels: Record<MatchType, string> = {
+	practice: 'Practice match',
+	qualification: 'Qualification match',
+	elimination: 'Elimination match',
+};
+
 export function runMatchLabel(run: Run): string | undefined {
 	return matchLabel(run.match, run.start);
 }
 
-/** A short name for a log a person recognizes, ex. `CAPH Q12` for a match or when it started otherwise, and which part it is of a split log */
+/** A short name for a log a person recognizes, ex. `Q12 CAPH` for a match or when it started otherwise, and which part it is of a split log */
 export function logLabel(name: string): string {
 	const parsed = parseLogName(name);
 	if (!parsed) {
 		return name;
 	}
-	const label = matchLabel(parsed.match?.label, parsed.date.getTime()) ?? dateTimeFormat.format(parsed.date);
+	const match = matchLabel(parsed.match?.label, parsed.date.getTime());
+	const label = match?.replace(/^(.+) (\S+)$/u, '$2 $1') ?? dateTimeFormat.format(parsed.date);
 	return parsed.part === undefined ? label : `${label} (part ${parsed.part})`;
 }
 
@@ -74,5 +81,12 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 /** A video that isn't linked to a log only knows its day, from its `Unsorted` folder */
 export const runTime = (run: Run) =>
 	run.logs.length === 0 || run.start === 0 ? undefined : timeFormat.format(run.start);
-export const runName = (run: Run) =>
-	runMatchLabel(run) ?? runTime(run) ?? run.logs[0]?.name ?? run.videos[0]?.camera ?? '';
+export const runMatchCode = (run: Run) => runMatchLabel(run)?.split(' ').at(-1);
+
+export function runName(run: Run) {
+	const code = runMatchCode(run);
+	if (code !== undefined) {
+		return run.event === undefined ? code : `${code} ${run.event}`;
+	}
+	return runTime(run) ?? run.logs[0]?.name ?? run.videos[0]?.camera ?? '';
+}

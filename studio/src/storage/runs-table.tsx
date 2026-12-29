@@ -67,7 +67,7 @@ import { onDayChange, runSectionFor } from '@/storage/run-section';
 import { savableLogs, saveRuns } from '@/storage/save-runs';
 import { isOnThisComputer, isUploaded, missingFiles, openableLogs, thisDevice } from '@/storage/runs';
 import type { UploadStatus } from '@/storage/uploads';
-import { matchIcons } from '@/sync/match-icons';
+import { RunLabel } from '@/sync/run-label';
 import type { Run, RunLog, RunVideo } from '@/sync/runs';
 import { formatRoughDuration, formatTime } from '@/timeline/format-time';
 
@@ -300,7 +300,7 @@ const rowHeight = 38;
 
 const isRunRow = (item: RunItem) => item.section === undefined && item.spacer === undefined;
 
-/** The run's match icon and name, which opens it, with a frame from its first video in a tooltip */
+/** The run's name, which opens it, with a frame from its first video in a tooltip */
 function RunName({
 	run,
 	onOpen,
@@ -310,12 +310,10 @@ function RunName({
 	run: Run;
 	onOpen: (run: Run, logs?: readonly RunLog[]) => void;
 }) {
-	const matchIcon = run.kind === 'other' ? undefined : matchIcons[run.kind];
 	const link = useRef<HTMLAnchorElement | HTMLButtonElement>(null);
 	const [video] = run.videos;
 	return (
 		<span {...stylex.props(styles.title)}>
-			{matchIcon && <Icon icon={matchIcon.icon} label={matchIcon.label} size="sm" />}
 			{/* Option-click or Alt-click opens its vendor logs too */}
 			<Link
 				ref={link}
@@ -323,7 +321,7 @@ function RunName({
 				onClick={(event) => onOpen(run, event.altKey ? (robot ? run.logs : openableLogs(run)) : undefined)}
 				type="inherit"
 			>
-				{robot?.name(run) ?? runName(run)}
+				{robot?.name(run) ?? <RunLabel run={run} />}
 			</Link>
 			{video && <RunPreview video={video} anchor={link} />}
 		</span>
@@ -624,7 +622,16 @@ export function RunsTable({
 			run.start === 0 ? [] : [dayFormat.format(run.start), shortDate.format(run.start), timeFormat.format(run.start)];
 		return {
 			sectionName,
-			text: [sectionName, run.match, runMatchLabel(run), run.event, robot?.storage(run), ...date, ...files]
+			text: [
+				sectionName,
+				run.match,
+				runMatchLabel(run),
+				runName(run),
+				run.event,
+				robot?.storage(run),
+				...date,
+				...files,
+			]
 				.filter((part) => part !== undefined)
 				.join(' '),
 			event: run.event ?? '',

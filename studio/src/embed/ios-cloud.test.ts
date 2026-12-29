@@ -141,7 +141,7 @@ test('recent runs group local logs and open the robot log by path without Cloud'
 			id: path,
 			match: 'CAPH Q18',
 			event: 'CAPH',
-			kind: 'qualification',
+			matchCode: 'Q18',
 			files: '2 logs',
 			logs: [{ id: path, name, size: 100, localPath: path }],
 		},
