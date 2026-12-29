@@ -1,12 +1,29 @@
 import { Channel, invoke, Resource } from '@tauri-apps/api/core';
-import type { Settings } from '@/settings';
+import { gt } from 'semver';
+import { installedReleaseChannel, type Settings } from '@/settings';
+import { watchRelease } from '@/watch-release';
 
-export async function findDesktopUpdate(
-	channel: NonNullable<Settings['releaseChannel']>,
-	onProgress: (percent: number) => void,
-) {
+type ChannelName = NonNullable<Settings['releaseChannel']>;
+export type Check = 'cached' | 'manual' | { version: string };
+
+export function watchDesktopRelease(channel: ChannelName, check: (request: Check) => void) {
+	if (import.meta.env.DEV) {
+		return undefined;
+	}
+	// A previously downloaded installer is available even if the subscription can't connect.
+	check('cached');
+	return watchRelease(channel, (version) => {
+		if (channel === installedReleaseChannel ? gt(version, STUDIO_VERSION) : version !== STUDIO_VERSION) {
+			check({ version });
+		}
+	});
+}
+
+export async function findDesktopUpdate(channel: ChannelName, onProgress: (percent: number) => void, check: Check) {
 	const update = await invoke<{ rid: number; version: string; downloaded: boolean } | null>('check_release_channel', {
 		channel,
+		cachedOnly: check === 'cached',
+		version: typeof check === 'object' ? check.version : null,
 	});
 	if (!update) {
 		return undefined;

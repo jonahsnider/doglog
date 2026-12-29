@@ -3,7 +3,7 @@ import { createAtom } from '@tanstack/store';
 import { createElement } from 'react';
 import { shortcuts } from '@/commands/shortcuts';
 import { toastManager, type ToastOptions } from '@/components/toast';
-import { findDesktopUpdate } from '@/desktop/updater';
+import { findDesktopUpdate, watchDesktopRelease, type Check } from '@/desktop/updater';
 import { installedReleaseChannel, settingsStore } from '@/settings';
 import { UpdateToastTitle } from '@/update-toast-title';
 import { findWebUpdate } from '@/web-updater';
@@ -42,10 +42,7 @@ function showUpdateToast({ title, ...options }: Omit<ToastOptions, 'title'> & { 
 }
 
 /** Offers a desktop update, which only downloads once the user asks */
-function offerUpdate(update: Update | undefined): void {
-	if (!update || updateStore.get()) {
-		return;
-	}
+function offerUpdate(update: Update): void {
 	const downloaded = update.downloaded === true;
 	updateStore.set({ update, phase: downloaded ? 'downloaded' : 'available' });
 	if (downloaded) {
@@ -64,9 +61,9 @@ function offerUpdate(update: Update | undefined): void {
 	});
 }
 
-async function findUpdate(): Promise<Update | undefined> {
+async function findUpdate(check: Check): Promise<Update | undefined> {
 	if (STUDIO_DESKTOP) {
-		return findDesktopUpdate(desktopChannel, (percent) => downloadPercentStore.set(percent));
+		return findDesktopUpdate(desktopChannel, (percent) => downloadPercentStore.set(percent), check);
 	}
 	// HTTP pages other than localhost, ex. Studio served on a LAN IP, have no `navigator.serviceWorker`
 	const registration = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
@@ -92,14 +89,15 @@ export function offerWebUpdate(update: Update): void {
 }
 
 /** Check for an update. Only report errors or no update if the user asked to check. */
-async function checkForUpdate(manual: boolean): Promise<void> {
+async function checkForUpdate(check: Check): Promise<void> {
+	const manual = check === 'manual';
 	const request = STUDIO_DESKTOP ? ++desktopCheckId : desktopCheckId;
 	if (manual) {
 		showUpdateToast({ type: 'loading', title: 'Checking for updates…' });
 	}
 	let update: Update | undefined;
 	try {
-		update = await findUpdate();
+		update = await findUpdate(check);
 	} catch (error) {
 		if (manual && request === desktopCheckId) {
 			if (updateStore.get()?.phase === 'downloaded') {
@@ -111,7 +109,17 @@ async function checkForUpdate(manual: boolean): Promise<void> {
 		return;
 	}
 
-	// A check started on another channel must not put its installer back in the sidebar after switching.
+	// A newer release can replace an offer until the user starts downloading it.
+	const current = updateStore.get();
+	if (
+		request === desktopCheckId &&
+		current?.phase === 'available' &&
+		update &&
+		update.version !== current.update.version
+	) {
+		void current.update.close?.().catch(() => {});
+		updateStore.set(undefined);
+	}
 	if (request !== desktopCheckId || updateStore.get()) {
 		void update?.close?.().catch(() => {});
 		// The web app's update can finish downloading in the background during the check
@@ -138,7 +146,7 @@ async function checkForUpdate(manual: boolean): Promise<void> {
 export async function checkOrInstallUpdate(): Promise<void> {
 	const state = updateStore.get();
 	if (!state) {
-		await checkForUpdate(true);
+		await checkForUpdate('manual');
 	} else if (state.phase === 'available') {
 		showUpdateToast({ type: 'loading', title: undefined });
 		await downloadUpdate(state.update);
@@ -147,25 +155,38 @@ export async function checkOrInstallUpdate(): Promise<void> {
 	}
 }
 
+let stopWatching: (() => void) | undefined;
+
+function watchDesktopChannel(): void {
+	stopWatching?.();
+	stopWatching = watchDesktopRelease(desktopChannel, (check) => {
+		const state = updateStore.get();
+		if (
+			!state ||
+			(state.phase === 'available' && typeof check === 'object' && state.update.version !== check.version)
+		) {
+			void checkForUpdate(check);
+		}
+	});
+}
+
 if (STUDIO_DESKTOP) {
+	watchDesktopChannel();
 	settingsStore.subscribe(({ releaseChannel }) => {
 		const channel = releaseChannel ?? installedReleaseChannel;
 		if (channel === desktopChannel) {
 			return;
 		}
+		desktopCheckId++;
 		desktopChannel = channel;
 		const state = updateStore.get();
 		if (state === undefined || !isUpdateBusy(state)) {
 			updateStore.set(undefined);
 			void state?.update.close?.().catch(() => {});
 			toastManager.close(updateToastId);
-			void checkForUpdate(false);
 		}
+		watchDesktopChannel();
 	});
-	// Development builds would always find a "newer" release. The web app checks via its service worker.
-	if (!import.meta.env.DEV) {
-		void checkForUpdate(false);
-	}
 }
 
 export function useUpdate(): UpdateState | undefined {
@@ -274,5 +295,5 @@ async function restartIntoUpdate(update: Update): Promise<void> {
 function discardUpdate(update: Update): void {
 	updateStore.set(undefined);
 	void update.close?.().catch(() => {});
-	void checkForUpdate(false);
+	watchDesktopChannel();
 }

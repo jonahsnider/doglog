@@ -52,6 +52,8 @@ struct DownloadedRelease {
 pub async fn check_release_channel(
     webview: Webview,
     channel: ReleaseChannel,
+    cached_only: bool,
+    version: Option<String>,
 ) -> tauri_plugin_updater::Result<Option<UpdateMetadata>> {
     let endpoint = channel.endpoint();
     let installed_endpoint = webview
@@ -62,7 +64,12 @@ pub async fn check_release_channel(
         .and_then(|config| config.get("endpoints"))
         .and_then(|endpoints| endpoints.get(0))
         .and_then(serde_json::Value::as_str);
-    let mut builder = webview.updater_builder().endpoints(vec![Url::parse(endpoint)?])?;
+    let mut url = Url::parse(endpoint)?;
+    // The unversioned manifest can stay cached for five minutes after publication.
+    if let Some(version) = version {
+        url.query_pairs_mut().append_pair("version", &version);
+    }
+    let mut builder = webview.updater_builder().endpoints(vec![url])?;
     // Switching channels can mean installing an older version. Within a channel the updater still only moves forward.
     if installed_endpoint.is_some_and(|installed| installed != endpoint) {
         builder = builder.version_comparator(|current, release| release.version != current);
@@ -72,6 +79,7 @@ pub async fn check_release_channel(
     // download. The next check after relaunching finds the newer release.
     let (update, downloaded) = match downloaded_update(&webview, &updater, endpoint) {
         Some(update) => (Some(update), true),
+        None if cached_only => return Ok(None),
         None => (updater.check().await?, false),
     };
     Ok(update.map(|update| UpdateMetadata {

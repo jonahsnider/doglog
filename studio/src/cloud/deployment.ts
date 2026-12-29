@@ -1,7 +1,7 @@
 import { iosCloud } from '@/embed/mode';
 import { ConvexReactClient } from 'convex/react';
 
-// Connects the first time it's used, so signed-out users don't connect to Cloud. Creating it has no side effects, so
+// Connects on first use, including for release notifications while signed out. Creating it has no side effects, so
 // builds that never use it, ex. the embed page's, leave out Convex's client.
 // oxlint-disable-next-line no-inline-comments -- Bundlers only read pure annotations right before the call
 export const cloudClient = /* @__PURE__ */ new ConvexReactClient(

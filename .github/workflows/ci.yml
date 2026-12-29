@@ -503,6 +503,13 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           command: deploy
           workingDirectory: studio
+      - name: Notify web clients
+        working-directory: cloud
+        run: |
+          release=$(jq -cn --arg version "$(git rev-parse --short HEAD)" '{channel: "web", version: $version}')
+          pnpm exec convex run --prod releases:publish "$release"
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
       - name: Finalize Sentry release
         run: |
           version="$(jq -r .version package.json)"

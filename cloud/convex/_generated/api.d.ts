@@ -24,6 +24,7 @@ import type * as pairings from "../pairings.js";
 import type * as presence from "../presence.js";
 import type * as registry from "../registry.js";
 import type * as relay from "../relay.js";
+import type * as releases from "../releases.js";
 import type * as robotProjects from "../robotProjects.js";
 import type * as runs from "../runs.js";
 import type * as storage from "../storage.js";
@@ -54,6 +55,7 @@ declare const fullApi: ApiFromModules<{
   presence: typeof presence;
   registry: typeof registry;
   relay: typeof relay;
+  releases: typeof releases;
   robotProjects: typeof robotProjects;
   runs: typeof runs;
   storage: typeof storage;

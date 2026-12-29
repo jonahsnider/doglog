@@ -3,7 +3,11 @@ import { zodToConvex } from 'convex-helpers/server/zod4';
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
 
+export const releaseChannel = v.union(v.literal('stable'), v.literal('nightly'), v.literal('dev'), v.literal('web'));
+
 export default defineSchema({
+	// Desktop publishes a version number. The web app publishes a commit because several deploys share a version.
+	releases: defineTable({ channel: releaseChannel, version: v.string() }).index('by_channel', ['channel']),
 	users: defineTable({
 		units: v.optional(zodToConvex(unitPreferences)),
 		displayName: v.optional(v.string()),

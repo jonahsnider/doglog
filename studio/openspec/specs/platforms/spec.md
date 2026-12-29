@@ -447,6 +447,17 @@ Desktop app download links in the web app SHALL serve installers from the latest
 - **THEN** the link serves the latest Stable installer for that platform without requiring a web app release
 - **AND** a fresh install checks Stable for updates by default
 
+### Requirement: Release notifications
+
+After publishing a desktop manifest or deploying the web app, the deploy job SHALL record the latest desktop version or web commit in one document per channel (Stable, Nightly, Dev, or Web). Desktop and web clients SHALL subscribe to their channel even when signed out. They MUST respond to the current release when they connect and to subsequent releases without polling. Users MAY still check for updates manually.
+
+#### Scenario: Release while Studio is open
+
+- **GIVEN** Studio is open and signed out
+- **WHEN** a new release becomes available on its channel
+- **THEN** the desktop app offers the download or the web app starts downloading in the background
+- **AND** releases on other channels have no effect
+
 ### Requirement: Desktop auto-update
 
 The desktop app SHALL check for updates on the release channel selected in Settings, defaulting to the installed build's channel. It MUST only offer newer versions within the installed channel, but MAY offer an older version on a different channel the user selected. Downloading an update and restarting into it MUST be separate actions, so Studio never restarts while the user waits on a download. A downloaded update MUST stay downloaded after Studio closes, until Studio installs it.

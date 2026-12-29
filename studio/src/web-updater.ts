@@ -1,9 +1,12 @@
+import { studioCommit } from '@/lib/build-info';
+import { watchRelease } from '@/watch-release';
+
 type WebUpdate = NonNullable<ReturnType<typeof findWebUpdate>>;
 
 /** Finds a newer version of the web app that the browser found for `registration`, which may still be downloading */
 export function findWebUpdate(registration: ServiceWorkerRegistration, onProgress?: (percent: number) => void) {
-	// A page the service worker doesn't control came from the network, so it's already the newest version
-	if (!navigator.serviceWorker.controller || (!registration.installing && !registration.waiting)) {
+	// The first installation does not update the page that registered it.
+	if (!registration.active || (!registration.installing && !registration.waiting)) {
 		return undefined;
 	}
 	return {
@@ -19,13 +22,23 @@ export function findWebUpdate(registration: ServiceWorkerRegistration, onProgres
 				onProgress && showPrecacheProgress(registration, worker, onProgress).catch(() => {}),
 			]);
 		},
-		restart: () => {
-			if (!registration.waiting) {
+		restart: async () => {
+			if (!navigator.serviceWorker.controller && !registration.waiting) {
+				// On a first visit the new worker can activate without taking over this tab.
+				location.reload();
+				return;
+			}
+			const waiting = registration.waiting;
+			if (!waiting) {
 				throw new Error('The new version is no longer available');
 			}
 			// Every Studio tab reloads when the new version takes over, see `registerServiceWorker`
 			// oxlint-disable-next-line unicorn/require-post-message-target-origin -- Service workers have no origin argument
-			registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+			waiting.postMessage({ type: 'SKIP_WAITING' });
+			if (!navigator.serviceWorker.controller) {
+				await waitForInstall(waiting, true);
+				location.reload();
+			}
 		},
 	};
 }
@@ -48,24 +61,34 @@ export async function registerServiceWorker(onDownloaded: (update: WebUpdate) =>
 		return;
 	}
 	const waitForUpdate = async (): Promise<void> => {
+		const previous = registration.active;
 		const update = findWebUpdate(registration);
 		// The browser retries a failed download the next time it checks for a new version
 		await update?.download().catch(() => {});
 		// If this download failed, one that finished earlier may still be waiting
-		if (update && registration.waiting) {
+		if (update && (registration.waiting || registration.active !== previous)) {
 			onDownloaded(update);
 		}
 	};
-	// The browser checks for a new version after loading the page, usually after registering finishes, then downloads it
 	registration.addEventListener('updatefound', () => void waitForUpdate());
-	// Or it found one before, ex. in a tab that's still open
+	if (!STUDIO_EMBED && studioCommit !== null) {
+		watchRelease('web', (commit) => {
+			if (commit !== studioCommit) {
+				void registration.update().catch(() => {});
+			}
+		});
+	}
+	// Another tab may have downloaded an update before we registered the listener.
 	await waitForUpdate();
 }
 
-function waitForInstall(worker: ServiceWorker): Promise<void> {
+function waitForInstall(worker: ServiceWorker, waitForActivation = false): Promise<void> {
 	return new Promise((resolve, reject) => {
 		const settle = (): void => {
-			if (worker.state === 'installing') {
+			if (
+				worker.state === 'installing' ||
+				(waitForActivation && worker.state !== 'activated' && worker.state !== 'redundant')
+			) {
 				return;
 			}
 			worker.removeEventListener('statechange', settle);
