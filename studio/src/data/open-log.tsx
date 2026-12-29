@@ -1,4 +1,5 @@
 // oxlint-disable max-lines -- Every way logs are opened (pickers, drops, the OS, and links) shares its helpers
+import { Code } from '@astryxdesign/core/Code';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
@@ -236,7 +237,12 @@ async function handleUnusedFolder(
 	toastManager.add({
 		type: 'error',
 		title: `${name} has no logs`,
-		description: "It isn't a robot project either, which has a doglog.jsonc file.",
+		description: (
+			<>
+				{"It isn't a robot project either, which has a "}
+				<Code size="inherit">doglog.jsonc</Code> file.
+			</>
+		),
 	});
 }
 

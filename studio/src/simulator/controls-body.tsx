@@ -1,4 +1,5 @@
 // The simulator controls card's controls, below its main action, see `SimulatorControlsCard`
+import { Code } from '@astryxdesign/core/Code';
 import { Button } from '@astryxdesign/core/Button';
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { Selector } from '@astryxdesign/core/Selector';
@@ -56,10 +57,6 @@ const styles = stylex.create({
 		justifyContent: 'space-between',
 		gap: spacingVars['--spacing-1'],
 		flexWrap: 'wrap',
-	},
-	code: {
-		fontFamily: 'var(--font-family-code)',
-		overflowWrap: 'anywhere',
 	},
 });
 
@@ -193,9 +190,10 @@ export function SimulatorControlsBody({ view }: { view: SimulatorView }) {
 	if (view.status === 'unavailable') {
 		return (
 			<span {...stylex.props(styles.note, styles.field)}>
-				{"Turn on WPILib's WebSocket server in build.gradle with "}
-				<span {...stylex.props(styles.code)}>wpi.sim.addWebsocketsServer().defaultEnabled = true</span>, then turn off
-				the simulation GUI or its Driver Station with Turn off DS, since it overwrites controller input.
+				{"Turn on WPILib's WebSocket server in "}
+				<Code size="inherit">build.gradle</Code> with{' '}
+				<Code size="inherit">wpi.sim.addWebsocketsServer().defaultEnabled = true</Code>, then turn off the simulation
+				GUI or its Driver Station with Turn off DS, since it overwrites controller input.
 			</span>
 		);
 	}

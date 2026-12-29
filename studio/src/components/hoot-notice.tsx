@@ -1,3 +1,4 @@
+import { Code } from '@astryxdesign/core/Code';
 import { Button } from '@astryxdesign/core/Button';
 import { Dialog } from '@/components/dialog';
 import { HStack, Layout, LayoutContent, LayoutFooter, VStack } from '@astryxdesign/core/Layout';
@@ -25,12 +26,15 @@ export function HootNotice() {
 						<VStack gap={4}>
 							<HStack gap={3} hAlign="between" vAlign="center">
 								<Text as="h2" size="3xl" weight="semibold" tabIndex={-1} style={{ outline: 'none' }}>
-									{hootNotice.title}
+									<Code size="inherit">.hoot</Code> support removed
 								</Text>
 								<TriangleAlertIcon color="var(--color-icon-error)" size={48} style={{ flexShrink: 0 }} />
 							</HStack>
 							<Text as="p" size="lg">
-								{hootNotice.description}
+								CTRE asked me in writing to remove <Code size="inherit">.hoot</Code> file support from DogLog Studio.
+								CTRE has said that Studio&apos;s implementation is not in line with their EULA. To view your logs in
+								Studio, use CTRE&apos;s <Code size="inherit">owlet</Code> CLI to convert{' '}
+								<Code size="inherit">.hoot</Code> files to <Code size="inherit">.wpilog</Code> first.
 							</Text>
 						</VStack>
 					</LayoutContent>

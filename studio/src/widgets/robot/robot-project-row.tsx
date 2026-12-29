@@ -1,5 +1,6 @@
 // A robot project's row in Settings, added on the device or one of the team's Cloud projects, and the Cloud actions it
 // offers, see the cloud-robot-projects spec
+import { Code } from '@astryxdesign/core/Code';
 import { Icon } from '@astryxdesign/core/Icon';
 import { ListItem } from '@astryxdesign/core/List';
 import { useNavigate } from '@tanstack/react-router';
@@ -55,7 +56,15 @@ function useDiffersFromCloud(project: RobotProject, cloud: CloudProject | undefi
 
 function downloadConfigAction(files: Map<string, ArrayBuffer>) {
 	const file = ['doglog.jsonc', 'doglog.json', 'config.json'].find((name) => files.has(name))!;
-	return { label: `Download ${file}`, onSelect: () => downloadFile(new Blob([files.get(file)!]), file) };
+	return {
+		label: `Download ${file}`,
+		displayLabel: (
+			<>
+				Download <Code size="inherit">{file}</Code>
+			</>
+		),
+		onSelect: () => downloadFile(new Blob([files.get(file)!]), file),
+	};
 }
 
 export type Confirm = { remove: CloudProject } | { save: RobotProject; cloud: CloudProject };

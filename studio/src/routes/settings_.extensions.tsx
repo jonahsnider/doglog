@@ -139,7 +139,14 @@ function Extensions() {
 	return (
 		<UtilityPage title="Extensions" parent={{ title: 'Settings', href: '/settings' }}>
 			<VStack gap={8}>
-				<UtilityPageSection title="Installed" description="Install a .doglogx file to add widgets or log formats.">
+				<UtilityPageSection
+					title="Installed"
+					description={
+						<>
+							Install a <Code size="inherit">.doglogx</Code> file to add widgets or log formats.
+						</>
+					}
+				>
 					<SettingsGroup maxHeight="26.5rem">
 						{extensions.map((extension) => {
 							const { manifest, source, url: address } = extension;
@@ -159,11 +166,18 @@ function Extensions() {
 											{manifest.version} ({sources[source]})
 											{override && ` — overridden by ${sources[override.source].toLowerCase()}`}
 											<br />
-											{address ?? manifest.id}
+											<Code size="inherit">{address ?? manifest.id}</Code>
 											{manifest.logParsers?.map((parser) => (
 												<span key={parser.id}>
 													<br />
-													{parser.name} ({parser.extensions.join(', ')})
+													{parser.name} (
+													{parser.extensions.map((suffix, index) => (
+														<span key={suffix}>
+															{index > 0 && ', '}
+															<Code size="inherit">{suffix}</Code>
+														</span>
+													))}
+													)
 												</span>
 											))}
 											{error !== undefined && (
@@ -187,7 +201,12 @@ function Extensions() {
 				<Divider />
 				<UtilityPageSection
 					title="Development"
-					description="Connect to a development server to test an extension. Use localhost or an HTTPS URL."
+					description={
+						<>
+							Connect to a development server to test an extension. Use <Code size="inherit">localhost</Code> or an
+							HTTPS URL.
+						</>
+					}
 				>
 					<TextInput
 						label="Manifest URL"
@@ -207,12 +226,24 @@ function Extensions() {
 								try {
 									address = developmentUrl(url.trim()).href;
 								} catch {
-									toastManager.add({ type: 'error', title: 'Enter an HTTPS or localhost URL for manifest.json.' });
+									toastManager.add({
+										type: 'error',
+										title: (
+											<>
+												Enter an HTTPS or <Code size="inherit">localhost</Code> URL for{' '}
+												<Code size="inherit">manifest.json</Code>.
+											</>
+										),
+									});
 									return;
 								}
 								confirmExtension({
 									title: 'Trust this development server?',
-									description: `Studio will load code from ${address}. ${trust}`,
+									description: (
+										<>
+											Studio will load code from <Code size="inherit">{address}</Code>. {trust}
+										</>
+									),
 									label: 'Connect',
 									run: async () => {
 										await connectExtension(address);

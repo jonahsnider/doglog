@@ -1,5 +1,6 @@
 // Runs a robot project's simulation from the desktop app and connects to it, see the simulator-controls spec's start the
 // simulator
+import { Code } from '@astryxdesign/core/Code';
 import { createAtom } from '@tanstack/store';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -74,8 +75,27 @@ function defaultSimulatorProject(): SimulatorProject | undefined {
 	);
 }
 
-function showError(error: unknown): void {
-	toastManager.add({ type: 'error', title: "Couldn't start the simulator", description: String(error) });
+function showError(error: unknown, project: SimulatorProject): void {
+	const file = <Code size="inherit">build.gradle</Code>;
+	let description;
+	if (error === 'missing-build-file') {
+		description = (
+			<>
+				<Code size="inherit">{project.path}</Code>
+				{" doesn't have a "}
+				{file}
+			</>
+		);
+	} else if (error === 'root-websocket-server') {
+		description = (
+			<>Remove the WebSocket server line from the root {file} and try again. GradleRIO isn&apos;t applied there.</>
+		);
+	} else if (error === 'missing-robot-build') {
+		description = <>Couldn&apos;t find a robot {file} that applies GradleRIO.</>;
+	} else {
+		description = String(error);
+	}
+	toastManager.add({ type: 'error', title: "Couldn't start the simulator", description });
 }
 
 /** Runs the project's simulation, its `build.gradle` already set up or agreed to, and connects the live session to it */
@@ -87,7 +107,7 @@ export async function launchSimulator({ project, module, changes }: SimulationRe
 	try {
 		await invoke('start_simulator', { path: project.path, module, changes });
 	} catch (error) {
-		showError(error);
+		showError(error, project);
 		return;
 	}
 	startedHere = true;
@@ -111,7 +131,7 @@ export async function startSimulator(project: SimulatorProject, restartModule?: 
 	try {
 		targets = await invoke<SimulationTarget[]>('simulator_targets', { path: project.path });
 	} catch (error) {
-		showError(error);
+		showError(error, project);
 		return;
 	}
 	function selectTarget(target: SimulationTarget) {
@@ -125,7 +145,7 @@ export async function startSimulator(project: SimulatorProject, restartModule?: 
 	if (restartModule !== undefined) {
 		const target = targets.find((candidate) => candidate.module === restartModule);
 		if (target === undefined) {
-			showError('The Gradle project changed. Start the simulator again.');
+			showError('The Gradle project changed. Start the simulator again.', project);
 		} else {
 			selectTarget(target);
 		}
@@ -242,7 +262,11 @@ export async function chooseSimulatorSession(): Promise<void> {
 		if (sessions.length === 0) {
 			toastManager.add({
 				title: 'No simulator sessions found',
-				description: 'Run wpilib-simulator start in a Java robot project.',
+				description: (
+					<>
+						Run <Code size="inherit">wpilib-simulator start</Code> in a Java robot project.
+					</>
+				),
 			});
 			return;
 		}

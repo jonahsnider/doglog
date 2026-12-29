@@ -19,7 +19,7 @@ import CircleCheckIcon from 'lucide-react/icons/circle-check';
 import InfoIcon from 'lucide-react/icons/info';
 import TriangleAlertIcon from 'lucide-react/icons/triangle-alert';
 import XIcon from 'lucide-react/icons/x';
-import { type ReactNode, useEffect, useLayoutEffect, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Toaster, toast } from 'sonner';
 import type { ToastOptions, ToastType } from '@/components/toast';
@@ -83,7 +83,7 @@ const styles = stylex.create({
 });
 
 /** Copies an error toast's whole text, which its description may be cut off from */
-function CopyError({ text }: { text: string }) {
+function CopyError({ getText }: { getText: () => string }) {
 	const [copied, setCopied] = useState(false);
 	useEffect(() => {
 		if (!copied) {
@@ -97,7 +97,7 @@ function CopyError({ text }: { text: string }) {
 			label={copied ? 'Copied' : 'Copy'}
 			size="sm"
 			onClick={() => {
-				void navigator.clipboard.writeText(text).then(() => setCopied(true));
+				void navigator.clipboard.writeText(getText()).then(() => setCopied(true));
 			}}
 		/>
 	);
@@ -121,16 +121,23 @@ export function ToastCard({
 	actionProps,
 	progress,
 }: ToastOptions & { id: string; type: ToastType }) {
-	const copyText =
-		type === 'error' && typeof description === 'string' && description !== ''
-			? [typeof title === 'string' ? title : undefined, description].filter(Boolean).join('\n')
-			: undefined;
+	const titleRef = useRef<HTMLSpanElement>(null);
+	const descriptionRef = useRef<HTMLSpanElement>(null);
+	const canCopy = type === 'error' && Boolean(description);
 	return (
 		<div {...stylex.props(styles.card)}>
 			<span {...stylex.props(styles.line)}>{icons[type]}</span>
-			<span {...stylex.props(styles.title)}>{title}</span>
+			<span ref={titleRef} {...stylex.props(styles.title)}>
+				{title}
+			</span>
 			<div {...stylex.props(styles.line, styles.end)}>
-				{copyText !== undefined && <CopyError text={copyText} />}
+				{canCopy && (
+					<CopyError
+						getText={() =>
+							[titleRef.current?.textContent, descriptionRef.current?.textContent].filter(Boolean).join('\n')
+						}
+					/>
+				)}
 				{action}
 				{actionProps && (
 					<Tooltip
@@ -159,7 +166,9 @@ export function ToastCard({
 				/>
 			</div>
 			{description !== undefined && (
-				<span {...stylex.props(styles.description, copyText !== undefined && styles.clamped)}>{description}</span>
+				<span ref={descriptionRef} {...stylex.props(styles.description, canCopy && styles.clamped)}>
+					{description}
+				</span>
 			)}
 			{progress && (
 				<ProgressBar

@@ -1,3 +1,4 @@
+import { Code } from '@astryxdesign/core/Code';
 import { Icon } from '@astryxdesign/core/Icon';
 import { Button } from '@astryxdesign/core/Button';
 import { DropdownMenu, DropdownMenuItem } from '@astryxdesign/core/DropdownMenu';
@@ -113,7 +114,11 @@ export function RobotProjectsSetting({ dragging }: { dragging: boolean }) {
 						startContent={<Icon icon={CloudIcon} size="md" />}
 						label="New Cloud robot"
 						// A fragment wraps on narrow screens, where a string description is cut off
-						description={<>Start with device names or a .glb model</>}
+						description={
+							<>
+								Start with device names or a <Code size="inherit">.glb</Code> model
+							</>
+						}
 						endContent={
 							<DropdownMenu button={{ label: 'Create robot' }} alignment="end">
 								<DropdownMenuItem

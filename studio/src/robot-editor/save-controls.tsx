@@ -1,4 +1,5 @@
 // The Robot editor's Save button, and asking before leaving it with unsaved changes
+import { Code } from '@astryxdesign/core/Code';
 import { AlertDialog } from '@/components/dialog';
 import { Button } from '@astryxdesign/core/Button';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
@@ -99,9 +100,14 @@ export function SaveButton({ unsaved }: { unsaved: boolean }) {
 				onOpenChange={setReplacing}
 				title="The config changed"
 				description={
-					cloud
-						? "Someone saved this Cloud project since it was opened. Saving replaces the robots you edited, keeping other changes where they don't overlap."
-						: "doglog.jsonc was changed outside the editor since it was opened. Saving replaces the robots you edited, keeping other changes where they don't overlap."
+					cloud ? (
+						"Someone saved this Cloud project since it was opened. Saving replaces the robots you edited, keeping other changes where they don't overlap."
+					) : (
+						<>
+							<Code size="inherit">doglog.jsonc</Code> was changed outside the editor since it was opened. Saving
+							replaces the robots you edited, keeping other changes where they don&apos;t overlap.
+						</>
+					)
 				}
 				actionLabel="Save anyway"
 				isActionLoading={saving}

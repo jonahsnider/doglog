@@ -14,7 +14,7 @@ import { createId } from '@doglog/dashboards/lib/random-id';
 import { embedded } from '@/embed/mode';
 import { useSelector } from '@tanstack/react-store';
 import { Code } from '@astryxdesign/core/Code';
-import { createElement, Fragment, useEffect, useState } from 'react';
+import { isValidElement, type ReactElement, useEffect, useState } from 'react';
 import { createAtom } from '@tanstack/store';
 import { invoke } from '@tauri-apps/api/core';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
@@ -581,7 +581,12 @@ export function showDroppedConfigError(name: string): void {
 	toastManager.add({
 		type: 'error',
 		title: "Drop the robot project's folder instead",
-		description: `Studio needs the whole folder to read the robot's models, not just ${name}.`,
+		description: (
+			<>
+				{"Studio needs the whole folder to read the robot's models, not just "}
+				<Code size="inherit">{name}</Code>.
+			</>
+		),
 	});
 }
 
@@ -590,7 +595,7 @@ function showAddError(error: unknown, project?: Omit<RobotProject, 'name'>): voi
 	toastManager.add({
 		type: 'error',
 		title: "Couldn't add the project",
-		description: error instanceof Error ? error.message : String(error),
+		description: isValidElement(error) ? error : error instanceof Error ? error.message : String(error),
 		actionProps: project && {
 			children: 'Try again',
 			onClick: () => (project.copy ? void addRobotProject() : void addProjectFolderWithToast(project)),
@@ -599,24 +604,36 @@ function showAddError(error: unknown, project?: Omit<RobotProject, 'name'>): voi
 }
 
 /** Create a project's `doglog.jsonc` without replacing one, the web app asks to change the folder, so call it from a click */
-async function createRobotConfig({ path, handle }: Omit<RobotProject, 'name'>, contents: string): Promise<void> {
+async function createRobotConfig(
+	{ path, handle }: Omit<RobotProject, 'name'>,
+	contents: string,
+): Promise<ReactElement | undefined> {
 	if (STUDIO_DESKTOP && path !== undefined) {
 		await invoke('create_robot_config', { folder: path, contents });
-		return;
+		return undefined;
 	}
 	if ((await handle?.requestPermission({ mode: 'readwrite' })) !== 'granted') {
-		throw new Error('Studio needs to be allowed to change the folder to create doglog.jsonc');
+		return (
+			<>
+				Studio needs to be allowed to change the folder to create <Code size="inherit">doglog.jsonc</Code>
+			</>
+		);
 	}
 	const exists = await handle!.getFileHandle('doglog.jsonc').then(
 		() => true,
 		() => false,
 	);
 	if (exists) {
-		throw new Error('The folder already has a doglog.jsonc');
+		return (
+			<>
+				The folder already has a <Code size="inherit">doglog.jsonc</Code>
+			</>
+		);
 	}
 	const writable = await (await handle!.getFileHandle('doglog.jsonc', { create: true })).createWritable();
 	await writable.write(contents);
 	await writable.close();
+	return undefined;
 }
 
 export async function latestProjectCopy(project: RobotProject): Promise<RobotProject> {
@@ -718,7 +735,11 @@ export async function offerRobotConfig(project: Omit<RobotProject, 'name'>, onAd
 			if (project.copy) {
 				project.copy.files.set('doglog.jsonc', new TextEncoder().encode(contents).buffer);
 			} else {
-				await createRobotConfig(project, contents);
+				const problem = await createRobotConfig(project, contents);
+				if (problem) {
+					showAddError(problem, project);
+					return;
+				}
 			}
 			const names = await addProjectFolder(project, true, onAdded);
 			if (!names) {
@@ -726,7 +747,12 @@ export async function offerRobotConfig(project: Omit<RobotProject, 'name'>, onAd
 			}
 			toastManager.add({
 				type: 'success',
-				title: project.copy ? 'Created doglog.jsonc in the browser copy' : 'Created doglog.jsonc and added the project',
+				title: (
+					<>
+						Created <Code size="inherit">doglog.jsonc</Code>
+						{project.copy ? ' in the browser copy' : ' and added the project'}
+					</>
+				),
 				description: names.join(', '),
 			});
 		} catch (error) {
@@ -734,14 +760,17 @@ export async function offerRobotConfig(project: Omit<RobotProject, 'name'>, onAd
 		}
 	};
 	toastManager.add({
-		title: createElement(Fragment, null, 'Generate ', createElement(Code, null, 'doglog.jsonc'), '?'),
-		description: createElement(
-			Fragment,
-			null,
-			'Create a ',
-			createElement(Code, null, 'doglog.jsonc'),
-			source,
-			project.copy && '. Studio saves the config in this browser.',
+		title: (
+			<>
+				Generate <Code size="inherit">doglog.jsonc</Code>?
+			</>
+		),
+		description: (
+			<>
+				Create a <Code size="inherit">doglog.jsonc</Code>
+				{source}
+				{project.copy && '. Studio saves the config in this browser.'}
+			</>
 		),
 		actionProps: { children: 'Create', onClick: () => void create() },
 		timeout: 0,

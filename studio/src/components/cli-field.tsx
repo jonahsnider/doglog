@@ -3,7 +3,7 @@ import { Code } from '@astryxdesign/core/Code';
 import { VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 import { invoke } from '@tauri-apps/api/core';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { AgentsField } from '@/components/agents-field';
 import { toastManager } from '@/components/toast';
 
@@ -13,10 +13,15 @@ const canInstallCli = STUDIO_DESKTOP && navigator.userAgent.includes('Mac');
 /** Whether the `doglog` command is installed for this copy of Studio, or is something else, ex. a copy that was moved */
 type CliStatus = 'missing' | 'installed' | 'other';
 
-const cliStatusDescriptions: Record<CliStatus, string> = {
+const cliStatusDescriptions: Record<CliStatus, ReactNode> = {
 	missing: 'Open logs from a terminal with',
 	installed: 'Installed, open logs from a terminal with',
-	other: "doglog doesn't open this copy of Studio, reinstall to fix it. Open logs from a terminal with",
+	other: (
+		<>
+			<Code size="inherit">doglog</Code>
+			{" doesn't open this copy of Studio, reinstall to fix it. Open logs from a terminal with"}
+		</>
+	),
 };
 
 async function installCli(): Promise<boolean> {
@@ -25,11 +30,27 @@ async function installCli(): Promise<boolean> {
 	} catch (error) {
 		// -128 is the user canceling the password prompt
 		if (!String(error).includes('(-128)')) {
-			toastManager.add({ type: 'error', title: "Couldn't install the doglog command", description: String(error) });
+			toastManager.add({
+				type: 'error',
+				title: (
+					<>
+						{"Couldn't install the "}
+						<Code size="inherit">doglog</Code> command
+					</>
+				),
+				description: String(error),
+			});
 		}
 		return false;
 	}
-	toastManager.add({ type: 'success', title: 'Installed the doglog command' });
+	toastManager.add({
+		type: 'success',
+		title: (
+			<>
+				Installed the <Code size="inherit">doglog</Code> command
+			</>
+		),
+	});
 	return true;
 }
 
@@ -65,6 +86,7 @@ function CliInstall() {
 		return null;
 	}
 
+	const action = status === 'missing' ? 'Install' : 'Reinstall';
 	return (
 		<>
 			<VStack gap={2} hAlign="start">
@@ -73,14 +95,16 @@ function CliInstall() {
 					{cliStatusDescriptions[status]} <Code size="inherit">doglog match.wpilog</Code>
 				</Text>
 				<Button
-					label={`${status === 'missing' ? 'Install' : 'Reinstall'} doglog command`}
+					label={`${action} doglog command`}
 					size="sm"
 					clickAction={async () => {
 						if (await installCli()) {
 							setStatus('installed');
 						}
 					}}
-				/>
+				>
+					{action} <Code size="inherit">doglog</Code> command
+				</Button>
 			</VStack>
 			{/* Agents run the command, so it has to open this copy of Studio */}
 			<AgentsField cliInstalled={status === 'installed'} />

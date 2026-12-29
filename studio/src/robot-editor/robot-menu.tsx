@@ -1,6 +1,7 @@
 import { AnimatePresence } from 'motion/react';
 // The Robot editor's robot actions: adding and deleting robots, exporting a smaller copy of a model, and a Cloud robot's
 // models
+import { Code } from '@astryxdesign/core/Code';
 import { Button } from '@astryxdesign/core/Button';
 import { AlertDialog, Dialog, DialogHeader } from '@/components/dialog';
 import { HStack, Layout, LayoutContent, LayoutFooter, VStack } from '@astryxdesign/core/Layout';
@@ -21,7 +22,11 @@ function cloudModelItems(unreachable: string | undefined, onModelSaved: () => vo
 		{
 			label: 'Upload model…',
 			isDisabled: unreachable !== undefined,
-			description: unreachable ?? 'Add a .glb model from this device to the project',
+			description: unreachable ?? (
+				<>
+					Add a <Code size="inherit">.glb</Code> model from this device to the project
+				</>
+			),
 			onClick: () => void uploadModel(onModelSaved),
 		},
 		{ label: 'Remove model…', isDisabled: unreachable !== undefined, description: unreachable, onClick: remove },
@@ -90,7 +95,9 @@ function NewRobotDialog({ models, onClose }: { models: readonly string[] | undef
 									}
 									hasSearch
 									isDisabled={models === undefined || models.length === 0}
-									placeholder={models?.length === 0 ? "The folder doesn't have any .glb models" : 'Finding models…'}
+									placeholder={
+										models?.length === 0 ? "The folder doesn't have any glTF binary models" : 'Finding models…'
+									}
 									value={model ?? ''}
 									options={[
 										{ label: 'No model', value: '' },
@@ -203,9 +210,14 @@ export function RobotMenu({
 				onOpenChange={(open) => !open && setDialog(undefined)}
 				title={`Delete ${robot.json.name}?`}
 				description={
-					cloud
-						? "It's removed from the Cloud project when you save. Its model stays in the project."
-						: "It's removed from doglog.jsonc when you save. Its model stays in the folder."
+					cloud ? (
+						"It's removed from the Cloud project when you save. Its model stays in the project."
+					) : (
+						<>
+							{"It's removed from "}
+							<Code size="inherit">doglog.jsonc</Code> when you save. Its model stays in the folder.
+						</>
+					)
 				}
 				actionLabel="Delete robot"
 				onAction={() => {

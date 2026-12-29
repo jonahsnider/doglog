@@ -175,16 +175,12 @@ fn included_modules(settings: &str) -> impl Iterator<Item = &str> {
 #[tauri::command]
 pub fn simulator_targets(path: String) -> Result<Vec<SimulationTarget>, String> {
     let root = Path::new(&path);
-    let text = std::fs::read_to_string(root.join("build.gradle"))
-        .map_err(|_| format!("{path} doesn't have a build.gradle"))?;
+    let text = std::fs::read_to_string(root.join("build.gradle")).map_err(|_| "missing-build-file")?;
     if let Some(target) = simulation_target(&text, None, None) {
         return Ok(vec![target]);
     }
     if text.lines().any(|line| same_line(line, WEBSOCKET_ON)) {
-        return Err(
-            "Remove the WebSocket server line from the root build.gradle and try again. GradleRIO isn't applied there."
-                .into(),
-        );
+        return Err("root-websocket-server".into());
     }
     let year = wpilib_year(&text);
     let settings = std::fs::read_to_string(root.join("settings.gradle")).unwrap_or_default();
@@ -205,7 +201,7 @@ pub fn simulator_targets(path: String) -> Result<Vec<SimulationTarget>, String> 
         }
     }
     if targets.is_empty() {
-        return Err("Couldn't find a robot build.gradle that applies GradleRIO.".into());
+        return Err("missing-robot-build".into());
     }
     Ok(targets)
 }

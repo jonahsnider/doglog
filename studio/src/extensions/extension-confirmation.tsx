@@ -1,3 +1,4 @@
+import { Code } from '@astryxdesign/core/Code';
 import { AnimatePresence } from 'motion/react';
 import { AlertDialog } from '@/components/dialog';
 import { useSelector } from '@tanstack/react-store';
@@ -25,7 +26,11 @@ function RequestDialog({ request }: { request: ReturnType<typeof queue.get>[numb
 			title: previous
 				? `Replace ${previous.manifest.name} ${previous.manifest.version} with ${name} ${version}?`
 				: `Install ${name} ${version}?`,
-			description: `Studio will install ${id} on this device. ${trust}`,
+			description: (
+				<>
+					Studio will install <Code size="inherit">{id}</Code> on this device. {trust}
+				</>
+			),
 			label: previous ? 'Replace' : 'Install',
 			destructive: Boolean(previous),
 			run: () => installExtension(bytes, Boolean(previous)),

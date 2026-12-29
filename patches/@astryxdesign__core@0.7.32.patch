@@ -737,3 +737,20 @@ diff --git a/src/theme/generateThemeRules.ts b/src/theme/generateThemeRules.ts
      font-family: var(--font-family-code);
      font-size: ${val('--text-code-size')};
      line-height: ${val('--text-code-leading')};
+diff --git a/dist/AlertDialog/AlertDialog.d.ts b/dist/AlertDialog/AlertDialog.d.ts
+--- a/dist/AlertDialog/AlertDialog.d.ts
++++ b/dist/AlertDialog/AlertDialog.d.ts
+@@ -40,11 +40,11 @@
+     /**
+      * Dialog title. Linked to the dialog via `aria-labelledby`.
+      */
+-    title: string;
++    title: React.ReactNode;
+     /**
+      * Consequence description. Linked to the dialog via `aria-describedby`.
+      */
+-    description: string;
++    description: React.ReactNode;
+     /**
+      * Label for the cancel button. Rendered as a ghost Button.
+      * Clicking cancel calls `onOpenChange(false)`.

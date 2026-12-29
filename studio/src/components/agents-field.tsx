@@ -72,7 +72,11 @@ function NeedsDesktop() {
 }
 
 // Also when `doglog` opens another copy of Studio, ex. one that was moved
-const installFirst = 'Use the button above to install the doglog command first.';
+const installFirst = (
+	<>
+		Use the button above to install the <Code size="inherit">doglog</Code> command first.
+	</>
+);
 
 function CommandSetup({ cliInstalled }: { cliInstalled?: boolean }) {
 	return (

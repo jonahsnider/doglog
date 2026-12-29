@@ -29,6 +29,7 @@ import {
 	withRuns,
 } from '@/storage/cloud-runs';
 import { fetchRuns } from '@/storage/cloud-runs-fetch';
+import { Code } from '@astryxdesign/core/Code';
 import { apiKeyPath } from '@/storage/format';
 import { canReach, useListing } from '@/storage/listing';
 import { reconcile } from '@/storage/reconcile';
@@ -409,7 +410,11 @@ export function CloudRunsSync({ teamId, codec }: { teamId: string; codec: TeamCo
 					toastManager.add({
 						type: 'error',
 						title: 'Couldn’t save the Cloud API key',
-						description: 'Allow Studio to write .doglog/api-key, then reopen Studio.',
+						description: (
+							<>
+								Allow Studio to write <Code size="inherit">{apiKeyPath}</Code>, then reopen Studio.
+							</>
+						),
 					});
 					return;
 				}

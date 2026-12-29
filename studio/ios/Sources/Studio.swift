@@ -72,7 +72,6 @@ private struct StudioWindow: View {
   @State private var link: StudioLink?
   @State private var folder: Cloud.LinkedLogs?
   @State private var enteringURL = false
-  @State private var logURL = ""
   @State private var pending = Set<String>()
   @State private var runs: [Cloud.Run] = []
   @State private var locate: RecentLog?
@@ -246,15 +245,8 @@ private struct StudioWindow: View {
       }
       Button("Cancel", role: .cancel) {}
     }
-    .alert("Open log from URL", isPresented: $enteringURL) {
-      TextField("Log URL", text: $logURL)
-        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-      Button("Cancel", role: .cancel) {}
-      Button("Open") {
-        if let url = StudioLink.logURL(logURL) { link = .remote(url) }
-      }.disabled(StudioLink.logURL(logURL) == nil)
-    } message: {
-      Text("Enter the URL of a .wpilog, .wpilogxz, .hoot, or .revlog file.")
+    .sheet(isPresented: $enteringURL) {
+      OpenLogURLSheet { link = .remote($0) }
     }
     .alert(
       "Team upload", isPresented: Binding(get: { cloud.uploadMessage != nil }, set: { _ in cloud.uploadMessage = nil })
@@ -298,7 +290,6 @@ private struct StudioWindow: View {
       add("Open log", "folder") { importing = true }
       if renderer.live == nil { add("Connect to robot", "antenna.radiowaves.left.and.right") { connecting = true } }
       add("Open from URL…", "link") {
-        logURL = ""
         enteringURL = true
       }
     }
@@ -340,7 +331,6 @@ private struct StudioWindow: View {
 
   private var openURLButton: some View {
     Button("Open from URL…", systemImage: "link") {
-      logURL = ""
       enteringURL = true
     }
   }
@@ -632,6 +622,42 @@ struct WidgetIcon: View {
   @ScaledMetric private var size = 20.0
 
   var body: some View { Entry.symbol(for: widget, size: size) }
+}
+
+private struct OpenLogURLSheet: View {
+  @Environment(\.dismiss) private var dismiss
+  @State private var address = ""
+  @FocusState private var focused: Bool
+  let open: (URL) -> Void
+
+  var body: some View {
+    let url = StudioLink.logURL(address)
+    NavigationStack {
+      Form {
+        Section {
+          TextField("Log URL", text: $address)
+            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+            .focused($focused)
+        } footer: {
+          Text("Enter the URL of a `.wpilog`, `.wpilogxz`, `.hoot`, or `.revlog` file.")
+        }
+      }
+      .navigationTitle("Open log from URL")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Open") {
+            guard let url else { return }
+            dismiss()
+            open(url)
+          }.disabled(url == nil)
+        }
+      }
+      .onAppear { focused = true }
+    }
+    .presentationDetents([.medium, .large])
+  }
 }
 
 private struct ConnectSheet: View {
