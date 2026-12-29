@@ -63,7 +63,7 @@
 		"@gltf-transform/functions": "4.5.1",
 		"@lezer/common": "^1.5.7",
 		"@lezer/highlight": "1.2.5",
-		"@ntcore-ts/client": "2.0.0",
+		"@ntcore-ts/client": "2.0.1",
 		"@react-three/drei": "10.7.9",
 		"@react-three/fiber": "9.8.2",
 		"@ridemountainpig/svgl-react": "1.0.20",
