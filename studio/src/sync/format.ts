@@ -31,3 +31,48 @@ export function logLabel(name: string): string {
 	const label = matchLabel(parsed.match?.label, parsed.date.getTime()) ?? dateTimeFormat.format(parsed.date);
 	return parsed.part === undefined ? label : `${label} (part ${parsed.part})`;
 }
+
+const minuteFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'minute', unitDisplay: 'long' });
+const hourFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'hour', unitDisplay: 'long' });
+const dayDurationFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'day', unitDisplay: 'long' });
+
+export function formatRunDuration(seconds: number): string {
+	if (seconds < 30) {
+		return 'less than 30 seconds';
+	}
+	const minutes = Math.round(seconds / 60);
+	if (minutes < 60) {
+		return `~${minuteFormat.format(minutes)}`;
+	}
+	const hours = Math.round(seconds / 3600);
+	return hours < 24 ? `~${hourFormat.format(hours)}` : `~${dayDurationFormat.format(Math.round(seconds / 86_400))}`;
+}
+
+export const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
+export function fileCounts(run: Run): string {
+	if (run.logs.length === 1 && run.videos.length === 0) {
+		return '';
+	}
+	return [count(run.logs.length, 'log'), count(run.videos.length, 'video')]
+		.filter((text) => !text.startsWith('0 '))
+		.join(', ');
+}
+
+const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const olderDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+export function recentRunDate(start: number): string {
+	if (!start) {
+		return 'No date';
+	}
+	return (new Date(start).getFullYear() === new Date().getFullYear() ? shortDate : olderDate).format(start);
+}
+
+const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+
+/** A video that isn't linked to a log only knows its day, from its `Unsorted` folder */
+export const runTime = (run: Run) =>
+	run.logs.length === 0 || run.start === 0 ? undefined : timeFormat.format(run.start);
+export const runName = (run: Run) =>
+	runMatchLabel(run) ?? runTime(run) ?? run.logs[0]?.name ?? run.videos[0]?.camera ?? '';

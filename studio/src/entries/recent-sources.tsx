@@ -1,5 +1,5 @@
 import { Text } from '@astryxdesign/core/Text';
-import { runMatchLabel } from '@/sync/format';
+import { fileCounts, formatRunDuration, recentRunDate, runName, runTime } from '@/sync/format';
 import { Link } from '@astryxdesign/core/Link';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Spinner } from '@astryxdesign/core/Spinner';
@@ -7,7 +7,6 @@ import { colorVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/
 import * as stylex from '@stylexjs/stylex';
 import { useRouter } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
-import ClockIcon from 'lucide-react/icons/clock';
 import FileIcon from 'lucide-react/icons/file';
 import { type ReactNode, useState } from 'react';
 import { openLogs } from '@/commands/commands';
@@ -25,8 +24,6 @@ import type { Run } from '@/sync/runs';
 import { useSyncedRuns } from '@/sync/synced-runs';
 
 const limit = 5;
-const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
-const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 const styles = stylex.create({
 	section: { marginTop: spacingVars['--spacing-2'], marginInline: `calc(-1 * ${spacingVars['--spacing-1']})` },
 	heading: {
@@ -42,7 +39,13 @@ const styles = stylex.create({
 	row: { width: '100%', color: colorVars['--color-text-primary'], paddingInline: spacingVars['--spacing-2'] },
 	unavailable: { color: colorVars['--color-text-secondary'] },
 	labels: { display: 'flex', flexDirection: 'column', minWidth: 0, alignItems: 'stretch', textAlign: 'start' },
-	detail: { color: colorVars['--color-text-secondary'], fontSize: typeScaleVars['--text-supporting-size'] },
+	trailing: { marginInlineStart: 'auto', textAlign: 'end', display: 'flex', flexDirection: 'column', flexShrink: 0 },
+	run: { height: 'auto', minHeight: 48, paddingBlock: spacingVars['--spacing-1'] },
+	detail: {
+		whiteSpace: 'normal',
+		color: colorVars['--color-text-secondary'],
+		fontSize: typeScaleVars['--text-supporting-size'],
+	},
 });
 
 function Section({
@@ -73,7 +76,7 @@ function Section({
 			{loading
 				? ['65%', '85%', '60%', '75%', '55%'].map((width, index) => (
 						<SidebarMenuButton key={width} aria-hidden disabled size={runs ? 'lg' : 'sm'} xstyle={styles.row}>
-							<Skeleton width="1rem" height="1rem" radius={1} index={index} />
+							{!runs && <Skeleton width="1rem" height="1rem" radius={1} index={index} />}
 							<span {...stylex.props(styles.placeholder)}>
 								<Skeleton width={runs ? '35%' : width} height="0.8em" radius={1} index={index} />
 								{runs && <Skeleton width="45%" height="0.65em" radius={1} index={index} />}
@@ -88,12 +91,16 @@ function Section({
 function RecentRow({
 	label,
 	detail,
+	trailing,
+	showLabelTooltip = true,
 	icon,
 	unavailable,
 	open,
 }: {
 	label: string;
 	detail?: string;
+	trailing?: ReactNode;
+	showLabelTooltip?: boolean;
 	icon: ReactNode;
 	unavailable?: string;
 	open: (all: boolean) => Promise<unknown>;
@@ -109,24 +116,21 @@ function RecentRow({
 	};
 	return (
 		<SidebarMenuButton
-			size={detail === undefined ? 'sm' : 'lg'}
+			size={trailing === undefined ? 'sm' : 'lg'}
 			disabled={pending}
 			aria-busy={pending}
 			aria-disabled={pending || unavailable !== undefined}
-			tooltip={unavailable ?? (detail === undefined ? label : undefined)}
+			tooltip={unavailable ?? (showLabelTooltip ? label : undefined)}
 			isTooltipEnabled
-			xstyle={[styles.row, unavailable !== undefined && styles.unavailable]}
+			xstyle={[styles.row, trailing !== undefined && styles.run, unavailable !== undefined && styles.unavailable]}
 			onClick={(event) => activate(event.altKey)}
 		>
 			{pending ? <Spinner size="sm" aria-hidden /> : icon}
 			<span {...stylex.props(styles.labels)}>
 				<span className="overflow-fade">{label}</span>
-				{detail !== undefined && (
-					<span {...stylex.props(styles.detail)}>
-						<span className="overflow-fade">{detail}</span>
-					</span>
-				)}
+				{detail !== undefined && <span {...stylex.props(styles.detail)}>{detail}</span>}
 			</span>
+			{trailing}
 		</SidebarMenuButton>
 	);
 }
@@ -153,17 +157,27 @@ function RecentlyOpened() {
 }
 
 function RunRow({ run, offline }: { run: Run; offline?: string }) {
-	const Icon = run.kind === 'other' ? ClockIcon : matchIcons[run.kind].icon;
-	const started = run.start ? time.format(run.start) : undefined;
-	const day = run.start ? date.format(run.start) : undefined;
+	const Icon = run.kind === 'other' ? undefined : matchIcons[run.kind].icon;
+
+	const duration = run.duration === undefined ? undefined : formatRunDuration(run.duration);
+	const matchTime = run.match === undefined ? undefined : runTime(run);
+	const detail = [fileCounts(run), matchTime === undefined ? undefined : duration].filter(Boolean).join('\u2003');
+	const secondary = matchTime ?? duration;
 	const reachable = offline === undefined;
 	const logs = recentRunLogs(run, { reachable });
 	const available = logs.some((log) => log.path !== undefined || (log.stored !== undefined && log.missing !== true));
 	return (
 		<RecentRow
-			label={runMatchLabel(run) ?? started ?? run.logs[0]!.name}
-			detail={day !== undefined && run.match !== undefined ? `${day}, ${started}` : day}
-			icon={<Icon />}
+			label={runName(run)}
+			showLabelTooltip={run.match === undefined && run.start === 0}
+			detail={detail === '' ? undefined : detail}
+			trailing={
+				<span {...stylex.props(styles.detail, styles.trailing)}>
+					<span>{recentRunDate(run.start)}</span>
+					{secondary !== undefined && <span>{secondary}</span>}
+				</span>
+			}
+			icon={Icon && <Icon />}
 			unavailable={available ? undefined : (offline ?? 'This run’s logs are missing from storage.')}
 			open={(all) => openRun(run, all ? recentRunLogs(run, { reachable, all }) : logs)}
 		/>

@@ -1,5 +1,5 @@
 import { runSectionFor } from '@/storage/run-section';
-import { runMatchLabel } from '@/sync/format';
+import { fileCounts, formatRunDuration, recentRunDate, runMatchLabel } from '@/sync/format';
 import { groupBy } from '@/lib/group-by';
 import { logLinkTarget, runLinkTarget } from '@/link-previews/log-link-preview';
 import { defaultRunLogs, groupRuns, type Run } from '@/sync/runs';
@@ -19,6 +19,9 @@ function runDetails(run: Run, section: string) {
 		event: run.event ?? null,
 		kind: run.kind,
 		duration: run.duration ?? null,
+		shortDate: recentRunDate(run.start),
+		files: fileCounts(run),
+		length: run.duration === undefined ? null : formatRunDuration(run.duration),
 	};
 }
 

@@ -53,7 +53,7 @@ struct CloudLogs: View {
             if shown {
               ForEach(day.runs) { run in
                 if run.logs.count == 1, let log = run.logs.first {
-                  TeamLogRow(log: log, open: open) { summary(run) }
+                  TeamLogRow(log: log, open: open) { RunLabel(run: run) }
                 } else {
                   DisclosureGroup {
                     Button("Open all logs") {
@@ -65,7 +65,7 @@ struct CloudLogs: View {
                     }.disabled(cloud.downloading != nil)
                     fileRows(run.logs)
                   } label: {
-                    summary(run)
+                    RunLabel(run: run)
                   }
                 }
               }
@@ -156,29 +156,40 @@ struct CloudLogs: View {
   private func size(_ log: Cloud.Log) -> String {
     ByteCountFormatter.string(fromByteCount: log.size, countStyle: .file)
   }
+}
 
-  private func summary(_ run: Cloud.Run) -> some View {
-    let duration = run.duration.map {
-      Duration.seconds($0).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
-    }
-    let files = run.logs.count > 1 ? "\(run.logs.count) logs" : run.logs.first.map(size)
+private struct RunLabel: View {
+  let run: Cloud.Run
+  var recent = false
+  var pending = false
+  @Environment(\.dynamicTypeSize) private var typeSize
 
-    return Label {
-      VStack(alignment: .leading, spacing: 3) {
-        Text(run.title).font(.body.weight(.medium)).lineLimit(2)
-        if let date = run.date, date != run.section { Text(date).font(.caption).foregroundStyle(.secondary) }
-        HStack {
-          if run.match != nil, let time = run.time { Text(time) }
-          if let duration { Text(duration) }
-          if let files { Text(files) }
-        }
-        .font(.subheadline).foregroundStyle(.secondary)
+  var body: some View {
+    let matchTime = run.match == nil ? nil : run.time
+    let detail = [run.files, recent && matchTime != nil ? run.length : nil].compactMap { $0 }.filter { !$0.isEmpty }
+      .joined(separator: "\u{2003}")
+    let top = recent ? run.shortDate : run.length
+    let bottom = recent ? (matchTime ?? run.length) : matchTime
+    HStack {
+      if pending {
+        ProgressView()
+      } else if let symbol = run.symbol {
+        Image(systemName: symbol)
       }
-    } icon: {
-      Image(systemName: run.symbol).foregroundStyle(.tint)
+      let stacked = typeSize.isAccessibilitySize
+      let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+      layout {
+        VStack(alignment: .leading) {
+          Text(run.title)
+          if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: stacked ? .leading : .trailing) {
+          if let top { Text(top) }
+          if let bottom { Text(bottom) }
+        }.font(.subheadline).foregroundStyle(.secondary)
+      }
     }
   }
-
 }
 
 struct TeamLogRow<Content: View>: View {
@@ -298,7 +309,7 @@ struct RecentSources: View {
     if let runs = cloud.recentRuns {
       if !runs.isEmpty {
         Section("Recent runs") {
-          ForEach(runs.prefix(5)) { run in row(run) }
+          ForEach(runs.prefix(5)) { run in row(run, recent: true) }
           if runs.count > 5 {
             NavigationLink("See all") {
               let sections = Dictionary(grouping: runs, by: \.section)
@@ -316,25 +327,21 @@ struct RecentSources: View {
       }
     } else if !cloud.failed {
       Section("Recent runs") {
-        ForEach(0..<3, id: \.self) { _ in Label("Loading run", systemImage: "clock").redacted(reason: .placeholder) }
+        ForEach(0..<3, id: \.self) { _ in Text("Loading run").redacted(reason: .placeholder) }
       }
     }
   }
 
-  private func row(_ run: Cloud.Run) -> some View {
+  private func row(_ run: Cloud.Run, recent: Bool = false) -> some View {
     let pending = actions.pending.contains(run.id)
     return Button {
       actions.open(run)
     } label: {
-      Label {
-        VStack(alignment: .leading) {
-          Text(run.title)
-          Text([run.date, run.match == nil ? nil : run.time].compactMap { $0 }.joined(separator: ", "))
-            .font(.caption).foregroundStyle(.secondary)
-        }
-      } icon: {
-        if pending { ProgressView() } else { Image(systemName: run.symbol) }
-      }
-    }.disabled(pending)
+      RunLabel(run: run, recent: recent, pending: pending)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .disabled(pending)
   }
 }

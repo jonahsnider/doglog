@@ -22,17 +22,19 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let event: String?
     let time: String?
     let kind: String
-    let duration: Double?
+    let shortDate: String
+    let files: String
+    let length: String?
     let logs: [Log]
 
     var title: String { match ?? time ?? logs.first?.name ?? "Run" }
 
-    var symbol: String {
+    var symbol: String? {
       switch kind {
       case "practice": "dumbbell"
       case "qualification": "flag"
       case "elimination": "trophy"
-      default: "waveform.path.ecg"
+      default: nil
       }
     }
   }

@@ -373,14 +373,14 @@ Studio SHALL keep changes to the team's runs that it can't save to Cloud yet, in
 
 ### Requirement: Runs table
 
-The Logs page SHALL show runs from the sync folder and Cloud in one table, newest first, grouped by start date with each section's events. Each row MUST show the run's match or start time, its approximate duration, its log and video counts, and its status (see Run status). Hovering the name MUST show a frame from its first video.
+The Logs page SHALL show runs from the sync folder and Cloud in one table, newest first, grouped by start date with each section's events. Each row MUST show the run's match or start time, its approximate duration, its log and video counts unless it has only one log and no videos, and its status (see Run status). Hovering the name MUST show a frame from its first video.
 
 #### Scenario: Browse runs by start date
 
 - **WHEN** a member opens the run viewer
-- **THEN** Studio groups runs by local calendar day into Today, Yesterday, Previous 7 Days (2 to 7 days ago), and Previous 30 Days (8 to 30 days ago)
-- **AND** older runs appear by month in the current year and by year before that
-- **AND** each run in a section spanning multiple days shows its date
+- **THEN** each local calendar day has its own heading, with Today and Yesterday for the two most recent calendar days
+- **AND** older headings include the weekday, month and day, plus the year outside the current year
+- **AND** each row omits the date already shown in the heading
 
 #### Scenario: Inspect a duration
 

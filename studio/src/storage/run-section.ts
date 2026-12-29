@@ -1,4 +1,10 @@
-const month = new Intl.DateTimeFormat(undefined, { month: 'long' });
+const day = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+const datedYear = new Intl.DateTimeFormat(undefined, {
+	weekday: 'long',
+	month: 'long',
+	day: 'numeric',
+	year: 'numeric',
+});
 
 /** Compare local calendar days, including when the clocks change. */
 export function runSectionFor(now = new Date()) {
@@ -7,8 +13,6 @@ export function runSectionFor(now = new Date()) {
 	const tomorrow = midnight(1);
 	const today = midnight(0);
 	const yesterday = midnight(-1);
-	const sevenDaysAgo = midnight(-7);
-	const thirtyDaysAgo = midnight(-30);
 
 	return (start: number): string => {
 		if (start === 0) {
@@ -21,15 +25,8 @@ export function runSectionFor(now = new Date()) {
 			if (start >= yesterday) {
 				return 'Yesterday';
 			}
-			if (start >= sevenDaysAgo) {
-				return 'Previous 7 Days';
-			}
-			if (start >= thirtyDaysAgo) {
-				return 'Previous 30 Days';
-			}
 		}
-		const runYear = new Date(start).getFullYear();
-		return runYear === year ? month.format(start) : String(runYear);
+		return (new Date(start).getFullYear() === year ? day : datedYear).format(start);
 	};
 }
 

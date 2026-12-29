@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { logLabel, matchLabel, runMatchLabel } from './format.ts';
+import { logLabel, matchLabel, runMatchLabel, fileCounts, runName } from './format.ts';
 import { groupRuns } from './runs.ts';
 
 test('finals keep the event and split part in display labels', () => {
@@ -23,4 +23,23 @@ test('finals display labels leave the synced match and folder intact', () => {
 	expect(runMatchLabel(run)).toBe('CAPH F1');
 	expect(run.match).toBe('CAPH E14');
 	expect(run.folder).toBe('2025/CAPH/E14');
+});
+
+test('file counts omit only a lone log', () => {
+	const run = groupRuns([
+		{ name: 'FRC_20260315_143000_CAPH_Q12.wpilog', size: 120 },
+		{ name: 'FRC_20260315_143000_CAPH_Q12.2.wpilogxz', size: 0 },
+		{ name: 'REV_20260315_143000_CAPH_Q12.revlog', size: 20 },
+	])[0]!;
+	run.videos.push({ camera: 'Stands', offset: 0 });
+	expect(fileCounts(run)).toBe('3 logs, 1 video');
+	run.logs = run.logs.slice(0, 1);
+	expect(fileCounts(run)).toBe('1 log, 1 video');
+	run.videos = [];
+	expect(fileCounts(run)).toBe('');
+});
+
+test('an undated run is identified by its log filename', () => {
+	const run = groupRuns([{ name: 'FRC_20260315_143000.wpilog', size: 10 }])[0]!;
+	expect(runName({ ...run, start: 0, logs: [{ name: 'raw.wpilog', size: 10 }] })).toBe('raw.wpilog');
 });

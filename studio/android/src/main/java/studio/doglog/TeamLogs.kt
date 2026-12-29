@@ -16,7 +16,9 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -111,6 +113,17 @@ fun TeamLogs(s: Session) {
     }
 }
 
+private fun matchIcon(run: JSONObject): @Composable (() -> Unit)? {
+    val icon =
+        when (run.getString("kind")) {
+            "practice" -> Icons.Default.FitnessCenter
+            "qualification" -> Icons.Default.Flag
+            "elimination" -> Icons.Default.EmojiEvents
+            else -> return null
+        }
+    return { Icon(icon, null) }
+}
+
 private fun LazyListScope.runs(s: Session, query: String) {
     var found = false
     for (day in s.cloud.rows("days")) {
@@ -133,20 +146,29 @@ private fun LazyListScope.runs(s: Session, query: String) {
             val title = match ?: time ?: logs.first().getString("name")
             val detail =
                 listOfNotNull(
-                        run.getString("date").takeUnless { it == date },
                         time.takeIf { match != null },
-                        if (logs.size == 1)
-                            logs.first().getString("name").takeUnless { it == title }
-                        else "${logs.size} logs",
+                        run.optString("length").takeUnless { run.isNull("length") },
+                        run.getString("files"),
                     )
-                    .joinToString(" · ")
+                    .filter { it.isNotEmpty() }
+                    .joinToString("\u2003")
             if (logs.size == 1) {
-                Item(title, detail, end = { DownloadLog(s, logs.single()) }) { s.openRun(logs) }
+                Item(
+                    title,
+                    detail,
+                    detailLines = Int.MAX_VALUE,
+                    end = { DownloadLog(s, logs.single()) },
+                    leading = matchIcon(run),
+                ) {
+                    s.openRun(logs)
+                }
             } else {
                 var expanded by rememberSaveable { mutableStateOf(false) }
                 Item(
                     title,
                     detail,
+                    detailLines = Int.MAX_VALUE,
+                    leading = matchIcon(run),
                     end = {
                         Icon(
                             if (expanded) Icons.Default.KeyboardArrowUp
@@ -176,7 +198,10 @@ private fun LazyListScope.runs(s: Session, query: String) {
 }
 
 private val fileOrder =
-    (Collator.getInstance() as RuleBasedCollator).apply { numericCollation = true }.freeze().reversed()
+    (Collator.getInstance() as RuleBasedCollator)
+        .apply { numericCollation = true }
+        .freeze()
+        .reversed()
 
 private fun LazyListScope.files(s: Session, folder: String, query: String) {
     val prefix = if (folder.isEmpty()) "" else "$folder/"
@@ -199,7 +224,10 @@ private fun LazyListScope.files(s: Session, folder: String, query: String) {
                 s.launch { s.library.call("linked", "/logs/" + Uri.encode(path, "/")) }
         }
     }
-    items(logs.sortedWith(compareBy(fileOrder) { it.getString("path") }), key = { it.getString("id") }) {
+    items(
+        logs.sortedWith(compareBy(fileOrder) { it.getString("path") }),
+        key = { it.getString("id") },
+    ) {
         LogFile(s, it, query.isNotEmpty())
     }
     if (logs.isEmpty() && folders.isEmpty())
@@ -302,18 +330,35 @@ fun RecentLogs(s: Session) {
             val match = run.optString("match").takeUnless { run.isNull("match") }
             val time = run.optString("time").takeUnless { run.isNull("time") }
             val title = match ?: time ?: logs.first().getString("name")
+            val length = run.optString("length").takeUnless { run.isNull("length") }
+            val matchTime = time.takeIf { match != null }
+            val top = if (showAll) length else run.getString("shortDate")
+            val bottom = if (showAll) matchTime else matchTime ?: length
+            val stacked = LocalDensity.current.fontScale >= 1.3f
             val detail =
-                listOfNotNull(run.getString("date"), time.takeIf { match != null })
-                    .joinToString(", ")
+                listOfNotNull(
+                        run.getString("files").takeIf { it.isNotEmpty() },
+                        length.takeIf { !showAll && matchTime != null },
+                        top.takeIf { stacked },
+                        bottom.takeIf { stacked },
+                    )
+                    .joinToString("\u2003")
             Item(
                 title,
                 detail,
-                leading = {
-                    Icon(
-                        if (match != null) Icons.Default.EmojiEvents else Icons.Default.Schedule,
-                        null,
-                    )
-                },
+                detailLines = Int.MAX_VALUE,
+                leading = matchIcon(run),
+                end =
+                    if (stacked || (top == null && bottom == null)) null
+                    else
+                        ({
+                            Column(horizontalAlignment = Alignment.End) {
+                                if (top != null)
+                                    Text(top, style = MaterialTheme.typography.bodyMedium)
+                                if (bottom != null)
+                                    Text(bottom, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }),
             ) {
                 s.openRun(logs, local)
             }

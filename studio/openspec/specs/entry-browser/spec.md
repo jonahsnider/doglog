@@ -67,7 +67,8 @@ While no source is visible, the desktop and mobile entry browser SHALL show up t
 
 - **GIVEN** six runs with logs and a newer video-only run
 - **THEN** Recent runs shows the five newest runs with logs, even if a file also appears in Recently opened
-- **AND** each row shows its match icon and name with local date and time, or the time with the date below it outside a match
+- **AND** each row shows the local start time on the left and date on the right. For matches, the icon and match name go on the left and the time goes below the date
+- **AND** each row shows the approximate duration when known and the same file counts as the runs table. A single log without video needs no count
 - **AND** an undated run without a match uses its first log's filename
 - **AND** See all opens Logs and only appears when more than five runs qualify
 

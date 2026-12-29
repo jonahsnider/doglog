@@ -58,7 +58,7 @@ import { TextMorph } from '@/components/text-morph';
 import { groupBy } from '@/lib/group-by';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { youtubeId } from '@/storage/format';
-import { formatSize, runMatchLabel } from '@/sync/format';
+import { count, fileCounts, formatRunDuration, formatSize, runMatchLabel, runName, runTime } from '@/sync/format';
 import { runMenu } from '@/storage/log-links';
 import { useStorageUrl } from '@/storage/media';
 import { useCanReachStorage } from '@/storage/listing';
@@ -121,10 +121,6 @@ const dayFormat = new Intl.DateTimeFormat(undefined, {
 	year: 'numeric',
 });
 const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
-const minuteFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'minute', unitDisplay: 'long' });
-const hourFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'hour', unitDisplay: 'long' });
-const dayDurationFormat = new Intl.NumberFormat('en', { style: 'unit', unit: 'day', unitDisplay: 'long' });
-
 // Suggest exact filters alongside free text, e.g. "prac" offers "Kind is Practice match".
 function suggestRunFilters(field: PowerSearchField): PowerSearchField {
 	if (field.key !== 'event' && field.key !== 'kind') {
@@ -144,21 +140,6 @@ const kinds = [
 	{ value: 'practice', label: 'Practice match' },
 	{ value: 'other', label: 'Other' },
 ];
-
-function formatDuration(seconds: number, mobile: boolean): string {
-	if (mobile) {
-		return formatRoughDuration(seconds * 1_000_000);
-	}
-	if (seconds < 30) {
-		return 'less than 30 seconds';
-	}
-	const minutes = Math.round(seconds / 60);
-	if (minutes < 60) {
-		return `~${minuteFormat.format(minutes)}`;
-	}
-	const hours = Math.round(seconds / 3600);
-	return hours < 24 ? `~${hourFormat.format(hours)}` : `~${dayDurationFormat.format(Math.round(seconds / 86_400))}`;
-}
 
 /**
  * Whether a run is uploading, isn't uploaded yet, or has files missing from storage, and in the desktop app, whether
@@ -287,15 +268,6 @@ const runId = (run: Run) => run.id ?? `local:${run.folder}`;
 
 const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 
-const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
-
-/** How many logs and videos the run has, ex. `2 logs, 1 video` */
-function fileCounts(run: Run): string {
-	return [count(run.logs.length, 'log'), count(run.videos.length, 'video')]
-		.filter((text) => !text.startsWith('0 '))
-		.join(', ');
-}
-
 /** A frame from the run's first video, beside its name so it doesn't cover neighboring names */
 function RunPreview({ video, anchor }: { video: RunVideo; anchor: RefObject<HTMLElement | null> }) {
 	const stored = useStorageUrl(video.poster, 'image');
@@ -357,10 +329,6 @@ function RunName({
 		</span>
 	);
 }
-
-/** A video that isn't linked to a log only knows its day, from its `Unsorted` folder */
-const runTime = (run: Run) => (run.logs.length === 0 || run.start === 0 ? undefined : timeFormat.format(run.start));
-const runName = (run: Run) => runMatchLabel(run) ?? runTime(run) ?? run.videos[0]?.camera ?? '';
 
 /** Actions for the selected runs in the table's header: saving, filling in details, and removing missing files */
 function BulkMenu({
@@ -691,16 +659,21 @@ export function RunsTable({
 			key: 'name',
 			header: selectedRuns.length > 0 ? `${count(selectedRuns.length, 'run')} selected` : 'Run',
 			width: mobile ? proportional(1, { minWidth: 70 }) : proportional(2),
-			renderCell: ({ run, sectionName }) => (
-				<VStack>
-					<RunName robot={robot} run={run} onOpen={onOpen} />
-					{run.start !== 0 && sectionName !== 'Today' && sectionName !== 'Yesterday' && (
-						<Text type="supporting" color="secondary">
-							{shortDate.format(run.start)}
-						</Text>
-					)}
-				</VStack>
-			),
+			renderCell: ({ run }) => {
+				const detail = mobile
+					? [run.match === undefined ? undefined : runTime(run), fileCounts(run)].filter(Boolean).join('\u2003')
+					: '';
+				return (
+					<VStack>
+						<RunName robot={robot} run={run} onOpen={onOpen} />
+						{detail !== '' && (
+							<Text type="supporting" color="secondary">
+								{detail}
+							</Text>
+						)}
+					</VStack>
+				);
+			},
 		},
 		...(mobile
 			? []
@@ -725,7 +698,7 @@ export function RunsTable({
 				) : run.duration === undefined ? undefined : (
 					<div {...stylex.props(styles.duration)}>
 						<Tooltip content={formatTime(run.duration * 1_000_000, 0, 'clock')}>
-							{formatDuration(run.duration, mobile)}
+							{mobile ? formatRoughDuration(run.duration * 1_000_000) : formatRunDuration(run.duration)}
 						</Tooltip>
 					</div>
 				),
