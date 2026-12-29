@@ -65,6 +65,7 @@ export function Field3d(props: Field3dProps) {
 	const time = useCursorTime();
 	const playing = usePlaying();
 	const dataVersion = useDataVersion();
+	const widgetRef = useRef<HTMLDivElement>(null!);
 	const scene = useRef<Scene3dHandle>(null);
 	const sceneElement = useRef<HTMLDivElement>(null);
 	const season = fieldSeason(options['season']);
@@ -180,7 +181,7 @@ export function Field3d(props: Field3dProps) {
 		fieldControlStyles.hiddenWhileIdle,
 	);
 	return (
-		<div {...stylex.props(styles.stage, cameraMatched && styles.matched)} data-binding-id={pointed}>
+		<div ref={widgetRef} {...stylex.props(styles.stage, cameraMatched && styles.matched)} data-binding-id={pointed}>
 			<div
 				ref={sceneElement}
 				{...stylex.props(
@@ -239,6 +240,7 @@ export function Field3d(props: Field3dProps) {
 			<div {...stylex.props(styles.overlay)}>
 				<FollowContext value={followControls}>
 					<OverlayLegend
+						widgetRef={widgetRef}
 						items={legend}
 						endInset={followed === undefined ? undefined : `calc(50% + ${spacingVars['--spacing-1-5']})`}
 					/>

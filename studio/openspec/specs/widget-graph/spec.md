@@ -170,7 +170,7 @@ Each axis legend SHALL use the shared legend remove buttons. Band labels SHALL o
 
 ### Requirement: Long legends
 
-When the wrapped legend would take more than 30% of the graph's height, it SHALL collapse to a button showing the number of plotted entries. The button MUST open and close a scrollable legend over the plot with the same entry names and controls. When the rows fit again, the graph MUST show the legend inline.
+When the wrapped legend would take more than 30% of the graph's height, it SHALL collapse to a button showing the number of plotted entries. The button MUST open and close a scrollable legend over the plot with the same entry names and controls. When the rows fit again, the graph MUST show the legend inline unless the user manually collapsed it.
 
 #### Scenario: Resize a graph with several entries
 

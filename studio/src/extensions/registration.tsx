@@ -5,7 +5,7 @@ import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { strFromU8 } from 'fflate';
 import { lookup } from 'mrmime';
-import { LegendScrollArea } from '@/widgets/legend/legend-scroll-area';
+import { CollapsibleLegend } from '@/widgets/legend/collapsible-legend';
 import { Legend } from '@/widgets/legend/legend';
 import { Field } from '@astryxdesign/core/Field';
 import { HStack } from '@astryxdesign/core/Layout';
@@ -15,7 +15,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { entryKinds } from '@doglog/dashboards/data/entry-kind';
 import { findPane } from '@doglog/dashboards/panes/layout';
 import { pickedOption } from '@doglog/dashboards/widgets/options';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import { supportsExtensions } from '@/embed/mode';
 import type { WidgetType, WidgetOption, OptionControlProps, WidgetProps } from '@/widgets/widget-type';
 import { ExtensionFrame } from './frame';
@@ -147,10 +147,10 @@ function widgetIcon(extension: Extension, widget: ExtensionWidget): WidgetType['
 }
 
 const styles = stylex.create({
-	body: { display: 'flex', flexDirection: 'column', height: '100%' },
+	body: { position: 'relative', display: 'flex', flexDirection: 'column', height: '100%' },
 	frame: { flex: 1, minHeight: 0 },
 	dragging: { pointerEvents: 'none' },
-	legend: { maxHeight: '40%' },
+	legend: { top: 'auto', bottom: '1.75rem' },
 	legendContent: { padding: spacingVars['--spacing-2'] },
 });
 
@@ -179,9 +179,10 @@ function registerWidget(extension: Extension, widget: ExtensionWidget): WidgetTy
 		component: function ExtensionRenderer(props: WidgetProps) {
 			// Keep drag events in Studio while the pointer crosses the iframe.
 			const { source } = useDragOperation();
+			const widgetRef = useRef<HTMLDivElement>(null!);
 			const saved = pickedOption(findPane(props.layout, props.paneId)?.widget, stateOption);
 			return (
-				<div {...stylex.props(styles.body)}>
+				<div ref={widgetRef} {...stylex.props(styles.body)}>
 					<div {...stylex.props(styles.frame, source && styles.dragging)}>
 						<ExtensionFrame
 							{...props}
@@ -191,18 +192,21 @@ function registerWidget(extension: Extension, widget: ExtensionWidget): WidgetTy
 							options={saved === undefined ? props.options : { ...props.options, extensionState: saved }}
 						/>
 					</div>
-					{props.bindings.length > 0 && (
-						<LegendScrollArea xstyle={styles.legend} contentStyle={styles.legendContent}>
-							<Legend
-								items={props.bindings.map((binding) => ({
-									binding,
-									dimmed: !binding.entry,
-									icon: <Icon icon={BlocksIcon} size="sm" />,
-									...(binding.entry && !binding.role && { error: 'No available binding' }),
-								}))}
-							/>
-						</LegendScrollArea>
-					)}
+					<CollapsibleLegend
+						widgetRef={widgetRef}
+						count={props.bindings.length}
+						previewStyle={styles.legend}
+						contentStyle={styles.legendContent}
+					>
+						<Legend
+							items={props.bindings.map((binding) => ({
+								binding,
+								dimmed: !binding.entry,
+								icon: <Icon icon={BlocksIcon} size="sm" />,
+								...(binding.entry && !binding.role && { error: 'No available binding' }),
+							}))}
+						/>
+					</CollapsibleLegend>
 				</div>
 			);
 		},

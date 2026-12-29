@@ -63,6 +63,7 @@ export function WidgetView({
 		disabled: locked,
 	});
 	const widgetBindings: WidgetBindings = {
+		widgetType: type.id,
 		paneId,
 		bindings,
 		locked,

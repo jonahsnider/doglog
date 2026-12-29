@@ -134,6 +134,7 @@ export function Robot({ bindings, options, setOption }: WidgetProps) {
 	const time = useCursorTime();
 	const dataVersion = useDataVersion();
 	const mechanisms = useMechanisms(bindings);
+	const widgetRef = useRef<HTMLDivElement>(null!);
 	const scene = useRef<Scene3dHandle>(null);
 	const unbound = bindings.length === 0;
 	const controls = useSceneControls(unbound);
@@ -178,7 +179,7 @@ export function Robot({ bindings, options, setOption }: WidgetProps) {
 
 	return (
 		<div data-capture-pending={view === '3d' && loading ? '' : undefined} {...stylex.props(styles.root)}>
-			<div {...stylex.props(styles.stage)}>
+			<div ref={widgetRef} {...stylex.props(styles.stage)}>
 				<div {...stylex.props(styles.view)} {...(view === '3d' && controls.handlers)}>
 					{view === '3d' ? (
 						<Scene3d ref={scene} label="Robot">
@@ -198,7 +199,12 @@ export function Robot({ bindings, options, setOption }: WidgetProps) {
 				</div>
 				<div {...stylex.props(styles.overlay)}>
 					{/* Beside the view cube in 3D */}
-					<OverlayLegend items={legend} roles={view === '3d'} endInset={view === '3d' ? viewCubeInset : undefined} />
+					<OverlayLegend
+						widgetRef={widgetRef}
+						items={legend}
+						roles={view === '3d'}
+						endInset={view === '3d' ? viewCubeInset : undefined}
+					/>
 					{unbound && view === '3d' && <SceneControls view="3d" visible={controls.visible} />}
 				</div>
 				<div {...stylex.props(styles.controls)}>

@@ -106,6 +106,7 @@ export type EntrySectionDropData = { section: EntrySection };
 
 /** The pane and bindings of the widget being rendered, with the changes its legend can make to them */
 export type WidgetBindings = {
+	widgetType: string;
 	paneId: string;
 	bindings: readonly WidgetBinding[];
 	/** Whether the widget's dashboard is locked, so its bindings can be hidden but not otherwise changed */

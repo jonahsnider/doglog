@@ -7,8 +7,8 @@ import {
 	spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
-import type { Ref } from 'react';
-import { LegendScrollArea } from '@/widgets/legend/legend-scroll-area';
+import type { Ref, RefObject } from 'react';
+import { CollapsibleLegend } from '@/widgets/legend/collapsible-legend';
 import { Legend, type LegendItem } from '@/widgets/legend/legend';
 
 const styles = stylex.create({
@@ -17,11 +17,13 @@ const styles = stylex.create({
 	// sets these container names on its stage.
 	legend: {
 		position: 'absolute',
+		display: 'flex',
+		flexDirection: 'column',
 		top: 0,
 		left: 0,
 		width: 'max-content',
 		maxWidth: {
-			default: '100%',
+			default: '100cqw',
 			'@container field-landscape (min-aspect-ratio: 1.925)': 'max(33cqw, 100cqw - 100cqh * 1.925)',
 			'@container field-portrait (min-aspect-ratio: 0.52)': 'max(33cqw, 100cqw - 100cqh * 0.52)',
 		},
@@ -36,11 +38,12 @@ const styles = stylex.create({
 	// Above the chips along the bottom
 	maxHeight: (bottomInset: number) => ({
 		maxHeight: {
-			default: '33%',
-			'@container field-landscape (min-aspect-ratio: 1.925)': `calc(100% - ${bottomInset}px)`,
-			'@container field-portrait (min-aspect-ratio: 0.52)': `calc(100% - ${bottomInset}px)`,
+			default: '33cqh',
+			'@container field-landscape (min-aspect-ratio: 1.925)': `calc(100cqh - ${bottomInset}px)`,
+			'@container field-portrait (min-aspect-ratio: 0.52)': `calc(100cqh - ${bottomInset}px)`,
 		},
 	}),
+	preview: { top: '1.75rem', maxHeight: '40cqh', zIndex: 1 },
 	empty: { display: 'none' },
 	underZoom: { boxShadow: shadowVars['--shadow-med'] },
 });
@@ -50,28 +53,37 @@ const styles = stylex.create({
  * the pane until then, and it's shadowed while the zoomed field is under it.
  */
 export function FieldLegend({
+	widgetRef,
 	ref,
 	items,
 	isUnderZoom,
 	bottomInset,
 }: {
+	widgetRef: RefObject<HTMLDivElement>;
 	ref: Ref<HTMLDivElement>;
 	items: LegendItem[];
 	isUnderZoom: boolean;
 	bottomInset: number;
 }) {
 	return (
-		<LegendScrollArea
+		<div
 			ref={ref}
-			xstyle={[
+			{...stylex.props(
 				styles.legend,
 				styles.maxHeight(bottomInset),
 				items.length === 0 && styles.empty,
 				isUnderZoom && styles.underZoom,
-			]}
-			contentStyle={styles.content}
+			)}
 		>
-			<Legend items={items} vertical />
-		</LegendScrollArea>
+			<CollapsibleLegend
+				overlay
+				widgetRef={widgetRef}
+				count={items.length}
+				previewStyle={[styles.legend, styles.preview]}
+				contentStyle={styles.content}
+			>
+				<Legend items={items} vertical />
+			</CollapsibleLegend>
+		</div>
 	);
 }

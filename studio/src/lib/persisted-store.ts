@@ -6,9 +6,13 @@ import { embedded } from '@/embed/mode';
 
 const keyPrefix = 'doglog-studio:';
 
-export function readStorage(key: string): unknown {
-	// Embeds get their state from the host page, see the embedding spec
-	if (embedded) {
+// Public embeds get their state from the host. Native widget views can own device preferences.
+function canPersist(nativeRenderer: boolean) {
+	return !embedded || (nativeRenderer && import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1');
+}
+
+export function readStorage(key: string, nativeRenderer = false): unknown {
+	if (!canPersist(nativeRenderer)) {
 		return undefined;
 	}
 	try {
@@ -19,8 +23,8 @@ export function readStorage(key: string): unknown {
 	}
 }
 
-export function writeStorage(key: string, value: unknown): void {
-	if (embedded) {
+export function writeStorage(key: string, value: unknown, nativeRenderer = false): void {
+	if (!canPersist(nativeRenderer)) {
 		return;
 	}
 	try {
@@ -41,20 +45,24 @@ export function createPersistedAtom<T>(
 	key: string,
 	schema: z.ZodType<T>,
 	fallback: T,
-	{ perWindow = false, saveInitial = true }: { perWindow?: boolean; saveInitial?: boolean } = {},
+	{
+		perWindow = false,
+		saveInitial = true,
+		nativeRenderer = false,
+	}: { perWindow?: boolean; saveInitial?: boolean; nativeRenderer?: boolean } = {},
 ): Atom<T> {
-	const stored = schema.safeParse(readStorage(key));
+	const stored = schema.safeParse(readStorage(key, nativeRenderer));
 	const atom = createAtom(stored.success ? stored.data : fallback);
 
 	// Save right away so generated defaults, ex. new IDs, stay the same after a reload
 	if (saveInitial) {
-		writeStorage(key, atom.get());
+		writeStorage(key, atom.get(), nativeRenderer);
 	}
 	let followingStorage = false;
 	atom.subscribe((value) => {
 		// Values from other windows are already saved, saving them again could overwrite a newer value
 		if (!followingStorage) {
-			writeStorage(key, value);
+			writeStorage(key, value, nativeRenderer);
 		}
 	});
 
@@ -66,7 +74,7 @@ export function createPersistedAtom<T>(
 				return;
 			}
 
-			const changed = schema.safeParse(readStorage(key));
+			const changed = schema.safeParse(readStorage(key, nativeRenderer));
 			if (changed.success) {
 				followingStorage = true;
 				try {

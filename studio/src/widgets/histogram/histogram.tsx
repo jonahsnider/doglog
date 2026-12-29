@@ -16,7 +16,7 @@ import { type Analysis, analyzeSamples, histogramBins } from '@/widgets/histogra
 import { valueAxisEnd } from '@/widgets/histogram/format';
 import { HistogramPlot } from '@/widgets/histogram/plot';
 import { Legend } from '@/widgets/legend/legend';
-import { LegendScrollArea } from '@/widgets/legend/legend-scroll-area';
+import { CollapsibleLegend } from '@/widgets/legend/collapsible-legend';
 import { useLegendHighlight } from '@/widgets/legend/use-legend-highlight';
 import { NoData, NoDataNote } from '@/widgets/no-data';
 import { useNoData } from '@/widgets/no-data-state';
@@ -26,11 +26,7 @@ import type { WidgetBinding, WidgetProps } from '@/widgets/widget-type';
 type Range = readonly [number, number];
 
 const styles = stylex.create({
-	histogram: {
-		display: 'flex',
-		height: '100%',
-		flexDirection: 'column',
-	},
+	histogram: { position: 'relative', display: 'flex', height: '100%', flexDirection: 'column' },
 	summary: {
 		minWidth: 'min-content',
 		paddingInline: spacingVars['--spacing-2'],
@@ -194,6 +190,7 @@ export function Histogram({ bindings }: WidgetProps) {
 
 	// Scrolling the histogram or its time axis zooms and pans the time range, like scrolling a graph, and so does dragging
 	// with the middle button. The plot spans the same time as the axis below it.
+	const widgetRef = useRef<HTMLDivElement>(null!);
 	const body = useRef<HTMLDivElement>(null!);
 	const timeAxis = useRef<HTMLDivElement>(null!);
 	const gesture = useRef<Gesture>(undefined);
@@ -211,66 +208,70 @@ export function Histogram({ bindings }: WidgetProps) {
 	);
 
 	return (
-		<div {...stylex.props(styles.histogram)}>
-			{bindings.length > 0 && (
-				<LegendScrollArea axis="both" contentStyle={styles.summary} {...highlight}>
-					{/* oxlint-disable-next-line studio/prefer-table -- Legend rows span the metric columns when a series is loading or empty. */}
-					<table {...stylex.props(styles.table)} aria-label="Summary">
-						<thead>
-							<tr {...stylex.props(styles.headings)}>
-								<th scope="col" {...stylex.props(styles.heading, styles.entryHeading)}>
-									<VisuallyHidden>Entry</VisuallyHidden>
+		<div ref={widgetRef} {...stylex.props(styles.histogram)}>
+			<CollapsibleLegend
+				widgetRef={widgetRef}
+				count={bindings.length}
+				axis="both"
+				contentStyle={styles.summary}
+				highlight={highlight}
+			>
+				{/* oxlint-disable-next-line studio/prefer-table -- Legend rows span the metric columns when a series is loading or empty. */}
+				<table {...stylex.props(styles.table)} aria-label="Summary">
+					<thead>
+						<tr {...stylex.props(styles.headings)}>
+							<th scope="col" {...stylex.props(styles.heading, styles.entryHeading)}>
+								<VisuallyHidden>Entry</VisuallyHidden>
+							</th>
+							{metrics.map(([label, key]) => (
+								<th key={key} scope="col" {...stylex.props(styles.heading, styles.cell)}>
+									{label}
 								</th>
-								{metrics.map(([label, key]) => (
-									<th key={key} scope="col" {...stylex.props(styles.heading, styles.cell)}>
-										{label}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{bindings.map((binding, index) => {
-								const analysis = analyses[series.findIndex((item) => item.binding === binding)];
-								return (
-									<tr key={binding.id}>
-										<td {...stylex.props(styles.entry)}>
-											<Legend
-												items={[
-													{
-														binding,
-														color: bindingColor(binding, index),
-														dimmed: binding.entry === undefined,
-														note: units.get(binding.id)?.label,
-													},
-												]}
-												roles={false}
-												distinctFrom={names}
-											/>
+							))}
+						</tr>
+					</thead>
+					<tbody>
+						{bindings.map((binding, index) => {
+							const analysis = analyses[series.findIndex((item) => item.binding === binding)];
+							return (
+								<tr key={binding.id}>
+									<td {...stylex.props(styles.entry)}>
+										<Legend
+											items={[
+												{
+													binding,
+													color: bindingColor(binding, index),
+													dimmed: binding.entry === undefined,
+													note: units.get(binding.id)?.label,
+												},
+											]}
+											roles={false}
+											distinctFrom={names}
+										/>
+									</td>
+									{binding.entry === undefined ? (
+										<td colSpan={metrics.length} {...stylex.props(styles.cell)}>
+											<NoData />
 										</td>
-										{binding.entry === undefined ? (
-											<td colSpan={metrics.length} {...stylex.props(styles.cell)}>
-												<NoData />
+									) : binding.hidden ? (
+										<td colSpan={metrics.length} aria-label="Hidden" />
+									) : analysis ? (
+										metrics.map(([, key]) => (
+											<td key={key} {...stylex.props(styles.cell, styles.metric)}>
+												{key === 'count' ? analysis.count.toLocaleString() : formatValue(analysis[key])}
 											</td>
-										) : binding.hidden ? (
-											<td colSpan={metrics.length} aria-label="Hidden" />
-										) : analysis ? (
-											metrics.map(([, key]) => (
-												<td key={key} {...stylex.props(styles.cell, styles.metric)}>
-													{key === 'count' ? analysis.count.toLocaleString() : formatValue(analysis[key])}
-												</td>
-											))
-										) : (
-											<td colSpan={metrics.length} {...stylex.props(styles.cell, styles.empty)}>
-												No samples in range
-											</td>
-										)}
-									</tr>
-								);
-							})}
-						</tbody>
-					</table>
-				</LegendScrollArea>
-			)}
+										))
+									) : (
+										<td colSpan={metrics.length} {...stylex.props(styles.cell, styles.empty)}>
+											No samples in range
+										</td>
+									)}
+								</tr>
+							);
+						})}
+					</tbody>
+				</table>
+			</CollapsibleLegend>
 			<div ref={body} {...stylex.props(styles.body)} {...middleDragPan}>
 				{histogram || noData ? (
 					// Without data, an empty chart is shown until there is

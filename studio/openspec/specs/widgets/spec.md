@@ -460,11 +460,30 @@ A legend row's name SHALL give up its room before the row's notes and robot pick
 - **WHEN** the legend is much narrower
 - **THEN** the legend shows the start of the name and the start of the note, each cut off
 
+### Requirement: Collapsible legends
+
+All widget legends, including Histogram summaries and extension legends, SHALL collapse when their rows take more than 30% of the widget height. The entry count button MUST support preview and pinning as described in widget-graph. A legend with at least three entries MUST also offer a collapse button when the rows fit. A manually collapsed legend MUST stay collapsed across resizes until the user expands it or fewer than three entries remain.
+
+#### Scenario: Reopen a shared dashboard
+
+- **GIVEN** a user manually collapses one of two legends on a shared dashboard
+- **WHEN** they restart Studio and reopen the dashboard on that device
+- **THEN** only that legend remembers the collapse
+- **AND** other teammates' legends stay unchanged
+- **WHEN** the user expands the legend and reopens the dashboard
+- **THEN** it follows the automatic height rule again
+
+#### Scenario: Collapse a field legend
+
+- **GIVEN** three entries fit in a Field legend
+- **WHEN** the user collapses the legend and enlarges the widget
+- **THEN** the legend still shows "3 entries"
+- **WHEN** the user clicks that button
+- **THEN** all three rows appear again
+
 ### Requirement: Scrollable legends
 
-Graph and Swerve legends SHALL collapse and preview as described in widget-graph. Histogram summaries SHALL scroll once they reach about a third of the widget height. Wide histogram summaries MUST scroll horizontally.
-
-Overflowing legends MUST support keyboard scrolling and leave swatch buttons fully visible. They SHALL use the same scroll fade as the sidebar (see app-shell), leaving the background and native scrollbar intact.
+Overflowing legends MUST support keyboard scrolling and leave swatch buttons fully visible. They SHALL use the same scroll fade as the sidebar (see app-shell), leaving the background and native scrollbar intact. Wide histogram summaries MUST scroll horizontally.
 
 #### Scenario: Scroll through a long legend
 

@@ -264,7 +264,13 @@ export function Field2d({ annotations, bindings, options, paneId, viewToggle, po
 					/>
 				</div>
 			</div>
-			<FieldLegend ref={legendRef} items={legend} isUnderZoom={underLegend} bottomInset={box.bottomInset} />
+			<FieldLegend
+				widgetRef={boxRef}
+				ref={legendRef}
+				items={legend}
+				isUnderZoom={underLegend}
+				bottomInset={box.bottomInset}
+			/>
 			{image.failed && <UnavailableNote year={season.year} />}
 			<div {...stylex.props(styles.overlay)}>
 				{unbound && <SceneControls view="2d" visible={controls.visible} />}
