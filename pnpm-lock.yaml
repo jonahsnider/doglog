@@ -201,7 +201,7 @@ overrides:
 packageExtensionsChecksum: sha256-UW8uTar1lnDZyTR8q+xnLYpW9Lu2eRD79aadfybPrCw=
 
 patchedDependencies:
-  '@astryxdesign/core@0.7.32': e3843ded8d9239275633b1b1172461aa1cf95c81d4e8a0c69f0e43365d2d770d
+  '@astryxdesign/core@0.7.36': 5f2ed9f45be9906e6504cc0e7e2e2378cc4396bb4a8689d3da31861348975e2e
   '@convex-dev/auth@2.1.0': df8ebdd7112e66d3d21fdd9fdb0742e3fce502dd098904fa441ff2548c67239a
   '@convex-dev/mcp@0.1.0': 56eb070896b1b005715df9148615ba9293f8cfa912ffbeb579991749fad7eb37
   '@ntcore-ts/client@2.0.0': 76b2bf551dbb2c36ce8a6556d8e8e9ed6b97ceb77db7f7a15fd68a744ad2d94a
@@ -547,8 +547,8 @@ importers:
   studio:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.32
-        version: 0.7.32(patch_hash=e3843ded8d9239275633b1b1172461aa1cf95c81d4e8a0c69f0e43365d2d770d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.7.36
+        version: 0.7.36(patch_hash=5f2ed9f45be9906e6504cc0e7e2e2378cc4396bb4a8689d3da31861348975e2e)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@aws-sdk/client-s3':
         specifier: 3.1197.0
         version: 3.1197.0
@@ -674,7 +674,7 @@ importers:
         version: 2.7.3
       '@team581/astryx-theme':
         specifier: 1.3.0
-        version: 1.3.0(@astryxdesign/cli@0.7.32(@astryxdesign/core@0.7.32(patch_hash=e3843ded8d9239275633b1b1172461aa1cf95c81d4e8a0c69f0e43365d2d770d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.32(patch_hash=e3843ded8d9239275633b1b1172461aa1cf95c81d4e8a0c69f0e43365d2d770d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.96.0(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)
+        version: 1.3.0(@astryxdesign/cli@0.7.36(@astryxdesign/core@0.7.36(patch_hash=5f2ed9f45be9906e6504cc0e7e2e2378cc4396bb4a8689d3da31861348975e2e)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.36(patch_hash=5f2ed9f45be9906e6504cc0e7e2e2378cc4396bb4a8689d3da31861348975e2e)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.96.0(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)
       '@team581/doglog-studio-embed':
         specifier: workspace:*
         version: link:../packages/doglog-studio-embed
@@ -827,11 +827,11 @@ importers:
         version: 4.6.7
     devDependencies:
       '@astryxdesign/build':
-        specifier: 0.7.32
-        version: 0.7.32(@babel/core@8.1.9)(@stylexjs/babel-plugin@0.19.2(supports-color@10.2.2))(@stylexjs/unplugin@0.19.2(supports-color@10.2.2)(unplugin@2.3.11))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@vitejs/devtools@0.9.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(typescript@7.1.2)(yaml@2.9.1))(postcss@8.5.35)
+        specifier: 0.7.36
+        version: 0.7.36(@babel/core@8.1.9)(@stylexjs/babel-plugin@0.19.2(supports-color@10.2.2))(@stylexjs/unplugin@0.19.2(supports-color@10.2.2)(unplugin@2.3.11))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@vitejs/devtools@0.9.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(typescript@7.1.2)(yaml@2.9.1))(postcss@8.5.35)
       '@astryxdesign/cli':
-        specifier: 0.7.32
-        version: 0.7.32(@astryxdesign/core@0.7.32(patch_hash=e3843ded8d9239275633b1b1172461aa1cf95c81d4e8a0c69f0e43365d2d770d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
+        specifier: 0.7.36
+        version: 0.7.36(@astryxdesign/core@0.7.36(patch_hash=5f2ed9f45be9906e6504cc0e7e2e2378cc4396bb4a8689d3da31861348975e2e)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
       '@babel/core':
         specifier: 8.1.9
         version: 8.1.9
@@ -1131,8 +1131,8 @@ packages:
     peerDependencies:
       vite: ^8.3.3
 
-  '@astryxdesign/build@0.7.32':
-    resolution: {integrity: sha512-EHOZ5Pz2HEA5kMomsUJbpuKSjNf0VFhvwlwEOrv3gvmkA10BR+2WDnRrpzkPMqb8IuT1EZOXL4rNUNwIlePCfA==}
+  '@astryxdesign/build@0.7.36':
+    resolution: {integrity: sha512-8DH9FkqeI4IuahUrGS3n+pMNrTfu2TYZ0AQt0Ej2DZnLtl63nvcN6WfOg17V/L36yWmz+09WOim2P1NAlIxzcg==}
     peerDependencies:
       '@babel/core': '>=7.0.0'
       '@stylexjs/babel-plugin': '>=0.18.0'
@@ -1144,8 +1144,8 @@ packages:
       vite:
         optional: true
 
-  '@astryxdesign/cli@0.7.32':
-    resolution: {integrity: sha512-J3rzJ2S/mKJfISNV9rUvQjCl8ifbOtSI2rZp0jiJwlWyyZ0x4qaI5hXtNS+xKydobo1FcYzao76fFCwYuc6bYQ==}
+  '@astryxdesign/cli@0.7.36':
+    resolution: {integrity: sha512-a/nUfbXvmn0bgv247JHEDBLs1mYfp9Rk2Gucd1NLhuSHJEQeqDnw0uif4IPb6AKLuzsgKvnPouTjCA1f74lCRA==}
     engines: {node: '>=22.13.0'}
     hasBin: true
     peerDependencies:
@@ -1154,8 +1154,8 @@ packages:
       '@astryxdesign/core':
         optional: true
 
-  '@astryxdesign/core@0.7.32':
-    resolution: {integrity: sha512-M84G1zlqxfEmWg2h+68lCYVJ267ehbeYTh2eLbvGiLUcxMBeK1Uiq2f6xw0oUefFPOIaWjf+YIKggZ+MmhIhFQ==}
+  '@astryxdesign/core@0.7.36':
+    resolution: {integrity: sha512-RSQ+g/ZzFyLSkEUfo1NL3iRdkrSlHfwGGmyIqfOMQmMcc4njVmWiqHzRzvOk6vd/ikjOxdO8hPySgU0MPwNaaA==}
     peerDependencies:
       '@stylexjs/stylex': ^0.19.0
       '@types/react': '*'
@@ -3128,15 +3128,6 @@ packages:
 
   '@fontsource/ibm-plex-mono@5.3.2':
     resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
-
-  '@formatjs/fast-memoize@3.1.7':
-    resolution: {integrity: sha512-zXfhLpvA6T7+efdt9JLbBwZ00tT7NsBMDVnDu8rpHeNNv8KfRZAMo2gkG0k9lK/Nzc//3kJ9pImsfuJxk3KhUA==}
-
-  '@formatjs/icu-messageformat-parser@3.5.18':
-    resolution: {integrity: sha512-wX1efcL8d7K5QapOTRsP/OLTA/kpwe4LwqWyNxDNg5iRs8i9jJbCyxB5P8jc4KOW5oiLzz2DJr+BRY5xMV9+bA==}
-
-  '@formatjs/icu-skeleton-parser@2.1.11':
-    resolution: {integrity: sha512-j8cUmOJzVgkHuS0QiQ6ga76UIoLOFSAMWhs7aZJztH3aAdCOAE6vpC8KVvFB4cU10ON0y2/5oOVmPJ43s2lTwA==}
 
   '@gltf-transform/core@4.5.1':
     resolution: {integrity: sha512-OWgBYssKHKoXMIrMb2N20jXqWRnMP9HdtcTFQBEAJtz4P+OOxx5fozl5eAeK7nktIs5uDE/lu4NbkE5VCZaR9g==}
@@ -8997,9 +8988,6 @@ packages:
     resolution: {integrity: sha512-4gd7VpWNQNB4UKKCFFVcp1AVv+FMOgs9NKzjHKusc8jTMhd5eL1NqQqOpE0KzMds804/yHlglp3uxgluOqAPLw==}
     engines: {node: '>= 0.4'}
 
-  intl-messageformat@11.2.15:
-    resolution: {integrity: sha512-W4VNytsXyWgW5lvVchmsb9xgA5rSKqoflu3/IQ9UCtB0z4R+Bx9MoEkwFT/+30RCl/KzUoH0QGGe9lppF5SuvQ==}
-
   iota-array@1.0.0:
     resolution: {integrity: sha512-pZ2xT+LOHckCatGQ3DcG/a+QuEqvoxqkiL7tvE8nn3uuu+f6i1TtpB5/FtWFbxUuVr5PZCx8KskuGatbJDXOWA==}
 
@@ -11910,7 +11898,7 @@ snapshots:
     transitivePeerDependencies:
       - '@typescript-eslint/types'
 
-  '@astryxdesign/build@0.7.32(@babel/core@8.1.9)(@stylexjs/babel-plugin@0.19.2(supports-color@10.2.2))(@stylexjs/unplugin@0.19.2(supports-color@10.2.2)(unplugin@2.3.11))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@vitejs/devtools@0.9.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(typescript@7.1.2)(yaml@2.9.1))(postcss@8.5.35)':
+  '@astryxdesign/build@0.7.36(@babel/core@8.1.9)(@stylexjs/babel-plugin@0.19.2(supports-color@10.2.2))(@stylexjs/unplugin@0.19.2(supports-color@10.2.2)(unplugin@2.3.11))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@vitejs/devtools@0.9.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(typescript@7.1.2)(yaml@2.9.1))(postcss@8.5.35)':
     dependencies:
       '@babel/core': 8.1.9
       '@stylexjs/babel-plugin': 0.19.2(supports-color@10.2.2)
@@ -11926,7 +11914,7 @@ snapshots:
     transitivePeerDependencies:
       - postcss
 
-  '@astryxdesign/cli@0.7.32(@astryxdesign/core@0.7.32(patch_hash=e3843ded8d9239275633b1b1172461aa1cf95c81d4e8a0c69f0e43365d2d770d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)':
+  '@astryxdesign/cli@0.7.36(@astryxdesign/core@0.7.36(patch_hash=5f2ed9f45be9906e6504cc0e7e2e2378cc4396bb4a8689d3da31861348975e2e)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)':
     dependencies:
       '@babel/core': 7.29.7(supports-color@10.2.2)
       '@babel/parser': 7.29.17
@@ -11950,17 +11938,16 @@ snapshots:
       recast: 0.23.21
       zod: 4.6.7
     optionalDependencies:
-      '@astryxdesign/core': 0.7.32(patch_hash=e3843ded8d9239275633b1b1172461aa1cf95c81d4e8a0c69f0e43365d2d770d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/core': 0.7.36(patch_hash=5f2ed9f45be9906e6504cc0e7e2e2378cc4396bb4a8689d3da31861348975e2e)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     transitivePeerDependencies:
       - '@babel/preset-env'
       - canvas
       - supports-color
 
-  '@astryxdesign/core@0.7.32(patch_hash=e3843ded8d9239275633b1b1172461aa1cf95c81d4e8a0c69f0e43365d2d770d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@astryxdesign/core@0.7.36(patch_hash=5f2ed9f45be9906e6504cc0e7e2e2378cc4396bb4a8689d3da31861348975e2e)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@stylexjs/stylex': 0.19.2
       '@types/react': 19.3.4
-      intl-messageformat: 11.2.15
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
@@ -14065,14 +14052,6 @@ snapshots:
   '@fontsource-variable/source-sans-3@5.3.2': {}
 
   '@fontsource/ibm-plex-mono@5.3.2': {}
-
-  '@formatjs/fast-memoize@3.1.7': {}
-
-  '@formatjs/icu-messageformat-parser@3.5.18':
-    dependencies:
-      '@formatjs/icu-skeleton-parser': 2.1.11
-
-  '@formatjs/icu-skeleton-parser@2.1.11': {}
 
   '@gltf-transform/core@4.5.1':
     dependencies:
@@ -16478,16 +16457,16 @@ snapshots:
     dependencies:
       '@tauri-apps/api': 2.12.5
 
-  '@team581/astryx-theme@1.3.0(@astryxdesign/cli@0.7.32(@astryxdesign/core@0.7.32(patch_hash=e3843ded8d9239275633b1b1172461aa1cf95c81d4e8a0c69f0e43365d2d770d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.32(patch_hash=e3843ded8d9239275633b1b1172461aa1cf95c81d4e8a0c69f0e43365d2d770d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.96.0(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)':
+  '@team581/astryx-theme@1.3.0(@astryxdesign/cli@0.7.36(@astryxdesign/core@0.7.36(patch_hash=5f2ed9f45be9906e6504cc0e7e2e2378cc4396bb4a8689d3da31861348975e2e)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2))(@astryxdesign/core@0.7.36(patch_hash=5f2ed9f45be9906e6504cc0e7e2e2378cc4396bb4a8689d3da31861348975e2e)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(lucide-react@1.96.0(@types/react@19.3.4)(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@astryxdesign/core': 0.7.32(patch_hash=e3843ded8d9239275633b1b1172461aa1cf95c81d4e8a0c69f0e43365d2d770d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/core': 0.7.36(patch_hash=5f2ed9f45be9906e6504cc0e7e2e2378cc4396bb4a8689d3da31861348975e2e)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/ibm-plex-sans': 5.3.1
       '@fontsource-variable/source-sans-3': 5.3.2
       '@fontsource/ibm-plex-mono': 5.3.2
       lucide-react: 1.96.0(@types/react@19.3.4)(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
-      '@astryxdesign/cli': 0.7.32(@astryxdesign/core@0.7.32(patch_hash=e3843ded8d9239275633b1b1172461aa1cf95c81d4e8a0c69f0e43365d2d770d)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
+      '@astryxdesign/cli': 0.7.36(@astryxdesign/core@0.7.36(patch_hash=5f2ed9f45be9906e6504cc0e7e2e2378cc4396bb4a8689d3da31861348975e2e)(@stylexjs/stylex@0.19.2)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)
 
   '@team581/starlight-theme@1.2.0(@astrojs/starlight@0.43.4(astro@7.5.3(@types/node@26.6.12)(@typescript-eslint/types@8.77.0)(@vitejs/devtools@0.9.2(@vitejs/devtools-rolldown@0.9.2)(@voidzero-dev/vite-plus-core@8.4.5000)(crossws@0.4.17(srvx@1.0.11))(srvx@1.0.11))(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(typescript@7.1.2)(yaml@2.9.1))(supports-color@10.2.2)(typescript@7.1.2))(astro@7.5.3(@types/node@26.6.12)(@typescript-eslint/types@8.77.0)(@vitejs/devtools@0.9.2(@vitejs/devtools-rolldown@0.9.2)(@voidzero-dev/vite-plus-core@8.4.5000)(crossws@0.4.17(srvx@1.0.11))(srvx@1.0.11))(aws4fetch@1.0.20)(esbuild@0.28.2)(idb-keyval@6.3.0)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(typescript@7.1.2)(yaml@2.9.1))':
     dependencies:
@@ -18923,11 +18902,6 @@ snapshots:
       es-errors: 1.3.0
       hasown: 2.0.4
       side-channel: 1.1.1
-
-  intl-messageformat@11.2.15:
-    dependencies:
-      '@formatjs/fast-memoize': 3.1.7
-      '@formatjs/icu-messageformat-parser': 3.5.18
 
   iota-array@1.0.0: {}
 
