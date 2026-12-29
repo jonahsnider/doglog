@@ -17,10 +17,10 @@ diff --git a/dist/CommandPalette/CommandPalette.js b/dist/CommandPalette/Command
      width: width,
      maxHeight: maxHeight,
      purpose: "info",
-diff --git a/dist/ContextMenu/ContextMenu.js b/dist/ContextMenu/ContextMenu.js
---- a/dist/ContextMenu/ContextMenu.js
-+++ b/dist/ContextMenu/ContextMenu.js
-@@ -648,7 +648,14 @@
+diff --git a/dist/ContextMenu/ContextMenuSurface.js b/dist/ContextMenu/ContextMenuSurface.js
+--- a/dist/ContextMenu/ContextMenuSurface.js
++++ b/dist/ContextMenu/ContextMenuSurface.js
+@@ -266,7 +266,14 @@
      onKeyDown: listKeyDown,
      onContextMenu: e => e.preventDefault(),
      ...menuPress.menuProps,
@@ -66,7 +66,7 @@ diff --git a/dist/DropdownMenu/DropdownMenuSubMenu.js b/dist/DropdownMenu/Dropdo
  const triggerStyles = {
    root: {
      kB7OPa: "x9f619",
-@@ -1093,12 +1113,14 @@
+@@ -1091,12 +1111,14 @@
        ...mergeProps(themeProps('dropdown-menu', {
          presentation: 'popover'
        }), stylex.props(flyoutStyles.menu, surfaceEdgeStyles.edgeKeepingFocus, hasOverflow ? flyoutStyles.touchPanYPinchZoom : flyoutStyles.touchPinchZoom, hasOverflow && flyoutStyles.scrollable, layerAnimations.end)),
@@ -88,15 +88,15 @@ diff --git a/dist/DropdownMenu/DropdownMenuSubMenu.js b/dist/DropdownMenu/Dropdo
 diff --git a/dist/Tooltip/useTooltip.js b/dist/Tooltip/useTooltip.js
 --- a/dist/Tooltip/useTooltip.js
 +++ b/dist/Tooltip/useTooltip.js
-@@ -34,6 +34,7 @@
+@@ -38,6 +38,7 @@
  import { noteOutsideDismissal } from "../Layer/outsidePress.js";
  import { useLayerDismissal } from "../Layer/useLayerDismissal.js";
  import { themeProps } from "../utils/themeProps.js";
 +import { KEYBOARD_HINT_SHOW_EVENT } from "../hooks/anchoredHint.js";
  import "../theme/tokens.stylex.js";
  import { colorVars, radiusVars, spacingVars, typographyVars, typeScaleVars } from "../theme/tokens.stylex.js";
- import { tooltipDescriptionProps } from "../privateAttributes/tooltipDescription.stylex.js";
-@@ -724,6 +725,13 @@
+ 
+@@ -808,6 +809,13 @@
      };
      // A held tooltip's own focus-leave close, whatever `focusTrigger` is.
      const onHeldFocusOut = e => latest().handleHeldFocusOut(e);
@@ -110,7 +110,7 @@ diff --git a/dist/Tooltip/useTooltip.js b/dist/Tooltip/useTooltip.js
      el.addEventListener('pointerenter', onPointerEnter);
      el.addEventListener('mouseenter', onMouseEnter);
      el.addEventListener('pointermove', onPointerMove);
-@@ -733,6 +741,7 @@
+@@ -817,6 +825,7 @@
      el.addEventListener('focusin', onFocusIn);
      el.addEventListener('focusout', onFocusOut);
      el.addEventListener('focusout', onHeldFocusOut);
@@ -118,7 +118,7 @@ diff --git a/dist/Tooltip/useTooltip.js b/dist/Tooltip/useTooltip.js
      triggerRef.current = el;
      syncMouseMoveHold();
  
-@@ -782,6 +791,7 @@
+@@ -848,6 +857,7 @@
        el.removeEventListener('focusin', onFocusIn);
        el.removeEventListener('focusout', onFocusOut);
        el.removeEventListener('focusout', onHeldFocusOut);
@@ -129,7 +129,7 @@ diff --git a/dist/Tooltip/useTooltip.js b/dist/Tooltip/useTooltip.js
 diff --git a/dist/hooks/anchoredHint.js b/dist/hooks/anchoredHint.js
 --- a/dist/hooks/anchoredHint.js
 +++ b/dist/hooks/anchoredHint.js
-@@ -75,6 +75,12 @@
+@@ -73,6 +73,12 @@
    }
  };
  
@@ -145,7 +145,7 @@ diff --git a/dist/hooks/anchoredHint.js b/dist/hooks/anchoredHint.js
 diff --git a/dist/hooks/useAnnounceRenderedText.js b/dist/hooks/useAnnounceRenderedText.js
 --- a/dist/hooks/useAnnounceRenderedText.js
 +++ b/dist/hooks/useAnnounceRenderedText.js
-@@ -134,53 +134,60 @@
+@@ -136,53 +136,60 @@
    // without a prop that this hook sees. One text read per render is cheap, and
    // the dedupe below makes later renders no-ops.
    useEffect(() => {
@@ -258,16 +258,16 @@ diff --git a/dist/hooks/useAnnounceRenderedText.js b/dist/hooks/useAnnounceRende
 diff --git a/dist/hooks/useKeyboardHint.js b/dist/hooks/useKeyboardHint.js
 --- a/dist/hooks/useKeyboardHint.js
 +++ b/dist/hooks/useKeyboardHint.js
-@@ -24,7 +24,7 @@
- import { useLayerDismissal } from "../Layer/useLayerDismissal.js";
+@@ -25,7 +25,7 @@
  import { registerEnglishFallback, useComponentTranslator } from "../i18n/useComponentTranslator.js";
  import english from "../i18n/generated-english/hooks/useKeyboardHint.generated.js";
+ import { sharedWeakSet } from "../utils/sharedRealm.js";
 -import { anchoredHintStyles, renderAnchoredHint } from "./anchoredHint.js";
 +import { anchoredHintStyles, KEYBOARD_HINT_SHOW_EVENT, renderAnchoredHint } from "./anchoredHint.js";
  import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
  import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  registerEnglishFallback(english);
-@@ -130,6 +130,9 @@
+@@ -119,6 +119,9 @@
      layerAnchorRef.current(anchor);
      setIsShowing(true);
      layer.show();
@@ -280,7 +280,7 @@ diff --git a/dist/hooks/useKeyboardHint.js b/dist/hooks/useKeyboardHint.js
 diff --git a/dist/theme/generateThemeRules.js b/dist/theme/generateThemeRules.js
 --- a/dist/theme/generateThemeRules.js
 +++ b/dist/theme/generateThemeRules.js
-@@ -1292,7 +1292,7 @@
+@@ -1315,7 +1315,7 @@
   * sit below all component styles in the cascade.
   */
  function generateProseRules(val, parts) {
@@ -289,7 +289,7 @@ diff --git a/dist/theme/generateThemeRules.js b/dist/theme/generateThemeRules.js
      font-family: var(--font-family-heading);
      color: var(--color-text-primary);
    }`);
-@@ -1316,7 +1316,7 @@
+@@ -1339,7 +1339,7 @@
      line-height: ${val('--text-supporting-leading')};
      color: var(--color-text-secondary);
    }`);
@@ -317,10 +317,10 @@ diff --git a/src/CommandPalette/CommandPalette.tsx b/src/CommandPalette/CommandP
        width={width}
        maxHeight={maxHeight}
        purpose="info"
-diff --git a/src/ContextMenu/ContextMenu.tsx b/src/ContextMenu/ContextMenu.tsx
---- a/src/ContextMenu/ContextMenu.tsx
-+++ b/src/ContextMenu/ContextMenu.tsx
-@@ -873,7 +873,12 @@
+diff --git a/src/ContextMenu/ContextMenuSurface.tsx b/src/ContextMenu/ContextMenuSurface.tsx
+--- a/src/ContextMenu/ContextMenuSurface.tsx
++++ b/src/ContextMenu/ContextMenuSurface.tsx
+@@ -381,7 +381,12 @@
            xstyle,
          ),
          className,
@@ -337,7 +337,7 @@ diff --git a/src/ContextMenu/ContextMenu.tsx b/src/ContextMenu/ContextMenu.tsx
 diff --git a/src/DropdownMenu/DropdownMenuSubMenu.tsx b/src/DropdownMenu/DropdownMenuSubMenu.tsx
 --- a/src/DropdownMenu/DropdownMenuSubMenu.tsx
 +++ b/src/DropdownMenu/DropdownMenuSubMenu.tsx
-@@ -138,6 +138,27 @@
+@@ -139,6 +139,27 @@
  const MENU_BLOCK_CAP = '300px';
  const MENU_MAX_BLOCK_SIZE = `min(${MENU_BLOCK_CAP}, ${layerViewportInset.maxBlockSize})`;
  const MENU_MAX_BLOCK_SIZE_FALLBACK = `min(${MENU_BLOCK_CAP}, ${layerViewportInset.maxBlockSizeFallback})`;
@@ -365,7 +365,7 @@ diff --git a/src/DropdownMenu/DropdownMenuSubMenu.tsx b/src/DropdownMenu/Dropdow
  
  const triggerStyles = stylex.create({
    root: {
-@@ -1476,15 +1497,15 @@
+@@ -1475,15 +1496,15 @@
                        hasOverflow && flyoutStyles.scrollable,
                        layerAnimations.end,
                      ),
@@ -388,7 +388,7 @@ diff --git a/src/DropdownMenu/DropdownMenuSubMenu.tsx b/src/DropdownMenu/Dropdow
 diff --git a/src/Tooltip/useTooltip.tsx b/src/Tooltip/useTooltip.tsx
 --- a/src/Tooltip/useTooltip.tsx
 +++ b/src/Tooltip/useTooltip.tsx
-@@ -61,6 +61,7 @@
+@@ -66,6 +66,7 @@
  import {noteOutsideDismissal} from '../Layer/outsidePress';
  import {useLayerDismissal} from '../Layer/useLayerDismissal';
  import {themeProps} from '../utils/themeProps';
@@ -396,7 +396,7 @@ diff --git a/src/Tooltip/useTooltip.tsx b/src/Tooltip/useTooltip.tsx
  import {
    colorVars,
    radiusVars,
-@@ -1039,6 +1040,13 @@
+@@ -1219,6 +1220,13 @@
        };
        // A held tooltip's own focus-leave close, whatever `focusTrigger` is.
        const onHeldFocusOut = (e: FocusEvent) => latest().handleHeldFocusOut(e);
@@ -410,7 +410,7 @@ diff --git a/src/Tooltip/useTooltip.tsx b/src/Tooltip/useTooltip.tsx
        el.addEventListener('pointerenter', onPointerEnter);
        el.addEventListener('mouseenter', onMouseEnter);
        el.addEventListener('pointermove', onPointerMove);
-@@ -1048,6 +1056,7 @@
+@@ -1228,6 +1236,7 @@
        el.addEventListener('focusin', onFocusIn);
        el.addEventListener('focusout', onFocusOut);
        el.addEventListener('focusout', onHeldFocusOut);
@@ -418,7 +418,7 @@ diff --git a/src/Tooltip/useTooltip.tsx b/src/Tooltip/useTooltip.tsx
        triggerRef.current = el;
        syncMouseMoveHold();
  
-@@ -1112,6 +1121,7 @@
+@@ -1269,6 +1278,7 @@
          el.removeEventListener('focusin', onFocusIn);
          el.removeEventListener('focusout', onFocusOut);
          el.removeEventListener('focusout', onHeldFocusOut);
@@ -429,7 +429,7 @@ diff --git a/src/Tooltip/useTooltip.tsx b/src/Tooltip/useTooltip.tsx
 diff --git a/src/hooks/anchoredHint.tsx b/src/hooks/anchoredHint.tsx
 --- a/src/hooks/anchoredHint.tsx
 +++ b/src/hooks/anchoredHint.tsx
-@@ -105,6 +105,12 @@
+@@ -97,6 +97,12 @@
    },
  });
  
@@ -445,7 +445,7 @@ diff --git a/src/hooks/anchoredHint.tsx b/src/hooks/anchoredHint.tsx
 diff --git a/src/hooks/useAnnounceRenderedText.ts b/src/hooks/useAnnounceRenderedText.ts
 --- a/src/hooks/useAnnounceRenderedText.ts
 +++ b/src/hooks/useAnnounceRenderedText.ts
-@@ -195,62 +195,69 @@
+@@ -200,62 +200,69 @@
    // without a prop that this hook sees. One text read per render is cheap, and
    // the dedupe below makes later renders no-ops.
    useEffect(() => {
@@ -575,10 +575,10 @@ diff --git a/src/hooks/useAnnounceRenderedText.ts b/src/hooks/useAnnounceRendere
 diff --git a/src/hooks/useKeyboardHint.tsx b/src/hooks/useKeyboardHint.tsx
 --- a/src/hooks/useKeyboardHint.tsx
 +++ b/src/hooks/useKeyboardHint.tsx
-@@ -34,7 +34,11 @@
-   useComponentTranslator,
+@@ -35,7 +35,11 @@
  } from '../i18n/useComponentTranslator';
  import english from '../i18n/generated-english/hooks/useKeyboardHint.generated';
+ import {sharedWeakSet} from '../utils/sharedRealm';
 -import {anchoredHintStyles, renderAnchoredHint} from './anchoredHint';
 +import {
 +  anchoredHintStyles,
@@ -588,7 +588,7 @@ diff --git a/src/hooks/useKeyboardHint.tsx b/src/hooks/useKeyboardHint.tsx
  import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
  
  registerEnglishFallback(english);
-@@ -212,6 +216,7 @@
+@@ -210,6 +214,7 @@
        layerAnchorRef.current(anchor);
        setIsShowing(true);
        layer.show();
@@ -719,7 +719,7 @@ diff --git a/src/reset.css b/src/reset.css
 diff --git a/src/theme/generateThemeRules.ts b/src/theme/generateThemeRules.ts
 --- a/src/theme/generateThemeRules.ts
 +++ b/src/theme/generateThemeRules.ts
-@@ -1804,7 +1804,7 @@
+@@ -1848,7 +1848,7 @@
    val: (key: string) => string,
    parts: string[],
  ): void {
@@ -728,7 +728,7 @@ diff --git a/src/theme/generateThemeRules.ts b/src/theme/generateThemeRules.ts
      font-family: var(--font-family-heading);
      color: var(--color-text-primary);
    }`);
-@@ -1832,7 +1832,7 @@
+@@ -1876,7 +1876,7 @@
      color: var(--color-text-secondary);
    }`);
  
