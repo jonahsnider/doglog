@@ -1,32 +1,26 @@
-# Enable single sign-on for a Cloud team
+# Set up single sign-on for a Cloud team
 
-Use a separate confidential OpenID Connect client for each team. The provider must restrict that client to eligible team members, including when it refreshes tokens. Anyone who can sign in to the client can join the team. Keep at least one independently enrolled admin with a working passkey or other sign-in method.
+You need admin access to your Cloud team and permission to register a client with your OpenID Connect provider. Keep at least one admin who can sign in to Cloud independently.
 
-1. Confirm the team's Cloud document ID with its admin. The number users enter in Studio is a lookup key. Cloud does not use the team's editable number to grant access.
-2. Register the exact callback URL `<CONVEX_SITE_URL>/oauth/sso/<team number>` with the provider. Use the deployment's HTTP actions origin. For Team 581, the path is `/oauth/sso/581`.
-3. Enable the authorization code flow with S256 PKCE, `client_secret_basic`, and the `openid offline_access` scopes. The provider must support discovery, publish signing keys, and return a signed ID token on sign-in and refresh. Set `promptConsent` to `true` for providers that require an explicit consent prompt for offline access.
-4. In the Cloud deployment, add the team to the JSON object in `AUTH_SSO_PROVIDERS`. Preserve existing entries. Keep the client secret on the server. See the [Pawth example](#pawth-example) below.
-5. Sign in to your personal Cloud account in Studio. Under **Cloud → Team**, choose **Join a team with SSO** and enter your team number. If you already belong to that team, choose **Switch membership to SSO**. Admins must make sure another admin remains and step down before switching. Revoke outstanding invite links when switching members to SSO. Those links still grant independent membership. For encrypted teams, choose **Add a device** on a device that has the team secret and share that link with the verified member.
+## Connect your provider
 
-## Remove access
+1. In Studio, open **Cloud → Team → Single sign-on → Set up SSO**. Copy the **Callback URL**.
+2. Register a confidential client with your provider. Use the exact callback URL. Restrict both sign-in and token renewal to eligible team members. Anyone who can use this client can join your team.
+3. Enable the authorization code flow with S256 PKCE, `client_secret_basic`, and the `openid` and `offline_access` scopes. The provider must issue refresh tokens and signed ID tokens at sign-in and return a signed ID token on refresh. The issuer, authorization endpoint, token endpoint and signing keys must share a public HTTPS origin on port 443. The issuer must support OpenID Connect discovery.
+4. In Studio, enter the **Issuer URL**, **Client ID** and **Client secret**. Turn on **Request consent at sign-in** if the provider requires explicit consent for offline access.
+5. Choose **Test connection**. Check the provider's hostname, then continue and sign in with an eligible account. Studio checks sign-in and token renewal. Your admin membership stays independent.
+6. Review the client and issuer, then choose **Enable SSO**. Complete the test and save within ten minutes.
 
-Remove the person from the provider's eligible group first. Removing them only in Cloud lets them join again through SSO. Cloud attempts renewal after 80% of the ID token's remaining lifetime. If renewal fails, Cloud removes the SSO-managed membership at token expiry. A provider outage can also trigger removal.
+## Invite members
 
-Leaving or losing access deletes the SSO grant. The person stays signed in to Cloud and can join another team. Memberships that never switched to SSO remain independent. Remove those separately in Cloud.
+Copy the **SSO code** under **Single sign-on** and share it with members. Each member signs in to their personal Cloud account, chooses **Cloud → Team → Join a team with SSO** and enters the code. Changing the team number in **Team defaults** leaves the code unchanged.
 
-To disable SSO for a team, remove its configuration entry. This stops renewal for that team.
+Existing members can choose **Switch membership to SSO**. An admin must make sure another admin remains and step down before switching. Revoke outstanding invite links if you want new members to use SSO. Those links still grant independent membership. For encrypted teams, choose **Add a device** on a device that has the team secret and share the link with the verified member.
 
-## Pawth example
+## Update or disable SSO
 
-Replace the placeholders with Team 581's Cloud ID and the credentials from Pawth.
+Choose **Edit SSO**, enter the client secret again, test the connection and choose **Save SSO changes**. The current connection stays active until you save. Rotating just the secret preserves existing grants. Changing the issuer or client ID stops renewal for previous grants.
 
-```json
-{
-	"581": {
-		"teamId": "<Cloud team document ID>",
-		"issuer": "https://pawth.frc581.com",
-		"clientId": "<client ID>",
-		"clientSecret": "<client secret>"
-	}
-}
-```
+Choose **Disable SSO** and confirm to stop new SSO joins and token renewal. Existing SSO memberships end when their ID tokens expire. Independent memberships and personal accounts stay intact.
+
+To remove one member, revoke access at the provider first, then remove the member in Studio. Otherwise they can rejoin. Cloud attempts renewal after 80% of the ID token's lifetime. If renewal fails, including during a provider outage, Cloud removes the membership at expiry.

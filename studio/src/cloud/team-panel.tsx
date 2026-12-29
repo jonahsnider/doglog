@@ -20,7 +20,7 @@ export function TeamPanel({
 	const leaveTeam = useMutation(api.teams.leave);
 	const [confirming, setConfirming] = useState<'leave' | 'delete'>();
 	if (team === null) {
-		return <TeamSso joining />;
+		return <TeamSso team={team} />;
 	}
 	return (
 		<>
@@ -50,7 +50,7 @@ export function TeamPanel({
 					]}
 				/>
 			</HStack>
-			{team.role === 'member' && <TeamSso managed={team.sso} />}
+			<TeamSso team={team} />
 			{invite !== undefined && (
 				<Banner status="info" title="You’re already on a team, so you can’t join another with this invite." />
 			)}

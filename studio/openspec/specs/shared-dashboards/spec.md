@@ -42,7 +42,23 @@ Studio SHALL offer Sign in with Apple, Sign in with Google, and passkey sign-in.
 
 ### Requirement: Team single sign-on
 
-Cloud SHALL use OpenID Connect to authorize team membership on web, desktop, iOS, and Android. Users MUST sign in to their personal Cloud account first. Team SSO MUST NOT create accounts, change sign-in methods, or issue or revoke personal sessions. A team number selects an operator-configured issuer, confidential client, and Cloud team ID. Editing the team's displayed number MUST NOT change this mapping.
+Cloud SHALL use OpenID Connect to authorize team membership on web, desktop, iOS, and Android. Users MUST sign in to their personal Cloud account first. Team SSO MUST NOT create accounts, change sign-in methods, or issue or revoke personal sessions. A team-specific SSO code selects the issuer, confidential client, and Cloud team ID. Editing the team's displayed number MUST NOT change this mapping. Existing SSO codes and callback URLs MUST remain valid.
+
+#### Scenario: Configure SSO
+
+- **WHEN** an admin opens Single sign-on in the Team section
+- **THEN** Studio shows the callback URL during setup and accepts an issuer, client ID, client secret and consent preference
+- **AND** Cloud requires a successful sign-in and token renewal with the proposed settings before the initiating admin can enable or update SSO
+- **AND** testing does not change the active provider or the admin's membership
+- **AND** other members see the connection status with disabled management controls
+- **AND** Cloud never returns the stored client secret to Studio
+
+#### Scenario: Disable or replace SSO
+
+- **WHEN** an admin disables SSO or replaces its issuer or client ID
+- **THEN** Cloud rejects unfinished sign-ins and stops renewing grants from the former connection
+- **AND** those memberships end when their existing ID tokens expire
+- **AND** rotating only the client secret preserves memberships
 
 #### Scenario: Join through SSO
 

@@ -69,12 +69,13 @@ function DesktopSignIn() {
 function SsoRedirect({ state }: { state: string }) {
 	const authorize = useAction(api.sso.authorize);
 	const [failed, setFailed] = useState(false);
+	const [destination, setDestination] = useState<URL>();
 	useEffect(() => {
 		let active = true;
 		void authorize({ state }).then(
 			(url) => {
 				if (active) {
-					location.replace(url);
+					setDestination(new URL(url));
 				}
 				return undefined;
 			},
@@ -88,11 +89,22 @@ function SsoRedirect({ state }: { state: string }) {
 			active = false;
 		};
 	}, [authorize, state]);
+	if (destination) {
+		return (
+			<SignInMessage
+				icon={<LinkIcon />}
+				title="Continue to team sign-in?"
+				description={`Only continue if you recognize ${destination.hostname} as your team’s sign-in provider.`}
+			>
+				<Button label="Continue" variant="primary" onClick={() => location.replace(destination.href)} />
+			</SignInMessage>
+		);
+	}
 	return failed ? (
 		<SignInMessage
 			icon={<LinkIcon />}
 			title="Couldn’t open team sign-in"
-			description="Return to Studio and start again."
+			description="Check the issuer URL and OpenID Connect discovery settings, then try again in Studio."
 		/>
 	) : (
 		<SignInMessage icon={<Spinner size="lg" />} title="Opening team sign-in" />

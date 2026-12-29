@@ -16,7 +16,7 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-async function setup() {
+async function setup(keys = issuer + '/keys') {
 	vi.useFakeTimers();
 	vi.stubEnv('STUDIO_ORIGIN', origin);
 	vi.stubEnv('CONVEX_SITE_URL', 'https://site.example.test');
@@ -32,6 +32,7 @@ async function setup() {
 	const { privateKey, publicKey } = await generateKeyPair('RS256');
 	let nonce = '';
 	let invalidSignature = false;
+	let renewals = 0;
 	vi.stubGlobal('fetch', async (input: RequestInfo | URL, init: RequestInit) => {
 		const request = new Request(input, init);
 		switch (request.url) {
@@ -40,15 +41,18 @@ async function setup() {
 					issuer,
 					authorization_endpoint: issuer + '/authorize',
 					token_endpoint: issuer + '/token',
-					jwks_uri: issuer + '/keys',
+					jwks_uri: keys,
 				});
-			case issuer + '/keys':
+			case keys:
 				return Response.json({ keys: [{ ...(await exportJWK(publicKey)), kid: 'test', alg: 'RS256' }] });
 			case issuer + '/token': {
-				expect(request.headers.get('Authorization')).toBe('Basic ' + btoa('studio:secret'));
+				expect(decodeURIComponent(atob(request.headers.get('Authorization')!.slice(6)))).toBe(
+					'studio:' + draft.clientSecret,
+				);
 				const params = new URLSearchParams(await request.text());
 				const refreshed = params.has('refresh_token');
 				if (refreshed) {
+					renewals++;
 					expect(params.get('refresh_token')).toBe('original');
 				} else {
 					expect(params.get('code_verifier')).toBeTruthy();
@@ -72,16 +76,16 @@ async function setup() {
 				throw new Error(request.url);
 		}
 	});
-	async function callback(start: { redirect: string }, invalid?: 'nonce' | 'signature') {
+	async function callback(start: { redirect: string }, invalid?: 'nonce' | 'signature', number = '581') {
 		const state = new URL(start.redirect).searchParams.get('sso')!;
 		const url = new URL(await t.action(api.sso.authorize, { state }));
-		expect(url.searchParams.get('redirect_uri')).toBe('https://site.example.test/oauth/sso/581');
+		expect(url.searchParams.get('redirect_uri')).toBe('https://site.example.test/oauth/sso/' + number);
 		expect(url.searchParams.get('prompt')).toBe('consent');
 		expect(url.searchParams.get('scope')).toBe('openid offline_access');
 		expect(url.searchParams.get('code_challenge_method')).toBe('S256');
 		invalidSignature = invalid === 'signature';
 		nonce = invalid === 'nonce' ? 'wrong' : url.searchParams.get('nonce')!;
-		const response = await t.fetch('/oauth/sso/581?code=provider-code&state=' + state);
+		const response = await t.fetch('/oauth/sso/' + number + '?code=provider-code&state=' + state);
 		return new URL(response.headers.get('location')!).searchParams;
 	}
 	async function personalAccount() {
@@ -107,7 +111,15 @@ async function setup() {
 	}
 	const admin = await personalAccount();
 	await t.run((ctx) => ctx.db.insert('memberships', { teamId, userId: admin.userId, role: 'admin' }));
-	return { t, teamId, admin, callback, personalAccount };
+	const draft = { teamId, revision: '', issuer, clientId: 'studio', clientSecret: 'secret', promptConsent: true };
+	async function testClient(number: string) {
+		const start = await admin.client.mutation(api.sso.start, { ...request, number, setup: draft });
+		const code = (await callback(start, undefined, number)).get('teamCode')!;
+		const result = await admin.client.mutation(api.sso.complete, { proof: start.proof, code });
+		if (!result) throw new Error('Expected a tested provider');
+		return { flowId: result.flowId };
+	}
+	return { t, teamId, admin, callback, personalAccount, draft, testClient, renewals: () => renewals };
 }
 
 test('only the initiating personal account can use a team authorization, once', async () => {
@@ -187,6 +199,7 @@ test('leaving clears the grant and late expiry cannot remove a new membership', 
 
 test('an admin cannot switch and a pending conversion cannot restore removed access', async () => {
 	const { t, admin, personalAccount, teamId } = await setup();
+	expect(await admin.client.query(api.sso.teamNumber)).toBe('581');
 	await expect(admin.client.mutation(api.sso.start, request)).rejects.toThrow('Step down');
 	const { client, userId, verify } = await personalAccount();
 	const membershipId = await t.run((ctx) => ctx.db.insert('memberships', { teamId, userId, role: 'member' }));
@@ -211,4 +224,132 @@ test('the native browser returns only the ticket to the app, which still needs i
 	await expect(t.mutation(api.sso.complete, result)).rejects.toThrow('Couldn’t verify');
 	await client.mutation(api.sso.complete, result);
 	expect(await client.query(api.teams.getMine)).toMatchObject({ sso: true });
+});
+
+test('a new team can test, enable and disable its own provider without a deployment change', async () => {
+	const { t, teamId, admin, personalAccount, callback, testClient, renewals } = await setup();
+	vi.stubEnv('AUTH_SSO_PROVIDERS', '{}');
+	const initial = await admin.client.query(api.sso.settings);
+	expect(initial).toMatchObject({ issuer: null, admin: { callback: 'https://site.example.test/oauth/sso/' + teamId } });
+	const tested = await testClient(teamId);
+	expect(renewals()).toBe(1);
+	expect(await admin.client.query(api.sso.settings)).toEqual(initial);
+	expect(await admin.client.query(api.teams.getMine)).toMatchObject({ role: 'admin' });
+	expect(await t.run((ctx) => ctx.db.query('ssoGrants').first())).toBeNull();
+	const { client } = await personalAccount();
+	await expect(client.mutation(api.sso.enable, tested)).rejects.toThrow('Test the connection');
+	await expect(client.mutation(api.sso.start, { ...request, number: teamId })).rejects.toThrow('hasn’t set up');
+	await admin.client.mutation(api.sso.enable, tested);
+	await expect(admin.client.mutation(api.sso.enable, tested)).rejects.toThrow('Test the connection');
+	const settings = await admin.client.query(api.sso.settings);
+	expect(settings?.admin).not.toHaveProperty('clientSecret');
+	expect(settings?.issuer).toBe(issuer);
+	const start = await client.mutation(api.sso.start, { ...request, number: teamId });
+	const code = (await callback(start, undefined, teamId)).get('teamCode')!;
+	await client.mutation(api.sso.complete, { proof: start.proof, code });
+	expect(await client.query(api.sso.settings)).toEqual({ issuer, number: teamId, admin: null });
+	const disable = { teamId, revision: settings!.admin!.revision };
+	await expect(client.mutation(api.sso.disable, disable)).rejects.toThrow('Only team admins');
+	await admin.client.mutation(api.sso.disable, disable);
+	expect(await client.query(api.sso.settings)).toMatchObject({ issuer: null });
+});
+
+test('settings are scoped to the current admin, team and revision, including an existing deployment provider', async () => {
+	const { t, teamId, admin, personalAccount, testClient, draft } = await setup();
+	const { userId, client } = await personalAccount();
+	const id = await t.run((ctx) => ctx.db.insert('memberships', { userId, teamId, role: 'member' }));
+	await expect(client.mutation(api.sso.start, { ...request, setup: draft })).rejects.toThrow('Only team admins');
+	const other = await t.run((ctx) => ctx.db.insert('teams', { name: 'Other', epoch: 1 }));
+	await expect(
+		admin.client.mutation(api.sso.start, { ...request, setup: { ...draft, teamId: other } }),
+	).rejects.toThrow('Only team admins');
+	await expect(admin.client.mutation(api.sso.start, { ...request, number: '999', setup: draft })).rejects.toThrow(
+		'changed',
+	);
+	const tested = await testClient('581');
+	await admin.client.mutation(api.teams.promote, { membershipId: id });
+	const mine = (await admin.client.query(api.teams.getMine))!;
+	await client.mutation(api.teams.demote, { membershipId: mine.membershipId });
+	await expect(admin.client.mutation(api.sso.enable, tested)).rejects.toThrow('Test the connection');
+	await client.mutation(api.sso.disable, { teamId, revision: '' });
+	await client.mutation(api.teams.promote, { membershipId: mine.membershipId });
+	await expect(admin.client.mutation(api.sso.enable, tested)).rejects.toThrow('changed');
+	await expect((await personalAccount()).client.mutation(api.sso.start, request)).rejects.toThrow('hasn’t set up');
+});
+
+test('a failed test cannot replace a working connection or redirect its credentials', async () => {
+	const { t, admin, callback, draft } = await setup();
+	for (const invalid of ['http://login.example.org', 'https://127.0.0.1', 'https://user@login.example.org']) {
+		await expect(
+			admin.client.mutation(api.sso.start, { ...request, setup: { ...draft, issuer: invalid } }),
+		).rejects.toThrow('HTTPS');
+	}
+	const start = await admin.client.mutation(api.sso.start, { ...request, setup: draft });
+	const flowId = (await t.run((ctx) => ctx.db.query('ssoFlows').unique()))!._id;
+	await expect(admin.client.mutation(api.sso.enable, { flowId })).rejects.toThrow('Test the connection');
+	expect((await callback(start, 'signature')).has('teamError')).toBe(true);
+	await expect(admin.client.mutation(api.sso.enable, { flowId })).rejects.toThrow('Test the connection');
+	const discovery = vi.fn(async () =>
+		Response.json({
+			issuer,
+			authorization_endpoint: issuer + '/authorize',
+			token_endpoint: 'https://other.example.test/token',
+			jwks_uri: issuer + '/keys',
+		}),
+	);
+	vi.stubGlobal('fetch', discovery);
+	await expect(
+		t.action(api.sso.authorize, { state: new URL(start.redirect).searchParams.get('sso')! }),
+	).rejects.toThrow('Unexpected issuer');
+	expect(discovery).toHaveBeenCalledTimes(1);
+	expect(await admin.client.query(api.sso.teamNumber)).toBe('581');
+});
+
+test('disabling SSO invalidates pending sign-ins and prevents in-flight renewal from extending access', async () => {
+	const { t, admin, personalAccount, teamId } = await setup();
+	const { client, verify } = await personalAccount();
+	await client.mutation(api.sso.complete, await verify());
+	const pending = await (await personalAccount()).client.mutation(api.sso.start, request);
+	const state = new URL(pending.redirect).searchParams.get('sso')!;
+	const grant = (await t.run((ctx) => ctx.db.query('ssoGrants').unique()))!;
+	const deadline = { id: grant._id, expires: grant.expires };
+	expect(await t.query(internal.sso.current, deadline)).not.toBeNull();
+	await admin.client.mutation(api.sso.disable, { teamId, revision: '' });
+	const response = await t.fetch('/oauth/sso/581?code=provider-code&state=' + state);
+	expect(new URL(response.headers.get('location')!).searchParams.has('teamError')).toBe(true);
+	await t.mutation(internal.sso.extend, { ...deadline, next: grant.expires + 600000, refresh: 'new' });
+	vi.setSystemTime(grant.expires + 1);
+	await t.mutation(internal.sso.expire, deadline);
+	expect(await client.query(api.teams.getMine)).toBeNull();
+});
+
+test('rotating a deployment client secret keeps the callback, code and existing grants after migration', async () => {
+	const { t, admin, personalAccount, draft, testClient } = await setup();
+	const { client, verify } = await personalAccount();
+	await client.mutation(api.sso.complete, await verify());
+	const { _id: id, expires } = (await t.run((ctx) => ctx.db.query('ssoGrants').unique()))!;
+	draft.clientSecret = 'rotated-secret';
+	await admin.client.mutation(api.sso.enable, await testClient('581'));
+	vi.stubEnv('AUTH_SSO_PROVIDERS', '{}');
+	expect(await admin.client.query(api.sso.settings)).toMatchObject({
+		number: '581',
+		admin: { callback: 'https://site.example.test/oauth/sso/581' },
+	});
+	vi.setSystemTime(Date.now() + 480000);
+	await t.action(internal.sso.renew, { id, expires });
+	expect((await t.run((ctx) => ctx.db.get('ssoGrants', id)))!.expires).toBeGreaterThan(expires);
+});
+
+test('deployment providers keep their original join codes and external signing keys on renewal', async () => {
+	const { t, teamId, personalAccount, callback } = await setup('https://keys.example.test/jwks');
+	const provider = { teamId, issuer, clientId: 'studio', clientSecret: 'secret', promptConsent: true };
+	vi.stubEnv('AUTH_SSO_PROVIDERS', JSON.stringify({ 581: provider, 582: provider }));
+	const { client } = await personalAccount();
+	const start = await client.mutation(api.sso.start, { ...request, number: '582' });
+	const code = (await callback(start, undefined, '582')).get('teamCode')!;
+	await client.mutation(api.sso.complete, { proof: start.proof, code });
+	const { _id: id, expires } = (await t.run((ctx) => ctx.db.query('ssoGrants').unique()))!;
+	vi.setSystemTime(Date.now() + 480000);
+	await t.action(internal.sso.renew, { id, expires });
+	expect((await t.run((ctx) => ctx.db.get('ssoGrants', id)))!.expires).toBeGreaterThan(expires);
 });

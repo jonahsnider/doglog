@@ -197,6 +197,13 @@ export const remove = mutation({
 		for await (const link of ctx.db.query('robotLinks').withIndex('by_team', (q) => q.eq('teamId', teamId))) {
 			await ctx.db.delete('robotLinks', link._id);
 		}
+		const provider = await ctx.db
+			.query('ssoProviders')
+			.withIndex('by_team', (q) => q.eq('teamId', teamId))
+			.unique();
+		if (provider) {
+			await ctx.db.delete('ssoProviders', provider._id);
+		}
 		await ctx.db.delete('teams', teamId);
 		await identifyTeam(ctx, teamId, membership.userId, null, null);
 		await track(ctx, membership.userId, { event: 'cloud:team_delete', team_id: teamId, source: 'studio' });

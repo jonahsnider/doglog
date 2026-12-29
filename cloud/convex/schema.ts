@@ -5,10 +5,30 @@ import { v } from 'convex/values';
 
 export const releaseChannel = v.union(v.literal('stable'), v.literal('nightly'), v.literal('dev'), v.literal('web'));
 
+const ssoClient = v.object({
+	issuer: v.string(),
+	clientId: v.string(),
+	clientSecret: v.string(),
+	promptConsent: v.boolean(),
+});
+
 export default defineSchema({
 	// Desktop publishes a version number. The web app publishes a commit because several deploys share a version.
 	releases: defineTable({ channel: releaseChannel, version: v.string() }).index('by_channel', ['channel']),
+	ssoProviders: defineTable({
+		teamId: v.id('teams'),
+		number: v.string(),
+		revision: v.string(),
+		grantEpoch: v.optional(v.string()),
+		// Keep the code reserved when an admin disables a previously configured provider.
+		client: v.union(ssoClient, v.null()),
+	})
+		.index('by_team', ['teamId'])
+		.index('by_number', ['number']),
 	ssoFlows: defineTable({
+		revision: v.optional(v.string()),
+		setup: v.optional(ssoClient),
+		verified: v.optional(v.boolean()),
 		number: v.string(),
 		teamId: v.id('teams'),
 		issuer: v.string(),
@@ -32,6 +52,7 @@ export default defineSchema({
 		.index('by_state', ['state'])
 		.index('by_proof', ['proof']),
 	ssoGrants: defineTable({
+		grantEpoch: v.optional(v.string()),
 		userId: v.id('users'),
 		teamId: v.id('teams'),
 		number: v.string(),
