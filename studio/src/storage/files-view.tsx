@@ -25,7 +25,7 @@ import { type StorageFile, createStorage } from '@/storage/client';
 import { joinPath } from '@/storage/connection';
 import { cloudRunsStore, queueChanges } from '@/storage/cloud-runs';
 import { fetchRunsAt } from '@/storage/cloud-runs-fetch';
-import { isStudioFile } from '@/storage/format';
+import { entriesIn, type Entry } from '@/storage/entries-in';
 import { refreshListing } from '@/storage/listing';
 import { moveChanges } from '@/storage/reconcile';
 import { teamStorageStore, useTeamStorage } from '@/storage/team-storage';
@@ -60,48 +60,6 @@ const styles = stylex.create({
 	},
 	fileName: { cursor: 'default' },
 });
-
-interface Entry {
-	name: string;
-	/** Relative to the root folder */
-	path: string;
-	folder: boolean;
-	/** Files in it, for folders */
-	files: StorageFile[];
-	size: number;
-}
-
-const fileOrder = new Intl.Collator(undefined, { numeric: true });
-
-/** What's directly in `folder` */
-function entriesIn(files: readonly StorageFile[], folder: string, created: readonly string[]): Entry[] {
-	const prefix = folder === '' ? '' : `${folder}/`;
-	const entries = new Map<string, Entry>();
-	const add = (name: string, isFolder: boolean, file?: StorageFile) => {
-		const path = prefix + name;
-		const entry = entries.get(path) ?? { name, path, folder: isFolder, files: [], size: 0 };
-		if (file) {
-			entry.files.push(file);
-			entry.size += file.size;
-		}
-		entries.set(path, entry);
-	};
-	for (const file of files) {
-		if (file.path.startsWith(prefix) && !isStudioFile(file.path)) {
-			const [name, ...rest] = file.path.slice(prefix.length).split('/');
-			add(name!, rest.length > 0, file);
-		}
-	}
-	// Folders exist once something is in them, new ones are kept here until then
-	for (const path of created) {
-		if (path.startsWith(prefix) && !path.slice(prefix.length).includes('/')) {
-			add(path.slice(prefix.length), true);
-		}
-	}
-	return [...entries.values()].toSorted(
-		(a, b) => Number(b.folder) - Number(a.folder) || fileOrder.compare(b.name, a.name),
-	);
-}
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');

@@ -1,0 +1,8 @@
+2027/CAPH/Q2/robot2.wpilog
+2026/CAPH/Q1/old.wpilog
+2027/CAPH/Q10/robot.wpilog
+2027/CAPH/Q2/robot10.wpilog
+2027/CAPH/Q1/robot.wpilog
+2027/CAPH/summary.wpilog
+2027/CASJ/Q1/other.wpilog
+root.wpilog

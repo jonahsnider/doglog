@@ -197,6 +197,12 @@ Logs SHALL be copied to `DogLog/Logs` in the user's Documents folder, and Downlo
 
 On iOS and Android, Logs SHALL offer local files, URLs, robot downloads and team logs. Live connections SHALL stay in Dashboards. Users MUST be able to select runs or files for manual robot downloads, see progress, cancel and resume interrupted transfers. Transfers SHALL continue in the background where the OS permits. Studio MUST respect robot enable state. Automatic sync, automatic uploads, retention limits and automatic deletion SHALL remain outside the mobile workflow.
 
+#### Scenario: Keep manually saved logs
+
+- **GIVEN** a user has saved a robot log on iOS or Android
+- **WHEN** they download a newer run
+- **THEN** Studio leaves the earlier file in place because applying the sync folder limit could delete a file the user explicitly saved
+
 #### Scenario: Open a recorded log on mobile
 
 - **WHEN** the user taps Open log in Logs

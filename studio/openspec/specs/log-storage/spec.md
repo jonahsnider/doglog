@@ -516,6 +516,19 @@ The Logs page SHALL have a Files view of the folders and files in the team's sto
 - **WHEN** a member drags it to the right run's folder in Files
 - **THEN** the log moves there, and the runs table shows it in the right run
 
+### Requirement: Browse folders
+
+When browsing without a search on web, desktop, iOS and Android, Files SHALL show only the current folder's immediate children, with folders before files and each group in descending numeric name order. Users MUST be able to enter a folder and return to its parent.
+
+#### Scenario: Browse a team's nested runs
+
+- **GIVEN** the team has logs in `2026` and `2027`, including `2027/CAPH/Q2` and `2027/CAPH/Q10`, and a file named `root.wpilog` at the root
+- **WHEN** a member opens Files
+- **THEN** they see `2027`, `2026` and `root.wpilog` at the root
+- **WHEN** they open `2027`, then `CAPH`
+- **THEN** they see `Q10` before `Q2`
+- **AND** opening `Q2` and going back returns to the contents of `CAPH`
+
 ### Requirement: Save runs to this computer
 
 Members SHALL be able to save the logs of one run or many from storage, without videos, to view offline. The desktop app MUST save them to the run's folder in the sync folder, where they count toward the storage limit like synced logs (see the log-sync spec), and the web app MUST download them. Saving MUST show its progress, let the member stop it, and save details Cloud doesn't have.

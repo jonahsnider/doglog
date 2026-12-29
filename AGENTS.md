@@ -28,8 +28,12 @@ Use conventional commits with proper scopes.
 - Do not mention specific products when writing comments/specs, only exception is if it's explicitly necessary (ex. "support AdvantageScope JSON")
 - Follow `studio/DESIGN.md` for UI patterns (components, styling, color, motion), and update it when a pattern changes
   - Patterns shared by every Team 581 app live in the `team581-design` skill from `@team581/astryx-theme`, change those there instead
-- Apply and verify each Studio change across web, iOS, and Android. Keep workflows and terminology consistent. If a change only applies to specific platforms, explain why.
-  - When a bug report names one platform, check the equivalent code paths on the others. Fix and verify the same root cause wherever it occurs unless the user explicitly limits the scope. Report what you verified on each platform and any gaps.
+- Apply and verify Studio changes across web, desktop, iOS and Android. Start with the user request and the relevant OpenSpec scenario. No platform is the permanent reference.
+  - Follow the affected task from its entry point through the result, including unchanged implementations. Fix the same root cause wherever it occurs unless the user limits scope.
+  - Compare the same representative data, permissions and actions on each applicable platform. Check intermediate states and the result. For visual changes, compare populated screenshots side by side. Report what ran on each platform and any gaps. Builds and empty screens alone leave the workflow unverified.
+  - Preserve native presentation and established exceptions. For new differences in capabilities, navigation, information architecture, defaults, terminology or behavior, document the scope, rationale and a scenario in the owning spec. A missing implementation alone doesn't justify an exception. Flag unresolved product decisions before narrowing a requirement.
+  - Reuse shared logic where practical. For separate implementations, prefer a shared example under `studio/test-fixtures` with assertions in each platform's tests.
+- If you are the independent reviewer running `$self-review` for a Studio workflow or spec change, also read and apply [.agents/skills/studio-parity-review/SKILL.md](.agents/skills/studio-parity-review/SKILL.md). Do this in the same fresh review, including when only one platform changed.
 - Use each platform's standard components and interaction patterns by default, especially for navigation, lists, search, settings, menus, and dialogs. Reserve custom controls for needs the platform doesn't cover, such as robot visualizations and log playback.
 - Use Material 3 Expressive for Android UI, including the theme, motion, and interactive components.
 - Run `pnpm check:dev` in `studio` to check your changes, it adds a React Doctor scan of changed files to `pnpm check`

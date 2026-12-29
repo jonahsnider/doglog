@@ -61,6 +61,8 @@ targets:
     platform: iOS
     sources:
       - Tests
+      - path: ../test-fixtures/team-files.txt
+        buildPhase: resources
     dependencies:
       - target: Studio
     settings:

@@ -189,18 +189,12 @@ private fun LazyListScope.runs(s: Session, query: String) {
         }
 }
 
-private val fileOrder =
-    (Collator.getInstance() as RuleBasedCollator)
-        .apply { numericCollation = true }
-        .freeze()
-        .reversed()
-
-private fun LazyListScope.files(s: Session, folder: String, query: String) {
+internal fun <T> teamFilesIn(files: List<T>, folder: String, query: String, pathOf: (T) -> String): Pair<Set<String>, List<T>> {
     val prefix = if (folder.isEmpty()) "" else "$folder/"
     val folders = mutableSetOf<String>()
     val logs =
-        s.teamFiles().filter { file ->
-            val path = file.getString("path")
+        files.filter { file ->
+            val path = pathOf(file)
             if (!path.startsWith(prefix)) return@filter false
             val relative = path.removePrefix(prefix)
             if (query.isNotEmpty()) return@filter relative.contains(query, true)
@@ -208,9 +202,21 @@ private fun LazyListScope.files(s: Session, folder: String, query: String) {
             folders.add(relative.substringBefore('/'))
             false
         }
+    return folders to logs
+}
+
+private val fileOrder by lazy {
+    (Collator.getInstance() as RuleBasedCollator)
+        .apply { numericCollation = true }
+        .freeze()
+        .reversed()
+}
+
+private fun LazyListScope.files(s: Session, folder: String, query: String) {
+    val (folders, logs) = teamFilesIn(s.teamFiles(), folder, query) { it.getString("path") }
     items(folders.sortedWith(fileOrder)) { name ->
         Item(name, end = { Icon(Icons.Default.Folder, "Folder") }) {
-            val path = prefix + name
+            val path = if (folder.isEmpty()) name else "$folder/$name"
             s.teamFolder = path
             if (s.cloud.optBoolean("hasOlder"))
                 s.launch { s.library.call("linked", "/logs/" + Uri.encode(path, "/")) }
