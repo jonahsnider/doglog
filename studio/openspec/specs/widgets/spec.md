@@ -219,6 +219,17 @@ The legend SHALL show a binding's role after its name when the entry can take mo
 - **GIVEN** a swerve widget showing `/Drive/MeasuredStates`, a `SwerveModuleState[]` entry, once
 - **THEN** its legend item doesn't show a role
 
+### Requirement: Remember bound entry types
+
+When no source is visible, Studio SHALL use the last type it saw for each bound entry on this device to offer role choices. A binding pinned to a source MUST use only the type seen for that source. Remembered types MUST NOT supply values.
+
+#### Scenario: Change a robot model after closing a log
+
+- **GIVEN** a 3D field shows a robot from a pose entry
+- **WHEN** the user closes the only log
+- **THEN** the user can still pick a robot model in the legend
+- **AND** the field shows no pose until a source provides one
+
 ### Requirement: Stable role width
 
 A role in the legend MUST take up the width of the entry's widest role, so picking another doesn't resize the legend or move what's beside it.

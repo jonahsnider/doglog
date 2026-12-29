@@ -208,9 +208,10 @@ export function resolveWidgetBindings<E extends EntryInfo>(
 	entryOf: (name: string) => E | undefined,
 	sources?: readonly BindingSource<E>[],
 	robotParts?: RobotParts,
+	lastEntryType?: (binding: Binding) => EntryInfo | undefined,
 ): WidgetBinding<E>[] {
 	return withoutStrayParts(
-		resolveBindings(type, bindings, entryOf, sources, widgetParts(widget, bindings, robotParts)),
+		resolveBindings(type, bindings, entryOf, sources, widgetParts(widget, bindings, robotParts), lastEntryType),
 	);
 }
 
@@ -466,6 +467,7 @@ export function resolveBindings<E extends EntryInfo>(
 	entryOf: (name: string) => E | undefined,
 	sources?: readonly BindingSource<E>[],
 	parts: readonly PartEntry[] = [],
+	lastEntryType?: (binding: Binding) => EntryInfo | undefined,
 ): WidgetBinding<E>[] {
 	const resolved = bindings.map((binding) => {
 		const candidates: readonly (BindingSource<E> | { entryNamed: typeof entryOf; tag?: undefined })[] =
@@ -479,11 +481,14 @@ export function resolveBindings<E extends EntryInfo>(
 				: [];
 		});
 		const entry = found[0]?.entry;
-		const roles = entry && type.roles ? type.roles(entry, parts) : [];
+		// A remembered type can offer editing choices, but never supplies data or overrides an incompatible entry.
+		const info = sources?.length === 0 ? lastEntryType?.(binding) : entry;
+		const roles = info && type.roles && (entry || acceptsEntry(type, info, parts)) ? type.roles(info, parts) : [];
 		const others = found.slice(1).flatMap(({ entry: other, source }) => (source ? [{ entry: other, source }] : []));
 		return {
 			binding,
 			entry,
+			info,
 			source: found[0]?.source,
 			others,
 			roles,
@@ -509,14 +514,14 @@ export function resolveBindings<E extends EntryInfo>(
 
 	// Connections are added once every binding has its role, since what can be connected depends on it
 	const withRoles: Mutable<WidgetBinding<E>>[] = [];
-	for (const { binding, entry, source, others: otherSources, roles, picked } of resolved) {
+	for (const { binding, entry, info, source, others: otherSources, roles, picked } of resolved) {
 		const available =
 			single.size === 0 ? roles : roles.filter(({ id }) => !single.has(id) || single.get(id) === binding.id);
 		let role: RoleOption | undefined =
 			picked && available.includes(picked)
 				? picked
-				: entry && available.length > 0
-					? type.inferRole?.(available, withRoles, entry)
+				: info && available.length > 0
+					? type.inferRole?.(available, withRoles, info)
 					: undefined;
 		const others = taken.get(binding.name)!;
 		if (role === undefined && available.length > 0) {

@@ -16,11 +16,12 @@ import * as stylex from '@stylexjs/stylex';
 import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import BlocksIcon from 'lucide-react/icons/blocks';
+import { lastEntryType, rememberEntryTypes } from '@/widgets/entry-types';
 import { WidgetEmpty } from '@/widgets/widget-empty';
 import { embedded } from '@/embed/mode';
 import CheckIcon from 'lucide-react/icons/check';
 import XIcon from 'lucide-react/icons/x';
-import { Activity, type ReactNode, use, useMemo, useState, useRef, useLayoutEffect } from 'react'; // oxlint-disable studio/no-manual-memo -- React Compiler doesn't memoize `bindings` or `options` on its own
+import { Activity, type ReactNode, use, useMemo, useState, useRef, useEffect, useLayoutEffect } from 'react'; // oxlint-disable studio/no-manual-memo -- React Compiler doesn't memoize `bindings` or `options` on its own
 // react-doctor-disable-next-line react-doctor/no-flush-sync -- A pane's tooltips and entry dragging attach before the pointer reaches them
 import { flushSync } from 'react-dom';
 import { effects } from '../effects.stylex';
@@ -236,9 +237,13 @@ export function PaneView({
 	const savedBindings = useMemo(() => widgetBindings(widget, robotParts), [widget, robotParts]);
 	const sources = useBindingSources(savedBindings);
 	const resolved = useMemo(
-		() => (type ? resolveWidgetBindings(type, widget, savedBindings, () => undefined, sources, robotParts) : []),
+		() =>
+			type
+				? resolveWidgetBindings(type, widget, savedBindings, () => undefined, sources, robotParts, lastEntryType)
+				: [],
 		[sources, type, savedBindings, widget, robotParts],
 	);
+	useEffect(() => rememberEntryTypes(resolved, sources), [resolved, sources]);
 	const options = useDataSnapshot<OptionValues>(() => (type ? optionValues(type, widget, resolved, mobile) : {}));
 	const bindings = useMemo(
 		() =>
@@ -279,7 +284,11 @@ export function PaneView({
 		const targetBinding = bindings.find((binding) => binding.id === targetId);
 		const captureTarget = STUDIO_DESKTOP && canCapture && widget ? target.closest('[data-pane-id]') : null;
 		const listed = menuBindings ?? restorableBindings(widget, bindings);
-		const listedLabels = type ? resolveWidgetBindings(type, widget, listed, getEntry).map((b) => bindingLabel(b)) : [];
+		const listedLabels = type
+			? resolveWidgetBindings(type, widget, listed, () => undefined, sources, robotParts, lastEntryType).map((b) =>
+					bindingLabel(b),
+				)
+			: [];
 		const boundIds = new Set(bindings.map((binding) => binding.id));
 		const { actions = [], contextual = [] } = widgetMenuItems(pane.id, targetBinding, target, point);
 		const reveal: MenuEntry[] = [];

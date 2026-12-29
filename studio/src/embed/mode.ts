@@ -6,7 +6,7 @@ export const iosCloud =
 	import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1' && typeof location !== 'undefined' && location.search === '?cloud';
 
 /**
- * Embeds keep nothing on the device and get everything they show from the host page. Production builds the embed page
+ * Public embeds keep nothing on the device and get everything they show from the host page. Production builds the embed page
  * separately, so code only the full app uses is left out of it, and the dev server checks the page's path instead.
  */
 export const embedded = import.meta.env.DEV

@@ -47,7 +47,7 @@ export type WidgetBinding<E extends EntryInfo = EntryInfo> = {
 	readonly pin: string | undefined;
 	/** Roles the entry can take in the widget, the inferred one first. Empty for widgets without roles. */
 	readonly roles: readonly RoleOption[];
-	/** The chosen or inferred role, `undefined` without an entry or for widgets without roles */
+	/** The chosen or inferred role, `undefined` without a known type or for widgets without roles */
 	readonly role: RoleOption | undefined;
 	/** The role's label when it's worth showing: the entry has a choice of roles or is bound more than once */
 	readonly roleLabel: string | undefined;
@@ -121,7 +121,7 @@ export type WidgetDefinition<E extends EntryInfo = EntryInfo> = {
 	 * `widgetParts()`. Narrows `accepts` too: entries with no roles aren't accepted. Widgets without roles show every
 	 * entry the same way.
 	 */
-	readonly roles?: (entry: E, parts: readonly PartEntry[]) => readonly RoleOption[];
+	readonly roles?: (entry: EntryInfo, parts: readonly PartEntry[]) => readonly RoleOption[];
 	/**
 	 * Infers a binding's role from the bindings before it, ex. the field draws the first pose as a robot and later ones as
 	 * ghosts. Without it, or when it returns `undefined`, a binding takes the first role no other binding of its entry has.
@@ -129,7 +129,7 @@ export type WidgetDefinition<E extends EntryInfo = EntryInfo> = {
 	readonly inferRole?: (
 		roles: readonly RoleOption[],
 		earlier: readonly WidgetBinding<E>[],
-		entry: E,
+		entry: EntryInfo,
 	) => RoleOption | undefined;
 	/** How a binding can be connected to others from the legend, `undefined` for bindings that can't be connected */
 	readonly connects?: (binding: WidgetBinding<E>) => Connects | undefined;
