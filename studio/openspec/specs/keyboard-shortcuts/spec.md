@@ -70,6 +70,10 @@ Studio SHALL provide these shortcuts, using ⌘ on macOS and Ctrl on Windows and
 
 The iOS app SHALL handle shortcuts from an iPad's hardware keyboard with ⌘, the same as the macOS app, since no browser reserves its keys.
 
+The menu bar SHALL offer the command palette, log and robot actions, dashboard commands, navigation, and Settings.
+
+⌘O SHALL open the log picker. In wide windows, ⌘D and ⇧⌘D SHALL split the active pane right and down respectively, only when the corresponding action is available.
+
 #### Scenario: New dashboard on an iPad keyboard
 
 - **GIVEN** the iOS app on an iPad with a hardware keyboard

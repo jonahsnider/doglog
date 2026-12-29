@@ -3,9 +3,33 @@ import Sentry
 import SwiftUI
 import UniformTypeIdentifiers
 
+private final class StudioDelegate: UIResponder, UIApplicationDelegate, ObservableObject {
+  var logPicker: (window: Namespace.ID, presented: Binding<Bool>)?
+
+  func clearLogPicker(for window: Namespace.ID) {
+    if logPicker?.window == window { logPicker = nil }
+  }
+
+  @objc private func openLogFile() { logPicker?.presented.wrappedValue = true }
+
+  override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+    if action == #selector(openLogFile) { return logPicker != nil }
+    return super.canPerformAction(action, withSender: sender)
+  }
+
+  override func buildMenu(with builder: UIMenuBuilder) {
+    super.buildMenu(with: builder)
+    guard builder.system == .main else { return }
+    // SwiftUI drops duplicate shortcuts before the menu reaches the app delegate.
+    builder.replaceChildren(ofMenu: .open) { _ in
+      [UIKeyCommand(title: "Open log", action: #selector(self.openLogFile), input: "o", modifierFlags: .command)]
+    }
+  }
+}
+
 @main
 struct Studio: App {
-  @State private var showingCommands = false
+  @UIApplicationDelegateAdaptor(StudioDelegate.self) private var delegate
   private var preferences = Preferences()
 
   init() {
@@ -32,13 +56,40 @@ struct Studio: App {
 
   var body: some Scene {
     WindowGroup {
-      StudioWindow(showingCommands: $showingCommands)
+      StudioWindow()
         .preferredColorScheme(preferences.colorScheme)
-    }.commands {
-      CommandGroup(after: .newItem) {
-        Button("Command palette") { showingCommands.toggle() }.keyboardShortcut("p")
+    }.commands { StudioCommands() }
+  }
+}
+
+extension FocusedValues {
+  @Entry fileprivate var studioCommands: [CommandPalette.Item]?
+}
+
+private struct StudioCommands: Commands {
+  @FocusedValue(\.studioCommands) private var items
+
+  private func buttons(_ group: CommandPalette.Group) -> some View {
+    ForEach((items ?? []).filter { $0.group == group }) { item in
+      Button(item.title, systemImage: item.icon, action: item.run).keyboardShortcut(item.shortcut)
+    }
+  }
+
+  var body: some Commands {
+    CommandGroup(after: .newItem) {
+      buttons(.file)
+      if items?.contains(where: { $0.group == .recent }) == true {
+        Menu("Open recent", systemImage: "clock") { buttons(.recent) }
       }
     }
+    CommandGroup(after: .toolbar) { buttons(.palette) }
+    CommandMenu("Dashboard") { buttons(.dashboard) }
+    CommandMenu("Go") {
+      buttons(.page)
+      Divider()
+      buttons(.switchDashboard)
+    }
+    CommandGroup(replacing: .appSettings) { buttons(.settings) }
   }
 }
 
@@ -56,7 +107,10 @@ extension EnvironmentValues {
 }
 
 private struct StudioWindow: View {
-  @Binding var showingCommands: Bool
+  @Namespace private var window
+  @EnvironmentObject private var delegate: StudioDelegate
+  @Environment(\.appearsActive) private var active
+  @State private var showingCommands = false
   @State private var pendingCommand: CommandPalette.Item?
   @State private var wide = false
   @State private var compactColumn = NavigationSplitViewColumn.sidebar
@@ -137,6 +191,16 @@ private struct StudioWindow: View {
       }
     }
     .tabViewStyle(.tabBarOnly)
+    .focusedSceneValue(\.studioCommands, menuCommands)
+    .onChange(
+      of: active && !renderer.busy && !showingCommands && !importing && !connecting && !enteringURL, initial: true
+    ) { _, available in
+      if available {
+        delegate.logPicker = (window, $importing)
+      } else {
+        delegate.clearLogPicker(for: window)
+      }
+    }
     .sheet(
       isPresented: $showingCommands,
       onDismiss: {
@@ -176,6 +240,7 @@ private struct StudioWindow: View {
     .task(id: renderer.monitoredHost) { await renderer.monitorLive() }
     .task(id: cloud.state == nil ? nil : renderer.monitoredHost) { await cloud.followRobot(renderer.monitoredHost) }
     .onDisappear {
+      delegate.clearLogPicker(for: window)
       renderer.transport.stop()
       cloud.transport.stop()
     }
@@ -266,17 +331,30 @@ private struct StudioWindow: View {
     .environment(\.studioPage, $page)
   }
 
+  private var menuCommands: [CommandPalette.Item] {
+    let palette = CommandPalette.Item(group: .palette, title: "Command palette", icon: "command", shortcut: .init("p"))
+    {
+      showingCommands.toggle()
+    }
+    if showingCommands { return [palette] }
+    if importing || connecting || enteringURL { return [] }
+    return [palette] + commands + recentCommands
+  }
+
   private var recentCommands: [CommandPalette.Item] {
     guard !renderer.busy else { return [] }
     return renderer.recent.items.map { log in
-      CommandPalette.Item(title: log.name, icon: "doc.text") { reopen(log) }
+      CommandPalette.Item(group: .recent, title: log.name, icon: "doc.text") { reopen(log) }
     }
   }
 
   private var commands: [CommandPalette.Item] {
     var items: [CommandPalette.Item] = []
-    func add(_ title: String, _ icon: String, _ run: @escaping () -> Void) {
-      items.append(.init(title: title, icon: icon, run: run))
+    func add(
+      _ group: CommandPalette.Group, _ title: String, _ icon: String, _ shortcut: KeyboardShortcut? = nil,
+      _ run: @escaping () -> Void
+    ) {
+      items.append(.init(group: group, title: title, icon: icon, shortcut: shortcut, run: run))
     }
     func select(_ id: String) {
       dashboard = id
@@ -284,44 +362,54 @@ private struct StudioWindow: View {
       page = .dashboards
     }
     if !renderer.busy {
-      add("Open log", "folder") { importing = true }
-      if renderer.live == nil { add("Connect to robot", "antenna.radiowaves.left.and.right") { connecting = true } }
-      add("Open from URL…", "link") {
+      add(.openLog, "Open log", "folder") { importing = true }
+      if renderer.live == nil {
+        add(.file, "Connect to robot", "antenna.radiowaves.left.and.right", .init("k")) { connecting = true }
+      }
+      add(.file, "Open from URL…", "link", .init("o", modifiers: [.command, .shift])) {
         enteringURL = true
       }
     }
-    add("Dashboards", "rectangle.grid.2x2") { page = .dashboards }
-    add("Logs", "folder") { page = .logs }
-    add("Cloud", "icloud") { page = .cloud }
-    add("Settings", "gearshape") { page = .settings }
+    add(.page, "Dashboards", "rectangle.grid.2x2") { page = .dashboards }
+    add(.page, "Logs", "folder", .init("l")) { page = .logs }
+    add(.page, "Cloud", "icloud") { page = .cloud }
+    add(.settings, "Settings", "gearshape", .init(",")) { page = .settings }
     if let state = cloud.state {
-      add("New dashboard", "plus") { cloud.change("create", open: select) }
+      add(.dashboard, "New dashboard", "plus", .init("t")) { cloud.change("create", open: select) }
       if state.reopen {
-        add("Reopen closed dashboard", "arrow.uturn.backward") { cloud.change("reopen", open: select) }
+        add(.dashboard, "Reopen closed dashboard", "arrow.uturn.backward", .init("t", modifiers: [.command, .shift])) {
+          cloud.change("reopen", open: select)
+        }
       }
       if page == .dashboards, let row = state.dashboards.first(where: { $0.id == dashboard && !$0.folder }) {
         let locked = row.locked == true
-        add(locked ? "Unlock dashboard" : "Lock dashboard", locked ? "lock.open" : "lock") {
+        add(.dashboard, locked ? "Unlock dashboard" : "Lock dashboard", locked ? "lock.open" : "lock") {
           cloud.change("lock", row, value: locked ? "false" : "true")
         }
-        add("Duplicate dashboard", "plus.square.on.square") { cloud.change("duplicate", row, open: select) }
-        if !locked, row.undo == true { add("Undo", "arrow.uturn.backward") { cloud.change("undo", row) } }
-        if !locked, row.redo == true { add("Redo", "arrow.uturn.forward") { cloud.change("redo", row) } }
+        add(.dashboard, "Duplicate dashboard", "plus.square.on.square") { cloud.change("duplicate", row, open: select) }
+        if !locked, row.undo == true { add(.dashboard, "Undo", "arrow.uturn.backward") { cloud.change("undo", row) } }
+        if !locked, row.redo == true { add(.dashboard, "Redo", "arrow.uturn.forward") { cloud.change("redo", row) } }
+        let activePane = row.activePane?.id
         for (index, pane) in (row.panes ?? []).enumerated() where wide && !locked {
           let target = row.layout == nil ? "" : " (pane \(index + 1), \(pane.label))"
           if pane.right {
-            add("Split right" + target, "rectangle.split.2x1") {
+            add(.dashboard, "Split right" + target, "rectangle.split.2x1", pane.id == activePane ? .init("d") : nil) {
               cloud.change("split", row, pane: pane.id, extra: ["direction": "row"])
             }
           }
           if pane.down {
-            add("Split down" + target, "rectangle.split.1x2") {
+            add(
+              .dashboard, "Split down" + target, "rectangle.split.1x2",
+              pane.id == activePane ? .init("d", modifiers: [.command, .shift]) : nil
+            ) {
               cloud.change("split", row, pane: pane.id, extra: ["direction": "column"])
             }
           }
         }
       }
-      for row in state.dashboards where !row.folder { add(row.title, "rectangle.grid.2x2") { select(row.id) } }
+      for row in state.dashboards where !row.folder {
+        add(.switchDashboard, row.title, "rectangle.grid.2x2") { select(row.id) }
+      }
     }
     return items
   }
@@ -745,10 +833,14 @@ private struct ConnectSheet: View {
 }
 
 private struct CommandPalette: View {
+  enum Group { case openLog, file, recent, palette, dashboard, page, settings, switchDashboard }
+
   struct Item: Identifiable {
+    let group: Group
     let id = UUID()
     let title: String
     let icon: String
+    var shortcut: KeyboardShortcut? = nil
     let run: () -> Void
   }
   let items: [Item]
@@ -759,7 +851,7 @@ private struct CommandPalette: View {
   @State private var query = ""
   @FocusState private var focused: Bool
   var body: some View {
-    let openRecent = Item(title: "Open recent", icon: "clock") {
+    let openRecent = Item(group: .recent, title: "Open recent", icon: "clock") {
       query = ""
       showingRecent = true
     }
