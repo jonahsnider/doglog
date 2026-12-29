@@ -97,3 +97,78 @@ test('only the bundled mobile viewer can persist entry types in an embed', async
 	const restarted = await import('./entry-types');
 	expect(restarted.lastEntryType(binding)?.type).toBe('struct:Pose2d');
 });
+
+function openTab() {
+	vi.resetModules();
+	return import('./entry-types');
+}
+
+test('tabs preserve offline field choices across delayed events and overlapping writes', async ({ onTestFinished }) => {
+	const window = new EventTarget();
+	// oxlint-disable-next-line landmines/no-test-doubles -- Dispatch browser storage events in Node.
+	vi.stubGlobal('window', window);
+	// oxlint-disable-next-line landmines/no-test-doubles -- Both tabs share storage.
+	vi.stubGlobal('localStorage', sessionStorage);
+	const key = 'doglog-studio:bound-entry-types';
+	onTestFinished(() => {
+		sessionStorage.removeItem(key);
+		vi.unstubAllGlobals();
+		vi.resetModules();
+	});
+	const a = await openTab();
+	const b = await openTab();
+	const pose = { id: 'a', name: '/Pose' };
+	const target = { id: 'b', name: '/Target' };
+	const field = widgetDefinitions.field;
+	const sources = [log('one', 'struct:Pose2d')];
+	a.rememberEntryTypes(
+		resolveBindings(field, [pose], () => undefined, sources),
+		sources,
+	);
+	const poseOnly = sessionStorage.getItem(key)!;
+	b.rememberEntryTypes(
+		resolveBindings(field, [target], () => undefined, sources),
+		sources,
+	);
+
+	const reload = await openTab();
+	const offline = (lookup: typeof lastEntryType) =>
+		resolveBindings(field, [pose, target], () => undefined, [], [], lookup).map((binding) => binding.role?.id);
+	expect(offline(reload.lastEntryType)).toEqual(['robot', 'ghost']);
+	window.dispatchEvent(Object.assign(new Event('storage'), { key }));
+	expect(offline(a.lastEntryType)).toEqual(['robot', 'ghost']);
+
+	// An overlapping write based on the original cache can still land after B saves.
+	sessionStorage.setItem(key, poseOnly);
+	window.dispatchEvent(Object.assign(new Event('storage'), { key }));
+	expect(offline((await openTab()).lastEntryType)).toEqual(['robot', 'ghost']);
+
+	const changed = [log('two', 'string')];
+	b.rememberEntryTypes(
+		resolveBindings(field, [pose], () => undefined, changed),
+		changed,
+	);
+	window.dispatchEvent(Object.assign(new Event('storage'), { key }));
+	expect(offline(a.lastEntryType)).toEqual([undefined, 'robot']);
+});
+
+test('failed writes keep earlier observations in memory', async ({ onTestFinished }) => {
+	// oxlint-disable-next-line landmines/no-test-doubles -- Storage remains readable when quota is exhausted.
+	vi.stubGlobal('localStorage', {
+		getItem: () => '[]',
+		setItem: () => {
+			throw new DOMException('Full', 'QuotaExceededError');
+		},
+	});
+	onTestFinished(() => {
+		vi.unstubAllGlobals();
+		vi.resetModules();
+	});
+	const tab = await openTab();
+	const sources = [log('one', 'struct:Pose2d')];
+	for (const name of ['/Pose', '/Target']) {
+		const bindings = resolveBindings(widgetDefinitions.field, [{ id: name, name }], () => undefined, sources);
+		tab.rememberEntryTypes(bindings, sources);
+	}
+	expect(tab.lastEntryType({ id: 'a', name: '/Pose' })?.type).toBe('struct:Pose2d');
+});

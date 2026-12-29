@@ -16,7 +16,7 @@ import * as stylex from '@stylexjs/stylex';
 import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import BlocksIcon from 'lucide-react/icons/blocks';
-import { lastEntryType, rememberEntryTypes } from '@/widgets/entry-types';
+import { useLastEntryType, rememberEntryTypes } from '@/widgets/entry-types';
 import { WidgetEmpty } from '@/widgets/widget-empty';
 import { embedded } from '@/embed/mode';
 import CheckIcon from 'lucide-react/icons/check';
@@ -236,12 +236,13 @@ export function PaneView({
 	const robotParts = useRobotParts();
 	const savedBindings = useMemo(() => widgetBindings(widget, robotParts), [widget, robotParts]);
 	const sources = useBindingSources(savedBindings);
+	const lastEntryType = useLastEntryType(sources.length === 0);
 	const resolved = useMemo(
 		() =>
 			type
 				? resolveWidgetBindings(type, widget, savedBindings, () => undefined, sources, robotParts, lastEntryType)
 				: [],
-		[sources, type, savedBindings, widget, robotParts],
+		[sources, type, savedBindings, widget, robotParts, lastEntryType],
 	);
 	useEffect(() => rememberEntryTypes(resolved, sources), [resolved, sources]);
 	const options = useDataSnapshot<OptionValues>(() => (type ? optionValues(type, widget, resolved, mobile) : {}));

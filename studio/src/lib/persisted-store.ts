@@ -23,14 +23,26 @@ export function readStorage(key: string, nativeRenderer = false): unknown {
 	}
 }
 
-export function writeStorage(key: string, value: unknown, nativeRenderer = false): void {
+export function writeStorage(key: string, value: unknown, nativeRenderer = false): boolean {
 	if (!canPersist(nativeRenderer)) {
-		return;
+		return false;
 	}
 	try {
 		localStorage.setItem(keyPrefix + key, JSON.stringify(value));
+		return true;
 	} catch {
 		// Storage can be full or disabled, keep working in memory
+		return false;
+	}
+}
+
+export function onStorageChange(key: string, follow: () => void) {
+	if (typeof window !== 'undefined') {
+		window.addEventListener('storage', (event) => {
+			if (event.key === keyPrefix + key) {
+				follow();
+			}
+		});
 	}
 }
 
@@ -67,13 +79,8 @@ export function createPersistedAtom<T>(
 	});
 
 	// Other tabs and windows save to the same storage, follow their changes so they don't overwrite each other
-	// Tests run without a DOM
-	if (!perWindow && typeof window !== 'undefined') {
-		window.addEventListener('storage', (event) => {
-			if (event.key !== keyPrefix + key) {
-				return;
-			}
-
+	if (!perWindow) {
+		onStorageChange(key, () => {
 			const changed = schema.safeParse(readStorage(key, nativeRenderer));
 			if (changed.success) {
 				followingStorage = true;
