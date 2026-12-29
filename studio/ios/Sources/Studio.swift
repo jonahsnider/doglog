@@ -70,7 +70,7 @@ private struct StudioWindow: View {
   @State private var connecting = false
   @State private var importing = false
   @State private var link: StudioLink?
-  @State private var folder: Cloud.LinkedLogs?
+  @State private var folder: String?
   @State private var enteringURL = false
   @State private var pending = Set<String>()
   @State private var runs: [Cloud.Run] = []
@@ -125,10 +125,7 @@ private struct StudioWindow: View {
       Tab("Logs", systemImage: "folder", value: .logs) {
         NavigationStack {
           logs.navigationDestination(item: $folder) { selection in
-            List(selection.logs(in: cloud.state)) { log in
-              TeamLogRow(log: log, open: show) { Text(log.name) }
-            }
-            .navigationTitle(selection.folder?.split(separator: "/").last.map(String.init) ?? "Team logs")
+            CloudLogs(folder: selection, open: show)
           }
         }
       }
@@ -476,8 +473,8 @@ private struct StudioWindow: View {
       try Task.checkCancellation()
       let logs = target.logs(in: cloud.state)
       guard !logs.isEmpty else { throw URLError(.resourceUnavailable) }
-      if target.folder != nil {
-        folder = target
+      if let path = target.folder {
+        folder = path
         return
       }
       for log in logs {

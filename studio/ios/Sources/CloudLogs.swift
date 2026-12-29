@@ -8,45 +8,38 @@ struct CloudLogs: View {
   @State private var failed = false
   @State private var loadingOlder = false
   @State private var olderFailed = false
+  var folder: String? = nil
   let open: (URL) -> Void
 
   var body: some View {
     let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-    let days = (cloud.state?.days ?? []).compactMap { $0.matching(query) }
-    let latest = days.first { $0.date != "No date" }?.id ?? days.first?.id
+    let browsing = files || folder != nil
+    let path = folder ?? ""
     List {
-      TeamUploads()
-      Picker("View", selection: $files) {
-        Text("Runs").tag(false)
-        Text("Files").tag(true)
-      }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-      if files {
+      if folder == nil {
+        TeamUploads()
+        Picker("View", selection: $files) {
+          Text("Runs").tag(false)
+          Text("Files").tag(true)
+        }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+      }
+      if browsing {
         let logs = (cloud.state?.days ?? []).flatMap(\.runs).flatMap(\.logs)
-        let folders = Dictionary(
-          grouping: logs.filter { query.isEmpty || ($0.path ?? $0.name).localizedCaseInsensitiveContains(query) }
-        ) { log in
-          (log.path ?? log.name).split(separator: "/").dropLast().joined(separator: "/")
-        }
-        if folders.isEmpty && !loadingOlder {
+        let listing = TeamFiles(logs: logs, folder: path, query: query)
+        if listing.folders.isEmpty && listing.logs.isEmpty && !loadingOlder {
           ContentUnavailableView(query.isEmpty ? "No files yet" : "No matching files", systemImage: "folder")
         }
-        ForEach(folders.keys.sorted { $0.localizedStandardCompare($1) == .orderedDescending }, id: \.self) { folder in
-          let logs = (folders[folder] ?? []).sorted { $0.name.localizedStandardCompare($1.name) == .orderedDescending }
-          if folder.isEmpty {
-            fileRows(logs)
-          } else {
-            DisclosureGroup(
-              isExpanded: Binding(
-                get: { !query.isEmpty || expanded["folder:" + folder] == true },
-                set: { expanded["folder:" + folder] = $0 })
-            ) {
-              fileRows(logs)
-            } label: {
-              Label(folder, systemImage: "folder")
-            }
+        ForEach(listing.folders, id: \.self) { name in
+          NavigationLink {
+            CloudLogs(folder: path.isEmpty ? name : path + "/" + name, open: open)
+          } label: {
+            Label(name, systemImage: "folder")
           }
         }
+        fileRows(listing.logs, showPath: !query.isEmpty)
       } else {
+        let days = (cloud.state?.days ?? []).compactMap { $0.matching(query) }
+        let latest = days.first { $0.date != "No date" }?.id ?? days.first?.id
         ForEach(days) { day in
           let shown = !query.isEmpty || (expanded[day.id] ?? (day.id == latest))
           Section {
@@ -97,20 +90,24 @@ struct CloudLogs: View {
       }
       if loadingOlder {
         ProgressView().frame(maxWidth: .infinity)
-      } else if cloud.state?.hasOlder == true && (query.isEmpty || olderFailed) {
+      } else if cloud.state?.hasOlder == true && ((path.isEmpty && query.isEmpty) || olderFailed) {
         Button(olderFailed ? "Try again" : "Load older runs") {
           Task { await older(query) }
         }
       }
     }
-    .navigationTitle("Team logs")
+    .navigationTitle(path.split(separator: "/").last.map(String.init) ?? "Team logs")
     .searchable(
       text: $search, placement: .navigationBarDrawer(displayMode: .always),
-      prompt: files ? "Search folders and files" : "Search by match, event, date, or file"
+      prompt: browsing ? "Search folders and files" : "Search by match, event, date, or file"
     )
     .task(id: query) {
       olderFailed = false
-      guard !query.isEmpty, cloud.state?.hasOlder == true else { return }
+      guard cloud.state?.hasOlder == true else { return }
+      if query.isEmpty {
+        if !path.isEmpty { await older(query) }
+        return
+      }
       do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
       await older(query)
     }
@@ -140,14 +137,22 @@ struct CloudLogs: View {
   private func older(_ query: String) async {
     loadingOlder = true
     defer { loadingOlder = false }
-    do { try await cloud.loadOlder(search: query) } catch { if !Task.isCancelled { olderFailed = true } }
+    do {
+      if query.isEmpty, let folder, !folder.isEmpty {
+        var link = URLComponents()
+        link.path = "/logs/" + folder
+        _ = try await cloud.linked(link.percentEncodedPath)
+      } else {
+        try await cloud.loadOlder(search: query)
+      }
+    } catch { if !Task.isCancelled { olderFailed = true } }
   }
 
-  private func fileRows(_ logs: [Cloud.Log]) -> some View {
+  private func fileRows(_ logs: [Cloud.Log], showPath: Bool = false) -> some View {
     ForEach(logs) { log in
       TeamLogRow(log: log, open: open) {
         VStack(alignment: .leading) {
-          Text(log.name).font(.subheadline)
+          Text(showPath ? log.path ?? log.name : log.name).font(.subheadline)
           Text(size(log)).font(.caption).foregroundStyle(.secondary)
         }
       }
@@ -156,6 +161,27 @@ struct CloudLogs: View {
 
   private func size(_ log: Cloud.Log) -> String {
     ByteCountFormatter.string(fromByteCount: log.size, countStyle: .file)
+  }
+}
+
+struct TeamFiles {
+  let folders: [String]
+  let logs: [Cloud.Log]
+
+  init(logs: [Cloud.Log], folder: String, query: String) {
+    let prefix = folder.isEmpty ? "" : folder + "/"
+    var folders = Set<String>()
+    let files = logs.filter { log in
+      let path = log.path ?? log.name
+      guard path.hasPrefix(prefix) else { return false }
+      let relative = path.dropFirst(prefix.count)
+      if !query.isEmpty { return relative.localizedCaseInsensitiveContains(query) }
+      guard let slash = relative.firstIndex(of: "/") else { return true }
+      folders.insert(String(relative[..<slash]))
+      return false
+    }
+    self.folders = folders.sorted { $0.localizedStandardCompare($1) == .orderedDescending }
+    self.logs = files.sorted { ($0.path ?? $0.name).localizedStandardCompare($1.path ?? $1.name) == .orderedDescending }
   }
 }
 
