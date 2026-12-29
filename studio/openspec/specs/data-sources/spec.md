@@ -127,7 +127,7 @@ The source list at the top of the sidebar SHALL show one row per source, with th
 
 #### Scenario: No source
 
-- **GIVEN** no source is open
+- **GIVEN** no source is open and no simulator session is available
 - **THEN** the source list prompts the user to open a log or connect
 - **AND** the prompt opens the header's menu, which the header doesn't show a button for until a source is open
 
@@ -177,7 +177,7 @@ While the sidebar is collapsed to its rail, the rail SHALL show one icon per sou
 
 ### Requirement: Source menu
 
-A source's menu SHALL open from a "…" button at the end of its row, and from right-clicking or long-pressing the row. On devices with hover, the button MUST only show while the row is hovered or focused, in place of the row's line style sample. Clicking, tapping, or pressing Enter on the row itself MUST show or hide the source instead (see Hide a source).
+A source's menu SHALL open from a "…" button at the end of its row, and from right-clicking or long-pressing the row. On devices with hover, the button MUST only show while the row is hovered or focused, in place of the row's line style sample. The row MUST toggle visibility (see Hide a source). When a simulator name opens the session picker, the icon toggles visibility.
 
 #### Scenario: Open a source's menu
 
@@ -216,7 +216,7 @@ The top visible source in the source list, skipping a live session without data 
 
 ### Requirement: Hide a source
 
-Clicking, tapping, or pressing Enter on a source's row, or Hide and Show in its menu, SHALL hide the source without closing it, or show it again. Dragging the row MUST NOT. A hidden source's row MUST be dimmed and leave out its line style sample. A hidden source MUST keep its data, and a hidden live session MUST keep receiving and recording data, but a hidden source MUST NOT be drawn in widgets, listed in the entry browser, or count toward the timeline's range.
+Clicking, tapping, or pressing Enter on the row (the icon for a session picker), or choosing Hide or Show, SHALL toggle visibility without closing the source. Dragging MUST NOT change visibility. A hidden source's row MUST be dimmed and leave out its line style sample. A hidden source MUST keep its data, and a hidden live session MUST keep receiving and recording data, but a hidden source MUST NOT be drawn in widgets, listed in the entry browser, or count toward the timeline's range.
 
 #### Scenario: Hide a log
 
@@ -547,7 +547,7 @@ HTTP 401 and 403 responses MUST explain that the link requires signing in or per
 
 ### Requirement: Connect to a live NT4 server
 
-Users SHALL be able to connect to a robot or simulator over NT4 with a single Connect action, using the connection target from Settings. The source list MUST NOT offer separate actions for the robot and the simulator.
+Users SHALL be able to connect to a robot or simulator over NT4 with a single Connect action, using the connection target from Settings. The source list MUST NOT split Connect into separate robot and simulator actions. Desktop Studio SHALL also offer named sessions as described in the simulator-controls spec.
 
 #### Scenario: Connect to a robot by team number
 
@@ -786,6 +786,13 @@ When the recording can't be written, ex. because storage is full, the live sessi
 ### Requirement: Restore the live session
 
 When Studio reopens after closing with a live session, including after a crash, each window SHALL restore the most recent recording that no other window has restored. It MUST show the same data, disconnect gaps, and times as before Studio closed, up to the most history a live session keeps in memory, and mark the time Studio was closed as a gap. It MUST reconnect to the same server, unless the user had disconnected it. A session that never connected isn't restored.
+
+#### Scenario: Reopen after switching simulator sessions
+
+- **GIVEN** the user watched several simulator runs in one window
+- **WHEN** Studio reopens
+- **THEN** only the selected run is eligible for restoration from that window
+- **AND** Studio discards the other recordings once the window no longer holds their locks
 
 #### Scenario: Reopen after a crash
 

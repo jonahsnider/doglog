@@ -1,3 +1,4 @@
+import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { Icon } from '@astryxdesign/core/Icon';
 import { CommandPalette, CommandPaletteInput, useCommandPaletteContext } from '@astryxdesign/core/CommandPalette';
 import { Token } from '@astryxdesign/core/Token';
@@ -98,7 +99,7 @@ function search(items: readonly PaletteItem[], query: string): PaletteItem[] {
 /** Pages leave out the kind, which their items share, and mark the current choice instead */
 function renderItem(item: PaletteItem, onPage: boolean) {
 	const parent = item.parent === undefined ? '' : `${item.parent} › `;
-	return (
+	const content = (
 		<>
 			<Icon icon={item.icon} size="sm" color="secondary" />
 			<span {...stylex.props(styles.label)}>
@@ -117,6 +118,8 @@ function renderItem(item: PaletteItem, onPage: boolean) {
 			{!onPage && <span {...stylex.props(styles.kind)}>{item.kind}</span>}
 		</>
 	);
+	const row = <div className="command-palette-row">{content}</div>;
+	return item.tooltip === undefined ? content : <Tooltip content={item.tooltip}>{row}</Tooltip>;
 }
 
 /**

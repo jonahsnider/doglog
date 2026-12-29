@@ -12,7 +12,7 @@ import { keyboardDriving, setKeyboardDriving } from '@/simulator/controllers';
 import { modes, modeLabels } from '@/simulator/driver-station';
 import { modeFields, selectModeField } from '@/simulator/mode-fields';
 import { simulatorSettingsStore } from '@/simulator/settings';
-import { stoppableSimulatorStore, stopSimulator } from '@/simulator/start-simulator';
+import { chooseSimulatorSession, stoppableSimulatorStore, stopSimulator } from '@/simulator/start-simulator';
 
 function modeItems(): PaletteItem[] {
 	const view = simulatorStore.get();
@@ -83,6 +83,16 @@ export function simulatorItems(router: RegisteredRouter): PaletteItem[] {
 			run: () => void router.navigate({ to: '/settings', hash: 'simulator' }),
 		},
 	];
+	if (STUDIO_DESKTOP) {
+		items.push({
+			id: 'simulator:sessions',
+			label: 'Watch simulator session',
+			icon: CableIcon,
+			kind: 'Command',
+			keywords: ['connect', 'wpilib-simulator', 'agent'],
+			run: () => void chooseSimulatorSession(),
+		});
+	}
 	const project = stoppableSimulatorStore.get();
 	if (project !== undefined) {
 		items.push({

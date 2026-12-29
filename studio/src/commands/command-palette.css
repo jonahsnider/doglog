@@ -1,3 +1,11 @@
+.command-palette-row {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-2);
+	flex: 1;
+	min-width: 0;
+}
+
 /* The search box is always focused while the palette is open, and its caret already shows it */
 .astryx-command-palette-input input:focus-visible {
 	outline: none;

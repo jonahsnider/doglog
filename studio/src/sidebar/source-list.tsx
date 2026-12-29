@@ -1,3 +1,5 @@
+import { useSimulatorSessions, useSimulatorRow } from './use-simulator-sessions';
+import { sessionEntries } from '@/simulator/start-simulator';
 import { useRelayEntry } from '@/relay/destinations';
 import { remoteId } from '@/relay/state';
 import { RelayStatus } from '@/relay/controls';
@@ -7,29 +9,15 @@ import * as stylex from '@stylexjs/stylex';
 import PlusIcon from 'lucide-react/icons/plus';
 import { useSelector } from '@tanstack/react-store';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { MenuEntries, type MenuAction, type MenuEntry } from '@/components/app-context-menu';
-import { openLogUrlPrompt, shortcuts, startConnect } from '@/commands/commands';
+import { MenuEntries, type MenuEntry } from '@/components/app-context-menu';
+import { openLogUrlPrompt, shortcuts } from '@/commands/commands';
 import { useVisibleEntries } from '@/data/data-store';
-import { type ConnectTarget, findConnectTarget, isSourceTarget } from '@/data/connect-target';
-import { canExportLive, exportLive, exportLiveShortcut } from '@/data/export-live';
+import { type ConnectTarget, findConnectTarget, showConnectInAddMenu } from '@/data/connect-target';
 import { chooseLog } from '@/data/open-log';
 import { supportsFileHandles } from '@/data/recent-logs';
-import {
-	closeLive,
-	closeLog,
-	disconnect,
-	type LiveSource,
-	solo,
-	type Source,
-	sourceList,
-	toggleHidden,
-	useSources,
-	visibleSources,
-} from '@/data/source';
-import { lineUpWithLatestEnable } from '@/data/source-line-up';
+import { closeLog, type LiveSource, sourceList, useSources, visibleSources } from '@/data/source';
 import { useMoreRunLogs } from '@/storage/open-run';
 import { getRobotHost } from '@/robot-target';
-import { isSimulator } from '@/simulator/target';
 import { robotTargetStore } from '@/settings';
 import { setSourceListElement } from '@/desktop/source-windows';
 import { useMoveToEntry } from '@/sidebar/move-source';
@@ -43,6 +31,8 @@ import { MoreRunLogs } from '@/sidebar/more-run-logs';
 import { useKeyboardDriving } from '@/simulator/keyboard-driving';
 import { simulatorStore } from '@/simulator/connection';
 import { SimulatorControlsCard } from '@/simulator/controls-card';
+import { SimulatorSessions } from './simulator-sessions';
+import { connectAction, connectLabels, liveItems, visibilityItems } from './source-actions';
 import { SourceLabels, SourceRow } from '@/sidebar/source-row';
 import { sectionLabelMarker } from './markers.stylex';
 
@@ -78,17 +68,6 @@ const styles = stylex.create({
 	},
 });
 
-const connectLabels: Record<ConnectTarget, string> = {
-	robot: 'Connect to robot',
-	simulator: 'Connect to simulator',
-};
-
-const connectAction = (label: string): MenuAction => ({
-	label,
-	shortcut: shortcuts.connect,
-	onSelect: startConnect,
-});
-
 /** Checks what Connect would connect to, which briefly connects to the NT server, so only when a menu opens */
 function useConnectTarget() {
 	const [target, setTarget] = useState<ConnectTarget>();
@@ -100,49 +79,22 @@ function useConnectTarget() {
 	return { target, check };
 }
 
-/** The live session's menu: exporting once it has data, then connecting, disconnecting, or clearing the data */
-function liveItems(
-	live: LiveSource,
-	connectTarget: ConnectTarget | undefined,
-	hasLogs: boolean,
+function useAddItems(
+	live: LiveSource | undefined,
+	target: ConnectTarget | undefined,
 	remoteEntry: MenuEntry[],
 ): MenuEntry[] {
-	const items: MenuEntry[] = [];
-	if (canExportLive()) {
-		items.push(
-			{ label: 'Export as WPILOG', shortcut: exportLiveShortcut, onSelect: () => void exportLive() },
-			'separator',
-		);
-	}
-	const remote = remoteId(live.host);
-	if (remote !== undefined && live.status === 'disconnected') {
-		items.push(...remoteEntry, { label: 'Clear', onSelect: closeLive });
-	} else if (live.status === 'disconnected') {
-		const target = isSimulator(live.host) ? 'simulator' : 'robot';
-		// Connect switches to the other target when only it's reachable
-		const label =
-			connectTarget === undefined || isSourceTarget(live, connectTarget)
-				? `Reconnect to ${target}`
-				: connectLabels[connectTarget];
-		items.push(connectAction(label), { label: 'Clear', onSelect: closeLive });
-	} else {
-		items.push({ label: 'Disconnect', onSelect: disconnect });
-	}
-	if (hasLogs) {
-		items.push('separator', { label: 'Line up logs with latest enable', onSelect: () => lineUpWithLatestEnable() });
-	}
-	return items;
-}
-
-/** Hiding or showing a source, and the others while there are some */
-function visibilityItems(source: Source, sources: number, visible: number): MenuEntry[] {
-	const hidden = source.hidden === true;
-	const items: MenuEntry[] = [{ label: hidden ? 'Show' : 'Hide', onSelect: () => toggleHidden(source) }];
-	if (sources > 1) {
-		const alone = !hidden && visible === 1;
-		items.push({ label: alone ? 'Show others' : 'Hide others', onSelect: () => solo(source) });
-	}
-	return [...items, 'separator'];
+	const openRecent = useOpenRecentEntry();
+	return [
+		{ label: 'Open log', shortcut: shortcuts.openLog, onSelect: chooseLog },
+		{ label: 'Open from URL…', shortcut: shortcuts.openLogUrl, onSelect: openLogUrlPrompt },
+		...(STUDIO_DESKTOP || supportsFileHandles ? [openRecent] : []),
+		...(showConnectInAddMenu(live)
+			? ['separator' as const, connectAction(target === undefined ? 'Connect' : connectLabels[target])]
+			: []),
+		...sessionEntries,
+		...remoteEntry,
+	];
 }
 
 /** One row per source at the top of the sidebar, growing with each one, see the data-sources spec's source list */
@@ -157,7 +109,7 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 	useKeyboardDriving(simulatorControls && robotEnabled);
 	const connect = useConnectTarget();
 	const remoteEntry = useRelayEntry();
-	const openRecent = useOpenRecentEntry();
+
 	const moveTo = useMoveToEntry();
 	const listRef = useRef<HTMLUListElement>(null);
 	useEffect(() => {
@@ -165,23 +117,18 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 		return () => setSourceListElement(null);
 	}, []);
 	const { live, logs } = sources;
+	const sessions = useSimulatorSessions(live, collapsed);
+
 	const checkOnOpen = (open: boolean) => {
 		if (open) {
 			connect.check();
 		}
 	};
 	const list = sourceList(sources);
+	const empty = list.length === 0 && !sessions.available;
+	const { simulatorRow, capture, compact } = useSimulatorRow(listRef, sessions, empty);
 	const visible = visibleSources(sources);
-	const addItems: MenuEntry[] = [
-		{ label: 'Open log', shortcut: shortcuts.openLog, onSelect: chooseLog },
-		{ label: 'Open from URL…', shortcut: shortcuts.openLogUrl, onSelect: openLogUrlPrompt },
-		...(STUDIO_DESKTOP || supportsFileHandles ? [openRecent] : []),
-		...(live === undefined || remoteId(live.host) !== undefined
-			? ['separator' as const, connectAction(connect.target === undefined ? 'Connect' : connectLabels[connect.target])]
-			: []),
-		...remoteEntry,
-	];
-
+	const addItems = useAddItems(live, connect.target, remoteEntry);
 	const shown = collapsed ? list.slice(0, list.length > railSources ? railSources - 1 : railSources) : list;
 	// Each run's logs that aren't open, below its last open log, apart from in the rail
 	const moreLogsAfter = useMoreRunLogs(collapsed ? [] : shown);
@@ -189,7 +136,7 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 		<div {...stylex.props(styles.section)}>
 			<SectionLabel label="Sources">
 				{/* With no source, the prompt row opens this menu instead */}
-				{list.length > 0 && (
+				{!empty && (
 					<DropdownMenu
 						alignment="end"
 						onOpenChange={checkOnOpen}
@@ -207,8 +154,13 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 					</DropdownMenu>
 				)}
 			</SectionLabel>
-			<SidebarMenu ref={listRef}>
-				{list.length === 0 && (
+			<SidebarMenu ref={listRef} data-source-list={simulatorRow}>
+				{compact && (
+					<SidebarMenuItem ref={capture} data-available-simulators="">
+						<SimulatorSessions sessions={sessions} />
+					</SidebarMenuItem>
+				)}
+				{empty && (
 					<SidebarMenuItem>
 						<DropdownMenu
 							aria-label="Add a source"
@@ -243,11 +195,16 @@ export function SourceList({ onShow }: { onShow: () => void }) {
 									]}
 									onOpenChange={checkOnOpen}
 									railDot={simulatorControls && robotEnabled}
+									renderSwitcher={
+										sessions.switchable
+											? (sample) => <SimulatorSessions sessions={sessions} sample={sample} />
+											: undefined
+									}
 								/>
 								<RelayStatus remote={remoteId(source.host) !== undefined && source.status !== 'disconnected'} />
 								{simulatorControls && !collapsed && (
 									<li>
-										<SimulatorControlsCard />
+										<SimulatorControlsCard named={sessions.watching !== undefined} />
 									</li>
 								)}
 							</Fragment>

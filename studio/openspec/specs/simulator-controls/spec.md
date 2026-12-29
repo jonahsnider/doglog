@@ -8,7 +8,7 @@ Define the simulator controls, which let users drive a WPILib robot simulation l
 
 ### Requirement: Simulator only
 
-Studio SHALL offer simulator controls only while the live session is connected to the local simulator or the configured remote simulator with a controls URL (see the data-sources spec's connect target selection). Studio MUST NOT offer controls for a robot, whatever its connection target.
+Studio SHALL offer simulator controls only while the live session is connected to the local simulator, a named simulator session, or the configured remote simulator with a controls URL (see the data-sources spec's connect target selection). Studio MUST NOT offer controls for a robot, whatever its connection target.
 
 #### Scenario: Watch a remote simulator
 
@@ -27,9 +27,41 @@ Studio SHALL offer simulator controls only while the live session is connected t
 - **WHEN** the live session connects to the simulator
 - **THEN** the simulator controls card is shown below the live session's row
 
+### Requirement: Named simulator sessions
+
+Desktop Studio SHALL list active sessions started by the simulator CLI across local projects and worktrees. Each choice SHALL show the session name and offer the full project path in a tooltip. Only when several projects are listed SHALL Studio show the shortest distinguishing folder suffix for each. Watching a session SHALL connect to its NetworkTables server without opening a controls socket or changing saved simulator settings.
+
+#### Scenario: Watch an agent test a robot
+
+- **GIVEN** an agent is driving a named simulator session
+- **WHEN** the user chooses Watch simulator session and selects that session
+- **THEN** Studio shows the session's live data and leaves controls disconnected
+- **AND** Connect simulator controls targets only that session
+- **AND** Studio does not offer to stop or restart a different simulation from that session
+
+### Requirement: Switch simulator sessions in the sidebar
+
+The desktop sidebar SHALL show a direct Watch action for one available run and a session picker for several. While watching a run, its name SHALL open the picker when another run is available, even when controls are disconnected or collapsed. The source icon SHALL still toggle visibility. Discovery MUST NOT connect to a simulator's NetworkTables or controls automatically.
+
+#### Scenario: Switch between simulations
+
+- **GIVEN** the user is driving a simulator and another session starts
+- **WHEN** the user selects the other session from the current session's name
+- **THEN** Studio disables the first simulator and releases its controls
+- **AND** the new session opens with controls disconnected
+- **AND** returning to the first run in this window resumes its history
+- **AND** a new run with the same name starts a separate history
+
+#### Scenario: A watched simulator stops
+
+- **WHEN** the watched run ends
+- **THEN** Studio keeps its data and shows it as disconnected
+- **AND** the user can choose another run without clearing the recording
+- **AND** Studio lists earlier recordings separately from running sessions
+
 ### Requirement: Controls card
 
-While the live session is connected to the simulator, the source list SHALL show a card right below the live session's row with a mode dropdown in the header, one full-width button to enable or disable the robot, the alliance station, a keyboard switch when assigned, and a port menu for each controller. Clicking, tapping, or pressing Enter on the live session's row MUST still hide or show the source, as for any source.
+While the live session is connected to the simulator, the source list SHALL show a card right below the live session's row with a mode dropdown in the header, one full-width button to enable or disable the robot, the alliance station, a keyboard switch when assigned, and a port menu for each controller. The live row MUST still toggle visibility. When the name opens the session picker, the icon toggles visibility.
 
 #### Scenario: Change the alliance station while connected
 
@@ -168,7 +200,7 @@ The expanded card SHALL show the available action, Enable or Disable, without re
 
 ### Requirement: Simulator commands
 
-The command palette SHALL offer simulator settings, Stop simulator while Studio runs a project and the window has no active remote simulator session, and Connect or Disconnect simulator controls during a live simulator session. When controls are connected it MUST offer the simulator's modes and, while the robot is enabled with a keyboard assigned, a command to turn keyboard driving on or off.
+The command palette SHALL offer simulator settings, Stop simulator while Studio runs a project and the window has no active remote or named simulator session, and Connect or Disconnect simulator controls during a live simulator session. When controls are connected it MUST offer the simulator's modes and, while the robot is enabled with a keyboard assigned, a command to turn keyboard driving on or off.
 
 #### Scenario: Switch modes
 
@@ -527,7 +559,7 @@ Before Start simulator runs a project whose `build.gradle` doesn't turn on WPILi
 
 ### Requirement: Restart the simulator
 
-While Studio runs a simulation and the window has no active remote simulator session, the controls card SHALL show a Restart simulator button and the command palette SHALL offer Restart simulator. The button, command and F5 MUST wait for the simulation to stop, then start the same project and module and reconnect.
+While Studio runs a simulation and the window has no active remote or named simulator session, the controls card SHALL show a Restart simulator button and the command palette SHALL offer Restart simulator. The button, command and F5 MUST wait for the simulation to stop, then start the same project and module and reconnect.
 
 #### Scenario: Restart a project with several robots
 
@@ -539,12 +571,12 @@ While Studio runs a simulation and the window has no active remote simulator ses
 
 While Studio runs a simulation, it MUST NOT offer Start simulator. The local simulator card's "…" menu SHALL offer Stop simulator. Studio MUST stop the simulation when it quits. When the simulation stops without the user stopping it, ex. a build error or robot code crashing, the window that started it MUST say so with the last lines Gradle printed.
 
-#### Scenario: Switch to a remote simulator
+#### Scenario: Switch to a remote or named simulator
 
 - **GIVEN** Studio is running a local simulation
-- **WHEN** the user connects to a remote simulator
+- **WHEN** the user connects to a remote or named simulator
 - **THEN** the controls card and command palette omit Stop simulator and Restart simulator, and F5 leaves both simulations running
-- **WHEN** the user disconnects from the remote simulator
+- **WHEN** the remote or named simulator disconnects
 - **THEN** the command palette offers Stop simulator and Restart simulator for the local project again
 
 #### Scenario: Build error

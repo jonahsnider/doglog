@@ -1,5 +1,6 @@
 import { expect, test } from 'vite-plus/test';
-import { controlsUrl, websocketBase } from './target';
+import { selectSession, sessionHost, sessionName } from './session';
+import { controlsTarget, controlsUrl, websocketBase } from './target';
 
 test('forwarded links keep TLS, custom ports and proxy prefixes', () => {
 	expect(websocketBase(' https://Sim.example.com:8443/project/ ')).toBe('wss://sim.example.com:8443/project');
@@ -31,4 +32,14 @@ test('controls only follow their matching simulator and never fall back to local
 	expect(controlsUrl('wss://previous.test', nt, controls)).toBeUndefined();
 	expect(controlsUrl('10.5.81.2', nt, controls)).toBeUndefined();
 	expect(controlsUrl('localhost', nt, controls)).toBe('ws://localhost:3300/wpilibws');
+});
+
+test('a reused port cannot give a restored session control of another robot', () => {
+	const original = { name: 'drive', project: '/robot', id: 'original', ntPort: 5811, halSimPort: 3301 };
+	const host = sessionHost(original);
+	selectSession({ ...original, id: 'replacement' });
+	expect(sessionName(host)).toBe('drive');
+	expect(controlsTarget(host, '', '').url).toBeUndefined();
+	selectSession(original);
+	expect(controlsTarget(host, '', '')).toEqual({ url: 'ws://127.0.0.1:3301/wpilibws', watch: true });
 });

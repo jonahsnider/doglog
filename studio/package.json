@@ -130,6 +130,7 @@
 		"usehooks-ts": "3.1.1",
 		"werift": "0.29.4",
 		"wpilib-protobuf": "1.0.1",
+		"wpilib-simulator": "1.1.0",
 		"wpilib-struct": "1.1.1",
 		"wpilog-parser": "4.8.0",
 		"xz-decompress": "0.2.3",

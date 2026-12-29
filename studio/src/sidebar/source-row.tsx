@@ -16,8 +16,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { useSidebar } from '@/sidebar/sidebar-context';
 import { SidebarMenuAction, SidebarMenuButton, SidebarMenuItem } from '@/sidebar/sidebar-ui';
 import { SourceIcon } from '@/sidebar/source-icon';
-import { sourceLabels } from '@/sidebar/source-labels';
-import { matchIcons } from '@/sync/match-icons';
+import { sourceLabels, rowDescription } from '@/sidebar/source-labels';
 import { LineSample } from '@/widgets/line-sample';
 
 const styles = stylex.create({
@@ -97,21 +96,9 @@ function useHighlight(id: string) {
 	return ref;
 }
 
-/**
- * The row's tooltip: its labels when the sidebar is collapsed, its match type, a log's whole file name, which its name
- * may be cut off from, and whether it's hidden
- */
-function rowDescription(source: Source, collapsed: boolean, hidden: boolean): string {
-	const { name, detail, matchType } = sourceLabels(source);
-	const fileName = source.type === 'log' ? source.fileName : undefined;
-	return [
-		collapsed ? `${name}: ${detail}` : undefined,
-		matchType && matchIcons[matchType].label,
-		fileName,
-		hidden ? 'Hidden' : undefined,
-	]
-		.filter(Boolean)
-		.join('\n');
+function useDisplaySource(source: Source, visibleIndex: number | undefined): Source {
+	const interactive = useSyncExternalStore(subscribeData, () => visibleIndex === 0 && getTimeRange() !== undefined);
+	return source.type === 'log' && source.status === 'loading' && interactive ? { ...source, status: 'loaded' } : source;
 }
 
 export function SourceRow({
@@ -123,6 +110,7 @@ export function SourceRow({
 	header,
 	onOpenChange,
 	railDot = false,
+	renderSwitcher,
 }: {
 	source: Source;
 	/** Position among the visible sources, `undefined` while hidden */
@@ -136,6 +124,7 @@ export function SourceRow({
 	onOpenChange?: (open: boolean) => void;
 	/** Marks the row's icon in the rail, ex. the live session's while the simulator's robot is enabled */
 	railDot?: boolean;
+	renderSwitcher?: ((sample: ReactNode) => ReactNode) | undefined;
 }) {
 	const { collapsed } = useSidebar();
 	const id = sourceId(source);
@@ -143,12 +132,15 @@ export function SourceRow({
 	const { setElement, handleRef, isDragSource, draggable } = useSourceSortable(source, logIndex);
 	const [contextMenuOpen, setContextMenuOpen] = useState(false);
 	// Only the first visible log can be used while loading. Moving it to another window still needs all samples.
-	const interactive = useSyncExternalStore(subscribeData, () => visibleIndex === 0 && getTimeRange() !== undefined);
-	const display: Source =
-		source.type === 'log' && source.status === 'loading' && interactive ? { ...source, status: 'loaded' } : source;
+	const display = useDisplaySource(source, visibleIndex);
 	const { name, detail } = sourceLabels(display);
 	const hidden = visibleIndex === undefined;
 	const description = rowDescription(display, collapsed, hidden);
+	const sample = !hidden && sampled && (
+		<span data-replaced-by-action="" {...stylex.props(styles.sample)}>
+			<LineSample index={visibleIndex} />
+		</span>
+	);
 
 	return (
 		<SidebarMenuItem
@@ -158,6 +150,10 @@ export function SourceRow({
 			}}
 			// Where a source dragged from another window goes, see `dropIndex()`
 			data-log-index={logIndex}
+			data-session-picker={renderSwitcher ? '' : undefined}
+			onPointerLeave={(event) => {
+				event.currentTarget.toggleAttribute('data-watch-hover', false);
+			}}
 			xstyle={isDragSource && styles.dragged}
 		>
 			<AppContextMenu items={menuItems} label={`${name} actions`} onOpenChange={setContextMenuOpen}>
@@ -168,10 +164,12 @@ export function SourceRow({
 				>
 					<SidebarMenuButton
 						ref={handleRef}
+						hasHoverFill={!renderSwitcher}
 						size="lg"
 						// A checkbox like the one it shows while hovered. dnd-kit would overwrite `aria-pressed` on a button.
 						role="checkbox"
 						aria-checked={!hidden}
+						aria-label={renderSwitcher ? name : undefined}
 						xstyle={hidden && styles.hidden}
 						onClick={(event) => {
 							// Dropping a drag prevents its click. Some browsers send a click when the finger lifts after opening
@@ -205,21 +203,20 @@ export function SourceRow({
 								/>
 							)}
 						</span>
-						<SourceLabels
-							name={name}
-							detail={detail}
-							live={source.type === 'live'}
-							status={display.status}
-							hidden={hidden}
-						/>
-						{!hidden && sampled && (
-							<span data-replaced-by-action="" {...stylex.props(styles.sample)}>
-								<LineSample index={visibleIndex} />
-							</span>
+						{!renderSwitcher && (
+							<SourceLabels
+								name={name}
+								detail={detail}
+								live={source.type === 'live'}
+								status={display.status}
+								hidden={hidden}
+							/>
 						)}
+						{!renderSwitcher && sample}
 					</SidebarMenuButton>
 				</Tooltip>
 			</AppContextMenu>
+			{renderSwitcher?.(sample)}
 			<SidebarMenuAction>
 				<AppActionMenu
 					items={() => menuItems}
@@ -243,27 +240,28 @@ export function SourceLabels({
 	hidden = false,
 }: {
 	name: string;
-	detail: string;
+	detail?: string | undefined;
 	live?: boolean;
-	status?: Source['status'];
+	status?: Source['status'] | undefined;
 	hidden?: boolean;
 }) {
 	return (
-		<span {...stylex.props(styles.labels)}>
-			<span {...stylex.props(styles.name)}>{name}</span>
-			{live ? (
-				<FittedText
-					text={detail}
-					xstyle={[
-						styles.detail,
-						hidden && styles.hidden,
-						status === 'reconnecting' && styles.reconnecting,
-						status === 'no-robot-code' && styles.noRobotCode,
-					]}
-				/>
-			) : (
-				<span {...stylex.props(styles.detail, hidden && styles.hidden)}>{detail}</span>
-			)}
+		<span data-source-labels="" {...stylex.props(styles.labels)}>
+			<span {...stylex.props(styles.name, hidden && styles.hidden)}>{name}</span>
+			{detail !== undefined &&
+				(live ? (
+					<FittedText
+						text={detail}
+						xstyle={[
+							styles.detail,
+							hidden && styles.hidden,
+							status === 'reconnecting' && styles.reconnecting,
+							status === 'no-robot-code' && styles.noRobotCode,
+						]}
+					/>
+				) : (
+					<span {...stylex.props(styles.detail, hidden && styles.hidden)}>{detail}</span>
+				))}
 		</span>
 	);
 }

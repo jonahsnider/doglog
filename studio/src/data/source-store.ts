@@ -9,6 +9,7 @@ import { findEntry } from '@/data/samples';
 import type { LiveStatus } from '@/data/live-source';
 import type { UnreadEnd } from '@/data/log-source';
 import { deleteLiveRecording } from '@/data/recording';
+import { sessionName } from '@/simulator/session';
 import { isRemoteSimulator } from '@/simulator/target';
 import { simulatorHost } from '@/robot-target';
 import { setTimeBase } from '@/timeline/timeline';
@@ -120,6 +121,10 @@ export function sourceName(source: Source): string {
 	const remote = remoteName(source.host);
 	if (remote !== undefined) {
 		return `${remote} (Remote)`;
+	}
+	const session = sessionName(source.host);
+	if (session !== undefined) {
+		return `Simulator (${session})`;
 	}
 	if (isRemoteSimulator(source.host)) {
 		return `Simulator at ${source.host}`;

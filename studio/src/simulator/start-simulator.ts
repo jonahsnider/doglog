@@ -10,6 +10,8 @@ import type { PaletteItem } from '@/commands/palette-items';
 import { toastManager } from '@/components/toast';
 import { connect } from '@/data/source';
 import { sourcesStore, subscribeSource } from '@/data/source-store';
+import { watchSession } from './watch-session';
+import { projectLabels, sessionHost, simulatorSessions, sessionName } from './session';
 import { simulatorHost } from '@/robot-target';
 import { isRemoteSimulator } from '@/simulator/target';
 import { simulatorSettingsStore, updateSimulatorSettings } from '@/simulator/settings';
@@ -24,7 +26,11 @@ export const runningSimulatorStore = createAtom<string | undefined>(undefined);
 // Disconnecting doesn't end a local build, but Stop and Restart must never target it from another simulator's controls.
 export const stoppableSimulatorStore = createAtom(() => {
 	const { live } = sourcesStore.get();
-	if (live && live.status !== 'disconnected' && isRemoteSimulator(live.host)) {
+	if (
+		live &&
+		live.status !== 'disconnected' &&
+		(sessionName(live.host) !== undefined || isRemoteSimulator(live.host))
+	) {
 		return undefined;
 	}
 	return runningSimulatorStore.get();
@@ -229,3 +235,37 @@ export async function watchSimulator(): Promise<void> {
 	});
 	runningSimulatorStore.set((await invoke<string | null>('simulator_running')) ?? undefined);
 }
+
+export async function chooseSimulatorSession(): Promise<void> {
+	try {
+		const sessions = await simulatorSessions();
+		if (sessions.length === 0) {
+			toastManager.add({
+				title: 'No simulator sessions found',
+				description: 'Run wpilib-simulator start in a Java robot project.',
+			});
+			return;
+		}
+		const labels = projectLabels(sessions);
+		openCommandPaletteAt({
+			label: 'Watch simulator session',
+			items: () =>
+				sessions.map((session) => ({
+					id: `session:${session.id}`,
+					label: session.name,
+					detail: labels.get(session.project),
+					tooltip: session.project,
+					keywords: [session.project],
+					icon: PlayIcon,
+					kind: 'Command',
+					run: () => void watchSession(sessionHost(session)),
+				})),
+		});
+	} catch (error) {
+		toastManager.add({ type: 'error', title: "Couldn't list simulator sessions", description: String(error) });
+	}
+}
+
+export const sessionEntries = STUDIO_DESKTOP
+	? [{ label: 'Watch simulator session…', onSelect: () => void chooseSimulatorSession() }]
+	: [];

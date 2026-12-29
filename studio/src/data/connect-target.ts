@@ -1,6 +1,7 @@
 import { remoteId } from '@/relay/state';
 import { waitForRobotConnection } from '@/data/robot-connection';
-import type { Source } from '@/data/source';
+import { sessionName } from '@/simulator/session';
+import type { LiveSource, Source } from '@/data/source';
 import { robotCodePort, systemcorePort } from '@/nt/client';
 import { isSimulator, isRemoteSimulator } from '@/simulator/target';
 import { simulatorTarget } from '@/simulator/settings';
@@ -152,6 +153,14 @@ export async function canConnectWithoutPrompt(permission: NetworkPermission): Pr
 	return (await networkPermission(permission)) === 'granted';
 }
 
+export function showConnectInAddMenu(live: LiveSource | undefined): boolean {
+	return (
+		live === undefined ||
+		remoteId(live.host) !== undefined ||
+		(live.status === 'disconnected' && sessionName(live.host) !== undefined)
+	);
+}
+
 /** What Connect would connect to right now */
 export type ConnectTarget = 'robot' | 'simulator';
 
@@ -191,6 +200,9 @@ export function isSourceTarget(
 ): boolean {
 	if (source?.type !== 'live' || remoteId(source.host) !== undefined || source.status === 'connecting') {
 		return false;
+	}
+	if (sessionName(source.host) !== undefined) {
+		return target === undefined;
 	}
 	if (isSimulator(source.host)) {
 		return target !== 'robot' && source.host === simulator;

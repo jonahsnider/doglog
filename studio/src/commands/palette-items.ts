@@ -32,6 +32,7 @@ export interface PaletteItem {
 	kind: 'Dashboard' | 'Page' | 'Widget' | 'Command' | 'Log';
 	/** Shown after the label, ex. an option's value */
 	detail?: string | undefined;
+	tooltip?: string;
 	keywords?: readonly string[] | undefined;
 	shortcut?: Hotkey | undefined;
 	/** Chosen, it lists these instead of running, ex. an option's choices */

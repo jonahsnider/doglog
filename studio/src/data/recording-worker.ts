@@ -8,6 +8,7 @@ export type RecordingWorkerRequest =
 	| { type: 'open'; folder: string; name: string; host: string; restored: RestoredLog | undefined }
 	| { type: 'events'; events: RecordingEvent[] }
 	| { type: 'read'; request: number }
+	| { type: 'paused'; paused: boolean }
 	| { type: 'delete' };
 
 export type RecordingWorkerMessage =
@@ -151,6 +152,14 @@ async function handle(request: RecordingWorkerRequest): Promise<void> {
 			break;
 		case 'read':
 			read(request.request);
+			break;
+		case 'paused':
+			if (request.paused) {
+				file?.close();
+				file = undefined;
+			} else if (folder && !failed) {
+				file = await (await folder.getFileHandle(fileName)).createSyncAccessHandle();
+			}
 			break;
 		case 'delete':
 			await remove();

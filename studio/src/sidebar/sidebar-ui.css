@@ -107,7 +107,8 @@
 	}
 
 	@media (hover: hover) {
-		[data-sidebar='menu-item']:is(:hover, :has(:focus-visible)) & {
+		[data-sidebar='menu-item']:is(:hover:not([data-watch-hover]), :has(:focus-visible))
+			&:not(:has([data-simulator-spinner])) {
 			& > [data-source-check] {
 				visibility: visible;
 			}
@@ -600,5 +601,83 @@
 @keyframes preview-fade {
 	from {
 		opacity: 1;
+	}
+}
+
+/* The list stays mounted when the simulator button replaces the empty or connected source. */
+@property --source-row-height {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 48px;
+}
+
+[data-source-list] {
+	--source-motion: calc(var(--duration-medium) * var(--motion-scale)) ease-in-out;
+	transition: --source-row-height var(--source-motion);
+
+	&:has(> [data-available-simulators]) {
+		--source-row-height: var(--size-element-md);
+	}
+	/* A newly discovered simulator above other sources has no existing row to shrink. */
+	&:has(> [data-available-simulators] + *) {
+		transition: none;
+	}
+	& > [data-sidebar='menu-item']:first-child [data-sidebar='menu-button'] {
+		block-size: var(--source-row-height);
+	}
+	/* Keep the name in place and let the compositor move the icon while the first data arrives. */
+	&[data-source-list='watching'] > :first-child {
+		[data-sidebar='menu-button'] {
+			min-block-size: var(--size-element-md);
+			padding-block: 0;
+		}
+		[data-source-icon] {
+			align-self: flex-start;
+			margin-block-start: calc((48px - 1rem) / 2);
+		}
+		[data-source-labels] {
+			align-self: flex-start;
+			margin-block-start: var(--spacing-2);
+		}
+	}
+}
+
+[data-simulator-icon],
+[data-simulator-icon] > span {
+	display: grid;
+	place-items: center;
+	grid-area: 1 / 1;
+}
+[data-simulator-icon] > span > svg {
+	transition: stroke var(--source-motion);
+}
+[data-simulator-icon] > span > span {
+	--spinner-diameter: 12px;
+}
+
+/* The icon still toggles visibility and drags the source. The name selects a simulator. */
+[data-session-picker] {
+	display: grid;
+	grid-template-columns: var(--size-element-md) minmax(0, 1fr);
+	border-radius: var(--radius-element);
+
+	&:has([aria-expanded='true']) {
+		background-color: var(--color-overlay-hover);
+	}
+	@media (hover: hover) {
+		&:hover {
+			background-color: var(--color-overlay-hover);
+		}
+	}
+	[data-sidebar='menu-button'][role='checkbox'] {
+		padding-inline: var(--spacing-2);
+	}
+	[data-sidebar='menu-button'][aria-haspopup] {
+		background-color: transparent;
+		padding-inline-start: 0;
+
+		&:not(:has(> [data-replaced-by-action])) {
+			padding-inline-end: var(--spacing-8);
+		}
 	}
 }

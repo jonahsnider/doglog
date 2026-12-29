@@ -25,7 +25,8 @@ import {
 } from '@/data/log-source';
 import type { RestoredLog } from '@/data/log-worker';
 import { waitForRobotConnection } from '@/data/robot-connection';
-import { deleteLiveRecording, recordLive } from '@/data/recording';
+import { switchHistory } from './simulator-history';
+import { recordLive } from '@/data/recording';
 import {
 	closeLive,
 	closeLog,
@@ -57,6 +58,7 @@ import {
 } from '@/data/source-store';
 import { lineUpLog, setLiveLineUp, watchLiveLineUp } from '@/data/source-line-up';
 import { createId } from '@doglog/dashboards/lib/random-id';
+import { selectSession, sessionHost, sessionName, simulatorSessions } from '@/simulator/session';
 import { isSimulator, isRemoteSimulator } from '@/simulator/target';
 import { getRobotHost } from '@/robot-target';
 import { robotTargetStore } from '@/settings';
@@ -541,6 +543,19 @@ export async function connectToHost(host: string, status: LiveStatus): Promise<v
 		sourceState.stopLive = connectLive(nt, data, recordLive(host), (state) => setLive(host, state));
 		return;
 	}
+	let address = host;
+	if (sessionName(host) !== undefined) {
+		const sessions = STUDIO_DESKTOP ? await simulatorSessions().catch(() => []) : [];
+		if (requestedAt !== sourceState.liveGeneration) {
+			return;
+		}
+		const session = sessions.find((candidate) => sessionHost(candidate) === host);
+		if (!session) {
+			setLive(host, 'disconnected');
+			return;
+		}
+		address = selectSession(session).ntUrl;
+	}
 	if (!isSimulator(host)) {
 		await waitForRobotConnection();
 		if (sourceState.liveGeneration !== requestedAt) {
@@ -553,7 +568,7 @@ export async function connectToHost(host: string, status: LiveStatus): Promise<v
 	]);
 	// A robot may be a Systemcore, whose own server has its diagnostics, and is up while robot code isn't running
 	const [nt, systemcoreNt] = await Promise.all([
-		openNt(host),
+		openNt(address),
 		isSimulator(host) ? undefined : openNt(host, systemcorePort),
 	]);
 	const data = sourceState.liveData;
@@ -590,6 +605,15 @@ export async function connectToHost(host: string, status: LiveStatus): Promise<v
 			? undefined
 			: trackDirectRobot(nt, host);
 	const stopRobotCode = connectLive(nt, data, recording, (liveStatus) => {
+		if (address !== host && robotCodeStatus === 'connected' && liveStatus === 'reconnecting') {
+			// A session's ports are valid only for the lifetime of its robot.
+			queueMicrotask(() => {
+				if (requestedAt === sourceState.liveGeneration) {
+					disconnect();
+				}
+			});
+			return;
+		}
 		robotCodeStatus = liveStatus;
 		update();
 	});
@@ -629,15 +653,18 @@ export function disconnect(): void {
 	setLive(live.host, 'disconnected');
 }
 
-/** Start an empty history before probing for a server or connecting to a chosen host directly. */
+/** Start a live source, resuming its history when returning to a watched simulator run. */
 export function startLiveSession(host: string): void {
 	sourceState.liveGeneration++;
 	sourceState.stopLive?.();
 	sourceState.stopLive = undefined;
-	deleteLiveRecording();
-	sourceState.liveData = createDataSet();
+	const resumed = switchHistory(host);
+	sourceState.liveData = resumed ?? createDataSet();
 	setLiveLineUp('data');
-	updateSources({ live: { type: 'live', host, status: 'connecting', waitingForData: true } });
+	updateSources({ live: { type: 'live', host, status: 'connecting', waitingForData: !resumed } });
+	if (resumed) {
+		watchLiveLineUp();
+	}
 	if (getSource()?.type === 'live') {
 		goLive();
 	}
@@ -714,7 +741,7 @@ export async function switchSimulator(): Promise<void> {
 		await connect(getRobotHost(robotTargetStore.get()), host);
 		return;
 	}
-	if (!isSimulator(live.host)) {
+	if (!isSimulator(live.host) || sessionName(live.host) !== undefined) {
 		return;
 	}
 	if (live.status === 'connecting') {

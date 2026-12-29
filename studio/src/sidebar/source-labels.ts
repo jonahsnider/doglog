@@ -1,3 +1,6 @@
+import { watchedProject } from '@/data/simulator-history';
+import { matchIcons } from '@/sync/match-icons';
+import { sessionName } from '@/simulator/session';
 import { remoteName } from '@/relay/state';
 import { getLogEntry, type LiveSource, type Source } from '@/data/source';
 import { dateTimeFormat, matchLabel } from '@/sync/format';
@@ -22,6 +25,10 @@ export function sourceLabels(source: Source | undefined) {
 		const remote = remoteName(source.host);
 		if (remote !== undefined) {
 			return { name: remote, detail: `${statusLabels[source.status]} (Relay)` };
+		}
+		const session = sessionName(source.host);
+		if (session !== undefined) {
+			return { name: session, detail: `Simulator (${statusLabels[source.status].toLowerCase()})` };
 		}
 		return { name: STUDIO_SYSTEMCORE ? 'Systemcore' : source.host, detail: statusLabels[source.status] };
 	}
@@ -80,3 +87,20 @@ export const liveColors: Record<LiveSource['status'], string> = {
 	reconnecting: 'var(--color-icon-error)',
 	disconnected: 'var(--color-icon-secondary)',
 };
+
+/**
+ * The row's tooltip: its labels when the sidebar is collapsed, its match type, a log's whole file name, which its name
+ * may be cut off from, and whether it's hidden
+ */
+export function rowDescription(source: Source, collapsed: boolean, hidden: boolean): string {
+	const { name, detail, matchType } = sourceLabels(source);
+	const path = source.type === 'log' ? source.fileName : watchedProject(source.host);
+	return [
+		collapsed ? `${name}: ${detail}` : undefined,
+		matchType && matchIcons[matchType].label,
+		path,
+		hidden ? 'Hidden' : undefined,
+	]
+		.filter(Boolean)
+		.join('\n');
+}

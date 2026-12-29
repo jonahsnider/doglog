@@ -1,3 +1,4 @@
+import { sessionAt, sessionName } from './session';
 import { simulatorHost } from '@/robot-target';
 
 /** Sandbox port forwarding often gives users an HTTPS link for each port. Keep any proxy path. */
@@ -19,7 +20,7 @@ export function isRemoteSimulator(host: string): boolean {
 }
 
 export function isSimulator(host: string): boolean {
-	return !STUDIO_SYSTEMCORE && (host === simulatorHost || isRemoteSimulator(host));
+	return !STUDIO_SYSTEMCORE && (host === simulatorHost || isRemoteSimulator(host) || sessionName(host) !== undefined);
 }
 
 export function controlsUrl(host: string, ntUrl: string, halSimUrl: string): string | undefined {
@@ -34,4 +35,12 @@ export function controlsUrl(host: string, ntUrl: string, halSimUrl: string): str
 		return base;
 	}
 	return `${base}/wpilibws`;
+}
+
+export function controlsTarget(host: string | undefined, ntUrl: string, halSimUrl: string) {
+	if (host === undefined) {
+		return { url: undefined, watch: false };
+	}
+	const session = sessionAt(host);
+	return session ? { url: session.halSimUrl, watch: true } : { url: controlsUrl(host, ntUrl, halSimUrl), watch: false };
 }

@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { selectSession, sessionHost } from './session';
 import { expect, test, vi } from 'vite-plus/test';
 import { once } from 'node:events';
 import { WebSocketServer } from 'ws';
@@ -83,4 +84,15 @@ test('restore the mode and available routines once on a disabled simulator', asy
 	expect(simulatorStore.get()).toMatchObject({ mode: 'practice', enabled: false });
 	await Promise.resolve();
 	expect(sent).toHaveBeenCalledExactlyOnceWith('/Auto/selected', 'Left');
+
+	// Watching a named session must leave the single controls socket available to the agent.
+	const session = { name: 'physics', id: 'one', project: '/robot', ntPort: 5812, halSimPort: port };
+	const closed = once([...server.clients][0]!, 'close');
+	selectSession(session);
+	sourcesStore.set({ logs: [], live: { type: 'live', host: sessionHost(session), status: 'connected' } });
+	expect(simulatorStore.get().status).toBe('disconnected');
+	await closed;
+	expect(server.clients.size).toBe(0);
+	await reconnect({ '>robotMode': 2 });
+	expect(server.clients.size).toBe(1);
 });

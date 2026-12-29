@@ -162,7 +162,7 @@ function ControlsMenu({ view, message }: { view: SimulatorView; message: string 
 	);
 }
 
-export function SimulatorControlsCard() {
+export function SimulatorControlsCard({ named = false }: { named?: boolean }) {
 	const view = useSelector(simulatorStore);
 	const settings = useSimulatorSettings();
 	const cardRef = useRef<HTMLDivElement>(null);
@@ -212,6 +212,13 @@ export function SimulatorControlsCard() {
 				{expanded ? <ModeSelector view={view} /> : <StatusLine view={view} />}
 				<ControlsMenu view={view} message={settings.gameData} />
 			</div>
+			{named && view.status === 'disconnected' && (
+				<div {...stylex.props(styles.section)}>
+					<Button width="100%" variant="secondary" label="Connect controls" onClick={connectControls}>
+						Connect controls
+					</Button>
+				</div>
+			)}
 			<SectionBody open={expandable && !collapsed}>
 				{connected && (
 					<div {...stylex.props(styles.section)}>

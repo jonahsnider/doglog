@@ -6,38 +6,17 @@ import type { RecordingEvent } from '@/data/recorder';
 import type { RecordingWorkerMessage, RecordingWorkerRequest } from '@/data/recording-worker';
 import { createId } from '@doglog/dashboards/lib/random-id';
 
-const folderName = 'live-recordings';
-// Held while choosing a recording to restore, so two windows don't choose the same one
-const claimLock = 'doglog-studio:live-recordings';
-
-/** Held by the tab or window using a recording until it closes */
-function recordingLock(id: string): string {
-	return `doglog-studio:live-recording-${id}`;
-}
-
-function fileName(id: string): string {
-	return `${id}.wpilog`;
-}
-
-async function getFolder(): Promise<FileSystemDirectoryHandle> {
-	return (await navigator.storage.getDirectory()).getDirectoryHandle(folderName, { create: true });
-}
-
-/** Hold a Web Lock until the returned function is called, `undefined` if another tab or window holds it */
-function holdLock(name: string): Promise<(() => void) | undefined> {
-	return new Promise((resolve) => {
-		void navigator.locks.request(name, { ifAvailable: true }, (lock) => {
-			if (lock === null) {
-				resolve(undefined);
-				return undefined;
-			}
-			// Held until it resolves
-			return new Promise<void>((_resolve) => {
-				resolve(_resolve);
-			});
-		});
-	});
-}
+import {
+	folderName,
+	claimLock,
+	recordingLock,
+	fileName,
+	getFolder,
+	holdLock,
+	deleteRecordingFile,
+	markPaused,
+	isPaused,
+} from './recording-files';
 
 /** The recording of a live session, written as it receives data */
 export class LiveRecording {
@@ -74,6 +53,15 @@ export class LiveRecording {
 	/** Whether the session connected, so there's a recording to export */
 	get started(): boolean {
 		return this.worker !== undefined;
+	}
+
+	// Release the file handle while parked, but keep the Web Lock so a second window can't restore it.
+	setPaused(paused: boolean): void {
+		if (this.worker) {
+			markPaused(this.id, paused);
+			// Send the final disconnect event before closing the file.
+			queueMicrotask(() => this.send({ type: 'paused', paused }));
+		}
 	}
 
 	record(event: RecordingEvent): void {
@@ -219,19 +207,7 @@ export function closeLiveRecording(): Promise<string | undefined> {
 
 /** Delete the live session's recording, ex. when it's cleared */
 export function deleteLiveRecording(): void {
-	liveRecording?.delete();
-	liveRecording = undefined;
-}
-
-async function deleteRecordingFile(id: string): Promise<void> {
-	const folder = await getFolder();
-	try {
-		await folder.removeEntry(fileName(id));
-	} catch (error) {
-		if (!(error instanceof DOMException && error.name === 'NotFoundError')) {
-			throw error;
-		}
-	}
+	swapLiveRecording(undefined)?.delete();
 }
 
 function reportDeleteError(error: unknown): void {
@@ -268,6 +244,14 @@ export function claimRecording(only?: string): Promise<ClaimedRecording | undefi
 			if (!release) {
 				continue;
 			}
+			if (STUDIO_DESKTOP && isPaused(id)) {
+				// We hold the recording lock, so the window that set it aside has closed.
+				await deleteRecordingFile(id)
+					.then(() => markPaused(id, false))
+					.catch(reportDeleteError)
+					.finally(release);
+				continue;
+			}
 			const file = await handle.getFile();
 			if (newest === undefined || file.lastModified > newest.file.lastModified) {
 				newest?.release();
@@ -291,4 +275,12 @@ export function claimRecording(only?: string): Promise<ClaimedRecording | undefi
 			release,
 		};
 	});
+}
+
+/** Keep a watched simulator's recording locked in this window while another run is selected. */
+export function swapLiveRecording(next: LiveRecording | undefined): LiveRecording | undefined {
+	const previous = liveRecording;
+	next?.setPaused(false);
+	liveRecording = next;
+	return previous;
 }

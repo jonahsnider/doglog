@@ -3,7 +3,7 @@ import { watchUsbGamepads } from '@/simulator/usb-gamepads';
 import { createAtom } from '@tanstack/store';
 import * as z from 'zod';
 import { sourcesStore } from '@/data/source-store';
-import { controlsUrl } from '@/simulator/target';
+import { controlsTarget } from '@/simulator/target';
 import {
 	driverStationData,
 	type ControlStatus,
@@ -28,7 +28,7 @@ import {
 } from '@/simulator/settings';
 import type { ControllerState } from '@/widgets/controller/data';
 
-let serverUrl: string | undefined;
+let server = controlsTarget(undefined, '', '');
 /** Like the Driver Station, which sends the robot its state every 20 ms */
 const period = 20;
 /** The version shown until the simulator reports its state, change it when WPILib 2027 is the current season */
@@ -172,7 +172,7 @@ function close(next: ControlStatus): void {
 
 /** Connect the controls to the simulator, replacing a connection that's open */
 export function connectControls(): void {
-	if (serverUrl === undefined) {
+	if (server.url === undefined) {
 		return;
 	}
 	if (socket !== undefined) {
@@ -183,7 +183,7 @@ export function connectControls(): void {
 	requested = disabledRequest;
 	let ws: WebSocket;
 	try {
-		ws = new WebSocket(serverUrl);
+		ws = new WebSocket(server.url);
 	} catch {
 		// Browsers block insecure connections from some pages, see `isReachable()`
 		setStatus('unavailable');
@@ -278,14 +278,14 @@ export function startSimulatorControls(): void {
 	const follow = () => {
 		const { live } = sourcesStore.get();
 		const { ntUrl, halSimUrl } = simulatorSettingsStore.get();
-		const next = live?.status === 'connected' ? controlsUrl(live.host, ntUrl, halSimUrl) : undefined;
-		if (next === serverUrl) {
+		const next = controlsTarget(live?.status === 'connected' ? live.host : undefined, ntUrl, halSimUrl);
+		if (next.url === server.url && next.watch === server.watch) {
 			return;
 		}
-		serverUrl = next;
-		if (serverUrl === undefined) {
+		server = next;
+		if (server.url === undefined || server.watch) {
 			release();
-			close('off');
+			close(server.watch ? 'disconnected' : 'off');
 		} else {
 			connectControls();
 		}

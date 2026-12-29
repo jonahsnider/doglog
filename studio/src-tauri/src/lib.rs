@@ -25,6 +25,8 @@ mod recent_logs;
 mod relaunch;
 #[cfg(desktop)]
 mod simulator;
+#[cfg(desktop)]
+mod simulator_sessions;
 mod storage_sftp;
 mod sync;
 #[cfg(desktop)]
@@ -695,6 +697,8 @@ pub fn run() -> ExitCode {
             mcp_install::mcp_config,
             #[cfg(desktop)]
             simulator::simulator_targets,
+            #[cfg(desktop)]
+            simulator_sessions::simulator_sessions,
             #[cfg(desktop)]
             simulator::simulator_running,
             #[cfg(desktop)]

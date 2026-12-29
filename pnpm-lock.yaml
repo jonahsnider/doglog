@@ -810,6 +810,9 @@ importers:
       wpilib-protobuf:
         specifier: 1.0.1
         version: 1.0.1
+      wpilib-simulator:
+        specifier: 1.1.0
+        version: 1.1.0
       wpilib-struct:
         specifier: 1.1.1
         version: 1.1.1
@@ -8277,6 +8280,10 @@ packages:
     resolution: {integrity: sha512-gYCwo7kh5S3IDyZPLZf6hSS0MnZT8QmJFqYvbqlDZSbwdZlY6QZWxJ4i/6UhITOJ4XzyI647Bm2MXKCLqnJ4nQ==}
     engines: {node: '>4.0'}
 
+  emittery@2.2.0:
+    resolution: {integrity: sha512-zpmLSuVIqrtTPDR2IYiTbxXB6XgrS7+rRk5uT4w6qgmxeNvtdnSaAOGNNbVokgm+0F6zrRufshUfSlnsPc7d8g==}
+    engines: {node: '>=22'}
+
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
 
@@ -11519,6 +11526,10 @@ packages:
 
   wpilib-protobuf@1.0.1:
     resolution: {integrity: sha512-QCBotK3HwNab2sl0jQbZJYV/HyxbfVlSaU94ANFGLHqnX4Tx9Ksk6sNaTn8qbcY4lymi8cr+4GERUC+5UVxuIg==}
+
+  wpilib-simulator@1.1.0:
+    resolution: {integrity: sha512-U9G/3sc5wP1+PLyvbMUBoGLNWH/Fy6aUJkUmrimbWiFcCtdkDi0VLOr7oUd6VAKggsBEUN5k42A5owC4MJ0uoA==}
+    hasBin: true
 
   wpilib-struct@1.1.1:
     resolution: {integrity: sha512-8E3FEJgqp9221XV5UUlx4Gy/ci4o2Hcr/kmC+CiXjcltwg9YACwbKqT7rq7qn75BjHr01oIBWOaeAtRVRYEEcg==}
@@ -17995,6 +18006,8 @@ snapshots:
 
   email-validator@2.0.4: {}
 
+  emittery@2.2.0: {}
+
   emoji-regex@8.0.0: {}
 
   empathic@2.1.0: {}
@@ -21959,6 +21972,11 @@ snapshots:
   wpilib-protobuf@1.0.1:
     dependencies:
       '@bufbuild/protobuf': 2.17.0
+
+  wpilib-simulator@1.1.0:
+    dependencies:
+      emittery: 2.2.0
+      nostics: 1.4.0
 
   wpilib-struct@1.1.1: {}
 
