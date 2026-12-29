@@ -1,5 +1,18 @@
 # Changelog
 
+## [2027.6.0](https://github.com/jonahsnider/doglog/compare/2027.5.0...2027.6.0) (2026-12-29)
+
+
+### Features
+
+* **logger:** record Commands v3 lifecycle events alongside scheduler snapshots ([b0f50b9](https://github.com/jonahsnider/doglog/commit/b0f50b9191fdb08e459935c666ef13e23f3ffe94))
+* **logger:** update to WPILib 2027.1-1.0-beta ([f55fde0](https://github.com/jonahsnider/doglog/commit/f55fde04ab027ed7859ea757267cde9afdbbef60))
+
+
+### Bug Fixes
+
+* **studio:** clarify sharing permissions and trim repetitive copy ([533f6cf](https://github.com/jonahsnider/doglog/commit/533f6cf4c30eda32b7bab249ccc73f9959c0a535))
+
 ## [2027.5.0](https://github.com/jonahsnider/doglog/compare/2027.4.0...2027.5.0) (2026-12-14)
 
 
