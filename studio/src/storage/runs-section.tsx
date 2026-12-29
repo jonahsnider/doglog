@@ -15,14 +15,16 @@ import { type DragEvent, useState } from 'react';
 import { shortcuts } from '@/commands/commands';
 import { toastManager } from '@/components/toast';
 import { TooltipLabel } from '@/components/tooltip-label';
+import { getSources } from '@/data/source-store';
 import { useFileDropTarget } from '@/desktop/file-drop';
 import { type AddFiles, AddFilesDialog } from '@/storage/add-files-dialog';
 import { chooseFiles, filesFromPaths } from '@/storage/choose-files';
+import { fileRun } from '@/storage/file-run';
 import { FilesView } from '@/storage/files-view';
 import { isAddable } from '@/storage/format';
 import { ConfirmCloudDialog } from '@/cloud/confirm-cloud-action';
 import { type Change, queueChanges, useCloudRuns } from '@/storage/cloud-runs';
-import { loadOlderRuns, olderRunsStore, searchRuns } from '@/storage/cloud-runs-fetch';
+import { fetchRunsAt, loadOlderRuns, olderRunsStore, searchRuns } from '@/storage/cloud-runs-fetch';
 import { canReach, useCanReachStorage, useListing } from '@/storage/listing';
 import { cloudRuns, mergeRuns, missingFiles } from '@/storage/runs';
 import { RunsTable } from '@/storage/runs-table';
@@ -184,7 +186,8 @@ export function RunsSection({
 	const [opening, setOpening] = useState<Run>();
 	const [removing, setRemoving] = useState<Run[]>([]);
 	const removingFiles = removing.reduce((sum, run) => sum + missingFiles(run).length, 0);
-	const runs = cloud ? mergeRuns(localRuns, cloudRuns(cloud, listing.data)) : localRuns;
+	const storedRuns = cloud ? cloudRuns(cloud, listing.data) : [];
+	const runs = cloud ? mergeRuns(localRuns, storedRuns) : localRuns;
 	const open = (run: Run, logs?: readonly RunLog[]) => {
 		// A video that isn't linked to a log yet is linked when it's opened
 		const [video] = run.videos;
@@ -245,7 +248,18 @@ export function RunsSection({
 			{view === 'files' && reachable ? (
 				<VStack gap={4}>
 					{viewControl}
-					<FilesView files={listing.data?.files ?? []} initialFolder={folder} />
+					<FilesView
+						files={listing.data?.files ?? []}
+						initialFolder={folder}
+						onOpen={(file, files) => {
+							const { run, log } = fileRun(file, { files, runs: storedRuns, localRuns, sources: getSources().logs });
+							if (!run.id) {
+								// Don't delay opening an older log while Cloud finds the other files in its run.
+								void fetchRunsAt(file.path).catch(() => {});
+							}
+							open(run, [log]);
+						}}
+					/>
 				</VStack>
 			) : (
 				<div ref={dropRef} {...dropProps} {...stylex.props(styles.dropZone, dragging && styles.dragging)}>

@@ -60,6 +60,8 @@ dependencies {
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.1")
     testImplementation("junit:junit:4.13.2")
+    // Android stubs org.json in local tests.
+    testImplementation("org.json:json:20251224")
 }
 
 tasks.named("preBuild") {

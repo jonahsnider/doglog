@@ -297,7 +297,7 @@ test('only admins change team defaults, which every member sees', async () => {
 
 	await expect(member.mutation(api.teams.updateDefaults, { teamNumber: 9581 })).rejects.toThrow('Only team admins');
 	await expect(outsider.mutation(api.teams.updateDefaults, { teamNumber: 9581 })).rejects.toThrow('Only team admins');
-	for (const teamNumber of [0, 100_000, 58.1]) {
+	for (const teamNumber of [0, 25_600, 58.1]) {
 		await expect(admin.mutation(api.teams.updateDefaults, { teamNumber })).rejects.toThrow('Enter a team number');
 	}
 	await admin.mutation(api.teams.updateDefaults, { teamNumber: 581 });

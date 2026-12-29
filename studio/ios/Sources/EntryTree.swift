@@ -71,6 +71,8 @@ private struct EntryQuery {
 
     var contextOnly = false
     var highlights: Set<Int> = []
+    /// The entry and the ones below it.
+    var entries: [Entry] { [entry].compactMap { $0 } + children.flatMap(\.entries) }
 
     fileprivate func filtered(query: EntryQuery, widget: String?, tree: EntryTree, matchedParent: Int? = nil) -> Node? {
       let positions = entry.flatMap { entry -> Set<Int>? in
@@ -99,19 +101,8 @@ private struct EntryQuery {
     }
 
     func title(_ text: String) -> Text {
-      guard !highlights.isEmpty else { return Text(text) }
       let start = id.count - text.count
-      var result = AttributedString(text)
-      var index = result.startIndex
-      for offset in 0..<text.count {
-        let end = result.characters.index(after: index)
-        if highlights.contains(start + offset) {
-          result[index..<end].foregroundColor = .accentColor
-          result[index..<end].inlinePresentationIntent = .stronglyEmphasized
-        }
-        index = end
-      }
-      return Text(result)
+      return Text(text, highlights: Set(highlights.map { $0 - start }))
     }
   }
 
@@ -126,10 +117,14 @@ private struct EntryQuery {
   let compatible: [String: [String]]
   private let searchTypes: [String: String]
   private let fieldRoots: [String: String]
+  /// The names of the sources that have each entry only some visible sources have.
+  let sources: [String: [String]]
+  /// Entries that can be tuned on the connected robot.
+  let tunable: Set<String>
 
   init(
     _ entries: [Entry], searchTypes: [String: String], compatible: [String: [String]],
-    fieldRoots: [String: String] = [:], limit: Int,
+    fieldRoots: [String: String] = [:], sources: [String: [String]] = [:], tunable: Set<String> = [], limit: Int,
     defaultsStore: UserDefaults = .standard
   ) {
     self.defaultsStore = defaultsStore
@@ -138,12 +133,19 @@ private struct EntryQuery {
     self.compatible = compatible
     self.searchTypes = searchTypes
     self.fieldRoots = fieldRoots
+    self.sources = sources
+    self.tunable = tunable
     self.entries = entries
     rebuild()
   }
 
   func accepts(_ entry: Entry, widget: String) -> Bool {
     compatible[entry.name]?.contains(widget) == true
+  }
+
+  /// The names a new widget keeps. Ones missing from the log might fit it.
+  func retained(_ names: [String], widget: String) -> [String] {
+    names.filter { compatible[$0]?.contains(widget) != false }
   }
 
   func limit(for widget: String?) -> Int { widget == "tuning" ? .max : widget == "value" ? 1 : limit }
@@ -301,6 +303,8 @@ struct EntryRows<Leaf: View>: View {
   var selected: [Entry] = []
   var reveal: String?
   var openDashboard: ((String) -> Void)?
+  /// Left out while the dashboard is locked.
+  var groupActions: EntryGroupActions?
   /// The list presents this. A sheet on these rows would be presented once per section.
   @Binding var metadata: EntryMetadata?
   @ViewBuilder let leaf: (Entry, Text) -> Leaf
@@ -415,7 +419,10 @@ struct EntryRows<Leaf: View>: View {
         if node.contextOnly {
           group
         } else {
-          group.modifier(EntryActions(tree: tree, path: node.id, section: section))
+          group.modifier(
+            EntryActions(
+              tree: tree, path: node.id, section: section,
+              group: node.entry == nil ? node.entries : [], groupActions: groupActions))
         }
       } else if let entry = node.entry {
         let label = row.depth == 0 && section == .pinned ? node.id : entry.title

@@ -1,4 +1,15 @@
+import type { TimeRange } from '@/data/data-store';
+import type { UnreadEnd } from '@/data/log-source';
 import type { CompressedSpan } from '@/timeline/events';
+
+/** Minimum visible live duration (µs), so the track doesn't rescale with every new sample right after connecting */
+const minLiveDuration = 30_000_000;
+
+/** The time (µs) shown across the whole track, longer than the data for short live sessions and logs with an unreadable end */
+export function shownDuration({ start, end }: TimeRange, live: boolean, unread: UnreadEnd | undefined): number {
+	const duration = end - start;
+	return live ? Math.max(duration, minLiveDuration) : duration + (unread?.duration ?? 0);
+}
 
 /** Share (%) of the timeline each compressed span takes */
 const compressedWidth = 3;

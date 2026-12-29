@@ -11,10 +11,10 @@ import { type EntryDragData, type EntryDropData, type EntrySectionDropData, entr
 import { useMinWindowSize } from '@/desktop/window-size';
 import { useSize } from '@/hooks/use-size';
 import { useSelector } from '@tanstack/react-store';
-import { nativePaneIndex, useMobileLayout } from '@/lib/mobile-layout';
+import { nativePaneIndex, resizedLayout, useMobileLayout } from '@/lib/mobile-layout';
 import { PaneNodeView } from '@/panes/docked-panes';
 import { panes } from '@doglog/dashboards/panes/layout';
-import { usePaneHosts } from '@/panes/pane-hosts';
+import { type PaneHosts, usePaneHosts } from '@/panes/pane-hosts';
 import { paneRects } from '@/panes/pane-highlights';
 import { PanePortal, PaneSlot } from '@/panes/pane-slot';
 import { minPaneSizeIn } from '@/panes/pane-size';
@@ -42,6 +42,7 @@ const styles = stylex.create({
 		'--pane-radius': '0px',
 		'--pane-border-width': '0px',
 	}),
+	frame: { backgroundColor: 'var(--native-frame)' },
 	panel: (x: number, y: number, width: number, height: number) => ({
 		position: 'absolute',
 		left: `${x * 100}%`,
@@ -58,6 +59,7 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 	const { layout } = dashboard;
 	const index = useSelector(nativePaneIndex);
 	const nativePhone = index !== undefined;
+
 	const focusedPaneId = (index === undefined ? undefined : panes(layout)[index]?.id) ?? getFocusedPane(dashboard).id;
 	const phone = useMobileLayout();
 	// The native apps place their editors over the same rectangles, even with a sidebar narrowing the web view.
@@ -121,13 +123,9 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 				<DashboardLockedContext value={dashboard.locked === true}>
 					<WidgetBodiesShownContext value={bodiesShown}>
 						{nativeSplit ? (
-							<div {...stylex.props(styles.native)}>
+							<div {...stylex.props(styles.native, index === undefined && styles.frame)}>
 								{index === undefined ? (
-									paneRects(layout).map(({ paneId, x, y, width, height }) => (
-										<div key={paneId} {...stylex.props(styles.panel(x, y, width, height))}>
-											<PaneSlot hosts={hosts} paneId={paneId} />
-										</div>
-									))
+									<TabletPanels layout={layout} hosts={hosts} />
 								) : (
 									<div {...stylex.props(styles.track)}>
 										{panes(layout).map(({ id }, i) => (
@@ -186,4 +184,13 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 			</DashboardLayoutContext>
 		</div>
 	);
+}
+
+function TabletPanels({ layout, hosts }: { layout: Dashboard['layout']; hosts: PaneHosts }) {
+	const resized = useSelector(resizedLayout);
+	return paneRects(resized?.from === layout ? resized.layout : layout).map(({ paneId, x, y, width, height }) => (
+		<div key={paneId} {...stylex.props(styles.panel(x, y, width, height))}>
+			<PaneSlot hosts={hosts} paneId={paneId} />
+		</div>
+	));
 }

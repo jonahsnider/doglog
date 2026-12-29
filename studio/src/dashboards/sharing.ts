@@ -297,19 +297,20 @@ export function moveDashboardToSection(
 /**
  * Move a folder and everything in it to `target`. Moving it to another scope makes a folder there with the same name and
  * moves its contents into it, keeping their folders and order. Shared folders left behind are closed for everyone.
+ * Returns its ID there, or `undefined` if it couldn't be moved.
  */
 export function moveFolder(
 	router: RegisteredRouter | undefined,
 	id: string,
 	from: string | undefined,
 	{ scope, placement }: SidebarTarget,
-): void {
+): string | undefined {
 	if (!canEditDashboards()) {
-		return;
+		return undefined;
 	}
 	if (from === scope) {
 		placeItems(scope, [id], placement);
-		return;
+		return id;
 	}
 	if (
 		!canMoveBetween(from, scope) ||
@@ -317,9 +318,9 @@ export function moveFolder(
 		(scope !== undefined && !canShareDashboards()) ||
 		!requireCloud(isCloudScope(from) || isCloudScope(scope), 'move team folders')
 	) {
-		return;
+		return undefined;
 	}
-	copyFolder(router, id, from, scope, placement);
+	return copyFolder(router, id, from, scope, placement);
 }
 
 function copyFolder(

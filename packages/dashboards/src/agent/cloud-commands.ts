@@ -374,7 +374,7 @@ export const cloudCommands = {
 			defaultTeamNumber: z
 				.int()
 				.min(1)
-				.max(99_999)
+				.max(25_599)
 				.nullable()
 				.describe(
 					"The FRC team number members' Studio connects to when their own robot setting is blank. `null` clears it.",

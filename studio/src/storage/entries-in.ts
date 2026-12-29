@@ -42,3 +42,22 @@ export function entriesIn(files: readonly StorageFile[], folder: string, created
 		(a, b) => Number(b.folder) - Number(a.folder) || fileOrder.compare(b.name, a.name),
 	);
 }
+
+/** Files in `folder` or any folder in it whose path from `folder` contains `query`, in descending order by path */
+export function searchFiles(files: readonly StorageFile[], folder: string, query: string): Entry[] {
+	const prefix = folder === '' ? '' : `${folder}/`;
+	const text = query.toLowerCase();
+	return files
+		.filter(
+			({ path }) =>
+				path.startsWith(prefix) && !isStudioFile(path) && path.slice(prefix.length).toLowerCase().includes(text),
+		)
+		.map((file) => ({
+			name: file.path.split('/').at(-1)!,
+			path: file.path,
+			folder: false,
+			files: [file],
+			size: file.size,
+		}))
+		.toSorted((a, b) => fileOrder.compare(b.path, a.path));
+}

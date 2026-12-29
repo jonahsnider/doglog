@@ -53,10 +53,7 @@ export function startAndroidBridge() {
 					const index = args.pop();
 					const owner = args.pop();
 					messageHandlers.revealEntry = handler('revealEntry');
-					args.push(
-						(pane: string, previous: string, value: string) => send('widget', { owner, pane, previous, value }),
-						index,
-					);
+					args.push((changes: unknown) => send('widget', { owner, changes }), index);
 				}
 				if (method === 'watchPlayback') {
 					args.push((state: unknown) => send('playback', state));

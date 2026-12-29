@@ -5,10 +5,11 @@ import Settings2Icon from 'lucide-react/icons/settings-2';
 import ShapesIcon from 'lucide-react/icons/shapes';
 import ZapIcon from 'lucide-react/icons/zap';
 import { paneCommandDashboard } from '@/commands/dashboard-commands';
+import type { Dashboard } from '@/dashboards/dashboards';
 import type { MenuEntry } from '@/components/app-context-menu';
 import { getFocusedPane, updateLayout } from '@/dashboards/panes';
 import { type Entry, getEntry } from '@/data/data-store';
-import { type PaneNode, setPaneWidget } from '@doglog/dashboards/panes/layout';
+import { type Pane, type PaneNode, setPaneWidget } from '@doglog/dashboards/panes/layout';
 import { widgetMenuItems } from '@/panes/widget-menu';
 import { widgetOptionsPane } from '@/panes/widget-options-handle';
 import {
@@ -60,20 +61,26 @@ function menuItems(
 	});
 }
 
-/**
- * The focused pane's widget's commands: adding or changing its widget, its options, and the actions it adds to its
- * menu. Options with their own controls are left to the widget options, which it can open.
- */
+/** The focused pane's widget's commands */
 export function widgetItems(
 	router: RegisteredRouter,
 	sources: readonly BindingSource<Entry>[],
 	mobile: boolean,
 ): PaletteItem[] {
 	const dashboard = paneCommandDashboard(router);
-	if (!dashboard) {
-		return [];
-	}
-	const pane = getFocusedPane(dashboard);
+	return dashboard ? paneWidgetItems(dashboard, getFocusedPane(dashboard), sources, mobile) : [];
+}
+
+/**
+ * A pane's widget's commands: adding or changing its widget, its options, and the actions it adds to its
+ * menu. Options with their own controls are left to the widget options, which it can open.
+ */
+export function paneWidgetItems(
+	dashboard: Dashboard,
+	pane: Pane,
+	sources: readonly BindingSource<Entry>[],
+	mobile: boolean,
+): PaletteItem[] {
 	const { widget } = pane;
 	const type = widget && getWidgetType(widget.type);
 	const update = (operation: (layout: PaneNode) => PaneNode) => updateLayout(dashboard.id, operation);

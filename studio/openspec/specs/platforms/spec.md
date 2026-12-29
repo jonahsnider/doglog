@@ -644,7 +644,7 @@ On macOS 26 and later, the desktop app SHALL provide a layered app icon that fol
 
 ### Requirement: About dialog
 
-Studio SHALL offer About in Settings on every platform and in the macOS app menu. The dialog SHALL show the app logo, description, contributor list, and copyright. Its text SHALL be selectable. The build label SHALL show the running version or, for an unversioned build, the short commit hash when available. Outside the iOS app, the dialog SHALL offer Check for updates next to the build label, or the update's next step when found: downloading it, then restarting into it.
+Studio SHALL offer About in Settings on every platform and in the macOS app menu. The dialog SHALL show the app logo, description, contributor list, and copyright. Its text SHALL be selectable. The build label SHALL show the running version or, for an unversioned build, the short commit hash when available. Outside the iOS and Android apps, it SHALL offer Check for updates next to the build label, or the update's next step when found: downloading it, then restarting into it.
 
 #### Scenario: Open About from the macOS app menu
 
@@ -670,10 +670,10 @@ Studio SHALL offer About in Settings on every platform and in the macOS app menu
 - **AND** if an update is found, the same button offers to download it, then to restart into it once downloaded
 - **AND** in the web app, a found update downloads without another click, then the button offers to reload into it
 
-#### Scenario: Open About in the iOS app
+#### Scenario: Open About in the native apps
 
-- **WHEN** the user opens About in the iOS app
-- **THEN** the dialog shows Studio's version without Check for updates
+- **WHEN** the user opens About in the iOS or Android app
+- **THEN** it shows Studio's version without Check for updates
 
 ### Requirement: Error reports
 

@@ -36,6 +36,8 @@ export type CloudProject = CloudProjectData & {
 	readonly revision: number;
 	/** The names of the robots in `config` */
 	readonly robots: readonly string[];
+	/** In a native app's widgets, why the models that aren't on the device can't be downloaded, if they can't */
+	readonly modelsNote?: string | undefined;
 };
 
 /** The names of a config's robots, without reading the rest of it */
@@ -60,7 +62,11 @@ const modelsCache = createStore('doglog-cloud-robot-models', 'models');
 /** The team's Cloud projects, `undefined` until they're read from the device */
 export const cloudProjectsStore = createAtom<Saved | undefined>(undefined);
 
+/** The hashes of the models on this device, `undefined` until they're read */
+export const cachedModelsStore = createAtom<ReadonlySet<string> | undefined>(undefined);
+
 let loading: Promise<void> | undefined;
+let cleared = false;
 
 /** Read the Cloud projects saved on the device, once */
 export function loadCloudProjects(): Promise<void> {
@@ -68,8 +74,8 @@ export function loadCloudProjects(): Promise<void> {
 		? Promise.resolve()
 		: get<Saved>('projects', projectsCache).then(
 				(saved) => {
-					// Projects from Cloud arriving while they're read are newer
-					if (cloudProjectsStore.get() === undefined && saved !== undefined) {
+					// Projects from Cloud arriving while they're read are newer, and ones cleared while they're read stay forgotten
+					if (cloudProjectsStore.get() === undefined && !cleared && saved !== undefined) {
 						cloudProjectsStore.set(saved);
 						// Models that didn't download before, ex. offline, are downloaded once Studio starts again
 						void downloadModels();
@@ -117,10 +123,12 @@ export function putCloudProject(teamId: string, project: CloudProject): void {
 
 /** Forget the team's Cloud projects and their models, ex. after signing out or leaving the team */
 export function clearCloudProjects(): void {
+	cleared = true;
 	if (cloudProjectsStore.get() !== undefined) {
 		cloudProjectsStore.set(undefined);
 	}
 	cloudDraftStore.set(undefined);
+	cachedModelsStore.set(new Set<string>());
 	void clear(projectsCache).catch(() => {});
 	void clear(modelsCache).catch(() => {});
 }
@@ -178,14 +186,21 @@ export async function createCloudDraft(file: string, bytes?: ArrayBuffer): Promi
 
 /** Keep a model on the device by its contents' hash, ex. one this device just uploaded */
 export function cacheModel(hash: string, bytes: ArrayBuffer): Promise<void> {
-	return set(hash, bytes, modelsCache).catch(() => {});
+	return set(hash, bytes, modelsCache).then(
+		() => cachedModelsStore.set(new Set([...(cachedModelsStore.get() ?? []), hash])),
+		() => {},
+	);
 }
 
 /** Download a model from the team's storage, keeping it when it's the one the project names */
 async function downloadModel(project: CloudProject, model: CloudModel): Promise<ArrayBuffer> {
-	const why = cantReachModels();
+	const why = embedded ? project.modelsNote : cantReachModels();
 	if (why !== undefined) {
 		throw new Error(why);
+	}
+	if (embedded) {
+		// The native app's Cloud window downloads it, then sends the project again
+		throw new Error(`${model.path} hasn't downloaded to this device yet`);
 	}
 	const { createStorage, StorageError } = await import('@/storage/client');
 	let bytes: ArrayBuffer;
@@ -234,7 +249,9 @@ export function cloudFileReader(opened: CloudProject): (file: string) => Promise
 			if (configFiles.has(path)) {
 				return undefined;
 			}
-			throw new Error(cantReachModels() ?? `${path} wasn't uploaded with the Cloud project`);
+			throw new Error(
+				(embedded ? project.modelsNote : cantReachModels()) ?? `${path} wasn't uploaded with the Cloud project`,
+			);
 		}
 		return (
 			cloudDraftStore.get()?.bytes.get(model.sha256) ??
@@ -262,6 +279,7 @@ async function downloadModels(): Promise<void> {
 		const used = new Set(projects.flatMap(({ models }) => models.map(({ sha256: hash }) => hash)));
 		const cached = new Set((await keys(modelsCache).catch(() => [])).map(String));
 		await Promise.all([...cached].filter((hash) => !used.has(hash)).map((hash) => del(hash, modelsCache)));
+		cachedModelsStore.set(new Set([...cached].filter((hash) => used.has(hash))));
 		for (const project of projects) {
 			for (const model of project.models) {
 				if (!cached.has(model.sha256) && cantReachModels() === undefined) {

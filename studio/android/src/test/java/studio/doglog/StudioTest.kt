@@ -14,6 +14,27 @@ class StudioTest {
     }
 
     @Test
+    fun paneTabsFollowTheFingerAcrossScrolledTabs() {
+        assertEquals(0f, panePosition(10f, 0f, 48f, 5), 0f)
+        assertEquals(1f, panePosition(72f, 0f, 48f, 5), 0.001f)
+        assertEquals(1.5f, panePosition(96f, 0f, 48f, 5), 0.001f)
+        assertEquals(3.5f, panePosition(96f, 96f, 48f, 5), 0.001f)
+        assertEquals(4f, panePosition(400f, 0f, 48f, 5), 0f)
+    }
+
+    @Test
+    fun closingSelectsTheNextOpenDashboard() {
+        val before = listOf("a", "b", "c", "d")
+        assertEquals("c", neighbor("b", before, listOf("a", "c", "d")))
+        assertEquals("c", neighbor("d", before, listOf("a", "b", "c")))
+        // Closed with others in its folder
+        assertEquals("c", neighbor("b", before, listOf("c", "d")))
+        assertEquals("b", neighbor("c", before, listOf("a", "b")))
+        assertNull(neighbor("a", before, emptyList()))
+        assertEquals("a", neighbor(null, before, listOf("a", "b")))
+    }
+
+    @Test
     fun targets() {
         assertEquals("10.5.81.2", robotAddress("581"))
         assertEquals("192.168.1.2", robotAddress("192.168.1.2"))
@@ -29,6 +50,19 @@ class StudioTest {
         for (value in listOf("..", ".hidden.hoot", "a.wpilog.html", "a\u0000.revlog")) {
             assertThrows(IllegalArgumentException::class.java) { logName(value) }
         }
+    }
+
+    @Test
+    fun teamLogsWithTheSameNameOpenSeparately() {
+        val name = "robot.wpilog"
+        val q12 = "q12" to LogSource(name, teamLog = "id-q12", teamPath = "Q12/robot.wpilog")
+        val local = "local" to LogSource(name)
+        val open = mapOf(q12, local)
+        assertEquals("q12", openSource(LogSource(name, teamLog = "id-q12"), open))
+        assertNull(openSource(LogSource(name, teamLog = "id-q13"), open))
+        // Other logs still match by name
+        assertEquals("local", openSource(LogSource(name), open))
+        assertNull(openSource(LogSource(name), mapOf(q12)))
     }
 
     @Test

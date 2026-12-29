@@ -10,3 +10,4 @@ pnpm exec vp build --outDir "$output/embed" --emptyOutDir
 rm -f "$output/Elimination 2.wpilog"
 cp public/logo.svg public/favicon.svg "$output/"
 node ios/widget-icons.ts "$output"
+node ios/about.ts "$output"

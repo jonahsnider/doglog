@@ -121,13 +121,24 @@ When a robot in an added project has the same name as one in a Cloud project, St
 
 ### Requirement: Cloud projects in Settings
 
-Settings SHALL list the team's Cloud projects with the projects added on the device, with a cloud icon, the project's name, and its robots' names, including Cloud projects whose robots the device uses from added projects. A Cloud project's row MUST offer to edit its robots and to remove it from Cloud. An added project's row MUST offer Share with team when no Cloud project has its robots.
+Settings SHALL list the team's Cloud projects with the projects added on the device, with a cloud icon, the project's name, and its robots' names, including Cloud projects whose robots the device uses from added projects. On web and desktop, a Cloud project's row MUST offer to edit its robots where the Robot editor is available and to remove the project from Cloud. An added project's row MUST offer Share with team when no Cloud project has its robots.
 
 #### Scenario: Signed out
 
 - **GIVEN** a user who isn't in a Cloud team
 - **WHEN** they open Settings
 - **THEN** only the projects added on the device are listed, without Share with team
+
+### Requirement: Cloud projects in native Settings
+
+The native iOS and Android apps SHALL show the current team's projects and robot names in Settings. The list is read-only so members can check which robots are available at an event while changes to shared models and team storage stay on computers. The apps MUST hide the section when there are no projects to show.
+
+#### Scenario: Change teams on a phone
+
+- **GIVEN** Settings lists the first team's Cloud projects
+- **WHEN** the member switches to a different team
+- **THEN** the first team's projects disappear before the new team's list loads
+- **AND** signing out hides the Robot projects section
 
 ### Requirement: Differences from Cloud
 
@@ -184,7 +195,7 @@ Compressing a Cloud project's model SHALL ask first, then replace it in the stor
 
 ### Requirement: Make a Cloud robot from a model
 
-Settings SHALL offer "New Cloud robot" to members outside the phone layout, which can start with a name alone or upload a `.glb` from the device and [set up a robot from it](../widget-robot/spec.md#requirement-set-up-a-robot-from-cad) in the Robot editor. Saving MUST create the Cloud project; leaving without saving MUST remove the uploaded model. In browsers that can't write to project folders, dropping a `.glb` on the window MUST offer the same.
+On web and desktop, Settings SHALL offer "New Cloud robot" to members outside the phone layout, which can start with a name alone or upload a `.glb` from the device and [set up a robot from it](../widget-robot/spec.md#requirement-set-up-a-robot-from-cad) in the Robot editor. Saving MUST create the Cloud project; leaving without saving MUST remove the uploaded model. In browsers that can't write to project folders, dropping a `.glb` on the window MUST offer the same.
 
 #### Scenario: Set up a robot in Safari
 

@@ -98,7 +98,8 @@ enum StudioPage { case dashboards, logs, cloud, settings }
 struct RecentActions {
   var pending: Set<String> = []
   var reopen: @MainActor (RecentLog) -> Void = { _ in }
-  var open: @MainActor (Cloud.Run) -> Void = { _ in }
+  /// Open logs from the run with this ID.
+  var open: @MainActor (String, [Cloud.Log]) -> Void = { _, _ in }
 }
 
 extension EnvironmentValues {
@@ -128,10 +129,15 @@ private struct StudioWindow: View {
   @State private var folder: String?
   @State private var enteringURL = false
   @State private var pending = Set<String>()
-  @State private var runs: [Cloud.Run] = []
+  @State private var runs: [(id: String, logs: [Cloud.Log])] = []
   @State private var locate: RecentLog?
   @State private var replacing: RecentLog?
   @State private var error: String?
+  @State private var formula: Formula?
+  @State private var closing: DashboardRow?
+  @State private var grouping: DashboardRow?
+  @State private var browsingEntries = false
+  @State private var savedRecording: URL?
 
   private func connect(_ target: String) {
     if let live = renderer.live, live.host == target {
@@ -155,7 +161,8 @@ private struct StudioWindow: View {
       Tab("Dashboards", systemImage: "rectangle.grid.2x2", value: .dashboards) {
         Dashboards(
           renderer: renderer, selection: $dashboard, compactColumn: $compactColumn, showingCommands: $showingCommands,
-          wide: wide, sharingToolbar: $dashboardSharesRow, openLog: { importing = true }, connect: { connecting = true }
+          wide: wide, sharingToolbar: $dashboardSharesRow, browsingEntries: $browsingEntries,
+          openLog: { importing = true }, connect: { connecting = true }
         ) { primary in
           if primary {
             Button("Open log", systemImage: "folder") {
@@ -212,8 +219,17 @@ private struct StudioWindow: View {
         command?.run()
       }
     ) {
-      CommandPalette(items: commands, recent: recentCommands, selection: $pendingCommand)
+      CommandPalette(
+        items: commands
+          + (recentCommands.isEmpty
+            ? [] : [.init(group: .file, title: "Open recent", icon: "clock", items: recentCommands)]),
+        recent: recentCommands, widgetItems: widgetCommands, selection: $pendingCommand)
     }
+    .sheet(item: $formula) { formula in
+      if let row = openDashboard { FormulaEditor(dashboard: row, initial: formula) }
+    }
+    .modifier(CloseConfirmation(closing: $closing))
+    .modifier(NewFolderPrompt(dashboard: $grouping))
     .onChange(of: preferences.options(cloud) as NSDictionary) {
       renderer.updateOptions(preferences.options(cloud))
     }
@@ -233,6 +249,9 @@ private struct StudioWindow: View {
       cloud.relay.attach(renderer.view)
       renderer.prepare(options: preferences.options(cloud))
       cloud.start()
+    }
+    .task(id: OpenLogs(sources: renderer.sources.compactMap(\.file), days: cloud.state?.days)) {
+      await cloud.refreshMoreLogs(renderer.sources)
     }
     .task(
       id: RunList(
@@ -291,10 +310,12 @@ private struct StudioWindow: View {
   }
 
   var body: some View {
-    tabs.fileImporter(isPresented: $importing, allowedContentTypes: LogFile.types, allowsMultipleSelection: false) {
+    tabs.fileImporter(
+      isPresented: $importing, allowedContentTypes: LogFile.types, allowsMultipleSelection: replacing == nil
+    ) {
       result in
       defer { replacing = nil }
-      do { if let url = try result.get().first { openLocal(url, recent: replacing) } } catch {
+      do { openLocal(try result.get(), recent: replacing) } catch {
         self.error = error.localizedDescription
       }
     } onCancellation: {
@@ -312,6 +333,14 @@ private struct StudioWindow: View {
     }
     .sheet(isPresented: $enteringURL) {
       OpenLogURLSheet { link = .remote($0) }
+    }
+    .alert(
+      "Saved to Files",
+      isPresented: Binding(get: { savedRecording != nil }, set: { _ in savedRecording = nil })
+    ) {
+      Button("OK") {}
+    } message: {
+      Text(savedRecording?.lastPathComponent ?? "")
     }
     .alert(
       "Team upload", isPresented: Binding(get: { cloud.uploadMessage != nil }, set: { _ in cloud.uploadMessage = nil })
@@ -351,13 +380,36 @@ private struct StudioWindow: View {
     }
   }
 
+  private var openDashboard: DashboardRow? {
+    page == .dashboards ? cloud.state?.dashboards.first { $0.id == dashboard && !$0.folder } : nil
+  }
+
+  private func widgetCommands() async -> [CommandPalette.Item] {
+    guard let row = openDashboard, let pane = row.activePane else { return [] }
+    var items: [CommandPalette.Item] = []
+    if row.locked != true {
+      let choices = (cloud.state?.widgets ?? []).map { choice in
+        CommandPalette.Item(
+          group: .widget, title: choice.name, icon: "rectangle.grid.2x2", checked: choice.id == pane.type
+        ) {
+          if choice.id != pane.type { cloud.changeWidget(to: choice, in: pane, of: row, renderer: renderer) }
+        }
+      }
+      items.append(
+        .init(
+          group: .widget, title: pane.type == nil ? "Add widget" : "Change widget", icon: "rectangle.grid.2x2",
+          detail: pane.type == nil ? nil : pane.label, items: choices))
+    }
+    return items + (await renderer.widgetCommands(pane.id))
+  }
+
   private var commands: [CommandPalette.Item] {
     var items: [CommandPalette.Item] = []
     func add(
       _ group: CommandPalette.Group, _ title: String, _ icon: String, _ shortcut: KeyboardShortcut? = nil,
-      _ run: @escaping () -> Void
+      keywords: [String] = [], _ run: @escaping () -> Void
     ) {
-      items.append(.init(group: group, title: title, icon: icon, shortcut: shortcut, run: run))
+      items.append(.init(group: group, title: title, icon: icon, shortcut: shortcut, keywords: keywords, run: run))
     }
     func select(_ id: String) {
       dashboard = id
@@ -365,18 +417,38 @@ private struct StudioWindow: View {
       page = .dashboards
     }
     if !renderer.busy {
-      add(.openLog, "Open log", "folder") { importing = true }
+      add(.openLog, "Open log", "folder", .init("o"), keywords: ["wpilog", "file"]) { importing = true }
       if renderer.live == nil {
-        add(.file, "Connect to robot", "antenna.radiowaves.left.and.right", .init("k")) { connecting = true }
+        add(
+          .file, "Connect to robot", "antenna.radiowaves.left.and.right", .init("k"),
+          keywords: ["live", "networktables"]
+        ) { connecting = true }
+        for robot in cloud.state?.robots ?? [] where robot.available {
+          add(.file, "Connect to \(robot.name)", "globe", keywords: ["relay", "remotely", "live"]) {
+            connect(robot.host)
+          }
+        }
+      } else if renderer.live?.status != "connecting" {
+        add(.file, "Save live data as WPILOG", "square.and.arrow.down", keywords: ["export"]) { saveRecording() }
       }
-      add(.file, "Open from URL…", "link", .init("o", modifiers: [.command, .shift])) {
+      add(.file, "Open from URL…", "link", .init("o", modifiers: [.command, .shift]), keywords: ["log"]) {
         enteringURL = true
       }
     }
     add(.page, "Dashboards", "rectangle.grid.2x2") { page = .dashboards }
     add(.page, "Logs", "folder", .init("l")) { page = .logs }
     add(.page, "Cloud", "icloud") { page = .cloud }
-    add(.settings, "Settings", "gearshape", .init(",")) { page = .settings }
+    add(.settings, "Settings", "gearshape", .init(","), keywords: ["preferences"]) { page = .settings }
+    items.append(
+      .init(
+        group: .appearance, title: "Theme", icon: "circle.lefthalf.filled", keywords: ["appearance", "color scheme"],
+        detail: Preferences.themes.first { $0.id == preferences.theme }?.label,
+        items: Preferences.themes.map { theme in
+          .init(
+            group: .appearance, title: theme.label, icon: "circle.lefthalf.filled",
+            checked: theme.id == preferences.theme
+          ) { preferences.theme = theme.id }
+        }))
     if let state = cloud.state {
       add(.dashboard, "New dashboard", "plus", .init("t")) { cloud.change("create", open: select) }
       if state.reopen {
@@ -384,14 +456,49 @@ private struct StudioWindow: View {
           cloud.change("reopen", open: select)
         }
       }
-      if page == .dashboards, let row = state.dashboards.first(where: { $0.id == dashboard && !$0.folder }) {
+      if let row = openDashboard {
         let locked = row.locked == true
-        add(.dashboard, locked ? "Unlock dashboard" : "Lock dashboard", locked ? "lock.open" : "lock") {
+        if !renderer.sources.isEmpty {
+          add(
+            .dashboard, "Browse entries", "magnifyingglass",
+            keywords: ["search entries", "edit entries", "entry browser"]
+          ) {
+            compactColumn = .detail
+            browsingEntries = true
+          }
+        }
+        if !locked {
+          add(.dashboard, "New computed entry", "function", keywords: ["formula", "calculated", "derived"]) {
+            formula = Formula(name: "", formula: "")
+          }
+          if let pane = row.activePane, pane.type != nil || row.layout != nil {
+            add(.dashboard, "Close pane", "xmark") { cloud.change("remove", row, pane: pane.id) }
+          }
+        }
+        add(.dashboard, "Close dashboard", "xmark.square") {
+          if row.shared { closing = row } else { cloud.change("close", row) }
+        }
+        add(.dashboard, "New folder with dashboard", "folder.badge.plus", keywords: ["group"]) { grouping = row }
+        if row.scope?.hasPrefix("cloud:") == true {
+          add(.dashboard, "Copy dashboard link", "link", keywords: ["share", "url"]) {
+            UIPasteboard.general.url = URL(string: "https://doglog.studio/shared/" + row.id)
+          }
+        }
+        add(
+          .dashboard, locked ? "Unlock dashboard" : "Lock dashboard", locked ? "lock.open" : "lock",
+          keywords: locked ? ["edit"] : ["freeze", "read-only"]
+        ) {
           cloud.change("lock", row, value: locked ? "false" : "true")
         }
         add(.dashboard, "Duplicate dashboard", "plus.square.on.square") { cloud.change("duplicate", row, open: select) }
         if !locked, row.undo == true { add(.dashboard, "Undo", "arrow.uturn.backward") { cloud.change("undo", row) } }
         if !locked, row.redo == true { add(.dashboard, "Redo", "arrow.uturn.forward") { cloud.change("redo", row) } }
+        if wide, !locked, row.balanced == false {
+          add(
+            .dashboard, "Balance splits", "rectangle.split.3x1",
+            keywords: ["equalize", "evenly", "reset", "resize", "sizes"]
+          ) { cloud.change("balance", row) }
+        }
         let activePane = row.activePane?.id
         for (index, pane) in (row.panes ?? []).enumerated() where wide && !locked {
           let target = row.layout == nil ? "" : " (pane \(index + 1), \(pane.label))"
@@ -408,13 +515,44 @@ private struct StudioWindow: View {
               cloud.change("split", row, pane: pane.id, extra: ["direction": "column"])
             }
           }
+          guard pane.id == activePane else { continue }
+          if pane.right {
+            add(
+              .dashboard, "Split left" + target, "rectangle.split.2x1",
+              .init(.leftArrow, modifiers: [.command, .shift])
+            ) {
+              cloud.change("split", row, pane: pane.id, extra: ["direction": "row", "before": true])
+            }
+          }
+          if pane.down {
+            add(
+              .dashboard, "Split up" + target, "rectangle.split.1x2", .init(.upArrow, modifiers: [.command, .shift])
+            ) {
+              cloud.change("split", row, pane: pane.id, extra: ["direction": "column", "before": true])
+            }
+          }
+          if pane.right || pane.down {
+            add(
+              .dashboard, "Split best fit" + target, "rectangle.split.2x2", .init(.return),
+              keywords: ["auto", "automatic"]
+            ) {
+              let direction = row.bestSplit(pane, in: renderer.dashboardSize)
+              cloud.change("split", row, pane: pane.id, extra: ["direction": direction])
+            }
+          }
         }
       }
       for row in state.dashboards where !row.folder {
-        add(.switchDashboard, row.title, "rectangle.grid.2x2") { select(row.id) }
+        add(.switchDashboard, row.title, "rectangle.grid.2x2", keywords: ["dashboard"]) { select(row.id) }
       }
     }
     return items
+  }
+
+  private func saveRecording() {
+    Task {
+      do { savedRecording = try await renderer.saveRecording() } catch { self.error = error.localizedDescription }
+    }
   }
 
   private var openURLButton: some View {
@@ -528,7 +666,7 @@ private struct StudioWindow: View {
 
   private func show(_ file: URL) {
     compactColumn = .detail
-    renderer.open(file, options: preferences.options(cloud))
+    renderer.open(file, options: preferences.options(cloud), from: cloud.openedLogs[file])
     page = .dashboards
   }
 
@@ -569,6 +707,10 @@ private struct StudioWindow: View {
         return
       }
       for log in logs {
+        if let file = renderer.openFile(log.id) {
+          show(file)
+          continue
+        }
         let file = try await cloud.download(log)
         try Task.checkCancellation()
         show(file)
@@ -592,11 +734,11 @@ private struct StudioWindow: View {
       error = "Choose a WPILOG, WPILOGXZ, HOOT, or REVLOG file."
       return
     }
-    openLocal(source)
+    openLocal([source])
   }
 
   private func reopen(_ log: RecentLog) {
-    do { openLocal(try log.resolve(), recent: log) } catch { locate = log }
+    do { openLocal([try log.resolve()], recent: log) } catch { locate = log }
   }
 
   private struct RunList: Equatable {
@@ -606,16 +748,25 @@ private struct StudioWindow: View {
     let page: StudioPage
   }
 
-  private func openRun(_ run: Cloud.Run) {
-    guard pending.insert(run.id).inserted else { return }
-    runs.append(run)
+  private struct OpenLogs: Equatable {
+    let sources: [URL]
+    let days: [Cloud.Day]?
+  }
+
+  private func openRun(_ id: String, logs: [Cloud.Log]) {
+    guard pending.insert(id).inserted else { return }
+    runs.append((id, logs))
     guard runs.count == 1 else { return }
     Task {
       while let next = runs.first {
         do {
           for log in next.logs {
-            if let path = log.localPath {
-              open(try TeamStorage.localLog(path))
+            if let file = renderer.openFile(log.id) {
+              show(file)
+            } else if let path = log.localPath {
+              let file = try TeamStorage.localLog(path)
+              cloud.opened(file, from: log)
+              open(file)
             } else {
               show(try await cloud.download(log))
             }
@@ -627,18 +778,22 @@ private struct StudioWindow: View {
     }
   }
 
-  private func openLocal(_ source: URL, recent: RecentLog? = nil) {
-    let id = recent?.id ?? source.standardizedFileURL.path
-    guard pending.insert(id).inserted else { return }
+  /// Open files in the order given.
+  private func openLocal(_ sources: [URL], recent: RecentLog? = nil) {
+    let files = sources.map { (id: recent?.id ?? $0.standardizedFileURL.path, url: $0) }
+      .filter { pending.insert($0.id).inserted }
     Task {
-      defer { pending.remove(id) }
-      do {
-        let log = try await Task.detached(priority: .userInitiated) { try LocalLog(source) }.value
-        renderer.openLocal(log, options: preferences.options(cloud), replacing: recent?.id)
-        compactColumn = .detail
-        page = .dashboards
-      } catch {
-        if let recent { locate = recent } else { self.error = error.localizedDescription }
+      for file in files {
+        defer { pending.remove(file.id) }
+        do {
+          let log = try await Task.detached(priority: .userInitiated) { try LocalLog(file.url) }.value
+          renderer.openLocal(
+            log, options: preferences.options(cloud), replacing: recent?.id, from: cloud.openedLogs[file.url])
+          compactColumn = .detail
+          page = .dashboards
+        } catch {
+          if let recent { locate = recent } else { self.error = error.localizedDescription }
+        }
       }
     }
   }
@@ -756,29 +911,23 @@ private struct ConnectSheet: View {
   }
   @Environment(\.dismiss) private var dismiss
   @AppStorage("lastTarget") private var lastTarget = ""
-  @State private var target = ""
+  @State private var text = ""
   @FocusState private var focused: Bool
   @Environment(Cloud.self) private var cloud
   @AppStorage("lastRemoteRobot") private var lastRemoteRobot = ""
   let connect: (String) -> Void
 
-  private var address: String? { RobotDownloads.address(target) }
+  private var target: RobotTarget { RobotTarget(text, team: cloud.state?.teamNumber) }
 
   var body: some View {
     NavigationStack {
       Form {
         Section {
-          TextField("Robot connection", text: $target, prompt: Text("581 or 10.5.81.2"))
+          TextField("Robot connection", text: $text, prompt: Text(target.placeholder))
             .keyboardType(.decimalPad)
             .focused($focused)
         } footer: {
-          if let address {
-            Text("Connect uses \(address)")
-          } else if !target.isEmpty {
-            Text("Enter a team number or an IP address")
-          } else {
-            Text("Team number or IP address of the robot")
-          }
+          Text(target.description)
         }
         if let state = cloud.state, state.relaySupported {
           Section("Connect remotely") {
@@ -819,81 +968,18 @@ private struct ConnectSheet: View {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
         ToolbarItem(placement: .confirmationAction) {
           Button("Connect") {
-            guard let address else { return }
-            lastTarget = target
+            guard let host = target.host else { return }
+            lastTarget = target.saved
             dismiss()
-            connect(address)
-          }.disabled(address == nil)
+            connect(host)
+          }.disabled(target.host == nil)
         }
       }
       .onAppear {
-        target = lastTarget.isEmpty ? cloud.state?.teamNumber.map(String.init) ?? "" : lastTarget
+        text = lastTarget
         focused = cloud.state?.robots?.isEmpty != false
       }
     }
     .presentationDetents([.medium, .large])
-  }
-}
-
-private struct CommandPalette: View {
-  enum Group { case openLog, file, recent, palette, dashboard, page, settings, switchDashboard }
-
-  struct Item: Identifiable {
-    let group: Group
-    let id = UUID()
-    let title: String
-    let icon: String
-    var shortcut: KeyboardShortcut? = nil
-    let run: () -> Void
-  }
-  let items: [Item]
-  let recent: [Item]
-  @State private var showingRecent = false
-  @Binding var selection: Item?
-  @Environment(\.dismiss) private var dismiss
-  @State private var query = ""
-  @FocusState private var focused: Bool
-  var body: some View {
-    let openRecent = Item(group: .recent, title: "Open recent", icon: "clock") {
-      query = ""
-      showingRecent = true
-    }
-    let commands = showingRecent ? recent : items + (recent.isEmpty ? [] : [openRecent] + recent)
-    let matches = commands.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
-    NavigationStack {
-      List(matches) { item in
-        Button(item.title, systemImage: item.icon) { choose(item, openRecent: openRecent) }
-      }
-      .overlay { if matches.isEmpty { ContentUnavailableView.search(text: query) } }
-      .navigationTitle(showingRecent ? "Open recent" : "Command palette")
-      .navigationBarTitleDisplayMode(.inline)
-      .searchable(
-        text: $query, placement: .navigationBarDrawer(displayMode: .always),
-        prompt: showingRecent ? "Search recent logs" : "Search commands and dashboards"
-      )
-      .searchFocused($focused)
-      .onAppear { focused = true }
-      .onSubmit(of: .search) { if let first = matches.first { choose(first, openRecent: openRecent) } }
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button(showingRecent ? "Back" : "Cancel") {
-            if showingRecent {
-              query = ""
-              showingRecent = false
-            } else {
-              dismiss()
-            }
-          }.keyboardShortcut(.cancelAction)
-        }
-      }
-    }
-  }
-  private func choose(_ item: Item, openRecent: Item) {
-    if item.id == openRecent.id {
-      item.run()
-      return
-    }
-    selection = item
-    dismiss()
   }
 }

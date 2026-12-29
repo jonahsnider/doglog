@@ -312,8 +312,9 @@ fun RobotDownloads(s: Session) {
         open = true
     }
     if (!open) return
-    var target by remember { mutableStateOf(s.connectionTarget) }
-    val address = runCatching { robotAddress(target.trim()) }.getOrNull()
+    var text by remember { mutableStateOf(s.target) }
+    val target = RobotTarget(text, s.cloud.optString("teamNumber"))
+    val address = target.host
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted || Build.VERSION.SDK_INT >= 33) Downloads.start(s, Downloads.host, true)
@@ -347,15 +348,18 @@ fun RobotDownloads(s: Session) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedTextField(
-                    target,
-                    { target = it },
+                    text,
+                    { text = it },
                     Modifier.weight(1f),
                     singleLine = true,
+                    isError = !target.valid,
+                    supportingText = if (target.valid) null else ({ Text(target.description) }),
                     label = { Text("Team or IP address") },
+                    placeholder = { Text(target.placeholder) },
                 )
                 Button(
                     onClick = {
-                        s.saveTarget(target.trim())
+                        s.saveTarget(target.saved)
                         Downloads.start(s, address!!, false)
                     },
                     shapes = ButtonDefaults.shapes(),

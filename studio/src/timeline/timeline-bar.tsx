@@ -157,7 +157,7 @@ function TimelineControls({
 	const present = useIsPresent();
 	const enter = useMotionTransition({ delay: duration.fastMin, duration: duration.medium, ease: easing.entrance });
 	const timeline = useTimelineBarState(present);
-	const { playback, speed } = timeline;
+	const { playback, speed, stopped } = timeline;
 	const [speedOpen, setSpeedOpen] = useState(false);
 	const [optionsOpen, setOptionsOpen] = useState(false);
 	const { mobile, compact, stacked, wrapped, speedInMenu, controlsStyle, trackStyle } = layout;
@@ -200,7 +200,7 @@ function TimelineControls({
 			{...stylex.props(controlsStyle)}
 		>
 			{stacked && track}
-			<PlayButton paused={playback === 'paused'} />
+			<PlayButton paused={playback === 'paused' || (playback === 'following' && stopped)} />
 			{!speedInMenu && <SpeedMenu speed={speed} onOpenChange={setSpeedOpen} />}
 
 			<CursorTime range={range} capturing={capturing} />

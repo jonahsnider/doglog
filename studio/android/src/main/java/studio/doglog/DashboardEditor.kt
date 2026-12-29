@@ -26,8 +26,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -52,15 +54,39 @@ fun paneStep(travel: Float, velocity: Float): Int =
         else -> 0
     }
 
+/** How far the panes have moved from the shown one, which can be past several panes while scrubbing the tabs. */
 class PaneSwipe {
     var travel by mutableFloatStateOf(0f)
+
+    suspend fun settle(s: Session, dashboard: JSONObject, step: Int) {
+        val panes = dashboard.rows("panes")
+        val index = panes.paneIndex(dashboard)
+        val next = panes.getOrNull(index + step).takeIf { step != 0 }
+        if (!s.options.optBoolean("reduceMotion")) {
+            animate(
+                travel,
+                if (next == null) 0f else step.toFloat(),
+                animationSpec = tween(180),
+            ) { value, _ ->
+                travel = value
+            }
+        }
+        if (next != null) s.focus(dashboard, next.getString("id")).join()
+        travel = 0f
+    }
 }
+
+private fun List<JSONObject>.paneIndex(dashboard: JSONObject) =
+    indexOfFirst { it.getString("id") == dashboard.optString("focus") }.coerceAtLeast(0)
+
+/** The pane at [x] along the tabs: an index at a tab's center, and a fraction between two. */
+fun panePosition(x: Float, scrolled: Float, tab: Float, count: Int): Float =
+    ((x + scrolled) / tab - 0.5f).coerceIn(0f, (count - 1).toFloat())
 
 fun Modifier.paneSwipes(s: Session, dashboard: JSONObject, swipe: PaneSwipe): Modifier {
     val panes = dashboard.rows("panes")
     if (panes.size < 2) return this
-    val index =
-        panes.indexOfFirst { it.getString("id") == dashboard.optString("focus") }.coerceAtLeast(0)
+    val index = panes.paneIndex(dashboard)
     return pointerInput(swipe) {
         coroutineScope {
             var settling: Job? = null
@@ -98,20 +124,7 @@ fun Modifier.paneSwipes(s: Session, dashboard: JSONObject, swipe: PaneSwipe): Mo
                         val velocity = if (paused) 0f else -tracker.calculateVelocity().x / density
                         if (abs(release.x) > abs(release.y)) paneStep(swipe.travel, velocity) else 0
                     } else 0
-                val next = panes.getOrNull(index + step).takeIf { step != 0 }
-                settling = launch {
-                    if (!s.options.optBoolean("reduceMotion")) {
-                        animate(
-                            swipe.travel,
-                            if (next == null) 0f else step.toFloat(),
-                            animationSpec = tween(180),
-                        ) { value, _ ->
-                            swipe.travel = value
-                        }
-                    }
-                    if (next != null) s.focus(dashboard, next.getString("id")).join()
-                    swipe.travel = 0f
-                }
+                settling = launch { swipe.settle(s, dashboard, step) }
             }
         }
     }
@@ -120,18 +133,36 @@ fun Modifier.paneSwipes(s: Session, dashboard: JSONObject, swipe: PaneSwipe): Mo
 @Composable
 fun AddPaneButton(s: Session, dashboard: JSONObject, active: JSONObject, enabled: Boolean) {
     if (dashboard.optBoolean("locked")) return
+    val right = active.getBoolean("right")
     IconButton(
-        { s.change("split", dashboard, pane = active.getString("id")) },
+        {
+            s.change(
+                "split",
+                dashboard,
+                pane = active.getString("id"),
+                direction = if (right) "row" else "column",
+            )
+        },
         IconButtonDefaults.shapes(),
-        enabled = enabled && active.getBoolean("right"),
+        enabled = enabled && (right || active.getBoolean("down")),
     ) {
         Icon(Icons.Default.Add, "Add pane")
     }
 }
 
+private val paneTabSize = 48.dp
+
 @Composable
-fun PaneTabs(s: Session, row: JSONObject, panes: List<JSONObject>, index: Int, enabled: Boolean) {
+fun PaneTabs(
+    s: Session,
+    row: JSONObject,
+    panes: List<JSONObject>,
+    index: Int,
+    enabled: Boolean,
+    swipe: PaneSwipe,
+) {
     val active = panes.getOrNull(index) ?: return
+    val shown = (index + swipe.travel).roundToInt().coerceIn(panes.indices)
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
@@ -149,13 +180,18 @@ fun PaneTabs(s: Session, row: JSONObject, panes: List<JSONObject>, index: Int, e
                 state.scrollToItem(index)
             }
         }
-        LazyRow(Modifier.weight(1f, fill = false).selectableGroup(), state = state) {
+        LazyRow(
+            Modifier.weight(1f, fill = false)
+                .paneScrub(s, row, panes.size, index, swipe, state)
+                .selectableGroup(),
+            state = state,
+        ) {
             itemsIndexed(panes, key = { _, panel -> panel.getString("id") }) { i, panel ->
                 ShortNavigationBarItem(
-                    selected = index == i,
+                    selected = shown == i,
                     onClick = { s.focus(row, panel.getString("id")) },
                     label = null,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(paneTabSize),
                     icon = {
                         WidgetIcon(
                             panel.optString("type"),
@@ -166,6 +202,72 @@ fun PaneTabs(s: Session, row: JSONObject, panes: List<JSONObject>, index: Int, e
             }
         }
         AddPaneButton(s, row, active, enabled)
+    }
+}
+
+/** Drags along the tabs move the panes with the finger, and scroll tabs that don't fit near either end. */
+@Composable
+private fun Modifier.paneScrub(
+    s: Session,
+    row: JSONObject,
+    count: Int,
+    index: Int,
+    swipe: PaneSwipe,
+    state: LazyListState,
+): Modifier {
+    var finger by remember(swipe) { mutableStateOf<Float?>(null) }
+    val dashboard by rememberUpdatedState(row)
+    val tab = with(LocalDensity.current) { paneTabSize.toPx() }
+    fun follow(x: Float) {
+        val scrolled = state.firstVisibleItemIndex * tab + state.firstVisibleItemScrollOffset
+        swipe.travel = panePosition(x, scrolled, tab, count) - index
+    }
+    LaunchedEffect(swipe, finger != null) {
+        if (finger == null) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            val x = finger ?: break
+            val direction =
+                when {
+                    x < tab -> -1
+                    x > state.layoutInfo.viewportSize.width - tab -> 1
+                    else -> 0
+                }
+            // One tab every 350 ms
+            if (direction != 0 && state.scrollBy(direction * tab * (now - last) / 350_000_000f) != 0f)
+                follow(x)
+            last = now
+        }
+    }
+    if (count < 2) return this
+    return pointerInput(swipe) {
+        coroutineScope {
+            var settling: Job? = null
+            awaitEachGesture {
+                // Handle drags before the row scrolls or a tab is tapped.
+                val pass = PointerEventPass.Initial
+                val down = awaitFirstDown(requireUnconsumed = false, pass = pass)
+                if (settling?.isActive == true) return@awaitEachGesture
+                while (true) {
+                    val change =
+                        awaitPointerEvent(pass).changes.firstOrNull { it.id == down.id } ?: break
+                    if (change.changedToUpIgnoreConsumed()) {
+                        if (finger != null) change.consume()
+                        break
+                    }
+                    val x = change.position.x
+                    if (finger == null && abs(x - down.position.x) < viewConfiguration.touchSlop)
+                        continue
+                    finger = x
+                    follow(x)
+                    change.consume()
+                }
+                if (finger == null) return@awaitEachGesture
+                finger = null
+                settling = launch { swipe.settle(s, dashboard, swipe.travel.roundToInt()) }
+            }
+        }
     }
 }
 
@@ -191,9 +293,15 @@ fun BoxScope.PaneMap(s: Session, row: JSONObject, index: Int, swipe: PaneSwipe) 
     if (WindowInsets.isImeVisible) return
     val reduced = s.options.optBoolean("reduceMotion")
     val rects = row.rows("rects")
-    val active = rects.getOrNull(index)?.paneBounds() ?: return
-    val neighbor = rects.getOrNull(index + if (swipe.travel < 0f) -1 else 1)
-    val target = lerp(active, neighbor?.paneBounds() ?: active, abs(swipe.travel).coerceAtMost(1f))
+    if (index !in rects.indices) return
+    val position = (index + swipe.travel).coerceIn(0f, rects.lastIndex.toFloat())
+    val first = position.toInt()
+    val target =
+        lerp(
+            rects[first].paneBounds(),
+            rects[minOf(first + 1, rects.lastIndex)].paneBounds(),
+            position - first,
+        )
     val highlight by animateRectAsState(
         target,
         if (moving || reduced) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),

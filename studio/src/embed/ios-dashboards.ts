@@ -2,69 +2,54 @@
 import { getDashboardNotes, setDashboardNotes } from '@doglog/dashboards/dashboards/doc';
 
 import {
-	canSplitPane,
+	balanceLayout,
 	closePane,
 	createPane,
 	findPane,
 	panes,
 	setPaneWidget,
-	splitPane,
+	type Pane,
 	type PaneNode,
 } from '@doglog/dashboards/panes/layout';
-import { hashKey } from '@tanstack/react-query';
-import * as z from 'zod';
-import {
-	addEntries,
-	boundEntryCount,
-	createWidget,
-	entryLimit,
-	setBoundEntries,
-	widgetBindings,
-} from '@doglog/dashboards/widgets/bindings';
+import { addEntries, changeWidgetKeeping, setBoundEntries, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { getWidgetDefinition } from '@doglog/dashboards/widgets/definitions';
-import { initialOptions } from '@doglog/dashboards/widgets/options';
 
 import { canAccessScope, savedDashboardTeam, sharingDestination } from './ios-sharing';
+import {
+	applyWidgetChanges,
+	makeWidget,
+	splitWithWidget,
+	toggleEntry,
+	toggleGroup,
+	tuneFolder,
+	widgetDiffers,
+	type DashboardAction,
+} from './native-edits';
 import { setComputedEntry } from '@/dashboards/computed';
 import * as dashboards from '@/dashboards/dashboards';
+import { applyResizes } from '@/panes/layout-dividers';
 import { createFolder, folderContents, renameFolder, setFolderColor } from '@/dashboards/folders';
 import { focusPane } from '@/dashboards/pane-state';
+import { isGuest } from '@/dashboards/scope';
 import { moveFolder, placeDashboard, shareDashboards } from '@/dashboards/sharing';
 
-type Action = {
-	id: string;
-	action: string;
-	pane: string;
-	value: string;
-	entries: string[];
-	parent?: string;
-	after?: string;
-	direction: 'row' | 'column';
-	target: string;
-	compatible?: string[];
-	checked?: boolean;
-	previous: string;
-	unit?: string;
-	color?: number;
-	scope?: string;
-};
-
-function parseWidget(value: string) {
-	return z.object({ type: z.string(), config: z.unknown() }).parse(JSON.parse(value));
+/** Create a dashboard with an edit to its empty pane that can be undone, like in an existing one */
+function createEdited(edit: (pane: Pane) => PaneNode): string {
+	const empty = createPane();
+	const layout = edit(empty);
+	const { id } = dashboards.createDashboard('top', { layout: empty });
+	dashboards.updateDashboard(id, (d) => ({ ...d, layout, focusedPaneId: empty.id }));
+	return id;
 }
 
-function makeWidget(type: string, entries: string[], layout: PaneNode) {
-	const definition = getWidgetDefinition(type);
-	if (!definition) {
-		throw new Error('Unknown widget.');
-	}
-	return createWidget(definition, entries.length === 0 ? undefined : entries, initialOptions(definition, layout));
+function dashboardsIn(scope: string | undefined, folder: string): string[] {
+	return folderContents(scope, folder).dashboards.filter((id) => dashboards.getDashboard(id));
 }
 
-export function changeDashboard(input: Action, team?: string): string | undefined {
+export function changeDashboard(input: DashboardAction, team?: string): string | undefined {
 	const { id, action, pane, value, entries, parent, after } = input;
 	const scope = sharingDestination(team);
-	const needsConnection = action === 'share' || action === 'unshare' || action === 'close';
+	const needsConnection = ['share', 'unshare', 'close', 'create', 'folder', 'folderWith'].includes(action);
 	const editTeam = needsConnection ? team : (team ?? savedDashboardTeam());
 	if (!canAccessScope(input.scope, editTeam) || !canAccessScope(scope, team)) {
 		throw new Error('Reconnect before editing this shared dashboard.');
@@ -80,23 +65,36 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 			return id || undefined;
 		}
 		if (!id) {
-			const layout = createPane();
-			const widget = makeWidget(value, entries, layout);
-			const dashboard = dashboards.createDashboard('top', { layout });
-			// Keep the first tap undoable, just like a tap in an existing empty pane.
-			dashboards.updateDashboard(dashboard.id, (d) => ({
-				...d,
-				layout: { ...layout, widget },
-				focusedPaneId: layout.id,
-			}));
-			return dashboard.id;
+			return createEdited((empty) => ({ ...empty, widget: makeWidget(value, entries, empty) }));
 		}
 	}
+	const { group = [] } = input;
+	if (action === 'toggleGroup' && (group.length === 0 || (!id && input.checked !== true))) {
+		return id || undefined;
+	}
+	if (!id && action === 'toggleGroup') {
+		return createEdited((empty) => toggleGroup(empty, empty, group, true).layout);
+	}
+	if (!id && action === 'tuneFolder') {
+		return createEdited((empty) => tuneFolder(empty, empty, value).layout);
+	}
+	if (
+		(action === 'create' || action === 'folder') &&
+		parent !== undefined &&
+		(row?.kind !== 'folder' || row.id !== parent || row.scope !== destination)
+	) {
+		throw new Error('This folder is no longer available.');
+	}
+	const placement = { parentId: parent, afterId: undefined };
 	if (action === 'create') {
+		if (isGuest(destination)) {
+			throw new Error("You can't add dashboards to this robot's team.");
+		}
 		const layout = createPane();
-		return dashboards.createDashboard('top', {
+		const created = dashboards.createDashboard('top', {
 			layout: value ? { ...layout, widget: makeWidget(value, entries, layout) } : layout,
-		}).id;
+		});
+		return placeDashboard(created.id, { scope: destination, placement });
 	}
 	if (action === 'reopen') {
 		const last = dashboards.closedStore.get().at(-1);
@@ -112,7 +110,7 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 		return dashboards.reopenClosedDashboards()?.id;
 	}
 	if (action === 'folder') {
-		return createFolder(destination, dashboards.openIdsIn(destination), dashboards.topPlacement, value);
+		return createFolder(destination, dashboards.openIdsIn(destination), placement, value);
 	}
 	if (!row || row.scope !== destination) {
 		throw new Error('This item is no longer available.');
@@ -138,10 +136,15 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 			) {
 				throw new Error('Reconnect to your team before moving this folder.');
 			}
-			moveFolder(undefined, id, row.scope, {
+			// Stopping sharing replaces the dashboards with copies in the same order
+			const shown = dashboardsIn(row.scope, id).indexOf(input.target);
+			const moved = moveFolder(undefined, id, row.scope, {
 				scope: action === 'share' ? scope : undefined,
 				placement: dashboards.topPlacement,
 			});
+			return action === 'unshare' && moved !== undefined && shown !== -1
+				? dashboardsIn(undefined, moved)[shown]
+				: undefined;
 		}
 		if (action === 'lock') {
 			dashboards.lockDashboards(folderContents(row.scope, id).dashboards, value === 'true');
@@ -172,6 +175,16 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 			return placeDashboard(id, { scope: undefined, placement: dashboards.topPlacement });
 		case 'duplicate':
 			return dashboards.duplicateDashboards([id])[0];
+		case 'folderWith': {
+			const folder = createFolder(
+				row.scope,
+				dashboards.openIdsIn(row.scope),
+				{ parentId: row.parentId, afterId: id },
+				value,
+			);
+			dashboards.placeItems(row.scope, [id], { parentId: folder, afterId: undefined });
+			return undefined;
+		}
 		case 'close':
 			dashboards.deleteDashboard(id);
 			return undefined;
@@ -202,65 +215,53 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 			setComputedEntry(id, input.target, value ? { formula: value, unit: input.unit } : undefined);
 			return undefined;
 	}
+	if (action === 'options') {
+		const changes = input.changes ?? [];
+		const edited = applyWidgetChanges(layout, changes);
+		dashboards.updateDashboard(id, (d) => ({
+			...d,
+			layout: edited,
+			focusedPaneId: changes.length === 1 ? changes[0]!.pane : d.focusedPaneId,
+		}));
+		return undefined;
+	}
+	if (action === 'resize' || action === 'balance') {
+		const resized = action === 'balance' ? balanceLayout(layout) : applyResizes(layout, input.resizes ?? []);
+		if (!resized) {
+			throw new Error('The panes changed. Try resizing them again.');
+		}
+		dashboards.updateDashboard(id, (d) => ({ ...d, layout: resized }));
+		return undefined;
+	}
 	const active = findPane(layout, pane);
 	if (!active) {
 		throw new Error('This pane was closed.');
 	}
-	// The document can return object keys in a different order after a round trip.
-	const changed = () => hashKey([active.widget]) !== hashKey([parseWidget(input.previous)]);
+	const changed = () => widgetDiffers(active.widget, input.previous);
 	let next = layout;
 	let focused = pane;
-	function split(direction: Action['direction']) {
-		if (!canSplitPane(layout, pane, direction)) {
-			throw new Error(
-				action === 'toggleEntry'
-					? 'No more panes fit to the right. Choose another pane or create a new dashboard.'
-					: 'No more panes fit in this direction.',
-			);
-		}
-		const added = createPane();
-		next = splitPane(layout, pane, direction, added);
-		if (value) {
-			next = setPaneWidget(next, added.id, makeWidget(value, entries, layout));
-		}
-		focused = added.id;
+	function show(edit: { layout: PaneNode; focused: string }) {
+		next = edit.layout;
+		({ focused } = edit);
 	}
 	switch (action) {
 		case 'focus':
 			focusPane(id, pane);
 			return undefined;
-		case 'toggleEntry': {
-			const { widget } = active;
-			const bindings = widgetBindings(widget);
-			const names = bindings.map(({ name }) => name);
-			const name = entries[0]!;
-			if (names.includes(name) === input.checked) {
+		case 'toggleEntry':
+			if (widgetBindings(active.widget).some(({ name }) => name === entries[0]) === input.checked) {
 				return id;
 			}
-			if (!widget) {
-				next = setPaneWidget(layout, pane, makeWidget(value, entries, layout));
-				break;
-			}
-			if (input.checked === false) {
-				next = setBoundEntries(
-					layout,
-					pane,
-					names.filter((entry) => entry !== name),
-				);
-				break;
-			}
-			if (
-				(widget.type === value || input.compatible?.includes(widget.type) === true) &&
-				boundEntryCount(bindings) < entryLimit(widget.type)
-			) {
-				next = addEntries(layout, pane, entries);
-				break;
-			}
-			split('row');
+			show(toggleEntry(layout, active, entries[0]!, input.checked === true ? value : undefined, input.compatible));
 			break;
-		}
+		case 'toggleGroup':
+			show(toggleGroup(layout, active, group, input.checked === true));
+			break;
+		case 'tuneFolder':
+			show(tuneFolder(layout, active, value));
+			break;
 		case 'split':
-			split(input.direction);
+			show(splitWithWidget(layout, pane, input, value ? makeWidget(value, entries, layout) : undefined));
 			break;
 		case 'remove': {
 			const order = panes(layout);
@@ -272,7 +273,17 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 			if (input.previous && changed()) {
 				throw new Error('This widget changed. Reopen it before editing.');
 			}
-			next = setPaneWidget(layout, pane, makeWidget(value, entries.slice(0, entryLimit(value)), layout));
+			if (active.widget) {
+				const definition = getWidgetDefinition(value);
+				if (!definition) {
+					throw new Error('Unknown widget.');
+				}
+				// Keep the bindings themselves. A new binding with the same name would lose its role, color, and pinned source.
+				const kept = new Set(entries);
+				next = changeWidgetKeeping(layout, pane, definition, (name) => kept.has(name));
+			} else {
+				next = setPaneWidget(layout, pane, makeWidget(value, entries, layout));
+			}
 			break;
 		case 'add':
 		case 'entries':
@@ -281,20 +292,9 @@ export function changeDashboard(input: Action, team?: string): string | undefine
 			}
 			next = action === 'add' ? addEntries(layout, pane, entries) : setBoundEntries(layout, pane, entries);
 			break;
-		case 'options': {
-			if (changed()) {
-				throw new Error('This widget changed. Reopen it before editing.');
-			}
-			const widget = parseWidget(value);
-			if (widget.type !== active.widget?.type) {
-				throw new Error('Widget type changed.');
-			}
-			next = setPaneWidget(layout, pane, widget);
-			break;
-		}
 		default:
 			throw new Error('Unknown dashboard action.');
 	}
 	dashboards.updateDashboard(id, (d) => ({ ...d, layout: next, focusedPaneId: focused }));
-	return action === 'toggleEntry' ? id : focused;
+	return action === 'toggleEntry' || action === 'toggleGroup' || action === 'tuneFolder' ? id : focused;
 }

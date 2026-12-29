@@ -1,5 +1,13 @@
+import type { FunctionReturnType } from 'convex/server';
+import type { api } from '../../../cloud/convex/_generated/api.js';
 import { connectedRobot, guestScope, sharingScope } from '@/dashboards/scope';
-import { cloudAccountStore, cloudSessionStore, currentCloudScope, cloudScope } from '@/cloud/session';
+import {
+	cloudAccountStore,
+	cloudSessionStore,
+	teamDefaultsStore,
+	currentCloudScope,
+	cloudScope,
+} from '@/cloud/session';
 import { getRobotHost } from '@/robot-target';
 import { installSocket } from './ios-socket';
 
@@ -68,4 +76,28 @@ export function canAccessScope(scope: string | undefined, team?: string) {
 		return true;
 	}
 	return connectedRobot.get() !== undefined && (scope === sharingScope() || scope === guestScope());
+}
+
+export function nativeTeam(mine: { localQueryResult(): FunctionReturnType<typeof api.teams.getMine> | undefined }) {
+	const session = cloudSessionStore.get();
+	if (!session || session.userId !== cloudAccountStore.get()?.id) {
+		return {};
+	}
+	try {
+		const current = mine.localQueryResult();
+		// Only the saved team's settings are available before Cloud answers. Storage still requires live access.
+		if (current === undefined) {
+			const defaults = teamDefaultsStore.get();
+			return {
+				settingsTeamId: session.teamId,
+				teamNumber: defaults?.teamId === session.teamId ? defaults.teamNumber : null,
+			};
+		}
+		if (current?.id === session.teamId && current.membershipId === session.membershipId) {
+			return { current, settingsTeamId: current.id, teamNumber: current.defaults.teamNumber };
+		}
+	} catch {
+		return {};
+	}
+	return {};
 }

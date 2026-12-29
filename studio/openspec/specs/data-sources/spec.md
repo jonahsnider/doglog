@@ -41,6 +41,22 @@ Each window SHALL hold any number of logs and at most one live session, and MUST
 - **THEN** `qual12.wpilog` and `qual13.wpilog` are added, in that order by name
 - **AND** `notes.txt` and any folders inside it are left out
 
+#### Scenario: No switching between sources
+
+- **GIVEN** the user opened `qual12.wpilog` while connected to the robot
+- **THEN** Studio offers no command or shortcut to show one source instead of the other
+- **AND** the user hides sources or hides the others instead (see Hide a source and Hide other sources)
+
+### Requirement: Open a log again
+
+Reopening a log SHALL show it if it's hidden and highlight its row without adding another. Studio MUST distinguish team logs by storage path or file ID, even when their file names match. Local files and URLs use the file name. Other sources MUST stay as they are.
+
+#### Scenario: Same file name in two run folders
+
+- **GIVEN** the user has opened `Q12/robot.wpilog` from team storage
+- **WHEN** they open `Q13/robot.wpilog` and then reopen the first file
+- **THEN** both logs remain open and Studio highlights the Q12 log
+
 #### Scenario: Open a log that's already open
 
 - **GIVEN** `qual12.wpilog` is open
@@ -48,11 +64,14 @@ Each window SHALL hold any number of logs and at most one live session, and MUST
 - **THEN** Studio doesn't read it again or add a second row
 - **AND** its row in the source list is highlighted
 
-#### Scenario: No switching between sources
+#### Scenario: Open a hidden log again
 
-- **GIVEN** the user opened `qual12.wpilog` while connected to the robot
-- **THEN** Studio offers no command or shortcut to show one source instead of the other
-- **AND** the user hides sources or hides the others instead (see Hide a source and Hide other sources)
+- **GIVEN** `qual12.wpilog` and `qual13.wpilog` are open and hidden
+- **WHEN** the user opens a file, URL, or run log named `qual12.wpilog`
+- **THEN** the open `qual12.wpilog` is shown, and its row is highlighted
+- **AND** Studio doesn't add a second row or load the log again
+- **AND** `qual12.wpilog` keeps its time offset and its place in the list
+- **AND** `qual13.wpilog` stays hidden
 
 ### Requirement: Source list
 
@@ -150,6 +169,12 @@ When the user opens a run or one of its logs, the source list SHALL show a row b
 - **THEN** below the robot log, the source list shows `2 more logs` from CAPH Q18 with their size
 - **WHEN** the user chooses Open all from its menu
 - **THEN** both HOOT logs open, and the row goes away
+
+#### Scenario: Add a HOOT log on a phone
+
+- **GIVEN** the user opened CAPH Q18 from Team logs on iOS or Android, which opened its robot log
+- **WHEN** they choose a HOOT log from the row below it in Dashboards
+- **THEN** the HOOT log opens beside the robot log without returning to Team logs
 
 ### Requirement: Match a standalone log to a run
 
@@ -344,6 +369,13 @@ A log's menu SHALL have a field for how far it's shifted from where it would be 
 - **GIVEN** `qual13.wpilog` is lined up automatically
 - **WHEN** the user focuses its offset field, then closes the menu without typing
 - **THEN** it stays lined up automatically
+
+#### Scenario: Change an offset in a native app
+
+- **GIVEN** `qual13.wpilog` is lined up with `qual12.wpilog` in a native app
+- **WHEN** the user chooses Time offset from its menu
+- **THEN** a separate prompt has the same field, since native menus can't hold one
+- **AND** saving text that isn't an offset keeps the prompt open with an error
 
 ### Requirement: Open a log file
 

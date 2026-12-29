@@ -1,3 +1,4 @@
+import type { PaneNode } from '@doglog/dashboards/panes/layout';
 import { createAtom } from '@tanstack/store';
 import { useMediaQuery } from '@/hooks/use-media-query';
 
@@ -9,6 +10,9 @@ export const paneTabsSlot = createAtom<HTMLElement | null>(null);
 
 // The native shell owns focus and gestures, even when a sidebar narrows the renderer.
 export const nativePaneIndex = createAtom<number | undefined>(undefined);
+
+/** The layout while a divider is dragged in a native app, shown in place of the layout it started from */
+export const resizedLayout = createAtom<{ from: PaneNode; layout: PaneNode } | undefined>(undefined);
 
 export function useMobileLayout(): boolean {
 	const mobile = useMediaQuery(mobileLayoutQuery);

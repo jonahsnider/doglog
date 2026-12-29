@@ -2,11 +2,15 @@ import * as Sentry from '@sentry/react';
 import { updateSettings } from '@/settings';
 import { syncMediaSession } from '@/timeline/media-session';
 import { startAndroidBridge } from './android';
+import { entryMetadata } from './native-entries';
 import { remoteEvents } from './ios-remote';
 import { remoteId } from '@/relay/state';
 import { robotDownloads } from './ios-downloads';
+import { showCloudRobots } from './ios-robot-projects';
+import { paletteControls } from './ios-palette';
 import { viewerControls } from './ios-viewer';
-import { acceptsEntry } from '@doglog/dashboards/widgets/widget-definition';
+import { nativeSourceName } from './native-source-name';
+import { resizeControls } from './native-resize';
 import { maxWidgetEntries } from '@doglog/dashboards/widgets/bindings';
 import { getLiveRecording } from '@/data/recording';
 import { restoreLive } from '@/data/restore-live';
@@ -14,18 +18,16 @@ import { readLiveRecording } from '@/data/export-live';
 import { encodeBase64, installSocket, socketEvents } from './ios-socket';
 import { getRobotHost } from '@/robot-target';
 import { connectToHost, disconnect, startLiveSession } from '@/data/source';
-import { ComputedEntry } from '@/data/computed-entry';
-import { FieldEntry } from '@/data/field-entry';
-import { type Entry, getVisibleEntries, flushData } from '@/data/data-store';
+import { getVisibleEntries, flushData } from '@/data/data-store';
 import { formatRowValue, formatValueForCopy } from '@/data/format-value';
 import { formatEntryType } from '@/data/samples';
-import { closeLive, getSource, getSources, moveLog, solo, sourceState, toggleHidden } from '@/data/source-store';
-import { structType } from '@/entries/search';
+import { closeLive, getSource, getSources, moveLog, solo, toggleHidden } from '@/data/source-store';
+import { lineUpWithLatestEnable, logOffset } from '@/data/source-line-up';
+import { sourceOffsets } from './ios-source-offset';
 import { sourceLabels } from '@/sidebar/source-labels';
 import { colorPreview, formatStructPreview } from '@/entries/struct-preview';
 import { getCursorTime, seek } from '@/timeline/timeline';
 import { playbackControls } from './ios-playback';
-import { defaultWidgetTypeId, widgetTypes } from '@/widgets/registry';
 import { nativeOptions, type EmbedOptions } from './options';
 
 type Commands = {
@@ -98,42 +100,16 @@ function entryDetails(path: string) {
 	};
 }
 
-function entryMetadata(computed = false) {
-	const entries = new Map<string, Entry>();
-	for (const { map } of getVisibleEntries()) {
-		for (const [name, entry] of map) {
-			if (!entries.has(name)) {
-				entries.set(name, entry);
-			}
-		}
-	}
-	// Reading a derived field's samples materializes its entire history.
-	return [...entries.values()]
-		.filter(
-			(entry) =>
-				entry.kind !== 'unsupported' &&
-				(computed || !(entry instanceof ComputedEntry && entry.defined)) &&
-				(sourceState.liveData?.entries.get(entry.name) === entry ||
-					(entry instanceof FieldEntry ? entry.root : entry).samples.length > 0),
-		)
-		.map((entry) => {
-			const { name } = entry;
-			const widget = defaultWidgetTypeId(entry);
-			const searchType = structType(entry) ?? null;
-			const compatible = widgetTypes.filter((type) => acceptsEntry(type, entry)).map((type) => type.id);
-			const fieldRoot = entry instanceof FieldEntry ? entry.root.name : null;
-			return { name, widget, compatible, searchType, fieldRoot };
-		});
-}
-
 export function startRenderer(commands: Commands) {
 	syncMediaSession();
 	startAndroidBridge();
 	function updateOptions(options: unknown) {
-		const { units, mediaControls, crashIdentity, ...embed } = nativeOptions.parse(options);
+		const { units, mediaControls, reduceLiveBandwidth, crashIdentity, cloudRobots, ...embed } =
+			nativeOptions.parse(options);
 		Sentry.setUser(crashIdentity ? { id: crashIdentity.userId } : null);
 		Sentry.setTag('cloud.team_id', crashIdentity?.teamId ?? undefined);
-		updateSettings({ units, mediaControls });
+		updateSettings({ units, mediaControls, reduceLiveBandwidth });
+		showCloudRobots(cloudRobots);
 		commands.options_update({
 			...embed,
 			dashboards: 'editable',
@@ -153,7 +129,14 @@ export function startRenderer(commands: Commands) {
 		previousLive = getSources().live;
 		const sources = getSources().logs.map((log) => {
 			const { name, detail } = sourceLabels(log);
-			return { id: hostIds.get(log.fileName)!, name, detail, hidden: log.hidden === true };
+			return {
+				id: hostIds.get(log.fileName)!,
+				name,
+				detail,
+				hidden: log.hidden === true,
+				// The time base has none
+				hasOffset: log.status === 'loaded' && logOffset(log.id) !== undefined,
+			};
 		});
 		// The source store preserves time between visible sources, but clears it when the last one hides.
 		if (!previousLive && sources.length === 0) {
@@ -169,6 +152,10 @@ export function startRenderer(commands: Commands) {
 			entries: entryMetadata(),
 			maxWidgetEntries,
 		};
+	}
+
+	function findLog(id: string) {
+		return getSources().logs.find((source) => hostIds.get(source.fileName) === id);
 	}
 
 	installSocket();
@@ -230,23 +217,24 @@ export function startRenderer(commands: Commands) {
 			updateOptions,
 			entryDetails,
 			entryValueForCopy,
-			async open(id: string, fileName: string, options: unknown) {
+			async open(id: string, fileName: string, teamPath: string | null, options: unknown) {
 				updateOptions(options);
 				const response = await fetch(`/log/${encodeURIComponent(id)}`);
 				if (!response.ok) {
 					throw new Error(`Couldn't read the selected log (${response.status}).`);
 				}
-				await commands.source_create({ id, name: fileName, data: await response.arrayBuffer() });
-				hostIds.set(fileName, id);
+				const data = await response.arrayBuffer();
+				const name = nativeSourceName(fileName, teamPath, new Set(getSources().logs.map((log) => log.fileName)));
+				await commands.source_create({ id, name, data });
+				hostIds.set(name, id);
 				return snapshot();
 			},
 			async sourceAction(
-				action: 'toggle' | 'solo' | 'move' | 'close' | 'disconnect' | 'reconnect',
+				action: 'toggle' | 'solo' | 'move' | 'close' | 'disconnect' | 'reconnect' | 'lineUp',
 				id: string,
 				index: number,
 			) {
-				const log =
-					id === 'live' ? getSources().live : getSources().logs.find((source) => hostIds.get(source.fileName) === id);
+				const log = id === 'live' ? getSources().live : findLog(id);
 				if (!log) {
 					throw new Error('This source is no longer open.');
 				}
@@ -282,6 +270,10 @@ export function startRenderer(commands: Commands) {
 							await connectToHost(log.host, 'reconnecting');
 						}
 						break;
+					case 'lineUp':
+						lineUpWithLatestEnable();
+						flushData();
+						break;
 				}
 				if (!getSource() && time !== undefined) {
 					hiddenCursor = time;
@@ -289,6 +281,9 @@ export function startRenderer(commands: Commands) {
 				return snapshot();
 			},
 
+			...sourceOffsets(findLog),
+			...resizeControls,
+			...paletteControls,
 			...viewerControls(commands.dashboard_show, updateOptions),
 		},
 	});

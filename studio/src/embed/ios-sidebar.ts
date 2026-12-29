@@ -1,4 +1,4 @@
-import { dashboardName, mainWidgetType } from '@doglog/dashboards/dashboards/label';
+import { dashboardName, mainWidgetType, suggestDashboardName } from '@doglog/dashboards/dashboards/label';
 import { bindsEntries } from '@doglog/dashboards/widgets/widget-definition';
 import { getComputedEntries } from '@/dashboards/computed';
 import { getDashboardNotes } from '@doglog/dashboards/dashboards/doc';
@@ -6,7 +6,7 @@ import { allWidgetTypes } from '@/widgets/registry';
 import { entryLimit, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { paneRects } from '@/panes/pane-highlights';
 import { folderContents } from '@/dashboards/folders';
-import { canSplitPane, panes } from '@doglog/dashboards/panes/layout';
+import { canSplitPane, isBalanced, panes } from '@doglog/dashboards/panes/layout';
 import { isCloudScope } from '@/cloud/session';
 import { canAccessScope, savedDashboardTeam } from './ios-sharing';
 import { getDashboard, getDoc, getSidebarRows } from '@/dashboards/dashboards';
@@ -61,11 +61,13 @@ export function dashboardRows() {
 			mainWidget: mainWidgetType(dashboard.layout)?.id,
 			title: dashboardName(dashboard),
 			name: dashboard.name,
+			suggestedName: suggestDashboardName(dashboard.layout),
 			locked: dashboard.locked === true,
 			undo: loaded.canTravel('undo'),
 			redo: loaded.canTravel('redo'),
 			focus: dashboard.focusedPaneId,
 			layout: dashboard.layout.kind === 'split' ? JSON.stringify(dashboard.layout) : undefined,
+			balanced: isBalanced(dashboard.layout),
 			rects: paneRects(dashboard.layout),
 			notes: getDashboardNotes(loaded.doc).toString(),
 			computed: [...getComputedEntries(row.id)].map(([name, value]) => ({
@@ -99,17 +101,16 @@ export function dashboardPreview(rows: ReturnType<typeof dashboardRows>) {
 				mainWidget: row.mainWidget,
 				focus: row.focus,
 				rects: row.rects,
-				panes: row.panes.map(({ id: paneId, type, entries, right }) => {
+				panes: row.panes.map(({ id: paneId, type, right, down }) => {
 					const choice = widgetChoices.find((item) => item.id === type);
 					return {
 						id: paneId,
 						type,
 						label: choice?.name,
 						options: choice?.options,
-						hasEntries: entries.length > 0,
 						entries: [],
 						right,
-						down: false,
+						down,
 					};
 				}),
 			});

@@ -65,7 +65,7 @@ import { useCanReachStorage } from '@/storage/listing';
 import { detailsLog, fillDetails } from '@/storage/run-details';
 import { onDayChange, runSectionFor } from '@/storage/run-section';
 import { savableLogs, saveRuns } from '@/storage/save-runs';
-import { isOnThisComputer, isUploaded, missingFiles, openableLogs, thisDevice } from '@/storage/runs';
+import { isOnThisComputer, isUploaded, missingFiles, openableLogs, runKinds, thisDevice } from '@/storage/runs';
 import type { UploadStatus } from '@/storage/uploads';
 import { RunLabel } from '@/sync/run-label';
 import type { Run, RunLog, RunVideo } from '@/sync/runs';
@@ -133,13 +133,6 @@ function suggestRunFilters(field: PowerSearchField): PowerSearchField {
 		),
 	};
 }
-
-const kinds = [
-	{ value: 'qualification', label: 'Qualification' },
-	{ value: 'elimination', label: 'Elimination' },
-	{ value: 'practice', label: 'Practice match' },
-	{ value: 'other', label: 'Other' },
-];
 
 /**
  * Whether a run is uploading, isn't uploaded yet, or has files missing from storage, and in the desktop app, whether
@@ -591,7 +584,7 @@ export function RunsTable({
 	const { config, applyFilters } = usePowerSearchConfig([
 		{ key: 'text', type: 'string', label: 'Match, event, date, or file' },
 		{ key: 'event', type: 'enum', label: 'Event', enumValues: events.map((event) => ({ value: event, label: event })) },
-		{ key: 'kind', type: 'enum', label: 'Kind', enumValues: kinds },
+		{ key: 'kind', type: 'enum', label: 'Kind', enumValues: runKinds },
 		...(robot
 			? []
 			: ([

@@ -609,16 +609,23 @@ Both native apps SHALL offer Dashboards, Logs, Cloud and Settings as top-level d
 - **THEN** Studio opens Cloud directly
 - **AND** they can switch directly to Logs, Settings or Dashboards
 
-### Requirement: iOS Settings form
+### Requirement: Native Settings form
 
-The phone layout SHALL use a native Settings form. Edits MUST use the same settings store, robot target validation, and team defaults as the rest of Studio. Robot projects, Simulator, and AI agents SHALL open their shared editors with a Done button to return to Settings.
+The iOS and Android apps SHALL use a native Settings form on phones and tablets. Edits MUST use the same settings store, robot target validation, and team defaults as the rest of Studio. Settings MUST list the team's [Cloud robot projects](../cloud-robot-projects/spec.md#requirement-cloud-projects-in-settings). Local project folders, Simulator settings and agent connections belong on computers, where users work with robot code, run simulations and set up development tools.
+
+#### Scenario: Check a team's robots from a tablet
+
+- **GIVEN** a member of a team with a Cloud project named "Competition" containing robots "Practice" and "Competition bot"
+- **WHEN** the member opens Settings on an iPad or Android tablet
+- **THEN** the form lists "Competition" with both robot names
+- **AND** it offers no local project folder picker, Simulator settings or agent connections
 
 #### Scenario: Edit a robot connection
 
 - **GIVEN** Settings is open
 - **WHEN** the user enters 581 in Robot connection
 - **THEN** the form shows that Connect uses 10.5.81.2
-- **WHEN** the user opens Simulator and taps Done
+- **WHEN** the user switches to Dashboards and returns to Settings
 - **THEN** the form still shows 581
 
 ### Requirement: Native iOS appearance
@@ -653,13 +660,20 @@ The native app SHALL offer Cloud as a top-level destination, use the system auth
 
 - **WHEN** a user opens Team logs
 - **THEN** the app groups runs by recency as in the Logs table, shows the event names and expands the latest dated section
-- **AND** a run with multiple logs expands to show the individual files
+- **AND** each section can be collapsed or expanded
 - **AND** searching by match, event, date, or filename includes collapsed sections
+
+#### Scenario: Open a team run
+
+- **GIVEN** a run has two robot logs and a HOOT log
+- **WHEN** the user taps it in Team logs
+- **THEN** both robot logs open and the HOOT log isn't downloaded
+- **AND** the run's menu offers to open all three logs, open or download any one, or copy the run's link
 
 #### Scenario: Open a team log
 
 - **WHEN** the user selects a log from accessible team storage
-- **THEN** the app opens it temporarily and offers a separate Download action
+- **THEN** the app opens it temporarily and offers a separate Download action in its menu
 
 #### Scenario: Download a team log
 
@@ -810,6 +824,32 @@ Both native apps SHALL keep the command palette off the compact toolbar and prov
 - **THEN** the command palette opens
 - **WHEN** the user closes the palette
 - **THEN** the previous page is still open
+
+### Requirement: Native mobile command palette contents
+
+The native command palettes SHALL follow the command-palette spec's contents, order, item details, highlighted matches, nested choices, and widget commands for the features each app has, including finding commands by related words. A search MUST rank exact names first, then names that start with the search, then other matches. Phones MUST hide shortcuts.
+
+#### Scenario: Search the native command palette
+
+- **GIVEN** `logs-test.wpilog` is a recent log
+- **WHEN** the user searches the palette for "logs" and submits
+- **THEN** the Logs page opens
+- **WHEN** the user searches the palette for "preferences"
+- **THEN** Settings is listed first
+
+#### Scenario: Read a native command palette row
+
+- **GIVEN** an iPad with an unlocked dashboard whose focused pane can be split
+- **WHEN** the user searches the palette for "split left"
+- **THEN** Split left shows its icon, its matched letters highlighted, ⇧⌘←, and Command
+
+#### Scenario: Change a widget option from the native command palette
+
+- **GIVEN** the open pane holds a Field widget
+- **WHEN** the user chooses Orientation in the palette
+- **THEN** the palette lists the orientations with the current one checked
+- **WHEN** the user chooses Red left
+- **THEN** the palette closes and the field's orientation is Red left
 
 ### Requirement: Native mobile dashboard screen
 

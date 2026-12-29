@@ -3,7 +3,7 @@ import { importNativeDashboards } from './ios-import';
 import { dashboardPreview, dashboardRows } from './ios-sidebar';
 import { expect, test } from 'vite-plus/test';
 import { getDashboardNotes, setDashboardNotes } from '@doglog/dashboards/dashboards/doc';
-import { createPane, joinLayouts, maxPanesAlong, splitPane, panes, resizeSplit } from '@doglog/dashboards/panes/layout';
+import { createPane, splitPane, panes, resizeSplit } from '@doglog/dashboards/panes/layout';
 import { createWidget, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
 import { cloudScope, cloudReadyStore, cloudSessionStore, type CloudSession } from '@/cloud/session';
@@ -182,15 +182,6 @@ test.each([createWidget(widgetDefinitions.value, ['/B']), createWidget(widgetDef
 		expect(getDashboard(id)?.layout).toEqual(layout);
 	},
 );
-
-test('a checklist tap cannot replace another pane when no more fit to the right', () => {
-	const target = { ...createPane(), widget: createWidget(widgetDefinitions.value, ['/B']) };
-	const layout = joinLayouts([target, ...Array.from({ length: maxPanesAlong - 1 }, createPane)]);
-	const { id } = createDashboard('top', { layout });
-	expect(() => changeDashboard({ ...toggle, id, pane: target.id })).toThrow(/another pane or .*new dashboard/u);
-	expect(getDashboard(id)?.layout).toEqual(layout);
-	expect(getDoc(id).canTravel('undo')).toBe(false);
-});
 
 test('a locked dashboard allows notes and prevents structural undo', () => {
 	const { id } = createDashboard();

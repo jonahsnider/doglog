@@ -1,4 +1,5 @@
 // Saves runs' logs from the team's storage for viewing offline, see the log-storage spec's save runs to this computer
+import { groupBy } from '@/lib/group-by';
 import { runMatchLabel } from '@/sync/format';
 import { writeFile } from '@tauri-apps/plugin-fs';
 import { createElement } from 'react';
@@ -56,11 +57,9 @@ export async function saveRuns(runs: readonly Run[]): Promise<void> {
 	const toast = toastManager.add({ type: 'loading', title: 'Saving…' });
 	const failed: string[] = [];
 	let downloaded = 0;
-	const byName = new Map(todo.map((item) => [item.log.name, item]));
 
 	/** Download one log and keep it, returns whether to keep going */
-	const save = async (name: string, keep: (contents: ArrayBuffer) => Promise<void>) => {
-		const { run, log } = byName.get(name)!;
+	const save = async ({ run, log }: (typeof todo)[number], keep: (contents: ArrayBuffer) => Promise<void>) => {
 		const show = (read: number) =>
 			toastManager.update(toast, {
 				type: 'loading',
@@ -84,14 +83,24 @@ export async function saveRuns(runs: readonly Run[]): Promise<void> {
 	let overLimit: string[] = [];
 	try {
 		if (STUDIO_NATIVE) {
-			overLimit = await saveToSyncFolder(
-				todo.map(({ log }) => log),
-				(name, path) => save(name, (contents) => writeFile(path, new Uint8Array(contents))),
-			);
+			// The sync folder has only one destination per name. Never pick one of two team files arbitrarily.
+			const byName = groupBy(todo, ({ log }) => log.name);
+			for (const [name, items] of byName) {
+				if (items.length > 1) {
+					failed.push(name);
+					byName.delete(name);
+				}
+			}
+			if (byName.size > 0) {
+				overLimit = await saveToSyncFolder(
+					[...byName.values()].map((items) => items[0]!.log),
+					(name, path) => save(byName.get(name)![0]!, (contents) => writeFile(path, new Uint8Array(contents))),
+				);
+			}
 		} else {
-			for (const { log } of todo) {
+			for (const item of todo) {
 				// react-doctor-disable-next-line react-doctor/async-await-in-loop -- One at a time, so only one log is in memory
-				const more = await save(log.name, download(log.name)); // oxlint-disable-line no-await-in-loop
+				const more = await save(item, download(item.log.name)); // oxlint-disable-line no-await-in-loop
 				if (!more) {
 					break;
 				}

@@ -130,7 +130,9 @@ function SignedIn() {
 				clearCloudProjects();
 			}
 			const { teamNumber } = team.defaults;
-			teamDefaultsStore.set((current) => (current?.teamNumber === teamNumber ? current : { teamNumber }));
+			teamDefaultsStore.set((current) =>
+				current?.teamId === team.id && current.teamNumber === teamNumber ? current : { teamId: team.id, teamNumber },
+			);
 			const session = { userId: account.id, teamId: team.id, membershipId: team.membershipId };
 			cloudSessionStore.set((current) =>
 				current?.userId === session.userId &&

@@ -12,6 +12,7 @@ on:
       - studio/android/**
       - studio/ios/native/**
       - studio/ios/build-renderer.sh
+      - studio/ios/about.ts
       - studio/ios/widget-icons.ts
       - studio/src/widgets/icons.ts
       - studio/src-tauri/robot-sftp/**

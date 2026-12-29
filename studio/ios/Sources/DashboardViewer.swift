@@ -34,18 +34,17 @@ private struct WidgetNavigation: UIViewControllerRepresentable {
 
 private final class WidgetChanges: NSObject, WKScriptMessageHandler {
   var reveal: ((String, String) -> Void)?
-  let update: (String, String, String) -> Void
-  init(update: @escaping (String, String, String) -> Void) { self.update = update }
+  let update: ([[String: String]]) -> Void
+  init(update: @escaping ([[String: String]]) -> Void) { self.update = update }
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-    guard message.frameInfo.isMainFrame, let body = message.body as? [String: String] else { return }
-    if message.name == "revealEntry", let pane = body["pane"], let name = body["name"] {
+    guard message.frameInfo.isMainFrame else { return }
+    if let changes = message.body as? [[String: String]] {
+      update(changes)
+    } else if message.name == "revealEntry", let body = message.body as? [String: String],
+      let pane = body["pane"], let name = body["name"]
+    {
       reveal?(pane, name)
-      return
     }
-    guard let key = body["key"],
-      let before = body["previous"], let after = body["value"]
-    else { return }
-    update(key, before, after)
   }
 }
 
@@ -65,6 +64,7 @@ struct DashboardViewer: View {
   private var controlsEnabled: Bool { !preview && (loaded || pane?.needsOverlay == true || error != nil) }
   private var splitView: Bool { wide && panels.count > 1 }
   private var preferences = Preferences()
+  let openLog: () -> Void
   let browse: (String?) -> Void
   @State private var owner = UUID()
   private struct Reveal: Equatable {
@@ -74,7 +74,11 @@ struct DashboardViewer: View {
   @State private var reveal: Reveal?
   @State private var loaded = false
   @State private var error: String?
-  @State private var lastEdit: String?
+  /// The widgets of the last edit made in the viewer, by pane.
+  @State private var lastEdit: [String: String]?
+  @State private var shown: Display?
+  @State private var resize: PaneResize?
+  private var canResize: Bool { splitView && !locked && !preview }
   private var panels: [DashboardPane] { dashboard.panes ?? [] }
   private var pane: DashboardPane? { dashboard.activePane }
   private var locked: Bool { dashboard.locked == true }
@@ -87,28 +91,42 @@ struct DashboardViewer: View {
   private func focus(_ id: String) {
     cloud.focus(dashboard, pane: id)
   }
+  private func startResizing() {
+    noteFocus?.wrappedValue = false
+    resize = PaneResize(renderer: renderer) { resizes in
+      cloud.change(
+        "resize", dashboard, extra: ["resizes": resizes],
+        completion: { saved in
+          guard !saved, let layout = dashboard.layout else { return }
+          Task {
+            _ = await renderer.syncPaneSizes(layout)
+            await resize?.refresh()
+          }
+        })
+    }
+  }
   private func widget(_ type: String, at panel: DashboardPane) {
     cloud.change("widget", dashboard, pane: panel.id, value: type)
   }
-  var body: some View {
+  private var dashboardContent: some View {
     VStack(spacing: 0) {
       if splitView {
-        split
+        measured(split)
         if !renderer.sources.isEmpty { PlaybackControls(renderer: renderer).background(.bar) }
       } else if let panel = pane {
         PaneSwitcher(
           title: wide ? nil : dashboard.title, loading: preview || (!loaded && error == nil), panels: panels,
           rects: dashboard.rects ?? [], active: panel.id, focus: focus,
           addEnabled: controlsEnabled,
-          add: locked || !panel.right
+          add: locked || !(panel.right || panel.down)
             ? nil
             : {
-              cloud.change("split", dashboard, pane: panel.id, extra: ["direction": "row"])
+              cloud.change("split", dashboard, pane: panel.id, extra: ["direction": panel.right ? "row" : "column"])
             }
         ) {
-          if !preview { canvas }
+          if !preview { measured(canvas) }
         } content: { panel in
-          content(panel)
+          measured(content(panel).frame(maxWidth: .infinity, maxHeight: .infinity))
         } playback: {
           if !renderer.sources.isEmpty {
             PlaybackControls(renderer: renderer)
@@ -121,95 +139,164 @@ struct DashboardViewer: View {
         }
       }
     }
-    .navigationTitle(wide ? "" : dashboard.title)
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbar {
-      if !wide && pane == nil {
-        ToolbarItem(placement: .principal) {
-          ViewerTitle(title: dashboard.title, sources: renderer.visibleSources)
-        }
-      }
-      if let noteFocus {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Done", systemImage: "checkmark") { noteFocus.wrappedValue = false }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.borderedProminent)
-        }
-      } else {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-          if !splitView, let panel = pane, !panel.needsEntries, panel.type != "notepad",
-            panel.options ?? choices.contains(where: { $0.id == panel.type && $0.options })
-          {
-            Button("Widget options", systemImage: "gearshape") {
-              renderer.view.evaluateJavaScript("window.studio.toggleWidgetOptions()", completionHandler: nil)
-            }.disabled(!loaded)
-          }
-          DashboardMenu(row: dashboard, open: open, splitLayout: wide, editEntries: { browse(nil) }).disabled(
-            !controlsEnabled)
-        }
+  }
+
+  @ViewBuilder private var dashboardActions: some View {
+    let resizeAction: (() -> Void)? = canResize && loaded ? { startResizing() } : nil
+    if !splitView, let panel = pane, panel.type != "notepad",
+      panel.options ?? choices.contains(where: { $0.id == panel.type && $0.options })
+    {
+      Button("Widget options", systemImage: "gearshape") {
+        renderer.view.evaluateJavaScript("window.studio.toggleWidgetOptions()", completionHandler: nil)
+      }.disabled(!loaded)
+    }
+    DashboardMenu(
+      row: dashboard, open: open, selection: dashboard.id, splitLayout: wide, resize: resizeAction,
+      editEntries: { browse(nil) }
+    ).disabled(!controlsEnabled)
+  }
+
+  @ToolbarContentBuilder private var viewerToolbar: some ToolbarContent {
+    if !wide && pane == nil {
+      ToolbarItem(placement: .principal) {
+        ViewerTitle(title: dashboard.title, sources: renderer.visibleSources)
       }
     }
-    .onChange(of: pane?.id) { if !wide { noteFocus?.wrappedValue = false } }
-    .onChange(of: reveal) {
-      guard let reveal else { return }
-      self.reveal = nil
-      guard !locked, let panel = panels.first(where: { $0.id == reveal.pane }),
-        panel.entries.contains(reveal.name)
-      else { return }
-      pick(panel, reveal: reveal.name)
-    }
-    .onAppear {
-      let handler = WidgetChanges { key, previous, value in
-        lastEdit = value
-        cloud.change("options", dashboard, pane: key, value: value, extra: ["previous": previous])
+    if resize != nil {
+      ToolbarItemGroup(placement: .topBarTrailing) {
+        Button("Undo", systemImage: "arrow.uturn.backward") { cloud.change("undo", dashboard) }
+          .disabled(dashboard.undo != true)
+        Button("Redo", systemImage: "arrow.uturn.forward") { cloud.change("redo", dashboard) }
+          .disabled(dashboard.redo != true)
       }
-      handler.reveal = { id, name in reveal = Reveal(pane: id, name: name) }
-      // A sidebar selection mounts the next viewer before the previous one disappears.
-      let controller = renderer.view.configuration.userContentController
-      renderer.widgetOwner = owner
-      controller.removeScriptMessageHandler(forName: "widgetOptions")
-      controller.add(handler, name: "widgetOptions")
-      controller.removeScriptMessageHandler(forName: "revealEntry")
-      controller.add(handler, name: "revealEntry")
-    }
-    .onDisappear {
-      guard renderer.widgetOwner == owner else { return }
-      renderer.widgetOwner = nil
-      renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "revealEntry")
-      renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "widgetOptions")
-    }
-    .task(
-      id: Display(
-        pane: dashboard.layout == nil ? pane : nil, layout: dashboard.layout, wide: wide, locked: locked,
-        computed: dashboard.computed,
-        ready: renderer.ready && !preview)
-    ) {
-      guard !preview, renderer.ready, let panel = pane else { return }
-      if let lastEdit, !splitView && panel.widget == lastEdit {
-        self.lastEdit = nil
-        return
+      ToolbarItem(placement: .confirmationAction) {
+        Button("Done") { resize = nil }.keyboardShortcut(.cancelAction)
       }
-      loaded = false
-      error = nil
-      guard dashboard.layout != nil || !panel.needsOverlay else { return }
-      do {
-        try await renderer.show(panel, in: dashboard, wide: wide, options: preferences.options(cloud))
-        if !Task.isCancelled { loaded = true }
-      } catch {
-        if !Task.isCancelled {
-          self.error =
-            (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
-        }
+    } else if let noteFocus {
+      ToolbarItem(placement: .confirmationAction) {
+        Button("Done", systemImage: "checkmark") { noteFocus.wrappedValue = false }
+          .labelStyle(.iconOnly)
+          .buttonStyle(.borderedProminent)
+      }
+    } else {
+      ToolbarItemGroup(placement: .topBarTrailing) {
+        dashboardActions
       }
     }
   }
+
+  var body: some View {
+    dashboardContent
+      .navigationTitle(wide ? "" : dashboard.title)
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar { viewerToolbar }
+      .onChange(of: canResize) { if !canResize { resize = nil } }
+      .onChange(of: dashboard.id) { resize = nil }
+      .onChange(of: resize == nil) {
+        if resize == nil { renderer.view.evaluateJavaScript("window.studio.cancelResize()", completionHandler: nil) }
+      }
+      .onChange(of: pane?.id) { if !wide { noteFocus?.wrappedValue = false } }
+      .onChange(of: reveal) {
+        guard let reveal else { return }
+        self.reveal = nil
+        guard !locked, let panel = panels.first(where: { $0.id == reveal.pane }) else { return }
+        if renderer.sources.isEmpty {
+          openLog()
+        } else if reveal.name.isEmpty {
+          pick(panel)
+        } else if panel.entries.contains(reveal.name) {
+          pick(panel, reveal: reveal.name)
+        }
+      }
+      .onAppear {
+        let handler = WidgetChanges { changes in
+          lastEdit = Dictionary(uniqueKeysWithValues: changes.map { ($0["pane"] ?? "", $0["value"] ?? "") })
+          cloud.change("options", dashboard, extra: ["changes": changes])
+        }
+        handler.reveal = { id, name in reveal = Reveal(pane: id, name: name) }
+        // A sidebar selection mounts the next viewer before the previous one disappears.
+        let controller = renderer.view.configuration.userContentController
+        renderer.widgetOwner = owner
+        controller.removeScriptMessageHandler(forName: "widgetOptions")
+        controller.add(handler, name: "widgetOptions")
+        controller.removeScriptMessageHandler(forName: "revealEntry")
+        controller.add(handler, name: "revealEntry")
+      }
+      .onDisappear {
+        guard renderer.widgetOwner == owner else { return }
+        renderer.widgetOwner = nil
+        renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "revealEntry")
+        renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "widgetOptions")
+      }
+      .task(id: display) { await showDashboard(display) }
+  }
+
+  private func showDashboard(_ display: Display) async {
+    guard !preview, renderer.ready, let panel = pane else { return }
+    if loaded, splitView, shown?.sameBesidesLayout(display) == true, let layout = dashboard.layout,
+      await renderer.syncPaneSizes(layout)
+    {
+      await resize?.refresh()
+      return
+    }
+    guard !Task.isCancelled else { return }
+    if let lastEdit, !splitView,
+      lastEdit.allSatisfy({ edit in panels.contains { $0.id == edit.key && $0.widget == edit.value } })
+    {
+      self.lastEdit = nil
+      return
+    }
+    loaded = false
+    error = nil
+    guard dashboard.layout != nil || !panel.needsOverlay else { return }
+    do {
+      try await renderer.show(panel, in: dashboard, wide: wide, options: preferences.options(cloud))
+      if !Task.isCancelled {
+        loaded = true
+        shown = display
+        await resize?.refresh()
+      }
+    } catch {
+      if !Task.isCancelled {
+        self.error =
+          (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
+      }
+    }
+  }
+
+  private var display: Display {
+    Display(
+      id: dashboard.id, pane: dashboard.layout == nil ? pane : nil, layout: dashboard.layout, wide: wide,
+      locked: locked, computed: dashboard.computed, ready: renderer.ready && !preview)
+  }
   private struct Display: Equatable {
+    let id: String
     let pane: DashboardPane?
-    let layout: String?
+    var layout: String?
     let wide: Bool
     let locked: Bool
     let computed: [Formula]?
     let ready: Bool
+
+    func sameBesidesLayout(_ other: Display) -> Bool {
+      var copy = self
+      copy.layout = other.layout
+      return copy == other
+    }
+  }
+
+  /// A dragged handle moves the panes before the dashboard changes.
+  private var rects: [PaneRect] {
+    if let rects = resize?.rects, rects.map(\.paneId) == panels.map(\.id) { return rects }
+    return dashboard.rects ?? []
+  }
+
+  private func measured(_ content: some View) -> some View {
+    content.onGeometryChange(for: CGSize.self) {
+      $0.size
+    } action: {
+      renderer.dashboardSize = $0
+    }
   }
 
   private var split: some View {
@@ -217,7 +304,7 @@ struct DashboardViewer: View {
       let size = geometry.size
       ZStack(alignment: .topLeading) {
         if !preview { canvas }
-        ForEach(dashboard.rects ?? [], id: \.paneId) { rect in
+        ForEach(rects, id: \.paneId) { rect in
           if let panel = panels.first(where: { $0.id == rect.paneId }),
             preview || panel.needsOverlay || (!loaded && error == nil)
           {
@@ -231,6 +318,10 @@ struct DashboardViewer: View {
           }
         }
       }
+      .background(Color(.systemGroupedBackground))
+      .allowsHitTesting(resize == nil)
+      .accessibilityHidden(resize != nil)
+      .overlay { if let resize, loaded { PaneResizeHandles(resize: resize, size: size, panels: panels) } }
     }
   }
 
@@ -267,23 +358,6 @@ struct DashboardViewer: View {
       }
     } else if panel.type == "notepad" {
       Notes(dashboard: dashboard).id(dashboard.id)
-    } else if panel.needsEntries {
-      ContentUnavailableView {
-        Label {
-          Text(panel.label)
-        } icon: {
-          Entry.symbol(for: "noEntries", size: 40)
-        }
-      } description: {
-        Text(
-          locked
-            ? "Unlock the dashboard to add entries." : renderer.sources.isEmpty ? "Open a log or connect" : "No entries"
-        )
-      } actions: {
-        if !locked && !renderer.sources.isEmpty {
-          Button("Add entries") { pick(panel) }.buttonStyle(.borderedProminent)
-        }
-      }
     }
   }
   @ViewBuilder private var canvas: some View {

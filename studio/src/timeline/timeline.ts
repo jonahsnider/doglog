@@ -28,6 +28,8 @@ export type Timeline = {
 	/** The local video driving playback, if the current portion of the log has one. */
 	readonly playbackClock: PlaybackClock | undefined;
 	readonly live: boolean;
+	/** Whether the live session was disconnected for good, rather than reconnecting. It stays at its last sample. */
+	readonly stopped: boolean;
 	/** The range of the video being exported, which the cursor stays in. `undefined` outside video export mode. */
 	readonly videoRange: TimeRange | undefined;
 };
@@ -47,6 +49,7 @@ const store = createAtom<Timeline>({
 	seekRevision: 0,
 	playbackClock: undefined,
 	live: false,
+	stopped: false,
 	videoRange: undefined,
 });
 
@@ -223,6 +226,13 @@ export function setTimeBase(source: Source | undefined, offset: number, fresh: b
 	update({ live, playback: !live && playback === 'following' ? 'paused' : playback });
 }
 
+/** Set whether the live session was disconnected for good. It keeps following, so reconnecting continues from the end. */
+export function setStopped(stopped: boolean): void {
+	if (store.get().stopped !== stopped) {
+		update({ stopped });
+	}
+}
+
 /** The full timeline state, re-renders on every cursor move */
 export function useTimeline(): Timeline {
 	return useSelector(store);
@@ -232,11 +242,12 @@ export function useTimeline(): Timeline {
 export function useTimelineBarState(present: boolean) {
 	return useSelector(
 		store,
-		({ time, playback, speed, live, videoRange }) => ({
+		({ time, playback, speed, live, stopped, videoRange }) => ({
 			hasTime: time !== undefined,
 			playback,
 			speed,
 			live,
+			stopped,
 			videoRange,
 		}),
 		{ compare: (shown, next) => !present || shallow(shown, next) },
@@ -342,16 +353,21 @@ export function goLive(): void {
 }
 
 export function togglePlayback(): void {
-	const { time, playback, live, videoRange } = store.get();
+	const { time, playback, live, stopped, videoRange } = store.get();
 	const range = getCursorRange();
 
-	if (savingVideo || isHostControlled()) {
-		// Saving a video shows its frames, and an embed's host controls playback
+	if (savingVideo || isHostControlled() || (playback === 'following' && stopped)) {
+		// Saving a video shows its frames, an embed's host controls playback, and a stopped session has nothing left to play
 	} else if (playback !== 'paused') {
 		update({ playback: 'paused' });
 	} else if (time !== undefined && range !== undefined) {
-		// Replay a finished log or video range from the beginning
-		update({ playback: 'playing', time: (!live || videoRange) && time >= range.end ? range.start : time });
+		const atEnd = time >= range.end;
+		if (atEnd && live && !videoRange) {
+			update({ playback: 'following' });
+		} else {
+			// Replay a finished log or video range from the beginning
+			update({ playback: 'playing', time: atEnd ? range.start : time });
+		}
 	}
 }
 

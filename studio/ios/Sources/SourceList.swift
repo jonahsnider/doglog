@@ -10,6 +10,7 @@ struct SourceList<Actions: View>: View {
   @State private var confirmingClose = false
   @State private var saving = false
   @State private var saved: URL?
+  @State private var offset: SourceOffset?
   @Environment(\.editMode) private var editMode
   @Environment(\.colorScheme) private var colorScheme
 
@@ -20,61 +21,65 @@ struct SourceList<Actions: View>: View {
     Section {
       ForEach(sources) { source in
         let solo = visible.count == 1 && !source.hidden
-        HStack {
-          Button {
-            renderer.sourceAction(.toggle, source)
-          } label: {
-            HStack {
-              Label {
-                VStack(alignment: .leading) {
-                  Text(source.title).lineLimit(1).truncationMode(.middle)
-                  if let detail = source.detail {
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
-                  }
-                  if source.remote, source.status != "disconnected" {
-                    if let problem = cloud.relay.error {
-                      Text(problem).font(.caption).foregroundStyle(.orange)
+        VStack(spacing: 0) {
+          HStack {
+            Button {
+              renderer.sourceAction(.toggle, source)
+            } label: {
+              HStack {
+                Label {
+                  VStack(alignment: .leading) {
+                    Text(source.title).lineLimit(1).truncationMode(.middle)
+                    if let detail = source.detail {
+                      Text(detail).font(.caption).foregroundStyle(.secondary)
                     }
-                    if let provider = cloud.relay.provider {
-                      Text(provider.details).font(.caption).foregroundStyle(.secondary)
-                      if provider.degraded {
-                        Text("Poor connection").font(.caption).foregroundStyle(.orange)
+                    if source.remote, source.status != "disconnected" {
+                      if let problem = cloud.relay.error {
+                        Text(problem).font(.caption).foregroundStyle(.orange)
+                      }
+                      if let provider = cloud.relay.provider {
+                        Text(provider.details).font(.caption).foregroundStyle(.secondary)
+                        if provider.degraded {
+                          Text("Poor connection").font(.caption).foregroundStyle(.orange)
+                        }
                       }
                     }
                   }
+                } icon: {
+                  Image(
+                    systemName: source.hidden
+                      ? "square" : source.host == nil ? "doc.text" : "antenna.radiowaves.left.and.right"
+                  )
+                  .foregroundStyle(source.hidden ? Color.secondary : Color.accentColor)
                 }
-              } icon: {
-                Image(
-                  systemName: source.hidden
-                    ? "square" : source.host == nil ? "doc.text" : "antenna.radiowaves.left.and.right"
-                )
-                .foregroundStyle(source.hidden ? Color.secondary : Color.accentColor)
+                Spacer()
+                if visible.count > 1, let index = visible.firstIndex(of: source) {
+                  SourceSample(index: index)
+                }
               }
-              Spacer()
-              if visible.count > 1, let index = visible.firstIndex(of: source) {
-                SourceSample(index: index)
+              .frame(minHeight: 44)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(source.hidden ? Color.secondary : Color.primary)
+            .accessibilityValue(source.hidden ? "Hidden" : "Visible")
+            .accessibilityHint(source.hidden ? "Show source" : "Hide source")
+            .disabled(editing)
+            if !editing {
+              Menu {
+                actions(source, solo: solo)
+              } label: {
+                Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
               }
+              .accessibilityLabel("Actions for \(source.title)")
             }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
           }
-          .buttonStyle(.plain)
-          .foregroundStyle(source.hidden ? Color.secondary : Color.primary)
-          .accessibilityValue(source.hidden ? "Hidden" : "Visible")
-          .accessibilityHint(source.hidden ? "Show source" : "Hide source")
-          .disabled(editing)
-          if !editing {
-            Menu {
-              actions(source, solo: solo)
-            } label: {
-              Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .accessibilityLabel("Actions for \(source.title)")
-          }
+          .contextMenu { actions(source, solo: solo) }
+          if !editing, let more = cloud.moreLogs.first(where: { $0.source == source.id }) { MoreRunLogs(more: more) }
         }
         .listRowInsets(.compactRow)
+        .listRowBackground(renderer.highlightedSource == source.id ? Color.accentColor.opacity(0.16) : nil)
         .moveDisabled(source.host != nil)
-        .contextMenu { actions(source, solo: solo) }
         .swipeActions {
           if source.file != nil {
             Button("Close log", systemImage: "xmark") { renderer.sourceAction(.close, source) }.tint(.gray)
@@ -122,6 +127,12 @@ struct SourceList<Actions: View>: View {
       Button("OK") {}
     } message: {
       Text(saved?.lastPathComponent ?? "")
+    }
+    .sheet(item: $offset) { offset in
+      TimeSheet(
+        title: "Time offset", label: "Offset", action: "Save", initial: offset.value, prompt: offset.automatic,
+        allowsBlank: true
+      ) { try await renderer.setOffset(of: offset.source, to: $0) }
     }
     .confirmationDialog("Discard live history?", isPresented: $confirmingClose, titleVisibility: .visible) {
       Button("Close session", role: .destructive) {
@@ -209,6 +220,16 @@ struct SourceList<Actions: View>: View {
           .disabled(cloud.uploading)
       }
       ShareLink(item: file)
+      if source.hasOffset {
+        Button("Time offset…", systemImage: "clock.arrow.2.circlepath") {
+          Task {
+            do {
+              let current = try await renderer.offset(of: source)
+              offset = SourceOffset(source: source, value: current.value, automatic: current.automatic)
+            } catch { renderer.error = error.localizedDescription }
+          }
+        }
+      }
       Divider()
       Button("Close log", systemImage: "xmark") { renderer.sourceAction(.close, source) }
     } else {
@@ -229,12 +250,24 @@ struct SourceList<Actions: View>: View {
           renderer.sourceAction(.disconnect, source)
         }
       }
+      if renderer.sources.count > 1 {
+        Button("Line up logs with latest enable", systemImage: "arrow.left.and.right") {
+          renderer.sourceAction(.lineUp, source)
+        }
+      }
       if source.status != "connecting" {
         Button("Close session", systemImage: "xmark", role: .destructive) { confirmingClose = true }.disabled(saving)
       }
     }
   }
 
+}
+
+private struct SourceOffset: Identifiable {
+  let source: LogSource
+  let value: String
+  let automatic: String
+  var id: String { source.id }
 }
 
 private struct SourceSample: View {

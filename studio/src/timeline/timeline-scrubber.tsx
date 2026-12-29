@@ -17,7 +17,7 @@ import { formatTime, getCursorTime, seek, useBarTime } from '@/timeline/timeline
 import { seekHotkeys } from '@/timeline/seek';
 import { alertDrawOrder, getAlertSpans, getCompressedSpans, getModePeriods } from '@/timeline/events';
 import { getActiveShifts } from '@/timeline/shifts';
-import { createTimeScale } from '@/timeline/scale';
+import { createTimeScale, shownDuration } from '@/timeline/scale';
 import { playheadStyles, scrubberMarker } from './playhead.stylex';
 
 const styles = stylex.create({
@@ -62,9 +62,6 @@ const styles = stylex.create({
 		boxShadow: 'inset 0 0 0 1px var(--fuel-outline)',
 	},
 });
-
-/** Minimum visible live duration (µs), so the track doesn't rescale with every new sample right after connecting */
-const minLiveDuration = 30_000_000;
 
 /** How close (px) the pointer has to be to an alert to show it, so short alerts are easy to hover */
 const alertHoverSlop = 4;
@@ -120,9 +117,7 @@ export function Scrubber({
 	const [pointerFocused, setPointerFocused] = useState(false);
 	const [hover, setHover] = useState<Hover>();
 	const entries = useEntries();
-	const duration = range.end - range.start;
-	// The time shown across the whole track, longer than the data for short live sessions and logs with an unreadable end
-	const shownDuration = live ? Math.max(duration, minLiveDuration) : duration + (unread?.duration ?? 0);
+	const duration = shownDuration(range, live, unread);
 
 	// The range changes whenever data does
 	const periods = getModePeriods(range);
@@ -132,10 +127,7 @@ export function Scrubber({
 		() => (compress ? getCompressedSpans(periods, gaps, range) : []),
 		[compress, periods, gaps, range],
 	);
-	const scale = useMemo(
-		() => createTimeScale(range.start, shownDuration, compressed),
-		[range.start, shownDuration, compressed],
-	);
+	const scale = useMemo(() => createTimeScale(range.start, duration, compressed), [range.start, duration, compressed]);
 	const { toPercent } = scale;
 	const alerts = useMemo(
 		() => (showAlerts ? getAlertSpans(entries, range).toSorted(alertDrawOrder) : []),

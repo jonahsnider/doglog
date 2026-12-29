@@ -1,0 +1,41 @@
+{
+	"items": [
+		{ "label": "Auto" },
+		{ "label": "Dashboards" },
+		{ "label": "Logs" },
+		{ "label": "Settings", "keywords": ["preferences"] },
+		{ "label": "Orientation › Red left" },
+		{ "label": "Orientation › Blue left" },
+		{ "label": "Open log", "keywords": ["wpilog", "file"] },
+		{ "label": "Connect", "keywords": ["robot", "simulator", "live", "networktables"] },
+		{ "label": "Lock dashboard", "keywords": ["freeze", "read-only"] },
+		{ "label": "Theme", "keywords": ["appearance", "color scheme"] },
+		{ "label": "Theme › Light" },
+		{ "label": "Theme › Dark" },
+		{ "label": "Split right" },
+		{ "label": "Split left" },
+		{ "label": "Split best fit", "keywords": ["auto", "automatic"] },
+		{ "label": "logs-test.wpilog" }
+	],
+	"best": {
+		"logs": "Logs",
+		" LOGS ": "Logs",
+		"logs-test": "logs-test.wpilog",
+		"preferences": "Settings",
+		"networktables": "Connect",
+		"red left": "Orientation › Red left",
+		"dark": "Theme › Dark",
+		"theme": "Theme",
+		"split left": "Split left",
+		"automatic": "Split best fit",
+		"opnlg": "Open log"
+	},
+	"highlights": [
+		{ "query": "logs", "label": "Logs", "ranges": [0, 4] },
+		{ "query": "split left", "label": "Split left", "ranges": [0, 10] },
+		{ "query": "red", "label": "Orientation › Red left", "ranges": [14, 17] },
+		{ "query": "preferences", "label": "Settings" },
+		{ "query": "opnlg", "label": "Open log", "ranges": [0, 2, 3, 4, 5, 6, 7, 8] }
+	],
+	"none": ["zzz"]
+}

@@ -1,6 +1,15 @@
 import SwiftUI
 import WebKit
 
+/// Edits the target pane with every entry in a group.
+struct EntryGroupActions {
+  /// The target's widget, if it has one.
+  let type: String?
+  let bound: Set<String>
+  let toggle: ([Entry], Bool) -> Void
+  let tune: (String) -> Void
+}
+
 struct EntryActions: ViewModifier {
   let tree: EntryTree
   let path: String
@@ -11,6 +20,24 @@ struct EntryActions: ViewModifier {
   var entry: Entry?
   @Environment(Cloud.self) private var cloud
   var openDashboard: ((String) -> Void)?
+  var group: [Entry] = []
+  var groupActions: EntryGroupActions?
+
+  @ViewBuilder private var groupMenu: some View {
+    if let groupActions, !group.isEmpty {
+      let accepted = group.filter { entry in groupActions.type.map { tree.accepts(entry, widget: $0) } == true }
+      if (accepted.isEmpty ? group : accepted).contains(where: { !groupActions.bound.contains($0.name) }) {
+        Button("Add all entries", systemImage: "checkmark.circle") { groupActions.toggle(group, true) }
+      }
+      if group.contains(where: { groupActions.bound.contains($0.name) }) {
+        Button("Remove all entries", systemImage: "circle") { groupActions.toggle(group, false) }
+      }
+      if group.contains(where: { tree.tunable.contains($0.name) }) {
+        Button("Tune folder", systemImage: "slider.horizontal.3") { groupActions.tune(path) }
+      }
+      Divider()
+    }
+  }
 
   @ViewBuilder private var pin: some View {
     if tree.placement(path) == .pinned {
@@ -94,6 +121,7 @@ struct EntryActions: ViewModifier {
       }
       Divider()
     }
+    groupMenu
     pin
     hide
   }

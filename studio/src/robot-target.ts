@@ -9,7 +9,8 @@ const teamNumberSchema = z
 	.string()
 	.regex(/^\d{1,5}$/u)
 	.transform(Number)
-	.refine((team) => team !== 0)
+	// `10.TE.AM.2` has one byte for the first digits
+	.refine((team) => team >= 1 && team <= 25_599)
 	.transform((team) => `10.${Math.floor(team / 100)}.${team % 100}.2`);
 
 const robotHostSchema = z.union([teamNumberSchema, z.ipv4()]);

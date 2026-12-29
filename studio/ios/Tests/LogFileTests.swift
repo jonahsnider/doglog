@@ -40,6 +40,21 @@ final class LogFileTests {
     #expect(restored.items.first?.name == "1.wpilog")
   }
 
+  @Test func teamLogsWithTheSameNameOpenSeparately() {
+    func file(_ folder: String) -> URL { URL(filePath: "/tmp/\(folder)/robot.wpilog") }
+    let sources = ["q12", "local"].map { LogSource(id: $0, file: file($0), hidden: false) }
+    func opened(_ folder: String, as teamLog: String?) -> String? {
+      var teamLogs = [file("q12"): "id-q12"]
+      if let teamLog { teamLogs[file(folder)] = teamLog }
+      return Renderer.openSource(for: file(folder), in: sources, teamLogs: teamLogs)?.id
+    }
+    #expect(opened("again", as: "id-q12") == "q12")
+    #expect(opened("q13", as: "id-q13") == nil)
+    // Other logs still match by name, or by file once a run names one
+    #expect(opened("copy", as: nil) == "local")
+    #expect(opened("local", as: "id-q13") == "local")
+  }
+
   @Test func onlyRemoteLogsUseTemporaryStorage() throws {
     let remote = LogFile.temporaryFolder()
     try FileManager.default.createDirectory(at: remote, withIntermediateDirectories: true)

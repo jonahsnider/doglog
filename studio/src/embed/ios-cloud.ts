@@ -10,22 +10,31 @@ import { dashboardPreview, dashboardRows, widgetChoices } from './ios-sidebar';
 import { importNativeDashboards } from './ios-import';
 import { logLabel } from '@/sync/format';
 import { cloudClient } from '@/cloud/deployment';
-import { cloudAccountStore, cloudReadyStore, cloudSessionStore, crashIdentityStore } from '@/cloud/session';
+import {
+	cloudAccountStore,
+	cloudReadyStore,
+	cloudSessionStore,
+	teamDefaultsStore,
+	crashIdentityStore,
+} from '@/cloud/session';
 import { teamCodecStore } from '@/cloud/team-secret';
 import { closedStore, subscribeDashboards } from '@/dashboards/dashboards';
 import { createStorage } from '@/storage/client';
-import { runDays, linkedLogs, recentRuns } from './ios-runs';
+import { runDays, linkedLogs, moreLogs, recentRuns } from './ios-runs';
 import { logLinkTarget, runLinkTarget } from '@/link-previews/log-link-preview';
 import { fetchRuns, fetchRunsAt, loadOlderRuns, olderRunsStore, searchRuns } from '@/storage/cloud-runs-fetch';
 import { onDayChange } from '@/storage/run-section';
 import { cloudRunsStore } from '@/storage/cloud-runs';
+import { cachedModelsStore, cloudProjectsStore, loadCloudProjects } from '@/three/cloud-robots';
+import { cloudRobots, robotProjectRows } from './ios-robot-projects';
+import { runKinds } from '@/storage/runs';
 import { cachedListing, storedLogs } from '@/storage/listing';
 import { uploadNativeLogs, statusStore } from '@/storage/uploads';
 import { iosCloud } from './mode';
 import { isLogFileName } from '@/storage/format';
 import { type TeamStorage, teamStorageStore } from '@/storage/team-storage';
 import { api } from '../../../cloud/convex/_generated/api.js';
-import { followLiveRobot, sharingDestination } from './ios-sharing';
+import { followLiveRobot, nativeTeam, sharingDestination } from './ios-sharing';
 import { encodeBase64, socketEvents } from './ios-socket';
 
 import { changeDashboard } from './ios-dashboards';
@@ -42,33 +51,19 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 	let batch: { storage: TeamStorage; controller: AbortController } | undefined;
 	let transfer: { bytes?: Uint8Array } | undefined;
 
-	function team() {
-		const session = cloudSessionStore.get();
-		if (!session || !cloudAccountStore.get()) {
-			return undefined;
-		}
-		try {
-			const current = mine.localQueryResult();
-			return current?.id === session.teamId && current.membershipId === session.membershipId ? current : undefined;
-		} catch {
-			// Don't expose cached data until Cloud can confirm membership again.
-			return undefined;
-		}
-	}
-
 	function access() {
-		const current = team();
+		const { current, settingsTeamId, teamNumber } = nativeTeam(mine);
 		const codec = teamCodecStore.get();
 		const ready =
 			current !== undefined && typeof codec === 'object' && codec.epoch === current.epoch && cloudReadyStore.get();
 		const stored = teamStorageStore.get();
 		const storage = ready && stored?.teamId === current.id ? stored : undefined;
-		return { current, ready, storage };
+		return { current, ready, storage, settingsTeamId, teamNumber };
 	}
 
 	function publish() {
 		const account = cloudAccountStore.get();
-		const { current, ready, storage } = access();
+		const { current, ready, storage, settingsTeamId, teamNumber } = access();
 		if (batch && batch.storage !== storage) {
 			batch.controller.abort(new Error('Cloud access changed.'));
 		}
@@ -96,9 +91,11 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 						available: robot.providers.some((p) => p.version === relayVersion),
 					})) ?? null)
 				: null,
+			robotProjects: robotProjectRows(settingsTeamId),
+			cloudRobots: cloudRobots(settingsTeamId),
 			...(account && account.displayName !== null && { account: account.displayName }),
 			...(current && { team: current.name }),
-			...(current && current.defaults.teamNumber !== null && { teamNumber: current.defaults.teamNumber }),
+			...(typeof teamNumber === 'number' && { teamNumber }),
 			ready,
 			shareScope: sharingDestination(ready ? current?.id : undefined),
 			dashboards,
@@ -111,6 +108,7 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 				stored: Object.fromEntries([...storedLogs(cachedListing())].map(([name, file]) => [name, file.size])),
 			}),
 			today: new Date().toDateString(),
+			runKinds,
 			days: available ? runDays(runs) : [],
 			hasOlder: available && !olderRunsStore.get().done,
 		};
@@ -149,6 +147,11 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 				const storage = access().storage;
 				const runs = cloudRunsStore.get();
 				return recentRuns(local, storage && runs?.teamId === storage.teamId ? runs : undefined);
+			},
+			moreLogs(sources: Parameters<typeof moreLogs>[1]) {
+				const storage = access().storage;
+				const runs = cloudRunsStore.get();
+				return storage && runs?.teamId === storage.teamId ? moreLogs(runs, sources) : [];
 			},
 			async uploadLogs(logs: Parameters<typeof uploadNativeLogs>[0]) {
 				const storage = access().storage;
@@ -264,6 +267,7 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 	}
 	cloudSessionStore.subscribe(membershipChanged);
 	cloudAccountStore.subscribe(publish);
+	teamDefaultsStore.subscribe(publish);
 	crashIdentityStore.subscribe(publish);
 	settingsStore.subscribe(publish);
 	cloudReadyStore.subscribe(publish);
@@ -274,6 +278,9 @@ export function startCloudBridge(openCloudLink: (link: string) => Promise<void>)
 		publish();
 	});
 	cloudRunsStore.subscribe(publish);
+	cloudProjectsStore.subscribe(publish);
+	cachedModelsStore.subscribe(publish);
+	void loadCloudProjects();
 	onDayChange(publish);
 	subscribeDashboards(publish);
 	closedStore.subscribe(publish);

@@ -49,7 +49,9 @@ const matchTypes: Record<string, MatchType> = {
  * Returns `undefined` for other names, including logs that haven't been dated yet,
  * since they're renamed once the Driver Station connects.
  */
-export function parseLogName(name: string): LogName | undefined {
+export function parseLogName(path: string): LogName | undefined {
+	// Logs in storage that share a name are named by their paths
+	const name = path.slice(path.lastIndexOf('/') + 1);
 	const wpilib = wpilibPattern.exec(name);
 	const advantageKit = wpilib ? undefined : advantageKitPattern.exec(name);
 	const hoot = wpilib || advantageKit ? undefined : hootPattern.exec(name);

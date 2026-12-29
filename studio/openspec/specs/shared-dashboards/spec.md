@@ -475,6 +475,18 @@ Dragging a shared dashboard out of the Shared section, or moving it out with Mov
 - **THEN** it's listed with their other dashboards
 - **AND** it disappears from Shared for the rest of the team
 
+#### Scenario: Stop sharing the open dashboard
+
+- **GIVEN** a member has a shared dashboard open
+- **WHEN** they stop sharing it, or the folder it's in
+- **THEN** their private copy of it stays open
+
+#### Scenario: Stop sharing another dashboard
+
+- **GIVEN** a member has one dashboard open
+- **WHEN** they stop sharing a different one from its menu in the sidebar
+- **THEN** the open dashboard doesn't change
+
 #### Scenario: Stop sharing a Cloud dashboard while offline
 
 - **GIVEN** a member isn't connected to Cloud

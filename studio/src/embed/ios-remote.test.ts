@@ -2,6 +2,7 @@
 import { expect, test, vi } from 'vite-plus/test';
 import type { NtListener } from '@/nt/client';
 import { fakeNt } from '@/data/fake-nt';
+import { settingsStore, updateSettings } from '@/settings';
 import { openIosRemote, remoteBridge, remoteEvents } from './ios-remote';
 
 function pairPages() {
@@ -76,4 +77,29 @@ test('ignores a queued revocation after the user switches robots', async ({ onTe
 	open.mock.calls[1]![1]();
 	await Promise.resolve();
 	expect(nextRevoked).toHaveBeenCalledOnce();
+});
+
+test('the relay follows Reduce live bandwidth when it changes during a session', async ({ onTestFinished }) => {
+	const bridge = vi.fn<(request: { reduceLiveBandwidth?: boolean }) => void>();
+	vi.stubGlobal('webkit', { messageHandlers: { relay: { postMessage: bridge } } });
+	const viewer = openIosRemote('relay:link:Robot', () => {});
+	onTestFinished(() => {
+		viewer.close();
+		updateSettings({ reduceLiveBandwidth: false });
+		vi.unstubAllGlobals();
+	});
+	await Promise.resolve();
+	expect(bridge).toHaveBeenLastCalledWith(expect.objectContaining({ reduceLiveBandwidth: false }));
+	updateSettings({ reduceLiveBandwidth: true });
+	await Promise.resolve();
+	expect(bridge).toHaveBeenCalledTimes(2);
+	expect(bridge).toHaveBeenLastCalledWith(expect.objectContaining({ reduceLiveBandwidth: true }));
+
+	// The Cloud window has its own settings
+	updateSettings({ reduceLiveBandwidth: false });
+	const { nt } = fakeNt();
+	const receive = remoteBridge(() => nt);
+	receive({ client: 1, host: 'relay:link:Robot', subscriptions: [], reduceLiveBandwidth: true });
+	expect(settingsStore.get().reduceLiveBandwidth).toBe(true);
+	receive(null);
 });

@@ -26,8 +26,13 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let files: String
     let length: String?
     let logs: [Log]
+    // Only team runs have these
+    var kind: String?
+    var link: URL?
+    var defaultLogs: [String]?
 
     var title: String { matchCode ?? time ?? logs.first?.name ?? "Run" }
+    var logsToOpen: [Log] { defaultLogs.map { ids in logs.filter { ids.contains($0.id) } } ?? logs }
   }
 
   struct Day: Decodable, Identifiable, Equatable {
@@ -39,8 +44,10 @@ final class Cloud: NSObject, WKNavigationDelegate {
       Set(runs.compactMap(\.event)).sorted().joined(separator: ", ")
     }
 
-    func matching(_ search: String) -> Day? {
-      if search.isEmpty || date.localizedCaseInsensitiveContains(search) { return self }
+    func matching(_ search: String, event: String? = nil, kind: String? = nil) -> Day? {
+      let runs = runs.filter { (event == nil || $0.event == event) && (kind == nil || $0.kind == kind) }
+      if runs.isEmpty { return nil }
+      if search.isEmpty || date.localizedCaseInsensitiveContains(search) { return Day(date: date, runs: runs) }
       let hits = runs.filter { run in
         [
           run.match, run.event, run.time, run.date,
@@ -52,11 +59,33 @@ final class Cloud: NSObject, WKNavigationDelegate {
     }
   }
 
+  struct RunKind: Decodable, Identifiable {
+    let value: String
+    let label: String
+    var id: String { value }
+  }
+
+  /// Logs from an opened run that aren't open, shown below the run's last open log.
+  struct MoreLogs: Decodable {
+    let source: String
+    let run: String
+    let title: String
+    let detail: String
+    let logs: [Log]
+  }
+
   struct UnitChoice: Decodable {
     let key: String
     let label: String
     let automatic: String
     let values: [String]
+  }
+
+  /// A robot project the team keeps in Cloud.
+  struct RobotProject: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let robots: [String]
   }
 
   struct CrashIdentity: Decodable, Equatable {
@@ -73,6 +102,8 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let signedIn: Bool
     let relaySupported: Bool
     let robots: [Relay.Robot]?
+    let robotProjects: [RobotProject]
+    let cloudRobots: String?
     let account: String?
     let team: String?
     let teamNumber: Int?
@@ -85,6 +116,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let storageReady: Bool
     let upload: UploadState?
     let today: String
+    let runKinds: [RunKind]
     let days: [Day]
     let hasOlder: Bool
   }
@@ -118,6 +150,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
   private(set) var failed = false
   private(set) var downloading: String?
   private var loading = false
+  @ObservationIgnored private(set) var openedLogs: [URL: Log] = [:]
 
   private final class Messages: NSObject, WKScriptMessageHandler {
     weak var cloud: Cloud?
@@ -146,6 +179,7 @@ final class Cloud: NSObject, WKNavigationDelegate {
 
   let storage = TeamStorage(resources: Resources())
   var recentRuns: [Run]?
+  private(set) var moreLogs: [MoreLogs] = []
   var uploading = false
   var uploadMessage: String?
   let relay = Relay()
@@ -304,6 +338,32 @@ final class Cloud: NSObject, WKNavigationDelegate {
     return try JSONDecoder().decode(LinkedLogs.self, from: JSONSerialization.data(withJSONObject: result))
   }
 
+  /// Remembers which team log an opened file came from, since two runs can have logs with the same name.
+  func opened(_ file: URL, from log: Log) { openedLogs[file] = log }
+
+  func refreshMoreLogs(_ sources: [LogSource]) async {
+    let more = await moreLogs(for: sources)
+    if !Task.isCancelled { moreLogs = more }
+  }
+
+  private func moreLogs(for sources: [LogSource]) async -> [MoreLogs] {
+    let logs = sources.compactMap { source -> [String: String]? in
+      guard let file = source.file else { return nil }
+      var log = ["id": source.id, "fileName": file.lastPathComponent]
+      log["fileId"] = openedLogs[file]?.id
+      return log
+    }
+    guard state?.storageReady == true, !logs.isEmpty else { return [] }
+    do {
+      let result = try await view.callAsyncJavaScript(
+        "return window.studioCloud.moreLogs(sources)", arguments: ["sources": logs], in: nil, contentWorld: .page)
+      guard let result else { return [] }
+      return try JSONDecoder().decode([MoreLogs].self, from: JSONSerialization.data(withJSONObject: result))
+    } catch {
+      return []
+    }
+  }
+
   func loadOlder(search: String) async throws {
     _ = try await view.callAsyncJavaScript(
       "await window.studioCloud.older(search)", arguments: ["search": search], in: nil, contentWorld: .page)
@@ -326,8 +386,10 @@ final class Cloud: NSObject, WKNavigationDelegate {
     let result = try await view.callAsyncJavaScript(
       "return await window.studioCloud.download(id)", arguments: ["id": log.id], in: nil, contentWorld: .page)
     guard let size = result as? Int, size > 0 else { throw URLError(.zeroByteResource) }
-    return try await LogFile.receive(
+    let file = try await LogFile.receive(
       name: log.name, size: size, view: view, command: "return window.studioCloud.chunk(offset)", save: save)
+    opened(file, from: log)
+    return file
   }
 }
 

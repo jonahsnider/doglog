@@ -44,7 +44,7 @@ export type CloudSession = NonNullable<z.infer<typeof sessionSchema>>;
  */
 export const teamDefaultsStore = createPersistedAtom(
 	'cloud-team-defaults',
-	z.object({ teamNumber: z.number().nullable() }).nullable().catch(null),
+	z.object({ teamId: idSchema<'teams'>().optional(), teamNumber: z.number().nullable() }).nullable().catch(null),
 	null,
 );
 

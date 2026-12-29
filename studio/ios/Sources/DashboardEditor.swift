@@ -18,16 +18,7 @@ struct PaneActions: View {
     Menu(panel.type == nil ? "Add widget" : "Change widget", systemImage: "rectangle.grid.2x2") {
       ForEach(cloud.state?.widgets ?? []) { choice in
         Button(choice.name) {
-          let kept =
-            choice.entries
-            ? panel.entries.filter { path in
-              guard let tree = renderer.tree else { return true }
-              return !tree.entries.contains { $0.name == path }
-                || tree.accepts(Entry(name: path, widget: choice.id), widget: choice.id)
-            } : []
-          cloud.change(
-            "widget", row, pane: panel.id, value: choice.id, entries: kept,
-            extra: ["previous": panel.widget ?? ""])
+          cloud.changeWidget(to: choice, in: panel, of: row, renderer: renderer)
         }.disabled(
           choice.id == panel.type)
       }
@@ -42,6 +33,24 @@ struct PaneActions: View {
     }
     Button("Close pane", systemImage: "xmark", role: .destructive) {
       cloud.change("remove", row, pane: panel.id)
+    }
+  }
+}
+
+extension Cloud {
+  /// Change a pane's widget, keeping the entries the new one can show.
+  func changeWidget(to choice: WidgetChoice, in panel: DashboardPane, of row: DashboardRow, renderer: Renderer) {
+    Task {
+      do {
+        var kept: [String] = []
+        if choice.entries, !panel.entries.isEmpty {
+          // The browser's tree leaves out the entries the dashboard computes.
+          let tree = row.computed?.isEmpty == false ? try await renderer.pickerTree() : renderer.tree
+          kept = tree?.retained(panel.entries, widget: choice.id) ?? panel.entries
+        }
+        change(
+          "widget", row, pane: panel.id, value: choice.id, entries: kept, extra: ["previous": panel.widget ?? ""])
+      } catch { report(error) }
     }
   }
 }

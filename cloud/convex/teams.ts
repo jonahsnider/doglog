@@ -319,8 +319,8 @@ async function updateTeamDefaults(
 		throw new ConvexError('Only team admins can change team defaults.');
 	}
 	// The same team numbers Studio connects to
-	if (typeof teamNumber === 'number' && !(Number.isInteger(teamNumber) && teamNumber >= 1 && teamNumber <= 99_999)) {
-		throw new ConvexError('Enter a team number from 1 to 99999.');
+	if (typeof teamNumber === 'number' && !(Number.isInteger(teamNumber) && teamNumber >= 1 && teamNumber <= 25_599)) {
+		throw new ConvexError('Enter a team number from 1 to 25599.');
 	}
 	const team = await ctx.db.get('teams', membership.teamId);
 	const defaults = { ...team?.defaults };

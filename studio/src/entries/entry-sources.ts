@@ -1,7 +1,7 @@
 import { useSelector } from '@tanstack/react-store';
 import { createContext, useMemo } from 'react';
-import { type Entry, useEntries, useVisibleEntries } from '@/data/data-store';
-import { sourceData, sourcesStore, visibleSources } from '@/data/source-store';
+import { type Entry, type getVisibleEntries, useEntries, useVisibleEntries } from '@/data/data-store';
+import { type getSources, sourceData, sourcesStore, visibleSources } from '@/data/source-store';
 import { shortSourceLabel } from '@/sidebar/source-labels';
 
 type MergedEntries = {
@@ -12,6 +12,30 @@ type MergedEntries = {
 };
 
 const noPartial: ReadonlyMap<string, readonly string[]> = new Map();
+
+/** Short names of the sources that have each entry only some visible sources have */
+export function partialSources(
+	visible: ReturnType<typeof getVisibleEntries>,
+	sources: ReturnType<typeof getSources>,
+): ReadonlyMap<string, readonly string[]> {
+	if (visible.length <= 1) {
+		return noPartial;
+	}
+	const labels = new Map(visibleSources(sources).map((source) => [sourceData(source), shortSourceLabel(source)]));
+	const has = new Map<string, string[]>();
+	for (const { data, map } of visible) {
+		const label = labels.get(data) ?? '';
+		for (const name of map.keys()) {
+			const having = has.get(name);
+			if (having) {
+				having.push(label);
+			} else {
+				has.set(name, [label]);
+			}
+		}
+	}
+	return new Map([...has].filter(([, having]) => having.length < visible.length));
+}
 
 /** The visible sources' entries as one list, see the entry browser spec's entries from several sources */
 export function useMergedEntries(): MergedEntries {
@@ -31,20 +55,15 @@ export function useMergedEntries(): MergedEntries {
 		if (visible.length <= 1) {
 			return { entries: top, partial: noPartial };
 		}
-		const labels = new Map(visibleSources(sources).map((source) => [sourceData(source), shortSourceLabel(source)]));
 		const entries = new Map<string, Entry>();
-		const has = new Map<string, string[]>();
-		for (const { data, map } of visible) {
-			const label = labels.get(data) ?? '';
+		for (const { map } of visible) {
 			for (const [name, entry] of map) {
 				if (!entries.has(name)) {
 					entries.set(name, entry);
 				}
-				has.set(name, [...(has.get(name) ?? []), label]);
 			}
 		}
-		const partial = new Map([...has].filter(([, having]) => having.length < visible.length));
-		return { entries: [...entries.values()], partial };
+		return { entries: [...entries.values()], partial: partialSources(visible, sources) };
 	}, [top, sources, visible]);
 }
 

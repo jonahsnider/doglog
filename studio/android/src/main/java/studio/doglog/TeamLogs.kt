@@ -8,16 +8,19 @@ import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -36,6 +39,9 @@ fun TeamLogs(s: Session) {
     var search by rememberSaveable(folder) { mutableStateOf("") }
     val query = search.trim()
     val list = key(folder) { rememberLazyListState() }
+    var event by rememberSaveable { mutableStateOf<String?>(null) }
+    var kind by rememberSaveable { mutableStateOf<String?>(null) }
+    var expanded by rememberSaveable { mutableStateOf(mapOf<String, Boolean>()) }
     var loading by remember { mutableStateOf(false) }
     val older = s.cloud.optBoolean("hasOlder")
     LaunchedEffect(query, folder) {
@@ -95,10 +101,31 @@ fun TeamLogs(s: Session) {
             { search = it },
             if (folder == null) "Search by match, event, date, or file" else "Search files",
         )
+        if (folder == null)
+            Row(
+                Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val events =
+                    s.cloud
+                        .rows("days")
+                        .flatMap { it.rows("runs") }
+                        .mapNotNull { it.opt("event") as? String }
+                        .distinct()
+                        .sorted()
+                RunFilter("Event", "All events", events.map { it to it }, event) { event = it }
+                val kinds =
+                    s.cloud.rows("runKinds").map { it.getString("value") to it.getString("label") }
+                RunFilter("Kind", "All kinds", kinds, kind) { kind = it }
+            }
         if (loading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
         if (!folder.isNullOrEmpty()) Section(folder)
         LazyColumn(state = list, contentPadding = PaddingValues(vertical = 12.dp)) {
-            if (folder == null) runs(s, query) else files(s, folder, query)
+            if (folder == null)
+                runs(s, query, event, kind, expanded) { day, open ->
+                    expanded = expanded + (day to open)
+                }
+            else files(s, folder, query)
             if (older && query.isEmpty() && folder.isNullOrEmpty()) {
                 item {
                     TextButton(
@@ -113,80 +140,308 @@ fun TeamLogs(s: Session) {
     }
 }
 
-private fun LazyListScope.runs(s: Session, query: String) {
-    var found = false
-    for (day in s.cloud.rows("days")) {
-        val date = day.getString("date")
-        val runs =
-            day.rows("runs").filter { run ->
-                date.contains(query, true) ||
-                    (!run.isNull("matchCode") && !run.isNull("event") &&
-                        "${run.getString("matchCode")} ${run.getString("event")}".contains(query, true)) ||
-                    listOf("match", "event", "time", "date").any {
-                        !run.isNull(it) && run.getString(it).contains(query, true)
-                    } ||
-                    run.rows("logs").any { it.getString("name").contains(query, true) }
-            }
-        if (runs.isEmpty()) continue
-        found = true
-        item { Section(date) }
-        items(runs, key = { it.getString("id") }) { run ->
-            val logs = run.rows("logs")
-            val match = run.optString("matchCode").takeUnless { run.isNull("matchCode") }
-            val time = run.optString("time").takeUnless { run.isNull("time") }
-            val title = match ?: time ?: logs.first().getString("name")
-            val event = match?.let { (run.opt("event") as? String).orEmpty() }
-            val detail =
-                listOfNotNull(
-                        time.takeIf { match != null },
-                        run.optString("length").takeUnless { run.isNull("length") },
-                        run.getString("files"),
-                    )
-                    .filter { it.isNotEmpty() }
-                    .joinToString("\u2003")
-            if (logs.size == 1) {
-                Item(
-                    title,
-                    detail,
-                    detailLines = Int.MAX_VALUE,
-                    end = { DownloadLog(s, logs.single()) },
-                    secondaryTitle = event,
-                ) {
-                    s.openRun(logs)
-                }
-            } else {
-                var expanded by rememberSaveable { mutableStateOf(false) }
-                Item(
-                    title,
-                    detail,
-                    detailLines = Int.MAX_VALUE,
-                    secondaryTitle = event,
-                    end = {
-                        Icon(
-                            if (expanded) Icons.Default.KeyboardArrowUp
-                            else Icons.Default.KeyboardArrowDown,
-                            if (expanded) "Collapse run" else "Expand run",
-                        )
+@Composable
+private fun RunFilter(
+    label: String,
+    all: String,
+    choices: List<Pair<String, String>>,
+    value: String?,
+    change: (String?) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = value != null,
+            onClick = { expanded = true },
+            label = { Text(choices.find { it.first == value }?.second ?: value ?: label) },
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null) },
+        )
+        ActionMenu(expanded, { expanded = false }) {
+            val items = listOf(null to all) + choices
+            items.forEachIndexed { index, (choice, text) ->
+                DropdownMenuItem(
+                    modifier = Modifier.semantics { selected = choice == value },
+                    shape = MenuDefaults.itemShape(index, items.size).shape,
+                    text = { Text(text) },
+                    trailingContent =
+                        if (choice == value) ({ Icon(Icons.Default.Check, null) }) else null,
+                    onClick = {
+                        expanded = false
+                        change(choice)
                     },
-                ) {
-                    expanded = !expanded
-                }
-                if (expanded) {
-                    Column(Modifier.padding(start = 16.dp)) {
-                        Item("Open all logs") { s.openRun(logs) }
-                        for (log in logs) LogFile(s, log)
-                    }
-                }
+                )
             }
         }
     }
-    if (!found)
+}
+
+private fun LazyListScope.runs(
+    s: Session,
+    query: String,
+    event: String?,
+    kind: String?,
+    expanded: Map<String, Boolean>,
+    expand: (String, Boolean) -> Unit,
+) {
+    val filtered = event != null || kind != null
+    val days =
+        s.cloud.rows("days").mapNotNull { day ->
+            val date = day.getString("date")
+            val runs =
+                day.rows("runs").filter { run ->
+                    (event == null || run.opt("event") == event) &&
+                        (kind == null || run.getString("kind") == kind) &&
+                        (date.contains(query, true) ||
+                            (!run.isNull("matchCode") && !run.isNull("event") &&
+                                "${run.getString("matchCode")} ${run.getString("event")}".contains(query, true)) ||
+                            listOf("match", "event", "time", "date").any {
+                                !run.isNull(it) && run.getString(it).contains(query, true)
+                            } ||
+                            run.rows("logs").any { it.getString("name").contains(query, true) })
+                }
+            if (runs.isEmpty()) null else date to runs
+        }
+    val latest = (days.firstOrNull { it.first != "No date" } ?: days.firstOrNull())?.first
+    for ((date, runs) in days) {
+        val searching = query.isNotEmpty() || filtered
+        val shown = searching || expanded[date] ?: (date == latest)
+        item(key = "day:$date") {
+            DaySection(date, runs, shown, if (searching) null else ({ expand(date, !shown) }))
+        }
+        if (shown) items(runs, key = { it.getString("id") }) { TeamRun(s, it) }
+    }
+    if (days.isEmpty())
         item {
             Text(
-                if (query.isEmpty()) "No runs yet" else "No matching runs",
+                if (query.isEmpty() && !filtered) "No runs yet" else "No matching runs",
                 Modifier.padding(12.dp),
             )
         }
+}
+
+@Composable
+private fun DaySection(
+    date: String,
+    runs: List<JSONObject>,
+    expanded: Boolean,
+    toggle: (() -> Unit)?,
+) {
+    val events = runs.mapNotNull { it.opt("event") as? String }.distinct().sorted()
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .then(
+                if (toggle == null) Modifier
+                else
+                    Modifier.clickable(
+                            onClickLabel = if (expanded) "Collapse" else "Expand",
+                            role = Role.Button,
+                            onClick = toggle,
+                        )
+                        .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+            )
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                date,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            if (events.isNotEmpty())
+                Text(
+                    events.joinToString(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+        }
+        Text(
+            if (runs.size == 1) "1 run" else "${runs.size} runs",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (toggle != null)
+            Icon(
+                if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                null,
+            )
+    }
+}
+
+/** A run opens its robot logs. Its menu offers the rest. */
+@Composable
+private fun TeamRun(s: Session, run: JSONObject) {
+    val logs = run.rows("logs")
+    val ids = run.getJSONArray("defaultLogs")
+    val defaults = (0 until ids.length()).map { ids.getString(it) }.toSet()
+    val robotLogs = logs.filter { it.getString("id") in defaults }
+    val match = run.opt("matchCode") as? String
+    val time = run.opt("time") as? String
+    val title = match ?: time ?: logs.first().getString("name")
+    val detail =
+        listOfNotNull(
+                time.takeIf { match != null },
+                run.opt("length") as? String,
+                run.getString("files"),
+            )
+            .filter { it.isNotEmpty() }
+            .joinToString("\u2003")
+    val menu = remember { mutableStateOf(false) }
+    var choosing by remember(menu.value) { mutableStateOf<Pair<String, (JSONObject) -> Unit>?>(null) }
+    Item(
+        title,
+        detail,
+        detailLines = Int.MAX_VALUE,
+        secondaryTitle = match?.let { (run.opt("event") as? String).orEmpty() },
+        menu = menu,
+        end = {
+            Box {
+                IconButton({ menu.value = true }, IconButtonDefaults.shapes()) {
+                    Icon(Icons.Default.MoreVert, "Actions for $title")
+                }
+                key(choosing) {
+                    ActionMenu(menu.value, { menu.value = false }) {
+                        val choice = choosing
+                        if (choice != null) {
+                            DropdownMenuItem(
+                                shape = MenuDefaults.leadingItemShape,
+                                leadingIcon = {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                                },
+                                text = { Text(choice.first) },
+                                onClick = { choosing = null },
+                            )
+                            LogChoices(s, logs, 1, menu, choice.second)
+                        } else {
+                            val open: (JSONObject) -> Unit = { s.openRun(listOf(it)) }
+                            val download: (JSONObject) -> Unit = { log ->
+                                s.download { s.logs.receive(s.library, log) }
+                            }
+                            val pages =
+                                if (logs.size > 1)
+                                    mapOf("Open one log" to open, "Download" to download)
+                                else emptyMap()
+                            val actions = buildMap {
+                                if (robotLogs.size < logs.size)
+                                    put("Open all logs") { s.openRun(logs) }
+                                for ((label, action) in pages)
+                                    put(label) { choosing = label to action }
+                                if (logs.size == 1) put("Download") { download(logs.single()) }
+                                put("Copy link") { s.copy(run.getString("link")) }
+                            }
+                            actions.entries.forEachIndexed { index, (label, action) ->
+                                DropdownMenuItem(
+                                    shape = MenuDefaults.itemShape(index, actions.size).shape,
+                                    text = { Text(label) },
+                                    trailingContent =
+                                        if (label in pages) {
+                                            {
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                    null,
+                                                )
+                                            }
+                                        } else null,
+                                    onClick = {
+                                        if (label !in pages) menu.value = false
+                                        action()
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    ) {
+        s.openRun(robotLogs)
+    }
+}
+
+/** Menu items for a run's logs, with their sizes, after the menu's first `offset` items. */
+@Composable
+private fun LogChoices(
+    s: Session,
+    logs: List<JSONObject>,
+    offset: Int,
+    menu: MutableState<Boolean>,
+    action: (JSONObject) -> Unit,
+) {
+    logs.forEachIndexed { index, log ->
+        DropdownMenuItem(
+            shape = MenuDefaults.itemShape(index + offset, logs.size + offset).shape,
+            text = {
+                Column {
+                    Text(log.getString("name"))
+                    Text(
+                        Formatter.formatFileSize(s.activity, log.getLong("size")),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            onClick = {
+                menu.value = false
+                action(log)
+            },
+        )
+    }
+}
+
+/** Each opened run's logs that aren't open, with the source they're shown below. */
+@Composable
+fun moreRunLogs(s: Session): List<JSONObject> {
+    var more by remember { mutableStateOf(emptyList<JSONObject>()) }
+    val order = s.snapshot.rows("sources").map { it.getString("id") }
+    LaunchedEffect(s.cloud, order, s.sources.toMap()) {
+        more =
+            try {
+                val open =
+                    order.mapNotNull { id ->
+                        val file = s.sources[id] ?: return@mapNotNull null
+                        json("id" to id, "fileName" to file.name, "fileId" to file.teamLog)
+                    }
+                if (open.isEmpty() || !s.cloud.optBoolean("storageReady")) emptyList()
+                else (s.library.call("moreLogs", JSONArray(open)) as JSONArray).objects()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+    }
+    return more
+}
+
+/** A run's logs that aren't open, below its last open log. */
+@Composable
+fun MoreRunLogs(s: Session, more: JSONObject) {
+    val menu = remember { mutableStateOf(false) }
+    val logs = more.rows("logs")
+    Box {
+        Item(
+            more.getString("title"),
+            more.getString("detail"),
+            leading = { Icon(Icons.AutoMirrored.Filled.NoteAdd, null) },
+        ) {
+            menu.value = true
+        }
+        ActionMenu(menu.value, { menu.value = false }) {
+            val all = if (logs.size > 1) 1 else 0
+            if (all > 0)
+                DropdownMenuItem(
+                    shape = MenuDefaults.leadingItemShape,
+                    text = { Text("Open all") },
+                    onClick = {
+                        menu.value = false
+                        s.openRun(logs)
+                    },
+                )
+            LogChoices(s, logs, all, menu) { s.openRun(listOf(it)) }
+        }
+    }
 }
 
 internal fun <T> teamFilesIn(files: List<T>, folder: String, query: String, pathOf: (T) -> String): Pair<Set<String>, List<T>> {
@@ -205,21 +460,25 @@ internal fun <T> teamFilesIn(files: List<T>, folder: String, query: String, path
     return folders to logs
 }
 
-private val fileOrder by lazy {
-    (Collator.getInstance() as RuleBasedCollator)
-        .apply { numericCollation = true }
-        .freeze()
-        .reversed()
+internal val numericOrder: Comparator<Any> by lazy {
+    (Collator.getInstance() as RuleBasedCollator).apply { numericCollation = true }.freeze()
 }
+private val fileOrder by lazy { numericOrder.reversed() }
 
 private fun LazyListScope.files(s: Session, folder: String, query: String) {
     val (folders, logs) = teamFilesIn(s.teamFiles(), folder, query) { it.getString("path") }
     items(folders.sortedWith(fileOrder)) { name ->
-        Item(name, end = { Icon(Icons.Default.Folder, "Folder") }) {
-            val path = if (folder.isEmpty()) name else "$folder/$name"
+        val path = if (folder.isEmpty()) name else "$folder/$name"
+        val menu = remember { mutableStateOf(false) }
+        Item(
+            name,
+            leading = { Icon(Icons.Default.Folder, "Folder") },
+            menu = menu,
+            end = { Menu("", mapOf("Copy link" to { s.copy(teamLink(path)) }), menu = menu) },
+        ) {
             s.teamFolder = path
             if (s.cloud.optBoolean("hasOlder"))
-                s.launch { s.library.call("linked", "/logs/" + Uri.encode(path, "/")) }
+                s.launch { s.library.call("linked", teamPath(path)) }
         }
     }
     items(
@@ -237,21 +496,30 @@ private fun LazyListScope.files(s: Session, folder: String, query: String) {
         }
 }
 
+/** A file or folder's path on Studio's site. */
+private fun teamPath(path: String) = "/logs/" + Uri.encode(path, "/")
+
+private fun teamLink(path: String) = "https://doglog.studio" + teamPath(path)
+
 @Composable
 private fun LogFile(s: Session, log: JSONObject, showPath: Boolean = false) {
+    val menu = remember { mutableStateOf(false) }
     Item(
         log.getString(if (showPath) "path" else "name"),
         Formatter.formatFileSize(s.activity, log.getLong("size")),
-        end = { DownloadLog(s, log) },
+        menu = menu,
+        end = {
+            Menu(
+                "",
+                mapOf(
+                    "Download" to { s.download { s.logs.receive(s.library, log) } },
+                    "Copy link" to { s.copy(teamLink(log.getString("path"))) },
+                ),
+                menu = menu,
+            )
+        },
     ) {
-        s.open { s.logs.receive(s.library, log) }
-    }
-}
-
-@Composable
-private fun DownloadLog(s: Session, log: JSONObject) {
-    IconButton({ s.download { s.logs.receive(s.library, log) } }) {
-        Icon(Icons.Default.Download, "Download ${log.getString("name")}")
+        s.openRun(listOf(log))
     }
 }
 
