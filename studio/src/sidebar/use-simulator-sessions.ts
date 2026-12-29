@@ -1,6 +1,6 @@
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { duration, reducesMotion } from '@/lib/motion';
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import type { LiveSource } from '@/data/source';
 import { previousSimulators, watchedProject } from '@/data/simulator-history';
 import { sourceState } from '@/data/source-store';
@@ -9,8 +9,7 @@ import { sessionHost, sessionName, simulatorSessions } from '@/simulator/session
 export function useSimulatorSessions(live: LiveSource | undefined, collapsed: boolean) {
 	const { data = [], refetch } = useQuery({
 		queryKey: ['simulator-sessions'],
-		queryFn: simulatorSessions,
-		enabled: STUDIO_DESKTOP,
+		queryFn: STUDIO_DESKTOP ? simulatorSessions : skipToken,
 		networkMode: 'always',
 		refetchInterval: 3000,
 	});

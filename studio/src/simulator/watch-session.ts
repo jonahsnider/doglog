@@ -5,6 +5,9 @@ import { sourcesStore, sourceState } from '@/data/source-store';
 import { sessionName } from './session';
 
 export async function watchSession(host: string, ended = false): Promise<void> {
+	if (!STUDIO_DESKTOP) {
+		return;
+	}
 	const live = sourcesStore.get().live;
 	if (live?.host === host) {
 		if (live.status === 'disconnected' && !ended) {
