@@ -9,7 +9,7 @@ import { Switch } from '@astryxdesign/core/Switch';
 import { Text } from '@astryxdesign/core/Text';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import SettingsIcon from 'lucide-react/icons/settings';
-import { useState } from 'react';
+import { type FocusEvent, useState } from 'react';
 import { useDrawerSwipe } from '@/hooks/use-drawer-swipe';
 import { getRobotHost } from '@/robot-target';
 import { useRobotTarget } from '@/settings';
@@ -64,6 +64,11 @@ function RobotSummary() {
 	);
 }
 
+function selectNumber({ currentTarget }: FocusEvent<HTMLInputElement>) {
+	// WebKit places the caret after focus.
+	requestAnimationFrame(() => currentTarget.select());
+}
+
 function DownloadSettingsForm() {
 	const { folder, days, officialOnly, capGb, onlyDeleteUploaded, demo } = useSyncSettings();
 	const folderPath = useSyncFolder()?.path;
@@ -103,6 +108,7 @@ function DownloadSettingsForm() {
 				min={1}
 				isIntegerOnly
 				hasNumberSteppers
+				onFocus={selectNumber}
 				width={160}
 				onChange={(value) => updateSyncSettings({ days: value })}
 			/>
@@ -129,6 +135,7 @@ function DownloadSettingsForm() {
 						min={1}
 						units="GB"
 						hasNumberSteppers
+						onFocus={selectNumber}
 						width={160}
 						onChange={(value) => updateSyncSettings({ capGb: value })}
 					/>
