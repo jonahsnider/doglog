@@ -250,13 +250,19 @@ The team preset SHALL use the team's primary and secondary colors from frc-color
 
 ### Requirement: Default theme color
 
-Settings SHALL remember whether the user has picked a preset, and use DogLog until they do. When the device gets a Cloud team number, by joining a team or by the team setting one, Studio SHALL switch to the team preset if the user hasn't picked a preset. A picked preset MUST stay selected, including DogLog.
+Settings SHALL remember whether the user has picked a preset, and use DogLog until they do. When the device gets a Cloud team number, by joining a team or by the team setting one, Studio SHALL keep DogLog for Team 581 and switch to the team preset for other teams if the user hasn't picked a preset. A picked preset MUST stay selected, including DogLog.
 
 #### Scenario: Join a Cloud team
 
 - **GIVEN** the user hasn't picked a theme color preset
 - **WHEN** the user joins a Cloud team whose team number is 254
 - **THEN** the Team 254 preset is selected with team 254's colors
+
+#### Scenario: Join Team 581
+
+- **GIVEN** the user hasn't picked a theme color preset
+- **WHEN** the user joins Cloud team 581
+- **THEN** Studio keeps the DogLog preset
 
 #### Scenario: Join a Cloud team with a chosen preset
 

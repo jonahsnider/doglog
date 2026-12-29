@@ -9,6 +9,8 @@ vi.stubGlobal('localStorage', {
 });
 // Warm the module outside hook and test timeouts, after stubbing the storage it reads on import
 await import('./settings.ts');
+await import('./cloud/session.ts');
+await import('./theme/team-colors.ts');
 await import('./data/robot-connection.tsx');
 
 beforeEach(() => {
@@ -96,4 +98,20 @@ test('always allowing robot connections skips approval after reload', async () =
 	reloaded.updateSettings({ alwaysAllowRobotConnections: false });
 	vi.resetModules();
 	expect((await import('./settings.ts')).settingsStore.get().alwaysAllowRobotConnections).toBe(false);
+});
+
+test('joining Team 581 keeps DogLog and leaves the preset unset for a later team', async () => {
+	const { settingsStore } = await import('./settings.ts');
+	const { teamDefaultsStore } = await import('./cloud/session.ts');
+	const { syncTeamColors } = await import('./theme/team-colors.ts');
+	syncTeamColors();
+
+	teamDefaultsStore.set({ teamNumber: 581 });
+	const preset = settingsStore.get().themePreset;
+	teamDefaultsStore.set(null);
+	teamDefaultsStore.set({ teamNumber: 254 });
+	teamDefaultsStore.set(null);
+
+	expect(preset).toBeNull();
+	expect(settingsStore.get().themePreset).toBe('frc-colors');
 });

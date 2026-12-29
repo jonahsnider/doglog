@@ -31,8 +31,7 @@ async function fetchTeamColors(teamNumber: number, signal: AbortSignal): Promise
 }
 
 /**
- * Keep the FRC Colors preset's colors up to date with its team, refreshing them once per launch. Joining a Cloud team
- * switches to FRC Colors if the user hasn't picked a preset, so members see their team's colors.
+ * Keep the FRC Colors preset's colors up to date with its team, refreshing them once per launch.
  */
 export function syncTeamColors(): void {
 	let controller: AbortController | undefined;
@@ -55,12 +54,16 @@ export function syncTeamColors(): void {
 	update();
 	colorsTeamNumberStore.subscribe(update);
 
-	// Joining a team, or a team without a number setting one, gives this device a Cloud team number. A preset the user
-	// picked, even DogLog, stays.
+	// A Cloud team can set its number after the user joins. DogLog already uses Team 581's palette.
 	let cloudTeamNumber = teamDefaultsStore.get()?.teamNumber ?? null;
 	teamDefaultsStore.subscribe((defaults) => {
 		const teamNumber = defaults?.teamNumber ?? null;
-		if (cloudTeamNumber === null && teamNumber !== null && settingsStore.get().themePreset === null) {
+		if (
+			cloudTeamNumber === null &&
+			teamNumber !== null &&
+			teamNumber !== 581 &&
+			settingsStore.get().themePreset === null
+		) {
 			updateSettings({ themePreset: 'frc-colors' });
 		}
 		cloudTeamNumber = teamNumber;
