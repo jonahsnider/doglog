@@ -1,0 +1,32 @@
+diff --git a/dist/index.esm.js b/dist/index.esm.js
+index 9f80426..ae44dba 100644
+--- a/dist/index.esm.js
++++ b/dist/index.esm.js
+@@ -1079,7 +1079,16 @@ class NetworkTablesTopic extends NetworkTablesBaseTopic {
+     }
+     async publishWithParams(params) {
+         try {
+-            return await this.client.messenger.publish(params);
++            const messenger = this.client.messenger;
++            // A server can announce a topic just once, even when a subscriber later publishes to it.
++            const known = [...this.client.knownTopicParams.values()].find(topic => topic.name === this.name);
++            if (known && known.type === params.type && messenger.socket.isConnected()) {
++                messenger.sendPublishFrames(params);
++                messenger.publications.set(params.pubuid, params);
++                this.announce({ ...known, pubuid: params.pubuid });
++                return;
++            }
++            return await messenger.publish(params);
+         }
+         catch (error) {
+             // A late announcement must not turn a failed attempt into a publisher. But if the messenger
+@@ -2325,7 +2334,8 @@ class Util {
+      * @returns The server URL with a unique client ID.
+      */
+     static createServerUrl(uri, port) {
+-        return `ws://${uri}:${port}/nt/ntcore-ts-${Math.floor(Math.random() * 1000)}`;
++        const base = /^wss?:\/\//.test(uri) ? uri : `ws://${uri}:${port}`;
++        return `${base}/nt/ntcore-ts-${Math.floor(Math.random() * 1000)}`;
+     }
+     /**
+      * Get the hostname of a robot for a team number.
