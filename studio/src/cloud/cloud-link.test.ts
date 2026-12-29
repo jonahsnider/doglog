@@ -1,5 +1,12 @@
 import { expect, test } from 'vite-plus/test';
-import { desktopCloudLink, browserSignInUrl, resumeCloudLink, cloudLinkTarget } from './cloud-link';
+import {
+	desktopCloudLink,
+	browserSignInUrl,
+	resumeCloudLink,
+	cloudLinkTarget,
+	takeTeamResult,
+	teamProofKey,
+} from './cloud-link';
 import { createTeamSecret, secretLink } from './team-secret';
 
 test('native Cloud links keep the invite and key separate through routing', () => {
@@ -43,4 +50,15 @@ test('desktop links carry only the invite and key and work independently', () =>
 	expect(cloudLinkTarget(desktopCloudLink(undefined, hash))).toEqual({ to: '/cloud', search: {}, hash });
 	expect(cloudLinkTarget(desktopCloudLink('abc', ''))).toEqual({ to: '/cloud', search: { invite: 'abc' }, hash: '' });
 	expect(() => cloudLinkTarget('doglog://cloud/other?invite=abc')).toThrow('Invalid Cloud link.');
+});
+
+test('team verification returns to the initiating tab without passing the result to personal sign-in', () => {
+	const callback = new URL(browserSignInUrl(new URL('https://doglog.studio/cloud')));
+	sessionStorage.setItem(teamProofKey, 'local-proof');
+	callback.searchParams.set('teamCode', 'ticket');
+	expect(resumeCloudLink(new URL('https://doglog.studio/?cloudReturn=wrong&teamCode=ticket'))).toBeUndefined();
+	expect(takeTeamResult()).toBeUndefined();
+	expect(resumeCloudLink(callback)?.href).toBe('https://doglog.studio/cloud?browser=true');
+	expect(takeTeamResult()).toEqual({ proof: 'local-proof', code: 'ticket' });
+	expect(takeTeamResult()).toBeUndefined();
 });

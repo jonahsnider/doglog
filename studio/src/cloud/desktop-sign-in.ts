@@ -141,6 +141,28 @@ export const desktopCeremonies = {
 
 const oauthResult = z.union([z.object({ code: z.string() }), z.object({ error: z.string() })]);
 
+export async function authorizeTeamInBrowser(
+	start: (redirectTo: string) => Promise<{ redirect: string; proof: string }>,
+) {
+	let proof = '';
+	const result = await signInInBrowser(async (key) => {
+		const started = await start(signInPage(key).href);
+		proof = started.proof;
+		if (STUDIO_NATIVE) {
+			await openUrl(started.redirect);
+		}
+		return new URL(started.redirect);
+	});
+	if (result === undefined) {
+		return undefined;
+	}
+	const response = oauthResult.parse(result);
+	if ('error' in response) {
+		throw new Error('Team authorization failed');
+	}
+	return { proof, code: response.code };
+}
+
 /**
  * Convex Auth saves the flow here and navigates to the provider, which the app opens in the default browser instead.
  * The browser returns the code to the app, so it never signs in to Cloud itself.

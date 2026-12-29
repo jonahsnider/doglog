@@ -24,6 +24,7 @@
 		"fetch-extras": "3.2.1",
 		"hono": "5.0.6",
 		"jsonc-parser": "3.3.1",
+		"oauth4webapi": "3.8.9",
 		"semver": "7.8.6",
 		"zod": "4.6.7"
 	},
@@ -33,6 +34,7 @@
 		"convex-test": "0.0.76",
 		"execa": "10.2.1",
 		"get-port": "7.2.0",
+		"jose": "6.3.1",
 		"typescript": "7.1.2",
 		"vite-plus": "catalog:"
 	},

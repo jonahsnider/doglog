@@ -47,7 +47,10 @@ async function hasOtherAdmin(db: DatabaseReader, membership: Doc<'memberships'>)
 // the team's agents it connected, and revokes the API key they could read from the team's storage. A former member is
 // treated like one who never joined, so their own agents can't reach the team anymore either. The team secret stays,
 // see the team-secret spec's removing a member.
-async function endMembership(ctx: MutationCtx, membership: Doc<'memberships'>, teamAgentsToo = false) {
+export async function endMembership(ctx: MutationCtx, membership: Doc<'memberships'>, teamAgentsToo = false) {
+	if (membership.role === 'member' && membership.sso) {
+		await ctx.db.delete('ssoGrants', membership.sso);
+	}
 	await ctx.db.delete('memberships', membership._id);
 	await revokeDashboardAccess(ctx, membership);
 	if (teamAgentsToo) {
@@ -220,6 +223,9 @@ async function promoteMember(ctx: MutationCtx, caller: Doc<'memberships'> | null
 		throw new ConvexError('Only team admins can promote members.');
 	}
 	const member = await teamMember(ctx, caller, memberId);
+	if (member.role === 'member' && member.sso) {
+		throw new ConvexError('Members who joined through SSO can’t become admins. Invite them separately first.');
+	}
 	if (member.role === 'member') {
 		await ctx.db.patch('memberships', member._id, { role: 'admin' });
 	}
@@ -431,6 +437,7 @@ export const listMembers = query({
 				members.map(async (member) => ({
 					id: member._id,
 					role: member.role,
+					...(member.role === 'member' && member.sso && { sso: true }),
 					isYou: member._id === membership._id,
 					displayName: (await ctx.db.get('users', member.userId))?.displayName ?? null,
 				})),
@@ -466,6 +473,7 @@ export const getMine = query({
 					name: team.name,
 					role: membership.role,
 					memberCount,
+					...(membership.role === 'member' && membership.sso && { sso: true }),
 					defaults: { teamNumber: team.defaults?.teamNumber ?? null },
 					epoch: team.epoch,
 					secretCheck: team.secretCheck ?? null,

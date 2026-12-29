@@ -8,6 +8,7 @@ import { HTTPException } from 'hono/http-exception';
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { httpAction, type ActionCtx } from './_generated/server';
+import { ssoCallback } from './sso';
 import { mcp } from './mcp';
 import { type Change, maxListed } from './runs';
 
@@ -316,5 +317,7 @@ router.route({
 		return new Response(file, { status: file ? 200 : 404, headers: downloadHeaders });
 	}),
 });
+
+router.route({ pathPrefix: '/oauth/sso/', method: 'GET', handler: ssoCallback });
 
 export default router;

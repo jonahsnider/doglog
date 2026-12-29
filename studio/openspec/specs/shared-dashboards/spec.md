@@ -40,6 +40,29 @@ Studio SHALL offer Sign in with Apple, Sign in with Google, and passkey sign-in.
 - **WHEN** they choose passkey sign-in and select that passkey
 - **THEN** Studio signs them in to the account associated with the passkey without asking for a name
 
+### Requirement: Team single sign-on
+
+Cloud SHALL use OpenID Connect to authorize team membership on web, desktop, iOS, and Android. Users MUST sign in to their personal Cloud account first. Team SSO MUST NOT create accounts, change sign-in methods, or issue or revoke personal sessions. A team number selects an operator-configured issuer, confidential client, and Cloud team ID. Editing the team's displayed number MUST NOT change this mapping.
+
+#### Scenario: Join through SSO
+
+- **WHEN** a signed-in user without a team verifies membership through the team's provider
+- **THEN** only the initiating account and app can complete verification
+- **AND** Cloud grants member access and binds the issuer and subject to that membership
+- **AND** encrypted teams still require the team secret to read encrypted data
+
+#### Scenario: Switch to SSO
+
+- **WHEN** an existing member switches to SSO and completes verification
+- **THEN** Cloud keeps the same membership and makes access depend on the provider
+- **AND** admins must step down before switching and SSO-managed members cannot become admins
+
+#### Scenario: Leave or lose access
+
+- **WHEN** the user leaves, an admin removes them, or Cloud cannot renew access before the ID token expires
+- **THEN** Cloud removes the membership and its SSO grant
+- **AND** the user stays signed in and can join or create another team without unlinking anything
+
 ### Requirement: Linked sign-in methods
 
 A signed-in user SHALL be able to add passkeys and link Apple and Google to their account, so any of them signs in to the same account. Adding a passkey MUST NOT require an existing one. Users SHALL be able to see each passkey, remove passkeys, and unlink Apple and Google, but MUST NOT be able to remove their account's last way to sign in. An Apple or Google account that already signs in to a different Cloud account MUST NOT be linked, and that account MUST be unchanged.

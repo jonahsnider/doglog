@@ -5,6 +5,8 @@ import { Divider } from '@astryxdesign/core/Divider';
 import { VStack } from '@astryxdesign/core/Layout';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Text } from '@astryxdesign/core/Text';
+import { useAction } from 'convex/react';
+import { api } from '../../../cloud/convex/_generated/api.js';
 import { createFileRoute } from '@tanstack/react-router';
 import ExternalLinkIcon from 'lucide-react/icons/external-link';
 import KeyRoundIcon from 'lucide-react/icons/key-round';
@@ -57,6 +59,47 @@ export const Route = createFileRoute('/desktop-sign-in')({
 });
 
 function DesktopSignIn() {
+	const state = new URLSearchParams(location.search).get('sso');
+	if (state !== null) {
+		return <SsoRedirect state={state} />;
+	}
+	return <Handoff />;
+}
+
+function SsoRedirect({ state }: { state: string }) {
+	const authorize = useAction(api.sso.authorize);
+	const [failed, setFailed] = useState(false);
+	useEffect(() => {
+		let active = true;
+		void authorize({ state }).then(
+			(url) => {
+				if (active) {
+					location.replace(url);
+				}
+				return undefined;
+			},
+			() => {
+				if (active) {
+					setFailed(true);
+				}
+			},
+		);
+		return () => {
+			active = false;
+		};
+	}, [authorize, state]);
+	return failed ? (
+		<SignInMessage
+			icon={<LinkIcon />}
+			title="Couldn’t open team sign-in"
+			description="Return to Studio and start again."
+		/>
+	) : (
+		<SignInMessage icon={<Spinner size="lg" />} title="Opening team sign-in" />
+	);
+}
+
+function Handoff() {
 	const [request] = useState(readRequest);
 	const [code, setCode] = useState<string>();
 

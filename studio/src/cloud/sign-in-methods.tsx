@@ -169,7 +169,7 @@ export function SignInMethods() {
 					endContent={providerAction('Google', methods.google)}
 				/>
 			</SettingsGroup>
-			<BrowserSignInStatus message="Finish in your browser." />
+			{pending !== undefined && <BrowserSignInStatus message="Finish in your browser." />}
 			{shown !== undefined && <Banner status="error" role="alert" title={shown} />}
 		</>
 	);

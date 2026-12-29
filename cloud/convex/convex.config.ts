@@ -10,6 +10,7 @@ import { v } from 'convex/values';
 const app = defineApp({
 	env: {
 		STUDIO_ORIGIN: v.string(),
+		AUTH_SSO_PROVIDERS: v.optional(v.string()),
 		// Sign in with Apple: the deployment's Services ID, the developer team, and its own key's ID and `.p8` contents
 		AUTH_APPLE_CLIENT_ID: v.string(),
 		AUTH_APPLE_TEAM_ID: v.string(),

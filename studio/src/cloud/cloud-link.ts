@@ -36,6 +36,15 @@ export function openCloudLink(router: RegisteredRouter, link: string) {
 
 // OAuth sends the return URL to Cloud. Keep the link in this tab and return to a path the OS won't open in the app.
 const pendingLink = 'cloud-sign-in-link';
+export const teamProofKey = 'cloud-team-proof';
+
+// Keep the one-time code out of router history. Only the signed-in Team section can redeem it.
+let teamResult: { proof: string; code: string } | undefined;
+export function takeTeamResult() {
+	const result = teamResult;
+	teamResult = undefined;
+	return result;
+}
 
 export function browserSignInUrl(url: URL) {
 	if (url.pathname !== '/cloud') {
@@ -57,6 +66,13 @@ export function resumeCloudLink(callback: URL) {
 		return undefined;
 	}
 	sessionStorage.removeItem(pendingLink);
+	const proof = sessionStorage.getItem(teamProofKey);
+	sessionStorage.removeItem(teamProofKey);
+	if (proof !== null && (callback.searchParams.has('teamCode') || callback.searchParams.has('teamError'))) {
+		teamResult = { proof, code: callback.searchParams.get('teamCode') ?? '' };
+		callback.searchParams.delete('teamCode');
+		callback.searchParams.delete('teamError');
+	}
 	callback.pathname = '/cloud';
 	callback.searchParams.delete('cloudReturn');
 	callback.searchParams.set('browser', 'true');

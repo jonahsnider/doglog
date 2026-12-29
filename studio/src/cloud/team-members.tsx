@@ -60,7 +60,7 @@ export function TeamMembers({ memberCount }: { memberCount: number }) {
 									{member.isYou && <Text color="secondary"> (you)</Text>}
 								</>
 							}
-							description={member.role === 'admin' ? 'Admin' : 'Member'}
+							description={member.role === 'admin' ? 'Admin' : member.sso === true ? 'Member via SSO' : 'Member'}
 							endContent={<MemberOptions roster={roster} member={member} />}
 						/>
 					))}
@@ -83,7 +83,7 @@ function MemberOptions({ roster, member }: { roster: Roster; member: Roster['mem
 
 	const name = member.displayName ?? 'Unnamed account';
 	const items: MenuAction[] = [];
-	if (member.role === 'admin' ? roster.canDemote : roster.canPromote) {
+	if (member.role === 'admin' ? roster.canDemote : roster.canPromote && member.sso !== true) {
 		items.push(
 			member.role === 'admin'
 				? { label: member.isYou ? 'Step down' : 'Remove admin rights', onSelect: () => setConfirming('demote') }
@@ -166,7 +166,11 @@ function RemoveMemberDialog({
 			onOpenChange={onOpenChange}
 			label="Remove"
 			title={`Remove ${name} from the team?`}
-			description={removeDescription(hasStorage)}
+			description={
+				member.sso === true
+					? `Revoke their access with your SSO provider first. Otherwise, they can rejoin through SSO. ${removeDescription(hasStorage)}`
+					: removeDescription(hasStorage)
+			}
 			failureMessage="Couldn’t remove the member. Try again."
 			destructive
 			onConfirm={() =>

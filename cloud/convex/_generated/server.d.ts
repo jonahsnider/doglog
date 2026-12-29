@@ -36,6 +36,7 @@ type Env = {
   readonly AUTH_APPLE_TEAM_ID: string;
   readonly AUTH_GOOGLE_CLIENT_ID: string;
   readonly AUTH_GOOGLE_CLIENT_SECRET: string;
+  readonly AUTH_SSO_PROVIDERS: string | undefined;
   readonly DASHBOARD_SYNC_SECRET: string;
   readonly DASHBOARD_SYNC_URL: string;
   readonly POSTHOG_HOST: string | undefined;

@@ -8,6 +8,39 @@ export const releaseChannel = v.union(v.literal('stable'), v.literal('nightly'),
 export default defineSchema({
 	// Desktop publishes a version number. The web app publishes a commit because several deploys share a version.
 	releases: defineTable({ channel: releaseChannel, version: v.string() }).index('by_channel', ['channel']),
+	ssoFlows: defineTable({
+		number: v.string(),
+		teamId: v.id('teams'),
+		issuer: v.string(),
+		clientId: v.string(),
+		state: v.string(),
+		proof: v.string(),
+		nonce: v.string(),
+		verifier: v.string(),
+		redirectTo: v.string(),
+		userId: v.id('users'),
+		membershipId: v.optional(v.id('memberships')),
+		ticket: v.optional(
+			v.object({
+				code: v.string(),
+				subject: v.string(),
+				expires: v.number(),
+				refresh: v.string(),
+			}),
+		),
+	})
+		.index('by_state', ['state'])
+		.index('by_proof', ['proof']),
+	ssoGrants: defineTable({
+		userId: v.id('users'),
+		teamId: v.id('teams'),
+		number: v.string(),
+		issuer: v.string(),
+		subject: v.string(),
+		clientId: v.string(),
+		refresh: v.string(),
+		expires: v.number(),
+	}).index('by_identity', ['teamId', 'issuer', 'subject']),
 	users: defineTable({
 		units: v.optional(zodToConvex(unitPreferences)),
 		displayName: v.optional(v.string()),
@@ -93,7 +126,12 @@ export default defineSchema({
 				role: v.literal('admin'),
 				inviteToken: v.optional(v.string()),
 			}),
-			v.object({ userId: v.id('users'), teamId: v.id('teams'), role: v.literal('member') }),
+			v.object({
+				userId: v.id('users'),
+				teamId: v.id('teams'),
+				role: v.literal('member'),
+				sso: v.optional(v.id('ssoGrants')),
+			}),
 		),
 	)
 		.index('by_user', ['userId'])

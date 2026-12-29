@@ -27,6 +27,7 @@ import type * as relay from "../relay.js";
 import type * as releases from "../releases.js";
 import type * as robotProjects from "../robotProjects.js";
 import type * as runs from "../runs.js";
+import type * as sso from "../sso.js";
 import type * as storage from "../storage.js";
 import type * as teamKeys from "../teamKeys.js";
 import type * as teams from "../teams.js";
@@ -58,6 +59,7 @@ declare const fullApi: ApiFromModules<{
   releases: typeof releases;
   robotProjects: typeof robotProjects;
   runs: typeof runs;
+  sso: typeof sso;
   storage: typeof storage;
   teamKeys: typeof teamKeys;
   teams: typeof teams;

@@ -7,7 +7,7 @@ import type { FunctionReturnType } from 'convex/server';
 import { useState } from 'react';
 import { api } from '../../../cloud/convex/_generated/api.js';
 import { ConfirmCloudDialog } from './confirm-cloud-action';
-import { CreateTeam } from './create-team';
+import { TeamSso } from './team-sso';
 
 export function TeamPanel({
 	team,
@@ -20,7 +20,7 @@ export function TeamPanel({
 	const leaveTeam = useMutation(api.teams.leave);
 	const [confirming, setConfirming] = useState<'leave' | 'delete'>();
 	if (team === null) {
-		return <CreateTeam />;
+		return <TeamSso joining />;
 	}
 	return (
 		<>
@@ -50,6 +50,7 @@ export function TeamPanel({
 					]}
 				/>
 			</HStack>
+			{team.role === 'member' && <TeamSso managed={team.sso} />}
 			{invite !== undefined && (
 				<Banner status="info" title="You’re already on a team, so you can’t join another with this invite." />
 			)}
