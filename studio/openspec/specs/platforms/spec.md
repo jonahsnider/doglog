@@ -712,7 +712,7 @@ Production Cloud SHALL record an analytics event when an account is created or d
 
 ### Requirement: Cloud analytics contents
 
-Cloud analytics events MUST identify only the account ID, or the team ID when no account made the change, and whether it came from Studio, an agent, or the API. A dashboard view MUST record only how long it lasted, not which dashboard. A Cloud command MUST record only its name, how long it took, whether it failed, and the name of the agent's app, never its input or result. Profiles the analytics service keeps for accounts and teams MUST contain only their IDs and when they were last active.
+Cloud usage events MUST identify only the account ID, or the team ID when no account made the change, and whether it came from Studio, an agent, or the API. A dashboard view MUST record only how long it lasted, not which dashboard. A Cloud command MUST record only its name, how long it took, whether it failed, and the name of the agent's app, never its input or result.
 
 #### Scenario: View a team dashboard
 
@@ -727,6 +727,21 @@ Cloud analytics events MUST identify only the account ID, or the team ID when no
 - **WHEN** it creates a team named Robodogs
 - **THEN** Cloud records a `team_create` command from Claude, with how long it took and whether it failed
 - **AND** the command's event includes nothing the agent sent or got back, such as Robodogs
+
+### Requirement: Cloud analytics profiles
+
+Account profiles MUST contain only the account ID and when it was last active. Team profiles MAY also contain the team name and the default team number set by an admin. Cloud MUST send these fields only through team profile updates.
+
+#### Scenario: Update a team profile
+
+- **WHEN** someone creates a team or an admin changes its default team number
+- **THEN** Cloud updates the analytics profile keyed by the team ID with the current name and default number
+- **AND** when an admin clears the default number, Cloud sends a null number
+
+#### Scenario: Delete a team
+
+- **WHEN** an admin deletes a team
+- **THEN** Cloud sends null values for the name and number to clear them from the current analytics profile
 
 ### Requirement: Cloud identity in error reports
 

@@ -1,3 +1,4 @@
+import { PostHog } from '@posthog/convex';
 import { registerCore, sessionIdentity } from '@convex-dev/auth/test';
 import mcpSchema from '../node_modules/@convex-dev/mcp/src/component/schema.ts';
 import { convexTest, type TestConvex } from 'convex-test';
@@ -55,6 +56,29 @@ test('preferred units belong to the account and edits merge across sessions', as
 	await client.mutation(api.users.setUnits, { userId, key: 'angle', value: null });
 	expect((await client.query(api.users.getCurrent))?.units).toEqual({ temperature: '°F' });
 	await expect(client.mutation(api.users.setUnits, { userId, key: 'angle', value: 'ft' })).rejects.toThrow();
+});
+
+test('team profiles include the configured number and clear both fields on deletion', async () => {
+	const t = setup();
+	const { client, userId } = await signIn(t);
+	const identify = vi.spyOn(PostHog.prototype, 'groupIdentify').mockResolvedValue(undefined);
+	try {
+		const teamId = await client.mutation(api.teams.create, { name: '  Robodogs  ' });
+		await client.mutation(api.teams.updateDefaults, { teamNumber: 581 });
+		await client.mutation(api.teams.updateDefaults, { teamNumber: null });
+		await client.mutation(api.teams.updateDefaults, { teamNumber: 9581 });
+		await client.mutation(api.teams.remove, { teamId });
+		const group = { groupType: 'team', groupKey: teamId, distinctId: userId };
+		expect(identify.mock.calls.map(([, args]) => args)).toEqual([
+			{ ...group, properties: { name: 'Robodogs', team_number: null } },
+			{ ...group, properties: { name: 'Robodogs', team_number: 581 } },
+			{ ...group, properties: { name: 'Robodogs', team_number: null } },
+			{ ...group, properties: { name: 'Robodogs', team_number: 9581 } },
+			{ ...group, properties: { name: null, team_number: null } },
+		]);
+	} finally {
+		identify.mockRestore();
+	}
 });
 
 test('team creation requires a signed-in account', async () => {

@@ -1,6 +1,6 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, convexToJson, v } from 'convex/values';
-import { type Source, track } from './analytics';
+import { identifyTeam, type Source, track } from './analytics';
 import { deleteTeamConnections, disconnectTeamConnections } from './agents';
 import { deleteApiKeys } from './apiKeys';
 import { checkReceipts, deleteTeamDashboards, revokeDashboardAccess } from './cloudDashboards';
@@ -155,6 +155,7 @@ async function createTeam(ctx: MutationCtx, userId: Id<'users'> | null, rawName:
 	}
 	const teamId = await ctx.db.insert('teams', { name, epoch: 0 });
 	await ctx.db.insert('memberships', { userId, teamId, role: 'admin' });
+	await identifyTeam(ctx, teamId, userId, name, null);
 	await track(ctx, userId, { event: 'cloud:team_create', team_id: teamId, source });
 	return teamId;
 }
@@ -194,6 +195,7 @@ export const remove = mutation({
 			await ctx.db.delete('robotLinks', link._id);
 		}
 		await ctx.db.delete('teams', teamId);
+		await identifyTeam(ctx, teamId, membership.userId, null, null);
 		await track(ctx, membership.userId, { event: 'cloud:team_delete', team_id: teamId, source: 'studio' });
 	},
 });
@@ -313,6 +315,9 @@ async function updateTeamDefaults(
 		defaults.teamNumber = teamNumber ?? undefined;
 	}
 	await ctx.db.patch('teams', membership.teamId, { defaults });
+	if (team && defaults.teamNumber !== team.defaults?.teamNumber) {
+		await identifyTeam(ctx, membership.teamId, membership.userId, team.name, defaults.teamNumber ?? null);
+	}
 }
 
 /** Changes the given team defaults, `null` clears one so members' Studios use their own setting */

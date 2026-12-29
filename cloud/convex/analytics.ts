@@ -1,4 +1,4 @@
-// Product analytics for Cloud's main steps, see the platforms spec. Events carry only opaque account and team IDs.
+// Product analytics for Cloud's main steps, see the platforms spec.
 import { PostHog } from '@posthog/convex';
 import type { StorageConnection } from '@doglog/dashboards/agent/cloud-commands';
 import { components } from './_generated/api';
@@ -59,10 +59,24 @@ type CloudEvent =
 			$mcp_client_name: string | undefined;
 	  };
 
+export function identifyTeam(
+	ctx: MutationCtx,
+	teamId: Id<'teams'>,
+	userId: Id<'users'>,
+	name: string | null,
+	teamNumber: number | null,
+) {
+	return posthog.groupIdentify(ctx, {
+		groupType: 'team',
+		groupKey: teamId,
+		distinctId: userId,
+		properties: { name, team_number: teamNumber },
+	});
+}
+
 /**
  * Records an event by the account that caused it, or by the team when no account did, ex. through the API. Team events
- * belong to the team's group, so PostHog can count teams as well as accounts. Neither the account's person profile nor
- * the team's group gets any properties, only their IDs.
+ * belong to the team's group, so PostHog can count teams as well as accounts.
  */
 export async function track(
 	ctx: Pick<MutationCtx, 'scheduler'>,
@@ -71,10 +85,6 @@ export async function track(
 	timestamp?: Date,
 ) {
 	const team = 'team_id' in properties ? properties.team_id : undefined;
-	// Events with a group don't create it, so PostHog lists only teams identified here
-	if (event === 'cloud:team_create' && team) {
-		await posthog.groupIdentify(ctx, { groupType: 'team', groupKey: team, distinctId });
-	}
 	await posthog.capture(ctx, {
 		distinctId,
 		event,

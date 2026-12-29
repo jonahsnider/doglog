@@ -5,7 +5,7 @@ sidebar:
   label: Privacy policy
 ---
 
-_Effective December 22, 2026_
+_Effective December 29, 2026_
 
 This policy covers DogLog Studio ("Studio"): the web app at [doglog.studio](https://doglog.studio), the desktop apps, the Android app, and DogLog Cloud ("Cloud"), Studio's optional service for sharing dashboards with a team.
 Jonah Snider develops Studio.
@@ -110,11 +110,13 @@ Some events record a little more:
 - **Disconnecting an agent:** whether it was connected to your account or to your team.
 - **Running a Cloud command:** the command's name, such as `run_list`, how long it took, whether it failed, and the name of the agent's app, such as "Claude". It never contains what the agent sent or got back.
 
-Events never contain your display name, team name, dashboards, storage addresses, bucket names, credentials, or the names of your logs.
+Events never contain your display name, dashboards, storage addresses, bucket names, credentials, or the names of your logs.
 Cloud sends them from its own servers, so PostHog doesn't receive your IP address or location.
 
 So we can count accounts and teams, PostHog keeps a profile for each account and team that sends events.
-A profile contains only the account or team ID and when it was last active, to the hour.
+Each profile contains the account or team ID and when it was last active, to the hour.
+When you create a team or change its default team number, Cloud sends PostHog a profile update with the team's name and default number, if set.
+When you clear the default number, Cloud asks PostHog to remove it from the team's profile.
 
 ## Service providers
 
@@ -147,7 +149,8 @@ To delete your account, follow [How to delete your DogLog Cloud account](/studio
 Sentry deletes error reports after 30 days.
 Cloudflare deletes web analytics after six months.
 PostHog deletes Cloud analytics events after two years, including events from deleted accounts.
-It keeps account and team profiles after you delete them, but their IDs no longer match anything in Cloud.
+PostHog keeps account and team profiles after deletion, but their IDs no longer match anything in Cloud.
+When you delete a team, Cloud asks PostHog to remove its name and number from the current profile. Past events, including profile updates, can retain those values for up to two years.
 Data on your device stays until you remove it, such as by uninstalling Studio or clearing your browser's site data.
 
 ## Children
