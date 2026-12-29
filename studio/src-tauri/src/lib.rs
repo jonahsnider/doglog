@@ -742,7 +742,9 @@ pub fn run() -> ExitCode {
             }
             // AppImages aren't installed, so they register `doglog://` links each time they start
             #[cfg(all(target_os = "linux", not(debug_assertions)))]
-            app.deep_link().register_all()?;
+            if let Err(error) = app.deep_link().register_all() {
+                log::warn!("Couldn't register doglog:// links: {error}");
+            }
 
             Ok(())
         })

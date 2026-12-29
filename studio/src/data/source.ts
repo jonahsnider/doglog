@@ -202,8 +202,15 @@ async function checkLog(name: string, contents: File | ArrayBuffer): Promise<'wp
 		// Ex. a log the robot lost power right after creating
 		return { error: "It's empty." };
 	}
-	if (await isWpilog(contents)) {
-		return 'wpilog';
+	try {
+		if (await isWpilog(contents)) {
+			return 'wpilog';
+		}
+	} catch (error) {
+		if (error instanceof DOMException && error.name === 'NotReadableError') {
+			return { error: 'Check that you still have permission to read the file, then open it again.' };
+		}
+		throw error;
 	}
 	const extension = logFileExtension.exec(name)?.[1]?.toLowerCase();
 	return extension === 'revlog' ? extension : { error: 'No installed parser recognizes this recording.' };

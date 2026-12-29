@@ -12,9 +12,16 @@ vi.mock('@/cloud/session', async () => {
 	const { createAtom } = await import('@tanstack/store');
 	return { cloudSessionStore: createAtom({ membershipId: 'mine' }) };
 });
+let closed: idb.UseStore | undefined;
 vi.mock('idb-keyval', async (importOriginal) => ({
 	...(await importOriginal<typeof idb>()),
-	entries: () => Promise.resolve([]),
+	entries(store: idb.UseStore) {
+		closed ??= store;
+		if (store === closed) {
+			return Promise.reject(new DOMException('The connection was closed.', 'AbortError'));
+		}
+		return Promise.resolve([]);
+	},
 	get: async (key: string) => {
 		const managed = key === 'installed';
 		await setTimeout(0);
@@ -46,7 +53,7 @@ vi.mock('idb-keyval', async (importOriginal) => ({
 
 await import('@/cloud/cloud-extensions');
 
-test('startup makes cached team and managed parsers available offline', async () => {
+test('startup retries an aborted read and restores cached team and managed parsers offline', async () => {
 	vi.stubGlobal('location', { search: '', pathname: '/' });
 	try {
 		await startExtensions();

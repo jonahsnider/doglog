@@ -31,9 +31,9 @@ let updates: BroadcastChannel | undefined;
 // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Broadcast channels have no origin argument
 const notify = (key: string) => updates?.postMessage(key);
 disabled.subscribe(() => resolveExtensions(installed.get()));
-const storage = createStore('doglog-extensions', 'installed');
+const openStorage = () => createStore('doglog-extensions', 'installed');
+let storage = openStorage();
 const priority = { development: 0, local: 1, managed: 2, team: 3 };
-
 export function useExtensions() {
 	return useSelector(installed);
 }
@@ -268,7 +268,6 @@ export function startExtensions() {
 	startup ??= initializeExtensions();
 	return startup;
 }
-
 async function initializeExtensions() {
 	if (import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1') {
 		return;
@@ -282,7 +281,13 @@ async function initializeExtensions() {
 			void get<Saved>(key, storage).then((saved) => restore(key, saved));
 		}
 	});
-	const saved = await entries<string, Saved>(storage);
+	const saved = await entries<string, Saved>(storage).catch((error: unknown) => {
+		if (error instanceof DOMException && error.name === 'AbortError') {
+			storage = openStorage();
+			return entries<string, Saved>(storage);
+		}
+		throw error;
+	});
 	await Promise.all(saved.map(([key, value]) => restore(key, value)));
 	await Promise.all([
 		import('@/cloud/cloud-extensions').then(({ watchCloudExtensions }) =>
