@@ -13,6 +13,8 @@ import androidx.compose.animation.core.snap
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -25,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -34,15 +37,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -55,10 +67,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.core.view.WindowCompat
+import kotlin.math.abs
 import kotlinx.coroutines.*
 import org.json.*
 
-private val Tab.icon: ImageVector
+internal val Tab.icon: ImageVector
     get() =
         when (this) {
             Tab.Dashboards -> Icons.Default.Dashboard
@@ -124,7 +137,7 @@ fun Studio(s: Session) {
         val dashboard = s.dashboardList.find { it.getString("id") == s.selected && it.has("panes") }
         val focusManager = LocalFocusManager.current
         val notesDraft = remember(s.selected) { NotesDraft() }
-        val targetDraft = remember(s.connectionTarget) { mutableStateOf(s.connectionTarget) }
+        val targetDraft = remember(s.target) { mutableStateOf(s.target) }
         val dashboards = s.tab == Tab.Dashboards
         val team = s.tab == Tab.Logs && s.teamLogs
         val size = LocalWindowInfo.current.containerSize
@@ -140,6 +153,7 @@ fun Studio(s: Session) {
         LaunchedEffect(s) { s.navigations.collect { showEntries = false } }
         BackHandler((!dashboards || canGoBack) && !showEntries) { s.back(wide) }
         var reveal by remember { mutableStateOf<String?>(null) }
+        val openLog = rememberLogPicker(s)
         fun browse(pane: JSONObject, name: String? = null) {
             if (dashboard == null) return
             val id = pane.getString("id")
@@ -150,7 +164,12 @@ fun Studio(s: Session) {
         LaunchedEffect(s.revealEntry) {
             val (pane, name) = s.revealEntry ?: return@LaunchedEffect
             s.revealEntry = null
-            dashboard?.rows("panes")?.find { it.getString("id") == pane }?.let { browse(it, name) }
+            if (s.live == null && s.sources.isEmpty()) openLog()
+            else
+                dashboard
+                    ?.rows("panes")
+                    ?.find { it.getString("id") == pane }
+                    ?.let { browse(it, name.ifEmpty { null }) }
         }
         val swipe =
             remember(
@@ -173,6 +192,17 @@ fun Studio(s: Session) {
             ready &&
                 (display.value != WidgetDisplay.Loading || active == null || active.needsOverlay())
         val widget = active?.takeUnless { it.needsOverlay() || (wide && panes.size > 1) }
+        val resizable =
+            viewing && wide && ready && panes.size > 1 && dashboard?.optBoolean("locked") == false
+        var resize by remember { mutableStateOf<PaneResize?>(null) }
+        fun stopResizing() {
+            resize = null
+            s.viewer.send("cancelResize")
+        }
+        LaunchedEffect(resizable, s.selected) {
+            if (resize != null && !(resizable && resize?.dashboard == s.selected)) stopResizing()
+        }
+        BackHandler(resize != null && !showEntries) { stopResizing() }
         val workspace: @Composable () -> Unit = {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -221,7 +251,9 @@ fun Studio(s: Session) {
                             }
                         },
                         actions = {
-                            if (viewing && notesDraft.focusedPane != null) {
+                            if (resize != null && dashboard != null) {
+                                ResizeActions(s, dashboard) { stopResizing() }
+                            } else if (viewing && notesDraft.focusedPane != null) {
                                 IconButton(
                                     { focusManager.clearFocus() },
                                     IconButtonDefaults.shapes(),
@@ -272,6 +304,20 @@ fun Studio(s: Session) {
                                             pane = active,
                                             wide = wide,
                                             enabled = controlsEnabled,
+                                            resize =
+                                                if (
+                                                    resizable &&
+                                                        display.value == WidgetDisplay.Shown
+                                                ) {
+                                                    {
+                                                        focusManager.clearFocus()
+                                                        resize =
+                                                            PaneResize(
+                                                                s,
+                                                                dashboard.getString("id"),
+                                                            )
+                                                    }
+                                                } else null,
                                         ) {
                                             showEntries = true
                                         }
@@ -290,7 +336,14 @@ fun Studio(s: Session) {
                             ) {
                                 Playback(s)
                                 if (!wide && dashboard != null && !WindowInsets.isImeVisible)
-                                    PaneTabs(s, dashboard, panes, activeIndex, controlsEnabled)
+                                    PaneTabs(
+                                        s,
+                                        dashboard,
+                                        panes,
+                                        activeIndex,
+                                        controlsEnabled,
+                                        swipe,
+                                    )
                             }
                         }
                         if (wide || viewing) Spacer(Modifier.navigationBarsPadding())
@@ -326,9 +379,7 @@ fun Studio(s: Session) {
                                 if (showList)
                                     pageState.SaveableStateProvider("sidebar") { DashboardList(s) }
                                 else if (dashboard != null)
-                                    Viewer(s, dashboard, wide, notesDraft, swipe, display) {
-                                        browse(it)
-                                    }
+                                    Viewer(s, dashboard, wide, notesDraft, swipe, display, resize)
                                 else
                                     Box(
                                         Modifier.fillMaxSize(),
@@ -400,7 +451,13 @@ fun Studio(s: Session) {
                 )
             } else workspace()
         }
-        CommandPalette(s, wide, dashboard.takeIf { dashboards && ready })
+        CommandPalette(
+            s,
+            wide,
+            dashboard.takeIf { dashboards && ready },
+            if (viewing && (s.live != null || s.sources.isNotEmpty())) ({ showEntries = true })
+            else null,
+        )
         if (showEntries) {
             EntrySheet({ showEntries = false }) { short ->
                 Box(Modifier.weight(1f, fill = false)) {
@@ -414,18 +471,7 @@ fun Studio(s: Session) {
                     Playback(s, Modifier.padding(top = 8.dp), compact = true)
             }
         }
-        if (s.connecting)
-            Prompt(
-                "Team number or IPv4 address",
-                s.connectionTarget,
-                "Connect",
-                { s.connecting = false },
-            ) { value ->
-                s.launch {
-                    s.saveTarget(value)
-                    s.connect(value)
-                }
-            }
+        if (s.connecting) ConnectDialog(s)
         s.pendingUrl?.let { url ->
             Prompt("Open from URL", url, "Open", { s.pendingUrl = null }) {
                 s.open { s.logs.download(it) }
@@ -504,124 +550,6 @@ private fun Sidebar(s: Session) {
 }
 
 @Composable
-private fun CommandPalette(s: Session, wide: Boolean, dashboard: JSONObject?) {
-    val sources = sourceActions(s)
-    if (!s.commands) return
-    var query by remember { mutableStateOf("") }
-    val focus = remember { FocusRequester() }
-    var showingRecent by remember { mutableStateOf(false) }
-    val openRecent: () -> Unit = {
-        query = ""
-        showingRecent = true
-    }
-    val commands =
-        buildList<Pair<String, () -> Unit>> {
-                if (!s.busy) {
-                    if (!showingRecent) {
-                        addAll(sources.toList())
-                        if (s.recent.isNotEmpty()) add("Open recent" to openRecent)
-                    }
-                    for (file in s.recent) add(file.name to { s.open { file } })
-                }
-                if (showingRecent) return@buildList
-                for (tab in Tab.entries) add(tab.name to { s.selectTab(tab, wide) })
-                if (s.cloud.has("dashboards")) {
-                    add("New dashboard" to { s.change("create") { s.home(it) } })
-                    if (s.cloud.optBoolean("reopen"))
-                        add(
-                            "Reopen closed dashboard" to
-                                {
-                                    s.change("reopen") { if (it != null) s.home(it) }
-                                }
-                        )
-                }
-                if (dashboard != null) {
-                    val locked = dashboard.optBoolean("locked")
-                    add(
-                        (if (locked) "Unlock dashboard" else "Lock dashboard") to
-                            {
-                                s.change("lock", dashboard, (!locked).toString())
-                            }
-                    )
-                    add(
-                        "Duplicate dashboard" to { s.change("duplicate", dashboard) { s.home(it) } }
-                    )
-                    if (!locked) {
-                        if (dashboard.optBoolean("undo"))
-                            add("Undo" to { s.change("undo", dashboard) })
-                        if (dashboard.optBoolean("redo"))
-                            add("Redo" to { s.change("redo", dashboard) })
-                        if (wide)
-                            dashboard.rows("panes").forEachIndexed { index, pane ->
-                                val target =
-                                    if (dashboard.has("layout"))
-                                        " (pane ${index + 1}, ${pane.paneName(s)})"
-                                    else ""
-                                val id = pane.getString("id")
-                                if (pane.optBoolean("right"))
-                                    add(
-                                        "Split right$target" to
-                                            {
-                                                s.change("split", dashboard, pane = id)
-                                            }
-                                    )
-                                if (pane.optBoolean("down"))
-                                    add(
-                                        "Split down$target" to
-                                            {
-                                                s.change(
-                                                    "split",
-                                                    dashboard,
-                                                    pane = id,
-                                                    direction = "column",
-                                                )
-                                            }
-                                    )
-                            }
-                    }
-                }
-                for (row in s.dashboards) if (!row.optBoolean("folder"))
-                    add(row.getString("title") to { s.home(row.getString("id")) })
-            }
-            .filter { it.first.contains(query.trim(), ignoreCase = true) }
-    fun choose(action: () -> Unit) {
-        if (action !== openRecent) s.commands = false
-        action()
-    }
-    fun back() {
-        if (showingRecent) {
-            query = ""
-            showingRecent = false
-        } else s.commands = false
-    }
-    AlertDialog(
-        onDismissRequest = ::back,
-        title = { Text(if (showingRecent) "Open recent" else "Command palette") },
-        text = {
-            Column {
-                ListSearch(
-                    query,
-                    { query = it },
-                    if (showingRecent) "Search recent logs" else "Search commands and dashboards",
-                    Modifier.focusRequester(focus),
-                ) {
-                    commands.firstOrNull()?.let { choose(it.second) }
-                }
-                LaunchedEffect(Unit) { focus.requestFocus() }
-                LazyColumn {
-                    if (commands.isEmpty())
-                        item { Text("No matching commands", Modifier.padding(16.dp)) }
-                    items(commands) { (title, action) -> Item(title) { choose(action) } }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(::back, ButtonDefaults.shapes()) { Text(if (showingRecent) "Back" else "Cancel") }
-        },
-    )
-}
-
-@Composable
 fun BackgroundPage(renderer: Renderer) {
     AndroidView(
         { renderer.attach() },
@@ -651,6 +579,8 @@ fun Prompt(
     action: String,
     dismiss: () -> Unit,
     multiline: Boolean = false,
+    /** What saving a blank value restores, shown as the placeholder. Blank values can't be saved without it. */
+    automatic: String? = null,
     save: (String) -> Unit,
 ) {
     var value by remember { mutableStateOf(initial) }
@@ -661,6 +591,7 @@ fun Prompt(
             OutlinedTextField(
                 value,
                 { value = it },
+                placeholder = automatic?.let { { Text(it) } },
                 singleLine = !multiline,
                 minLines = if (multiline) 5 else 1,
             )
@@ -672,10 +603,70 @@ fun Prompt(
                     dismiss()
                 },
                 ButtonDefaults.shapes(),
-                enabled = multiline || value.isNotBlank(),
+                enabled = multiline || automatic != null || value.isNotBlank(),
             ) {
                 Text(action)
             }
+        },
+        dismissButton = { TextButton(dismiss, ButtonDefaults.shapes()) { Text("Cancel") } },
+    )
+}
+
+/** Asks for a time and stays open until [save] accepts it. [save] returns what's wrong with the text, if anything. */
+@Composable
+fun TimePrompt(
+    s: Session,
+    title: String,
+    label: String,
+    action: String,
+    initial: String,
+    dismiss: () -> Unit,
+    placeholder: String = "",
+    blankHint: String? = null,
+    save: suspend (String) -> String?,
+) {
+    var value by remember {
+        mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length)))
+    }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val focus = remember { FocusRequester() }
+    val valid = blankHint != null || value.text.isNotBlank()
+    val submit: () -> Unit = {
+        if (value.text == initial) dismiss()
+        else if (valid)
+            s.launch {
+                problem = save(value.text)
+                if (problem == null) dismiss()
+            }
+    }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value,
+                {
+                    if (it.text != value.text) problem = null
+                    value = it
+                },
+                Modifier.focusRequester(focus),
+                label = { Text(label) },
+                placeholder = { Text(placeholder) },
+                supportingText = (problem ?: blankHint)?.let { { Text(it) } },
+                isError = problem != null,
+                singleLine = true,
+                keyboardOptions =
+                    KeyboardOptions(
+                        autoCorrectEnabled = false,
+                        keyboardType = KeyboardType.Ascii,
+                        imeAction = ImeAction.Done,
+                    ),
+                keyboardActions = KeyboardActions { submit() },
+            )
+            LaunchedEffect(Unit) { focus.requestFocus() }
+        },
+        confirmButton = {
+            TextButton(submit, ButtonDefaults.shapes(), enabled = valid) { Text(action) }
         },
         dismissButton = { TextButton(dismiss, ButtonDefaults.shapes()) { Text("Cancel") } },
     )
@@ -822,10 +813,21 @@ fun Item(
     menu: MutableState<Boolean>? = null,
     checked: Boolean? = null,
     secondaryTitle: String? = null,
+    /** Offsets of the characters in the title that match a search */
+    highlights: Set<Int> = emptySet(),
+    highlighted: Boolean = false,
     action: (() -> Unit)?,
 ) {
     val content = @Composable {
-        if (secondaryTitle == null) Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (secondaryTitle == null) {
+            val matched =
+                SpanStyle(MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+            val text = buildAnnotatedString {
+                append(title)
+                for (offset in highlights) addStyle(matched, offset, offset + 1)
+            }
+            Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val codeStyle = MaterialTheme.typography.titleMedium
             val codeWidth = with(LocalDensity.current) { codeStyle.fontSize.toDp() * 2.6f }
@@ -848,7 +850,11 @@ fun Item(
     val supporting: @Composable (() -> Unit)? =
         if (detail.isEmpty()) null
         else ({ Text(detail, maxLines = detailLines, overflow = TextOverflow.Ellipsis) })
-    val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+    val colors =
+        ListItemDefaults.colors(
+            containerColor =
+                if (highlighted) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+        )
     if (action == null)
         ListItem(
             headlineContent = content,
@@ -873,10 +879,16 @@ fun Item(
 }
 
 @Composable
-fun Toggle(title: String, checked: Boolean, change: (Boolean) -> Unit) {
+fun Toggle(
+    title: String,
+    checked: Boolean,
+    detail: String? = null,
+    change: (Boolean) -> Unit,
+) {
     ListItem(
         checked = checked,
         onCheckedChange = change,
+        supportingContent = detail?.let { { Text(it) } },
         trailingContent = { Switch(checked, null) },
         colors =
             ListItemDefaults.colors(
@@ -887,6 +899,8 @@ fun Toggle(title: String, checked: Boolean, change: (Boolean) -> Unit) {
         Text(title)
     }
 }
+
+val themes = mapOf("system" to "System", "light" to "Light", "dark" to "Dark")
 
 private val timelineOptions =
     mapOf(
@@ -933,37 +947,46 @@ private fun PreferencePicker(
 
 @Composable
 fun Settings(s: Session, draft: MutableState<String>) {
-    var target by draft
-    val address = runCatching { robotAddress(target) }.getOrNull()
+    var text by draft
+    val target = RobotTarget(text, s.cloud.optString("teamNumber"))
     LazyColumn(contentPadding = PaddingValues(12.dp)) {
         item {
             Section("Robot connection")
-            OutlinedTextField(
-                target,
-                { target = it },
-                Modifier.fillMaxWidth(),
-                singleLine = true,
-                isError = target.isNotBlank() && address == null,
-                label = { Text("Team number or IPv4 address") },
-                supportingText = {
-                    if (address != null) Text("Connect uses $address")
-                    else if (target.isNotBlank()) Text("Enter a team number or IPv4 address.")
-                },
-            )
-            if (target != s.target)
+            RobotTargetField(text, { text = it }, target, Modifier.fillMaxWidth())
+            if (target.saved != s.target)
                 TextButton(
-                    { s.saveTarget(target) },
+                    {
+                        s.saveTarget(target.saved)
+                        text = target.saved
+                    },
                     ButtonDefaults.shapes(),
-                    enabled = target.isEmpty() || address != null,
+                    enabled = target.valid,
                 ) {
                     Text("Save connection")
                 }
-            Section("Appearance")
-            PreferencePicker(
-                "Theme",
-                s.theme,
-                mapOf("system" to "System", "light" to "Light", "dark" to "Dark"),
+            Toggle(
+                "Reduce live bandwidth",
+                s.options.optBoolean("reduceLiveBandwidth"),
+                "Update fields outside the current dashboard less often.",
             ) {
+                s.setOption("reduceLiveBandwidth", it)
+            }
+            val projects = s.cloud.rows("robotProjects")
+            if (projects.isNotEmpty()) {
+                Section("Robot projects")
+                for (project in projects) {
+                    val robots = project.getJSONArray("robots")
+                    Item(
+                        project.getString("name"),
+                        List(robots.length()) { robots.getString(it) }.joinToString(", "),
+                        detailLines = Int.MAX_VALUE,
+                        leading = { Icon(Icons.Default.Cloud, "Cloud project") },
+                        action = null,
+                    )
+                }
+            }
+            Section("Appearance")
+            PreferencePicker("Theme", s.theme, themes) {
                 s.setOption("theme", it)
             }
             if (s.cloud.has("unitChoices")) {
@@ -1034,17 +1057,23 @@ fun Settings(s: Session, draft: MutableState<String>) {
             Toggle("Media controls", s.options.optBoolean("mediaControls")) {
                 s.setOption("mediaControls", it)
             }
+            AboutLinks()
         }
     }
 }
 
 @Composable
-fun OpenLogButton(s: Session) {
+private fun rememberLogPicker(s: Session): () -> Unit {
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             uris.forEach { uri -> s.open { s.logs.import(uri) } }
         }
-    val open = { picker.launch(arrayOf("*/*")) }
+    return { picker.launch(arrayOf("*/*")) }
+}
+
+@Composable
+fun OpenLogButton(s: Session) {
+    val open = rememberLogPicker(s)
     if (s.tab != Tab.Logs) {
         Button(open, ButtonDefaults.shapes(), Modifier.fillMaxWidth()) { Text("Open log") }
         return
@@ -1126,21 +1155,22 @@ fun Playback(s: Session, modifier: Modifier = Modifier, compact: Boolean = false
                         val live = state.optBoolean("live")
                         val elapsed = state.optString("elapsed")
                         val duration = s.track.optString("duration")
-                        Text(
-                            when {
-                                live -> elapsed
-                                stackTime -> "$elapsed\n$duration"
-                                else -> "$elapsed / $duration"
-                            },
-                            style =
-                                MaterialTheme.typography.labelLarge.copy(
-                                    fontFeatureSettings = "tnum"
-                                ),
-                            maxLines = 2,
-                            modifier =
-                                if (inline) Modifier.padding(horizontal = 12.dp)
-                                else Modifier.weight(1f).padding(start = 8.dp),
-                        )
+                        TimeButton(s) {
+                            Text(
+                                when {
+                                    live -> elapsed
+                                    stackTime -> "$elapsed\n$duration"
+                                    else -> "$elapsed / $duration"
+                                },
+                                style =
+                                    MaterialTheme.typography.labelLarge.copy(
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                maxLines = 2,
+                                modifier = Modifier.padding(horizontal = if (inline) 12.dp else 8.dp),
+                            )
+                        }
+                        if (!inline) Spacer(Modifier.weight(1f))
                         if (live) {
                             val following = state.optBoolean("following")
                             TextButton(
@@ -1158,13 +1188,38 @@ fun Playback(s: Session, modifier: Modifier = Modifier, compact: Boolean = false
     }
 }
 
+/** The current time, which opens a dialog for typing one to go to. */
+@Composable
+private fun TimeButton(
+    s: Session,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var time by remember { mutableStateOf<String?>(null) }
+    Column(
+        modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClickLabel = "Go to time", role = Role.Button) {
+                time = s.playback.optString("elapsed")
+            }
+            .heightIn(min = 48.dp),
+        verticalArrangement = Arrangement.Center,
+        content = content,
+    )
+    time?.let { initial ->
+        TimePrompt(s, "Go to time", "Time", "Go", initial, { time = null }) {
+            s.viewer.call("goToTime", it) as? String
+        }
+    }
+}
+
 @Composable
 private fun PlaybackTrack(s: Session, compact: Boolean = false) {
     val state = s.playback
     var scrub by remember { mutableStateOf<Float?>(null) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (compact) {
-            Column(Modifier.padding(end = 12.dp)) {
+            TimeButton(s, Modifier.padding(end = 12.dp)) {
                 Text(state.optString("elapsed"), style = MaterialTheme.typography.labelMedium)
                 Text(
                     s.track.optString("duration"),
@@ -1176,7 +1231,16 @@ private fun PlaybackTrack(s: Session, compact: Boolean = false) {
         val marks = remember(s.track) { s.track.rows("marks") }
         val colors = MaterialTheme.colorScheme
         val trackBackground = if (compact) BottomSheetDefaults.ContainerColor else colors.surface
-        val position = scrub ?: state.optDouble("percent", 0.0).toFloat()
+        val dataEnd = s.track.optDouble("end", 100.0).toFloat()
+        val sections =
+            remember(s.track) {
+                val starts = s.track.optJSONArray("sections") ?: JSONArray()
+                List(starts.length()) { starts.getDouble(it).toFloat() }
+            }
+        var trackWidth by remember { mutableFloatStateOf(1f) }
+        // How much of the track a dp takes, as a percent
+        val dp = with(LocalDensity.current) { 1.dp.toPx() } / trackWidth * 100
+        val position = (scrub ?: state.optDouble("percent", 0.0).toFloat()).coerceAtMost(dataEnd)
         val slider = remember { SliderState(position / 100) }
         SideEffect { slider.value = position / 100 }
         var preview by remember { mutableStateOf<JSONObject?>(null) }
@@ -1187,7 +1251,7 @@ private fun PlaybackTrack(s: Session, compact: Boolean = false) {
                 .collect { target ->
                     if (target != null)
                         s.attempt {
-                            val result = s.viewer.call("seekPercent", target) as? JSONObject
+                            val result = s.viewer.call("seekPercent", target, dp * 4) as? JSONObject
                             if (scrub != null) preview = result
                         }
                 }
@@ -1195,7 +1259,11 @@ private fun PlaybackTrack(s: Session, compact: Boolean = false) {
         Box(Modifier.weight(1f)) {
             Slider(
                 slider,
-                { scrub = it * 100 },
+                { value ->
+                    val touch = value * 100
+                    val start = sections.minByOrNull { abs(it - touch) }
+                    scrub = if (start != null && abs(start - touch) <= dp * 6) start else touch
+                },
                 modifier =
                     Modifier.fillMaxWidth().semantics { contentDescription = "Playback position" },
                 onValueChangeFinished = {
@@ -1204,16 +1272,27 @@ private fun PlaybackTrack(s: Session, compact: Boolean = false) {
                     preview = null
                 },
                 track = {
-                    Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                    Canvas(
+                        Modifier.fillMaxWidth().height(24.dp).onSizeChanged {
+                            trackWidth = it.width.coerceAtLeast(1).toFloat()
+                        }
+                    ) {
                         val height = 12.dp.toPx()
                         val top = center.y - height / 2
                         val radius = CornerRadius(height / 2)
                         drawRoundRect(
-                            colors.outlineVariant,
+                            colors.outlineVariant.copy(alpha = if (dataEnd < 100) 0.4f else 1f),
                             Offset(0f, top),
                             Size(size.width, height),
                             radius,
                         )
+                        if (dataEnd < 100)
+                            drawRoundRect(
+                                colors.outlineVariant,
+                                Offset(0f, top),
+                                Size(size.width * dataEnd / 100, height),
+                                radius,
+                            )
                         if (!s.track.optBoolean("hasModes")) {
                             drawRoundRect(
                                 colors.primary,
@@ -1236,6 +1315,7 @@ private fun PlaybackTrack(s: Session, compact: Boolean = false) {
                                     "enabled" -> colors.onSurfaceVariant
                                     "gap",
                                     "compressed" -> colors.surface
+                                    "unread" -> colors.errorContainer
                                     else -> continue
                                 }
                             val start = mark.getDouble("start").toFloat() * size.width / 100
@@ -1258,12 +1338,13 @@ private fun PlaybackTrack(s: Session, compact: Boolean = false) {
                                         if (kind == "gap") 3.dp.toPx() else 1f
                                     )
                                 drawRect(color, Offset(start, top), Size(width, height))
-                                if (kind == "compressed") {
+                                if (kind == "compressed" || kind == "unread") {
                                     clipRect(start, top, end, top + height) {
                                         var x = start - height
                                         while (x < end) {
                                             drawLine(
-                                                colors.outlineVariant,
+                                                if (kind == "unread") colors.error
+                                                else colors.outlineVariant,
                                                 Offset(x, top + height),
                                                 Offset(x + height, top),
                                                 2.dp.toPx(),
@@ -1342,19 +1423,38 @@ private fun ScrubPreview(preview: JSONObject, fraction: Float) {
         ) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Text(preview.getString("elapsed"), style = MaterialTheme.typography.labelLarge)
-                for (item in preview.rows("items")) {
+                val items = preview.rows("items")
+                if (items.isNotEmpty() && !preview.isNull("source"))
+                    Text(
+                        preview.getString("source"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                for (item in items) {
                     Text(
                         item.getString("label"),
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        for (key in listOf("range", "progress"))
+                            Text(
+                                item.getString(key),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                    }
+                }
+                val more = preview.getInt("more")
+                if (more > 0)
                     Text(
-                        item.getString("range"),
+                        "$more more alerts",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
             }
         }
     }

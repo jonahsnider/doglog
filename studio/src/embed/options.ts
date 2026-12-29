@@ -32,7 +32,10 @@ export const embedOptionsSchema = z.strictObject({
 export const nativeOptions = embedOptionsSchema.extend({
 	units: unitPreferences.default({}),
 	crashIdentity: z.object({ userId: z.string(), teamId: z.string().nullish() }).nullish(),
+	/** The team's Cloud robots, see `cloudRobots()` */
+	cloudRobots: z.string().nullish(),
 	mediaControls: z.boolean().default(false),
+	reduceLiveBandwidth: z.boolean().default(false),
 });
 
 export type EmbedOptions = z.output<typeof embedOptionsSchema>;

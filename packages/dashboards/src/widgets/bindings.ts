@@ -429,10 +429,20 @@ export function changeWidgetType<E extends EntryInfo>(
 	type: WidgetDefinition<E>,
 	entryOf: (name: string) => E | undefined,
 ): PaneNode {
-	const compatible = widgetBindings(findPane(layout, paneId)?.widget).filter(({ name }) => {
+	return changeWidgetKeeping(layout, paneId, type, (name) => {
 		const entry = entryOf(name);
 		return entry === undefined ? type.accepts.length > 0 : acceptsEntry(type, entry);
 	});
+}
+
+/** `changeWidgetType()` for callers that already know which entries the new type accepts, ex. the native apps */
+export function changeWidgetKeeping<E extends EntryInfo>(
+	layout: PaneNode,
+	paneId: string,
+	type: WidgetDefinition<E>,
+	accepts: (name: string) => boolean,
+): PaneNode {
+	const compatible = widgetBindings(findPane(layout, paneId)?.widget).filter(({ name }) => accepts(name));
 	const bindings = type.id === 'value' ? compatible.slice(0, 1) : compatible;
 	return setPaneWidget(
 		layout,

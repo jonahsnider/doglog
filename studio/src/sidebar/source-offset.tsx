@@ -4,27 +4,13 @@ import * as stylex from '@stylexjs/stylex';
 import { useRef, useState } from 'react';
 import { automaticLogOffset, lineUpLog, logOffset, setLogOffset } from '@/data/source-line-up';
 import { isEnterKey } from '@/lib/keyboard';
-import { formatTime } from '@/timeline/format-time';
-import { parseTime } from '@/timeline/parse-time';
+import { formatOffset, parseOffset } from '@/timeline/time-offset';
 
 const styles = stylex.create({
 	field: {
 		padding: spacingVars['--spacing-1'],
 	},
 });
-
-/** An offset (µs) with its sign, ex. `+1:11.74` */
-function formatOffset(offset: number): string {
-	const text = formatTime(offset, 0);
-	return text.startsWith('-') ? text : `+${text}`;
-}
-
-/** Parse an offset typed like `formatOffset()` shows it, or as seconds, ex. `-4.2`. `undefined` if it isn't one. */
-function parseOffset(text: string): number | undefined {
-	const match = /^\s*([+\-−])?\s*(.*)$/u.exec(text)!;
-	const time = parseTime(match[2]!, 0);
-	return time === undefined ? undefined : match[1] === undefined || match[1] === '+' ? time : -time;
-}
 
 /**
  * How far a log is shifted from the time base, which the user can type over, see the data-sources spec's time offset.

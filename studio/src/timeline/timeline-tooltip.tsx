@@ -93,7 +93,7 @@ const styles = stylex.create({
 	},
 });
 
-const maxListedAlerts = 5;
+export const maxListedAlerts = 5;
 
 function Muted({ block, children }: { block?: boolean; children: ReactNode }) {
 	return (
@@ -119,7 +119,7 @@ function SourceName() {
 }
 
 /** Spans at least this long (µs) show how far into them the hovered time is, shorter ones only show their length */
-const minProgressDuration = 2_000_000;
+export const minProgressDuration = 2_000_000;
 
 function TooltipItem({
 	color,

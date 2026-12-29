@@ -1,5 +1,6 @@
 // The team's runs in Cloud, see the log-storage spec's runs and Cloud keeps the runs
 import { groupBy } from '@/lib/group-by';
+import { runLinkPathname } from '@/link-previews/log-link-preview';
 import type { CloudRuns, ListedFile } from '@/storage/cloud-runs';
 import { posterPath } from '@/storage/format';
 import type { Listing } from '@/storage/listing';
@@ -203,3 +204,66 @@ export const missingFiles = (run: Run) => [
 	...run.logs.filter((log) => log.missing === true),
 	...run.videos.filter((video) => video.missing === true),
 ];
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** What a run's link ends with, its match or start time, ex. `CAPH-Q18` or `2027-03-13_14-02-04` */
+function runLinkLabel(run: Run): string {
+	if (run.match !== undefined) {
+		return run.match.replaceAll(' ', '-');
+	}
+	const date = new Date(run.start);
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_${pad(date.getHours())}-${pad(
+		date.getMinutes(),
+	)}-${pad(date.getSeconds())}`;
+}
+
+/** The path of a run's link on Studio's site, `undefined` for runs that aren't in Cloud */
+export const runPathname = (run: Run) =>
+	run.id === undefined ? undefined : runLinkPathname(run.id, runLinkLabel(run));
+
+/** Kinds of runs to filter by */
+export const runKinds: { value: Run['kind']; label: string }[] = [
+	{ value: 'qualification', label: 'Qualification' },
+	{ value: 'elimination', label: 'Elimination' },
+	{ value: 'practice', label: 'Practice match' },
+	{ value: 'other', label: 'Other' },
+];
+
+/** Each opened run's logs that aren't open, by the ID of the run's last log in `sources`, which they're shown below */
+export function otherRunLogs(
+	sources: readonly { id: string; fileName: string; run?: Run | undefined }[],
+	runs: readonly Run[],
+): Map<string, { run: Run; logs: RunLog[] }> {
+	const open = new Set<string>();
+	const paths = new Set<string>();
+	const lastOfRun = new Map<string | Run, { run: Run; id: string }>();
+	for (const source of sources) {
+		const path = source.run?.logs.find((log) => log.name === source.fileName)?.stored;
+		if (path === undefined) {
+			open.add(source.fileName);
+		} else {
+			paths.add(path);
+		}
+		// A file can open before Cloud has sent its run.
+		const fetched =
+			path !== undefined && source.run?.id === undefined
+				? runs.find((candidate) => candidate.logs.some((log) => log.stored === path))
+				: undefined;
+		const run = fetched ?? source.run ?? runForLog(runs, source.fileName);
+		if (run) {
+			lastOfRun.set(run.id ?? run, { run, id: source.id });
+		}
+	}
+	return new Map(
+		[...lastOfRun.values()].map(({ run, id }) => [
+			id,
+			{
+				run,
+				logs: openableLogs(run).filter(
+					(log) => !open.has(log.name) && (log.stored === undefined || !paths.has(log.stored)),
+				),
+			},
+		]),
+	);
+}

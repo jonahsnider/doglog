@@ -15,8 +15,10 @@ import FileIcon from 'lucide-react/icons/file';
 import FolderIcon from 'lucide-react/icons/folder';
 import FolderPlusIcon from 'lucide-react/icons/folder-plus';
 import UploadIcon from 'lucide-react/icons/upload';
-import { type DragEvent, type SubmitEvent, useState } from 'react';
+import { type DragEvent, type SubmitEvent, useRef, useState } from 'react';
+import { useHotkey } from '@tanstack/react-hotkeys';
 import { ConfirmCloudDialog } from '@/cloud/confirm-cloud-action';
+import { shortcuts } from '@/commands/shortcuts';
 import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
 import { toastManager } from '@/components/toast';
 import { copyLogLink } from '@/storage/log-links';
@@ -25,7 +27,10 @@ import { type StorageFile, createStorage } from '@/storage/client';
 import { joinPath } from '@/storage/connection';
 import { cloudRunsStore, queueChanges } from '@/storage/cloud-runs';
 import { fetchRunsAt } from '@/storage/cloud-runs-fetch';
-import { isStudioFile } from '@/storage/format';
+import { parserExtensions } from '@/extensions/log-parsers';
+import { useExtensions } from '@/extensions/manager';
+import { entriesIn, type Entry, searchFiles } from '@/storage/entries-in';
+import { isLogFileName } from '@/storage/format';
 import { refreshListing } from '@/storage/listing';
 import { moveChanges } from '@/storage/reconcile';
 import { teamStorageStore, useTeamStorage } from '@/storage/team-storage';
@@ -61,49 +66,9 @@ const styles = stylex.create({
 	fileName: { cursor: 'default' },
 });
 
-interface Entry {
-	name: string;
-	/** Relative to the root folder */
-	path: string;
-	folder: boolean;
-	/** Files in it, for folders */
-	files: StorageFile[];
-	size: number;
-}
-
-const fileOrder = new Intl.Collator(undefined, { numeric: true });
-
-/** What's directly in `folder` */
-function entriesIn(files: readonly StorageFile[], folder: string, created: readonly string[]): Entry[] {
-	const prefix = folder === '' ? '' : `${folder}/`;
-	const entries = new Map<string, Entry>();
-	const add = (name: string, isFolder: boolean, file?: StorageFile) => {
-		const path = prefix + name;
-		const entry = entries.get(path) ?? { name, path, folder: isFolder, files: [], size: 0 };
-		if (file) {
-			entry.files.push(file);
-			entry.size += file.size;
-		}
-		entries.set(path, entry);
-	};
-	for (const file of files) {
-		if (file.path.startsWith(prefix) && !isStudioFile(file.path)) {
-			const [name, ...rest] = file.path.slice(prefix.length).split('/');
-			add(name!, rest.length > 0, file);
-		}
-	}
-	// Folders exist once something is in them, new ones are kept here until then
-	for (const path of created) {
-		if (path.startsWith(prefix) && !path.slice(prefix.length).includes('/')) {
-			add(path.slice(prefix.length), true);
-		}
-	}
-	return [...entries.values()].toSorted(
-		(a, b) => Number(b.folder) - Number(a.folder) || fileOrder.compare(b.name, a.name),
-	);
-}
-
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+/** Searches show this many files, so typing stays fast in storage with thousands of them */
+const maxResults = 200;
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 
 /** Make a change, with a toast while it runs, since moving a folder in S3-compatible storage copies every file in it */
@@ -279,17 +244,32 @@ function Crumb({
 
 function EntryRow({
 	entry,
+	parent,
 	menu,
 	onOpen,
 	canMove,
 }: {
 	canMove: boolean;
 	entry: Entry;
+	/** The folder a search found it in, from the current folder */
+	parent: string;
 	menu: MenuEntry[];
-	onOpen: (path: string) => void;
+	/** `undefined` for files Studio can't open */
+	onOpen: (() => void) | undefined;
 }) {
 	const target = useMoveTarget(entry.path);
 	const EntryIcon = entry.folder ? FolderIcon : FileIcon;
+	const name = (
+		<>
+			<Icon icon={EntryIcon} size="sm" />
+			<Text maxLines={1}>{entry.name}</Text>
+			{parent !== '' && (
+				<Text type="supporting" color="secondary" maxLines={1}>
+					{parent}
+				</Text>
+			)}
+		</>
+	);
 	return (
 		// Dragging is a shortcut, Move… in the row's menu moves it from the keyboard
 		// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- See above
@@ -304,43 +284,61 @@ function EntryRow({
 			{...(entry.folder ? target.props : {})}
 			{...stylex.props(styles.row, target.over && styles.dropTarget)}
 		>
-			{entry.folder ? (
-				<button
-					type="button"
-					onClick={() => onOpen(entry.path)}
-					{...focusOutlineProps.focusVisible(undefined, styles.name)}
-				>
-					<Icon icon={EntryIcon} size="sm" />
-					<Text maxLines={1}>{entry.name}</Text>
+			{onOpen ? (
+				<button type="button" onClick={onOpen} {...focusOutlineProps.focusVisible(undefined, styles.name)}>
+					{name}
 				</button>
 			) : (
-				<span {...stylex.props(styles.name, styles.fileName)}>
-					<Icon icon={EntryIcon} size="sm" />
-					<Text maxLines={1}>{entry.name}</Text>
-				</span>
+				<span {...stylex.props(styles.name, styles.fileName)}>{name}</span>
 			)}
 			<Text type="supporting" color="secondary" hasTabularNumbers>
 				{entry.folder ? count(entry.files.length, 'file') : formatSize(entry.size)}
 			</Text>
-			<AppActionMenu label="Options" accessibleLabel={`Options for ${entry.name}`} items={() => menu} />
+			<AppActionMenu
+				label="Options"
+				accessibleLabel={`Options for ${joinPath(parent, entry.name)}`}
+				items={() => menu}
+			/>
 		</li>
 	);
 }
 
-/** Browse the team's storage, upload to any folder, create folders, and rename, move, and delete anything */
+/** Browse and search the team's storage, open logs, upload to any folder, create folders, and rename, move, and delete anything */
 export function FilesView({
 	files,
 	initialFolder = '',
+	onOpen,
 }: {
 	files: readonly StorageFile[];
 	initialFolder?: string | undefined;
+	/** Open a log, given every file so logs with the same name can be told apart */
+	onOpen: (file: StorageFile, files: readonly StorageFile[]) => void;
 }) {
 	const restriction = useTeamStorage()?.connection.restriction;
 	const readOnly = restriction === 'read-only';
-	const [folder, setFolder] = useState(initialFolder);
+	const [folder, setCurrentFolder] = useState(initialFolder);
+	const [search, setSearch] = useState('');
+	const query = search.trim();
+	const setFolder = (path: string) => {
+		setCurrentFolder(path);
+		setSearch('');
+	};
+	const searchRef = useRef<HTMLInputElement>(null);
+	useHotkey(shortcuts.searchRuns, () => searchRef.current?.focus(), { conflictBehavior: 'allow' });
+	// Installed extensions can open more kinds of logs
+	useExtensions();
+	const extensions = parserExtensions();
 	const [created, setCreated] = useState<string[]>([]);
 	const [dialog, setDialog] = useState<{ type: 'new-folder' } | { type: 'rename' | 'move' | 'delete'; entry: Entry }>();
-	const entries = entriesIn(files, folder, created);
+	const found = query === '' ? undefined : searchFiles(files, folder, query);
+	const entries = found?.slice(0, maxResults) ?? entriesIn(files, folder, created);
+	const openEntry = (entry: Entry) => {
+		if (entry.folder) {
+			return () => setFolder(entry.path);
+		}
+		const [file] = entry.files;
+		return file && isLogFileName(entry.name.toLowerCase(), extensions) ? () => onOpen(file, files) : undefined;
+	};
 	const parts = folder === '' ? [] : folder.split('/');
 
 	const upload = async () => {
@@ -394,8 +392,20 @@ export function FilesView({
 						)}
 					</HStack>
 
+					<TextInput
+						ref={searchRef}
+						type="search"
+						label="Search files"
+						isLabelHidden
+						startIcon="search"
+						placeholder="Search files"
+						width="100%"
+						value={search}
+						onChange={setSearch}
+					/>
+
 					{entries.length === 0 ? (
-						<Text color="secondary">This folder is empty</Text>
+						<Text color="secondary">{found ? 'No files match the search' : 'This folder is empty'}</Text>
 					) : (
 						<ul {...stylex.props(styles.list)}>
 							{entries.map((entry) => (
@@ -404,10 +414,16 @@ export function FilesView({
 									entry={entry}
 									canMove={!restriction}
 									menu={menuFor(entry)}
-									onOpen={setFolder}
+									parent={found ? parentOf(entry.path).slice(folder === '' ? 0 : folder.length + 1) : ''}
+									onOpen={openEntry(entry)}
 								/>
 							))}
 						</ul>
+					)}
+					{found && found.length > maxResults && (
+						<Text type="supporting" color="secondary">
+							Showing {maxResults} of {found.length.toLocaleString()} files. Type more to narrow the search.
+						</Text>
 					)}
 				</VStack>
 			</AppContextMenu>

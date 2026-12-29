@@ -1,6 +1,5 @@
 import BackgroundTasks
 import CryptoKit
-import Network
 import SwiftUI
 import WebKit
 
@@ -67,13 +66,14 @@ final class RobotDownloads: NSObject, WKScriptMessageHandler {
   var busy: Bool { worker != nil }
   private let background = DownloadBackground.shared
 
-  static func address(_ target: String) -> String? {
+  nonisolated static func address(_ target: String) -> String? {
     let text = target.trimmingCharacters(in: .whitespacesAndNewlines)
-    if text.wholeMatch(of: /[0-9]{1,5}/) != nil, let number = Int(text), number > 0 {
-      guard number / 100 <= 255 else { return nil }
+    if text.wholeMatch(of: /[0-9]{1,5}/) != nil, let number = Int(text), (1...25_599).contains(number) {
       return "10.\(number / 100).\(number % 100).2"
     }
-    return IPv4Address(text) == nil ? nil : text
+    // IPv4Address also accepts shorthand, like a lone number.
+    let bytes = text.split(separator: ".", omittingEmptySubsequences: false)
+    return bytes.count == 4 && bytes.allSatisfy { byte in UInt8(byte).map(String.init) == String(byte) } ? text : nil
   }
 
   private struct Failure: LocalizedError, Decodable {
@@ -339,11 +339,12 @@ struct DownloadLogs: View {
   @FocusState private var focused: Bool
 
   var body: some View {
-    let host = RobotDownloads.address(editing)
+    let entered = RobotTarget(editing, team: cloud.state?.teamNumber)
+    let host = entered.host
     let listed = host == downloads.host && !downloads.logs.isEmpty
     List {
       Section {
-        TextField("Team number or IPv4 address", text: $editing)
+        TextField("Team number or IPv4 address", text: $editing, prompt: Text(entered.placeholder))
           .keyboardType(.decimalPad).focused($focused).disabled(downloads.busy)
         if downloads.busy {
           if let progress = downloads.progress { ProgressView(value: progress) } else { ProgressView() }
@@ -352,14 +353,18 @@ struct DownloadLogs: View {
           Button(listed ? "Refresh logs" : "Find logs", systemImage: listed ? "arrow.clockwise" : "magnifyingglass") {
             guard let host else { return }
             focused = false
-            target = editing
+            target = entered.saved
             downloads.start(host: host, view: renderer.view, download: false)
           }.disabled(host == nil || !renderer.ready)
         }
       } header: {
         Text("Robot")
       } footer: {
-        if host == downloads.host, let status = downloads.status { Text(status) }
+        if !entered.valid {
+          Text(entered.description)
+        } else if host == downloads.host, let status = downloads.status {
+          Text(status)
+        }
       }
       if listed {
         Section {
@@ -381,8 +386,12 @@ struct DownloadLogs: View {
     .navigationBarTitleDisplayMode(.inline)
     .scrollDismissesKeyboard(.immediately)
     .onAppear {
-      editing = target.isEmpty ? cloud.state?.teamNumber.map(String.init) ?? "" : target
-      if downloads.busy, let host = downloads.host, RobotDownloads.address(editing) != host { editing = host }
+      editing = target
+      if downloads.busy, let host = downloads.host,
+        RobotTarget(editing, team: cloud.state?.teamNumber).host != host
+      {
+        editing = host
+      }
     }
     .safeAreaInset(edge: .bottom) {
       if listed && !downloads.selection.isEmpty && !downloads.busy {

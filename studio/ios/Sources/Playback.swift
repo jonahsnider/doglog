@@ -16,10 +16,14 @@ final class Playback: NSObject, WKScriptMessageHandler {
   fileprivate var viewEnd = 1.0
   fileprivate var hasModes = false
   fileprivate var marks: [Mark] = []
+  /// Where the data ends on the track, before room for new live samples or a log's unreadable end.
+  fileprivate var end = 100.0
+  fileprivate var sections: [Double] = []
   fileprivate var scrubbing = false
   fileprivate var preview: ScrubPreview?
 
   private weak var view: WKWebView?
+  private var target = 0.0
   private var lastSeek = -Double.infinity
 
   private weak var values: EntryValues?
@@ -44,16 +48,30 @@ final class Playback: NSObject, WKScriptMessageHandler {
     guard scrubbing else { return }
     scrubbing = false
     preview = nil
-    if commit { scrub(percent) }
+    if commit { scrub(target) }
   }
 
-  func scrub(_ value: Double) {
-    percent = value
+  func goToTime(_ text: String) async throws -> String? {
+    try await view?.callAsyncJavaScript(
+      "return window.studio.goToTime(text)", arguments: ["text": text], in: nil, contentWorld: .page) as? String
+  }
+
+  /// The start of a robot mode within 6 points of a touch, or the touch itself. Both are percents of the track.
+  fileprivate func snap(_ value: Double, width: Double) -> Double {
+    let nearest = sections.min { abs($0 - value) < abs($1 - value) }
+    guard let nearest, abs(nearest - value) / 100 * width <= 6 else { return value }
+    return nearest
+  }
+
+  /// `slop` is how far from the cursor the preview looks for alerts, as a percent of the track.
+  func scrub(_ value: Double, slop: Double = 0) {
+    target = value
+    percent = min(value, end)
     let now = ProcessInfo.processInfo.systemUptime
     // Preview while dragging without queueing a WebKit call for every touch sample.
     guard !scrubbing || now - lastSeek >= 0.05 else { return }
     lastSeek = now
-    view?.evaluateJavaScript("window.studio.seekPercent(\(value))") { [weak self] result, _ in
+    view?.evaluateJavaScript("window.studio.seekPercent(\(value),\(slop))") { [weak self] result, _ in
       guard let self, scrubbing, let result, let data = try? JSONSerialization.data(withJSONObject: result) else {
         return
       }
@@ -67,6 +85,8 @@ final class Playback: NSObject, WKScriptMessageHandler {
       self.duration = duration
       speeds = data["speeds"] as? [Double] ?? []
       hasModes = data["hasModes"] as? Bool ?? false
+      end = data["end"] as? Double ?? 100
+      sections = data["sections"] as? [Double] ?? []
       marks = (data["marks"] as? [[String: Any]] ?? []).compactMap(Mark.init)
     }
     if let position = data["percent"] as? Double {
@@ -94,7 +114,7 @@ private struct Mark {
     case "auto": .green
     case "teleop": .blue
     case "test": .purple
-    case "estop", "error": .red
+    case "estop", "error", "unread": .red
     case "warning": .orange
     case "shift": .yellow
     default: .secondary
@@ -120,6 +140,8 @@ private struct ScrubPreview: Decodable {
     let progress: String
   }
   let elapsed: String
+  /// The source the items are from, named while several are visible.
+  let source: String?
   let items: [Item]
   let more: Int
 }
@@ -130,6 +152,9 @@ private struct ScrubTooltip: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       Text(preview.elapsed).font(.subheadline.bold())
+      if let source = preview.source, !preview.items.isEmpty {
+        Text(source).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+      }
       ForEach(preview.items.indices, id: \.self) { index in
         let item = preview.items[index]
         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -191,7 +216,8 @@ private struct CursorSlider: View {
             .updating($dragging) { _, active, _ in active = true }
             .onChanged { drag in
               playback.scrubbing = true
-              playback.scrub(max(0, min(100, (drag.location.x - Self.inset) / width * 100)))
+              let touch = max(0, min(100, (drag.location.x - Self.inset) / width * 100))
+              playback.scrub(playback.snap(touch, width: width), slop: 4 / width * 100)
             }
             .onEnded { _ in playback.endScrub(commit: true) }
         )
@@ -200,7 +226,7 @@ private struct CursorSlider: View {
     .onChange(of: dragging) { if !dragging { playback.endScrub(commit: false) } }
     .onDisappear { playback.endScrub(commit: false) }
     .accessibilityRepresentation {
-      Slider(value: Binding(get: { playback.percent }, set: playback.scrub), in: 0...100) {
+      Slider(value: Binding(get: { playback.percent }, set: { playback.scrub($0) }), in: 0...100) {
         Text("Playback position")
       }
       .accessibilityValue("\(playback.elapsed) of \(playback.duration)")
@@ -243,6 +269,93 @@ private struct LiveButton: View {
   }
 }
 
+/// A sheet for typing a time. It stays open with a message until `save` accepts the text.
+struct TimeSheet: View {
+  let title: String
+  let label: String
+  let action: String
+  let initial: String
+  var prompt = ""
+  var allowsBlank = false
+  /// Returns what's wrong with the text, if anything.
+  let save: (String) async throws -> String?
+  @Environment(\.dismiss) private var dismiss
+  @State private var text = ""
+  @State private var selection: TextSelection?
+  @State private var problem: String?
+  @FocusState private var focused: Bool
+
+  private var blank: Bool { text.trimmingCharacters(in: .whitespaces).isEmpty }
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        Section {
+          TextField(label, text: $text, selection: $selection, prompt: Text(prompt))
+            .keyboardType(.numbersAndPunctuation).autocorrectionDisabled()
+            .submitLabel(.done)
+            .focused($focused)
+            .onSubmit(submit)
+            .onChange(of: text) { problem = nil }
+        } footer: {
+          if let problem {
+            Text(problem).foregroundStyle(.red)
+          } else if allowsBlank {
+            Text("Leave blank to line up automatically")
+          }
+        }
+      }
+      .navigationTitle(title)
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+        ToolbarItem(placement: .confirmationAction) { Button(action, action: submit).disabled(blank && !allowsBlank) }
+      }
+      .onAppear {
+        text = initial
+        selection = TextSelection(range: text.startIndex..<text.endIndex)
+        focused = true
+      }
+    }
+    .presentationDetents([.medium, .large])
+  }
+
+  private func submit() {
+    guard text != initial else {
+      dismiss()
+      return
+    }
+    guard !blank || allowsBlank else { return }
+    Task {
+      do {
+        problem = try await save(text)
+        if problem == nil { dismiss() } else { focused = true }
+      } catch { problem = error.localizedDescription }
+    }
+  }
+}
+
+/// The current time, which opens a sheet for typing one to go to.
+private struct TimeButton<Label: View>: View {
+  let playback: Playback
+  @ViewBuilder let label: Label
+  @State private var time: String?
+
+  var body: some View {
+    Button {
+      time = playback.elapsed
+    } label: {
+      label.frame(minHeight: 44).contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityElement(children: .combine)
+    .accessibilityHint("Go to time")
+    .sheet(isPresented: Binding(get: { time != nil }, set: { if !$0 { time = nil } })) {
+      TimeSheet(title: "Go to time", label: "Time", action: "Go", initial: time ?? "", save: playback.goToTime)
+    }
+  }
+}
+
 struct EntryCursor: View {
   let renderer: Renderer
   var body: some View {
@@ -250,11 +363,13 @@ struct EntryCursor: View {
     let available = renderer.tree?.entries.isEmpty == false
     HStack(spacing: 12) {
       if playback.live { LiveButton(playback: playback) }
-      VStack(alignment: .leading) {
-        Text(available ? playback.elapsed : "—")
-        if !playback.live { Text(available ? playback.duration : "—").foregroundStyle(.secondary) }
+      TimeButton(playback: playback) {
+        VStack(alignment: .leading) {
+          Text(available ? playback.elapsed : "—")
+          if !playback.live { Text(available ? playback.duration : "—").foregroundStyle(.secondary) }
+        }
+        .font(.footnote.monospaced())
       }
-      .font(.footnote.monospaced())
       TimelineTrack(playback: playback).accessibilityHidden(!available)
     }
     .padding(.horizontal)
@@ -271,8 +386,13 @@ private struct TimelineTrack: View {
     CursorSlider(playback: playback)
       .background {
         SwiftUI.Canvas { context, size in
-          let track = CGRect(x: 0, y: 8, width: size.width, height: 8)
-          context.fill(Path(roundedRect: track, cornerRadius: 4), with: .color(Color(uiColor: .systemGray4)))
+          let track = Path(roundedRect: CGRect(x: 0, y: 8, width: size.width, height: 8), cornerRadius: 4)
+          context.fill(track, with: .color(Color(uiColor: .systemGray6)))
+          var data = context
+          data.clip(to: track)
+          data.fill(
+            Path(CGRect(x: 0, y: 8, width: size.width * playback.end / 100, height: 8)),
+            with: .color(Color(uiColor: .systemGray4)))
           if !playback.hasModes {
             let played = CGRect(x: 0, y: 8, width: size.width * playback.percent / 100, height: 8)
             context.fill(Path(roundedRect: played, cornerRadius: 4), with: .color(.accentColor))
@@ -287,18 +407,19 @@ private struct TimelineTrack: View {
               let rect = CGRect(
                 x: min(x + (shift ? 1 : 0), size.width - length), y: shift ? 18 : 0, width: length, height: 6)
               context.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(mark.color))
-            case "gap", "compressed":
+            case "gap", "compressed", "unread":
               let rect = CGRect(x: x, y: 8, width: max(3, width), height: 8)
-              context.fill(Path(rect), with: .color(Color(uiColor: .systemBackground)))
-              if mark.kind == "compressed" {
-                var stripes = context
+              let unread = mark.kind == "unread"
+              data.fill(Path(rect), with: .color(unread ? .red.opacity(0.2) : Color(uiColor: .systemBackground)))
+              if mark.kind != "gap" {
+                var stripes = data
                 stripes.clip(to: Path(rect))
                 var path = Path()
                 for start in stride(from: x - 8, to: x + width, by: 4) {
                   path.move(to: CGPoint(x: start, y: 16))
                   path.addLine(to: CGPoint(x: start + 8, y: 8))
                 }
-                stripes.stroke(path, with: .color(Color(uiColor: .systemGray4)), lineWidth: 2)
+                stripes.stroke(path, with: .color(unread ? .red : Color(uiColor: .systemGray4)), lineWidth: 2)
               }
             default:
               context.fill(Path(CGRect(x: x, y: 8, width: max(1, width), height: 8)), with: .color(mark.color))
@@ -364,14 +485,15 @@ struct PlaybackControls: View {
   }
 
   private var time: some View {
-    HStack(spacing: 4) {
-      Text(playback.elapsed)
-      if !playback.live { Text("/ \(playback.duration)").foregroundStyle(.secondary) }
+    TimeButton(playback: playback) {
+      HStack(spacing: 4) {
+        Text(playback.elapsed)
+        if !playback.live { Text("/ \(playback.duration)").foregroundStyle(.secondary) }
+      }
+      .font(.footnote.monospacedDigit())
+      .lineLimit(1)
+      .minimumScaleFactor(0.7)
     }
-    .font(.footnote.monospacedDigit())
-    .lineLimit(1)
-    .minimumScaleFactor(0.7)
-    .accessibilityElement(children: .combine)
   }
 
   private var options: some View {

@@ -74,3 +74,26 @@ import Testing
   #expect(!EntryChange(name: "/B", checked: false, dashboardID: row.id).applied(to: row))
   #expect(!EntryChange(name: "/B", checked: true, dashboardID: "other").applied(to: row))
 }
+
+@Test func closingSelectsTheNextOpenDashboard() {
+  func neighbor(_ id: String?, _ after: [String]) -> String? {
+    DashboardRow.neighbor(of: id, before: ["a", "b", "c", "d"], after: after)
+  }
+  #expect(neighbor("b", ["a", "c", "d"]) == "c")
+  #expect(neighbor("d", ["a", "b", "c"]) == "c")
+  // Closed with others in its folder
+  #expect(neighbor("b", ["c", "d"]) == "c")
+  #expect(neighbor("c", ["a", "b"]) == "b")
+  #expect(neighbor("a", []) == nil)
+  #expect(neighbor(nil, ["a", "b"]) == "a")
+}
+
+@Test func nestedDashboardsListTheFoldersToExpand() {
+  func row(_ id: String, folder: Bool = true, parent: String? = nil) -> DashboardRow {
+    DashboardRow(id: id, scope: nil, title: id, folder: folder, parent: parent, depth: 0)
+  }
+  let drive = row("drive", folder: false, parent: "week")
+  let rows = [row("season"), row("week", parent: "season"), drive, row("other")]
+  #expect(drive.ancestors(in: rows) == ["week", "season"])
+  #expect(rows[0].ancestors(in: rows).isEmpty)
+}

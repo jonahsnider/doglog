@@ -3,39 +3,28 @@ import { runMatchLabel } from '@/sync/format';
 import { writeFile } from '@tauri-apps/plugin-fs';
 import { createElement } from 'react';
 import { toastManager } from '@/components/toast';
+import { storedLogName } from './file-run';
+import { getSources } from '@/data/source-store';
 import { openLogPath } from '@/data/open-log';
 import { type LogSource, type Source, openPendingLog } from '@/data/source';
 import { type StorageClient, createStorage } from '@/storage/client';
 import { hasLogParser, parsersReady } from '@/extensions/log-parsers';
 import { isLogFileName } from '@/storage/format';
+import { cachedListing } from '@/storage/listing';
 import { queueChanges, useCloudRuns } from '@/storage/cloud-runs';
 import { logDetails, summarizeLog } from '@/storage/run-details';
 import { DownloadedSize } from '@/storage/downloaded-size';
-import { cloudRuns, openableLogs, runForLog } from '@/storage/runs';
+import { cloudRuns, otherRunLogs } from '@/storage/runs';
 import { teamStorageStore } from '@/storage/team-storage';
 import { type Run, type RunLog, defaultRunLogs } from '@/sync/runs';
-import { saveToSyncFolder } from '@/sync/sync';
+import { folderStore, saveToSyncFolder } from '@/sync/sync';
 
 /** Each opened run's logs that aren't open, by the ID of the run's last log in `sources`, which they're shown below */
 export function useMoreRunLogs(sources: readonly Source[]): Map<string, { run: Run; logs: RunLog[] }> {
 	const cloud = useCloudRuns();
 	const logSources = sources.filter((source): source is LogSource => source.type === 'log');
-	const open = new Set(logSources.map((source) => source.fileName));
-	const infer = logSources.some((source) => !source.run);
-	const runs = infer && cloud ? cloudRuns(cloud, undefined) : [];
-	const lastOfRun = new Map<string | Run, { run: Run; id: string }>();
-	for (const source of logSources) {
-		const run = source.run ?? runForLog(runs, source.fileName);
-		if (run) {
-			lastOfRun.set(run.id ?? run, { run, id: source.id });
-		}
-	}
-	return new Map(
-		[...lastOfRun.values()].map(({ run, id }) => [
-			id,
-			{ run, logs: openableLogs(run).filter((log) => !open.has(log.name)) },
-		]),
-	);
+	const infer = logSources.some((source) => !source.run?.id);
+	return otherRunLogs(logSources, infer && cloud ? cloudRuns(cloud, undefined) : []);
 }
 
 /** Save the details of a run Cloud doesn't have yet, ex. one another tool uploaded, from its downloaded robot log */
@@ -52,6 +41,21 @@ export async function saveDetails(run: Run, name: string, contents: ArrayBuffer)
 	} catch {
 		// Worked out the next time it's opened
 	}
+}
+
+/**
+ * Whether a downloaded log can be kept in the sync folder. It tracks logs by name, so a log that shares its name with
+ * another one would replace it, or be opened in its place later.
+ */
+function canKeep(log: RunLog): boolean {
+	const name = log.stored!.split('/').at(-1)!;
+	return (
+		log.name === name &&
+		!name.includes('\\') &&
+		isLogFileName(name) &&
+		folderStore.get()?.logs.some((saved) => saved.name === name) !== true &&
+		cachedListing()?.files.some((file) => file.path !== log.stored && file.path.split('/').at(-1) === name) !== true
+	);
 }
 
 /** A run's log that's downloading from storage, already shown in the sources, see `openPendingLog()` */
@@ -116,8 +120,7 @@ async function downloadLogs(run: Run, downloads: readonly Download[], storage: S
 	};
 	const loaded = new Set<Download>();
 	try {
-		// Only keep formats the desktop sync folder tracks.
-		const cacheable = downloads.filter(({ log }) => isLogFileName(log.name));
+		const cacheable = STUDIO_NATIVE ? downloads.filter(({ log }) => canKeep(log)) : [];
 		if (STUDIO_NATIVE && cacheable.length > 0) {
 			try {
 				await saveToSyncFolder(
@@ -179,7 +182,14 @@ export async function openRun(run: Run, logs: readonly RunLog[] = defaultRunLogs
 			// Adds the log before it's read
 			opening.push(openLogPath(log.path, undefined, run));
 		} else if (storage && log.stored !== undefined && log.missing !== true) {
-			const pending = openPendingLog(log.name, undefined, run);
+			const name = log.name.includes('/')
+				? log.name
+				: storedLogName(log.stored, cachedListing()?.files ?? [], getSources().logs);
+			const sourceRun =
+				name === log.name
+					? run
+					: { ...run, logs: run.logs.map((other) => (other.stored === log.stored ? { ...other, name } : other)) };
+			const pending = openPendingLog(name, undefined, sourceRun);
 			if (pending) {
 				downloads.push({ log, pending });
 			}

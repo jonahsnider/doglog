@@ -15,6 +15,7 @@ import { DashboardIdContext, DashboardLayoutContext, updateLayout, WidgetBodiesS
 import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import { type EntryDropData, entryDragType, type WidgetBindings, WidgetBindingsContext } from '@/entries/drag';
 import { useEditingPane } from '@/entries/editing';
+import { nativeEntryBrowser } from '@/entries/native-browser';
 import { DropFeedback } from '@/panes/drop-feedback';
 import { GraphControls } from '@/widgets/graph/graph-controls';
 import { NoEntries, WidgetEmpty, WidgetLoading } from '@/widgets/widget-empty';
@@ -92,7 +93,12 @@ export function WidgetView({
 		// Widgets show their own state without data, so they're already built when it arrives
 		content = widget;
 	} else {
-		content = <NoEntries leds={type.id === 'leds'}>{type.id === 'graph' && <GraphControls />}</NoEntries>;
+		content = (
+			<NoEntries leds={type.id === 'leds'}>
+				{/* The guide is for a mouse and keyboard */}
+				{type.id === 'graph' && !nativeEntryBrowser && <GraphControls />}
+			</NoEntries>
+		);
 	}
 
 	return (

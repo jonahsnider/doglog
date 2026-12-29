@@ -334,6 +334,26 @@ On iOS and Android, the playback bar SHALL keep Play beside the time. An ellipsi
 - **WHEN** the user opens Playback options and chooses 2x under Playback speed
 - **THEN** the Playback speed submenu marks 2x as selected and the playback bar keeps its ellipsis
 
+#### Scenario: Go to a time on a phone
+
+- **GIVEN** a log open in a native app
+- **WHEN** the user taps the current time, types `1:05.5`, and confirms
+- **THEN** the cursor moves to 1:05.50 without changing playback
+- **WHEN** the user taps the current time and confirms text that isn't a time
+- **THEN** the field stays open with an error and the cursor doesn't move
+
+#### Scenario: Scrub near the start of auto on a phone
+
+- **GIVEN** auto starts at 2:16.94
+- **WHEN** the user releases the scrubber within 6 points (dp on Android) of the start of auto
+- **THEN** the cursor moves to 2:16.94
+
+#### Scenario: Scrub over several alerts on a phone
+
+- **GIVEN** `CAPH Q12` is above `CAPH Q13`, both are visible, and four alerts are active at once in `CAPH Q12`
+- **WHEN** the user scrubs to them
+- **THEN** the preview names `CAPH Q12` and lists all four alerts, each with when it was active and how far into it the cursor is
+
 ### Requirement: Timeline options
 
 The timeline options menu SHALL let the user hide or show alerts and active hub shifts on the timeline and turn skipping idle time on or off, and MUST remember these choices. All are on by default.
@@ -559,6 +579,27 @@ For live sources, Studio SHALL support following (tracking the newest data), pla
 - **GIVEN** the cursor is not following
 - **WHEN** the user presses Go live
 - **THEN** the cursor jumps to the newest data and follows it again
+
+#### Scenario: Play a stopped session at its end
+
+- **GIVEN** the user disconnected the live session, and the cursor is at its last sample
+- **WHEN** the user presses Play
+- **THEN** the cursor stays at the last sample and Play doesn't change to Pause
+- **AND** the Live and Go live buttons aren't shown
+- **WHEN** the user seeks back and presses Play
+- **THEN** playback runs to the last sample and stops there
+
+#### Scenario: Reconnect a stopped session
+
+- **GIVEN** the user disconnected the live session while following it, and hasn't moved the cursor back
+- **WHEN** the session reconnects
+- **THEN** the cursor follows the newest data
+
+#### Scenario: Connection drops for a moment
+
+- **GIVEN** the cursor is following live data
+- **WHEN** the connection drops and Studio is reconnecting
+- **THEN** the cursor keeps following and the user can still pause it
 
 ### Requirement: Live history retention
 

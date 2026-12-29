@@ -589,6 +589,12 @@ A folder's menu SHALL offer Close folder, which closes the folder and everything
 - **WHEN** the user chooses Close folder on "Week 1"
 - **THEN** "Week 1", its dashboards, and "Practice" are removed from the sidebar together
 
+#### Scenario: Close the open dashboard's folder
+
+- **GIVEN** a folder holding dashboards A and B, followed by C and D, with B open
+- **WHEN** the user closes the folder
+- **THEN** C is selected
+
 ### Requirement: Close several dashboards
 
 Like browser tabs, a dashboard's menus SHALL offer to close every other dashboard, or every dashboard below it in the sidebar, including ones in collapsed folders. Folders MUST only close with them when they're left showing nothing. Each option MUST be disabled when there's nothing for it to close.
@@ -1148,6 +1154,53 @@ The phone layout SHALL preserve saved split sizes and use them in the minimap. I
 - **WHEN** the user switches panes on a phone
 - **THEN** the minimap shows that proportion and the saved sizes stay unchanged
 
+### Requirement: Separate panes on tablets
+
+When a native app shows several panes together, it SHALL separate them with visible gaps and MUST NOT show divider handles or resize panes outside Resize mode. Dragging near a pane's edge often scrubs a graph or pans a field, and touch has no hover to show where a divider is, so people would drag handles by accident if they were always active. The web and desktop apps keep dividers that can always be dragged.
+
+#### Scenario: Scrub near a divider
+
+- **GIVEN** a graph beside a field on a tablet, outside Resize mode
+- **WHEN** the user drags across the graph's edge
+- **THEN** the panes keep their sizes and no handles are shown
+
+### Requirement: Resize mode on tablets
+
+In native apps, the dashboard menu SHALL offer **Resize panes** while the dashboard is unlocked and shows several panes. Resize mode SHALL show a handle on every divider that can move, including those in nested splits, and MUST keep touches from reaching the widgets. The toolbar SHALL offer Undo, Redo, and **Done** in place of its usual actions. When no divider can move, it MUST say there isn't enough room.
+
+#### Scenario: Resize nested panes on a tablet
+
+- **GIVEN** a field beside a column that holds a graph above two smaller panes
+- **WHEN** the user chooses **Resize panes** and drags the handle beside the field
+- **THEN** the field and the column resize as the finger moves, and the panes in the column keep their proportions
+- **AND** tapping Undo restores the sizes from before the drag while Resize mode stays open
+
+### Requirement: Resize handles on tablets
+
+Handles MUST follow the same limits, snapping, and linked dividers as on the web, and double-tapping one MUST let the panes beside it share their space evenly. Dragging one MUST resize the panes without restarting their widgets, and releasing it MUST save one undo step. Sizes MUST be saved as shares of the dashboard, so they carry over to other devices. Screen readers MUST be able to name and move each handle.
+
+#### Scenario: Open the dashboard on another device
+
+- **GIVEN** the user resized a pane to 70% of a shared dashboard's width on a tablet
+- **WHEN** a teammate opens the dashboard on the desktop app
+- **THEN** the pane takes 70% of the width
+
+### Requirement: Leave Resize mode
+
+Resize mode MUST end when the user taps Done, goes back on Android, or opens another dashboard. It MUST also end when the dashboard is locked, is left with one pane, or no longer fits its panes together.
+
+#### Scenario: Dashboard locked during Resize mode
+
+- **GIVEN** Resize mode is open on a shared dashboard
+- **WHEN** a teammate locks the dashboard
+- **THEN** the handles disappear and **Resize panes** is no longer offered
+
+#### Scenario: Narrow the window during Resize mode
+
+- **GIVEN** Resize mode is open
+- **WHEN** the window becomes too narrow to show the panes together
+- **THEN** Resize mode ends and the pane switcher appears
+
 ### Requirement: Swipe between panes on phones
 
 Swiping sideways on the dashboard title in native apps or the shown pane's header on the web SHALL switch to the pane beside it, while swipes on a widget's content MUST go to the widget. The panes MUST follow the finger and switch once released past halfway or flicked, otherwise sliding back. Swiping past the first or last pane MUST resist the finger instead of wrapping around. Swipes MUST NOT start at the screen's edge (see app-shell), and panes MUST switch without sliding when reducing motion.
@@ -1287,8 +1340,37 @@ Both mobile apps SHALL group active pane and dashboard actions in one menu and k
 #### Scenario: Add and close panes
 
 - **WHEN** only one pane is visible at a time
-- **THEN** Add pane beside the switcher splits right without a duplicate split command
+- **THEN** Add pane beside the switcher splits right, or down when the row is full, without a duplicate split command
 - **WHEN** the layout displays panes together
 - **THEN** users can split right or down from the menu
+- **AND** the command palette also offers Split left, Split up, and Split best fit for the focused pane, and Balance splits while a pane is resized
 - **WHEN** the user closes the final pane
 - **THEN** the dashboard shows the empty widget picker
+
+#### Scenario: Rename a dashboard in a native app
+
+- **GIVEN** a dashboard with a suggested name
+- **WHEN** the user chooses Rename
+- **THEN** the name field is blank, with the suggested name as its placeholder
+- **AND** saving it blank keeps the name following the dashboard's contents
+
+#### Scenario: Organize folders in a native app
+
+- **WHEN** the user opens a folder's menu
+- **THEN** it offers New dashboard and New folder, which add to the top of that folder in its section and expand it
+- **AND** New dashboard is left out for a linked robot's team dashboards when the user isn't on that team
+- **WHEN** sharing is available and the user opens the Add menu
+- **THEN** it offers New shared folder
+
+#### Scenario: Put a dashboard in a new folder in a native app
+
+- **GIVEN** a dashboard between two others in a "Season" folder
+- **WHEN** the user chooses New folder with dashboard in its menu or the command palette and enters "Week 1"
+- **THEN** "Week 1" takes the dashboard's place in "Season" and holds it
+
+#### Scenario: Close a dashboard in a native app
+
+- **WHEN** the user chooses Close dashboard for a dashboard on this device, in its menu or the command palette
+- **THEN** it closes without asking, and Reopen closed dashboard brings it back
+- **WHEN** the user chooses Close dashboard for a shared dashboard in either place
+- **THEN** the app says it's removed for everyone with access, and closes it only once the user confirms

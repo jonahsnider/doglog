@@ -830,6 +830,26 @@ Both apps SHALL keep one searchable checklist open during edits, showing the tar
 - **AND** if the target is full or incompatible, Studio creates and selects a compatible pane and identifies the change
 - **WHEN** a user unchecks the last signal
 - **THEN** the target widget remains empty and other panes keep their bindings
+- **WHEN** a user unchecks an entry bound more than once
+- **THEN** every binding of it in the target is removed
+
+#### Scenario: Add a group
+
+- **GIVEN** a graph is the target and the `Arm` group has numeric entries
+- **WHEN** the user chooses Add all entries from the group's menu
+- **THEN** every compatible entry in the group is added as one undoable change
+- **AND** the menu then offers Remove all entries
+
+#### Scenario: Tune a folder
+
+- **GIVEN** a connected robot has tunables under `/Tunable/Arm`
+- **WHEN** the user chooses Tune folder from that group's menu
+- **THEN** a tuning pane shows the folder's tunables
+
+#### Scenario: Entry missing from a source
+
+- **GIVEN** two logs are visible and only one has `/Vision/Pose`
+- **THEN** the entry's row names the log that has it
 
 #### Scenario: Inspect a locked dashboard
 

@@ -12,15 +12,10 @@ struct DashboardPane: Decodable, Identifiable, Hashable {
   let type: String?
   var widget: String?
   var options: Bool?
-  var hasEntries: Bool?
   let entries: [String]
   let right: Bool
   let down: Bool
-  var needsOverlay: Bool { type == nil || type == "notepad" || needsEntries }
-  var needsEntries: Bool {
-    hasEntries != true && entries.isEmpty
-      && ["graph", "swerve", "histogram", "value", "console", "table"].contains(type ?? "")
-  }
+  var needsOverlay: Bool { type == nil || type == "notepad" }
   var label: String { type.map(Entry.label) ?? "Empty pane" }
 }
 
@@ -42,6 +37,7 @@ struct DashboardRow: Decodable, Identifiable {
   let scope: String?
   let title: String
   var name: String? = nil
+  var suggestedName: String? = nil
   var destination: String? = nil
   let folder: Bool
   var parent: String? = nil
@@ -54,6 +50,8 @@ struct DashboardRow: Decodable, Identifiable {
   var rects: [PaneRect]? = nil
   var undo: Bool? = nil
   var redo: Bool? = nil
+  /// Whether no pane was resized.
+  var balanced: Bool? = nil
   var notes: String? = nil
   var computed: [Formula]? = nil
   var focus: String? = nil
@@ -63,6 +61,12 @@ struct DashboardRow: Decodable, Identifiable {
   }
   var activePane: DashboardPane? { panes?.first { $0.id == focus } ?? panes?.first }
   var shared: Bool { scope != nil }
+  /// Along the pane's longer side, or its shorter side when that row or column is full.
+  func bestSplit(_ panel: DashboardPane, in size: CGSize) -> String {
+    let rect = rects?.first { $0.paneId == panel.id }
+    let tall = size.height * (rect?.height ?? 1) > size.width * (rect?.width ?? 1)
+    return tall && panel.down || !panel.right ? "column" : "row"
+  }
   var folderKey: [String?] { [scope, parent] }
   static func linkID(_ url: URL) -> String? {
     guard url.scheme == "https", url.host == "doglog.studio", url.user == nil, url.password == nil, url.port == nil,
@@ -81,6 +85,21 @@ struct DashboardRow: Decodable, Identifiable {
   }
   func destinations(in rows: [Self]) -> [Self] {
     rows.filter { $0.folder && canMove(to: $0, in: rows) }
+  }
+  func ancestors(in rows: [Self]) -> [String] {
+    var ids: [String] = []
+    var next = parent
+    while let id = next, !ids.contains(id) {
+      ids.append(id)
+      next = rows.first { $0.id == id && $0.scope == scope }?.parent
+    }
+    return ids
+  }
+  /// The closest open dashboard below a closed one in the sidebar, or above it if it was last.
+  static func neighbor(of id: String?, before: [String], after: [String]) -> String? {
+    guard let id, let index = before.firstIndex(of: id) else { return after.first }
+    let open = Set(after)
+    return before[index...].first(where: open.contains) ?? before[..<index].last(where: open.contains) ?? after.first
   }
   static func canOpen(_ id: String, in rows: [Self], scope: String?) -> Bool {
     guard let scope, scope.hasPrefix("cloud:") else { return false }
@@ -123,7 +142,7 @@ struct Dashboards<Actions: View>: View {
   @Binding var showingCommands: Bool
   let wide: Bool
   @Binding var sharingToolbar: Bool
-  @State private var browsingEntries = false
+  @Binding var browsingEntries: Bool
   let openLog: () -> Void
   let connect: () -> Void
   /// Pass false to leave out the actions that already have their own buttons.
@@ -160,10 +179,14 @@ struct Dashboards<Actions: View>: View {
 
   private var showingList: Bool { sizeClass == .compact && compactColumn != .detail }
 
-  /// Selecting a dashboard in a compact window also opens it, so the list keeps its place without one.
-  private func selectAvailable() {
-    selection = showingList ? nil : rows.first { !$0.folder }?.id
+  /// Selecting a dashboard in a compact window also opens it, so the list keeps its place and this one is next.
+  @State private var next: String?
+  private func selectAvailable(_ id: String?) {
+    next = id
+    selection = showingList ? nil : id
   }
+
+  private var selectedRow: DashboardRow? { rows.first { $0.id == selection } }
 
   @Environment(\.studioPage) private var page
 
@@ -239,17 +262,24 @@ struct Dashboards<Actions: View>: View {
       }
     }
     .onChange(of: renderer.sources.isEmpty) { if renderer.sources.isEmpty { browsingEntries = false } }
-    .onChange(of: rows.filter { !$0.folder }.map(\.id), initial: true) { _, ids in
-      if !ids.contains(selection ?? "") { selectAvailable() }
+    .onChange(of: rows.filter { !$0.folder }.map(\.id), initial: true) { previous, ids in
+      let current = selection ?? next
+      if !ids.contains(current ?? "") {
+        selectAvailable(DashboardRow.neighbor(of: current, before: previous, after: ids))
+      }
     }
     .onChange(of: showingList) { _, showing in
-      if !showing && selection == nil { selectAvailable() }
+      if !showing && selection == nil { selection = next }
+    }
+    // A new dashboard can be selected before its row arrives.
+    .onChange(of: selectedRow?.id) {
+      if let selectedRow { collapsed.subtract(selectedRow.ancestors(in: rows)) }
     }
   }
 
   @ViewBuilder private func viewer(_ id: String) -> some View {
     if let dashboard = rows.first(where: { $0.id == id }) {
-      DashboardViewer(dashboard: dashboard, open: open, wide: wide) { path in
+      DashboardViewer(dashboard: dashboard, open: open, wide: wide, openLog: openLog) { path in
         reveal = path
         browsingEntries = true
       }.id(id)
@@ -345,8 +375,8 @@ struct Dashboards<Actions: View>: View {
 
           FolderReveal(progress: isHidden ? 0 : 1) {
             DashboardMenu(
-              row: row, open: open, collapsed: collapsed.contains(row.id),
-              activate: { activate(row) }
+              row: row, open: open, selection: selection, collapsed: collapsed.contains(row.id),
+              expand: { collapsed.remove(row.id) }, activate: { activate(row) }
             )
             .overlay {
               if cloud.state != nil && (items.count > 1 || (!shared && cloud.state?.shareScope != nil)) {
@@ -626,7 +656,16 @@ private struct EntryBrowser: View {
     ScrollViewReader { proxy in
       List {
         if let tree {
-          let unavailable = selected.filter { tree.compatible[$0.name] == nil }
+          let folders = selected.filter { $0.name.hasSuffix("/*") }
+          if !folders.isEmpty && search.isEmpty {
+            Section("Tuned folders") {
+              ForEach(folders) { entry in
+                row(entry, title: Text(entry.name.dropLast(2)), tree: tree, available: false)
+                  .listRowInsets(.compactRow)
+              }
+            }
+          }
+          let unavailable = selected.filter { tree.compatible[$0.name] == nil && !$0.name.hasSuffix("/*") }
           if !unavailable.isEmpty && search.isEmpty {
             Section("Unavailable in this log") {
               ForEach(unavailable) { entry in
@@ -637,7 +676,8 @@ private struct EntryBrowser: View {
           }
           EntryRows(
             tree: tree, sections: tree.matching(search), defaults: tree.expanded(for: selected), search: search,
-            selected: selected, reveal: reveal, openDashboard: open, metadata: $metadata
+            selected: selected, reveal: reveal, openDashboard: open, groupActions: groupActions(tree),
+            metadata: $metadata
           ) { entry, title in
             row(entry, title: title, tree: tree)
               .listRowBackground(reveal == entry.name ? Color.accentColor.opacity(0.2) : nil)
@@ -740,8 +780,28 @@ private struct EntryBrowser: View {
     }.font(.subheadline).padding(.horizontal).padding(.vertical, 4).background(.bar)
   }
 
+  private func groupActions(_ tree: EntryTree) -> EntryGroupActions? {
+    guard !locked else { return nil }
+    return EntryGroupActions(
+      type: panel?.type, bound: Set(panel?.entries ?? []),
+      toggle: { entries, checked in
+        let group = entries.map {
+          ["name": $0.name, "widget": $0.widget, "compatible": tree.compatible[$0.name] ?? []] as [String: Any]
+        }
+        cloud.change(
+          "toggleGroup", dashboard, pane: panel?.id ?? "", extra: ["group": group, "checked": checked], open: open)
+      },
+      tune: { path in cloud.change("tuneFolder", dashboard, pane: panel?.id ?? "", value: path, open: open) })
+  }
+
   private func row(_ entry: Entry, title: Text, tree: EntryTree, available: Bool = true) -> some View {
     let checked = panel?.entries.contains(entry.name) == true
+    let label = VStack(alignment: .leading, spacing: 2) {
+      title.foregroundStyle(.primary)
+      if let sources = tree.sources[entry.name] {
+        Text("Only in \(sources.joined(separator: ", "))").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+      }
+    }
     return Button {
       guard pending == nil else { return }
       pending = EntryChange(name: entry.name, checked: !checked)
@@ -759,12 +819,12 @@ private struct EntryBrowser: View {
           .foregroundStyle(checked ? Color.accentColor : .secondary)
         if typeSize.isAccessibilitySize {
           VStack(alignment: .leading, spacing: 2) {
-            title.foregroundStyle(.primary)
+            label
             if available { EntryValue(name: entry.name) }
           }.padding(.vertical, 4)
           Spacer(minLength: 0)
         } else {
-          title.foregroundStyle(.primary)
+          label
           Spacer(minLength: 4)
           if available { EntryValue(name: entry.name) }
         }
@@ -807,22 +867,65 @@ private struct ShareConfirmation: ViewModifier {
   }
 }
 
+struct CloseConfirmation: ViewModifier {
+  @Environment(Cloud.self) private var cloud
+  @Binding var closing: DashboardRow?
+
+  func body(content: Content) -> some View {
+    content.confirmationDialog(
+      "Close \(closing?.title ?? "")?",
+      isPresented: Binding(get: { closing != nil }, set: { if !$0 { closing = nil } }),
+      titleVisibility: .visible, presenting: closing
+    ) { row in
+      Button("Close", role: .destructive) { cloud.change("close", row) }
+    } message: { row in
+      if row.folder { Text("This closes all dashboards in the folder.") }
+      if row.shared { Text("This removes it for everyone with access.") }
+    }
+  }
+}
+
+struct NewFolderPrompt: ViewModifier {
+  @Environment(Cloud.self) private var cloud
+  /// The dashboard to put in the folder
+  @Binding var dashboard: DashboardRow?
+  @State private var name = ""
+
+  func body(content: Content) -> some View {
+    content.alert(
+      "New folder with dashboard",
+      isPresented: Binding(get: { dashboard != nil }, set: { if !$0 { dashboard = nil } }), presenting: dashboard
+    ) { row in
+      TextField("Folder name", text: $name)
+      Button("Create") { cloud.change("folderWith", row, value: name) }.disabled(name.isEmpty)
+      Button("Cancel", role: .cancel) {}
+    }
+    .onChange(of: dashboard?.id) { if dashboard != nil { name = "" } }
+  }
+}
+
 struct DashboardMenu: View {
   @Environment(Cloud.self) private var cloud
   let row: DashboardRow
   let open: (String) -> Void
+  /// The dashboard that's shown
+  let selection: String?
   var splitLayout = false
+  var resize: (() -> Void)?
   @State private var formula: Formula?
   var editEntries: (() -> Void)? = nil
   @State private var rename = false
   @State private var name = ""
-  @State private var confirm = false
+  @State private var closing: DashboardRow?
+  @State private var grouping: DashboardRow?
   @State private var stopSharing = false
+  @State private var newFolder = false
   @State private var share: DashboardShare?
   @Environment(\.studioPage) private var page
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var collapsed = false
+  var expand: () -> Void = {}
   var activate: (() -> Void)?
   @ViewBuilder private var actions: some View {
     if let editEntries, row.locked != true {
@@ -839,6 +942,7 @@ struct DashboardMenu: View {
           PaneActions(row: row, panel: panel, splitLayout: splitLayout, editEntries: editEntries)
         }
       }
+      if let resize { Button("Resize panes", systemImage: "arrow.left.and.right", action: resize) }
       ControlGroup {
         Button("Undo", systemImage: "arrow.uturn.backward") { cloud.change("undo", row) }.disabled(row.undo != true)
         Button("Redo", systemImage: "arrow.uturn.forward") { cloud.change("redo", row) }.disabled(row.redo != true)
@@ -911,6 +1015,20 @@ struct DashboardMenu: View {
         rename = true
       }
     }
+    if row.folder {
+      if row.scope?.hasPrefix("guest:") != true {
+        Button("New dashboard", systemImage: "rectangle.grid.2x2") {
+          cloud.change("create", row, extra: ["parent": row.id], open: open)
+        }
+      }
+      Button("New folder…", systemImage: "folder.badge.plus") {
+        name = ""
+        newFolder = true
+      }
+    }
+    if !row.folder {
+      Button("New folder with dashboard…", systemImage: "folder.badge.plus") { grouping = row }
+    }
     Menu("Move to", systemImage: "folder") {
       Button("Top level") { cloud.change("move", row) }.disabled(row.parent == nil)
       ForEach(row.destinations(in: cloud.state?.dashboards ?? [])) { folder in
@@ -920,9 +1038,8 @@ struct DashboardMenu: View {
       }
     }
     Button(row.folder ? "Close folder" : "Close dashboard", systemImage: "xmark", role: .destructive) {
-      confirm = true
+      if row.shared { closing = row } else { cloud.change("close", row) }
     }
-
   }
   var body: some View {
     HStack {
@@ -956,19 +1073,27 @@ struct DashboardMenu: View {
     .contextMenu { if activate != nil && cloud.state != nil { actions } }
     .sheet(item: $formula) { item in FormulaEditor(dashboard: row, initial: item) }
     .alert("Rename", isPresented: $rename) {
-      TextField(row.folder ? "Folder name" : "Dashboard name", text: $name)
+      TextField(row.folder ? "Folder name" : row.suggestedName ?? "Dashboard name", text: $name)
       Button("Save") { cloud.change("rename", row, value: name) }.disabled(row.folder && name.isEmpty)
       Button("Cancel", role: .cancel) {}
     }
-    .confirmationDialog("Close \(row.title)?", isPresented: $confirm, titleVisibility: .visible) {
-      Button("Close", role: .destructive) { cloud.change("close", row) }
-    } message: {
-      if row.folder { Text("This closes all dashboards in the folder.") }
-      if row.shared { Text("This removes it for everyone with access.") }
+    .alert("New folder", isPresented: $newFolder) {
+      TextField("Folder name", text: $name)
+      Button("Create") {
+        cloud.change("folder", row, value: name, extra: ["parent": row.id], open: { _ in expand() })
+      }.disabled(name.isEmpty)
+      Button("Cancel", role: .cancel) {}
     }
+    .modifier(NewFolderPrompt(dashboard: $grouping))
+    .modifier(CloseConfirmation(closing: $closing))
     .modifier(ShareConfirmation(share: $share))
     .confirmationDialog("Stop sharing \(row.title)?", isPresented: $stopSharing, titleVisibility: .visible) {
-      Button("Stop sharing", role: .destructive) { cloud.change("unshare", row, open: open) }
+      Button("Stop sharing", role: .destructive) {
+        // A private copy replaces each dashboard. Keep showing the one that was open.
+        let shown = selection
+        cloud.change(
+          "unshare", row, extra: ["target": shown ?? ""], open: row.folder || shown == row.id ? open : nil)
+      }
     } message: {
       Text("Everyone loses access to the shared copy. You keep a local copy.")
     }

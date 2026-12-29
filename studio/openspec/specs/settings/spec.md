@@ -65,7 +65,7 @@ Settings SHALL let users who are signed out of Cloud set the name others see in 
 
 ### Requirement: Robot connection setting
 
-Settings SHALL let users set the robot connection target as a team number or an IP address. While it's blank and the user's Cloud team has a default team number, Connect MUST use the team's number, and the setting MUST show it and say that clearing an entered target returns to it.
+Settings SHALL let users set the robot connection target as a team number or an IP address. While it's blank and the user's Cloud team has a default team number, Connect MUST use the team's number, and the setting MUST show it and say that clearing an entered target returns to it. The team's number MUST NOT be saved as the setting.
 
 #### Scenario: Team number
 
@@ -82,6 +82,17 @@ Settings SHALL let users set the robot connection target as a team number or an 
 - **GIVEN** the user's Cloud team's default team number is 581
 - **WHEN** the user clears the robot connection setting
 - **THEN** Connect targets the standard robot address for team 581
+- **WHEN** the team's default changes to 254
+- **THEN** Connect targets the standard robot address for team 254
+
+### Requirement: Valid robot connections
+
+Team numbers MUST be from 1 to 25599, the range robot addresses can hold. Studio SHALL ignore spaces around the robot connection. While it's invalid, Studio MUST say what to enter and MUST NOT connect to it.
+
+#### Scenario: Team number out of range
+
+- **WHEN** the user enters 25600
+- **THEN** the setting asks for a team number or an IP address, and Connect doesn't target it
 
 ### Requirement: Live bandwidth setting
 
@@ -123,7 +134,7 @@ The Simulator section SHALL hold the simulator's controllers, their key bindings
 
 ### Requirement: Robot projects setting
 
-Settings SHALL list the robot projects added on the device, one row per project folder with its folder name and the names of its robots. Each row MUST offer buttons to edit its robots in the [Robot editor](../robot-editor/spec.md), except in the phone layout, and to remove the project, and the list MUST offer a button to add a project, the same as the robot widget's "Add project…" and "Remove project". Where projects can't be added, the add button MUST be disabled and say why.
+On web and desktop, Settings SHALL list local robot projects, one row per folder with its name and the names of its robots. Each row MUST offer buttons to edit its robots in the [Robot editor](../robot-editor/spec.md), except in the phone layout, and to remove the project, and the list MUST offer a button to add a project, the same as the robot widget's "Add project…" and "Remove project". Where projects can't be added, the add button MUST be disabled and say why.
 
 #### Scenario: Add a project from Settings
 
@@ -149,7 +160,7 @@ The robot projects list SHALL also list the team's Cloud robot projects, as the 
 
 ### Requirement: Drop robot projects on Settings
 
-The Settings page SHALL be a drop target for project folders: while a folder is dragged over it, the robot projects list MUST be highlighted with a label saying dropping adds a robot project, scrolled into view, in place of the window's drop overlay. A folder dropped anywhere on the page MUST be added as "Add project" does, saying why when it can't be, even when it has logs or isn't recognized as a robot project. Logs dropped on it MUST still open.
+On web and desktop, the Settings page SHALL be a drop target for project folders: while a folder is dragged over it, the robot projects list MUST be highlighted with a label saying dropping adds a robot project, scrolled into view, in place of the window's drop overlay. A folder dropped anywhere on the page MUST be added as "Add project" does, saying why when it can't be, even when it has logs or isn't recognized as a robot project. Logs dropped on it MUST still open.
 
 #### Scenario: Drop a folder on Settings
 

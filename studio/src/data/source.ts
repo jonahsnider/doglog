@@ -34,11 +34,11 @@ import {
 	getLogEntry,
 	getSource,
 	getSources,
-	highlightSource,
 	type LiveSource,
 	type LogSource,
 	logProgressStore,
 	moveLog,
+	revealLog,
 	solo,
 	type Source,
 	sourceId,
@@ -190,7 +190,7 @@ function startLogLoad(options: {
 	};
 }
 
-/** The open log with this file name, so opening it again points it out instead of reading it again */
+/** The open log with this file name, so opening it again shows it and points it out instead of reading it again */
 function openLogNamed(name: string): LogSource | undefined {
 	return sourcesStore.get().logs.find((log) => log.fileName === name);
 }
@@ -240,7 +240,7 @@ export async function openLog(input: LogInput, onError?: (message: string) => vo
 	}
 	const open = openLogNamed(name);
 	if (open !== undefined) {
-		highlightSource(open.id);
+		revealLog(open.id);
 		return true;
 	}
 	const contents = input instanceof File ? input : input.contents;
@@ -253,7 +253,7 @@ export async function openLog(input: LogInput, onError?: (message: string) => vo
 	// Opened again while checking it
 	const opened = openLogNamed(name);
 	if (opened !== undefined) {
-		highlightSource(opened.id);
+		revealLog(opened.id);
 		return true;
 	}
 
@@ -294,7 +294,7 @@ export function openPendingLog(
 		if (run && !open.run) {
 			updateLog(open.id, { run });
 		}
-		highlightSource(open.id);
+		revealLog(open.id);
 		return undefined;
 	}
 	const { id, data, callbacks, isActive, keepForDev, retry } = startLogLoad({
@@ -433,7 +433,7 @@ export function openLogStream(options: {
 	const open = openLogNamed(name);
 	if (open !== undefined) {
 		// Already downloaded, point it out instead
-		highlightSource(open.id);
+		revealLog(open.id);
 		onCancel();
 		return { id: open.id, isActive: () => false, push: ignore, finish: ignore, fail: ignore };
 	}
@@ -475,13 +475,13 @@ export function openLogStream(options: {
 
 /**
  * Add a log the worker is downloading to the window's sources, see `fetchLogInWorker()`. Returns its ID, or the ID of the
- * open log with its name, which is pointed out instead.
+ * open log with its name, which is shown and pointed out instead.
  */
 export function openFetchedLog(log: FetchingLog, onError?: (message: string) => void): string {
 	const open = openLogNamed(log.fileName);
 	if (open !== undefined) {
 		// Already downloaded, point it out instead
-		highlightSource(open.id);
+		revealLog(open.id);
 		log.stop();
 		return open.id;
 	}

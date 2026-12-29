@@ -55,6 +55,13 @@ The shared "No entries" state SHALL have an Add entries button that opens the en
 - **WHEN** the user presses Add entries in the table's empty state
 - **THEN** the entry browser opens to edit the table's entries and focuses its search box
 
+#### Scenario: Set up an empty widget in the native apps
+
+- **GIVEN** a graph with no bound entries in a single pane on iOS or Android
+- **THEN** the graph shows the "No entries" state with Add entries, and Widget options is still available
+- **WHEN** no log or robot is open
+- **THEN** the state offers Open log instead
+
 #### Scenario: Notepad
 
 - **GIVEN** a notepad
@@ -101,6 +108,14 @@ A widget's context menu SHALL offer Edit entries and to remove a bound entry. Ri
 - **GIVEN** a field widget showing `/Drive/Pose` as a robot and as a ghost
 - **WHEN** the user opens the context menu outside the drawings and unchecks "Entries", then "/Drive/Pose (Ghost robot)"
 - **THEN** the widget only shows `/Drive/Pose` as a robot
+
+#### Scenario: Edit one binding in the native apps
+
+- **GIVEN** a field in the iOS or Android app showing `/Drive/Pose` as a robot and as a ghost
+- **WHEN** the user long-presses the ghost's legend entry
+- **THEN** the menu offers the same role, color, source, connect, move, and remove items as the web app
+- **WHEN** the user removes it
+- **THEN** the robot remains with its options unchanged
 
 ### Requirement: Toggle several entries in one menu
 

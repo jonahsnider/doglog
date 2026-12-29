@@ -120,6 +120,8 @@ struct LogSource: Identifiable, Hashable {
   var status: String?
   /// Connected without any samples yet, so widgets draw it after the logs.
   var waitingForData = false
+  /// Another source sets the time base, so this log has an offset from it.
+  var hasOffset = false
   var remote: Bool { host?.hasPrefix("relay:") == true }
   var title: String { name ?? file?.lastPathComponent ?? "" }
 }
@@ -130,6 +132,8 @@ final class Renderer: NSObject, WKNavigationDelegate {
   var error: String?
   private(set) var recordingError: String?
   private(set) var sources: [LogSource] = []
+  private(set) var highlightedSource: String?
+  private var clearHighlight: Task<Void, Never>?
   /// The visible sources in the order widgets draw them.
   var visibleSources: [LogSource] {
     let visible = sources.filter { !$0.hidden }
@@ -137,6 +141,8 @@ final class Renderer: NSObject, WKNavigationDelegate {
   }
   var live: LogSource? { sources.first { $0.id == "live" } }
   @ObservationIgnored var widgetOwner: UUID?
+  /// The space the open dashboard's panes fill.
+  @ObservationIgnored var dashboardSize = CGSize.zero
   weak var relay: Relay?
   let transport = NTTransport()
   let downloads = RobotDownloads()
@@ -150,14 +156,23 @@ final class Renderer: NSObject, WKNavigationDelegate {
   let recent = RecentLogs()
   private var local: [URL: (log: LocalLog, previous: String?)] = [:]
 
-  func openLocal(_ log: LocalLog, options: [String: Any], replacing previous: String?) {
+  /// The team logs that open and pending files came from. Logs in different runs can share a file name.
+  private var teamLogs: [URL: Cloud.Log] = [:]
+
+  /// The open copy of a team log.
+  func openFile(_ teamLog: String) -> URL? {
+    sources.compactMap(\.file).first { teamLogs[$0]?.id == teamLog }
+  }
+
+  func openLocal(_ log: LocalLog, options: [String: Any], replacing previous: String?, from teamLog: Cloud.Log?) {
     local[log.url] = (log, previous)
     if sources.contains(where: { $0.file == log.url }) { recent.remember(log.url, replacing: previous) }
-    open(log.url, options: options)
+    open(log.url, options: options, from: teamLog)
   }
 
   private func release(_ file: URL) {
     local[file] = nil
+    teamLogs[file] = nil
     if LogFile.isTemporary(file) { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
   }
   private enum Startup { case idle, loading, ready }
@@ -198,7 +213,8 @@ final class Renderer: NSObject, WKNavigationDelegate {
     start()
   }
 
-  func open(_ file: URL, options: [String: Any]) {
+  func open(_ file: URL, options: [String: Any], from teamLog: Cloud.Log?) {
+    if let teamLog { teamLogs[file] = teamLog }
     if !busy, showOpen(file) {
       updateOptions(options)
       return
@@ -209,13 +225,34 @@ final class Renderer: NSObject, WKNavigationDelegate {
     start()
   }
 
-  /// Show the open log with this file name, if any. Like on the web, a name can only be open once.
+  /// The open source for a file. Team logs match only by ID, and other logs by file name like on the web.
+  nonisolated static func openSource(for file: URL, in sources: [LogSource], teamLogs: [URL: String]) -> LogSource? {
+    // Device paths can start with /private/var or /var
+    let path = file.resolvingSymlinksInPath()
+    if let source = sources.first(where: { $0.file?.resolvingSymlinksInPath() == path }) { return source }
+    let teamLog = teamLogs[file]
+    return sources.first { source in
+      guard let other = source.file, teamLogs[other] == teamLog else { return false }
+      return teamLog != nil || other.lastPathComponent == file.lastPathComponent
+    }
+  }
+
+  /// Show the open log for this file, if any.
   private func showOpen(_ file: URL) -> Bool {
-    guard let source = sources.first(where: { $0.file?.lastPathComponent == file.lastPathComponent }) else {
+    guard let source = Self.openSource(for: file, in: sources, teamLogs: teamLogs.mapValues(\.id)) else {
       return false
     }
-    if source.file != file { release(file) }
+    if let open = source.file, open != file {
+      if let teamLog = teamLogs[file] { teamLogs[open] = teamLog }
+      release(file)
+    }
     if source.hidden { sourceAction(.toggle, source) }
+    clearHighlight?.cancel()
+    highlightedSource = source.id
+    clearHighlight = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(1))
+      if !Task.isCancelled { self?.highlightedSource = nil }
+    }
     return true
   }
 
@@ -297,11 +334,14 @@ final class Renderer: NSObject, WKNavigationDelegate {
     let source = LogSource(id: UUID().uuidString, file: file, hidden: false)
     resources.importing = source
     perform(
-      "return await window.studio.open(id, name, options)",
-      arguments: ["id": source.id, "name": file.lastPathComponent, "options": options])
+      "return await window.studio.open(id, name, path, options)",
+      arguments: [
+        "id": source.id, "name": file.lastPathComponent, "path": teamLogs[file]?.path as Any? ?? NSNull(),
+        "options": options,
+      ])
   }
 
-  enum SourceAction: String { case toggle, solo, close, move, disconnect, reconnect }
+  enum SourceAction: String { case toggle, solo, close, move, disconnect, reconnect, lineUp }
 
   func sourceAction(_ action: SourceAction, _ source: LogSource, index: Int = 0) {
     guard !busy else { return }
@@ -309,6 +349,25 @@ final class Renderer: NSObject, WKNavigationDelegate {
     perform(
       "return await window.studio.sourceAction(action, id, index)",
       arguments: ["action": action.rawValue, "id": source.id, "index": index])
+  }
+
+  /// The offset the user typed, blank while the log is lined up automatically, and the automatic one.
+  func offset(of source: LogSource) async throws -> (value: String, automatic: String) {
+    let result = try await view.callAsyncJavaScript(
+      "return window.studio.sourceOffset(id)", arguments: ["id": source.id], in: nil, contentWorld: .page)
+    guard let data = result as? [String: String], let value = data["value"], let automatic = data["automatic"]
+    else { throw URLError(.cannotParseResponse) }
+    return (value, automatic)
+  }
+
+  /// Returns what's wrong with the typed offset, if anything.
+  func setOffset(of source: LogSource, to text: String) async throws -> String? {
+    let problem =
+      try await view.callAsyncJavaScript(
+        "return window.studio.setSourceOffset(id, text)", arguments: ["id": source.id, "text": text], in: nil,
+        contentWorld: .page) as? String
+    values.refresh()
+    return problem
   }
 
   private func perform(_ command: String, arguments: [String: Any]) {
@@ -367,7 +426,9 @@ final class Renderer: NSObject, WKNavigationDelegate {
         let name = row["name"] as? String, let detail = row["detail"] as? String,
         let source = known.first(where: { $0.id == id })
       else { throw URLError(.cannotParseResponse) }
-      return LogSource(id: id, file: source.file, hidden: hidden, name: name, detail: detail)
+      return LogSource(
+        id: id, file: source.file, hidden: hidden, name: name, detail: detail,
+        hasOffset: row["hasOffset"] as? Bool ?? false)
     }
     if let live = data["live"] as? [String: Any], let host = live["host"] as? String,
       let status = live["status"] as? String, let name = live["name"] as? String,
@@ -399,6 +460,8 @@ final class Renderer: NSObject, WKNavigationDelegate {
     var fieldRoots: [String: String] = [:]
     var compatible: [String: [String]] = [:]
     var searchTypes: [String: String] = [:]
+    var sources: [String: [String]] = [:]
+    var tunable = Set<String>()
     let entries = metadata.compactMap { item -> Entry? in
       guard let name = item["name"] as? String, let widget = item["widget"] as? String,
         let types = item["compatible"] as? [String]
@@ -406,10 +469,13 @@ final class Renderer: NSObject, WKNavigationDelegate {
       fieldRoots[name] = item["fieldRoot"] as? String
       compatible[name] = types
       searchTypes[name] = item["searchType"] as? String
+      sources[name] = item["sources"] as? [String]
+      if item["tunable"] as? Bool == true { tunable.insert(name) }
       return Entry(name: name, widget: widget)
     }
     return EntryTree(
-      entries, searchTypes: searchTypes, compatible: compatible, fieldRoots: fieldRoots, limit: limit)
+      entries, searchTypes: searchTypes, compatible: compatible, fieldRoots: fieldRoots, sources: sources,
+      tunable: tunable, limit: limit)
   }
 
   func show(_ panel: DashboardPane, in dashboard: DashboardRow, wide: Bool, options: [String: Any]) async throws {
@@ -419,8 +485,8 @@ final class Renderer: NSObject, WKNavigationDelegate {
     _ = try await view.callAsyncJavaScript(
       """
       const tree = layout ? JSON.parse(layout) : {kind:"pane", id:key, widget:JSON.parse(widget)}
-      await window.studio.show(tree,locked,computed,options,(key,previous,value) =>
-        window.webkit.messageHandlers.widgetOptions?.postMessage({key,previous,value}), index)
+      await window.studio.show(tree,locked,computed,options,(changes) =>
+        window.webkit.messageHandlers.widgetOptions?.postMessage(changes), index)
       """,
       arguments: [
         "index": wide || layout == nil ? NSNull() : (dashboard.panes?.firstIndex(of: panel) ?? 0) as Any,

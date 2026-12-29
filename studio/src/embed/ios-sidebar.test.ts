@@ -63,8 +63,6 @@ test('the preview can show the same pane controls without storing bindings', () 
 	const layout = { ...createPane(), widget: createWidget(widgetDefinitions.graph, ['/Voltage']) };
 	const { id } = createDashboard('top', { layout });
 	const preview = dashboardPreview(dashboardRows().filter((row) => row.id === id));
-	expect(JSON.parse(preview)).toMatchObject([
-		{ panes: [{ options: true, hasEntries: true, right: true, entries: [] }] },
-	]);
+	expect(JSON.parse(preview)).toMatchObject([{ panes: [{ options: true, right: true, entries: [] }] }]);
 	expect(preview).not.toContain('/Voltage');
 });

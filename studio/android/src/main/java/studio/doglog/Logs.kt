@@ -36,7 +36,8 @@ internal fun logName(raw: String): String {
     return name
 }
 
-internal fun robotAddress(text: String): String {
+internal fun robotAddress(input: String): String {
+    val text = input.trim()
     if (text.matches(Regex("[0-9]{1,5}")) && text.toInt() in 1..25599) {
         val team = text.toInt()
         return "10.${team / 100}.${team % 100}.2"
@@ -60,6 +61,10 @@ data class LogSource(
     val temporary: File? = null,
     val size: Long = 0,
     val downloaded: Boolean = false,
+    /** The team log this was opened from */
+    val teamLog: String? = null,
+    /** The team log's path in storage, only for telling sources apart. It isn't a path on this device. */
+    val teamPath: String? = null,
 ) {
     fun deleteTemporary() {
         temporary?.parentFile?.deleteRecursively()
@@ -76,6 +81,14 @@ data class LogSource(
             else -> checkNotNull(temporary).inputStream()
         }
 }
+
+/** The open source for a file. Team logs match only by ID, and other logs by file name like on the web. */
+internal fun openSource(file: LogSource, sources: Map<String, LogSource>): String? =
+    (sources.entries.find { file.uri != null && it.value.uri == file.uri }
+            ?: sources.entries.find { (_, open) ->
+                open.teamLog == file.teamLog && (file.teamLog != null || open.name == file.name)
+            })
+        ?.key
 
 class Logs(val context: Context) {
     private val resolver = context.contentResolver
@@ -375,7 +388,7 @@ class Logs(val context: Context) {
             val size =
                 if (recording) info.getLong("size")
                 else (page.call("download", info.getString("id")) as Number).toLong()
-            return save(info.getString("name")) { file ->
+            val source = save(info.getString("name")) { file ->
                 file.outputStream().use { out ->
                     var offset = 0L
                     while (offset < size) {
@@ -392,6 +405,10 @@ class Logs(val context: Context) {
                     }
                 }
             }
+            return source.copy(
+                teamLog = log?.getString("id"),
+                teamPath = log?.opt("path") as? String,
+            )
         } finally {
             page.send(if (recording) "endExport" else "endDownload")
         }

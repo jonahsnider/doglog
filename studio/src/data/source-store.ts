@@ -12,7 +12,7 @@ import { deleteLiveRecording } from '@/data/recording';
 import { sessionName } from '@/simulator/session';
 import { isRemoteSimulator } from '@/simulator/target';
 import { simulatorHost } from '@/robot-target';
-import { setTimeBase } from '@/timeline/timeline';
+import { setStopped, setTimeBase } from '@/timeline/timeline';
 import { keepViewWidth, showWholeSource } from '@/widgets/graph/view';
 import type { Run } from '@/sync/runs';
 
@@ -182,6 +182,7 @@ function showVisible(): void {
 		return set ? [set] : [];
 	});
 	const timeBase = visible[0];
+	setStopped(timeBase?.type === 'live' && timeBase.status === 'disconnected');
 	if (data.length === shownData.length && data.every((set, index) => set === shownData[index])) {
 		shownTimeBase = timeBase;
 		return;
@@ -256,8 +257,11 @@ export function moveLog(id: string, index: number): void {
 	updateSources({ logs: rest.toSpliced(Math.max(0, Math.min(index, rest.length)), 0, log) });
 }
 
-/** Point out a source's row, ex. when the user opens a log that's already open */
-export function highlightSource(id: string): void {
+/** Show an open log if it's hidden and point out its row, for when the user opens it again */
+export function revealLog(id: string): void {
+	if (sourcesStore.get().logs.some((log) => log.id === id && log.hidden === true)) {
+		updateLog(id, { hidden: false });
+	}
 	highlightedSourceStore.set((current) => ({ id, count: (current?.count ?? 0) + 1 }));
 }
 

@@ -516,6 +516,14 @@ html[data-mobile-renderer] {
 	}
 }
 
+/* Panes beside each other sit on a darker frame, matching the native surface behind the renderer while it loads. */
+html[data-mobile-renderer='ios'] {
+	--native-frame: light-dark(#f2f2f7, #000);
+}
+html[data-mobile-renderer='android'] {
+	--native-frame: light-dark(#f7efed, #292120);
+}
+
 /* Android WebView's Canvas color can differ from the Material surface beside it. */
 html[data-mobile-renderer='android'] {
 	--native-surface: light-dark(#fff, #121212);

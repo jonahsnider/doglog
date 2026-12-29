@@ -11,13 +11,13 @@ import svgr from 'vite-plugin-svgr';
 const output = resolve(process.argv[2], 'icons');
 await mkdir(output, { recursive: true });
 const {
-	module: { widgetIcons, LayoutDashboardIcon, ListPlusIcon },
+	module: { widgetIcons, LayoutDashboardIcon },
 } = await runnerImport<typeof icons>('./src/widgets/icons.ts', {
 	plugins: [svgr()],
 	resolve: { alias: { '@': resolve('src') } },
 });
 await Promise.all(
-	Object.entries({ dashboard: LayoutDashboardIcon, noEntries: ListPlusIcon, ...widgetIcons }).map(([name, Icon]) => {
+	Object.entries({ dashboard: LayoutDashboardIcon, ...widgetIcons }).map(([name, Icon]) => {
 		const svg = renderToStaticMarkup(createElement(Icon));
 		return sharp(Buffer.from(svg), { density: 288 })
 			.png()

@@ -43,7 +43,8 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 			locked: boolean,
 			computed: (ComputedDefinition & { name: string })[],
 			options: unknown,
-			saveWidget: (key: string, before: string, after: string) => void,
+			/** Widgets changed by one edit, ex. both of them when a binding is moved */
+			saveWidgets: (changes: { pane: string; previous: string; value: string }[]) => void,
 			index?: number | null,
 		) {
 			stopWatching?.();
@@ -89,12 +90,16 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 				if (!current) {
 					return;
 				}
+				const changes = [];
 				for (const { id: key, widget: after } of panes(current.layout)) {
 					const before = previous.get(key);
 					if (before && after && before !== after && hashKey([after]) !== hashKey([before])) {
 						previous.set(key, after);
-						saveWidget(key, JSON.stringify(before), JSON.stringify(after));
+						changes.push({ pane: key, previous: JSON.stringify(before), value: JSON.stringify(after) });
 					}
+				}
+				if (changes.length > 0) {
+					saveWidgets(changes);
 				}
 			});
 		},

@@ -6,14 +6,18 @@ import {
 	type SourcesRange,
 	type TimeRange,
 } from '@/data/data-store';
-import { getSource, subscribeSource, type Source } from '@/data/source-store';
+import { getSource, sourcesStore, subscribeSource, visibleSources, type Source } from '@/data/source-store';
 import { getViewRange, holdLiveWindow, subscribeView } from '@/widgets/graph/view';
 import { settingsStore } from '@/settings';
 import { alertDrawOrder, getAlertSpans, getCompressedSpans, getModePeriods } from '@/timeline/events';
 import { modeLabels } from '@/timeline/colors';
-import { createTimeScale } from '@/timeline/scale';
+import { sourceLabels } from '@/sidebar/source-labels';
+import { parseTime } from '@/timeline/parse-time';
+import { createTimeScale, shownDuration } from '@/timeline/scale';
 import { getActiveShifts, getSourceYear } from '@/timeline/shifts';
+import { maxListedAlerts, minProgressDuration } from '@/timeline/timeline-tooltip';
 import {
+	formatRoughDuration,
 	formatTime,
 	getTimeline,
 	goLive,
@@ -31,9 +35,11 @@ function playbackTrack(source: Source, range: SourcesRange) {
 	const compressed = timelineCompress ? getCompressedSpans(periods, gaps, range) : [];
 	const shifts = timelineShifts ? getActiveShifts(periods, getSourceYear(source)) : [];
 	const alerts = timelineAlerts ? getAlertSpans(getSourceData().snapshot.list, range) : [];
-	const scale = createTimeScale(range.start, range.end - range.start, compressed);
+	const unread = source.type === 'log' ? source.unread : undefined;
+	const scale = createTimeScale(range.start, shownDuration(range, getTimeline().live, unread), compressed);
 
 	const { toPercent } = scale;
+	const dataEnd = toPercent(range.end);
 	const mark = ({ start, end }: TimeRange, kind: string) => ({
 		start: toPercent(start),
 		end: toPercent(end),
@@ -41,7 +47,33 @@ function playbackTrack(source: Source, range: SourcesRange) {
 	});
 	return {
 		scale,
-		preview(time: number) {
+		/** The time at a spot on the track. A section's start is exact, since its percent is rounded on the way here. */
+		timeAt(percent: number) {
+			const start = periods.find((period) => Math.abs(toPercent(period.start) - percent) < 0.001)?.start;
+			return start ?? scale.toTime(percent);
+		},
+		/** What was happening at `time`, with alerts up to `slop` percent of the track away so short ones are easy to touch */
+		preview(time: number, slop: number) {
+			const visible = visibleSources(sourcesStore.get());
+			const heading = {
+				elapsed: formatTime(Math.min(time, range.end), range.start),
+				source: visible.length > 1 ? sourceLabels(visible[0]).name : null,
+			};
+			if (unread && time > range.end) {
+				const after = formatTime(unread.after + range.origin, range.start);
+				return {
+					...heading,
+					items: [
+						{
+							kind: 'unread',
+							label: 'Couldn’t be read',
+							range: `The last ${unread.percent}% of the file, after ${after}`,
+							progress: `estimated ${formatRoughDuration(unread.duration)}`,
+						},
+					],
+					more: 0,
+				};
+			}
 			const active = (span: TimeRange) => span.start <= time && time <= span.end;
 			const gap = gaps.find((span) => span.start < time && time < span.end);
 			const period = periods.findLast((span) => active(span));
@@ -52,8 +84,11 @@ function playbackTrack(source: Source, range: SourcesRange) {
 				return {
 					kind,
 					label,
-					range: `${formatTime(span.start, range.origin)} – ${formatTime(span.end, range.origin)}`,
-					progress: span.end - span.start >= 2_000_000 ? `${formatTime(time, span.start)} / ${length}` : length,
+					range: `${formatTime(span.start, range.start)} – ${formatTime(span.end, range.start)}`,
+					progress:
+						span.end - span.start >= minProgressDuration
+							? `${formatTime(Math.min(Math.max(time, span.start), span.end), span.start)} / ${length}`
+							: length,
 				};
 			}
 			if (gap || period) {
@@ -64,14 +99,19 @@ function playbackTrack(source: Source, range: SourcesRange) {
 			if (shift) {
 				items.push(item(shift, 'shift', `Hub active (${shift.name.toLowerCase()})`));
 			}
-			const current = alerts.filter((span) => active(span));
-			for (const alert of current.slice(0, 3)) {
+			const from = scale.toTime(toPercent(time) - slop);
+			const to = scale.toTime(toPercent(time) + slop);
+			const current = alerts.filter((span) => span.start <= to && from <= span.end);
+			for (const alert of current.slice(0, maxListedAlerts)) {
 				items.push(item(alert, alert.level, alert.text));
 			}
-			return { elapsed: formatTime(time, range.origin), items, more: Math.max(0, current.length - 3) };
+			return { ...heading, items, more: Math.max(0, current.length - maxListedAlerts) };
 		},
 		track: {
-			duration: formatTime(range.end, range.origin),
+			duration: formatTime(range.end, range.start),
+			end: dataEnd,
+			// Where a drag snaps to
+			sections: periods.map((period) => toPercent(period.start)),
 			speeds: playbackSpeeds,
 			hasModes: periods.length > 0,
 			marks: [
@@ -80,6 +120,7 @@ function playbackTrack(source: Source, range: SourcesRange) {
 				...compressed.map((span) => mark(span, 'compressed')),
 				...alerts.toSorted(alertDrawOrder).map((alert) => mark(alert, alert.level)),
 				...shifts.map((shift) => mark(shift, 'shift')),
+				...(unread ? [{ start: dataEnd, end: 100, kind: 'unread' }] : []),
 			],
 		},
 	};
@@ -91,27 +132,28 @@ export function playbackControls() {
 	let timeline: ReturnType<typeof playbackTrack> | undefined;
 	return {
 		goLive,
-		togglePlayback() {
-			const current = getTimeline();
-			const range = getTimeRange();
-			if (
-				getSource()?.status === 'disconnected' &&
-				current.playback !== 'playing' &&
-				range &&
-				current.time === range.end
-			) {
-				seek(range.start);
-			}
-			togglePlayback();
-		},
+		togglePlayback,
 		setSpeed,
-		seekPercent(percent: number) {
-			if (!timeline) {
+		seekPercent(percent: number, slop = 0) {
+			const range = getTimeRange();
+			if (!timeline || !range) {
 				return undefined;
 			}
-			const time = timeline.scale.toTime(percent);
+			const target = timeline.timeAt(percent);
+			// The track past the newest live sample has no time yet
+			const time = getTimeline().live ? Math.min(target, range.end) : target;
 			seek(time);
-			return timeline.preview(time);
+			return timeline.preview(time, slop);
+		},
+		/** Go to a time typed like the timeline shows it. Returns a message if it isn't one. */
+		goToTime(text: string) {
+			const range = getTimeRange();
+			const time = range && parseTime(text, range.start);
+			if (time === undefined) {
+				return 'Enter a time, ex. 1:05.50';
+			}
+			seek(time);
+			return null;
 		},
 		pausePlayback() {
 			if (getTimeline().playback === 'playing') {
@@ -124,7 +166,7 @@ export function playbackControls() {
 			let scaledRange: SourcesRange | undefined;
 			let lastSent = -Infinity;
 			let previous = getTimeline();
-			let previousStatus = getSource()?.status;
+			let previousSource = getSource();
 			let previousView: TimeRange | undefined;
 			let timer: number | undefined;
 			const update = () => {
@@ -139,7 +181,7 @@ export function playbackControls() {
 					!source ||
 					(current === previous &&
 						range === scaledRange &&
-						source.status === previousStatus &&
+						source === previousSource &&
 						view?.start === previousView?.start &&
 						view?.end === previousView?.end)
 				) {
@@ -147,7 +189,7 @@ export function playbackControls() {
 				}
 				const now = performance.now();
 				if (
-					source.status === previousStatus &&
+					source === previousSource &&
 					previous.playback === playback &&
 					previous.speed === speed &&
 					previous.seekRevision === seekRevision &&
@@ -167,21 +209,21 @@ export function playbackControls() {
 				timer = undefined;
 				lastSent = now;
 				previous = current;
-				previousStatus = source.status;
 				previousView = view;
 				let track: ReturnType<typeof playbackTrack>['track'] | undefined;
-				if (!timeline || scaledRange !== range) {
+				if (!timeline || scaledRange !== range || source !== previousSource) {
 					timeline = playbackTrack(source, range);
 					track = timeline.track;
 					scaledRange = range;
 				}
+				previousSource = source;
 				const zoom = view !== undefined && (view.start > range.start || view.end < range.end);
 				send({
 					...track,
 					viewStart: zoom ? timeline.scale.toPercent(view.start) : 0,
 					viewEnd: zoom ? timeline.scale.toPercent(view.end) : 100,
 					percent: timeline.scale.toPercent(time),
-					elapsed: formatTime(time, range.origin),
+					elapsed: formatTime(time, range.start),
 					speed,
 					playing: playback === 'playing' || (playback === 'following' && source.status !== 'disconnected'),
 					live: source.type === 'live' && (source.status === 'connected' || source.status === 'no-robot-code'),

@@ -162,3 +162,9 @@ test('Match from Driver Station data', () => {
 	).toBeUndefined();
 	expect(readLogMatch(entries({}))).toBeUndefined();
 });
+
+test('a log named by its path in storage is read like its file name', () => {
+	const name = 'mttd_Q51_rio_2026-11-08_01-20-41.hoot';
+	expect(parseLogName(`2026/MTTD/Q51/${name}`)).toEqual(parseLogName(name));
+	expect(parseLogName(`/${name}`)?.match?.label).toBe('MTTD Q51');
+});

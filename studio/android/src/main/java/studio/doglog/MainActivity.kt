@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
+import androidx.compose.ui.unit.IntSize
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.doOnPreDraw
@@ -111,6 +112,7 @@ class Session(val activity: MainActivity) {
             JSONObject(deviceOptions.toString())
                 .put("units", cloud.optJSONObject("units"))
                 .put("crashIdentity", cloud.optJSONObject("crashIdentity"))
+                .put("cloudRobots", cloud.opt("cloudRobots"))
                 .apply {
                     // The WebView inherits the activity's light theme even in system dark mode.
                     if (theme == "system") {
@@ -135,6 +137,8 @@ class Session(val activity: MainActivity) {
 
     var commands by mutableStateOf(false)
     var reordering by mutableStateOf(false)
+    /** The space the open dashboard's panes fill */
+    var dashboardSize = IntSize.Zero
     var alert by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
     var foreground by mutableStateOf(false)
@@ -143,13 +147,15 @@ class Session(val activity: MainActivity) {
         get() = target.ifBlank { cloud.optString("teamNumber") }
 
     fun saveTarget(value: String) {
-        if (value.isNotEmpty()) robotAddress(value)
-        target = value
-        prefs.edit { putString("target", value) }
+        target = value.trim()
+        prefs.edit { putString("target", target) }
     }
 
     var pendingUrl by mutableStateOf<String?>(null)
     val sources = mutableStateMapOf<String, LogSource>()
+    var highlightedSource by mutableStateOf<String?>(null)
+        private set
+    private var clearHighlight: Job? = null
     val dashboards
         get() = cloud.rows("dashboards")
 
@@ -262,6 +268,7 @@ class Session(val activity: MainActivity) {
                 }
                 val firstSnapshot = !cloud.has("signedIn")
                 val previous = options
+                val listed = dashboardList.dashboardIds()
                 cloud = data!!
                 val preview = cloud.getString("dashboardPreview")
                 if (preview != prefs.getString("dashboardPreview", null))
@@ -284,7 +291,7 @@ class Session(val activity: MainActivity) {
                 }
                 if (previous.toString() != options.toString()) viewer.send("updateOptions", options)
                 if (dashboards.none { it.optString("id") == selected && !it.optBoolean("folder") })
-                    selected = dashboards.firstOrNull { !it.optBoolean("folder") }?.getString("id")
+                    selected = neighbor(selected, listed, dashboards.dashboardIds())
             }
             "playback" -> {
                 playback = data!!
@@ -301,9 +308,7 @@ class Session(val activity: MainActivity) {
                         change(
                             "options",
                             it,
-                            data.getString("value"),
-                            data.getString("pane"),
-                            previous = data.getString("previous"),
+                            changes = data.getJSONArray("changes"),
                         )
                     }
             }
@@ -442,15 +447,14 @@ class Session(val activity: MainActivity) {
     fun locate(previous: LogSource, uri: Uri) = mutate { openFile(logs.import(uri), previous.uri) }
 
     private suspend fun openFile(file: LogSource, replace: Uri? = null) {
-        // Like on the web, a file name can only be open once.
-        val existing = sources.entries.find { it.value.name == file.name }?.key
+        val existing = openSource(file, sources)
         if (existing == null) {
             val id = UUID.randomUUID().toString()
             try {
                 val input = withContext(Dispatchers.IO) { file.input(activity) }
                 input.use {
                     viewer.importing = id to input
-                    val result = viewer.call("open", id, file.name, options)
+                    val result = viewer.call("open", id, file.name, file.teamPath, options)
                     sources[id] = file
                     applySnapshot(result)
                 }
@@ -460,6 +464,15 @@ class Session(val activity: MainActivity) {
             }
         } else {
             if (file.temporary != sources[existing]?.temporary) file.deleteTemporary()
+            if (file.teamLog != null) sources[existing]?.let {
+                sources[existing] = it.copy(teamLog = file.teamLog, teamPath = file.teamPath)
+            }
+            clearHighlight?.cancel()
+            highlightedSource = existing
+            clearHighlight = scope.launch {
+                delay(1000)
+                highlightedSource = null
+            }
             if (
                 snapshot.rows("sources").any {
                     it.getString("id") == existing && it.getBoolean("hidden")
@@ -523,13 +536,18 @@ class Session(val activity: MainActivity) {
         entries: List<String> = emptyList(),
         previous: String = "",
         direction: String = "row",
+        before: Boolean = false,
         target: String = "",
         parent: String? = null,
         after: String? = null,
         unit: String? = null,
         compatible: JSONArray? = null,
         checked: Boolean? = null,
+        group: JSONArray? = null,
+        changes: JSONArray? = null,
+        resizes: JSONArray? = null,
         color: Int? = null,
+        scope: String? = row?.opt("scope") as? String,
         done: (String?) -> Unit = {},
     ) = launch {
         val input =
@@ -541,17 +559,21 @@ class Session(val activity: MainActivity) {
                 "id" to row?.getString("id").orEmpty(),
                 "compatible" to compatible,
                 "checked" to checked,
+                "group" to group,
+                "changes" to changes,
+                "resizes" to resizes,
                 "color" to color,
-                "scope" to row?.opt("scope"),
+                "scope" to scope,
                 "value" to value,
                 "pane" to pane,
                 "entries" to JSONArray(entries),
                 "previous" to previous,
                 "direction" to direction,
+                "before" to before,
                 "target" to target,
             )
         val result = library.call("change", input) as? String
-        if (checked != null && result != null) {
+        if (checked != null && entries.size == 1 && result != null) {
             // The bridge sends the command result and dashboard snapshot separately.
             withTimeout(5000) {
                 snapshotFlow { dashboards.find { it.optString("id") == result } }
@@ -636,17 +658,25 @@ class Session(val activity: MainActivity) {
                     require(matches.isNotEmpty()) {
                         "No team logs found. Check your team connection."
                     }
-                    for (log in matches) openFile(logs.receive(library, log))
+                    for (log in matches) openTeamLog(log)
                 }
         }
     }
 
     fun openRun(files: List<JSONObject>, localRuns: List<LogSource> = emptyList()) = mutate {
-        for (file in files) {
-            val path = file.optString("localPath")
-            val local = localRuns.find { it.uri.toString() == path }
-            openFile(local ?: logs.receive(library, file))
-        }
+        for (file in files) openTeamLog(file, localRuns)
+    }
+
+    private suspend fun openTeamLog(log: JSONObject, localRuns: List<LogSource> = emptyList()) {
+        val id = log.getString("id")
+        val open = sources.values.find { it.teamLog == id }
+        val path = log.optString("localPath")
+        val local = localRuns.find { it.uri.toString() == path }
+        openFile(
+            open
+                ?: local?.copy(teamLog = id, teamPath = log.opt("path") as? String)
+                ?: logs.receive(library, log)
+        )
     }
 
     fun teamFiles() = cloud.rows("days").flatMap { it.rows("runs") }.flatMap { it.rows("logs") }

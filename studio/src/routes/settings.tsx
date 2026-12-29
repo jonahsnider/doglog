@@ -49,15 +49,15 @@ const styles = stylex.create({
 function useRobotField(robotTarget: string) {
 	const teamNumber = useSelector(teamDefaultsStore, (defaults) => defaults?.teamNumber ?? null);
 	const robotHost = getRobotHost(useRobotTarget());
-	const robotTargetInvalid = robotTarget.trim() !== '' && robotHost === undefined;
-	let robotTargetDescription = 'Team number or IP address of the robot';
-	if (robotHost !== undefined) {
-		robotTargetDescription = `Connect uses ${robotHost}`;
+	const hasTarget = robotTarget.trim() !== '';
+	let description = robotHost === undefined ? 'Team number or IP address of the robot' : `Connect uses ${robotHost}`;
+	if (hasTarget && teamNumber !== null && getRobotHost(String(teamNumber)) !== undefined) {
+		description += `. Clear to use team ${teamNumber}.`;
 	}
 
 	const placeholder = teamNumber === null ? '581 or 10.5.81.2' : String(teamNumber);
-	const error = robotTargetInvalid ? 'Enter a team number or an IP address' : undefined;
-	return { placeholder, error, description: robotTargetDescription, hasClear: teamNumber !== null };
+	const error = hasTarget && robotHost === undefined ? 'Enter a team number or an IP address' : undefined;
+	return { placeholder, error, description, hasClear: teamNumber !== null };
 }
 
 function RobotConnection() {

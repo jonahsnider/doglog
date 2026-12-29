@@ -119,12 +119,17 @@ When none of a graph's entries has data, the graph SHALL draw its plot with fain
 
 ### Requirement: Graph controls in the empty state
 
-The graph's **No entries** message SHALL show a short guide to seeking, measuring, panning, and zooming below the instructions for adding entries, without requiring the user to open it. The guide MUST NOT appear in the pane menu or when the graph has any bound entries, even if the current source has no data for them.
+The graph's **No entries** message SHALL show a short guide to seeking, measuring, panning, and zooming below the instructions for adding entries, without requiring the user to open it. The guide MUST NOT appear in the pane menu or when the graph has any bound entries, even if the current source has no data for them. The native apps MUST NOT show the guide, since it describes mouse and keyboard controls.
 
 #### Scenario: Learn the controls before adding an entry
 
-- **GIVEN** a graph with no bound entries
+- **GIVEN** a graph with no bound entries, on the web or in the desktop app
 - **THEN** the **No entries** message shows how to seek, measure a range, pan, and zoom without any interaction
+
+#### Scenario: Empty graph in a native app
+
+- **GIVEN** a graph with no bound entries in the iOS or Android app
+- **THEN** the **No entries** message shows no mouse or keyboard controls
 
 #### Scenario: Add the first entry
 

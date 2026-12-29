@@ -7,7 +7,9 @@ import { cloudRunsStore } from '@/storage/cloud-runs';
 
 vi.stubEnv('VITE_CONVEX_URL', 'https://example.invalid');
 vi.stubGlobal('location', new URL('studio://localhost/embed/index.html?cloud'));
-const { recentRuns, runDays, linkedLogs } = await import('./ios-runs');
+// Nothing is saved on the device
+vi.stubGlobal('indexedDB', { open: () => ({}) });
+const { recentRuns, runDays, linkedLogs, moreLogs } = await import('./ios-runs');
 const { startCloudBridge } = await import('./ios-cloud');
 
 test('cached logs stay private until a signed-in account has a verified team', async ({ onTestFinished }) => {
@@ -169,4 +171,84 @@ test('recent runs merge local copies with team files, newest first and undated l
 		{ id: runId, duration: 140, files: '', length: '~2 minutes', logs: [{ id: 'a', name, localPath: path }] },
 		{ id: undated, date: 'No date', time: null, files: '2 logs', logs: [{ id: 'c' }] },
 	]);
+});
+
+test('opening a run picks its robot logs, and the rest are offered until they open', () => {
+	const runId = id<'runs'>('12345678901234567890');
+	const other = id<'runs'>('09876543210987654321');
+	const robot = 'WPILIB_20270313_231204_CAPH_Q18.wpilog';
+	const file = (name: string, run: Id<'runs'>, path: string) =>
+		({ id: id<'runFiles'>(name), runId: run, kind: 'log', path, size: 1_000_000 }) as const;
+	const data = {
+		teamId: 'team',
+		runs: [
+			{ id: runId, start: '2027-03-13T23:12:04', event: 'CAPH', match: 'Q18' },
+			{ id: other, start: '2027-03-12T10:00:00' },
+		],
+		files: [
+			file('a', runId, `Q18/${robot}`),
+			file('b', runId, 'Q18/rio.hoot'),
+			file('c', runId, 'Q18/canivore.hoot'),
+			file('d', other, 'practice/only.hoot'),
+			// The same name in two runs
+			file('e', other, 'practice/rio.hoot'),
+		],
+	} satisfies Parameters<typeof moreLogs>[0];
+	expect(runDays(data).flatMap((day) => day.runs)).toMatchObject([
+		{ kind: 'qualification', link: `https://doglog.studio/runs/${runId}/CAPH-Q18`, defaultLogs: ['a'] },
+		{ kind: 'other', defaultLogs: ['d', 'e'] },
+	]);
+
+	const local = { id: 'local', fileName: robot };
+	expect(moreLogs(data, [local, { id: 'unrelated', fileName: 'x.wpilog' }])).toMatchObject([
+		{ source: 'local', run: runId, title: '2 more logs', logs: [{ id: 'c' }, { id: 'b' }] },
+	]);
+	// Shown below the run's last open log
+	const rio = { id: 'rio', fileName: 'rio.hoot', fileId: 'b' };
+	expect(moreLogs(data, [local, rio])).toMatchObject([{ source: 'rio', title: '1 more log', logs: [{ id: 'c' }] }]);
+	expect(moreLogs(data, [local, rio, { id: 'last', fileName: 'canivore.hoot' }])).toEqual([]);
+	// The name alone doesn't say which run it's from
+	expect(moreLogs(data, [{ id: 'rio', fileName: 'rio.hoot' }])).toEqual([]);
+});
+
+test('team logs with the same name are told apart by ID', () => {
+	const q12 = id<'runs'>('12345678901234567890');
+	const q13 = id<'runs'>('09876543210987654321');
+	const name = 'WPILIB_20270313_231204.wpilog';
+	const file = (fileId: string, runId: Id<'runs'>, path: string) =>
+		({ id: id<'runFiles'>(fileId), runId, kind: 'log', path, size: 100 }) as const;
+	const data = {
+		teamId: 'team',
+		runs: [{ id: q12 }, { id: q13 }],
+		files: [
+			file('a', q12, `Q12/${name}`),
+			file('b', q12, 'Q12/rio.hoot'),
+			file('c', q13, `Q13/${name}`),
+			file('d', q13, 'Q13/canivore.hoot'),
+			file('e', q13, `Q13/copy/${name}`),
+		],
+	} satisfies Parameters<typeof moreLogs>[0];
+	const offered = (sources: Parameters<typeof moreLogs>[1]) =>
+		moreLogs(data, sources).map(({ source, logs }) => [source, logs.map((log) => log.id).toSorted()]);
+
+	// Q12's log being open doesn't hide the ones in Q13 with its name
+	expect(
+		offered([
+			{ id: 'q12', fileName: name, fileId: 'a' },
+			{ id: 'q13', fileName: 'canivore.hoot', fileId: 'd' },
+		]),
+	).toEqual([
+		['q12', ['b']],
+		['q13', ['c', 'e']],
+	]);
+	expect(offered([{ id: 'q13', fileName: name, fileId: 'e' }])).toEqual([['q13', ['c', 'd']]]);
+	// Neither a copy on the device nor a removed team log is taken for another with its name
+	expect(offered([{ id: 'local', fileName: name }])).toEqual([]);
+	expect(offered([{ id: 'removed', fileName: 'rio.hoot', fileId: 'gone' }])).toEqual([]);
+
+	const runs = recentRuns([{ name, path: '/sync/copy', size: 100 }], data);
+	expect(runs.flatMap((run) => run.logs).filter((log) => log.localPath !== undefined)).toEqual([
+		{ id: '/sync/copy', name, size: 100, path: undefined, localPath: '/sync/copy' },
+	]);
+	expect(runs.find((run) => run.id === q12)?.logs).toMatchObject([{ id: 'a', path: `Q12/${name}` }]);
 });

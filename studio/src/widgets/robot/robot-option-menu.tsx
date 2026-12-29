@@ -2,6 +2,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { DropdownMenuItem, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu';
 import { useNavigate } from '@tanstack/react-router';
 import CloudIcon from 'lucide-react/icons/cloud';
+import { embedded } from '@/embed/mode';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import {
 	addRobotProject,
@@ -50,7 +51,7 @@ export function RobotCommands({ value, pick }: { value: string; pick: (value: st
 				onClick={() => void add()}
 			/>
 			{canRefresh && <DropdownMenuItem label="Refresh robots" onClick={() => void refreshRobots()} />}
-			{added && !mobile && (
+			{added && !mobile && !embedded && (
 				<DropdownMenuItem
 					label="Edit robot…"
 					onClick={() => void navigate({ to: '/robot-editor', search: { robot: value } })}

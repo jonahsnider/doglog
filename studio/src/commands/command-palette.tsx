@@ -7,7 +7,6 @@ import type { SearchSource } from '@astryxdesign/core/Typeahead';
 import * as stylex from '@stylexjs/stylex';
 import { useRouter } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
-import { go } from 'fuzzysort';
 import CheckIcon from 'lucide-react/icons/check';
 import HistoryIcon from 'lucide-react/icons/history';
 import { AnimatePresence } from 'motion/react';
@@ -17,11 +16,11 @@ import { commandPaletteOpen, commandPaletteStartPage } from '@/commands/command-
 import { HighlightedText } from '@/components/highlighted-text';
 import { Shortcut } from '@/components/shortcut';
 import { commandItems, dashboardItems, type PaletteItem, recentLogItems, themeItems } from '@/commands/palette-items';
+import { searchItems, withNested } from '@/commands/palette-search';
 import { simulatorItems } from '@/simulator/palette-items';
 import { widgetItems } from '@/commands/widget-palette-items';
 import { useDashboards } from '@/dashboards/dashboards';
 import { useRecentLogHandles, useRecentLogs } from '@/data/recent-logs';
-import { matchRanges } from '@/entries/search';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import { useBindingSources } from '@/widgets/source-entries';
 import './command-palette.css';
@@ -68,33 +67,6 @@ const styles = stylex.create({
 		color: colorVars['--color-text-secondary'],
 	},
 });
-
-/** The text an item is found by, its label after its parent's */
-function searchText(item: PaletteItem): string {
-	return item.parent === undefined ? item.label : `${item.parent} › ${item.label}`;
-}
-
-/** The items with every item listed under them, so searching finds an option's choices without choosing the option */
-function withNested(items: readonly PaletteItem[]): PaletteItem[] {
-	return items.flatMap((item) => [
-		item,
-		// Items are made for each search, so they're changed in place
-		...(item.items
-			? withNested(item.items().map((nested) => Object.assign(nested, { parent: searchText(item) })))
-			: []),
-	]);
-}
-
-function search(items: readonly PaletteItem[], query: string): PaletteItem[] {
-	const results = go(query.trim(), withNested(items), {
-		keys: [searchText, (item) => item.keywords?.join(' ') ?? ''],
-		threshold: 0,
-	});
-	return results.map((result) => {
-		const indexes = result[0]?.indexes ?? [];
-		return Object.assign(result.obj, { ranges: indexes.length > 0 ? matchRanges(indexes) : undefined });
-	});
-}
 
 /** Pages leave out the kind, which their items share, and mark the current choice instead */
 function renderItem(item: PaletteItem, onPage: boolean) {
@@ -233,7 +205,7 @@ function Palette({ startPage }: { startPage: Omit<Page, 'target'> | undefined })
 	};
 	const source: SearchSource<PaletteItem> = {
 		bootstrap: () => getItems(true),
-		search: (query) => search(getItems(), query),
+		search: (query) => searchItems(getItems(), query),
 	};
 
 	// Let the dialog restore focus before the command moves it elsewhere.

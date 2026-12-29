@@ -3,11 +3,14 @@ import { shortcuts } from '@/commands/shortcuts';
 import { InlineShortcut } from '@/components/shortcut';
 import { Button } from '@astryxdesign/core/Button';
 import { DashboardIdContext } from '@/dashboards/panes';
+import { sourceList, sourcesStore } from '@/data/source-store';
 import { startEditing } from '@/entries/editing';
+import { browseNativeEntries, nativeEntryBrowser } from '@/entries/native-browser';
 import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
+import { useSelector } from '@tanstack/react-store';
 import { type ReactNode, use } from 'react';
 import { WidgetBindingsContext } from '@/entries/drag';
 import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
@@ -75,6 +78,13 @@ export function NoEntries({ leds = false, children }: { leds?: boolean; children
 	const widget = use(WidgetBindingsContext);
 	const dashboardId = use(DashboardIdContext);
 	const locked = widget?.locked === true;
+	if (nativeEntryBrowser) {
+		return (
+			<NativeNoEntries paneId={locked ? undefined : widget?.paneId} leds={leds}>
+				{children}
+			</NativeNoEntries>
+		);
+	}
 	return (
 		<WidgetEmpty
 			icon={<ListPlusIcon aria-hidden />}
@@ -97,6 +107,35 @@ export function NoEntries({ leds = false, children }: { leds?: boolean; children
 					endContent={<InlineShortcut hotkey={shortcuts.editEntries} />}
 					onClick={() => startEditing(dashboardId, widget.paneId)}
 				/>
+			)}
+			{children}
+		</WidgetEmpty>
+	);
+}
+
+/** The native apps can't drag entries onto widgets, and pick a log themselves. `paneId` is left out while the dashboard is locked. */
+function NativeNoEntries({
+	paneId,
+	leds,
+	children,
+}: {
+	paneId: string | undefined;
+	leds: boolean;
+	children: ReactNode;
+}) {
+	const hasSource = useSelector(sourcesStore, (sources) => sourceList(sources).length > 0);
+	let description: string | undefined;
+	if (paneId === undefined) {
+		description = 'Unlock the dashboard to add entries.';
+	} else if (!hasSource) {
+		description = 'Open a log or connect to a robot.';
+	} else if (leds) {
+		description = 'Add a string array with one #RRGGBB color per LED.';
+	}
+	return (
+		<WidgetEmpty icon={<ListPlusIcon aria-hidden />} title="No entries" description={description}>
+			{paneId !== undefined && (
+				<Button label={hasSource ? 'Add entries' : 'Open log'} onClick={() => browseNativeEntries(paneId)} />
 			)}
 			{children}
 		</WidgetEmpty>

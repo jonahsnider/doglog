@@ -6,6 +6,9 @@ const minPaneSize: Record<SplitDirection, number> = { row: 200, column: 120 };
 /** In pixels, the gap between panes, which their dividers fill */
 export const dividerSize = 6;
 
+/** How close a divider is dragged to another one, or dropped to an even split, for it to snap there, in pixels */
+export const snapDistance = 8;
+
 /** In pixels, the smallest `node` can be along `direction` for each of its panes to be at least `paneSize`, with dividers between them */
 export function minNodeSize(node: PaneNode, direction: SplitDirection, paneSize = minPaneSize[direction]): number {
 	const count = panesAlong(node, direction);

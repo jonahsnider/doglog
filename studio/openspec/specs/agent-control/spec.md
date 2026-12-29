@@ -482,7 +482,7 @@ Studio SHALL give agents short instructions as the MCP server's instructions, wh
 
 ### Requirement: MCP config in Settings
 
-Settings SHALL have an AI agents setting that shows one way to connect at a time: CLI for the `doglog` command, Local MCP for Studio's MCP server, and Remote MCP for the hosted MCP server (see the cloud-mcp spec). Studio's MCP server MUST show the agent buttons and the MCP server config so the user can add it to other agents by hand. Until the `doglog` command is installed for that copy of Studio, the first two MUST say to install it instead.
+On web and desktop, Settings SHALL have an AI agents setting that shows one way to connect at a time: CLI for the `doglog` command, Local MCP for Studio's MCP server, and Remote MCP for the hosted MCP server (see the cloud-mcp spec). Studio's MCP server MUST show the agent buttons and the MCP server config so the user can add it to other agents by hand. Until the `doglog` command is installed for that copy of Studio, the first two MUST say to install it instead.
 
 #### Scenario: Agent without an installer
 

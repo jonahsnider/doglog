@@ -47,6 +47,7 @@ import { canCapture, copyImage } from '@/desktop/capture';
 import { useVideoExport } from '@/desktop/video-export';
 import { dragRegion } from '@/desktop/title-bar';
 import { focusEditingPane, startEditing, useEditingPane } from '@/entries/editing';
+import { browseNativeEntries, canBrowseNativeEntries } from '@/entries/native-browser';
 import { canEditDashboards, useEmbedParts } from '@/embed/options';
 import { getEntry, getVisibleEntry, useDataSnapshot } from '@/data/data-store';
 import {
@@ -87,10 +88,6 @@ export type PaneNodeProps = {
 	zoomedPaneId: string | undefined;
 	/** The pane zooming in or out, which resizes over the dashboard beneath the others as they slide, see `useZoomAnimation()` */
 	zoomFillingPaneId: string | undefined;
-};
-
-declare const webkit: {
-	messageHandlers: { revealEntry?: { postMessage(input: { pane: string; name: string }): void } };
 };
 
 // Widgets mark the elements that show a binding, ex. a table row
@@ -293,24 +290,48 @@ export function PaneView({
 		const boundIds = new Set(bindings.map((binding) => binding.id));
 		const { actions = [], contextual = [] } = widgetMenuItems(pane.id, targetBinding, target, point);
 		const reveal: MenuEntry[] = [];
-		const canReveal = nativeLayout
-			? webkit.messageHandlers.revealEntry !== undefined
-			: entryBrowser && canEditDashboards();
+		const canReveal = nativeLayout ? canBrowseNativeEntries() : entryBrowser && canEditDashboards();
 		if (canReveal && !dashboardLocked && targetBinding && getVisibleEntry(targetBinding.name)) {
 			const { name } = targetBinding;
 			reveal.push({
 				label: 'Show in entry browser',
 				onSelect: () => {
 					if (nativeLayout) {
-						webkit.messageHandlers.revealEntry?.postMessage({ pane: pane.id, name });
+						browseNativeEntries(pane.id, name);
 					} else {
 						startEditing(dashboardId, pane.id, name);
 					}
 				},
 			});
 		}
+		const entryItem: MenuEntry =
+			targetBinding === undefined
+				? {
+						label: 'Entries',
+						disabled: listed.length === 0,
+						items: listed.map((binding, index): MenuCheckbox => ({
+							label: listedLabels[index]!,
+							displayLabel: <EntryName name={listedLabels[index]!} />,
+							checked: boundIds.has(binding.id),
+							onCheckedChange: (checked) =>
+								checked ? update((layout) => restoreBinding(layout, pane.id, binding, listed)) : remove(binding.id),
+						})),
+					}
+				: {
+						label: `Remove ${bindingLabel(targetBinding)}`,
+						displayLabel: (
+							<>
+								Remove <EntryName name={bindingLabel(targetBinding)} />
+							</>
+						),
+						onSelect: () => remove(targetBinding.id),
+					};
+		const bindingItems = targetBinding ? bindingMenuItems(dashboardId, pane, bindings, targetBinding, target) : [];
 		if (nativeLayout) {
-			return [...actions, ...contextual, ...reveal];
+			// The native toolbar has the commands for the pane itself
+			return dashboardLocked
+				? [...actions, ...contextual]
+				: [...actions, ...(listed.length > 0 ? [entryItem] : []), ...reveal, ...bindingItems, ...contextual];
 		}
 		const capture: MenuEntry[] = captureTarget
 			? [{ label: 'Copy image', onSelect: () => void copyImage(captureTarget) }]
@@ -348,29 +369,9 @@ export function PaneView({
 				onSelect: () => startEditing(dashboardId, pane.id),
 			},
 			...(targetBinding ? ['separator' as const] : []),
-			targetBinding === undefined
-				? {
-						label: 'Entries',
-						disabled: listed.length === 0,
-						items: listed.map((binding, index): MenuCheckbox => ({
-							label: listedLabels[index]!,
-							displayLabel: <EntryName name={listedLabels[index]!} />,
-							checked: boundIds.has(binding.id),
-							onCheckedChange: (checked) =>
-								checked ? update((layout) => restoreBinding(layout, pane.id, binding, listed)) : remove(binding.id),
-						})),
-					}
-				: {
-						label: `Remove ${bindingLabel(targetBinding)}`,
-						displayLabel: (
-							<>
-								Remove <EntryName name={bindingLabel(targetBinding)} />
-							</>
-						),
-						onSelect: () => remove(targetBinding.id),
-					},
+			entryItem,
 			...reveal,
-			...(targetBinding ? bindingMenuItems(dashboardId, pane, bindings, targetBinding, target) : []),
+			...bindingItems,
 			...contextual,
 			...capture,
 			'separator',

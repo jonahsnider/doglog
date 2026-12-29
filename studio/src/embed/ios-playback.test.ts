@@ -5,7 +5,7 @@ import { DataSet } from '@/data/data-set';
 import { setVisibleData } from '@/data/data-store';
 import { sourcesStore } from '@/data/source-store';
 import { createTimeScale } from '@/timeline/scale';
-import { getCursorTime, resetTimeline } from '@/timeline/timeline';
+import { getCursorTime, resetTimeline, setStopped } from '@/timeline/timeline';
 import { playbackControls } from './ios-playback';
 
 test('a paused live cursor keeps its time while the range grows, then seeks against the new range', ({
@@ -18,6 +18,7 @@ test('a paused live cursor keeps its time while the range grows, then seeks agai
 	resetTimeline(source);
 	const controls = playbackControls();
 	onTestFinished(() => {
+		setStopped(false);
 		sourcesStore.set({ logs: [] });
 		setVisibleData([]);
 		resetTimeline(undefined);
@@ -34,14 +35,17 @@ test('a paused live cursor keeps its time while the range grows, then seeks agai
 	const data = new DataSet(() => {});
 	data.extendTimeRange(0, 2_000_000);
 	setVisibleData([data], true);
-	expect(updates.at(-1)).toMatchObject({ percent: 100, following: true, live: true, playing: true });
+	// The track keeps room for 30 seconds
+	expect(updates.at(-1)).toMatchObject({ following: true, live: true, playing: true });
+	expect(updates.at(-1)).toHaveProperty('percent', expect.closeTo(20 / 3));
+	expect(updates.at(-1)).toHaveProperty('end', expect.closeTo(20 / 3));
 
 	zoomTime(1_000_000, 0.5);
 	data.extendTimeRange(0, 3_200_000);
 	setVisibleData([data], true);
 	expect(getViewRange()).toEqual({ start: 2_200_000, end: 3_200_000 });
 	vi.advanceTimersByTime(200);
-	controls.seekPercent(62.5);
+	controls.seekPercent(20 / 3);
 	expect(getViewRange()).toEqual({ start: 1_500_000, end: 2_500_000 });
 	data.extendTimeRange(0, 4_000_000);
 	setVisibleData([data], true);
@@ -49,16 +53,16 @@ test('a paused live cursor keeps its time while the range grows, then seeks agai
 	expect(updates.at(-1)).toMatchObject({
 		duration: '0:04.00',
 		elapsed: '0:02.00',
-		percent: 50,
 		following: false,
 		playing: false,
 	});
-	controls.seekPercent(25);
-	expect(getCursorTime()).toBe(1_000_000);
+	controls.seekPercent(10 / 3);
+	expect(getCursorTime()).toBeCloseTo(1_000_000);
 	controls.goLive();
 	expect(getViewRange()).toEqual({ start: 3_000_000, end: 4_000_000 });
 	expect(getCursorTime()).toBe(4_000_000);
-	expect(updates.at(-1)).toMatchObject({ percent: 100, following: true });
+	expect(updates.at(-1)).toMatchObject({ following: true });
+	expect(updates.at(-1)).toHaveProperty('percent', expect.closeTo(40 / 3));
 	controls.togglePlayback();
 	data.extendTimeRange(0, 6_000_000);
 	setVisibleData([data], true);
@@ -74,11 +78,16 @@ test('a paused live cursor keeps its time while the range grows, then seeks agai
 	expect(updates.at(-1)).toMatchObject({ live: true, playing: true, percent: 100 });
 	sourcesStore.set({ logs: [], live: { ...source, status: 'disconnected' } });
 	expect(updates.at(-1)).toMatchObject({ live: false, playing: false, percent: 100 });
-	// A stopped session at its last sample replays like a log.
+	// Playing a stopped session at its last sample stays there
+	setStopped(true);
+	controls.togglePlayback();
+	expect(getCursorTime()).toBe(45_000_000);
+	expect(updates.at(-1)).toMatchObject({ live: false, playing: false, percent: 100 });
 	vi.stubGlobal('requestAnimationFrame', () => 1);
 	vi.stubGlobal('cancelAnimationFrame', () => {});
+	controls.seekPercent(50);
 	controls.togglePlayback();
-	expect(getCursorTime()).toBe(0);
+	expect(updates.at(-1)).toMatchObject({ live: false, playing: true, percent: 50 });
 	controls.pausePlayback();
 });
 

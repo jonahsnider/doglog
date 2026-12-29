@@ -51,11 +51,15 @@ export function useBindingSources(bindings?: readonly Binding[]): BindingSource<
 	return useMemo(() => bindingSources(sources, entries), [sources, entries]);
 }
 
+/** The same as `useBindingSources()`, outside React */
+export function getBindingSources(): BindingSource<Entry>[] {
+	return bindingSources(visibleSources(sourcesStore.get()), getVisibleEntries());
+}
+
 /** Use the same visible sources and pins for drops and menus as the entry browser. */
 export function getFieldEntryParts(type: WidgetType, widget: Widget | undefined) {
 	if (type.id !== 'field') {
 		return undefined;
 	}
-	const sources = bindingSources(visibleSources(sourcesStore.get()), getVisibleEntries());
-	return fieldEntryParts(type, widget, () => undefined, undefined, sources);
+	return fieldEntryParts(type, widget, () => undefined, undefined, getBindingSources());
 }

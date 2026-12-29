@@ -101,14 +101,26 @@ export const Route = createFileRoute('/dashboards/$dashboardId')({
 	component: DashboardView,
 });
 
+/** The first dashboard still open below a closed one, or above it if there's none. Others may have closed with it. */
+function closestOpen(id: string, before: readonly Dashboard[], after: readonly Dashboard[]): Dashboard | undefined {
+	const index = before.findIndex((dashboard) => dashboard.id === id);
+	if (index === -1) {
+		return undefined;
+	}
+	const open = new Set(after.map((dashboard) => dashboard.id));
+	return (
+		before.slice(index).find((dashboard) => open.has(dashboard.id)) ??
+		before.slice(0, index).findLast((dashboard) => open.has(dashboard.id))
+	);
+}
+
 function DashboardView() {
 	const { dashboardId } = Route.useParams();
 	const dashboards = useDashboards();
-	const index = dashboards.findIndex((other) => other.id === dashboardId);
-	const dashboard = dashboards[index];
-	// Remembered so closing this dashboard can select the one that took its place in the sidebar, or the page it was
-	// opened from, since the location changes while navigating there
-	const [lastIndex, setLastIndex] = useState(index);
+	const dashboard = dashboards.find((other) => other.id === dashboardId);
+	// Remembered so closing this dashboard can select the one below it in the sidebar, or the page it was opened from,
+	// since the location changes while navigating there
+	const [lastDashboards, setLastDashboards] = useState(dashboards);
 	const currentOpener = useLocation({ select: (location) => location.state.opener });
 	const [opener, setOpener] = useState(currentOpener);
 	// While a pane is moved, other panes are only drop targets. Without pointer events they can't be hovered, and dnd-kit
@@ -129,8 +141,8 @@ function DashboardView() {
 		return () => setViewedDashboard(undefined);
 	}, [dashboardId]);
 	useNamePrompt(dashboard?.shared === true);
-	if (index !== -1 && index !== lastIndex) {
-		setLastIndex(index);
+	if (dashboard && dashboards !== lastDashboards) {
+		setLastDashboards(dashboards);
 	}
 	if (dashboard && currentOpener !== opener) {
 		setOpener(currentOpener);
@@ -143,7 +155,7 @@ function DashboardView() {
 		}
 
 		// Like closing a browser tab, select the next dashboard, or the previous one if this was the last
-		const neighbor = lastIndex === -1 ? undefined : dashboards[Math.min(lastIndex, dashboards.length - 1)];
+		const neighbor = closestOpen(dashboardId, lastDashboards, dashboards);
 		if (neighbor) {
 			return <Navigate to="/dashboards/$dashboardId" params={{ dashboardId: neighbor.id }} replace />;
 		}

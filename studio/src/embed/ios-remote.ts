@@ -1,10 +1,18 @@
 import { decode, encode } from '@msgpack/msgpack';
 import type { NtListener, NtLivePriority, NtSubscribeOptions, ReadonlyNtClient } from '@/nt/client';
 import type { NtWorkerEvent } from '@/nt/nt-worker';
+import { settingsStore, updateSettings } from '@/settings';
 import { decode as fromBase64, encodeBase64 } from './ios-socket';
 
 type Subscription = { id: number; prefix: string; options: NtSubscribeOptions };
-type Request = { client: number; host: string; subscriptions: Subscription[]; priority?: NtLivePriority };
+type Request = {
+	client: number;
+	host: string;
+	subscriptions: Subscription[];
+	priority?: NtLivePriority;
+	/** The relay runs in the Cloud window, which doesn't get the viewer's options */
+	reduceLiveBandwidth: boolean;
+};
 type Event = Exclude<NtWorkerEvent, { type: 'published' }> | { type: 'revoked' };
 
 declare const webkit: { messageHandlers: { relay: { postMessage(data: object): void } } };
@@ -25,7 +33,10 @@ export function remoteBridge(open: (host: string, onRevoked: () => void) => Read
 		if (!request) {
 			return;
 		}
-		const { client, host, subscriptions, priority } = request;
+		const { client, host, subscriptions, priority, reduceLiveBandwidth } = request;
+		if (settingsStore.get().reduceLiveBandwidth !== reduceLiveBandwidth) {
+			updateSettings({ reduceLiveBandwidth });
+		}
 		let batch: Event[] = [];
 		function send(event: Event) {
 			if (batch.length === 0) {
@@ -83,6 +94,13 @@ export function openIosRemote(host: string, onRevoked: () => void): ReadonlyNtCl
 	let connected = false;
 	let offset: number | undefined;
 	let queued = false;
+	let reduce = settingsStore.get().reduceLiveBandwidth;
+	const settings = settingsStore.subscribe(({ reduceLiveBandwidth }) => {
+		if (reduce !== reduceLiveBandwidth) {
+			reduce = reduceLiveBandwidth;
+			update();
+		}
+	});
 	function update() {
 		if (!queued) {
 			queued = true;
@@ -99,6 +117,7 @@ export function openIosRemote(host: string, onRevoked: () => void): ReadonlyNtCl
 			host,
 			subscriptions: [...subscriptions.values()].map(({ id, prefix, options }) => ({ id, prefix, options })),
 			...(priority !== undefined && { priority }),
+			reduceLiveBandwidth: reduce,
 		};
 		post(request);
 	}
@@ -177,6 +196,7 @@ export function openIosRemote(host: string, onRevoked: () => void): ReadonlyNtCl
 			update();
 		},
 		close() {
+			settings.unsubscribe();
 			connections.clear();
 			subscriptions.clear();
 			if (receive === handle) {

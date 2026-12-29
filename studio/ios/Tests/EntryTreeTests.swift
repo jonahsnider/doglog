@@ -168,4 +168,11 @@ final class EntryTreeTests {
     #expect(source.matching("", widget: "histogram").main.compactMap(\.entry) == [angle])
     #expect(source.widgetChoices(for: [angle, Entry(name: "/Missing", widget: "graph")]).isEmpty)
   }
+
+  @Test func changingWidgetsDropsOnlyEntriesKnownNotToFit() {
+    let speed = Entry(name: "/Speed", widget: "graph")
+    let pose = Entry(name: "/Computed/Pose", widget: "field")
+    #expect(
+      tree([speed, pose]).retained([speed.name, pose.name, "/Missing"], widget: "graph") == [speed.name, "/Missing"])
+  }
 }

@@ -44,6 +44,7 @@ const config: KnipConfig = {
 			ignoreDependencies: ['remotion'],
 			entry: [
 				// Invoked by ios/build-renderer.sh
+				'ios/about.ts',
 				'ios/widget-icons.ts',
 				// Knip has no React Doctor plugin
 				'doctor.config.ts',

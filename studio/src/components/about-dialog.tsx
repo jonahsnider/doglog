@@ -10,16 +10,10 @@ import { useSelector } from '@tanstack/react-store';
 import CircleArrowUpIcon from 'lucide-react/icons/circle-arrow-up';
 import RefreshCwIcon from 'lucide-react/icons/refresh-cw';
 import { aboutDialogOpen } from '@/components/about-dialog-handle';
+import thanks from '@/components/about-thanks.json';
 import { studioCommit } from '@/lib/build-info';
 import { checkOrInstallUpdate, isUpdateBusy, updateLabel, useUpdate } from '@/updater';
 import { bundle } from '../../src-tauri/tauri.conf.json';
-
-const thanks = [
-	{ name: 'Saikiran Ramanan, Simon P, and the 581 software team', reason: 'Early testing and feedback' },
-	{ name: 'Chris Lawson', reason: 'ntcore-ts' },
-	{ name: 'Connor Horn', reason: 'Angel investor' },
-	{ name: 'Dr. Eugene Fang', reason: 'He knows what he did' },
-];
 
 const setOpen = (next: boolean) => aboutDialogOpen.set(next);
 

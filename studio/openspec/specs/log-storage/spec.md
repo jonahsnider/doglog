@@ -447,6 +447,17 @@ The runs table SHALL have a search field matching event, match, date, and file n
 - **WHEN** the user types `q18` in the search field
 - **THEN** the runs table only shows CAPH Q18 and other runs matching it
 
+### Requirement: Filter team logs on iOS and Android
+
+Team logs SHALL have filters for event and kind of run, which work together with the search. Filters for video, missing files and missing details MUST only be in the runs table, since they find runs for work the mobile apps leave to computers.
+
+#### Scenario: Find an event's practice matches on a phone
+
+- **GIVEN** Team logs shows runs from CAPH and CASJ, with older days collapsed
+- **WHEN** the user filters by the CAPH event and practice matches
+- **THEN** only CAPH's practice matches show, including ones from collapsed days
+- **AND** clearing the filters shows every run, with the same days collapsed
+
 ### Requirement: Open a run
 
 Opening a run SHALL add its robot logs to the window as sources, like opening them one by one (see the data-sources spec), and MUST NOT open or download its supplementary logs. A run without a robot log in storage or on this computer MUST open its supplementary logs instead. Logs on this computer MUST open from the sync folder, and logs opened from storage MUST NOT be added to recent logs.
@@ -482,7 +493,7 @@ Opening a run SHALL add its logs to the source list right away, loading, before 
 
 ### Requirement: Open a run's other logs
 
-The run's menu SHALL offer to open it with all its logs, or any one of them, and Option-clicking or Alt-clicking the run MUST open all its logs. Logs that are already open MUST NOT open again (see the data-sources spec's other logs from a run).
+The run's menu SHALL offer to open it with all its logs, or any one of them, and Option-clicking or Alt-clicking the run MUST open all its logs. Logs that are already open MUST NOT open again (see the data-sources spec's other logs from a run). In the iOS and Android apps, the run's menu in Team logs MUST offer the same choices.
 
 #### Scenario: Need motor data
 
@@ -515,6 +526,55 @@ The Logs page SHALL have a Files view of the folders and files in the team's sto
 - **GIVEN** a log was uploaded to the wrong run
 - **WHEN** a member drags it to the right run's folder in Files
 - **THEN** the log moves there, and the runs table shows it in the right run
+
+### Requirement: Team logs on iOS and Android
+
+The iOS and Android apps SHALL let members browse, search, open and download the team's logs, copy links to them, and upload logs. They MUST NOT create folders, rename, move or delete files in storage, or upload videos. People on phones mostly look at logs beside the robot, while organizing storage changes files for the whole team and suits a larger screen. Team logs MUST list only runs with a log the app can open.
+
+#### Scenario: Look for a misplaced log on a phone
+
+- **GIVEN** a log was uploaded to the wrong run's folder
+- **WHEN** a member finds it in Files on iOS or Android
+- **THEN** they can open it, download it, or copy its link
+- **AND** the app doesn't offer to rename, move or delete it, which they can do in the web or desktop app
+
+#### Scenario: Choose what to upload on a phone
+
+- **WHEN** a member with write access uploads from iOS or Android
+- **THEN** logs upload to the run folders their file names call for, and videos aren't accepted
+
+### Requirement: Browse folders
+
+When browsing without a search on web, desktop, iOS and Android, Files SHALL show only the current folder's immediate children, with folders before files and each group in descending numeric name order. Users MUST be able to enter a folder and return to its parent.
+
+#### Scenario: Browse a team's nested runs
+
+- **GIVEN** the team has logs in `2026` and `2027`, including `2027/CAPH/Q2` and `2027/CAPH/Q10`, and a file named `root.wpilog` at the root
+- **WHEN** a member opens Files
+- **THEN** they see `2027`, `2026` and `root.wpilog` at the root
+- **WHEN** they open `2027`, then `CAPH`
+- **THEN** they see `Q10` before `Q2`
+- **AND** opening `Q2` and going back returns to the contents of `CAPH`
+
+### Requirement: Find and open logs in Files
+
+Files SHALL search paths relative to the current folder, including its subfolders, without regard to case. Results MUST show enough of each path to distinguish files with the same name. Clearing the search MUST restore the current folder. Opening a log from Files MUST open only that log, using the selected path. Search MUST preserve the user's storage permissions.
+
+#### Scenario: Find a robot log by name
+
+- **GIVEN** `CAPH/Q12`, `CAPH/Q13` and `CASJ/Q13` each contain `robot.wpilog`
+- **WHEN** a member searches for "Robot" in `CAPH`
+- **THEN** the results distinguish the two CAPH logs and omit the CASJ log
+- **WHEN** the member opens the Q13 result with no log open
+- **THEN** Studio opens `CAPH/Q13/robot.wpilog` alone
+
+#### Scenario: Search a read-only archive on a computer
+
+- **GIVEN** a member can read the team's storage but can't change it
+- **WHEN** they search for a log in Files
+- **THEN** they can open the log but can't rename, move or delete it
+- **WHEN** they clear the search
+- **THEN** Files shows the same folder they searched from
 
 ### Requirement: Save runs to this computer
 
@@ -557,6 +617,11 @@ Members SHALL be able to copy a link to a run in Cloud from its menu. The link M
 
 - **GIVEN** CAPH Q19 was synced but isn't uploaded yet
 - **THEN** its menu doesn't offer to copy a link
+
+#### Scenario: Share a run from a phone
+
+- **WHEN** a member copies CAPH Q18's link from its menu in Team logs on iOS or Android
+- **THEN** it's the same link the web and desktop apps copy
 
 ### Requirement: Link to a file or folder
 

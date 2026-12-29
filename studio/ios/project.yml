@@ -61,6 +61,14 @@ targets:
     platform: iOS
     sources:
       - Tests
+      - path: ../test-fixtures/best-split.json
+        buildPhase: resources
+      - path: ../test-fixtures/command-search.json
+        buildPhase: resources
+      - path: ../test-fixtures/robot-targets.json
+        buildPhase: resources
+      - path: ../test-fixtures/team-files.txt
+        buildPhase: resources
     dependencies:
       - target: Studio
     settings:

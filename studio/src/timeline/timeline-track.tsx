@@ -97,7 +97,7 @@ export function TimelineTrack({
 	timeline: ReturnType<typeof useTimelineBarState>;
 	xstyle?: stylex.StyleXStyles;
 }) {
-	const { hasTime, playback, live, videoRange } = timeline;
+	const { hasTime, playback, live, stopped, videoRange } = timeline;
 	const { timelineAlerts, timelineCompress, timelineShifts } = useSettings();
 	const following = playback === 'following';
 	return (
@@ -118,7 +118,7 @@ export function TimelineTrack({
 			)}
 
 			{duration && <Duration range={range} />}
-			{live && (
+			{live && !stopped && (
 				<Button
 					label={following ? 'Live' : 'Go live'}
 					variant={following ? 'ghost' : 'secondary'}
