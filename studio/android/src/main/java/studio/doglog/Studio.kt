@@ -554,7 +554,7 @@ private fun CommandPalette(s: Session, wide: Boolean, dashboard: JSONObject?) {
                             dashboard.rows("panes").forEachIndexed { index, pane ->
                                 val target =
                                     if (dashboard.has("layout"))
-                                        " · ${index + 1}. ${pane.paneName(s)}"
+                                        " (pane ${index + 1}, ${pane.paneName(s)})"
                                     else ""
                                 val id = pane.getString("id")
                                 if (pane.optBoolean("right"))

@@ -235,7 +235,7 @@ fun DashboardMenu(
                     page == DashboardSubmenu.Panes -> {
                         row.rows("panes").forEachIndexed { index, panel ->
                             if (panel != pane)
-                                action("Pane ${index + 1} · ${panel.paneName(s)}") {
+                                action("Pane ${index + 1} (${panel.paneName(s)})") {
                                     s.change("focus", row, pane = panel.getString("id"))
                                 }
                         }
@@ -258,7 +258,7 @@ fun DashboardMenu(
                         val selectPane = wide && row.has("layout")
                         if (selectPane || !locked) {
                             Section(
-                                "Pane ${row.rows("panes").indexOf(pane) + 1} · ${pane.paneName(s)}"
+                                "Pane ${row.rows("panes").indexOf(pane) + 1} (${pane.paneName(s)})"
                             )
                             if (selectPane) submenu(DashboardSubmenu.Panes)
                             if (!locked) {
@@ -1333,7 +1333,7 @@ fun EntryBrowser(
                 if (pane != null && dashboard != null) {
                     if (panes.size == 1)
                         Text(
-                            "Pane 1 · ${pane.paneName(s)}",
+                            "Pane 1 (${pane.paneName(s)})",
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1347,7 +1347,7 @@ fun EntryBrowser(
                                 enabled = !pending,
                             ) {
                                 Text(
-                                    "Pane ${panes.indexOf(pane) + 1} · ${pane.paneName(s)}",
+                                    "Pane ${panes.indexOf(pane) + 1} (${pane.paneName(s)})",
                                     Modifier.weight(1f, fill = false),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1359,7 +1359,7 @@ fun EntryBrowser(
                                     SelectableDropdownMenuItem(
                                         selected = item == pane,
                                         shapes = MenuDefaults.itemShape(index, panes.size),
-                                        text = { Text("Pane ${index + 1} · ${item.paneName(s)}") },
+                                        text = { Text("Pane ${index + 1} (${item.paneName(s)})") },
                                         onClick = {
                                             choosing = false
                                             applyChange {
@@ -1568,7 +1568,7 @@ fun EntryBrowser(
                                             header =
                                                 details?.let {
                                                     val count = it.getInt("samples")
-                                                    "${it.getString("type")} · $count ${if (count == 1) "sample" else "samples"}"
+                                                    "${it.getString("type")} ($count ${if (count == 1) "sample" else "samples"})"
                                                 },
                                         )
                                 }

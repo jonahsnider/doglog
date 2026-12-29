@@ -52,7 +52,7 @@ struct EntryActions: ViewModifier {
   @ViewBuilder private var actions: some View {
     if let inspect {
       if let type = details?["type"] as? String, let samples = details?["samples"] as? Int {
-        Section(samples == 1 ? "\(type) · 1 sample" : "\(type) · \(samples.formatted()) samples") {
+        Section(samples == 1 ? "\(type) (1 sample)" : "\(type) (\(samples.formatted()) samples)") {
           if let values = details?["metadata"] as? [String: String], !values.isEmpty {
             Button("Metadata", systemImage: "info.circle") { inspect(EntryMetadata(id: path, values: values)) }
           }

@@ -320,7 +320,7 @@ private struct StudioWindow: View {
         if !locked, row.undo == true { add("Undo", "arrow.uturn.backward") { cloud.change("undo", row) } }
         if !locked, row.redo == true { add("Redo", "arrow.uturn.forward") { cloud.change("redo", row) } }
         for (index, pane) in (row.panes ?? []).enumerated() where wide && !locked {
-          let target = row.layout == nil ? "" : " · \(index + 1). \(pane.label)"
+          let target = row.layout == nil ? "" : " (pane \(index + 1), \(pane.label))"
           if pane.right {
             add("Split right" + target, "rectangle.split.2x1") {
               cloud.change("split", row, pane: pane.id, extra: ["direction": "row"])

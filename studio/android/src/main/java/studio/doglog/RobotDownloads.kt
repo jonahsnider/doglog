@@ -264,7 +264,7 @@ class RobotDownloadService : Service() {
                             break
                         }
                         val fraction = file.length().toFloat() / log.size.coerceAtLeast(1)
-                        report("Downloading $count · ${log.name}", fraction.coerceIn(0f, 1f))
+                        report("Downloading ${log.name} ($count)", fraction.coerceIn(0f, 1f))
                         delay(500)
                     }
                 }
@@ -418,7 +418,7 @@ fun RobotDownloads(s: Session) {
                                 value = log.isSavedOnDevice(s.logs, address)
                             }
                         val detail =
-                            if (saved) "Saved · $size"
+                            if (saved) "Saved ($size)"
                             else if (offset > 0)
                                 "${Formatter.formatFileSize(s.activity, offset)} of $size"
                             else size

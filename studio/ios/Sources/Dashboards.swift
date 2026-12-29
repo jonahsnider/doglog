@@ -59,7 +59,7 @@ struct DashboardRow: Decodable, Identifiable {
   var focus: String? = nil
   var panes: [DashboardPane]? = nil
   func paneTitle(_ panel: DashboardPane) -> String {
-    "Pane \((panes?.firstIndex { $0.id == panel.id } ?? 0) + 1) · \(panel.label)"
+    "Pane \((panes?.firstIndex { $0.id == panel.id } ?? 0) + 1) (\(panel.label))"
   }
   var activePane: DashboardPane? { panes?.first { $0.id == focus } ?? panes?.first }
   var shared: Bool { scope != nil }

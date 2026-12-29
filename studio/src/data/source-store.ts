@@ -119,7 +119,7 @@ export function sourceName(source: Source): string {
 	}
 	const remote = remoteName(source.host);
 	if (remote !== undefined) {
-		return `${remote} · Remote`;
+		return `${remote} (Remote)`;
 	}
 	if (isRemoteSimulator(source.host)) {
 		return `Simulator at ${source.host}`;
