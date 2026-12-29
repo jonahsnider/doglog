@@ -1,3 +1,4 @@
+import { widgetFade } from '@/widgets/widget-fade.stylex';
 import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { CollapsibleLegend } from './collapsible-legend';
@@ -38,7 +39,7 @@ export function OverlayLegend({
 	endInset?: string;
 }) {
 	return items.length === 0 ? undefined : (
-		<div {...stylex.props(styles.legend(endInset))}>
+		<div {...stylex.props(styles.legend(endInset), widgetFade.fadeIn)}>
 			<CollapsibleLegend overlay widgetRef={widgetRef} count={items.length} contentStyle={styles.content}>
 				<Legend items={items} vertical roles={roles} />
 			</CollapsibleLegend>

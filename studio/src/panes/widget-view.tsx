@@ -1,5 +1,5 @@
 import { useDroppable } from '@dnd-kit/react';
-import { durationVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { widgetFade } from '@/widgets/widget-fade.stylex';
 import * as stylex from '@stylexjs/stylex';
 import TriangleAlertIcon from 'lucide-react/icons/triangle-exclamation-point';
 import { Component, type ReactNode, Suspense, use, useState } from 'react';
@@ -23,17 +23,9 @@ import { setWidgetOption } from '@doglog/dashboards/widgets/options';
 import type { WidgetBinding, WidgetType } from '@/widgets/widget-type';
 import type { OptionValues } from '@doglog/dashboards/widgets/widget-definition';
 
-const fadeIn = stylex.keyframes({ from: { opacity: 0 } });
-
 const styles = stylex.create({
 	view: { position: 'relative', height: '100%' },
 	scroller: { height: '100%', overflow: 'auto' },
-	// Like the app fading in over the app shell
-	fadeIn: {
-		animationName: fadeIn,
-		animationDuration: `calc(${durationVars['--duration-fast-min']} * var(--motion-scale))`,
-		animationTimingFunction: 'ease-out',
-	},
 });
 
 /** Renders a widget with its bindings, handles the shared "no entries" state, and shows where dragged entries will be dropped */
@@ -106,7 +98,7 @@ export function WidgetView({
 	return (
 		<div ref={ref} {...stylex.props(styles.view)}>
 			<WidgetBindingsContext value={widgetBindings}>
-				<div {...stylex.props(styles.scroller, staged && bodiesShown && styles.fadeIn)}>
+				<div {...stylex.props(styles.scroller, staged && bodiesShown && widgetFade.fadeIn)}>
 					{/* A widget that crashes only replaces itself, and tries again when its entries or options change */}
 					<WidgetErrorBoundary resetKey={bindings}>
 						<Suspense

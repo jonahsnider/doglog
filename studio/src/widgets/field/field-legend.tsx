@@ -1,3 +1,4 @@
+import { widgetFade } from '@/widgets/widget-fade.stylex';
 import {
 	colorVars,
 	durationVars,
@@ -71,6 +72,7 @@ export function FieldLegend({
 			{...stylex.props(
 				styles.legend,
 				styles.maxHeight(bottomInset),
+				widgetFade.fadeIn,
 				items.length === 0 && styles.empty,
 				isUnderZoom && styles.underZoom,
 			)}
