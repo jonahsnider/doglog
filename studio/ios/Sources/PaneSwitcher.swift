@@ -3,7 +3,7 @@ import SwiftUI
 /// The bar scrubs in pane order. The minimap uses the desktop layout, including its saved sizes.
 struct PaneSwitcher<CanvasContent: View, Content: View, Playback: View>: View {
   @Environment(Renderer.self) private var renderer
-  let title: String
+  let title: String?
   let loading: Bool
   let panels: [DashboardPane]
   let rects: [PaneRect]
@@ -68,13 +68,15 @@ struct PaneSwitcher<CanvasContent: View, Content: View, Playback: View>: View {
             "window.studio.movePanes(\(index),\(page),\(duration))", completionHandler: nil)
         }
         .toolbar {
-          ToolbarItem(placement: .principal) {
-            ViewerTitle(title: title, sources: renderer.visibleSources)
-              // The toolbar keeps a truncated title's width after rotating unless it's a new view.
-              .id(width)
-              .frame(minHeight: 44)
-              .contentShape(Rectangle())
-              .simultaneousGesture(swipe(width: width), including: panels.count > 1 ? .all : .subviews)
+          if let title {
+            ToolbarItem(placement: .principal) {
+              ViewerTitle(title: title, sources: renderer.visibleSources)
+                // The toolbar keeps a truncated title's width after rotating unless it's a new view.
+                .id(width)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+                .simultaneousGesture(swipe(width: width), including: panels.count > 1 ? .all : .subviews)
+            }
           }
         }
         .overlay(alignment: .topTrailing) {

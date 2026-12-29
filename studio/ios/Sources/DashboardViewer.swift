@@ -97,7 +97,7 @@ struct DashboardViewer: View {
         if !renderer.sources.isEmpty { PlaybackControls(renderer: renderer).background(.bar) }
       } else if let panel = pane {
         PaneSwitcher(
-          title: dashboard.title, loading: preview || (!loaded && error == nil), panels: panels,
+          title: wide ? nil : dashboard.title, loading: preview || (!loaded && error == nil), panels: panels,
           rects: dashboard.rects ?? [], active: panel.id, focus: focus,
           addEnabled: controlsEnabled,
           add: locked || !panel.right
@@ -121,10 +121,10 @@ struct DashboardViewer: View {
         }
       }
     }
-    .navigationTitle(dashboard.title)
+    .navigationTitle(wide ? "" : dashboard.title)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
-      if splitView || pane == nil {
+      if !wide && pane == nil {
         ToolbarItem(placement: .principal) {
           ViewerTitle(title: dashboard.title, sources: renderer.visibleSources)
         }

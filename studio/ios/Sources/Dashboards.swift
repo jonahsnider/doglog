@@ -88,6 +88,32 @@ struct DashboardRow: Decodable, Identifiable {
   }
 }
 
+// The split view reserves a row for tabs above both navigation bars, even when
+// the centered tabs fit between the sidebar and the trailing dashboard actions.
+private struct DashboardToolbarLayout: UIViewControllerRepresentable {
+  final class Controller: UIViewController {
+    weak var split: UISplitViewController?
+
+    override func viewDidLayoutSubviews() {
+      super.viewDidLayoutSubviews()
+      guard let split = splitViewController else { return }
+      self.split = split
+      for column in split.viewControllers {
+        let reserved =
+          column.view.safeAreaInsets.top - column.additionalSafeAreaInsets.top - split.view.safeAreaInsets.top
+        let inset = -max(0, reserved)
+        if column.additionalSafeAreaInsets.top != inset { column.additionalSafeAreaInsets.top = inset }
+      }
+    }
+  }
+
+  func makeUIViewController(context: Context) -> Controller { Controller() }
+  func updateUIViewController(_ controller: Controller, context: Context) {}
+  static func dismantleUIViewController(_ controller: Controller, coordinator: ()) {
+    for column in controller.split?.viewControllers ?? [] { column.additionalSafeAreaInsets.top = 0 }
+  }
+}
+
 struct Dashboards<Actions: View>: View {
   @Environment(Cloud.self) private var cloud
   let renderer: Renderer
@@ -96,13 +122,23 @@ struct Dashboards<Actions: View>: View {
   @Binding var compactColumn: NavigationSplitViewColumn
   @Binding var showingCommands: Bool
   let wide: Bool
+  @Binding var sharingToolbar: Bool
   @State private var browsingEntries = false
   let openLog: () -> Void
   let connect: () -> Void
   /// Pass false to leave out the actions that already have their own buttons.
   @ViewBuilder let sourceActions: (_ primary: Bool) -> Actions
   @State private var reveal: String?
+  @Environment(\.tabBarPlacement) private var tabBarPlacement
+  // Reserve space for the four centered tabs and a gap on each side.
+  @ScaledMetric private var tabWidth: CGFloat = 440
   @ScaledMetric private var sidebarWidth: CGFloat = 340
+  @State private var columnWidth: CGFloat = 0
+  @State private var windowSize: CGSize = .zero
+  private var sharesRow: Bool {
+    wide && tabBarPlacement == .topBar && windowSize.width > windowSize.height
+      && windowSize.width >= 2 * max(340, columnWidth) + tabWidth
+  }
   @State private var collapsed = Set<String>()
   @State private var folderName = ""
   @State private var newFolder = false
@@ -167,11 +203,29 @@ struct Dashboards<Actions: View>: View {
 
   var body: some View {
     NavigationSplitView(preferredCompactColumn: $compactColumn) {
-      sidebar.navigationSplitViewColumnWidth(min: 240, ideal: min(400, sidebarWidth), max: 440)
+      sidebar
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.width
+        } action: {
+          columnWidth = $0
+        }
+        .navigationSplitViewColumnWidth(min: 240, ideal: min(400, sidebarWidth), max: 440)
     } detail: {
-      NavigationStack { detail }
+      NavigationStack {
+        detail.background {
+          if sharesRow {
+            DashboardToolbarLayout()
+          }
+        }
+      }
     }
     .navigationSplitViewStyle(.balanced)
+    .onChange(of: sharesRow, initial: true) { sharingToolbar = sharesRow }
+    .onGeometryChange(for: CGSize.self) {
+      $0.size
+    } action: {
+      windowSize = $0
+    }
     .toolbar(sizeClass == .compact && compactColumn == .detail ? .hidden : .automatic, for: .tabBar)
     .onChange(of: page.wrappedValue) { _, _ in browsingEntries = false }
     .sheet(isPresented: $browsingEntries, onDismiss: { reveal = nil }) {

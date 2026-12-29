@@ -113,6 +113,7 @@ private struct StudioWindow: View {
   @State private var showingCommands = false
   @State private var pendingCommand: CommandPalette.Item?
   @State private var wide = false
+  @State private var dashboardSharesRow = false
   @State private var compactColumn = NavigationSplitViewColumn.sidebar
   @State private var page = StudioPage.dashboards
   @State private var cloud = Cloud()
@@ -154,7 +155,7 @@ private struct StudioWindow: View {
       Tab("Dashboards", systemImage: "rectangle.grid.2x2", value: .dashboards) {
         Dashboards(
           renderer: renderer, selection: $dashboard, compactColumn: $compactColumn, showingCommands: $showingCommands,
-          wide: wide, openLog: { importing = true }, connect: { connecting = true }
+          wide: wide, sharingToolbar: $dashboardSharesRow, openLog: { importing = true }, connect: { connecting = true }
         ) { primary in
           if primary {
             Button("Open log", systemImage: "folder") {
@@ -201,6 +202,8 @@ private struct StudioWindow: View {
         delegate.clearLogPicker(for: window)
       }
     }
+    // A small gap below the safe area makes iPadOS give the tabs the same top margin as the toolbar buttons.
+    .padding(.top, page == .dashboards && dashboardSharesRow ? 1 : 0)
     .sheet(
       isPresented: $showingCommands,
       onDismiss: {
