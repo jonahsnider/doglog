@@ -77,7 +77,7 @@
 		"@tanstack/react-query": "5.109.0",
 		"@tanstack/react-router": "1.171.0",
 		"@tanstack/react-store": "0.11.4",
-		"@tanstack/react-virtual": "3.15.4",
+		"@tanstack/react-virtual": "3.15.5",
 		"@tanstack/store": "0.11.3",
 		"@tauri-apps/api": "2.12.5",
 		"@tauri-apps/plugin-dialog": "2.8.4",
