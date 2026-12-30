@@ -160,7 +160,8 @@ export function HistogramPlot({
 					drag: { x: true, y: false, dist: 6, setScale: false },
 					// uPlot normally ignores mouse events within children of the plot, including our bin buttons.
 					bind: {
-						mousedown: (_plot, _target, handle) => (event) => (event.button === 0 ? handle(event) : null),
+						mousedown: (self, _target, handle) => (event) =>
+							event.button === 0 && self.data[0].length > 1 ? handle(event) : null,
 						mousemove: (_plot, _target, handle) => handle,
 					},
 				},
