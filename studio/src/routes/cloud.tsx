@@ -81,10 +81,11 @@ function CloudPage() {
 
 function CloudAccount({ description }: { description: string | undefined }) {
 	const { isLoading, isAuthenticated } = useConvexAuth();
-	// Waits for what decides which sections show, so they don't move the page as they load
+	// Wait for all three queries so sections don't shift as they appear.
 	const team = useQuery(api.teams.getMine, isAuthenticated ? {} : 'skip');
 	const storage = useQuery(api.storage.get, isAuthenticated ? {} : 'skip');
-	if (isLoading || (isAuthenticated && (team === undefined || storage === undefined))) {
+	const sso = useQuery(api.sso.settings, isAuthenticated ? {} : 'skip');
+	if (isLoading || (isAuthenticated && (team === undefined || storage === undefined || sso === undefined))) {
 		return (
 			<Center height="100%" role="status">
 				<Spinner size="lg" label={isLoading ? 'Checking Cloud sign-in…' : 'Loading your team…'} />
