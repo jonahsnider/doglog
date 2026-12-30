@@ -25,15 +25,14 @@ export type EditedWidget = {
 	setBound: (names: readonly string[], bound: boolean) => void;
 };
 
-/** The widget being edited in this dashboard, `undefined` when its pane was closed or its widget doesn't take entries anymore */
+/** The widget being edited, if its entries are still editable on this dashboard */
 export function useEditedWidget(dashboard: Dashboard): EditedWidget | undefined {
 	const widgetTypes = useWidgetTypes();
 	const editing = useEditing();
 	const pane = editing?.dashboardId === dashboard.id ? findPane(dashboard.layout, editing.paneId) : undefined;
 	const type = pane?.widget && findWidgetType(widgetTypes, pane.widget.type);
-	const edited = type && bindsEntries(type) ? type : undefined;
+	const edited = dashboard.locked !== true && type && bindsEntries(type) ? type : undefined;
 	const stale = editing !== undefined && edited === undefined;
-	// Opening another dashboard, closing the pane, or changing its widget stops editing
 	useEffect(() => {
 		if (stale) {
 			stopEditing();
