@@ -29,7 +29,6 @@ export function WidgetButtons({
 	widget,
 	bindings,
 	editing,
-	nativeToolbar,
 }: {
 	dashboardId: string;
 	paneId: string;
@@ -38,8 +37,6 @@ export function WidgetButtons({
 	bindings: readonly WidgetBinding[];
 	/** Whether the entry browser is editing this widget's entries */
 	editing: boolean;
-	/** Whether a native app shows this pane's Widget options in its own toolbar */
-	nativeToolbar: boolean;
 }) {
 	const locked = use(DashboardLockedContext);
 	const editable = useEditableDashboards();
@@ -68,7 +65,7 @@ export function WidgetButtons({
 			)}
 			{(type.options?.length ?? 0) > 0 &&
 				(import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1' ? (
-					<NativeWidgetOptions {...options} hasButton={!nativeToolbar} />
+					<NativeWidgetOptions {...options} />
 				) : (
 					<WidgetOptions {...options} />
 				))}

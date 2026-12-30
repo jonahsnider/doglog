@@ -10,6 +10,8 @@ struct WidgetChoice: Decodable, Identifiable {
 struct DashboardPane: Decodable, Identifiable, Hashable {
   let id: String
   let type: String?
+  /// The widget's name in its header, ex. "Controller 1".
+  var title: String?
   var widget: String?
   var options: Bool?
   let entries: [String]

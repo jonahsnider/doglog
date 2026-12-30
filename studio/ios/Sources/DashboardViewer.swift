@@ -34,7 +34,6 @@ private struct WidgetNavigation: UIViewControllerRepresentable {
 
 private final class WidgetChanges: NSObject, WKScriptMessageHandler {
   var reveal: ((String, String) -> Void)?
-  var zoom: ((String) -> Void)?
   var options: ((WidgetOptions?) -> Void)?
   let update: ([[String: String]]) -> Void
   init(update: @escaping ([[String: String]]) -> Void) { self.update = update }
@@ -48,8 +47,6 @@ private final class WidgetChanges: NSObject, WKScriptMessageHandler {
       let pane = body["pane"], let name = body["name"]
     {
       reveal?(pane, name)
-    } else if message.name == "zoomPane", let body = message.body as? [String: String], let pane = body["pane"] {
-      zoom?(pane)
     }
   }
 }
@@ -153,26 +150,38 @@ struct DashboardViewer: View {
     }
   }
 
-  /// A pane with its own header anchors its options to the button there, instead of the one in the toolbar.
-  private func shownOptions(inPane: Bool) -> Binding<WidgetOptions?> {
-    Binding {
-      options.flatMap { ($0.anchor != nil) == inPane ? $0 : nil }
-    } set: {
-      if $0 == nil { options = nil }
+  /// A widget's options, from the toolbar or from the pane's own header when panes are shown together.
+  @ViewBuilder private func optionsButton(_ panel: DashboardPane) -> some View {
+    if !panel.needsOverlay, panel.options ?? choices.contains(where: { $0.id == panel.type && $0.options }) {
+      let shown = Binding {
+        options?.pane == panel.id ? options : nil
+      } set: {
+        guard $0 == nil else { return }
+        options = nil
+        // Not when the form disappears, since that also happens when the appearance changes while it's open
+        Task {
+          _ = try? await renderer.view.callAsyncJavaScript(
+            "window.studio.closeWidgetOptions(pane)", arguments: ["pane": panel.id], in: nil, contentWorld: .page)
+        }
+      }
+      Button("Widget options", systemImage: "gearshape") {
+        Task {
+          _ = try? await renderer.view.callAsyncJavaScript(
+            "window.studio.openWidgetOptions(pane)", arguments: ["pane": panel.id], in: nil, contentWorld: .page)
+        }
+      }
+      .disabled(!loaded)
+      .popover(item: shown) {
+        WidgetOptionsForm(options: $0, popover: sizeClass == .regular) {
+          cloud.change("lock", dashboard, value: "false")
+        }
+      }
     }
   }
 
   @ViewBuilder private var dashboardActions: some View {
     let resizeAction: (() -> Void)? = canResize && loaded ? { startResizing() } : nil
-    if !splitView, let panel = pane, panel.type != "notepad",
-      panel.options ?? choices.contains(where: { $0.id == panel.type && $0.options })
-    {
-      Button("Widget options", systemImage: "gearshape") {
-        renderer.view.evaluateJavaScript("window.studio.toggleWidgetOptions()", completionHandler: nil)
-      }
-      .disabled(!loaded)
-      .popover(item: shownOptions(inPane: false)) { WidgetOptionsForm(options: $0, popover: sizeClass == .regular) }
-    }
+    if !splitView, let pane { optionsButton(pane) }
     DashboardMenu(
       row: dashboard, open: open, selection: dashboard.id, splitLayout: wide, resize: resizeAction,
       editEntries: { browse(nil) }
@@ -238,7 +247,6 @@ struct DashboardViewer: View {
           for change in changes { edits[change["pane"] ?? "", default: []].append(change["value"] ?? "") }
           cloud.change("options", dashboard, extra: ["changes": changes])
         }
-        handler.zoom = { cloud.change("zoom", dashboard, pane: $0) }
         handler.options = { options = $0 }
         handler.reveal = { id, name in reveal = Reveal(pane: id, name: name) }
         // A sidebar selection mounts the next viewer before the previous one disappears.
@@ -248,8 +256,6 @@ struct DashboardViewer: View {
         controller.add(handler, name: "widgetOptions")
         controller.removeScriptMessageHandler(forName: "revealEntry")
         controller.add(handler, name: "revealEntry")
-        controller.removeScriptMessageHandler(forName: "zoomPane")
-        controller.add(handler, name: "zoomPane")
         controller.removeScriptMessageHandler(forName: "optionsSheet")
         controller.add(handler, name: "optionsSheet")
       }
@@ -257,7 +263,6 @@ struct DashboardViewer: View {
         guard renderer.widgetOwner == owner else { return }
         renderer.widgetOwner = nil
         renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "revealEntry")
-        renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "zoomPane")
         renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "optionsSheet")
         renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "widgetOptions")
       }
@@ -347,22 +352,29 @@ struct DashboardViewer: View {
     GeometryReader { geometry in
       let size = geometry.size
       ZStack(alignment: .topLeading) {
-        if !preview {
-          canvas.popover(
-            item: shownOptions(inPane: true), attachmentAnchor: .rect(.rect(options?.anchor?.rect ?? .zero))
-          ) { WidgetOptionsForm(options: $0, popover: sizeClass == .regular) }
-        }
+        if !preview { canvas }
         ForEach(rects, id: \.paneId) { rect in
-          if let panel = panels.first(where: { $0.id == rect.paneId }),
-            preview || panel.needsOverlay || (!loaded && error == nil)
-          {
-            content(panel)
-              .frame(maxWidth: .infinity, maxHeight: .infinity)
-              .background(.background, in: RoundedRectangle(cornerRadius: 12))
-              .padding(3)
-              .frame(width: size.width * rect.width, height: size.height * rect.height)
-              .clipped()
-              .offset(x: size.width * rect.x, y: size.height * rect.y)
+          if let panel = panels.first(where: { $0.id == rect.paneId }), error == nil || panel.needsOverlay {
+            Group {
+              if preview || panel.needsOverlay {
+                content(panel)
+                  .frame(maxWidth: .infinity, maxHeight: .infinity)
+                  .background(.background, in: RoundedRectangle(cornerRadius: 12))
+              } else {
+                // Stays while the renderer reloads, since the open options are attached to its button
+                header(panel, named: size.width * rect.width >= 192)
+                  .frame(maxHeight: .infinity, alignment: .top)
+                  .background {
+                    if !loaded {
+                      RoundedRectangle(cornerRadius: 12).fill(.background).overlay { ProgressView() }
+                    }
+                  }
+              }
+            }
+            .padding(3)
+            .frame(width: size.width * rect.width, height: size.height * rect.height)
+            .clipped()
+            .offset(x: size.width * rect.x, y: size.height * rect.y)
           }
         }
       }
@@ -370,6 +382,36 @@ struct DashboardViewer: View {
       .accessibilityHidden(resize != nil)
       .overlay { if let resize, loaded { PaneResizeHandles(resize: resize, size: size, panels: panels) } }
     }
+  }
+
+  /// Fills the space the renderer leaves above each widget. A narrow pane only has room for the widget's icon.
+  private func header(_ panel: DashboardPane, named: Bool) -> some View {
+    let title = panel.title ?? panel.label
+    return HStack(spacing: 0) {
+      HStack(spacing: 8) {
+        WidgetIcon(widget: panel.type)
+        if named { Text(title).lineLimit(1) }
+      }
+      .accessibilityElement()
+      .accessibilityLabel(title)
+      .font(.subheadline.weight(.medium))
+      .foregroundStyle(.secondary)
+      .accessibilityAddTraits(.isHeader)
+      Spacer(minLength: 4)
+      Group {
+        optionsButton(panel)
+        let restore = zoomed != nil
+        Button(
+          restore ? "Restore pane" : "Zoom pane",
+          systemImage: restore ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+        ) { cloud.change("zoom", dashboard, pane: panel.id) }
+      }
+      .labelStyle(PaneButtonLabel())
+      .tint(.secondary)
+    }
+    .padding(.leading, 12)
+    .frame(height: 44)
+    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
   }
 
   @ViewBuilder private func content(_ panel: DashboardPane) -> some View {
@@ -416,6 +458,13 @@ struct DashboardViewer: View {
         .animation(loaded ? .easeOut(duration: 0.15) : nil, value: loaded)
         .overlay { if !loaded { ProgressView() } }
     }
+  }
+}
+
+private struct PaneButtonLabel: LabelStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Label(configuration).labelStyle(.iconOnly)
+      .frame(width: 44, height: 44).contentShape(Rectangle()).hoverEffect(.highlight)
   }
 }
 

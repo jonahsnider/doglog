@@ -28,7 +28,6 @@ export function startAndroidBridge() {
 	}
 	const messageHandlers = {
 		revealEntry: undefined as ReturnType<typeof handler> | undefined,
-		zoomPane: handler('zoomPane'),
 		optionsSheet: handler('optionsSheet'),
 		videoFile: request('videoFile'),
 		cloudState: handler('library'),

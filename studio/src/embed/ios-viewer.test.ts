@@ -4,7 +4,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { InlineShortcut } from '@/components/shortcut';
 import { expect, test, vi } from 'vite-plus/test';
 import { getDashboard, updateDashboard } from '@/dashboards/dashboards';
-import { createPane, panes, setPaneWidget, splitPane, type Widget } from '@doglog/dashboards/panes/layout';
+import {
+	createPane,
+	type PaneNode,
+	panes,
+	setPaneWidget,
+	splitPane,
+	type Widget,
+} from '@doglog/dashboards/panes/layout';
 import { createWidget, dropEntry, toggleBindingHidden, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { setWidgetOption } from '@doglog/dashboards/widgets/options';
 import { widgetDefinitions } from '@doglog/dashboards/widgets/definitions';
@@ -62,30 +69,26 @@ test('edits in a split viewer send the previous widgets of only the changed pane
 	]);
 });
 
-test('native widget options follow the displayed pane and close when its layout changes', async () => {
+test('native widget options stay open for the shown pane and close when its layout changes', async () => {
 	const left = { ...createPane(), widget: createWidget(widgetDefinitions.graph, ['/A']) };
 	const right = { ...createPane(), widget: createWidget(widgetDefinitions.graph, ['/B']) };
+	const split = splitPane(left, left.id, 'row', right);
 	const viewer = viewerControls(vi.fn(), vi.fn<() => void>());
-	await viewer.show(left, false, [], {}, vi.fn<() => void>());
-	viewer.toggleWidgetOptions();
-	expect(widgetOptionsPane.get()).toBe(left.id);
-	viewer.toggleWidgetOptions();
-	expect(widgetOptionsPane.get()).toBeUndefined();
-	viewer.toggleWidgetOptions();
+	const show = (layout: PaneNode) => viewer.show(layout, false, [], {}, vi.fn<() => void>());
+	await show(left);
+	viewer.openWidgetOptions(left.id);
 	const edited = { ...left, widget: { ...left.widget, options: { angleWrap: 'positive' } } };
-	await viewer.show(edited, false, [], {}, vi.fn<() => void>());
+	await show(edited);
 	expect(widgetOptionsPane.get()).toBe(left.id);
-	await viewer.show(right, true, [], {}, vi.fn<() => void>());
+	await show(right);
 	expect(widgetOptionsPane.get()).toBeUndefined();
-	viewer.toggleWidgetOptions();
-	expect(widgetOptionsPane.get()).toBe(right.id);
-	await viewer.show(splitPane(left, left.id, 'row', right), false, [], {}, vi.fn<() => void>());
-	viewer.toggleWidgetOptions();
+	viewer.openWidgetOptions(right.id);
+	await show(split);
 	expect(widgetOptionsPane.get()).toBeUndefined();
+	// Leaving the phone layout
 	nativePaneIndex.set(1);
-	viewer.toggleWidgetOptions();
-	expect(widgetOptionsPane.get()).toBe(right.id);
-	await viewer.show(splitPane(left, left.id, 'row', right), false, [], {}, vi.fn<() => void>());
+	viewer.openWidgetOptions(right.id);
+	await show(split);
 	expect(widgetOptionsPane.get()).toBeUndefined();
 });
 
@@ -118,7 +121,6 @@ test('dragging a native slider saves the widget once, when it ends', async ({ on
 	showNativeOptions({
 		pane: pane.id,
 		note: undefined,
-		anchor: undefined,
 		sections: [
 			{
 				controls: [
@@ -144,7 +146,7 @@ test('dragging a native slider saves the widget once, when it ends', async ({ on
 	expect(parse(change!.value)).toMatchObject({ config: { options: { fov: '70' } } });
 	await expect(viewer.setWidgetOption('other', 'fov', 50)).rejects.toThrow('This widget changed');
 	// A text field submits while the app's sheet closes, which can be after the viewer heard about it
-	viewer.toggleWidgetOptions();
+	viewer.openWidgetOptions(pane.id);
 	viewer.closeWidgetOptions(pane.id);
 	await viewer.setWidgetOption(pane.id, 'fov', 80);
 	expect(shownWidget()).toMatchObject({ config: { options: { fov: '80' } } });

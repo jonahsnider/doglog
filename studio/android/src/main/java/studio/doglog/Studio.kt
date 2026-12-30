@@ -304,22 +304,12 @@ fun Studio(s: Session) {
                                         ) {
                                             Icon(Icons.Default.Search, "Browse entries")
                                         }
-                                    if (
-                                        widget != null &&
-                                            (widget.optBoolean("options") ||
-                                                s.cloud.rows("widgets").any {
-                                                    it.getString("id") ==
-                                                        widget.optString("type") &&
-                                                        it.optBoolean("options")
-                                                })
-                                    )
-                                        IconButton(
-                                            { s.viewer.send("toggleWidgetOptions") },
-                                            IconButtonDefaults.shapes(),
+                                    if (widget != null)
+                                        WidgetOptionsButton(
+                                            s,
+                                            widget,
                                             enabled = display.value == WidgetDisplay.Shown,
-                                        ) {
-                                            Icon(Icons.Default.Settings, "Widget options")
-                                        }
+                                        )
                                     if (dashboard != null)
                                         DashboardMenu(
                                             s,

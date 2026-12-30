@@ -68,7 +68,7 @@ export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange, 
 					<VStack gap={3}>
 						{disabled && editable && (
 							<Text as="p" size="sm" color="secondary">
-								Unlock the dashboard to change its options.
+								Unlock the dashboard to change these options.
 							</Text>
 						)}
 						{options.map((option) => {

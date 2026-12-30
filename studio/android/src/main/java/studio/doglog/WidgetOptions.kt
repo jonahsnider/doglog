@@ -41,6 +41,25 @@ internal fun optionSummary(control: JSONObject): String {
         ?: (value + control.optJSONObject("slider")?.getString("unit").orEmpty())
 }
 
+/** Opens a pane's widget options, if it has any. */
+@Composable
+fun WidgetOptionsButton(s: Session, pane: JSONObject, enabled: Boolean = true) {
+    val type = pane.optString("type")
+    if (
+        pane.optBoolean("options") ||
+            s.cloud.rows("widgets").any {
+                it.getString("id") == type && it.optBoolean("options")
+            }
+    )
+        IconButton(
+            { s.viewer.send("openWidgetOptions", pane.getString("id")) },
+            IconButtonDefaults.shapes(),
+            enabled = enabled,
+        ) {
+            Icon(Icons.Default.Settings, "Widget options")
+        }
+}
+
 /**
  * The controls for a widget's options. `native-option-types.ts` describes them and decides what
  * they do.
@@ -73,11 +92,11 @@ fun WidgetOptionsSheet(s: Session, options: JSONObject) {
                 style = MaterialTheme.typography.titleLarge,
             )
             if (options.has("note"))
-                Text(
-                    options.getString("note"),
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                LockedNote(options.getString("note")) {
+                    s.dashboardList
+                        .find { it.getString("id") == s.selected }
+                        ?.let { s.change("lock", it, "false") }
+                }
             for (section in options.rows("sections")) {
                 if (section.has("title"))
                     Box(Modifier.padding(start = 8.dp)) { Section(section.getString("title")) }
@@ -93,6 +112,21 @@ fun WidgetOptionsSheet(s: Session, options: JSONObject) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LockedNote(note: String, unlock: () -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(vertical = 8.dp), MaterialTheme.shapes.large) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Default.Lock, null)
+            Text(note, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            TextButton(unlock, ButtonDefaults.shapes()) { Text("Unlock") }
         }
     }
 }

@@ -311,10 +311,6 @@ class Session(val activity: MainActivity) {
                 pickingVideo = id
                 videoPicker.launch(arrayOf("video/*"))
             }
-            "zoomPane" ->
-                dashboards
-                    .find { it.getString("id") == selected }
-                    ?.let { change("zoom", it, pane = data!!.getString("pane")) }
             "widget" -> {
                 val owner = data!!.getString("owner")
                 dashboards

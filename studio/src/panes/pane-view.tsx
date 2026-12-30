@@ -61,8 +61,7 @@ import {
 	restoreBinding,
 	widgetBindings,
 } from '@doglog/dashboards/widgets/bindings';
-import { useMobileLayout } from '@/lib/mobile-layout';
-import { zoomNativePane } from '@/panes/native-zoom';
+import { isIOSDevice, useMobileLayout } from '@/lib/mobile-layout';
 import { usePaneDrag } from '@/panes/drag';
 import { usePaneSwipeArea } from '@/panes/pane-swipe';
 import { bindingMenuItems } from '@/panes/binding-menu';
@@ -123,6 +122,7 @@ const styles = stylex.create({
 		paddingInline: spacingVars['--spacing-2'],
 		transition: `background-color ${durationVars['--duration-fast']} ${easeVars['--ease-standard']}`,
 	},
+	nativeHeader: (height: number) => ({ flexShrink: 0, height }),
 	// Marks the widget whose entries the entry browser is editing
 	editing: { backgroundColor: `color-mix(in srgb, ${colorVars['--color-accent']} 12%, transparent)` },
 	title: { display: 'flex', flex: 1, minWidth: 0 },
@@ -195,15 +195,21 @@ function PaneToolbar({
 
 const nativeLayout = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1';
 
-function paneControls(nativePhone: boolean, dashboardLocked: boolean, closable: boolean, mobile: boolean) {
+function paneControls(dashboardLocked: boolean, closable: boolean, mobile: boolean) {
 	const locked = dashboardLocked || nativeLayout;
 	return {
 		locked,
 		closable: closable && !locked,
 		// Dragging the header switches panes in the phone layout.
 		movable: !locked && !mobile,
-		nativeToolbar: nativeLayout && nativePhone,
 	};
+}
+
+/** Native apps draw their own header here when panes are shown together, as tall as their buttons */
+function NativeHeaderSpace({ nativePhone, layout }: { nativePhone: boolean; layout: PaneNode }) {
+	return nativePhone || layout.kind === 'pane' ? null : (
+		<div {...stylex.props(styles.nativeHeader(isIOSDevice() ? 44 : 48))} />
+	);
 }
 
 export function PaneView({
@@ -220,12 +226,7 @@ export function PaneView({
 	const editable = useEditableDashboards();
 	const dashboardLocked = use(DashboardLockedContext);
 	const mobile = useMobileLayout();
-	const { locked, closable, movable, nativeToolbar } = paneControls(
-		nativePhone || dashboardLayout.kind === 'pane',
-		dashboardLocked,
-		closableHere,
-		mobile,
-	);
+	const { locked, closable, movable } = paneControls(dashboardLocked, closableHere, mobile);
 	const allowed = allowedSplits(dashboardLayout, pane.id, locked);
 	const update = (operation: (layout: PaneNode) => PaneNode) => updateLayout(dashboardId, operation);
 	const { widget } = pane;
@@ -267,7 +268,7 @@ export function PaneView({
 	const close = () => closeDashboardPane(dashboardId, pane.id);
 	const focused = pane.id === focusedPaneId;
 	const zoomed = pane.id === zoomedPaneId;
-	const zoom = () => (nativeLayout ? zoomNativePane(pane.id) : toggleZoom(dashboardId, pane.id));
+	const zoom = () => toggleZoom(dashboardId, pane.id);
 	const editing = useEditingPane(dashboardId, pane.id);
 	const focus = (target: EventTarget) => {
 		focusPane(dashboardId, pane.id);
@@ -391,7 +392,6 @@ export function PaneView({
 			widget={widget}
 			bindings={bindings}
 			editing={editing}
-			nativeToolbar={nativeToolbar}
 		/>
 	);
 	return (
@@ -435,8 +435,11 @@ export function PaneView({
 				}}
 			>
 				<PaneInteractedContext value={interacted}>
-					{nativeToolbar ? (
-						widgetButtons
+					{nativeLayout ? (
+						<>
+							<NativeHeaderSpace nativePhone={nativePhone} layout={dashboardLayout} />
+							{widgetButtons}
+						</>
 					) : (
 						<div
 							ref={header}

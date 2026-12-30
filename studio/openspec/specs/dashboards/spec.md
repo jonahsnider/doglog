@@ -1249,13 +1249,25 @@ Swiping sideways on the dashboard title in native apps or the shown pane's heade
 
 ### Requirement: Native widget options
 
-When a native app displays one pane at a time, it SHALL omit the widget header and show Widget options in the native toolbar only if the displayed widget has options. When multiple panes are visible together, each widget SHALL retain its own header and options button.
+When a native app displays one pane at a time, it SHALL omit the widget header and show Widget options in the native toolbar only if the displayed widget has options. When multiple panes are visible together, the app SHALL draw each widget's header with native controls: its icon, its name, Widget options if it has options, and Zoom pane. A pane too narrow for the name SHALL show only the icon. Empty panes and notes have no header.
 
 #### Scenario: Switch widgets while options are open
 
 - **GIVEN** a graph and a field in a phone dashboard
 - **WHEN** the user opens Widget options for the graph and switches to the field
 - **THEN** the graph options close and the toolbar opens the field options
+
+#### Scenario: Widget headers on a tablet
+
+- **GIVEN** a controller widget set to port 1 beside a console in a native app
+- **THEN** the controller's native header says "Controller 1" and has Widget options and Zoom pane
+- **AND** the console's has only Zoom pane
+
+#### Scenario: Another widget changes while options are open
+
+- **GIVEN** a graph beside a field in a native app, with the graph's options open
+- **WHEN** a teammate changes the field to another widget
+- **THEN** the graph's options stay open
 
 ### Requirement: Native option controls
 
@@ -1265,7 +1277,13 @@ Native apps SHALL show a widget's options in the platform's own controls: a shee
 
 - **GIVEN** a locked dashboard with a field, in a native app
 - **WHEN** the user opens the field's options
-- **THEN** each option shows its value without a control to change it, and a note says to unlock the dashboard
+- **THEN** each option shows its value without a control to change it, and a note says the dashboard is locked, with a button to unlock it
+
+#### Scenario: Unlock from the options
+
+- **GIVEN** the options of a widget on a locked dashboard, in a native app
+- **WHEN** the user unlocks the dashboard from them
+- **THEN** the options stay open, and can be changed
 
 #### Scenario: Type an invalid value
 

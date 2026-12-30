@@ -1,9 +1,6 @@
 // The widget options in the native apps, which draw them with their own controls, see `native-option-controls`
-import { IconButton } from '@astryxdesign/core/IconButton';
-import { Icon } from '@astryxdesign/core/Icon';
 import { useSelector } from '@tanstack/react-store';
-import SettingsIcon from 'lucide-react/icons/settings';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cameraNames, cameraStreams } from '@/data/camera-streams';
 import { useDataVersion } from '@/data/data-store';
 import { useSource } from '@/data/source-store';
@@ -16,40 +13,13 @@ import { useRobotProjects } from '@/three/robot-projects';
 import { useLogCameras } from '@/widgets/video/use-log-cameras';
 import { useMuted } from '@/widgets/video/state';
 
-type NativeWidgetOptionsProps = WidgetOptionsProps & {
-	/** Whether the pane has its own header, instead of the app's toolbar having the button */
-	hasButton: boolean;
-};
-
-export function NativeWidgetOptions({ hasButton, ...props }: NativeWidgetOptionsProps) {
+export function NativeWidgetOptions(props: WidgetOptionsProps) {
 	const open = useSelector(widgetOptionsPane, (shown) => shown === props.paneId);
-	const button = useRef<HTMLButtonElement>(null);
-	return (
-		<>
-			{hasButton && (
-				<IconButton
-					ref={button}
-					label="Widget options"
-					icon={<Icon icon={SettingsIcon} />}
-					variant="ghost"
-					onClick={() => widgetOptionsPane.set(props.paneId)}
-				/>
-			)}
-			{open && <OpenOptions {...props} button={button} />}
-		</>
-	);
+	return open && <OpenOptions {...props} />;
 }
 
 /** Keeps the app's controls up to date while they're open. It has nothing to show here. */
-function OpenOptions({
-	paneId,
-	type,
-	widget,
-	bindings,
-	disabled,
-	onOptionChange,
-	button,
-}: WidgetOptionsProps & { button: RefObject<HTMLButtonElement | null> }) {
+function OpenOptions({ paneId, type, widget, bindings, disabled, onOptionChange }: WidgetOptionsProps) {
 	// Inferred choices read samples, which change without their inputs changing
 	'use no memo';
 	const mobile = useMobileLayout();
@@ -83,11 +53,9 @@ function OpenOptions({
 		},
 	});
 	useEffect(() => {
-		const { x, y, width, height } = button.current?.getBoundingClientRect() ?? {};
 		showNativeOptions({
 			pane: paneId,
-			note: disabled ? 'Unlock the dashboard to change its options.' : undefined,
-			anchor: x === undefined ? undefined : { x, y, width, height },
+			note: disabled ? 'These options can’t be changed while the dashboard is locked.' : undefined,
 			sections,
 		});
 	});

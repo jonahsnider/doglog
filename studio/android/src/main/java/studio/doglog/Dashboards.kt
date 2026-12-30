@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -2037,29 +2038,37 @@ fun Viewer(
                         } ?: row.rows("rects")
                     panes.forEachIndexed { i, panel ->
                         val panelId = panel.getString("id")
-                        if (
-                            (zoomed == null || zoomed == panelId) &&
-                                (!shown || panel.needsOverlay())
-                        )
+                        if (zoomed == null || zoomed == panelId)
                             key(panelId) {
                                 val rect =
                                     if (zoomed == null) rects[i]
                                     else json("x" to 0, "y" to 0, "width" to 1, "height" to 1)
-                                Surface(
+                                val width = maxWidth * rect.fraction("width")
+                                val place =
                                     Modifier.absoluteOffset(
                                             maxWidth * rect.fraction("x"),
                                             maxHeight * rect.fraction("y"),
                                         )
-                                        .size(
-                                            maxWidth * rect.fraction("width"),
-                                            maxHeight * rect.fraction("height"),
+                                        .size(width, maxHeight * rect.fraction("height"))
+                                        .padding(3.dp)
+                                if (shown && !panel.needsOverlay())
+                                    Box(place) {
+                                        PaneHeader(
+                                            s,
+                                            row,
+                                            panel,
+                                            zoomed = zoomed != null,
+                                            named = width >= 192.dp,
                                         )
-                                        .padding(3.dp),
-                                    shape = MaterialTheme.shapes.largeIncreased,
-                                    color = MaterialTheme.colorScheme.surfaceBright,
-                                ) {
-                                    PaneContent(s, row, panel, notesDraft, failed)
-                                }
+                                    }
+                                else
+                                    Surface(
+                                        place,
+                                        shape = MaterialTheme.shapes.largeIncreased,
+                                        color = MaterialTheme.colorScheme.surfaceBright,
+                                    ) {
+                                        PaneContent(s, row, panel, notesDraft, failed)
+                                    }
                             }
                     }
                     if (resize != null && shown) PaneResizeHandles(s, resize, panes)
@@ -2092,6 +2101,48 @@ fun Viewer(
                 }
             }
             if (!wide && panes.size > 1) PaneMap(s, row, index, swipe)
+        }
+    }
+}
+
+/**
+ * Fills the space the renderer leaves above each widget. A narrow pane only has room for the
+ * widget's icon.
+ */
+@Composable
+private fun PaneHeader(
+    s: Session,
+    row: JSONObject,
+    pane: JSONObject,
+    zoomed: Boolean,
+    named: Boolean,
+) {
+    val title = pane.optString("title").ifEmpty { pane.paneName(s) }
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    CompositionLocalProvider(LocalContentColor provides color) {
+        Row(
+            Modifier.fillMaxWidth().height(48.dp).padding(start = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            WidgetIcon(pane.optString("type"), modifier = Modifier.size(20.dp))
+            Text(
+                if (named) title else "",
+                Modifier.weight(1f).padding(start = 8.dp).semantics {
+                    heading()
+                    contentDescription = title
+                },
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            WidgetOptionsButton(s, pane)
+            IconButton(
+                { s.change("zoom", row, pane = pane.getString("id")) },
+                IconButtonDefaults.shapes(),
+            ) {
+                if (zoomed) Icon(Icons.Default.CloseFullscreen, "Restore pane")
+                else Icon(Icons.Default.OpenInFull, "Zoom pane")
+            }
         }
     }
 }

@@ -5,10 +5,8 @@ declare const webkit: { messageHandlers: { optionsSheet?: { postMessage(json: st
 
 type NativeOptions = {
 	pane: string;
-	/** Why the options can't be changed */
+	/** Why the options can't be changed, shown with a button that unlocks the dashboard */
 	note: string | undefined;
-	/** The button that opened them in the web view, for a popover */
-	anchor: { x?: number; y?: number; width?: number; height?: number } | undefined;
 	sections: readonly NativeSection[];
 };
 

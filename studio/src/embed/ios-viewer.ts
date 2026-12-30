@@ -35,13 +35,8 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 		setKeyboardConnected(connected: boolean) {
 			keyboardHints.set(connected);
 		},
-		toggleWidgetOptions() {
-			const layout = getDashboard('viewer')?.layout;
-			const index = nativePaneIndex.get();
-			const pane = layout?.kind === 'pane' ? layout : layout && index !== undefined ? panes(layout)[index] : undefined;
-			if (pane) {
-				widgetOptionsPane.set((current) => (current === pane.id ? undefined : pane.id));
-			}
+		openWidgetOptions(pane: string) {
+			widgetOptionsPane.set(pane);
 		},
 		closeWidgetOptions(pane: string) {
 			widgetOptionsPane.set((current) => (current === pane ? undefined : current));

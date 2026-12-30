@@ -86,16 +86,9 @@ struct WidgetOptions: Decodable, Identifiable {
     }
   }
 
-  struct Anchor: Decodable {
-    let x, y, width, height: CGFloat
-    var rect: CGRect { CGRect(x: x, y: y, width: width, height: height) }
-  }
-
   let pane: String
   /// Why the options can't be changed
   let note: String?
-  /// The button in the web view that opened them
-  let anchor: Anchor?
   let sections: [Section]
   var id: String { pane }
 }
@@ -119,6 +112,7 @@ extension Renderer {
 struct WidgetOptionsForm: View {
   let options: WidgetOptions
   let popover: Bool
+  let unlock: () -> Void
   @Environment(Renderer.self) private var renderer
   @Environment(\.dismiss) private var dismiss
   @State private var height: CGFloat = 320
@@ -128,7 +122,13 @@ struct WidgetOptionsForm: View {
   var body: some View {
     NavigationStack {
       Form {
-        if let note = options.note { Text(note).foregroundStyle(.secondary) }
+        if let note = options.note {
+          SwiftUI.Section {
+            Button("Unlock dashboard", systemImage: "lock.open", action: unlock)
+          } footer: {
+            Text(note)
+          }
+        }
         ForEach(options.sections.indices, id: \.self) { index in
           let section = options.sections[index]
           SwiftUI.Section {
@@ -162,15 +162,13 @@ struct WidgetOptionsForm: View {
         }
       }
     }
+    // Not the color of the button that opened the options
+    .tint(nil as Color?)
     .frame(idealWidth: popover ? 380 : nil, idealHeight: popover ? height : nil)
     .presentationDetents([.medium, .large])
     .onDisappear {
-      let last = last
-      Task {
-        if let last { _ = await renderer.setOption(last.id, in: options.pane, to: .bool(true)) }
-        _ = try? await renderer.view.callAsyncJavaScript(
-          "window.studio.closeWidgetOptions(pane)", arguments: ["pane": options.pane], in: nil, contentWorld: .page)
-      }
+      guard let last else { return }
+      Task { _ = await renderer.setOption(last.id, in: options.pane, to: .bool(true)) }
     }
   }
 }
