@@ -21,30 +21,17 @@ import { type ReactNode, useId, useState, useSyncExternalStore } from 'react';
 import { subscribeData, useDataSnapshot } from '@/data/data-store';
 import { useMobileLayout } from '@/lib/mobile-layout';
 import type { Widget } from '@doglog/dashboards/panes/layout';
+import { auto, type ChoiceOption, choicesWithAuto } from '@/panes/option-choices';
 import { widgetOptionsPane } from '@/panes/widget-options-handle';
 import { inferredOption, optionValues, pickedOption } from '@doglog/dashboards/widgets/options';
-import type { OptionMenu, WidgetBinding, WidgetOption, WidgetType } from '@/widgets/widget-type';
-
-/** The Auto choice's value in the controls, no choice has an empty ID */
-const auto = '';
+import type { OptionMenu, WidgetBinding, WidgetType } from '@/widgets/widget-type';
 
 const styles = stylex.create({
-	// Only the native toolbar receives taps. The popover needs an anchor inside the web view.
-	nativeAnchor: {
-		display: 'block',
-		width: 1,
-		height: 1,
-		padding: 0,
-		borderWidth: 0,
-		opacity: 0,
-		pointerEvents: 'none',
-	},
 	// Only disables the controls inside it
 	fieldset: { minWidth: 0, margin: 0, padding: 0, borderWidth: 0 },
 });
 
-type WidgetOptionsProps = {
-	nativeToolbar: boolean;
+export type WidgetOptionsProps = {
 	paneId: string;
 	type: WidgetType;
 	widget: Widget | undefined;
@@ -55,15 +42,7 @@ type WidgetOptionsProps = {
 };
 
 /** The widget options button for a pane toolbar, for widgets with options */
-export function WidgetOptions({
-	nativeToolbar,
-	paneId,
-	type,
-	widget,
-	bindings,
-	onOptionChange,
-	disabled,
-}: WidgetOptionsProps) {
+export function WidgetOptions({ paneId, type, widget, bindings, onOptionChange, disabled }: WidgetOptionsProps) {
 	const editable = useEditableDashboards();
 	const { options = [] } = type;
 	const mobile = useMobileLayout();
@@ -83,10 +62,10 @@ export function WidgetOptions({
 			label="Widget options"
 			alignment="end"
 			width={320}
-			padding={nativeToolbar ? 2 : 3}
+			padding={3}
 			content={
 				opened && (
-					<VStack gap={nativeToolbar ? 2 : 3}>
+					<VStack gap={3}>
 						{disabled && editable && (
 							<Text as="p" size="sm" color="secondary">
 								Unlock the dashboard to change its options.
@@ -137,22 +116,11 @@ export function WidgetOptions({
 				)
 			}
 		>
-			{nativeToolbar ? (
-				<button type="button" tabIndex={-1} aria-hidden="true" {...stylex.props(styles.nativeAnchor)} />
-			) : (
-				<IconButton
-					label="Widget options"
-					tooltip="Widget options"
-					icon={<Icon icon={SettingsIcon} />}
-					variant="ghost"
-				/>
-			)}
+			<IconButton label="Widget options" tooltip="Widget options" icon={<Icon icon={SettingsIcon} />} variant="ghost" />
 		</Popover>
 	);
 }
 
-/** An option picked from choices */
-type ChoiceOption = Extract<WidgetOption, { choices: readonly unknown[] }>;
 function OptionControl({
 	option,
 	picked,
@@ -167,16 +135,7 @@ function OptionControl({
 	onChange: (value: string | undefined) => void;
 }) {
 	const inferred = useSyncExternalStore(subscribeData, infer);
-	const choices =
-		inferred === undefined
-			? option.choices
-			: [
-					{
-						id: auto,
-						label: `Auto (${option.choices.find((choice) => choice.id === inferred)?.label ?? inferred})`,
-					},
-					...option.choices,
-				];
+	const choices = choicesWithAuto(option, inferred);
 	const value = picked ?? (inferred === undefined ? option.default : auto);
 	const change = (next: string | null) => {
 		if (next !== null) {

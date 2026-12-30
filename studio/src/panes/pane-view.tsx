@@ -113,7 +113,6 @@ const styles = stylex.create({
 		transition: `opacity ${durationVars['--duration-fast']} ${easeVars['--ease-standard']}`,
 	},
 	dragged: { opacity: effects.dimmedOpacity },
-	nativeOptions: { position: 'absolute', top: 0, insetInlineEnd: 8 },
 	header: {
 		position: 'relative',
 		display: 'flex',
@@ -437,7 +436,7 @@ export function PaneView({
 			>
 				<PaneInteractedContext value={interacted}>
 					{nativeToolbar ? (
-						<div {...stylex.props(styles.nativeOptions)}>{widgetButtons}</div>
+						widgetButtons
 					) : (
 						<div
 							ref={header}

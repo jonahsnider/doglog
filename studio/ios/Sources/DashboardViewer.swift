@@ -35,11 +35,14 @@ private struct WidgetNavigation: UIViewControllerRepresentable {
 private final class WidgetChanges: NSObject, WKScriptMessageHandler {
   var reveal: ((String, String) -> Void)?
   var zoom: ((String) -> Void)?
+  var options: ((WidgetOptions?) -> Void)?
   let update: ([[String: String]]) -> Void
   init(update: @escaping ([[String: String]]) -> Void) { self.update = update }
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
     guard message.frameInfo.isMainFrame else { return }
-    if let changes = message.body as? [[String: String]] {
+    if message.name == "optionsSheet", let body = message.body as? String {
+      options?(try? JSONDecoder().decode(WidgetOptions.self, from: Data(body.utf8)))
+    } else if let changes = message.body as? [[String: String]] {
       update(changes)
     } else if message.name == "revealEntry", let body = message.body as? [String: String],
       let pane = body["pane"], let name = body["name"]
@@ -57,6 +60,7 @@ extension FocusedValues {
 
 struct DashboardViewer: View {
   @Environment(\.dynamicTypeSize) private var typeSize
+  @Environment(\.horizontalSizeClass) private var sizeClass
   @FocusedValue(\.noteFocus) private var noteFocus
   @Environment(Cloud.self) private var cloud
   @Environment(Renderer.self) private var renderer
@@ -77,10 +81,11 @@ struct DashboardViewer: View {
   @State private var reveal: Reveal?
   @State private var loaded = false
   @State private var error: String?
-  /// The widgets of the last edit made in the viewer, by pane.
-  @State private var lastEdit: [String: String]?
+  /// Each pane's widgets sent to be saved, oldest first, until the dashboard has the last ones
+  @State private var edits: [String: [String]] = [:]
   @State private var shown: Display?
   @State private var resize: PaneResize?
+  @State private var options: WidgetOptions?
   private var zoomed: String? { splitView ? dashboard.zoomed : nil }
   private var canResize: Bool { splitView && zoomed == nil && !locked && !preview }
   private var panels: [DashboardPane] { dashboard.panes ?? [] }
@@ -148,6 +153,15 @@ struct DashboardViewer: View {
     }
   }
 
+  /// A pane with its own header anchors its options to the button there, instead of the one in the toolbar.
+  private func shownOptions(inPane: Bool) -> Binding<WidgetOptions?> {
+    Binding {
+      options.flatMap { ($0.anchor != nil) == inPane ? $0 : nil }
+    } set: {
+      if $0 == nil { options = nil }
+    }
+  }
+
   @ViewBuilder private var dashboardActions: some View {
     let resizeAction: (() -> Void)? = canResize && loaded ? { startResizing() } : nil
     if !splitView, let panel = pane, panel.type != "notepad",
@@ -155,7 +169,9 @@ struct DashboardViewer: View {
     {
       Button("Widget options", systemImage: "gearshape") {
         renderer.view.evaluateJavaScript("window.studio.toggleWidgetOptions()", completionHandler: nil)
-      }.disabled(!loaded)
+      }
+      .disabled(!loaded)
+      .popover(item: shownOptions(inPane: false)) { WidgetOptionsForm(options: $0, popover: sizeClass == .regular) }
     }
     DashboardMenu(
       row: dashboard, open: open, selection: dashboard.id, splitLayout: wide, resize: resizeAction,
@@ -219,10 +235,11 @@ struct DashboardViewer: View {
       }
       .onAppear {
         let handler = WidgetChanges { changes in
-          lastEdit = Dictionary(uniqueKeysWithValues: changes.map { ($0["pane"] ?? "", $0["value"] ?? "") })
+          for change in changes { edits[change["pane"] ?? "", default: []].append(change["value"] ?? "") }
           cloud.change("options", dashboard, extra: ["changes": changes])
         }
         handler.zoom = { cloud.change("zoom", dashboard, pane: $0) }
+        handler.options = { options = $0 }
         handler.reveal = { id, name in reveal = Reveal(pane: id, name: name) }
         // A sidebar selection mounts the next viewer before the previous one disappears.
         let controller = renderer.view.configuration.userContentController
@@ -233,12 +250,15 @@ struct DashboardViewer: View {
         controller.add(handler, name: "revealEntry")
         controller.removeScriptMessageHandler(forName: "zoomPane")
         controller.add(handler, name: "zoomPane")
+        controller.removeScriptMessageHandler(forName: "optionsSheet")
+        controller.add(handler, name: "optionsSheet")
       }
       .onDisappear {
         guard renderer.widgetOwner == owner else { return }
         renderer.widgetOwner = nil
         renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "revealEntry")
         renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "zoomPane")
+        renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "optionsSheet")
         renderer.view.configuration.userContentController.removeScriptMessageHandler(forName: "widgetOptions")
       }
       .task(id: display) { await showDashboard(display) }
@@ -249,16 +269,24 @@ struct DashboardViewer: View {
     if loaded, splitView, shown?.sameBesidesPanes(display) == true, let layout = dashboard.layout,
       await renderer.syncPanes(layout, zoomed: zoomed)
     {
+      edits = [:]
       await resize?.refresh()
       return
     }
     guard !Task.isCancelled else { return }
-    if let lastEdit, !splitView,
-      lastEdit.allSatisfy({ edit in panels.contains { $0.id == edit.key && $0.widget == edit.value } })
+    // The renderer already shows its own edits. Reloading it would close the open widget options.
+    if loaded, !edits.isEmpty,
+      edits.allSatisfy({ id, sent in panels.contains { $0.id == id && sent.contains($0.widget ?? "") } })
     {
-      self.lastEdit = nil
-      return
+      let saved = edits.allSatisfy { id, sent in panels.contains { $0.id == id && $0.widget == sent.last } }
+      if !saved { return }
+      if !splitView {
+        edits = [:]
+        _ = try? await renderer.view.evaluateJavaScript("window.studio.finishSaves()")
+        return
+      }
     }
+    edits = [:]
     loaded = false
     error = nil
     guard dashboard.layout != nil || !panel.needsOverlay else { return }
@@ -319,7 +347,11 @@ struct DashboardViewer: View {
     GeometryReader { geometry in
       let size = geometry.size
       ZStack(alignment: .topLeading) {
-        if !preview { canvas }
+        if !preview {
+          canvas.popover(
+            item: shownOptions(inPane: true), attachmentAnchor: .rect(.rect(options?.anchor?.rect ?? .zero))
+          ) { WidgetOptionsForm(options: $0, popover: sizeClass == .regular) }
+        }
         ForEach(rects, id: \.paneId) { rect in
           if let panel = panels.first(where: { $0.id == rect.paneId }),
             preview || panel.needsOverlay || (!loaded && error == nil)

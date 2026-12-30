@@ -100,6 +100,8 @@ class Session(val activity: MainActivity) {
     var recent by mutableStateOf(logs.references("recent"))
     var cloud by mutableStateOf(JSONObject())
     var revealEntry by mutableStateOf<Pair<String, String>?>(null)
+    /** The open widget options, which the viewer keeps up to date */
+    var widgetOptions by mutableStateOf<JSONObject?>(null)
     var snapshot by mutableStateOf(JSONObject())
     var playback by mutableStateOf(JSONObject())
     var track by mutableStateOf(JSONObject())
@@ -300,6 +302,15 @@ class Session(val activity: MainActivity) {
             "revealEntry" -> {
                 revealEntry = data!!.getString("pane") to data.getString("name")
             }
+            "optionsSheet" -> {
+                val options = payload.getString("data")
+                widgetOptions = if (options.isEmpty()) null else JSONObject(options)
+            }
+            "videoFile" -> {
+                pickingVideo?.let { page.reply(it) }
+                pickingVideo = id
+                videoPicker.launch(arrayOf("video/*"))
+            }
             "zoomPane" ->
                 dashboards
                     .find { it.getString("id") == selected }
@@ -398,6 +409,26 @@ class Session(val activity: MainActivity) {
         }
         if (!result.isNull("recordingError")) alert = result.getString("recordingError")
     }
+
+    private var pickingVideo: Int? = null
+    private val videoPicker =
+        activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val id = pickingVideo ?: return@registerForActivityResult
+            pickingVideo = null
+            launch {
+                try {
+                    val file = uri?.let { withContext(Dispatchers.IO) { logs.video(it) } }
+                    viewer.reply(
+                        id,
+                        file?.let { (name, input) ->
+                            json("name" to name, "token" to viewer.serve(input))
+                        },
+                    )
+                } catch (e: Exception) {
+                    viewer.reply(id, error = e.message ?: "Studio couldn't open the video.")
+                }
+            }
+        }
 
     private var pendingSave: (suspend () -> Unit)? = null
     private val permission =

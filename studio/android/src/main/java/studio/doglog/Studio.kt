@@ -507,6 +507,7 @@ fun Studio(s: Session) {
                     )
             }
         }
+        s.widgetOptions?.let { WidgetOptionsSheet(s, it) }
         if (s.connecting) ConnectDialog(s)
         s.pendingUrl?.let { url ->
             Prompt("Open from URL", url, "Open", { s.pendingUrl = null }) {
@@ -974,11 +975,13 @@ private val timelineOptions =
     )
 
 @Composable
-private fun PreferencePicker(
+fun PreferencePicker(
     title: String,
     current: String,
     choices: Map<String, String>,
     enabled: Boolean = true,
+    /** Choices from the team's Cloud, marked with a cloud */
+    cloud: Set<String> = emptySet(),
     select: (String) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -999,6 +1002,8 @@ private fun PreferencePicker(
                     shapes = MenuDefaults.itemShape(index, choices.size),
                     text = { Text(label) },
                     selectedLeadingIcon = { Icon(Icons.Default.Check, null) },
+                    trailingContent =
+                        if (key in cloud) ({ Icon(Icons.Default.Cloud, "Cloud robot") }) else null,
                     onClick = {
                         expanded = false
                         select(key)

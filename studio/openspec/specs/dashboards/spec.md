@@ -478,7 +478,7 @@ A locked dashboard's row SHALL show a lock icon at its end, which unlocks the da
 
 ### Requirement: Editing controls on locked dashboards
 
-A locked dashboard's pane headers and pane context menus MUST leave out commands that edit it, such as split, close, Edit entries, and Change widget. Its Widget options popovers SHALL still open, showing each option's value without letting it change, except a video widget's video and sync. It MUST NOT show drop targets for entries or panes, MUST NOT let dividers be dragged, and MUST disable Add pane on phones.
+A locked dashboard's pane headers and pane context menus MUST leave out commands that edit it, such as split, close, Edit entries, and Change widget. Its Widget options SHALL still open, showing each option's value without letting it change, except a video widget's video and sync. It MUST NOT show drop targets for entries or panes, MUST NOT let dividers be dragged, and MUST disable Add pane on phones.
 
 #### Scenario: Drag an entry onto a locked dashboard
 
@@ -1249,13 +1249,51 @@ Swiping sideways on the dashboard title in native apps or the shown pane's heade
 
 ### Requirement: Native widget options
 
-When a native app displays one pane at a time, it SHALL omit the widget header and show Widget options in the native toolbar only if the displayed widget has options. The button SHALL open the renderer's controls for that widget. When multiple panes are visible together, each widget SHALL retain its own header and options.
+When a native app displays one pane at a time, it SHALL omit the widget header and show Widget options in the native toolbar only if the displayed widget has options. When multiple panes are visible together, each widget SHALL retain its own header and options button.
 
 #### Scenario: Switch widgets while options are open
 
 - **GIVEN** a graph and a field in a phone dashboard
 - **WHEN** the user opens Widget options for the graph and switches to the field
 - **THEN** the graph options close and the toolbar opens the field options
+
+### Requirement: Native option controls
+
+Native apps SHALL show a widget's options in the platform's own controls: a sheet on Android and iPhone, and a popover beside the button on iPad. The command palette SHALL open them the same way. They SHALL offer the same options as the web app, with the same Auto choices, limits, and error messages, and stay up to date while they're open.
+
+#### Scenario: Options on a locked dashboard
+
+- **GIVEN** a locked dashboard with a field, in a native app
+- **WHEN** the user opens the field's options
+- **THEN** each option shows its value without a control to change it, and a note says to unlock the dashboard
+
+#### Scenario: Type an invalid value
+
+- **GIVEN** the options of an LEDs widget with 10 columns, in a native app
+- **WHEN** the user enters 0 for Columns
+- **THEN** an error below the field says to enter a whole number, 1 or more, and the widget keeps 10 columns
+
+#### Scenario: Choose a video file in the Android app
+
+- **GIVEN** a video widget without a video and an open log, in the Android app
+- **WHEN** the user chooses a video file from the widget or its options
+- **THEN** the options close, and the widget shows the video in Sync mode
+
+### Requirement: Save native option changes
+
+Changing an option in a native app SHALL update the widget right away. Dragging a slider SHALL show each value in the widget, and MUST save only the last one. Quick changes MUST all be saved, and MUST NOT close the options. Closing the options MUST save a valid value that's still being typed.
+
+#### Scenario: Tap a stepper quickly
+
+- **GIVEN** the options of an LEDs widget with 10 columns, in a native app
+- **WHEN** the user taps the button that increases Columns eight times, faster than the changes save
+- **THEN** the options stay open, and the widget is saved with 18 columns
+
+#### Scenario: Close the options while typing
+
+- **GIVEN** the options of an LEDs widget with 10 columns, in a native app
+- **WHEN** the user types 106 in Columns and closes the options
+- **THEN** the options stay closed, and the widget is saved with 106 columns
 
 ### Requirement: Pane bar on phones
 

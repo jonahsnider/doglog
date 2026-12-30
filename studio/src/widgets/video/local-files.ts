@@ -7,6 +7,7 @@ import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { get, set } from 'idb-keyval';
 import { useEffect, useState } from 'react';
 import * as z from 'zod';
+import { toastManager } from '@/components/toast';
 import { supportsFileHandles } from '@/data/recent-logs';
 import { embedded } from '@/embed/mode';
 import { createPersistedAtom } from '@/lib/persisted-store';
@@ -148,13 +149,41 @@ export function useLocalVideo(paneId: string, name: string): LocalVideo {
 	return video?.key === key ? video.video : { state: 'loading' };
 }
 
+// Only in the Android app, where web pages can't open a file picker
+declare const webkit: {
+	messageHandlers: { videoFile: { postMessage(input: null): Promise<{ name: string; token: string } | undefined> } };
+};
+
+const picksWithApp = import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1' && navigator.userAgent.includes('Android');
+
+async function pickWithApp(): Promise<File | undefined> {
+	// oxlint-disable-next-line unicorn/require-post-message-target-origin -- Native script handler
+	const picked = await webkit.messageHandlers.videoFile.postMessage(null);
+	if (!picked) {
+		return undefined;
+	}
+	const response = await fetch(`/storage/${picked.token}`, { cache: 'no-store' });
+	if (!response.ok) {
+		throw new Error('Studio couldn’t read the file.');
+	}
+	return new File([await response.blob()], picked.name);
+}
+
+// WebKit can drop an input that nothing refers to while its picker is open, along with the file that's picked.
+const openPickers = new Set<HTMLInputElement>();
+
 function pickWithInput(): Promise<File | undefined> {
 	return new Promise((resolve) => {
 		const input = document.createElement('input');
+		openPickers.add(input);
+		const finish = (file?: File) => {
+			openPickers.delete(input);
+			resolve(file);
+		};
 		input.type = 'file';
 		input.accept = 'video/*';
-		input.addEventListener('change', () => resolve(input.files?.[0]));
-		input.addEventListener('cancel', () => resolve(undefined));
+		input.addEventListener('change', () => finish(input.files?.[0]));
+		input.addEventListener('cancel', () => finish());
 		input.click();
 	});
 }
@@ -185,7 +214,16 @@ export async function chooseVideoFile(paneId: string): Promise<string | undefine
 		return handle.name;
 	}
 
-	const file = await pickWithInput();
+	let file: File | undefined;
+	try {
+		file = await (picksWithApp ? pickWithApp() : pickWithInput());
+	} catch (error) {
+		toastManager.add({
+			type: 'error',
+			title: 'Couldn’t open the video',
+			description: error instanceof Error ? error.message : undefined,
+		});
+	}
 	if (file) {
 		openInSession(paneId, file);
 	}

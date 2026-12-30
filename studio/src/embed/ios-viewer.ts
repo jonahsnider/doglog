@@ -5,6 +5,8 @@ import { type PaneNode, panes } from '@doglog/dashboards/panes/layout';
 import { type ComputedDefinition, writeComputed } from '@doglog/dashboards/dashboards/computed-doc';
 import { checkComputed } from '@/computed/check';
 import { getVisibleEntries, type Entry } from '@/data/data-store';
+import { addSave, finishSaves, keepUnsaved } from '@/embed/native-saves';
+import { closeNativeOptions, setNativeOption } from '@/panes/native-options-sheet';
 import { widgetOptionsPane } from '@/panes/widget-options-handle';
 import { keyboardHints, nativePaneIndex } from '@/lib/mobile-layout';
 
@@ -20,8 +22,16 @@ function movePanes(index: number, position = index, duration = 0) {
 
 export function viewerControls(show: (input: { id: string }) => unknown, updateOptions: (options: unknown) => void) {
 	let stopWatching: (() => void) | undefined;
+	let save: (() => void) | undefined;
+	let previewing = false;
+	widgetOptionsPane.subscribe((pane) => {
+		if (pane === undefined) {
+			closeNativeOptions();
+		}
+	});
 	return {
 		movePanes,
+		finishSaves,
 		setKeyboardConnected(connected: boolean) {
 			keyboardHints.set(connected);
 		},
@@ -33,6 +43,24 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 				widgetOptionsPane.set((current) => (current === pane.id ? undefined : pane.id));
 			}
 		},
+		closeWidgetOptions(pane: string) {
+			widgetOptionsPane.set((current) => (current === pane ? undefined : current));
+		},
+		/**
+		 * With `preview`, the widget shows the value without saving it, ex. while a slider is dragged. Returns what's wrong
+		 * with the value once the app was sent the controls with the new one.
+		 */
+		async setWidgetOption(pane: string, id: string, value: unknown, preview = false) {
+			previewing = preview;
+			const problem = setNativeOption(pane, id, value);
+			if (!preview) {
+				save?.();
+			}
+			await new Promise<void>((resolve) => {
+				setTimeout(resolve);
+			});
+			return problem;
+		},
 		check(input: ComputedDefinition & { name: string }) {
 			const sources = getVisibleEntries();
 			for (const map of sources.length > 0 ? sources.map((source) => source.map) : [new Map<string, Entry>()]) {
@@ -43,7 +71,7 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 			}
 		},
 		async show(
-			layout: PaneNode,
+			saved: PaneNode,
 			locked: boolean,
 			computed: (ComputedDefinition & { name: string })[],
 			options: unknown,
@@ -54,6 +82,8 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 			zoomed?: string | null,
 		) {
 			stopWatching?.();
+			previewing = false;
+			const layout = keepUnsaved(saved, getDashboard('viewer')?.layout);
 			if (index === undefined || index === null) {
 				if (nativePaneIndex.get() !== undefined) {
 					widgetOptionsPane.set(undefined);
@@ -86,13 +116,9 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 			doc.commit();
 			zoomPane(id, zoomed ?? undefined);
 			idsStore.set([id]);
-			await show({ id });
-			// A newer native load can replace the viewer during navigation. Only its listener should save edits.
-			if (docs.get(id)?.doc !== doc) {
-				return;
-			}
 			const previous = new Map(panes(layout).map((pane) => [pane.id, pane.widget]));
-			stopWatching = subscribeDashboards(() => {
+			// Options can change while the viewer is still loading.
+			save = () => {
 				const current = getDashboard(id);
 				if (!current) {
 					return;
@@ -102,11 +128,22 @@ export function viewerControls(show: (input: { id: string }) => unknown, updateO
 					const before = previous.get(key);
 					if (before && after && before !== after && hashKey([after]) !== hashKey([before])) {
 						previous.set(key, after);
+						addSave(key, after);
 						changes.push({ pane: key, previous: JSON.stringify(before), value: JSON.stringify(after) });
 					}
 				}
 				if (changes.length > 0) {
 					saveWidgets(changes);
+				}
+			};
+			await show({ id });
+			// A newer native load can replace the viewer during navigation. Only its listener should save edits.
+			if (docs.get(id)?.doc !== doc) {
+				return;
+			}
+			stopWatching = subscribeDashboards(() => {
+				if (!previewing) {
+					save?.();
 				}
 			});
 		},

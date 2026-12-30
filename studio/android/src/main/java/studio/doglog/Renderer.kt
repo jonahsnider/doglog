@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.webkit.*
+import androidx.core.graphics.createBitmap
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.File
@@ -44,15 +45,18 @@ class Renderer(context: Context, val cloud: Boolean, val event: (String, JSONObj
         }
 
     // Keep only an open descriptor. The transfer deletes its temporary file after this returns.
-    fun download(file: File): JSONObject {
+    fun download(file: File) = json("token" to serve(file.inputStream()), "size" to file.length())
+
+    /** Lets the page fetch a file once, from `/storage/` and the token this returns */
+    fun serve(input: InputStream): String {
         val token = UUID.randomUUID().toString()
         synchronized(downloads) {
             check(!destroyed)
-            downloads[token] = file.inputStream()
+            downloads[token] = input
             // A cancelled request may never fetch its body.
             cleanup.postDelayed({ takeDownload(token)?.close() }, 120000)
         }
-        return json("token" to token, "size" to file.length())
+        return token
     }
 
     private fun takeDownload(token: String) = synchronized(downloads) { downloads.remove(token) }
@@ -105,6 +109,11 @@ class Renderer(context: Context, val cloud: Boolean, val event: (String, JSONObj
         } else {
             throw IllegalStateException("Update Android System WebView to use Studio.")
         }
+        view.webChromeClient =
+            object : WebChromeClient() {
+                // Until a video's first frame loads, Android covers it with a large play icon.
+                override fun getDefaultVideoPoster() = createBitmap(1, 1)
+            }
         view.webViewClient =
             object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(

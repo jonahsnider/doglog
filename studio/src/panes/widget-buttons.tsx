@@ -7,6 +7,7 @@ import { DashboardLockedContext } from '@/dashboards/lock-ui';
 import { updateLayout } from '@/dashboards/panes';
 import { toggleEditing } from '@/entries/editing';
 import type { Widget } from '@doglog/dashboards/panes/layout';
+import { NativeWidgetOptions } from '@/panes/native-widget-options';
 import { PaneButton } from '@/panes/pane-button';
 import { WidgetOptions } from '@/panes/widget-options';
 import { setWidgetOption } from '@doglog/dashboards/widgets/options';
@@ -37,10 +38,20 @@ export function WidgetButtons({
 	bindings: readonly WidgetBinding[];
 	/** Whether the entry browser is editing this widget's entries */
 	editing: boolean;
+	/** Whether a native app shows this pane's Widget options in its own toolbar */
 	nativeToolbar: boolean;
 }) {
 	const locked = use(DashboardLockedContext);
 	const editable = useEditableDashboards();
+	const options = {
+		paneId,
+		type,
+		widget,
+		bindings,
+		disabled: !editable || (locked && type.id !== 'video'),
+		onOptionChange: (id: string, value: string | undefined) =>
+			updateLayout(dashboardId, (layout) => setWidgetOption(layout, paneId, id, value)),
+	};
 	return (
 		<>
 			{bindsEntries(type) && !locked && import.meta.env.VITE_DOGLOG_IOS_RENDERER !== '1' && (
@@ -55,19 +66,12 @@ export function WidgetButtons({
 					/>
 				</span>
 			)}
-			{(type.options?.length ?? 0) > 0 && (
-				<WidgetOptions
-					nativeToolbar={nativeToolbar}
-					paneId={paneId}
-					type={type}
-					widget={widget}
-					bindings={bindings}
-					disabled={!editable || (locked && type.id !== 'video')}
-					onOptionChange={(id, value) =>
-						updateLayout(dashboardId, (layout) => setWidgetOption(layout, paneId, id, value))
-					}
-				/>
-			)}
+			{(type.options?.length ?? 0) > 0 &&
+				(import.meta.env.VITE_DOGLOG_IOS_RENDERER === '1' ? (
+					<NativeWidgetOptions {...options} hasButton={!nativeToolbar} />
+				) : (
+					<WidgetOptions {...options} />
+				))}
 		</>
 	);
 }

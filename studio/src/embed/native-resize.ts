@@ -2,6 +2,7 @@ import { hashKey } from '@tanstack/react-query';
 import { balanceLayout, type PaneNode } from '@doglog/dashboards/panes/layout';
 import { getDashboard, updateDashboard } from '@/dashboards/dashboards';
 import { zoomPane } from '@/dashboards/pane-state';
+import { finishSaves } from '@/embed/native-saves';
 import { resizedLayout } from '@/lib/mobile-layout';
 import {
 	canMove,
@@ -94,6 +95,7 @@ export const resizeControls = {
 		if (hashKey([current]) !== hashKey([layout])) {
 			updateDashboard('viewer', (dashboard) => ({ ...dashboard, layout }));
 		}
+		finishSaves();
 		zoomPane('viewer', zoomed ?? undefined);
 		return true;
 	},

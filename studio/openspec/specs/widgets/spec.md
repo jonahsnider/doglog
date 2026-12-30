@@ -269,7 +269,7 @@ Clicking a binding's swatch in a widget's legend SHALL hide it, and clicking it 
 
 ### Requirement: Widget options
 
-A widget MAY declare a few options to override what it infers from its entries or pick what can't be inferred. Options MUST be listed in a Widget options popover, whose pane header button only widgets with options have, and MUST be saved with the dashboard. A widget MAY also show controls for its options inside the widget, which change the same saved value. Changing the widget type MUST reset its options.
+A widget MAY declare a few options to override what it infers from its entries or pick what can't be inferred. Options MUST be listed under Widget options, whose button only widgets with options have, and MUST be saved with the dashboard. A widget MAY also show controls for its options inside the widget, which change the same saved value. Changing the widget type MUST reset its options.
 
 #### Scenario: Pick an option
 

@@ -10,8 +10,9 @@ import { useSource } from '@/data/source';
 import { formatTime } from '@/timeline/timeline';
 import { TimeField } from '@/timeline/time-field';
 import type { OptionControlProps } from '@/widgets/widget-type';
+import { nudges } from '@/widgets/video/nudges';
 import { formatSync, parseSync, parseVideo } from '@/widgets/video/source';
-import { frameLength, setMuted, startSyncing, stopSyncing, useMuted } from '@/widgets/video/state';
+import { setMuted, startSyncing, stopSyncing, useMuted } from '@/widgets/video/state';
 
 const VideoSourcePicker = lazy(async () => ({
 	default: (await import('@/widgets/video/source-picker')).VideoSourcePicker,
@@ -81,13 +82,6 @@ function SecondsField({
 		</HStack>
 	);
 }
-
-const nudges = [
-	{ label: '−0.1 s', description: 'Show the video 0.1 seconds earlier', by: -0.1 },
-	{ label: '−1 frame', description: 'Show the video one frame earlier', by: -frameLength },
-	{ label: '+1 frame', description: 'Show the video one frame later', by: frameLength },
-	{ label: '+0.1 s', description: 'Show the video 0.1 seconds later', by: 0.1 },
-];
 
 /** The moment on the timeline and the moment in the video that are shown together, with nudges to fine-tune it */
 export function SyncControl({ paneId, values, setOption, closeOptions }: OptionControlProps) {

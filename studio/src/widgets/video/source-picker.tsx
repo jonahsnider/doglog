@@ -14,7 +14,7 @@ import type { WidgetProps } from '@/widgets/widget-type';
 import { chooseVideoFile } from '@/widgets/video/local-files';
 import { parseVideo, runVideoValue } from '@/widgets/video/source';
 import { startSyncing } from '@/widgets/video/state';
-import { useVisibleEntries } from '@/data/data-store';
+import { useLogCameras } from '@/widgets/video/use-log-cameras';
 import { useCameras } from '@/widgets/video/use-runs';
 
 function CameraPicker({
@@ -154,19 +154,6 @@ function VideoLinkField({
 			}}
 		/>
 	);
-}
-
-function useLogCameras() {
-	const names = new Set<string>();
-	const logs = useVisibleEntries();
-	for (const { map } of logs) {
-		for (const entry of map.values()) {
-			if (entry.video) {
-				names.add(entry.name);
-			}
-		}
-	}
-	return [...names];
 }
 
 function FilePicker({

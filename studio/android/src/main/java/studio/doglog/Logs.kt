@@ -13,6 +13,7 @@ import android.util.Base64
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import java.io.File
+import java.io.InputStream
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.UUID
@@ -242,6 +243,15 @@ class Logs(val context: Context) {
                 } ?: LogSource(logName(uri.lastPathSegment.orEmpty()), uri)
             file
         }
+
+    /** A video's name and contents */
+    fun video(uri: Uri): Pair<String, InputStream> {
+        val name =
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            } ?: uri.lastPathSegment.orEmpty()
+        return name to checkNotNull(resolver.openInputStream(uri))
+    }
 
     suspend fun upload(page: Renderer, files: List<LogSource>): String {
         val dir = File(synced, UUID.randomUUID().toString())
