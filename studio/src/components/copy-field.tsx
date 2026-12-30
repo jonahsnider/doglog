@@ -23,10 +23,35 @@ const styles = stylex.create({
 });
 
 /** A value people copy, ex. a link, with a button that copies it */
-export function CopyField({ label, value }: { label: string; value: string }) {
+export function CopyField({
+	label,
+	value,
+	hideProtocol = false,
+}: {
+	label: string;
+	value: string;
+	hideProtocol?: boolean;
+}) {
+	const preview = hideProtocol ? value.replace(/^https:\/\//u, '') : value;
 	return (
 		<InputGroup label={label} isLabelHidden>
-			<TextInput label={label} isReadOnly value={value} />
+			<TextInput
+				label={label}
+				isReadOnly
+				value={preview}
+				onCopy={(event) => {
+					const input = event.target;
+					if (
+						preview !== value &&
+						input instanceof HTMLInputElement &&
+						input.selectionStart === 0 &&
+						input.selectionEnd === preview.length
+					) {
+						event.preventDefault();
+						event.clipboardData.setData('text/plain', value);
+					}
+				}}
+			/>
 			<CopyButton label={label} value={value} />
 		</InputGroup>
 	);

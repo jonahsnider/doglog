@@ -68,7 +68,7 @@ export function InviteLink() {
 			) : (
 				<HStack vAlign="center" gap={2}>
 					<StackItem size="fill">
-						<CopyField label="Invite link" value={link} />
+						<CopyField hideProtocol label="Invite link" value={link} />
 					</StackItem>
 					<MoreMenu
 						label="Invite link options"

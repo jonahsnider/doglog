@@ -85,7 +85,7 @@ export function AddDevice() {
 					<HStack hAlign="center">
 						<QrCode value={link} label="QR code of the Add a device link" />
 					</HStack>
-					<CopyField label="Add a device link" value={link} />
+					<CopyField hideProtocol label="Add a device link" value={link} />
 				</VStack>
 			</Dialog>
 		</>
