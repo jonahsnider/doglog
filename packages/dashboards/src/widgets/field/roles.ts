@@ -14,6 +14,9 @@ const attachedRoles: ReadonlySet<string> = new Set(['parts', 'side', 'front', 't
 export const isAttachedRole = (id: string | undefined) =>
 	id !== undefined && (attachedRoles.has(id) || partOf(id) !== undefined);
 
+/** Whether a `Pose3d[]` entry is named like AdvantageKit's `Components`, which places a robot's parts */
+export const isNamedLikeParts = (name: string) => /component/iu.test(name.slice(name.lastIndexOf('/') + 1));
+
 /** Whether a role is only drawn in 3D */
 export const is3dRole = (id: string | undefined) => id === 'camera' || isAttachedRole(id);
 
@@ -57,9 +60,8 @@ const typeRoles: Partial<Record<string, readonly FieldRoleId[]>> = {
 export function fieldRoles(entry: EntryInfo, parts: readonly PartEntry[] = []): RoleOption[] {
 	let ids = entry.kind === 'mechanism2d' ? mechanism : (typeRoles[entry.type] ?? []);
 	const lastName = entry.name.slice(entry.name.lastIndexOf('/') + 1);
-	// Arrays named like AdvantageKit's `Components` place a robot's parts, and like PathPlanner's `activePath` or
-	// Choreo's `Trajectory` are paths, not separate points
-	const first = ids.includes('parts') && /component/iu.test(lastName) ? 'parts' : undefined;
+	// Arrays named like PathPlanner's `activePath` or Choreo's `Trajectory` are paths, not separate points
+	const first = ids.includes('parts') && isNamedLikeParts(entry.name) ? 'parts' : undefined;
 	const inferred = first ?? (ids.includes('path') && /path|trajectory/iu.test(lastName) ? 'path' : undefined);
 	if (inferred !== undefined) {
 		ids = [inferred, ...ids.filter((id) => id !== inferred)];

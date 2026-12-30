@@ -66,6 +66,45 @@ A dashboard the user hasn't named SHALL be named after the topics of its entries
 - **WHEN** a widget is added to it
 - **THEN** it's still named "Arm tuning"
 
+### Requirement: Field and robot topics in suggested names
+
+In [suggested names](#requirement-suggested-names), a robot widget SHALL contribute its picked robot's name as written instead of its entries' topics, or "Robot" for the swerve drivebase. A field widget SHALL leave out its robot's pose, and the parts and mechanisms drawn on robots, contributing "Field" when nothing else is left. Roles the user hasn't picked MUST be guessed from entry names, so names are the same without a source.
+
+#### Scenario: Field with only a robot
+
+- **GIVEN** a dashboard the user hasn't named
+- **WHEN** it only has a field showing `/Robot/Drive/Pose` and `/Robot/ComponentPoses`
+- **THEN** it's named "Field"
+
+#### Scenario: Field with a path
+
+- **GIVEN** a dashboard the user hasn't named
+- **WHEN** it only has a field showing `/Robot/Localization/Pose` and `/Robot/Autos/PlannedPath`
+- **THEN** it's named "Autos"
+
+#### Scenario: Robot widget
+
+- **GIVEN** a dashboard the user hasn't named
+- **WHEN** it only has a robot widget with the robot "Comp Bot" showing `/Robot/ComponentPoses`
+- **THEN** it's named "Comp Bot"
+
+#### Scenario: Robot pose without a picked role
+
+- **GIVEN** a field where no entry has the robot role picked
+- **THEN** the first entry without a picked role whose name ends in "Pose", "Pose2d", or "Pose3d", ignoring case, counts as the robot's pose, unless it's a ghost
+
+#### Scenario: Parts without a picked role
+
+- **GIVEN** a field entry without a picked role
+- **WHEN** the last part of its name contains "component", ignoring case
+- **THEN** it counts as the robot's parts
+
+#### Scenario: Mechanism without a picked role
+
+- **GIVEN** a field entry without a picked role
+- **WHEN** its name ends in "Mechanism", "Mechanism2d", "Mech", or "Mech2d", ignoring case
+- **THEN** it counts as a mechanism drawn on the robot
+
 ### Requirement: Entry topics
 
 An entry's topic SHALL be the first segment of its name that isn't `Telemetry`, `Robot`, `RealOutputs`, `AdvantageKit`, `NT:`, `SmartDashboard`, `Shuffleboard`, or `Tunable`, in sentence case. Segments MUST be split into words at spaces, underscores, hyphens, and camel case, and words in all caps MUST be kept as acronyms. Common FRC product and library names MUST keep their own spelling. WPILib's Driver Station entries, ex. `/DS:enabled`, MUST have the topic "Driver Station".

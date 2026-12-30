@@ -1,11 +1,13 @@
 // Dashboard names and main widget types. Free of React, so link previews can name dashboards on the server.
 import { split } from 'change-case';
-import { widgetBindings } from '../widgets/bindings.ts';
+import { type Binding, widgetBindings } from '../widgets/bindings.ts';
+import { isListedBinding } from '../widgets/config-bindings.ts';
+import { isAttachedRole, isNamedLikeParts } from '../widgets/field/roles.ts';
 import type { DashboardContents } from './doc.ts';
 import type { PaneNode, Widget } from '../panes/layout.ts';
 import { childSizes } from '../panes/split-sizes.ts';
-import { optionValues } from '../widgets/options.ts';
-import { getWidgetInfo, type KnownWidgetInfo } from '../widgets/widget-info.ts';
+import { optionValues, pickedOption } from '../widgets/options.ts';
+import { getWidgetInfo, type KnownWidgetInfo, swerveDrivebaseId, widgetOptions } from '../widgets/widget-info.ts';
 import { widgetTitle } from '../widgets/widget-definition.ts';
 
 /**
@@ -99,8 +101,31 @@ function entryTopic(name: string): string {
 	return topic.length === 0 ? segment : topic.join(' ');
 }
 
-function entryTopics(widget: Widget): string[] | undefined {
-	const entryNames = new Set(widgetBindings(widget).map((binding) => binding.name));
+/**
+ * A field's bindings besides its robot's pose, parts, and mechanisms, which most fields show whatever they're for.
+ * Entry types aren't known here, so roles the user hasn't picked are guessed from entry names.
+ */
+function fieldSubjects(bindings: readonly Binding[]): Binding[] {
+	const robot =
+		bindings.find(({ role }) => role === 'robot') ??
+		bindings.find(({ name, role, ghost }) => role === undefined && ghost !== true && /pose(?:[23]d)?$/iu.test(name));
+	return bindings.filter(
+		({ id, name, role }) =>
+			name !== robot?.name &&
+			!isListedBinding(id) &&
+			!(role === undefined ? isNamedLikeParts(name) || /mech(?:anism)?(?:2d)?$/iu.test(name) : isAttachedRole(role)),
+	);
+}
+
+/** What a widget is about, `undefined` when its type's name describes it best */
+function widgetTopics(widget: Widget): string[] | undefined {
+	if (widget.type === 'robot') {
+		const robot = pickedOption(widget, widgetOptions.robot.robot);
+		return robot === undefined || robot === swerveDrivebaseId ? undefined : [robot];
+	}
+	const bindings = widgetBindings(widget);
+	const subjects = widget.type === 'field' ? fieldSubjects(bindings) : bindings;
+	const entryNames = new Set(subjects.map((binding) => binding.name));
 	// Keep the names of consoles saved before /RealOutputs/Console became a default.
 	if (widget.type === 'console' && entryNames.size === 2 && entryNames.has('/console') && entryNames.has('/messages')) {
 		return undefined;
@@ -138,12 +163,13 @@ function listTopics(topicNames: readonly string[]): string | undefined {
  * A name for a dashboard based on the entries it shows, ex. `/Robot/Localization/Pose` and `/Robot/Intake/Speed` give
  * `Localization & Intake`. Topics with the most entries come first, then in layout order. Widgets without entries, or
  * with only their type's default entries (ex. a console showing `/console` and `/messages`), are named after their type.
+ * Robot widgets are named after their robot, and fields after what they show besides one.
  */
 export function suggestDashboardName(layout: PaneNode): string {
 	const topics = widgetAreas(layout).flatMap(({ widget }) => {
-		const entries = entryTopics(widget);
-		if (entries) {
-			return entries;
+		const widgetSubjects = widgetTopics(widget);
+		if (widgetSubjects) {
+			return widgetSubjects;
 		}
 		const type = getWidgetInfo(widget.type);
 		if (type) {
@@ -157,11 +183,11 @@ export function suggestDashboardName(layout: PaneNode): string {
 }
 
 /**
- * A name for the entries a widget shows, named like dashboards are, ex. `Localization & Intake`. `undefined` for
- * widgets without entries or with only their type's default ones, which their type's name already describes.
+ * A name for what a widget shows, named like dashboards are, ex. `Localization & Intake`. `undefined` for widgets
+ * their type's name already describes, ex. without entries or with only their type's default ones.
  */
 export function suggestWidgetName(widget: Widget): string | undefined {
-	const topics = entryTopics(widget);
+	const topics = widgetTopics(widget);
 	return topics && listTopics(topics);
 }
 

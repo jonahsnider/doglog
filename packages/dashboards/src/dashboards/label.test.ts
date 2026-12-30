@@ -3,6 +3,7 @@ import { createWidget } from '../widgets/bindings.ts';
 import { mainWidgetType, suggestDashboardName, suggestWidgetName } from './label.ts';
 import { getWidgetDefinition } from '../widgets/definitions.ts';
 import { createPane, type PaneNode, resizeSplit, splitPane, type Widget } from '../panes/layout.ts';
+import { setRobotPartsSource } from '../three/robot-parts.ts';
 
 function layoutOf(...widgets: Widget[]): PaneNode {
 	let layout: PaneNode = { ...createPane(), widget: widgets[0] };
@@ -84,6 +85,64 @@ test("names a widget's entries, leaving out ones only showing their type's defau
 	expect(suggestWidgetName(createWidget(getWidgetDefinition('console')!, ['/console', '/messages']))).toBeUndefined();
 	expect(suggestWidgetName(createWidget(getWidgetDefinition('console')!, ['/console']))).toBe('Console');
 	expect(suggestWidgetName(table())).toBeUndefined();
+});
+
+function field(...bindings: { name: string; role?: string; ghost?: true }[]): Widget {
+	return {
+		type: 'field',
+		config: { bindings: bindings.map(({ name, role, ghost }, index) => ({ id: `${index}`, name, role, ghost })) },
+	};
+}
+
+function robot(name?: string): Widget {
+	const bindings = [{ id: '0', name: '/T/ComponentPoses' }];
+	return { type: 'robot', config: { bindings, ...(name !== undefined && { options: { robot: name } }) } };
+}
+
+test('names a field that only shows a robot after its type', () => {
+	const poses = field({ name: '/T/Drive/Pose' }, { name: '/T/ComponentPoses' });
+	expect(suggestDashboardName(layoutOf(poses))).toBe('Field');
+	expect(suggestWidgetName(poses)).toBeUndefined();
+	expect(suggestDashboardName(layoutOf(poses, table('/Robot/Shooter/Speed')))).toBe('Field & Shooter');
+	for (const name of ['/Robot/Arm/Mechanism', '/Robot/Superstructure/Mechanism2d', '/SmartDashboard/Mech2d']) {
+		expect(suggestDashboardName(layoutOf(field({ name: '/Robot/Drive/Pose' }, { name })))).toBe('Field');
+	}
+	const picked = field({ name: '/Odometry/Robot', role: 'robot' }, { name: '/Arm/Mechanism', role: 'side' });
+	expect(suggestDashboardName(layoutOf(picked))).toBe('Field');
+});
+
+test('names a field after what it shows besides its robot', () => {
+	const pose = { name: '/Robot/Localization/EstimatedPose' };
+	const path = { name: '/Robot/Autos/PlannedPath' };
+	const target = { name: '/Robot/Autos/TargetPose' };
+	expect(suggestDashboardName(layoutOf(field(pose, path, target)))).toBe('Autos');
+	// The picked robot is the robot, even after another pose
+	expect(suggestDashboardName(layoutOf(field(target, { ...pose, role: 'robot' })))).toBe('Autos');
+	// Ghosts aren't the robot
+	expect(suggestDashboardName(layoutOf(field({ ...target, ghost: true }, pose)))).toBe('Autos');
+	expect(suggestDashboardName(layoutOf(field({ ...target, role: 'ghost' }, pose)))).toBe('Autos');
+	// A role the user picked says more than the entry's name
+	expect(suggestDashboardName(layoutOf(field({ name: '/Vision/Components', role: 'points' })))).toBe('Vision');
+});
+
+test("leaves parts listed from a field robot's config out of its name", () => {
+	setRobotPartsSource(() => ({ 'Comp Bot': [{ name: 'Arm', entry: '/Robot/Arm/Angle' }] }));
+	try {
+		const widget: Widget = {
+			type: 'field',
+			config: { bindings: [{ id: '0', name: '/Drive/Pose' }], options: { robot: 'Comp Bot' } },
+		};
+		expect(suggestDashboardName(layoutOf(widget))).toBe('Field');
+	} finally {
+		setRobotPartsSource(() => ({}));
+	}
+});
+
+test('names a robot widget after its robot, as written', () => {
+	expect(suggestDashboardName(layoutOf(robot('Comp Bot')))).toBe('Comp Bot');
+	expect(suggestDashboardName(layoutOf(robot('Comp Bot'), robot('Practice Bot')))).toBe('Comp Bot & Practice Bot');
+	expect(suggestDashboardName(layoutOf(robot()))).toBe('Robot');
+	expect(suggestDashboardName(layoutOf(robot('swerve-drivebase')))).toBe('Robot');
 });
 
 test('names an empty dashboard', () => {
