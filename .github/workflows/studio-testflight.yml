@@ -1,0 +1,63 @@
+name: Studio TestFlight Alpha
+
+on:
+  schedule:
+    # Xcode Cloud starts at 16:23 UTC. Retry later if processing or review is still pending.
+    - cron: '23 17,20,23 * * *'
+  workflow_dispatch:
+
+permissions: {}
+concurrency: studio-testflight-alpha
+
+jobs:
+  submit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install asc
+        run: |
+          curl -fsSL https://github.com/rorkai/App-Store-Connect-CLI/releases/download/7.23.1/asc_7.23.1_linux_amd64 -o asc
+          echo '03681b951bb50fc094ce1c9d8a53286282e3b578dab50893bef2b1f70093d236  asc' | sha256sum -c -
+          chmod +x asc
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Submit the nightly build for TestFlight beta review
+        shell: bash
+        env:
+          ASC_KEY_ID: ${{ secrets.APPLE_API_KEY }}
+          ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER }}
+          ASC_PRIVATE_KEY: ${{ secrets.APPLE_API_KEY_P8 }}
+          WORKFLOW: 037EA250-2C28-4D1F-8240-EC4E3DE57010
+          ALPHA: 22408e2a-14de-48fc-a6a9-409aaf7cd706
+        run: |
+          run=$(asc xcode-cloud build-runs --workflow-id "$WORKFLOW" --sort=-number --limit 25 |
+            jq -r '[.data[] | select(.attributes.startReason == "SCHEDULE")][0]
+              | select(.attributes.completionStatus == "SUCCEEDED") | .id')
+          if [[ -z "$run" ]]; then
+            echo "The latest scheduled build has not succeeded."
+            exit 0
+          fi
+
+          build=$(asc xcode-cloud build-runs builds --run-id "$run" |
+            jq -er '.data | if length == 1 then .[0] else error("Expected one iOS build") end
+              | select(.attributes.buildAudienceType == "APP_STORE_ELIGIBLE"
+                and .attributes.processingState == "VALID" and .attributes.expired == false) | .id')
+          detail=$(asc builds build-beta-detail view --build-id "$build")
+          state=$(jq -er '.data.attributes.externalBuildState' <<< "$detail")
+          case "$state" in
+            WAITING_FOR_BETA_REVIEW|IN_BETA_REVIEW|IN_BETA_TESTING) echo "$state"; exit 0 ;;
+            READY_FOR_BETA_SUBMISSION) ;;
+            *) echo "Unexpected TestFlight state: $state"; exit 1 ;;
+          esac
+
+          notes=$(asc builds test-notes list --build-id "$build" --paginate |
+            jq -r '[.data[].attributes | select(.locale == "en-US")][0]
+              | if . == null then "create" elif (.whatsNew // "") == "" then "update" else empty end')
+          if [[ -n "$notes" ]]; then
+            asc builds test-notes "$notes" --build-id "$build" --locale en-US \
+              --whats-new 'Open a log, add an entry to a dashboard, and scrub through the match. Switch apps and return to Studio. Report any crashes or lost playback position.'
+          fi
+          if [[ $(jq -r '.data.attributes.autoNotifyEnabled' <<< "$detail") != true ]]; then
+            asc testflight distribution edit --id "$(jq -er '.data.id' <<< "$detail")" --auto-notify
+          fi
+          asc builds add-groups --build-id "$build" --group "$ALPHA" --submit --confirm

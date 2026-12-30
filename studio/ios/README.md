@@ -16,9 +16,11 @@ Choose the Studio scheme and an iPhone simulator, then run. Run `pnpm ios:genera
 
 Install [xcslot](https://github.com/ertembiyik/xcslot) with `brew install ertembiyik/tap/xcslot` for command-line builds and tests. These commands reuse two build slots across worktrees. Run `pnpm ios:build` to generate the project and build for the simulator. After generation, run tests with `pnpm ios:test -destination 'platform=iOS Simulator,name=iPhone 18 Pro'`, substituting an installed simulator.
 
-## Internal TestFlight builds
+## Nightly TestFlight builds
 
-Xcode Cloud runs simulator tests and archives the app from `main` nightly or on demand. These builds are for internal testers only. GitHub Actions checks pull requests without publishing.
+Xcode Cloud runs simulator tests and archives the app from `main` nightly or on demand. After a successful scheduled run, the Studio TestFlight Alpha workflow submits the build for TestFlight beta review and enables notifications for Alpha testers. It skips manual Xcode Cloud runs and pull requests.
+
+To retry after a processing delay, run Studio TestFlight Alpha on `main` in GitHub Actions. It checks the latest scheduled run of the Internal TestFlight workflow. The App Store Connect key in `APPLE_API_KEY`, `APPLE_API_ISSUER` and `APPLE_API_KEY_P8` needs access to Xcode Cloud runs and TestFlight distribution.
 
 ## Release candidates
 
