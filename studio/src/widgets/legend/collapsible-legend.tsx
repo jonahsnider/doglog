@@ -1,4 +1,4 @@
-import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
+import { colorVars, durationVars, easeVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import { type HTMLAttributes, type ReactNode, type RefObject, use, useRef, useState } from 'react';
 import { useLegendCollapsed } from './collapsed';
@@ -8,21 +8,31 @@ import { PaneMenuOpenContext } from '@/panes/pane-interaction';
 import { useResizeObserver, useTimeout } from 'usehooks-ts';
 import { LegendToggle } from '@/widgets/legend/legend-toggle';
 import { FadingScrollArea } from '@/components/fading-scroll-area';
-import { IconButton } from '@astryxdesign/core/IconButton';
-import ChevronDownIcon from 'lucide-react/icons/chevron-down';
 import type { useLegendHighlight } from './use-legend-highlight';
 
 const styles = stylex.create({
 	container: { display: 'contents' },
+	motion: {
+		transitionDuration: `calc(${durationVars['--duration-fast-max']} * var(--motion-scale))`,
+		transitionTimingFunction: easeVars['--ease-move'],
+	},
+	region: {
+		display: 'grid',
+		gridTemplateRows: '1fr',
+		minHeight: 0,
+		transitionProperty: 'grid-template-rows, grid-template-columns, opacity',
+	},
 	toggle: {
+		transitionProperty: 'margin-bottom',
+		zIndex: 1,
 		alignSelf: 'flex-start',
 		display: 'flex',
 		alignItems: 'center',
-		paddingInline: spacingVars['--spacing-2'],
 		height: '1.75rem',
 		flexShrink: 0,
 	},
-	collapsed: { height: 0, visibility: 'hidden' },
+	inlineToggle: { marginBottom: '-1.75rem' },
+	collapsed: { gridTemplateRows: '0fr', opacity: 0 },
 	expanded: {
 		position: 'absolute',
 		insetInline: 0,
@@ -32,16 +42,11 @@ const styles = stylex.create({
 		backgroundColor: colorVars['--color-background-surface'],
 	},
 	inline: { flexShrink: 0 },
-	hiddenOverlay: { width: 0 },
-	rows: { position: 'relative', paddingInlineStart: spacingVars['--spacing-5'] },
-	collapse: {
-		position: 'absolute',
-		insetInlineStart: 0,
-		width: 20,
-		minWidth: 20,
-		height: 24,
-		padding: 0,
-	},
+	overlay: { gridTemplateColumns: 'minmax(0, 1fr)' },
+	hiddenOverlay: { gridTemplateColumns: 'minmax(0, 0fr)' },
+	rows: { paddingInlineStart: spacingVars['--spacing-5'] },
+	// Center the first 24px row beside the fixed 28px toggle.
+	aligned: { paddingTop: spacingVars['--spacing-0-5'] },
 });
 
 type CollapsibleLegendProps = {
@@ -89,44 +94,41 @@ function LegendContainer({
 	const { content, crowded } = useCrowdedLegend(widgetRef);
 	const canCollapse = count >= 3;
 	const { compact, open, toggle, onToggle, events } = useLegendToggle(crowded, canCollapse, highlight);
-	const viewportStyle = open
-		? [!overlay && styles.expanded, previewStyle]
-		: [styles.collapsed, overlay && styles.hiddenOverlay];
+	// Keep a closing preview floating until the rows return inline.
+	const hidden = compact && !open;
+	const [floating, setFloating] = useState(false);
+	if (!hidden && floating !== compact) {
+		setFloating(compact);
+	}
 	return (
 		<div {...stylex.props(styles.container)} {...events}>
-			{compact && (
-				<div {...stylex.props(styles.toggle, toggleStyle)}>
+			{(canCollapse || compact) && (
+				<div {...stylex.props(styles.toggle, styles.motion, compact ? toggleStyle : styles.inlineToggle)}>
 					<LegendToggle
 						ref={toggle}
 						label={count === 1 ? '1 entry' : `${count} entries`}
-						open={open}
+						showCount={compact}
+						open={!hidden}
 						onToggle={onToggle}
 					/>
 				</div>
 			)}
-			<FadingScrollArea
-				label="Widget legend"
-				axis={axis}
-				xstyle={[!overlay && styles.inline, compact && viewportStyle]}
-				{...highlight}
+			<div
+				inert={hidden}
+				{...stylex.props(
+					overlay ? styles.overlay : styles.inline,
+					floating && [!overlay && styles.expanded, previewStyle],
+					styles.region,
+					styles.motion,
+					hidden && [styles.collapsed, overlay && styles.hiddenOverlay],
+				)}
 			>
-				<div ref={content} {...stylex.props(canCollapse && styles.rows)}>
-					<div {...stylex.props(contentStyle)}>
-						{canCollapse && !compact && (
-							<IconButton
-								variant="ghost"
-								size="sm"
-								icon={<ChevronDownIcon size={14} />}
-								label="Collapse legend"
-								xstyle={styles.collapse}
-								ref={toggle}
-								onClick={onToggle}
-							/>
-						)}
-						{children}
+				<FadingScrollArea label="Widget legend" axis={axis} {...highlight}>
+					<div ref={content} {...stylex.props(canCollapse && styles.rows)}>
+						<div {...stylex.props(contentStyle, canCollapse && styles.aligned)}>{children}</div>
 					</div>
-				</div>
-			</FadingScrollArea>
+				</FadingScrollArea>
+			</div>
 		</div>
 	);
 }
@@ -140,19 +142,12 @@ function useLegendToggle(crowded: boolean, canCollapse: boolean, highlight: Coll
 	if (mode === 'pinned' ? collapsed : !compact && mode !== 'closed') {
 		setMode('closed');
 	}
-	const { toggle, events, canEscape, canDismiss, returnFocus, keepFocus } = useLegendInteractions(
-		compact,
-		mode,
-		setMode,
-	);
+	const { toggle, events, canEscape, canDismiss, returnFocus } = useLegendInteractions(compact, mode, setMode);
 	const close = () => {
 		if (!compact || mode === 'pinned') {
 			setCollapsed(true);
 		}
 		returnFocus();
-		if (!compact) {
-			keepFocus();
-		}
 		highlight?.onPointerLeave();
 		setMode('closed');
 	};
@@ -160,9 +155,6 @@ function useLegendToggle(crowded: boolean, canCollapse: boolean, highlight: Coll
 		if (!compact || mode === 'pinned') {
 			close();
 		} else {
-			if (!crowded) {
-				keepFocus();
-			}
 			setCollapsed(false);
 			setMode('pinned');
 		}
@@ -183,19 +175,6 @@ function useLegendInteractions(compact: boolean, mode: LegendMode, setMode: (mod
 	const canDismiss = !hovered && !busy && focus !== 'keyboard';
 	const canEscape = !busy && (compact || hovered || focus !== undefined);
 	const button = useRef<HTMLButtonElement | null>(null);
-	// The count button replaces the chevron in the tab order when the legend collapses.
-	const restoreFocus = useRef(false);
-	const toggle = (element: HTMLButtonElement | null) => {
-		button.current = element;
-		if (element && restoreFocus.current) {
-			restoreFocus.current = false;
-			element.focus();
-		}
-	};
-
-	const keepFocus = () => {
-		restoreFocus.current = button.current?.matches(':focus-visible') === true;
-	};
 	const returnFocus = () => {
 		if (focus === 'keyboard') {
 			button.current?.focus();
@@ -229,5 +208,5 @@ function useLegendInteractions(compact: boolean, mode: LegendMode, setMode: (mod
 		},
 		onBlurCapture: () => setFocus(undefined),
 	};
-	return { toggle, events, canEscape, canDismiss, returnFocus, keepFocus };
+	return { toggle: button, events, canEscape, canDismiss, returnFocus };
 }
