@@ -3,6 +3,7 @@ import { addDashboardWidget } from '@/dashboards/add-widget';
 import { deviceTarget } from '@/data/device-names';
 import { isMobileLayout } from '@/lib/mobile-layout';
 import { getRobotProjects } from '@/three/robot-projects';
+import { canEditDashboards } from '@/embed/options';
 import { embedded } from '@/embed/mode';
 import type { useNavigate } from '@tanstack/react-router';
 import { getFieldEntryParts } from '@/widgets/source-entries';
@@ -23,7 +24,7 @@ import { panes } from '@doglog/dashboards/panes/layout';
 import { getCursorTime } from '@/timeline/timeline';
 import { createWidget, boundEntryCount, entryLimit, widgetBindings } from '@doglog/dashboards/widgets/bindings';
 import { optionValues } from '@doglog/dashboards/widgets/options';
-import { getWidgetType, liveTunable } from '@/widgets/registry';
+import { defaultWidget, getWidgetType, liveTunable } from '@/widgets/registry';
 import { acceptsEntry, acceptsDrop, widgetTitle } from '@doglog/dashboards/widgets/widget-definition';
 
 /** Copies the value at the cursor, read when chosen since rows don't re-render as the cursor moves */
@@ -104,6 +105,7 @@ export function computedMenuItems(dashboardId: string, name: string): MenuAction
 
 export function tuneFolderItems(dashboardId: string, path: string, group: EntryDragData['group']): MenuAction[] {
 	if (
+		!canEditDashboards() ||
 		!group ||
 		!group.some(({ name }) => {
 			const child = getVisibleEntry(name);
@@ -120,6 +122,11 @@ export function tuneFolderItems(dashboardId: string, path: string, group: EntryD
 	];
 }
 
+export function addEntryAction(dashboardId: string, entry: Entry | undefined, editable: boolean) {
+	const widget = editable && entry ? defaultWidget(entry) : undefined;
+	return widget && (() => addDashboardWidget(dashboardId, widget));
+}
+
 /** Actions for an entry's row, none for groups */
 export function entryMenuItems(
 	dashboardId: string,
@@ -130,8 +137,10 @@ export function entryMenuItems(
 	if (!entry) {
 		return [];
 	}
+	const editable = canEditDashboards();
 	const supported = entry.kind !== 'unsupported';
-	const destinations = supported ? widgetDestinationItems(dashboardId, { name: entry.name, field: field?.name }) : [];
+	const destinations =
+		editable && supported ? widgetDestinationItems(dashboardId, { name: entry.name, field: field?.name }) : [];
 	const extensions = add
 		? getExtensionWidgets().flatMap((type) => {
 				const match = acceptsEntry(type, entry) ? entry : field && acceptsEntry(type, field) ? field : undefined;
@@ -143,12 +152,14 @@ export function entryMenuItems(
 	const embeddedFormat = embeddedLogFormat(entry.type);
 	const { embeddedLog } = entry;
 	return [
-		{ label: liveTunable(entry) ? 'Tune' : 'Add to dashboard', disabled: !add, onSelect: () => add?.() },
+		...(editable
+			? [{ label: liveTunable(entry) ? 'Tune' : 'Add to dashboard', disabled: !add, onSelect: () => add?.() }]
+			: []),
 		...(extensions.length > 0 ? [{ label: 'Show in extension widget…', items: extensions }] : []),
 		...(destinations.length > 0 ? [{ label: 'Add to widget…', items: destinations }] : []),
 		{ label: 'Copy name', onSelect: () => void navigator.clipboard.writeText(entry.name) },
 		{ label: 'Copy value', disabled: !supported, onSelect: () => copyValue(entry) },
-		...(entry instanceof ComputedEntry && !entry.defined && entry.formula !== undefined
+		...(editable && entry instanceof ComputedEntry && !entry.defined && entry.formula !== undefined
 			? [
 					{
 						label: 'Copy as new computed entry',
@@ -156,7 +167,7 @@ export function entryMenuItems(
 					},
 				]
 			: []),
-		...(entry instanceof ComputedEntry && entry.defined
+		...(editable && entry instanceof ComputedEntry && entry.defined
 			? ['separator' as const, ...computedMenuItems(dashboardId, entry.name)]
 			: []),
 		...(embeddedFormat === undefined

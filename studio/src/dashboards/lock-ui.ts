@@ -1,7 +1,12 @@
 // How the UI treats locked dashboards, see the dashboards spec
+import { useEditableDashboards } from '@/embed/options';
 import { createContext } from 'react';
 import { toastManager } from '@/components/toast';
-import { lockDashboards } from '@/dashboards/dashboards';
+import { type Dashboard, lockDashboards } from '@/dashboards/dashboards';
+
+export function useDashboardLocked(dashboard: Dashboard): boolean {
+	return !useEditableDashboards() || dashboard.locked === true;
+}
 
 /** Whether the dashboard showing a pane is locked, so it leaves out controls that would edit it */
 export const DashboardLockedContext = createContext(false);

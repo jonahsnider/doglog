@@ -5,7 +5,7 @@ import { Activity, startTransition, useEffect, useLayoutEffect, useRef, useState
 import { PaneView } from '@/panes/pane-view';
 import { dropDashboardEntry } from '@/dashboards/entry-drop';
 import { DashboardLayoutContext, getFocusedPane, getZoomedPane, WidgetBodiesShownContext } from '@/dashboards/panes';
-import { DashboardLockedContext } from '@/dashboards/lock-ui';
+import { DashboardLockedContext, useDashboardLocked } from '@/dashboards/lock-ui';
 import type { Dashboard } from '@/dashboards/dashboards';
 import { type EntryDragData, type EntryDropData, type EntrySectionDropData, entryDragType } from '@/entries/drag';
 import { useMinWindowSize } from '@/desktop/window-size';
@@ -56,6 +56,7 @@ const styles = stylex.create({
 /** @param parked Whether the dashboard is kept hidden to switch to quickly, see `PanesColumn` */
 export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashboard; parked?: boolean }) {
 	const { layout } = dashboard;
+	const locked = useDashboardLocked(dashboard);
 	const index = useSelector(nativePaneIndex);
 	const nativePhone = index !== undefined;
 
@@ -120,7 +121,7 @@ export function DashboardPanes({ dashboard, parked = false }: { dashboard: Dashb
 	return (
 		<div ref={container} {...stylex.props(styles.panes)} data-dashboard-panes data-zooming={zooming || undefined}>
 			<DashboardLayoutContext value={layout}>
-				<DashboardLockedContext value={dashboard.locked === true}>
+				<DashboardLockedContext value={locked}>
 					<WidgetBodiesShownContext value={bodiesShown}>
 						{nativeSplit ? (
 							<div {...stylex.props(styles.native)}>

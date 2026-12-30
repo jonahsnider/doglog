@@ -1,3 +1,4 @@
+import { useEditableDashboards } from '@/embed/options';
 import * as stylex from '@stylexjs/stylex';
 import ListTodoIcon from 'lucide-react/icons/list-todo';
 import { use } from 'react';
@@ -39,6 +40,7 @@ export function WidgetButtons({
 	nativeToolbar: boolean;
 }) {
 	const locked = use(DashboardLockedContext);
+	const editable = useEditableDashboards();
 	return (
 		<>
 			{bindsEntries(type) && !locked && import.meta.env.VITE_DOGLOG_IOS_RENDERER !== '1' && (
@@ -60,7 +62,7 @@ export function WidgetButtons({
 					type={type}
 					widget={widget}
 					bindings={bindings}
-					disabled={locked && type.id !== 'video'}
+					disabled={!editable || (locked && type.id !== 'video')}
 					onOptionChange={(id, value) =>
 						updateLayout(dashboardId, (layout) => setWidgetOption(layout, paneId, id, value))
 					}

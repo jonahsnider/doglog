@@ -221,6 +221,13 @@ The dashboards option SHALL be `single`, `predefined`, or `editable`, defaulting
 - **WHEN** the user tries to drag a pane to another place
 - **THEN** the dashboard doesn't change
 
+#### Scenario: Inspect a read-only dashboard
+
+- **GIVEN** the dashboards option is `single` or `predefined`
+- **WHEN** the user opens a pane's context menu
+- **THEN** the menu and pane toolbar MUST omit commands to edit or unlock the dashboard
+- **AND** the user can still choose Show in entry browser for an available legend entry if the host enabled the browser
+
 #### Scenario: Save a user's edits
 
 - **GIVEN** the dashboards option is `editable`

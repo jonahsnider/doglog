@@ -48,7 +48,7 @@ import { useVideoExport } from '@/desktop/video-export';
 import { dragRegion } from '@/desktop/title-bar';
 import { focusEditingPane, revealEntry, startEditing, useEditingPane } from '@/entries/editing';
 import { browseNativeEntries, canBrowseNativeEntries } from '@/entries/native-browser';
-import { canEditDashboards, useEmbedParts } from '@/embed/options';
+import { useEditableDashboards, useEmbedParts } from '@/embed/options';
 import { getEntry, getVisibleEntry, useDataSnapshot } from '@/data/data-store';
 import {
 	bindingLabel,
@@ -218,6 +218,7 @@ export function PaneView({
 	closable: closableHere,
 }: PaneNodeProps & { pane: Pane; nativePhone: boolean; closable: boolean }) {
 	const { entryBrowser } = useEmbedParts();
+	const editable = useEditableDashboards();
 	const dashboardLocked = use(DashboardLockedContext);
 	const mobile = useMobileLayout();
 	const { locked, closable, movable, nativeToolbar } = paneControls(
@@ -299,7 +300,7 @@ export function PaneView({
 				onSelect: () => {
 					if (nativeLayout) {
 						browseNativeEntries(pane.id, name);
-					} else if (dashboardLocked || !canEditDashboards()) {
+					} else if (dashboardLocked) {
 						revealEntry(name);
 					} else {
 						startEditing(dashboardId, pane.id, name);
@@ -347,7 +348,7 @@ export function PaneView({
 				...contextual,
 				...capture,
 			];
-			if (canEditDashboards()) {
+			if (editable) {
 				items.push('separator', { label: 'Unlock dashboard', onSelect: () => lockDashboards([dashboardId], false) });
 			}
 			return items;

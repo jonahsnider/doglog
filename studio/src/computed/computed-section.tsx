@@ -9,6 +9,7 @@ import {
 	typeScaleVars,
 	typographyVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
+import { useEditableDashboards } from '@/embed/options';
 import * as stylex from '@stylexjs/stylex';
 import PlusIcon from 'lucide-react/icons/plus';
 import { useDraggable } from '@dnd-kit/react';
@@ -25,13 +26,11 @@ import {
 } from '@/computed/editing';
 import { FadingScrollArea } from '@/components/fading-scroll-area';
 import { useComputedEntries } from '@/dashboards/computed';
-import { addDashboardWidget } from '@/dashboards/add-widget';
 import { DashboardIdContext } from '@/dashboards/panes';
 import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-context-menu';
 import { getVisibleEntry, setDefinedFormulas } from '@/data/data-store';
-import { computedMenuItems, entryMenuItems } from '@/entries/entry-menu';
+import { addEntryAction, computedMenuItems, entryMenuItems } from '@/entries/entry-menu';
 import { FittedEntryName } from '@/entries/fitted-entry-name';
-import { defaultWidget } from '@/widgets/registry';
 import { computedRowMarker } from './markers.stylex';
 import { type EntryDragData, entryDragType, entryRowSensors } from '@/entries/drag';
 import { SectionBody } from '@/entries/section-body';
@@ -133,6 +132,7 @@ function ComputedRow({
 	/** The other computed entries, the name is shortened as long as it's told apart from them */
 	others: readonly string[];
 }) {
+	const editable = useEditableDashboards();
 	const { ref } = useDraggable<EntryDragData>({
 		id: `computed:${name}`,
 		type: entryDragType,
@@ -146,13 +146,7 @@ function ComputedRow({
 		if (!entry) {
 			return computedMenuItems(dashboardId, name);
 		}
-		const widget = defaultWidget(entry);
-		const actions = entryMenuItems(
-			dashboardId,
-			entry,
-			undefined,
-			widget && (() => addDashboardWidget(dashboardId, widget)),
-		);
+		const actions = entryMenuItems(dashboardId, entry, undefined, addEntryAction(dashboardId, entry, editable));
 		return actions.at(-1) === 'separator' ? actions.slice(0, -1) : actions;
 	};
 	return (
@@ -180,6 +174,7 @@ function ComputedRow({
  * browser above the hidden entries.
  */
 export function ComputedSection() {
+	const editable = useEditableDashboards();
 	const dashboardId = use(DashboardIdContext);
 	const computed = useComputedEntries(dashboardId);
 	const {
@@ -190,6 +185,9 @@ export function ComputedSection() {
 		isCollapsible: { isOpen: useSelector(computedSectionOpen), onOpenChange: computedSectionOpen.set },
 	});
 
+	if (!editable) {
+		return null;
+	}
 	return (
 		<section aria-label="Computed entries" {...stylex.props(styles.section)}>
 			<Divider />

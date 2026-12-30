@@ -1,3 +1,4 @@
+import { useEditableDashboards } from '@/embed/options';
 import { useNavigate } from '@tanstack/react-router';
 import { colorVars, focusVars, radiusVars, spacingVars, typeScaleVars } from '@astryxdesign/core/theme/tokens.stylex';
 import { focusOutlineProps } from '@astryxdesign/core/utils/focusOutline.stylex';
@@ -9,8 +10,7 @@ import { AppActionMenu, AppContextMenu, type MenuEntry } from '@/components/app-
 import { SectionHeaderLabel } from '@/entries/section-header-label';
 import { GroupCheckbox, GroupMark, type RowCheck, TypeMark } from '@/entries/value-marks';
 import { EntryRowValue } from '@/entries/entry-value';
-import { deviceMenuItems, entryMenuItems, tuneFolderItems } from '@/entries/entry-menu';
-import { addDashboardWidget } from '@/dashboards/add-widget';
+import { addEntryAction, deviceMenuItems, entryMenuItems, tuneFolderItems } from '@/entries/entry-menu';
 import { DashboardIdContext } from '@/dashboards/panes';
 import type { EntryDragData, EntryDragItem, EntrySectionDropData } from '@/entries/drag';
 import { entryDragType, entryRowDragType, entryRowSensors } from '@/entries/drag';
@@ -19,7 +19,6 @@ import type { EntryTreeNode, EntryTreeRow } from '@/entries/tree';
 import { ContainsBoundMark, IndentGuides, PartialSourcesMark, RowIndicator, RowLabel } from '@/entries/entry-row-parts';
 import { revealEntry } from './editing';
 import { entryRowMarker } from './markers.stylex';
-import { defaultWidget } from '@/widgets/registry';
 import './entry-row.css';
 
 // Use Astryx's visual tokens. Fixed-height, gapless rows keep virtual scroll offsets simple.
@@ -123,9 +122,7 @@ export const EntryRowView = memo(function EntryRowView({
 	const dragId = contextOnly ? `hidden:${node.value}` : node.value;
 	const unsupported = entry?.kind === 'unsupported';
 	// Rows showing a struct's only field are added as the value they show
-	const shown = field ?? entry;
-	const widget = shown && defaultWidget(shown);
-	const add = widget && (() => addDashboardWidget(dashboardId, widget));
+	const add = addEntryAction(dashboardId, field ?? entry, useEditableDashboards());
 	const { ref: dragRef } = useDraggable<EntryDragData>({
 		id: dragId,
 		type: unsupported ? entryRowDragType : entryDragType,

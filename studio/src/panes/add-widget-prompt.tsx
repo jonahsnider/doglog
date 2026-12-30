@@ -10,6 +10,7 @@ import { useEffect } from 'react';
 import { FadingScrollArea } from '@/components/fading-scroll-area';
 import { InlineShortcut } from '@/components/shortcut';
 import { type EntryDropData, entryDragType } from '@/entries/drag';
+import { useEditableDashboards } from '@/embed/options';
 import { lockDashboards } from '@/dashboards/dashboards';
 import { DropFeedback } from '@/panes/drop-feedback';
 import { usePaneSidebarSwipe } from '@/panes/use-pane-sidebar-swipe';
@@ -155,6 +156,9 @@ export function AddWidgetPrompt({
 
 /** Shown in empty panes of a locked dashboard instead of the Add widget prompt */
 export function LockedPanePrompt({ dashboardId }: { dashboardId: string }) {
+	if (!useEditableDashboards()) {
+		return <WidgetEmpty icon={<LockIcon aria-hidden />} title="Empty pane" />;
+	}
 	return (
 		<WidgetEmpty icon={<LockIcon aria-hidden />} title="Dashboard is locked" description="Unlock it to add a widget.">
 			<Button label="Unlock" className="capture-invisible" onClick={() => lockDashboards([dashboardId], false)} />

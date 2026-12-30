@@ -1,3 +1,4 @@
+import { useDashboardLocked } from '@/dashboards/lock-ui';
 import { useEffect, useMemo } from 'react';
 import type { Dashboard } from '@/dashboards/dashboards';
 import { updateLayout } from '@/dashboards/panes';
@@ -29,9 +30,10 @@ export type EditedWidget = {
 export function useEditedWidget(dashboard: Dashboard): EditedWidget | undefined {
 	const widgetTypes = useWidgetTypes();
 	const editing = useEditing();
+	const locked = useDashboardLocked(dashboard);
 	const pane = editing?.dashboardId === dashboard.id ? findPane(dashboard.layout, editing.paneId) : undefined;
 	const type = pane?.widget && findWidgetType(widgetTypes, pane.widget.type);
-	const edited = dashboard.locked !== true && type && bindsEntries(type) ? type : undefined;
+	const edited = !locked && type && bindsEntries(type) ? type : undefined;
 	const stale = editing !== undefined && edited === undefined;
 	useEffect(() => {
 		if (stale) {

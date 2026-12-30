@@ -1,3 +1,4 @@
+import { useEditableDashboards } from '@/embed/options';
 import { ListPlusIcon } from '@/widgets/icons';
 import { shortcuts } from '@/commands/shortcuts';
 import { InlineShortcut } from '@/components/shortcut';
@@ -78,6 +79,7 @@ export function NoEntries({ leds = false, children }: { leds?: boolean; children
 	const widget = use(WidgetBindingsContext);
 	const dashboardId = use(DashboardIdContext);
 	const locked = widget?.locked === true;
+	const readOnly = !useEditableDashboards();
 	if (nativeEntryBrowser) {
 		return (
 			<NativeNoEntries paneId={locked ? undefined : widget?.paneId} leds={leds}>
@@ -92,11 +94,13 @@ export function NoEntries({ leds = false, children }: { leds?: boolean; children
 			// oxlint-disable-next-line no-warning-comments -- Track the prerelease color formats
 			// TODO: Mention color structs here once they ship.
 			description={
-				locked
-					? 'Unlock the dashboard to add entries.'
-					: leds
-						? 'Drag a string array here with one #RRGGBB color per LED.'
-						: 'Drag entries here from the entry browser.'
+				readOnly
+					? undefined
+					: locked
+						? 'Unlock the dashboard to add entries.'
+						: leds
+							? 'Drag a string array here with one #RRGGBB color per LED.'
+							: 'Drag entries here from the entry browser.'
 			}
 		>
 			{widget && !locked && (

@@ -12,6 +12,7 @@ import { Popover } from '@astryxdesign/core/Popover';
 import { Text } from '@astryxdesign/core/Text';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Selector } from '@astryxdesign/core/Selector';
+import { useEditableDashboards } from '@/embed/options';
 import * as stylex from '@stylexjs/stylex';
 import SettingsIcon from 'lucide-react/icons/settings';
 import { useSelector } from '@tanstack/react-store';
@@ -62,6 +63,7 @@ export function WidgetOptions({
 	onOptionChange,
 	disabled,
 }: WidgetOptionsProps) {
+	const editable = useEditableDashboards();
 	const { options = [] } = type;
 	const mobile = useMobileLayout();
 	const values = useDataSnapshot(() => optionValues(type, widget, bindings, mobile));
@@ -84,7 +86,7 @@ export function WidgetOptions({
 			content={
 				opened && (
 					<VStack gap={nativeToolbar ? 2 : 3}>
-						{disabled && (
+						{disabled && editable && (
 							<Text as="p" size="sm" color="secondary">
 								Unlock the dashboard to change its options.
 							</Text>
