@@ -34,7 +34,7 @@ import {
 	connectBindings,
 	createWidget,
 	disconnectBindings,
-	dropEntry,
+	appendBinding,
 	fieldEntryParts,
 	removeBinding,
 	widgetBindings,
@@ -162,10 +162,8 @@ export function createBindingsEdit<E extends EntryInfo>(
 	let next = layout;
 	const bindingIds: string[] = [];
 	for (const input of bindings) {
-		// Like the user dropping the entry on the widget, which adds it last
-		next = dropEntry(next, { name: input.entry }, { paneId });
-		const binding = widgetBindings(findPane(next, paneId)?.widget).at(-1)!;
-		next = applyBindingInput(next, paneId, binding, input);
+		const { layout: added, binding } = appendBinding(next, paneId, input.entry);
+		next = applyBindingInput(added, paneId, binding, input);
 		next = applyGhostInput(next, paneId, binding.id, input.ghost, type, context.entryOf);
 		bindingIds.push(binding.id);
 	}

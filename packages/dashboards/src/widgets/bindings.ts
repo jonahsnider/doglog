@@ -389,6 +389,11 @@ export function toggleBindingHidden(layout: PaneNode, paneId: string, bindingId:
 	);
 }
 
+export function appendBinding(layout: PaneNode, paneId: string, name: string) {
+	const binding = createBinding(name);
+	return { layout: updateBindings(layout, paneId, (bindings) => [...bindings, binding]), binding };
+}
+
 /** Where a dragged entry is dropped: a pane's widget, optionally onto one of its bindings to take that binding's position */
 export type EntryDrop = {
 	paneId: string;

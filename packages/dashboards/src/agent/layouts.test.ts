@@ -1,5 +1,6 @@
 import { setRobotPartsSource } from '../three/robot-parts.ts';
 import { expect, test } from 'vite-plus/test';
+import { createBindingsEdit } from './layout-edits.ts';
 import { describeLayout } from './describe-layout.ts';
 import { checkBinding, createInputLayout } from './layouts.ts';
 import type { LayoutInput } from './schemas.ts';
@@ -59,6 +60,41 @@ test('layouts are created with new IDs, bindings, roles, and options', () => {
 		'/RealOutputs/Console',
 	]);
 	expect(new Set([layout.id, field?.id, console?.id, pose?.id, setpoint?.id, tags?.id]).size).toBe(6);
+});
+
+test('binding_create returns the new poses in order and leaves listed robot parts alone', ({ onTestFinished }) => {
+	setRobotPartsSource(() => ({ Competition: [{ name: 'Hood', entry: '/Hood/Pose' }] }));
+	onTestFinished(() => setRobotPartsSource(() => ({})));
+	const layout = createInputLayout(
+		{
+			kind: 'pane',
+			widget: { type: 'field', options: { robot: 'Competition' }, bindings: [{ entry: '/Drive/Pose' }] },
+		},
+		context,
+	);
+	const created = createBindingsEdit(
+		layout,
+		{
+			dashboardId: 'dashboard',
+			paneId: layout.id,
+			bindings: [{ entry: '/Drive/Setpoint', role: 'robot' }, { entry: '/Drive/Setpoint' }],
+		},
+		context,
+	);
+	const [first, second] = created.bindingIds;
+	expect(created.bindingIds).toHaveLength(2);
+	expect(first).not.toBe(second);
+	expect(describeLayout(created.layout, context, true, false)).toMatchObject({
+		widget: {
+			bindings: [
+				{ entry: '/Drive/Pose', role: 'robot' },
+				{ id: first, entry: '/Drive/Setpoint', role: 'robot', ghost: undefined },
+				{ id: second, entry: '/Drive/Setpoint', role: 'ghost' },
+				{ entry: '/Hood/Pose', role: 'part:Hood' },
+				{ id: `${first}:part:Hood`, role: 'part:Hood' },
+			],
+		},
+	});
 });
 
 test('agents can draw any field binding as a ghost or not', () => {
