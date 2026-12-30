@@ -19,6 +19,7 @@ import { DragProvider } from '@/components/drag-provider';
 import { HootNotice } from '@/components/hoot-notice';
 import { OpenLogUrlDialog } from '@/components/open-log-url-dialog';
 import { CloseDashboardsDialog } from '@/dashboards/close-dashboards-dialog';
+import { SimulatorSwitchDialog } from '@/simulator/switch-dialog';
 import { GradleChangesDialog } from '@/simulator/gradle-changes-dialog';
 import { BackToDashboards, PageEmptyState } from '@/components/page-empty-state';
 import { RouterLink } from '@/components/router-link';
@@ -74,6 +75,7 @@ function AppDialogs() {
 			{!STUDIO_SYSTEMCORE && !iosCloud && <ParserChooser />}
 			<CloseDashboardsDialog />
 			{STUDIO_DESKTOP && <GradleChangesDialog />}
+			{STUDIO_DESKTOP && <SimulatorSwitchDialog />}
 			<KeyboardShortcutsDialog />
 			<CommandPaletteDialog />
 		</>

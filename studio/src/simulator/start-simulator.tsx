@@ -9,9 +9,8 @@ import PlayIcon from 'lucide-react/icons/play';
 import { openCommandPaletteAt } from '@/commands/command-palette-handle';
 import type { PaletteItem } from '@/commands/palette-items';
 import { toastManager } from '@/components/toast';
-import { connect } from '@/data/source';
-import { sourcesStore, subscribeSource } from '@/data/source-store';
-import { watchSession } from './watch-session';
+import { sourcesStore, sourceState, subscribeSource } from '@/data/source-store';
+import { confirmSimulatorSwitch, connectLocalSimulator, watchSession } from './watch-session';
 import { projectLabels, sessionHost, simulatorSessions, sessionName } from './session';
 import { simulatorHost } from '@/robot-target';
 import { isRemoteSimulator } from '@/simulator/target';
@@ -101,7 +100,9 @@ function showError(error: unknown, project: SimulatorProject): void {
 /** Runs the project's simulation, its `build.gradle` already set up or agreed to, and connects the live session to it */
 export async function launchSimulator({ project, module, changes }: SimulationRequest): Promise<void> {
 	gradleChangesStore.set(undefined);
-	if (!STUDIO_DESKTOP) {
+	const generation = sourceState.liveGeneration;
+	const hadRecording = sourceState.liveData?.start !== undefined;
+	if (!STUDIO_DESKTOP || !(await confirmSimulatorSwitch(simulatorHost))) {
 		return;
 	}
 	try {
@@ -112,13 +113,17 @@ export async function launchSimulator({ project, module, changes }: SimulationRe
 	}
 	startedHere = true;
 	updateSimulatorSettings({ lastProject: project.path });
-	// Waits for the simulation, which Gradle builds first
+	if (generation !== sourceState.liveGeneration) {
+		return;
+	}
 	startingToast = toastManager.add({
 		type: 'loading',
 		title: 'Starting simulator…',
 		description: module ?? project.name,
 	});
-	await connect(undefined, simulatorHost);
+	if (!(await connectLocalSimulator(hadRecording))) {
+		stopSimulator(project.path);
+	}
 	checkConnection();
 }
 
