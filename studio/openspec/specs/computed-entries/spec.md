@@ -196,6 +196,16 @@ A computed entry's unit SHALL be its formula entry's `unit` metadata when it has
 - **AND** `/Gyro/Yaw` has no unit metadata
 - **THEN** `/Gyro/Yaw` is read as degrees
 
+### Requirement: Rounding computed entries
+
+`floor`, `ceil`, and `round` MUST round in the argument's unit before converting to the output unit. `round(x, decimals?)` MUST round halves away from zero. The number of decimal places MUST default to zero. If supplied, it MUST be a constant nonnegative integer without a unit.
+
+#### Scenario: Round centimeters before converting to meters
+
+- **GIVEN** `Drive.X` has unit `cm` and value `150.45`
+- **WHEN** a computed entry uses `round(Drive.X, 1)` with output unit `m`
+- **THEN** its value is `1.505` m
+
 ### Requirement: Invalid formulas
 
 A computed entry whose formula isn't valid SHALL be listed with no values, and its type icon MUST show it has an error, with the error in its tooltip. Formulas MUST be invalid when they don't parse, call a function Studio doesn't have, combine units of different measures, or use an angle function on an input whose unit isn't known.

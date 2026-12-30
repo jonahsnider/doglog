@@ -51,6 +51,10 @@ class FormulaTest {
    */
   private static final Map<String, Object> BUILDERS =
       Map.ofEntries(
+          Map.entry("round-before-output-conversion", Formula.round(entry("Drive/X"))),
+          Map.entry("ceil-feet", Formula.ceil(entry("Drive/X", Feet))),
+          Map.entry("floor-degrees", Formula.floor(entry("Gyro/Yaw", Degrees))),
+          Map.entry("round-temperature", Formula.round(entry("Motor/Temp", Celsius), 2)),
           Map.entry(
               "tracking-error-in-inches",
               abs(entry("Arm/Position").minus(entry("Arm/Target"))).minus(Inches.of(2))),

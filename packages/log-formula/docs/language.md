@@ -86,8 +86,8 @@ ignore case and plurals, and `per` means `/`.
 | Temperature | `K` (kelvin), `°C` (`C`, celsius), `°F` (`F`, fahrenheit)                           |
 | Derived     | `V` (volt), `mV`, `N` (newton), `J` (joule), `W` (watt), `Hz` (hertz), `rpm`, `rps` |
 
-`°C` and `°F` can only be added, subtracted, compared, chosen with `? :`, or passed to `min`, `max`, `clamp`, and the
-`_over_time` functions. Adding or subtracting them gives a difference in `K`.
+`°C` and `°F` can only be added, subtracted, compared, chosen with `? :`, or passed to `min`, `max`, `clamp`,
+rounding functions, and the `_over_time` functions. Adding or subtracting them gives a difference in `K`.
 
 ### Operations
 
@@ -107,8 +107,12 @@ ignore case and plurals, and `per` means `/`.
 | `wrap`, `unwrap`                                    | An angle                                                           | The argument's                   |
 | `abs`                                               | Any                                                                | The argument's                   |
 | `sign`                                              | Any                                                                | None                             |
-| `floor`, `ceil`, `round`                            | No unit                                                            | None                             |
+| `floor`, `ceil`                                     | Any                                                                | The argument's                   |
+| `round`                                             | Any, plus an optional unitless nonnegative integer constant        | The first argument's             |
 | `< <= > >= == !=`, `in`, `near`                     | Same dimension                                                     | True or false                    |
+
+Rounding uses the input unit before any output conversion. Ratios of like dimensions are unitless, so
+`round(150[cm] / 1[m])` rounds `1.5` to `2`.
 
 Combining known units of different dimensions is an error.
 
@@ -209,6 +213,7 @@ timestamp, in that order.
 | `sqrt(x)`                                              | Square root, undefined below `0`                                                             |
 | `floor(x)`, `ceil(x)`                                  | Rounded down or up                                                                           |
 | `round(x)`                                             | Rounded to the nearest integer, halves away from `0`                                         |
+| `round(x, decimals)`                                   | Rounded to `decimals` places in the unit of `x`, halves away from `0`                        |
 | `min(a, b, …)`                                         | Smallest of two or more values                                                               |
 | `max(a, b, …)`                                         | Largest of two or more values                                                                |
 | `clamp(x, low, high)`                                  | `x` limited to `low` through `high`, undefined when `low` > `high`                           |

@@ -205,3 +205,62 @@ test('true and false are boolean constants', () => {
 	expect(plan('Intake.HasPiece != false', { types }).type).toBe('boolean');
 	expect(plan('Arm.Position + true').errors).toEqual([expect.objectContaining({ code: 'type' })]);
 });
+
+test('round distinguishes decimal ties from nearby values', () => {
+	const evaluator = createEvaluator(plan('round(Drive.X, 2)'));
+	evaluator.sync({
+		'/Drive/X': series([
+			[0, 1.004999999],
+			[1, 1.005],
+			[2, -1.005],
+			[3, -1.005000001],
+			[4, 0.024999999999999998],
+			[5, 0.025],
+			[6, 0.025000000000000005],
+			[7, -0.024999999999999998],
+		]),
+	});
+	expect(output(evaluator)).toEqual([
+		[0, 1],
+		[1, 1.01],
+		[2, -1.01],
+		[3, -1.01],
+		[4, 0.02],
+		[5, 0.03],
+		[6, 0.03],
+		[7, -0.02],
+	]);
+});
+
+test.each(['-1', '1.5', '2[m]', 'Drive.Y', '1 / 0'])('round rejects %s as the number of decimal places', (decimals) => {
+	expect(plan(`round(Drive.X, ${decimals})`).errors).toHaveLength(1);
+});
+
+test('rounding preserves integers too large to represent half steps', () => {
+	const evaluator = createEvaluator(plan('round(Drive.X)'));
+	evaluator.sync({ '/Drive/X': series([[0, 2 ** 52]]) });
+	expect(output(evaluator)).toEqual([[0, 2 ** 52]]);
+});
+
+test('rounding a ratio uses its unitless value', () => {
+	const formula = plan('round(Drive.X[cm] / 1[m])');
+	expect(formula.unit?.label).toBe('');
+	const evaluator = createEvaluator(formula);
+	evaluator.sync({ '/Drive/X': series([[0, 150]]) });
+	expect(output(evaluator)).toEqual([[0, 2]]);
+});
+
+test('round keeps decimal places when scaling loses the fractional part', () => {
+	const evaluator = createEvaluator(plan('round(Drive.X, 1)'));
+	evaluator.sync({ '/Drive/X': series([[0, 450359962737050.06]]) });
+	expect(output(evaluator)).toEqual([[0, 450359962737050.1]]);
+});
+
+test.each(['ceil(Drive.X)', 'round(Drive.X)', 'round(Drive.X, 1)'])(
+	'%s preserves negative zero for atan2',
+	(expression) => {
+		const evaluator = createEvaluator(plan(`atan2(${expression}, -1)`));
+		evaluator.sync({ '/Drive/X': series([[0, -0.01]]) });
+		expect(output(evaluator)).toEqual([[0, -Math.PI]]);
+	},
+);

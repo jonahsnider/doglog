@@ -1,4 +1,4 @@
-import { builtInFunctions, type FormulaFunction, type FormulaStruct } from './functions.ts';
+import { builtInFunctions, roundingFunctions, type FormulaFunction, type FormulaStruct } from './functions.ts';
 import type { CompiledPlan, PlanNode } from './nodes.ts';
 import { type Expression, type Formula, type FormulaError, isComparison, type Span } from './syntax.ts';
 import { describeUnit, noUnit, parseUnit, sameDimension, type Unit, unitOf } from './units.ts';
@@ -57,7 +57,7 @@ const radian = parseUnit('rad')!;
 /** Functions that work with units that have an offset like `°C` */
 const offsetFunctions = new Set(['min', 'max', 'clamp', 'avg_over_time', 'min_over_time', 'max_over_time']);
 const offsetMessage =
-	'°C and °F can only be added, subtracted, compared, or passed to min(), max(), clamp(), or the _over_time() functions';
+	'°C and °F can only be added, subtracted, compared, or passed to min(), max(), clamp(), rounding functions, or the _over_time() functions';
 const isMissing = (values: readonly number[]) => values.some((value) => Number.isNaN(value));
 const tests = {
 	'<': (a: number, b: number) => a < b,
@@ -431,6 +431,23 @@ export function check(formula: Formula, options: CheckOptions = {}): Plan {
 		}
 		const bare = args.every((arg) => arg.bare);
 		const type = definition.result ?? 'number';
+		const rounding = roundingFunctions.find((fn) => fn === definition);
+		if (rounding !== undefined) {
+			const decimals = args[1] === undefined ? 0 : constantOf(args[1].node)!;
+			if (args[1]?.unit !== undefined && !sameDimension(args[1].unit, noUnit)) {
+				throw new CheckError('unit', 'The number of decimal places must have no unit.', expression.arguments[1]!);
+			}
+			if (!Number.isInteger(decimals) || decimals < 0) {
+				throw new CheckError(
+					'arguments',
+					'The number of decimal places must be a nonnegative integer.',
+					expression.arguments[1]!,
+				);
+			}
+			const input = args[0]!;
+			const unit = input.unit !== undefined && sameDimension(input.unit, noUnit) ? noUnit : input.unit;
+			return { ...input, unit, node: addMap([input.node], rounding.inUnit(unit ?? noUnit, decimals)) };
+		}
 		if (!offsetFunctions.has(definition.name)) {
 			rejectOffset(args, expression);
 		}

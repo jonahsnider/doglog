@@ -85,11 +85,6 @@ const angleOnly = (name: string, result?: Unit) => (units: readonly (Unit | unde
 	return sameDimension(unit, rad) ? (result ?? unit) : `${name}() needs an angle, not ${describeUnit(unit)}`;
 };
 
-const withoutUnit = (name: string) => (units: readonly (Unit | undefined)[]) =>
-	units.every((unit) => unit === undefined || sameDimension(unit, noUnit))
-		? noUnit
-		: `${name}() needs a number without a unit, not ${describeUnit(units.find((unit) => unit !== undefined)!)}`;
-
 const map = (
 	name: string,
 	apply: (args: readonly number[]) => number,
@@ -334,6 +329,52 @@ function timeTrue({ name, description }: { name: string; description: string }, 
 	};
 }
 
+function rounding(name: 'floor' | 'ceil' | 'round', description: string) {
+	const acceptsDecimals = name === 'round';
+	const inUnit = ({ scale, offset }: Unit, decimals: number) => {
+		const factor = 10 ** decimals;
+		return ([value]: readonly number[]) => {
+			const x = (value! - offset) / scale;
+			const scaled = x * factor;
+			// Once scaling loses half steps, round the original value directly where toFixed supports it.
+			if (!Number.isFinite(factor) || Math.abs(scaled) >= 2 ** 52) {
+				return decimals > 0 && decimals <= 100 ? Number(x.toFixed(decimals)) * scale + offset : value!;
+			}
+			// Compare in base units because scaling can move a value onto or across a rounding boundary.
+			let rounded: number;
+			if (name === 'floor' || name === 'ceil') {
+				rounded = Math.round(x);
+				const boundary = rounded * scale + offset;
+				if (name === 'floor' && value! < boundary) rounded--;
+				if (name === 'ceil' && value! > boundary) rounded++;
+			} else {
+				const lower = Math.floor(scaled);
+				const halfway = ((lower + 0.5) / factor) * scale + offset;
+				const up = value! > halfway || (value === halfway && scaled >= 0);
+				rounded = (up ? lower + 1 : lower) / factor;
+			}
+			// atan2 distinguishes negative zero from positive zero.
+			if (rounded === 0 && offset === 0) return x < 0 || Object.is(x, -0) ? -0 : 0;
+			return rounded * scale + offset;
+		};
+	};
+	return {
+		...map(name, (args) => inUnit(noUnit, args[1] ?? 0)(args), {
+			arguments: acceptsDecimals ? { min: 1, max: 2 } : 1,
+			constants: acceptsDecimals ? [1] : [],
+			signature: acceptsDecimals ? 'round(x, decimals?)' : `${name}(x)`,
+			description,
+		}),
+		inUnit,
+	};
+}
+
+export const roundingFunctions = [
+	rounding('floor', 'Rounded down in the input unit'),
+	rounding('ceil', 'Rounded up in the input unit'),
+	rounding('round', 'Round in the input unit to the given number of decimal places (default 0), halves away from 0'),
+];
+
 /** Functions every formula can use, see `docs/language.md` */
 export const builtInFunctions: readonly FormulaFunction[] = [
 	map('abs', ([x]) => Math.abs(x!), { signature: 'abs(x)', description: 'Absolute value' }),
@@ -350,17 +391,7 @@ export const builtInFunctions: readonly FormulaFunction[] = [
 		signature: 'sqrt(x)',
 		description: 'Square root, undefined below 0',
 	}),
-	map('floor', ([x]) => Math.floor(x!), {
-		unit: withoutUnit('floor'),
-		signature: 'floor(x)',
-		description: 'Rounded down',
-	}),
-	map('ceil', ([x]) => Math.ceil(x!), { unit: withoutUnit('ceil'), signature: 'ceil(x)', description: 'Rounded up' }),
-	map('round', ([x]) => Math.sign(x!) * Math.round(Math.abs(x!)), {
-		unit: withoutUnit('round'),
-		signature: 'round(x)',
-		description: 'Rounded to the nearest integer, halves away from 0',
-	}),
+	...roundingFunctions,
 	map('min', (args) => Math.min(...args), {
 		...variadic,
 		signature: 'min(a, b, …)',

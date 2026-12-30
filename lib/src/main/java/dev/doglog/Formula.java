@@ -89,7 +89,7 @@ public final class Formula {
     return call("avg_over_time", value, of(window));
   }
 
-  /** The value rounded up, for numbers without a unit. */
+  /** The value rounded up in its unit. */
   public static Formula ceil(Formula value) {
     return call("ceil", value);
   }
@@ -147,7 +147,7 @@ public final class Formula {
         entry(key).text + '[' + (unitText == null ? unit.name() : unitText) + ']', ATOM);
   }
 
-  /** The value rounded down, for numbers without a unit. */
+  /** The value rounded down in its unit. */
   public static Formula floor(Formula value) {
     return call("floor", value);
   }
@@ -236,11 +236,16 @@ public final class Formula {
     return of(value.magnitude(), value.unit());
   }
 
-  /**
-   * The value rounded to the nearest integer, halves away from zero, for numbers without a unit.
-   */
+  /** The value rounded to the nearest integer in its unit, halves away from zero. */
   public static Formula round(Formula value) {
     return call("round", value);
+  }
+
+  /**
+   * The value rounded in its unit to a nonnegative number of decimal places, halves away from zero.
+   */
+  public static Formula round(Formula value, int decimals) {
+    return call("round", value, of(decimals));
   }
 
   /** -1, 0, or 1 for negative, zero, or positive values, without a unit. */

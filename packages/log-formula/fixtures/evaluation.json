@@ -1,5 +1,71 @@
 [
 	{
+		"name": "round-before-output-conversion",
+		"formula": "round(Drive.X)",
+		"units": { "/Drive/X": "cm" },
+		"unit": "m",
+		"inputs": {
+			"/Drive/X": [
+				[0, 150.4],
+				[1, -150.5]
+			]
+		},
+		"output": [
+			[0, 1.5],
+			[1, -1.51]
+		],
+		"outputUnit": "m"
+	},
+	{
+		"name": "ceil-feet",
+		"formula": "ceil(Drive.X[ft])",
+		"inputs": {
+			"/Drive/X": [
+				[0, 2.3],
+				[1, -2.3]
+			]
+		},
+		"output": [
+			[0, 3],
+			[1, -2]
+		],
+		"outputUnit": "ft"
+	},
+	{
+		"name": "floor-degrees",
+		"formula": "floor(Gyro.Yaw[deg])",
+		"inputs": {
+			"/Gyro/Yaw": [
+				[0, 45.7],
+				[1, 15],
+				[2, -45.7]
+			]
+		},
+		"output": [
+			[0, 45],
+			[1, 15],
+			[2, -46]
+		],
+		"outputUnit": "deg"
+	},
+	{
+		"name": "round-temperature",
+		"formula": "round(Motor.Temp[°C], 2)",
+		"inputs": {
+			"/Motor/Temp": [
+				[0, 20.125],
+				[1, -1.005],
+				[2, 1.234]
+			]
+		},
+		"output": [
+			[0, 20.13],
+			[1, -1.01],
+			[2, 1.23]
+		],
+		"outputUnit": "°C"
+	},
+	{
 		"name": "tracking-error-in-inches",
 		"formula": "abs(Arm.Position - Arm.Target) - 2[in]",
 		"units": {

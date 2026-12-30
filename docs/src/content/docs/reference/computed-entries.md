@@ -100,7 +100,8 @@ DogLog.computed(
 | Function                                                            | Result                                                                                                |
 | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `abs`, `sign`, `sqrt`                                               | Absolute value, sign (-1, 0, or 1), square root                                                       |
-| `floor`, `ceil`, `round`                                            | Rounded, for numbers without a unit                                                                   |
+| `floor`, `ceil`, `round`                                            | Round down, up, or to the nearest integer in the input unit. Halves round away from zero.             |
+| `round(value, decimals)`                                            | Round in the input unit to `decimals` places. Use a nonnegative integer constant.                     |
 | `min`, `max`, `hypot`                                               | Smallest, largest, or vector length of two or more values                                             |
 | `clamp(value, low, high)`                                           | The value limited to `low` through `high`                                                             |
 | `deadband(value, width)`                                            | 0 when the value is within `width` of 0                                                               |
