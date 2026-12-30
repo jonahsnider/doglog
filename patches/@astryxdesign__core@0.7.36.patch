@@ -754,3 +754,19 @@ diff --git a/dist/AlertDialog/AlertDialog.d.ts b/dist/AlertDialog/AlertDialog.d.
      /**
       * Label for the cancel button. Rendered as a ghost Button.
       * Clicking cancel calls `onOpenChange(false)`.
+diff --git a/dist/SegmentedControl/SegmentedControlItem.js b/dist/SegmentedControl/SegmentedControlItem.js
+--- a/dist/SegmentedControl/SegmentedControlItem.js
++++ b/dist/SegmentedControl/SegmentedControlItem.js
+@@ -228,3 +228,3 @@
+     // change: the selected segment keeps its raised surface as it is.
+-    !isSelected && !isItemDisabled && interactionOverlayStyles.backgroundColor, isItemDisabled && styles.disabled, hasHitArea && touchHitAreaStyles.layer, hasHitArea && touchHitAreaStyles.member, ctx.isTouchPresentation === true && styles.touchPresentation, xstyle), className, style),
++    !isSelected && !isItemDisabled && interactionOverlayStyles.backgroundColor, isDisabled && !ctx.isDisabled && styles.disabled, hasHitArea && touchHitAreaStyles.layer, hasHitArea && touchHitAreaStyles.member, ctx.isTouchPresentation === true && styles.touchPresentation, xstyle), className, style),
+     children: /*#__PURE__*/_jsxs(InteractiveHostContext, {
+diff --git a/src/SegmentedControl/SegmentedControlItem.tsx b/src/SegmentedControl/SegmentedControlItem.tsx
+--- a/src/SegmentedControl/SegmentedControlItem.tsx
++++ b/src/SegmentedControl/SegmentedControlItem.tsx
+@@ -287,3 +287,3 @@
+             interactionOverlayStyles.backgroundColor,
+-          isItemDisabled && styles.disabled,
++          isDisabled && !ctx.isDisabled && styles.disabled,
+           hasHitArea && touchHitAreaStyles.layer,
