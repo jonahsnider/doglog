@@ -488,15 +488,13 @@ export default defineConfig({
 	plugins: lazyPlugins(() => [
 		{
 			name: 'require-convex-url',
-			// Tests don't connect to Cloud
+			// Tests don't connect to Cloud. Only the dev server has a default, so builds can't ship with the dev deployment.
 			apply: (_config, { mode }) => mode !== 'test' && !isSystemcore,
 			configResolved({ env, envDir, root }) {
 				const url: unknown = env['VITE_CONVEX_URL'];
 				if (typeof url !== 'string' || url.trim() === '') {
 					const file = path.join(envDir === false ? root : envDir, '.env.local');
-					throw new Error(
-						`Set VITE_CONVEX_URL to a Convex deployment URL, ex. in ${file} for the dev server and local builds.`,
-					);
+					throw new Error(`Set VITE_CONVEX_URL to a Convex deployment URL, ex. in ${file} for local builds.`);
 				}
 			},
 		},
