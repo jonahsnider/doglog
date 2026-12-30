@@ -29,7 +29,8 @@ export function sourceLabels(source: Source | undefined) {
 		if (session !== undefined) {
 			return { name: session, detail: `Simulator (${statusLabels[source.status].toLowerCase()})` };
 		}
-		return { name: STUDIO_SYSTEMCORE ? 'Systemcore' : source.host, detail: statusLabels[source.status] };
+		const name = STUDIO_SYSTEMCORE ? 'Systemcore' : source.host.replace(/^wss?:\/\//u, '');
+		return { name, detail: statusLabels[source.status] };
 	}
 	const parsed = parseLogName(source.fileName);
 	if (source.status === 'loading') {
