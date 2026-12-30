@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/jonahsnider/doglog/compare/log-formula-v1.3.0...log-formula-v1.4.0) (2026-12-30)
+
+
+### Features
+
+* **formula:** round in the input unit and support decimal places ([cd362bb](https://github.com/jonahsnider/doglog/commit/cd362bb6adce1e4d0b98956405e0257e5fe33eca))
+
 ## [1.3.0](https://github.com/jonahsnider/doglog/compare/log-formula-v1.2.0...log-formula-v1.3.0) (2026-12-11)
 
 
