@@ -1168,6 +1168,12 @@ When a native app shows several panes together, it SHALL separate them with visi
 
 On tablets, native apps MUST zoom and restore instantly instead of sliding, since they draw empty panes and notes themselves and those can't stay in step with the widgets. Their dashboard menu SHALL offer Zoom pane, or Restore pane while zoomed, because those panes have no header. Selecting another pane from the menu or the entry browser while one is zoomed MUST zoom the selected pane.
 
+#### Scenario: Restore a widget beside a 3D view on a tablet
+
+- **GIVEN** a console beside a robot widget with its camera turned, on a tablet
+- **WHEN** the user zooms the console and restores it
+- **THEN** the robot is shown again from the same angle
+
 #### Scenario: Zoom a widget beside an empty pane on a tablet
 
 - **GIVEN** a graph, a field, and an empty pane side by side in a native app

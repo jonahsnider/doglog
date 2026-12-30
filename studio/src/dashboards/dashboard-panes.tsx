@@ -50,6 +50,7 @@ const styles = stylex.create({
 		height: `${height * 100}%`,
 		padding: 3,
 	}),
+	hiddenPanel: { visibility: 'hidden' },
 	panes: { height: '100%' },
 });
 
@@ -205,14 +206,18 @@ function TabletPanels({
 			delete dataset['nativeSplit'];
 		};
 	}, []);
-	const rects =
-		zoomedPaneId === undefined
-			? paneRects(resized?.from === layout ? resized.layout : layout)
-			: [{ paneId: zoomedPaneId, x: 0, y: 0, width: 1, height: 1 }];
+	const rects = paneRects(resized?.from === layout ? resized.layout : layout);
 	return (
 		<div {...stylex.props(styles.native, styles.frame)}>
 			{rects.map(({ paneId, x, y, width, height }) => (
-				<div key={paneId} {...stylex.props(styles.panel(x, y, width, height))}>
+				<div
+					key={paneId}
+					// Panes behind the zoomed one stay in the document, since 3D views can't be shown again after they leave it
+					{...stylex.props(
+						paneId === zoomedPaneId ? styles.panel(0, 0, 1, 1) : styles.panel(x, y, width, height),
+						zoomedPaneId !== undefined && paneId !== zoomedPaneId && styles.hiddenPanel,
+					)}
+				>
 					<PaneSlot hosts={hosts} paneId={paneId} />
 				</div>
 			))}
